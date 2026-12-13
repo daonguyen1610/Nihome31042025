@@ -119,135 +119,19 @@ public class LeadServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateAsync_RoundRobin_PicksUserWithFewestOpenLeads()
+    public async Task CreateAsync_RefusesALeadWithoutAPickedOwner()
     {
         var creator = await SeedUserAsync(UserRole.USER);
-        var salesA = await SeedUserAsync(UserRole.USER);
-        var salesB = await SeedUserAsync(UserRole.USER);
         SeedSource("marketing");
-        AllowManageLeads(salesA.Id);
-        AllowManageLeads(salesB.Id);
+        AllowManageLeads(creator.Id);
 
-        // salesA already owns 2 open leads; salesB owns 0.
-        _db.Leads.AddRange(
-            new Lead { Name = "L1", SourceCode = "marketing", Phone = "1", OwnerUserId = salesA.Id, Status = LeadStatus.New },
-            new Lead { Name = "L2", SourceCode = "marketing", Phone = "1", OwnerUserId = salesA.Id, Status = LeadStatus.Contacted });
-        await _db.SaveChangesAsync();
-
-        var response = await _sut.CreateAsync(
+        var ex = await Assert.ThrowsAsync<LeadOperationException>(() => _sut.CreateAsync(
             new CreateLeadRequest { Name = "Ms. Nga", Phone = "0987654321", SourceCode = "marketing" },
-            creator.Id,
-            canManage: true);
-
-        Assert.Equal(salesB.Id, response.OwnerUserId);
-    }
-
-    [Fact]
-    public async Task CreateAsync_RoundRobin_IgnoresConvertedAndJunkLeadsWhenCounting()
-    {
-        var creator = await SeedUserAsync(UserRole.USER);
-        var salesA = await SeedUserAsync(UserRole.USER);
-        var salesB = await SeedUserAsync(UserRole.USER);
-        SeedSource("marketing");
-        AllowManageLeads(salesA.Id);
-        AllowManageLeads(salesB.Id);
-
-        // salesA has 3 Converted + 1 Junk (all ignored) → workload = 0.
-        // salesB has 1 New → workload = 1. Round-robin should pick salesA.
-        _db.Leads.AddRange(
-            new Lead { Name = "c1", SourceCode = "marketing", Phone = "1", OwnerUserId = salesA.Id, Status = LeadStatus.Converted },
-            new Lead { Name = "c2", SourceCode = "marketing", Phone = "1", OwnerUserId = salesA.Id, Status = LeadStatus.Converted },
-            new Lead { Name = "c3", SourceCode = "marketing", Phone = "1", OwnerUserId = salesA.Id, Status = LeadStatus.Converted },
-            new Lead { Name = "j1", SourceCode = "marketing", Phone = "1", OwnerUserId = salesA.Id, Status = LeadStatus.Junk },
-            new Lead { Name = "b1", SourceCode = "marketing", Phone = "1", OwnerUserId = salesB.Id, Status = LeadStatus.New });
-        await _db.SaveChangesAsync();
-
-        var response = await _sut.CreateAsync(
-            new CreateLeadRequest { Name = "Fresh", Phone = "0987654321", SourceCode = "marketing" },
-            creator.Id,
-            canManage: true);
-
-        Assert.Equal(salesA.Id, response.OwnerUserId);
-    }
-
-    [Fact]
-    public async Task CreateAsync_LeavesUnassigned_WhenNoEligibleOwnerExists()
-    {
-        var creator = await SeedUserAsync(UserRole.USER);
-        SeedSource("marketing");
-        // No user has crm.leads.manage — permissions.HasAsync stays false by default.
-
-        var response = await _sut.CreateAsync(
-            new CreateLeadRequest { Name = "Ms. Nga", Phone = "0987654321", SourceCode = "marketing" },
-            creator.Id,
-            canManage: true);
-
-        Assert.Null(response.OwnerUserId);
-    }
-
-    [Fact]
-    public async Task CreateAsync_RejectsInactiveOrUnpermittedProvidedOwner()
-    {
-        var creator = await SeedUserAsync(UserRole.USER);
-        var owner = await SeedUserAsync(UserRole.USER, isActive: false);
-        SeedSource("marketing");
-        AllowManageLeads(owner.Id); // has permission but user inactive
-
-        await Assert.ThrowsAsync<LeadOperationException>(() => _sut.CreateAsync(
-            new CreateLeadRequest { Name = "N", Phone = "0987654321", SourceCode = "marketing", OwnerUserId = owner.Id },
             creator.Id,
             canManage: true));
-    }
 
-    [Fact]
-    public async Task CreateAsync_FiresLeadAssignedNotification_WhenOwnerSet()
-    {
-        var creator = await SeedUserAsync(UserRole.USER);
-        var owner = await SeedUserAsync(UserRole.USER);
-        SeedSource("marketing");
-        AllowManageLeads(owner.Id);
-
-        await _sut.CreateAsync(
-            new CreateLeadRequest { Name = "Ms. Nga", Phone = "0987654321", SourceCode = "marketing", OwnerUserId = owner.Id },
-            creator.Id,
-            canManage: true,
-            languageCode: "en");
-
-        _notifications.Verify(n => n.NotifyFromTemplateAsync(
-            owner.Id,
-            "lead.assigned",
-            It.Is<IDictionary<string, string>>(d => d["leadName"].Contains("Ms. Nga")),
-            "Lead",
-            It.IsAny<int?>(),
-            It.IsAny<string?>(),
-            "en"), Times.Once);
-    }
-
-    [Fact]
-    public async Task CreateAsync_DoesNotFail_WhenNotificationDispatchThrows()
-    {
-        var creator = await SeedUserAsync(UserRole.USER);
-        var owner = await SeedUserAsync(UserRole.USER);
-        SeedSource("marketing");
-        AllowManageLeads(owner.Id);
-        _notifications
-            .Setup(n => n.NotifyFromTemplateAsync(
-                It.IsAny<int>(),
-                It.IsAny<string>(),
-                It.IsAny<IDictionary<string, string>>(),
-                It.IsAny<string?>(),
-                It.IsAny<int?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string>()))
-            .ThrowsAsync(new InvalidOperationException("smtp down"));
-
-        var response = await _sut.CreateAsync(
-            new CreateLeadRequest { Name = "Ms. Nga", Phone = "0987654321", SourceCode = "marketing", OwnerUserId = owner.Id },
-            creator.Id,
-            canManage: true);
-
-        Assert.NotNull(response);
-        Assert.Single(_db.Leads);
+        Assert.Contains("người phụ trách", ex.Message);
+        Assert.Empty(_db.Leads);
     }
 
     // ---------------- List & Get scoping ----------------

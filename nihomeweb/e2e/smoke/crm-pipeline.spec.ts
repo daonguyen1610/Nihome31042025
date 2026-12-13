@@ -1,5 +1,5 @@
 import { approveContractReview, uploadSignedContractScan } from "../fixtures/contracts";
-import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import { randomUUID } from "node:crypto";
 import type { APIRequestContext } from "@playwright/test";
 import { createApprovedInvestmentRate, retireInvestmentRate } from "../fixtures/materialRate";
@@ -17,6 +17,7 @@ function authed(api: APIRequestContext, token: string) {
   const auth = { Authorization: `Bearer ${token}` };
   return {
     get: (path: string) => api.get(path, { headers: auth }),
+    me: actorId(auth),
     post: (path: string, data: unknown) => api.post(path, { headers: auth, data }),
     put: (path: string, data: unknown) => api.put(path, { headers: auth, data }),
     patch: (path: string, data: unknown) => api.patch(path, { headers: auth, data }),
@@ -50,6 +51,7 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
       // ====== STEP 1: Create Lead ======
       console.log("Step 1: Creating lead...");
       const leadRes = await c.post("/api/leads", {
+        ownerUserId: c.me,
         name: `Pipeline Test Lead ${unique}`,
         companyName: `Pipeline Corp ${unique}`,
         phone: `09${unique.slice(-8)}`,
@@ -98,6 +100,7 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
       expect(customer.sourceCode).toBe("marketing");
 
       const projectRes = await c.post("/api/operational-projects", {
+        projectManagerUserId: c.me,
         name: `Pipeline Project ${unique}`,
         customerId,
       });
@@ -107,6 +110,7 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
       // ====== STEP 4: Create Opportunity ======
       console.log("Step 4: Creating opportunity...");
       const opportunityRes = await c.post("/api/opportunities", {
+        ownerUserId: c.me,
         name: `Pipeline Deal ${unique}`,
         customerId,
         operationalProjectId,
@@ -276,6 +280,7 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
       const endDate = new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString().split("T")[0]; // +180 days
 
       const contractRes = await c.post("/api/contracts", {
+        ownerUserId: c.me,
         customerId,
         operationalProjectId,
         opportunityId,
@@ -377,6 +382,7 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
     try {
       // Create lead with contact info
       const leadRes = await c.post("/api/leads", {
+        ownerUserId: c.me,
         name: `Auto-Convert Lead ${unique}`,
         companyName: `Auto Corp ${unique}`,
         phone: `08${unique.slice(-8)}`,
@@ -461,6 +467,7 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
     try {
       // Create customer
       const customerRes = await c.post("/api/customers", {
+        ownerUserId: c.me,
         type: "Individual",
         name: `Lost Test Customer ${unique}`,
         sourceCode: "marketing",
@@ -476,6 +483,7 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
 
       // Create opportunity
       const oppRes = await c.post("/api/opportunities", {
+        ownerUserId: c.me,
         name: `Lost Deal ${unique}`,
         customerId,
         estimatedValue: 100_000_000,
@@ -519,6 +527,7 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
     try {
       // Manager creates customer and opportunity
       const customerRes = await manager.post("/api/customers", {
+        ownerUserId: manager.me,
         type: "Individual",
         name: `RBAC Test Customer ${unique}`,
         sourceCode: "marketing",
@@ -533,6 +542,7 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
       customerId = (await customerRes.json()).id as number;
 
       const oppRes = await manager.post("/api/opportunities", {
+        ownerUserId: manager.me,
         name: `RBAC Deal ${unique}`,
         customerId,
         estimatedValue: 200_000_000,

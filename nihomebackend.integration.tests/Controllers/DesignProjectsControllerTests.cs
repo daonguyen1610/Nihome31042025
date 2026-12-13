@@ -409,6 +409,7 @@ public class DesignProjectsControllerTests : IntegrationTestBase
     {
         var lead = await SendWithKeyAsync(HttpMethod.Post, "/api/leads", new
         {
+            ownerUserId = UserIdOf(Client),
             name = $"Đại diện {companyName}",
             phone = "09" + Random.Shared.Next(10_000_000, 99_999_999),
             companyName = $"{companyName} {Guid.NewGuid():N}",

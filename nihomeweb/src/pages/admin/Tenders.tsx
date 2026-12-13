@@ -3,7 +3,7 @@ import { DEFAULT_REMINDER_DAYS, ReminderDaysField } from "@/components/admin/Rem
 import { getUiError } from "@/lib/apiError";
 import { collectLookupPages } from "@/lib/pagination";
 import { FieldScope } from "@/components/ui/field-scope";
-import { personOption } from "@/lib/people";
+import { useResponsibleOptions, withCurrentPerson } from "@/hooks/useResponsibleOptions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, Loader2, Pencil, Plus, RefreshCcw, Search, Trash2 } from "lucide-react";
@@ -63,7 +63,6 @@ import {
   type TenderResponse,
   type TenderStatus,
   type TenderStatisticsParams,
-  type UserDirectoryItemResponse,
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
 
@@ -86,6 +85,8 @@ const TENDER_FIELDS = [
   "invitationReceivedAt",
   "invitationSource",
   "deadline",
+  "preparer",
+  "receiver",
 ] as const;
 type TenderField = (typeof TENDER_FIELDS)[number];
 type TenderFieldErrors = Partial<Record<TenderField, string>>;
@@ -142,7 +143,7 @@ const AdminTenders = () => {
   );
   const [filtersOpen, setFiltersOpen] = useState(false);
   const canManage = has(ADMIN_PERMS.tendersManage);
-  const canPickPreparer = has(ADMIN_PERMS.peopleDirectory);
+  const personOptions = useResponsibleOptions(true);
 
   // Row-click / card-click on the list opens the NIH-97 detail page. The
   // previous quick-view dialog has been removed since the detail page now
@@ -230,7 +231,6 @@ const AdminTenders = () => {
       ? [...customers, reportCustomer]
       : customers;
   const [projects, setProjects] = useState<OperationalProjectListItemResponse[]>([]);
-  const [preparers, setPreparers] = useState<UserDirectoryItemResponse[]>([]);
   const [lookupFailed, setLookupFailed] = useState(false);
   const [lookupRevision, setLookupRevision] = useState(0);
   useEffect(() => {
@@ -249,19 +249,11 @@ const AdminTenders = () => {
       } catch {
         if (!cancelled) setLookupFailed(true);
       }
-      if (canPickPreparer) {
-        try {
-          const { data } = await adminApi.getPeopleDirectory();
-          if (!cancelled) setPreparers(data.items.filter((u) => u.isActive));
-        } catch {
-          if (!cancelled) setLookupFailed(true);
-        }
-      }
     })();
     return () => {
       cancelled = true;
     };
-  }, [canPickPreparer, lookupRevision]);
+  }, [lookupRevision]);
   const customerOptions = useMemo(
     () => customerSelectOptions(customers, t("customers.field.taxId")),
     [customers, t],
@@ -345,6 +337,8 @@ const AdminTenders = () => {
       errors.invitationReceivedAt = t("tenders.form.invitationReceivedRequired");
     if (!form.invitationSource.trim())
       errors.invitationSource = t("tenders.form.invitationSourceRequired");
+    if (!isEdit && !form.preparerUserId) errors.preparer = t("people.ownerRequired");
+    if (!isEdit && !form.invitationReceivedByUserId) errors.receiver = t("people.receiverRequired");
     if (!form.submissionDeadline) errors.deadline = t("tenders.form.deadlineMissing");
     else if (
       form.invitationReceivedAt &&
@@ -398,6 +392,7 @@ const AdminTenders = () => {
           invitationReceivedAt: form.invitationReceivedAt,
           invitationReference: form.invitationReference?.trim() || null,
           invitationSource: form.invitationSource.trim(),
+          invitationReceivedByUserId: form.invitationReceivedByUserId,
           invitationPortalUrl: form.invitationPortalUrl?.trim() || null,
           submissionDeadline: form.submissionDeadline,
           deadlineReminderDays: form.deadlineReminderDays,
@@ -1080,22 +1075,39 @@ const AdminTenders = () => {
             </div>
 
             <div className="grid gap-3 md:grid-cols-2">
-              <FieldScope className="space-y-1">
-                <Label>{t("tenders.field.preparer")}</Label>
-                {canPickPreparer ? (
-                  <SearchableSelect
-                    value={form.preparerUserId ? String(form.preparerUserId) : ""}
-                    onChange={(v) => setForm({ ...form, preparerUserId: v ? Number(v) : null })}
-                    disabled={editLocked}
-                    ariaLabel={t("people.select")}
-                    options={[...preparers.map((user) => personOption(user, t))]}
-                  />
-                ) : (
-                  <Input
-                    value={editingDetail?.preparerName ?? t("tenders.form.preparerReadOnlyHint")}
-                    disabled
-                  />
-                )}
+              <FieldScope className="space-y-1" data-form-field="preparer">
+                <Label>{t("tenders.field.preparer")} *</Label>
+                <SearchableSelect
+                  value={form.preparerUserId ? String(form.preparerUserId) : ""}
+                  onChange={(v) => setForm({ ...form, preparerUserId: v ? Number(v) : null })}
+                  disabled={editLocked}
+                  ariaLabel={t("tenders.field.preparer")}
+                  placeholder={t("people.select")}
+                  options={withCurrentPerson(
+                    personOptions,
+                    editingDetail?.preparerUserId,
+                    editingDetail?.preparerName,
+                  )}
+                />
+                {fieldError("preparer")}
+              </FieldScope>
+              <FieldScope className="space-y-1" data-form-field="receiver">
+                <Label>{t("tenders.field.invitationReceivedBy")} *</Label>
+                <SearchableSelect
+                  value={
+                    form.invitationReceivedByUserId ? String(form.invitationReceivedByUserId) : ""
+                  }
+                  onChange={(v) => setForm({ ...form, invitationReceivedByUserId: Number(v) })}
+                  disabled={editLocked}
+                  ariaLabel={t("tenders.field.invitationReceivedBy")}
+                  placeholder={t("people.select")}
+                  options={withCurrentPerson(
+                    personOptions,
+                    editingDetail?.invitationReceivedByUserId,
+                    editingDetail?.invitationReceivedByName,
+                  )}
+                />
+                {fieldError("receiver")}
               </FieldScope>
               <FieldScope className="space-y-1">
                 <Label>{t("tenders.field.infoSource")}</Label>

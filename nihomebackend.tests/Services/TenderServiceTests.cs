@@ -219,14 +219,14 @@ public class TenderServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateAsync_WithoutPreparer_DefaultsToCaller()
+    public async Task CreateAsync_WithoutPreparer_IsRefused()
     {
         var req = ValidCreate();
         req.PreparerUserId = null;
 
-        var resp = await _sut.CreateAsync(req, _userId);
+        var ex = await Assert.ThrowsAsync<TenderOperationException>(() => _sut.CreateAsync(req, _userId));
 
-        Assert.Equal(_userId, resp.PreparerUserId);
+        Assert.Contains("người phụ trách", ex.Message);
     }
 
     // ---------------- Update ----------------
@@ -646,6 +646,7 @@ public class TenderServiceTests : IDisposable
             InvitationReceivedAt = DateTime.UtcNow.AddDays(-1),
             InvitationSource = "Email khách hàng",
             InvitationReceivedByUserId = _userId,
+            PreparerUserId = _userId,
             SubmissionDeadline = deadline,
         }, _userId);
 

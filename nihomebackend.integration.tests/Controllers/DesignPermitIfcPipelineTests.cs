@@ -25,6 +25,7 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
         await LoginAsync("DEPT_HEAD:CRM");
         var contract = await PostAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId = fixture.CustomerId,
             operationalProjectId = fixture.OperationalProjectId,
             direction = "Upstream",

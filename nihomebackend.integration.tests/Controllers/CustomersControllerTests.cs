@@ -40,6 +40,7 @@ public class CustomersControllerTests : IntegrationTestBase
 
         var payload = new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Individual",
             name = "Ms. Nga " + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",
@@ -68,6 +69,7 @@ public class CustomersControllerTests : IntegrationTestBase
         var key = $"customer-{Guid.NewGuid():N}";
         var payload = new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Individual",
             name = "Idempotent " + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",
@@ -107,6 +109,7 @@ public class CustomersControllerTests : IntegrationTestBase
         {
             Content = JsonContent.Create(new
             {
+                ownerUserId = UserIdOf(Client),
                 type = "Individual",
                 name = "First payload",
                 sourceCode = "marketing",
@@ -120,6 +123,7 @@ public class CustomersControllerTests : IntegrationTestBase
         {
             Content = JsonContent.Create(new
             {
+                ownerUserId = UserIdOf(Client),
                 type = "Individual",
                 name = "Different payload",
                 sourceCode = "marketing",
@@ -136,15 +140,16 @@ public class CustomersControllerTests : IntegrationTestBase
     public async Task Create_SameIdempotencyKeyAndPayloadFromDifferentActor_ReturnsConflict()
     {
         var key = $"customer-{Guid.NewGuid():N}";
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var payload = new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Individual",
             name = "Actor bound " + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",
             primaryContact = new { fullName = "Contact", phone = "0911" + Random.Shared.Next(100000, 999999) },
         };
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         using var firstRequest = new HttpRequestMessage(HttpMethod.Post, "/api/customers")
         {
             Content = JsonContent.Create(payload),
@@ -171,6 +176,7 @@ public class CustomersControllerTests : IntegrationTestBase
 
         var res = await Client.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Company",
             name = "ACME " + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",
@@ -189,6 +195,7 @@ public class CustomersControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         object Company(int birthYear) => new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Company",
             name = "Thực phẩm Thái Bình " + Guid.NewGuid().ToString("N")[..6],
             englishName = "Thai Binh Foods",
@@ -227,6 +234,7 @@ public class CustomersControllerTests : IntegrationTestBase
         var taxId = "TAX-" + Guid.NewGuid().ToString("N")[..6];
         var basePayload = new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Company",
             name = "ACME",
             taxId,
@@ -255,6 +263,7 @@ public class CustomersControllerTests : IntegrationTestBase
         var taxId = "TAX-" + Guid.NewGuid().ToString("N")[..6];
         var basePayload = new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Company",
             name = "ACME",
             taxId,
@@ -268,6 +277,7 @@ public class CustomersControllerTests : IntegrationTestBase
 
         var second = await Client.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Company",
             name = "ACME sister",
             taxId,
@@ -288,6 +298,7 @@ public class CustomersControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Individual",
             name = "Manager owned " + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",
@@ -315,6 +326,7 @@ public class CustomersControllerTests : IntegrationTestBase
 
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Individual",
             name = "Suspend me " + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",
@@ -344,6 +356,7 @@ public class CustomersControllerTests : IntegrationTestBase
 
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Individual",
             name = "Suspend me " + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",
@@ -370,6 +383,7 @@ public class CustomersControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Individual",
             name = "Concurrency " + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",
@@ -415,6 +429,7 @@ public class CustomersControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Individual",
             name = "Token validation " + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",
@@ -460,6 +475,7 @@ public class CustomersControllerTests : IntegrationTestBase
 
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Individual",
             name = "Multi contact " + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",
@@ -492,6 +508,7 @@ public class CustomersControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Company",
             name = "Structured company " + Guid.NewGuid().ToString("N")[..6],
             taxId = "TAX-" + Guid.NewGuid().ToString("N")[..8],
@@ -544,6 +561,7 @@ public class CustomersControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Company",
             name = "Type switch company " + Guid.NewGuid().ToString("N")[..6],
             taxId = "TAX-" + Guid.NewGuid().ToString("N")[..8],
@@ -595,6 +613,7 @@ public class CustomersControllerTests : IntegrationTestBase
 
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Individual",
             name = "Delete-last " + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",
@@ -618,6 +637,7 @@ public class CustomersControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Individual",
             name = "Manager-owned " + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",
@@ -676,6 +696,7 @@ public class CustomersControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Individual",
             name = "Durable delete " + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",
@@ -936,6 +957,7 @@ public class CustomersControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Individual",
             name = "Aggregate delete " + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",
@@ -1073,6 +1095,7 @@ public class CustomersControllerTests : IntegrationTestBase
 
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Individual",
             name = "Activity-owner " + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",
@@ -1294,6 +1317,7 @@ public class CustomersControllerTests : IntegrationTestBase
     {
         var response = await Client.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Individual",
             name = name + " " + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",

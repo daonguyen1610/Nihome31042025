@@ -593,9 +593,12 @@ public class ContractService(
             ? await db.Opportunities.AsNoTracking().Where(o => o.Id == req.OpportunityId.Value)
                 .Select(o => o.OwnerUserId).FirstOrDefaultAsync(ct)
             : null;
-        var ownerUserId = canReassignOwner && req.OwnerUserId.HasValue
-            ? req.OwnerUserId.Value
-            : opportunityOwnerUserId ?? customerOwnerUserId ?? callerUserId;
+        // With nothing to inherit the author must pick; without reassign rights only themself.
+        var ownerUserId = (canReassignOwner ? req.OwnerUserId : null)
+            ?? opportunityOwnerUserId
+            ?? customerOwnerUserId
+            ?? (canReassignOwner || req.OwnerUserId == callerUserId ? req.OwnerUserId : null)
+            ?? throw new ContractValidationException("Hãy chọn người phụ trách hợp đồng.");
 
         var entity = new Contract
         {
@@ -856,7 +859,7 @@ public class ContractService(
         }
         else if (canReassignOwner && customerChanged)
         {
-            entity.OwnerUserId = customerOwnerUserId ?? callerUserId;
+            entity.OwnerUserId = customerOwnerUserId ?? entity.OwnerUserId;
         }
         entity.Status = req.Status;
         entity.SignedDate = req.SignedDate;

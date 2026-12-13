@@ -62,6 +62,7 @@ public class ContractServiceTests : IDisposable
             new Customer
             {
                 Name = "Customer A",
+                OwnerUserId = 1,
                 Type = CustomerType.Company,
                 TaxId = "TAX-CUSTOMER-A",
                 Address = "1 Nguyen Trai",
@@ -77,7 +78,7 @@ public class ContractServiceTests : IDisposable
                     },
                 ],
             },
-            new Customer { Name = "Customer B", Type = CustomerType.Individual });
+            new Customer { Name = "Customer B", OwnerUserId = 1, Type = CustomerType.Individual });
         _db.SaveChanges();
         _customerA = _db.Customers.Single(c => c.Name == "Customer A").Id;
         _customerB = _db.Customers.Single(c => c.Name == "Customer B").Id;
@@ -251,7 +252,7 @@ public class ContractServiceTests : IDisposable
         var result = await _sut.CreateAsync(Req(), callerUserId: 42, canReassignOwner: true);
         Assert.StartsWith("HD-", result.ContractNumber);
         Assert.EndsWith("-0001", result.ContractNumber);
-        Assert.Equal(42, result.OwnerUserId);
+        Assert.Equal(1, result.OwnerUserId); // inherited from the customer
     }
 
     [Fact]
@@ -644,10 +645,27 @@ public class ContractServiceTests : IDisposable
     public async Task Create_SalesCallerCannotReassignOwner()
     {
         // Sales user (canReassignOwner=false) tries to pin the contract to
-        // a different owner. The service must force ownership to the caller
-        // so the record stays inside their own scope.
+        // a different owner. The service keeps the inherited owner, so the
+        // record stays inside their own scope.
+        (await _db.Customers.FindAsync(_customerA))!.OwnerUserId = 100;
+        await _db.SaveChangesAsync();
         var result = await _sut.CreateAsync(Req(owner: 999), callerUserId: 100, canReassignOwner: false);
         Assert.Equal(100, result.OwnerUserId);
+    }
+
+    [Fact]
+    public async Task Create_WithNothingToInherit_NeedsAPickedOwner()
+    {
+        (await _db.Customers.FindAsync(_customerA))!.OwnerUserId = null;
+        await _db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<ContractValidationException>(
+            () => _sut.CreateAsync(Req(), callerUserId: 42, canReassignOwner: true));
+        await Assert.ThrowsAsync<ContractValidationException>(
+            () => _sut.CreateAsync(Req(owner: 999), callerUserId: 42, canReassignOwner: false));
+        var picked = await _sut.CreateAsync(Req(owner: 42), callerUserId: 42, canReassignOwner: false);
+
+        Assert.Equal(42, picked.OwnerUserId);
     }
 
     [Fact]
@@ -1522,6 +1540,8 @@ public class ContractServiceTests : IDisposable
     {
         // The salesperson who owns the sale signs it through the owner rule, without see-all;
         // a colleague without see-all cannot reach it at all.
+        (await _db.Customers.FindAsync(_customerA))!.OwnerUserId = 100;
+        await _db.SaveChangesAsync();
         var contract = await _sut.CreateAsync(Req(owner: 100), 100, canReassignOwner: false);
         await AddSignedScanAsync(contract.Id);
         await ApproveReviewAsync(contract.Id);

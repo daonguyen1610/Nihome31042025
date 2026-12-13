@@ -269,11 +269,10 @@ public class TenderService(
             throw new TenderOperationException($"Người phụ trách #{request.PreparerUserId} không tồn tại.");
         }
 
-        // Default the preparer to the caller when the client didn't pick one.
-        // Sales users don't have users.view so the FE picker isn't visible
-        // to them — auto-assignment keeps the tender owned by a real person.
-        var effectivePreparerId = request.PreparerUserId ?? callerUserId;
-        var invitationReceivedByUserId = request.InvitationReceivedByUserId ?? callerUserId;
+        var preparerUserId = request.PreparerUserId
+            ?? throw new TenderOperationException("Hãy chọn người phụ trách gói thầu.");
+        var invitationReceivedByUserId = request.InvitationReceivedByUserId
+            ?? throw new TenderOperationException("Hãy chọn người tiếp nhận HSMT.");
         if (!await db.Users.AnyAsync(user => user.Id == invitationReceivedByUserId && user.IsActive, ct))
             throw new TenderOperationException($"Người tiếp nhận HSMT #{invitationReceivedByUserId} không tồn tại hoặc đã ngừng hoạt động.");
 
@@ -292,7 +291,7 @@ public class TenderService(
             InvitationPortalUrl = ValidateOptionalHttpUrl(request.InvitationPortalUrl),
             SubmissionDeadline = request.SubmissionDeadline,
             DeadlineReminderDays = request.DeadlineReminderDays ?? ReminderDefaults.DaysBefore,
-            PreparerUserId = effectivePreparerId,
+            PreparerUserId = preparerUserId,
             InfoSource = TrimOrNull(request.InfoSource),
             Note = TrimOrNull(request.Note),
             Status = TenderStatus.Preparing,
@@ -956,7 +955,7 @@ public class TenderService(
             Name = tender.Name,
             CustomerId = tender.CustomerId,
             OperationalProjectId = tender.OperationalProjectId,
-            OwnerUserId = callerUserId,
+            OwnerUserId = tender.PreparerUserId,
             Stage = OpportunityStage.Negotiation,
             EstimatedValue = bidTotal,
             WinProbability = 75,

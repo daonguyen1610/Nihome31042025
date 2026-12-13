@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { MoneyInput } from "@/components/ui/money-input";
 import { ProjectSiteDetails } from "@/components/admin/ProjectSiteDetails";
-import { personOption } from "@/lib/people";
+import { useResponsibleOptions, withCurrentPerson } from "@/hooks/useResponsibleOptions";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowDownToLine,
@@ -91,7 +91,6 @@ import {
   type PaymentMilestoneStatus,
   type CreateOperationalProjectRequest,
   type UpdateOperationalProjectRequest,
-  type UserDirectoryItemResponse,
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone, formatMoney, formatNumber } from "@/lib/displaySettings";
 import { formatVnd } from "@/lib/numberFormat";
@@ -141,9 +140,9 @@ const OperationalProjects = () => {
   const canCreate = canManage && has(ADMIN_PERMS.opportunitiesManage);
   const canViewContracts = has(ADMIN_PERMS.contracts);
   const canManageWorkPackages = has(ADMIN_PERMS.workPackagesManage);
-  const canListUsers = has(ADMIN_PERMS.peopleDirectory);
   // The server lets only people who see every project hand one to someone else.
   const canAssignOthers = has(ADMIN_PERMS.operationalProjectsViewAll);
+  const managerOptions = useResponsibleOptions(canAssignOthers);
   const projectId = id && /^\d+$/.test(id) ? Number(id) : null;
   const currentProjectId = useRef(projectId);
   currentProjectId.current = projectId;
@@ -184,7 +183,6 @@ const OperationalProjects = () => {
     () => customerSelectOptions(customers, t("customers.field.taxId")),
     [customers, t],
   );
-  const [users, setUsers] = useState<UserDirectoryItemResponse[]>([]);
   // Loaded on its own (a user who may not read master data still gets customers and people),
   // switched-off sectors included so a project that keeps one still shows its name.
   const [sectors, setSectors] = useState<MasterDataOption[]>([]);
@@ -235,16 +233,10 @@ const OperationalProjects = () => {
 
   useEffect(() => {
     let cancelled = false;
-    void Promise.all([
-      collectLookupPages((page) => adminApi.listCustomers({ pageSize: 200, page })),
-      canListUsers
-        ? adminApi.getPeopleDirectory()
-        : Promise.resolve({ data: { items: [], total: 0 } }),
-    ])
-      .then(([customerResponse, userResponse]) => {
+    void collectLookupPages((page) => adminApi.listCustomers({ pageSize: 200, page }))
+      .then((customerResponse) => {
         if (cancelled) return;
         setCustomers(customerResponse.data.items ?? []);
-        setUsers(userResponse.data.items ?? []);
       })
       .catch(() => {
         // Lookup access is secondary; the main request reports its own error.
@@ -252,7 +244,7 @@ const OperationalProjects = () => {
     return () => {
       cancelled = true;
     };
-  }, [canListUsers]);
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search), 300);
@@ -427,6 +419,7 @@ const OperationalProjects = () => {
     }
     if ((form.note?.length ?? 0) > 4000) return t("operationalProjects.validation.note");
     // NICON keeps these for every project (feedback row 27).
+    if (!form.projectManagerUserId) return t("people.managerRequired");
     if (!form.siteAddress?.trim()) return t("operationalProjects.validation.siteAddress");
     if (!form.constructionKind) return t("operationalProjects.validation.constructionKind");
     if (!form.businessSectorCode) return t("operationalProjects.validation.businessSector");
@@ -1707,28 +1700,25 @@ const OperationalProjects = () => {
               />
             </FieldScope>
             <FieldScope>
-              <Label>{t("operationalProjects.field.manager")}</Label>
+              <Label>{t("operationalProjects.field.manager")} *</Label>
               <SearchableSelect
                 ariaLabel={t("operationalProjects.field.manager")}
-                value={form.projectManagerUserId ? String(form.projectManagerUserId) : "self"}
+                value={form.projectManagerUserId ? String(form.projectManagerUserId) : ""}
                 onChange={(value) =>
-                  setForm((current) => ({
-                    ...current,
-                    projectManagerUserId: value === "self" ? null : Number(value),
-                  }))
+                  setForm((current) => ({ ...current, projectManagerUserId: Number(value) }))
                 }
-                options={[
-                  { value: "self", label: t("operationalProjects.managerSelf") },
-                  // Without the right to see every project the server keeps the project with
-                  // its creator, so only the person already chosen stays listed.
-                  ...users
-                    .filter((user) => canAssignOthers || user.id === form.projectManagerUserId)
-                    .map((user) => personOption(user, t)),
-                ]}
+                placeholder={t("people.select")}
+                // Without the right to see every project only the signed-in user and the
+                // project's current manager can be picked.
+                options={withCurrentPerson(
+                  managerOptions,
+                  detail?.projectManagerUserId,
+                  detail?.projectManagerName,
+                )}
               />
               {!canAssignOthers && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {t("operationalProjects.managerSelfOnlyHint")}
+                  {t("operationalProjects.managerPickHint")}
                 </p>
               )}
             </FieldScope>

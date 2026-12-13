@@ -1,6 +1,6 @@
 import type { APIRequestContext } from "@playwright/test";
 import { execSql } from "../fixtures/db";
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 import { passGate1 } from "../fixtures/opportunityGate";
 import { approveProjectBoq } from "../fixtures/projectBoq";
@@ -60,6 +60,7 @@ async function createSalesQuote(
   const lead = await api.post("/api/leads", {
     headers: sale,
     data: {
+      ownerUserId: actorId(sale),
       name: `Nhà xưởng Tân Uyên ${suffix}`,
       phone: `0913${Math.floor(100000 + Math.random() * 899999)}`,
       sourceCode: "marketing",

@@ -31,6 +31,17 @@ public class LeadsController(
     IPermissionService permissions,
     IAuditLogger audit) : ControllerBase
 {
+    /// <summary>People the author of a new lead may pick as its owner.</summary>
+    [HttpGet("owner-options")]
+    [RequirePermission("crm.leads", "manage")]
+    public async Task<ActionResult<IReadOnlyList<OpportunityOwnerOptionResponse>>> OwnerOptions(CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        var canSeeAll = await permissions.HasAsync(userId.Value, "crm.leads.view.all", ct);
+        return Ok(await svc.ListOwnerOptionsAsync(userId.Value, canSeeAll, ct));
+    }
+
     [HttpGet]
     [RequirePermission("crm.leads", "view")]
     public async Task<ActionResult<LeadListResponse>> List(

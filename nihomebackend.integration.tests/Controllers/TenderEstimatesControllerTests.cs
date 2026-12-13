@@ -210,6 +210,7 @@ public class TenderEstimatesControllerTests : IntegrationTestBase
         var otherCustomerId = await CreateCustomerAsync();
         var opportunity = await Client.PostAsJsonAsync("/api/opportunities", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Cơ hội khách hàng khác",
             customerId = otherCustomerId,
             estimatedValue = 1_000_000m,
@@ -257,6 +258,8 @@ public class TenderEstimatesControllerTests : IntegrationTestBase
         });
         var response = await Client.PostAsJsonAsync("/api/tenders", new
         {
+            preparerUserId = UserIdOf(Client),
+            invitationReceivedByUserId = UserIdOf(Client),
             name = "Tender estimate " + Guid.NewGuid().ToString("N")[..6],
             customerId,
             operationalProjectId = projectId,
@@ -272,6 +275,7 @@ public class TenderEstimatesControllerTests : IntegrationTestBase
     {
         var response = await Client.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Individual",
             name = "Estimate customer " + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",

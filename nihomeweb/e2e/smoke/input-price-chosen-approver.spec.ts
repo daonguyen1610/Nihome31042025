@@ -1,4 +1,4 @@
-import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
@@ -30,13 +30,18 @@ test("the sender picks the input price approver, who alone approves it", async (
     customerId = await createOwnCustomer(api, admin, `NICON giá đầu vào ${unique}`);
     let response = await api.post("/api/operational-projects", {
       headers: writes(admin),
-      data: { name: `Nhà xưởng Long An ${unique}`, customerId },
+      data: {
+        projectManagerUserId: actorId(writes(admin)),
+        name: `Nhà xưởng Long An ${unique}`,
+        customerId,
+      },
     });
     expect(response.ok(), await response.text()).toBeTruthy();
     projectId = (await response.json()).id;
     response = await api.post("/api/opportunities", {
       headers: writes(admin),
       data: {
+        ownerUserId: actorId(writes(admin)),
         name: `Hệ thống PCCC nhà xưởng Long An ${unique}`,
         customerId,
         operationalProjectId: projectId,

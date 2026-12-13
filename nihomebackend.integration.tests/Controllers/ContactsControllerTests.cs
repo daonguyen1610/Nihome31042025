@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using System.Net;
 
@@ -75,16 +76,19 @@ public class ContactsControllerTests : IntegrationTestBase
         });
 
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ARCHITECT"));
-        (await Client.PostAsync($"/api/contacts/{contactId}/lead", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Client.PostAsJsonAsync($"/api/contacts/{contactId}/lead", new { })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
-        var first = await Client.PostAsync($"/api/contacts/{contactId}/lead", null);
+        // Nobody is assigned by default: the lead needs a picked owner.
+        (await Client.PostAsJsonAsync($"/api/contacts/{contactId}/lead", new { })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var owner = new { ownerUserId = UserIdOf(Client) };
+        var first = await Client.PostAsJsonAsync($"/api/contacts/{contactId}/lead", owner);
         first.StatusCode.Should().Be(HttpStatusCode.OK, await first.Content.ReadAsStringAsync());
         var body = await ReadJsonAsync(first);
         body.GetProperty("created").GetBoolean().Should().BeTrue();
         var leadId = body.GetProperty("leadId").GetInt32();
 
-        var again = await ReadJsonAsync(await Client.PostAsync($"/api/contacts/{contactId}/lead", null));
+        var again = await ReadJsonAsync(await Client.PostAsJsonAsync($"/api/contacts/{contactId}/lead", new { }));
         again.GetProperty("created").GetBoolean().Should().BeFalse();
         again.GetProperty("leadId").GetInt32().Should().Be(leadId);
 
@@ -95,6 +99,6 @@ public class ContactsControllerTests : IntegrationTestBase
             .And.Contain("ngày 18/11/2026");
         (await ReadJsonAsync(await Client.GetAsync($"/api/contacts/{contactId}")))
             .GetProperty("leadId").GetInt32().Should().Be(leadId);
-        (await Client.PostAsync("/api/contacts/999999/lead", null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await Client.PostAsJsonAsync("/api/contacts/999999/lead", new { })).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 }

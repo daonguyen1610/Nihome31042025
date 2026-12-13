@@ -26,6 +26,7 @@ public class ContractsControllerTests : IntegrationTestBase
     {
         var payload = new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Individual",
             name = "Contract Test " + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",
@@ -114,6 +115,7 @@ public class ContractsControllerTests : IntegrationTestBase
         => new
         {
             customerId,
+            ownerUserId = UserIdOf(Client),
             direction = "Upstream",
             type = "DesignAndBuild",
             quoteId = _approvedQuoteIds.GetValueOrDefault(customerId),
@@ -225,7 +227,7 @@ public class ContractsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var quoteId = _approvedQuoteIds[customerId];
         var opportunityId = await WithDbAsync(db => db.Quotes.Where(q => q.Id == quoteId).Select(q => q.OpportunityId).SingleAsync());
-        var created = await Client.PostAsJsonAsync("/api/contracts", new { customerId, direction = "Upstream", type = "DesignAndBuild", status = "Draft", value = 100_000_000 });
+        var created = await Client.PostAsJsonAsync("/api/contracts", new { ownerUserId = UserIdOf(Client), customerId, direction = "Upstream", type = "DesignAndBuild", status = "Draft", value = 100_000_000 });
         created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
         var contract = await ReadJsonAsync(created);
         if (legacyQuoteLink)
@@ -266,6 +268,7 @@ public class ContractsControllerTests : IntegrationTestBase
         });
         var response = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             direction = "Upstream",
             type = "DesignAndBuild",
@@ -414,6 +417,7 @@ public class ContractsControllerTests : IntegrationTestBase
             .SingleAsync());
         var create = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             operationalProjectId = projectId,
             direction = "Upstream",
@@ -542,6 +546,7 @@ public class ContractsControllerTests : IntegrationTestBase
     {
         var create = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             operationalProjectId,
             direction = "Upstream",
@@ -584,6 +589,7 @@ public class ContractsControllerTests : IntegrationTestBase
         {
             var response = await Client.PostAsJsonAsync("/api/contracts", new
             {
+                ownerUserId = UserIdOf(Client),
                 customerId,
                 operationalProjectId = projectId,
                 direction = "Downstream",
@@ -637,6 +643,7 @@ public class ContractsControllerTests : IntegrationTestBase
 
         var forbiddenCreate = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             operationalProjectId = projectId,
             direction = "Downstream",
@@ -778,6 +785,7 @@ public class ContractsControllerTests : IntegrationTestBase
         });
         var create = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             operationalProjectId = projectId,
             direction = "Downstream",
@@ -1035,6 +1043,7 @@ public class ContractsControllerTests : IntegrationTestBase
 
         var invalid = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             direction = "Downstream",
             type = "PermitAndConstruction",
@@ -1054,6 +1063,7 @@ public class ContractsControllerTests : IntegrationTestBase
 
         var invalidCreate = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             direction = "Upstream",
             type = "DesignAndBuild",
@@ -1091,6 +1101,7 @@ public class ContractsControllerTests : IntegrationTestBase
 
         var response = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             direction = "Upstream",
             type = "DesignAndBuild",
@@ -1146,6 +1157,7 @@ public class ContractsControllerTests : IntegrationTestBase
 
         var created = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             opportunityId,
             quoteId,
@@ -1174,6 +1186,7 @@ public class ContractsControllerTests : IntegrationTestBase
         {
             var response = await Client.PostAsJsonAsync("/api/operational-projects", new
             {
+                projectManagerUserId = UserIdOf(Client),
                 name,
                 customerId,
             });
@@ -1185,6 +1198,7 @@ public class ContractsControllerTests : IntegrationTestBase
         {
             var response = await Client.PostAsJsonAsync("/api/contracts", new
             {
+                ownerUserId = UserIdOf(Client),
                 customerId,
                 operationalProjectId,
                 direction = "Upstream",
@@ -1230,6 +1244,7 @@ public class ContractsControllerTests : IntegrationTestBase
 
         var response = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             direction = "Upstream",
             type = "DesignAndBuild",
@@ -1250,6 +1265,7 @@ public class ContractsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var secondProject = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Second project {Guid.NewGuid():N}",
             customerId,
         });
@@ -1257,6 +1273,7 @@ public class ContractsControllerTests : IntegrationTestBase
 
         var response = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             direction = "Upstream",
             type = "DesignAndBuild",
@@ -1278,6 +1295,7 @@ public class ContractsControllerTests : IntegrationTestBase
         var projectCustomerId = await CreateCustomerAsync();
         var projectResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Cross-customer {Guid.NewGuid():N}",
             customerId = projectCustomerId,
         });
@@ -1286,6 +1304,7 @@ public class ContractsControllerTests : IntegrationTestBase
 
         var response = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId = contractCustomerId,
             operationalProjectId = projectId,
             direction = "Upstream",
@@ -1518,6 +1537,7 @@ public class ContractsControllerTests : IntegrationTestBase
 
         var first = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             contractNumber = number,
             direction = "Upstream",
@@ -1533,6 +1553,7 @@ public class ContractsControllerTests : IntegrationTestBase
 
         var dup = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             contractNumber = number,
             direction = "Upstream",
@@ -1562,6 +1583,7 @@ public class ContractsControllerTests : IntegrationTestBase
 
         var response = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             status = "Draft",
             value = 100,
@@ -1594,6 +1616,7 @@ public class ContractsControllerTests : IntegrationTestBase
 
         var missingVendor = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             direction = "Downstream",
             type = "Subcontract",
@@ -1604,6 +1627,7 @@ public class ContractsControllerTests : IntegrationTestBase
 
         var upstreamWithVendor = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             direction = "Upstream",
             type = "DesignAndBuild",
@@ -1615,6 +1639,7 @@ public class ContractsControllerTests : IntegrationTestBase
 
         var incompatibleType = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             direction = "Downstream",
             type = "Supply",
@@ -1632,6 +1657,7 @@ public class ContractsControllerTests : IntegrationTestBase
         });
         var inactiveVendor = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             direction = "Downstream",
             type = "Subcontract",
@@ -1649,6 +1675,7 @@ public class ContractsControllerTests : IntegrationTestBase
 
         var downstreamWithCustomerQuote = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             direction = "Downstream",
             type = "Subcontract",
@@ -1662,6 +1689,7 @@ public class ContractsControllerTests : IntegrationTestBase
 
         var created = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             direction = "Downstream",
             type = "Subcontract",
@@ -1721,6 +1749,7 @@ public class ContractsControllerTests : IntegrationTestBase
 
         var res = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             direction = "Upstream",
             quoteId = _approvedQuoteIds[customerId],
@@ -1752,6 +1781,7 @@ public class ContractsControllerTests : IntegrationTestBase
 
         var res = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             direction = "Upstream",
             quoteId = _approvedQuoteIds[customerId],
@@ -2774,6 +2804,7 @@ public class ContractsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var created = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             direction = "Upstream",
             quoteId = _approvedQuoteIds[customerId],

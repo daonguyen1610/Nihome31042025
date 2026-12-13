@@ -10,7 +10,13 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useContacts } from "@/hooks/useContentApi";
 import { useBulkSelection } from "@/hooks/useBulkSelection";
-import { adminApi, type ContactMessageResponse } from "@/services/adminApi";
+import {
+  adminApi,
+  type ContactMessageResponse,
+  type OpportunityOwnerOption,
+} from "@/services/adminApi";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import { personOption } from "@/lib/people";
 import { PageLoading, PageError } from "@/components/PageState";
 import AdminExportButton from "@/components/admin/AdminExportButton";
 import { BulkActionBar } from "@/components/admin/BulkActionBar";
@@ -40,6 +46,8 @@ const AdminContacts = () => {
   const { has } = usePermissions();
   const canCreateLead = has(ADMIN_PERMS.leadsManage);
   const [creatingLead, setCreatingLead] = useState(false);
+  const [leadOwnerId, setLeadOwnerId] = useState("");
+  const [leadOwners, setLeadOwners] = useState<OpportunityOwnerOption[]>([]);
   const { data: list, loading, error, refetch } = useContacts();
   const [active, setActive] = useState<ContactMessageResponse | null>(null);
   const [replyText, setReplyText] = useState("");
@@ -87,6 +95,20 @@ const AdminContacts = () => {
   useEffect(() => {
     clearSelection();
   }, [statusFilter, q, clearSelection]);
+
+  useEffect(() => {
+    setLeadOwnerId("");
+  }, [active?.id]);
+
+  useEffect(() => {
+    if (!canCreateLead) return;
+    void adminApi
+      .listLeadOwnerOptions()
+      .then(({ data }) => setLeadOwners(data))
+      .catch((reason) =>
+        toast({ title: t("common.error"), description: uiError(reason), variant: "destructive" }),
+      );
+  }, [canCreateLead, t, toast, uiError]);
 
   if (loading)
     return (
@@ -141,9 +163,13 @@ const AdminContacts = () => {
   };
 
   const handleCreateLead = async (contact: ContactMessageResponse) => {
+    if (!leadOwnerId) {
+      toast({ title: t("people.ownerRequired"), variant: "destructive" });
+      return;
+    }
     setCreatingLead(true);
     try {
-      const { data } = await adminApi.createLeadFromContact(contact.id);
+      const { data } = await adminApi.createLeadFromContact(contact.id, Number(leadOwnerId));
       setActive({ ...contact, leadId: data.leadId });
       refetch();
       toast({
@@ -419,6 +445,15 @@ const AdminContacts = () => {
                     ) : (
                       <>
                         <span className="text-muted-foreground">{t("contacts.lead.help")}</span>
+                        <div className="min-w-56">
+                          <SearchableSelect
+                            value={leadOwnerId}
+                            onChange={setLeadOwnerId}
+                            ariaLabel={t("leads.field.owner")}
+                            placeholder={t("leads.field.owner")}
+                            options={leadOwners.map((person) => personOption(person, t))}
+                          />
+                        </div>
                         <Button
                           size="sm"
                           onClick={() => void handleCreateLead(active)}

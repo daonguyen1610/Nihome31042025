@@ -15,7 +15,8 @@ public sealed class ContactLeadService(AppDbContext db, ILeadService leads)
     private const string WebsiteSource = "website";
     private const int NoteLimit = 4000;
 
-    public async Task<ContactLeadResult?> CreateLeadAsync(int contactId, int callerUserId, CancellationToken ct)
+    public async Task<ContactLeadResult?> CreateLeadAsync(
+        int contactId, int? ownerUserId, int callerUserId, CancellationToken ct)
     {
         var contact = await db.ContactMessages.FirstOrDefaultAsync(item => item.Id == contactId, ct);
         if (contact is null) return null;
@@ -31,6 +32,7 @@ public sealed class ContactLeadService(AppDbContext db, ILeadService leads)
             Email = string.IsNullOrWhiteSpace(contact.Email) ? null : contact.Email,
             SourceCode = WebsiteSource,
             Note = note.Length <= NoteLimit ? note : note[..NoteLimit],
+            OwnerUserId = ownerUserId,
         }, callerUserId, canManage: true, ct: ct);
 
         contact.LeadId = lead.Id;

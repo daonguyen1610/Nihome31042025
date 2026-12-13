@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { APIRequestContext } from "@playwright/test";
-import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
 async function me(api: APIRequestContext, token: string) {
@@ -57,6 +57,7 @@ test("people going on a survey are listed, can open it and are notified", async 
     const customer = await api.post("/api/customers", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         type: "Individual",
         name: `Khách khảo sát ${unique}`,
         sourceCode: "marketing",
@@ -67,7 +68,11 @@ test("people going on a survey are listed, can open it and are notified", async 
     customerId = (await customer.json()).id as number;
     const project = await api.post("/api/operational-projects", {
       headers,
-      data: { name: `Nhà phố khảo sát ${unique}`, customerId },
+      data: {
+        projectManagerUserId: actorId(headers),
+        name: `Nhà phố khảo sát ${unique}`,
+        customerId,
+      },
     });
     expect(project.status(), await project.text()).toBe(201);
     operationalProjectId = (await project.json()).id as number;

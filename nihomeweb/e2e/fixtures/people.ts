@@ -27,3 +27,9 @@ export async function pickLegalPeople(
   for (const box of await assignees.all()) await pick(box, assignee);
   for (const box of await boxes(/Người duyệt|Approver/).all()) await pick(box, approver);
 }
+
+/** Open a "who is responsible" list and pick the first person it offers. */
+export async function pickFirstPerson(page: Page, box: Locator) {
+  await box.click();
+  await page.locator('[cmdk-list] [role="option"]').first().click();
+}

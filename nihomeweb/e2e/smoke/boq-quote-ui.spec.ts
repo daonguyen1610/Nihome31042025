@@ -1,4 +1,4 @@
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 import { passGate1 } from "../fixtures/opportunityGate";
 import { approveProjectBoq } from "../fixtures/projectBoq";
@@ -30,6 +30,7 @@ test("a BOQ quote is created in the browser from the approved project BOQ", asyn
     const lead = await api.post("/api/leads", {
       headers: sales,
       data: {
+        ownerUserId: actorId(sales),
         name: `Nhà kho lạnh Đức Hoà ${suffix}`,
         phone: `0914${Math.floor(100000 + Math.random() * 899999)}`,
         sourceCode: "marketing",

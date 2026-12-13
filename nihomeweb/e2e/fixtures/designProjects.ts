@@ -1,5 +1,5 @@
 import type { APIRequestContext, APIResponse } from "@playwright/test";
-import { TEST_USERS } from "./auth";
+import { TEST_USERS, actorId } from "./auth";
 
 interface CreateDesignProjectOptions {
   headers: Record<string, string>;
@@ -493,6 +493,7 @@ export async function createOwnCustomer(
   const response = await api.post("/api/customers", {
     headers,
     data: {
+      ownerUserId: actorId(headers),
       name: `E2E ${label} customer ${unique}`,
       type: "Company",
       sourceCode: "referral",

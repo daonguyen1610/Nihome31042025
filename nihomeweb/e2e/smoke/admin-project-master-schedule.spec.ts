@@ -1,5 +1,5 @@
 import { approveContractReview, uploadSignedContractScan } from "../fixtures/contracts";
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { actorId, expect, test, TEST_USERS } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import type { APIRequestContext, APIResponse } from "@playwright/test";
 
@@ -668,6 +668,7 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
         headers: { ...adminHeaders, "Idempotency-Key": `schedule-contract-${suffix}` },
         data: {
           customerId,
+          ownerUserId: actorId(adminHeaders),
           direction: "Upstream",
           type: "Construction",
           operationalProjectId: projectId,

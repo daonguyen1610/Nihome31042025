@@ -1,4 +1,4 @@
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
@@ -150,7 +150,11 @@ test("template management stays reachable for a CM reviewer", async ({
   try {
     const created = await api.post("/api/operational-projects", {
       headers,
-      data: { customerId, name: "NICON – Mẫu kiểm soát chất lượng nhà xưởng" },
+      data: {
+        projectManagerUserId: actorId(headers),
+        customerId,
+        name: "NICON – Mẫu kiểm soát chất lượng nhà xưởng",
+      },
     });
     expect(created.status(), await created.text()).toBe(201);
     projectId = (await created.json()).id;

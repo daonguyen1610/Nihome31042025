@@ -42,7 +42,6 @@
   { "key": "tenders.form.createRequiredHint", "category": "tenders", "vi": "Điền các trường có dấu * rồi bấm Tạo gói thầu.", "en": "Fill in the fields marked * and press Create tender.", "zh": "填写带 * 的字段后点击“创建招标包”。", "ja": "* の項目を入力して「入札パッケージ作成」を押してください。" },
   { "key": "tenders.form.readOnlyAfterSubmit", "category": "tenders", "vi": "Sau khi đã nộp, chỉ có thể sửa Ghi chú.", "en": "After submission only the Note can be edited.", "zh": "提交后只能修改备注。", "ja": "提出後は備考のみ編集可能です。" },
   { "key": "tenders.form.preparerPlaceholder", "category": "tenders", "vi": "Chọn người phụ trách", "en": "Pick a preparer", "zh": "选择负责人", "ja": "担当者を選択" },
-  { "key": "tenders.form.preparerReadOnlyHint", "category": "tenders", "vi": "Chưa được gán", "en": "Not assigned", "zh": "未分配", "ja": "未割当" },
   { "key": "tenders.form.customerPlaceholder", "category": "tenders", "vi": "Chọn chủ đầu tư", "en": "Pick a customer", "zh": "选择客户", "ja": "顧客を選択" },
 
   { "key": "tenders.delete.confirmTitle", "category": "tenders", "vi": "Xoá gói thầu?", "en": "Delete tender?", "zh": "删除投标？", "ja": "入札を削除しますか？" },

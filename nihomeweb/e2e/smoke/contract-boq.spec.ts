@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { approveContractReview, uploadSignedContractScan } from "../fixtures/contracts";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { approveProjectBoq, fillWorkbook, xlsxType } from "../fixtures/projectBoq";
@@ -37,6 +37,7 @@ test("the PM turns the approved tender BOQ into the contract BOQ, then a revised
   const contractResponse = await api.post("/api/contracts", {
     headers,
     data: {
+      ownerUserId: actorId(headers),
       customerId,
       operationalProjectId: projectId,
       direction: "Upstream",

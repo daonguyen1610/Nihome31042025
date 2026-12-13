@@ -102,6 +102,7 @@ public sealed class ContractQuoteLinkTests(NihomeWebApplicationFactory factory) 
     {
         var lead = await WriteAsync(HttpMethod.Post, "/api/leads", new
         {
+            ownerUserId = UserIdOf(Client),
             name = $"Đại diện {company}",
             phone = "09" + Random.Shared.Next(10_000_000, 99_999_999),
             sourceCode = "marketing",

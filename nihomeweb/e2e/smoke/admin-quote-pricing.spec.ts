@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 import { passGate1 } from "../fixtures/opportunityGate";
 
@@ -16,6 +16,7 @@ test("creates a basic draft without choosing an output method", async ({
   const leadResponse = await api.post("/api/leads", {
     headers,
     data: {
+      ownerUserId: actorId(headers),
       name: `Bà Nguyễn Thị Hương ${suffix}`,
       phone: `09${Math.floor(10_000_000 + Math.random() * 89_999_999)}`,
       companyName: `Công ty Xây dựng NICON ${suffix}`,

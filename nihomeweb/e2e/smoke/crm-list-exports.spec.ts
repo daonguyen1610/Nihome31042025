@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
-import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
 const EXPORT_BUTTON = /Xuất Excel|Export Excel/i;
@@ -35,6 +35,7 @@ test("customer export keeps the search filter, tax ID and readable labels", asyn
     const created = await api.post("/api/customers", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         type: "Company",
         name,
         taxId,

@@ -213,16 +213,7 @@ public class OpportunityService(
                     (grant.RoleGroupId == null || grant.RoleGroupId == user.DepartmentRoleGroupId) &&
                     grant.Permission.Module == "crm.opportunities" && grant.Permission.Action == "manage"))
             .OrderBy(user => user.FullName)
-            .Select(user => new OpportunityOwnerOptionResponse
-            {
-                Id = user.Id,
-                FullName = user.FullName ?? user.Email,
-                RoleCode = user.RoleEntity!.Code,
-                RoleName = user.RoleEntity.Name,
-                RoleLabelKey = user.RoleEntity.LabelKey,
-                DepartmentId = user.Department != null && user.Department.IsActive ? user.DepartmentRoleGroupId : null,
-                DepartmentLabelKey = user.Department != null && user.Department.IsActive ? user.Department.LabelKey : null,
-            })
+            .Select(OpportunityOwnerOptionResponse.FromUser)
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<OpportunityHistoryItemResponse>?> ListHistoryAsync(
@@ -355,7 +346,8 @@ public class OpportunityService(
             throw new OpportunityOperationException($"Người phụ trách #{request.OwnerUserId} không tồn tại hoặc đã ngừng hoạt động.");
 
         var now = DateTime.UtcNow;
-        var ownerId = request.OwnerUserId ?? callerUserId;
+        var ownerId = request.OwnerUserId
+            ?? throw new OpportunityOperationException("Hãy chọn người phụ trách cơ hội.");
 
         var op = new Opportunity
         {

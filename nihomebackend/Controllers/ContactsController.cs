@@ -62,12 +62,13 @@ public class ContactsController(ContactMessageService svc, ContactLeadService co
     [Authorize]
     [RequirePermission("contacts", "view")]
     [RequirePermission("crm.leads", "manage")]
-    public async Task<IActionResult> CreateLead(int id, CancellationToken ct)
+    public async Task<IActionResult> CreateLead(
+        int id, [FromBody] CreateContactLeadRequest request, CancellationToken ct)
     {
         if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
         try
         {
-            var result = await contactLeads.CreateLeadAsync(id, userId, ct);
+            var result = await contactLeads.CreateLeadAsync(id, request.OwnerUserId, userId, ct);
             return result is null ? NotFound() : Ok(new { leadId = result.LeadId, created = result.Created });
         }
         catch (LeadOperationException ex)

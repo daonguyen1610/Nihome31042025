@@ -125,6 +125,18 @@ public class LeadService(
         return MapLead(lead, lead.Owner?.FullName, lead.Activities, today);
     }
 
+    public async Task<IReadOnlyList<OpportunityOwnerOptionResponse>> ListOwnerOptionsAsync(
+        int callerUserId, bool canSeeAll, CancellationToken ct = default)
+    {
+        var handlers = await permissions.ActiveHoldersAsync(db, ManageLeadsPermission, ct);
+        var ids = handlers.Where(id => canSeeAll || id == callerUserId).ToList();
+        return await db.Users.AsNoTracking()
+            .Where(user => ids.Contains(user.Id))
+            .OrderBy(user => user.FullName)
+            .Select(OpportunityOwnerOptionResponse.FromUser)
+            .ToListAsync(ct);
+    }
+
     public async Task<LeadResponse> CreateAsync(
         CreateLeadRequest request,
         int callerUserId,
@@ -141,28 +153,9 @@ public class LeadService(
         var sourceCode = await ValidateSourceCodeAsync(request.SourceCode, ct);
         var segmentCode = await ValidateSegmentCodeAsync(request.SegmentCode, ct);
 
-        int? ownerId = request.OwnerUserId;
-        if (ownerId is null)
-        {
-            // Two-tier fallback:
-            //   1. Sales/manager creating manually → assign to themselves so
-            //      they immediately see the lead in their own list.
-            //   2. System / marketing import path (caller lacks the
-            //      management permission) → distribute round-robin across
-            //      the pool of users who DO have it.
-            if (await permissions.HasAsync(callerUserId, ManageLeadsPermission, ct))
-            {
-                ownerId = callerUserId;
-            }
-            else
-            {
-                ownerId = await PickOwnerViaRoundRobinAsync(ct);
-            }
-        }
-        else
-        {
-            await EnsureOwnerCanManageLeadsAsync(ownerId.Value, ct);
-        }
+        var ownerId = request.OwnerUserId
+            ?? throw new LeadOperationException("Hãy chọn người phụ trách Lead.");
+        await EnsureOwnerCanManageLeadsAsync(ownerId, ct);
 
         var today = await DisplaySettings.TodayAsync(db, ct);
         EnsureResponseDateNotPast(request.ResponseDueDate, today);
@@ -188,14 +181,9 @@ public class LeadService(
         db.Leads.Add(lead);
         await db.SaveChangesAsync(ct);
 
-        if (ownerId.HasValue)
-        {
-            await FireLeadAssignedAsync(lead, ownerId.Value, languageCode);
-        }
+        await FireLeadAssignedAsync(lead, ownerId, languageCode);
 
-        var owner = ownerId.HasValue
-            ? await db.Users.AsNoTracking().Where(u => u.Id == ownerId.Value).Select(u => u.FullName).FirstOrDefaultAsync(ct)
-            : null;
+        var owner = await db.Users.AsNoTracking().Where(u => u.Id == ownerId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
 
         return MapLead(lead, owner, activities: null, today);
     }
@@ -892,46 +880,6 @@ public class LeadService(
             throw new LeadOperationException($"Phân khúc Lead '{normalized}' không tồn tại hoặc đã ngừng hoạt động.");
         }
         return normalized;
-    }
-
-    private async Task<int?> PickOwnerViaRoundRobinAsync(CancellationToken ct)
-    {
-        // Candidates = users whose effective permission set includes crm.leads.manage
-        // AND who are active. Load user ids + assigned-lead count (open leads only),
-        // then pick the one with the smallest workload; tie-break by user id for
-        // deterministic behavior.
-        var activeUsers = await db.Users
-            .AsNoTracking()
-            .Where(u => u.IsActive)
-            .Select(u => u.Id)
-            .ToListAsync(ct);
-
-        var eligible = new List<int>();
-        foreach (var uid in activeUsers)
-        {
-            if (await permissions.HasAsync(uid, ManageLeadsPermission, ct))
-            {
-                eligible.Add(uid);
-            }
-        }
-
-        if (eligible.Count == 0)
-        {
-            logger.LogWarning("Lead round-robin fallback: no active user has {Perm}; lead will be created unassigned.", ManageLeadsPermission);
-            return null;
-        }
-
-        var workloads = await db.Leads
-            .AsNoTracking()
-            .Where(l => l.OwnerUserId != null && eligible.Contains(l.OwnerUserId.Value) && l.Status != LeadStatus.Converted && l.Status != LeadStatus.Junk)
-            .GroupBy(l => l.OwnerUserId!.Value)
-            .Select(g => new { OwnerId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.OwnerId, x => x.Count, ct);
-
-        return eligible
-            .OrderBy(uid => workloads.TryGetValue(uid, out var c) ? c : 0)
-            .ThenBy(uid => uid)
-            .First();
     }
 
     private async Task EnsureOwnerCanManageLeadsAsync(int ownerUserId, CancellationToken ct)

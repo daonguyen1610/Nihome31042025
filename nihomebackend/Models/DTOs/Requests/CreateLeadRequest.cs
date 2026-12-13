@@ -28,7 +28,7 @@ public class CreateLeadRequest
     [StringLength(60, MinimumLength = 1, ErrorMessage = "Mã phân khúc Lead phải có từ 1 đến 60 ký tự, ví dụ: residential.")]
     public string SegmentCode { get; set; } = "unclassified";
 
-    /// <summary>Optional explicit owner. If null, service auto-assigns round-robin.</summary>
+    /// <summary>The person the author picked; creation is refused without one.</summary>
     public int? OwnerUserId { get; set; }
 
     [StringLength(4000)]
@@ -37,3 +37,6 @@ public class CreateLeadRequest
     /// <summary>Optional date by which sales must respond to the lead.</summary>
     public DateOnly? ResponseDueDate { get; set; }
 }
+
+/// <summary>Turning a website message into a lead: the person picked to own it.</summary>
+public record CreateContactLeadRequest(int? OwnerUserId);

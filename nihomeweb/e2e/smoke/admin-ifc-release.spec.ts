@@ -1,4 +1,4 @@
-import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import { approveDesignStage, isGoogleDriveConnected } from "../fixtures/designProjects";
 import { createIfcDesignProject, releaseIfcThroughApproval } from "../fixtures/ifcApproval";
 
@@ -44,6 +44,7 @@ test.describe("NIH-118 — IFC Release (real-user flow)", () => {
     const created = await api.post("/api/customers", {
       headers: authHeader,
       data: {
+        ownerUserId: actorId(authHeader),
         name: `E2E IFC customer ${unique}`,
         type: "Company",
         sourceCode: "referral",

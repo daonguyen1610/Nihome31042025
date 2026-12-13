@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { pickFirstPerson } from "../fixtures/people";
 
 // Everything after login happens on real screens: a salesperson records a
 // walk-in customer, logs a call and schedules the call-back reminder.
@@ -21,6 +22,7 @@ test("sales creates a customer and schedules a call-back from the care history",
   await page.getByRole("option").first().click();
   await create.getByRole("textbox", { name: /Customer name/ }).fill(name);
   await create.getByRole("textbox", { name: "Phone" }).fill(phone);
+  await pickFirstPerson(page, create.getByRole("combobox", { name: /Sales owner/ }));
   await create.getByRole("button", { name: "Save", exact: true }).click();
   await expect(create).not.toBeVisible();
 

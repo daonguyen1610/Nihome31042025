@@ -1,4 +1,4 @@
-import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
@@ -84,13 +84,18 @@ test("template tabs preserve drafts and submission delivers the confirmed approv
     customerId = await createOwnCustomer(api, headers, "NICON approval email");
     let response = await api.post("/api/operational-projects", {
       headers: writes(),
-      data: { name: "NICON nhà máy An Phú – duyệt giá MEP", customerId },
+      data: {
+        projectManagerUserId: actorId(writes()),
+        name: "NICON nhà máy An Phú – duyệt giá MEP",
+        customerId,
+      },
     });
     expect(response.ok(), await response.text()).toBeTruthy();
     projectId = (await response.json()).id;
     response = await api.post("/api/opportunities", {
       headers: writes(),
       data: {
+        ownerUserId: actorId(writes()),
         name: "Cải tạo cơ điện nhà máy An Phú",
         customerId,
         operationalProjectId: projectId,

@@ -1,7 +1,7 @@
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
 // NICON feedback row 15 and PRD v2 answer 11: a master schedule made in MS Project is saved
@@ -26,6 +26,7 @@ test("an MS Project master schedule is imported into a draft with its links", as
     const customer = await api.post("/api/customers", {
       headers: admin,
       data: {
+        ownerUserId: actorId(admin),
         type: "Company",
         name: `Công ty TNHH MMV Việt Nam ${suffix}`,
         sourceCode: "referral",
@@ -40,7 +41,11 @@ test("an MS Project master schedule is imported into a draft with its links", as
     cleanup.push(`/api/customers/${(await customer.json()).id}`);
     const project = await api.post("/api/operational-projects", {
       headers: admin,
-      data: { name: `Nhà máy MMV ${suffix}`, customerId: (await customer.json()).id },
+      data: {
+        projectManagerUserId: actorId(admin),
+        name: `Nhà máy MMV ${suffix}`,
+        customerId: (await customer.json()).id,
+      },
     });
     expect(project.status(), await project.text()).toBe(201);
     const projectId = (await project.json()).id as number;
