@@ -242,8 +242,7 @@ for (const outcome of ["Paid", "Rejected", "Cancelled"] as const) {
       const dialog = page.getByRole("dialog", { name: /\S/ });
       await expect(dialog.getByRole("combobox").nth(1)).not.toHaveValue("");
       await dialog
-        .getByRole("textbox")
-        .first()
+        .getByRole("textbox", { name: "Decision / withdrawal reason", exact: true })
         .fill("Revised price meets budget, full scope and delivery confirmed");
       await dialog
         .getByTestId("rfq-few-quotes")

@@ -10,15 +10,14 @@ const standsFor = (typed: string, value: unknown): boolean =>
  * A number field that groups thousands as the user types and always uses a dot for
  * decimals, which a native number input cannot do. It is used like one: `onChange`
  * receives a plain number string, and `min`, `max` and `step` still block submit.
+ * A minus is never stripped: "-1" below `min` must be reported, not turned into 1.
  */
 export const NumberInput = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
   ({ value, onChange, onFocus, onBlur, min, max, step, inputMode, ...props }, forwardedRef) => {
-    const allowNegative = min === undefined || Number(min) < 0;
     const [focused, setFocused] = React.useState(false);
     const [typed, setTyped] = React.useState(() => groupNumber(value));
     // While focused, keep what was typed ("12.", "0.50") unless the owner changed the number.
-    const keep =
-      value === undefined || (focused && standsFor(readTyped(typed, allowNegative), value));
+    const keep = value === undefined || (focused && standsFor(readTyped(typed, true), value));
     const text = keep ? typed : groupNumber(value);
     const { inputRef, keepCaret } = useGroupedCaret();
     React.useImperativeHandle(forwardedRef, () => inputRef.current as HTMLInputElement);
@@ -30,9 +29,9 @@ export const NumberInput = React.forwardRef<HTMLInputElement, React.ComponentPro
       Object.entries({ min, max, step }).forEach(([name, limit]) => {
         if (limit !== undefined) probe.setAttribute(name, String(limit));
       });
-      probe.value = readTyped(text, allowNegative);
+      probe.value = readTyped(text, true);
       inputRef.current?.setCustomValidity(probe.validationMessage);
-    }, [text, min, max, step, allowNegative, inputRef]);
+    }, [text, min, max, step, inputRef]);
 
     return (
       <input
@@ -53,11 +52,11 @@ export const NumberInput = React.forwardRef<HTMLInputElement, React.ComponentPro
         onChange={(event) => {
           const raw = event.target.value;
           if (/[^\d.,\s-]/.test(raw)) return;
-          const grouped = groupTyped(text, raw, 20, allowNegative);
+          const grouped = groupTyped(text, raw, 20, true);
           keepCaret(text, raw, grouped, event.target.selectionStart);
           setTyped(grouped);
           const target = {
-            value: readTyped(grouped, allowNegative),
+            value: readTyped(grouped, true),
             id: event.target.id,
             name: event.target.name,
           } as HTMLInputElement;
