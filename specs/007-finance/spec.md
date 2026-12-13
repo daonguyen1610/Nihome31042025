@@ -24,6 +24,7 @@ Theo dõi phải thu (hợp đồng đầu ra), phải trả (hợp đồng đ�
 | Rà soát thương mại của báo giá và hồ sơ thầu | Implemented | Mô tả ở `002-crm-sales` |
 | Kỳ kế toán, bút toán điều chỉnh và đảo | Implemented | |
 | Hồ sơ thanh toán hai chiều, điều kiện thanh toán theo QS hai chiều | Partial | Chưa có chứng từ cho 4 loại gói |
+| Thông báo và công văn thanh toán khi đợt thu quá hạn (HD-06) | Implemented | FR-019 đến FR-025 |
 | Dòng tiền, lãi lỗ theo dự án, so chi phí thực tế với dự toán | Target | |
 | Tạm ứng và trả trước | Open decision | Kế toán (chị K) và Ban giám đốc chốt (FR-016) |
 
@@ -43,6 +44,20 @@ flowchart LR
 ```
 
 Hai chiều không gộp. Màn hình Tài chính lọc và theo dõi, không tạo bản hợp đồng thứ hai.
+
+### Nhắc nợ đợt thu quá hạn
+
+```mermaid
+flowchart TD
+  A["Đợt thu của hợp đồng đã ký, chưa thu, quá hạn"] --> B["Quá 1 ngày: tạo thông báo thanh toán"]
+  B --> C["Quá 15 ngày: tạo thêm công văn thanh toán"]
+  B --> D["Sales và Kế toán nhận thông báo"]
+  C --> D
+  D --> E["Kế toán tải về, kiểm tra, gửi khách ngoài hệ thống"]
+  E --> F["Kế toán ghi ngày gửi"]
+```
+
+Số ngày 1 và 15 là mặc định, ADMIN đổi được.
 
 ### Đề nghị thanh toán đầu vào
 
@@ -178,6 +193,21 @@ Kỳ kế toán đi Đang mở, Đang đóng, Đã đóng. Sửa số sau khi đ
 1. **Given** kỳ Đã đóng, **When** sửa trực tiếp số đã khóa, **Then** server từ chối.
 2. **Given** bút toán điều chỉnh, **When** người lập, người gửi hoặc kế toán chịu trách nhiệm duyệt hoặc từ chối, **Then** server từ chối.
 
+### User Story 5 - Nhắc nợ đợt thu quá hạn (Priority: P2)
+
+Kế toán phụ trách nhận thông báo khi đợt thu của hợp đồng đầu ra quá hạn, tải văn bản đã điền sẵn, kiểm tra, tự gửi cho khách rồi ghi ngày gửi.
+
+**Why this priority**: nhắc nợ đúng lúc ảnh hưởng trực tiếp tới dòng tiền (QT-10 bước 2, M-13).
+
+**Independent Test**: đặt hạn một đợt thu lùi 1 ngày và 15 ngày, chạy tiến trình hai lần, kiểm tra số văn bản, nội dung và người nhận thông báo.
+
+**Acceptance Scenarios**:
+
+1. **Given** đợt thu chưa thu tiền quá hạn 1 ngày, **When** tiến trình chạy, **Then** có một thông báo thanh toán tải về được với đúng khách hàng, hợp đồng, đợt, số tiền, hạn và số ngày quá hạn.
+2. **Given** đợt đó quá hạn 15 ngày, **Then** có thêm một công văn thanh toán; chạy lại không tạo trùng.
+3. **Given** đợt đã ghi Đã thanh toán trước ngày thứ 15, **Then** không có công văn.
+4. **Given** đợt quá hạn còn "Chưa yêu cầu", **Then** danh sách phải thu và lịch thu của hợp đồng đánh dấu đỏ kèm chữ giải thích.
+
 ### Edge Cases
 
 - VO chỉ làm đổi giá trị hiện tại khi ở Đã duyệt. Xóa VO Đã duyệt trừ khoản điều chỉnh khỏi giá trị hợp đồng.
@@ -211,12 +241,21 @@ Kỳ kế toán đi Đang mở, Đang đóng, Đã đóng. Sửa số sau khi đ
 - **FR-017** (Open decision): So hạn mức B theo tổng ròng của VO (hiện tại: VO tăng 600 triệu, giảm 500 triệu tính 100 triệu và PM duyệt) hay theo tổng tuyệt đối từng dòng. Chủ sở hữu quyết định: Ban giám đốc NICON.
 - **FR-018** (Target): VO MUST ghi nguyên nhân (chủ đầu tư thay đổi, sai sót thiết kế, sai sót BOQ đấu thầu, điều kiện hiện trường) để tính KPI đúng người (câu 10). Model VO chưa có trường này.
 
+- **FR-019** (Implemented): Hệ thống MUST tạo **thông báo thanh toán** (mẫu TQT-M08) cho đợt thu chưa thanh toán của hợp đồng đầu ra khi quá hạn từ N1 ngày, và **công văn thanh toán** (mẫu TQT-M09) khi quá hạn từ N2 ngày. Chỉ hợp đồng đã ký còn hiệu lực (Đã ký, Đang thực hiện, Tạm dừng, Đã quyết toán); hợp đồng chưa ký, Đã hủy, Đã thanh lý không tính. Đợt gắn giai đoạn thiết kế mà chưa được mở cũng không tính (QT-10 bước 1). Đợt "Chưa yêu cầu" vẫn tính.
+- **FR-020** (Implemented): ADMIN MUST đặt được N1 và N2 (mặc định 1 và 15; số nguyên từ 1 đến 365, N1 không lớn hơn N2).
+- **FR-021** (Implemented): Mỗi đợt thu MUST chỉ có một văn bản mỗi loại. Văn bản là bản chụp tại lúc tạo: khách hàng, hợp đồng, đợt, số tiền theo lịch thu (giá trị ký ban đầu nhân tỷ lệ đợt), hạn, số ngày quá hạn. Công văn liệt kê mọi đợt đang quá hạn của hợp đồng tại lúc tạo. Số công văn, mục "Căn cứ" khác và các chỗ trống còn lại để Kế toán điền. Khi giá trị, số, khách hàng, ngày ký hợp đồng, tỷ lệ hay hạn của một đợt đổi, hoặc một đợt đã thu hay bị xoá, văn bản chưa gửi của hợp đồng MUST bị bỏ và tạo lại theo số liệu mới; văn bản đã gửi giữ nguyên.
+- **FR-022** (Implemented): Hệ thống MUST NOT gửi văn bản cho khách. Khi tạo văn bản, kế toán phụ trách đợt và người phụ trách hợp đồng (Sales) MUST nhận thông báo trong hệ thống. Đợt chưa gán kế toán thì mọi người có `finance.payments.manage` nhận.
+- **FR-023** (Implemented): Người có quyền `finance.payment-demands.view` (mặc định Kế toán, PM, BGĐ, Sales; PRD v2 mục thư mục `07_TaiChinh`) và xem được hợp đồng MUST tải được văn bản. Chỉ người có quyền quản lý thanh toán (`finance.payments.manage`) ghi được ngày gửi; ngày gửi không trước ngày tạo và không sau hôm nay.
+- **FR-024** (Implemented): Đợt thu quá hạn còn "Chưa yêu cầu" MUST được đánh dấu đỏ kèm chữ, không chỉ bằng màu.
+- **FR-025** (Implemented): ADMIN MUST thay được tệp mẫu Word của từng loại văn bản và trở về mẫu NICON mặc định. Văn bản đã tạo không đổi khi mẫu đổi.
+
 ### Key Entities
 
 - **Contract (đầu ra, đầu vào), PaymentMilestone**: dùng chung với Sổ hợp đồng, đợt thanh toán theo chiều.
 - **PaymentRequest, revision**: đề nghị thanh toán đầu vào, trạng thái, liên kết QS, tài liệu, số hóa đơn.
 - **VariationOrder, ContractAppendix**: VO và phụ lục thương mại.
 - **Accounting period, adjustment entry**: kỳ kế toán và bút toán điều chỉnh hoặc đảo.
+- **Payment reminder document**: thông báo hoặc công văn thanh toán của một đợt thu, bản chụp Word, ngày tạo, ngày gửi và người ghi.
 - **Finance review**: rà soát thương mại của Tài chính gắn báo giá hoặc gói thầu.
 
 ## Success Criteria
@@ -230,6 +269,9 @@ Kỳ kế toán đi Đang mở, Đang đóng, Đã đóng. Sửa số sau khi đ
 
 ## Assumptions
 
+- Số liệu đổi (giá trị, tỷ lệ, hạn, đợt đã thu) mà văn bản chưa gửi: hệ thống bỏ văn bản cũ và tạo lại theo số liệu mới, kèm thông báo mới. Văn bản đã gửi được giữ, và đợt đó không tạo thêm văn bản cùng loại. Đợt có văn bản đã gửi thì không xóa được khỏi lịch thu, và hợp đồng đó không xóa cứng được (ISO TQT giữ thông báo 3 năm, công văn 10 năm).
+- Ngày gửi ghi sai thì người có quyền quản lý thanh toán ghi lại được; mỗi lần ghi vào nhật ký kiểm toán. Đợt đã thu tiền vẫn ghi được ngày gửi.
+- Lưu văn bản lên Drive (`07_TaiChinh`) chưa thuộc thay đổi này.
 - Hạn mức B do BGĐ quyết định, ADMIN nhập. Chưa nhập thì mọi VO do BGĐ duyệt.
 - Rà soát thương mại của Tài chính dùng lại hồ sơ đã duyệt của báo giá nguồn khi ký hợp đồng đầu ra.
 - QT-05 và QT-06 là quy trình NICON cho VO, quyết toán. Hệ thống ghi nhận và kiểm tra điều kiện, không thay quy trình ngoài hệ thống.
@@ -244,7 +286,7 @@ Nguồn: `Gop_y_lap_trinh_v2`, `Bo_quy_trinh_quan_ly_cong_viec_NICON` và PRD v2
 - **Target**: Tạm ứng chỉ khi hợp đồng có điều khoản; Kế toán trưởng duyệt nếu không quá hạn mức C, Ban giám đốc nếu quá C; tạm ứng trên một mức riêng cần bảo lãnh; hệ thống tự tính số còn phải thu hồi qua các đợt; nhân viên hoàn ứng trước khi ứng lần mới. Các con số ở FR-016.
 - **Target**: Giữ bảo lưu mỗi đợt và giải tỏa khi hết bảo hành (HD-05). Phạt thầu phụ do PM duyệt và tự vào khoản khấu trừ của đề nghị thanh toán kế tiếp.
 - **Target**: Chặn thanh toán phần vượt hợp đồng mua vào khi chưa có phụ lục; chặn đưa khối lượng vượt BOQ vào đợt gửi chủ đầu tư khi VO chưa được chủ đầu tư xác nhận.
-- **Target**: Nhắc nợ tự động, P&L và dòng tiền dự án, xuất dữ liệu theo định dạng phần mềm kế toán (Q-04, Q-05).
+- **Target**: P&L và dòng tiền dự án, xuất dữ liệu theo định dạng phần mềm kế toán (Q-04, Q-05).
 - **Target**: Đề nghị thanh toán do Mua hàng hoặc QS lập, Kế toán kiểm tra (đối soát 3 bên), Ban giám đốc duyệt trong đợt chi; quyết toán do QS lập, Kế toán kiểm tra, Ban giám đốc duyệt (Bộ quy trình lần 2, mục 6). Hiện chỉ Kế toán và Trưởng bộ phận Tài chính lập đề nghị (`finance.payments.manage`).
 
 ## Liên kết

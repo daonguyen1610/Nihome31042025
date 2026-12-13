@@ -2536,7 +2536,7 @@ public class ContractsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Transition_SignedToInProgress_RequiresLegalActivation()
+    public async Task Transition_SignedToInProgress_DoesNotRequireLegalActivation()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
@@ -2558,11 +2558,8 @@ public class ContractsControllerTests : IntegrationTestBase
         var response = await Client.PostAsJsonAsync(
             $"/api/contracts/{contractId}/transition", new { newStatus = "InProgress" });
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, await response.Content.ReadAsStringAsync());
-        (await ReadJsonAsync(response)).GetProperty("code").GetString()
-            .Should().Be("LEGAL_ACTIVATION_REQUIRED");
-        (await WithDbAsync(db => db.DesignProjects.CountAsync(project => project.ContractId == contractId)))
-            .Should().Be(0);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(response)).GetProperty("status").GetString().Should().Be("InProgress");
     }
 
     [Fact]

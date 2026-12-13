@@ -10,13 +10,13 @@
 
 ## Phạm vi
 
-Kích hoạt pháp lý khi hợp đồng đầu ra chuyển sang Đang thực hiện, mẫu checklist pháp lý có duyệt độc lập và phiên bản, theo dõi giấy phép với cơ quan cấp, liên kết với nhóm công việc Pháp lý (`001-projects`). Menu **Pháp lý** (`/admin/permits`).
+Hồ sơ pháp lý gắn vào hợp đồng đầu ra đã ký (không bắt buộc), mẫu checklist pháp lý có duyệt độc lập và phiên bản, theo dõi giấy phép với cơ quan cấp, liên kết với nhóm công việc Pháp lý (`001-projects`). Menu **Pháp lý** (`/admin/permits`).
 
 ## Trạng thái giao hàng
 
 | Thành phần | Trạng thái | Ghi chú |
 |---|---|---|
-| Trình hướng dẫn kích hoạt pháp lý trên hợp đồng | Implemented | Chặn Đang thực hiện đến khi xác nhận |
+| Gắn hồ sơ pháp lý trên hợp đồng | Implemented | Không bắt buộc, không chặn trạng thái hợp đồng (phản hồi NICON 13/12/2026) |
 | Thiết lập Pháp lý cho dự án cũ và hợp đồng đã chạy | Implemented | |
 | Mẫu checklist: soạn tiếng Việt, dịch ở Dịch nội dung, duyệt độc lập, xuất bản, phiên bản | Implemented | |
 | Theo dõi giấy phép, cảnh báo hạn, lịch sử | Implemented | Cảnh báo là thẻ rủi ro và bộ lọc (7 ngày sắp đến hạn, 30 ngày sắp hết hiệu lực, hằng số trong code); chưa gửi thông báo |
@@ -28,23 +28,19 @@ Kích hoạt pháp lý khi hợp đồng đầu ra chuyển sang Đang thực hi
 
 Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 3 và FR-001 đến FR-006. Bảng chuyển trạng thái giấy phép lấy từ `PermitChecklistService.ValidateStatusTransition`. Khi hành vi đổi, sửa sơ đồ cùng PR.
 
-### Kích hoạt pháp lý khi hợp đồng bắt đầu thực hiện
+### Gắn hồ sơ pháp lý vào hợp đồng
 
 ```mermaid
 flowchart TD
-  A["Hợp đồng đầu ra Đã ký, phạm vi Thiết kế, Pháp lý hoặc Thi công"] --> B["Chuyển Đang thực hiện"]
-  B --> C{"Đã kích hoạt pháp lý?"}
-  C -->|"Chưa"| D["Server từ chối, mở trình hướng dẫn"]
-  D --> E["Bước 1: kiểm tra hợp đồng và Dự án"]
-  E --> F["Bước 2: chọn mẫu checklist đã xuất bản"]
-  F --> G["Bước 3: phân công từng giấy phép"]
-  G --> H["Bước 4: xem lại và xác nhận"]
-  H --> I["Tạo nhóm công việc Pháp lý, hợp đồng sau dùng lại nhóm"]
-  I --> B
-  C -->|"Rồi"| J["Hợp đồng Đang thực hiện"]
+  A["Hợp đồng đầu ra Đã ký, Đang thực hiện hoặc Tạm dừng"] --> B["Bấm Gắn hồ sơ pháp lý"]
+  B --> C["Bước 1: chọn mẫu checklist và giấy phép"]
+  C --> D["Bước 2: phân công từng giấy phép"]
+  D --> E["Bước 3: xem lại và xác nhận"]
+  E --> F["Tạo nhóm công việc Pháp lý, hợp đồng sau dùng lại nhóm"]
+  F --> G["Hợp đồng giữ nguyên trạng thái"]
 ```
 
-Xác nhận chưa thành công thì không có giấy phép nào được tạo và hợp đồng giữ nguyên trạng thái.
+Chỉ áp dụng cho hợp đồng phạm vi Thiết kế, Pháp lý hoặc Thi công. Xác nhận chưa thành công thì không có giấy phép nào được tạo.
 
 ### Mẫu checklist pháp lý
 
@@ -108,22 +104,23 @@ Việc xong không tự đổi trạng thái giấy phép. Pháp lý nộp lại
 
 ## User Scenarios & Testing
 
-### User Story 1 - Kích hoạt pháp lý khi hợp đồng bắt đầu thực hiện (Priority: P1)
+### User Story 1 - Gắn hồ sơ pháp lý khi đã có giấy tờ (Priority: P1)
 
-PM hoặc Admin hoàn tất trình hướng dẫn để hợp đồng đầu ra có phạm vi Thiết kế, Pháp lý hoặc Thi công chuyển từ Đã ký sang Đang thực hiện.
+Người có quyền quản lý giấy phép (`permit.checklists.manage`) gắn hồ sơ pháp lý vào hợp đồng đầu ra đã ký, vào lúc bất kỳ trước khi quyết toán.
 
-**Why this priority**: pháp lý là điều kiện của thi công. Không kích hoạt thì không có giấy phép để theo dõi.
+**Why this priority**: không có hồ sơ thì không có giấy phép để theo dõi, nhưng giấy tờ thường có sau khi hợp đồng đã chạy.
 
-**Independent Test**: chuyển hợp đồng khi chưa kích hoạt, rồi chạy trình hướng dẫn, rồi dùng hợp đồng thứ hai của cùng dự án.
+**Independent Test**: chuyển hợp đồng sang Đang thực hiện khi chưa có hồ sơ, rồi gắn hồ sơ, rồi dùng hợp đồng thứ hai của cùng dự án.
 
 **Acceptance Scenarios**:
 
-1. **Given** hợp đồng đầu ra có phạm vi Thiết kế, Pháp lý hoặc Thi công ở Đã ký, **When** Chuyển Đang thực hiện mà chưa kích hoạt, **Then** server từ chối.
-2. **Given** chưa có mẫu checklist đã xuất bản, **When** xác nhận bước 2, **Then** không xác nhận được và trang nhắc nhờ Pháp lý hoặc CM soạn và duyệt độc lập.
-3. **Given** người thực hiện hoặc người duyệt không phải thành viên đang hoạt động của dự án, **Then** server từ chối.
-4. **Given** xác nhận chưa thành công, **Then** không có giấy phép nào được tạo và hợp đồng chưa đổi trạng thái.
-5. **Given** lần xác nhận đầu thành công, **Then** hệ thống tạo một nhóm công việc Pháp lý cho Dự án. Hợp đồng sau của cùng dự án dùng lại nhóm, không tạo trùng giấy phép.
-6. **Given** mục bắt buộc của mẫu, **Then** không bỏ chọn được.
+1. **Given** hợp đồng đầu ra Đã ký chưa có hồ sơ pháp lý, **When** Chuyển Đang thực hiện, **Then** chuyển được.
+2. **Given** hợp đồng Đã ký, Đang thực hiện hoặc Tạm dừng thuộc phạm vi Thiết kế, Pháp lý hoặc Thi công, **When** gắn hồ sơ, **Then** trạng thái hợp đồng không đổi.
+3. **Given** người gọi không có quyền `permit.checklists.manage`, **Then** server từ chối (`LEGAL_ACTIVATION_FORBIDDEN`).
+4. **Given** chưa có mẫu checklist đã xuất bản, **When** xác nhận bước 1, **Then** không xác nhận được và trang nhắc soạn và duyệt độc lập một mẫu.
+5. **Given** người thực hiện hoặc người duyệt không phải thành viên đang hoạt động của dự án, **Then** server từ chối.
+6. **Given** lần gắn đầu thành công, **Then** hệ thống tạo một nhóm công việc Pháp lý cho Dự án. Hợp đồng sau của cùng dự án dùng lại nhóm, không tạo trùng giấy phép.
+7. **Given** mục bắt buộc của mẫu, **Then** không bỏ chọn được.
 
 ---
 
@@ -175,11 +172,11 @@ Người thực hiện cập nhật trạng thái giấy phép với cơ quan, n
 
 ### Functional Requirements
 
-- **FR-001** (Implemented): Server MUST chặn chuyển hợp đồng đầu ra có phạm vi Thiết kế, Pháp lý hoặc Thi công (7 loại trong `ContractType.RequiringLegalActivation`, gồm loại kết hợp và D&B) từ Đã ký sang Đang thực hiện cho đến khi kích hoạt pháp lý hoàn tất. Hồ sơ thiết kế MUST NOT tự tạo giấy phép.
-- **FR-002** (Implemented): Kích hoạt MUST có bốn bước: kiểm tra hợp đồng và Dự án, chọn mẫu đã xuất bản (theo phạm vi và phiên bản), phân công từng giấy phép (trưởng nhóm, người thực hiện, người duyệt độc lập, ngày, tiền nhiệm), xem lại và xác nhận.
+- **FR-001** (Implemented): Hồ sơ pháp lý MUST NOT là điều kiện của bất kỳ trạng thái hợp đồng nào. Hợp đồng đầu ra phạm vi Thiết kế, Pháp lý hoặc Thi công (7 loại trong `ContractType.RequiringLegalActivation`, gồm loại kết hợp và D&B) MAY được gắn hồ sơ khi Đã ký, Đang thực hiện hoặc Tạm dừng. Hồ sơ thiết kế MUST NOT tự tạo giấy phép.
+- **FR-002** (Implemented): Gắn hồ sơ MUST có ba bước: chọn mẫu đã xuất bản và giấy phép, phân công từng giấy phép (trưởng nhóm, người thực hiện, người duyệt độc lập, ngày, tiền nhiệm), xem lại và xác nhận. Khi chỉ có một mẫu đã xuất bản, hệ thống chọn sẵn mẫu đó.
 - **FR-003** (Implemented): Người thực hiện và người duyệt MUST là thành viên đang hoạt động của dự án và MAY khác phòng.
 - **FR-004** (Implemented): Mẫu checklist MUST được soạn bằng tiếng Việt, có mục bắt buộc, phiên bản, và MUST được người khác người soạn duyệt và xuất bản. Tên và phạm vi MUST dịch được sang Anh, Trung, Nhật ở Dịch nội dung. Mẫu đã xuất bản MUST NOT sửa nội dung tiếng Việt và danh sách giấy phép; bản dịch vẫn sửa được. Phiên bản mới MUST giữ bản dịch đã lưu. Nhân viên Pháp lý MUST có quyền dịch nội dung.
-- **FR-005** (Partial): PM của Dự án hoặc Admin MUST chọn mẫu thủ công khi thiết lập Pháp lý (`LEGAL_ACTIVATION_FORBIDDEN` cho người khác); người phụ trách gói phải có vai trò Pháp lý (`LEGAL_LEAD_INVALID`). Hệ thống MUST NOT tự suy loại hoặc quy mô công trình. Khoảng trống: câu 8 (19/11) giao việc chọn mẫu cho Pháp lý.
+- **FR-005** (Implemented): Thiết lập Pháp lý MUST cần quyền `permit.checklists.manage` (`LEGAL_ACTIVATION_FORBIDDEN`); người phụ trách gói MUST là thành viên dự án có quyền đó (`LEGAL_LEAD_INVALID`). Gắn hồ sơ từ hợp đồng MUST cần xem được hợp đồng đó. Hệ thống MUST NOT tự suy loại hoặc quy mô công trình.
 - **FR-006** (Implemented): Giấy phép MUST có trạng thái với cơ quan: Chưa chuẩn bị, Đang chuẩn bị, Đã nộp, Đang thẩm định, Bổ sung hồ sơ, Đã cấp, Bị từ chối, Hết hạn, kèm điều kiện tệp và ngày như User Story 3.
 - **FR-007** (Implemented): Trạng thái với cơ quan và trạng thái công việc nội bộ MUST tách nhau. Hoàn thành công việc liên kết MUST cần giấy phép Đã cấp đủ ngày và tệp.
 - **FR-008** (Implemented): Giấy phép MUST ghi cơ quan cấp, người phụ trách, ngày nộp, ngày cấp, hạn, hạn mục tiêu, ghi chú và lịch sử, lọc theo dự án, loại, trạng thái, người thực hiện, người duyệt, hạn.
@@ -203,7 +200,7 @@ Người thực hiện cập nhật trạng thái giấy phép với cơ quan, n
 
 ### Measurable Outcomes
 
-- **SC-001**: 0 hợp đồng thiết kế, thi công, D&B ở Đang thực hiện mà chưa có kích hoạt pháp lý hoàn tất.
+- **SC-001**: 0 hợp đồng bị chặn chuyển trạng thái vì chưa có hồ sơ pháp lý.
 - **SC-002**: 0 giấy phép Đã cấp thiếu tệp giấy phép hoặc ngày cấp.
 - **SC-003**: 0 mẫu xuất bản bởi chính người soạn.
 - **SC-004**: Giấy phép quá hạn, sắp đến hạn hoặc sắp hết hiệu lực hiện trong thẻ rủi ro và bộ lọc.

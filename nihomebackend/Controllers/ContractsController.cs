@@ -29,7 +29,7 @@ namespace NihomeBackend.Controllers;
 [Route("api/contracts")]
 [Route("api/v1/contracts")]
 [Authorize]
-public class ContractsController(
+public partial class ContractsController(
     IContractService svc,
     IBusinessRootHardDeleteService hardDelete,
     IContractAppendixService voSvc,
@@ -573,6 +573,7 @@ public class ContractsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        if (!await CanSeeContractAsync(id, ct)) return NotFound();
         try
         {
             var preview = await legalActivation.PreviewContractAsync(id, userId.Value, ct);
@@ -593,6 +594,8 @@ public class ContractsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        // The answer carries the whole contract, so holding the legal right alone is not enough.
+        if (!await CanSeeContractAsync(id, ct)) return NotFound();
         try
         {
             request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);

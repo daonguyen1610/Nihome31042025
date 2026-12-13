@@ -794,6 +794,10 @@ test("collected milestone date is suggested, customizable, and displayed", async
       await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
       return;
     }
+    if (request.method() === "GET" && path.endsWith("/payment-demands")) {
+      await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+      return;
+    }
     await route.fulfill({
       status: 200,
       contentType: "application/json",

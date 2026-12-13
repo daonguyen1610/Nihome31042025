@@ -1390,8 +1390,7 @@ không cần quyền quản lý user).
   thanh lý; nhắc hạn hợp đồng dừng từ khi quyết toán. Hoàn thành dự án và đánh giá
   nhà cung cấp nhận hợp đồng `Settled` hoặc `Liquidated` (`ContractStatuses.Closed`).
   Test: `ContractClosingTests`, `ContractServiceTests`.
-- Contract Upstream thiết kế/thi công/D&B không thể Signed → InProgress qua
-  transition chung (trả `LEGAL_ACTIVATION_REQUIRED`); xem
+- Hồ sơ pháp lý không gắn với trạng thái hợp đồng; xem
   [12.5](#125-kích-hoạt-pháp-lý-và-permit).
 - `OwnerUserId` lấy từ `OwnerUserId` của Customer; owner chỉ định rõ (có quyền) được
   ưu tiên; Customer chưa có owner thì dùng người gọi. Sales không tạo hoặc chuyển
@@ -1495,6 +1494,26 @@ finance có scope cần là thành viên dự án (hoặc PM/người tạo);
 - Người tạo, trình, kiểm tra hoặc được giao làm kế toán của request không được
   duyệt, kể cả có `finance.payments.approve` (theo ISO `TQT` 5.1 và các vị trí ký
   riêng trên MH-M04). Chưa chốt ma trận chứng từ bốn loại gói và uỷ quyền duyệt.
+
+#### Thông báo và công văn thanh toán đợt quá hạn (HD-06)
+
+`ContractMilestoneDueWorker` (5 phút) gọi `IPaymentDemandService.GenerateDueAsync`. Ứng viên: hợp đồng
+đầu ra `Signed`, `InProgress`, `OnHold`, `Settled`; đợt chưa `Paid`, đã mở nếu gắn giai đoạn thiết kế.
+Mỗi đợt tối đa một `payment_demand_documents` cho mỗi loại `Notice`, `Letter`, lưu bytes `.docx` tại
+lúc tạo. Mẫu mặc định nhúng từ `Data/Seeds/documents/payment-demands/`; `payment_demand_templates`
+ghi đè.
+
+| Endpoint | Quyền |
+|---|---|
+| `GET /api/contracts/{id}/payment-demands` và `/{demandId}/file` | `finance.payment-demands.view` và xem được hợp đồng |
+| `PUT /api/contracts/{id}/payment-demands/{demandId}/sent` `{ sentDate }` | thêm `finance.payments.manage` |
+| `GET`, `PUT /api/site-settings/payment-demands` `{ noticeDays, letterDays }` | `system.settings` |
+| `GET`, `PUT` (multipart `file`), `DELETE .../templates/{Notice\|Letter}` | `system.settings` |
+
+Mã lỗi: `PAYMENT_DEMAND_SENT_DATE_INVALID`, `PAYMENT_DEMAND_DAYS_INVALID`,
+`PAYMENT_DEMAND_TEMPLATE_INVALID`. Danh sách hợp đồng trả thêm `overdueUnrequestedCount`. Xóa hợp đồng:
+văn bản chưa gửi xóa theo (`contract.paymentDemands`), văn bản đã gửi chặn xóa
+(`contract.sentPaymentDemands`).
 
 ### 8.6 Hợp đồng: tiến độ thực hiện, nhắc hạn, chăm sóc, nối tiếp
 
@@ -2745,23 +2764,24 @@ concurrency token nên upload chạy đua với phát hành IFC trả `409` và 
 
 ### 12.5 Kích hoạt pháp lý và permit
 
-Tạo permit là luồng tường minh của Operational Project. Contract Upstream `Design`,
-`Construction` hoặc `DesignAndBuild` không chuyển `Signed → InProgress` qua transition
-chung (trả `LEGAL_ACTIVATION_REQUIRED`); PM/Admin phải xác nhận wizard Legal. Tạo
-`DesignProject` không tự sinh permit.
+Tạo permit là luồng tường minh của Operational Project. Hồ sơ pháp lý không bắt buộc và
+không chặn trạng thái hợp đồng. Contract Upstream `Design`, `Construction` hoặc
+`DesignAndBuild` ở `Signed`, `InProgress` hoặc `OnHold` được gắn hồ sơ bất cứ lúc nào;
+`ContractResponse.hasLegalSetup` cho biết đã gắn chưa. Tạo `DesignProject` không tự sinh
+permit.
 
-Transaction kích hoạt tạo hoặc dùng lại gói `LegalPermitting` duy nhất của dự án, tạo một
-task cho mỗi permit được chọn, ghi phụ thuộc và lịch sử, tạo bản ghi kích hoạt hợp đồng
-rồi mới đổi trạng thái hợp đồng; lỗi validate hoặc concurrency rollback toàn bộ. Unique:
+Transaction gắn hồ sơ tạo hoặc dùng lại gói `LegalPermitting` duy nhất của dự án, tạo một
+task cho mỗi permit được chọn, ghi phụ thuộc và lịch sử rồi tạo bản ghi gắn hợp đồng; lỗi
+validate hoặc concurrency rollback toàn bộ. Unique:
 `ContractLegalActivation.ContractId`; gói theo (`OperationalProjectId`,
 `LegalPermitting`); loại permit theo dự án; `WorkTaskId` (tuỳ chọn). `DesignProjectId`
 nullable cho đọc dữ liệu cũ.
 
 | Method | Route | Permission + scope | Mục đích |
 |---|---|---|---|
-| `GET` | `/api/contracts/{id}/legal-activation-preview` | `crm.contracts.view`; PM/Admin dự án | Điều kiện, loại permit, gói hiện có, thành viên |
-| `POST` | `/api/contracts/{id}/activate-with-legal` | như trên; idempotency key, row version | Kích hoạt hợp đồng và cấu hình Legal nguyên tử |
-| `GET`/`POST` | `/api/operational-projects/{id}/legal-setup` | `permit.checklists.manage`; PM/Admin | Setup cho dự án cũ/đã kích hoạt, không đổi trạng thái hợp đồng |
+| `GET` | `/api/contracts/{id}/legal-activation-preview` | `crm.contracts.view`, `permit.checklists.manage` và xem được hợp đồng (không xem được trả `404`) | Điều kiện, loại permit, gói hiện có, thành viên |
+| `POST` | `/api/contracts/{id}/activate-with-legal` | như trên; idempotency key, row version | Gắn hồ sơ Legal nguyên tử, không đổi trạng thái hợp đồng |
+| `GET`/`POST` | `/api/operational-projects/{id}/legal-setup` | `permit.checklists.manage` | Setup theo dự án, không đổi trạng thái hợp đồng |
 | `GET` | `/api/legal-checklist-templates?publishedOnly=true`, `/{id}` | `permit.templates.view` | List (bỏ filter để xem mọi version), chi tiết |
 | `POST`/`PUT` | `/api/legal-checklist-templates`, `/{id}` | `permit.templates.manage` | Tạo Draft (idempotency key), sửa Draft (row version) |
 | `POST` | `/api/legal-checklist-templates/{id}/versions` | `permit.templates.manage` | Clone bản Published/Retired thành Draft mới |

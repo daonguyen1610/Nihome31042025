@@ -321,6 +321,12 @@ public sealed class BusinessRootHardDeletePlanService(
         var milestones = await db.ContractPaymentMilestones.AsNoTracking()
             .Where(item => item.ContractId == id).OrderBy(item => item.Id)
             .Select(item => item.Id).ToListAsync(ct);
+        var paymentDemands = await db.PaymentDemandDocuments.AsNoTracking()
+            .Where(item => item.Milestone.ContractId == id).OrderBy(item => item.Id)
+            .Select(item => new { item.Id, item.SentDate }).ToListAsync(ct);
+        // A document sent to the customer is a record to keep (ISO TQT: up to 10 years).
+        var sentDemands = paymentDemands.Where(item => item.SentDate != null).Select(item => item.Id).ToList();
+        var unsentDemands = paymentDemands.Where(item => item.SentDate == null).Select(item => item.Id).ToList();
         var careActivities = await db.ContractCareActivities.AsNoTracking()
             .Where(item => item.ContractId == id).OrderBy(item => item.Id)
             .Select(item => item.Id).ToListAsync(ct);
@@ -494,6 +500,8 @@ public sealed class BusinessRootHardDeletePlanService(
         Add(items, "contract.attachments", attachments.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Delete, detail, [Link(root.ContractNumber, detail)]);
         Add(items, "contract.appendices", appendices.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Delete, detail, [Link(root.ContractNumber, detail)]);
         Add(items, "contract.localFiles", localPaths, DeletionImpactActions.Delete, detail, [Link(root.ContractNumber, detail)]);
+        Add(items, "contract.paymentDemands", unsentDemands.Select(Id).ToList(), DeletionImpactActions.Delete, detail, [Link(root.ContractNumber, detail)]);
+        Add(items, "contract.sentPaymentDemands", sentDemands.Select(Id).ToList(), DeletionImpactActions.Block, detail, [Link(root.ContractNumber, detail)]);
         Add(items, "contract.fileBlockers", blockers, DeletionImpactActions.Block, detail, [Link(root.ContractNumber, detail)]);
         Add(items, "contract.driveFiles", driveIdentifiers,
             driveOptions.DeleteDriveFilesOnWebDelete ? DeletionImpactActions.Delete : DeletionImpactActions.Unlink,
@@ -526,7 +534,7 @@ public sealed class BusinessRootHardDeletePlanService(
         var identities = new[]
         {
             Part("continuation-contracts", continuationContracts), Part("continuation-opportunities", continuationOpportunities),
-            Part("milestones", milestones), Part("attachments", attachments.Select(item => item.Id)),
+            Part("milestones", milestones), Part("payment-demands", unsentDemands), Part("sent-payment-demands", sentDemands), Part("attachments", attachments.Select(item => item.Id)),
             Part("care-activities", careActivities),
             Part("reminders", reminders),
             Part("approval-emails", approvalEmails),
@@ -548,7 +556,7 @@ public sealed class BusinessRootHardDeletePlanService(
             .Concat(driveDefinitions).ToList();
         return Plan(EntityTypes.Contract, id, root.ContractNumber, root.ContractNumber,
             root.RowVersion, rfqs.Count == 0 && blockers.Count == 0 && lifecycleBlockers.Count == 0 && sidecarBlockers.Count == 0 &&
-                procurementLines.Count == 0 && vendorRatings.Count == 0 && committedPayments.Count == 0 && boqRevisions.Count == 0 && constructionResources.Count == 0 &&
+                procurementLines.Count == 0 && vendorRatings.Count == 0 && committedPayments.Count == 0 && boqRevisions.Count == 0 && constructionResources.Count == 0 && sentDemands.Count == 0 &&
                 !reminders.Any(item => item.Status == "Sending") &&
                 !approvalEmails.Any(item => item.Status is ApprovalEmail.Pending or ApprovalEmail.Sending) && continuationContracts.Count == 0 && continuationOpportunities.Count == 0,
             items, identities, definitions);

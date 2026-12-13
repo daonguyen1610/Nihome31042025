@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageError } from "@/components/PageState";
 import {
   type ContractResponse,
   type ContractDirection,
@@ -30,6 +31,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatDate, MILESTONE_STATUS_STYLES, MilestoneDraft } from "./contractDetailShared";
+import MilestonePaymentDemands from "./PaymentDemands";
+import { usePaymentDemands } from "./usePaymentDemands";
+
+/** Contract states in which the server asks a customer for money. */
+const RECEIVABLE_STATUSES: ContractResponse["status"][] = [
+  "Signed",
+  "InProgress",
+  "OnHold",
+  "Settled",
+];
 
 export interface ScheduleTabProps {
   contract: ContractResponse;
@@ -49,6 +60,8 @@ export const ScheduleTab = ({
   const { t } = useI18n();
   const milestones = contract.paymentMilestones;
   const upstream = contract.direction === "Upstream";
+  const demands = usePaymentDemands(contract.id);
+  const receivable = upstream && RECEIVABLE_STATUSES.includes(contract.status);
   const statusLabel = (status: PaymentMilestoneStatus) =>
     t(upstream ? `contracts.collectionStatus.${status}` : `contracts.milestoneStatus.${status}`);
 
@@ -62,9 +75,17 @@ export const ScheduleTab = ({
 
   return (
     <div className="space-y-3">
+      {demands.error ? (
+        <PageError message={demands.error} onRetry={() => void demands.reload()} />
+      ) : null}
       {milestones.map((m) => {
         const overdue = isOverdue(m.dueDate, m.status);
         const busy = busyMilestoneId === m.id;
+        const unrequested =
+          overdue &&
+          receivable &&
+          m.status === "Pending" &&
+          (!m.opensOnDesignStage || Boolean(m.openedAt));
         return (
           <div
             key={m.id}
@@ -115,7 +136,9 @@ export const ScheduleTab = ({
                   </Badge>
                   {overdue ? (
                     <Badge className="border border-danger/40 bg-danger-soft text-destructive">
-                      {t("contracts.schedule.overdue")}
+                      {unrequested
+                        ? t("contracts.demand.overdueUnrequested")
+                        : t("contracts.schedule.overdue")}
                     </Badge>
                   ) : null}
                 </div>
@@ -183,6 +206,11 @@ export const ScheduleTab = ({
                 </div>
               ) : null}
             </div>
+            <MilestonePaymentDemands
+              contractId={contract.id}
+              demands={demands.items.filter((item) => item.milestoneId === m.id)}
+              onChanged={demands.reload}
+            />
           </div>
         );
       })}

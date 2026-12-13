@@ -47,6 +47,23 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
         await WithDbAsync(async db => (await db.Contracts.FindAsync(fixture.ContractId))!.Status.Should().Be(ContractStatus.Signed));
     }
 
+    [Fact]
+    public async Task ContractRoutes_HideContractsOfOtherProjectsFromLegalRightHolders()
+    {
+        // The PM role holds permit.checklists.manage, but this project has another manager.
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        var fixture = await SeedFixtureAsync("DESIGN_MANAGER");
+        var before = await CountsAsync(fixture.ProjectId);
+
+        (await Client.GetAsync($"/api/contracts/{fixture.ContractId}/legal-activation-preview"))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var response = await PostActivationAsync(
+            fixture.ContractId, ActivationRequest(fixture, true), Guid.NewGuid().ToString("N"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await CountsAsync(fixture.ProjectId)).Should().Be(before);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -99,23 +116,12 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
         preview.GetProperty("operationalProjectId").GetInt32().Should().Be(fixture.ProjectId);
         (await CountsAsync(fixture.ProjectId)).Should().Be(before);
 
-        // Kinh doanh, who may move sale contracts, still cannot skip the legal activation.
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
-        var direct = await Client.PostAsJsonAsync($"/api/contracts/{fixture.ContractId}/transition", new
-        {
-            newStatus = "InProgress",
-            rowVersion = fixture.RowVersion,
-        });
-        direct.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await ReadJsonAsync(direct)).GetProperty("code").GetString().Should().Be("LEGAL_ACTIVATION_REQUIRED");
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
-
         var request = ActivationRequest(fixture, includePermit: true);
         var activated = await PostActivationAsync(fixture.ContractId, request, Guid.NewGuid().ToString("N"));
         activated.StatusCode.Should().Be(HttpStatusCode.OK, await activated.Content.ReadAsStringAsync());
         var body = await ReadJsonAsync(activated);
         var packageId = body.GetProperty("workPackageId").GetInt32();
-        body.GetProperty("contract").GetProperty("status").GetString().Should().Be("InProgress");
+        body.GetProperty("contract").GetProperty("status").GetString().Should().Be("Signed");
 
         var retry = await PostActivationAsync(fixture.ContractId, request, Guid.NewGuid().ToString("N"));
         retry.StatusCode.Should().Be(HttpStatusCode.OK, await retry.Content.ReadAsStringAsync());
@@ -123,7 +129,7 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
 
         await WithDbAsync(async db =>
         {
-            (await db.Contracts.FindAsync(fixture.ContractId))!.Status.Should().Be(ContractStatus.InProgress);
+            (await db.Contracts.FindAsync(fixture.ContractId))!.Status.Should().Be(ContractStatus.Signed);
             (await db.DepartmentWorkPackages.CountAsync(item => item.OperationalProjectId == fixture.ProjectId &&
                 item.Purpose == WorkPackagePurpose.LegalPermitting)).Should().Be(1);
             (await db.DepartmentWorkTasks.CountAsync(item => item.WorkPackageId == packageId)).Should().Be(1);
@@ -176,11 +182,11 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task NonProjectManagerCannotPreviewOrActivate()
+    public async Task UserWithoutPermitPermissionCannotPreviewOrAttach()
     {
-        // A PM who does not manage this project (its PM is the site commander) is refused.
-        var fixture = await SeedFixtureAsync(projectManagerRole: "SITE_COMMANDER");
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        // Kinh doanh may open sale contracts but does not hold permit.checklists.manage.
+        var fixture = await SeedFixtureAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
 
         (await Client.GetAsync($"/api/contracts/{fixture.ContractId}/legal-activation-preview")).StatusCode
             .Should().Be(HttpStatusCode.Forbidden);
@@ -573,7 +579,7 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
         (await LegalStateAsync(fixture.ProjectId, includeActivations: false)).Should().Be(before);
         await WithDbAsync(async db =>
         {
-            (await db.Contracts.FindAsync(second.ContractId))!.Status.Should().Be(ContractStatus.InProgress);
+            (await db.Contracts.FindAsync(second.ContractId))!.Status.Should().Be(ContractStatus.Signed);
             (await db.ContractLegalActivations.CountAsync(x => x.OperationalProjectId == fixture.ProjectId)).Should().Be(2);
         });
     }

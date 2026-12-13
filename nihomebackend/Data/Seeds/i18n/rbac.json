@@ -2914,5 +2914,7 @@
   {"key": "rbac.perm.content.entity-translations.view.label", "category": "rbac", "vi": "Xem bản dịch nội dung", "en": "View content translations", "zh": "查看内容翻译", "ja": "コンテンツ翻訳を表示"},
   {"key": "rbac.perm.content.entity-translations.view.description", "category": "rbac", "vi": "Cho phép xem bản dịch của nội dung.", "en": "Allows viewing content translations.", "zh": "允许查看内容翻译。", "ja": "コンテンツ翻訳の閲覧を許可します。"},
   {"key": "rbac.perm.content.entity-translations.manage.label", "category": "rbac", "vi": "Dịch nội dung", "en": "Translate content", "zh": "翻译内容", "ja": "コンテンツを翻訳"},
-  {"key": "rbac.perm.content.entity-translations.manage.description", "category": "rbac", "vi": "Lưu và đặt lại bản dịch của nội dung.", "en": "Save and reset content translations.", "zh": "保存和重置内容翻译。", "ja": "コンテンツ翻訳の保存とリセットを許可します。"}
+  {"key": "rbac.perm.content.entity-translations.manage.description", "category": "rbac", "vi": "Lưu và đặt lại bản dịch của nội dung.", "en": "Save and reset content translations.", "zh": "保存和重置内容翻译。", "ja": "コンテンツ翻訳の保存とリセットを許可します。"},
+  {"key": "rbac.perm.finance.payment-demands.view.label", "category": "rbac", "vi": "Xem thông báo, công văn đòi nợ", "en": "View payment notices and letters", "zh": "查看付款通知与催款函", "ja": "支払通知書・督促状の閲覧"},
+  {"key": "rbac.perm.finance.payment-demands.view.description", "category": "rbac", "vi": "Xem và tải thông báo, công văn thanh toán của hợp đồng mình được xem.", "en": "View and download payment notices and letters of contracts you can see.", "zh": "查看并下载您可见合同的付款通知与催款函。", "ja": "閲覧できる契約の支払通知書・督促状を表示・ダウンロードします。"}
 ]

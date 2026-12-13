@@ -130,7 +130,6 @@ test("live legal draft, independent approval and mandatory project setup", async
     .click();
   const dialog = page.getByRole("dialog");
   const next = dialog.getByRole("button", { name: /Sau|Next|下一步|次へ/ });
-  await next.click();
   await page.locator("#legal-template-select").selectOption(String(template.id));
   const required = dialog.getByTestId("legal-permit-gpxd").getByRole("checkbox");
   await expect(required).toBeChecked();
@@ -164,7 +163,6 @@ test("live legal draft, independent approval and mandatory project setup", async
       name: /Thiết lập Pháp lý|Set up legal work|设置法务工作|法務業務を設定/i,
     })
     .click();
-  await next.click();
   await page.locator("#legal-template-select").selectOption(String(template.id));
   const additional = dialog.getByTestId("legal-permit-pccc").getByRole("checkbox");
   await additional.check();

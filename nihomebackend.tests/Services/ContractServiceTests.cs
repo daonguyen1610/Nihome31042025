@@ -1352,6 +1352,60 @@ public class ContractServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ChangedShareOrCollection_DiscardsUnsentPaymentDemandsOnly()
+    {
+        var initial = Req();
+        initial.PaymentMilestones = [Milestone(1, 40m, "First"), Milestone(2, 60m, "Second")];
+        var contract = await _sut.CreateAsync(initial, 1, canReassignOwner: true);
+        var first = contract.PaymentMilestones.Single(item => item.Order == 1);
+        var second = contract.PaymentMilestones.Single(item => item.Order == 2);
+        PaymentDemandDocument Demand(int milestoneId, PaymentDemandKind kind, DateTime? sent = null) => new()
+        {
+            ContractPaymentMilestoneId = milestoneId,
+            Kind = kind,
+            FileName = "demand.docx",
+            Content = [1],
+            SentDate = sent,
+        };
+        _db.PaymentDemandDocuments.AddRange(
+            Demand(first.Id, PaymentDemandKind.Notice), Demand(first.Id, PaymentDemandKind.Letter, DateTime.Today));
+        await _db.SaveChangesAsync();
+
+        var update = Req();
+        update.PaymentMilestones = [.. new[] { first, second }.Select(item => new ContractPaymentMilestoneRequest
+        {
+            Id = item.Id, Order = item.Order, Name = item.Name, Status = item.Status, DueDate = item.DueDate,
+            PercentValue = 50m,
+        })];
+        await _sut.UpdateAsync(contract.Id, update, 1, canSeeAll: true, canReassignOwner: true);
+        Assert.Equal(PaymentDemandKind.Letter, Assert.Single(_db.PaymentDemandDocuments).Kind);
+
+        _db.PaymentDemandDocuments.Add(Demand(second.Id, PaymentDemandKind.Notice));
+        await _db.SaveChangesAsync();
+        await _sut.UpdateMilestoneStatusAsync(
+            contract.Id, first.Id, PaymentMilestoneStatus.Paid, DateTime.Today, _accountantId, null, 1, true);
+        Assert.Equal(PaymentDemandKind.Letter, Assert.Single(_db.PaymentDemandDocuments).Kind);
+    }
+
+    [Fact]
+    public async Task OverdueUnrequested_CountsSaleContractsOnly()
+    {
+        var initial = Req();
+        initial.PaymentMilestones = [Milestone(1, 100m, "Late")];
+        var contract = await _sut.CreateAsync(initial, 1, canReassignOwner: true);
+        var entity = _db.Contracts.Single(item => item.Id == contract.Id);
+        entity.Status = ContractStatus.Signed;
+        _db.ContractPaymentMilestones.Single(item => item.ContractId == contract.Id).DueDate =
+            DateTime.Today.AddDays(-5);
+        await _db.SaveChangesAsync();
+        Assert.Equal(1, (await _sut.GetAsync(contract.Id, 1, true))!.OverdueUnrequestedCount);
+
+        entity.Direction = ContractDirection.Downstream;
+        await _db.SaveChangesAsync();
+        Assert.Equal(0, (await _sut.GetAsync(contract.Id, 1, true))!.OverdueUnrequestedCount);
+    }
+
+    [Fact]
     public async Task Update_CannotDeleteProcessedMilestone()
     {
         var initial = Req();
@@ -1623,31 +1677,18 @@ public class ContractServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Transition_SignedToInProgress_EligibleContractRequiresLegalWizard()
+    public async Task Transition_SignedToInProgress_DoesNotRequireALegalDossier()
     {
         var contract = await _sut.CreateAsync(Req(), 1, canReassignOwner: true);
         await AddSignedScanAsync(contract.Id);
         await ApproveReviewAsync(contract.Id);
-        contract = (await _sut.TransitionStatusAsync(
-            contract.Id, ContractStatus.Signed, 1, canSeeAll: true))!;
-        var ex = await Assert.ThrowsAsync<ContractValidationException>(
-            () => _sut.TransitionStatusAsync(contract.Id, ContractStatus.InProgress, 1, canSeeAll: true));
-        Assert.Equal("LEGAL_ACTIVATION_REQUIRED", ex.Code);
+        await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true);
 
-        _db.ContractAttachments.Add(new ContractAttachment
-        {
-            ContractId = contract.Id,
-            Kind = ContractAttachmentKind.SignedScan,
-            FilePath = "/files/contracts/scan.pdf",
-            OriginalFileName = "scan.pdf",
-            FileSize = 1,
-            ContentType = "application/pdf",
-        });
-        _db.SaveChanges();
+        var started = (await _sut.TransitionStatusAsync(
+            contract.Id, ContractStatus.InProgress, 1, canSeeAll: true))!;
 
-        var retry = await Assert.ThrowsAsync<ContractValidationException>(
-            () => _sut.TransitionStatusAsync(contract.Id, ContractStatus.InProgress, 1, canSeeAll: true));
-        Assert.Equal("LEGAL_ACTIVATION_REQUIRED", retry.Code);
+        Assert.Equal(ContractStatus.InProgress, started.Status);
+        Assert.False(started.HasLegalSetup);
     }
 
     [Fact]

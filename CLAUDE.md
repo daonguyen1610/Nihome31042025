@@ -17,6 +17,7 @@ When two repository rules conflict, the more specific and more recent one wins. 
 
 - **Think first.** State your assumptions. When a request has several readings, show them instead of picking one silently. When something is unclear, name it and ask. When a simpler approach exists, say so.
 - **Ponytail.** Use the ponytail skill at level full for all coding and review: the smallest change that fully solves the task (constitution Principle VIII). Load it before you write, fix, refactor or review code. Switch level with `/ponytail lite|full|ultra`.
+- **RBAC, always (mandatory).** Every view, action and approval goes through a permission (constitution Principle X). Never check a role code or a department, and never bind a feature or an approval step to one department. An approval lists everyone who holds the step's permission; the submitter picks one. Before you call a change done, search your diff for `RbacRoleCodes`, `ROLE_CODES`, `RoleEntity.Code` and `Department` checks.
 - **Surgical.** Every changed line traces to the request. Match the existing style. Leave unrelated code, comments and formatting alone; mention unrelated dead code instead of deleting it. Remove only the imports, variables and functions your own change left unused.
 - **Reuse.** Search before you write, especially `src/lib/`, `Services/` and the shared frontend utilities. Add no dependency without a reason.
 - **Clean code, SOLID, patterns.** Code you write or change follows clean-code habits and SOLID (constitution Principle IX binds specs and plans too): names that state intent, small functions with one job, no duplicated logic, no magic values, guard clauses over deep nesting, and comments only for the why. Controllers stay thin, services depend on interfaces injected by DI, and a new case extends existing code instead of editing a growing `if` or `switch` chain. Use a design pattern (strategy, factory, repository and the like) only when it removes real duplication or branching that exists now, and name the pattern in the PR. Never add one for a case that may come later; Principle VIII and ponytail outrank a pattern. Follow the structure the module already uses. Do not restructure code you were not asked to change; report the smell instead.
@@ -161,6 +162,17 @@ BASE_URL=http://localhost:5043 npx playwright test
 If Compose or the app cannot start, report E2E as blocked with the startup error; a mock-based run is no substitute. Check affected screens at mobile and tablet widths: spacing, readable states and navigation.
 
 Changes that cannot affect build or runtime (Markdown guides, specs, customer evidence, agent instructions) need no Docker, build, lint or test run. Review the diff, run `git diff --check`, check the `docs/` layout from the constitution, local links and anchors, and the integrity of any changed document, spreadsheet or PDF. A change that mixes code and docs gets normal checks for the code. CI skips a change whose files all sit under `docs/`, `specs/`, `.specify/`, `.claude/`, `graphify-out/` or are `*.md` (`paths-ignore` in `.github/workflows/ci.yml`); keep that list in step with this paragraph.
+
+### Live UI test (mandatory)
+
+NICON staff are not technical. A change to a screen or a business flow is done only after a live test through the UI, in a real browser, on the Compose stack. A passing API call, integration test or E2E run does not replace it.
+
+- Do every step under test by clicking and typing, from the menu to the final confirmation. Never call the API, patch the database or set session cookies to perform or skip a step. An API call may only create data that the flow under test does not create.
+- Sign in on the login page with the seeded account of the real actor.
+- Walk the whole flow: create, edit, cancel, delete, the blocked and error paths, and what the next actor sees. Confirm that each screen and the stored result agree.
+- Check desktop width and 390px. Read the browser console and the failed requests.
+- Judge each screen as a first-time user: the next action is obvious, labels are plain Vietnamese and no step needs a developer's knowledge. Fix what fails before you call the change done.
+- Report the steps walked and their result in the final reply and in the PR Evidence section. If the live test cannot run, report the change as unverified.
 
 ## Git
 

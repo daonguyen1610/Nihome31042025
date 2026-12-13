@@ -12,10 +12,11 @@ namespace NihomeBackend.Services;
 public sealed class LegalActivationService(
     AppDbContext db,
     IContractService contracts,
-    IOpportunityClosureInvariantService closureInvariant,
+    IPermissionService permissions,
     ILogger<LegalActivationService> logger) : ILegalActivationService
 {
     private const string PermitTypeCategory = "permit_type";
+    private const string ManageLegalPermission = "permit.checklists.manage";
 
     public async Task<LegalActivationPreviewResponse?> PreviewContractAsync(
         int contractId, int callerUserId, CancellationToken ct = default)
@@ -48,7 +49,7 @@ public sealed class LegalActivationService(
         if (!contract.OperationalProjectId.HasValue)
             throw Error("LEGAL_PROJECT_REQUIRED", "Hợp đồng phải gắn với Dự án trước khi thiết lập Pháp lý.");
 
-        await EnsureProjectManagerOrAdminAsync(contract.OperationalProjectId.Value, callerUserId, ct);
+        await EnsureMayManageLegalAsync(callerUserId, ct);
         var existingActivation = await db.ContractLegalActivations.AsNoTracking()
             .SingleOrDefaultAsync(item => item.ContractId == contractId, ct);
         if (existingActivation is not null)
@@ -60,10 +61,6 @@ public sealed class LegalActivationService(
         EnsureEligibleContract(contract);
         CrmConcurrency.EnsureMatches(contract.RowVersion, request.RowVersion);
         CrmConcurrency.Apply(db, contract, request.RowVersion);
-
-        if (!await db.ContractAttachments.AsNoTracking().AnyAsync(
-                item => item.ContractId == contractId && item.Kind == ContractAttachmentKind.SignedScan, ct))
-            throw Error("SIGNED_SCAN_REQUIRED", "Cần đính kèm bản scan hợp đồng đã ký trước khi chuyển sang Đang thực hiện.");
 
         var setup = new SetupProjectLegalRequest
         {
@@ -78,10 +75,6 @@ public sealed class LegalActivationService(
         var (package, reused) = await CreateOrExtendPackageAsync(
             contract.OperationalProjectId.Value, setup, callerUserId, ct, allowCompletedReuse: true);
 
-        await closureInvariant.EnsureContractMutationPreservesWonAsync(
-            contract, contract.OpportunityId, contract.CustomerId, ContractStatus.InProgress,
-            contract.SignedDate, deleting: false, ct: ct);
-        contract.Status = ContractStatus.InProgress;
         contract.UpdatedAt = DateTime.UtcNow;
         contract.UpdatedByUserId = callerUserId;
         db.ContractLegalActivations.Add(new ContractLegalActivation
@@ -106,7 +99,7 @@ public sealed class LegalActivationService(
         CancellationToken ct = default)
     {
         if (!await db.OperationalProjects.AnyAsync(item => item.Id == projectId, ct)) return null;
-        await EnsureProjectManagerOrAdminAsync(projectId, callerUserId, ct);
+        await EnsureMayManageLegalAsync(callerUserId, ct);
         await using var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null;
@@ -144,7 +137,7 @@ public sealed class LegalActivationService(
         var members = await LoadActiveMembersAsync(projectId, ct);
         var memberByUser = members.ToDictionary(item => item.UserId);
         if (!memberByUser.TryGetValue(request.LegalLeadUserId, out var legalLead) || !legalLead.CanLeadLegal)
-            throw Error("LEGAL_LEAD_INVALID", "Người chủ trì Pháp lý phải là thành viên đang hoạt động của dự án và có vai trò Pháp lý.");
+            throw Error("LEGAL_LEAD_INVALID", "Người chủ trì Pháp lý phải là thành viên đang hoạt động của dự án và có quyền Quản lý checklist pháp lý.");
         foreach (var item in request.Permits)
         {
             if (!memberByUser.ContainsKey(item.AssigneeUserId) || !memberByUser.ContainsKey(item.ApproverUserId))
@@ -460,7 +453,7 @@ public sealed class LegalActivationService(
     private async Task<LegalActivationPreviewResponse> BuildPreviewAsync(
         int projectId, int callerUserId, Contract? contract, CancellationToken ct)
     {
-        await EnsureProjectManagerOrAdminAsync(projectId, callerUserId, ct);
+        await EnsureMayManageLegalAsync(callerUserId, ct);
         var project = await db.OperationalProjects.AsNoTracking().SingleAsync(item => item.Id == projectId, ct);
         if (!project.ProjectManagerUserId.HasValue)
             throw Error("LEGAL_PM_REQUIRED", "Dự án phải có PM trước khi thiết lập Pháp lý.");
@@ -494,7 +487,7 @@ public sealed class LegalActivationService(
             TemplateAppliedByUserId = package?.LegalChecklistAppliedByUserId,
             Templates = await new LegalChecklistTemplateService(db).ListAsync(true, ct),
             ReasonCode = eligible ? null : "LEGAL_CONTRACT_NOT_ELIGIBLE",
-            Message = eligible ? null : "Chỉ hợp đồng Upstream loại Thiết kế, Thi công hoặc D&B ở trạng thái Đã ký mới kích hoạt Pháp lý.",
+            Message = eligible ? null : "Chỉ gắn hồ sơ pháp lý cho hợp đồng đầu ra đã ký, chưa quyết toán, thuộc phạm vi Thiết kế, Pháp lý hoặc Thi công.",
             PermitTypes = (await db.MasterDataOptions.AsNoTracking()
                 .Where(item => item.Category == PermitTypeCategory && item.IsActive)
                 .OrderBy(item => item.SortOrder).ThenBy(item => item.Code)
@@ -515,7 +508,7 @@ public sealed class LegalActivationService(
     private async Task<List<LegalProjectMemberOptionResponse>> LoadActiveMembersAsync(int projectId, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
-        return await db.OperationalProjectMembers.AsNoTracking()
+        var members = await db.OperationalProjectMembers.AsNoTracking()
             .Where(item => item.OperationalProjectId == projectId && item.DesignProjectId == null && item.User.IsActive &&
                 item.StartedAt <= now && (!item.EndedAt.HasValue || item.EndedAt > now))
             .Select(item => new LegalProjectMemberOptionResponse
@@ -532,22 +525,17 @@ public sealed class LegalActivationService(
                     ? item.User.DepartmentRoleGroupId.Value : 0,
                 RoleGroupCode = item.User.Department != null
                     ? item.User.Department.Code : string.Empty,
-                CanLeadLegal = item.Roles.Any(role => role.RoleCode == ProjectTeamRoleCode.LegalOfficer &&
-                    role.StartedAt <= now && (!role.EndedAt.HasValue || role.EndedAt > now)) ||
-                    item.User.RoleEntity != null && item.User.RoleEntity.Code == RbacRoleCodes.LegalOfficer,
             }).Where(item => item.RoleGroupId > 0).ToListAsync(ct);
+        var mayLead = await permissions.FilterByRolePermissionAsync(
+            members.Select(member => member.UserId).ToList(), ManageLegalPermission, ct);
+        foreach (var member in members) member.CanLeadLegal = mayLead.Contains(member.UserId);
+        return members;
     }
 
-    private async Task EnsureProjectManagerOrAdminAsync(int projectId, int callerUserId, CancellationToken ct)
+    private async Task EnsureMayManageLegalAsync(int callerUserId, CancellationToken ct)
     {
-        var admin = await db.Users.AsNoTracking().AnyAsync(item => item.Id == callerUserId && item.IsActive &&
-            (item.Role == UserRole.ADMIN || item.Role == UserRole.SUPER_ADMIN || item.RoleEntity != null &&
-                item.RoleEntity.IsActive && item.RoleEntity.IsSystem &&
-                (item.RoleEntity.Code == RbacRoleCodes.Admin || item.RoleEntity.Code == RbacRoleCodes.SuperAdmin)), ct);
-        if (admin) return;
-        if (!await db.OperationalProjects.AsNoTracking().AnyAsync(
-                item => item.Id == projectId && item.ProjectManagerUserId == callerUserId, ct))
-            throw Error("LEGAL_ACTIVATION_FORBIDDEN", "Chỉ PM của Dự án hoặc Admin được thiết lập Pháp lý.");
+        if (!await permissions.HasAsync(callerUserId, ManageLegalPermission, ct))
+            throw Error("LEGAL_ACTIVATION_FORBIDDEN", "Bạn cần quyền Quản lý checklist pháp lý để gắn hồ sơ pháp lý.");
     }
 
     private static void ValidateRequest(SetupProjectLegalRequest request, IEnumerable<string> configuredPermitCodes)
@@ -599,14 +587,16 @@ public sealed class LegalActivationService(
         };
     }
 
+    /// <summary>A legal dossier can be attached any time while a signed sale contract is still open.</summary>
     private static bool IsEligibleContract(Contract contract) =>
-        contract.Direction == ContractDirection.Upstream && contract.Status == ContractStatus.Signed &&
+        contract.Direction == ContractDirection.Upstream &&
+        contract.Status is ContractStatus.Signed or ContractStatus.InProgress or ContractStatus.OnHold &&
         ContractTypes.RequiringLegalActivation.Contains(contract.Type);
 
     private static void EnsureEligibleContract(Contract contract)
     {
         if (!IsEligibleContract(contract))
-            throw Error("LEGAL_CONTRACT_NOT_ELIGIBLE", "Chỉ hợp đồng đầu ra đã ký thuộc phạm vi Thiết kế, Pháp lý hoặc Thi công mới có thể bắt đầu công việc Pháp lý.");
+            throw Error("LEGAL_CONTRACT_NOT_ELIGIBLE", "Chỉ gắn hồ sơ pháp lý cho hợp đồng đầu ra đã ký, chưa quyết toán, thuộc phạm vi Thiết kế, Pháp lý hoặc Thi công.");
     }
 
     private static string? TrimOrNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

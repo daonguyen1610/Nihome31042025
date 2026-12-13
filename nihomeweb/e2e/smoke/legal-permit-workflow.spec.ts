@@ -1,7 +1,7 @@
 import { test, expect, TEST_USERS } from "../fixtures/auth";
 import type { ContractExecutionProgressResponse } from "../../src/services/adminApi";
 
-test("signed upstream contract uses the editable legal activation wizard", async ({
+test("a legal dossier is attached to a signed sale contract without changing its status", async ({
   page,
   loginInBrowserAs,
   baseURL,
@@ -11,7 +11,7 @@ test("signed upstream contract uses the editable legal activation wizard", async
   let activationPosts = 0;
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
-  let status = "Signed";
+  let hasLegalSetup = false;
   const contract = () => ({
     id: contractId,
     contractNumber: "HD-NICON-LEGAL-8123",
@@ -35,7 +35,8 @@ test("signed upstream contract uses the editable legal activation wizard", async
     designProjectCurrentStage: null,
     ownerUserId: 11,
     ownerName: "PM NICON",
-    status,
+    status: "Signed",
+    hasLegalSetup,
     signedDate: "2026-10-01T00:00:00Z",
     startDate: "2026-10-15T00:00:00Z",
     endDate: "2027-04-15T00:00:00Z",
@@ -171,7 +172,7 @@ test("signed upstream contract uses the editable legal activation wizard", async
           approverUserId: 22,
         }),
       ]);
-      status = "InProgress";
+      hasLegalSetup = true;
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -202,21 +203,16 @@ test("signed upstream contract uses the editable legal activation wizard", async
   await page.goto(`${baseURL}/admin/contracts/${contractId}`, { waitUntil: "domcontentloaded" });
   await page
     .getByRole("button", {
-      name: /Chuyển.*Đang thực hiện|Move to In progress|转为进行中|進行中にする/i,
+      name: /Gắn hồ sơ pháp lý|Attach legal dossier|关联法务资料|法務資料を追加/i,
     })
     .click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(activationPosts).toBe(0);
 
   const next = page.getByRole("button", { name: /Sau|Next|下一步|次へ/i });
-  await next.click();
   const permitChecks = page.getByRole("dialog").getByRole("checkbox");
   await expect(permitChecks).toHaveCount(2);
-  await next.click();
-  await expect(page.getByRole("alert")).toBeVisible();
-  expect(activationPosts).toBe(0);
-
-  await page.locator("#legal-template-select").selectOption("77");
+  await expect(page.locator("#legal-template-select")).toHaveValue("77");
   await expect(permitChecks.nth(0)).toBeChecked();
   await expect(permitChecks.nth(0)).toBeDisabled();
   await permitChecks.nth(1).click();
@@ -247,7 +243,11 @@ test("signed upstream contract uses the editable legal activation wizard", async
   await page.getByTestId("legal-activation-confirm").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`/admin/contracts/${contractId}$`));
-  await expect(page.getByText(/Đang thực hiện|In progress|进行中|進行中/i).first()).toBeVisible();
+  await expect(
+    page.getByText(
+      /Đã gắn hồ sơ pháp lý|Legal dossier attached|已关联法务资料|法務資料は追加済み/i,
+    ),
+  ).toBeVisible();
   expect(activationPosts).toBe(1);
   expect(pageErrors).toEqual([]);
 });

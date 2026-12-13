@@ -55,6 +55,17 @@ Each change does what its spec asks with the least new code: reuse what exists, 
 
 New and changed code is clean code that follows SOLID: names that state intent, small functions with one job, no duplicated logic, no magic values, and dependencies on interfaces injected by DI. A new case extends existing code instead of growing an `if` or `switch` chain. A design pattern (strategy, factory, repository and the like) is used only when it removes duplication or branching that exists now; never for a case that may come later (Principle VIII wins). The spec states any rule that forces a pattern. The plan's Constitution Check lists the responsibilities, the interfaces and the patterns it chooses, each with the reason, and the plan names no pattern it cannot justify. Code you were not asked to change stays as it is; report the smell instead. `/speckit-analyze` flags a plan or task that breaks this principle as critical.
 
+### X. Access goes through RBAC
+
+Every view, action and approval is granted by a permission in the role matrix, never by a role name or a department.
+
+- Server code, UI and workflow settings check permission codes. No role code, role name, department code or department match decides who may see, do, receive or approve something. Roles and departments only label people and group grants for ADMIN.
+- An approval step names one permission. Submitting lists the active users who hold it; the submitter picks one of them, and only that person or their active delegate decides. The submitter and the author of the record can never be picked.
+- Holding the permission is enough for records of every department.
+- A new action or approval adds its permission to the catalog, seeds the default grants, and shows in the role matrix with a plain Vietnamese label.
+- When nobody can be picked, submitting is blocked, and the message names the permission ADMIN must grant.
+- A role code may appear only in seed data for initial grants and in the rules that protect the system accounts (SUPER_ADMIN and ADMIN cannot be removed or stripped of their rights).
+
 ## Domain guardrails
 
 ### Business root and boundaries
@@ -159,7 +170,7 @@ A hard delete is a business operation, not a `DbSet.Remove` call. Every user-fac
 - E2E covers rendering, SPA mounting, JavaScript errors, routes and stack wiring such as CORS and health checks. Add or change E2E only when the acceptance contract depends on the browser: navigation, focus and keyboard, keeping form input, browser-only APIs, or frontend-backend wiring. Presentation-only changes with unchanged behavior get a live browser review at the affected widths, not an E2E test. No copied visual assertions across suites and no screenshot tests by default.
 - A live E2E pass runs against the Compose-served app (`BASE_URL`). A Vite dev server, mocked API or in-memory backend can back a separate UI test, but it never counts as a live E2E pass.
 - Integration and E2E tests cover whole business pipelines, with happy and negative paths, realistic data and the customer's real scenarios.
-- Each business step runs as its real actor: the role the NICON approval matrix (PRD v2 section 4) or the project RACI names for it, in the right department. The salesperson creates leads, quotes and sale contracts; the department's Trưởng bộ phận (`DEPT_HEAD` with that department) checks and approves its steps; PM, Chỉ huy trưởng, QS, Kế toán and Cung ứng act in their own flows. Use the seeded account: `TEST_USERS` in `nihomeweb/e2e/fixtures/auth.ts`, `TestDataSeeder.BusinessRolePhonesByCode` in integration tests, and the role code in unit tests.
+- Each business step runs as its real actor: a user who holds that step's permission through the seeded grants, which follow the NICON approval matrix (PRD v2 section 4) and the project RACI (Principle X). The salesperson creates leads, quotes and sale contracts; Trưởng bộ phận, PM, Chỉ huy trưởng, QS, Kế toán and Cung ứng act in their own flows. Use the seeded account: `TEST_USERS` in `nihomeweb/e2e/fixtures/auth.ts`, `TestDataSeeder.BusinessRolePhonesByCode` in integration tests, and the role code in unit tests.
 - Super Admin and Admin are for supervision and configuration (users, roles, workflows, settings, master data) and for tests about those. A business step run as Super Admin passes view-all and owner checks and hides the very defects the test should find.
 - Fixtures outside the flow under test may be created through the database or an admin call; the steps under test still run as the actor. Where an approval chain excludes the creator or owner, make the creator someone other than every approver.
 - Find the root cause before changing a failing test or the product.
@@ -197,4 +208,4 @@ Add nothing else under `docs/` unless the user changes this list. Specs live in 
 
 This constitution overrides other project guidance where they conflict; `CLAUDE.md` holds the day-to-day working method and imports this file. Amend it with `/speckit-constitution` in a reviewed PR that states the reason. Versioning: MAJOR when a principle is removed or redefined, MINOR when one is added or materially expanded, PATCH for wording. `/speckit-plan` checks each plan against these principles, `/speckit-analyze` flags violations as critical, and reviewers check PRs against them. A justified exception is recorded in the plan's Complexity Tracking table, or in the PR body when the plan stays out of the repo.
 
-**Version**: 1.3.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-10
+**Version**: 1.4.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-13

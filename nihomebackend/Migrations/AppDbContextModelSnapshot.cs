@@ -8618,6 +8618,77 @@ namespace nihomebackend.Migrations
                     b.ToTable("opportunity_assessments", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.PaymentDemandDocument", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<int>("ContractPaymentMilestoneId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DueDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<int?>("SentByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("SentDate")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContractPaymentMilestoneId", "Kind")
+                        .IsUnique();
+
+                    b.ToTable("payment_demand_documents", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.PaymentDemandTemplate", b =>
+                {
+                    b.Property<string>("Kind")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Kind");
+
+                    b.ToTable("payment_demand_templates", (string)null);
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.PaymentRequest", b =>
                 {
                     b.Property<int>("Id")
@@ -12347,6 +12418,12 @@ namespace nihomebackend.Migrations
 
                     b.Property<string>("OtpEmailSubjectTemplate")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("PaymentLetterOverdueDays")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PaymentNoticeOverdueDays")
+                        .HasColumnType("int");
 
                     b.Property<string>("PrimaryEmail")
                         .HasColumnType("nvarchar(max)");
@@ -17065,6 +17142,17 @@ namespace nihomebackend.Migrations
                     b.Navigation("Opportunity");
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.PaymentDemandDocument", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ContractPaymentMilestone", "Milestone")
+                        .WithMany("DemandDocuments")
+                        .HasForeignKey("ContractPaymentMilestoneId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Milestone");
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.PaymentRequest", b =>
                 {
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "ApprovedBy")
@@ -19016,6 +19104,11 @@ namespace nihomebackend.Migrations
             modelBuilder.Entity("NihomeBackend.Models.ConstructionTask", b =>
                 {
                     b.Navigation("Predecessors");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ContractPaymentMilestone", b =>
+                {
+                    b.Navigation("DemandDocuments");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.Customer", b =>

@@ -1818,6 +1818,14 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                 {row.nextPaymentDueDate
                                   ? `${formatDate(row.nextPaymentDueDate, lang)} · ${formatMoney(row.nextPaymentAmount ?? 0, row.currency)}`
                                   : "—"}
+                                {row.overdueUnrequestedCount > 0 ? (
+                                  <div className="font-semibold text-destructive">
+                                    {t("contracts.demand.overdueUnrequestedCount").replace(
+                                      "{count}",
+                                      String(row.overdueUnrequestedCount),
+                                    )}
+                                  </div>
+                                ) : null}
                               </dd>
                               <dt className="text-muted-foreground">
                                 {t(
@@ -1997,6 +2005,14 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                   >
                                     {formatMoney(row.nextPaymentAmount ?? 0, row.currency)}
                                   </div>
+                                  {row.overdueUnrequestedCount > 0 ? (
+                                    <div className="max-w-28 whitespace-normal font-semibold text-destructive">
+                                      {t("contracts.demand.overdueUnrequestedCount").replace(
+                                        "{count}",
+                                        String(row.overdueUnrequestedCount),
+                                      )}
+                                    </div>
+                                  ) : null}
                                 </>
                               ) : (
                                 "—"

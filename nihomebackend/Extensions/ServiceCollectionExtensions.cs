@@ -167,6 +167,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ContractCareIdempotencyGuard>();
         services.AddScoped<ContinuationCreateIdempotencyGuard>();
         services.AddScoped<ContractMilestoneNotificationService>();
+        services.AddScoped<IPaymentDemandTemplateService, PaymentDemandTemplateService>();
+        services.AddScoped<IPaymentDemandService, PaymentDemandService>();
         services.AddHostedService<ContractMilestoneDueWorker>();
         services.AddScoped<IContractAppendixService, ContractAppendixService>();
         services.AddScoped<IContractAttachmentService, ContractAttachmentService>();

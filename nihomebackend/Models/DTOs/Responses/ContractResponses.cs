@@ -104,10 +104,14 @@ public class ContractResponse
     public decimal? NextPaymentAmount { get; set; }
     public decimal OutstandingScheduledAmount { get; set; }
     public int OverduePaymentMilestoneCount { get; set; }
+    /// <summary>Overdue milestones for which no payment request was made yet.</summary>
+    public int OverdueUnrequestedCount { get; set; }
 
     /// <summary>Convenience flag for the FE gate:
     /// Signed → InProgress requires at least one SignedScan attachment.</summary>
     public bool HasSignedScan { get; set; }
+    /// <summary>A legal dossier was attached to this contract. Optional; it never gates a status.</summary>
+    public bool HasLegalSetup { get; set; }
 
     /// <summary>Total number of attachments (scan + supporting).</summary>
     public int AttachmentCount { get; set; }

@@ -130,6 +130,9 @@ type ContractDetailProps = {
   mode?: "all" | "upstream" | "downstream";
 };
 
+// A legal dossier is optional and may be attached at any of these statuses.
+const LEGAL_ATTACH_STATUSES = ["Signed", "InProgress", "OnHold"];
+
 const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
   const uiError = useUiError();
   const confirmAction = useConfirm();
@@ -321,15 +324,6 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
         setTab("documents");
         return;
       }
-      if (
-        next === "InProgress" &&
-        contract.status === "Signed" &&
-        contract.direction === "Upstream" &&
-        classification?.legalActivationTypes.includes(contract.type)
-      ) {
-        setLegalWizardOpen(true);
-        return;
-      }
       // Quyết toán / Thanh lý record a date, a value and the minutes, so they get a dialog.
       if (next === "Settled" || next === "Liquidated") {
         setCloseMode(next);
@@ -363,15 +357,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
         setTransitionBusy(null);
       }
     },
-    [
-      classification?.legalActivationTypes,
-      confirmAction,
-      contract,
-      refreshContract,
-      t,
-      toast,
-      uiError,
-    ],
+    [confirmAction, contract, refreshContract, t, toast, uiError],
   );
 
   const handleMilestoneStatus = useCallback(
@@ -702,6 +688,33 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
           onTransition={handleTransition}
           transitionBusy={transitionBusy}
         />
+        {contract.direction === "Upstream" &&
+          LEGAL_ATTACH_STATUSES.includes(contract.status) &&
+          classification?.legalActivationTypes.includes(contract.type) && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm">
+              <div className="min-w-0">
+                <div className="font-medium text-foreground">
+                  {t(
+                    contract.hasLegalSetup
+                      ? "contracts.legal.attached"
+                      : "contracts.legal.notAttached",
+                  )}
+                </div>
+                <div className="text-muted-foreground">{t("contracts.legal.optionalHint")}</div>
+              </div>
+              {contract.hasLegalSetup
+                ? has(ADMIN_PERMS.permits) && (
+                    <Button asChild variant="outline">
+                      <Link to="/admin/permits">{t("contracts.legal.viewPermits")}</Link>
+                    </Button>
+                  )
+                : has(ADMIN_PERMS.permitsManage) && (
+                    <Button variant="outline" onClick={() => setLegalWizardOpen(true)}>
+                      {t("contracts.legal.attach")}
+                    </Button>
+                  )}
+            </div>
+          )}
         <LegalActivationWizard
           contract={contract}
           open={legalWizardOpen}
@@ -966,9 +979,11 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
               </DialogTitle>
               <DialogDescription>
                 {t(
-                  contract.direction === "Upstream"
-                    ? "contracts.collection.dateDialogDescription"
-                    : "contracts.schedule.paidDateDialogDescription",
+                  milestoneActionDraft?.status === "Requested"
+                    ? "contracts.milestone.requestDialogDescription"
+                    : contract.direction === "Upstream"
+                      ? "contracts.collection.dateDialogDescription"
+                      : "contracts.schedule.paidDateDialogDescription",
                 )}
               </DialogDescription>
             </DialogHeader>
@@ -1030,9 +1045,13 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
                   <Loader2 className="mr-1 h-4 w-4 animate-spin" />
                 ) : null}
                 {t(
-                  contract.direction === "Upstream"
-                    ? "contracts.collection.confirm"
-                    : "contracts.schedule.confirmPaid",
+                  milestoneActionDraft?.status === "Requested"
+                    ? contract.direction === "Upstream"
+                      ? "contracts.collection.markRequested"
+                      : "contracts.schedule.markRequested"
+                    : contract.direction === "Upstream"
+                      ? "contracts.collection.confirm"
+                      : "contracts.schedule.confirmPaid",
                 )}
               </Button>
             </DialogFooter>

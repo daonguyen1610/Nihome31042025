@@ -36,6 +36,7 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import CmSchedulePolicy from "./settings/CmSchedulePolicy";
 import VariationOrderLimit from "./settings/VariationOrderLimit";
 import ProcurementApprovalLimit from "./settings/ProcurementApprovalLimit";
+import PaymentDemandSettings from "./settings/PaymentDemandSettings";
 import QuoteMarginThreshold from "./settings/QuoteMarginThreshold";
 import MyWorkDueSoon from "./settings/MyWorkDueSoon";
 import WorkTaskOverdueReminder from "./settings/WorkTaskOverdueReminder";
@@ -66,6 +67,7 @@ type SectionKey =
   | "work-task-overdue"
   | "variation-order-limit"
   | "procurement-limit"
+  | "payment-demands"
   | "quote-margin-threshold"
   | "security"
   | "contracts"
@@ -98,6 +100,7 @@ const sectionTab: Record<SectionKey, Tab> = {
   security: "general",
   "variation-order-limit": "limits",
   "procurement-limit": "limits",
+  "payment-demands": "limits",
   "quote-margin-threshold": "limits",
   contracts: "files",
   "design-files": "files",
@@ -948,6 +951,7 @@ const SettingsCenter = () => {
           <div className="min-w-0 rounded-lg border bg-card">
             <VariationOrderLimit />
             <ProcurementApprovalLimit />
+            <PaymentDemandSettings />
             <QuoteMarginThreshold />
           </div>
         ) : activeTab === "files" ? (

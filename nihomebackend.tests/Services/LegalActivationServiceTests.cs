@@ -15,6 +15,7 @@ public sealed class LegalActivationServiceTests : IDisposable
 {
     private readonly AppDbContext _db = DbContextFactory.Create();
     private readonly Mock<IContractService> _contracts = new();
+    private readonly Mock<IPermissionService> _permissions = new();
     private readonly LegalActivationService _service;
     private readonly RoleGroup _construction;
     private readonly RoleGroup _engineering;
@@ -79,10 +80,19 @@ public sealed class LegalActivationServiceTests : IDisposable
                 Status = ContractStatus.InProgress,
                 RowVersion = Convert.ToBase64String(new byte[8]),
             });
+        // Only the PM and the legal officer hold the permit management permission.
+        int[] mayManage = [_pm.Id, _legalLead.Id];
+        _permissions.Setup(service => service.HasAsync(
+                It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((int id, string _, CancellationToken _) => mayManage.Contains(id));
+        _permissions.Setup(service => service.FilterByRolePermissionAsync(
+                It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, string _, CancellationToken _) =>
+                ids.Intersect(mayManage).ToHashSet());
         _service = new LegalActivationService(
             _db,
             _contracts.Object,
-            new OpportunityClosureInvariantService(_db),
+            _permissions.Object,
             NullLogger<LegalActivationService>.Instance);
     }
 
@@ -114,7 +124,8 @@ public sealed class LegalActivationServiceTests : IDisposable
         var result = await _service.ActivateContractAsync(contract.Id, request, _pm.Id);
 
         Assert.NotNull(result);
-        Assert.Equal(ContractStatus.InProgress, (await _db.Contracts.FindAsync(contract.Id))!.Status);
+        // The dossier never moves the contract: its status stays the user's choice.
+        Assert.Equal(ContractStatus.Signed, (await _db.Contracts.FindAsync(contract.Id))!.Status);
         var package = await _db.DepartmentWorkPackages.Include(item => item.Tasks).SingleAsync();
         Assert.Equal(WorkPackagePurpose.LegalPermitting, package.Purpose);
         Assert.Equal(_construction.Id, package.DepartmentRoleGroupId);
@@ -247,6 +258,29 @@ public sealed class LegalActivationServiceTests : IDisposable
 
         Assert.Equal("LEGAL_CONTRACT_NOT_ELIGIBLE", error.Code);
         Assert.Empty(await _db.DepartmentWorkPackages.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Activate_ContractAlreadyInProgressCanStillAttachTheDossier()
+    {
+        var contract = AddEligibleContract("HD-LATE-DOSSIER");
+        contract.Status = ContractStatus.InProgress;
+        await _db.SaveChangesAsync();
+
+        await _service.ActivateContractAsync(contract.Id, ValidRequest(), _pm.Id);
+
+        Assert.Equal(1, await _db.ContractLegalActivations.CountAsync());
+    }
+
+    [Fact]
+    public async Task Activate_WithoutThePermitPermissionIsForbidden()
+    {
+        var contract = AddEligibleContract("HD-NO-PERMISSION");
+
+        var error = await Assert.ThrowsAsync<LegalActivationException>(() =>
+            _service.ActivateContractAsync(contract.Id, ValidRequest(), _assignee.Id));
+
+        Assert.Equal("LEGAL_ACTIVATION_FORBIDDEN", error.Code);
     }
 
     public void Dispose() => _db.Dispose();

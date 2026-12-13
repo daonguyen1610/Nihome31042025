@@ -154,7 +154,7 @@ stateDiagram-v2
   XemXet --> BanNhap: Một người trả lại, kèm lý do
   XemXet --> DaDuyet: Pháp chế, Kế toán, Trưởng bộ phận Kinh doanh, Ban Giám đốc đều duyệt
   DaDuyet --> DaKy: Có bản scan hợp đồng đã ký
-  DaKy --> ThucHien: Hợp đồng thiết kế, thi công, D&B cần xong kích hoạt pháp lý
+  DaKy --> ThucHien: Có bản scan đã ký
   ThucHien --> TamDung
   TamDung --> ThucHien
   ThucHien --> QuyetToan: Có HD-04 và giá trị được Ban Giám đốc duyệt
@@ -317,7 +317,7 @@ Hợp đồng bán ra qua xem xét nội bộ, ký có bản scan, thực hiện
 1. **Given** hợp đồng bán ra ở Bản nháp, **Then** không có nút Đánh dấu Đã ký. Phải qua Đang xem xét và Đã duyệt.
 2. **Given** bước 1 có Pháp chế và Kế toán, **When** chỉ một người duyệt, **Then** hợp đồng chưa sang Trưởng bộ phận Kinh doanh. Một người trả lại thì hợp đồng về Nháp, kèm lý do.
 3. **Given** thiếu bản scan hợp đồng đã ký, **When** Đánh dấu Đã ký, **Then** hợp đồng giữ Bản nháp và ứng dụng mở tab Tài liệu.
-4. **Given** hợp đồng thiết kế, thi công hoặc D&B, **When** Chuyển Đang thực hiện mà chưa hoàn tất kích hoạt pháp lý, **Then** server từ chối.
+4. **Given** hợp đồng thiết kế, thi công hoặc D&B chưa có hồ sơ pháp lý, **When** Chuyển Đang thực hiện, **Then** chuyển được.
 5. **Given** thiếu HD-04 hoặc giá trị quyết toán chưa được BGĐ duyệt, **When** Ghi nhận quyết toán, **Then** server từ chối.
 6. **Given** còn đợt thanh toán chưa Đã thanh toán, **When** Ghi nhận thanh lý, **Then** server từ chối. Đã thanh lý không sửa, không hủy được.
 7. **Given** ngày không theo thứ tự ký, bắt đầu, kết thúc, **Then** server từ chối.
@@ -395,7 +395,7 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 - **FR-014** (Implemented): Khảo sát MUST thuộc một Dự án, lưu tệp ở `01_CoHoi_BaoGia/01_KhaoSat`, kiểm nội dung theo đuôi tệp, kích thước tối đa 100 MiB.
 - **FR-015** (Implemented): Hợp đồng bán ra MUST có 8 loại (7 tổ hợp của Thiết kế, Xin phép, Thi công, và Tư vấn); hợp đồng mua vào có Cung ứng, Thầu phụ; và vòng đời Bản nháp, Đang xem xét, Đã duyệt, Đã ký, Đang thực hiện, Tạm dừng, Đã quyết toán, Đã thanh lý, Đã huỷ.
 - **FR-016** (Implemented): Hợp đồng bán ra MUST qua xem xét: bước 1 Pháp chế rồi Kế toán (cả hai phải duyệt, Pháp chế trước), Trưởng bộ phận Kinh doanh, Ban Giám đốc. Người gửi và người phụ trách MUST NOT duyệt. Người bấm sai lượt MUST bị từ chối.
-- **FR-017** (Implemented): Đánh dấu Đã ký MUST cần bản scan loại hợp đồng đã ký, thuộc đúng hợp đồng, và ngày ký. Đang thực hiện MUST cần kích hoạt pháp lý với hợp đồng có phạm vi thiết kế, xin phép hoặc thi công (xem `004-permits` FR-001).
+- **FR-017** (Implemented): Đánh dấu Đã ký MUST cần bản scan loại hợp đồng đã ký, thuộc đúng hợp đồng, và ngày ký. Đang thực hiện MUST NOT cần hồ sơ pháp lý (xem `004-permits` FR-001).
 - **FR-018** (Implemented): Quyết toán MUST chỉ từ Đang thực hiện, cần HD-04 đã tải lên, giá trị lớn hơn 0 và ngày không trước ngày ký; việc Ban giám đốc duyệt quyết toán diễn ra ngoài hệ thống. Thanh lý MUST cần HD-05, mọi đợt thanh toán Đã thanh toán, ngày không trước ngày quyết toán.
 - **FR-019** (Implemented): Đợt thanh toán MUST chọn được mở khi khách nghiệm thu BB-02 theo một giai đoạn thiết kế, tối đa một đợt mỗi giai đoạn. Đợt đã xử lý hoặc đã có đề nghị thanh toán MUST NOT xóa.
 - **FR-020** (Implemented): Tiến độ thực hiện hợp đồng MUST hiển thị ba phần riêng (Công việc, Nghiệm thu/QS, Thanh toán), không gộp thành một phần trăm. Phần bị giới hạn quyền MUST hiện thông báo thay vì số 0.
