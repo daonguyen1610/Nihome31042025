@@ -221,6 +221,8 @@ public sealed class ApprovalDelegationService(
     {
         var rights = (await permissions.GetForUserAsync(delegatorId, ct))
             .Where(ApprovalDelegationRules.IsApprovalRight).ToList();
+        // No right to hand over: an empty list would match everybody.
+        if (rights.Count == 0) return new HashSet<int>();
         return await permissions.FilterByRolePermissionsAsync(userIds, rights, ct);
     }
 

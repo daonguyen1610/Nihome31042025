@@ -290,6 +290,15 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                 )}
               </div>
               {chain.steps.map((step, index) => {
+                // One person decides one step: skip those on an everyone-approves step or picked above.
+                const takenElsewhere = (personId: number, stepIndex: number) =>
+                  chain.steps.some(
+                    (other, otherIndex) =>
+                      otherIndex !== stepIndex &&
+                      (other.everyoneApproves
+                        ? other.candidates.some((c) => c.id === personId)
+                        : approvers[otherIndex] === personId),
+                  );
                 const role = stepRoleLabel(t, step, step.roleName);
                 // Co-approver roles of one step share its number: "Bước 1 · Pháp chế", "Bước 1 · Kế toán".
                 const n = new Set(chain.steps.slice(0, index + 1).map((s) => s.order)).size;
@@ -320,6 +329,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                         placeholder={t("contracts.review.selectApprover")}
                         options={step.candidates
                           .filter(reachable)
+                          .filter((person) => !takenElsewhere(person.id, index))
                           .map((person) => personOption(person, t))}
                       />
                     )}

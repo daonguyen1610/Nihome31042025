@@ -321,7 +321,7 @@ Phiếu IFC hiện ở tab **Chờ tôi duyệt** của người đến lượt.
 **Acceptance Scenarios**:
 
 1. **Given** gói Chờ kiểm tra, **Then** phiếu hiện ở Chờ tôi duyệt của người được chọn ở bước 1 và không hiện ở người khác.
-2. **Given** gói Chờ duyệt, **Then** phiếu hiện ở Chờ tôi duyệt của PM dự án và không hiện ở người khác.
+2. **Given** gói Chờ duyệt, **Then** phiếu hiện ở Chờ tôi duyệt của người duyệt bước hiện tại, người gửi đã chọn, và không hiện ở người khác.
 3. **Given** PM đã ủy quyền duyệt còn hiệu lực cho người B, **When** B duyệt, **Then** gói được duyệt, lịch sử ghi B duyệt thay PM.
 4. **Given** B là người lập gói, **When** B duyệt thay, **Then** server từ chối.
 5. **Given** ủy quyền hết hạn hoặc bị thu hồi, **When** B duyệt, **Then** server từ chối.
@@ -480,7 +480,7 @@ Người có quyền Sửa hồ sơ bấm **Lập Rev mới** trên bản vẽ �
 - Người lập là người tạo gói và người bấm Gửi duyệt phát hành gần nhất (xem Clarifications). Cả hai đều không duyệt. Người gửi cần quyền sửa gói như hôm nay, không cần quyền phát hành.
 - Quyền `design.ifc.release` vẫn là điều kiện cần để duyệt, nhưng không còn đủ để phát hành. Đã kiểm tra quyền mặc định trong `rbac-defaults.json` ngày 05/12/2026: Chủ nhiệm thiết kế (`design.**`), PM (`design.ifc.**`) và Trưởng bộ phận Thiết kế (`design.**`) đều có quyền này, nên luồng mặc định chạy được. Người duyệt thấy và duyệt gói qua Chờ tôi duyệt, không cần thuộc đội thiết kế của hồ sơ.
 - Trạng thái theo vị trí bước: Chờ kiểm tra khi còn bước sau bước hiện tại, Chờ duyệt khi bước hiện tại là bước cuối. Luồng mặc định hai bước cho đúng hai trạng thái của issue #511. Luồng một bước đi thẳng vào Chờ duyệt.
-- Người duyệt được tra theo hồ sơ và dự án tại lúc duyệt. Chuỗi bước và vai trò chốt lúc gửi, người giữ vai trò không chốt.
+- Người duyệt từng bước do người gửi chọn từ những người giữ quyền của bước, và chốt lúc gửi cùng chuỗi bước.
 - Gói giữ Chờ duyệt khi kiểm tra lại thất bại. Không tự trả về Nháp.
 - Ủy quyền duyệt dùng thêm một loại phiếu mới "Phát hành IFC". Ủy quyền không giới hạn loại phiếu tự bao gồm loại này. Ủy quyền chỉ chọn một số loại thì người ủy quyền cần chọn thêm.
 - Gói IFC thêm bốn cột và một bảng quyết định, cần một migration. Trạng thái lưu dạng chuỗi nên hai giá trị mới không đổi cột. Migration là `AddIfcReleaseApproval`.

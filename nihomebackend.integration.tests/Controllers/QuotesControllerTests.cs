@@ -1149,7 +1149,7 @@ public class QuotesControllerTests : IntegrationTestBase
     public async Task QuoteApproval_EveryoneInTheChain_SeesTheQuote_WithoutSeeingAllQuotes() => await WithQuoteWorkflowAsync(async () =>
     {
         (await SaveQuoteWorkflowAsync((ApprovalPermissions.QuoteSalesCheck, false), (ApprovalPermissions.QuoteBoard, false))).EnsureSuccessStatusCode();
-        await WithoutViewAllAsync("DEPT_HEAD:CRM", async () =>
+        await WithoutViewAllAsync(async () =>
         {
             await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
             var quoteId = await CreateQuoteAsync();
@@ -1246,33 +1246,18 @@ public class QuotesControllerTests : IntegrationTestBase
         return await db.SaveChangesAsync();
     });
 
-    /// <summary>Runs a test while the role cannot see every quote, then gives the grant back.</summary>
-    private async Task WithoutViewAllAsync(string roleCode, Func<Task> test)
+    /// <summary>Runs a test while no role can see every quote, then gives the grants back.</summary>
+    private async Task WithoutViewAllAsync(Func<Task> test)
     {
-        var grant = await WithDbAsync(db => db.RolePermissions.AsNoTracking()
-            .Where(item => item.Role.Code == roleCode && item.Permission.Module == "crm.quotes" &&
-                item.Permission.Action == "view.all")
-            .Select(item => new { item.RoleId, item.PermissionId }).SingleOrDefaultAsync());
-        if (grant is not null)
-            await WithDbAsync(async db =>
-            {
-                db.RolePermissions.Remove(await db.RolePermissions.SingleAsync(item =>
-                    item.RoleId == grant.RoleId && item.PermissionId == grant.PermissionId));
-                return await db.SaveChangesAsync();
-            });
+        var revoked = await WithDbAsync(db => PermissionGrantTestHelper.RevokeAsync(db, "crm.quotes", "view.all"));
         try { await test(); }
         finally
         {
-            if (grant is not null)
-                await WithDbAsync(async db =>
-                {
-                    db.RolePermissions.Add(new NihomeBackend.Models.Rbac.RolePermission
-                    {
-                        RoleId = grant.RoleId,
-                        PermissionId = grant.PermissionId,
-                    });
-                    return await db.SaveChangesAsync();
-                });
+            await WithDbAsync(async db =>
+            {
+                await PermissionGrantTestHelper.RestoreAsync(db, revoked);
+                return 0;
+            });
         }
     }
 

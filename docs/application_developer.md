@@ -2880,13 +2880,12 @@ Không còn đường phát hành một bước: `POST /api/ifc-releases/{id}/re
 thành `Released` khi người đúng bước duyệt xong bước cuối. Trạng thái gói
 (`IfcReleaseStatus`): `Draft`, `PendingCheck`, `PendingApproval`, `Released`, `Cancelled`.
 
-Luồng duyệt là luồng `design.shop / issue-for-construction` (Cài đặt → Luồng duyệt). Bước
-vai trò `DESIGN_MANAGER` là Chủ nhiệm của hồ sơ (`design_projects.ProjectManagerUserId`);
-bước vai trò `PM` là PM chính của Dự án (`operational_projects.ProjectManagerUserId`). Cả
-hai tra live theo hồ sơ hoặc dự án của gói, nên đổi người khi gói đang chờ có hiệu lực ngay.
-Chuỗi chốt lúc gửi nằm ở `IfcRelease.ApprovalStepsJson`. Người lập (`CreatedByUserId` và
-`SubmittedByUserId`) không duyệt gói của mình; một người chỉ duyệt một bước của mỗi lần gửi,
-trực tiếp hay duyệt thay. Nếu người lập là Chủ nhiệm thì bỏ bước Chủ nhiệm.
+Luồng duyệt là luồng `design.shop / issue-for-construction` (Cài đặt → Luồng duyệt). Mỗi bước
+nêu một quyền duyệt (`approval.ifc.design-check`, `approval.ifc.project-approve`); người gửi
+chọn một người đang giữ quyền đó cho từng bước. Chuỗi và người đã chọn chốt lúc gửi, nằm ở
+`IfcRelease.ApprovalStepsJson`. Người lập (`CreatedByUserId` và `SubmittedByUserId`) không
+được chọn và không duyệt gói của mình; một người chỉ duyệt một bước của mỗi lần gửi, trực
+tiếp hay duyệt thay.
 
 Mọi lệnh dưới đây cần `design.ifc.view`. `submit`, `approve`, `return`, `withdraw` bắt buộc
 mang `rowVersion` trong body hoặc header `If-Match`: thiếu hay sai định dạng trả
