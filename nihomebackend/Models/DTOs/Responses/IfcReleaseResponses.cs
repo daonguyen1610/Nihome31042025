@@ -93,13 +93,10 @@ public class IfcReleaseChainStepResponse
 {
     public int Order { get; set; }
     public string Name { get; set; } = string.Empty;
-    public string RoleCode { get; set; } = string.Empty;
+    public string Permission { get; set; } = string.Empty;
     public int SlaHours { get; set; }
-    /// <summary>DesignManager / ProjectManager / Chosen.</summary>
-    public string Kind { get; set; } = string.Empty;
     public int? ApproverUserId { get; set; }
     public string? ApproverName { get; set; }
-    public bool Skipped { get; set; }
     public List<IfcReleaseChainCandidateResponse> Candidates { get; set; } = new();
 }
 
@@ -115,7 +112,7 @@ public class IfcReleaseChainBlockerResponse
     public string Message { get; set; } = string.Empty;
     public string? StepName { get; set; }
     public string? PersonName { get; set; }
-    /// <summary>Why a person is not eligible: <c>Inactive</c> or <c>NoPermission</c>.</summary>
+    /// <summary>For <c>APPROVAL_NO_HOLDER</c>: the translation key of the permission to grant.</summary>
     public string? Reason { get; set; }
 }
 

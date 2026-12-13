@@ -74,8 +74,8 @@ public class IfcReleaseServiceTests : IDisposable
             Action = ApprovalDecisionRules.IfcAction,
             Name = "Phát hành IFC",
             StepsJson = """
-                [{"order":1,"name":"Chủ nhiệm kiểm tra","approverRoleCode":"DESIGN_MANAGER","slaHours":24},
-                 {"order":2,"name":"PM phê duyệt","approverRoleCode":"PM","slaHours":24}]
+                [{"order":1,"name":"Chủ nhiệm kiểm tra","approverPermission":"approval.ifc.design-check","slaHours":24},
+                 {"order":2,"name":"PM phê duyệt","approverPermission":"approval.ifc.project-approve","slaHours":24}]
                 """,
         });
 
@@ -185,7 +185,8 @@ public class IfcReleaseServiceTests : IDisposable
     };
 
     private Task<IfcReleaseResponse> SubmitAsync(int id, IfcReleaseService? service = null) =>
-        (service ?? _sut).SubmitAsync(id, new SubmitIfcReleaseRequest(), _userId);
+        (service ?? _sut).SubmitAsync(id,
+            new SubmitIfcReleaseRequest { ApproverUserIds = [_designManagerId, _projectManagerId] }, _userId);
 
     private Task<IfcReleaseResponse> ApproveAsync(int id, int holder, IfcReleaseService? service = null) =>
         (service ?? _sut).ApproveAsync(id, new IfcReleaseDecisionRequest(), holder, holder);
@@ -675,13 +676,13 @@ public class IfcReleaseServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Submit_InactiveChuNhiem_IsRefusedAndThePacketStaysADraft()
+    public async Task Submit_PickedApproverWhoIsInactive_IsRefusedAndThePacketStaysADraft()
     {
         var release = await FullDraftAsync();
         (await _db.Users.FindAsync(_designManagerId))!.IsActive = false;
         await _db.SaveChangesAsync();
 
-        await RefusedAsync("IFC_APPROVER_NOT_ELIGIBLE", () => SubmitAsync(release.Id));
+        await RefusedAsync("IFC_APPROVER_NOT_CHOSEN", () => SubmitAsync(release.Id));
         Assert.Equal(IfcReleaseStatus.Draft, (await _db.IfcReleases.FindAsync(release.Id))!.Status);
     }
 

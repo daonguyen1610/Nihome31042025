@@ -30,10 +30,10 @@ public static class TenderStageFlow
         tender.Stage == TenderStage.Submission && tender.GateTwoApprovedAt is null;
 
     /// <summary>
-    /// The role that approves finishing <paramref name="stage"/>, or null when Luồng duyệt has no active step for it.
+    /// The permission that approves finishing <paramref name="stage"/>, or null when Luồng duyệt has no active step for it.
     /// At Nộp thầu this is Cổng 2: the first step of "tenders / submit" until <paramref name="gateTwoChecked"/>, then the second.
     /// </summary>
-    public static async Task<string?> ApproverRoleAsync(AppDbContext db, TenderStage stage, bool gateTwoChecked, CancellationToken ct)
+    public static async Task<string?> ApproverPermissionAsync(AppDbContext db, TenderStage stage, bool gateTwoChecked, CancellationToken ct)
     {
         if (!NeedsApproval(stage)) return null;
         var gateTwo = stage == TenderStage.Submission;
@@ -54,8 +54,8 @@ public static class TenderStageFlow
         }
         // shortcut: one approver per stage, the step's "everyone approves" flag is ignored; upgrade when N-06's shared approval engine lands.
         var index = gateTwo ? (gateTwoChecked ? 1 : 0) : (int)stage;
-        var role = steps?.OrderBy(step => step.Order).ElementAtOrDefault(index)?.ApproverRoleCode?.Trim();
-        return string.IsNullOrEmpty(role) ? null : role;
+        var permission = steps?.OrderBy(step => step.Order).ElementAtOrDefault(index)?.ApproverPermission?.Trim();
+        return string.IsNullOrEmpty(permission) ? null : permission;
     }
 
     /// <summary>The step now waiting for approval: a stage, or at Nộp thầu the Cổng 2 check or approval.</summary>

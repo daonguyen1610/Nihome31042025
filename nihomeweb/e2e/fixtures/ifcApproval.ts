@@ -55,13 +55,20 @@ async function load(api: APIRequestContext, headers: Headers, releaseId: number)
   return (await response.json()) as IfcReleaseBody;
 }
 
-/** The preparer (architect) sends the packet. Returns the raw response so a test can assert a block. */
+/**
+ * The preparer (architect) sends the packet and picks designManager for the check and pm for the
+ * approval. Returns the raw response so a test can assert a block.
+ */
 export async function submitIfcRelease(api: APIRequestContext, releaseId: number) {
   const headers = await actorHeaders(api, TEST_USERS.architect);
   const { rowVersion } = await load(api, headers, releaseId);
+  const approverUserIds = [
+    await seededUserId(api, headers, TEST_USERS.designManager),
+    await seededUserId(api, headers, TEST_USERS.pm),
+  ];
   return api.post(`/api/ifc-releases/${releaseId}/submit`, {
     headers,
-    data: { rowVersion, approverUserIds: [] },
+    data: { rowVersion, approverUserIds },
   });
 }
 
@@ -81,8 +88,8 @@ async function decide(
 }
 
 /**
- * Real chain: architect sends, designManager (step 1, Chủ nhiệm) checks, pm (step 2, PM chính)
- * approves and the packet is released. The preparer cannot approve his own packet.
+ * Real chain: architect sends, designManager (step 1, design check) checks, pm (step 2, release
+ * approval) approves and the packet is released. The preparer cannot approve his own packet.
  */
 export async function releaseIfcThroughApproval(api: APIRequestContext, releaseId: number) {
   const submitted = await submitIfcRelease(api, releaseId);

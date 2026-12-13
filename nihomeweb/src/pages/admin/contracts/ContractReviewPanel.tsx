@@ -303,7 +303,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                     )}
                     {step.everyoneApproves ? (
                       <p className="text-sm text-muted-foreground">
-                        {t("contracts.review.everyoneInOrder", {
+                        {t("contracts.review.everyHolderInOrder", {
                           names: step.candidates.map((c) => c.name).join(", ") || "—",
                         })}
                       </p>

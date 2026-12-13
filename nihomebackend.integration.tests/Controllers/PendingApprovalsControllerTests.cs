@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Models.Rbac;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 
@@ -478,7 +479,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             var customer = await PendingApprovalFixture.CustomerAsync(db);
             var author = await PendingApprovalFixture.UserIdAsync(db, "SALE");
             var reviewer = await PendingApprovalFixture.UserIdAsync(db, "LEGAL_OFFICER");
-            var step = new QuoteApprovalStep(1, "Pháp chế kiểm tra", "LEGAL_OFFICER", null, 24, reviewer, "Pháp chế",
+            var step = new QuoteApprovalStep(1, "Pháp chế kiểm tra", ApprovalPermissions.ContractLegal, null, 24, reviewer, "Pháp chế",
                 DateTime.UtcNow, null);
             var contract = new Contract
             {
@@ -519,7 +520,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             };
             db.Opportunities.Add(opportunity);
             await db.SaveChangesAsync();
-            var step = new QuoteApprovalStep(1, "Trưởng bộ phận Kinh doanh kiểm tra", "DEPT_HEAD:CRM", null, 24, reviewer,
+            var step = new QuoteApprovalStep(1, "Trưởng bộ phận Kinh doanh kiểm tra", ApprovalPermissions.OpportunitySalesCheck, null, 24, reviewer,
                 "Trưởng bộ phận Kinh doanh", DateTime.UtcNow, null);
             var assessment = new OpportunityAssessment
             {
@@ -551,7 +552,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
                     Module = TenderStageFlow.Module,
                     Action = TenderStageFlow.Action,
                     Name = "Duyệt chuyển bước gói thầu",
-                    StepsJson = """[{"order":1,"name":"Duyệt hoàn tất Nhận thông tin","approverRoleCode":"DEPT_HEAD:CRM","slaHours":24}]""",
+                    StepsJson = """[{"order":1,"name":"Duyệt hoàn tất Nhận thông tin","approverPermission":"approval.tenders.sales-check","slaHours":24}]""",
                 });
             var customer = await PendingApprovalFixture.CustomerAsync(db);
             var preparer = await PendingApprovalFixture.UserIdAsync(db, "TENDER_QS");
@@ -1072,8 +1073,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             var now = DateTime.UtcNow;
             var steps = new[]
             {
-                new QuoteApprovalStep(1, "Chủ nhiệm kiểm tra", "DESIGN_MANAGER", null, 24, chuNhiem, "Chủ nhiệm", now, null),
-                new QuoteApprovalStep(2, "PM phê duyệt", "PM", null, 24, projectManager, "PM", null, null),
+                new QuoteApprovalStep(1, "Chủ nhiệm kiểm tra", ApprovalPermissions.IfcDesignCheck, null, 24, chuNhiem, "Chủ nhiệm", now, null),
+                new QuoteApprovalStep(2, "PM phê duyệt", ApprovalPermissions.IfcProjectApprove, null, 24, projectManager, "PM", null, null),
             };
             var release = new IfcRelease
             {

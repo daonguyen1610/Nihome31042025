@@ -2000,9 +2000,9 @@ public class ContractsControllerTests : IntegrationTestBase
             sortOrder = 20,
             steps = new object[]
             {
-                new { order = 1, name = "Pháp chế soát xét", approverRoleCode = "LEGAL_OFFICER", slaHours = 24, requireAllApprovers = false },
-                new { order = 2, name = "Trưởng phòng Kinh doanh xác nhận", approverRoleCode = "DEPT_HEAD:CRM", slaHours = 24, requireAllApprovers = false },
-                new { order = 3, name = "Ban Giám đốc ký", approverRoleCode = "BGD", slaHours = 48, requireAllApprovers = true },
+                new { order = 1, name = "Pháp chế soát xét", approverPermission = "approval.contracts.legal", slaHours = 24, requireAllApprovers = false },
+                new { order = 2, name = "Trưởng phòng Kinh doanh xác nhận", approverPermission = "approval.contracts.sales", slaHours = 24, requireAllApprovers = false },
+                new { order = 3, name = "Ban Giám đốc ký", approverPermission = "approval.contracts.board", slaHours = 48, requireAllApprovers = true },
             },
         })).StatusCode.Should().Be(HttpStatusCode.Created);
 
@@ -2083,10 +2083,10 @@ public class ContractsControllerTests : IntegrationTestBase
             sortOrder = 20,
             steps = new object[]
             {
-                new { order = 1, name = "Pháp chế và Kế toán soát xét", approverRoleCode = "LEGAL_OFFICER",
-                    additionalApproverRoleCodes = new[] { "ACCOUNTANT" }, slaHours = 24, requireAllApprovers = false },
-                new { order = 2, name = "Trưởng phòng Kinh doanh xác nhận", approverRoleCode = "DEPT_HEAD:CRM", slaHours = 24, requireAllApprovers = false },
-                new { order = 3, name = "Ban Giám đốc ký", approverRoleCode = "BGD", slaHours = 48, requireAllApprovers = true },
+                new { order = 1, name = "Pháp chế và Kế toán soát xét", approverPermission = "approval.contracts.legal",
+                    additionalApproverPermissions = new[] { "approval.contracts.finance" }, slaHours = 24, requireAllApprovers = false },
+                new { order = 2, name = "Trưởng phòng Kinh doanh xác nhận", approverPermission = "approval.contracts.sales", slaHours = 24, requireAllApprovers = false },
+                new { order = 3, name = "Ban Giám đốc ký", approverPermission = "approval.contracts.board", slaHours = 48, requireAllApprovers = true },
             },
         });
         created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
@@ -2139,7 +2139,7 @@ public class ContractsControllerTests : IntegrationTestBase
         var contract = await WithDbAsync(db => db.Contracts.AsNoTracking().SingleAsync(item => item.Id == contractId));
         contract.Status.Should().Be(ContractStatus.UnderReview);
         NihomeBackend.Services.QuoteApprovalChain.Read(contract.ReviewStepsJson)[contract.ReviewStepIndex!.Value]
-            .RoleCode.Should().Be("BGD");
+            .Permission.Should().Be("approval.contracts.board");
     }
 
     private async Task<(int ContractId, int LegalId, int SalesHeadId)> SalesContractWithTwoStepReviewAsync()
@@ -2155,8 +2155,8 @@ public class ContractsControllerTests : IntegrationTestBase
             sortOrder = 20,
             steps = new object[]
             {
-                new { order = 1, name = "Pháp chế soát xét", approverRoleCode = "LEGAL_OFFICER", slaHours = 24, requireAllApprovers = false },
-                new { order = 2, name = "Trưởng phòng Kinh doanh xác nhận", approverRoleCode = "DEPT_HEAD:CRM", slaHours = 24, requireAllApprovers = false },
+                new { order = 1, name = "Pháp chế soát xét", approverPermission = "approval.contracts.legal", slaHours = 24, requireAllApprovers = false },
+                new { order = 2, name = "Trưởng phòng Kinh doanh xác nhận", approverPermission = "approval.contracts.sales", slaHours = 24, requireAllApprovers = false },
             },
         })).StatusCode.Should().Be(HttpStatusCode.Created);
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
@@ -2381,8 +2381,8 @@ public class ContractsControllerTests : IntegrationTestBase
             isActive = false,
             steps = new object[]
             {
-                new { order = 1, name = "Pháp chế và Kế toán", approverRoleCode = "LEGAL_OFFICER",
-                    additionalApproverRoleCodes = new[] { "ACCOUNTANT" }, slaHours = 24 },
+                new { order = 1, name = "Pháp chế và Kế toán", approverPermission = "approval.contracts.legal",
+                    additionalApproverPermissions = new[] { "approval.contracts.finance" }, slaHours = 24 },
             },
         });
         refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);

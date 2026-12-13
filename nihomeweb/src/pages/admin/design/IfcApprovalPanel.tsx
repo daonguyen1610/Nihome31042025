@@ -42,6 +42,13 @@ import {
   type IfcReleaseResponse,
 } from "@/services/adminApi";
 
+/** Blocker codes whose message key is not `ifcRelease.error.<code>`. */
+const BLOCKER_KEYS: Record<string, string> = {
+  IFC_APPROVAL_FLOW_INVALID: "ifcRelease.error.flowInvalid",
+  IFC_APPROVER_NOT_CHOSEN: "ifcRelease.error.approverNotChosen",
+  APPROVAL_NO_HOLDER: "workflow.error.noHolder",
+};
+
 const REASON_MAX = 1000;
 
 const STEP_STATE_STYLE = {
@@ -107,7 +114,7 @@ export const IfcApprovalPanel = ({ release, canSend: mayManage, onChanged }: Pro
       setChosen(
         Object.fromEntries(
           data.steps
-            .filter((s) => s.kind === "Chosen" && !s.skipped && s.candidates.length === 1)
+            .filter((s) => s.candidates.length === 1)
             .map((s) => [s.order, String(s.candidates[0].userId)]),
         ),
       );
@@ -116,18 +123,18 @@ export const IfcApprovalPanel = ({ release, canSend: mayManage, onChanged }: Pro
     }
   };
 
-  const chosenSteps = (chain?.steps ?? []).filter((s) => s.kind === "Chosen" && !s.skipped);
+  const chosenSteps = chain?.steps ?? [];
   const canSend =
     chain !== null &&
     chain.blockers.length === 0 &&
     chosenSteps.every((s) => chosen[s.order] !== undefined);
 
   const blockerText = (b: IfcReleaseApprovalChain["blockers"][number]) => {
-    const key = `ifcRelease.error.${b.code}`;
+    const key = BLOCKER_KEYS[b.code] ?? `ifcRelease.error.${b.code}`;
     const text = t(key, {
       stepName: b.stepName ?? "",
       personName: b.personName ?? "",
-      reason: b.reason ? t(`ifcRelease.error.reason.${b.reason}`) : "",
+      permission: b.reason ? t(b.reason) : "",
     });
     return text === key ? b.message : text;
   };
@@ -437,46 +444,35 @@ export const IfcApprovalPanel = ({ release, canSend: mayManage, onChanged }: Pro
                       <span className="font-medium text-foreground">
                         {step.order}. {step.name}
                       </span>
-                      <Badge variant="outline">{t(`ifcRelease.kind.${step.kind}`)}</Badge>
                     </p>
-                    {step.skipped ? (
-                      <p className="text-xs text-muted-foreground">
-                        {t("ifcRelease.submit.skipped")}
-                      </p>
-                    ) : step.kind === "Chosen" ? (
-                      step.candidates.length === 0 ? (
-                        <p className="text-xs text-destructive">
-                          {t("ifcRelease.submit.noCandidates")}
-                        </p>
-                      ) : (
-                        <div className="space-y-1">
-                          <Label htmlFor={`ifc-approver-${step.order}`}>
-                            {t("ifcRelease.submit.chooseApprover")}
-                          </Label>
-                          <Select
-                            value={chosen[step.order] ?? ""}
-                            onValueChange={(value) =>
-                              setChosen((prev) => ({ ...prev, [step.order]: value }))
-                            }
-                          >
-                            <SelectTrigger
-                              id={`ifc-approver-${step.order}`}
-                              data-testid={`ifc-submit-approver-${step.order}`}
-                            >
-                              <SelectValue placeholder={t("ifcRelease.submit.choosePlaceholder")} />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {step.candidates.map((c) => (
-                                <SelectItem key={c.userId} value={String(c.userId)}>
-                                  {c.name}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      )
+                    {step.candidates.length === 0 ? (
+                      <p className="text-xs text-destructive">{t("ifcRelease.submit.noHolders")}</p>
                     ) : (
-                      <p className="text-sm text-foreground">{step.approverName ?? "—"}</p>
+                      <div className="space-y-1">
+                        <Label htmlFor={`ifc-approver-${step.order}`}>
+                          {t("ifcRelease.submit.chooseApprover")}
+                        </Label>
+                        <Select
+                          value={chosen[step.order] ?? ""}
+                          onValueChange={(value) =>
+                            setChosen((prev) => ({ ...prev, [step.order]: value }))
+                          }
+                        >
+                          <SelectTrigger
+                            id={`ifc-approver-${step.order}`}
+                            data-testid={`ifc-submit-approver-${step.order}`}
+                          >
+                            <SelectValue placeholder={t("ifcRelease.submit.choosePlaceholder")} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {step.candidates.map((c) => (
+                              <SelectItem key={c.userId} value={String(c.userId)}>
+                                {c.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
                     )}
                   </li>
                 ))}

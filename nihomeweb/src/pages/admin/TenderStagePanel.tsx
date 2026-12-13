@@ -245,8 +245,10 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
           ) : !options.roleCode ? (
             <p className="text-warning-strong">
               {gateTwoOpen
-                ? t("tenders.stage.gate.notConfigured", { step: t(`tenders.stage.${gateStep}`) })
-                : t("tenders.stage.notConfigured", { stage: stageLabel(tender.stage) })}
+                ? t("tenders.stage.gate.noPermissionConfigured", {
+                    step: t(`tenders.stage.${gateStep}`),
+                  })
+                : t("tenders.stage.noPermissionConfigured", { stage: stageLabel(tender.stage) })}
             </p>
           ) : options.candidates.length === 0 ? (
             <p className="text-warning-strong">

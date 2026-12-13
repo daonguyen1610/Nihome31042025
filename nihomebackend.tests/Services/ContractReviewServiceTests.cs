@@ -18,6 +18,7 @@ public class ContractReviewServiceTests : IDisposable
     private readonly ContractService _contracts;
     private readonly ContractReviewService _sut;
     private readonly HashSet<int> _canViewContracts = [];
+    private readonly Dictionary<string, HashSet<int>> _holders = [];
     private int _author, _tagged, _legal, _otherLegal, _contractId;
 
     public ContractReviewServiceTests()
@@ -29,6 +30,10 @@ public class ContractReviewServiceTests : IDisposable
                 It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyCollection<int> ids, IReadOnlyCollection<string> _, CancellationToken _) =>
                 ids.Where(_canViewContracts.Contains).ToHashSet());
+        permissions.Setup(p => p.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, string code, CancellationToken _) =>
+                ids.Where(id => _holders.TryGetValue(code, out var people) && people.Contains(id)).ToHashSet());
         var http = new DefaultHttpContext();
         http.Request.Scheme = "https";
         http.Request.Host = new HostString("nihome.test");
@@ -65,7 +70,7 @@ public class ContractReviewServiceTests : IDisposable
             Action = "sign",
             Name = "Ký hợp đồng",
             IsActive = true,
-            StepsJson = """[{"order":1,"name":"Pháp chế soát xét","approverRoleCode":"LEGAL_OFFICER","slaHours":24,"requireAllApprovers":false}]""",
+            StepsJson = """[{"order":1,"name":"Pháp chế soát xét","approverPermission":"approval.contracts.legal","slaHours":24,"requireAllApprovers":false}]""",
         });
         _db.SaveChanges();
         var contract = new Contract
@@ -81,6 +86,7 @@ public class ContractReviewServiceTests : IDisposable
         (_author, _tagged, _legal, _otherLegal, _contractId) =
             (author.Id, tagged.Id, legalUser.Id, otherLegal.Id, contract.Id);
         _canViewContracts.UnionWith([_author, _tagged, _legal, _otherLegal]);
+        _holders[ApprovalPermissions.ContractLegal] = [_legal, _otherLegal];
     }
 
     public void Dispose() => _db.Dispose();
@@ -119,10 +125,10 @@ public class ContractReviewServiceTests : IDisposable
         [.. (await _sut.ChainAsync(contractId, _author, CancellationToken.None)).Steps.Select(s => s.RoleCode)];
 
     [Theory]
-    [InlineData(500_000_000, "VND", "PM")]
-    [InlineData(2_000_000_000, "VND", "BGD")]
-    [InlineData(1_000_000_000, "VND", "PM")]
-    [InlineData(100_000, "USD", "BGD")]
+    [InlineData(500_000_000, "VND", "approval.purchase-contracts.project")]
+    [InlineData(2_000_000_000, "VND", "approval.purchase-contracts.board")]
+    [InlineData(1_000_000_000, "VND", "approval.purchase-contracts.project")]
+    [InlineData(100_000, "USD", "approval.purchase-contracts.board")]
     public async Task PurchaseContract_ChainEndsWithPmWithinLimitAndBoardAbove(decimal value, string currency, string lastRole)
     {
         _db.SiteSettings.Add(new SiteSettings { ProcurementApprovalLimit = 1_000_000_000m });
@@ -130,14 +136,14 @@ public class ContractReviewServiceTests : IDisposable
 
         var roles = await StepRolesAsync(await PurchaseContractAsync(value, currency));
 
-        Assert.Equal(["DEPT_HEAD:PROCUREMENT", lastRole], roles);
+        Assert.Equal([ApprovalPermissions.PurchaseProcurement, lastRole], roles);
     }
 
     [Fact]
     public async Task PurchaseContract_WithoutALimit_GoesToThePm_AndAnAdminWorkflowOverridesTheDefault()
     {
         var id = await PurchaseContractAsync(5_000_000_000m);
-        Assert.Equal(["DEPT_HEAD:PROCUREMENT", "PM"], await StepRolesAsync(id));
+        Assert.Equal([ApprovalPermissions.PurchaseProcurement, ApprovalPermissions.PurchaseProject], await StepRolesAsync(id));
 
         _db.WorkflowConfigs.Add(new WorkflowConfig
         {
@@ -145,11 +151,11 @@ public class ContractReviewServiceTests : IDisposable
             Action = ContractReviewService.PurchaseWithinLimitAction,
             Name = "Mua vào trong hạn mức",
             IsActive = true,
-            StepsJson = """[{"order":1,"name":"Kế toán","approverRoleCode":"ACCOUNTANT","slaHours":24,"requireAllApprovers":false}]""",
+            StepsJson = """[{"order":1,"name":"Kế toán","approverPermission":"approval.contracts.finance","slaHours":24,"requireAllApprovers":false}]""",
         });
         await _db.SaveChangesAsync();
 
-        Assert.Equal(["ACCOUNTANT"], await StepRolesAsync(id));
+        Assert.Equal([ApprovalPermissions.ContractFinance], await StepRolesAsync(id));
     }
 
     [Fact]
@@ -302,42 +308,5 @@ public class ContractReviewServiceTests : IDisposable
         Assert.Equal(ContractStatus.Draft, withdrawn!.Status);
         Assert.Empty(withdrawn.ReviewSteps);
         Assert.Null(_db.Contracts.Single().ReviewSubmittedByUserId);
-    }
-
-    /// <summary>
-    /// The "any member of a department" form (<c>*:CRM</c>) is new for quotes only. Contract review keeps the
-    /// two older forms: a department role names one department, a plain role code names that role anywhere.
-    /// </summary>
-    [Fact]
-    public async Task Chain_KeepsTheMeaningOfDepartmentRoleAndPlainRoleSteps()
-    {
-        var crm = new RoleGroup { Code = "CRM", LabelKey = "rbac.group.crm" };
-        var procurement = new RoleGroup { Code = "PROCUREMENT", LabelKey = "rbac.group.procurement" };
-        var head = new Role { Code = "DEPT_HEAD", Name = "Trưởng bộ phận", GrantsByDepartment = true };
-        ApplicationUser Head(string name, RoleGroup department) => new()
-        {
-            FullName = name,
-            Email = $"{name}@nicon.vn",
-            PhoneNumber = "0900000000",
-            PasswordHash = "x",
-            RoleEntity = head,
-            Department = department,
-        };
-        var crmHead = Head("truong-kd", crm);
-        var procurementHead = Head("truong-cung-ung", procurement);
-        _db.AddRange(crm, procurement, head, crmHead, procurementHead);
-        _db.WorkflowConfigs.Single(config => config.Module == "contracts" && config.Action == "sign").StepsJson =
-            """[{"order":1,"name":"Kinh doanh kiểm tra","approverRoleCode":"DEPT_HEAD:CRM","slaHours":24,"requireAllApprovers":false},{"order":2,"name":"Trưởng bộ phận duyệt","approverRoleCode":"DEPT_HEAD","slaHours":24,"requireAllApprovers":false},{"order":3,"name":"Pháp chế soát xét","approverRoleCode":"LEGAL_OFFICER","slaHours":24,"requireAllApprovers":false}]""";
-        _db.SaveChanges();
-        _canViewContracts.UnionWith([crmHead.Id, procurementHead.Id]);
-
-        var chain = await _sut.ChainAsync(_contractId, _author, CancellationToken.None);
-
-        Assert.Equal([crmHead.Id], chain.Steps[0].Candidates.Select(person => person.Id));
-        Assert.Equal("rbac.group.crm", chain.Steps[0].DepartmentLabelKey);
-        Assert.Equal(new[] { crmHead.Id, procurementHead.Id }.Order(), chain.Steps[1].Candidates.Select(person => person.Id).Order());
-        Assert.Null(chain.Steps[1].DepartmentLabelKey);
-        Assert.Equal(new[] { _legal, _otherLegal }.Order(), chain.Steps[2].Candidates.Select(person => person.Id).Order());
-        Assert.All(chain.Steps, step => Assert.NotEqual("workflow.anyMemberRole", step.RoleLabelKey));
     }
 }

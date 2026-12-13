@@ -168,7 +168,11 @@ public sealed record QuoteApprovalStepResponse(int Order, string Name, string Ro
     int ApproverUserId, string ApproverName, string State, DateTime? DecidedAt, DateTime? DueAt, bool Available = true,
     string? DepartmentLabelKey = null);
 
-/// <summary>A step of the quote workflow as it applies to the next submission, with who can approve it.</summary>
+/// <summary>
+/// A step of an approval workflow as it applies to the next submission, with who can approve it.
+/// The step's <c>RoleCode</c> is its permission code and <c>RoleLabelKey</c> that permission's
+/// name; a candidate's <c>RoleName</c> and <c>RoleLabelKey</c> show the person's own role.
+/// </summary>
 public sealed record QuoteApprovalChainStepResponse(int Order, string Name, string RoleCode, string RoleName,
     string? RoleLabelKey, int SlaHours, bool EveryoneApproves, IReadOnlyList<QuoteApprovalCandidateResponse> Candidates,
     string? DepartmentLabelKey = null);

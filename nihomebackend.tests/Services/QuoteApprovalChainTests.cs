@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Moq;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.Rbac;
@@ -20,24 +19,25 @@ public class QuoteApprovalChainTests
             Action = "approve",
             Name = "Duyệt báo giá",
             IsActive = true,
-            StepsJson = """[{"order":1,"name":null,"approverRoleCode":"DEPT_HEAD:PROCUREMENT","slaHours":24,"requireAllApprovers":false}]""",
+            StepsJson = """[{"order":1,"name":null,"approverPermission":"approval.quotes.sales-check","slaHours":24,"requireAllApprovers":false}]""",
         });
         await db.SaveChangesAsync();
 
         var steps = await QuoteApprovalChain.ConfiguredAsync(db, CancellationToken.None);
 
         Assert.Equal("", Assert.Single(steps).Name);
-        Assert.Equal("DEPT_HEAD:PROCUREMENT", steps[0].RoleCode);
+        Assert.Equal(ApprovalPermissions.QuoteSalesCheck, steps[0].Permission);
     }
 
     [Fact]
-    public async Task Configured_WithoutAnActiveWorkflow_IsAKinhDoanhMemberThenTheBoard()
+    public async Task Configured_WithoutAnActiveWorkflow_IsASalesCheckThenTheBoard()
     {
         using var db = DbContextFactory.Create();
 
         var steps = await QuoteApprovalChain.ConfiguredAsync(db, CancellationToken.None);
 
-        Assert.Equal([("*:CRM", 24), ("BGD", 48)], steps.Select(step => (step.RoleCode, step.SlaHours)));
+        Assert.Equal([(ApprovalPermissions.QuoteSalesCheck, 24), (ApprovalPermissions.QuoteBoard, 48)],
+            steps.Select(step => (step.Permission, step.SlaHours)));
         Assert.All(steps, step => Assert.False(step.EveryoneApproves));
     }
 
@@ -55,7 +55,7 @@ public class QuoteApprovalChainTests
                 workflow.GetProperty("action").GetString() == "approve")
             .GetProperty("steps").EnumerateArray()
             .Select(step => new QuoteWorkflowStep(step.GetProperty("order").GetInt32(), step.GetProperty("name").GetString()!,
-                step.GetProperty("approverRoleCode").GetString()!, step.GetProperty("slaHours").GetInt32(),
+                step.GetProperty("approverPermission").GetString()!, step.GetProperty("slaHours").GetInt32(),
                 step.GetProperty("requireAllApprovers").GetBoolean()))
             .ToList();
         using var db = DbContextFactory.Create();
@@ -64,97 +64,95 @@ public class QuoteApprovalChainTests
     }
 
     [Fact]
-    public void CurrentRoleCode_ForAQuoteSentBeforeChains_IsTheProcurementManager()
+    public void CurrentPermission_IsTheStepInProgress_AndEmptyWithoutAChain()
     {
-        Assert.Equal("DEPT_HEAD:PROCUREMENT", QuoteApprovalChain.CurrentRoleCode(null, null));
-        Assert.Equal("DEPT_HEAD:PROCUREMENT", QuoteApprovalChain.CurrentRoleCode("", 0));
+        Assert.Equal("", QuoteApprovalChain.CurrentPermission(null, null));
+        Assert.Equal("", QuoteApprovalChain.CurrentPermission("", 0));
 
         var chain = QuoteApprovalChain.Write(
         [
-            new QuoteApprovalStep(1, "Kiểm tra", "*:CRM", null, 24, 5, "A", null, null),
-            new QuoteApprovalStep(2, "Duyệt", "BGD", null, 48, 6, "B", null, null),
+            new QuoteApprovalStep(1, "Kiểm tra", ApprovalPermissions.QuoteSalesCheck, null, 24, 5, "A", null, null),
+            new QuoteApprovalStep(2, "Duyệt", ApprovalPermissions.QuoteBoard, null, 48, 6, "B", null, null),
         ]);
-        Assert.Equal("*:CRM", QuoteApprovalChain.CurrentRoleCode(chain, 0));
-        Assert.Equal("BGD", QuoteApprovalChain.CurrentRoleCode(chain, 1));
+        Assert.Equal(ApprovalPermissions.QuoteSalesCheck, QuoteApprovalChain.CurrentPermission(chain, 0));
+        Assert.Equal(ApprovalPermissions.QuoteBoard, QuoteApprovalChain.CurrentPermission(chain, 1));
     }
 
+    private static void Grant(AppDbContext db, Role role, params string[] codes)
+    {
+        foreach (var code in codes)
+        {
+            var at = code.LastIndexOf('.');
+            var (module, action) = (code[..at], code[(at + 1)..]);
+            var permission = db.Permissions.Local.SingleOrDefault(p => p.Module == module && p.Action == action)
+                ?? db.Permissions.Add(new Permission { Module = module, Action = action }).Entity;
+            db.RolePermissions.Add(new RolePermission { Role = role, Permission = permission });
+        }
+    }
+
+    private static ApplicationUser User(string name, Role role, bool active = true) => new()
+    {
+        FullName = name,
+        Email = $"{name}@nicon.vn",
+        PhoneNumber = $"09{Random.Shared.Next(10000000, 99999999)}",
+        RoleEntity = role,
+        IsActive = active,
+    };
+
     [Fact]
-    public async Task WithCandidates_AnyMemberStep_TakesPermittedMembersOfTheDepartmentOnly()
+    public async Task WithCandidates_ListsEveryActiveHolderExceptTheSenderAndOwner()
     {
         using var db = DbContextFactory.Create();
-        var crm = new RoleGroup { Code = "CRM", LabelKey = "rbac.group.crm" };
-        var procurement = new RoleGroup { Code = "PROCUREMENT", LabelKey = "rbac.group.procurement" };
-        var head = new Role { Code = "DEPT_HEAD", Name = "Trưởng bộ phận", GrantsByDepartment = true };
         var sale = new Role { Code = "SALE", Name = "Kinh doanh" };
+        var viewer = new Role { Code = "VIEWER", Name = "Chỉ xem" };
         var retired = new Role { Code = "OLD_SALE", Name = "Kinh doanh cũ", IsActive = false };
-        var board = new Role { Code = "BGD", Name = "Ban Giám đốc" };
-        ApplicationUser User(string name, Role role, RoleGroup? department, bool active = true) => new()
-        {
-            FullName = name,
-            Email = $"{name}@nicon.vn",
-            PhoneNumber = $"09{Random.Shared.Next(10000000, 99999999)}",
-            RoleEntity = role,
-            Department = department,
-            IsActive = active,
-        };
-        var crmHead = User("truong-kd", head, crm);
-        var member = User("nv-co-quyen", sale, crm);
-        var noGrant = User("nv-khong-quyen", sale, crm);
-        var sender = User("nguoi-gui", sale, crm);
-        var owner = User("nguoi-phu-trach", sale, crm);
-        var stoppedMember = User("nv-da-nghi", sale, crm, active: false);
-        var retiredRole = User("nv-vai-tro-cu", retired, crm);
-        var otherDepartment = User("truong-cung-ung", head, procurement);
-        var boardMember = User("bgd", board, null);
-        db.Users.AddRange(crmHead, member, noGrant, sender, owner, stoppedMember, retiredRole, otherDepartment, boardMember);
+        var board = new Role { Code = "BOARD", Name = "Ban Giám đốc" };
+        string[] open = ["crm.quotes.view", "crm.quotes.approve"];
+        Grant(db, sale, [ApprovalPermissions.QuoteSalesCheck, .. open]);
+        // Holds the step, but cannot open a quote.
+        Grant(db, viewer, ApprovalPermissions.QuoteSalesCheck);
+        Grant(db, retired, [ApprovalPermissions.QuoteSalesCheck, .. open]);
+        Grant(db, board, [ApprovalPermissions.QuoteBoard, .. open]);
+        var holder = User("nv-co-quyen", sale);
+        var sender = User("nguoi-gui", sale);
+        var owner = User("nguoi-phu-trach", sale);
+        var director = User("bgd", board);
+        db.Users.AddRange(holder, sender, owner, director, User("nv-khong-quyen", viewer),
+            User("nv-da-nghi", sale, active: false), User("nv-vai-tro-cu", retired));
         await db.SaveChangesAsync();
-        var permitted = new[] { crmHead, member, sender, owner, stoppedMember, retiredRole, otherDepartment, boardMember }
-            .Select(user => user.Id).ToHashSet();
-        var permissions = new Mock<IPermissionService>();
-        permissions.Setup(service => service.FilterByRolePermissionsAsync(
-                It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((IReadOnlyCollection<int> ids, IReadOnlyCollection<string> _, CancellationToken _) =>
-                (IReadOnlySet<int>)ids.Where(permitted.Contains).ToHashSet());
         var steps = new QuoteWorkflowStep[]
         {
-            new(1, "Phòng Kinh doanh kiểm tra", "*:CRM", 24, false),
-            new(2, "Ban Giám đốc phê duyệt", "BGD", 48, false),
+            new(1, "Kiểm tra", ApprovalPermissions.QuoteSalesCheck, 24, false),
+            new(2, "Phê duyệt", ApprovalPermissions.QuoteBoard, 48, false),
         };
 
-        var chain = await QuoteApprovalChain.WithCandidatesAsync(db, permissions.Object, steps,
-            [sender.Id, owner.Id], ["crm.quotes.view", "crm.quotes.approve"], CancellationToken.None);
+        var chain = await QuoteApprovalChain.WithCandidatesAsync(db, new PermissionService(db), steps,
+            [sender.Id, owner.Id], open, CancellationToken.None);
 
-        // The head and a member whose role holds the grants; never the sender, the owner, someone
-        // without the grants, a stopped account or role, another department, or a non-member.
-        Assert.Equal(["nv-co-quyen@nicon.vn", "truong-kd@nicon.vn"],
-            chain[0].Candidates.Select(person => person.Email).OrderBy(email => email));
-        Assert.Equal("workflow.anyMemberRole", chain[0].RoleLabelKey);
-        Assert.Equal("rbac.group.crm", chain[0].DepartmentLabelKey);
-        Assert.Equal(boardMember.Id, Assert.Single(chain[1].Candidates).Id);
-        Assert.All(chain[1].Candidates, person => Assert.NotEqual(sender.Id, person.Id));
+        Assert.Equal(holder.Id, Assert.Single(chain[0].Candidates).Id);
+        Assert.Equal(director.Id, Assert.Single(chain[1].Candidates).Id);
     }
 
     [Fact]
-    public async Task CanDecide_AnyMemberStep_ChecksTheDepartmentAtDecisionTime()
+    public async Task CanDecide_ChecksTheStepPermissionAtDecisionTime()
     {
         using var db = DbContextFactory.Create();
-        var crm = new RoleGroup { Code = "CRM", LabelKey = "rbac.group.crm" };
-        var procurement = new RoleGroup { Code = "PROCUREMENT", LabelKey = "rbac.group.procurement" };
         var sale = new Role { Code = "SALE", Name = "Kinh doanh" };
-        var inCrm = new ApplicationUser { Email = "a@nicon.vn", PhoneNumber = "0911000101", RoleEntity = sale, Department = crm, IsActive = true };
-        var moved = new ApplicationUser { Email = "b@nicon.vn", PhoneNumber = "0911000102", RoleEntity = sale, Department = procurement, IsActive = true };
-        db.Users.AddRange(inCrm, moved);
+        var viewer = new Role { Code = "VIEWER", Name = "Chỉ xem" };
+        Grant(db, sale, ApprovalPermissions.QuoteSalesCheck, "crm.quotes.approve");
+        Grant(db, viewer, "crm.quotes.approve");
+        var holds = User("co-quyen", sale);
+        var lost = User("mat-quyen", viewer);
+        db.Users.AddRange(holds, lost);
         await db.SaveChangesAsync();
-        var permissions = new Mock<IPermissionService>();
-        permissions.Setup(service => service.FilterByRolePermissionsAsync(
-                It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((IReadOnlyCollection<int> ids, IReadOnlyCollection<string> _, CancellationToken _) =>
-                (IReadOnlySet<int>)ids.ToHashSet());
+        var step = ApprovalPermissions.QuoteSalesCheck;
 
-        var allowed = await QuoteApprovalChain.CanDecideAsync(db, permissions.Object,
-            [(inCrm.Id, "*:CRM"), (moved.Id, "*:CRM")], ["crm.quotes.approve"], CancellationToken.None);
+        var allowed = await QuoteApprovalChain.CanDecideAsync(db, new PermissionService(db),
+            [(holds.Id, step), (lost.Id, step), (lost.Id, "DEPT_HEAD:CRM")], ["crm.quotes.approve"],
+            CancellationToken.None);
 
-        Assert.Equal([(inCrm.Id, "*:CRM")], allowed);
+        // A chain sent before steps named a permission still needs only the record permission.
+        Assert.Equal([(holds.Id, step), (lost.Id, "DEPT_HEAD:CRM")], allowed.OrderBy(item => item.UserId));
     }
 
     [Fact]
@@ -164,7 +162,7 @@ public class QuoteApprovalChainTests
         var quote = new Quote { Code = "QT-2026-0101", OwnerUserId = 7 };
         db.Quotes.Add(quote);
         await db.SaveChangesAsync();
-        QuoteApprovalStep Step(int order, int userId) => new(order, $"Bước {order}", "DEPT_HEAD:PROCUREMENT", null, 24,
+        QuoteApprovalStep Step(int order, int userId) => new(order, $"Bước {order}", ApprovalPermissions.QuoteSalesCheck, null, 24,
             userId, $"Người {userId}", null, null);
 
         // Sent with a chain in which 12 approves twice (an "everyone approves" step) and 120 once.

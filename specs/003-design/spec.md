@@ -43,7 +43,7 @@ flowchart LR
   A["Tạo hồ sơ: mở ở Ý tưởng"] --> B["Ý tưởng: trình phương án, ghi ý kiến khách"]
   B -->|"Khách duyệt, có TK-M03 đã ký: chốt một phương án"| C["Cơ sở"]
   C -->|"Đã trình đủ Kiến trúc, Kết cấu, MEP"| D["Chi tiết, rà soát chéo"]
-  D -->|"Khách duyệt revision Chi tiết mới nhất, có BB-02"| P["Gửi duyệt phát hành: Chủ nhiệm kiểm tra, PM chính duyệt"]
+  D -->|"Khách duyệt revision Chi tiết mới nhất, có BB-02"| P["Gửi duyệt phát hành: người được chọn ở từng bước duyệt lần lượt"]
   P -->|"PM duyệt, kiểm lại điều kiện"| E["Phát hành IFC"]
   E --> F["Gửi IFC cho Cung ứng"]
   F --> G["Cung ứng xác nhận đã nhận"]
@@ -79,11 +79,11 @@ stateDiagram-v2
   state "Đã phát hành" as Released
   state "Đã hủy" as Cancelled
   [*] --> Draft: Tạo gói
-  Draft --> PendingCheck: Gửi duyệt, còn bước trước bước PM
-  Draft --> PendingApproval: Gửi duyệt, Chủ nhiệm là người lập hoặc luồng chỉ có bước PM
+  Draft --> PendingCheck: Gửi duyệt, luồng còn bước sau bước đầu
+  Draft --> PendingApproval: Gửi duyệt, luồng chỉ có một bước
   PendingCheck --> PendingCheck: Duyệt một bước, còn bước sau
-  PendingCheck --> PendingApproval: Duyệt bước trước bước PM
-  PendingApproval --> Released: PM chính duyệt, kiểm lại điều kiện
+  PendingCheck --> PendingApproval: Duyệt bước trước bước cuối
+  PendingApproval --> Released: Người bước cuối duyệt, kiểm lại điều kiện
   PendingCheck --> Draft: Trả lại kèm lý do hoặc người lập rút
   PendingApproval --> Draft: Trả lại kèm lý do hoặc người lập rút
   Draft --> Cancelled: Hủy kèm lý do
@@ -91,7 +91,7 @@ stateDiagram-v2
   Cancelled --> [*]
 ```
 
-Người lập (người tạo gói hoặc người gửi gần nhất) gửi duyệt. Điều kiện phát hành kiểm lúc gửi và kiểm lại lúc PM duyệt. Chủ nhiệm thiết kế của hồ sơ kiểm tra, PM chính của dự án duyệt ở bước cuối luôn bắt buộc. Chủ nhiệm là người lập thì bỏ bước kiểm tra. Gói đang chờ khóa bản vẽ, nơi nhận, tên và ghi chú. Người lập không duyệt, và một người chỉ quyết định một bước của mỗi lần gửi. Gói Đã phát hành và Đã hủy không đổi trạng thái nữa. Sơ đồ vẽ hành vi đã giao.
+Người lập (người tạo gói hoặc người gửi gần nhất) gửi duyệt. Điều kiện phát hành kiểm lúc gửi và kiểm lại lúc duyệt bước cuối. Người lập chọn một người giữ quyền cho từng bước, và các bước duyệt lần lượt. Gói đang chờ khóa bản vẽ, nơi nhận, tên và ghi chú. Người lập không duyệt, và một người chỉ quyết định một bước của mỗi lần gửi. Gói Đã phát hành và Đã hủy không đổi trạng thái nữa. Sơ đồ vẽ hành vi đã giao.
 
 Rev mới của bản vẽ đã phát hành (issue #512, `Implemented`, FR-031 đến FR-037):
 ```mermaid
@@ -260,7 +260,7 @@ Trưởng bộ phận Thiết kế đóng hồ sơ không tiếp tục, ghi lý 
 
 Issue #511 (M-05), việc con của #516. Nguồn: `Gop_y_lap_trinh_v2` mục 7 câu 6 ("phát hành IFC cần PM duyệt"), `Bo_quy_trinh_quan_ly_cong_viec` QT-04 bước 6 và ma trận phê duyệt mục 6 (KTS hoặc KS thiết kế lập, Chủ nhiệm thiết kế kiểm tra, PM duyệt). Phát hành IFC dùng luồng "Phát hành bản vẽ thi công (IFC)" trong Cấu hình, Luồng duyệt (bước 1 Chủ nhiệm thiết kế kiểm tra, bước 2 PM xác nhận phát hành). Đã giao.
 
-Người lập gói IFC (KTS hoặc KS thiết kế) bấm **Gửi duyệt phát hành**. Chủ nhiệm thiết kế của hồ sơ kiểm tra, rồi PM chính của chính dự án đó duyệt. PM duyệt xong thì gói tự phát hành, bản vẽ chuyển Đã phát hành và nơi nhận được thông báo như hôm nay. Bước PM luôn có trong chuỗi, ADMIN cấu hình thế nào cũng không bỏ được.
+Người lập gói IFC (KTS hoặc KS thiết kế) bấm **Gửi duyệt phát hành**. Người lập chọn một người giữ quyền cho từng bước của luồng (mặc định kiểm tra thiết kế, rồi xác nhận phát hành), và họ duyệt lần lượt. Người bước cuối duyệt xong thì gói tự phát hành, bản vẽ chuyển Đã phát hành và nơi nhận được thông báo như hôm nay.
 
 **Why this priority**: bản vẽ IFC ảnh hưởng chi phí và tiến độ công trường, nên PM luôn là người duyệt cuối và Chủ nhiệm đồ án kiểm tra trước (chủ sản phẩm chốt 05/12/2026). Trước đây một người có quyền phát hành là phát hành được ngay; nay server không còn đường đó.
 
@@ -268,23 +268,23 @@ Người lập gói IFC (KTS hoặc KS thiết kế) bấm **Gửi duyệt phát
 
 **Acceptance Scenarios**:
 
-1. **Given** gói Nháp đủ mọi điều kiện phát hành hiện có, **When** người lập bấm Gửi duyệt phát hành, **Then** gói sang Chờ kiểm tra, Chủ nhiệm của hồ sơ nhận thông báo và phiếu hiện ở tab Chờ tôi duyệt của người đó.
-2. **Given** gói Chờ kiểm tra, **When** Chủ nhiệm duyệt, **Then** gói sang Chờ duyệt, PM của dự án nhận thông báo.
-3. **Given** gói Chờ duyệt và điều kiện phát hành vẫn đạt, **When** PM của dự án duyệt, **Then** gói thành Đã phát hành, bản vẽ thành Đã phát hành, nơi nhận nội bộ nhận thông báo và lịch sử ghi từng người duyệt cùng thời điểm.
-4. **Given** người lập (người tạo gói hoặc người gửi) là Chủ nhiệm của hồ sơ, **When** gửi duyệt, **Then** gói sang thẳng Chờ duyệt, không có bước Chủ nhiệm, và PM chính vẫn duyệt bước cuối.
-5. **Given** người lập (người tạo gói hoặc người gửi) là PM chính của dự án và chuỗi còn bước của người khác, **When** gửi duyệt, **Then** server từ chối với mã `IFC_AUTHOR_IS_APPROVER` và nêu cần người khác làm PM chính của dự án, hoặc người khác gửi gói khi PM chỉ là người gửi. Lý do: bước PM không bỏ được và người lập không duyệt.
-6. **Given** Chủ nhiệm của hồ sơ và PM chính của dự án là cùng một người và người lập là người khác, **When** gửi duyệt, **Then** server từ chối với mã lỗi riêng và nêu cần đặt Chủ nhiệm khác cho hồ sơ hoặc PM khác cho dự án, vì cần hai người xác nhận. Gói giữ Nháp.
-7. **Given** người là thành viên đội dự án ở vai trò PM nhưng không phải PM chính, **When** duyệt bước PM mà không được ủy quyền, **Then** server từ chối.
-8. **Given** ADMIN đã thêm vào luồng một bước có vai trò khác (ví dụ Trưởng bộ phận Thiết kế), **When** gửi duyệt, **Then** người gửi phải chọn một người giữ vai trò đó. Thiếu người chọn thì server từ chối và nêu bước nào cần chọn. Chỉ người được chọn duyệt bước đó.
-9. **Given** gói đang chờ, **When** Chủ nhiệm của hồ sơ khác, PM của dự án khác, người có quyền phát hành IFC nhưng không phải người của bước đó, hoặc người lập gọi thẳng API để duyệt hay phát hành, **Then** server từ chối và gói không đổi.
+1. **Given** gói Nháp đủ mọi điều kiện phát hành hiện có, **When** người lập chọn một người giữ quyền cho từng bước rồi bấm Gửi duyệt phát hành, **Then** gói sang Chờ kiểm tra, người được chọn ở bước 1 nhận thông báo và phiếu hiện ở tab Chờ tôi duyệt của người đó.
+2. **Given** gói Chờ kiểm tra, **When** người được chọn ở bước 1 duyệt, **Then** gói sang Chờ duyệt, người được chọn ở bước 2 nhận thông báo.
+3. **Given** gói Chờ duyệt và điều kiện phát hành vẫn đạt, **When** người được chọn ở bước cuối duyệt, **Then** gói thành Đã phát hành, bản vẽ thành Đã phát hành, nơi nhận nội bộ nhận thông báo và lịch sử ghi từng người duyệt cùng thời điểm.
+4. **Given** người lập (người tạo gói hoặc người gửi) cũng giữ quyền của một bước, **When** chọn chính mình cho bước đó, **Then** server từ chối với mã `IFC_AUTHOR_IS_APPROVER` và nêu cần chọn người khác. Server không bỏ qua bước nào.
+5. **Given** người lập là người duy nhất giữ quyền của một bước, **When** gửi duyệt, **Then** server từ chối với mã `APPROVAL_NO_HOLDER` và nêu quyền ADMIN cần cấp cho một người khác người lập, người gửi.
+6. **Given** cùng một người giữ cả hai quyền và được chọn ở cả hai bước, **When** gửi duyệt, **Then** server từ chối với mã `IFC_APPROVER_TWICE` vì cần hai người xác nhận. Gói giữ Nháp.
+7. **Given** người là thành viên đội dự án (kể cả PM chính hoặc Chủ nhiệm) nhưng không giữ quyền của bước và không được ủy quyền, **When** duyệt bước đó, **Then** server từ chối. Vai trò, phòng và chức danh trong dự án không cấp quyền duyệt.
+8. **Given** luồng có bước ADMIN thêm hoặc đổi quyền, **When** gửi duyệt, **Then** mọi bước đều do người gửi chọn một người giữ quyền của bước. Thiếu người chọn thì server từ chối với mã `IFC_APPROVER_NOT_CHOSEN` và nêu bước nào cần chọn. Chỉ người được chọn duyệt bước đó.
+9. **Given** gói đang chờ, **When** người không được chọn cho bước đó, người giữ quyền khác của bước nhưng không được chọn, hoặc người lập gọi thẳng API để duyệt hay phát hành, **Then** server từ chối và gói không đổi.
 10. **Given** gói Nháp, **When** gọi thẳng API phát hành một bước cũ, **Then** đường đó không còn tồn tại (404 hoặc 405) và gói giữ Nháp.
-11. **Given** dự án chưa có PM, **When** gửi duyệt, **Then** server từ chối, nêu rõ dự án thiếu PM và ai chỉ định được PM.
-12. **Given** hồ sơ chưa có Chủ nhiệm, **When** gửi duyệt, **Then** server từ chối, nêu rõ hồ sơ thiếu Chủ nhiệm và ai gán được.
+11. **Given** không ai giữ quyền của một bước, **When** gửi duyệt, **Then** server từ chối với mã `APPROVAL_NO_HOLDER`, nêu bước và quyền ADMIN cần cấp.
+12. **Given** người gửi chọn một người đã ngừng hoạt động hoặc không còn giữ quyền của bước, **When** gửi duyệt, **Then** server từ chối với mã `IFC_APPROVER_NOT_CHOSEN` và nêu bước cần chọn lại.
 13. **Given** gói đã Đã phát hành hoặc Đã hủy trước thay đổi này, **Then** trạng thái, dữ liệu và lịch sử giữ nguyên.
-14. **Given** ADMIN lưu luồng "Phát hành bản vẽ thi công (IFC)" mà bước cuối không phải PM, hoặc có vai trò cùng duyệt, hoặc có bước "mọi người đều duyệt", **When** lưu, **Then** server từ chối lưu và nêu cách sửa. Luồng đã lưu sai từ trước thì gửi duyệt bị từ chối với mã `IFC_APPROVAL_FLOW_INVALID`, và không có bước PM nào chạy ngầm.
-15. **Given** mọi bước của chuỗi đều thuộc người lập (ví dụ người lập vừa là Chủ nhiệm của hồ sơ vừa là PM chính, hoặc luồng chỉ có bước PM và người lập là PM chính), nên bỏ bước của người lập thì không còn bước nào, **When** gửi duyệt, **Then** server từ chối với mã `IFC_APPROVAL_CHAIN_EMPTY` và nêu cần PM chính hoặc Chủ nhiệm khác, hoặc người khác lập và gửi gói. Không gói nào được phát hành mà không có PM duyệt.
-16. **Given** người ở một bước (Chủ nhiệm, PM chính hoặc người được chọn) đã ngừng hoạt động hoặc chưa có quyền `design.ifc.release`, **When** gửi duyệt, **Then** server từ chối với mã `IFC_APPROVER_NOT_ELIGIBLE`, nêu bước nào, ai thiếu điều gì và ai sửa được: ADMIN cấp quyền, người phụ trách hồ sơ hoặc dự án đổi người.
-17. **Given** người được chọn ở bước thêm trùng Chủ nhiệm, PM chính hoặc người được chọn ở bước khác, **When** gửi duyệt, **Then** server từ chối với mã `IFC_APPROVER_TWICE`. Chủ nhiệm trùng PM chính vẫn có mã riêng ở kịch bản 6.
+14. **Given** ADMIN lưu luồng "Phát hành bản vẽ thi công (IFC)" có quyền cùng duyệt hoặc có bước "mọi người đều duyệt", **When** lưu, **Then** server từ chối lưu và nêu cách sửa. Luồng đã lưu sai từ trước thì gửi duyệt bị từ chối với mã `IFC_APPROVAL_FLOW_INVALID`.
+15. **Given** người gửi bỏ trống một bước hoặc chọn thừa người, **When** gửi duyệt, **Then** server từ chối với mã `IFC_APPROVER_NOT_CHOSEN` và nêu bước còn thiếu.
+16. **Given** người được chọn ở một bước đã ngừng hoạt động hoặc mất quyền của bước đó giữa lúc chọn và lúc gửi, **When** gửi duyệt, **Then** server từ chối với mã `IFC_APPROVER_NOT_CHOSEN`, nêu bước cần chọn lại.
+17. **Given** người được chọn ở một bước trùng người được chọn ở bước khác, **When** gửi duyệt, **Then** server từ chối với mã `IFC_APPROVER_TWICE`.
 18. **Given** gói thiếu bản vẽ, thiếu nơi nhận, thiếu duyệt của khách, có bản vẽ chưa sẵn sàng hoặc có người nhận mất quyền, **When** gửi duyệt hoặc PM duyệt, **Then** mỗi trường hợp trả mã riêng (`IFC_NO_ITEMS`, `IFC_NO_RECIPIENTS`, `IFC_CLIENT_APPROVAL_MISSING`, `IFC_DRAWING_NOT_READY`, `IFC_RECIPIENT_NOT_ELIGIBLE`) kèm mã bản vẽ hoặc tên người nhận để người dùng biết sửa chỗ nào.
 
 ---
@@ -306,7 +306,7 @@ Người kiểm tra hoặc người duyệt trả gói về Nháp kèm lý do. N
 5. **Given** gói đang chờ, **When** người lập rút về Nháp, **Then** gói về Nháp, lịch sử ghi việc rút và người đang chờ duyệt thôi thấy phiếu trong Chờ tôi duyệt.
 6. **Given** gói đang chờ, **When** người khác không phải người lập rút, **Then** server từ chối.
 7. **Given** người duyệt đã tải gói rồi gói bị rút hoặc đổi bước, **When** họ duyệt hoặc trả lại bằng phiên bản dữ liệu cũ, **Then** server từ chối với 409 và họ tải lại để thấy trạng thái mới. Gửi, duyệt, trả lại và rút đều bắt buộc có phiên bản dữ liệu.
-8. **Given** gói đang chờ và người giữ vai trò hiện tại của bước (sau khi đổi Chủ nhiệm hoặc PM chính) là người tạo gói, người gửi, hoặc đã quyết định một bước của lần gửi này, hoặc đã ngừng hoạt động hay mất quyền duyệt, hoặc vai trò đó bị bỏ trống, **Then** không ai duyệt được và gói giữ nguyên. Phiếu không hiện ở Chờ tôi duyệt của người đó, còn panel của người lập nêu rõ lý do kèm nút Rút về Nháp.
+8. **Given** gói đang chờ và người được chọn ở bước hiện tại là người tạo gói, người gửi, hoặc đã quyết định một bước của lần gửi này, hoặc đã ngừng hoạt động hay mất quyền của bước, **Then** không ai duyệt được và gói giữ nguyên. Phiếu không hiện ở Chờ tôi duyệt của người đó, còn panel của người lập nêu rõ lý do kèm nút Rút về Nháp.
 
 ---
 
@@ -314,19 +314,19 @@ Người kiểm tra hoặc người duyệt trả gói về Nháp kèm lý do. N
 
 Phiếu IFC hiện ở tab **Chờ tôi duyệt** của người đến lượt. Người được ủy quyền duyệt (ủy quyền duyệt hiện có) duyệt được và lịch sử ghi "duyệt thay".
 
-**Why this priority**: Chủ nhiệm hoặc PM vắng thì gói IFC không được kẹt, mà phát hành vẫn cần đúng hai người xác nhận.
+**Why this priority**: Người duyệt vắng thì gói IFC không được kẹt, mà phát hành vẫn cần đúng người của mỗi bước xác nhận.
 
 **Independent Test**: PM ủy quyền cho một người cùng vai trò, người đó duyệt gói, lịch sử ghi "duyệt thay".
 
 **Acceptance Scenarios**:
 
-1. **Given** gói Chờ kiểm tra, **Then** phiếu hiện ở Chờ tôi duyệt của Chủ nhiệm hồ sơ và không hiện ở người khác.
+1. **Given** gói Chờ kiểm tra, **Then** phiếu hiện ở Chờ tôi duyệt của người được chọn ở bước 1 và không hiện ở người khác.
 2. **Given** gói Chờ duyệt, **Then** phiếu hiện ở Chờ tôi duyệt của PM dự án và không hiện ở người khác.
 3. **Given** PM đã ủy quyền duyệt còn hiệu lực cho người B, **When** B duyệt, **Then** gói được duyệt, lịch sử ghi B duyệt thay PM.
 4. **Given** B là người lập gói, **When** B duyệt thay, **Then** server từ chối.
 5. **Given** ủy quyền hết hạn hoặc bị thu hồi, **When** B duyệt, **Then** server từ chối.
 6. **Given** B đã quyết định một bước của gói (trực tiếp hoặc duyệt thay), **When** B quyết định bước còn lại của cùng gói, trực tiếp hoặc duyệt thay, **Then** server từ chối với mã lỗi riêng và gói không đổi.
-7. **Given** PM chính vắng, chưa ủy quyền, gói Chờ duyệt, **When** người phụ trách dự án gán PM chính mới, **Then** PM mới thấy phiếu ở Chờ tôi duyệt và duyệt được, PM cũ không duyệt được nữa.
+7. **Given** người được chọn ở bước chờ vắng và chưa ủy quyền, **When** người lập rút gói về Nháp rồi gửi lại và chọn người khác giữ quyền, **Then** người mới thấy phiếu ở Chờ tôi duyệt và duyệt được, người cũ không duyệt được nữa.
 8. **Given** người duyệt hiện tại hoặc người duyệt thay không thuộc đội thiết kế của hồ sơ, **When** mở phiếu từ Chờ tôi duyệt, **Then** họ xem được gói và tải được bản vẽ trong gói qua trang duyệt riêng, chỉ trong lúc gói còn chờ họ. Người ngoài, hoặc người hết lượt, nhận 404.
 
 ### User Story 10 - Lập Rev mới cho bản vẽ đã phát hành, bản cũ tự Hết hiệu lực (Priority: P1) (`Implemented`)
@@ -368,14 +368,14 @@ Người có quyền Sửa hồ sơ bấm **Lập Rev mới** trên bản vẽ �
 - Không xóa và không hủy hàng loạt bản vẽ Thiết kế chi tiết.
 - Thành viên lưu xong phải tải lại trang hồ sơ để dùng quyền mới.
 - Quyền Xóa trên hồ sơ không cho xóa vĩnh viễn, duyệt hay phát hành IFC.
-- Gói IFC đang chờ, Chủ nhiệm của hồ sơ hoặc PM của dự án được đổi sang người khác: người mới đến lượt duyệt và thấy phiếu, người cũ không còn duyệt được.
-- Chủ nhiệm hoặc PM chính vắng: gói chờ, không ai khác duyệt thay nếu chưa có ủy quyền duyệt, và quản trị viên không phát hành thay. Người lập nhờ họ ủy quyền, hoặc người phụ trách gán Chủ nhiệm hoặc PM chính mới, người mới tiếp nhận phiếu. Phiếu quá hạn SLA của bước thì người đến lượt nhận nhắc.
+- Gói IFC đang chờ, người được chọn mất quyền của bước: không ai duyệt được và người lập rút gói về Nháp để chọn lại.
+- Người được chọn vắng: gói chờ, không ai khác duyệt thay nếu chưa có ủy quyền duyệt, và quản trị viên không phát hành thay. Người lập nhờ họ ủy quyền cho người giữ cùng quyền, hoặc rút gói rồi chọn người khác. Phiếu quá hạn SLA của bước thì người đến lượt nhận nhắc.
 - Một người vừa duyệt bước 1, rồi được ủy quyền duyệt thay PM ở bước 2 của cùng gói: server từ chối quyết định thứ hai.
 - Bản vẽ trong gói đang chờ đã được phát hành ở một gói khác: lúc duyệt, kiểm tra lại chặn và nêu đúng bản vẽ.
 - Tệp bản vẽ bị thay trong lúc gói chờ: PM duyệt bị chặn, thông báo nêu đúng bản vẽ. Gói giữ Chờ duyệt; PM trả lại hoặc người lập rút để sửa. Việc thay bản vẽ nằm ở issue #512.
 - Người nhận nội bộ mất quyền hoặc phân công trong lúc chờ: lúc PM duyệt, kiểm tra lại chặn như hôm nay khi phát hành.
-- Hồ sơ có Chủ nhiệm A, dự án có PM chính A: không gửi duyệt được cho đến khi đổi một trong hai. Người đổi Chủ nhiệm là người phụ trách hồ sơ, người đổi PM là người phụ trách dự án.
-- Dự án có nhiều thành viên vai trò PM: chỉ PM chính duyệt bước PM. Thành viên khác duyệt được khi PM chính ủy quyền duyệt cho họ.
+- Một người giữ cả hai quyền của luồng: chỉ được chọn ở một bước, bước còn lại cần người khác (`IFC_APPROVER_TWICE`).
+- Dự án có nhiều thành viên vai trò PM: vai trò trong dự án không cấp quyền duyệt. Chỉ người được chọn ở bước và giữ quyền của bước duyệt, hoặc người giữ cùng quyền được họ ủy quyền.
 - Chủ nhiệm duyệt hoặc PM duyệt cùng lúc người lập rút: kiểm soát đồng thời hiện có của gói giữ nguyên, một thao tác thắng và người kia nhận thông báo xung đột.
 - Gói Nháp đã có trước thay đổi này: giữ Nháp và đi qua luồng mới khi gửi.
 - Gói bị trả lại rồi gửi lại: người gửi gần nhất thay người gửi cũ. Người gửi ở lần trước không còn là người lập của lần sau nên duyệt được lần sau (chủ sản phẩm chấp nhận 05/12/2026). Người tạo gói luôn là người lập. Người chỉ sửa gói (thêm bản vẽ, nơi nhận) mà không tạo hay gửi thì duyệt được nếu giữ đúng bước.
@@ -403,19 +403,19 @@ Người có quyền Sửa hồ sơ bấm **Lập Rev mới** trên bản vẽ �
 - **FR-015** (Implemented): Gửi IFC cho Cung ứng MUST chỉ gồm nhận, xem, xác nhận. Server MUST ghi người và thời điểm xác nhận đầu tiên.
 - **FR-016** (Implemented): Hồ sơ đã đóng MUST chỉ xem, không mở lại. Quyền đóng mặc định cấp cho Trưởng bộ phận Thiết kế (`DEPT_HEAD`) và quản trị viên. Bản ghi con không xóa được, chỉ Hủy kèm lý do (FR-019).
 - **FR-017** (Target): Hệ thống SHOULD hỗ trợ xem 3D trực tiếp, video walkthrough, ghi chú trên bản vẽ, xuất gói IFC, xem DWG trực tiếp.
-- **FR-018** (Implemented): Phát hành IFC MUST đi qua luồng "Phát hành bản vẽ thi công (IFC)" trong Cấu hình: người lập gửi duyệt, Chủ nhiệm thiết kế của hồ sơ kiểm tra, PM chính của dự án duyệt ở bước cuối luôn bắt buộc, rồi gói tự phát hành (issue #511; câu 6 của 19/11/2026 và QT-04 bước 6). Server không còn đường phát hành một bước; quyền `design.ifc.release` (mặc định Chủ nhiệm thiết kế, Trưởng bộ phận Thiết kế, PM) chỉ là điều kiện để duyệt. Đã giao: migration, server, giao diện, test tích hợp. PRD 8 module (bản cũ) ghi KTS, Trưởng phòng Thiết kế, PM; Bộ quy trình lần 2 và issue #511 ghi KTS, Chủ nhiệm, PM, và theo hiến pháp tài liệu mới hơn thắng. Chi tiết ở FR-021 đến FR-030.
+- **FR-018** (Implemented): Phát hành IFC MUST đi qua luồng "Phát hành bản vẽ thi công (IFC)" trong Cấu hình: người lập gửi duyệt và chọn một người giữ quyền cho từng bước, các bước duyệt lần lượt, rồi gói tự phát hành (issue #511, #634; câu 6 của 19/11/2026 và QT-04 bước 6). Server không còn đường phát hành một bước và không gắn bước nào với Chủ nhiệm hay PM chính của dự án; mỗi bước nêu một quyền duyệt (mặc định `approval.ifc.design-check` rồi `approval.ifc.project-approve`, cấp mặc định cho Chủ nhiệm thiết kế, Trưởng bộ phận Thiết kế và PM) cùng quyền `design.ifc.release`. Chi tiết ở FR-021 đến FR-030.
 - **FR-019** (Implemented): Hồ sơ thiết kế MUST NOT bị xóa. Gói hồ sơ cơ sở, phương án ý tưởng, bản vẽ chi tiết và gói IFC còn là bản nháp chưa trình duyệt nội bộ thì Hủy kèm lý do bắt buộc (tối đa 1000 ký tự), chỉ người lập hoặc Chủ nhiệm của hồ sơ được Hủy, và bản ghi giữ lại ở trạng thái Đã hủy (phương án ý tưởng dùng trạng thái Loại bỏ) cùng lý do. Trạng thái Hủy được: hồ sơ cơ sở Đang làm; phương án ý tưởng Đang soạn; bản vẽ chi tiết Đang vẽ; gói IFC Nháp. Bản đã trình duyệt nội bộ (Chờ duyệt nội bộ, Đã duyệt nội bộ, Đang duyệt, Đã duyệt) MUST NOT hủy được: không đạt thì trả lại, sửa và lập Rev mới (Góp ý v2 câu 7). Bản đã trình khách hoặc đã phát hành IFC chỉ thay bằng Rev mới, bản cũ chuyển Hết hiệu lực và bị thu hồi phía công trường (câu 7, N-03). Bản vẽ nằm trong gói IFC chưa hủy MUST NOT hủy được. Bản ghi trong một đợt đã gửi khách (kể cả khi chỉ Đã duyệt nội bộ) MUST NOT hủy được. Hủy MUST chỉ làm được khi hồ sơ đang ở giai đoạn của bản ghi (cơ sở ở Cơ sở, phương án ở Ý tưởng, bản vẽ chi tiết ở Chi tiết, gói IFC ở Chi tiết hoặc Hoàn tất), như thao tác sửa. Bản Đã hủy MUST NOT sửa hay tải tệp. Mã lỗi: `DESIGN_CANCEL_REASON_REQUIRED`, `DESIGN_CANCEL_REASON_TOO_LONG`, `DESIGN_CANCEL_NOT_ALLOWED` (403), `DESIGN_CANCEL_ALREADY_SENT`, `DESIGN_CANCEL_SUBMITTED_INTERNAL`, `DESIGN_CANCEL_IN_IFC`, `DESIGN_CANCEL_STAGE_LOCKED`, `DESIGN_CANCEL_ALREADY_CANCELLED`, `DESIGN_CANCEL_CONFLICT` (409). Phần Rev mới của bản đã phát hành IFC nằm ở FR-031 đến FR-037 (issue #512). Đóng cả bộ hồ sơ đã giao ở FR-016.
 - **FR-020** (Partial): Câu 4 và 6 (19/11): đầu việc thiết kế là công việc; Chủ trì (Design Lead) giao và xác nhận Xong, đó là xác nhận công việc, không phải một bước duyệt riêng. Đã giao: người duyệt đầu việc phải là Design Lead (FR-004), khớp người xác nhận theo câu 6. Khoảng trống: đầu việc vẫn đi luồng gửi duyệt riêng (trạng thái duyệt Chưa gửi, Chờ duyệt) thay cho Chờ xác nhận rồi Xong. Đổi luồng này là Target.
 - **FR-021** (Implemented): Gói IFC MUST có năm trạng thái: Nháp, Chờ kiểm tra, Chờ duyệt, Đã phát hành, Đã hủy. Gói đã phát hành hoặc đã hủy trước thay đổi giữ nguyên trạng thái, dữ liệu và lịch sử. Gói Nháp có sẵn đi qua luồng mới khi gửi.
 - **FR-022** (Implemented): Gói MUST chỉ thành Đã phát hành sau khi đi hết các bước duyệt của luồng. Server MUST NOT có đường phát hành một bước cho một người, kể cả người có quyền `design.ifc.release` và kể cả khi gọi thẳng API.
-- **FR-023** (Implemented): Các bước duyệt MUST đọc từ luồng "Phát hành bản vẽ thi công (IFC)" đang bật trong Cấu hình, Luồng duyệt (mặc định: bước 1 Chủ nhiệm thiết kế kiểm tra, bước 2 PM xác nhận phát hành). Luồng tối đa 3 bước, người lập không tính. Bước cuối của luồng MUST là vai trò PM và không cấu hình nào bỏ được: server MUST từ chối lưu luồng này khi bước cuối không phải PM, và MUST từ chối gửi duyệt khi luồng đã lưu sai (`IFC_APPROVAL_FLOW_INVALID`). Luồng IFC MUST NOT có vai trò cùng duyệt hay bước "mọi người đều duyệt" (người duyệt mỗi bước là một người theo hồ sơ hoặc dự án), server từ chối lưu. Chuỗi bước MUST được chốt lúc gửi duyệt, ADMIN đổi luồng sau đó chỉ áp dụng cho lần gửi sau. Giá trị này MUST NOT cố định trong mã. Bước có vai trò khác Chủ nhiệm thiết kế và PM (ADMIN thêm) MUST do người gửi chọn một người giữ vai trò đó lúc gửi, và chỉ người đó duyệt bước. ADMIN được bỏ bước Chủ nhiệm kiểm tra khỏi luồng; khi đó PM là người duyệt duy nhất.
-- **FR-024** (Implemented): Người duyệt mỗi bước MUST là người giữ vai trò đó ở đúng hồ sơ hoặc dự án của gói: vai trò Chủ nhiệm thiết kế là Chủ nhiệm của hồ sơ (FR-002), vai trò PM là PM chính của dự án đó (người được ghi là PM của Dự án). Thành viên đội dự án khác ở vai trò PM MUST NOT duyệt, trừ khi PM chính ủy quyền duyệt (FR-029). Người cùng vai trò ở hồ sơ hoặc dự án khác MUST NOT duyệt. Người lập là người tạo gói và người gửi gần nhất (không tính mọi người đã sửa gói). Người lập MUST NOT duyệt bất kỳ bước nào. Bước Chủ nhiệm MUST bỏ qua khi Chủ nhiệm của hồ sơ là người lập. Bước PM MUST NOT bỏ qua: khi PM chính là người lập và chuỗi còn bước của người khác, server MUST từ chối gửi (`IFC_AUTHOR_IS_APPROVER`). Khi mọi bước của chuỗi đều thuộc người lập, nên bỏ bước của người lập thì không còn bước nào, server MUST từ chối gửi với `IFC_APPROVAL_CHAIN_EMPTY` kèm hướng dẫn. Khi Chủ nhiệm của hồ sơ và PM chính của dự án là cùng một người, server MUST từ chối gửi duyệt, nêu cần đặt Chủ nhiệm khác hoặc PM khác vì cần hai người xác nhận, kèm mã lỗi ổn định riêng. Một người MUST chỉ giữ một bước của chuỗi: người được chọn ở bước thêm MUST khác Chủ nhiệm, PM chính và người được chọn ở bước khác, nếu không server từ chối gửi (`IFC_APPROVER_TWICE`). Một người MUST chỉ quyết định một bước của cùng một lần gửi, dù trực tiếp hay duyệt thay: server MUST từ chối quyết định thứ hai của cùng một người (người duyệt thay và người được duyệt thay đều tính), kèm mã lỗi ổn định riêng. Mỗi người ở mỗi bước MUST đang hoạt động và có quyền `design.ifc.release` lúc gửi, nếu không server từ chối gửi (`IFC_APPROVER_NOT_ELIGIBLE`). Quyết định chốt ngày 05/12/2026.
+- **FR-023** (Implemented): Các bước duyệt MUST đọc từ luồng "Phát hành bản vẽ thi công (IFC)" đang bật trong Cấu hình, Luồng duyệt (mặc định: bước 1 kiểm tra thiết kế, bước 2 xác nhận phát hành). Luồng tối đa 3 bước, người lập không tính. Luồng IFC MUST NOT có quyền cùng duyệt hay bước "mọi người đều duyệt" (mỗi bước một người), server từ chối lưu, và từ chối gửi duyệt khi luồng đã lưu sai (`IFC_APPROVAL_FLOW_INVALID`). Chuỗi bước MUST được chốt lúc gửi duyệt, ADMIN đổi luồng sau đó chỉ áp dụng cho lần gửi sau. Giá trị này MUST NOT cố định trong mã. Mọi bước, kể cả bước ADMIN thêm, MUST do người gửi chọn một người giữ quyền của bước, và chỉ người đó duyệt bước. ADMIN được bỏ hoặc đổi bất kỳ bước nào.
+- **FR-024** (Implemented): Người duyệt mỗi bước MUST là người đang hoạt động giữ quyền của bước và được người gửi chọn lúc gửi (hoặc người giữ cùng quyền được họ ủy quyền, FR-029). Vai trò, phòng, Chủ nhiệm của hồ sơ và PM chính của dự án MUST NOT quyết định ai được chọn hay ai duyệt. Người lập là người tạo gói và người gửi gần nhất (không tính mọi người đã sửa gói). Người lập MUST NOT duyệt bất kỳ bước nào và MUST NOT được chọn (`IFC_AUTHOR_IS_APPROVER`). Một người MUST chỉ giữ một bước của chuỗi (`IFC_APPROVER_TWICE`). Một người MUST chỉ quyết định một bước của cùng một lần gửi, dù trực tiếp hay duyệt thay: server MUST từ chối quyết định thứ hai của cùng một người (người duyệt thay và người được duyệt thay đều tính), kèm mã lỗi ổn định riêng. Người được chọn không giữ quyền hoặc đã ngừng hoạt động bị từ chối với `IFC_APPROVER_NOT_CHOSEN`. Quyết định chốt ngày 05/12/2026, đổi sang theo quyền ngày 13/12/2026 (#634).
 - **FR-025** (Implemented): Mọi điều kiện phát hành hiện có MUST kiểm tra lúc gửi duyệt và kiểm tra lại lúc PM duyệt, trước khi gói thành Đã phát hành: có bản vẽ, có nơi nhận, khách đã duyệt revision Chi tiết mới nhất kèm bằng chứng, tệp chính khớp bằng chứng, bản vẽ ở trạng thái Đã duyệt hoặc Chờ IFC, người nhận nội bộ còn quyền và phân công. Kiểm tra thất bại MUST nêu đúng bản vẽ hoặc người nhận, trả mã lỗi ổn định cho từng điều kiện (`IFC_NO_ITEMS`, `IFC_NO_RECIPIENTS`, `IFC_CLIENT_APPROVAL_MISSING`, `IFC_DRAWING_NOT_READY`, `IFC_RECIPIENT_NOT_ELIGIBLE`, `IFC_PRIMARY_FILE_UNAVAILABLE`, `IFC_PRIMARY_FILE_NOT_APPROVED`), và không đổi trạng thái gói.
-- **FR-026** (Implemented): Dự án chưa có PM, hoặc hồ sơ chưa có Chủ nhiệm (khi bước đó cần), thì server MUST từ chối gửi duyệt. Thông báo MUST nêu thiếu ai, ai làm được việc bổ sung và việc cần làm, kèm mã lỗi ổn định. Lỗi Chủ nhiệm trùng PM (FR-024) MUST có mã riêng, khác mã thiếu người. Luồng thiếu hoặc tắt MUST từ chối gửi với `IFC_APPROVAL_FLOW_MISSING` và hướng dẫn nhờ ADMIN bật luồng, không có chuỗi mặc định ngầm.
+- **FR-026** (Implemented): Khi không ai giữ quyền của một bước (khác người lập, người gửi), server MUST từ chối gửi duyệt với `APPROVAL_NO_HOLDER`. Thông báo MUST nêu bước, quyền ADMIN cần cấp và việc cần làm, kèm mã lỗi ổn định. Luồng thiếu hoặc tắt MUST từ chối gửi với `IFC_APPROVAL_FLOW_MISSING` và hướng dẫn nhờ ADMIN bật luồng, không có chuỗi mặc định ngầm.
 - **FR-027** (Implemented): Trả lại ở bất kỳ bước nào MUST có lý do và đưa gói về Nháp. Người lập MUST nhận thông báo kèm lý do. Khi gửi lại, chuỗi duyệt MUST bắt đầu lại từ đầu. Mỗi quyết định MUST ghi người, bước, thời điểm, lý do và việc có phải duyệt thay không. Gói đã hủy giữ lịch sử quyết định.
 - **FR-028** (Implemented): Gói Chờ kiểm tra và Chờ duyệt MUST khóa danh sách bản vẽ, nơi nhận, tên và ghi chú. Chỉ người lập MUST rút được gói về Nháp. Hủy gói chỉ từ Nháp và MUST kèm lý do (FR-019); gói Chờ kiểm tra hoặc Chờ duyệt phải rút về Nháp trước. Thao tác sửa trên gói đang chờ MUST bị từ chối với `IFC_PENDING_LOCKED`. Gửi, duyệt, trả lại và rút MUST mang phiên bản dữ liệu của gói: phiên bản cũ nhận 409.
 - **FR-029** (Implemented): Phiếu duyệt IFC MUST hiện ở tab Chờ tôi duyệt của người đến lượt. Ủy quyền duyệt hiện có MUST dùng được cho phiếu này, lịch sử MUST ghi "duyệt thay", và người lập MUST NOT duyệt thay. Thông báo MUST gửi cho người đến lượt khi gửi hoặc chuyển bước, cho người lập khi trả lại, và cho nơi nhận khi phát hành. Người duyệt hiện tại và người duyệt thay MUST xem được gói và tải được bản vẽ trong gói dù không thuộc đội thiết kế, chỉ trong lúc gói còn chờ họ; người khác MUST nhận 404. Mọi chữ mới MUST có đủ tiếng Việt, Anh, Trung, Nhật, và trạng thái MUST không chỉ hiện bằng màu. Tên bước do ADMIN gõ chưa có bản dịch (khoảng trống có sẵn của Cấu hình, Luồng duyệt). Đã giao: phiếu, ủy quyền, thông báo, quyền xem và tải, chữ bốn ngôn ngữ ở seed. Màn hình duyệt và nhãn trạng thái đã giao trong nhánh.
-- **FR-030** (Implemented): Hạn của mỗi bước MUST bằng thời điểm bước bắt đầu cộng SLA (giờ) của bước trong luồng. Phiếu quá hạn MUST hiện nhãn quá hạn và người đến lượt MUST nhận một thông báo nhắc. Gói chờ khi PM chính hoặc Chủ nhiệm vắng: không có quyền quản trị phát hành thay. Người mới được gán làm PM chính hoặc Chủ nhiệm tiếp nhận phiếu. Nhắc chỉ gửi cho người đang đủ điều kiện duyệt, một lần cho mỗi lần một bước bắt đầu: hai bước đến hạn cùng ngày, hoặc gói bị trả rồi gửi lại trong ngày, đều nhắc riêng.
+- **FR-030** (Implemented): Hạn của mỗi bước MUST bằng thời điểm bước bắt đầu cộng SLA (giờ) của bước trong luồng. Phiếu quá hạn MUST hiện nhãn quá hạn và người đến lượt MUST nhận một thông báo nhắc. Gói chờ khi người được chọn vắng: không có quyền quản trị phát hành thay. Người lập rút gói và chọn người khác. Nhắc chỉ gửi cho người đang đủ điều kiện duyệt, một lần cho mỗi lần một bước bắt đầu: hai bước đến hạn cùng ngày, hoặc gói bị trả rồi gửi lại trong ngày, đều nhắc riêng.
 - Đã chốt và đã giao: người nhận trình nội bộ chỉ xem và bình luận, chỉ Chủ nhiệm ghi nhận quyết định khách (họp 03/10/2026, QĐ-17; FR-010). Trưởng và phó phòng Thiết kế không nhận thông báo mặc định của mọi dự án, muốn theo dõi thì tự thêm mình vào đội với vai trò I (câu 6, Q-07).
 - **FR-031** (Implemented): Bản vẽ Đã phát hành IFC MUST có thao tác **Lập Rev mới** cho người có quyền Sửa trên hồ sơ (FR-003). Thao tác MUST bắt buộc một lý do từ danh mục `drawing_revision_reason` hiện có (Yêu cầu khách hàng, Cơ quan nhà nước yêu cầu, Lỗi nội bộ, Khác và các lý do còn lại của danh mục) và nội dung thay đổi. Thiếu một trong hai, server MUST từ chối với mã lỗi riêng và không tạo gì. Danh mục lý do MUST đọc từ dữ liệu quản lý, không cứng trong code (Principle III).
 - **FR-032** (Implemented): Mỗi bản vẽ MUST có tối đa một Rev đang làm. Server MUST từ chối lập Rev thứ hai khi Rev đang làm chưa phát hành hoặc chưa hủy. Rev mới MUST giữ nguyên mã bản vẽ, nhận số Rev bằng số Rev đang hiển thị của bản trước cộng một (R1, R2), có tệp riêng và đi lại các bước: vẽ, duyệt nội bộ, khách duyệt, phát hành IFC qua luồng ở FR-018. Bước khách duyệt MUST dùng cơ chế hiện có của FR-014: Thiết kế mở một đợt trình Thiết kế chi tiết mới của hồ sơ, và Rev chỉ phát hành khi khách duyệt đợt đó kèm biên bản BB-02. Rev do mọi lý do đều qua bước này.
@@ -442,9 +442,9 @@ Người có quyền Sửa hồ sơ bấm **Lập Rev mới** trên bản vẽ �
 - **SC-002**: 0 công việc thiết kế Đã duyệt mà người duyệt trùng người thực hiện.
 - **SC-003**: 100% quyết định Khách đã duyệt có biên bản đã ký, người ký phía khách và ngày ký.
 - **SC-004**: Mọi lần đóng hồ sơ có lý do, người đóng và ngày đóng.
-- **SC-005** (Implemented): 0 gói IFC ở Đã phát hành khi chưa có quyết định của người đúng bước ở mọi bước trong chuỗi đã chốt, trong đó PM chính của dự án luôn là bước cuối (hoặc người được PM ủy quyền duyệt), qua mọi đường gọi, kể cả API trực tiếp. Với luồng mặc định, chuỗi gồm Chủ nhiệm của hồ sơ, trừ khi Chủ nhiệm là người lập.
+- **SC-005** (Implemented): 0 gói IFC ở Đã phát hành khi chưa có quyết định của người được chọn và giữ quyền ở mọi bước trong chuỗi đã chốt (hoặc người giữ cùng quyền được họ ủy quyền), qua mọi đường gọi, kể cả API trực tiếp.
 - **SC-006** (Implemented): 100% gói bị trả lại có lý do, người lập nhận thông báo kèm lý do, và lịch sử ghi người trả.
-- **SC-007** (Implemented): 100% lần gửi bị chặn vì thiếu PM hoặc thiếu Chủ nhiệm nêu đúng người còn thiếu.
+- **SC-007** (Implemented): 100% lần gửi bị chặn vì không ai giữ quyền của một bước nêu đúng bước và quyền cần cấp.
 - **SC-008** (Implemented): 0 gói IFC có một người quyết định hai bước, trực tiếp hay duyệt thay.
 - **SC-009** (Implemented): 0 bản vẽ Hết hiệu lực còn chọn được cho công việc thi công, và 100% công việc đang gắn bản Hết hiệu lực hiện nhãn cùng nút chuyển sang Rev mới.
 - **SC-010** (Implemented): 100% bản Đã phát hành hoặc Hết hiệu lực giữ đúng tệp đã phát hành, mã băm không đổi sau khi Rev mới phát hành.
@@ -458,15 +458,15 @@ Người có quyền Sửa hồ sơ bấm **Lập Rev mới** trên bản vẽ �
 
 ### Session 2026-12-05
 
-- Q: "PM của dự án" ở bước duyệt phát hành IFC là ai? → A: Chỉ PM chính của dự án (người được ghi là PM của Dự án). Thành viên đội dự án khác ở vai trò PM không duyệt. Ủy quyền duyệt hiện có vẫn cho người được ủy quyền duyệt, lịch sử ghi "duyệt thay". Áp dụng: FR-024, FR-029, User Story 7 và 9, Edge Cases.
-- Q: Chủ nhiệm của hồ sơ và PM chính của dự án là cùng một người thì sao? → A: Chặn gửi duyệt, thông báo cần đặt Chủ nhiệm khác hoặc PM khác, vì cần hai người xác nhận, kèm mã lỗi ổn định riêng. Áp dụng: FR-024, FR-026, User Story 7 kịch bản 6, Edge Cases.
+- Q: Ai duyệt một bước của phát hành IFC? → A: Người đang hoạt động giữ quyền của bước và được người gửi chọn. PM chính của dự án, Chủ nhiệm của hồ sơ, vai trò và phòng không quyết định (13/12/2026, #634). Ủy quyền duyệt hiện có vẫn cho người giữ cùng quyền duyệt, lịch sử ghi "duyệt thay". Áp dụng: FR-024, FR-029, User Story 7 và 9, Edge Cases.
+- Q: Một người giữ cả hai quyền của luồng thì sao? → A: Chỉ được chọn ở một bước; bước còn lại cần người khác (`IFC_APPROVER_TWICE`). Áp dụng: FR-024, User Story 7 kịch bản 6, Edge Cases.
 - Q: Một người quyết định mấy bước của cùng một gói? → A: Một bước, dù trực tiếp hay qua duyệt thay. Quyết định thứ hai của người đó (hoặc của người duyệt thay cho họ) bị server từ chối với mã lỗi ổn định. Áp dụng: FR-024, User Story 9 kịch bản 6, Edge Cases.
-- Q: ADMIN thêm bước có vai trò khác Chủ nhiệm thiết kế và PM thì ai duyệt? → A: Người gửi chọn một người giữ vai trò đó lúc gửi, chỉ người đó duyệt bước, giống luồng duyệt báo giá. Áp dụng: FR-023, FR-024, User Story 7 kịch bản 8.
-- Q: PM chính hoặc Chủ nhiệm vắng và chưa ủy quyền thì sao? → A: Gói chờ. Người mới được gán làm PM chính hoặc Chủ nhiệm tiếp nhận phiếu. Không có quyền quản trị phát hành thay. Nhắc quá hạn theo SLA giờ của bước trong luồng. Áp dụng: FR-030, Edge Cases.
-- Q: Bước PM có bỏ được không? → A: Không. Bước cuối (PM chính của dự án) luôn bắt buộc, ADMIN cấu hình thế nào cũng không bỏ được. Chủ nhiệm đồ án kiểm tra, PM duyệt. Server ép khi ADMIN lưu luồng và khi dựng chuỗi lúc gửi. Sau khi bỏ bước của người lập mà không còn bước nào thì từ chối gửi với `IFC_APPROVAL_CHAIN_EMPTY` kèm hướng dẫn. Áp dụng: FR-023, FR-024, User Story 7, SC-005.
+- Q: ADMIN thêm hoặc đổi bước thì ai duyệt? → A: Người gửi chọn một người giữ quyền của bước lúc gửi, chỉ người đó duyệt bước, giống luồng duyệt báo giá. Áp dụng: FR-023, FR-024, User Story 7 kịch bản 8.
+- Q: Người được chọn vắng và chưa ủy quyền thì sao? → A: Gói chờ. Người lập rút gói về Nháp và chọn người khác giữ quyền. Không có quyền quản trị phát hành thay. Nhắc quá hạn theo SLA giờ của bước trong luồng. Áp dụng: FR-030, Edge Cases.
+- Q: Có bước nào bắt buộc hoặc bỏ qua được không? → A: ADMIN cấu hình số bước và quyền của từng bước (tối đa 3). Server không bỏ qua bước nào; người lập không được chọn chính mình. Áp dụng: FR-023, FR-024, User Story 7, SC-005.
 - Q: Ai là "người lập" không được duyệt? → A: Người tạo gói và người bấm gửi gần nhất, không phải mọi người từng sửa gói. Khi gửi lại, người gửi gần nhất ghi đè người gửi cũ, nên người gửi ở lần trước duyệt được lần sau (chủ sản phẩm chấp nhận). Áp dụng: FR-024, Edge Cases.
-- Q: Người lập cũng là Chủ nhiệm hoặc Chủ trì của hồ sơ thì sao? → A: Người lập là Chủ nhiệm: bước kiểm tra bỏ qua, gói chờ PM duyệt. Người lập là Chủ trì: Chủ trì không giữ bước nào của luồng, nên gửi duyệt bình thường, Chủ nhiệm kiểm tra rồi PM duyệt. Người lập là PM chính: chặn gửi (`IFC_AUTHOR_IS_APPROVER`). Áp dụng: FR-024.
-- Q: ADMIN có được bỏ bước Chủ nhiệm kiểm tra khỏi luồng duyệt IFC, để chỉ còn PM duyệt, không? → A: Được. Chỉ bước PM duyệt cuối là bắt buộc.
+- Q: Người lập cũng giữ quyền của một bước thì sao? → A: Không được chọn chính mình; phải chọn người khác giữ quyền đó, hoặc không ai thì `APPROVAL_NO_HOLDER`. Chức danh Chủ nhiệm hay Chủ trì của hồ sơ không đổi điều này. Áp dụng: FR-024.
+- Q: ADMIN có được bỏ bước kiểm tra khỏi luồng duyệt IFC không? → A: Được. Không bước nào bắt buộc theo vai trò; chỉ cần còn ít nhất một bước.
 
 ## Assumptions
 - Lập Rev mới (issue #512, `Implemented`): quyền thao tác là quyền Sửa trên hồ sơ (FR-003), vì issue chưa nêu quyền riêng. Chủ sản phẩm đổi được.
@@ -476,7 +476,7 @@ Người có quyền Sửa hồ sơ bấm **Lập Rev mới** trên bản vẽ �
 - Khách không đăng nhập hay ký qua cổng. Biên bản ký được tải lên và đồng bộ lên Drive (`008-documents-drive`).
 - Tiến độ tổng thể nhập từ MS Project hoặc Excel ở Dự án (CRM lập khung, Thiết kế chi tiết hóa trong khung theo quyết định 31/10/2026), không nhập ở tab Tiến độ của hồ sơ thiết kế.
 - Menu gọi là **Hồ Sơ Thiết Kế** theo quyết định 31/10/2026.
-- Phát hành IFC qua duyệt (issue #511, `Implemented`): Chủ nhiệm của hồ sơ là người giữ vai trò Chủ nhiệm trên hồ sơ (FR-002). Trên bản ghi hồ sơ thiết kế, trường cũ tên "PM" thực chất là Chủ nhiệm. PM trong FR-024 là PM chính của Dự án, không phải trường đó.
+- Phát hành IFC qua duyệt (issue #511, #634, `Implemented`): trên bản ghi hồ sơ thiết kế, trường cũ tên "PM" thực chất là Chủ nhiệm (FR-002). Luồng duyệt IFC không dùng trường đó để chọn người duyệt.
 - Người lập là người tạo gói và người bấm Gửi duyệt phát hành gần nhất (xem Clarifications). Cả hai đều không duyệt. Người gửi cần quyền sửa gói như hôm nay, không cần quyền phát hành.
 - Quyền `design.ifc.release` vẫn là điều kiện cần để duyệt, nhưng không còn đủ để phát hành. Đã kiểm tra quyền mặc định trong `rbac-defaults.json` ngày 05/12/2026: Chủ nhiệm thiết kế (`design.**`), PM (`design.ifc.**`) và Trưởng bộ phận Thiết kế (`design.**`) đều có quyền này, nên luồng mặc định chạy được. Người duyệt thấy và duyệt gói qua Chờ tôi duyệt, không cần thuộc đội thiết kế của hồ sơ.
 - Trạng thái theo vị trí bước: Chờ kiểm tra khi còn bước sau bước hiện tại, Chờ duyệt khi bước hiện tại là bước cuối. Luồng mặc định hai bước cho đúng hai trạng thái của issue #511. Luồng một bước đi thẳng vào Chờ duyệt.

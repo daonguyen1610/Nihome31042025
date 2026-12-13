@@ -1639,7 +1639,7 @@ public class TendersControllerTests : IntegrationTestBase
                 Module = "tenders",
                 Action = "advance-stage",
                 Name = "Duyệt chuyển bước gói thầu",
-                StepsJson = """[{"order":1,"name":"Duyệt hoàn tất Nhận thông tin","approverRoleCode":"DEPT_HEAD:CRM","slaHours":24}]""",
+                StepsJson = """[{"order":1,"name":"Duyệt hoàn tất Nhận thông tin","approverPermission":"approval.tenders.sales-check","slaHours":24}]""",
             });
             await db.SaveChangesAsync();
         });

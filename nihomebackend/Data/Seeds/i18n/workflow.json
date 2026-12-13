@@ -32,12 +32,12 @@
     "ja": "新規フロー"
   },
   {
-    "key": "workflow.searchByNameOrRole",
+    "key": "workflow.searchByNameOrPermission",
     "category": "workflow",
-    "vi": "Tìm theo tên luồng hoặc vai trò duyệt…",
-    "en": "Search by workflow or approver role…",
-    "zh": "按流程名称或审批角色搜索…",
-    "ja": "フロー名または承認ロールで検索…"
+    "vi": "Tìm theo tên luồng hoặc quyền duyệt…",
+    "en": "Search by flow name or approval permission…",
+    "zh": "按流程名称或审批权限搜索…",
+    "ja": "フロー名または承認権限で検索…"
   },
   {
     "key": "workflow.empty",
@@ -120,12 +120,12 @@
     "ja": "下へ"
   },
   {
-    "key": "workflow.approverPlaceholder",
+    "key": "workflow.permissionPlaceholder",
     "category": "workflow",
-    "vi": "Chọn vai trò duyệt…",
-    "en": "Select approver role…",
-    "zh": "选择审批角色…",
-    "ja": "承認ロールを選択…"
+    "vi": "Chọn quyền duyệt…",
+    "en": "Choose an approval permission…",
+    "zh": "选择审批权限…",
+    "ja": "承認権限を選択…"
   },
   {
     "key": "workflow.stepsRequired",
@@ -176,20 +176,20 @@
     "ja": "有効"
   },
   {
-    "key": "workflow.field.approverRole",
+    "key": "workflow.field.approverPermission",
     "category": "workflow",
-    "vi": "Vai trò duyệt",
-    "en": "Approver role",
-    "zh": "审批角色",
-    "ja": "承認ロール"
+    "vi": "Quyền duyệt của bước",
+    "en": "Approval permission of the step",
+    "zh": "该步骤的审批权限",
+    "ja": "ステップの承認権限"
   },
   {
-    "key": "workflow.dialogIntro",
+    "key": "workflow.dialogIntroPermission",
     "category": "workflow",
-    "vi": "Chọn nghiệp vụ, rồi chọn người duyệt theo đúng thứ tự. Đây là quy trình chung để mọi người làm theo; người duyệt trên từng phiếu do màn hình của nghiệp vụ đó áp dụng.",
-    "en": "Choose the business action, then the approvers in order. This is the shared process everyone follows; each record's approver is applied by that action's own screen.",
-    "zh": "选择业务，然后按顺序选择审批人。这是大家共同遵循的流程；每张单据的审批人由该业务的页面执行。",
-    "ja": "業務を選び、承認者を順番に選びます。全員が従う共通の手順で、各伝票の承認者はその業務の画面で適用されます。"
+    "vi": "Chọn nghiệp vụ, rồi chọn quyền duyệt cho từng bước theo đúng thứ tự. Ai được cấp quyền đó ở Phân quyền thì duyệt được bước.",
+    "en": "Choose the business action, then the approval permission of each step in order. Anyone granted that permission in Permissions can decide the step.",
+    "zh": "选择业务事项，再按顺序为每一步选择审批权限。在权限管理中获得该权限的人即可审批该步骤。",
+    "ja": "業務を選び、各ステップの承認権限を順に選んでください。権限管理でその権限を付与された人がそのステップを承認できます。"
   },
   {
     "key": "workflow.field.business",
@@ -304,12 +304,12 @@
     "ja": "承認する業務を選んでください（例：「見積 – 顧客送付前の社内承認」）。"
   },
   {
-    "key": "workflow.quoteRule",
+    "key": "workflow.quoteRulePermission",
     "category": "workflow",
-    "vi": "Luồng này được áp dụng khi gửi duyệt báo giá: người gửi chọn người duyệt cho từng bước, bước sau chỉ mở khi bước trước đã duyệt, người gửi không tự duyệt. Báo giá đã gửi giữ nguyên luồng lúc gửi. Vai trò ở mỗi bước cần quyền Xem và Duyệt báo giá.",
-    "en": "This workflow is applied when a quote is sent for approval: the sender chooses an approver for each step, the next step opens only after the previous one approves, and senders cannot approve their own quote. A quote already sent keeps the workflow it was sent with. Each step's role needs permission to view and approve quotes.",
-    "zh": "提交报价审批时应用此流程：提交人为每一步选择审批人，上一步批准后才进入下一步，提交人不能审批自己的报价。已提交的报价保持提交时的流程。每一步的角色需要查看和审批报价的权限。",
-    "ja": "見積を承認に回すときにこのフローが適用されます。送信者が各ステップの承認者を選び、前のステップが承認されると次に進みます。送信者は自分の見積を承認できません。送信済みの見積は送信時のフローのままです。各ステップのロールには見積の閲覧・承認権限が必要です。"
+    "vi": "Luồng này được áp dụng khi gửi duyệt báo giá: người gửi chọn một người có quyền cho từng bước, bước sau chỉ mở khi bước trước đã duyệt, người gửi không tự duyệt. Báo giá đã gửi giữ nguyên luồng lúc gửi. Người duyệt cũng cần quyền Xem và Duyệt báo giá.",
+    "en": "This flow applies when a quote is sent for approval: the sender picks one permission holder per step, a step opens only after the previous one is approved, and the sender cannot approve. A sent quote keeps the flow it was sent with. Approvers also need the View and Approve quote permissions.",
+    "zh": "提交报价审批时适用此流程：提交人为每一步选择一名有权限的人，上一步通过后下一步才开放，提交人不能自己审批。已提交的报价沿用提交时的流程。审批人还需要查看和审批报价的权限。",
+    "ja": "このフローは見積の承認依頼時に適用されます。依頼者はステップごとに権限を持つ人を1人選びます。前のステップの承認後に次が開き、依頼者は承認できません。依頼済みの見積は依頼時のフローを保ちます。承認者には見積の閲覧と承認の権限も必要です。"
   },
   {
     "key": "workflow.technicalCodes",
@@ -344,14 +344,6 @@
     "ja": "ステップ名（任意）"
   },
   {
-    "key": "workflow.stepDefaultName",
-    "category": "workflow",
-    "vi": "{role} duyệt",
-    "en": "{role} approves",
-    "zh": "{role}审批",
-    "ja": "{role}が承認"
-  },
-  {
     "key": "workflow.field.deadlineHours",
     "category": "workflow",
     "vi": "Thời hạn xử lý (giờ)",
@@ -368,20 +360,20 @@
     "ja": "例：24時間 = 1日。"
   },
   {
-    "key": "workflow.field.everyoneMustApprove",
+    "key": "workflow.field.everyHolderMustApprove",
     "category": "workflow",
-    "vi": "Mọi người có vai trò này đều phải duyệt (không chỉ một người)",
-    "en": "Everyone in this role must approve (not just one person)",
-    "zh": "该角色的所有人都必须审批（不只一人）",
-    "ja": "このロールの全員が承認する（1人だけではない）"
+    "vi": "Mọi người có quyền này đều phải duyệt (không chỉ một người)",
+    "en": "Everyone with this permission must approve (not just one person)",
+    "zh": "拥有该权限的所有人都必须审批（不止一人）",
+    "ja": "この権限を持つ全員の承認が必要（1人だけではない）"
   },
   {
-    "key": "workflow.stepRoleRequired",
+    "key": "workflow.stepPermissionRequired",
     "category": "workflow",
-    "vi": "Mỗi bước cần chọn người duyệt, ví dụ \"Trưởng phòng Cung ứng\".",
-    "en": "Each step needs an approver role, e.g. \"Procurement Manager\".",
-    "zh": "每个步骤都需要选择审批角色，例如“采购经理”。",
-    "ja": "各ステップで承認ロールを選んでください（例：「購買部長」）。"
+    "vi": "Mỗi bước cần chọn quyền duyệt.",
+    "en": "Choose an approval permission for every step.",
+    "zh": "每一步都需要选择审批权限。",
+    "ja": "すべてのステップで承認権限を選んでください。"
   },
   {
     "key": "workflow.field.activeNow",
@@ -408,76 +400,36 @@
     "ja": "承認フローを保存"
   },
   {
-    "key": "workflow.roleInactive",
+    "key": "workflow.permissionUnknown",
     "category": "workflow",
-    "vi": "vai trò đã ngừng dùng",
-    "en": "role no longer in use",
-    "zh": "角色已停用",
-    "ja": "使用停止中のロール"
+    "vi": "Quyền không còn dùng",
+    "en": "Permission no longer used",
+    "zh": "该权限已停用",
+    "ja": "使われていない権限"
   },
   {
-    "key": "workflow.error.everyoneRoleRepeated",
+    "key": "workflow.error.everyonePermissionRepeated",
     "category": "workflow",
-    "vi": "Vai trò {role} có bước \"mọi người đều phải duyệt\" nên không lặp lại ở bước khác: mỗi người chỉ duyệt một bước. Gộp các bước của vai trò này làm một.",
-    "en": "The {role} role has an \"everyone must approve\" step, so it cannot appear in another step: each person approves one step only. Merge this role's steps into one.",
-    "zh": "角色“{role}”有“所有人都必须审批”的步骤，不能在其他步骤重复出现：每人只能审批一步。请将该角色的步骤合并为一步。",
-    "ja": "ロール「{role}」には「全員が承認」のステップがあるため、他のステップに重ねて入れられません。1人が承認できるのは1ステップだけです。このロールのステップを1つにまとめてください。"
+    "vi": "Quyền \"{role}\" có bước \"mọi người đều phải duyệt\" nên không lặp lại ở bước khác: mỗi người chỉ duyệt một bước. Gộp các bước dùng quyền này làm một.",
+    "en": "The permission \"{role}\" has an \"everyone must approve\" step, so it cannot repeat in another step: each person decides only one step. Merge the steps that use it.",
+    "zh": "权限“{role}”有一个“所有人都须审批”的步骤，因此不能在其他步骤重复：每人只能审批一步。请合并使用该权限的步骤。",
+    "ja": "権限「{role}」には「全員の承認が必要」なステップがあるため、他のステップで繰り返せません。1人が承認できるのは1ステップだけです。この権限を使うステップをまとめてください。"
   },
   {
-    "key": "workflow.issue.RoleInactive",
+    "key": "workflow.issue.PermissionUnknown",
     "category": "workflow",
-    "vi": "Bước {n} ({role}): vai trò đã ngừng dùng nên không ai duyệt được. Chọn vai trò khác cho bước này.",
-    "en": "Step {n} ({role}): the role is no longer in use, so nobody can approve it. Choose another role for this step.",
-    "zh": "第 {n} 步（{role}）：该角色已停用，无人能审批。请为此步骤选择其他角色。",
-    "ja": "ステップ {n}（{role}）：ロールが使用停止中のため承認できる人がいません。このステップに別のロールを選んでください。"
+    "vi": "Bước {n} ({permission}): quyền duyệt này không còn dùng. Chọn quyền khác cho bước này.",
+    "en": "Step {n} ({permission}): this approval permission is no longer used. Choose another one for the step.",
+    "zh": "第 {n} 步（{permission}）：该审批权限已停用。请为此步骤选择其他权限。",
+    "ja": "ステップ{n}（{permission}）：この承認権限は使われていません。別の権限を選んでください。"
   },
   {
-    "key": "workflow.issue.RoleCannotApprove",
+    "key": "workflow.issue.NoHolder",
     "category": "workflow",
-    "vi": "Bước {n} ({role}): vai trò chưa có quyền xem và duyệt báo giá nên không ai duyệt được. Cấp quyền ở Phân quyền hoặc chọn vai trò khác.",
-    "en": "Step {n} ({role}): the role cannot view and approve quotes, so nobody can approve it. Grant the permissions in Permissions or choose another role.",
-    "zh": "第 {n} 步（{role}）：该角色没有查看和审批报价的权限，无人能审批。请在权限中授权或选择其他角色。",
-    "ja": "ステップ {n}（{role}）：ロールに見積の閲覧・承認権限がないため承認できる人がいません。権限設定で付与するか、別のロールを選んでください。"
-  },
-  {
-    "key": "workflow.issue.NoEligibleUser",
-    "category": "workflow",
-    "vi": "Bước {n} ({role}): chưa có ai đang hoạt động, có email hợp lệ trong vai trò này, nên báo giá chưa gửi duyệt được. Thêm người ở Người dùng hoặc chọn vai trò khác.",
-    "en": "Step {n} ({role}): nobody active with a valid email holds this role, so quotes cannot be sent for approval. Add someone in Users or choose another role.",
-    "zh": "第 {n} 步（{role}）：该角色中没有在职且邮箱有效的人员，报价暂时无法提交审批。请在“用户”中添加人员或选择其他角色。",
-    "ja": "ステップ {n}（{role}）：このロールに有効なメールを持つ在職者がいないため、見積を承認申請できません。ユーザーで人を追加するか、別のロールを選んでください。"
-  },
-  {
-    "key": "workflow.error.stepsBlocked",
-    "category": "workflow",
-    "vi": "Chưa lưu được luồng duyệt báo giá vì không ai duyệt được các bước sau. {steps}",
-    "en": "The quote approval workflow was not saved because nobody can approve these steps. {steps}",
-    "zh": "报价审批流程未保存，因为以下步骤无人能审批。{steps}",
-    "ja": "次のステップを承認できる人がいないため、見積承認フローは保存されませんでした。{steps}"
-  },
-  {
-    "key": "workflow.issue.RoleMissing",
-    "category": "workflow",
-    "vi": "Bước {n}: vai trò của bước này đã bị xoá nên không ai duyệt được. Chọn vai trò khác cho bước này.",
-    "en": "Step {n}: this step's role was deleted, so nobody can approve it. Choose another role for this step.",
-    "zh": "第 {n} 步：该步骤的角色已被删除，无人能审批。请为此步骤选择其他角色。",
-    "ja": "ステップ {n}：このステップのロールが削除されたため、承認できる人がいません。別のロールを選んでください。"
-  },
-  {
-    "key": "workflow.roleDeleted",
-    "category": "workflow",
-    "vi": "Vai trò đã bị xoá",
-    "en": "Role deleted",
-    "zh": "角色已删除",
-    "ja": "削除されたロール"
-  },
-  {
-    "key": "workflow.error.stepDepartment",
-    "category": "workflow",
-    "vi": "Bước duyệt của Trưởng bộ phận cần chọn đúng phòng ban. Chọn lại người duyệt cho bước này.",
-    "en": "A department head step needs a valid department. Choose the approver for this step again.",
-    "zh": "部门负责人审批步骤需要选择有效的部门。请重新选择该步骤的审批人。",
-    "ja": "部門長の承認ステップには有効な部署が必要です。このステップの承認者を選び直してください。"
+    "vi": "Bước {n}: chưa có ai duyệt được quyền \"{permission}\". Cấp quyền này ở Phân quyền cho người đang hoạt động, có email hợp lệ.",
+    "en": "Step {n}: nobody can use the permission \"{permission}\" yet. Grant it in Permissions to an active user with a valid email.",
+    "zh": "第 {n} 步：目前无人可行使权限“{permission}”。请在权限管理中授予一名在职且邮箱有效的用户。",
+    "ja": "ステップ{n}：権限「{permission}」を使える人がいません。権限管理で、有効なメールを持つ利用中のユーザーに付与してください。"
   },
   {
     "key": "workflow.error.tooManySteps",
@@ -496,84 +448,68 @@
     "ja": "ステップ数が上限の {max} 件に達しました（作成者はステップに数えません）。追加するには、既存のステップを削除またはまとめてください。"
   },
   {
-    "key": "workflow.field.coApprovers",
+    "key": "workflow.field.coPermissions",
     "category": "workflow",
-    "vi": "Vai trò cùng duyệt bước này",
-    "en": "Co-approver roles for this step",
-    "zh": "本步骤的共同审批角色",
-    "ja": "このステップの共同承認ロール"
+    "vi": "Quyền cùng duyệt bước này",
+    "en": "Other permissions that also decide this step",
+    "zh": "同时审批此步骤的其他权限",
+    "ja": "このステップを併せて承認する権限"
   },
   {
-    "key": "workflow.field.coApprover",
+    "key": "workflow.field.coPermission",
     "category": "workflow",
-    "vi": "Vai trò cùng duyệt {n}",
-    "en": "Co-approver role {n}",
-    "zh": "共同审批角色 {n}",
-    "ja": "共同承認ロール {n}"
+    "vi": "Quyền cùng duyệt {n}",
+    "en": "Additional permission {n}",
+    "zh": "附加审批权限 {n}",
+    "ja": "追加の承認権限 {n}"
   },
   {
-    "key": "workflow.addCoApprover",
+    "key": "workflow.addCoPermission",
     "category": "workflow",
-    "vi": "Thêm vai trò cùng duyệt",
-    "en": "Add a co-approver role",
-    "zh": "添加共同审批角色",
-    "ja": "共同承認ロールを追加"
+    "vi": "Thêm quyền cùng duyệt",
+    "en": "Add another permission",
+    "zh": "添加审批权限",
+    "ja": "承認権限を追加"
   },
   {
-    "key": "workflow.removeCoApprover",
+    "key": "workflow.removeCoPermission",
     "category": "workflow",
-    "vi": "Bỏ vai trò cùng duyệt",
-    "en": "Remove the co-approver role",
-    "zh": "移除共同审批角色",
-    "ja": "共同承認ロールを外す"
+    "vi": "Bỏ quyền cùng duyệt",
+    "en": "Remove this permission",
+    "zh": "移除该审批权限",
+    "ja": "この承認権限を削除"
   },
   {
-    "key": "workflow.coApproverHint",
+    "key": "workflow.coPermissionHint",
     "category": "workflow",
-    "vi": "Mỗi vai trò có một người duyệt, lần lượt theo thứ tự trên. Bước chỉ xong khi tất cả đã duyệt.",
-    "en": "Each role has one approver, in the order above. The step is done only when all of them approve.",
-    "zh": "每个角色一位审批人，按上面的顺序依次审批。所有人都批准后本步骤才完成。",
-    "ja": "ロールごとに承認者は1人で、上の順に承認します。全員が承認してからステップが完了します。"
+    "vi": "Mỗi quyền có một người duyệt, lần lượt theo thứ tự trên. Bước chỉ xong khi tất cả đã duyệt.",
+    "en": "Each permission gets one approver, in the order above. The step is done only when all have approved.",
+    "zh": "每个权限由一人按上述顺序审批。全部通过后该步骤才完成。",
+    "ja": "権限ごとに1人が上の順に承認します。全員の承認でステップが完了します。"
   },
   {
-    "key": "workflow.error.coApproverNotAllowed",
+    "key": "workflow.error.coPermissionNotAllowed",
     "category": "workflow",
-    "vi": "Luồng này chọn một người duyệt cho mỗi bước nên không thêm vai trò cùng duyệt.",
-    "en": "This workflow picks one approver per step, so it takes no co-approver roles.",
-    "zh": "此流程每步只选一位审批人，不能添加共同审批角色。",
-    "ja": "このフローはステップごとに承認者を1人選ぶため、共同承認ロールは追加できません。"
+    "vi": "Luồng này chọn một người duyệt cho mỗi bước nên không thêm quyền cùng duyệt.",
+    "en": "This flow picks one approver per step, so no additional permission can be added.",
+    "zh": "此流程每步只选一名审批人，因此不能添加其他审批权限。",
+    "ja": "このフローはステップごとに承認者を1人選ぶため、権限は追加できません。"
   },
   {
-    "key": "workflow.error.stepRoleTwice",
+    "key": "workflow.error.stepPermissionTwice",
     "category": "workflow",
-    "vi": "Mỗi vai trò chỉ có mặt một lần trong một bước. Bỏ vai trò cùng duyệt bị trùng.",
-    "en": "A role appears only once in a step. Remove the repeated co-approver role.",
-    "zh": "同一步骤中每个角色只能出现一次。请移除重复的共同审批角色。",
-    "ja": "1つのステップに同じロールは1回だけです。重複した共同承認ロールを外してください。"
+    "vi": "Mỗi quyền chỉ có mặt một lần trong một bước. Bỏ quyền cùng duyệt bị trùng.",
+    "en": "A permission appears once per step. Remove the repeated one.",
+    "zh": "每个步骤中同一权限只能出现一次。请移除重复项。",
+    "ja": "1つのステップに同じ権限は1回だけです。重複を削除してください。"
   },
   {
-    "key": "workflow.anyMemberRole",
+    "key": "workflow.error.stepPermissionInvalid",
     "category": "workflow",
-    "vi": "Thành viên",
-    "en": "Member",
-    "zh": "成员",
-    "ja": "メンバー"
-  },
-  {
-    "key": "workflow.error.anyMemberNotAllowed",
-    "category": "workflow",
-    "vi": "Chỉ luồng duyệt báo giá được chọn \"Thành viên\" của một phòng. Chọn một vai trò cụ thể cho bước này.",
-    "en": "Only the quote approval workflow can use \"Member\" of a department. Choose a specific role for this step.",
-    "zh": "只有报价审批流程可以选择部门的“成员”。请为此步骤选择具体角色。",
-    "ja": "「メンバー」を部門単位で選べるのは見積承認フローだけです。このステップには特定のロールを選んでください。"
-  },
-  {
-    "key": "workflow.error.ifcPmLastStep",
-    "category": "workflow",
-    "vi": "Luồng phát hành IFC bắt buộc có bước cuối thuộc vai trò PM.",
-    "en": "The IFC release flow must end with a step for the PM role.",
-    "zh": "IFC 发布流程的最后一步必须是 PM 角色。",
-    "ja": "IFC発行フローの最終ステップはPMロールにする必要があります。"
+    "vi": "Quyền duyệt không hợp lệ. Chọn lại quyền trong danh sách.",
+    "en": "That approval permission is not valid. Choose one from the list.",
+    "zh": "该审批权限无效。请从列表中选择。",
+    "ja": "この承認権限は無効です。一覧から選んでください。"
   },
   {
     "key": "workflow.error.ifcEveryoneNotAllowed",
@@ -582,5 +518,29 @@
     "en": "The IFC release flow has one approver per step. Turn off the everyone-approves option.",
     "zh": "IFC 发布流程每步仅一名审批人。请关闭“全员审批”。",
     "ja": "IFC発行フローは各ステップの承認者が1名です。全員承認をオフにしてください。"
+  },
+  {
+    "key": "workflow.approverPermissionHint",
+    "category": "workflow",
+    "vi": "Người duyệt là người đang có quyền này. Cấp quyền ở Phân quyền.",
+    "en": "Approvers are the people who hold this permission. Grant it in Permissions.",
+    "zh": "审批人为当前拥有该权限的人。请在权限管理中授予。",
+    "ja": "承認者はこの権限を持つ人です。権限管理で付与してください。"
+  },
+  {
+    "key": "workflow.holderCount",
+    "category": "workflow",
+    "vi": "{count} người",
+    "en": "{count} people",
+    "zh": "{count} 人",
+    "ja": "{count}人"
+  },
+  {
+    "key": "workflow.error.noHolder",
+    "category": "workflow",
+    "vi": "Chưa có ai duyệt được bước \"{stepName}\". Nhờ quản trị viên cấp quyền \"{permission}\" và quyền mở hồ sơ này cho một người khác người lập và người gửi.",
+    "en": "Nobody can approve the step \"{stepName}\" yet. Ask an administrator to grant \"{permission}\", and access to this record, to someone other than the author and the sender.",
+    "zh": "步骤“{stepName}”目前无人可审批。请管理员向编制人和提交人之外的人授予“{permission}”及查看该记录的权限。",
+    "ja": "ステップ「{stepName}」を承認できる人がいません。作成者と依頼者以外の人に「{permission}」とこの記録の閲覧権限を付与するよう管理者に依頼してください。"
   }
 ]

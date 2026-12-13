@@ -643,12 +643,12 @@
     "ja": "承認を依頼しました。承認者に通知しました。"
   },
   {
-    "key": "tenders.stage.notConfigured",
+    "key": "tenders.stage.noPermissionConfigured",
     "category": "tenders",
-    "vi": "Chưa có vai trò duyệt bước \"{stage}\". Nhờ quản trị cấu hình tại Cấu hình → Luồng duyệt → Gói thầu – duyệt chuyển bước.",
-    "en": "No approver role is set for \"{stage}\". Ask an administrator to set it in Settings → Approval flows → Tender – step approval.",
-    "zh": "尚未设置“{stage}”的审批角色。请管理员在 设置 → 审批流程 → 投标 – 步骤审批 中配置。",
-    "ja": "「{stage}」の承認ロールが未設定です。管理者に 設定 → 承認フロー → 入札 – ステップ承認 で設定を依頼してください。"
+    "vi": "Chưa có quyền duyệt cho bước \"{stage}\". Nhờ quản trị cấu hình tại Cấu hình → Luồng duyệt → Gói thầu – duyệt chuyển bước.",
+    "en": "No approval permission is set for \"{stage}\". Ask an administrator to set it in Configuration → Approval workflows → Tender – stage approval.",
+    "zh": "“{stage}”尚未设置审批权限。请管理员在 配置 → 审批流程 → 招标阶段审批 中设置。",
+    "ja": "「{stage}」の承認権限が未設定です。設定 → 承認フロー → 入札の段階承認 で設定するよう管理者に依頼してください。"
   },
   {
     "key": "tenders.stage.noApprover",
@@ -723,12 +723,12 @@
     "ja": "承認：{step}"
   },
   {
-    "key": "tenders.stage.gate.notConfigured",
+    "key": "tenders.stage.gate.noPermissionConfigured",
     "category": "tenders",
-    "vi": "Chưa có vai trò duyệt \"{step}\". Nhờ quản trị cấu hình tại Cấu hình → Luồng duyệt → Nộp hồ sơ dự thầu.",
-    "en": "No approver role is set for \"{step}\". Ask an administrator to set it in Settings → Approval flows → Tender submission.",
-    "zh": "尚未设置“{step}”的审批角色。请管理员在 设置 → 审批流程 → 递交投标 中配置。",
-    "ja": "「{step}」の承認ロールが未設定です。管理者に 設定 → 承認フロー → 入札提出 で設定を依頼してください。"
+    "vi": "Chưa có quyền duyệt \"{step}\". Nhờ quản trị cấu hình tại Cấu hình → Luồng duyệt → Nộp hồ sơ dự thầu.",
+    "en": "No approval permission is set for \"{step}\". Ask an administrator to set it in Configuration → Approval workflows → Tender submission.",
+    "zh": "“{step}”尚未设置审批权限。请管理员在 配置 → 审批流程 → 投标提交 中设置。",
+    "ja": "「{step}」の承認権限が未設定です。設定 → 承認フロー → 入札書の提出 で設定するよう管理者に依頼してください。"
   },
   {
     "key": "tenders.stage.hint.result",

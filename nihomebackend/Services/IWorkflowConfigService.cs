@@ -14,6 +14,9 @@ public interface IWorkflowConfigService
     Task<WorkflowConfigResponse?> UpdateAsync(int id, UpsertWorkflowConfigRequest req, CancellationToken ct = default);
 
     Task<bool> DeleteAsync(int id, CancellationToken ct = default);
+
+    /// <summary>The permissions an approval step may name, with how many people hold each.</summary>
+    Task<List<ApprovalPermissionResponse>> ApprovalPermissionsAsync(CancellationToken ct = default);
 }
 
 /// <summary>

@@ -32,8 +32,8 @@ public static class IfcApprovalTestHelper
                 Action = ApprovalDecisionRules.IfcAction,
                 Name = "Phát hành bản vẽ thi công (IFC)",
                 StepsJson = """
-                    [{"order":1,"name":"Chủ nhiệm thiết kế kiểm tra","approverRoleCode":"DESIGN_MANAGER","slaHours":24},
-                     {"order":2,"name":"PM xác nhận phát hành","approverRoleCode":"PM","slaHours":24}]
+                    [{"order":1,"name":"Chủ nhiệm thiết kế kiểm tra","approverPermission":"approval.ifc.design-check","slaHours":24},
+                     {"order":2,"name":"PM xác nhận phát hành","approverPermission":"approval.ifc.project-approve","slaHours":24}]
                     """,
             });
         var project = await db.DesignProjects.Include(p => p.OperationalProject).SingleAsync(p => p.Id == designProjectId);
@@ -57,7 +57,17 @@ public static class IfcApprovalTestHelper
     {
         var rowVersion = await RowVersionAsync(services, releaseId);
         await AuthTestHelper.AuthenticateAsync(client, c => AuthTestHelper.LoginAsRoleAsync(c, role));
-        return await client.PostAsJsonAsync($"/api/ifc-releases/{releaseId}/{action}", new { rowVersion, reason });
+        var approverUserIds = action == "submit" ? await ApproverUserIdsAsync(services) : null;
+        return await client.PostAsJsonAsync($"/api/ifc-releases/{releaseId}/{action}",
+            new { rowVersion, reason, approverUserIds });
+    }
+
+    /// <summary>The sender picks the Chủ nhiệm for the check step and the PM for the approval step.</summary>
+    public static async Task<int[]> ApproverUserIdsAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return [await PendingApprovalFixture.UserIdAsync(db, ChuNhiem), await PendingApprovalFixture.UserIdAsync(db, ProjectManager)];
     }
 
     /// <summary>

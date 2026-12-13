@@ -3,12 +3,13 @@ using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Services;
 
 /// <summary>
 /// The approval of an IFC release: Draft → PendingCheck → PendingApproval → Released, following the
-/// "design.shop / issue-for-construction" workflow. Chủ nhiệm and PM chính are read live; the PM decides last.
+/// "design.shop / issue-for-construction" workflow. The sender picks each step's approver from the permission holders.
 /// </summary>
 public partial class IfcReleaseService
 {
@@ -16,8 +17,6 @@ public partial class IfcReleaseService
     public const string ReturnedTemplateCode = "design-ifc.returned";
     private const string EntityType = "IfcRelease";
     private static readonly string[] ApproverPermissions = ["design.ifc.release"];
-
-    private sealed record ReleasePeople(int? DesignManagerUserId, int? ProjectManagerUserId, string ProjectCode);
 
     private sealed record Person(int Id, string Name, bool Active, bool Permitted)
     {
@@ -33,42 +32,24 @@ public partial class IfcReleaseService
         var entity = await db.IfcReleases.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
         if (entity is null) return null;
         var authors = AuthorsOf(entity.CreatedByUserId, callerUserId);
-        var prepared = await PrepareChainAsync(entity.DesignProjectId, authors, chosen: null, ct);
-        var excluded = authors.Concat(prepared.Chain.Steps
-                .Where(s => s.Kind != IfcStepKind.Chosen && s.ApproverUserId.HasValue)
-                .Select(s => s.ApproverUserId!.Value))
-            .ToHashSet();
-        var problems = prepared.Chain.Problems.Concat(EligibilityProblems(prepared)).ToList();
+        var prepared = await PrepareChainAsync(authors, chosen: null, ct);
+        var blockers = new List<IfcReleaseChainBlockerResponse>();
+        foreach (var problem in prepared.Chain.Problems) blockers.Add(await BlockerAsync(problem, prepared, ct));
         return new IfcReleaseApprovalChainResponse
         {
             Steps = prepared.Chain.Steps.Select(s => new IfcReleaseChainStepResponse
             {
                 Order = s.Configured.Order,
                 Name = s.Configured.Name,
-                RoleCode = s.Configured.RoleCode,
+                Permission = s.Configured.Permission,
                 SlaHours = s.Configured.SlaHours,
-                Kind = s.Kind.ToString(),
                 ApproverUserId = s.ApproverUserId,
                 ApproverName = NameOf(prepared.People, s.ApproverUserId),
-                Skipped = s.Skipped,
-                Candidates = s.Kind == IfcStepKind.Chosen && prepared.Candidates.TryGetValue(s.Configured.Order, out var people)
-                    ? people.Where(c => !excluded.Contains(c.Id))
-                        .Select(c => new IfcReleaseChainCandidateResponse { UserId = c.Id, Name = c.Name }).ToList()
-                    : [],
+                Candidates = prepared.Candidates.GetValueOrDefault(s.Configured.Order, [])
+                    .Where(c => !authors.Contains(c.Id))
+                    .Select(c => new IfcReleaseChainCandidateResponse { UserId = c.Id, Name = c.Name }).ToList(),
             }).ToList(),
-            Blockers = problems.Select(problem =>
-            {
-                var personName = NameOf(prepared.People, problem.PersonUserId);
-                var reason = ReasonOf(prepared, problem);
-                return new IfcReleaseChainBlockerResponse
-                {
-                    Code = problem.Code,
-                    Message = MessageOf(problem.Code, problem.StepName, personName, reason),
-                    StepName = problem.StepName,
-                    PersonName = personName,
-                    Reason = reason,
-                };
-            }).ToList(),
+            Blockers = blockers,
         };
     }
 
@@ -80,18 +61,20 @@ public partial class IfcReleaseService
         await CheckReleasableAsync(entity, ct);
 
         var authors = AuthorsOf(entity.CreatedByUserId, callerUserId);
-        var prepared = await PrepareChainAsync(entity.DesignProjectId, authors, request.ApproverUserIds ?? [], ct);
-        if (prepared.Chain.Problems.Concat(EligibilityProblems(prepared)).FirstOrDefault() is { } problem)
-            throw Refusal(problem.Code, problem.StepName, NameOf(prepared.People, problem.PersonUserId),
-                ReasonOf(prepared, problem));
+        var prepared = await PrepareChainAsync(authors, request.ApproverUserIds ?? [], ct);
+        if (prepared.Chain.Problems.FirstOrDefault() is { } problem)
+        {
+            var blocker = await BlockerAsync(problem, prepared, ct);
+            throw Refused(blocker.Message, blocker.Code, blocker.StepName, blocker.PersonName, blocker.Reason);
+        }
 
         var now = DateTime.UtcNow;
-        var steps = prepared.Chain.Steps.Where(s => !s.Skipped)
-            .Select(s => new QuoteApprovalStep(s.Configured.Order, s.Configured.Name, s.Configured.RoleCode, null,
+        var steps = prepared.Chain.Steps
+            .Select(s => new QuoteApprovalStep(s.Configured.Order, s.Configured.Name, s.Configured.Permission, null,
                 s.Configured.SlaHours, s.ApproverUserId!.Value, NameOf(prepared.People, s.ApproverUserId) ?? "",
                 null, null))
             .ToList();
-        await EnsureHoldersReachableAsync(steps, entity.DesignProjectId, ct);
+        await EnsureHoldersReachableAsync(steps, ct);
         steps[0] = steps[0] with { StartedAt = now };
         entity.ApprovalStepsJson = QuoteApprovalChain.Write(steps);
         entity.ApprovalStepIndex = 0;
@@ -117,12 +100,11 @@ public partial class IfcReleaseService
         var entity = await LoadForDecisionAsync(id, request.RowVersion, ct);
         var (steps, index) = CurrentStep(entity);
         var step = steps[index];
-        var people = await ReleasePeopleAsync(entity.DesignProjectId, ct);
-        await EnsureMayDecideAsync(entity, step, people, holderUserId, clickerUserId, ct);
+        await EnsureMayDecideAsync(entity, step, holderUserId, clickerUserId, ct);
 
         var now = DateTime.UtcNow;
         var last = index == steps.Count - 1;
-        if (!last) await EnsureHoldersReachableAsync([steps[index + 1]], entity.DesignProjectId, ct);
+        if (!last) await EnsureHoldersReachableAsync([steps[index + 1]], ct);
         var replaced = new List<ShopDrawing>();
         if (last)
         {
@@ -170,8 +152,7 @@ public partial class IfcReleaseService
         var entity = await LoadForDecisionAsync(id, request.RowVersion, ct);
         var (steps, index) = CurrentStep(entity);
         var step = steps[index];
-        var people = await ReleasePeopleAsync(entity.DesignProjectId, ct);
-        await EnsureMayDecideAsync(entity, step, people, holderUserId, clickerUserId, ct);
+        await EnsureMayDecideAsync(entity, step, holderUserId, clickerUserId, ct);
 
         var now = DateTime.UtcNow;
         var recipients = new[] { entity.CreatedByUserId, entity.SubmittedByUserId }
@@ -202,7 +183,7 @@ public partial class IfcReleaseService
         if (callerUserId != entity.CreatedByUserId && callerUserId != entity.SubmittedByUserId)
             throw Refusal("IFC_WITHDRAW_NOT_AUTHOR");
         var now = DateTime.UtcNow;
-        var holder = await HolderOfAsync(steps[index], entity.DesignProjectId, ct);
+        var holder = steps[index].ApproverUserId;
         var sender = entity.SubmittedByUserId;
         BackToDraft(entity, callerUserId, now);
         AddDecision(entity, IfcReleaseDecisionActions.Withdraw, null, callerUserId, null, null, now);
@@ -242,12 +223,6 @@ public partial class IfcReleaseService
     private static HashSet<int> AuthorsOf(int? createdByUserId, int submitterUserId) =>
         createdByUserId is int creator ? [creator, submitterUserId] : [submitterUserId];
 
-    private async Task<ReleasePeople> ReleasePeopleAsync(int designProjectId, CancellationToken ct) =>
-        await db.DesignProjects.AsNoTracking().Where(p => p.Id == designProjectId)
-            .Select(p => new ReleasePeople(p.ProjectManagerUserId,
-                p.OperationalProject != null ? p.OperationalProject.ProjectManagerUserId : null, p.ProjectCode))
-            .SingleAsync(ct);
-
     private async Task<Dictionary<int, Person>> PeopleAsync(IReadOnlyCollection<int> ids, CancellationToken ct)
     {
         if (ids.Count == 0) return [];
@@ -261,40 +236,51 @@ public partial class IfcReleaseService
         return users.ToDictionary(u => u.Id, u => new Person(u.Id, u.Name, u.IsActive, permitted.Contains(u.Id)));
     }
 
-    private async Task<PreparedChain> PrepareChainAsync(int designProjectId, IReadOnlyCollection<int> authors,
-        IReadOnlyList<int>? chosen, CancellationToken ct)
+    private async Task<PreparedChain> PrepareChainAsync(IReadOnlyCollection<int> authors, IReadOnlyList<int>? chosen,
+        CancellationToken ct)
     {
         var configured = await QuoteApprovalChain.ConfiguredAsync(db, ApprovalDecisionRules.IfcModule,
             ApprovalDecisionRules.IfcAction, ct);
-        var people = await ReleasePeopleAsync(designProjectId, ct);
-        var extra = configured.Where(s => ApprovalDecisionRules.IfcStepKindOf(s.RoleCode) == IfcStepKind.Chosen).ToList();
         var candidates = new Dictionary<int, IReadOnlyList<QuoteApprovalCandidateResponse>>();
-        if (extra.Count > 0 && permissions is not null && ApprovalDecisionRules.IfcFlowIsValid(configured))
-            foreach (var step in await QuoteApprovalChain.WithCandidatesAsync(db, permissions, extra, [],
+        if (permissions is not null && ApprovalDecisionRules.IfcFlowIsValid(configured))
+            foreach (var step in await QuoteApprovalChain.WithCandidatesAsync(db, permissions, configured, [],
                          ApproverPermissions, ct))
                 candidates[step.Order] = step.Candidates;
-        var chain = ApprovalDecisionRules.IfcBuildChain(configured, people.DesignManagerUserId,
-            people.ProjectManagerUserId, authors, chosen,
-            (roleCode, userId) => extra.Any(s => s.RoleCode == roleCode &&
-                candidates.TryGetValue(s.Order, out var holders) && holders.Any(h => h.Id == userId)));
+        var chain = ApprovalDecisionRules.IfcBuildChain(configured, authors, chosen,
+            (permission, userId) => configured.Any(s => s.Permission == permission &&
+                candidates.GetValueOrDefault(s.Order, []).Any(holder => holder.Id == userId)));
+        // A step nobody but an author could take blocks the send before anyone is asked to pick.
+        var holderless = chain.Steps.FirstOrDefault(s =>
+            candidates.GetValueOrDefault(s.Configured.Order, []).All(holder => authors.Contains(holder.Id)));
+        if (holderless is not null)
+            chain = chain with
+            {
+                Problems =
+                [
+                    new("APPROVAL_NO_HOLDER", holderless.Configured.Name, Permission: holderless.Configured.Permission),
+                ],
+            };
         var ids = chain.Steps.Select(s => s.ApproverUserId).Concat(chain.Problems.Select(p => p.PersonUserId))
             .OfType<int>().ToList();
         return new PreparedChain(chain, await PeopleAsync(ids, ct), candidates);
     }
 
-    /// <summary>Each person who will decide must be active and hold the release right when the packet is sent.</summary>
-    private static IEnumerable<IfcChainProblem> EligibilityProblems(PreparedChain prepared) =>
-        prepared.Chain.Problems.Count > 0
-            ? []
-            : prepared.Chain.Steps
-                .Where(s => !s.Skipped && s.ApproverUserId is int id &&
-                    (!prepared.People.TryGetValue(id, out var person) || person.Ineligibility is not null))
-                .Select(s => new IfcChainProblem("IFC_APPROVER_NOT_ELIGIBLE", s.Configured.Name, s.ApproverUserId));
-
-    private static string? ReasonOf(PreparedChain prepared, IfcChainProblem problem) =>
-        problem.Code != "IFC_APPROVER_NOT_ELIGIBLE" ? null
-        : problem.PersonUserId is int id && prepared.People.TryGetValue(id, out var person) ? person.Ineligibility
-        : "Inactive";
+    /// <summary>A problem in words; <c>Reason</c> carries the translation key of the permission to grant.</summary>
+    private async Task<IfcReleaseChainBlockerResponse> BlockerAsync(IfcChainProblem problem, PreparedChain prepared,
+        CancellationToken ct)
+    {
+        var personName = NameOf(prepared.People, problem.PersonUserId);
+        var labelKey = problem.Permission is { } code ? ApprovalPermissions.LabelKey(code) : null;
+        var permissionName = labelKey is null ? null : await SourceLabels.VietnameseAsync(db, labelKey, labelKey, ct);
+        return new IfcReleaseChainBlockerResponse
+        {
+            Code = problem.Code,
+            Message = MessageOf(problem.Code, problem.StepName, personName, permissionName),
+            StepName = problem.StepName,
+            PersonName = personName,
+            Reason = labelKey,
+        };
+    }
 
     private static string? NameOf(IReadOnlyDictionary<int, Person> people, int? userId) =>
         userId is int id && people.TryGetValue(id, out var person) ? person.Name : null;
@@ -326,12 +312,11 @@ public partial class IfcReleaseService
         return (steps, index);
     }
 
-    private async Task EnsureMayDecideAsync(IfcRelease entity, QuoteApprovalStep step, ReleasePeople people,
+    private async Task EnsureMayDecideAsync(IfcRelease entity, QuoteApprovalStep step,
         int holderUserId, int clickerUserId, CancellationToken ct)
     {
-        var holder = ApprovalDecisionRules.IfcHolderOf(step, people.DesignManagerUserId, people.ProjectManagerUserId);
-        var block = ApprovalDecisionRules.IfcDecisionBlockOf(holder, entity.CreatedByUserId, entity.SubmittedByUserId,
-            holderUserId);
+        var block = ApprovalDecisionRules.IfcDecisionBlockOf(step.ApproverUserId, entity.CreatedByUserId,
+            entity.SubmittedByUserId, holderUserId);
         if (block == IfcDecisionBlock.NotYourTurn) throw Refusal("IFC_NOT_YOUR_TURN", step.Name);
         var persons = await PeopleAsync([holderUserId, clickerUserId], ct);
         if (block == IfcDecisionBlock.Author || clickerUserId == entity.CreatedByUserId ||
@@ -370,20 +355,11 @@ public partial class IfcReleaseService
             CreatedAt = now,
         });
 
-    private async Task<int?> HolderOfAsync(QuoteApprovalStep step, int designProjectId, CancellationToken ct)
-    {
-        var people = await ReleasePeopleAsync(designProjectId, ct);
-        return ApprovalDecisionRules.IfcHolderOf(step, people.DesignManagerUserId, people.ProjectManagerUserId);
-    }
-
     /// <summary>Stops a step when a holder has no valid email (FR-042); the error names who.</summary>
-    private async Task EnsureHoldersReachableAsync(IEnumerable<QuoteApprovalStep> steps, int designProjectId, CancellationToken ct)
+    private async Task EnsureHoldersReachableAsync(IEnumerable<QuoteApprovalStep> steps, CancellationToken ct)
     {
         if (approvalEmails is null) return;
-        var people = await ReleasePeopleAsync(designProjectId, ct);
-        await approvalEmails.EnsureReachableAsync(steps
-            .Select(s => ApprovalDecisionRules.IfcHolderOf(s, people.DesignManagerUserId, people.ProjectManagerUserId))
-            .OfType<int>(), ct);
+        await approvalEmails.EnsureReachableAsync(steps.Select(s => s.ApproverUserId), ct);
     }
 
     private async Task QueueRequestEmailAsync(IfcRelease entity, QuoteApprovalStep step, int submitterUserId, CancellationToken ct)
@@ -392,8 +368,7 @@ public partial class IfcReleaseService
         // Kept even when the request email is switched off: the overdue email has its own switch.
         // An address longer than the column (a forged Host header) is not saved, so the step still opens.
         if (approvalEmails.RequestOrigin is { Length: <= IfcRelease.LinkOriginMaxLength } origin) entity.LinkOrigin = origin;
-        if (await HolderOfAsync(step, entity.DesignProjectId, ct) is not int holder) return;
-        await approvalEmails.EnqueueRequestAsync(entity, holder, submitterUserId, step.Name, ct);
+        await approvalEmails.EnqueueRequestAsync(entity, step.ApproverUserId, submitterUserId, step.Name, ct);
     }
 
     private async Task QueueResultEmailAsync(string code, IfcRelease entity, int? recipientUserId, int deciderUserId,
@@ -407,11 +382,8 @@ public partial class IfcReleaseService
     private async Task NotifyApprovalRequestedAsync(IfcRelease entity, QuoteApprovalStep step, int? submitterUserId,
         CancellationToken ct)
     {
-        var people = await ReleasePeopleAsync(entity.DesignProjectId, ct);
-        if (ApprovalDecisionRules.IfcHolderOf(step, people.DesignManagerUserId, people.ProjectManagerUserId)
-            is not int holder) return;
         var submitter = submitterUserId is int id ? (await PeopleAsync([id], ct)).GetValueOrDefault(id) : null;
-        await NotifyApprovalAsync(entity, [holder], ApprovalRequestedTemplateCode, new Dictionary<string, string>
+        await NotifyApprovalAsync(entity, [step.ApproverUserId], ApprovalRequestedTemplateCode, new Dictionary<string, string>
         {
             ["stepName"] = step.Name,
             ["submittedBy"] = submitter?.Name ?? "",
@@ -424,10 +396,10 @@ public partial class IfcReleaseService
         if (notifications is null || userIds.Count == 0) return;
         try
         {
-            var people = await ReleasePeopleAsync(entity.DesignProjectId, ct);
             data["releaseNumber"] = entity.ReleaseNumber;
             data["title"] = entity.Title;
-            data["projectCode"] = people.ProjectCode;
+            data["projectCode"] = await db.DesignProjects.AsNoTracking().Where(p => p.Id == entity.DesignProjectId)
+                .Select(p => p.ProjectCode).SingleAsync(ct);
             foreach (var userId in userIds)
                 await notifications.NotifyFromTemplateAsync(userId, templateCode, data, EntityType, entity.Id, linkUrl);
         }
@@ -443,47 +415,24 @@ public partial class IfcReleaseService
     // ------------------------------ Approval state for responses ------------
 
     /// <summary>What the response of one or many releases needs, fetched once so a list does not query per row.</summary>
-    private sealed record ApprovalLookups(IReadOnlyDictionary<int, ReleasePeople> Projects,
-        IReadOnlyDictionary<int, Person> People, IReadOnlyList<ActiveApprovalDelegation> Delegations);
+    private sealed record ApprovalLookups(IReadOnlyDictionary<int, Person> People, IReadOnlyList<ActiveApprovalDelegation> Delegations);
 
     private static bool IsPending(IfcRelease entity) =>
         entity.Status is IfcReleaseStatus.PendingCheck or IfcReleaseStatus.PendingApproval;
 
-    private static ReleasePeople? LiveOf(IfcRelease entity, IReadOnlyDictionary<int, ReleasePeople> projects) =>
-        IsPending(entity) && projects.TryGetValue(entity.DesignProjectId, out var live) ? live : null;
-
-    private static int? HolderOf(QuoteApprovalStep step, ReleasePeople? live) =>
-        step.DecidedAt is null && live is not null
-            ? ApprovalDecisionRules.IfcHolderOf(step, live.DesignManagerUserId, live.ProjectManagerUserId)
-            : step.ApproverUserId;
-
     private async Task<ApprovalLookups> ApprovalLookupsAsync(IReadOnlyCollection<IfcRelease> entities,
         int? viewerUserId, CancellationToken ct)
     {
-        var projectIds = entities.Where(IsPending).Select(e => e.DesignProjectId).Distinct().ToList();
-        var projects = projectIds.Count == 0
-            ? new Dictionary<int, ReleasePeople>()
-            : (await db.DesignProjects.AsNoTracking().Where(p => projectIds.Contains(p.Id))
-                .Select(p => new
-                {
-                    p.Id,
-                    DesignManager = p.ProjectManagerUserId,
-                    ProjectManager = p.OperationalProject != null ? p.OperationalProject.ProjectManagerUserId : null,
-                    p.ProjectCode,
-                }).ToListAsync(ct))
-            .ToDictionary(p => p.Id, p => new ReleasePeople(p.DesignManager, p.ProjectManager, p.ProjectCode));
+        var pending = entities.Any(IsPending);
         var ids = entities.SelectMany(entity =>
-        {
-            var live = LiveOf(entity, projects);
-            return QuoteApprovalChain.Read(entity.ApprovalStepsJson).Select(step => HolderOf(step, live)).OfType<int>()
+            QuoteApprovalChain.Read(entity.ApprovalStepsJson).Select(step => step.ApproverUserId)
                 .Concat(entity.Decisions.Select(d => d.ActorUserId))
                 .Concat(entity.Decisions.Select(d => d.OnBehalfOfUserId).OfType<int>())
-                .Concat(new[] { entity.SubmittedByUserId }.OfType<int>());
-        }).ToList();
-        var delegations = viewerUserId is int viewer && projectIds.Count > 0
+                .Concat(new[] { entity.SubmittedByUserId }.OfType<int>())).ToList();
+        var delegations = viewerUserId is int viewer && pending
             ? await ApprovalDelegationRules.ActiveForDelegateAsync(db, viewer, await DisplaySettings.TodayAsync(db, ct), ct)
             : [];
-        return new ApprovalLookups(projects, await PeopleAsync(ids, ct), delegations);
+        return new ApprovalLookups(await PeopleAsync(ids, ct), delegations);
     }
 
     private static IfcReleaseResponse WithApproval(IfcRelease entity, IfcReleaseResponse response, int? viewerUserId,
@@ -492,7 +441,6 @@ public partial class IfcReleaseService
         response.RowVersion = CrmConcurrency.Encode(entity.RowVersion);
         var pending = IsPending(entity);
         var steps = QuoteApprovalChain.Read(entity.ApprovalStepsJson);
-        var live = LiveOf(entity, lookups.Projects);
         var people = lookups.People;
 
         response.Decisions = entity.Decisions.OrderBy(d => d.Id).Select(d => new IfcReleaseDecisionResponse
@@ -512,7 +460,7 @@ public partial class IfcReleaseService
         var current = pending && entity.ApprovalStepIndex is int index && index >= 0 && index < steps.Count
             ? steps[index]
             : null;
-        var holder = current is null ? null : HolderOf(current, live);
+        var holder = current?.ApproverUserId;
         var block = current is null ? null : WaitingBlockOf(entity, current, holder, people);
         response.Approval = new IfcReleaseApprovalResponse
         {
@@ -531,8 +479,8 @@ public partial class IfcReleaseService
                 Order = step.Order,
                 Name = step.Name,
                 State = step.DecidedAt is not null ? "Approved" : ReferenceEquals(step, current) ? "Current" : "Waiting",
-                ApproverUserId = HolderOf(step, live),
-                ApproverName = NameOf(people, HolderOf(step, live)) ?? step.ApproverName,
+                ApproverUserId = step.ApproverUserId,
+                ApproverName = NameOf(people, step.ApproverUserId) ?? step.ApproverName,
                 DecidedAt = step.DecidedAt is DateTime decided ? Utc(decided) : null,
             }).ToList(),
             CanSubmit = draft,
@@ -580,38 +528,33 @@ public partial class IfcReleaseService
     // ------------------------------ Refusals --------------------------------
 
     private static IfcReleaseOperationException Refusal(string code, string? stepName = null,
-        string? personName = null, string? reason = null)
+        string? personName = null) =>
+        Refused(MessageOf(code, stepName, personName, null), code, stepName, personName, null);
+
+    private static IfcReleaseOperationException Refused(string message, string code, string? stepName,
+        string? personName, string? reason)
     {
         var context = new Dictionary<string, object>();
         if (stepName is not null) context["stepName"] = stepName;
         if (personName is not null) context["personName"] = personName;
         if (reason is not null) context["reason"] = reason;
-        return new IfcReleaseOperationException(MessageOf(code, stepName, personName, reason), code, context: context);
+        return new IfcReleaseOperationException(message, code, context: context);
     }
 
-    private static string MessageOf(string code, string? stepName, string? personName, string? reason) => code switch
+    private static string MessageOf(string code, string? stepName, string? personName, string? permissionName) => code switch
     {
         "IFC_APPROVAL_FLOW_MISSING" =>
             "Luồng Phát hành bản vẽ thi công (IFC) đang thiếu hoặc tắt. Nhờ ADMIN bật luồng trong Cấu hình, Luồng duyệt.",
         "IFC_APPROVAL_FLOW_INVALID" =>
-            "Luồng Phát hành bản vẽ thi công (IFC) cấu hình sai: bước cuối phải là PM, mỗi bước một vai trò. Nhờ ADMIN sửa luồng.",
-        "IFC_PM_MISSING" =>
-            "Dự án chưa có PM chính. Nhờ người quản lý dự án chỉ định PM trong hồ sơ Dự án rồi gửi lại.",
-        "IFC_DESIGN_MANAGER_MISSING" =>
-            "Hồ sơ thiết kế chưa có Chủ nhiệm. Nhờ Trưởng bộ phận Thiết kế chỉ định Chủ nhiệm rồi gửi lại.",
-        "IFC_APPROVAL_CHAIN_EMPTY" =>
-            $"Không còn ai ngoài người lập để duyệt ({personName}). Cần PM chính hoặc Chủ nhiệm khác, hoặc để người khác lập và gửi gói.",
+            "Luồng Phát hành bản vẽ thi công (IFC) cấu hình sai: mỗi bước một quyền duyệt và một người. Nhờ ADMIN sửa luồng.",
+        "APPROVAL_NO_HOLDER" =>
+            $"Chưa có ai duyệt được bước \"{stepName}\". Nhờ ADMIN cấp quyền \"{permissionName}\" và quyền phát hành IFC cho một người khác người lập, người gửi.",
         "IFC_AUTHOR_IS_APPROVER" =>
             $"{personName} đã lập hoặc gửi gói nên không duyệt bước \"{stepName}\". Đổi người ở bước này hoặc để người khác lập và gửi.",
-        "IFC_APPROVERS_SAME_PERSON" =>
-            $"{personName} vừa là Chủ nhiệm vừa là PM chính, mà phát hành cần hai người xác nhận. Đặt Chủ nhiệm khác hoặc PM khác.",
         "IFC_APPROVER_NOT_CHOSEN" =>
-            $"Chọn một người đúng vai trò, có quyền phát hành IFC cho bước \"{stepName}\".",
+            $"Chọn người duyệt cho bước \"{stepName}\".",
         "IFC_APPROVER_TWICE" =>
             $"{personName} đã giữ một bước khác. Chọn người khác cho bước \"{stepName}\".",
-        "IFC_APPROVER_NOT_ELIGIBLE" => reason == "NoPermission"
-            ? $"{personName} ở bước \"{stepName}\" chưa có quyền phát hành IFC. Nhờ ADMIN cấp quyền hoặc đổi người."
-            : $"{personName} ở bước \"{stepName}\" đã ngừng hoạt động. Nhờ người phụ trách hồ sơ hoặc dự án đổi người.",
         "IFC_NOT_DRAFT" => "Thao tác này chỉ dành cho phiếu Nháp.",
         "IFC_PENDING_LOCKED" => "Phiếu đang chờ duyệt nên bị khóa. Người lập rút phiếu về Nháp rồi sửa.",
         "IFC_NOT_PENDING" => "Phiếu không còn chờ duyệt. Tải lại trang để xem trạng thái mới.",

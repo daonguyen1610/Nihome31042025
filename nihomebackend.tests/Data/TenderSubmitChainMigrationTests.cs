@@ -28,15 +28,17 @@ public class TenderSubmitChainMigrationTests : IDisposable
         // The seeder stores List<WorkflowStepResponse> serialised with the Web defaults.
         var earlierSeed = JsonSerializer.Serialize(new List<WorkflowStepResponse>
         {
-            new() { Order = 1, Name = "QS soát chi phí", ApproverRoleCode = "TENDER_QS", SlaHours = 24 },
-            new() { Order = 2, Name = "Trưởng phòng Kinh doanh duyệt cuối", ApproverRoleCode = "DEPT_HEAD:CRM", SlaHours = 24 },
-        }, Web);
+            new() { Order = 1, Name = "QS soát chi phí", ApproverPermission = "TENDER_QS", SlaHours = 24 },
+            new() { Order = 2, Name = "Trưởng phòng Kinh doanh duyệt cuối", ApproverPermission = "DEPT_HEAD:CRM", SlaHours = 24 },
+        }, Web)
+            // Written before the step named a permission.
+            .Replace("\"approverPermission\"", "\"approverRoleCode\"");
 
         Assert.Equal(earlierSeed, TenderSubmitChainTbpThenBgd.PreviousStepsJson);
     }
 
     [Fact]
-    public void NewSeed_StoresTheSameStepsAsTheMigration()
+    public void NewSeed_AndTheMigratedRow_AskForTheSamePermissions()
     {
         _db.Roles.Add(new Role { Code = "BGD", Name = "BGD" });
         _db.Roles.Add(new Role { Code = "DEPT_HEAD", Name = "DEPT_HEAD", GrantsByDepartment = true });
@@ -51,12 +53,14 @@ public class TenderSubmitChainMigrationTests : IDisposable
         _db.SaveChanges();
 
         WorkflowConfigSeeder.Seed(_db);
+        var row = _db.WorkflowConfigs.Single(w => w.Module == "tenders" && w.Action == "submit");
+        Assert.Equal(["approval.tenders.sales-check", "approval.tenders.board"], StepPermissions(row.StepsJson));
 
-        var submit = _db.WorkflowConfigs.Single(w => w.Module == "tenders" && w.Action == "submit");
-        Assert.Equal(TenderSubmitChainTbpThenBgd.StepsJson, submit.StepsJson);
-        using var doc = JsonDocument.Parse(submit.StepsJson);
-        var roles = doc.RootElement.EnumerateArray().Select(s => s.GetProperty("approverRoleCode").GetString());
-        Assert.Equal(["DEPT_HEAD:CRM", "BGD"], roles);
+        row.StepsJson = TenderSubmitChainTbpThenBgd.StepsJson;
+        _db.SaveChanges();
+        WorkflowConfigSeeder.Seed(_db);
+
+        Assert.Equal(["approval.tenders.sales-check", "approval.tenders.board"], StepPermissions(row.StepsJson));
     }
 
     [Fact]
@@ -85,5 +89,18 @@ public class TenderSubmitChainMigrationTests : IDisposable
             .GetMethod(direction, BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(new TenderSubmitChainTbpThenBgd(), [migrationBuilder]);
         return migrationBuilder.Operations.OfType<SqlOperation>().Single().Sql;
+    }
+
+    /// <summary>The permissions of each step, whatever the row's JSON looked like before.</summary>
+    private static List<string> StepPermissions(string stepsJson)
+    {
+        using var doc = JsonDocument.Parse(stepsJson);
+        return doc.RootElement.EnumerateArray().Select(step =>
+        {
+            var others = step.TryGetProperty("additionalApproverPermissions", out var list) && list.ValueKind == JsonValueKind.Array
+                ? list.EnumerateArray().Select(item => item.GetString())
+                : [];
+            return string.Join("+", others.Prepend(step.GetProperty("approverPermission").GetString()));
+        }).ToList();
     }
 }

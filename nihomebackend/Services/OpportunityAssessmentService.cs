@@ -31,8 +31,8 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
     /// <summary>The chain when no "opportunities / gate1" workflow is active: department head, then BGĐ.</summary>
     private static readonly QuoteWorkflowStep[] DefaultSteps =
     [
-        new(1, "Trưởng bộ phận Kinh doanh kiểm tra", RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Crm), 24, false),
-        new(2, "Ban Giám đốc duyệt", RbacRoleCodes.BoardOfDirectors, 48, false),
+        new(1, "Trưởng bộ phận Kinh doanh kiểm tra", ApprovalPermissions.OpportunitySalesCheck, 24, false),
+        new(2, "Ban Giám đốc duyệt", ApprovalPermissions.OpportunityBoard, 48, false),
     ];
 
     private static bool BeforeGate(OpportunityStage stage) =>
@@ -149,7 +149,7 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
                     ? [person] : [];
             if (people.Count == 0)
                 throw new OpportunityOperationException(
-                    "Mỗi bước của luồng Cổng 1 cần một người duyệt đang hoạt động, đúng vai trò, có quyền xem cơ hội và khác người gửi.",
+                    "Mỗi bước của luồng Cổng 1 cần một người duyệt đang hoạt động, có quyền duyệt bước đó và khác người gửi.",
                     "OPPORTUNITY_ASSESSMENT_STEP_UNCHOSEN");
             steps.AddRange(people.Select(p => new QuoteApprovalStep(step.Order, step.Name, step.RoleCode,
                 step.RoleLabelKey, step.SlaHours, p.Id, p.Name, null, null, step.DepartmentLabelKey)));
@@ -312,7 +312,7 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
         var index = entity.StepIndex!.Value;
         // The sender and the owner never approve, even if they joined the role later.
         if (turn == ContractReviewTurn.Author ||
-            (await QuoteApprovalChain.CanDecideAsync(db, permissions, [(callerId, steps[index].RoleCode)],
+            (await QuoteApprovalChain.CanDecideAsync(db, permissions, [(callerId, steps[index].Permission)],
                 ReviewPermissions, ct)).Count == 0)
             throw new OpportunityOperationException(
                 "Bạn không còn đủ điều kiện duyệt bước này (vai trò hoặc quyền xem cơ hội đã đổi).",

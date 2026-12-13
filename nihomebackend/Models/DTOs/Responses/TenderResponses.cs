@@ -241,7 +241,10 @@ public class TenderTimelineEvent
     public string? UserName { get; set; }
 }
 
-/// <summary>Who may approve finishing the tender's current stage, by the role set in Luồng duyệt.</summary>
+/// <summary>
+/// Who may approve finishing the tender's current stage, by the permission set in Luồng duyệt.
+/// <c>RoleCode</c> is that permission code and <c>RoleLabelKey</c> its name.
+/// </summary>
 public class TenderStageApproverOptionsResponse
 {
     /// <summary>Null when Luồng duyệt has no active step for this stage.</summary>

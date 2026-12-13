@@ -30,9 +30,11 @@ public class QuoteApprovalFlowMigrationTests : IDisposable
             new()
             {
                 Order = 1, Name = "Trưởng phòng Cung ứng được chọn duyệt",
-                ApproverRoleCode = "DEPT_HEAD:PROCUREMENT", SlaHours = 24,
+                ApproverPermission = "DEPT_HEAD:PROCUREMENT", SlaHours = 24,
             },
-        }, Web);
+        }, Web)
+            // Written before the step named a permission.
+            .Replace("\"approverPermission\"", "\"approverRoleCode\"");
 
         Assert.Equal(earlierSeed, ConvertQuoteApprovalFlowToTwoSteps.PreviousStepsJson);
     }

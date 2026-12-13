@@ -81,14 +81,12 @@ public partial class IfcReleasesControllerTests
     }
 
     [Fact]
-    public async Task ChuNhiemWhoSends_SkipsTheCheckStepAndWaitsForThePm()
+    public async Task ChuNhiemWhoSends_CannotPickThemselvesForTheCheck()
     {
         var (_, releaseId) = await CompleteDraftAsync();
 
-        (await ReadJsonAsync(await OkStepAsync(ChuNhiem, releaseId, "submit"))).GetProperty("status").GetString()
-            .Should().Be("PendingApproval");
-        (await ReadJsonAsync(await OkStepAsync(ProjectManager, releaseId, "approve"))).GetProperty("status").GetString()
-            .Should().Be("Released");
+        await AssertRefusedAsync(await StepAsync(ChuNhiem, releaseId, "submit"), "IFC_AUTHOR_IS_APPROVER");
+        (await StatusOfAsync(releaseId)).Should().Be("Draft");
     }
 
     [Fact]
@@ -102,31 +100,33 @@ public partial class IfcReleasesControllerTests
     }
 
     [Fact]
-    public async Task Submit_WithoutAChuNhiemOnTheDossier_NamesTheMissingPerson()
+    public async Task Submit_WithoutAPickedApprover_IsRefusedAndThePacketStaysADraft()
     {
-        var (projectId, releaseId) = await CompleteDraftAsync();
-        await WithDbAsync(async db =>
-        {
-            (await db.DesignProjects.SingleAsync(p => p.Id == projectId)).ProjectManagerUserId = null;
-            await db.SaveChangesAsync();
-        });
+        var (_, releaseId) = await CompleteDraftAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, Preparer));
+        var rowVersion = await IfcApprovalTestHelper.RowVersionAsync(Factory.Services, releaseId);
 
-        await AssertRefusedAsync(await StepAsync(Preparer, releaseId, "submit"), "IFC_DESIGN_MANAGER_MISSING");
+        var response = await Client.PostAsJsonAsync($"/api/ifc-releases/{releaseId}/submit",
+            new { rowVersion, approverUserIds = Array.Empty<int>() });
+
+        await AssertRefusedAsync(response, "IFC_APPROVER_NOT_CHOSEN");
         (await StatusOfAsync(releaseId)).Should().Be("Draft");
     }
 
     [Fact]
-    public async Task Submit_WithoutAPrimaryPmOnTheProject_NamesTheMissingPerson()
+    public async Task Submit_WhenNobodyHoldsAStepPermission_NamesThePermissionToGrant()
     {
-        var (projectId, releaseId) = await CompleteDraftAsync();
+        var (_, releaseId) = await CompleteDraftAsync();
         await WithDbAsync(async db =>
         {
-            var project = await db.DesignProjects.Include(p => p.OperationalProject).SingleAsync(p => p.Id == projectId);
-            project.OperationalProject!.ProjectManagerUserId = null;
+            var grants = db.RolePermissions.Where(g => g.Permission.Code == "approval.ifc.project-approve");
+            db.RolePermissions.RemoveRange(grants);
             await db.SaveChangesAsync();
         });
 
-        await AssertRefusedAsync(await StepAsync(Preparer, releaseId, "submit"), "IFC_PM_MISSING");
+        var response = await StepAsync(Preparer, releaseId, "submit");
+
+        await AssertRefusedAsync(response, "APPROVAL_NO_HOLDER");
         (await StatusOfAsync(releaseId)).Should().Be("Draft");
     }
 

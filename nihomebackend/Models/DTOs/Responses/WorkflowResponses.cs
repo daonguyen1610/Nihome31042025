@@ -4,10 +4,10 @@ public class WorkflowStepResponse
 {
     public int Order { get; set; }
     public string Name { get; set; } = string.Empty;
-    public string ApproverRoleCode { get; set; } = string.Empty;
-    /// <summary>Co-approver roles of the step; left out when there are none, so steps without them store as before.</summary>
+    public string ApproverPermission { get; set; } = string.Empty;
+    /// <summary>Co-approver permissions of the step; left out when there are none.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    public List<string>? AdditionalApproverRoleCodes { get; set; }
+    public List<string>? AdditionalApproverPermissions { get; set; }
     public int SlaHours { get; set; }
     public bool RequireAllApprovers { get; set; }
     public string? ConditionExpression { get; set; }
@@ -25,13 +25,16 @@ public class WorkflowConfigResponse
     public List<WorkflowStepResponse> Steps { get; set; } = new();
 
     /// <summary>
-    /// Steps of an applied workflow (quote approval) that nobody can approve today, so the
-    /// administrator sees it before a quote is blocked. Empty for other workflows.
+    /// Steps of an active workflow that nobody can approve today, so the administrator sees it
+    /// before a record is blocked.
     /// </summary>
     public List<WorkflowStepIssueResponse> StepIssues { get; set; } = new();
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }
 
-/// <param name="Issue">RoleMissing (deleted), RoleInactive, RoleCannotApprove or NoEligibleUser.</param>
-public sealed record WorkflowStepIssueResponse(int Order, string RoleCode, string? RoleLabelKey, string RoleName, string Issue);
+/// <param name="Issue">PermissionUnknown (pick an approval permission) or NoHolder.</param>
+public sealed record WorkflowStepIssueResponse(int Order, string Permission, string? LabelKey, string Issue);
+
+/// <summary>A permission an approval step may name, with how many people can be picked today.</summary>
+public sealed record ApprovalPermissionResponse(string Code, string LabelKey, int HolderCount);
