@@ -82,7 +82,18 @@ test("material request list filters and exports within the selected project on m
   });
   await page.route(
     new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/procurement/buyers$`),
-    (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        // The buyer picker lists only this endpoint: holders of the buyer permission.
+        body: JSON.stringify([
+          {
+            userId: request.assignedProcurementUserId,
+            userName: request.assignedProcurementUserName,
+          },
+        ]),
+      }),
   );
   await page.route(
     new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/procurement$`),

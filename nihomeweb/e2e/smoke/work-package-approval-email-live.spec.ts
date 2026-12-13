@@ -159,7 +159,10 @@ test("template tabs preserve drafts and submission delivers the confirmed approv
     await page.goto(`/admin/work-packages/${packageId}`);
     await page.getByRole("button", { name: "Gửi duyệt", exact: true }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Tiếp tục" }).click();
-    const dialog = page.getByRole("dialog");
+    // The picker list is a dialog too while it fades out.
+    const dialog = page
+      .getByRole("dialog")
+      .filter({ has: page.getByRole("combobox", { name: "Người duyệt" }) });
     // Nobody is preselected: the email is shown once the sender picks the approver.
     await dialog.getByRole("combobox", { name: "Người duyệt" }).click();
     await page.getByRole("option", { name: new RegExp(lead.name) }).click();

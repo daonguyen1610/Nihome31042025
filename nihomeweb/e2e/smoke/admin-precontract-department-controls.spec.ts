@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { actorId, expect, test, TEST_USERS } from "../fixtures/auth";
 import { passGate1 } from "../fixtures/opportunityGate";
 import { approveProjectBoq } from "../fixtures/projectBoq";
 
@@ -169,7 +169,11 @@ test.describe("MoM §5 pre-contract department controls", () => {
 
     // ---- Setup: a converted lead owns the shared project and the opportunity.
     const suffix = randomUUID().slice(0, 8);
+    const salesManagerHeaders = {
+      Authorization: `Bearer ${await loginAs(TEST_USERS.salesManager)}`,
+    };
     const lead = await call("salesManager", "post", "/api/leads", {
+      ownerUserId: actorId(salesManagerHeaders),
       name: `Ông Võ Hoàng Long ${suffix}`,
       phone: `09${Math.floor(10_000_000 + Math.random() * 89_999_999)}`,
       email: `long.vo.${suffix}@saigonpack.test`,
@@ -363,7 +367,11 @@ test.describe("MoM §5 pre-contract department controls", () => {
     };
 
     const suffix = randomUUID().slice(0, 8);
+    const salesManagerHeaders = {
+      Authorization: `Bearer ${await loginAs(TEST_USERS.salesManager)}`,
+    };
     const lead = await call("salesManager", "post", "/api/leads", {
+      ownerUserId: actorId(salesManagerHeaders),
       name: `Bà Đỗ Thanh Hà ${suffix}`,
       phone: `09${Math.floor(10_000_000 + Math.random() * 89_999_999)}`,
       email: `ha.do.${suffix}@vinamech.test`,

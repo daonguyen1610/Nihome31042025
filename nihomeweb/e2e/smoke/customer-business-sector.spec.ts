@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { pickFirstPerson } from "../fixtures/people";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
 // NICON feedback rows 21-22: a customer records its business sector from NICON's list and
@@ -28,6 +29,7 @@ test("sales records a customer's business sector and filters the list by it", as
     await page.getByRole("option", { name: "Thực phẩm & Đồ uống" }).click();
     await create.getByRole("textbox", { name: "Chi tiết ngành nghề" }).fill("Sản xuất bánh kẹo");
     await create.getByRole("textbox", { name: "Điện thoại" }).fill(phone);
+    await pickFirstPerson(page, create.getByRole("combobox", { name: /phụ trách/ }));
     const saved = page.waitForResponse(
       (response) =>
         response.url().endsWith("/api/customers") && response.request().method() === "POST",
