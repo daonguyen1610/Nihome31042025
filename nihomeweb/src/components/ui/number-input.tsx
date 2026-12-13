@@ -20,7 +20,7 @@ export const NumberInput = React.forwardRef<HTMLInputElement, React.ComponentPro
     const keep =
       value === undefined || (focused && standsFor(readTyped(typed, allowNegative), value));
     const text = keep ? typed : groupNumber(value);
-    const { inputRef, keepCaret } = useGroupedCaret(text);
+    const { inputRef, keepCaret } = useGroupedCaret();
     React.useImperativeHandle(forwardedRef, () => inputRef.current as HTMLInputElement);
 
     React.useEffect(() => {

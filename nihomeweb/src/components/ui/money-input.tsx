@@ -69,7 +69,7 @@ export const MoneyInput = ({
 
   const [text, setText] = useState(() => display(value));
   const [focused, setFocused] = useState(false);
-  const { inputRef, keepCaret } = useGroupedCaret(text);
+  const { inputRef, keepCaret } = useGroupedCaret();
 
   useEffect(() => {
     if (focused) return;
@@ -81,7 +81,8 @@ export const MoneyInput = ({
   // unreadable BOQ price instead of silently changing it to zero.
   const read = (raw: string): number => {
     // The parsers read digits only, so a typed minus sign is applied afterwards.
-    const body = allowNegative ? raw.replace(/^\s*-/, "") : raw;
+    // A separator still waiting for its decimals must not read as unreadable.
+    const body = (allowNegative ? raw.replace(/^\s*-/, "") : raw).replace(/[.,]$/, "");
     const parsed = decimalScale > 0 ? parseVndDecimal(body, decimalScale) : parseVnd(body);
     if (!Number.isFinite(parsed)) return decimalScale > 0 ? Number.NaN : 0;
     return allowNegative ? withTypedSign(raw, parsed) : parsed;

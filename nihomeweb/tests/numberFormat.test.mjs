@@ -9,6 +9,7 @@ const compiled = ts.transpileModule(source, {
 }).outputText;
 const {
   formatVnd,
+  groupedCaret,
   groupNumber,
   groupTyped,
   parseVnd,
@@ -125,4 +126,28 @@ test("the integer part stays grouped around a decimal point", () => {
   assert.equal(text, "1,000.5");
   assert.equal(groupTyped("1,000.5", "1,0000.5", 2), "10,000.5");
   assert.equal(groupTyped("", "85.000,50", 2), "85.000,50");
+});
+
+test("typing after the zero a field starts with replaces it", () => {
+  for (const scale of [0, 20]) {
+    let text = "0";
+    for (const key of "1000") text = groupTyped(text, text + key, scale);
+    assert.equal(text, "1,000", `scale ${scale}`);
+  }
+  assert.equal(groupTyped("0", "0.", 2), "0.");
+  assert.equal(parseVndDecimal("01,000", 2), 1000);
+  // Deleting the first digit keeps the zeros behind it for the next one.
+  assert.equal(groupTyped("1,000", ",000", 0), "000");
+});
+
+test("the caret stays after the character that was just typed", () => {
+  // "12,345" with a dot typed after "12," keeps the caret behind the dot.
+  assert.equal(groupedCaret("12,.345", "12.345", 4), 3);
+  // A zero already there: "1234.|0" regroups to "1,234.|0".
+  assert.equal(groupedCaret("1234.0", "1,234.0", 5), 6);
+  // Deleting a comma leaves the caret before the comma that comes back.
+  assert.equal(groupedCaret("1234,567", "1,234,567", 1), 1);
+  // A whole-number field drops the dot, so only digits count.
+  assert.equal(groupedCaret("1,2.34", "1,234", 4), 3);
+  assert.equal(groupedCaret("-", "-", 1), 1);
 });

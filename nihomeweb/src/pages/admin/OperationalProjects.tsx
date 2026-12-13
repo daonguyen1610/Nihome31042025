@@ -93,7 +93,7 @@ import {
   type UpdateOperationalProjectRequest,
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone, formatMoney, formatNumber } from "@/lib/displaySettings";
-import { formatVnd } from "@/lib/numberFormat";
+import { formatVnd, groupNumber } from "@/lib/numberFormat";
 import { operationalProjectStatusClass } from "@/lib/operationalProjectStatus";
 
 const milestoneStatusClass: Record<PaymentMilestoneStatus, string> = {
@@ -1065,7 +1065,7 @@ const OperationalProjects = () => {
                               <dt className="text-muted-foreground text-xs">
                                 {t("quotes.field.area")}
                               </dt>
-                              <dd>{item.areaSqm} m²</dd>
+                              <dd>{groupNumber(item.areaSqm)} m²</dd>
                             </div>
                           )}
                           {item.method === "UnitCost" && item.unitPricePerSqm && (

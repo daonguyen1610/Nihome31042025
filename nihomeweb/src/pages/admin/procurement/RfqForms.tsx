@@ -23,6 +23,7 @@ import type {
   RfqReferences,
 } from "@/services/rfqApi";
 import { formatNumber, numberFormatter } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 export const rfqSelectClass =
   "h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm";
@@ -938,7 +939,7 @@ export function RfqBatchAwardForm({
         <section key={line.id} className="space-y-3 border-y py-4">
           <div className="flex items-center justify-between gap-3">
             <h3 className="font-medium">
-              {line.itemCode} · {line.description} ({line.quantity} {line.unit})
+              {line.itemCode} · {line.description} ({groupNumber(line.quantity)} {line.unit})
             </h3>
             <Button type="button" variant="outline" size="sm" onClick={() => add(line.id)}>
               {t("rfq.award.addSplit")}

@@ -122,6 +122,8 @@ export function groupTyped(
   decimalScale: number,
   allowNegative = false,
 ): string {
+  // The zero an empty amount shows gives way to the first digit typed after it.
+  if (previous === "0" && /^0\d/.test(raw)) raw = raw.slice(1);
   if (decimalScale === 0) return groupDigits(raw, allowNegative);
   const dot = raw.indexOf(".");
   const tail = dot < 0 ? "" : raw.slice(dot);
@@ -132,6 +134,19 @@ export function groupTyped(
     before !== groupDigits(before, allowNegative) ||
     !/^(\.\d*)?$/.test(tail);
   return ownStyle ? raw : groupDigits(dot < 0 ? raw : raw.slice(0, dot), allowNegative) + tail;
+}
+
+/** Where the caret belongs once grouping has rewritten the typed text: after the same characters. */
+export function groupedCaret(raw: string, grouped: string, caret: number): number {
+  // Commas come and go with grouping. A dot is the user's own, unless the field dropped it.
+  const kept = grouped.includes(".") ? /[\d.]/g : /\d/g;
+  let count = raw.slice(0, caret).match(kept)?.length ?? 0;
+  if (count === 0) return grouped.startsWith("-") ? 1 : 0;
+  for (const match of grouped.matchAll(kept)) {
+    count -= 1;
+    if (count === 0) return match.index + 1;
+  }
+  return grouped.length;
 }
 
 /** A stored number as a number field shows it: "1,234.5". */
@@ -188,7 +203,8 @@ export function parseVndDecimal(input: string, decimalScale = 2): number {
   if (groupingSeparator) {
     const groups = integerPart.split(groupingSeparator);
     if (
-      !/^[1-9]\d{0,2}$/.test(groups[0]) ||
+      groups[0] === "0" ||
+      !/^\d{1,3}$/.test(groups[0]) ||
       groups.slice(1).some((group) => !/^\d{3}$/.test(group))
     ) {
       return Number.NaN;

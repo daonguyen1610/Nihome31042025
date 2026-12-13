@@ -12,6 +12,7 @@ import { useI18n } from "@/lib/i18n";
 import { calculateRfqCommercialPreview } from "@/lib/rfqCommercial";
 import { rfqApi, saveRfqDownload, type VendorPortalRfq } from "@/services/rfqApi";
 import { formatDateTime, numberFormatter } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 export default function VendorRfqPortal() {
   const uiError = useUiError();
@@ -237,7 +238,7 @@ export default function VendorRfqPortal() {
                   <span>
                     <strong>{line.itemCode}</strong> · {line.description}
                     <small className="block text-muted-foreground">
-                      {line.quantity} {line.unit}
+                      {groupNumber(line.quantity)} {line.unit}
                     </small>
                   </span>
                   <Input

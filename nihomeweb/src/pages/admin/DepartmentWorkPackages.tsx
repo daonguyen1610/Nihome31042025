@@ -96,7 +96,7 @@ import { newIdempotencyKey } from "@/lib/api";
 import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { formatDate, numberFormatter } from "@/lib/displaySettings";
-import { formatFileSize } from "@/lib/numberFormat";
+import { formatFileSize, groupNumber } from "@/lib/numberFormat";
 import { translateError, useI18n } from "@/lib/i18n";
 import { isValidEmail } from "@/lib/validation";
 import { cn } from "@/lib/utils";
@@ -1758,7 +1758,7 @@ const DepartmentWorkPackages = () => {
             </div>
             {!loading && total > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                <div>{t("common.pagination.total").replace("{total}", String(total))}</div>
+                <div>{t("common.pagination.total").replace("{total}", groupNumber(total))}</div>
                 <div className="flex gap-1">
                   <Button
                     variant="outline"
