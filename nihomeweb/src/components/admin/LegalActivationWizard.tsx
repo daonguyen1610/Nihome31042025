@@ -105,14 +105,7 @@ export default function LegalActivationWizard({
           datePart(data.existingPlannedStart) || datePart(contract?.startDate) || today();
         const end =
           datePart(data.existingPlannedEnd) || datePart(contract?.endDate) || plusDays(start, 180);
-        const lead =
-          data.existingLegalLeadUserId ??
-          data.projectMembers.find((member) => member.canLeadLegal)?.userId ??
-          0;
-        const firstAssignee =
-          data.projectMembers.find((member) => member.userId !== lead)?.userId ?? lead;
-        const approverFor = (assignee: number) =>
-          lead && lead !== assignee ? lead : data.projectManagerUserId;
+        const lead = data.existingLegalLeadUserId ?? 0;
         // With a single published template there is nothing to choose.
         const chosen =
           data.appliedTemplate ?? (data.templates.length === 1 ? data.templates[0] : undefined);
@@ -132,8 +125,8 @@ export default function LegalActivationWizard({
             alreadyExists: permit.alreadyExists,
             requiresSetup: permit.requiresSetup,
             issuingAgency: "",
-            assigneeUserId: firstAssignee,
-            approverUserId: approverFor(firstAssignee),
+            assigneeUserId: 0,
+            approverUserId: 0,
             plannedStart: start,
             plannedEnd: end,
             predecessors: [],
@@ -731,10 +724,8 @@ function PermitCard({
             onChange={(id) =>
               update(permit.code, {
                 assigneeUserId: id,
-                approverUserId:
-                  permit.approverUserId === id
-                    ? preview.projectManagerUserId
-                    : permit.approverUserId,
+                // A person cannot approve their own permit: clear it so it is picked again.
+                approverUserId: permit.approverUserId === id ? 0 : permit.approverUserId,
               })
             }
           />

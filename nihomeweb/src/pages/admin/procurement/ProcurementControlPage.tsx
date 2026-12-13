@@ -698,7 +698,7 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
     if (kind === "request") {
       setRequestForm({
         responsibleSiteUserId: 0,
-        assignedProcurementUserId: currentUser?.userId ?? 0,
+        assignedProcurementUserId: 0,
         requiredAt: localDateTime(1),
         note: "",
       });
@@ -708,7 +708,7 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
       setContractForm({
         contractId: 0,
         projectBoqLineId: 0,
-        procurementOwnerUserId: currentUser?.userId ?? 0,
+        procurementOwnerUserId: 0,
         quantity: 1,
         negotiatedUnitPrice: 0,
       });

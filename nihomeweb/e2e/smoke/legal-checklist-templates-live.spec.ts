@@ -1,5 +1,6 @@
 import { test, expect, TEST_USERS } from "../fixtures/auth";
 import { execSql } from "../fixtures/db";
+import { pickLegalPeople } from "../fixtures/people";
 
 test("live legal draft, independent approval and mandatory project setup", async ({
   page,
@@ -135,6 +136,7 @@ test("live legal draft, independent approval and mandatory project setup", async
   await expect(required).toBeChecked();
   await expect(required).toBeDisabled();
   await next.click();
+  await pickLegalPeople(page, legal.fullName, superUser.items[0].fullName, legal.fullName);
   await next.click();
   const configured = page.waitForResponse(
     (response) =>
@@ -169,6 +171,8 @@ test("live legal draft, independent approval and mandatory project setup", async
   await next.click();
   const agency = dialog.locator("input:not([type]):visible").first();
   await agency.fill(`CM retained agency ${code}`);
+  // The lead is the one saved earlier; the new permit still needs its own people.
+  await pickLegalPeople(page, null, superUser.items[0].fullName, legal.fullName);
   // The configured GPXD remains selectable as predecessor of the new PCCC task.
   const predecessor = dialog.locator('[role="checkbox"]:visible');
   await expect(predecessor).toHaveCount(1);

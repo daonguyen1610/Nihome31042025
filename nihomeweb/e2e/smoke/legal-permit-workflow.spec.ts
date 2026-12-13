@@ -1,5 +1,6 @@
 import { test, expect, TEST_USERS } from "../fixtures/auth";
 import type { ContractExecutionProgressResponse } from "../../src/services/adminApi";
+import { pickLegalPeople } from "../fixtures/people";
 
 test("a legal dossier is attached to a signed sale contract without changing its status", async ({
   page,
@@ -219,6 +220,7 @@ test("a legal dossier is attached to a signed sale contract without changing its
   await next.click();
   const agency = page.getByRole("dialog").locator("input:not([type]):visible").first();
   await agency.fill("Sở Xây dựng TP.HCM");
+  await pickLegalPeople(page, "Chủ trì Pháp lý", "Kiến trúc sư dự án", "Chủ trì Pháp lý");
   await expect(page.getByText("Kiến trúc sư dự án").last()).toBeVisible();
   await page.setViewportSize({ width: 768, height: 1024 });
   await expect

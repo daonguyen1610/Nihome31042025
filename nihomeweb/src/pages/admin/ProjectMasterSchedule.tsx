@@ -350,17 +350,12 @@ export const ProjectMasterSchedule = ({
         : [makeDefaultItem(projectStart, projectEnd)],
     );
     setChangeReason(selectedRevision?.changeReason ?? "");
-    setApproverId(
-      selectedRevision?.approverUserId?.toString() ??
-        (reachable(response.data.approverOptions).length === 1
-          ? String(reachable(response.data.approverOptions)[0].userId)
-          : ""),
-    );
+    setApproverId(selectedRevision?.approverUserId?.toString() ?? "");
     setReviewComment("");
     setCollapsed(new Set());
     setEditorOpen(canManage && response.data.revisions.length === 0);
     setError(null);
-  }, [canManage, projectEnd, projectId, projectStart, reachable]);
+  }, [canManage, projectEnd, projectId, projectStart]);
 
   useEffect(() => {
     void reload().catch((reason: unknown) => setError(uiError(reason, t("common.error"))));
@@ -773,17 +768,7 @@ export const ProjectMasterSchedule = ({
       published ? published.items.map(fromItem) : [makeDefaultItem(projectStart, projectEnd)],
     );
     setChangeReason("");
-    const previousApprover = published?.approverUserId;
-    const previousApproverEligible =
-      previousApprover != null &&
-      reachable(schedule.approverOptions).some((option) => option.userId === previousApprover);
-    setApproverId(
-      previousApproverEligible
-        ? String(previousApprover)
-        : reachable(schedule.approverOptions).length === 1
-          ? String(reachable(schedule.approverOptions)[0].userId)
-          : "",
-    );
+    setApproverId("");
     setRevisionId(null);
     setCollapsed(new Set());
     setEditorOpen(true);
@@ -794,10 +779,7 @@ export const ProjectMasterSchedule = ({
     setRevisionId(revision.id);
     setItems(revision.items.map(fromItem));
     setChangeReason(revision.changeReason ?? "");
-    setApproverId(
-      revision.approverUserId?.toString() ??
-        (approverOptions.length === 1 ? String(approverOptions[0].userId) : ""),
-    );
+    setApproverId(revision.approverUserId?.toString() ?? "");
     setCollapsed(new Set());
     setEditorOpen(false);
     setError(null);
@@ -830,11 +812,7 @@ export const ProjectMasterSchedule = ({
       setItems(saved ? saved.items.map(fromItem) : []);
       setChangeReason(saved?.changeReason ?? "");
       const savedApprover = saved?.approverUserId?.toString();
-      const fallbackApprover =
-        reachable(response.data.approverOptions).length === 1
-          ? String(reachable(response.data.approverOptions)[0].userId)
-          : "";
-      setApproverId((current) => savedApprover || current || fallbackApprover);
+      setApproverId((current) => savedApprover || current);
       return saved;
     } catch (reason) {
       setError(uiError(reason, t("common.error")));
