@@ -165,7 +165,7 @@ for (const outcome of ["Paid", "Rejected", "Cancelled"] as const) {
         await dialog
           .getByRole("combobox", { name: "Vendor", exact: true })
           .selectOption({ index: 1 });
-        await dialog.getByRole("spinbutton", { name: /PIPE-CABLE/ }).fill(String(price));
+        await dialog.getByRole("textbox", { name: /PIPE-CABLE/ }).fill(String(price));
         await dialog.getByLabel("Delivery lead time (days)", { exact: true }).fill("7");
         await dialog.getByLabel("Quote valid until", { exact: true }).fill("2035-02-01T09:00");
         await dialog
@@ -308,7 +308,7 @@ for (const outcome of ["Paid", "Rejected", "Cancelled"] as const) {
       // displayed form and native role; this test does not bypass the form/API.
       await dialog.getByRole("combobox").nth(0).click();
       await page.getByRole("option", { name: /PIPE-CABLE/ }).click();
-      await dialog.getByRole("spinbutton").fill("20");
+      await dialog.getByRole("textbox", { name: /quantity/i }).fill("20");
       await dialog.getByRole("button", { name: "Create draft", exact: true }).click();
       await expect(dialog).not.toBeVisible();
       await page.locator('a[href*="/warehouse/receipt/"]:visible').click();
