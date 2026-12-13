@@ -230,7 +230,8 @@ public class ContractService(
                     m.ContractId == c.Id && m.Status != PaymentMilestoneStatus.Paid &&
                     m.DueDate != null && m.DueDate < today),
                 OverdueUnrequestedCount = db.ContractPaymentMilestones.Count(m =>
-                    m.ContractId == c.Id && m.Status == PaymentMilestoneStatus.Pending && m.DueDate != null &&
+                    m.ContractId == c.Id && c.Direction == ContractDirection.Upstream &&
+                    m.Status == PaymentMilestoneStatus.Pending && m.DueDate != null &&
                     m.DueDate < today && (m.OpensOnDesignStage == null || m.OpenedAt != null) &&
                     PaymentDemandService.Receivable.Contains(c.Status)),
                 DesignProject = db.DesignProjects
@@ -821,6 +822,11 @@ public class ContractService(
             throw new ContractDuplicateNumberException(newNumber);
         }
 
+        if (req.Value != entity.Value || req.CustomerId != entity.CustomerId ||
+            req.SignedDate != entity.SignedDate || newNumber != entity.ContractNumber)
+        {
+            await DiscardUnsentDemandsAsync(id, ct);
+        }
         entity.ContractNumber = newNumber;
         var customerChanged = entity.CustomerId != req.CustomerId;
         if (!canReassignOwner && customerChanged
@@ -1392,6 +1398,8 @@ public class ContractService(
             ChangedByUserId = callerUserId,
             Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(),
         });
+        // A letter lists every overdue instalment, so a collected one makes the unsent ones wrong.
+        if (newStatus == PaymentMilestoneStatus.Paid) await DiscardUnsentDemandsAsync(contractId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         logger.LogInformation(
             "Milestone {Milestone} of contract {Contract} → {Status}",
@@ -2025,6 +2033,12 @@ public class ContractService(
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>Unsent payment demands quote figures that just changed; the worker creates them again.</summary>
+    private async Task DiscardUnsentDemandsAsync(int contractId, CancellationToken ct) =>
+        db.PaymentDemandDocuments.RemoveRange(await db.PaymentDemandDocuments
+            .Where(item => item.Milestone.ContractId == contractId && item.SentDate == null)
+            .ToListAsync(ct));
+
     private async Task SynchronizeMilestonesAsync(
         int contractId, List<ContractPaymentMilestoneRequest> milestones, CancellationToken ct)
     {
@@ -2080,6 +2094,12 @@ public class ContractService(
                     "MILESTONE_DESIGN_STAGE_LOCKED");
         }
 
+        if (removed.Count > 0 || milestones.Any(request => request.Id.HasValue &&
+                (request.PercentValue != existingById[request.Id.Value].PercentValue ||
+                 request.DueDate?.Date != existingById[request.Id.Value].DueDate?.Date)))
+        {
+            await DiscardUnsentDemandsAsync(contractId, ct);
+        }
         db.ContractPaymentMilestones.RemoveRange(removed);
         foreach (var persisted in existing.Except(removed))
         {
@@ -2098,10 +2118,6 @@ public class ContractService(
                 if (persisted.DueDate?.Date != request.DueDate?.Date)
                 {
                     persisted.DueNotificationSentAt = null;
-                    // Unsent demand documents quote the old date; the worker creates them again.
-                    db.PaymentDemandDocuments.RemoveRange(await db.PaymentDemandDocuments
-                        .Where(item => item.ContractPaymentMilestoneId == persisted.Id && item.SentDate == null)
-                        .ToListAsync(ct));
                 }
                 persisted.DueDate = request.DueDate;
                 persisted.Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
@@ -2180,6 +2196,7 @@ public class ContractService(
             overdueUnrequestedCount = unpaid.Count(m =>
                 m.DueDate.HasValue && m.DueDate.Value < today && m.Status == PaymentMilestoneStatus.Pending &&
                 (m.OpensOnDesignStage == null || m.OpenedAt != null) &&
+                entity.Direction == ContractDirection.Upstream &&
                 PaymentDemandService.Receivable.Contains(entity.Status));
         }
         return new ContractResponse

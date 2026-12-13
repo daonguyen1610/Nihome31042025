@@ -243,7 +243,7 @@ Kế toán phụ trách nhận thông báo khi đợt thu của hợp đồng đ
 
 - **FR-019** (Implemented): Hệ thống MUST tạo **thông báo thanh toán** (mẫu TQT-M08) cho đợt thu chưa thanh toán của hợp đồng đầu ra khi quá hạn từ N1 ngày, và **công văn thanh toán** (mẫu TQT-M09) khi quá hạn từ N2 ngày. Chỉ hợp đồng đã ký còn hiệu lực (Đã ký, Đang thực hiện, Tạm dừng, Đã quyết toán); hợp đồng chưa ký, Đã hủy, Đã thanh lý không tính. Đợt gắn giai đoạn thiết kế mà chưa được mở cũng không tính (QT-10 bước 1). Đợt "Chưa yêu cầu" vẫn tính.
 - **FR-020** (Implemented): ADMIN MUST đặt được N1 và N2 (mặc định 1 và 15; số nguyên từ 1 đến 365, N1 không lớn hơn N2).
-- **FR-021** (Implemented): Mỗi đợt thu MUST chỉ có một văn bản mỗi loại. Văn bản là bản chụp tại lúc tạo: khách hàng, hợp đồng, đợt, số tiền theo lịch thu (giá trị ký ban đầu nhân tỷ lệ đợt), hạn, số ngày quá hạn. Công văn liệt kê mọi đợt đang quá hạn của hợp đồng tại lúc tạo. Số công văn, mục "Căn cứ" khác và các chỗ trống còn lại để Kế toán điền.
+- **FR-021** (Implemented): Mỗi đợt thu MUST chỉ có một văn bản mỗi loại. Văn bản là bản chụp tại lúc tạo: khách hàng, hợp đồng, đợt, số tiền theo lịch thu (giá trị ký ban đầu nhân tỷ lệ đợt), hạn, số ngày quá hạn. Công văn liệt kê mọi đợt đang quá hạn của hợp đồng tại lúc tạo. Số công văn, mục "Căn cứ" khác và các chỗ trống còn lại để Kế toán điền. Khi giá trị, số, khách hàng, ngày ký hợp đồng, tỷ lệ hay hạn của một đợt đổi, hoặc một đợt đã thu hay bị xoá, văn bản chưa gửi của hợp đồng MUST bị bỏ và tạo lại theo số liệu mới; văn bản đã gửi giữ nguyên.
 - **FR-022** (Implemented): Hệ thống MUST NOT gửi văn bản cho khách. Khi tạo văn bản, kế toán phụ trách đợt và người phụ trách hợp đồng (Sales) MUST nhận thông báo trong hệ thống. Đợt chưa gán kế toán thì mọi người có `finance.payments.manage` nhận.
 - **FR-023** (Implemented): Người có quyền `finance.payment-demands.view` (mặc định Kế toán, PM, BGĐ, Sales; PRD v2 mục thư mục `07_TaiChinh`) và xem được hợp đồng MUST tải được văn bản. Chỉ người có quyền quản lý thanh toán (`finance.payments.manage`) ghi được ngày gửi; ngày gửi không trước ngày tạo và không sau hôm nay.
 - **FR-024** (Implemented): Đợt thu quá hạn còn "Chưa yêu cầu" MUST được đánh dấu đỏ kèm chữ, không chỉ bằng màu.
@@ -269,7 +269,7 @@ Kế toán phụ trách nhận thông báo khi đợt thu của hợp đồng đ
 
 ## Assumptions
 
-- Đợt đổi hạn mà văn bản chưa gửi: hệ thống bỏ văn bản cũ và tạo lại khi quá hạn mới. Văn bản đã gửi được giữ, và đợt đó không tạo thêm văn bản cùng loại. Đợt có văn bản đã gửi thì không xóa được khỏi lịch thu, và hợp đồng đó không xóa cứng được (ISO TQT giữ thông báo 3 năm, công văn 10 năm).
+- Số liệu đổi (giá trị, tỷ lệ, hạn, đợt đã thu) mà văn bản chưa gửi: hệ thống bỏ văn bản cũ và tạo lại theo số liệu mới, kèm thông báo mới. Văn bản đã gửi được giữ, và đợt đó không tạo thêm văn bản cùng loại. Đợt có văn bản đã gửi thì không xóa được khỏi lịch thu, và hợp đồng đó không xóa cứng được (ISO TQT giữ thông báo 3 năm, công văn 10 năm).
 - Ngày gửi ghi sai thì người có quyền quản lý thanh toán ghi lại được; mỗi lần ghi vào nhật ký kiểm toán. Đợt đã thu tiền vẫn ghi được ngày gửi.
 - Lưu văn bản lên Drive (`07_TaiChinh`) chưa thuộc thay đổi này.
 - Hạn mức B do BGĐ quyết định, ADMIN nhập. Chưa nhập thì mọi VO do BGĐ duyệt.

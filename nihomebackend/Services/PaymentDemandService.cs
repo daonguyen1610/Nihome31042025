@@ -59,7 +59,19 @@ public sealed class PaymentDemandService(
             .Take(BatchSize)
             .ToListAsync(ct);
 
-        foreach (var id in ids) await CreateAsync(id, today, noticeDays, letterDays, ct);
+        foreach (var id in ids)
+        {
+            try
+            {
+                await CreateAsync(id, today, noticeDays, letterDays, ct);
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                // One broken record must not hold back the instalments behind it.
+                db.ChangeTracker.Clear();
+                logger.LogError(error, "Payment demand documents for contract milestone {MilestoneId} failed.", id);
+            }
+        }
     }
 
     public async Task<IReadOnlyList<PaymentDemandResponse>> ListAsync(int contractId, CancellationToken ct) =>

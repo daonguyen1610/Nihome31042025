@@ -1263,7 +1263,7 @@ Sales phụ trách hợp đồng và kế toán phụ trách đợt nhận thôn
 2. Bấm **Tải về**, kiểm tra và điền các chỗ trống (số công văn, căn cứ), trình ký theo quy định.
 3. Sau khi gửi khách, bấm **Ghi ngày gửi**. Cần quyền quản lý đề nghị thanh toán. Ghi sai thì ghi lại.
 
-Kế toán, PM, BGĐ và Sales của hợp đồng xem và tải được văn bản (quyền **Xem thông báo, công văn đòi nợ**). Đợt quá hạn còn "Chưa yêu cầu" có chữ đỏ **Quá hạn, chưa yêu cầu**. Đổi hạn một đợt thì văn bản chưa gửi của đợt đó được tạo lại theo hạn mới. Văn bản đã gửi được giữ; đợt đó không xóa được khỏi lịch thu và hợp đồng không xóa được.
+Kế toán, PM, BGĐ và Sales của hợp đồng xem và tải được văn bản (quyền **Xem thông báo, công văn đòi nợ**). Đợt quá hạn còn "Chưa yêu cầu" có chữ đỏ **Quá hạn, chưa yêu cầu**. Khi giá trị hợp đồng, tỷ lệ hay hạn của một đợt đổi, hoặc một đợt đã thu, văn bản chưa gửi được tạo lại theo số liệu mới. Văn bản đã gửi được giữ; đợt đó không xóa được khỏi lịch thu và hợp đồng không xóa được.
 
 ADMIN đổi số ngày và thay tệp mẫu Word ở **Cài đặt, Hạn mức, Nhắc nợ đợt thu quá hạn**. Chỗ cần điền tự động viết dạng `{{tên}}`: `customerName`, `contractNumber`, `signedDate`, `contractEndDate`, `contractValue`, `currency`, `projectName`, `milestoneOrder`, `milestoneName`, `amount`, `dueDate`, `daysOverdue`, `issueDate`, `overdueList`, `overdueListEn`.
 

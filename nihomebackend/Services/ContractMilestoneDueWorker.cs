@@ -9,22 +9,28 @@ public sealed class ContractMilestoneDueWorker(
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(5));
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            try
-            {
-                using var scope = scopes.CreateScope();
-                await scope.ServiceProvider.GetRequiredService<ContractMilestoneNotificationService>()
-                    .NotifyDueAsync(stoppingToken);
-                await scope.ServiceProvider.GetRequiredService<IPaymentDemandService>()
-                    .GenerateDueAsync(stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (Exception error)
-            {
-                logger.LogError(error, "Contract milestone due notifications failed; retrying on the next interval.");
-            }
+            await RunAsync(services => services.GetRequiredService<ContractMilestoneNotificationService>()
+                .NotifyDueAsync(stoppingToken), stoppingToken);
+            await RunAsync(services => services.GetRequiredService<IPaymentDemandService>()
+                .GenerateDueAsync(stoppingToken), stoppingToken);
+        }
+    }
+
+    /// <summary>Its own scope and error handling, so one failing job does not skip the other.</summary>
+    private async Task RunAsync(Func<IServiceProvider, Task> job, CancellationToken stoppingToken)
+    {
+        try
+        {
+            using var scope = scopes.CreateScope();
+            await job(scope.ServiceProvider);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Shutting down; the timer loop ends on its own.
+        }
+        catch (Exception error)
+        {
+            logger.LogError(error, "Contract milestone due job failed; retrying on the next interval.");
         }
     }
 }

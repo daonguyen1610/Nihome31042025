@@ -23,8 +23,11 @@ public sealed class PaymentDemandServiceTests : IDisposable
     {
         _sales = new ApplicationUser
         {
-            PhoneNumber = "0900000881", FullName = "Sales", Email = "sales@test.local",
-            PasswordHash = "test", IsActive = true,
+            PhoneNumber = "0900000881",
+            FullName = "Sales",
+            Email = "sales@test.local",
+            PasswordHash = "test",
+            IsActive = true,
         };
         _db.Add(_sales);
         _db.SaveChanges();
@@ -61,7 +64,10 @@ public sealed class PaymentDemandServiceTests : IDisposable
         var first = Milestone(daysOverdue: 15);
         _db.Add(new ContractPaymentMilestone
         {
-            ContractId = first.ContractId, Order = 2, Name = "Second instalment", PercentValue = 10m,
+            ContractId = first.ContractId,
+            Order = 2,
+            Name = "Second instalment",
+            PercentValue = 10m,
             DueDate = _today.AddDays(-3),
         });
         _db.SaveChanges();
@@ -119,8 +125,11 @@ public sealed class PaymentDemandServiceTests : IDisposable
         {
             Contract = new Contract
             {
-                ContractNumber = "HD-DEMAND-1", Customer = new Customer { Name = "Demand Customer" },
-                OwnerUserId = _sales.Id, Status = ContractStatus.Signed, Value = 1_000_000_000m,
+                ContractNumber = "HD-DEMAND-1",
+                Customer = new Customer { Name = "Demand Customer" },
+                OwnerUserId = _sales.Id,
+                Status = ContractStatus.Signed,
+                Value = 1_000_000_000m,
                 SignedDate = _today.AddDays(-60),
             },
             Order = 1,
