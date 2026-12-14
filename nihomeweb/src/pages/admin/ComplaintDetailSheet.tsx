@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { FileText, Image as ImageIcon, Info } from "lucide-react";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Sheet,
@@ -296,10 +297,19 @@ function ImprovementForm({
   const improvement = complaint.improvement!;
   const [cause, setCause] = useState(improvement.cause ?? "");
   const [prevention, setPrevention] = useState(improvement.prevention ?? "");
+  const [dueOn, setDueOn] = useState(improvement.dueOn ?? "");
+  const [effectiveness, setEffectiveness] = useState(improvement.effectivenessNote ?? "");
   const canEdit = complaint.canHandle && improvement.ownerUserId === complaint.assigneeUserId;
   const save = (done: boolean) =>
     void onRun(
-      () => complaintsApi.saveImprovement(complaint.id, { cause, prevention, done }),
+      () =>
+        complaintsApi.saveImprovement(complaint.id, {
+          cause,
+          prevention,
+          dueOn: dueOn || null,
+          effectivenessNote: effectiveness,
+          done,
+        }),
       t("complaints.improvementSaved"),
     );
   return (
@@ -337,6 +347,29 @@ function ImprovementForm({
           onChange={(e) => setPrevention(e.target.value)}
         />
       </div>
+      <div className="space-y-1">
+        <Label htmlFor="improvement-effectiveness">{t("complaints.effectiveness")}</Label>
+        <Textarea
+          id="improvement-effectiveness"
+          rows={2}
+          value={effectiveness}
+          disabled={!canEdit}
+          maxLength={2000}
+          placeholder={canEdit ? t("complaints.effectivenessHint") : undefined}
+          onChange={(e) => setEffectiveness(e.target.value)}
+        />
+      </div>
+      <div className="space-y-1 sm:max-w-56">
+        <Label htmlFor="improvement-due">{t("complaints.dueOn")}</Label>
+        <Input
+          id="improvement-due"
+          type="date"
+          min={complaint.receivedOn}
+          value={dueOn}
+          disabled={!canEdit}
+          onChange={(e) => setDueOn(e.target.value)}
+        />
+      </div>
       {canEdit ? (
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" disabled={busy} onClick={() => save(false)}>
@@ -344,7 +377,7 @@ function ImprovementForm({
           </Button>
           {improvement.doneAt ? null : (
             <Button
-              disabled={busy || !cause.trim() || !prevention.trim()}
+              disabled={busy || !cause.trim() || !prevention.trim() || !effectiveness.trim()}
               onClick={() => save(true)}
             >
               {t("complaints.markImprovementDone")}

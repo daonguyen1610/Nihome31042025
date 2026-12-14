@@ -62,7 +62,7 @@ public sealed class ProjectComplaintEvent
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
-/// <summary>The improvement task of a justified complaint: its cause and how to prevent it.</summary>
+/// <summary>The improvement task of a justified complaint (QT-12): cause, prevention, owner, due date and the check that it worked.</summary>
 public sealed class ProjectComplaintImprovement
 {
     public int Id { get; set; }
@@ -72,6 +72,8 @@ public sealed class ProjectComplaintImprovement
     public ApplicationUser Owner { get; set; } = null!;
     public string? Cause { get; set; }
     public string? Prevention { get; set; }
+    public DateOnly? DueOn { get; set; }
+    public string? EffectivenessNote { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? DoneAt { get; set; }
 }

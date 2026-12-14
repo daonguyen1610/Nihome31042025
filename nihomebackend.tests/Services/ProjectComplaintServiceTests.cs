@@ -68,6 +68,19 @@ public sealed class ProjectComplaintServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task AProjectTeamMember_WithTheViewRight_SeesTheTicketsOfTheirProjectOnly()
+    {
+        var created = await NewAsync();
+        _grants.Add((Stranger, ProjectComplaintService.ViewPermission));
+        Assert.Empty(await _sut.ListAsync(Stranger, null, null, default));
+
+        _access.Setup(x => x.GetAccessibleOperationalProjectIdsAsync(Stranger, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlySet<int>)new HashSet<int> { _projectId });
+
+        Assert.Equal([created.Id], (await _sut.ListAsync(Stranger, null, null, default)).Select(x => x.Id));
+    }
+
+    [Fact]
     public async Task Create_RejectsAFutureDateAndAShortContent()
     {
         var future = await Assert.ThrowsAsync<ProjectComplaintException>(() => _sut.CreateAsync(
@@ -198,20 +211,31 @@ public sealed class ProjectComplaintServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Improvement_CanBeMarkedDoneOnlyWithCauseAndPrevention_ByItsOwner()
+    public async Task Improvement_CanBeMarkedDoneOnlyWithCausePreventionAndEffectivenessCheck_ByItsOwner()
     {
         var resolved = await ResolvedAsync();
         var closed = (await _sut.CloseAsync(resolved.Id, Close(resolved), Pm, default))!;
 
         var incomplete = await Assert.ThrowsAsync<ProjectComplaintException>(() => _sut.SaveImprovementAsync(
-            closed.Id, new ComplaintImprovementRequest { Cause = "Sơn lót sai", Done = true }, Pm, default));
+            closed.Id, new ComplaintImprovementRequest { Cause = "Sơn lót sai", Prevention = "Kiểm vật tư", Done = true }, Pm, default));
         Assert.Equal("COMPLAINT_IMPROVEMENT_INCOMPLETE", incomplete.Code);
+        var early = await Assert.ThrowsAsync<ProjectComplaintException>(() => _sut.SaveImprovementAsync(
+            closed.Id, new ComplaintImprovementRequest { DueOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-30) }, Pm, default));
+        Assert.Equal("COMPLAINT_IMPROVEMENT_DUE_INVALID", early.Code);
         Assert.Null(await _sut.SaveImprovementAsync(
             closed.Id, new ComplaintImprovementRequest { Cause = "a", Prevention = "b" }, OtherPm, default));
 
         var done = (await _sut.SaveImprovementAsync(closed.Id, new ComplaintImprovementRequest
-        { Cause = "Sơn lót sai loại", Prevention = "Kiểm vật tư trước khi thi công", Done = true }, Pm, default))!;
+        {
+            Cause = "Sơn lót sai loại",
+            Prevention = "Kiểm vật tư trước khi thi công",
+            EffectivenessNote = "Không có khiếu nại thấm mới sau 2 mùa mưa.",
+            DueOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(30),
+            Done = true,
+        }, Pm, default))!;
         Assert.NotNull(done.Improvement!.DoneAt);
+        Assert.Equal("Không có khiếu nại thấm mới sau 2 mùa mưa.", done.Improvement.EffectivenessNote);
+        Assert.NotNull(done.Improvement.DueOn);
     }
 
     [Fact]

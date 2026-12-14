@@ -842,10 +842,10 @@
   {
     "key": "complaints.error.improvementIncomplete",
     "category": "complaints",
-    "vi": "Ghi cả nguyên nhân và cách phòng ngừa trước khi đánh dấu xong.",
-    "en": "Write both the cause and the prevention before marking it done.",
-    "zh": "标记完成前请同时填写原因和预防措施。",
-    "ja": "完了にする前に、原因と再発防止策の両方を書いてください。"
+    "vi": "Ghi nguyên nhân, cách phòng ngừa và kết quả kiểm tra hiệu quả trước khi đánh dấu xong.",
+    "en": "Enter the cause, the prevention and the result of the effectiveness check before marking it done.",
+    "zh": "标记完成前，请填写原因、预防措施和效果检查结果。",
+    "ja": "完了にする前に、原因、再発防止策、効果確認の結果を入力してください。"
   },
   {
     "key": "complaints.search",
@@ -958,5 +958,37 @@
     "en": "The file is not an accepted type or is too large. Use PDF, Word, Excel, PNG or JPG, or pick a smaller file.",
     "zh": "文件类型不符或过大。请使用 PDF、Word、Excel、PNG 或 JPG，或选择更小的文件。",
     "ja": "ファイルの種類が不正か、サイズが大きすぎます。PDF、Word、Excel、PNG、JPG を使うか、より小さいファイルを選んでください。"
+  },
+  {
+    "key": "complaints.dueOn",
+    "category": "complaints",
+    "vi": "Hạn hoàn thành",
+    "en": "Due date",
+    "zh": "完成期限",
+    "ja": "期限"
+  },
+  {
+    "key": "complaints.effectiveness",
+    "category": "complaints",
+    "vi": "Kiểm tra hiệu quả",
+    "en": "Effectiveness check",
+    "zh": "效果检查",
+    "ja": "効果確認"
+  },
+  {
+    "key": "complaints.effectivenessHint",
+    "category": "complaints",
+    "vi": "Ghi cách kiểm tra việc phòng ngừa đã có tác dụng, ví dụ: Không có khiếu nại thấm mới sau 2 mùa mưa.",
+    "en": "Describe how you checked that the prevention works, for example: No new leak complaint after two rainy seasons.",
+    "zh": "写明如何检查预防措施已见效，例如：两个雨季后没有新的渗漏投诉。",
+    "ja": "再発防止策が効いたことの確認方法を書いてください。例：2回の雨季後に新しい水漏れのクレームがない。"
+  },
+  {
+    "key": "complaints.error.improvementDueInvalid",
+    "category": "complaints",
+    "vi": "Hạn hoàn thành không được trước ngày nhận khiếu nại.",
+    "en": "The due date cannot be before the day the complaint was received.",
+    "zh": "完成期限不能早于收到投诉的日期。",
+    "ja": "期限はクレームを受けた日より前にできません。"
   }
 ]

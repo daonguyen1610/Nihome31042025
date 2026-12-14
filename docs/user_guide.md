@@ -459,11 +459,11 @@ Khi gửi duyệt giá đầu vào hoặc rà soát Tài chính, xem kỹ email 
 
 Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách phải có một phiếu. Mở **Phiếu khiếu nại** ở nhóm đầu thanh bên. Danh sách có các tab trạng thái kèm số phiếu và tab **Chờ tôi** cho phiếu đang chờ bạn. Mỗi dòng cho thấy khách phản ánh gì, dự án và trạng thái; chấm đỏ báo phiếu cần bạn xử lý. Bấm một dòng để mở phiếu ở khung bên phải: dòng đầu khung nói bước tiếp theo và có nút để làm bước đó.
 
-1. Mọi nhân viên bấm **Lập phiếu mới**: chọn dự án (khách hàng hiện theo dự án), loại **Khiếu nại** hoặc **Bảo hành**, ngày nhận, nội dung và ảnh PNG hoặc JPG. Người lập chỉ thấy phiếu mình lập. Người được cấp quyền xem phiếu của dự án (mặc định Quản lý dự án) thấy phiếu của dự án mình xem được; Trưởng bộ phận Kinh doanh và Ban giám đốc thấy mọi phiếu. Quản trị viên cấp thêm quyền này ở **Phân quyền**.
+1. Mọi nhân viên bấm **Lập phiếu mới**: chọn dự án (khách hàng hiện theo dự án), loại **Khiếu nại** hoặc **Bảo hành**, ngày nhận, nội dung và ảnh PNG hoặc JPG. Người lập chỉ thấy phiếu mình lập. Thành viên đội dự án (người được cấp quyền xem phiếu của dự án, mặc định là mọi vai trò xem được dự án) thấy phiếu của dự án mình; Trưởng bộ phận Kinh doanh và Ban giám đốc thấy mọi phiếu. Quản trị viên cấp thêm quyền này ở **Phân quyền**.
 2. Ban giám đốc nhận thông báo, chọn phiếu rồi bấm **Giao người xử lý**. Danh sách chỉ có người giữ quyền **Xử lý phiếu khiếu nại**, không có người lập phiếu. Nếu danh sách trống, báo quản trị viên cấp quyền đó cho một vai trò.
 3. Người được giao (thường là PM) bấm **Ghi cách xử lý**: giải đáp bằng văn bản, hoặc lập phương án sửa. Việc giao thợ sửa làm ở màn hình Công việc.
 4. Khi khách xác nhận, người được giao bấm **Đóng phiếu**: tải tệp xác nhận, hoặc ghi chú kèm ngày khách xác nhận, rồi chọn kết luận khiếu nại hợp lý hay không. Thiếu một trong hai thì hệ thống không đóng và nói rõ còn thiếu gì.
-5. Khiếu nại kết luận hợp lý tạo **Công việc cải tiến** ngay trong phiếu. Người được giao ghi nguyên nhân và cách phòng ngừa rồi bấm **Đánh dấu đã xong**. Phiếu bảo hành không có công việc này.
+5. Khiếu nại kết luận hợp lý tạo **Công việc cải tiến** ngay trong phiếu. Người được giao ghi nguyên nhân, cách phòng ngừa và hạn hoàn thành, rồi ghi kết quả **Kiểm tra hiệu quả** (ví dụ: không có khiếu nại mới sau 2 mùa mưa) và bấm **Đánh dấu đã xong**; thiếu một trong ba mục chữ thì chưa đánh dấu xong được. Phiếu bảo hành không có công việc này.
 6. Khách báo lại: người được giao bấm **Mở lại phiếu** kèm lý do. Phiếu về **Đã giao**, lịch sử được giữ.
 
 Dự án còn phiếu khiếu nại thì không xóa được. Chưa có nhắc quá hạn và chưa đóng dự án theo số phiếu mở (xem [issue #529](https://github.com/daonguyen1610/Nihome31042025/issues/529)).

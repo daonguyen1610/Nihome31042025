@@ -29,6 +29,8 @@ export interface ComplaintImprovement {
   ownerName: string;
   cause: string | null;
   prevention: string | null;
+  dueOn: string | null;
+  effectivenessNote: string | null;
   createdAt: string;
   doneAt: string | null;
 }
@@ -115,6 +117,14 @@ export const complaintsApi = {
   ) => postIdempotent<Complaint>(`${base}/${id}/close`, { ...body, rowVersion }),
   reopen: (id: number, reason: string, rowVersion: string) =>
     postIdempotent<Complaint>(`${base}/${id}/reopen`, { reason, rowVersion }),
-  saveImprovement: (id: number, body: { cause: string; prevention: string; done: boolean }) =>
-    api.put<Complaint>(`${base}/${id}/improvement`, body),
+  saveImprovement: (
+    id: number,
+    body: {
+      cause: string;
+      prevention: string;
+      dueOn: string | null;
+      effectivenessNote: string;
+      done: boolean;
+    },
+  ) => api.put<Complaint>(`${base}/${id}/improvement`, body),
 };

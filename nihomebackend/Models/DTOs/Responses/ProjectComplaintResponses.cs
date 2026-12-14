@@ -6,7 +6,8 @@ public sealed record ComplaintEventResponse(
     string FromStatus, string ToStatus, int ActorUserId, string ActorName, string? Note, DateTime CreatedAt);
 
 public sealed record ComplaintImprovementResponse(
-    int OwnerUserId, string OwnerName, string? Cause, string? Prevention, DateTime CreatedAt, DateTime? DoneAt);
+    int OwnerUserId, string OwnerName, string? Cause, string? Prevention, DateOnly? DueOn, string? EffectivenessNote,
+    DateTime CreatedAt, DateTime? DoneAt);
 
 /// <summary>The flags tell the screen which actions this viewer may take now; the server checks them again.</summary>
 public sealed record ComplaintResponse(

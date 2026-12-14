@@ -41,5 +41,7 @@ public sealed class ComplaintImprovementRequest
 {
     [MaxLength(2000)] public string? Cause { get; set; }
     [MaxLength(2000)] public string? Prevention { get; set; }
+    public DateOnly? DueOn { get; set; }
+    [MaxLength(2000)] public string? EffectivenessNote { get; set; }
     public bool Done { get; set; }
 }

@@ -3268,7 +3268,7 @@ Người duyệt thay không thuộc dự án mở trang từ hàng chờ: khung
 **Phiếu khiếu nại và bảo hành (PH-12 / Q-06).** Route `/api/complaints` (và `/api/v1`), dịch vụ `IProjectComplaintService`,
 bảng `project_complaints`, `project_complaint_files`, `project_complaint_events`, `project_complaint_improvements`.
 Không nằm dưới dự án vì người lập có thể ngoài đội dự án. Quyền (`operations.complaints.*`): `create` (mọi vai trò nghiệp vụ),
-`view` (PM; phiếu của dự án người đó xem được), `view.all` (BGĐ, Trưởng bộ phận Kinh doanh), `assign` (BGĐ), `handle` (PM).
+`view` (mọi vai trò giữ `operations.projects.view`; phiếu của dự án mà người đó ở trong đội), `view.all` (BGĐ, Trưởng bộ phận Kinh doanh), `assign` (BGĐ), `handle` (PM).
 
 | Method/path | Quyền | Mục đích |
 |---|---|---|
@@ -3276,7 +3276,7 @@ Không nằm dưới dự án vì người lập có thể ngoài đội dự á
 | `POST /` | `create` | Lập phiếu (`operationalProjectId`, `kind`, `content` ≥ 10 ký tự, `receivedOn` không ở tương lai theo múi giờ hiển thị ADMIN cấu hình) |
 | `POST /{id}/files` (`kind`: `Photo`, `CustomerConfirmation`) | đăng nhập; dịch vụ kiểm | Ảnh do người lập thêm khi phiếu còn Mới, tệp do người được giao (giữ `handle`) thêm khi chưa đóng; tối đa 20 tệp, PDF, Word, Excel, PNG, JPG ≤ 20 MB; tệp sai loại hoặc quá lớn trả `COMPLAINT_FILE_INVALID` |
 | `POST /{id}/assign` | `assign` | Chọn một người giữ `handle`, khác người lập; không ai thỏa thì `COMPLAINT_NO_HANDLER` nêu quyền cần cấp |
-| `POST /{id}/resolution`, `POST /{id}/close`, `PUT /{id}/improvement` | `handle` và là người được giao (công việc cải tiến: chủ việc) | Ghi `WrittenReply` hoặc `FixPlan` (ghi chú ≤ 2000 ký tự); đóng cần tệp hoặc ghi chú kèm ngày, và `isJustified`; ghi công việc cải tiến |
+| `POST /{id}/resolution`, `POST /{id}/close`, `PUT /{id}/improvement` | `handle` và là người được giao (công việc cải tiến: chủ việc) | Ghi `WrittenReply` hoặc `FixPlan` (ghi chú ≤ 2000 ký tự); đóng cần tệp hoặc ghi chú kèm ngày, và `isJustified`; ghi công việc cải tiến (`cause`, `prevention`, `dueOn` không trước ngày nhận, `effectivenessNote`; `done` cần ba mục chữ, lỗi `COMPLAINT_IMPROVEMENT_INCOMPLETE`) |
 | `POST /{id}/reopen` | đăng nhập; người được giao giữ `handle`, hoặc người giữ `assign` | Mở lại kèm lý do; người giữ `assign` mở lại được khi người xử lý đã rời hoặc mất quyền, rồi giao lại |
 
 Trạng thái `New → Assigned → InProgress → Closed`; mở lại về `Assigned` và xóa cách xử lý, xác nhận và kết luận của lần trước (nội dung các ghi chú đó nằm lại trong `project_complaint_events`); tệp xác nhận tải lên trước lần mở lại không tính khi đóng lại. Câu lỗi hiển thị lấy từ khóa `complaints.error.*` theo mã `COMPLAINT_*`. Mã lỗi ổn định (`COMPLAINT_*`) nằm trong `ProjectComplaintService`; ghi đồng thời dùng `RowVersion` (409). Đóng phiếu `Complaint` kết luận hợp lý tạo một `ProjectComplaintImprovement` (chủ việc là người đóng, chỉ một bản ghi; đóng lại sau khi giao người khác thì chủ việc đổi sang người đóng lần sau). Thông báo dùng khóa `complaint.notice.created` (người giữ `assign`) và `complaint.notice.assigned` (người được giao). Xóa dự án bị chặn khi còn phiếu (`operations.projectComplaints`). Tệp lưu ở vùng `Complaints` của `IBusinessDocumentStorageService`, không vào Drive.

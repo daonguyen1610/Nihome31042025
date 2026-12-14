@@ -48,6 +48,7 @@ internal static class ProjectComplaintModelConfiguration
             b.ToTable("project_complaint_improvements");
             b.Property(x => x.Cause).HasMaxLength(2000);
             b.Property(x => x.Prevention).HasMaxLength(2000);
+            b.Property(x => x.EffectivenessNote).HasMaxLength(2000);
             b.HasIndex(x => x.ComplaintId).IsUnique();
             b.HasOne(x => x.Owner).WithMany().HasForeignKey(x => x.OwnerUserId).OnDelete(DeleteBehavior.NoAction);
         });

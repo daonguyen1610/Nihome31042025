@@ -269,10 +269,16 @@ public sealed class ProjectComplaintService(
             throw Error("COMPLAINT_NOT_HANDLER", "Chỉ người được giao việc cải tiến mới ghi được nguyên nhân và cách phòng ngừa.");
         var cause = request.Cause?.Trim();
         var prevention = request.Prevention?.Trim();
-        if (request.Done && (string.IsNullOrEmpty(cause) || string.IsNullOrEmpty(prevention)))
-            throw Error("COMPLAINT_IMPROVEMENT_INCOMPLETE", "Ghi cả nguyên nhân và cách phòng ngừa trước khi đánh dấu xong.");
+        var effectiveness = request.EffectivenessNote?.Trim();
+        if (request.DueOn is { } dueOn && (dueOn == default || dueOn < entity.ReceivedOn))
+            throw Error("COMPLAINT_IMPROVEMENT_DUE_INVALID", "Hạn hoàn thành không được trước ngày nhận khiếu nại.");
+        if (request.Done && (string.IsNullOrEmpty(cause) || string.IsNullOrEmpty(prevention) || string.IsNullOrEmpty(effectiveness)))
+            throw Error("COMPLAINT_IMPROVEMENT_INCOMPLETE",
+                "Ghi nguyên nhân, cách phòng ngừa và kết quả kiểm tra hiệu quả trước khi đánh dấu xong.");
         improvement.Cause = string.IsNullOrEmpty(cause) ? null : cause;
         improvement.Prevention = string.IsNullOrEmpty(prevention) ? null : prevention;
+        improvement.DueOn = request.DueOn;
+        improvement.EffectivenessNote = string.IsNullOrEmpty(effectiveness) ? null : effectiveness;
         improvement.DoneAt = request.Done ? improvement.DoneAt ?? DateTime.UtcNow : null;
         await db.SaveChangesAsync(ct);
         return await GetAsync(userId, id, ct);
@@ -378,6 +384,7 @@ public sealed class ProjectComplaintService(
             e.FromStatus.ToString(), e.ToStatus.ToString(), e.ActorUserId, Name(e.Actor), e.Note, Utc(e.CreatedAt)!.Value)).ToList(),
         x.Improvement is null ? null : new ComplaintImprovementResponse(
             x.Improvement.OwnerUserId, Name(x.Improvement.Owner), x.Improvement.Cause, x.Improvement.Prevention,
+            x.Improvement.DueOn, x.Improvement.EffectivenessNote,
             Utc(x.Improvement.CreatedAt)!.Value, Utc(x.Improvement.DoneAt)));
 
     public static string Code(int number) => $"KN-{number:00}";

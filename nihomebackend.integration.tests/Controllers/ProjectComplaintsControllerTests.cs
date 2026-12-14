@@ -66,6 +66,23 @@ public sealed class ProjectComplaintsControllerTests(NihomeWebApplicationFactory
         }));
         closed.GetProperty("status").GetString().Should().Be("Closed");
         closed.GetProperty("improvement").GetProperty("ownerUserId").GetInt32().Should().Be(pmUserId);
+        using (var incomplete = await Client.PutAsJsonAsync($"{Path}/{id}/improvement", new { cause = "Sơn lót sai loại", prevention = "Kiểm vật tư", done = true }))
+        {
+            incomplete.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await incomplete.Content.ReadAsStringAsync()).Should().Contain("COMPLAINT_IMPROVEMENT_INCOMPLETE");
+        }
+        using var saved = await Client.PutAsJsonAsync($"{Path}/{id}/improvement", new
+        {
+            cause = "Sơn lót sai loại",
+            prevention = "Kiểm vật tư trước khi thi công",
+            effectivenessNote = "Không có khiếu nại thấm mới sau 2 mùa mưa.",
+            dueOn = DateTime.UtcNow.AddDays(30).ToString("yyyy-MM-dd"),
+            done = true,
+        });
+        saved.StatusCode.Should().Be(HttpStatusCode.OK);
+        var improvement = (await ReadJsonAsync(saved)).GetProperty("improvement");
+        improvement.GetProperty("doneAt").ValueKind.Should().NotBe(JsonValueKind.Null);
+        improvement.GetProperty("dueOn").ValueKind.Should().Be(JsonValueKind.String);
     }
 
     [Fact]
