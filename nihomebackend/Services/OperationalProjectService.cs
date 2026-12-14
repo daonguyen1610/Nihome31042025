@@ -20,7 +20,8 @@ public class OperationalProjectService(
     IProjectHardDeletePlanService hardDeletePlans,
     IHardDeleteOperationService hardDeleteOperations,
     IRequestLanguage? requestLanguage = null,
-    GoogleDrive.IProjectDriveFolderService? driveFolders = null) : IOperationalProjectService
+    GoogleDrive.IProjectDriveFolderService? driveFolders = null,
+    IProjectAccessService? access = null) : IOperationalProjectService
 {
     private static readonly Regex ProjectCodePattern = new(
         "^[A-Z0-9][A-Z0-9_-]{1,39}$",
@@ -145,7 +146,7 @@ public class OperationalProjectService(
             .Include(item => item.TeamMembers)
             .FirstOrDefaultAsync(item => item.Id == id, ct);
 
-        if (project is null || !CanView(project, callerUserId, canSeeAll)) return null;
+        if (project is null || !await OpensAsync(project, callerUserId, canSeeAll, ct)) return null;
         var contractIds = project.Contracts.Select(contract => contract.Id).ToList();
         var approvedVoRows = await db.ContractAppendices
             .AsNoTracking()
@@ -226,7 +227,7 @@ public class OperationalProjectService(
             .AsNoTracking()
             .Include(item => item.TeamMembers)
             .FirstOrDefaultAsync(item => item.Id == id, ct);
-        if (project is null || !CanView(project, callerUserId, canSeeAll)) return null;
+        if (project is null || !await OpensAsync(project, callerUserId, canSeeAll, ct)) return null;
 
         var milestones = await db.ContractPaymentMilestones
             .AsNoTracking()
@@ -907,6 +908,12 @@ public class OperationalProjectService(
         bool canSeeAll) => canSeeAll ||
             project.ProjectManagerUserId == callerUserId ||
             project.CreatedByUserId == callerUserId;
+
+    // A schedule approver or a delegate who is not on the team opens the project while a record waits.
+    private async Task<bool> OpensAsync(OperationalProject project, int callerUserId, bool canSeeAll,
+        CancellationToken ct) =>
+        CanView(project, callerUserId, canSeeAll) ||
+        access is not null && await access.CanViewOperationalProjectAsync(callerUserId, project.Id, ct);
 
     /// <summary>
     /// Who may open a project (given project view): all-projects view, its manager, its creator

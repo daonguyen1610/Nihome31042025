@@ -9,7 +9,9 @@ public sealed record ScheduleExtensionResponse(
     DateOnly? ContractEndDate,
     /// <summary>The new end date passes the contract end: the contract needs an appendix. Never blocks approval.</summary>
     bool ExceedsContractEnd,
-    DateTime UpdatedAt, string RowVersion);
+    DateTime UpdatedAt, string RowVersion, IReadOnlyList<ScheduleExtensionEvidenceFile> EvidenceFiles);
+
+public sealed record ScheduleExtensionEvidenceFile(long Id, string FileName);
 
 public sealed record ScheduleExtensionTaskOption(int Id, string Code, string Name, DateOnly PlannedEnd);
 

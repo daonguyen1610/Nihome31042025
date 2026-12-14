@@ -97,6 +97,7 @@ export default function ProjectDocumentsPanel({
   const [categories, setCategories] = useState<ProjectDocumentCategoryResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [membersOnly, setMembersOnly] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [category, setCategory] = useState("");
   const [sourceKey, setSourceKey] = useState("");
@@ -123,6 +124,7 @@ export default function ProjectDocumentsPanel({
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setMembersOnly(false);
     try {
       const [documentResponse, categoryResponse] = await Promise.all([
         adminApi.listProjectDocuments(projectId, designProjectId),
@@ -133,7 +135,10 @@ export default function ProjectDocumentsPanel({
       setCategories(categoryResponse.data ?? []);
       onCountChange?.(nextDocuments.length);
     } catch (reason) {
-      setError(uiError(reason));
+      // A stand-in or schedule approver outside the project team opens the project, not its files.
+      if ((reason as { response?: { status?: number } }).response?.status === 404)
+        setMembersOnly(true);
+      else setError(uiError(reason));
     } finally {
       setLoading(false);
     }
@@ -495,6 +500,14 @@ export default function ProjectDocumentsPanel({
       )}
     </div>
   );
+
+  if (membersOnly) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {t("operationalProjects.documents.membersOnly")}
+      </p>
+    );
+  }
 
   return (
     <div className="min-w-0 space-y-4" data-testid="project-documents-section">

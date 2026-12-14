@@ -390,6 +390,45 @@ public sealed class ProjectDocumentServiceTests : IDisposable
     }
 
     [Theory]
+    [InlineData(false, ScheduleExtensionStatus.Draft)]
+    [InlineData(false, ScheduleExtensionStatus.Approved)]
+    [InlineData(true, ScheduleExtensionStatus.Submitted)]
+    public async Task ScheduleExtensionEvidence_CannotBeDeleted(bool sourceManaged, ScheduleExtensionStatus status)
+    {
+        var document = AddDocument(ProjectDocumentCategory.ConstructionAcceptance);
+        document.SourceType = ProjectDocumentSourceType.ManualUpload;
+        document.SourceModule = ProjectDocumentSourceModule.General;
+        if (sourceManaged)
+        {
+            document.SourceType = ProjectDocumentSourceType.ExistingManagedFile;
+            document.SourceModule = ProjectDocumentSourceModule.Construction;
+            document.SourceEntityType = "ConstructionAcceptance";
+            document.SourceSlot = "signed-record";
+            document.SourceRecordId = 42;
+        }
+        await db.SaveChangesAsync();
+        db.ScheduleExtensionRequests.Add(new ScheduleExtensionRequest
+        {
+            OperationalProjectId = project.Id,
+            Number = 1,
+            ConstructionTaskId = 1,
+            ExtraDays = 3,
+            Status = status,
+            EvidenceDocumentIdsJson = $"[{document.Id}]",
+            RequestedByUserId = 8,
+        });
+        await db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<ProjectDocumentValidationException>(() => sourceManaged
+            ? service.StageExistingManagedFileDeleteAsync(project.Id, document.SourceModule,
+                document.SourceEntityType!, document.SourceSlot!, document.SourceRecordId!.Value, document.LocalPath, 7)
+            : service.DeleteAsync(project.Id, document.Id, 7, false));
+
+        Assert.Null(document.DeletedAt);
+        storage.Verify(item => item.DeleteOwned(It.IsAny<int>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Theory]
     [InlineData(false, false, false)]
     [InlineData(false, true, false)]
     [InlineData(true, false, false)]

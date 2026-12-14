@@ -1,3 +1,4 @@
+using NihomeBackend.Models.DTOs.Responses;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -74,6 +75,108 @@ public sealed class ScheduleExtensionsControllerTests(NihomeWebApplicationFactor
         (await WithDbAsync(db => db.ScheduleExtensionRequests.AnyAsync(x => x.ConstructionTaskId == fixture.TaskId))).Should().BeTrue();
     }
 
+    [Fact]
+    public async Task ThePmsDelegate_ApprovesForTheAwayPm()
+    {
+        var fixture = await SeedAsync();
+        var path = $"/api/operational-projects/{fixture.ProjectId}/construction/schedule-extensions";
+        var documentId = await UploadAsync(fixture.ProjectId, "bien-ban.pdf");
+        var (id, _) = await SubmitRequestAsync(fixture, path, documentId);
+        // A delegate must hold the delegator's approval rights, so another PM stands in.
+        var (standInId, standInPhone) = await NewPmAsync();
+        var today = await WithDbAsync(db => DisplaySettings.TodayAsync(db, CancellationToken.None));
+
+        await LoginAsync("PM");
+        var delegation = await ReadJsonAsync(await PostAsync("/api/approval-delegations", new
+        {
+            delegateUserId = standInId,
+            startDate = today,
+            endDate = today.AddDays(2),
+            sources = new[] { PendingApprovalSources.ScheduleExtension },
+            reason = "Nghỉ phép năm",
+        }));
+        try
+        {
+            Client.DefaultRequestHeaders.Authorization = null;
+            await AuthTestHelper.AuthenticateAsync(Client,
+                client => AuthTestHelper.LoginAsync(client, standInPhone, TestDataSeeder.DefaultPassword));
+            var queue = await ReadJsonAsync(await Client.GetAsync("/api/my-work/approvals"));
+            queue.GetProperty("items").EnumerateArray().Should().ContainSingle(item =>
+                item.GetProperty("source").GetString() == PendingApprovalSources.ScheduleExtension
+                && item.GetProperty("id").GetInt32() == id);
+            var waiting = await ReadJsonAsync(await Client.GetAsync($"{path}/{id}"));
+            waiting.GetProperty("evidenceFiles")[0].GetProperty("fileName").GetString().Should().Be("bien-ban.pdf");
+            using (var file = await Client.GetAsync($"{path}/{id}/evidence/{documentId}"))
+                (await file.Content.ReadAsStringAsync()).Should().Be(EvidenceContent, "the delegate reads what they approve");
+            (await Client.GetAsync($"{path}/{id}/evidence/{documentId + 1}")).StatusCode
+                .Should().Be(HttpStatusCode.NotFound, "only the files of this request are served");
+            var approved = await ReadJsonAsync(await PostAsync($"{path}/{id}/decision", new { approved = true, rowVersion = Version(waiting) }));
+
+            approved.GetProperty("status").GetString().Should().Be("Approved");
+            approved.GetProperty("approverUserId").GetInt32().Should().Be(fixture.PmUserId, "the decision runs as the away PM");
+            (await WithDbAsync(db => db.ApprovalDelegationUses.AsNoTracking()
+                    .AnyAsync(x => x.Source == PendingApprovalSources.ScheduleExtension && x.RecordId == id)))
+                .Should().BeTrue("the history shows who decided on behalf");
+        }
+        finally
+        {
+            await LoginAsync("PM");
+            (await PostAsync($"/api/approval-delegations/{delegation.GetProperty("id").GetInt32()}/revoke", new { })).Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task ARequestOfAClosedProject_LeavesTheApprovalQueue()
+    {
+        var fixture = await SeedAsync();
+        var path = $"/api/operational-projects/{fixture.ProjectId}/construction/schedule-extensions";
+        var (id, _) = await SubmitRequestAsync(fixture, path);
+        await WithDbAsync(async db =>
+        {
+            (await db.OperationalProjects.SingleAsync(x => x.Id == fixture.ProjectId)).Status = OperationalProjectStatus.Cancelled;
+            return await db.SaveChangesAsync();
+        });
+
+        await LoginAsync("PM");
+        var queue = await ReadJsonAsync(await Client.GetAsync("/api/my-work/approvals"));
+
+        queue.GetProperty("items").EnumerateArray().Should().NotContain(item =>
+            item.GetProperty("source").GetString() == PendingApprovalSources.ScheduleExtension
+            && item.GetProperty("id").GetInt32() == id, "nobody can decide it any more");
+    }
+
+    private const string EvidenceContent = "%PDF-1.4 bien ban hien truong";
+
+    private async Task<long> UploadAsync(int projectId, string fileName)
+    {
+        await LoginAsync("PM");
+        var file = new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(EvidenceContent));
+        file.Headers.ContentType = new("application/pdf");
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/operational-projects/{projectId}/documents")
+        {
+            Content = new MultipartFormDataContent { { file, "file", fileName }, { new StringContent("ConstructionDiary"), "category" } },
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        var response = await Client.SendAsync(request);
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        return (await ReadJsonAsync(response)).GetProperty("id").GetInt64();
+    }
+
+    private async Task<(int Id, JsonElement Submitted)> SubmitRequestAsync(Fixture fixture, string path, params long[] evidence)
+    {
+        await LoginAsync("SITE_COMMANDER");
+        var created = await ReadJsonAsync(await PostAsync(path, new
+        {
+            constructionTaskId = fixture.TaskId,
+            extraDays = 5,
+            cause = "Weather",
+            explanation = "Mưa kéo dài, không đổ bê tông móng được.",
+            evidenceDocumentIds = evidence,
+        }, HttpStatusCode.Created));
+        var id = created.GetProperty("id").GetInt32();
+        return (id, await ReadJsonAsync(await PostAsync($"{path}/{id}/submit", new { rowVersion = Version(created) })));
+    }
+
     private static string Version(JsonElement json) => json.GetProperty("rowVersion").GetString()!;
 
     private async Task<HttpResponseMessage> PostAsync(string url, object body, HttpStatusCode expected = HttpStatusCode.OK)
@@ -90,6 +193,24 @@ public sealed class ScheduleExtensionsControllerTests(NihomeWebApplicationFactor
         Client.DefaultRequestHeaders.Authorization = null;
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, role));
     }
+
+    private Task<(int Id, string Phone)> NewPmAsync() => WithDbAsync(async db =>
+    {
+        var role = await db.Roles.SingleAsync(x => x.Code == "PM");
+        var user = new ApplicationUser
+        {
+            PhoneNumber = "09" + Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            FullName = "PM trực thay",
+            Email = $"pm.{Guid.NewGuid():N}@nihome.test",
+            RoleEntityId = role.Id,
+            DepartmentRoleGroupId = role.RoleGroupId,
+            IsActive = true,
+        };
+        user.PasswordHash = new PasswordService().Hash(user, TestDataSeeder.DefaultPassword);
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        return (user.Id, user.PhoneNumber);
+    });
 
     private sealed record Fixture(int ProjectId, int TaskId, int PmUserId);
 

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NihomeBackend.Authorization;
 using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 
 namespace NihomeBackend.Controllers;
@@ -11,7 +12,8 @@ namespace NihomeBackend.Controllers;
 [ApiController, Authorize]
 [Route("api/operational-projects/{projectId:int}/construction/schedule-extensions")]
 [Route("api/v1/operational-projects/{projectId:int}/construction/schedule-extensions")]
-public sealed class ScheduleExtensionsController(IScheduleExtensionService service, IProjectAccessService access) : ControllerBase
+public sealed class ScheduleExtensionsController(IScheduleExtensionService service, IProjectAccessService access,
+    IApprovalDelegationService delegations, IProjectDocumentService documents) : ControllerBase
 {
     private const string Module = ScheduleExtensionService.Module;
 
@@ -23,6 +25,32 @@ public sealed class ScheduleExtensionsController(IScheduleExtensionService servi
 
     [HttpGet("{id:int}"), RequirePermission(Module, "view")]
     public Task<IActionResult> Get(int projectId, int id, CancellationToken ct) => Run(projectId, _ => service.GetAsync(projectId, id, ct));
+
+    /// <summary>One evidence file of the request. Whoever may read the request reads it, a delegate included.</summary>
+    [HttpGet("{id:int}/evidence/{documentId:long}"), RequirePermission(Module, "view")]
+    public async Task<IActionResult> Evidence(int projectId, int id, long documentId, CancellationToken ct)
+    {
+        if (CurrentUserId() is not { } userId) return Unauthorized();
+        if (!await access.CanViewOperationalProjectAsync(userId, projectId, ct)) return NotFound();
+        if (await service.GetAsync(projectId, id, ct) is not { } extension || !extension.EvidenceDocumentIds.Contains(documentId))
+            return NotFound();
+        ProjectDocumentDownload? file;
+        try
+        {
+            // Project access and the attachment are checked above.
+            file = await documents.DownloadAsync(projectId, documentId, userId, canSeeAll: true, ct);
+        }
+        catch (ProjectDocumentFileMissingException exception)
+        {
+            return Conflict(new { code = "DRIVE_FILE_MISSING", message = exception.Message });
+        }
+        if (file is null) return NotFound();
+        Response.ContentType = file.ContentType;
+        Response.Headers.ContentDisposition = new System.Net.Http.Headers.ContentDispositionHeaderValue("attachment")
+        { FileNameStar = file.OriginalFileName }.ToString();
+        await file.WriteToAsync(Response.Body, ct);
+        return new EmptyResult();
+    }
 
     [HttpPost, RequirePermission(Module, "create"), Idempotency("construction.schedule-extensions.create", requireKey: true)]
     public Task<IActionResult> Create(int projectId, ScheduleExtensionUpsertRequest request, CancellationToken ct) =>
@@ -44,16 +72,20 @@ public sealed class ScheduleExtensionsController(IScheduleExtensionService servi
 
     /// <summary>The PM of the project approves the request, or returns it with a reason.</summary>
     [HttpPost("{id:int}/decision"), RequirePermission(Module, "approve"), Idempotency("construction.schedule-extensions.decision", requireKey: true)]
+    [DelegableDecision(PendingApprovalSources.ScheduleExtension)]
     public Task<IActionResult> Decide(int projectId, int id, ScheduleExtensionDecisionRequest request, CancellationToken ct)
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
-        return Run(projectId, uid => service.DecideAsync(projectId, id, request, uid, ct));
+        return Run(projectId, uid => delegations.DecideAsync(uid, PendingApprovalSources.ScheduleExtension, id,
+            ApprovalDelegationActions.Of(request.Approved), actor => service.DecideAsync(projectId, id, request, actor, ct), ct));
     }
+
+    private int? CurrentUserId() =>
+        int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub"), out var id) ? id : null;
 
     private async Task<IActionResult> Run<T>(int projectId, Func<int, Task<T>> action, bool created = false)
     {
-        var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-        if (!int.TryParse(raw, out var userId)) return Unauthorized();
+        if (CurrentUserId() is not { } userId) return Unauthorized();
         if (!await access.CanViewOperationalProjectAsync(userId, projectId, HttpContext.RequestAborted)) return NotFound();
         try
         {

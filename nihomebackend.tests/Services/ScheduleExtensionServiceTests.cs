@@ -131,6 +131,90 @@ public sealed class ScheduleExtensionServiceTests : IDisposable
         await Assert.ThrowsAsync<ConstructionOperationException>(() => _sut.CreateAsync(_projectId, foreignTask, Site, default));
     }
 
+    [Fact]
+    public async Task PmChangedWhileWaiting_TheNewPmIsShownAsApprover()
+    {
+        var request = await SubmittedAsync(7);
+        (await _db.OperationalProjects.SingleAsync()).ProjectManagerUserId = OtherPm;
+        await _db.SaveChangesAsync();
+
+        var waiting = (await _sut.GetAsync(_projectId, request.Id, default))!;
+
+        Assert.Equal(OtherPm, waiting.ApproverUserId);
+        Assert.Equal($"User {OtherPm}", waiting.ApproverName);
+        Assert.Equal(OtherPm, Assert.Single(await _sut.ListAsync(_projectId, default)).ApproverUserId);
+    }
+
+    [Fact]
+    public async Task ReturnedRequestMovedToAnotherTask_ShowsThatTasksEnd()
+    {
+        var request = await SubmittedAsync(7);
+        request = (await _sut.DecideAsync(_projectId, request.Id, Decision(false, request.RowVersion, "Sai công việc"), Pm, default))!;
+        var other = new ConstructionTask
+        {
+            OperationalProjectId = _projectId,
+            TaskCode = "T-02",
+            Name = "Lắp dựng cột",
+            PlannedStart = new DateOnly(2027, 3, 1),
+            PlannedEnd = new DateOnly(2027, 4, 1),
+        };
+        _db.ConstructionTasks.Add(other);
+        await _db.SaveChangesAsync();
+        var edit = Draft(7);
+        edit.ConstructionTaskId = other.Id;
+        edit.RowVersion = request.RowVersion;
+
+        request = (await _sut.UpdateAsync(_projectId, request.Id, edit, Site, default))!;
+
+        Assert.Equal(new DateOnly(2027, 4, 1), request.TaskPlannedEnd);
+        Assert.Equal(new DateOnly(2027, 4, 8), request.NewEnd);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SubmitIsRefused_WhenTheTaskOrTheEvidenceIsGoneSinceSaving(bool taskCancelled)
+    {
+        var document = new ProjectDocument { OperationalProjectId = _projectId, OriginalFileName = "bien-ban-mua.pdf" };
+        _db.ProjectDocuments.Add(document);
+        await _db.SaveChangesAsync();
+        var form = Draft(7);
+        form.EvidenceDocumentIds = [document.Id];
+        var draft = await _sut.CreateAsync(_projectId, form, Site, default);
+        if (taskCancelled) (await _db.ConstructionTasks.SingleAsync()).Status = ConstructionTaskStatus.Cancelled;
+        else document.DeletedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.SubmitAsync(_projectId, draft.Id, draft.RowVersion, Site, default));
+
+        Assert.Equal("Draft", (await _sut.GetAsync(_projectId, draft.Id, default))!.Status);
+        Assert.Empty(await _db.Notifications.ToListAsync());
+    }
+
+    [Fact]
+    public async Task TaskCancelledAfterSubmit_CanBeReturnedButNotApproved()
+    {
+        var request = await SubmittedAsync(7);
+        (await _db.ConstructionTasks.SingleAsync()).Status = ConstructionTaskStatus.Cancelled;
+        await _db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.DecideAsync(_projectId, request.Id, Decision(true, request.RowVersion), Pm, default));
+        var returned = await _sut.DecideAsync(_projectId, request.Id, Decision(false, request.RowVersion, "Công việc đã hủy"), Pm, default);
+
+        Assert.Equal("Returned", returned!.Status);
+    }
+
+    [Fact]
+    public async Task ExplanationTooShortAfterTrimming_IsRefused()
+    {
+        var request = Draft(7);
+        request.Explanation = "Mưa          ";
+
+        await Assert.ThrowsAsync<ConstructionOperationException>(() => _sut.CreateAsync(_projectId, request, Site, default));
+    }
+
     private async Task<NihomeBackend.Models.DTOs.Responses.ScheduleExtensionResponse> SubmittedAsync(int days)
     {
         var draft = await _sut.CreateAsync(_projectId, Draft(days), Site, default);

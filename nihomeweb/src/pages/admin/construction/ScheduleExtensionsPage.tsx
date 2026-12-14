@@ -15,6 +15,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import AdminFilePreview from "@/components/admin/AdminFilePreview";
+import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
+import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -90,6 +93,7 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const onBehalfOf = useOnBehalfDecisions();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -112,6 +116,7 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
   }, [load]);
 
   const selected = items.find((x) => x.id === selectedId) ?? null;
+  const decideOnBehalfOf = selected ? onBehalfOf("ScheduleExtension", selected.id) : null;
   const canCreate = has(ADMIN_PERMS.scheduleExtensionsCreate);
   const canApprove = has(ADMIN_PERMS.scheduleExtensionsApprove);
 
@@ -187,7 +192,7 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
                   className={`cursor-pointer border-t hover:bg-muted/30 ${item.id === selectedId ? "bg-muted/40" : ""}`}
                   {...rowAction(() => setSelectedId(item.id))}
                 >
-                  <td className="p-3 font-medium">{item.code}</td>
+                  <td className="whitespace-nowrap p-3 font-medium">{item.code}</td>
                   <td className="p-3">
                     {item.taskCode} · {item.taskName}
                   </td>
@@ -249,9 +254,28 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
               <dt className="text-muted-foreground">{t("scheduleExtension.field.cause")}</dt>
               <dd>{t(`scheduleExtension.cause.${selected.cause}`)}</dd>
             </div>
-            <div>
+            <div className="sm:col-span-2 lg:col-span-4">
               <dt className="text-muted-foreground">{t("scheduleExtension.evidence")}</dt>
-              <dd>{groupNumber(selected.evidenceDocumentIds.length)}</dd>
+              <dd>
+                {selected.evidenceFiles.length === 0 ? (
+                  "—"
+                ) : (
+                  <ul className="space-y-1">
+                    {selected.evidenceFiles.map((file) => (
+                      <li key={file.id} className="flex items-center gap-2">
+                        <span className="min-w-0 break-all">{file.fileName}</span>
+                        <AdminFilePreview
+                          fileName={file.fileName}
+                          fetchFile={async () =>
+                            (await scheduleExtensionsApi.evidence(projectId, selected.id, file.id))
+                              .data
+                          }
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </dd>
             </div>
           </dl>
           {selected.exceedsContractEnd && selected.contractEndDate ? (
@@ -298,9 +322,10 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
             ) : null}
             {selected.status === "Submitted" &&
             canApprove &&
-            selected.approverUserId === userId &&
+            (selected.approverUserId === userId || decideOnBehalfOf !== null) &&
             selected.requestedByUserId !== userId ? (
               <>
+                <OnBehalfBadge name={decideOnBehalfOf} />
                 <Button disabled={busy} onClick={() => setDeciding({ approved: true })}>
                   {t("scheduleExtension.approve")}
                 </Button>
@@ -313,12 +338,20 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
                 </Button>
               </>
             ) : null}
-            {selected.status === "Submitted" && selected.approverUserId !== userId ? (
+            {selected.status === "Submitted" &&
+            selected.approverUserId !== userId &&
+            decideOnBehalfOf === null ? (
               <p className="text-sm text-muted-foreground">
                 {t("scheduleExtension.waitPm", { name: selected.approverName ?? "" })}
               </p>
             ) : null}
           </div>
+          <DelegatedDecisionHistory
+            source="ScheduleExtension"
+            recordId={selected.id}
+            version={selected.rowVersion}
+            className="mt-3"
+          />
         </section>
       ) : null}
 
@@ -441,18 +474,20 @@ function ScheduleExtensionForm({
   const [explanation, setExplanation] = useState(initial?.explanation ?? "");
   const [evidence, setEvidence] = useState<number[]>(initial?.evidenceDocumentIds ?? []);
   const [documents, setDocuments] = useState<ProjectDocumentResponse[] | null>(null);
+  const [documentsError, setDocumentsError] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
+  const uiError = useUiError();
 
   useEffect(() => {
     let active = true;
     adminApi
       .listProjectDocuments(projectId)
       .then(({ data }) => active && setDocuments(data))
-      .catch(() => active && setDocuments([]));
+      .catch((cause) => active && setDocumentsError(uiError(cause)));
     return () => {
       active = false;
     };
-  }, [projectId]);
+  }, [projectId, uiError]);
 
   const task = references.tasks.find((x) => x.id === taskId);
   const days = Number(extraDays);
@@ -568,7 +603,11 @@ function ScheduleExtensionForm({
           </div>
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium">{t("scheduleExtension.evidence")}</legend>
-            {documents === null ? (
+            {documentsError ? (
+              <p role="alert" className="text-sm text-danger-strong">
+                {documentsError}
+              </p>
+            ) : documents === null ? (
               <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
             ) : documents.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("scheduleExtension.noDocuments")}</p>

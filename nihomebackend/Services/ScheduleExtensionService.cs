@@ -29,18 +29,29 @@ public sealed class ScheduleExtensionService(AppDbContext db, IPermissionService
     public const string ApprovePermission = Module + ".approve";
     private const int MinReturnNoteLength = 3;
     private const int MaxNumberAttempts = 3;
+    private const int MinExplanationLength = 10;
 
     public async Task<IReadOnlyList<ScheduleExtensionResponse>> ListAsync(int projectId, CancellationToken ct)
     {
         var items = await Query().AsNoTracking().Where(x => x.OperationalProjectId == projectId)
             .OrderByDescending(x => x.Number).ToListAsync(ct);
-        return Map(items, await ContractEndAsync(projectId, ct));
+        return Map(items, await ContractEndAsync(projectId, ct), await FileNamesAsync(projectId, items, ct));
     }
 
     public async Task<ScheduleExtensionResponse?> GetAsync(int projectId, int id, CancellationToken ct)
     {
         var entity = await Query().AsNoTracking().SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
-        return entity is null ? null : Map([entity], await ContractEndAsync(projectId, ct))[0];
+        return entity is null ? null
+            : Map([entity], await ContractEndAsync(projectId, ct), await FileNamesAsync(projectId, [entity], ct))[0];
+    }
+
+    private async Task<Dictionary<long, string>> FileNamesAsync(
+        int projectId, IReadOnlyList<ScheduleExtensionRequest> items, CancellationToken ct)
+    {
+        var ids = items.SelectMany(EvidenceOf).Distinct().ToList();
+        return await db.ProjectDocuments.AsNoTracking()
+            .Where(x => x.OperationalProjectId == projectId && ids.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, x => x.OriginalFileName, ct);
     }
 
     public async Task<ScheduleExtensionReferencesResponse> GetReferencesAsync(int projectId, CancellationToken ct)
@@ -113,6 +124,7 @@ public sealed class ScheduleExtensionService(AppDbContext db, IPermissionService
         if (pm.Id == userId) throw Error("Người lập không được tự duyệt phiếu gia hạn. Nhờ người khác lập phiếu.");
         if (!await permissions.HasAsync(pm.Id, ApprovePermission, ct))
             throw Error($"PM của dự án chưa có quyền duyệt phiếu gia hạn. ADMIN cấp quyền {ApprovePermission} cho PM rồi gửi lại.");
+        await EnsureTaskAndEvidenceAsync(projectId, entity.ConstructionTaskId, EvidenceOf(entity), ct);
         CrmConcurrency.Apply(db, entity, rowVersion);
         entity.TaskPlannedEndAtSubmit = await db.ConstructionTasks.AsNoTracking()
             .Where(x => x.Id == entity.ConstructionTaskId).Select(x => (DateOnly?)x.PlannedEnd).SingleAsync(ct);
@@ -139,6 +151,8 @@ public sealed class ScheduleExtensionService(AppDbContext db, IPermissionService
         var note = request.Note?.Trim();
         if (!request.Approved && (note?.Length ?? 0) < MinReturnNoteLength)
             throw Error("Nhập lý do khi trả lại phiếu gia hạn.");
+        // The task or a file may be gone since it was sent; returning the request stays possible.
+        if (request.Approved) await EnsureTaskAndEvidenceAsync(projectId, entity.ConstructionTaskId, EvidenceOf(entity), ct);
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         entity.Status = request.Approved ? ScheduleExtensionStatus.Approved : ScheduleExtensionStatus.Returned;
         entity.ApproverUserId = userId;
@@ -155,19 +169,34 @@ public sealed class ScheduleExtensionService(AppDbContext db, IPermissionService
     {
         if (!Enum.TryParse<ScheduleExtensionCause>(request.Cause, out var cause) || !Enum.IsDefined(cause))
             throw Error("Nguyên nhân gia hạn không hợp lệ. Chọn một nguyên nhân trong danh sách.");
-        if (!await db.ConstructionTasks.AnyAsync(x => x.Id == request.ConstructionTaskId && x.OperationalProjectId == projectId
-                && x.Status != ConstructionTaskStatus.Cancelled, ct))
-            throw Error("Công việc bị ảnh hưởng phải thuộc dự án và chưa bị huỷ.");
+        var explanation = request.Explanation.Trim();
+        if (explanation.Length < MinExplanationLength)
+            throw Error($"Giải trình cần ít nhất {MinExplanationLength} ký tự.");
         var evidence = request.EvidenceDocumentIds.Distinct().ToList();
-        if (evidence.Count != request.EvidenceDocumentIds.Count || await db.ProjectDocuments.CountAsync(
-                x => evidence.Contains(x.Id) && x.OperationalProjectId == projectId && x.DeletedAt == null, ct) != evidence.Count)
-            throw Error("Mọi tài liệu chứng minh phải còn hiệu lực và thuộc dự án.");
+        if (evidence.Count != request.EvidenceDocumentIds.Count)
+            throw Error("Mỗi tài liệu chứng minh chỉ chọn một lần.");
+        await EnsureTaskAndEvidenceAsync(projectId, request.ConstructionTaskId, evidence, ct);
         entity.ConstructionTaskId = request.ConstructionTaskId;
         entity.ExtraDays = request.ExtraDays;
         entity.Cause = cause;
-        entity.Explanation = request.Explanation.Trim();
+        entity.Explanation = explanation;
         entity.EvidenceDocumentIdsJson = JsonSerializer.Serialize(evidence);
+        // The snapshot belongs to the task that was sent; an edit may pick another one.
+        entity.TaskPlannedEndAtSubmit = null;
     }
+
+    private async Task EnsureTaskAndEvidenceAsync(int projectId, int taskId, IReadOnlyCollection<long> evidence, CancellationToken ct)
+    {
+        if (!await db.ConstructionTasks.AnyAsync(x => x.Id == taskId && x.OperationalProjectId == projectId
+                && x.Status != ConstructionTaskStatus.Cancelled, ct))
+            throw Error("Công việc bị ảnh hưởng phải thuộc dự án và chưa bị huỷ.");
+        if (await db.ProjectDocuments.CountAsync(
+                x => evidence.Contains(x.Id) && x.OperationalProjectId == projectId && x.DeletedAt == null, ct) != evidence.Count)
+            throw Error("Mọi tài liệu chứng minh phải còn hiệu lực và thuộc dự án.");
+    }
+
+    private static List<long> EvidenceOf(ScheduleExtensionRequest entity) =>
+        JsonSerializer.Deserialize<List<long>>(entity.EvidenceDocumentIdsJson) ?? [];
 
     private void Notify(ScheduleExtensionRequest entity, int recipientUserId, string titleKey)
     {
@@ -184,6 +213,7 @@ public sealed class ScheduleExtensionService(AppDbContext db, IPermissionService
     }
 
     private IQueryable<ScheduleExtensionRequest> Query() => db.ScheduleExtensionRequests
+        .Include(x => x.OperationalProject.ProjectManager)
         .Include(x => x.ConstructionTask).Include(x => x.RequestedBy).Include(x => x.Approver);
 
     /// <summary>The active PM of the project, or null when none is set or the account is off.</summary>
@@ -209,18 +239,24 @@ public sealed class ScheduleExtensionService(AppDbContext db, IPermissionService
             throw Error("Dự án đã đóng, không lập hay duyệt phiếu gia hạn được.");
     }
 
-    private static List<ScheduleExtensionResponse> Map(List<ScheduleExtensionRequest> items, DateOnly? contractEnd) =>
+    private static List<ScheduleExtensionResponse> Map(
+        List<ScheduleExtensionRequest> items, DateOnly? contractEnd, IReadOnlyDictionary<long, string> fileNames) =>
         items.Select(x =>
         {
             var taskEnd = x.TaskPlannedEndAtSubmit ?? x.ConstructionTask.PlannedEnd;
             var newEnd = taskEnd.AddDays(x.ExtraDays);
+            // While it waits, the current PM of the project decides it, not the PM it was first sent to.
+            var waiting = x.Status == ScheduleExtensionStatus.Submitted;
+            var approver = waiting ? x.OperationalProject.ProjectManager : x.Approver;
+            var approverId = waiting ? x.OperationalProject.ProjectManagerUserId : x.ApproverUserId;
             return new ScheduleExtensionResponse(x.Id, x.OperationalProjectId, Code(x.Number), x.ConstructionTaskId,
                 x.ConstructionTask.TaskCode, x.ConstructionTask.Name, taskEnd, x.ExtraDays, newEnd,
-                x.Cause.ToString(), x.Explanation, JsonSerializer.Deserialize<List<long>>(x.EvidenceDocumentIdsJson) ?? [],
+                x.Cause.ToString(), x.Explanation, EvidenceOf(x),
                 x.Status.ToString(), x.RequestedByUserId, x.RequestedBy.FullName ?? x.RequestedBy.PhoneNumber ?? "",
-                x.ApproverUserId, x.Approver?.FullName ?? x.Approver?.PhoneNumber, Utc(x.SubmittedAt), Utc(x.DecidedAt),
+                approverId, approver?.FullName ?? approver?.PhoneNumber, Utc(x.SubmittedAt), Utc(x.DecidedAt),
                 x.DecisionNote, contractEnd, contractEnd is not null && newEnd > contractEnd,
-                DateTime.SpecifyKind(x.UpdatedAt, DateTimeKind.Utc), CrmConcurrency.Encode(x.RowVersion));
+                DateTime.SpecifyKind(x.UpdatedAt, DateTimeKind.Utc), CrmConcurrency.Encode(x.RowVersion),
+                EvidenceOf(x).Select(id => new ScheduleExtensionEvidenceFile(id, fileNames.GetValueOrDefault(id, $"#{id}"))).ToList());
         }).ToList();
 
     public static string Code(int number) => $"GH-{number:00}";

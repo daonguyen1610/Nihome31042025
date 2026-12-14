@@ -41,7 +41,7 @@ export function ProjectBar({
       <div className="w-full min-w-0 space-y-1.5 lg:w-[30rem] lg:shrink-0">
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor={id}>{label}</Label>
-          {selectedProject && (
+          {selectedProject?.status && (
             <Badge
               variant="outline"
               className={operationalProjectStatusClass[selectedProject.status]}
@@ -69,7 +69,7 @@ export function ProjectBar({
           {actions}
         </div>
       </div>
-      {selectedProject && (
+      {selectedProject?.customerName && (
         <dl className="hidden min-w-0 basis-full grid-cols-2 gap-x-6 gap-y-3 sm:grid lg:flex-1 lg:basis-auto">
           <div className="min-w-0">
             <dt className="text-xs text-muted-foreground">

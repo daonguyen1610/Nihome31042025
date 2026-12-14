@@ -24,7 +24,7 @@ public sealed class ScheduleExtensionRequest : IConcurrencyTracked
     public ScheduleExtensionStatus Status { get; set; } = ScheduleExtensionStatus.Draft;
     public int RequestedByUserId { get; set; }
     public ApplicationUser RequestedBy { get; set; } = null!;
-    /// <summary>The project's PM when the request was sent; the only person who decides it.</summary>
+    /// <summary>The PM the request was sent to, then the PM who decided it. While it waits, the project's current PM decides.</summary>
     public int? ApproverUserId { get; set; }
     public ApplicationUser? Approver { get; set; }
     public DateTime? SubmittedAt { get; set; }

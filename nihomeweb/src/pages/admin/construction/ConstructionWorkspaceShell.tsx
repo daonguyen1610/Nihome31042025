@@ -9,7 +9,8 @@ import { PageHeader } from "@/components/admin/ListLayout";
 import { ProjectBar } from "@/components/admin/ProjectBar";
 import { useI18n } from "@/lib/i18n";
 import { adminApi, type OperationalProjectListItemResponse } from "@/services/adminApi";
-import { selectAccessibleProjectId } from "./constructionProjectSelection";
+import { myWorkApi } from "@/services/admin/myWorkApi";
+import { delegatedProjectFrom, selectAccessibleProjectId } from "./constructionProjectSelection";
 
 export interface ConstructionProjectScope {
   projectId: number;
@@ -25,6 +26,27 @@ interface ConstructionWorkspaceShellProps {
   touchFriendly?: boolean;
 }
 
+type ShellProject = OperationalProjectListItemResponse & { delegated?: boolean };
+
+/**
+ * The project list holds only the user's own projects. A delegate opening a linked record of
+ * someone else's project gets its code from their approval queue instead.
+ */
+async function findDelegatedProject(
+  projectId: number,
+  onBehalfLabel: (name: string) => string,
+): Promise<ShellProject | null> {
+  const { data } = await myWorkApi.approvals().catch(() => ({ data: { items: [] } }));
+  const found = delegatedProjectFrom(data.items, projectId);
+  if (!found) return null;
+  return {
+    id: found.id,
+    code: found.code,
+    name: onBehalfLabel(found.approverName),
+    delegated: true,
+  } as ShellProject;
+}
+
 export function ConstructionWorkspaceShell({
   title,
   description,
@@ -36,7 +58,7 @@ export function ConstructionWorkspaceShell({
   const { t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedProjectId = Number(searchParams.get("projectId"));
-  const [projects, setProjects] = useState<OperationalProjectListItemResponse[]>([]);
+  const [projects, setProjects] = useState<ShellProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -44,15 +66,22 @@ export function ConstructionWorkspaceShell({
   const [scopeError, setScopeError] = useState<string | null>(null);
 
   const selectedProjectId = selectAccessibleProjectId(requestedProjectId, projects);
+  const delegatedOnly = projects.find((project) => project.id === selectedProjectId)?.delegated;
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError(null);
     void collectLookupPages((page) => adminApi.listOperationalProjects({ pageSize: 200, page }))
-      .then(({ data }) => {
-        if (!active) return;
+      .then(async ({ data }) => {
         const items = [...data.items];
+        if (requestedProjectId > 0 && !items.some((item) => item.id === requestedProjectId)) {
+          const waiting = await findDelegatedProject(requestedProjectId, (name) =>
+            t("delegation.onBehalfOf", { name }),
+          );
+          if (waiting) items.push(waiting);
+        }
+        if (!active) return;
         setProjects(items);
         const next = selectAccessibleProjectId(requestedProjectId, items);
         if (next != null && next !== requestedProjectId) {
@@ -82,6 +111,11 @@ export function ConstructionWorkspaceShell({
       setScope(null);
       return;
     }
+    // A delegate may not read the project itself, only the records waiting for a decision.
+    if (delegatedOnly) {
+      setScope({ projectId: selectedProjectId, designProjectId: null, designProjects: [] });
+      return;
+    }
     let active = true;
     setScope(null);
     setScopeError(null);
@@ -105,7 +139,7 @@ export function ConstructionWorkspaceShell({
     return () => {
       active = false;
     };
-  }, [reloadKey, selectedProjectId, t, uiError]);
+  }, [reloadKey, selectedProjectId, delegatedOnly, t, uiError]);
 
   return (
     <AdminLayout>

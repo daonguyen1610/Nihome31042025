@@ -1318,8 +1318,8 @@ Hạn mức B do BGĐ quyết định và ADMIN nhập ở **Cấu hình → H�
 
 Mở **Thi công → Gia hạn tiến độ**, chọn dự án.
 
-1. Chỉ huy trưởng hoặc KS hiện trường bấm **Lập phiếu gia hạn**, chọn công việc bị ảnh hưởng, số ngày xin thêm, nguyên nhân, viết giải trình (ít nhất 10 ký tự) và tick tài liệu chứng minh đã có ở Tài liệu dự án. Hệ thống cho xem ngày kết thúc mới của công việc. Bấm **Gửi PM duyệt**.
-2. PM của dự án nhận thông báo và thấy phiếu ở tab **Chờ tôi duyệt**. PM bấm **Duyệt phiếu** hoặc **Trả lại** (bắt buộc ghi lý do). PM của dự án khác và người lập không duyệt được. Dự án chưa có PM, hoặc PM chưa có quyền duyệt, thì không gửi được: hệ thống nêu ADMIN cần cấp quyền nào.
+1. Chỉ huy trưởng hoặc KS hiện trường bấm **Lập phiếu gia hạn**, chọn công việc bị ảnh hưởng, số ngày xin thêm, nguyên nhân, viết giải trình (ít nhất 10 ký tự) và tick tài liệu chứng minh đã có ở Tài liệu dự án. Tệp đã gắn vào phiếu thì không xóa hay thay được. Hệ thống cho xem ngày kết thúc mới của công việc. Bấm **Gửi PM duyệt**.
+2. PM của dự án nhận thông báo và thấy phiếu ở tab **Chờ tôi duyệt**. PM bấm **Duyệt phiếu** hoặc **Trả lại** (bắt buộc ghi lý do). PM của dự án khác và người lập không duyệt được. PM bấm biểu tượng xem cạnh từng tệp để mở tài liệu chứng minh. Vắng mặt thì PM ủy quyền loại **Phiếu gia hạn tiến độ** ở **Việc của tôi → Ủy quyền duyệt**. Dự án đổi PM khi phiếu đang chờ thì PM mới duyệt. Dự án chưa có PM, hoặc PM chưa có quyền duyệt, thì không gửi được: hệ thống nêu ADMIN cần cấp quyền nào.
 3. Phiếu đã duyệt **không tự đổi tiến độ gốc**. Phòng CM tạo phiên bản tiến độ CM mới và chọn phiếu làm lý do ở ô **Phiếu gia hạn làm lý do**.
 4. Nếu ngày mới sau ngày kết thúc hợp đồng, phiếu hiện cảnh báo cần lập phụ lục hợp đồng. Cảnh báo không chặn việc duyệt.
 

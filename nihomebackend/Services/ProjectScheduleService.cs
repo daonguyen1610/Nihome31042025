@@ -60,7 +60,10 @@ public sealed class ProjectScheduleService(
         if (!await CanReadScheduleAsync(projectId, callerUserId, ct)) return null;
         var canManage = await access.CanViewOperationalProjectAsync(callerUserId, projectId, ct) &&
             await CanAuthorScheduleAsync(callerUserId, ct);
-        return await BuildResponseAsync(projectId, ct, callerUserId, canManage);
+        // A delegate reads the pending revision they decide.
+        var standsIn = await access.ReachesDelegatedRecordAsync(callerUserId, entry =>
+            entry.Item.Source == PendingApprovalSources.ProjectSchedule && entry.ProjectId == projectId, ct);
+        return await BuildResponseAsync(projectId, ct, callerUserId, canManage, standsIn);
     }
 
     /// <summary>The Excel template for importing the master schedule, for the same people who may import.</summary>
@@ -634,7 +637,7 @@ public sealed class ProjectScheduleService(
     }
 
     private async Task<ProjectScheduleResponse> BuildResponseAsync(int projectId, CancellationToken ct,
-        int? callerUserId = null, bool includeUnpublished = true)
+        int? callerUserId = null, bool includeUnpublished = true, bool includePending = false)
     {
         var hasContract = await db.Contracts.AsNoTracking().AnyAsync(item => item.OperationalProjectId == projectId &&
             item.Direction == ContractDirection.Upstream && item.Status != ContractStatus.Draft && item.Status != ContractStatus.Cancelled, ct);
@@ -643,6 +646,7 @@ public sealed class ProjectScheduleService(
             .OrderByDescending(item => item.Version).ToListAsync(ct);
         if (!includeUnpublished)
             revisions = revisions.Where(item => item.Status == ProjectScheduleRevisionStatus.Published ||
+                includePending && item.Status == ProjectScheduleRevisionStatus.PendingApproval ||
                 callerUserId.HasValue && item.ApproverUserId == callerUserId).ToList();
         var projectManagerUserId = await db.OperationalProjects.AsNoTracking().Where(item => item.Id == projectId)
             .Select(item => item.ProjectManagerUserId).SingleOrDefaultAsync(ct);

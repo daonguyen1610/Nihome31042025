@@ -28,6 +28,8 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         public int Key { get; init; } = Item.Id;
         public IReadOnlyList<int?> OtherAuthors { get; init; } = [];
         public int? ProjectId { get; init; }
+        /// <summary>The design dossier whose page shows the record.</summary>
+        public int? DesignProjectId { get; init; }
         public int? WorkPackageId { get; init; }
 
         /// <summary>Where a delegate opens the record, when the usual link is a list of the approver's own work.</summary>
@@ -691,7 +693,10 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         if (!await permissions.HasAsync(userId, ScheduleExtensionService.ApprovePermission, ct)) return [];
         var waiting = await db.ScheduleExtensionRequests.AsNoTracking()
             .Where(request => request.Status == ScheduleExtensionStatus.Submitted
-                && request.RequestedByUserId != userId && request.OperationalProject.ProjectManagerUserId == userId)
+                && request.RequestedByUserId != userId && request.OperationalProject.ProjectManagerUserId == userId
+                // A closed project refuses the decision, so its requests leave the queue.
+                && request.OperationalProject.Status != OperationalProjectStatus.Completed
+                && request.OperationalProject.Status != OperationalProjectStatus.Cancelled)
             .Select(request => new
             {
                 request.Id,
@@ -801,6 +806,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         }, task.SubmittedByUserId)
         {
             ProjectId = task.OperationalProjectId,
+            DesignProjectId = task.DesignProjectId,
             // The design approvals inbox lists the approver's own tasks only.
             OnBehalfLinkUrl = $"/admin/design-projects/{task.DesignProjectId}?tab=schedule",
         }).ToList();
@@ -812,6 +818,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             .Select(review => new
             {
                 review.Id,
+                review.DesignProjectId,
                 review.Title,
                 ProjectCode = review.DesignProject.ProjectCode,
                 review.InternalSubmittedAt,
@@ -825,7 +832,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             Title = review.Title,
             ProjectCode = review.ProjectCode,
             SubmittedAt = review.InternalSubmittedAt,
-            LinkUrl = $"/admin/design-reviews/{review.Id}",
+            LinkUrl = $"/admin/design-reviews/{review.DesignProjectId}?reviewId={review.Id}",
         }, review.DesignManagerUserId)).ToList();
 
     /// <summary>CM schedule baseline: the PM named on it, while they are still the project's PM.</summary>

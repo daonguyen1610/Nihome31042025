@@ -26,6 +26,7 @@ export interface ScheduleExtension {
   cause: ScheduleExtensionCause;
   explanation: string;
   evidenceDocumentIds: number[];
+  evidenceFiles: { id: number; fileName: string }[];
   status: ScheduleExtensionStatus;
   requestedByUserId: number;
   requestedByName: string;
@@ -64,6 +65,8 @@ export const scheduleExtensionsApi = {
   list: (projectId: number) => api.get<ScheduleExtension[]>(base(projectId)),
   references: (projectId: number) =>
     api.get<ScheduleExtensionReferences>(`${base(projectId)}/references`),
+  evidence: (projectId: number, id: number, documentId: number) =>
+    api.get<Blob>(`${base(projectId)}/${id}/evidence/${documentId}`, { responseType: "blob" }),
   create: (projectId: number, draft: ScheduleExtensionDraft) =>
     postIdempotent<ScheduleExtension>(base(projectId), draft),
   update: (projectId: number, id: number, draft: ScheduleExtensionDraft) =>
