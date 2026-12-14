@@ -117,6 +117,7 @@ export interface UpdateConstructionTaskRequest {
   projectScheduleNodeId?: string | null;
   status: ConstructionTaskStatus;
   priority?: TaskPriority;
+  priorityReason?: string;
 }
 
 export interface UpdateConstructionTaskProgressRequest {

@@ -58,8 +58,10 @@ import { Button } from "@/components/ui/button";
 import {
   TaskPriorityBadge,
   TaskPriorityFilter,
+  TaskPriorityReasonField,
   TaskPrioritySelect,
 } from "@/components/admin/TaskPriority";
+import { useTaskPriorityChange } from "@/components/admin/useTaskPriorityChange";
 import { priorityMatchIds, type TaskPriorityFilterValue } from "@/lib/taskPriority";
 import { TaskKpiField } from "@/pages/admin/work-packages/TaskKpiField";
 import { taskPath } from "@/pages/admin/work-packages/taskPath";
@@ -498,6 +500,9 @@ const DepartmentWorkPackages = () => {
     packageId: number;
     value: TaskPriorityFilterValue;
   }>({ packageId: 0, value: "all" });
+  const priorityChange = useTaskPriorityChange<DepartmentWorkTaskResponse>(
+    (task, priority, reason) => changeTaskPriority(task, priority, reason),
+  );
   if (loading && packageId && !(taskId && detail?.id === Number(packageId)))
     return (
       <AdminLayout>
@@ -1483,6 +1488,7 @@ const DepartmentWorkPackages = () => {
         )}
       </div>
 
+      {priorityChange.reasonDialog}
       <ReasonDialog
         open={rejection !== null}
         title={t("workPackages.decision.reason")}
@@ -1503,7 +1509,7 @@ const DepartmentWorkPackages = () => {
               task={openedTask}
               summary={openedTask && renderTask(openedTask, 0, true)}
               onPriorityChange={(priority) =>
-                openedTask && void changeTaskPriority(openedTask, priority)
+                openedTask && priorityChange.request(openedTask, priority)
               }
               attachmentsOpen={attachmentsOpen}
               onOpenAttachments={() => openedTask && void openAttachments(openedTask)}
@@ -2206,6 +2212,16 @@ const DepartmentWorkPackages = () => {
                 onChange={(priority) => setTaskForm((current) => ({ ...current, priority }))}
               />
             </Field>
+            {taskEditing && (
+              <TaskPriorityReasonField
+                value={taskForm.priority}
+                original={taskEditing.priority}
+                reason={taskForm.priorityReason ?? ""}
+                onReasonChange={(priorityReason) =>
+                  setTaskForm((current) => ({ ...current, priorityReason }))
+                }
+              />
+            )}
             <Field label={t("workPackages.field.predecessors")} className="sm:col-span-2">
               <ChoiceGrid
                 emptyLabel={

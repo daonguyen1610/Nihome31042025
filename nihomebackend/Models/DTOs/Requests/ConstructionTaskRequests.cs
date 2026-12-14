@@ -58,6 +58,8 @@ public class UpdateConstructionTaskRequest
     public string Status { get; set; } = "Planned";
     /// <summary>Low, Medium, High or Urgent. Blank means Medium on create and unchanged on update.</summary>
     public string? Priority { get; set; }
+    /// <summary>Required when the edit changes the priority.</summary>
+    public string? PriorityReason { get; set; }
 }
 
 public class UpdateConstructionTaskProgressRequest

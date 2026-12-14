@@ -320,6 +320,8 @@ export interface UpsertDepartmentWorkTaskRequest {
   kpiDefinitionId?: number | null;
   projectScheduleNodeId?: string | null;
   priority: TaskPriority;
+  /** Needed when an edit moves the level. */
+  priorityReason?: string;
   plannedStart: string;
   plannedEnd: string;
   ccUserIds: number[];

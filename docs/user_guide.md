@@ -365,6 +365,7 @@ Nhóm công việc đi theo **Dự kiến → Đang thực hiện → Hoàn thà
 **Mức ưu tiên.** Đầu việc phòng ban, công việc tiến độ thiết kế và công việc công trường có một trong bốn mức: **Thấp**, **Trung bình**, **Cao**, **Khẩn cấp**. Việc mới là Trung bình.
 
 - Đặt mức trong ô **Mức ưu tiên** khi tạo hoặc sửa việc.
+- Mỗi lần đổi mức phải nhập lý do. Việc đổi mức không cần ai duyệt, nhưng được ghi lại: mức cũ, mức mới, lý do, người đổi và giờ đổi, hiện ở mục **Lịch sử đổi mức ưu tiên** trong hộp chi tiết của việc. Tạo việc mới thì không cần lý do.
 - Người phụ trách đổi mức của việc mình ngay trên việc đó, không cần sửa các trường khác: trong hộp chi tiết đầu việc phòng ban, trên thẻ công việc thiết kế, hoặc trong hộp công việc công trường. Việc đã kết thúc thì không đổi nhanh được.
 - Danh sách chỉ gắn nhãn cho Khẩn cấp, Cao và Thấp. Mỗi danh sách có bộ lọc **Mức ưu tiên**; lọc trong nhóm công việc vẫn giữ việc cha của việc khớp.
 - Việc Cao và Khẩn cấp, cùng việc thiết kế trên đường găng, vào mục **Việc ưu tiên** của trang Việc của tôi.

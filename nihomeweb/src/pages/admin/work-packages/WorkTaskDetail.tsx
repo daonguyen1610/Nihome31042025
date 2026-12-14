@@ -15,6 +15,7 @@ import type {
 import { taskPath } from "./taskPath";
 import { taskStatusKey } from "./workPackageFormatting";
 import { TaskPriorityBadge, TaskPrioritySelect } from "@/components/admin/TaskPriority";
+import { TaskPriorityHistory } from "@/components/admin/TaskPriorityHistory";
 import type { TaskPriority } from "@/lib/taskPriority";
 
 type Props = {
@@ -142,6 +143,10 @@ export function WorkTaskDetail({
       {related("workPackages.taskDetail.parent", parent ? [parent] : [])}
       {related("workPackages.taskDetail.subtasks", subtasks)}
       {related("workPackages.taskDetail.predecessors", predecessors)}
+      <TaskPriorityHistory
+        load={() => adminApi.getWorkTaskPriorityHistory(detail.id, task.id)}
+        version={task.rowVersion}
+      />
     </div>
   );
 }

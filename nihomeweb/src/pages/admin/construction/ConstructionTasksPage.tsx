@@ -2,8 +2,11 @@ import { useAppSelector } from "@/store";
 import {
   TaskPriorityBadge,
   TaskPriorityOptions,
+  TaskPriorityReasonField,
   TaskPrioritySelect,
 } from "@/components/admin/TaskPriority";
+import { TaskPriorityHistory } from "@/components/admin/TaskPriorityHistory";
+import { useTaskPriorityChange } from "@/components/admin/useTaskPriorityChange";
 import {
   DEFAULT_TASK_PRIORITY,
   type TaskPriority,
@@ -149,6 +152,7 @@ interface EditForm {
   ownerUserId: number | null;
   status: ConstructionTaskStatus;
   priority: TaskPriority;
+  priorityReason: string;
   projectScheduleNodeId: string;
 }
 
@@ -177,6 +181,7 @@ const editFormFrom = (row: ConstructionTaskResponse): EditForm => ({
   ownerUserId: row.ownerUserId ?? null,
   status: row.status,
   priority: row.priority,
+  priorityReason: "",
   projectScheduleNodeId: row.projectScheduleNodeId ?? "",
 });
 
@@ -608,6 +613,10 @@ export function ConstructionTasksPanel({
       setDetailError(t("constructionTasks.form.endBeforeStart"));
       return;
     }
+    if (detailForm.priority !== detail.priority && !detailForm.priorityReason.trim()) {
+      setDetailError(t("taskPriority.reasonRequired"));
+      return;
+    }
     if (detailScheduleItems.length > 0 && !detailForm.projectScheduleNodeId) {
       setDetailError(t("constructionTasks.form.masterWbsRequired"));
       return;
@@ -636,6 +645,7 @@ export function ConstructionTasksPanel({
         progressPercent: detailForm.progressPercent,
         ownerUserId: detailForm.ownerUserId ?? undefined,
         priority: detailForm.priority,
+        priorityReason: detailForm.priorityReason.trim() || undefined,
         projectScheduleNodeId: detailForm.projectScheduleNodeId || undefined,
         status: detailForm.status,
       };
@@ -674,10 +684,10 @@ export function ConstructionTasksPanel({
     detail.status !== "Cancelled" &&
     (has(ADMIN_PERMS.constructionTasksManage) || detail.ownerUserId === currentUserId);
 
-  const changePriority = async (value: TaskPriority) => {
+  const changePriority = async (value: TaskPriority, reason: string) => {
     if (!detail) return;
     try {
-      const { data } = await adminApi.setConstructionTaskPriority(detail.id, value);
+      const { data } = await adminApi.setConstructionTaskPriority(detail.id, value, reason);
       setDetail(data);
       toast({ title: t("taskPriority.saved") });
       await fetchList();
@@ -685,6 +695,10 @@ export function ConstructionTasksPanel({
       setDetailError(uiError(cause));
     }
   };
+
+  const priorityChange = useTaskPriorityChange<ConstructionTaskResponse>((_task, value, reason) =>
+    changePriority(value, reason),
+  );
 
   const submitDelete = async () => {
     if (!deleting) return;
@@ -1224,6 +1238,7 @@ export function ConstructionTasksPanel({
           <GanttChart data={ganttData} lang={lang} t={t} onOpen={openDetail} />
         )}
 
+        {priorityChange.reasonDialog}
         {/* create dialog */}
         <Dialog open={creating} onOpenChange={setCreating}>
           <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
@@ -1436,7 +1451,7 @@ export function ConstructionTasksPanel({
                       // The rest of the dialog is read-only, so this saves on its own.
                       <TaskPrioritySelect
                         value={detail.priority}
-                        onChange={(value) => void changePriority(value)}
+                        onChange={(value) => priorityChange.request(detail, value)}
                       />
                     ) : (
                       <div>
@@ -1444,6 +1459,20 @@ export function ConstructionTasksPanel({
                       </div>
                     )}
                   </FieldScope>
+                  {canManage && (
+                    <TaskPriorityReasonField
+                      value={detailForm.priority}
+                      original={detail.priority}
+                      reason={detailForm.priorityReason}
+                      onReasonChange={(priorityReason) =>
+                        setDetailForm((f) => f && { ...f, priorityReason })
+                      }
+                    />
+                  )}
+                  <TaskPriorityHistory
+                    load={() => adminApi.getConstructionTaskPriorityHistory(detail.id)}
+                    version={`${detail.priority}${detail.updatedAt}`}
+                  />
                   {detailScheduleItems.length > 0 && (
                     <FieldScope>
                       <Label>{t("constructionTasks.field.masterWbs")}</Label>

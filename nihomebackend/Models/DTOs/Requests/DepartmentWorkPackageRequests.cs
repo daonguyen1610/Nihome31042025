@@ -97,6 +97,8 @@ public sealed class UpsertDepartmentWorkTaskRequest : IConcurrencyRequest
     public List<int> CcUserIds { get; set; } = new();
     public List<int> PredecessorTaskIds { get; set; } = new();
     public string? RowVersion { get; set; }
+    /// <summary>Required when the edit changes the priority.</summary>
+    public string? PriorityReason { get; set; }
 }
 
 public sealed class UpdateDepartmentWorkTaskProgressRequest : IConcurrencyRequest

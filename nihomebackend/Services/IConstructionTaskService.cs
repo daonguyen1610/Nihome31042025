@@ -21,6 +21,7 @@ public interface IConstructionTaskService
     Task<ConstructionTaskResponse?> GetAsync(int id, CancellationToken ct = default);
     Task<ConstructionTaskResponse> CreateAsync(CreateConstructionTaskRequest request, int callerUserId, CancellationToken ct = default);
     Task<ConstructionTaskResponse?> UpdateAsync(int id, UpdateConstructionTaskRequest request, int callerUserId, CancellationToken ct = default);
+    Task<IReadOnlyList<TaskPriorityChangeResponse>> GetPriorityHistoryAsync(int id, CancellationToken ct = default);
     Task<ConstructionTaskResponse?> SetPriorityAsync(int id, SetTaskPriorityRequest request, int callerUserId, bool callerCanManage, CancellationToken ct = default);
     Task<ConstructionTaskResponse?> UpdateProgressAsync(int id, UpdateConstructionTaskProgressRequest request, int callerUserId, CancellationToken ct = default);
     Task<ConstructionTaskResponse> SetPredecessorsAsync(int id, SetConstructionTaskPredecessorsRequest request, int callerUserId, CancellationToken ct = default);

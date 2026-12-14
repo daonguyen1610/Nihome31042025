@@ -117,6 +117,7 @@ public interface IDetailDesignScheduleService
     Task<DesignSchedulePhaseResponse?> UpdatePhaseAsync(int projectId, int phaseId, UpsertDesignSchedulePhaseRequest request, int callerUserId, CancellationToken ct);
     Task<DesignScheduleTaskResponse?> CreateTaskAsync(int projectId, int phaseId, UpsertDesignScheduleTaskRequest request, int callerUserId, CancellationToken ct);
     Task<DesignScheduleTaskResponse?> UpdateTaskAsync(int projectId, int taskId, UpsertDesignScheduleTaskRequest request, int callerUserId, CancellationToken ct);
+    Task<IReadOnlyList<TaskPriorityChangeResponse>?> GetTaskPriorityHistoryAsync(int projectId, int taskId, int callerUserId, CancellationToken ct);
     Task<DesignScheduleTaskResponse?> SetTaskPriorityAsync(int projectId, int taskId, SetTaskPriorityRequest request, int callerUserId, CancellationToken ct);
     Task<DesignScheduleTaskResponse?> UpdateTaskProgressAsync(int projectId, int taskId, UpdateDesignScheduleTaskProgressRequest request, int callerUserId, CancellationToken ct);
     Task<DesignScheduleTaskResponse?> CompleteTaskAsync(int projectId, int taskId, string rowVersion, int callerUserId, CancellationToken ct);
@@ -347,6 +348,7 @@ public sealed class DetailDesignScheduleService(
             ResourceSummary = NormalizeOptional(request.ResourceSummary),
             VendorId = request.VendorId,
             DownstreamContractId = request.DownstreamContractId,
+            Priority = ReadPriority(request.Priority, TaskPriority.Medium),
             IsCritical = request.IsCritical,
             IsMilestone = request.IsMilestone,
             PlannedStart = plannedStart,
@@ -411,6 +413,8 @@ public sealed class DetailDesignScheduleService(
         task.ResourceSummary = NormalizeOptional(request.ResourceSummary);
         task.VendorId = request.VendorId;
         task.DownstreamContractId = request.DownstreamContractId;
+        task.Priority = await TaskPriorityHistory.ChangeAsync(db, TaskPrioritySources.DesignTask, task.Id, task.Priority,
+            request.Priority, request.PriorityReason, callerUserId, message => new DesignScheduleOperationException(message), ct);
         task.IsCritical = request.IsCritical;
         task.IsMilestone = request.IsMilestone;
         task.PlannedStart = plannedStart;
@@ -454,7 +458,8 @@ public sealed class DetailDesignScheduleService(
         }
         if (task.Status == DesignScheduleStatus.Completed)
             throw new DesignScheduleOperationException("Đầu việc đã hoàn thành nên không đổi mức ưu tiên được.");
-        var priority = ReadPriority(request.Priority, task.Priority);
+        var priority = await TaskPriorityHistory.ChangeAsync(db, TaskPrioritySources.DesignTask, task.Id, task.Priority,
+            request.Priority, request.Reason, callerUserId, message => new DesignScheduleOperationException(message), ct);
         if (task.Priority != priority)
         {
             CrmConcurrency.Apply(db, task, request.RowVersion);
@@ -466,6 +471,19 @@ public sealed class DetailDesignScheduleService(
             if (transaction is not null) await transaction.CommitAsync(ct);
         }
         return await MapTaskAsync(task.Id, ct);
+    }
+
+    public async Task<IReadOnlyList<TaskPriorityChangeResponse>?> GetTaskPriorityHistoryAsync(
+        int projectId, int taskId, int callerUserId, CancellationToken ct)
+    {
+        var dossierId = await db.DesignScheduleTasks.AsNoTracking()
+            .Where(item => item.Id == taskId && item.OperationalProjectId == projectId)
+            .Select(item => (int?)item.DesignProjectId).SingleOrDefaultAsync(ct);
+        if (dossierId is null ||
+            !await access.CanViewOperationalProjectAsync(callerUserId, projectId, ct) ||
+            !await access.CanViewDesignProjectAsync(callerUserId, dossierId.Value, ct))
+            return null;
+        return await TaskPriorityHistory.ListAsync(db, TaskPrioritySources.DesignTask, taskId, ct);
     }
 
     private static TaskPriority ReadPriority(string? value, TaskPriority current) =>
@@ -1243,6 +1261,7 @@ public sealed class DetailDesignScheduleService(
         VendorName = task.Vendor?.CompanyName,
         DownstreamContractId = task.DownstreamContractId,
         DownstreamContractNumber = task.DownstreamContract?.ContractNumber,
+        Priority = task.Priority.ToString(),
         IsCritical = task.IsCritical,
         IsMilestone = task.IsMilestone,
         PlannedStart = task.PlannedStart,

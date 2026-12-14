@@ -1,4 +1,5 @@
-import { TaskPrioritySelect } from "@/components/admin/TaskPriority";
+import { TaskPriorityReasonField, TaskPrioritySelect } from "@/components/admin/TaskPriority";
+import { TaskPriorityHistory } from "@/components/admin/TaskPriorityHistory";
 import { DEFAULT_TASK_PRIORITY } from "@/lib/taskPriority";
 import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
 import { useUiError } from "@/hooks/useUiError";
@@ -362,6 +363,10 @@ export const DesignScheduleTaskDialog = ({
     const validationError = validate();
     if (validationError) {
       focusFormField(validationError.field);
+      return;
+    }
+    if (task && form.priority !== task.priority && !form.priorityReason?.trim()) {
+      setError(t("taskPriority.reasonRequired"));
       return;
     }
     setSaving(true);
@@ -899,6 +904,26 @@ export const DesignScheduleTaskDialog = ({
               className="mt-1 min-h-11"
             />
           </div>
+          {task && (
+            <TaskPriorityReasonField
+              value={form.priority ?? DEFAULT_TASK_PRIORITY}
+              original={task.priority}
+              reason={form.priorityReason ?? ""}
+              onReasonChange={(priorityReason) =>
+                setForm((current) => ({ ...current, priorityReason }))
+              }
+            />
+          )}
+          {task && (
+            <div className="sm:col-span-2">
+              <TaskPriorityHistory
+                load={() =>
+                  adminApi.getDesignScheduleTaskPriorityHistory(operationalProjectId, task.id)
+                }
+                version={task.rowVersion}
+              />
+            </div>
+          )}
           <label className="flex min-h-11 items-center gap-3 rounded-md border px-3 text-sm">
             <Checkbox
               checked={form.isCritical}

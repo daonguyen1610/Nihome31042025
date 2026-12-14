@@ -273,6 +273,17 @@ public sealed class DepartmentWorkPackagesController(
         });
     }
 
+    [HttpGet("{id:int}/tasks/{taskId:int}/priority-history")]
+    [RequirePermission("work.packages", "view")]
+    public async Task<ActionResult<IReadOnlyList<TaskPriorityChangeResponse>>> GetTaskPriorityHistory(
+        int id, int taskId, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        var changes = await service.GetTaskPriorityHistoryAsync(id, taskId, userId.Value, ct);
+        return changes is null ? NotFound() : Ok(changes);
+    }
+
     [HttpPut("{id:int}/tasks/{taskId:int}/priority")]
     [RequirePermission("work.packages", "view")]
     [Idempotency("work.packages.tasks.priority", requireKey: true)]

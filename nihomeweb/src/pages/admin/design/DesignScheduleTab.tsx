@@ -3,6 +3,7 @@ import {
   TaskPriorityOptions,
   TaskPrioritySelect,
 } from "@/components/admin/TaskPriority";
+import { useTaskPriorityChange } from "@/components/admin/useTaskPriorityChange";
 import type { TaskPriority } from "@/lib/taskPriority";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
@@ -344,7 +345,11 @@ export const DesignScheduleTab = ({ project }: Props) => {
     }
   };
 
-  const changePriority = async (task: DesignScheduleTaskResponse, priority: TaskPriority) => {
+  const changePriority = async (
+    task: DesignScheduleTaskResponse,
+    priority: TaskPriority,
+    reason: string,
+  ) => {
     setBusyTaskId(task.id);
     setError(null);
     try {
@@ -352,6 +357,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
         operationalProjectId,
         task.id,
         priority,
+        reason,
         task.rowVersion,
         newIdempotencyKey(),
       );
@@ -363,6 +369,8 @@ export const DesignScheduleTab = ({ project }: Props) => {
       setBusyTaskId(null);
     }
   };
+
+  const priorityChange = useTaskPriorityChange<DesignScheduleTaskResponse>(changePriority);
 
   if (!operationalProjectId)
     return (
@@ -839,7 +847,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
                             id={`design-task-priority-${task.id}`}
                             value={task.priority}
                             disabled={busyTaskId === task.id}
-                            onChange={(priority) => void changePriority(task, priority)}
+                            onChange={(priority) => priorityChange.request(task, priority)}
                             className="h-11 w-40 sm:h-9"
                           />
                         ) : (
@@ -1114,6 +1122,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
         onSaved={load}
         onReload={reloadPhaseVersion}
       />
+      {priorityChange.reasonDialog}
       <DesignScheduleTaskDialog
         operationalProjectId={operationalProjectId}
         phases={schedule.phases}

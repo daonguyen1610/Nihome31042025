@@ -11,6 +11,8 @@ public enum TaskPriority
 
 public static class TaskPriorityRules
 {
+    public const int MaxReasonLength = 500;
+
     public const string InvalidMessage = "Mức ưu tiên phải là Thấp, Trung bình, Cao hoặc Khẩn cấp.";
 
     /// <summary>A blank value keeps <paramref name="current"/>; an unknown one is refused.</summary>

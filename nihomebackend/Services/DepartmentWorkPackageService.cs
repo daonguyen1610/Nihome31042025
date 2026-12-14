@@ -540,7 +540,8 @@ public sealed partial class DepartmentWorkPackageService(
         task.ApproverUserId = request.ApproverUserId;
         task.KpiDefinitionId = request.KpiDefinitionId;
         task.ProjectScheduleNodeId = request.ProjectScheduleNodeId;
-        task.Priority = ReadPriority(request.Priority, task.Priority);
+        task.Priority = await TaskPriorityHistory.ChangeAsync(db, TaskPrioritySources.WorkTask, task.Id, task.Priority,
+            request.Priority, request.PriorityReason, callerUserId, message => Error(message), ct);
         task.PlannedStart = AsUtcDate(request.PlannedStart);
         task.PlannedEnd = AsUtcDate(request.PlannedEnd);
         task.UpdatedAt = DateTime.UtcNow;
@@ -578,9 +579,9 @@ public sealed partial class DepartmentWorkPackageService(
             throw Error("Nhóm công việc đã kết thúc và không thể chỉnh sửa đầu việc.");
         if (task.Status is not (WorkTaskStatus.Planned or WorkTaskStatus.InProgress))
             throw Error("Chỉ đổi được mức ưu tiên của đầu việc chưa bắt đầu hoặc đang thực hiện.");
-        var priority = ReadPriority(request.Priority, task.Priority);
-
         await using var transaction = await BeginTransactionAsync(ct);
+        var priority = await TaskPriorityHistory.ChangeAsync(db, TaskPrioritySources.WorkTask, task.Id, task.Priority,
+            request.Priority, request.Reason, callerUserId, message => Error(message), ct);
         var admin = await IsAdministratorAsync(callerUserId, ct);
         if (task.Priority == priority) return await LoadTaskAsync(task.Id, callerUserId, admin, ct);
         CrmConcurrency.Apply(db, task, request.RowVersion);
@@ -592,6 +593,14 @@ public sealed partial class DepartmentWorkPackageService(
         await AddHistoryAsync(packageId, "Task", task.Id, "Updated", response, callerUserId, ct);
         await CommitAsync(transaction, ct);
         return response;
+    }
+
+    public async Task<IReadOnlyList<TaskPriorityChangeResponse>?> GetTaskPriorityHistoryAsync(
+        int packageId, int taskId, int callerUserId, CancellationToken ct = default)
+    {
+        var package = await GetAsync(packageId, callerUserId, ct);
+        if (package is null || package.Tasks.All(task => task.Id != taskId)) return null;
+        return await TaskPriorityHistory.ListAsync(db, TaskPrioritySources.WorkTask, taskId, ct);
     }
 
     private static TaskPriority ReadPriority(string? value, TaskPriority current) =>

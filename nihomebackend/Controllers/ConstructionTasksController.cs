@@ -127,6 +127,17 @@ public class ConstructionTasksController(
         }
     }
 
+    [HttpGet("{id:int}/priority-history")]
+    [RequirePermission("construction.tasks", "view")]
+    public async Task<ActionResult<IReadOnlyList<TaskPriorityChangeResponse>>> GetPriorityHistory(
+        int id, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await CanAccessResourceAsync(userId.Value, id, ct)) return NotFound();
+        return Ok(await svc.GetPriorityHistoryAsync(id, ct));
+    }
+
     [HttpPut("{id:int}/priority")]
     [RequirePermission("construction.tasks", "view")]
     public async Task<ActionResult<ConstructionTaskResponse>> SetPriority(

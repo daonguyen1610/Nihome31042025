@@ -1,3 +1,4 @@
+import type { TaskPriorityChangeResponse } from "@/services/admin/types/taskPriority";
 import type { TaskPriority } from "@/lib/taskPriority";
 import type { PersonIdentity } from "@/lib/people";
 import type { WorkPackageApprovalPreview, WorkPackageApprovalRecipients } from "./types/content";
@@ -147,8 +148,12 @@ export const constructionApi = {
     api.put<ConstructionTaskResponse>(`/construction-tasks/${id}`, body),
   updateConstructionTaskProgress: (id: number, body: UpdateConstructionTaskProgressRequest) =>
     api.patch<ConstructionTaskResponse>(`/construction-tasks/${id}/progress`, body),
-  setConstructionTaskPriority: (id: number, priority: TaskPriority) =>
-    api.put<ConstructionTaskResponse>(`/construction-tasks/${id}/priority`, { priority }),
+  setConstructionTaskPriority: (id: number, priority: TaskPriority, reason: string) =>
+    api.put<ConstructionTaskResponse>(`/construction-tasks/${id}/priority`, { priority, reason }),
+  getConstructionTaskPriorityHistory: (id: number) =>
+    api
+      .get<TaskPriorityChangeResponse[]>(`/construction-tasks/${id}/priority-history`)
+      .then((response) => response.data),
   setConstructionTaskPredecessors: (id: number, body: SetConstructionTaskPredecessorsRequest) =>
     api.put<ConstructionTaskResponse>(`/construction-tasks/${id}/predecessors`, body),
   deleteConstructionTask: (id: number) => api.delete(`/construction-tasks/${id}`),

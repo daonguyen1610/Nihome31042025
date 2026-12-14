@@ -161,6 +161,17 @@ public sealed class DetailDesignScheduleController(
         }
     }
 
+    [HttpGet("tasks/{taskId:int}/priority-history")]
+    [RequirePermission("operations.projects", "view")]
+    public async Task<ActionResult<IReadOnlyList<TaskPriorityChangeResponse>>> GetTaskPriorityHistory(
+        int projectId, int taskId, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        var changes = await service.GetTaskPriorityHistoryAsync(projectId, taskId, userId.Value, ct);
+        return changes is null ? NotFound() : Ok(changes);
+    }
+
     [HttpPut("tasks/{taskId:int}/priority")]
     [RequirePermission("operations.projects", "view")]
     [Idempotency("operations.projects.design-schedule.tasks.priority", requireKey: true)]

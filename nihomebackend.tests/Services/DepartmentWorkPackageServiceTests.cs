@@ -2463,7 +2463,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         Assert.Equal("Medium", task.Priority);
         var version = task.RowVersion;
         Task<DepartmentWorkTaskResponse?> Set(string priority, int caller) => _service.SetTaskPriorityAsync(
-            package.Id, task.Id, new SetTaskPriorityRequest { Priority = priority, RowVersion = version }, caller);
+            package.Id, task.Id, new SetTaskPriorityRequest { Priority = priority, Reason = "Khách dời hạn bàn giao", RowVersion = version }, caller);
 
         // Assigned is not enough: the assignee also needs the progress permission.
         await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() => Set("Urgent", _warehouseStaff.Id));
@@ -2474,12 +2474,19 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         Assert.True(byAssignee.CanSetPriority);
         await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() => Set("Low", _sales.Id));
         await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() => Set("Rất gấp", _warehouseStaff.Id));
+        // A change needs a reason; the refusal keeps the level and writes no history.
+        await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() => _service.SetTaskPriorityAsync(
+            package.Id, task.Id, new SetTaskPriorityRequest { Priority = "Low", Reason = "  ", RowVersion = version },
+            _warehouseStaff.Id));
 
         _permissions.Setup(item => item.HasAsync(_procurementLead.Id, "work.packages.assign", It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         version = byAssignee.RowVersion;
         var byLead = await Set("High", _procurementLead.Id);
         Assert.Equal("High", byLead!.Priority);
+        var history = await _service.GetTaskPriorityHistoryAsync(package.Id, task.Id, _procurementLead.Id);
+        Assert.Equal(["Urgent>High", "Medium>Urgent"], history!.Select(item => $"{item.FromPriority}>{item.ToPriority}"));
+        Assert.All(history, item => Assert.Equal("Khách dời hạn bàn giao", item.Reason));
 
         request.RowVersion = byLead.RowVersion;
         var edited = await _service.UpdateTaskAsync(package.Id, task.Id, request, _procurementLead.Id);

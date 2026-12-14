@@ -1958,7 +1958,13 @@ nghĩa là `Medium` khi tạo và giữ nguyên khi sửa. Đổi riêng mức �
 `PUT /api/operational-projects/{projectId}/design-schedule/tasks/{taskId}/priority` (người phụ trách hoặc người quản lý
 tiến độ; rowVersion, idempotency key) và `PUT /api/construction-tasks/{id}/priority` (người phụ trách hoặc
 `construction.tasks.manage`). `GET /api/construction-tasks` nhận `priority=High,Urgent`, tiến độ thiết kế nhận
-`priority=High`. Ở `GET /api/my-work`, `isPriority` nghĩa là thuộc mục Việc ưu tiên.
+`priority=High`. Đổi mức phải kèm `reason` (1 đến 500 ký tự) ở ba endpoint trên, hoặc `priorityReason` khi sửa việc
+bằng request Sửa; thiếu lý do thì trả lỗi và giữ nguyên mức. Mỗi lần đổi ghi một dòng `task_priority_changes`
+(`Source` là `WorkTask`, `DesignTask` hoặc `ConstructionTask`, `TaskId`, mức cũ và mới, lý do, người đổi và tên lúc đổi,
+giờ đổi; không có khóa ngoại nên còn khi việc bị xóa). Đọc lịch sử, mới nhất trước:
+`GET /api/work-packages/{id}/tasks/{taskId}/priority-history`,
+`GET /api/operational-projects/{projectId}/design-schedule/tasks/{taskId}/priority-history` và
+`GET /api/construction-tasks/{id}/priority-history`. Logic chung ở `Services/TaskPriorityHistory.cs`. Ở `GET /api/my-work`, `isPriority` nghĩa là thuộc mục Việc ưu tiên.
 
 KPI trên đầu việc (spec 001 FR-046): `GET /api/work-packages/options` trả thêm `kpiPositionId` cho chỉ số và người dùng (vị trí của
 tháng hiện tại) để form chỉ hiện chỉ số của người phụ trách. Đầu việc trả thêm `kpiDefinitionNameKey` và `ccUserNames`. Server

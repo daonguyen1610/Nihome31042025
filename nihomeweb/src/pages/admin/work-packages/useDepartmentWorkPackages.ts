@@ -1138,6 +1138,14 @@ export function useDepartmentWorkPackages() {
       toast({ variant: "destructive", title: t("workPackages.validation.task") });
       return;
     }
+    if (
+      taskEditing &&
+      taskForm.priority !== taskEditing.priority &&
+      !taskForm.priorityReason?.trim()
+    ) {
+      toast({ variant: "destructive", title: t("taskPriority.reasonRequired") });
+      return;
+    }
     const kpiOn = kpiEnabled && detail.kind !== "Internal" && !taskKpi.isParent;
     if (kpiOn && !taskKpi.selected) {
       toast({
@@ -1341,13 +1349,18 @@ export function useDepartmentWorkPackages() {
       });
     }
   };
-  const changeTaskPriority = async (task: DepartmentWorkTaskResponse, priority: TaskPriority) => {
+  const changeTaskPriority = async (
+    task: DepartmentWorkTaskResponse,
+    priority: TaskPriority,
+    reason: string,
+  ) => {
     if (!detail || priority === task.priority) return;
     try {
       await adminApi.setWorkTaskPriority(
         detail.id,
         task.id,
         priority,
+        reason,
         task.rowVersion,
         newIdempotencyKey(),
       );

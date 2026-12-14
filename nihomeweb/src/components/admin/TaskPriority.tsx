@@ -1,4 +1,5 @@
 import { ChevronDown, ChevronUp, ChevronsUp, Minus, type LucideIcon } from "lucide-react";
+import { FieldScope } from "@/components/ui/field-scope";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -7,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/lib/i18n";
 import {
   DEFAULT_TASK_PRIORITY,
@@ -91,6 +93,35 @@ export function TaskPrioritySelect({
         <TaskPriorityOptions />
       </SelectContent>
     </Select>
+  );
+}
+
+/** Editing a task: moving the level to something else asks for the reason, which goes to the history. */
+export function TaskPriorityReasonField({
+  value,
+  original,
+  reason,
+  onReasonChange,
+}: {
+  value: TaskPriority;
+  original: TaskPriority;
+  reason: string;
+  onReasonChange: (reason: string) => void;
+}) {
+  const { t } = useI18n();
+  if (value === original) return null;
+  return (
+    <FieldScope className="space-y-2">
+      <Label>{t("taskPriority.reasonLabel")}</Label>
+      <Textarea
+        value={reason}
+        rows={2}
+        maxLength={500}
+        required
+        placeholder={t("taskPriority.reasonHelp")}
+        onChange={(event) => onReasonChange(event.target.value)}
+      />
+    </FieldScope>
   );
 }
 

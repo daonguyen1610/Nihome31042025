@@ -244,7 +244,9 @@ public partial class ConstructionTaskService(
         entity.ActualStart = request.ActualStart;
         entity.ProgressPercent = request.ProgressPercent;
         entity.OwnerUserId = request.OwnerUserId;
-        entity.Priority = ReadPriority(request.Priority, entity.Priority);
+        entity.Priority = await TaskPriorityHistory.ChangeAsync(db, TaskPrioritySources.ConstructionTask, entity.Id,
+            entity.Priority, request.Priority, request.PriorityReason, callerUserId,
+            message => new ConstructionTaskOperationException(message), ct);
         var (resolvedStatus, resolvedActualEnd) = ApplyStatusRules(
             nextStatus, request.ActualStart, request.ActualEnd, request.ProgressPercent,
             DateOnly.FromDateTime(DateTime.UtcNow));
@@ -317,12 +319,19 @@ public partial class ConstructionTaskService(
                 "Chỉ người phụ trách hoặc người quản lý công việc công trường mới đổi được mức ưu tiên.");
         if (entity.Status is ConstructionTaskStatus.Completed or ConstructionTaskStatus.Cancelled)
             throw new ConstructionTaskOperationException("Công việc đã kết thúc nên không đổi mức ưu tiên được.");
-        entity.Priority = ReadPriority(request.Priority, entity.Priority);
+        var priority = await TaskPriorityHistory.ChangeAsync(db, TaskPrioritySources.ConstructionTask, entity.Id,
+            entity.Priority, request.Priority, request.Reason, callerUserId,
+            message => new ConstructionTaskOperationException(message), ct);
+        if (entity.Priority == priority) return await GetAsync(id, ct);
+        entity.Priority = priority;
         entity.UpdatedByUserId = callerUserId;
         entity.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         return await GetAsync(id, ct);
     }
+
+    public Task<IReadOnlyList<TaskPriorityChangeResponse>> GetPriorityHistoryAsync(int id, CancellationToken ct = default) =>
+        TaskPriorityHistory.ListAsync(db, TaskPrioritySources.ConstructionTask, id, ct);
 
     private static TaskPriority ReadPriority(string? value, TaskPriority current) =>
         TaskPriorityRules.TryRead(value, current, out var priority)

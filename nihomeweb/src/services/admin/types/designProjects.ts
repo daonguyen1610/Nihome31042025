@@ -169,6 +169,7 @@ export interface UpsertDesignScheduleTaskRequest extends UpsertDesignSchedulePha
   predecessorTaskIds: number[];
   ccMemberIds: number[];
   priority?: TaskPriority;
+  priorityReason?: string;
 }
 
 export interface DesignScheduleQuery {

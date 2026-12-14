@@ -68,13 +68,13 @@ public sealed class MyWorkBoardTests(NihomeWebApplicationFactory factory) : Inte
 
         var before = await CardAsync(WorkTaskFixture.AssigneeRole, taskId);
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
-        using var refused = await MoveAsync(HttpMethod.Put, url, before, rowVersion => new { priority = "Urgent", rowVersion });
+        using var refused = await MoveAsync(HttpMethod.Put, url, before, rowVersion => new { priority = "Urgent", reason = "Khách cần gấp", rowVersion });
         refused.IsSuccessStatusCode.Should().BeFalse();
         var unchanged = await CardAsync(WorkTaskFixture.AssigneeRole, taskId);
         unchanged.GetProperty("priority").GetString().Should().Be("Medium");
 
         using var accepted = await MoveAsync(HttpMethod.Put, url, unchanged,
-            rowVersion => new { priority = "Urgent", rowVersion });
+            rowVersion => new { priority = "Urgent", reason = "Khách cần gấp", rowVersion });
         accepted.StatusCode.Should().Be(HttpStatusCode.OK, await accepted.Content.ReadAsStringAsync());
         var card = await CardAsync(WorkTaskFixture.AssigneeRole, taskId);
         card.GetProperty("priority").GetString().Should().Be("Urgent");

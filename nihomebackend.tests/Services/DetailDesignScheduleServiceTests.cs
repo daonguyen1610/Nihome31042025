@@ -201,11 +201,16 @@ public sealed class DetailDesignScheduleServiceTests : IDisposable
     {
         var open = AddOwnTask("UT-01");
         var finished = AddOwnTask("HT-01", DesignScheduleStatus.Completed);
-        var request = new SetTaskPriorityRequest { Priority = "High", RowVersion = Version(open) };
+        var request = new SetTaskPriorityRequest { Priority = "High", Reason = "Chủ đầu tư chốt phương án", RowVersion = Version(open) };
 
+        await Assert.ThrowsAsync<DesignScheduleOperationException>(() => service.SetTaskPriorityAsync(
+            projectId, open.Id, new SetTaskPriorityRequest { Priority = "High", RowVersion = request.RowVersion },
+            callerId, CancellationToken.None));
         var saved = await service.SetTaskPriorityAsync(projectId, open.Id, request, callerId, CancellationToken.None);
 
         Assert.Equal("High", saved!.Priority);
+        var history = await service.GetTaskPriorityHistoryAsync(projectId, open.Id, callerId, CancellationToken.None);
+        Assert.Equal("Chủ đầu tư chốt phương án", Assert.Single(history!).Reason);
         var high = await service.GetAsync(projectId, new DesignScheduleQuery { Priority = "High" }, callerId,
             CancellationToken.None);
         Assert.Equal(open.Id, Assert.Single(high!.Tasks.Items).Id);
