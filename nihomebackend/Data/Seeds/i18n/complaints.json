@@ -1090,10 +1090,10 @@
   {
     "key": "complaints.error.fixTaskDueInvalid",
     "category": "complaints",
-    "vi": "Hạn hoàn thành không được trước ngày nhận khiếu nại.",
-    "en": "The due date cannot be before the day the complaint was received.",
-    "zh": "完成期限不得早于收到投诉的日期。",
-    "ja": "期限はクレームを受けた日より前にできません。"
+    "vi": "Hạn hoàn thành không được trước ngày nhận khiếu nại và không ở quá khứ.",
+    "en": "The due date cannot be before the day the complaint was received or in the past.",
+    "zh": "完成期限不得早于收到投诉的日期，也不得是过去的日期。",
+    "ja": "期限はクレームを受けた日より前、または過去の日付にできません。"
   },
   {
     "key": "complaints.error.fixTaskPersonInvalid",

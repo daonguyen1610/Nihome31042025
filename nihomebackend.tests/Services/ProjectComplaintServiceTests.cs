@@ -263,6 +263,44 @@ public sealed class ProjectComplaintServiceTests : IDisposable
         Assert.Equal(100, task.ProgressPercent);
     }
     [Fact]
+    public async Task FixTask_IsCancelledByAWrittenReply_AndFollowsAReassignedHandler()
+    {
+        var created = await _sut.CreateAsync(Draft(), Author, default);
+        created = (await _sut.AssignAsync(created.Id, Assign(Pm, created), Board, default))!;
+        var plan = Resolution(created);
+        plan.TaskAssigneeUserId = Author;
+        var resolved = (await _sut.RecordResolutionAsync(created.Id, plan, Pm, default))!;
+        resolved = (await _sut.AssignAsync(resolved.Id, Assign(OtherPm, resolved), Board, default))!;
+        Assert.Equal(OtherPm, (await _db.DepartmentWorkTasks.SingleAsync()).ApproverUserId);
+        var reply = Resolution(resolved);
+        reply.Mode = "WrittenReply";
+        reply.TaskAssigneeUserId = null;
+        reply.TaskDueOn = null;
+        await _sut.RecordResolutionAsync(resolved.Id, reply, OtherPm, default);
+        Assert.Equal(WorkTaskStatus.Cancelled, (await _db.DepartmentWorkTasks.SingleAsync()).Status);
+    }
+    [Fact]
+    public async Task ImprovementTask_FinishedInMyWork_IsNotRepeatedWhenTheImprovementIsSavedAgain()
+    {
+        var resolved = await ResolvedAsync();
+        var closed = (await _sut.CloseAsync(resolved.Id, Close(resolved), Pm, default))!;
+        var task = await _db.DepartmentWorkTasks.SingleAsync(x => x.SourceComplaintStep == ComplaintTaskStep.Improvement);
+        task.Status = WorkTaskStatus.Completed;
+        await _db.SaveChangesAsync();
+        await _sut.SaveImprovementAsync(closed.Id, new ComplaintImprovementRequest { Cause = "Nguyên nhân", DueOn = Today().AddDays(20) }, Pm, default);
+        Assert.Equal(1, await _db.DepartmentWorkTasks.CountAsync(x => x.SourceComplaintStep == ComplaintTaskStep.Improvement));
+    }
+    [Fact]
+    public async Task FixTask_NeedsADueDateThatIsNotInThePast()
+    {
+        var created = await _sut.CreateAsync(Draft(), Author, default);
+        created = (await _sut.AssignAsync(created.Id, Assign(Pm, created), Board, default))!;
+        var plan = Resolution(created);
+        plan.TaskDueOn = Today().AddDays(-1);
+        Assert.Equal("COMPLAINT_FIX_TASK_DUE_INVALID",
+            (await Assert.ThrowsAsync<ProjectComplaintException>(() => _sut.RecordResolutionAsync(created.Id, plan, Pm, default))).Code);
+    }
+    [Fact]
     public async Task Warranty_NeverGetsAnImprovementTask()
     {
         var created = await _sut.CreateAsync(Draft(kind: "Warranty"), Author, default);

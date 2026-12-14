@@ -777,7 +777,7 @@ function ResolveDialog({
               id="complaint-task-due"
               type="date"
               required
-              min={complaint.receivedOn}
+              min={complaint.receivedOn > todayIsoDate() ? complaint.receivedOn : todayIsoDate()}
               value={dueOn}
               onChange={(e) => setDueOn(e.target.value)}
             />
@@ -814,9 +814,10 @@ function CloseDialog({
   const [confirmedOn, setConfirmedOn] = useState(todayIsoDate());
   const [file, setFile] = useState<File | null>(null);
   const [justified, setJustified] = useState<"" | "yes" | "no">("");
-  const [improvementDue, setImprovementDue] = useState("");
+  const [improvementDue, setImprovementDue] = useState(complaint.improvement?.dueOn ?? "");
   // A justified complaint gets an improvement task, which needs a due date.
-  const needsImprovement = justified === "yes" && complaint.kind === "Complaint";
+  const needsImprovement =
+    justified === "yes" && complaint.kind === "Complaint" && !complaint.improvement?.doneAt;
   // After a reopening only a newer file counts, the same rule the server applies.
   const reopenedAt = complaint.events
     .filter((x) => x.fromStatus === "Closed")

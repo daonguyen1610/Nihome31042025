@@ -18,6 +18,12 @@ public interface IComplaintWorkTaskService
     Task<DepartmentWorkTask> UpsertAsync(ComplaintTaskPlan plan, int callerUserId, CancellationToken ct);
     /// <summary>Marks the open task of a step as completed, when there is one.</summary>
     Task CompleteAsync(int complaintId, ComplaintTaskStep step, CancellationToken ct);
+    /// <summary>Cancels the open task of a step, when there is one (the handler chose another way to resolve).</summary>
+    Task CancelOpenAsync(int complaintId, ComplaintTaskStep step, CancellationToken ct);
+    /// <summary>The person who gave the open task of a step: a new handler takes over that role.</summary>
+    Task ChangeGiverAsync(int complaintId, ComplaintTaskStep step, int giverUserId, CancellationToken ct);
+    /// <summary>True when the open task of a step is already held by this person.</summary>
+    Task<bool> IsOpenWithAsync(int complaintId, ComplaintTaskStep step, int assigneeUserId, CancellationToken ct);
     /// <summary>Active project team members, and the handler, who may be given a task of this ticket.</summary>
     Task<IReadOnlyList<ComplaintHandlerOption>> PeopleAsync(int operationalProjectId, int handlerUserId, CancellationToken ct);
     Task<IReadOnlyDictionary<int, IReadOnlyList<ComplaintTaskResponse>>> ListAsync(
@@ -45,13 +51,17 @@ public sealed class ComplaintWorkTaskService(AppDbContext db) : IComplaintWorkTa
         var assignee = await db.Users.AsNoTracking().Where(x => x.Id == plan.AssigneeUserId)
             .Select(x => new { x.DepartmentRoleGroupId }).SingleAsync(ct);
 
+        // A fix plan may start a new round after a finished one; the improvement is one task for the ticket's life.
         var task = await db.DepartmentWorkTasks.FirstOrDefaultAsync(x => x.SourceComplaintId == complaint.Id
-            && x.SourceComplaintStep == plan.Step && !FinishedStatuses.Contains(x.Status), ct);
+            && x.SourceComplaintStep == plan.Step
+            && (plan.Step == ComplaintTaskStep.Improvement || !FinishedStatuses.Contains(x.Status)), ct);
         if (task is not null)
         {
+            if (FinishedStatuses.Contains(task.Status)) return task;
             task.Title = plan.Title;
             task.Description = plan.Description;
             task.AssigneeUserId = plan.AssigneeUserId;
+            task.DepartmentRoleGroupId = assignee.DepartmentRoleGroupId ?? task.DepartmentRoleGroupId;
             task.ApproverUserId = plan.ApproverUserId;
             task.PlannedStart = start < task.PlannedStart ? start : task.PlannedStart;
             task.PlannedEnd = due;
@@ -62,11 +72,11 @@ public sealed class ComplaintWorkTaskService(AppDbContext db) : IComplaintWorkTa
         }
 
         var package = await FindOrAddPackageAsync(complaint, callerUserId, now, ct);
-        var order = package.Id == 0 ? 0 : await db.DepartmentWorkTasks.CountAsync(x => x.WorkPackageId == package.Id, ct);
+        var order = package.Id == 0 ? 0 : await NextOrderAsync(package.Id, ct);
         task = new DepartmentWorkTask
         {
             WorkPackage = package,
-            WbsCode = $"K-{order + 1:00}",
+            WbsCode = $"K-{order:00}",
             Title = plan.Title,
             Description = plan.Description,
             DepartmentRoleGroupId = assignee.DepartmentRoleGroupId ?? package.DepartmentRoleGroupId,
@@ -87,8 +97,7 @@ public sealed class ComplaintWorkTaskService(AppDbContext db) : IComplaintWorkTa
 
     public async Task CompleteAsync(int complaintId, ComplaintTaskStep step, CancellationToken ct)
     {
-        var task = await db.DepartmentWorkTasks.FirstOrDefaultAsync(x => x.SourceComplaintId == complaintId
-            && x.SourceComplaintStep == step && !FinishedStatuses.Contains(x.Status), ct);
+        var task = await FindOpenAsync(complaintId, step, ct);
         if (task is null) return;
         var now = DateTime.UtcNow;
         task.Status = WorkTaskStatus.Completed;
@@ -97,6 +106,26 @@ public sealed class ComplaintWorkTaskService(AppDbContext db) : IComplaintWorkTa
         task.CompletedAt = now;
         task.UpdatedAt = now;
     }
+
+    public async Task CancelOpenAsync(int complaintId, ComplaintTaskStep step, CancellationToken ct)
+    {
+        var task = await FindOpenAsync(complaintId, step, ct);
+        if (task is null) return;
+        task.Status = WorkTaskStatus.Cancelled;
+        task.UpdatedAt = DateTime.UtcNow;
+    }
+
+    public async Task ChangeGiverAsync(int complaintId, ComplaintTaskStep step, int giverUserId, CancellationToken ct)
+    {
+        var task = await FindOpenAsync(complaintId, step, ct);
+        if (task is null) return;
+        task.ApproverUserId = task.AssigneeUserId == giverUserId ? null : giverUserId;
+        task.UpdatedAt = DateTime.UtcNow;
+    }
+
+    public Task<bool> IsOpenWithAsync(int complaintId, ComplaintTaskStep step, int assigneeUserId, CancellationToken ct) =>
+        db.DepartmentWorkTasks.AsNoTracking().AnyAsync(x => x.SourceComplaintId == complaintId
+            && x.SourceComplaintStep == step && x.AssigneeUserId == assigneeUserId && !FinishedStatuses.Contains(x.Status), ct);
 
     public async Task<IReadOnlyList<ComplaintHandlerOption>> PeopleAsync(
         int operationalProjectId, int handlerUserId, CancellationToken ct)
@@ -126,6 +155,18 @@ public sealed class ComplaintWorkTaskService(AppDbContext db) : IComplaintWorkTa
             }).ToListAsync(ct);
         return rows.GroupBy(x => x.ComplaintId)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<ComplaintTaskResponse>)g.Select(x => x.Task).ToList());
+    }
+
+    private Task<DepartmentWorkTask?> FindOpenAsync(int complaintId, ComplaintTaskStep step, CancellationToken ct) =>
+        db.DepartmentWorkTasks.FirstOrDefaultAsync(x => x.SourceComplaintId == complaintId
+            && x.SourceComplaintStep == step && !FinishedStatuses.Contains(x.Status), ct);
+
+    /// <summary>The next K-number is one above the highest in the package, so a purged task never frees a code to reuse.</summary>
+    private async Task<int> NextOrderAsync(int packageId, CancellationToken ct)
+    {
+        var codes = await db.DepartmentWorkTasks.AsNoTracking()
+            .Where(x => x.WorkPackageId == packageId && x.WbsCode.StartsWith("K-")).Select(x => x.WbsCode).ToListAsync(ct);
+        return codes.Select(code => int.TryParse(code.AsSpan(2), out var n) ? n : 0).DefaultIfEmpty().Max() + 1;
     }
 
     /// <summary>One active package per project; its lead is the handler who first handed out a task.</summary>

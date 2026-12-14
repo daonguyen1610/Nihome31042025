@@ -185,6 +185,7 @@ public sealed class ProjectComplaintService(
         entity.Status = from == ComplaintStatus.New ? ComplaintStatus.Assigned : from;
         Touch(entity, from, userId, null);
         Notify(entity, request.AssigneeUserId, "complaint.notice.assigned");
+        await workTasks.ChangeGiverAsync(entity.Id, ComplaintTaskStep.FixPlan, request.AssigneeUserId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return await GetAsync(userId, id, ct);
     }
@@ -207,13 +208,16 @@ public sealed class ProjectComplaintService(
         entity.Status = ComplaintStatus.InProgress;
         // The note also goes into the history, so a later reopening clears the live fields without losing what was answered.
         Touch(entity, from, userId, entity.ResolutionNote);
+        if (mode == ComplaintResolutionMode.WrittenReply)
+            await workTasks.CancelOpenAsync(entity.Id, ComplaintTaskStep.FixPlan, ct);
         if (fixAssigneeId is { } assigneeId)
         {
+            var alreadyHeld = await workTasks.IsOpenWithAsync(entity.Id, ComplaintTaskStep.FixPlan, assigneeId, ct);
             // The handler who hands the work out confirms it; handing it to oneself leaves nobody else to confirm.
             await workTasks.UpsertAsync(new ComplaintTaskPlan(entity, ComplaintTaskStep.FixPlan, assigneeId,
                 assigneeId == userId ? null : userId, request.TaskDueOn!.Value,
                 $"Sửa theo phương án của phiếu {Code(entity.Number)}", entity.ResolutionNote), userId, ct);
-            if (assigneeId != userId) Notify(entity, assigneeId, "complaint.notice.task");
+            if (assigneeId != userId && !alreadyHeld) Notify(entity, assigneeId, "complaint.notice.task");
         }
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return await GetAsync(userId, id, ct);
@@ -241,7 +245,9 @@ public sealed class ProjectComplaintService(
             throw Error("COMPLAINT_CONCLUSION_MISSING", "Chọn kết luận: khiếu nại hợp lý hay không hợp lý.");
         var needsImprovement = entity.Kind == ComplaintKind.Complaint && request.IsJustified == true
             && entity.Improvement?.DoneAt is null;
-        if (needsImprovement && (request.ImprovementDueOn is not { } improvementDue || improvementDue < entity.ReceivedOn))
+        // A reopened ticket keeps the due date its owner already set, unless a new one is given.
+        var improvementDueOn = request.ImprovementDueOn ?? entity.Improvement?.DueOn;
+        if (needsImprovement && (improvementDueOn is not { } improvementDue || improvementDue < entity.ReceivedOn))
             throw Error("COMPLAINT_IMPROVEMENT_DUE_INVALID",
                 "Chọn hạn hoàn thành việc cải tiến, không trước ngày nhận khiếu nại.");
         CrmConcurrency.Apply(db, entity, request.RowVersion);
@@ -257,7 +263,7 @@ public sealed class ProjectComplaintService(
         {
             var improvement = entity.Improvement ??= new ProjectComplaintImprovement();
             improvement.OwnerUserId = userId;
-            improvement.DueOn = request.ImprovementDueOn;
+            improvement.DueOn = improvementDueOn;
             await UpsertImprovementTaskAsync(entity, improvement, userId, ct);
         }
         await CrmConcurrency.SaveChangesAsync(db, ct);
@@ -330,8 +336,8 @@ public sealed class ProjectComplaintService(
     {
         if (request.TaskAssigneeUserId is not { } assigneeId || request.TaskDueOn is not { } dueOn)
             throw Error("COMPLAINT_FIX_TASK_MISSING", "Chọn người thực hiện phương án sửa và hạn hoàn thành.");
-        if (dueOn < entity.ReceivedOn)
-            throw Error("COMPLAINT_FIX_TASK_DUE_INVALID", "Hạn hoàn thành không được trước ngày nhận khiếu nại.");
+        if (dueOn < entity.ReceivedOn || dueOn < await DisplaySettings.TodayAsync(db, ct))
+            throw Error("COMPLAINT_FIX_TASK_DUE_INVALID", "Hạn hoàn thành không được trước ngày nhận khiếu nại và không ở quá khứ.");
         if (!(await workTasks.PeopleAsync(entity.OperationalProjectId, userId, ct)).Any(x => x.UserId == assigneeId))
             throw Error("COMPLAINT_FIX_TASK_PERSON_INVALID", "Chọn người thực hiện trong đội dự án, hoặc chính người xử lý phiếu.");
         return assigneeId;
