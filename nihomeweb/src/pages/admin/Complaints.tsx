@@ -609,7 +609,6 @@ function CreateDialog({
         <Textarea
           id="complaint-content"
           required
-          minLength={10}
           maxLength={4000}
           placeholder={t("complaints.contentExample")}
           value={content}
@@ -727,7 +726,6 @@ function ResolveDialog({
         <Textarea
           id="complaint-note"
           required
-          minLength={3}
           maxLength={4000}
           value={note}
           onChange={(e) => setNote(e.target.value)}
@@ -861,7 +859,6 @@ function ReopenDialog({
         <Textarea
           id="complaint-reason"
           required
-          minLength={3}
           maxLength={1000}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
