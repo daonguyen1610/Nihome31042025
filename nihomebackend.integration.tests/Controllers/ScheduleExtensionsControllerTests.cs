@@ -145,16 +145,37 @@ public sealed class ScheduleExtensionsControllerTests(NihomeWebApplicationFactor
             && item.GetProperty("id").GetInt32() == id, "nobody can decide it any more");
     }
 
+    [Fact]
+    public async Task EvidenceTheRequesterCannotRead_IsRefused()
+    {
+        var fixture = await SeedAsync();
+        // The site commander holds no CRM right, so a pre-design file stays closed to them.
+        var documentId = await UploadAsync(fixture.ProjectId, "bao-gia.pdf", "CrmPreDesign");
+        await LoginAsync("SITE_COMMANDER");
+
+        (await PostAsync($"/api/operational-projects/{fixture.ProjectId}/construction/schedule-extensions", new
+        {
+            constructionTaskId = fixture.TaskId,
+            extraDays = 3,
+            cause = "Material",
+            explanation = "Vật tư về muộn ba ngày so với kế hoạch.",
+            evidenceDocumentIds = new[] { documentId },
+        }, HttpStatusCode.BadRequest)).Dispose();
+
+        (await WithDbAsync(db => db.ScheduleExtensionRequests.AnyAsync(x => x.OperationalProjectId == fixture.ProjectId)))
+            .Should().BeFalse();
+    }
+
     private const string EvidenceContent = "%PDF-1.4 bien ban hien truong";
 
-    private async Task<long> UploadAsync(int projectId, string fileName)
+    private async Task<long> UploadAsync(int projectId, string fileName, string category = "ConstructionDiary")
     {
         await LoginAsync("PM");
         var file = new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(EvidenceContent));
         file.Headers.ContentType = new("application/pdf");
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/operational-projects/{projectId}/documents")
         {
-            Content = new MultipartFormDataContent { { file, "file", fileName }, { new StringContent("ConstructionDiary"), "category" } },
+            Content = new MultipartFormDataContent { { file, "file", fileName }, { new StringContent(category), "category" } },
         };
         request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
         var response = await Client.SendAsync(request);

@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { useAppSelector } from "@/store";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { blankVoDraft } from "./contractDetailShared";
 import { getUiError } from "@/lib/apiError";
@@ -80,6 +81,7 @@ const appendixFiles = (vo: ContractAppendixResponse): ContractAppendixFileInfo[]
 };
 
 export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabProps) => {
+  const currentUserId = useAppSelector((state) => state.auth.user?.userId);
   const uiError = useUiError();
   const confirmAction = useConfirm();
   const { t } = useI18n();
@@ -262,7 +264,8 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
           {rows.map((vo) => {
             const editable = canManage && (vo.status === "Draft" || vo.status === "Rejected");
             const canSubmit = canManage && vo.status === "Draft";
-            const canReview = canDecide && vo.status === "Submitted";
+            const canReview =
+              canDecide && vo.status === "Submitted" && vo.submittedByUserId !== currentUserId;
             const canDelete = canManage;
             return (
               <div key={vo.id} className="rounded-lg border border-border bg-card p-4">

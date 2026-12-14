@@ -20,6 +20,8 @@ public sealed class ProjectScheduleOperationException(string message, int status
 
 public interface IProjectScheduleService
 {
+    /// <summary>The caller can read something of the project: a member, a task person or a schedule approver.</summary>
+    Task<bool> CanReadAsync(int projectId, int callerUserId, CancellationToken ct);
     Task<ProjectScheduleResponse?> GetAsync(int projectId, int callerUserId, CancellationToken ct);
     Task<ProjectScheduleResponse> CreateRevisionAsync(int projectId, SaveProjectScheduleRevisionRequest request, int callerUserId, CancellationToken ct);
     Task<ProjectScheduleResponse?> UpdateRevisionAsync(int projectId, int revisionId, SaveProjectScheduleRevisionRequest request, int callerUserId, CancellationToken ct);
@@ -57,7 +59,7 @@ public sealed class ProjectScheduleService(
 
     public async Task<ProjectScheduleResponse?> GetAsync(int projectId, int callerUserId, CancellationToken ct)
     {
-        if (!await CanReadScheduleAsync(projectId, callerUserId, ct)) return null;
+        if (!await CanReadAsync(projectId, callerUserId, ct)) return null;
         var canManage = await access.CanViewOperationalProjectAsync(callerUserId, projectId, ct) &&
             await CanAuthorScheduleAsync(callerUserId, ct);
         // A delegate reads the pending revision they decide.
@@ -617,7 +619,7 @@ public sealed class ProjectScheduleService(
         ProjectSchedulePublicationValidator.Validate(revision, tasks);
     }
 
-    private async Task<bool> CanReadScheduleAsync(int projectId, int callerUserId, CancellationToken ct)
+    public async Task<bool> CanReadAsync(int projectId, int callerUserId, CancellationToken ct)
     {
         if (await access.CanViewOperationalProjectAsync(callerUserId, projectId, ct)) return true;
         return await db.DepartmentWorkTasks.AsNoTracking().AnyAsync(task =>

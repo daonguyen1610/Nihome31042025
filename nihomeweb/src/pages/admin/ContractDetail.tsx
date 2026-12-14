@@ -160,13 +160,20 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
   const scopedDirection: ContractDirection | undefined =
     mode === "upstream" ? "Upstream" : mode === "downstream" ? "Downstream" : undefined;
   const idNum = Number(params.id);
-  const canManage = has(ADMIN_PERMS.contractsManage);
   const isFinanceWorkspace = mode !== "all";
-  const canManageMaster = canManage && !isFinanceWorkspace;
-  const canManageMilestones = canManageMaster || has(ADMIN_PERMS.financePaymentsManage);
   const canDecideVo = has(ADMIN_PERMS.contractsViewAll) && !isFinanceWorkspace;
 
   const [contract, setContract] = useState<ContractResponse | null>(null);
+  // The server lets only the owner, or someone who sees every contract, change it. Reviewers and
+  // project members read it, so they get no edit buttons.
+  const canManage =
+    has(ADMIN_PERMS.contractsManage) &&
+    (has(ADMIN_PERMS.contractsViewAll) || contract?.ownerUserId === currentUserId);
+  const canManageMaster = canManage && !isFinanceWorkspace;
+  // Milestones also open to people on the project (server rule), so the owner check stays out.
+  const canManageMilestones =
+    (has(ADMIN_PERMS.contractsManage) && !isFinanceWorkspace) ||
+    has(ADMIN_PERMS.financePaymentsManage);
   const [ensuringDesignProject, setEnsuringDesignProject] = useState(false);
   const [linkQuoteOpen, setLinkQuoteOpen] = useState(false);
   // A customer contract drafted apart from its quotation can still be tied to
@@ -914,28 +921,16 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
               </TabsContent>
               {contract.direction === "Upstream" ? (
                 <TabsContent value="care" className="mt-4">
-                  <ContractContinuations
-                    contract={contract}
-                    canManage={
-                      canManageMaster &&
-                      (has(ADMIN_PERMS.contractsViewAll) || contract.ownerUserId === currentUserId)
-                    }
-                  />
+                  <ContractContinuations contract={contract} canManage={canManageMaster} />
                   <ContractReminders
                     key={`reminders-${contract.id}`}
                     contractId={contract.id}
-                    canManage={
-                      canManageMaster &&
-                      (has(ADMIN_PERMS.contractsViewAll) || contract.ownerUserId === currentUserId)
-                    }
+                    canManage={canManageMaster}
                   />
                   <ContractCareActivities
                     key={contract.id}
                     contractId={contract.id}
-                    canManage={
-                      canManageMaster &&
-                      (has(ADMIN_PERMS.contractsViewAll) || contract.ownerUserId === currentUserId)
-                    }
+                    canManage={canManageMaster}
                   />
                 </TabsContent>
               ) : null}

@@ -309,3 +309,10 @@ test("coded approval errors read in the user's language with the person and step
     "Lý do từ máy chủ.",
   );
 });
+
+test("a refusal without a reason says it is a permission or missing record, not a failure", () => {
+  const t = (key) => key;
+  const refused = (status) => ({ response: { status, data: { title: "x", status } } });
+  assert.equal(getUiError(refused(403), t), "common.err.forbidden");
+  assert.equal(getUiError(refused(404), t), "common.err.notFoundOrNoAccess");
+});

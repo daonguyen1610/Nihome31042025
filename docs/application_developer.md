@@ -3252,7 +3252,7 @@ duyệt như mọi phụ lục, chỉ `Approved` mới cộng vào giá trị hi
 | `POST /{id}/decision` | `…approve` và là `ProjectManagerUserId` đang hoạt động của dự án, hoặc người PM ủy quyền | Duyệt hoặc trả lại (lý do ≥ 3 ký tự); người lập không duyệt |
 
 Body lập/sửa: `constructionTaskId`, `extraDays` (1 đến 365, ngày lịch), `cause` (`ClientChange`, `Weather`, `Design`, `Material`,
-`Subcontractor`, `Other`), `explanation` (≥ 10 ký tự, không tính khoảng trắng hai đầu), `evidenceDocumentIds` (tối đa 20 `ProjectDocument` còn hiệu lực của dự án).
+`Subcontractor`, `Other`), `explanation` (≥ 10 ký tự, không tính khoảng trắng hai đầu), `evidenceDocumentIds` (tối đa 20 `ProjectDocument` còn hiệu lực của dự án mà người lập đọc được; tài liệu ngoài quyền bị trả `400`).
 Trạng thái `Draft → Submitted → Approved`, trả lại về `Returned`. Gửi ghi `ApproverUserId` = PM của dự án và bị chặn (400, nêu quyền
 cần cấp) khi dự án không có PM đang hoạt động hoặc PM chưa có `…approve`. Phản hồi có `newEnd` (ngày kết thúc công việc cộng `extraDays`),
 `contractEndDate` (ngày kết thúc muộn nhất của hợp đồng đầu vào đã ký) và `exceedsContractEnd` (chỉ cảnh báo, không chặn). Duyệt không đổi
@@ -3821,6 +3821,12 @@ Ranh giới import:
   hint của picker không đè nhãn. `npm run check:a11y` kiểm liên kết nhãn.
 - `useConfirm` cho xác nhận đơn giản; xoá aggregate dùng `DeletionImpactDialog`.
   `useUiError` giữ lý do validate/xung đột an toàn từ server, dịch lỗi mạng, ẩn lỗi nội bộ.
+  403 hoặc 404 không kèm lý do hiện thành câu nói rõ là thiếu quyền hoặc ngoài phạm vi xem.
+- Màn hình không gọi API mà người xem chắc chắn bị từ chối. Quyền cấp toàn cục thì kiểm
+  bằng `has(...)`. Quyền theo từng bản ghi do server trả trong lượt đọc chi tiết:
+  `canManage`, `canAssignWork` (Dự án), `canReadProject` (gói công việc),
+  `canSubmitReviews`, `seesWholeDossier` (hồ sơ thiết kế), `hasSignedContract` (tiến độ CM).
+  Cờ chỉ để vẽ giao diện; server vẫn kiểm quyền ở từng API.
   Tải file lỗi đọc JSON Blob có giới hạn qua helper dùng chung.
 - Danh sách hiển thị phân trang theo tổng thật (`ListPagination`, `useListPage`,
   `useDebouncedValue`, `useRequestGuard` bỏ response cũ). `collectLookupPages` chỉ dùng
@@ -3843,7 +3849,7 @@ Ranh giới import:
   `GET /api/as-built-documents/export`, `GET /api/handover-records/export`).
 - Khi reload, SPA lấy user qua `GET /users/me` với token hiện có; chỉ xoay refresh token
   sau `401` của access token. Lỗi tạm thời giữ token và cho thử lại; phiên không hợp lệ
-  về trang đăng nhập.
+  về trang đăng nhập. Báo giá, cơ hội, hợp đồng và phụ lục cũng theo quy tắc này: trang chỉ vẽ nút đổi dữ liệu cho người phụ trách hoặc người có quyền xem tất cả, và nút duyệt cho người được chọn duyệt, không phải người gửi (`lib/quoteActions.ts` cho báo giá).
 
 | Lệnh | Mục đích |
 |---|---|

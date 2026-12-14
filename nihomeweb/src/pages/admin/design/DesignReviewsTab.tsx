@@ -144,6 +144,10 @@ export const DesignReviewsTab = ({
     // Same rule as the backend: whoever holds the manage-all permission, or a member the dossier grants the
     // Update right (the Chủ nhiệm and Chủ trì always have it). Viewing every project does not make someone the team.
     (has(ADMIN_PERMS.designProjectsManageAll) || Boolean(project?.effectivePermissions?.canUpdate));
+  // Creating needs a team right on the whole dossier; a discipline member cannot.
+  const canSubmitReviews =
+    isDesignTeam &&
+    (has(ADMIN_PERMS.designProjectsManageAll) || project?.canSubmitReviews !== false);
   const [reviews, setReviews] = useState<DesignReviewResponse[]>([]);
   const [recipientCandidates, setRecipientCandidates] = useState<
     Array<
@@ -219,7 +223,9 @@ export const DesignReviewsTab = ({
       setReviews(reviewResponse.data);
       if (isDesignTeam) {
         const [teamResponse, documentResponse] = await Promise.all([
-          adminApi.listDesignReviewRecipientCandidates(projectId),
+          canSubmitReviews
+            ? adminApi.listDesignReviewRecipientCandidates(projectId)
+            : Promise.resolve({ data: [] }),
           operationalProjectId
             ? adminApi.listProjectDocuments(operationalProjectId, projectId)
             : Promise.resolve({ data: [] }),
@@ -244,7 +250,7 @@ export const DesignReviewsTab = ({
       setLoading(false);
       setRefreshing(false);
     }
-  }, [actionableError, isDesignTeam, projectId, operationalProjectId]);
+  }, [actionableError, isDesignTeam, canSubmitReviews, projectId, operationalProjectId]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -473,7 +479,7 @@ export const DesignReviewsTab = ({
               />
               {t("common.refresh")}
             </Button>
-            {isDesignTeam ? (
+            {canSubmitReviews ? (
               <Button
                 ref={createTrigger}
                 data-testid="create-design-review"
@@ -539,7 +545,7 @@ export const DesignReviewsTab = ({
           <p className="font-medium text-foreground">{t("designProjects.reviews.emptyTitle")}</p>
           <p className="mx-auto mt-1 max-w-xl">
             {t(
-              isDesignTeam
+              canSubmitReviews
                 ? "designProjects.reviews.emptyTeam"
                 : "designProjects.reviews.emptyRecipient",
             )}

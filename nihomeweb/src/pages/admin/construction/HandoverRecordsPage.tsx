@@ -150,6 +150,7 @@ export function HandoverRecordsPanel({
   const { t } = useI18n();
   const { toast } = useToast();
   const { has } = usePermissions();
+  const canReadDossiers = has(ADMIN_PERMS.designProjects);
   const canManage = has(ADMIN_PERMS.constructionHandoverManage);
   const currentUserId = useAppSelector((state) => state.auth.user?.userId);
   // The server lets only the Project PM or a view-all holder change the responsible person.
@@ -202,7 +203,9 @@ export function HandoverRecordsPanel({
   useEffect(() => {
     let cancelled = false;
     void Promise.allSettled([
-      collectLookupPages((page) => adminApi.listDesignProjects({ pageSize: 200, page })),
+      canReadDossiers
+        ? collectLookupPages((page) => adminApi.listDesignProjects({ pageSize: 200, page }))
+        : Promise.resolve({ data: { items: [] } }),
       adminApi.getPeopleDirectory(),
     ]).then(([projectResult, userResult]) => {
       if (cancelled) return;
@@ -214,7 +217,7 @@ export function HandoverRecordsPanel({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [canReadDossiers]);
 
   const projectOptions = useMemo(
     () => projects.map((project) => ({ value: String(project.id), label: project.name })),

@@ -224,6 +224,12 @@ public class OperationalProjectServiceTests : IDisposable
         Assert.NotNull(timeline);
         Assert.Null(update);
         Assert.Null(delete);
+        // The page hides what the server would refuse.
+        Assert.False(detail!.CanManage);
+        Assert.False(detail.CanAssignWork);
+        var managed = await _service.GetAsync(created.Id, _managerId, false);
+        Assert.True(managed!.CanManage);
+        Assert.True(managed.CanAssignWork);
     }
 
     [Fact]

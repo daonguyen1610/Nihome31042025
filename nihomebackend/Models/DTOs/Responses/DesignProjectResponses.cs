@@ -44,6 +44,12 @@ public class DesignProjectResponse
     /// matrix). Only populated on the detail endpoint.
     /// </summary>
     public DesignProjectMemberPermissionsResponse? EffectivePermissions { get; set; }
+
+    /// <summary>Detail read only: the caller holds a team right to create review files on the whole dossier.</summary>
+    public bool? CanSubmitReviews { get; set; }
+
+    /// <summary>Detail read only: false when the caller works on some disciplines only, so IFC releases are hidden.</summary>
+    public bool? SeesWholeDossier { get; set; }
 }
 
 /// <summary>Slimmed-down row used by the NIH-113 list view.</summary>

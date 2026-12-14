@@ -116,6 +116,7 @@ export function AsBuiltDocumentsPanel({
   const { t, lang } = useI18n();
   const { toast } = useToast();
   const { has } = usePermissions();
+  const canReadDossiers = has(ADMIN_PERMS.designProjects);
   const canManage = has(ADMIN_PERMS.constructionAsBuiltManage);
   const canApprove = scope === "review" && has(ADMIN_PERMS.constructionAsBuiltApprove);
 
@@ -181,7 +182,9 @@ export function AsBuiltDocumentsPanel({
     (async () => {
       try {
         const [projectsRes, categoriesRes] = await Promise.all([
-          collectLookupPages((page) => adminApi.listDesignProjects({ pageSize: 200, page })),
+          canReadDossiers
+            ? collectLookupPages((page) => adminApi.listDesignProjects({ pageSize: 200, page }))
+            : Promise.resolve({ data: { items: [] } }),
           adminApi.getAsBuiltDocumentCategories(true),
         ]);
         if (!cancelled) {
@@ -195,7 +198,7 @@ export function AsBuiltDocumentsPanel({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [canReadDossiers]);
 
   const startListRequest = useRequestGuard();
   const load = useCallback(async () => {

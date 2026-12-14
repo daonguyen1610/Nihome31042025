@@ -268,6 +268,7 @@ const matrix: RoleExpectation[] = [
     // the independent CM review of those same records.
     user: TEST_USERS.siteCommander,
     allowed: [
+      "/admin/master-data",
       "/admin",
       "/admin/notifications",
       "/admin/design-approvals",
@@ -296,6 +297,7 @@ const matrix: RoleExpectation[] = [
     // no Site-QS authoring or independent CM-review permission.
     user: TEST_USERS.siteQaQc,
     allowed: [
+      "/admin/master-data",
       "/admin",
       "/admin/notifications",
       "/admin/design-approvals",

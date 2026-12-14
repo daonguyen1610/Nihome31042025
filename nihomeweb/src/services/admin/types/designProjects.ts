@@ -43,6 +43,8 @@ export interface DesignProjectResponse {
   createdAt: string;
   updatedAt: string;
   effectivePermissions?: DesignProjectMemberPermissionsResponse | null;
+  canSubmitReviews?: boolean | null;
+  seesWholeDossier?: boolean | null;
 }
 
 export interface DesignProjectListItemResponse {

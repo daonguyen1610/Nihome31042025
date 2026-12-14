@@ -24,7 +24,7 @@ public sealed partial class DepartmentWorkPackageService(
 
     private const int MaxPageSize = 100;
     private const string ManagePermission = "work.packages.manage";
-    private const string ManageAllPermission = "work.packages.manage-all";
+    public const string ManageAllPermission = "work.packages.manage-all";
 
     public async Task<DepartmentWorkPackageListResponse> ListAsync(
         DepartmentWorkPackageQuery query,

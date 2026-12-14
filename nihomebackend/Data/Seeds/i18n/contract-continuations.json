@@ -126,5 +126,13 @@
     "en": "Customers or projects could not be loaded. Check your connection and retry.",
     "zh": "客户或项目未能加载。请检查连接后重试。",
     "ja": "顧客またはプロジェクトを読み込めませんでした。接続を確認して再試行してください。"
+  },
+  {
+    "key": "continuation.ownerOnly",
+    "category": "contracts",
+    "vi": "Chỉ người phụ trách hợp đồng hoặc người được xem mọi hợp đồng mới xem và lập hợp đồng tiếp nối.",
+    "en": "Only the contract owner, or someone who may see every contract, can view and create follow-on contracts.",
+    "zh": "只有合同负责人或可查看全部合同的人员才能查看和创建后续合同。",
+    "ja": "契約担当者、または全契約を閲覧できる人だけが後続契約を確認・作成できます。"
   }
 ]

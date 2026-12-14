@@ -115,6 +115,9 @@ const AdminQuotes = () => {
   const canManage = has(ADMIN_PERMS.quotesManage);
   const canApprove = has(ADMIN_PERMS.quotesApprove);
   const canSend = has(ADMIN_PERMS.quotesSend);
+  const canSeeAll = has(ADMIN_PERMS.quotesViewAll);
+  // The server lets only the owner, or someone who sees every quote, change or send one.
+  const reaches = (row: QuoteListItemResponse) => canSeeAll || row.ownerUserId === currentUserId;
 
   // ---------- list state ----------
   const [rows, setRows] = useState<QuoteListItemResponse[]>([]);
@@ -582,9 +585,9 @@ const AdminQuotes = () => {
                           >
                             <RowActions
                               row={r}
-                              canManage={canManage}
+                              canManage={canManage && reaches(r)}
                               canApprove={canApprove && r.approvalApproverUserId === currentUserId}
-                              canSend={canSend}
+                              canSend={canSend && reaches(r)}
                               pending={isPending}
                               onSubmit={handleSubmit}
                               onApprove={handleApprove}
@@ -649,9 +652,9 @@ const AdminQuotes = () => {
                       >
                         <RowActions
                           row={r}
-                          canManage={canManage}
+                          canManage={canManage && reaches(r)}
                           canApprove={canApprove && r.approvalApproverUserId === currentUserId}
-                          canSend={canSend}
+                          canSend={canSend && reaches(r)}
                           pending={isPending}
                           onSubmit={handleSubmit}
                           onApprove={handleApprove}
@@ -885,12 +888,14 @@ const RowActions = ({
         variant="ghost"
         size="sm"
         className="h-8 px-2 text-muted-foreground hover:text-foreground"
-        title={t("common.edit")}
+        title={t(canManage ? "common.edit" : "common.view")}
         disabled={pending}
       >
         <Link to={`/admin/quotes/${row.id}`}>
           <Pencil className="h-3.5 w-3.5" />
-          {compact && <span className="ml-1 text-xs">{t("common.edit")}</span>}
+          {compact && (
+            <span className="ml-1 text-xs">{t(canManage ? "common.edit" : "common.view")}</span>
+          )}
         </Link>
       </Button>
       {canManage &&

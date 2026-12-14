@@ -260,6 +260,23 @@ stateDiagram-v2
 
 Phiếu Đã trình CĐT trễ khi quá ngày cần có ý kiến; các trạng thái khác không tính trễ. Nháp và Không đạt sửa được thông tin vật tư và dòng BOQ trước khi trình. Đạt và Đạt có ý kiến là kết quả cuối; mẫu khác thì lập phiếu mới. Đã hủy chỉ đi từ Nháp. Không có thao tác xóa phiếu. Yêu cầu vật tư và đề xuất nguồn lực kiểu vật tư chỉ hiện cảnh báo khi dòng BOQ có phiếu mà chưa phiếu nào Đạt hoặc Đạt có ý kiến, và không chặn việc gửi hay duyệt.
 
+### Phiếu gia hạn tiến độ
+
+```mermaid
+stateDiagram-v2
+    state "Nháp" as draft
+    state "Chờ PM duyệt" as submitted
+    state "Đã duyệt" as approved
+    state "Trả lại" as returned
+
+    [*] --> draft: lập phiếu
+    draft --> submitted: người lập gửi PM
+    returned --> submitted: sửa rồi gửi lại
+    submitted --> approved: PM duyệt
+    submitted --> returned: PM trả lại kèm lý do
+    approved --> [*]
+```
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Chuẩn bị và gate khởi công (Priority: P1)
@@ -538,7 +555,7 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
 - **FR-055** (Implemented): Dòng chậm MUST có nguyên nhân trước khi lập kế hoạch tuần sau; server MUST từ chối lập khi còn dòng chậm thiếu nguyên nhân. Dòng chậm là dòng có độ lệch âm lớn hơn ngưỡng `SiteSettings.CmScheduleDelayThresholdPercent` (mặc định 5 điểm, ADMIN đổi được), cùng ngưỡng với cảnh báo đỏ ở FR-005 (quyết định chủ sở hữu 2026-12-09). Khi kế hoạch đóng, hệ thống MUST lưu cả ngưỡng đã dùng, để ADMIN đổi ngưỡng về sau không làm tuần cũ thành chậm lại. Trong tuần, server MUST từ chối bỏ khỏi kế hoạch một dòng đang chậm hoặc đã có lịch sử thay đổi theo FR-059 (`ROLLING_PLAN_LINE_LOCKED`), để không né được quy tắc nguyên nhân bằng cách xóa dòng hay xóa dấu vết sửa (quyết định chủ sở hữu 2026-12-09).
 - **FR-056** (Implemented): Từ Thứ Hai của tuần kế tiếp, kế hoạch tuần cũ MUST chỉ xem; server MUST từ chối sửa. Kế hoạch MUST NOT đổi ngày, tỷ trọng hay % của tiến độ gốc và của công việc thi công; đổi tiến độ gốc vẫn theo FR-004. Riêng nguyên nhân của dòng chậm MUST vẫn ghi bổ sung được sau khi sang tuần mới, cho đến khi có kế hoạch của tuần sau (quyết định chủ sở hữu 2026-12-09). Mỗi lần ghi nguyên nhân MUST lưu người ghi và thời điểm, và giữ lịch sử theo FR-059.
 - **FR-057** (Implemented): Kế hoạch MUST chỉ xem được bởi CHT, KS hiện trường, PM và Phòng CM của Dự án, theo cùng phạm vi Dự án với tiến độ thi công, và Ban giám đốc (quyết định chủ sở hữu 2026-12-09). Quản trị hệ thống có quyền theo cơ chế chung, ghi nhận như FR-036. Người ngoài Dự án MUST bị server từ chối ở API, không chỉ ẩn nút.
-- **FR-064** (Implemented): Phiếu gia hạn gồm công việc bị ảnh hưởng, số ngày xin thêm (số nguyên 1 đến 365, ngày lịch), nguyên nhân (CĐT thay đổi, thời tiết, thiết kế, vật tư, thầu phụ, khác), giải trình ít nhất 10 ký tự (không tính khoảng trắng đầu và cuối) và tài liệu chứng minh lấy từ Tài liệu dự án. Người có quyền `construction.schedule-extensions.create` lập và sửa phiếu Nháp hoặc Bị trả lại của chính mình. Server MUST từ chối công việc ngoài Dự án hoặc đã hủy, tài liệu không thuộc Dự án và nguyên nhân ngoài danh sách. Tệp đang là bằng chứng của một phiếu, ở bất kỳ trạng thái nào, MUST NOT bị xóa hay thay thế.
+- **FR-064** (Implemented): Phiếu gia hạn gồm công việc bị ảnh hưởng, số ngày xin thêm (số nguyên 1 đến 365, ngày lịch), nguyên nhân (CĐT thay đổi, thời tiết, thiết kế, vật tư, thầu phụ, khác), giải trình ít nhất 10 ký tự (không tính khoảng trắng đầu và cuối) và tài liệu chứng minh lấy từ Tài liệu dự án. Người có quyền `construction.schedule-extensions.create` lập và sửa phiếu Nháp hoặc Bị trả lại của chính mình. Server MUST từ chối công việc ngoài Dự án hoặc đã hủy, tài liệu không thuộc Dự án và nguyên nhân ngoài danh sách. Tệp đang là bằng chứng của một phiếu, ở bất kỳ trạng thái nào, MUST NOT bị xóa hay thay thế. Người lập chỉ đính kèm được tài liệu Dự án mà chính họ được quyền xem; server MUST từ chối tài liệu khác, vì người đọc phiếu tải được tệp đính kèm.
 - **FR-065** (Implemented): Người lập gửi phiếu cho PM của Dự án (`ProjectManagerUserId` đang hoạt động), người này MUST giữ quyền `construction.schedule-extensions.approve`. Khi Dự án không có PM, hoặc PM chưa có quyền, server MUST chặn gửi và nêu quyền ADMIN cần cấp. PM của Dự án khác, và chính người lập, MUST bị server từ chối khi duyệt. PM thấy phiếu ở tab Chờ tôi duyệt và nhận thông báo (quyết định chủ sở hữu 2026-12-13: người duyệt là PM của Dự án giữ quyền duyệt, không chọn người khác). Khi gửi, server MUST kiểm lại công việc chưa hủy và tài liệu còn hiệu lực. Đổi PM khi phiếu đang chờ thì PM hiện tại duyệt. Người được PM ủy quyền (`approval.delegations`, loại Phiếu gia hạn tiến độ) duyệt thay PM, trừ khi chính họ lập phiếu. Phiếu của Dự án đã đóng rời khỏi hàng chờ duyệt.
 - **FR-066** (Implemented): PM duyệt, hoặc trả lại kèm lý do ít nhất 3 ký tự. Phiếu bị trả lại về người lập, sửa rồi gửi lại. Người lập nhận thông báo kết quả. Server MUST từ chối duyệt khi công việc đã hủy sau lúc gửi; PM vẫn trả lại được. Người duyệt, kể cả người duyệt thay không thuộc Dự án, MUST xem và tải được tài liệu chứng minh ngay trên phiếu; họ chỉ đọc được tệp của phiếu đó.
 - **FR-067** (Implemented): Phiếu đã duyệt MUST NOT đổi ngày công việc hay tiến độ gốc. Khi Phòng CM lập phiên bản tiến độ CM mới, biểu mẫu cho chọn một phiếu đã duyệt của Dự án làm lý do; server MUST từ chối phiếu chưa duyệt hoặc của Dự án khác.

@@ -136,7 +136,11 @@ export function CmScheduleWorkspace({
     data?.baselines.find((x) => x.status === "Draft" || x.status === "PendingApproval") ??
     data?.baselines.find((x) => x.status === "Published") ??
     data?.baselines[0];
-  const planReady = !!data?.crmRevisionId && data.proposed.length > 0 && data.unlinked.length === 0;
+  const planReady =
+    !!data?.crmRevisionId &&
+    data.hasSignedContract &&
+    data.proposed.length > 0 &&
+    data.unlinked.length === 0;
   const anchor = periodDate || data?.asOfDate || "";
   const snapshots = useMemo(
     () => data?.snapshots.filter((x) => x.baselineId === selected?.id) ?? [],
@@ -293,7 +297,13 @@ export function CmScheduleWorkspace({
                 <li className="space-y-2 pl-1">
                   <p className="font-medium">{t("scheduleUx.planStep")}</p>
                   <p className="max-w-3xl text-sm text-muted-foreground">
-                    {t(planReady ? "scheduleUx.planReady" : "scheduleUx.planBlocked")}
+                    {t(
+                      !data.hasSignedContract
+                        ? "cmSchedule.error.signedContractRequired"
+                        : planReady
+                          ? "scheduleUx.planReady"
+                          : "scheduleUx.planBlocked",
+                    )}
                   </p>
                 </li>
               </ol>
@@ -324,7 +334,13 @@ export function CmScheduleWorkspace({
                 </Select>
               </div>
             )}
+            {selected && !data.hasSignedContract && (
+              <p className="w-full text-sm text-muted-foreground">
+                {t("cmSchedule.error.signedContractRequired")}
+              </p>
+            )}
             {manage &&
+              data.hasSignedContract &&
               (selected || planReady) &&
               !data.baselines.some(
                 (x) => x.status === "Draft" || x.status === "PendingApproval",

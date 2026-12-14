@@ -493,6 +493,13 @@ const AdminOpportunities = () => {
   const [detail, setDetail] = useState<OpportunityResponse | null>(null);
   const [detailTab, setDetailTab] = useState("general");
   const currentUserId = useAppSelector((state) => state.auth.user?.userId);
+  // The server lets only the owner, or someone who sees every opportunity, change one. Assessment
+  // approvers and stand-ins read it, so they get no action buttons.
+  const reaches = useCallback(
+    (ownerUserId?: number | null) => canSeeAll || ownerUserId === currentUserId,
+    [canSeeAll, currentUserId],
+  );
+  const canEditDetail = canManage && reaches(detail?.ownerUserId);
   // Cổng 1: before the assessment is approved the server blocks quotes, contracts and Proposal.
   const gateBlocked = detail?.gate1Passed === false;
   const refreshDetail = async (id: number) => {
@@ -638,7 +645,12 @@ const AdminOpportunities = () => {
       try {
         const { data } = await adminApi.getOpportunity(id);
         setDetail(data);
-        if (options.startEditing && canManage && !isTerminalStage(data.stage)) {
+        if (
+          options.startEditing &&
+          canManage &&
+          reaches(data.ownerUserId) &&
+          !isTerminalStage(data.stage)
+        ) {
           setEditForm({
             rowVersion: data.rowVersion,
             name: data.name,
@@ -665,7 +677,7 @@ const AdminOpportunities = () => {
         setDetailLoading(false);
       }
     },
-    [canManage, loadAuditForOpportunity, loadQuotesForOpportunity, t, toast, uiError],
+    [canManage, reaches, loadAuditForOpportunity, loadQuotesForOpportunity, t, toast, uiError],
   );
 
   // Two ways in: the /admin/opportunities/:id route that notifications link to
@@ -1113,7 +1125,7 @@ const AdminOpportunities = () => {
                           )}
                         </dl>
 
-                        {canManage && (
+                        {canManage && reaches(o.ownerUserId) && (
                           <footer
                             className="mt-3 flex items-center justify-end gap-1 border-t pt-2"
                             onClick={(e) => e.stopPropagation()}
@@ -1241,35 +1253,37 @@ const AdminOpportunities = () => {
                           )}
                           {canManage && (
                             <td className="px-3 py-3 text-right">
-                              <div className="flex justify-end gap-1">
-                                {!isTerminalStage(o.stage) && (
+                              {reaches(o.ownerUserId) && (
+                                <div className="flex justify-end gap-1">
+                                  {!isTerminalStage(o.stage) && (
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        void openDetail(o.id, { startEditing: true });
+                                      }}
+                                      title={t("common.edit")}
+                                      aria-label={t("common.edit")}
+                                    >
+                                      <Pencil className="h-4 w-4" />
+                                    </Button>
+                                  )}
                                   <Button
                                     variant="ghost"
                                     size="icon"
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      void openDetail(o.id, { startEditing: true });
+                                      void handleDelete(o.id);
                                     }}
-                                    title={t("common.edit")}
-                                    aria-label={t("common.edit")}
+                                    title={t("common.delete")}
+                                    aria-label={t("common.delete")}
+                                    className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                                   >
-                                    <Pencil className="h-4 w-4" />
+                                    <Trash2 className="h-4 w-4" />
                                   </Button>
-                                )}
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    void handleDelete(o.id);
-                                  }}
-                                  title={t("common.delete")}
-                                  aria-label={t("common.delete")}
-                                  className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </div>
+                                </div>
+                              )}
                             </td>
                           )}
                         </tr>
@@ -1676,7 +1690,7 @@ const AdminOpportunities = () => {
                   </dl>
                   {/* Terminal actions remain prominent, but Contract signed is valid
                     only after the Opportunity reaches Negotiation. */}
-                  {canManage && detail.stage !== "Won" && detail.stage !== "Lost" && (
+                  {canEditDetail && detail.stage !== "Won" && detail.stage !== "Lost" && (
                     <div className="flex flex-wrap gap-2 pt-2">
                       {detail.stage === "Negotiation" && (
                         <Button
@@ -1703,110 +1717,112 @@ const AdminOpportunities = () => {
                   {/* Sales may agree a value directly or send a quotation first. */}
                   {/* Steps the deal allows stay visible; a missing permission is explained
                       instead of hiding the button, so staff know whom to ask. */}
-                  {(detail.stage !== "Lost" || canRaiseQuote(detail)) && (
-                    <div className="flex flex-wrap gap-2 pt-2">
-                      {detail.stage !== "Lost" && (
-                        <Button
-                          size="sm"
-                          variant={detail.stage === "Negotiation" ? "outline" : "default"}
-                          data-testid="opportunity-create-contract"
-                          disabled={!canCreateContract || gateBlocked}
-                          aria-describedby={
-                            canCreateContract ? undefined : "opportunity-create-contract-blocked"
-                          }
-                          onClick={() => {
-                            const quote = contractReadyQuote(detail, opportunityQuotes);
-                            navigate(contractFormPath(detail, quote));
-                          }}
-                        >
-                          <FileSignature className="mr-1.5 h-4 w-4" />
-                          {t("opportunities.action.createContract")}
-                        </Button>
-                      )}
-                      {canRaiseQuote(detail) && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          data-testid="opportunity-create-quote"
-                          disabled={!canCreateQuote || gateBlocked}
-                          aria-describedby={
-                            canCreateQuote ? undefined : "opportunity-create-quote-blocked"
-                          }
-                          onClick={() =>
-                            navigate(`/admin/quotes?create=1&opportunityId=${detail.id}`)
-                          }
-                        >
-                          <Plus className="mr-1.5 h-4 w-4" />
-                          {t("opportunities.action.createQuote")}
-                        </Button>
-                      )}
-                      {canStartDesign &&
-                        detail.stage !== "Lost" &&
-                        (detail.designProjectId ? (
+                  {(reaches(detail.ownerUserId) || has(ADMIN_PERMS.quotesViewAll)) &&
+                    (detail.stage !== "Lost" || canRaiseQuote(detail)) && (
+                      <div className="flex flex-wrap gap-2 pt-2">
+                        {detail.stage !== "Lost" && reaches(detail.ownerUserId) && (
+                          <Button
+                            size="sm"
+                            variant={detail.stage === "Negotiation" ? "outline" : "default"}
+                            data-testid="opportunity-create-contract"
+                            disabled={!canCreateContract || gateBlocked}
+                            aria-describedby={
+                              canCreateContract ? undefined : "opportunity-create-contract-blocked"
+                            }
+                            onClick={() => {
+                              const quote = contractReadyQuote(detail, opportunityQuotes);
+                              navigate(contractFormPath(detail, quote));
+                            }}
+                          >
+                            <FileSignature className="mr-1.5 h-4 w-4" />
+                            {t("opportunities.action.createContract")}
+                          </Button>
+                        )}
+                        {canRaiseQuote(detail) && (
                           <Button
                             size="sm"
                             variant="outline"
-                            data-testid="opportunity-open-design-project"
-                            disabled={!canViewDesign}
+                            data-testid="opportunity-create-quote"
+                            disabled={!canCreateQuote || gateBlocked}
+                            aria-describedby={
+                              canCreateQuote ? undefined : "opportunity-create-quote-blocked"
+                            }
                             onClick={() =>
-                              navigate(`/admin/design-projects/${detail.designProjectId}`)
+                              navigate(`/admin/quotes?create=1&opportunityId=${detail.id}`)
                             }
                           >
-                            <PenTool className="mr-1.5 h-4 w-4" />
-                            {t(
-                              canViewDesign
-                                ? "opportunities.action.openDesignProject"
-                                : "opportunities.action.designProjectCreated",
-                            )}
+                            <Plus className="mr-1.5 h-4 w-4" />
+                            {t("opportunities.action.createQuote")}
                           </Button>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            data-testid="opportunity-create-design-project"
-                            onClick={() =>
-                              navigate(`/admin/opportunities/${detail.id}/design-project/new`)
-                            }
+                        )}
+                        {canStartDesign &&
+                          detail.stage !== "Lost" &&
+                          (!!detail.designProjectId || reaches(detail.ownerUserId)) &&
+                          (detail.designProjectId ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              data-testid="opportunity-open-design-project"
+                              disabled={!canViewDesign}
+                              onClick={() =>
+                                navigate(`/admin/design-projects/${detail.designProjectId}`)
+                              }
+                            >
+                              <PenTool className="mr-1.5 h-4 w-4" />
+                              {t(
+                                canViewDesign
+                                  ? "opportunities.action.openDesignProject"
+                                  : "opportunities.action.designProjectCreated",
+                              )}
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              data-testid="opportunity-create-design-project"
+                              onClick={() =>
+                                navigate(`/admin/opportunities/${detail.id}/design-project/new`)
+                              }
+                            >
+                              <PenTool className="mr-1.5 h-4 w-4" />
+                              {t("opportunities.action.createDesignProject")}
+                            </Button>
+                          ))}
+                        {detail.stage !== "Lost" && !canCreateContract && (
+                          <p
+                            id="opportunity-create-contract-blocked"
+                            className="w-full text-xs text-muted-foreground"
                           >
-                            <PenTool className="mr-1.5 h-4 w-4" />
-                            {t("opportunities.action.createDesignProject")}
-                          </Button>
-                        ))}
-                      {detail.stage !== "Lost" && !canCreateContract && (
-                        <p
-                          id="opportunity-create-contract-blocked"
-                          className="w-full text-xs text-muted-foreground"
-                        >
-                          {t("opportunities.action.createContractBlocked")}
-                        </p>
-                      )}
-                      {canRaiseQuote(detail) && !canCreateQuote && (
-                        <p
-                          id="opportunity-create-quote-blocked"
-                          className="w-full text-xs text-muted-foreground"
-                        >
-                          {t("opportunities.action.createQuoteBlocked")}
-                        </p>
-                      )}
-                      {gateBlocked && (
-                        <div className="w-full" data-testid="opportunity-gate1-blocked">
-                          <InlineWarning
-                            message={t("opportunities.assessment.gateBlocked")}
-                            action={
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                data-testid="opportunity-open-assessment"
-                                onClick={() => setDetailTab("assessment")}
-                              >
-                                {t("opportunities.assessment.open")}
-                              </Button>
-                            }
-                          />
-                        </div>
-                      )}
-                    </div>
-                  )}
+                            {t("opportunities.action.createContractBlocked")}
+                          </p>
+                        )}
+                        {canRaiseQuote(detail) && !canCreateQuote && (
+                          <p
+                            id="opportunity-create-quote-blocked"
+                            className="w-full text-xs text-muted-foreground"
+                          >
+                            {t("opportunities.action.createQuoteBlocked")}
+                          </p>
+                        )}
+                        {gateBlocked && (
+                          <div className="w-full" data-testid="opportunity-gate1-blocked">
+                            <InlineWarning
+                              message={t("opportunities.assessment.gateBlocked")}
+                              action={
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  data-testid="opportunity-open-assessment"
+                                  onClick={() => setDetailTab("assessment")}
+                                >
+                                  {t("opportunities.assessment.open")}
+                                </Button>
+                              }
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
                 </DialogHeader>
 
                 <Tabs
@@ -1874,7 +1890,7 @@ const AdminOpportunities = () => {
                                 ? `#${detail.operationalProjectId}`
                                 : "—")}
                           </div>
-                          {canManage && !isTerminalStage(detail.stage) && (
+                          {canEditDetail && !isTerminalStage(detail.stage) && (
                             <div className="mt-2 flex flex-wrap gap-2">
                               <Button
                                 size="sm"
@@ -2180,62 +2196,71 @@ const AdminOpportunities = () => {
                     )}
 
                     {/* Stage transition buttons — hidden when in edit mode or already terminal */}
-                    {!editing && canManage && detail.stage !== "Won" && detail.stage !== "Lost" && (
-                      <div className="rounded-md border p-3 space-y-2 bg-muted/30">
-                        <div className="text-sm font-medium">{t("opportunities.stage.change")}</div>
-                        <div className="flex flex-wrap gap-2">
-                          {[NEXT_PIPELINE_STAGE[detail.stage], "Lost"]
-                            .filter((s): s is OpportunityStage => Boolean(s))
-                            .map((s) => (
-                              <Button
-                                key={s}
-                                size="sm"
-                                variant={
-                                  s === "Won" ? "default" : s === "Lost" ? "destructive" : "outline"
-                                }
-                                onClick={() => {
-                                  if (s === "Won" || s === "Lost") openStageChange(s);
-                                  else {
-                                    setStageTarget(s);
-                                    void (async () => {
-                                      setChangingStage(true);
-                                      try {
-                                        const { data } = await adminApi.changeOpportunityStage(
-                                          detail.id,
-                                          {
-                                            rowVersion: detail.rowVersion,
-                                            targetStage: s,
-                                          },
-                                        );
-                                        setDetail(data);
-                                        setStageTarget(null);
-                                        toast({ title: t("opportunities.updated") });
-                                        await fetchList();
-                                      } catch (err) {
-                                        toast({
-                                          title: t("common.error"),
-                                          description: uiError(err),
-                                          variant: "destructive",
-                                        });
-                                      } finally {
-                                        setChangingStage(false);
-                                      }
-                                    })();
+                    {!editing &&
+                      canEditDetail &&
+                      detail.stage !== "Won" &&
+                      detail.stage !== "Lost" && (
+                        <div className="rounded-md border p-3 space-y-2 bg-muted/30">
+                          <div className="text-sm font-medium">
+                            {t("opportunities.stage.change")}
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {[NEXT_PIPELINE_STAGE[detail.stage], "Lost"]
+                              .filter((s): s is OpportunityStage => Boolean(s))
+                              .map((s) => (
+                                <Button
+                                  key={s}
+                                  size="sm"
+                                  variant={
+                                    s === "Won"
+                                      ? "default"
+                                      : s === "Lost"
+                                        ? "destructive"
+                                        : "outline"
                                   }
-                                }}
-                                disabled={changingStage || (s === "Proposal" && gateBlocked)}
-                              >
-                                {t(`opportunities.stage.${s}`)}
-                              </Button>
-                            ))}
+                                  onClick={() => {
+                                    if (s === "Won" || s === "Lost") openStageChange(s);
+                                    else {
+                                      setStageTarget(s);
+                                      void (async () => {
+                                        setChangingStage(true);
+                                        try {
+                                          const { data } = await adminApi.changeOpportunityStage(
+                                            detail.id,
+                                            {
+                                              rowVersion: detail.rowVersion,
+                                              targetStage: s,
+                                            },
+                                          );
+                                          setDetail(data);
+                                          setStageTarget(null);
+                                          toast({ title: t("opportunities.updated") });
+                                          await fetchList();
+                                        } catch (err) {
+                                          toast({
+                                            title: t("common.error"),
+                                            description: uiError(err),
+                                            variant: "destructive",
+                                          });
+                                        } finally {
+                                          setChangingStage(false);
+                                        }
+                                      })();
+                                    }
+                                  }}
+                                  disabled={changingStage || (s === "Proposal" && gateBlocked)}
+                                >
+                                  {t(`opportunities.stage.${s}`)}
+                                </Button>
+                              ))}
+                          </div>
+                          {gateBlocked && NEXT_PIPELINE_STAGE[detail.stage] === "Proposal" && (
+                            <p className="text-xs text-muted-foreground">
+                              {t("opportunities.assessment.proposalBlocked")}
+                            </p>
+                          )}
                         </div>
-                        {gateBlocked && NEXT_PIPELINE_STAGE[detail.stage] === "Proposal" && (
-                          <p className="text-xs text-muted-foreground">
-                            {t("opportunities.assessment.proposalBlocked")}
-                          </p>
-                        )}
-                      </div>
-                    )}
+                      )}
                   </TabsContent>
 
                   <TabsContent
@@ -2321,7 +2346,7 @@ const AdminOpportunities = () => {
                     value="timeline"
                     className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1 pt-3"
                   >
-                    {canManage && (
+                    {canEditDetail && (
                       <div className="rounded-md border p-3 space-y-2">
                         <div className="text-sm font-medium">{t("opportunities.activity.new")}</div>
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-[160px_1fr]">

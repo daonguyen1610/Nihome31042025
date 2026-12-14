@@ -53,6 +53,7 @@ import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
+import { allowedQuoteActions, type QuoteAction } from "@/lib/quoteActions";
 import { useAppSelector } from "@/store";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { isConcurrencyConflict } from "@/lib/apiError";
@@ -128,14 +129,7 @@ const STATUS_STYLES: Record<QuoteStatus, string> = {
   Cancelled: "border-border bg-muted text-muted-foreground",
 };
 
-type WorkflowKind =
-  | "submit"
-  | "approve"
-  | "rejectInternal"
-  | "send"
-  | "customerApprove"
-  | "customerReject"
-  | "cancel";
+type WorkflowKind = QuoteAction;
 
 /**
  * Set of workflow actions to expose given the current status. Delete lives
@@ -875,7 +869,7 @@ const AdminQuoteDetail = () => {
       : Math.round(((livePrice - form.expectedCost) / livePrice) * 1000) / 10
     : (quote.expectedMarginPercent ?? null);
 
-  const workflowKinds = WORKFLOW_BY_STATUS[quote.status];
+  const statusKinds = WORKFLOW_BY_STATUS[quote.status];
   const awaitingInputPrice = quote.status === "Draft" && quote.grandTotal === 0;
   const isTerminal =
     quote.status === "CustomerApproved" ||
@@ -913,13 +907,22 @@ const AdminQuoteDetail = () => {
             total: 1,
             available: quote.approvalApproverAvailable !== false,
           };
+  // The server lets only the owner, or someone who sees every quote, change one.
+  const reachesQuote = canSeeAllQuotes || quote.ownerUserId === currentUserId;
+  const mayChange = canManage && reachesQuote;
   // Taking a quote back is a change, so it stays with its owner (or someone who sees every
   // quote), even though everyone in the chain can read it.
-  const canWithdraw = canManage && (canSeeAllQuotes || quote.ownerUserId === currentUserId);
+  const canWithdraw = mayChange;
+  const workflowKinds = allowedQuoteActions(statusKinds, {
+    decides: canApprove && (quote.approvalApproverUserId === currentUserId || !!decideOnBehalfOf),
+    canManage,
+    canSend,
+    reaches: reachesQuote,
+  });
   // Approving now would stop: the next person can no longer approve, so say so up front.
   const nextApproverBlocked = nextApprover?.available === false;
   const showEditToggle =
-    canManage &&
+    mayChange &&
     !editing &&
     !isTerminal &&
     quote.status !== "PendingApproval" &&
@@ -945,7 +948,7 @@ const AdminQuoteDetail = () => {
     if (quote.type) params.set("quoteType", quote.type);
     navigate(`/admin/contracts?${params.toString()}`);
   };
-  const canDelete = canManage;
+  const canDelete = mayChange;
 
   return (
     <AdminLayout>
@@ -1087,13 +1090,10 @@ const AdminQuoteDetail = () => {
                   onClick={() => handleWorkflowClick(k)}
                   disabled={
                     workflowBusy ||
+                    // Both cases are explained on the page.
                     (k === "approve" || k === "rejectInternal"
-                      ? !canApprove ||
-                        quote.approvalApproverAvailable === false ||
-                        (quote.approvalApproverUserId !== currentUserId && !decideOnBehalfOf)
-                      : k === "send"
-                        ? !canSend || quote.isExpired
-                        : !canManage)
+                      ? quote.approvalApproverAvailable === false
+                      : k === "send" && quote.isExpired)
                   }
                 >
                   {workflowIcon(k)}
@@ -1698,7 +1698,7 @@ const AdminQuoteDetail = () => {
         </TabsContent>
 
         <TabsContent value="documents" className="mt-4 space-y-4">
-          {canManage && (
+          {mayChange && (
             <div className="grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
               <div className="space-y-1.5">
                 <Label htmlFor="quote-document-file">{t("quotes.document.file")}</Label>
@@ -1786,7 +1786,7 @@ const AdminQuoteDetail = () => {
                         (await adminApi.getQuoteDocumentContent(quote.id, document.id)).data
                       }
                     />
-                    {canManage && (
+                    {mayChange && (
                       <Button
                         type="button"
                         variant="ghost"

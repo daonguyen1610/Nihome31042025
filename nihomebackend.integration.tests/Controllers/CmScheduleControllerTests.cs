@@ -71,6 +71,9 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
     {
         var fixture = await FixtureAsync(scenario);
         await Login("SUPER_ADMIN");
+        // The page reads this flag to say why no version can be prepared yet.
+        (await ReadJsonAsync(await Client.GetAsync(Root(fixture.Project)))).GetProperty("hasSignedContract").GetBoolean()
+            .Should().Be(scenario != "unsigned");
         await Error(fixture.Project, "baselines", fixture.Payload, code);
         (await WithDbAsync(db => db.CmScheduleBaselines.CountAsync(x => x.OperationalProjectId == fixture.Project))).Should().Be(0);
     }

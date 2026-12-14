@@ -22,7 +22,8 @@ public sealed class DepartmentWorkPackagesController(
     IPermissionService permissions,
     IAuditLogger audit,
     SiteSettingsService settings,
-    IApprovalDelegationService delegations) : ControllerBase
+    IApprovalDelegationService delegations,
+    IProjectScheduleService schedules) : ControllerBase
 {
     [HttpGet]
     [RequirePermission("work.packages", "view")]
@@ -62,6 +63,8 @@ public sealed class DepartmentWorkPackagesController(
         if (scope is null) return Unauthorized();
         var result = await service.GetAsync(id, scope.Value.UserId, scope.Value.CanViewAll, ct);
         if (result is null) return NotFound();
+        if (result.OperationalProjectId is { } projectId)
+            result.CanReadProject = await schedules.CanReadAsync(projectId, scope.Value.UserId, ct);
         SetEtag(result.RowVersion);
         return Ok(result);
     }

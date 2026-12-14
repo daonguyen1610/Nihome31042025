@@ -15,6 +15,8 @@ public sealed class ScheduleExtensionServiceTests : IDisposable
     private static readonly DateTime ContractEnd = new(2027, 6, 30);
     private readonly AppDbContext _db = DbContextFactory.Create();
     private readonly Mock<IPermissionService> _permissions = new();
+    private readonly Mock<IProjectDocumentService> _documents = new();
+    private readonly HashSet<long> _unreadable = [];
     private readonly ScheduleExtensionService _sut;
     private int _projectId, _taskId;
 
@@ -22,7 +24,11 @@ public sealed class ScheduleExtensionServiceTests : IDisposable
     {
         _permissions.Setup(x => x.HasAsync(It.IsIn(Pm, OtherPm), ScheduleExtensionService.ApprovePermission, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
-        _sut = new ScheduleExtensionService(_db, _permissions.Object);
+        _documents.Setup(x => x.ListAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((int projectId, int _, bool _, CancellationToken _) => _db.ProjectDocuments
+                .Where(x => x.OperationalProjectId == projectId && !_unreadable.Contains(x.Id))
+                .Select(x => new ProjectDocumentResponse { Id = x.Id }).ToList());
+        _sut = new ScheduleExtensionService(_db, _permissions.Object, _documents.Object);
         Seed();
     }
 
@@ -129,6 +135,21 @@ public sealed class ScheduleExtensionServiceTests : IDisposable
         var foreignTask = Draft(7);
         foreignTask.ConstructionTaskId = _taskId + 100;
         await Assert.ThrowsAsync<ConstructionOperationException>(() => _sut.CreateAsync(_projectId, foreignTask, Site, default));
+    }
+
+    [Fact]
+    public async Task EvidenceTheRequesterCannotRead_IsRefused()
+    {
+        var document = new ProjectDocument { OperationalProjectId = _projectId, OriginalFileName = "hop-dong.pdf" };
+        _db.ProjectDocuments.Add(document);
+        await _db.SaveChangesAsync();
+        _unreadable.Add(document.Id);
+        var form = Draft(7);
+        form.EvidenceDocumentIds = [document.Id];
+
+        await Assert.ThrowsAsync<ConstructionOperationException>(() => _sut.CreateAsync(_projectId, form, Site, default));
+
+        Assert.Empty(await _db.ScheduleExtensionRequests.ToListAsync());
     }
 
     [Fact]

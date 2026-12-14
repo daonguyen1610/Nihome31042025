@@ -23,7 +23,8 @@ public interface IScheduleExtensionService
     Task<ScheduleExtensionResponse?> DecideAsync(int projectId, int id, ScheduleExtensionDecisionRequest request, int userId, CancellationToken ct);
 }
 
-public sealed class ScheduleExtensionService(AppDbContext db, IPermissionService permissions) : IScheduleExtensionService
+public sealed class ScheduleExtensionService(
+    AppDbContext db, IPermissionService permissions, IProjectDocumentService documents) : IScheduleExtensionService
 {
     public const string Module = "construction.schedule-extensions";
     public const string ApprovePermission = Module + ".approve";
@@ -71,7 +72,7 @@ public sealed class ScheduleExtensionService(AppDbContext db, IPermissionService
         var number = (await db.ScheduleExtensionRequests.Where(x => x.OperationalProjectId == projectId)
             .MaxAsync(x => (int?)x.Number, ct) ?? 0) + 1;
         var entity = new ScheduleExtensionRequest { OperationalProjectId = projectId, Number = number, RequestedByUserId = userId };
-        await ApplyAsync(entity, request, projectId, ct);
+        await ApplyAsync(entity, request, projectId, userId, ct);
         db.ScheduleExtensionRequests.Add(entity);
         await SaveWithFreshNumberAsync(entity, ct);
         return (await GetAsync(projectId, entity.Id, ct))!;
@@ -104,7 +105,7 @@ public sealed class ScheduleExtensionService(AppDbContext db, IPermissionService
             throw Error("Chỉ sửa được phiếu gia hạn đang nháp hoặc bị trả lại.");
         if (entity.RequestedByUserId != userId) throw Error("Chỉ người lập được sửa phiếu gia hạn này.");
         CrmConcurrency.Apply(db, entity, request.RowVersion);
-        await ApplyAsync(entity, request, projectId, ct);
+        await ApplyAsync(entity, request, projectId, userId, ct);
         entity.UpdatedAt = DateTime.UtcNow;
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return await GetAsync(projectId, id, ct);
@@ -165,7 +166,8 @@ public sealed class ScheduleExtensionService(AppDbContext db, IPermissionService
         return await GetAsync(projectId, id, ct);
     }
 
-    private async Task ApplyAsync(ScheduleExtensionRequest entity, ScheduleExtensionUpsertRequest request, int projectId, CancellationToken ct)
+    private async Task ApplyAsync(
+        ScheduleExtensionRequest entity, ScheduleExtensionUpsertRequest request, int projectId, int userId, CancellationToken ct)
     {
         if (!Enum.TryParse<ScheduleExtensionCause>(request.Cause, out var cause) || !Enum.IsDefined(cause))
             throw Error("Nguyên nhân gia hạn không hợp lệ. Chọn một nguyên nhân trong danh sách.");
@@ -176,6 +178,7 @@ public sealed class ScheduleExtensionService(AppDbContext db, IPermissionService
         if (evidence.Count != request.EvidenceDocumentIds.Count)
             throw Error("Mỗi tài liệu chứng minh chỉ chọn một lần.");
         await EnsureTaskAndEvidenceAsync(projectId, request.ConstructionTaskId, evidence, ct);
+        await EnsureReadableAsync(projectId, userId, evidence, ct);
         entity.ConstructionTaskId = request.ConstructionTaskId;
         entity.ExtraDays = request.ExtraDays;
         entity.Cause = cause;
@@ -193,6 +196,16 @@ public sealed class ScheduleExtensionService(AppDbContext db, IPermissionService
         if (await db.ProjectDocuments.CountAsync(
                 x => evidence.Contains(x.Id) && x.OperationalProjectId == projectId && x.DeletedAt == null, ct) != evidence.Count)
             throw Error("Mọi tài liệu chứng minh phải còn hiệu lực và thuộc dự án.");
+    }
+
+    // Readers of the request download its evidence, so the requester attaches only what they can read.
+    private async Task EnsureReadableAsync(int projectId, int userId, IReadOnlyCollection<long> evidence, CancellationToken ct)
+    {
+        if (evidence.Count == 0) return;
+        var canSeeAll = await permissions.HasAsync(userId, "operations.projects.view.all", ct);
+        var readable = await documents.ListAsync(projectId, userId, canSeeAll, ct) ?? [];
+        if (!evidence.All(readable.Select(x => x.Id).ToHashSet().Contains))
+            throw Error("Chỉ đính kèm được tài liệu dự án mà bạn được quyền xem.");
     }
 
     private static List<long> EvidenceOf(ScheduleExtensionRequest entity) =>

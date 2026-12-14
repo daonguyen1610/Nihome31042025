@@ -53,6 +53,8 @@ public class DesignProjectsController(
             CanUpdate = permissions.CanUpdate,
             CanDelete = permissions.CanDelete,
         };
+        found.CanSubmitReviews = await projectAccess.HasDesignTeamPermissionAsync(userId.Value, id, DesignProjectAction.Create, ct);
+        found.SeesWholeDossier = await projectAccess.GetAccessibleDesignDisciplinesAsync(userId.Value, id, ct) is null;
         return Ok(found);
     }
 

@@ -73,6 +73,8 @@ type Props = {
   projectId: number;
   designProjectId?: number;
   canManage: boolean;
+  /** Checking a lost file only needs the manage permission, not managing the project. */
+  canVerify?: boolean;
   onCountChange?: (count: number) => void;
   sourceOptions?: Array<{ entityType: string; recordId: number; label: string; category: string }>;
 };
@@ -83,6 +85,7 @@ export default function ProjectDocumentsPanel({
   projectId,
   designProjectId,
   canManage,
+  canVerify = canManage,
   onCountChange,
   sourceOptions,
 }: Props) {
@@ -363,7 +366,7 @@ export default function ProjectDocumentsPanel({
 
   const recoveryActions = (document: ProjectDocumentResponse) => (
     <>
-      {canManage && isLostOnDrive(document) && (
+      {canVerify && isLostOnDrive(document) && (
         <Button
           size="sm"
           variant="outline"

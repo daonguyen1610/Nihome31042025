@@ -158,6 +158,7 @@ export function AcceptanceRecordsPanel({
   const { t } = useI18n();
   const { toast } = useToast();
   const { has } = usePermissions();
+  const canReadDossiers = has(ADMIN_PERMS.designProjects);
   const canManage = has(ADMIN_PERMS.constructionAcceptanceManage);
   const canApprove = scope === "review" && has(ADMIN_PERMS.constructionAcceptanceApprove);
   const currentUserId = useAppSelector((state) => state.auth.user?.userId);
@@ -235,6 +236,7 @@ export function AcceptanceRecordsPanel({
     let cancelled = false;
     (async () => {
       try {
+        if (!canReadDossiers) return;
         const res = await collectLookupPages((page) =>
           adminApi.listDesignProjects({ pageSize: 200, page }),
         );
@@ -254,7 +256,7 @@ export function AcceptanceRecordsPanel({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [canReadDossiers]);
 
   useEffect(() => {
     let cancelled = false;

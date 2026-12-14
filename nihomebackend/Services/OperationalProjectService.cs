@@ -21,7 +21,8 @@ public class OperationalProjectService(
     IHardDeleteOperationService hardDeleteOperations,
     IRequestLanguage? requestLanguage = null,
     GoogleDrive.IProjectDriveFolderService? driveFolders = null,
-    IProjectAccessService? access = null) : IOperationalProjectService
+    IProjectAccessService? access = null,
+    IPermissionService? permissions = null) : IOperationalProjectService
 {
     private static readonly Regex ProjectCodePattern = new(
         "^[A-Z0-9][A-Z0-9_-]{1,39}$",
@@ -189,6 +190,8 @@ public class OperationalProjectService(
         var (displayCurrency, usdVndRate) = await SystemCurrency.ResolveDisplayAsync(db, ct);
         var response = Map(project, approvedVoTotals, milestoneSummaries, displayCurrency, usdVndRate);
         response.CodeLocked = project.Contracts.Any(LocksProjectCodeInMemory);
+        response.CanManage = CanManage(project, callerUserId, canSeeAll);
+        response.CanAssignWork = await CanAssignWorkAsync(project, callerUserId, canSeeAll, ct);
         var contractFrame = ContractFrame(project.Contracts);
         response.StartFromContracts = contractFrame.Start is not null;
         response.EndFromContracts = contractFrame.End is not null;
@@ -908,6 +911,16 @@ public class OperationalProjectService(
         bool canSeeAll) => canSeeAll ||
             project.ProjectManagerUserId == callerUserId ||
             project.CreatedByUserId == callerUserId;
+
+    // Mirrors the project-scope check of DepartmentWorkPackageService.CreateAsync.
+    // Mirrors the server rule for the project page's button, which names no opportunity or tender.
+    private async Task<bool> CanAssignWorkAsync(OperationalProject project, int callerUserId, bool canSeeAll,
+        CancellationToken ct) =>
+        project.ProjectManagerUserId == callerUserId ||
+        permissions is not null &&
+        await permissions.HasAsync(callerUserId, DepartmentWorkPackageService.ManageAllPermission, ct) ||
+        permissions is not null && CanView(project, callerUserId, canSeeAll) &&
+        await permissions.HasAsync(callerUserId, "work.packages.assign", ct);
 
     // A schedule approver or a delegate who is not on the team opens the project while a record waits.
     private async Task<bool> OpensAsync(OperationalProject project, int callerUserId, bool canSeeAll,

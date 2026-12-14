@@ -159,6 +159,10 @@ const OperationalProjects = () => {
   const [rows, setRows] = useState<OperationalProjectListItemResponse[]>([]);
   const [total, setTotal] = useState(0);
   const [detail, setDetail] = useState<OperationalProjectResponse | null>(null);
+  // Hide what the server would refuse to this person on this project.
+  const canManageDetail = canManage && detail?.canManage !== false;
+  const canRenameDetail = canRename && detail?.canManage !== false;
+  const canAssignWork = canManageWorkPackages && detail?.canAssignWork !== false;
   const [timeline, setTimeline] = useState<OperationalProjectTimelineItem[]>([]);
   const [openSections, setOpenSections] = useState([
     "team",
@@ -637,9 +641,9 @@ const OperationalProjects = () => {
               </div>
               <p className="mt-1 text-sm text-muted-foreground">{detail.customerName}</p>
             </div>
-            {(canManage || canManageWorkPackages || canRename) && (
+            {(canManageDetail || canAssignWork || canRenameDetail) && (
               <div className="flex flex-wrap gap-2">
-                {canManageWorkPackages && (
+                {canAssignWork && (
                   <Button asChild>
                     <Link to={`/admin/work-packages?create=1&projectId=${detail.id}`}>
                       <Plus className="mr-2 h-4 w-4" />
@@ -652,7 +656,7 @@ const OperationalProjects = () => {
                     {t("workPackages.action.viewProjectWork")}
                   </Link>
                 </Button>
-                {canManage && (
+                {canManageDetail && (
                   <>
                     {detail.status === "Completed" && (
                       <Button
@@ -677,7 +681,7 @@ const OperationalProjects = () => {
                     </Button>
                   </>
                 )}
-                {canRename && (
+                {canRenameDetail && (
                   <Button
                     variant="outline"
                     disabled={detail.codeLocked}
@@ -692,7 +696,7 @@ const OperationalProjects = () => {
                     {t("operationalProjects.rename.action")}
                   </Button>
                 )}
-                {canRename && detail.codeLocked && (
+                {canRenameDetail && detail.codeLocked && (
                   <p id="project-code-locked" className="basis-full text-xs text-muted-foreground">
                     {t("operationalProjects.rename.locked")}
                   </p>
@@ -751,7 +755,7 @@ const OperationalProjects = () => {
                   {t("operationalProjects.rename.driveStatus")}:{" "}
                   {t(`operationalProjects.rename.status.${detail.latestCodeChange.status}`)}
                 </span>
-                {detail.latestCodeChange.status === "Failed" && canRename && (
+                {detail.latestCodeChange.status === "Failed" && canRenameDetail && (
                   <Button size="sm" variant="outline" onClick={() => void retryDriveRename()}>
                     <RefreshCcw className="mr-2 h-4 w-4" />
                     {t("common.retry")}
@@ -764,7 +768,7 @@ const OperationalProjects = () => {
             </div>
           )}
 
-          {detail.driveFoldersReady === false && canManage && (
+          {detail.driveFoldersReady === false && canManageDetail && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3 text-sm">
               <span>
                 {t(
@@ -835,7 +839,11 @@ const OperationalProjects = () => {
                 </div>
               </AccordionTrigger>
               <AccordionContent className="pb-4">
-                <ProjectDocumentsPanel projectId={detail.id} canManage={canManage} />
+                <ProjectDocumentsPanel
+                  projectId={detail.id}
+                  canManage={canManageDetail}
+                  canVerify={canManage}
+                />
               </AccordionContent>
             </AccordionItem>
 

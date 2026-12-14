@@ -598,6 +598,7 @@
         "construction.qa-qc.view", "construction.qa-qc.create", "construction.qa-qc.site-check",
         "construction.qs.view", "construction.qs.create", "construction.variation-orders.view", "construction.variation-orders.create",
         "construction.schedule-extensions.view", "construction.schedule-extensions.create",
+        "master-data.view",
         "profile.me.*"
       ]
     },
@@ -609,6 +610,7 @@
         "construction.hse.view", "construction.acceptance.view", "construction.acceptance.manage",
         "construction.resource-request.view", "construction.resource-request.create",
         "construction.qa-qc.view", "construction.qa-qc.create",
+        "master-data.view",
         "profile.me.*"
       ]
     },

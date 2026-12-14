@@ -87,6 +87,7 @@ export interface CmScheduleWorkspace {
   actualInputs: CmActualInput[];
   projectManagerUserId: number | null;
   crmRevisionId: number | null;
+  hasSignedContract: boolean;
   crmVersion: number | null;
   thresholdPercent: number;
   proposed: CmScheduleLine[];
