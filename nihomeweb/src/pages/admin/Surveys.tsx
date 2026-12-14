@@ -1,7 +1,7 @@
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
-import { collectLookupPages } from "@/lib/pagination";
+import { collectLookupPages, emptyLookup } from "@/lib/pagination";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
 import { personOption, type PersonIdentity } from "@/lib/people";
@@ -201,6 +201,7 @@ const AdminSurveys = () => {
   const navigate = useNavigate();
   const canManage = has(ADMIN_PERMS.surveysManage);
   const canPickSurveyor = has(ADMIN_PERMS.peopleDirectory);
+  const canViewOpportunities = has(ADMIN_PERMS.opportunities);
 
   // list state
   const [rows, setRows] = useState<SurveyListItemResponse[]>([]);
@@ -243,11 +244,11 @@ const AdminSurveys = () => {
           ).catch(() => ({
             data: { total: 0, page: 1, pageSize: 100, items: [] },
           })),
-          collectLookupPages((page) => adminApi.listOpportunities({ pageSize: 200, page })).catch(
-            () => ({
-              data: { total: 0, page: 1, pageSize: 200, items: [] },
-            }),
-          ),
+          canViewOpportunities
+            ? collectLookupPages((page) =>
+                adminApi.listOpportunities({ pageSize: 200, page }),
+              ).catch(emptyLookup)
+            : emptyLookup(),
         ]);
         if (cancelled) return;
         setConstructionTypes((ctResp.data ?? []).filter((o) => o.isActive));
@@ -284,7 +285,7 @@ const AdminSurveys = () => {
     return () => {
       cancelled = true;
     };
-  }, [canPickSurveyor, lang]);
+  }, [canPickSurveyor, canViewOpportunities, lang]);
 
   // The filters shared by the visible page and the export.
   const listFilters = useMemo(() => {

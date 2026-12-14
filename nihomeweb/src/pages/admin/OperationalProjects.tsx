@@ -139,6 +139,7 @@ const OperationalProjects = () => {
   const canRename = has(ADMIN_PERMS.operationalProjectsRename);
   const canCreate = canManage && has(ADMIN_PERMS.opportunitiesManage);
   const canViewContracts = has(ADMIN_PERMS.contracts);
+  const canViewCustomers = has(ADMIN_PERMS.customers);
   const canManageWorkPackages = has(ADMIN_PERMS.workPackagesManage);
   // The server lets only people who see every project hand one to someone else.
   const canAssignOthers = has(ADMIN_PERMS.operationalProjectsViewAll);
@@ -232,6 +233,7 @@ const OperationalProjects = () => {
   const [creatingFolders, setCreatingFolders] = useState(false);
 
   useEffect(() => {
+    if (!canViewCustomers) return;
     let cancelled = false;
     void collectLookupPages((page) => adminApi.listCustomers({ pageSize: 200, page }))
       .then((customerResponse) => {
@@ -244,7 +246,7 @@ const OperationalProjects = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [canViewCustomers]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search), 300);

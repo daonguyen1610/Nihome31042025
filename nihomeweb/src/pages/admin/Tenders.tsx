@@ -1,7 +1,7 @@
 import { useUiError } from "@/hooks/useUiError";
 import { DEFAULT_REMINDER_DAYS, ReminderDaysField } from "@/components/admin/ReminderDaysField";
 import { getUiError } from "@/lib/apiError";
-import { collectLookupPages } from "@/lib/pagination";
+import { collectLookupPages, emptyLookup } from "@/lib/pagination";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useResponsibleOptions, withCurrentPerson } from "@/hooks/useResponsibleOptions";
 import { personOption } from "@/lib/people";
@@ -146,6 +146,7 @@ const AdminTenders = () => {
   );
   const [filtersOpen, setFiltersOpen] = useState(false);
   const canManage = has(ADMIN_PERMS.tendersManage);
+  const canViewCustomers = has(ADMIN_PERMS.customers);
   const personOptions = useResponsibleOptions(true);
   useEffect(() => {
     if (!canManage) return;
@@ -254,7 +255,9 @@ const AdminTenders = () => {
       setLookupFailed(false);
       try {
         const [customerResponse, projectResponse] = await Promise.all([
-          collectLookupPages((page) => adminApi.listCustomers({ pageSize: 200, page })),
+          canViewCustomers
+            ? collectLookupPages((page) => adminApi.listCustomers({ pageSize: 200, page }))
+            : emptyLookup(),
           collectLookupPages((page) => adminApi.listOperationalProjects({ pageSize: 200, page })),
         ]);
         if (!cancelled) {
@@ -268,7 +271,7 @@ const AdminTenders = () => {
     return () => {
       cancelled = true;
     };
-  }, [lookupRevision]);
+  }, [lookupRevision, canViewCustomers]);
   const customerOptions = useMemo(
     () => customerSelectOptions(customers, t("customers.field.taxId")),
     [customers, t],
