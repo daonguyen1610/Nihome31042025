@@ -24,6 +24,7 @@ export function useTaskPriorityChange<T extends { priority: TaskPriority }>(
         level: pending ? t(TASK_PRIORITY_KEYS[pending.priority]) : "",
       })}
       confirmLabel={t("taskPriority.reasonConfirm")}
+      placeholder={t("taskPriority.reasonHelp")}
       onCancel={() => setPending(null)}
       onConfirm={(reason) => {
         const change = pending;

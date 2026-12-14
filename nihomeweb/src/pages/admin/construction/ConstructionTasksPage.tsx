@@ -1005,9 +1005,12 @@ export function ConstructionTasksPanel({
           <PageError message={error} onRetry={() => void fetchList()} />
         ) : rows.length === 0 ? (
           <PageEmpty
-            message={t("constructionTasks.empty")}
+            message={t(
+              hasActiveFilter ? "constructionTasks.emptyFiltered" : "constructionTasks.empty",
+            )}
             action={
-              canManage && (
+              canManage &&
+              !hasActiveFilter && (
                 <Button
                   type="button"
                   size="sm"
