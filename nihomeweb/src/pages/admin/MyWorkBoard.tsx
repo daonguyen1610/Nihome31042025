@@ -1,6 +1,14 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Link } from "react-router-dom";
-import { Loader2, MoveHorizontal } from "lucide-react";
+import {
+  CheckCircle2,
+  Circle,
+  Clock3,
+  Loader2,
+  MoveHorizontal,
+  PlayCircle,
+  type LucideIcon,
+} from "lucide-react";
 import { InlineWarning } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,9 +26,16 @@ import { newIdempotencyKey } from "@/lib/api";
 import { operationalProjectsApi } from "@/services/admin/operationalProjectsApi";
 import type { MyWorkItem } from "@/services/admin/myWorkApi";
 import { groupNumber } from "@/lib/numberFormat";
+import { workPlace } from "./myWorkPlace";
 
 const COLUMNS = ["todo", "doing", "review", "done"] as const;
 type Column = (typeof COLUMNS)[number];
+const COLUMN_ICON: Record<Column, LucideIcon> = {
+  todo: Circle,
+  doing: PlayCircle,
+  review: Clock3,
+  done: CheckCircle2,
+};
 
 /** A completed task is Xong unless its assigner still has to confirm it. */
 function columnOf(item: MyWorkItem): Column {
@@ -86,7 +101,8 @@ export default function MyWorkBoard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [moved, setMoved] = useState<string | null>(null);
-  const [dragged, setDragged] = useState<MyWorkItem | null>(null);
+  // A ref, not state: the first dragover can fire before a re-render and would refuse the drop.
+  const dragged = useRef<MyWorkItem | null>(null);
   const columnName = (column: Column) => t(`myWork.board.column.${column}`);
   const locked = busy || frozen;
 
@@ -108,7 +124,12 @@ export default function MyWorkBoard({
 
   return (
     <div className="space-y-3">
-      <p className="max-w-[75ch] text-sm text-muted-foreground">{t("myWork.board.hint")}</p>
+      <details className="text-sm">
+        <summary className="w-fit cursor-pointer rounded-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {t("myWork.board.howTo")}
+        </summary>
+        <p className="mt-2 max-w-[75ch] text-muted-foreground">{t("myWork.board.hint")}</p>
+      </details>
       {error && <InlineWarning message={error} />}
       {loading && (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -125,24 +146,32 @@ export default function MyWorkBoard({
       >
         {COLUMNS.map((column) => {
           const cards = items.filter((item) => columnOf(item) === column);
+          const ColumnIcon = COLUMN_ICON[column];
           return (
             <section
               key={column}
               aria-labelledby={`my-work-board-${column}`}
               className="min-h-32 rounded-lg bg-muted/70 p-3"
               onDragOver={(event) => {
-                if (dragged && targetsOf(dragged).includes(column)) event.preventDefault();
+                if (dragged.current && targetsOf(dragged.current).includes(column))
+                  event.preventDefault();
               }}
               onDrop={(event) => {
                 event.preventDefault();
-                if (dragged) void move(dragged, column);
-                setDragged(null);
+                if (dragged.current) void move(dragged.current, column);
+                dragged.current = null;
               }}
             >
-              <h2 id={`my-work-board-${column}`} className="px-1 text-sm font-semibold">
-                {columnName(column)}{" "}
-                <span className="font-normal tabular-nums text-muted-foreground">
-                  ({groupNumber(cards.length)})
+              <h2
+                id={`my-work-board-${column}`}
+                className="flex items-center gap-2 px-1 text-sm font-semibold"
+              >
+                <ColumnIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                <span>
+                  {columnName(column)}{" "}
+                  <span className="font-normal tabular-nums text-muted-foreground">
+                    ({groupNumber(cards.length)})
+                  </span>
                 </span>
               </h2>
               {cards.length === 0 && (
@@ -158,8 +187,12 @@ export default function MyWorkBoard({
                       key={`${item.source}-${item.id}`}
                       data-testid={`board-card-${item.source}-${item.id}`}
                       draggable={targets.length > 0 && !locked}
-                      onDragStart={() => setDragged(item)}
-                      onDragEnd={() => setDragged(null)}
+                      onDragStart={() => {
+                        dragged.current = item;
+                      }}
+                      onDragEnd={() => {
+                        dragged.current = null;
+                      }}
                       className={cn(
                         "space-y-2 rounded-md border bg-card p-3 text-sm",
                         targets.length > 0 && !locked && "cursor-grab active:cursor-grabbing",
@@ -202,10 +235,8 @@ export default function MyWorkBoard({
                           </DropdownMenu>
                         )}
                       </div>
-                      <p className="text-muted-foreground">
-                        {[item.code, item.containerCode, item.containerName]
-                          .filter(Boolean)
-                          .join(" · ")}
+                      <p className="text-muted-foreground [overflow-wrap:anywhere]">
+                        {workPlace(item, t)} <span className="tabular-nums">· {item.code}</span>
                       </p>
                       {item.relation === "Created" && (
                         <p className="text-muted-foreground">

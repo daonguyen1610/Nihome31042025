@@ -677,8 +677,7 @@ for (const width of [390, 1440]) {
     await loginInBrowserAs(page, TEST_USERS.superAdmin);
     await page.goto("/admin/work-packages");
     const openFilters = async () => {
-      if (width >= 640) return;
-      const toggle = page.locator('button[aria-controls="wp-filters-more"]');
+      const toggle = page.getByRole("button", { name: /^Bộ lọc/ });
       if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
     };
     await openFilters();
@@ -749,7 +748,7 @@ for (const width of [390, 1440]) {
     await expect(page.locator("#wp-project")).toHaveCount(0);
     await expect(page.locator("#wp-department")).toHaveValue(String(fixture.departmentRoleGroupId));
     await expect(page).not.toHaveURL(/projectId=/);
-    await page.getByRole("button", { name: "Xóa bộ lọc", exact: true }).click();
+    await page.getByRole("button", { name: "Bỏ bộ lọc", exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/work-packages\/internal$/);
     await expect(page.locator("#wp-department")).toHaveValue("");
     await expect(page.locator("#wp-status")).toHaveValue("");
@@ -761,6 +760,47 @@ for (const width of [390, 1440]) {
     expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width);
   });
 }
+
+test("work packages open as a status board and switch to cards", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
+  await loginInBrowserAs(page, TEST_USERS.superAdmin);
+  await page.goto("/admin/work-packages");
+  await expect(page.getByRole("button", { name: "Kanban", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const board = page.getByRole("region", { name: /^Nhóm công việc theo trạng thái/ });
+  await expect(board).toBeVisible();
+  // One column per status that holds a package, and a card sits only in the column of its status.
+  await expect(
+    board.getByRole("region", { name: /^(Dự kiến|Đang thực hiện|Hoàn thành) \(/ }).first(),
+  ).toBeVisible();
+  await expect(page.getByTestId("work-package-card").first()).toBeVisible();
+  await page.getByRole("button", { name: "Thẻ", exact: true }).click();
+  await expect(page).toHaveURL(/view=cards/);
+  await expect(board).toHaveCount(0);
+  await expect(page.getByTestId("work-package-card").first()).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Thẻ", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  // Clearing the filters keeps the chosen view.
+  await page.goto("/admin/work-packages?view=cards&status=Active");
+  await page.getByRole("button", { name: "Bỏ bộ lọc", exact: true }).click();
+  await expect(page).not.toHaveURL(/status=/);
+  await expect(page).toHaveURL(/view=cards/);
+  await page.getByRole("button", { name: "Kanban", exact: true }).click();
+  await expect(page).not.toHaveURL(/view=/);
+  await expect(board).toBeVisible();
+  // A status filter leaves only its own column.
+  await page.goto("/admin/work-packages?status=Active");
+  await expect(board.getByRole("region")).toHaveCount(1);
+  await expect(board.getByRole("region", { name: /^Đang thực hiện \(/ })).toBeVisible();
+});
 
 test("department filter works without project-catalog permission", async ({
   page,
@@ -803,6 +843,7 @@ test("department filter works without project-catalog permission", async ({
     });
     await loginInBrowserAs(page, user);
     await page.goto("/admin/work-packages?kind=Internal");
+    await page.getByRole("button", { name: /^Bộ lọc/ }).click();
     await expect(page.locator("#wp-department option").nth(1)).toBeAttached();
     await expect(page.locator("#wp-project")).toHaveCount(0);
     const departmentId = await page.locator("#wp-department option").nth(1).getAttribute("value");
@@ -843,6 +884,7 @@ test("project filter loads all catalog pages without requesting an extra page", 
   });
   await loginInBrowserAs(page, TEST_USERS.superAdmin);
   await page.goto("/admin/work-packages");
+  await page.getByRole("button", { name: /^Bộ lọc/ }).click();
   await expect(page.locator("#wp-project option")).toHaveCount(catalog.total + 1);
   const expectedPages = Array.from(
     { length: Math.max(1, Math.ceil(catalog.total / 100)) },

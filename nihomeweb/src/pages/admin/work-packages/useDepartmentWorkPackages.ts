@@ -17,12 +17,14 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import {
   ArrowLeft,
   BriefcaseBusiness,
+  Circle,
   CheckCircle2,
   ChevronDown,
   ClipboardList,
   Download,
   Loader2,
   Paperclip,
+  PlayCircle,
   Plus,
   Search,
   SlidersHorizontal,
@@ -30,6 +32,8 @@ import {
   Trash2,
   Upload,
   Users,
+  XCircle,
+  type LucideIcon,
 } from "lucide-react";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { getActiveCurrency } from "@/lib/numberFormat";
@@ -114,7 +118,16 @@ const emptyOptions: DepartmentWorkPackageOptionsResponse = {
   vendors: [],
 };
 const TASK_FILE_EXTENSIONS = [".pdf", ".doc", ".docx", ".xls", ".xlsx", ".png", ".jpg", ".jpeg"];
-const statusTone: Record<WorkPackageStatus, string> = {
+export const PACKAGE_STATUS_ICON: Record<WorkPackageStatus, LucideIcon> = {
+  Planned: Circle,
+  Active: PlayCircle,
+  Completed: CheckCircle2,
+  Cancelled: XCircle,
+};
+export type WorkPackageListView = "board" | "cards";
+const CARD_PAGE_SIZE = 20;
+const BOARD_PAGE_SIZE = 100;
+export const statusTone: Record<WorkPackageStatus, string> = {
   Planned: "border-border bg-muted text-foreground",
   Active: "border-info/40 bg-info-soft text-info-strong",
   Completed: "border-success/40 bg-success-soft text-success-strong",
@@ -130,7 +143,6 @@ export function useDepartmentWorkPackages() {
   // Pickers keep people without an email only while the flow's request email is off (decision 11/12/2026).
   const confirmEmailOn = emailOn("work-task.confirm-requested");
   const canConfirm = useMemo(() => reachableWhen(confirmEmailOn), [confirmEmailOn]);
-  const LIST_PAGE_SIZE = 20;
   const { id } = useParams();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
@@ -195,9 +207,25 @@ export function useDepartmentWorkPackages() {
   const purposeFilter = params.get("purpose") ?? "";
   const projectFilter = kind !== "Internal" ? (params.get("projectId") ?? "") : "";
   const page = Math.max(1, Number(params.get("page")) || 1);
+  // Kanban is the default. A board asks for the server's largest page; columns and
+  // their late-first order cover that page only.
+  const view: WorkPackageListView = params.get("view") === "cards" ? "cards" : "board";
+  const LIST_PAGE_SIZE = view === "board" ? BOARD_PAGE_SIZE : CARD_PAGE_SIZE;
   const activeFilterCount = [departmentFilter, statusFilter, purposeFilter, projectFilter].filter(
     Boolean,
   ).length;
+  const setView = (next: WorkPackageListView) => {
+    setParams(
+      (current) => {
+        const params = new URLSearchParams(current);
+        if (next === "cards") params.set("view", "cards");
+        else params.delete("view");
+        params.delete("page");
+        return params;
+      },
+      { replace: true },
+    );
+  };
   const setPage = (next: number) => {
     setParams(
       (current) => {
@@ -425,6 +453,7 @@ export function useDepartmentWorkPackages() {
     statusFilter,
     purposeFilter,
     page,
+    LIST_PAGE_SIZE,
     uiError,
     t,
   ]);
@@ -1663,6 +1692,8 @@ export function useDepartmentWorkPackages() {
   return {
     canConfirm,
     LIST_PAGE_SIZE,
+    view,
+    setView,
     id,
     location,
     params,
