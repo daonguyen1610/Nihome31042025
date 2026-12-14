@@ -695,7 +695,7 @@ const DepartmentWorkPackages = () => {
                 {t("workPackages.action.completeTask")}
               </Button>
             )}
-            {/* The task page lists the files in their own section. */}
+            {/* The task dialog lists the files in their own section. */}
             {!inDialog && (
               <Button variant="outline" size="sm" onClick={() => void openAttachments(task)}>
                 <Paperclip className="mr-1.5 h-4 w-4" />
@@ -2118,7 +2118,6 @@ const DepartmentWorkPackages = () => {
                     ? "workPackages.field.approver"
                     : "workPackages.taskDetail.confirmer",
               )}
-
               required={approverRequired}
             >
               <SearchableSelect
