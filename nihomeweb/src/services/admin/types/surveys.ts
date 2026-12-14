@@ -191,6 +191,14 @@ export interface CreateSurveyRequest {
 
 export type SurveyConditionCategory = "RightOfWay" | "Elevation" | "Infrastructure";
 
+export interface SurveyConditionOption {
+  label: string;
+  category: SurveyConditionCategory;
+  code: string;
+  reference: string | null;
+  unit: string | null;
+}
+
 export type SurveyConditionStatus = "Unknown" | "Available" | "Unavailable" | "NeedsInvestigation";
 
 export interface SurveySiteConditionRequest {

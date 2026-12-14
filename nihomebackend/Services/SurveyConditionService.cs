@@ -12,6 +12,7 @@ namespace NihomeBackend.Services;
 
 public interface ISurveyConditionService
 {
+    Task<List<InfrastructureType>> GetInfrastructureTypesAsync(CancellationToken ct = default);
     Task<SurveySiteConditionImportResponse?> ImportAsync(
         int surveyId, Stream stream, int userId, CancellationToken ct = default);
     Task<List<SurveySiteConditionResponse>?> ReplaceAsync(
@@ -52,6 +53,13 @@ public sealed partial class SurveyConditionService(AppDbContext db, IUtf8CsvPars
             "Infrastructure,road-access,Unknown,,,road-access,,\r\n";
         return Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(body)).ToArray();
     }
+
+    public Task<List<InfrastructureType>> GetInfrastructureTypesAsync(CancellationToken ct = default) =>
+        db.MasterDataOptions.AsNoTracking()
+            .Where(option => option.Category == InfrastructureTypeCategory && option.IsActive)
+            .OrderBy(option => option.SortOrder).ThenBy(option => option.Code)
+            .Select(option => new InfrastructureType(option.Code, option.Name))
+            .ToListAsync(ct);
 
     public async Task<SurveySiteConditionImportResponse?> ImportAsync(
         int surveyId, Stream stream, int userId, CancellationToken ct = default)
