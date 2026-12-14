@@ -1,0 +1,278 @@
+import { Link } from "react-router-dom";
+import { Kanban, LayoutGrid, Plus, Search } from "lucide-react";
+import { ListPagination } from "@/components/admin/ListPagination";
+import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
+import { PageLoading } from "@/components/PageState";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
+import type { WorkPackagePurpose, WorkPackageStatus } from "@/services/adminApi";
+import { WorkPackageBoard } from "./WorkPackageBoard";
+import { WorkPackageCard } from "./WorkPackageCard";
+import {
+  statusTone,
+  type WorkPackageListView,
+  type useDepartmentWorkPackages,
+} from "./useDepartmentWorkPackages";
+
+type ListState = ReturnType<typeof useDepartmentWorkPackages>;
+
+const PURPOSES: readonly WorkPackagePurpose[] = [
+  "General",
+  "ProcurementInputPricing",
+  "FinanceCommercialReview",
+  "FinanceTenderReview",
+  "TenderPlanning",
+  "LegalPermitting",
+];
+
+const FILTER_SELECT = "h-10 w-full rounded-md border bg-background px-3 text-sm";
+
+const VIEWS: readonly { value: WorkPackageListView; icon: typeof Kanban; labelKey: string }[] = [
+  { value: "board", icon: Kanban, labelKey: "workPackages.view.board" },
+  { value: "cards", icon: LayoutGrid, labelKey: "workPackages.view.cards" },
+];
+
+/** Board or cards: the same packages and filters, two ways to read them. */
+function ViewSwitch({
+  value,
+  onChange,
+  label,
+  t,
+}: {
+  value: WorkPackageListView;
+  onChange: (next: WorkPackageListView) => void;
+  label: string;
+  t: ListState["t"];
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex gap-1 rounded-lg bg-muted p-1">
+      {VIEWS.map(({ value: view, icon: Icon, labelKey }) => (
+        <button
+          key={view}
+          type="button"
+          aria-pressed={value === view}
+          onClick={() => onChange(view)}
+          className={cn(
+            "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
+            value === view
+              ? "bg-background text-foreground"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <Icon className="h-4 w-4" aria-hidden="true" />
+          {t(labelKey)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The work package list page: heading, project/internal switch, filters and the packages. */
+export function WorkPackageList({ state }: { state: ListState }) {
+  const {
+    t,
+    activeSubPage,
+    canCreate,
+    openCreatePackage,
+    subPages,
+    params,
+    kind,
+    kindFromPath,
+    search,
+    updateFilter,
+    setParams,
+    filtersOpen,
+    setFiltersOpen,
+    activeFilterCount,
+    departmentFilter,
+    statusFilter,
+    purposeFilter,
+    projectFilter,
+    canViewProjects,
+    options,
+    projects,
+    loading,
+    rows,
+    total,
+    page,
+    setPage,
+    LIST_PAGE_SIZE,
+    view,
+    setView,
+  } = state;
+  const narrowed = Boolean(search) || activeFilterCount > 0;
+  return (
+    <>
+      <PageHeader
+        title={t(activeSubPage.titleKey)}
+        description={t(activeSubPage.descriptionKey)}
+        actions={
+          canCreate ? (
+            <Button className="w-full sm:w-auto" onClick={openCreatePackage}>
+              <Plus className="mr-2 h-4 w-4" />
+              {t("workPackages.action.create")}
+            </Button>
+          ) : undefined
+        }
+      />
+      <nav
+        className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1 sm:inline-flex sm:flex-wrap"
+        aria-label={t("workPackages.subpage.navLabel")}
+      >
+        {subPages.map((subPage) => {
+          const next = new URLSearchParams(params);
+          next.delete("kind");
+          next.delete("projectId");
+          const query = next.toString();
+          const active = subPage.kind === kind;
+          return (
+            <Link
+              key={subPage.kind}
+              to={query ? `${subPage.path}?${query}` : subPage.path}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex items-center justify-center whitespace-nowrap rounded-md px-1.5 py-2 text-center text-xs font-medium transition-colors sm:px-3 sm:py-1.5 sm:text-sm",
+                active
+                  ? "bg-background text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {t(subPage.tabKey)}
+            </Link>
+          );
+        })}
+      </nav>
+      <ListPanel
+        search={
+          <div className="relative">
+            <Label htmlFor="wp-search" className="sr-only">
+              {t("workPackages.filters.search")}
+            </Label>
+            <Search
+              className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id="wp-search"
+              value={search}
+              onChange={(event) => updateFilter("search", event.target.value)}
+              placeholder={t("workPackages.search")}
+              className="pl-9"
+            />
+          </div>
+        }
+        filterCount={activeFilterCount}
+        filtersOpen={filtersOpen}
+        onFiltersOpenChange={setFiltersOpen}
+        onClear={
+          narrowed
+            ? () =>
+                setParams({
+                  ...(kindFromPath || kind === "Project" ? {} : { kind }),
+                  ...(view === "cards" ? { view } : {}),
+                })
+            : undefined
+        }
+        tools={
+          <ViewSwitch value={view} onChange={setView} label={t("workPackages.view.label")} t={t} />
+        }
+        filters={
+          <>
+            <div className="min-w-0 space-y-1">
+              <Label htmlFor="wp-department">{t("workPackages.field.department")}</Label>
+              <select
+                id="wp-department"
+                className={FILTER_SELECT}
+                value={departmentFilter}
+                onChange={(event) => updateFilter("departmentId", event.target.value)}
+              >
+                <option value="">{t("workPackages.filters.allDepartments")}</option>
+                {options.departments.map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {t(department.labelKey)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="min-w-0 space-y-1">
+              <Label htmlFor="wp-status">{t("workPackages.filters.status")}</Label>
+              <select
+                id="wp-status"
+                className={FILTER_SELECT}
+                value={statusFilter}
+                onChange={(event) => updateFilter("status", event.target.value)}
+              >
+                <option value="">{t("workPackages.filters.allStatuses")}</option>
+                {(Object.keys(statusTone) as WorkPackageStatus[]).map((status) => (
+                  <option key={status} value={status}>
+                    {t(`workPackages.status.${status}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {kind !== "Internal" && canViewProjects && (
+              <div className="min-w-0 space-y-1">
+                <Label htmlFor="wp-project">{t("workPackages.field.project")}</Label>
+                <select
+                  id="wp-project"
+                  className={FILTER_SELECT}
+                  value={projectFilter}
+                  onChange={(event) => updateFilter("projectId", event.target.value)}
+                >
+                  <option value="">{t("workPackages.filters.allProjects")}</option>
+                  {projects.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.code} · {project.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div className="min-w-0 space-y-1">
+              <Label htmlFor="wp-purpose">{t("workPackages.field.purpose")}</Label>
+              <select
+                id="wp-purpose"
+                className={FILTER_SELECT}
+                value={purposeFilter}
+                onChange={(event) => updateFilter("purpose", event.target.value)}
+              >
+                <option value="">{t("workPackages.filters.allPurposes")}</option>
+                {PURPOSES.map((purpose) => (
+                  <option key={purpose} value={purpose}>
+                    {t(`workPackages.purpose.${purpose}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </>
+        }
+        footer={
+          !loading && total > 0 ? (
+            <ListPagination
+              page={page}
+              pageSize={LIST_PAGE_SIZE}
+              total={total}
+              onPageChange={setPage}
+            />
+          ) : undefined
+        }
+      >
+        {loading ? (
+          <PageLoading />
+        ) : rows.length === 0 ? (
+          <p className="px-4 py-12 text-center text-muted-foreground">{t("workPackages.empty")}</p>
+        ) : view === "board" ? (
+          <WorkPackageBoard rows={rows} statusFilter={statusFilter} />
+        ) : (
+          <div className="grid gap-4 p-3 md:grid-cols-2 xl:grid-cols-3">
+            {rows.map((item) => (
+              <WorkPackageCard key={item.id} item={item} />
+            ))}
+          </div>
+        )}
+      </ListPanel>
+    </>
+  );
+}

@@ -1,4 +1,7 @@
-import { useDepartmentWorkPackages } from "./work-packages/useDepartmentWorkPackages";
+import {
+  PACKAGE_STATUS_ICON,
+  useDepartmentWorkPackages,
+} from "./work-packages/useDepartmentWorkPackages";
 import { newPriceLine } from "./work-packages/workPackageFormatting";
 import { money, verifyTaskTextKeys } from "./work-packages/workPackageFormatting";
 import {
@@ -22,10 +25,8 @@ import {
   BadgeCheck,
   Ban,
   BriefcaseBusiness,
-  Building2,
   CalendarDays,
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
   Circle,
   CircleDot,
@@ -33,18 +34,13 @@ import {
   Download,
   FileCheck2,
   FileClock,
-  ListChecks,
   Loader2,
   MoreHorizontal,
   Paperclip,
-  PlayCircle,
   Plus,
-  Search,
-  SlidersHorizontal,
   RotateCcw,
   Trash2,
   Upload,
-  UserRound,
   Users,
   XCircle,
   type LucideIcon,
@@ -117,16 +113,8 @@ import {
   type PermitChecklistItemResponse,
   type WorkPackageKind,
   type WorkPackagePurpose,
-  type WorkPackageStatus,
 } from "@/services/adminApi";
-import { PageHeader } from "@/components/admin/ListLayout";
-
-const PACKAGE_STATUS_ICON: Record<WorkPackageStatus, LucideIcon> = {
-  Planned: Circle,
-  Active: PlayCircle,
-  Completed: CheckCircle2,
-  Cancelled: XCircle,
-};
+import { WorkPackageList } from "./work-packages/WorkPackageList";
 
 const WORK_TASK_STATUS_ICON: Record<string, LucideIcon> = {
   Planned: Circle,
@@ -318,46 +306,28 @@ const completionStepIcon = (state: CompletionStepState) => {
 };
 
 const DepartmentWorkPackages = () => {
+  const state = useDepartmentWorkPackages();
   const {
-    LIST_PAGE_SIZE,
     canConfirm,
     id,
-    location,
     params,
-    setParams,
     navigate,
     t,
     has,
     packageId,
-    kindFromPath,
     kind,
-    subPages,
-    activeSubPage,
-    canViewProjects,
     canManage,
     canAssign,
     canProgress,
-    canCreate,
-    rows,
     total,
     detail,
     detailBackTarget,
     options,
     projects,
     projectSchedule,
-    search,
-    departmentFilter,
-    statusFilter,
-    purposeFilter,
-    projectFilter,
     page,
-    activeFilterCount,
-    setPage,
-    updateFilter,
     loading,
     error,
-    filtersOpen,
-    setFiltersOpen,
     packageOpen,
     setPackageOpen,
     packageSaveError,
@@ -437,7 +407,6 @@ const DepartmentWorkPackages = () => {
     approversWithoutEmail,
     orderedTasks,
     availableDepartments,
-    openCreatePackage,
     packageFieldProps,
     packageControlProps,
     savePackage,
@@ -482,7 +451,7 @@ const DepartmentWorkPackages = () => {
     apiDate,
     TASK_FILE_EXTENSIONS,
     statusTone,
-  } = useDepartmentWorkPackages();
+  } = state;
   const onBehalfOf = useOnBehalfDecisions();
   const { lang } = useI18n();
   const taskWbsDuplicate = Boolean(
@@ -1453,333 +1422,7 @@ const DepartmentWorkPackages = () => {
             )}
           </>
         ) : (
-          <>
-            <PageHeader
-              title={t(activeSubPage.titleKey)}
-              description={t(activeSubPage.descriptionKey)}
-              actions={
-                canCreate ? (
-                  <Button className="w-full sm:w-auto" onClick={openCreatePackage}>
-                    <Plus className="mr-2 h-4 w-4" />
-                    {t("workPackages.action.create")}
-                  </Button>
-                ) : undefined
-              }
-            />
-            <nav
-              className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1 sm:inline-flex sm:flex-wrap"
-              aria-label={t("workPackages.subpage.navLabel")}
-            >
-              {subPages.map((page) => {
-                const next = new URLSearchParams(params);
-                next.delete("kind");
-                next.delete("projectId");
-                const query = next.toString();
-                const active = page.kind === kind;
-                return (
-                  <Link
-                    key={page.kind}
-                    to={query ? `${page.path}?${query}` : page.path}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex items-center justify-center whitespace-nowrap rounded-md px-1.5 py-2 text-center text-xs font-medium transition-colors sm:px-3 sm:py-1.5 sm:text-sm",
-                      active
-                        ? "bg-background text-foreground"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {t(page.tabKey)}
-                  </Link>
-                );
-              })}
-            </nav>
-            <section
-              className="space-y-3 rounded-xl border bg-card p-4"
-              aria-label={t("workPackages.filters.title")}
-            >
-              <div className="space-y-1">
-                <Label htmlFor="wp-search">{t("workPackages.filters.search")}</Label>
-                <div className="relative">
-                  <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    id="wp-search"
-                    value={search}
-                    onChange={(event) => updateFilter("search", event.target.value)}
-                    placeholder={t("workPackages.search")}
-                    className="pl-9"
-                  />
-                </div>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full sm:hidden"
-                aria-expanded={filtersOpen}
-                aria-controls="wp-filters-more"
-                onClick={() => setFiltersOpen((open) => !open)}
-              >
-                <SlidersHorizontal className="mr-2 h-4 w-4" />
-                {t("workPackages.filters.title")}
-                {activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
-                <ChevronDown
-                  className={cn(
-                    "ml-auto h-4 w-4 transition-transform",
-                    filtersOpen && "rotate-180",
-                  )}
-                />
-              </Button>
-              <div
-                id="wp-filters-more"
-                className={cn(
-                  "grid gap-3 sm:grid-cols-2 xl:grid-cols-4",
-                  !filtersOpen && "hidden sm:grid",
-                )}
-              >
-                <div className="min-w-0 space-y-1">
-                  <Label htmlFor="wp-department">{t("workPackages.field.department")}</Label>
-                  <select
-                    id="wp-department"
-                    className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-                    value={departmentFilter}
-                    onChange={(event) => updateFilter("departmentId", event.target.value)}
-                  >
-                    <option value="">{t("workPackages.filters.allDepartments")}</option>
-                    {options.departments.map((department) => (
-                      <option key={department.id} value={department.id}>
-                        {t(department.labelKey)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="min-w-0 space-y-1">
-                  <Label htmlFor="wp-status">{t("workPackages.filters.status")}</Label>
-                  <select
-                    id="wp-status"
-                    className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-                    value={statusFilter}
-                    onChange={(event) => updateFilter("status", event.target.value)}
-                  >
-                    <option value="">{t("workPackages.filters.allStatuses")}</option>
-                    {(Object.keys(statusTone) as WorkPackageStatus[]).map((status) => (
-                      <option key={status} value={status}>
-                        {t(`workPackages.status.${status}`)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {kind !== "Internal" && canViewProjects && (
-                  <div className="min-w-0 space-y-1 sm:col-span-2">
-                    <Label htmlFor="wp-project">{t("workPackages.field.project")}</Label>
-                    <select
-                      id="wp-project"
-                      className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-                      value={projectFilter}
-                      onChange={(event) => updateFilter("projectId", event.target.value)}
-                    >
-                      <option value="">{t("workPackages.filters.allProjects")}</option>
-                      {projects.map((project) => (
-                        <option key={project.id} value={project.id}>
-                          {project.code} · {project.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-                <div className="min-w-0 space-y-1 xl:col-span-2">
-                  <Label htmlFor="wp-purpose">{t("workPackages.field.purpose")}</Label>
-                  <select
-                    id="wp-purpose"
-                    className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-                    value={purposeFilter}
-                    onChange={(event) => updateFilter("purpose", event.target.value)}
-                  >
-                    <option value="">{t("workPackages.filters.allPurposes")}</option>
-                    {(
-                      [
-                        "General",
-                        "ProcurementInputPricing",
-                        "FinanceCommercialReview",
-                        "FinanceTenderReview",
-                        "TenderPlanning",
-                        "LegalPermitting",
-                      ] as WorkPackagePurpose[]
-                    ).map((purpose) => (
-                      <option key={purpose} value={purpose}>
-                        {t(`workPackages.purpose.${purpose}`)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="flex items-end xl:col-span-2 xl:col-start-3 xl:justify-end">
-                  <Button
-                    variant="outline"
-                    className="w-full sm:w-auto"
-                    disabled={
-                      !search &&
-                      !departmentFilter &&
-                      !statusFilter &&
-                      !purposeFilter &&
-                      !projectFilter
-                    }
-                    onClick={() => setParams(kindFromPath || kind === "Project" ? {} : { kind })}
-                  >
-                    {t("workPackages.filters.clear")}
-                  </Button>
-                </div>
-              </div>
-            </section>
-            {loading && <PageLoading />}
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {!loading &&
-                rows.map((item) => {
-                  const tasks = item.tasks.filter((task) => task.status !== "Disabled");
-                  const overdueTasks = tasks.filter((task) => task.isOverdue).length;
-                  const PackageStatusIcon = PACKAGE_STATUS_ICON[item.status];
-                  return (
-                    <Link
-                      key={item.id}
-                      data-testid="work-package-card"
-                      to={`/admin/work-packages/${item.id}${location.search}`}
-                      state={{ workPackageListPath: location.pathname }}
-                      className="group flex h-full min-w-0 flex-col rounded-xl border bg-card p-4 text-left transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          <Badge
-                            variant="outline"
-                            className="whitespace-nowrap tabular-nums"
-                            data-testid="work-package-code"
-                          >
-                            {item.code}
-                          </Badge>
-                          <Badge
-                            className={cn("whitespace-nowrap", statusTone[item.status])}
-                            variant="outline"
-                          >
-                            <PackageStatusIcon className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                            {t(`workPackages.status.${item.status}`)}
-                          </Badge>
-                          {item.isOverdue && (
-                            <Badge
-                              className="border-destructive/20 bg-destructive/10 text-destructive"
-                              variant="outline"
-                              title={t("workPackages.overdue.help")}
-                            >
-                              <AlertTriangle className="mr-1 h-3.5 w-3.5" />
-                              {(item.overdueDays ?? 0) === 1
-                                ? t("workPackages.overdue.badgeOne")
-                                : t("workPackages.overdue.badge", {
-                                    count: item.overdueDays ?? 0,
-                                  })}
-                            </Badge>
-                          )}
-                        </div>
-                        <ChevronRight
-                          className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-                          aria-hidden="true"
-                        />
-                      </div>
-                      <h2 className="mt-3 text-base font-semibold leading-6 [overflow-wrap:anywhere]">
-                        {item.name}
-                      </h2>
-                      <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
-                        {item.kind === "Internal" ? (
-                          <BriefcaseBusiness
-                            className="mt-0.5 h-4 w-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <Building2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                        )}
-                        <span className="line-clamp-2">
-                          {item.kind === "Internal"
-                            ? t("workPackages.kind.Internal")
-                            : `${item.operationalProjectCode} · ${item.operationalProjectName}`}
-                        </span>
-                      </p>
-                      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                        <span className="inline-flex min-w-0 items-center gap-1">
-                          <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          <span className="truncate">{t(item.departmentLabelKey)}</span>
-                        </span>
-                        <span
-                          className="inline-flex min-w-0 items-center gap-1"
-                          title={t("workPackages.field.assigner")}
-                        >
-                          <UserRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          <span className="sr-only">{t("workPackages.field.assigner")}: </span>
-                          <span className="truncate">{item.leadUserName}</span>
-                        </span>
-                        {item.plannedEnd && (
-                          <span
-                            className="inline-flex items-center gap-1"
-                            title={t("workPackages.field.end")}
-                          >
-                            <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            <span className="sr-only">{t("workPackages.field.end")}: </span>
-                            <span>{formatDate(item.plannedEnd, lang, { timeZone: "UTC" })}</span>
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-auto border-t pt-3">
-                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                            <span className="inline-flex items-center gap-1">
-                              <ListChecks className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                              {groupNumber(tasks.length)}{" "}
-                              {t(
-                                tasks.length === 1
-                                  ? "workPackages.card.task"
-                                  : "workPackages.card.tasks",
-                              )}
-                            </span>
-                            {overdueTasks > 0 && (
-                              <span className="inline-flex items-center gap-1 text-destructive">
-                                <AlertTriangle
-                                  className="h-3.5 w-3.5 shrink-0"
-                                  aria-hidden="true"
-                                />
-                                {groupNumber(overdueTasks)} {t("workPackages.card.overdue")}
-                              </span>
-                            )}
-                          </div>
-                          <strong className="text-sm tabular-nums">{item.progressPercent}%</strong>
-                        </div>
-                        <Progress value={item.progressPercent} className="mt-2" />
-                      </div>
-                    </Link>
-                  );
-                })}
-              {!loading && rows.length === 0 && (
-                <div className="col-span-full rounded-xl border border-dashed p-12 text-center text-muted-foreground">
-                  {t("workPackages.empty")}
-                </div>
-              )}
-            </div>
-            {!loading && total > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                <div>{t("common.pagination.total").replace("{total}", groupNumber(total))}</div>
-                <div className="flex gap-1">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={page <= 1}
-                    onClick={() => setPage(page - 1)}
-                  >
-                    {t("common.pagination.prev")}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={page * LIST_PAGE_SIZE >= total}
-                    onClick={() => setPage(page + 1)}
-                  >
-                    {t("common.pagination.next")}
-                  </Button>
-                </div>
-              </div>
-            )}
-          </>
+          <WorkPackageList state={state} />
         )}
       </div>
 

@@ -7,6 +7,7 @@ import { ListTabs, PageHeader } from "@/components/admin/ListLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
 import {
   Select,
   SelectContent,
@@ -27,6 +28,7 @@ import {
   type PendingApprovalItem,
 } from "@/services/admin/myWorkApi";
 import MyWorkBoard from "./MyWorkBoard";
+import { workPlace } from "./myWorkPlace";
 import { groupNumber } from "@/lib/numberFormat";
 
 type Period = "day" | "week" | "month" | "year";
@@ -231,10 +233,7 @@ function containerText(item: MyWorkItem, t: (key: string) => string) {
   const source = t(
     item.source === "WorkTask" ? "myWork.source.WorkTask" : "myWork.source.DesignTask",
   );
-  const where = item.isInternal
-    ? [t("workPackages.kind.Internal"), item.containerName].filter(Boolean).join(" · ")
-    : [item.containerCode, item.containerName].filter(Boolean).join(" · ");
-  return `${source}: ${where}`;
+  return `${source}: ${workPlace(item, t)}`;
 }
 
 function WorkRow({ item, showReason }: { item: MyWorkItem; showReason: boolean }) {
@@ -247,13 +246,8 @@ function WorkRow({ item, showReason }: { item: MyWorkItem; showReason: boolean }
     <li>
       <Link to={item.linkUrl} className={ROW_LINK}>
         <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{item.title}</span>
-            {item.isOverdue && (
-              <span className={statusToneClass("warning")}>
-                {t("myWork.overdueDays", { days: item.overdueDays ?? 0 })}
-              </span>
-            )}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-medium [overflow-wrap:anywhere]">{item.title}</span>
             {showReason && !item.isOverdue && item.isToday && (
               <span className={statusToneClass("info")}>{t("myWork.group.today")}</span>
             )}
@@ -267,8 +261,8 @@ function WorkRow({ item, showReason }: { item: MyWorkItem; showReason: boolean }
               <span className={statusToneClass("muted")}>{t("myWork.relatedBadge")}</span>
             )}
           </div>
-          <p className="text-sm text-muted-foreground">
-            {item.code} · {containerText(item, t)}
+          <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+            {containerText(item, t)} <span className="tabular-nums">· {item.code}</span>
           </p>
           {item.relation !== "Assigned" && (
             <p className="text-sm text-muted-foreground">
@@ -276,15 +270,33 @@ function WorkRow({ item, showReason }: { item: MyWorkItem; showReason: boolean }
             </p>
           )}
         </div>
-        <div className="flex shrink-0 flex-wrap gap-x-3 gap-y-1 text-sm sm:block sm:space-y-1 sm:text-right">
-          {item.plannedEnd && (
-            <p className="tabular-nums">
-              {t("myWork.due", { date: formatDate(item.plannedEnd, lang, { timeZone: "UTC" }) })}
+        <div className="shrink-0 space-y-1 text-sm sm:w-44 sm:text-right">
+          {(item.plannedEnd || item.isOverdue) && (
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums sm:justify-end">
+              {item.plannedEnd && (
+                <span>
+                  {t("myWork.due", {
+                    date: formatDate(item.plannedEnd, lang, { timeZone: "UTC" }),
+                  })}
+                </span>
+              )}
+              {item.isOverdue && (
+                <span className={statusToneClass("warning")}>
+                  {t("myWork.overdueDays", { days: item.overdueDays ?? 0 })}
+                </span>
+              )}
             </p>
           )}
           <p className="tabular-nums text-muted-foreground">
             {t(statusKey)} · {item.progressPercent}%
           </p>
+          {item.progressPercent > 0 && (
+            <Progress
+              value={item.progressPercent}
+              className="h-1.5 sm:ml-auto sm:w-32"
+              aria-hidden
+            />
+          )}
         </div>
       </Link>
     </li>
@@ -326,7 +338,7 @@ const ATTENTION_LABELS: Record<AttentionView, string> = {
 
 /** The filter row at the top of a list panel. */
 function Toolbar({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b p-3">{children}</div>;
+  return <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b p-3">{children}</div>;
 }
 
 function AttentionList({
@@ -376,13 +388,19 @@ function AttentionList({
         />
       )}
       <Panel>
-        <Toolbar>{toolbar}</Toolbar>
+        <Toolbar>
+          {toolbar}
+          {items.length > 0 && (
+            <p className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground lg:text-right">
+              {help[active]}
+            </p>
+          )}
+        </Toolbar>
         {items.length === 0 ? (
           <p className="px-4 py-8 text-sm text-muted-foreground">{emptyText}</p>
         ) : (
           <>
-            <p className="px-4 pt-3 text-sm text-muted-foreground">{help[active]}</p>
-            <ul className="mt-1 divide-y">
+            <ul className="divide-y">
               {shown.map((item) => (
                 <WorkRow
                   key={`${item.source}-${item.id}`}
@@ -412,7 +430,7 @@ function RelationSelect({
         {t("myWork.relation.label")}
       </Label>
       <Select value={value} onValueChange={(next) => onChange(next as Relation)}>
-        <SelectTrigger id="my-work-relation" className="w-full sm:w-auto sm:min-w-72">
+        <SelectTrigger id="my-work-relation" className="w-full sm:w-60">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -452,7 +470,7 @@ function PeriodControls({
           {t("myWork.plan.period")}
         </Label>
         <Select value={period} onValueChange={(value) => onPeriod(value as Period)}>
-          <SelectTrigger id={`${idPrefix}-period`} className="w-32">
+          <SelectTrigger id={`${idPrefix}-period`} className="w-28">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -476,7 +494,7 @@ function PeriodControls({
         </Button>
         <p
           aria-live="polite"
-          className="flex h-10 min-w-48 items-center justify-center rounded-md border bg-card px-3 text-sm font-medium tabular-nums"
+          className="flex h-10 min-w-44 items-center justify-center rounded-md border bg-card px-3 text-sm font-medium tabular-nums"
         >
           {shown}
         </p>

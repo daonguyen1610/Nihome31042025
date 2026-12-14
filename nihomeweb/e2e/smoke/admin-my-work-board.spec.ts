@@ -132,6 +132,8 @@ test("assignee moves a card to Chờ xác nhận, only the assigner moves it to 
     await expect(card("Xong")).toHaveCount(0);
 
     // Internal work given to the KTS also waits for the assigner. By drag and drop.
+    // Tall enough that dragTo never scrolls mid-drag, which would cancel the drag.
+    await page.setViewportSize({ width: 1280, height: 1100 });
     await card("Mới", trainingTitle).dragTo(column("Đang làm"));
     await expect(card("Đang làm", trainingTitle)).toHaveCount(1);
     await card("Đang làm", trainingTitle).dragTo(column("Chờ xác nhận"));

@@ -173,14 +173,12 @@
   ,{"key":"workPackages.reject.taskTitle","category":"work-packages","vi":"Trả lại đầu việc","en":"Return task","zh":"退回任务","ja":"タスクを差し戻す"}
   ,{"key":"workPackages.reject.reason","category":"work-packages","vi":"Lý do trả lại","en":"Return reason","zh":"退回原因","ja":"差し戻し理由"}
   ,{"key":"workPackages.toast.returned","category":"work-packages","vi":"Đã trả công việc về Đang thực hiện","en":"Task returned to In progress","zh":"任务已退回进行中","ja":"タスクを進行中に差し戻しました"},
-  {"key": "workPackages.filters.title", "category": "work-packages", "vi": "Bộ lọc nhóm công việc", "en": "Work package filters", "zh": "工作包筛选", "ja": "作業パッケージの絞り込み"},
   {"key": "workPackages.filters.search", "category": "work-packages", "vi": "Tìm nhóm công việc", "en": "Search work packages", "zh": "搜索工作包", "ja": "作業パッケージを検索"},
   {"key": "workPackages.filters.allDepartments", "category": "work-packages", "vi": "Tất cả phòng ban", "en": "All departments", "zh": "所有部门", "ja": "すべての部門"},
   {"key": "workPackages.filters.status", "category": "work-packages", "vi": "Trạng thái", "en": "Status", "zh": "状态", "ja": "状態"},
   {"key": "workPackages.filters.allStatuses", "category": "work-packages", "vi": "Tất cả trạng thái", "en": "All statuses", "zh": "所有状态", "ja": "すべての状態"},
   {"key": "workPackages.filters.allProjects", "category": "work-packages", "vi": "Tất cả dự án", "en": "All projects", "zh": "所有项目", "ja": "すべてのプロジェクト"},
   {"key": "workPackages.filters.allPurposes", "category": "work-packages", "vi": "Tất cả nghiệp vụ", "en": "All purposes", "zh": "所有业务", "ja": "すべての業務"},
-  {"key": "workPackages.filters.clear", "category": "work-packages", "vi": "Xóa bộ lọc", "en": "Clear filters", "zh": "清除筛选", "ja": "絞り込みを解除"},
   {"key":"workPackages.action.reopen","category":"work-packages","vi":"Mở lại: Đang thực hiện","en":"Reopen: In progress","zh":"重新打开：进行中","ja":"再開：進行中"},
   {"key":"workPackages.validation.name","category":"work-packages","vi":"Tên nhóm công việc: nhập từ 2 đến 300 ký tự.","en":"Package name: enter between 2 and 300 characters.","zh":"工作包名称：请输入 2 到 300 个字符。","ja":"作業パッケージ名: 2〜300 文字で入力してください。"},
   {"key":"workPackages.validation.projectRequired","category":"work-packages","vi":"Dự án: chọn dự án cho nhóm công việc.","en":"Project: select a project for this work package.","zh":"项目：请选择此工作包所属的项目。","ja":"プロジェクト: 作業パッケージのプロジェクトを選択してください。"},
@@ -240,5 +238,10 @@
   {"key":"workPackages.path.disabledNote","category":"work-packages","vi":"Đầu việc đã vô hiệu hóa: {tasks}. Khôi phục hoặc xóa vĩnh viễn nếu không còn dùng.","en":"Disabled tasks: {tasks}. Restore or permanently delete them if they are no longer needed.","zh":"已停用任务：{tasks}。如不再需要，请恢复或永久删除。","ja":"無効化されたタスク: {tasks}。不要な場合は復元または完全削除してください。"},
   {"key":"workPackages.path.noActiveTitle","category":"work-packages","vi":"Không còn đầu việc đang hoạt động","en":"No active tasks left","zh":"没有进行中的任务","ja":"有効なタスクがありません"},
   {"key":"workPackages.path.noActiveDetail","category":"work-packages","vi":"Khôi phục hoặc thêm đầu việc trước khi đóng nhóm.","en":"Restore or add a task before closing the package.","zh":"关闭工作包前，请恢复或添加任务。","ja":"パッケージを完了する前に、タスクを復元または追加してください。"},
-  {"key":"workPackages.path.completeBlockedByPermit","category":"work-packages","vi":"Chưa thể hoàn thành: giấy phép chưa được cấp hoặc thiếu ngày cấp/tệp giấy phép.","en":"Cannot complete yet: the permit is not issued or is missing its issue date/file.","zh":"暂不能完成：许可证未签发或缺少签发日期/文件。","ja":"まだ完了できません: 許可証が未発行、または発行日/ファイルがありません。"}
+  {"key":"workPackages.path.completeBlockedByPermit","category":"work-packages","vi":"Chưa thể hoàn thành: giấy phép chưa được cấp hoặc thiếu ngày cấp/tệp giấy phép.","en":"Cannot complete yet: the permit is not issued or is missing its issue date/file.","zh":"暂不能完成：许可证未签发或缺少签发日期/文件。","ja":"まだ完了できません: 許可証が未発行、または発行日/ファイルがありません。"},
+  {"key":"workPackages.view.label","category":"work-packages","vi":"Cách xem","en":"View","zh":"查看方式","ja":"表示方法"},
+  {"key":"workPackages.view.board","category":"work-packages","vi":"Kanban","en":"Kanban","zh":"看板","ja":"カンバン"},
+  {"key":"workPackages.view.cards","category":"work-packages","vi":"Thẻ","en":"Cards","zh":"卡片","ja":"カード"},
+  {"key":"workPackages.board.label","category":"work-packages","vi":"Nhóm công việc theo trạng thái, kéo ngang để xem hết cột","en":"Work packages by status, scroll sideways to see every column","zh":"按状态分列的工作包，可横向滚动查看所有列","ja":"状態別の作業パッケージ。横にスクロールしてすべての列を表示"},
+  {"key":"workPackages.board.emptyColumn","category":"work-packages","vi":"Không có nhóm công việc.","en":"No work packages.","zh":"没有工作包。","ja":"作業パッケージはありません。"}
 ]
