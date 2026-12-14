@@ -1,3 +1,5 @@
+import type { TaskPriorityChangeResponse } from "@/services/admin/types/taskPriority";
+import type { TaskPriority } from "@/lib/taskPriority";
 import api from "@/lib/api";
 import { withIdempotencyKey } from "@/lib/api";
 import { withIfMatch } from "@/lib/api";
@@ -182,6 +184,30 @@ export const designApi = {
         },
       },
     ),
+  setDesignScheduleTaskPriority: (
+    projectId: number,
+    taskId: number,
+    priority: TaskPriority,
+    reason: string,
+    rowVersion: string,
+    idempotencyKey: string,
+  ) =>
+    api.put<DesignScheduleTaskResponse>(
+      `/operational-projects/${projectId}/design-schedule/tasks/${taskId}/priority`,
+      { priority, reason, rowVersion },
+      {
+        headers: {
+          ...withIdempotencyKey(idempotencyKey).headers,
+          ...withIfMatch(rowVersion).headers,
+        },
+      },
+    ),
+  getDesignScheduleTaskPriorityHistory: (projectId: number, taskId: number) =>
+    api
+      .get<TaskPriorityChangeResponse[]>(
+        `/operational-projects/${projectId}/design-schedule/tasks/${taskId}/priority-history`,
+      )
+      .then((response) => response.data),
   completeDesignScheduleTask: (
     projectId: number,
     taskId: number,

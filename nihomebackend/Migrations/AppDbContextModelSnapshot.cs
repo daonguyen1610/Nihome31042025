@@ -2392,6 +2392,11 @@ namespace nihomebackend.Migrations
                     b.Property<DateOnly>("PlannedStart")
                         .HasColumnType("date");
 
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
                     b.Property<int>("ProgressPercent")
                         .HasColumnType("int");
 
@@ -3891,9 +3896,6 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("DisabledRootTaskId")
                         .HasColumnType("int");
 
-                    b.Property<bool>("IsPriority")
-                        .HasColumnType("bit");
-
                     b.Property<int?>("KpiDefinitionId")
                         .HasColumnType("int");
 
@@ -3905,6 +3907,11 @@ namespace nihomebackend.Migrations
 
                     b.Property<DateTime>("PlannedStart")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
 
                     b.Property<int?>("ProgressBeforeCompletion")
                         .HasColumnType("int");
@@ -4627,6 +4634,11 @@ namespace nihomebackend.Migrations
 
                     b.Property<DateOnly>("PlannedStart")
                         .HasColumnType("date");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
 
                     b.Property<int>("ProgressPercent")
                         .HasColumnType("int");
@@ -13445,6 +13457,55 @@ namespace nihomebackend.Migrations
                         .IsUnique();
 
                     b.ToTable("survey_site_conditions", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.TaskPriorityChange", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ChangedByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("ChangedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FromPriority")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("TaskId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ToPriority")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Source", "TaskId");
+
+                    b.ToTable("task_priority_changes", (string)null);
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.Tender", b =>

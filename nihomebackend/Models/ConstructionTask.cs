@@ -63,6 +63,7 @@ public class ConstructionTask
     public ApplicationUser? Owner { get; set; }
 
     public ConstructionTaskStatus Status { get; set; } = ConstructionTaskStatus.Planned;
+    public TaskPriority Priority { get; set; } = TaskPriority.Medium;
 
     /// <summary>Tasks this task cannot start before (Finish-to-Start).</summary>
     public List<ConstructionTaskDependency> Predecessors { get; set; } = new();

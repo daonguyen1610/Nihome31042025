@@ -23,6 +23,7 @@ namespace NihomeBackend.Controllers;
 public class ConstructionTasksController(
     IConstructionTaskService svc,
     IProjectAccessService projectAccess,
+    IPermissionService permissions,
     IAuditLogger audit) : ControllerBase
 {
     [HttpGet]
@@ -35,8 +36,14 @@ public class ConstructionTasksController(
         var accessibleIds = await projectAccess.GetAccessibleOperationalProjectIdsAsync(userId.Value, ct);
         if (parameters.OperationalProjectId.HasValue && !accessibleIds.Contains(parameters.OperationalProjectId.Value))
             return NotFound();
-        var result = await svc.ListAsync(parameters, ct, accessibleIds);
-        return Ok(result);
+        try
+        {
+            return Ok(await svc.ListAsync(parameters, ct, accessibleIds));
+        }
+        catch (ConstructionTaskOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpGet("{id:int}")]
@@ -119,6 +126,46 @@ public class ConstructionTasksController(
         catch (ConstructionProjectKeyException exception)
         {
             return BadRequest(new { code = exception.Code, field = exception.Field, message = exception.Message });
+        }
+        catch (ConstructionTaskOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpGet("{id:int}/priority-history")]
+    [RequirePermission("construction.tasks", "view")]
+    public async Task<ActionResult<IReadOnlyList<TaskPriorityChangeResponse>>> GetPriorityHistory(
+        int id, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await CanAccessResourceAsync(userId.Value, id, ct)) return NotFound();
+        return Ok(await svc.GetPriorityHistoryAsync(id, ct));
+    }
+
+    [HttpPut("{id:int}/priority")]
+    [RequirePermission("construction.tasks", "view")]
+    public async Task<ActionResult<ConstructionTaskResponse>> SetPriority(
+        int id, [FromBody] SetTaskPriorityRequest request, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await CanAccessResourceAsync(userId.Value, id, ct)) return NotFound();
+        try
+        {
+            var canManage = await permissions.HasAsync(userId.Value, "construction.tasks.manage", ct);
+            var response = await svc.SetPriorityAsync(id, request, userId.Value, canManage, ct);
+            if (response is null) return NotFound();
+            audit.Log(new AuditEvent
+            {
+                Action = "construction-task.priority",
+                ResourceType = EntityTypes.ConstructionTask,
+                ResourceId = id.ToString(),
+                Message = $"Construction task #{id} priority -> {response.Priority}.",
+                NewValue = response,
+            });
+            return Ok(response);
         }
         catch (ConstructionTaskOperationException ex)
         {

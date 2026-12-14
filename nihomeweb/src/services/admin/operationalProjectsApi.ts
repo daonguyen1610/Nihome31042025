@@ -1,3 +1,5 @@
+import type { TaskPriorityChangeResponse } from "@/services/admin/types/taskPriority";
+import type { TaskPriority } from "@/lib/taskPriority";
 import api from "@/lib/api";
 import { withIdempotencyKey } from "@/lib/api";
 import { withIfMatch } from "@/lib/api";
@@ -219,6 +221,30 @@ export const operationalProjectsApi = {
         },
       },
     ),
+  setWorkTaskPriority: (
+    packageId: number,
+    taskId: number,
+    priority: TaskPriority,
+    reason: string,
+    rowVersion: string,
+    idempotencyKey: string,
+  ) =>
+    api.put<DepartmentWorkTaskResponse>(
+      `/work-packages/${packageId}/tasks/${taskId}/priority`,
+      { priority, reason, rowVersion },
+      {
+        headers: {
+          ...withIdempotencyKey(idempotencyKey).headers,
+          ...withIfMatch(rowVersion).headers,
+        },
+      },
+    ),
+  getWorkTaskPriorityHistory: (packageId: number, taskId: number) =>
+    api
+      .get<TaskPriorityChangeResponse[]>(
+        `/work-packages/${packageId}/tasks/${taskId}/priority-history`,
+      )
+      .then((response) => response.data),
   verifyWorkTask: (packageId: number, taskId: number, rowVersion: string, idempotencyKey: string) =>
     api.post<DepartmentWorkTaskResponse>(
       `/work-packages/${packageId}/tasks/${taskId}/verify`,

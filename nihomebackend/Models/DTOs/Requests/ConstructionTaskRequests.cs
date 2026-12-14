@@ -19,6 +19,8 @@ public class ConstructionTaskListParams
     public bool? OverdueOnly { get; set; }
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 50;
+    /// <summary>Comma-separated priority names, e.g. <c>High,Urgent</c>.</summary>
+    public string? Priority { get; set; }
 }
 
 public class CreateConstructionTaskRequest
@@ -37,6 +39,8 @@ public class CreateConstructionTaskRequest
     public Guid? ProjectScheduleNodeId { get; set; }
     /// <summary>Optional predecessors (existing task ids in the same project).</summary>
     public List<int>? PredecessorTaskIds { get; set; }
+    /// <summary>Low, Medium, High or Urgent. Blank means Medium on create and unchanged on update.</summary>
+    public string? Priority { get; set; }
 }
 
 public class UpdateConstructionTaskRequest
@@ -52,6 +56,10 @@ public class UpdateConstructionTaskRequest
     public int ProgressPercent { get; set; }
     public int? OwnerUserId { get; set; }
     public string Status { get; set; } = "Planned";
+    /// <summary>Low, Medium, High or Urgent. Blank means Medium on create and unchanged on update.</summary>
+    public string? Priority { get; set; }
+    /// <summary>Required when the edit changes the priority.</summary>
+    public string? PriorityReason { get; set; }
 }
 
 public class UpdateConstructionTaskProgressRequest

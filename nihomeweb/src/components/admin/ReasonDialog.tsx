@@ -15,12 +15,15 @@ export function ReasonDialog({
   open,
   title,
   confirmLabel,
+  placeholder,
   onCancel,
   onConfirm,
 }: {
   open: boolean;
   title: string;
   confirmLabel: string;
+  /** An example of a good reason. */
+  placeholder?: string;
   onCancel: () => void;
   onConfirm: (reason: string) => void;
 }) {
@@ -48,6 +51,7 @@ export function ReasonDialog({
           <Textarea
             aria-label={title}
             value={reason}
+            placeholder={placeholder}
             onChange={(event) => setReason(event.target.value)}
             rows={4}
             autoFocus

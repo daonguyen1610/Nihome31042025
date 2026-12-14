@@ -44,6 +44,30 @@ public class ConstructionTasksControllerTests : IntegrationTestBase
         (await Client.GetAsync($"/api/construction-tasks/{task}/drawings/{item}/content")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    [Fact]
+    public async Task Priority_NeedsAReason_KeepsHistory_AndAnUnknownFilterIsABadRequest()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var task = await CreateTaskAsync(await CreateProjectAsync(), "2026-06-01", "2026-06-10");
+
+        (await Client.PutAsJsonAsync($"/api/construction-tasks/{task}/priority", new { priority = "Urgent" }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Client.PutAsJsonAsync($"/api/construction-tasks/{task}/priority", new { priority = "Urgent", reason = "  " }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Client.GetFromJsonAsync<TaskPriorityChangeResponse[]>($"/api/construction-tasks/{task}/priority-history"))!
+            .Should().BeEmpty();
+
+        var saved = await Client.PutAsJsonAsync($"/api/construction-tasks/{task}/priority",
+            new { priority = "Urgent", reason = "Đổ bê tông sớm một ngày" });
+        saved.StatusCode.Should().Be(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
+        var history = (await Client.GetFromJsonAsync<TaskPriorityChangeResponse[]>($"/api/construction-tasks/{task}/priority-history"))!;
+        history.Should().ContainSingle(item => item.FromPriority == "Medium" && item.ToPriority == "Urgent" &&
+            item.Reason == "Đổ bê tông sớm một ngày");
+
+        (await Client.GetAsync("/api/construction-tasks?priority=Soon")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Client.GetAsync("/api/construction-tasks?priority=Urgent")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
     [Theory]
     [InlineData("draft")]
     [InlineData("cancelled")]

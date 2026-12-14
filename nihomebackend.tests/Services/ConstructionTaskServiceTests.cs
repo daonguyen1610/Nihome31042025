@@ -781,5 +781,26 @@ public class ConstructionTaskServiceTests : IDisposable
         Assert.True(CmScheduleScope.Matches([line], [task]));
     }
 
+    [Fact]
+    public async Task Priority_is_set_by_a_manager_and_filters_the_list()
+    {
+        var urgent = await _sut.CreateAsync(Req("A"), _userId);
+        await _sut.CreateAsync(Req("B"), _userId);
+        Assert.Equal("Medium", urgent.Priority);
+        var request = new SetTaskPriorityRequest { Priority = "Urgent", Reason = "Đổ bê tông sớm một ngày" };
+
+        await Assert.ThrowsAsync<ConstructionTaskOperationException>(() =>
+            _sut.SetPriorityAsync(urgent.Id, request, _userId, callerCanManage: false));
+        await Assert.ThrowsAsync<ConstructionTaskOperationException>(() => _sut.SetPriorityAsync(
+            urgent.Id, new SetTaskPriorityRequest { Priority = "Urgent" }, _userId, callerCanManage: true));
+        var saved = await _sut.SetPriorityAsync(urgent.Id, request, _userId, callerCanManage: true);
+        var change = Assert.Single(await _sut.GetPriorityHistoryAsync(urgent.Id));
+        Assert.Equal(("Medium", "Urgent", "Đổ bê tông sớm một ngày"), (change.FromPriority, change.ToPriority, change.Reason));
+
+        Assert.Equal("Urgent", saved!.Priority);
+        var list = await _sut.ListAsync(new ConstructionTaskListParams { Priority = "High,Urgent" });
+        Assert.Equal(urgent.Id, Assert.Single(list.Items).Id);
+    }
+
     public void Dispose() => _db.Dispose();
 }

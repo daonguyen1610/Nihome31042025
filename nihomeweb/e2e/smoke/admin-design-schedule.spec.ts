@@ -239,7 +239,7 @@ test.describe("Detail Design Schedule — assigned Design Lead flow", () => {
     await expect(taskRow).toContainText(/Đang thực hiện|In progress/i);
 
     const filters = schedule.locator("section").filter({ hasText: /Bộ lọc|Filters/i });
-    await filters.locator('button[role="combobox"]').nth(4).click();
+    await filters.locator('button[role="combobox"]').nth(5).click();
     await page.getByRole("option", { name: /Hoàn thành|Completed/i }).click();
     await expect(schedule.getByText(/Không có công việc nào khớp|No tasks match/i)).toBeVisible();
     await filters.getByRole("button", { name: /Xóa bộ lọc|Clear filters/i }).click();

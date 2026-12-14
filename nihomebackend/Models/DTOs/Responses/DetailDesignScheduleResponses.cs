@@ -76,6 +76,7 @@ public sealed class DesignScheduleTaskResponse
     public int? ReviewedByUserId { get; set; }
     public string? ReviewComment { get; set; }
     public string RowVersion { get; set; } = string.Empty;
+    public string Priority { get; set; } = string.Empty;
 }
 
 public sealed class DesignScheduleTaskRollupSourceResponse

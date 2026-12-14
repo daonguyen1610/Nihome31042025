@@ -37,6 +37,7 @@ public sealed class MyWorkItemResponse
     public bool IsDueSoon { get; set; }
     public bool IsOverdue { get; set; }
     public int? OverdueDays { get; set; }
+    public string Priority { get; set; } = string.Empty;
     public bool IsPriority { get; set; }
     public string LinkUrl { get; set; } = string.Empty;
 }

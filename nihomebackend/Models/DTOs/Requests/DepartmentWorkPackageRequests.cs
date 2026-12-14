@@ -91,11 +91,14 @@ public sealed class UpsertDepartmentWorkTaskRequest : IConcurrencyRequest
     [Required]
     public DateTime PlannedEnd { get; set; }
 
-    public bool IsPriority { get; set; }
+    /// <summary>Low, Medium, High or Urgent. Blank means Medium on create and unchanged on update.</summary>
+    public string? Priority { get; set; }
 
     public List<int> CcUserIds { get; set; } = new();
     public List<int> PredecessorTaskIds { get; set; } = new();
     public string? RowVersion { get; set; }
+    /// <summary>Required when the edit changes the priority.</summary>
+    public string? PriorityReason { get; set; }
 }
 
 public sealed class UpdateDepartmentWorkTaskProgressRequest : IConcurrencyRequest

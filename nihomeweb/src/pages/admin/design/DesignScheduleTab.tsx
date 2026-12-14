@@ -1,3 +1,12 @@
+import {
+  TaskPriorityBadge,
+  TaskPriorityOptions,
+  TaskPrioritySelect,
+} from "@/components/admin/TaskPriority";
+import { TaskPriorityHistory } from "@/components/admin/TaskPriorityHistory";
+import { useTaskPriorityChange } from "@/components/admin/useTaskPriorityChange";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import type { TaskPriority } from "@/lib/taskPriority";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -12,6 +21,7 @@ import {
   ChevronRight,
   Diamond,
   Filter,
+  History,
   Loader2,
   Pencil,
   Play,
@@ -122,6 +132,8 @@ export const DesignScheduleTab = ({ project }: Props) => {
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [initialPhaseId, setInitialPhaseId] = useState<number | undefined>();
   const [busyTaskId, setBusyTaskId] = useState<number | null>(null);
+  // The assignee has no Edit dialog, so the card opens the priority history on its own.
+  const [historyTask, setHistoryTask] = useState<DesignScheduleTaskResponse | null>(null);
   const [reviewReasons, setReviewReasons] = useState<Record<number, string>>({});
   const [progressDrafts, setProgressDrafts] = useState<Record<number, string>>({});
   const initializeKey = useRef(newIdempotencyKey());
@@ -195,6 +207,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
     query.departmentCode ||
     query.disciplineCode ||
     query.status ||
+    query.priority ||
     query.plannedFrom ||
     query.plannedTo ||
     query.overdueOnly,
@@ -336,6 +349,33 @@ export const DesignScheduleTab = ({ project }: Props) => {
       setBusyTaskId(null);
     }
   };
+
+  const changePriority = async (
+    task: DesignScheduleTaskResponse,
+    priority: TaskPriority,
+    reason: string,
+  ) => {
+    setBusyTaskId(task.id);
+    setError(null);
+    try {
+      await adminApi.setDesignScheduleTaskPriority(
+        operationalProjectId,
+        task.id,
+        priority,
+        reason,
+        task.rowVersion,
+        newIdempotencyKey(),
+      );
+      toast({ title: t("taskPriority.saved") });
+      await load();
+    } catch (reason) {
+      setError(uiError(reason));
+    } finally {
+      setBusyTaskId(null);
+    }
+  };
+
+  const priorityChange = useTaskPriorityChange<DesignScheduleTaskResponse>(changePriority);
 
   if (!operationalProjectId)
     return (
@@ -662,6 +702,23 @@ export const DesignScheduleTab = ({ project }: Props) => {
             </Select>
           </FieldScope>
           <FieldScope>
+            <Label>{t("taskPriority.label")}</Label>
+            <Select
+              value={query.priority ?? "all"}
+              onValueChange={(value) =>
+                updateQuery({ priority: value === "all" ? undefined : (value as TaskPriority) })
+              }
+            >
+              <SelectTrigger className="mt-1 min-h-11">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("taskPriority.all")}</SelectItem>
+                <TaskPriorityOptions />
+              </SelectContent>
+            </Select>
+          </FieldScope>
+          <FieldScope>
             <Label>{t("designProjects.schedule.field.status")}</Label>
             <Select
               value={query.status ?? "all"}
@@ -790,6 +847,28 @@ export const DesignScheduleTab = ({ project }: Props) => {
                             {t("designProjects.schedule.field.critical")}
                           </Badge>
                         ) : null}
+                        {task.status !== "Completed" && (schedule.canManage || isAssignee) ? (
+                          <TaskPrioritySelect
+                            id={`design-task-priority-${task.id}`}
+                            value={task.priority}
+                            disabled={busyTaskId === task.id}
+                            onChange={(priority) => priorityChange.request(task, priority)}
+                            className="h-11 w-40 sm:h-9"
+                          />
+                        ) : (
+                          <TaskPriorityBadge priority={task.priority} />
+                        )}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-11 w-11 sm:h-9 sm:w-9"
+                          aria-label={t("taskPriority.history.open")}
+                          title={t("taskPriority.history.open")}
+                          onClick={() => setHistoryTask(task)}
+                        >
+                          <History className="h-4 w-4" aria-hidden />
+                        </Button>
                       </div>
                       <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
                         {task.code} / {t(`designProjects.stage.${task.phaseCode}`)}
@@ -1059,6 +1138,25 @@ export const DesignScheduleTab = ({ project }: Props) => {
         onSaved={load}
         onReload={reloadPhaseVersion}
       />
+      {priorityChange.reasonDialog}
+      <Dialog open={historyTask !== null} onOpenChange={(open) => !open && setHistoryTask(null)}>
+        <DialogContent
+          className="max-h-[90vh] max-w-lg overflow-y-auto"
+          aria-describedby={undefined}
+        >
+          <DialogHeader>
+            <DialogTitle>{historyTask?.name}</DialogTitle>
+          </DialogHeader>
+          {historyTask && (
+            <TaskPriorityHistory
+              load={() =>
+                adminApi.getDesignScheduleTaskPriorityHistory(operationalProjectId, historyTask.id)
+              }
+              version={historyTask.rowVersion}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
       <DesignScheduleTaskDialog
         operationalProjectId={operationalProjectId}
         phases={schedule.phases}

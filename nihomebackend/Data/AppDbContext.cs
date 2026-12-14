@@ -126,6 +126,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<DepartmentWorkTaskAttachment> DepartmentWorkTaskAttachments => Set<DepartmentWorkTaskAttachment>();
     public DbSet<DepartmentWorkPackageParticipantGroup> DepartmentWorkPackageParticipantGroups => Set<DepartmentWorkPackageParticipantGroup>();
     public DbSet<DepartmentWorkTask> DepartmentWorkTasks => Set<DepartmentWorkTask>();
+    public DbSet<TaskPriorityChange> TaskPriorityChanges => Set<TaskPriorityChange>();
     public DbSet<DailyWorkReport> DailyWorkReports => Set<DailyWorkReport>();
     public DbSet<ApprovalDelegation> ApprovalDelegations => Set<ApprovalDelegation>();
     public DbSet<ApprovalDelegationUse> ApprovalDelegationUses => Set<ApprovalDelegationUse>();
@@ -2767,6 +2768,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(item => item.ReportId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<TaskPriorityChange>(b =>
+        {
+            b.ToTable("task_priority_changes");
+            b.HasKey(item => item.Id);
+            b.Property(item => item.Source).HasMaxLength(20).IsRequired();
+            b.Property(item => item.FromPriority).HasConversion<string>().HasMaxLength(16).IsRequired();
+            b.Property(item => item.ToPriority).HasConversion<string>().HasMaxLength(16).IsRequired();
+            b.Property(item => item.Reason).HasMaxLength(TaskPriorityRules.MaxReasonLength).IsRequired();
+            b.Property(item => item.ChangedByName).HasMaxLength(200).IsRequired();
+            b.HasIndex(item => new { item.Source, item.TaskId });
+        });
+
         modelBuilder.Entity<DepartmentWorkTask>(b =>
         {
             b.ToTable("department_work_tasks");
@@ -2775,6 +2788,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(item => item.Title).HasMaxLength(300).IsRequired();
             b.Property(item => item.Description).HasMaxLength(4000);
             b.Property(item => item.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+            b.Property(item => item.Priority).HasConversion<string>().HasMaxLength(16).IsRequired();
             b.Property(item => item.StatusBeforeDisabled).HasConversion<string>().HasMaxLength(20);
             b.Property(item => item.RowVersion).IsRowVersion();
             b.HasOne(item => item.WorkPackage).WithMany(package => package.Tasks)
@@ -2919,6 +2933,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(task => task.ResourceSummary).HasMaxLength(2000);
             b.Property(task => task.Status).HasConversion<string>().HasMaxLength(40).IsRequired();
             b.Property(task => task.ApprovalStatus).HasConversion<string>().HasMaxLength(30).IsRequired();
+            b.Property(task => task.Priority).HasConversion<string>().HasMaxLength(16).IsRequired();
             b.Property(task => task.ReviewComment).HasMaxLength(2000);
             b.Property(task => task.RowVersion).IsRowVersion();
             b.HasOne(task => task.OperationalProject).WithMany(project => project.DesignScheduleTasks)
@@ -3630,6 +3645,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(t => t.Name).HasMaxLength(300).IsRequired();
             b.Property(t => t.Description).HasMaxLength(4000);
             b.Property(t => t.Status).HasConversion<string>().HasMaxLength(30);
+            b.Property(t => t.Priority).HasConversion<string>().HasMaxLength(16).IsRequired();
 
             b.HasOne(t => t.DesignProject)
                 .WithMany()

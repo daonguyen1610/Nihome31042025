@@ -273,6 +273,36 @@ public sealed class DepartmentWorkPackagesController(
         });
     }
 
+    [HttpGet("{id:int}/tasks/{taskId:int}/priority-history")]
+    [RequirePermission("work.packages", "view")]
+    public async Task<ActionResult<IReadOnlyList<TaskPriorityChangeResponse>>> GetTaskPriorityHistory(
+        int id, int taskId, CancellationToken ct)
+    {
+        var scope = await ScopeAsync(ct);
+        if (scope is null) return Unauthorized();
+        var changes = await service.GetTaskPriorityHistoryAsync(id, taskId, scope.Value.UserId, scope.Value.CanViewAll, ct);
+        return changes is null ? NotFound() : Ok(changes);
+    }
+
+    [HttpPut("{id:int}/tasks/{taskId:int}/priority")]
+    [RequirePermission("work.packages", "view")]
+    [Idempotency("work.packages.tasks.priority", requireKey: true)]
+    public async Task<ActionResult<DepartmentWorkTaskResponse>> SetTaskPriority(
+        int id,
+        int taskId,
+        [FromBody] SetTaskPriorityRequest request,
+        CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+        return await ExecuteAsync<DepartmentWorkTaskResponse>("work-task.priority", id, async () =>
+        {
+            var result = await service.SetTaskPriorityAsync(id, taskId, request, userId.Value, ct);
+            return result is null ? NotFound() : Ok(result);
+        });
+    }
+
     [HttpGet("{id:int}/tasks/{taskId:int}/attachments")]
     [RequirePermission("work.packages", "view")]
     public async Task<ActionResult<IReadOnlyList<DepartmentWorkTaskAttachmentResponse>>> ListTaskAttachments(
