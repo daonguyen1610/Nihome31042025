@@ -328,9 +328,11 @@ Danh sách mở ở dạng **Kanban**: mỗi cột là một trạng thái (Dự
 
 Hồ sơ chuyên môn của Thiết kế và Thi công vẫn làm ở màn hình riêng; nhóm công việc chung chỉ để điều phối. Trên trang chi tiết, **Sửa** (người tạo kiêm trưởng nhóm, PM, người phụ trách Cơ hội, người lập thầu, hoặc người có quyền quản lý nhóm công việc của chính phòng nhận việc) đổi được tên, mô tả, ngày kế hoạch; nhóm chung theo dự án đổi được hợp đồng (cùng dự án). Dự án và phòng nhận việc không đổi được. Nút **Quay lại** giữ đúng tab, từ khóa và bộ lọc trước đó.
 
-**Tạo công việc trong nhóm.** Trưởng nhóm phòng nhận việc mở nhóm và tạo công việc: mã WBS, người thực hiện cùng phòng, ngày, công việc tiền nhiệm (tùy chọn), người theo dõi CC. Nếu công việc tính KPI, chọn một định nghĩa KPI đang áp dụng. Mọi công việc theo dự án và mọi công việc có KPI phải có người xác nhận khác người thực hiện; chọn trong danh sách, hệ thống không điền sẵn ai. Ô chọn tiền nhiệm tự loại các công việc có thể tạo vòng lặp phụ thuộc.
+**Tạo công việc trong nhóm.** Trưởng nhóm phòng nhận việc mở nhóm và tạo công việc: mã WBS, người thực hiện cùng phòng, ngày, công việc tiền nhiệm (tùy chọn), người theo dõi CC. Nếu công việc tính KPI, bật công tắc **Tính KPI cho đầu việc này** rồi chọn chỉ số KPI thuộc vị trí của người phụ trách; công tắc tắt thì công việc không tính KPI. Công việc nội bộ không có công tắc và không tính KPI. Nếu không có chỉ số để chọn, form nói rõ lý do và ai thêm được ở Cấu hình KPI. Mọi công việc theo dự án và mọi công việc có KPI phải có người xác nhận khác người thực hiện; chọn trong danh sách, hệ thống không điền sẵn ai. Ô chọn tiền nhiệm tự loại các công việc có thể tạo vòng lặp phụ thuộc.
 
 - Đính kèm tối đa 10 tệp mỗi lần (PDF, Word, Excel, JPG, PNG); dung lượng mỗi tệp theo **Cài đặt → Tệp công việc** (mặc định 20 MB). Công việc được lưu trước, tệp tải sau; tệp lỗi được giữ để thử lại.
+- Bấm tên công việc để mở hộp **Chi tiết đầu việc** ngay trên trang nhóm: người phụ trách, người xác nhận, thời hạn, mô tả, KPI, việc cha, con, tiền nhiệm, người theo dõi, tệp đính kèm và các nút thao tác. Liên kết trong thông báo, email và Việc của tôi mở đúng hộp này.
+- Công việc đã báo xong mà được mở lại, hoặc bị người xác nhận trả về, quay lại đúng phần trăm trước khi báo xong. Công việc chưa từng báo tiến độ quay về 1%.
 - Nút **Tệp đính kèm** trên mỗi công việc để xem trước, tải và xóa. Xem trước hỗ trợ PDF, Word và ảnh; Excel tải về để mở. Trưởng nhóm, thành viên phòng phụ trách hoặc PM dự án thêm/xóa tệp khi nhóm còn mở; trưởng nhóm vẫn xóa được sau khi đóng nhóm. Không thêm tệp vào đầu việc đã vô hiệu hóa; người có quyền vẫn xóa được tệp còn lại trước khi xóa vĩnh viễn. Tệp công việc hiện lưu trên máy chủ, không vào danh mục Drive.
 - **Thêm công việc con** trên công việc chưa xong để chia nhỏ. Công việc cha tự cộng tiến độ và trạng thái từ các việc con; chỉ cập nhật tiến độ ở việc lá. Có thể nhiều cấp. Công việc đang gắn KPI phải bỏ KPI trước khi thêm việc con. Khi hoàn thành công việc cha, hộp thoại liệt kê các công việc con đang thực hiện sẽ chuyển sang hoàn thành; công việc đã hủy giữ nguyên. Công việc con chưa bắt đầu phải được bắt đầu hoặc hủy trước. Hủy công việc cha sẽ chuyển toàn bộ cây công việc sang trạng thái Hủy, kể cả công việc đã xác nhận KPI; lịch sử xác nhận trước đó vẫn được giữ; cây đã Vô hiệu hóa giữ nguyên để khôi phục hoặc xóa vĩnh viễn. Xóa công việc cha sẽ xóa cả cây công việc sau bước xem ảnh hưởng, nhập mã xác nhận và dọn các tệp đính kèm. Công việc con có thể hoàn thành hoặc hủy độc lập; công việc con ở trạng thái Hoàn thành hoặc Đã hủy có thể được mở lại về Đang thực hiện theo yêu cầu. Công việc đã xác nhận KPI không thể mở lại. Công việc cha/con không được chọn làm tiền nhiệm của nhau. Hoàn thành việc cha cũng kiểm tra công tác tiền nhiệm của chính việc cha. Đầu việc đã vô hiệu hóa không chặn việc phụ thuộc và không còn trong ô chọn tiền nhiệm; vô hiệu hóa hoặc xóa vĩnh viễn toàn bộ việc con không đổi trạng thái và tiến độ của việc cha.
 
@@ -341,7 +343,7 @@ Hồ sơ chuyên môn của Thiết kế và Thi công vẫn làm ở màn hình
 1. Bắt đầu nhóm (chuyển **Đang thực hiện**) trước khi giao người cập nhật tiến độ.
 2. Người được giao nhận thông báo có liên kết tới công việc. Thành viên của phòng phụ trách hoặc PM dự án cũng có thể cập nhật tiến độ 1–99%, hoàn thành, hủy, mở lại hoặc xóa công việc trong phạm vi được giao. Công việc có tiền nhiệm chỉ bắt đầu được khi mọi tiền nhiệm đã xong.
 3. Công việc giao cho người khác chuyển **Chờ xác nhận** khi hoàn thành, dù là việc dự án hay việc nội bộ. Người giao (người duyệt của công việc, nếu không có thì người phụ trách nhóm) xác nhận, hoặc trả về **Đang thực hiện** kèm lý do. Người được giao không tự xác nhận việc của mình. Việc nội bộ mà người phụ trách tự giao cho chính mình thì hoàn thành là xong. Việc nội bộ đã hoàn thành trước khi có luật này được tính là đã xác nhận.
-4. Chỉ công việc có KPI đạt trạng thái đã xác nhận mới được tính KPI.
+4. Chỉ công việc bật **Tính KPI** và đã được người khác xác nhận mới được tính KPI.
 5. Đóng nhóm khi mọi công việc đã được xác nhận, trừ việc người phụ trách tự giao cho mình.
 
 | Trạng thái công việc | Ý nghĩa |
@@ -349,7 +351,7 @@ Hồ sơ chuyên môn của Thiết kế và Thi công vẫn làm ở màn hình
 | Chưa bắt đầu | Mới tạo |
 | Đang thực hiện | Đang làm, tiến độ 1–99% |
 | Chờ xác nhận (`Completed`) | Người thực hiện báo xong, chờ người xác nhận |
-| Đã xác nhận KPI (`Verified`) | Đã được xác nhận độc lập |
+| Đã xác nhận (`Verified`) | Đã được xác nhận độc lập. Công việc tính KPI ghi là **Đã xác nhận KPI** |
 | Đã hủy | Ngừng |
 
 Nhóm công việc đi theo **Dự kiến → Đang thực hiện → Hoàn thành**, hoặc **Đã hủy**. Nhóm chỉ hoàn thành khi mọi công việc đã kết thúc và mọi công việc theo dự án đã được xác nhận.
