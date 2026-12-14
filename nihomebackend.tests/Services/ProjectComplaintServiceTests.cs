@@ -216,6 +216,22 @@ public sealed class ProjectComplaintServiceTests : IDisposable
         Assert.Equal("COMPLAINT_NOT_HANDLER", author.Code);
     }
 
+    [Fact]
+    public async Task ShortReplyAndShortReopenReason_AreRefusedWithAReadableCode()
+    {
+        var assigned = await AssignedAsync();
+        var shortReply = Resolution(assigned);
+        shortReply.Note = " a ";
+        var reply = await Assert.ThrowsAsync<ProjectComplaintException>(() => _sut.RecordResolutionAsync(assigned.Id, shortReply, Pm, default));
+        Assert.Equal("COMPLAINT_NOTE_SHORT", reply.Code);
+
+        var resolved = (await _sut.RecordResolutionAsync(assigned.Id, Resolution(assigned), Pm, default))!;
+        var closed = (await _sut.CloseAsync(resolved.Id, Close(resolved), Pm, default))!;
+        var reason = await Assert.ThrowsAsync<ProjectComplaintException>(() => _sut.ReopenAsync(
+            closed.Id, new ComplaintReopenRequest { Reason = "  ", RowVersion = closed.RowVersion }, Pm, default));
+        Assert.Equal("COMPLAINT_REASON_SHORT", reason.Code);
+    }
+
     private async Task<ComplaintResponse> NewAsync() => await _sut.CreateAsync(Draft(), Author, default);
 
     private async Task<ComplaintResponse> AssignedAsync()

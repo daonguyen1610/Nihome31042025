@@ -39,6 +39,7 @@ public sealed class ProjectComplaintService(
     private const BusinessDocumentArea Area = BusinessDocumentArea.Complaints;
     private const int MaxNumberAttempts = 3;
     private const int MaxFilesPerComplaint = 20;
+    private const int MinNoteLength = 3;
 
     public async Task<IReadOnlyList<ComplaintResponse>> ListAsync(int userId, int? projectId, string? status, CancellationToken ct)
     {
@@ -178,6 +179,8 @@ public sealed class ProjectComplaintService(
             throw Error("COMPLAINT_NOT_OPEN", "Chỉ ghi cách xử lý khi phiếu đã giao và chưa đóng.");
         if (!Enum.TryParse<ComplaintResolutionMode>(request.Mode, out var mode) || !Enum.IsDefined(mode))
             throw Error("COMPLAINT_MODE_INVALID", "Chọn Giải đáp bằng văn bản hoặc Lập phương án sửa.");
+        if (request.Note.Trim().Length < MinNoteLength)
+            throw Error("COMPLAINT_NOTE_SHORT", "Ghi cách xử lý ít nhất 3 ký tự, ví dụ: Đã hẹn khách ngày 20.");
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         var from = entity.Status;
         entity.ResolutionMode = mode;
@@ -226,6 +229,8 @@ public sealed class ProjectComplaintService(
         if (entity is null) return null;
         if (entity.Status != ComplaintStatus.Closed)
             throw Error("COMPLAINT_NOT_CLOSED", "Chỉ mở lại được phiếu đã đóng.");
+        if (request.Reason.Trim().Length < MinNoteLength)
+            throw Error("COMPLAINT_REASON_SHORT", "Ghi lý do mở lại ít nhất 3 ký tự, ví dụ: Khách báo lại thấm.");
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         var from = entity.Status;
         entity.Status = ComplaintStatus.Assigned;

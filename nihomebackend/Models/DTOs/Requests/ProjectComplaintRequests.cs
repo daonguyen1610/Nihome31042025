@@ -6,7 +6,7 @@ public sealed class ComplaintCreateRequest
 {
     [Range(1, int.MaxValue)] public int OperationalProjectId { get; set; }
     [Required, MaxLength(20)] public string Kind { get; set; } = string.Empty;
-    [Required, StringLength(4000, MinimumLength = 10)] public string Content { get; set; } = string.Empty;
+    [Required, MaxLength(4000)] public string Content { get; set; } = string.Empty;
     public DateOnly ReceivedOn { get; set; }
 }
 
@@ -19,7 +19,7 @@ public sealed class ComplaintAssignRequest : IConcurrencyRequest
 public sealed class ComplaintResolutionRequest : IConcurrencyRequest
 {
     [Required, MaxLength(20)] public string Mode { get; set; } = string.Empty;
-    [Required, StringLength(4000, MinimumLength = 3)] public string Note { get; set; } = string.Empty;
+    [Required, MaxLength(4000)] public string Note { get; set; } = string.Empty;
     public string? RowVersion { get; set; }
 }
 
@@ -33,7 +33,7 @@ public sealed class ComplaintCloseRequest : IConcurrencyRequest
 
 public sealed class ComplaintReopenRequest : IConcurrencyRequest
 {
-    [Required, StringLength(1000, MinimumLength = 3)] public string Reason { get; set; } = string.Empty;
+    [Required, MaxLength(1000)] public string Reason { get; set; } = string.Empty;
     public string? RowVersion { get; set; }
 }
 
