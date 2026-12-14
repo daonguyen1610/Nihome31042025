@@ -1,5 +1,6 @@
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
+import { cn } from "@/lib/utils";
 import type { DepartmentWorkPackageResponse, WorkPackageStatus } from "@/services/adminApi";
 import { WorkPackageCard } from "./WorkPackageCard";
 import { PACKAGE_STATUS_ICON } from "./useDepartmentWorkPackages";
@@ -50,7 +51,11 @@ export function WorkPackageBoard({
           <section
             key={status}
             aria-labelledby={`wp-board-${status}`}
-            className="min-w-0 shrink-0 basis-[85%] snap-start rounded-lg bg-muted/60 p-3 sm:min-w-72 sm:flex-1 sm:basis-0"
+            className={cn(
+              "min-w-0 shrink-0 basis-[85%] snap-start rounded-lg bg-muted/60 p-3 sm:min-w-72 sm:flex-1 sm:basis-0",
+              // A lone column would stretch its cards across the whole panel.
+              columns.length === 1 && "sm:max-w-md",
+            )}
           >
             <h2
               id={`wp-board-${status}`}

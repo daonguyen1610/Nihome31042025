@@ -270,7 +270,7 @@ function WorkRow({ item, showReason }: { item: MyWorkItem; showReason: boolean }
             </p>
           )}
         </div>
-        <div className="shrink-0 space-y-1 text-sm sm:w-44 sm:text-right">
+        <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:block sm:w-44 sm:space-y-1 sm:text-right">
           {(item.plannedEnd || item.isOverdue) && (
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums sm:justify-end">
               {item.plannedEnd && (
@@ -293,7 +293,7 @@ function WorkRow({ item, showReason }: { item: MyWorkItem; showReason: boolean }
           {item.progressPercent > 0 && (
             <Progress
               value={item.progressPercent}
-              className="h-1.5 sm:ml-auto sm:w-32"
+              className="h-1.5 w-full sm:ml-auto sm:w-32"
               aria-hidden
             />
           )}
