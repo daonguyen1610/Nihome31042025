@@ -269,8 +269,8 @@ Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách có m�
 4. **Given** phiếu Đã giao, **When** người được giao chọn giải đáp bằng văn bản hoặc nhập phương án sửa, **Then** phiếu chuyển sang Đang xử lý và lưu cách xử lý đã chọn; người khác không làm được.
 5. **Given** phiếu Đang xử lý, **When** người được giao đóng phiếu mà chưa có xác nhận của khách (tệp hoặc ghi chú kèm ngày) hoặc chưa kết luận hợp lý hay không, **Then** server từ chối và nêu mục còn thiếu.
 6. **Given** đủ xác nhận và kết luận, **When** người được giao đóng phiếu, **Then** phiếu Đã đóng và có lịch sử người, thời điểm; nếu kết luận hợp lý thì có đúng một công việc cải tiến liên kết với phiếu để ghi nguyên nhân và cách phòng ngừa.
-7. **Given** phiếu Đã đóng, **When** khách báo lại và người được giao hoặc người giữ quyền phân công mở lại kèm lý do, **Then** phiếu về Đã giao, lý do và lịch sử được giữ, công việc cải tiến cũ không bị xóa.
-8. **Given** thành viên đội dự án, người giữ quyền xem mọi phiếu (Trưởng bộ phận Kinh doanh, Ban giám đốc), **When** mở danh sách phiếu, **Then** họ thấy mọi phiếu của dự án mình xem được; nhân viên khác chỉ thấy phiếu mình lập.
+7. **Given** phiếu Đã đóng, **When** khách báo lại và người được giao mở lại kèm lý do, **Then** phiếu về Đã giao, lý do và lịch sử được giữ, công việc cải tiến cũ không bị xóa; muốn đóng lại phải có tệp hoặc ghi chú xác nhận mới của khách, tệp xác nhận cũ không tính.
+8. **Given** người giữ quyền xem phiếu của dự án (mặc định Quản lý dự án) hoặc quyền xem mọi phiếu (Trưởng bộ phận Kinh doanh, Ban giám đốc), **When** mở danh sách phiếu, **Then** người thứ nhất thấy mọi phiếu của dự án mình xem được, người thứ hai thấy tất cả; nhân viên khác chỉ thấy phiếu mình lập.
 
 ### Edge Cases
 

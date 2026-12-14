@@ -662,5 +662,189 @@
     "en": "Complaint and warranty tickets",
     "zh": "投诉与保修单",
     "ja": "クレーム・保証票"
+  },
+  {
+    "key": "complaints.error.kindInvalid",
+    "category": "complaints",
+    "vi": "Loại phiếu không hợp lệ. Chọn Khiếu nại hoặc Bảo hành.",
+    "en": "Invalid ticket type. Choose Complaint or Warranty.",
+    "zh": "工单类型无效。请选择“投诉”或“保修”。",
+    "ja": "票の種類が正しくありません。「クレーム」または「保証」を選んでください。"
+  },
+  {
+    "key": "complaints.error.contentShort",
+    "category": "complaints",
+    "vi": "Nội dung cần ít nhất 10 ký tự, ví dụ: Khách báo thấm tường tầng 2 sau mưa.",
+    "en": "The content needs at least 10 characters, for example: Customer reports a damp wall on floor 2 after rain.",
+    "zh": "内容至少需要 10 个字符，例如：客户反映 2 楼墙面雨后渗水。",
+    "ja": "内容は10文字以上で入力してください。例：2階の壁が雨の後に湿るとお客様から連絡あり。"
+  },
+  {
+    "key": "complaints.error.receivedDateInvalid",
+    "category": "complaints",
+    "vi": "Ngày nhận phải có và không được ở tương lai.",
+    "en": "The received date is required and cannot be in the future.",
+    "zh": "必须填写收到日期，且不能晚于今天。",
+    "ja": "受付日は必須で、未来の日付は指定できません。"
+  },
+  {
+    "key": "complaints.error.projectInvalid",
+    "category": "complaints",
+    "vi": "Chọn một dự án chưa bị huỷ trong danh sách.",
+    "en": "Choose a project from the list that is not cancelled.",
+    "zh": "请从列表中选择一个未取消的项目。",
+    "ja": "一覧から、中止されていないプロジェクトを選んでください。"
+  },
+  {
+    "key": "complaints.error.fileKindInvalid",
+    "category": "complaints",
+    "vi": "Loại tệp không hợp lệ. Chọn Ảnh hoặc Xác nhận của khách.",
+    "en": "Invalid file type. Choose Photo or Customer confirmation.",
+    "zh": "文件类型无效。请选择“照片”或“客户确认”。",
+    "ja": "ファイルの種類が正しくありません。「写真」または「お客様の確認」を選んでください。"
+  },
+  {
+    "key": "complaints.error.fileNotAllowed",
+    "category": "complaints",
+    "vi": "Chỉ người lập thêm ảnh khi phiếu còn Mới, hoặc người được giao thêm tệp khi phiếu chưa đóng.",
+    "en": "Only the author can add photos while the ticket is New, and only the assignee can add files until it is closed.",
+    "zh": "仅创建人可在工单为“新建”时添加照片，仅被指派人可在工单关闭前添加文件。",
+    "ja": "新規の間は作成者だけが写真を、完了前は担当者だけがファイルを追加できます。"
+  },
+  {
+    "key": "complaints.error.fileLimit",
+    "category": "complaints",
+    "vi": "Mỗi phiếu tối đa 20 tệp.",
+    "en": "A ticket can hold at most 20 files.",
+    "zh": "每张工单最多 20 个文件。",
+    "ja": "1枚の票に添付できるのは最大20ファイルです。"
+  },
+  {
+    "key": "complaints.error.closed",
+    "category": "complaints",
+    "vi": "Phiếu đã đóng. Người được giao mở lại phiếu trước khi giao người khác.",
+    "en": "The ticket is closed. The assignee must reopen it before it can be assigned to someone else.",
+    "zh": "工单已关闭。须由被指派人重新打开后才能改派他人。",
+    "ja": "票は完了済みです。別の人に割り当てる前に、担当者が再開してください。"
+  },
+  {
+    "key": "complaints.error.noHandler",
+    "category": "complaints",
+    "vi": "Chưa có ai giữ quyền xử lý phiếu khiếu nại. Quản trị viên cấp quyền operations.complaints.handle cho một vai trò rồi giao lại.",
+    "en": "Nobody holds the permission to handle complaint tickets. An administrator must grant operations.complaints.handle to a role, then assign again.",
+    "zh": "目前没有人拥有处理投诉工单的权限。请管理员为某个角色授予 operations.complaints.handle 后再指派。",
+    "ja": "クレーム票を処理する権限を持つ人がいません。管理者が operations.complaints.handle をいずれかのロールに付与してから、もう一度割り当ててください。"
+  },
+  {
+    "key": "complaints.error.assigneeIsAuthor",
+    "category": "complaints",
+    "vi": "Người lập phiếu không được chọn làm người xử lý. Chọn người khác.",
+    "en": "The author of the ticket cannot be its assignee. Choose someone else.",
+    "zh": "创建人不能被选为处理人。请选择其他人。",
+    "ja": "票の作成者を担当者にはできません。別の人を選んでください。"
+  },
+  {
+    "key": "complaints.error.assigneeNotHandler",
+    "category": "complaints",
+    "vi": "Chỉ chọn được người đang giữ quyền xử lý phiếu khiếu nại.",
+    "en": "Only a person who holds the permission to handle complaint tickets can be chosen.",
+    "zh": "只能选择拥有处理投诉工单权限的人。",
+    "ja": "クレーム票を処理する権限を持つ人だけを選べます。"
+  },
+  {
+    "key": "complaints.error.notOpen",
+    "category": "complaints",
+    "vi": "Chỉ ghi cách xử lý khi phiếu đã giao và chưa đóng.",
+    "en": "A resolution can only be recorded while the ticket is assigned and not closed.",
+    "zh": "只有工单已指派且未关闭时才能记录处理方式。",
+    "ja": "処理方法を記録できるのは、割り当て済みで未完了の票だけです。"
+  },
+  {
+    "key": "complaints.error.modeInvalid",
+    "category": "complaints",
+    "vi": "Chọn Giải đáp bằng văn bản hoặc Lập phương án sửa.",
+    "en": "Choose Written answer or Repair plan.",
+    "zh": "请选择“书面答复”或“制定维修方案”。",
+    "ja": "「文書で回答」または「修理案の作成」を選んでください。"
+  },
+  {
+    "key": "complaints.error.noteShort",
+    "category": "complaints",
+    "vi": "Ghi cách xử lý ít nhất 3 ký tự, ví dụ: Đã hẹn khách ngày 20.",
+    "en": "Write the resolution in at least 3 characters, for example: Visit booked with the customer on the 20th.",
+    "zh": "处理方式至少需要 3 个字符，例如：已与客户约定 20 日上门。",
+    "ja": "処理方法は3文字以上で入力してください。例：20日にお客様と訪問を約束。"
+  },
+  {
+    "key": "complaints.error.notInProgress",
+    "category": "complaints",
+    "vi": "Ghi cách xử lý trước khi đóng phiếu.",
+    "en": "Record the resolution before closing the ticket.",
+    "zh": "关闭工单前请先记录处理方式。",
+    "ja": "票を完了する前に、処理方法を記録してください。"
+  },
+  {
+    "key": "complaints.error.confirmationMissing",
+    "category": "complaints",
+    "vi": "Chưa có xác nhận của khách. Tải tệp xác nhận lên, hoặc ghi chú kèm ngày khách xác nhận.",
+    "en": "The customer's confirmation is missing. Upload a confirmation file, or write a note with the date the customer confirmed.",
+    "zh": "缺少客户确认。请上传确认文件，或填写带客户确认日期的备注。",
+    "ja": "お客様の確認がありません。確認ファイルをアップロードするか、確認日つきのメモを書いてください。"
+  },
+  {
+    "key": "complaints.error.confirmedDateInvalid",
+    "category": "complaints",
+    "vi": "Ghi ngày khách xác nhận, không ở tương lai.",
+    "en": "Enter the date the customer confirmed; it cannot be in the future.",
+    "zh": "请填写客户确认日期，不能是未来日期。",
+    "ja": "お客様が確認した日付を入力してください。未来の日付は指定できません。"
+  },
+  {
+    "key": "complaints.error.conclusionMissing",
+    "category": "complaints",
+    "vi": "Chọn kết luận: khiếu nại hợp lý hay không hợp lý.",
+    "en": "Choose a conclusion: complaint justified or not justified.",
+    "zh": "请选择结论：投诉合理或不合理。",
+    "ja": "結論を選んでください：クレームは妥当か、妥当でないか。"
+  },
+  {
+    "key": "complaints.error.notClosed",
+    "category": "complaints",
+    "vi": "Chỉ mở lại được phiếu đã đóng.",
+    "en": "Only a closed ticket can be reopened.",
+    "zh": "只有已关闭的工单才能重新打开。",
+    "ja": "再開できるのは完了済みの票だけです。"
+  },
+  {
+    "key": "complaints.error.reasonShort",
+    "category": "complaints",
+    "vi": "Ghi lý do mở lại ít nhất 3 ký tự, ví dụ: Khách báo lại thấm.",
+    "en": "Write the reopening reason in at least 3 characters, for example: Customer reports the leak again.",
+    "zh": "重新打开的原因至少需要 3 个字符，例如：客户再次反映渗水。",
+    "ja": "再開の理由は3文字以上で入力してください。例：お客様から再び水漏れの連絡あり。"
+  },
+  {
+    "key": "complaints.error.noImprovement",
+    "category": "complaints",
+    "vi": "Phiếu này chưa có công việc cải tiến. Chỉ khiếu nại hợp lý mới có.",
+    "en": "This ticket has no improvement task. Only a justified complaint gets one.",
+    "zh": "此工单没有改进任务。只有合理的投诉才会生成。",
+    "ja": "この票には改善タスクがありません。妥当と判断されたクレームだけに作られます。"
+  },
+  {
+    "key": "complaints.error.notHandler",
+    "category": "complaints",
+    "vi": "Chỉ người được giao xử lý phiếu (hoặc người phụ trách việc cải tiến) mới làm được thao tác này.",
+    "en": "Only the person assigned to the ticket (or the owner of its improvement task) can do this.",
+    "zh": "只有被指派处理该工单的人（或改进任务负责人）才能执行此操作。",
+    "ja": "この操作ができるのは、票の担当者（または改善タスクの担当者）だけです。"
+  },
+  {
+    "key": "complaints.error.improvementIncomplete",
+    "category": "complaints",
+    "vi": "Ghi cả nguyên nhân và cách phòng ngừa trước khi đánh dấu xong.",
+    "en": "Write both the cause and the prevention before marking it done.",
+    "zh": "标记完成前请同时填写原因和预防措施。",
+    "ja": "完了にする前に、原因と再発防止策の両方を書いてください。"
   }
 ]

@@ -458,7 +458,7 @@ Khi gửi duyệt giá đầu vào hoặc rà soát Tài chính, xem kỹ email 
 
 Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách phải có một phiếu. Mở **Phiếu khiếu nại** ở nhóm đầu thanh bên.
 
-1. Mọi nhân viên bấm **Lập phiếu mới**: chọn dự án (khách hàng hiện theo dự án), loại **Khiếu nại** hoặc **Bảo hành**, ngày nhận, nội dung và ảnh PNG hoặc JPG. Người lập chỉ thấy phiếu mình lập. Thành viên đội dự án thấy phiếu của dự án; Trưởng bộ phận Kinh doanh và Ban giám đốc thấy mọi phiếu.
+1. Mọi nhân viên bấm **Lập phiếu mới**: chọn dự án (khách hàng hiện theo dự án), loại **Khiếu nại** hoặc **Bảo hành**, ngày nhận, nội dung và ảnh PNG hoặc JPG. Người lập chỉ thấy phiếu mình lập. Người được cấp quyền xem phiếu của dự án (mặc định Quản lý dự án) thấy phiếu của dự án mình xem được; Trưởng bộ phận Kinh doanh và Ban giám đốc thấy mọi phiếu. Quản trị viên cấp thêm quyền này ở **Phân quyền**.
 2. Ban giám đốc nhận thông báo, chọn phiếu rồi bấm **Giao người xử lý**. Danh sách chỉ có người giữ quyền **Xử lý phiếu khiếu nại**, không có người lập phiếu. Nếu danh sách trống, báo quản trị viên cấp quyền đó cho một vai trò.
 3. Người được giao (thường là PM) bấm **Ghi cách xử lý**: giải đáp bằng văn bản, hoặc lập phương án sửa. Việc giao thợ sửa làm ở màn hình Công việc.
 4. Khi khách xác nhận, người được giao bấm **Đóng phiếu**: tải tệp xác nhận, hoặc ghi chú kèm ngày khách xác nhận, rồi chọn kết luận khiếu nại hợp lý hay không. Thiếu một trong hai thì hệ thống không đóng và nói rõ còn thiếu gì.

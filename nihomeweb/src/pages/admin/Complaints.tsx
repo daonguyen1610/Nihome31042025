@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useState, type ReactNode } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -65,6 +65,12 @@ export default function Complaints() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const canCreate = has(ADMIN_PERMS.complaintsCreate);
+  // What a half-finished save already sent, so pressing Save again never files a second ticket or uploads a file twice.
+  const sent = useRef<{ ticket: Complaint | null; photos: number }>({ ticket: null, photos: 0 });
+  const closeDialog = () => {
+    sent.current = { ticket: null, photos: 0 };
+    setDialog(null);
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -191,14 +197,17 @@ export default function Complaints() {
           references={references}
           busy={busy}
           error={actionError}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onSubmit={(draft, photos) =>
             run(async () => {
-              let created = await complaintsApi.create(draft);
-              for (const photo of photos) {
-                created = await complaintsApi.addFile(created.data.id, "Photo", photo);
+              let ticket = sent.current.ticket ?? (await complaintsApi.create(draft)).data;
+              sent.current.ticket = ticket;
+              for (const photo of photos.slice(sent.current.photos)) {
+                ticket = (await complaintsApi.addFile(ticket.id, "Photo", photo)).data;
+                sent.current = { ticket, photos: sent.current.photos + 1 };
               }
-              return created;
+              closeDialog();
+              return { data: ticket };
             }, t("complaints.created"))
           }
         />
@@ -236,13 +245,21 @@ export default function Complaints() {
           complaint={selected}
           busy={busy}
           error={actionError}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onSubmit={(body, file) =>
             run(async () => {
-              const current = file
-                ? (await complaintsApi.addFile(selected.id, "CustomerConfirmation", file)).data
-                : selected;
-              return complaintsApi.close(selected.id, body, current.rowVersion);
+              if (file && sent.current.ticket?.id !== selected.id) {
+                const uploaded = await complaintsApi.addFile(
+                  selected.id,
+                  "CustomerConfirmation",
+                  file,
+                );
+                sent.current = { ticket: uploaded.data, photos: 0 };
+              }
+              const current = sent.current.ticket ?? selected;
+              const closed = await complaintsApi.close(selected.id, body, current.rowVersion);
+              closeDialog();
+              return closed;
             }, t("complaints.closed"))
           }
         />

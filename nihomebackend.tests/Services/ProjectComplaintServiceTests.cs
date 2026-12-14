@@ -233,6 +233,39 @@ public sealed class ProjectComplaintServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Close_AfterReopening_NeedsANewConfirmation_NotTheOldFile()
+    {
+        var resolved = await ResolvedAsync();
+        resolved = (await _sut.AddFileAsync(resolved.Id, "CustomerConfirmation", new Mock<IFormFile>().Object, Pm, default))!;
+        var closed = (await _sut.CloseAsync(resolved.Id, Close(resolved, note: null), Pm, default))!;
+        await Task.Delay(20);
+        var reopened = (await _sut.ReopenAsync(closed.Id, new ComplaintReopenRequest { Reason = "Khách báo thấm lại", RowVersion = closed.RowVersion }, Pm, default))!;
+        reopened = (await _sut.RecordResolutionAsync(reopened.Id, Resolution(reopened), Pm, default))!;
+
+        var oldFileOnly = await Assert.ThrowsAsync<ProjectComplaintException>(() =>
+            _sut.CloseAsync(reopened.Id, Close(reopened, note: null), Pm, default));
+        Assert.Equal("COMPLAINT_CONFIRMATION_MISSING", oldFileOnly.Code);
+
+        await Task.Delay(20);
+        reopened = (await _sut.AddFileAsync(reopened.Id, "CustomerConfirmation", new Mock<IFormFile>().Object, Pm, default))!;
+        Assert.Equal("Closed", (await _sut.CloseAsync(reopened.Id, Close(reopened, note: null), Pm, default))!.Status);
+    }
+
+    [Fact]
+    public async Task References_GiveProjectsOnlyToThoseWhoFile_AndHandlersOnlyToThoseWhoAssign()
+    {
+        var stranger = await _sut.GetReferencesAsync(Stranger, default);
+        Assert.Empty(stranger.Projects);
+        Assert.Empty(stranger.Handlers);
+
+        _grants.Add((Author, ProjectComplaintService.Module + ".create"));
+        var author = await _sut.GetReferencesAsync(Author, default);
+        Assert.Single(author.Projects);
+        Assert.Empty(author.Handlers);
+        Assert.Equal(2, (await _sut.GetReferencesAsync(Board, default)).Handlers.Count);
+    }
+
+    [Fact]
     public async Task Handlers_WithTheSameName_AreToldApartByPhone()
     {
         (await _db.Users.FindAsync(OtherPm))!.FullName = "User 3";

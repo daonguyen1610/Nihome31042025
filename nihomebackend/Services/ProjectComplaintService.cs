@@ -59,10 +59,13 @@ public sealed class ProjectComplaintService(
 
     public async Task<ComplaintReferencesResponse> GetReferencesAsync(int userId, CancellationToken ct)
     {
-        var projects = await db.OperationalProjects.AsNoTracking()
-            .Where(x => x.Status != OperationalProjectStatus.Cancelled)
-            .OrderBy(x => x.Code)
-            .Select(x => new ComplaintProjectOption(x.Id, x.Code, x.Name, x.Customer.Name)).ToListAsync(ct);
+        // Projects are only for people who file tickets and handlers only for people who assign them; others get nothing.
+        var projects = await permissions.HasAsync(userId, Module + ".create", ct)
+            ? await db.OperationalProjects.AsNoTracking()
+                .Where(x => x.Status != OperationalProjectStatus.Cancelled)
+                .OrderBy(x => x.Code)
+                .Select(x => new ComplaintProjectOption(x.Id, x.Code, x.Name, x.Customer.Name)).ToListAsync(ct)
+            : [];
         var handlers = await permissions.HasAsync(userId, AssignPermission, ct) ? await HandlersAsync(ct) : [];
         return new(projects, handlers);
     }
@@ -199,8 +202,9 @@ public sealed class ProjectComplaintService(
             throw Error("COMPLAINT_NOT_IN_PROGRESS", "Ghi cách xử lý trước khi đóng phiếu.");
         var note = request.CustomerConfirmationNote?.Trim();
         var hasNote = !string.IsNullOrEmpty(note);
-        var hasFile = await db.ProjectComplaintFiles.AnyAsync(
-            x => x.ComplaintId == id && x.Kind == ComplaintFileKind.CustomerConfirmation, ct);
+        // A reopened ticket needs a fresh confirmation, so files from before the reopening do not count.
+        var reopenedAt = entity.Events.Where(x => x.FromStatus == ComplaintStatus.Closed).Select(x => x.CreatedAt).DefaultIfEmpty().Max();
+        var hasFile = entity.Files.Any(x => x.Kind == ComplaintFileKind.CustomerConfirmation && x.CreatedAt > reopenedAt);
         if (!hasNote && !hasFile)
             throw Error("COMPLAINT_CONFIRMATION_MISSING",
                 "Chưa có xác nhận của khách. Tải tệp xác nhận lên, hoặc ghi chú kèm ngày khách xác nhận.");
