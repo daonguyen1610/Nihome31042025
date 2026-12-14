@@ -299,9 +299,12 @@ public sealed class ProjectComplaintService(
     private async Task<List<ComplaintHandlerOption>> HandlersAsync(CancellationToken ct)
     {
         var ids = (await permissions.ActiveHoldersAsync(db, HandlePermission, ct)).ToList();
-        return await db.Users.AsNoTracking().Where(x => ids.Contains(x.Id))
+        var people = await db.Users.AsNoTracking().Where(x => ids.Contains(x.Id))
             .OrderBy(x => x.FullName).ThenBy(x => x.PhoneNumber)
-            .Select(x => new ComplaintHandlerOption(x.Id, x.FullName ?? x.PhoneNumber)).ToListAsync(ct);
+            .Select(x => new { x.Id, Name = x.FullName ?? x.PhoneNumber, x.PhoneNumber }).ToListAsync(ct);
+        // Two people can share a name; the phone number tells them apart in the list.
+        return people.Select(x => new ComplaintHandlerOption(
+            x.Id, people.Count(other => other.Name == x.Name) > 1 ? $"{x.Name} · {x.PhoneNumber}" : x.Name)).ToList();
     }
 
     private async Task<(bool CanAssign, bool CanHandle, int UserId)> ViewerAsync(int userId, CancellationToken ct) =>

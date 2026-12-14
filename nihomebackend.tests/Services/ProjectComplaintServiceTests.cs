@@ -232,6 +232,17 @@ public sealed class ProjectComplaintServiceTests : IDisposable
         Assert.Equal("COMPLAINT_REASON_SHORT", reason.Code);
     }
 
+    [Fact]
+    public async Task Handlers_WithTheSameName_AreToldApartByPhone()
+    {
+        (await _db.Users.FindAsync(OtherPm))!.FullName = "User 3";
+        await _db.SaveChangesAsync();
+
+        var references = await _sut.GetReferencesAsync(Board, default);
+
+        Assert.Equal(["User 3 · 0900000003", "User 3 · 0900000004"], references.Handlers.Select(x => x.Name));
+    }
+
     private async Task<ComplaintResponse> NewAsync() => await _sut.CreateAsync(Draft(), Author, default);
 
     private async Task<ComplaintResponse> AssignedAsync()
