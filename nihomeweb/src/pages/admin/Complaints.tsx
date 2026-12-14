@@ -134,10 +134,10 @@ export default function Complaints() {
               <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
                 <tr>
                   <th className="p-3">{t("complaints.code")}</th>
-                  <th className="p-3">{t("complaints.field.project")}</th>
+                  <th className="hidden p-3 md:table-cell">{t("complaints.field.project")}</th>
                   <th className="p-3">{t("complaints.field.kind")}</th>
-                  <th className="p-3">{t("complaints.field.receivedOn")}</th>
-                  <th className="p-3">{t("complaints.assignee")}</th>
+                  <th className="hidden p-3 sm:table-cell">{t("complaints.field.receivedOn")}</th>
+                  <th className="hidden p-3 md:table-cell">{t("complaints.assignee")}</th>
                   <th className="p-3">{t("complaints.statusLabel")}</th>
                 </tr>
               </thead>
@@ -149,12 +149,14 @@ export default function Complaints() {
                     {...rowAction(() => setSelectedId(item.id))}
                   >
                     <td className="whitespace-nowrap p-3 font-medium">{item.code}</td>
-                    <td className="p-3">
+                    <td className="hidden p-3 md:table-cell">
                       {item.projectCode} · {item.projectName}
                     </td>
                     <td className="p-3">{t(`complaints.kind.${item.kind}`)}</td>
-                    <td className="p-3">{formatDate(item.receivedOn, lang)}</td>
-                    <td className="p-3">{item.assigneeName ?? "—"}</td>
+                    <td className="hidden p-3 sm:table-cell">
+                      {formatDate(item.receivedOn, lang)}
+                    </td>
+                    <td className="hidden p-3 md:table-cell">{item.assigneeName ?? "—"}</td>
                     <td className="p-3">
                       <Badge variant="outline" className={STATUS_TONE[item.status]}>
                         {t(`complaints.status.${item.status}`)}
@@ -288,7 +290,7 @@ function ComplaintDetail({
           {t(`complaints.status.${complaint.status}`)}
         </Badge>
       </div>
-      <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
         <Field label={t("complaints.field.project")}>
           {complaint.projectCode} · {complaint.projectName}
         </Field>
