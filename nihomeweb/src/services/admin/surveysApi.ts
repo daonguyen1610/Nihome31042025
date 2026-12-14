@@ -11,6 +11,7 @@ import type {
   SurveyChecklistResultResponse,
   SurveySyncLogResponse,
   SurveyDriveConnectionStatusResponse,
+  SurveyConditionOption,
   SurveySiteConditionRequest,
   SurveySiteConditionResponse,
   SurveySiteConditionImportResponse,
@@ -75,8 +76,9 @@ export const surveysApi = {
     api.get<SurveyDriveConnectionStatusResponse>("/surveys/drive-connection"),
   exportSurveyPdf: (id: number, lang: "vi" | "en" | "zh" | "ja") =>
     api.get<Blob>(`/surveys/${id}/export.pdf`, { params: { lang }, responseType: "blob" }),
+  getSurveyConditionOptions: () => api.get<SurveyConditionOption[]>("/surveys/conditions/options"),
   downloadSurveyConditionsTemplate: () =>
-    api.get<Blob>("/surveys/conditions/template.csv", { responseType: "blob" }),
+    api.get<Blob>("/surveys/conditions/template.xlsx", { responseType: "blob" }),
   replaceSurveyConditions: (id: number, conditions: SurveySiteConditionRequest[]) =>
     api.put<SurveySiteConditionResponse[]>(`/surveys/${id}/conditions`, { conditions }),
   importSurveyConditions: (id: number, file: File) => {

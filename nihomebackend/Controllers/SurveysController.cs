@@ -224,6 +224,18 @@ public class SurveysController(
         "text/csv; charset=utf-8",
         "survey-site-conditions-template.csv");
 
+    [HttpGet("conditions/options")]
+    [RequirePermission("crm.surveys", "view")]
+    public async Task<ActionResult<List<ConditionOption>>> GetConditionOptions(CancellationToken ct) =>
+        SurveyConditionWorkbook.Conditions(await conditionSvc.GetInfrastructureTypesAsync(ct));
+
+    [HttpGet("conditions/template.xlsx")]
+    [RequirePermission("crm.surveys", "view")]
+    public async Task<IActionResult> DownloadConditionsExcelTemplate(CancellationToken ct) => File(
+        SurveyConditionWorkbook.CreateTemplate(await conditionSvc.GetInfrastructureTypesAsync(ct)),
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "mau-dieu-kien-khao-sat.xlsx");
+
     [HttpPut("{id:int}/conditions")]
     [RequirePermission("crm.surveys", "manage")]
     public async Task<ActionResult<List<SurveySiteConditionResponse>>> ReplaceConditions(
@@ -258,19 +270,33 @@ public class SurveysController(
         if (!await CanManageAsync(id, userId.Value, ct)) return NotFound();
         if (file is null || file.Length == 0)
         {
-            return BadRequest(new { message = "Vui lòng chọn tệp CSV UTF-8 chứa điều kiện khảo sát." });
+            return BadRequest(new { message = "Vui lòng chọn tệp Excel (.xlsx) hoặc CSV UTF-8 chứa điều kiện khảo sát." });
         }
         if (file.Length > 2 * 1024 * 1024)
         {
-            return BadRequest(new { message = "Tệp CSV điều kiện khảo sát không được vượt quá 2 MB." });
+            return BadRequest(new { message = "Tệp điều kiện khảo sát không được vượt quá 2 MB." });
         }
 
         try
         {
-            await using var stream = file.OpenReadStream();
+            await using var upload = file.OpenReadStream();
+            Stream stream = upload;
+            var isWorkbook = Path.GetExtension(file.FileName).Equals(SurveyConditionWorkbook.Extension, StringComparison.OrdinalIgnoreCase);
+            var infrastructure = isWorkbook ? await conditionSvc.GetInfrastructureTypesAsync(ct) : [];
+            if (isWorkbook)
+            {
+                if (!SurveyConditionWorkbook.TryToCsv(upload, infrastructure, out var csv, out var workbookError))
+                    return BadRequest(new { message = workbookError });
+                stream = new MemoryStream(csv);
+            }
             var result = await conditionSvc.ImportAsync(id, stream, userId.Value, ct);
             if (result is null) return NotFound();
-            if (result.Errors.Count > 0) return BadRequest(result);
+            if (result.Errors.Count > 0)
+            {
+                if (isWorkbook)
+                    result.Errors = result.Errors.Select(error => SurveyConditionWorkbook.ToExcelError(error, infrastructure)).ToList();
+                return BadRequest(result);
+            }
             audit.Log("survey.conditions.import", EntityTypes.Survey, id.ToString(),
                 $"Imported {result.Conditions.Count} structured site conditions.");
             return Ok(result);
