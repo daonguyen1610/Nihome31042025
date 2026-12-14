@@ -121,6 +121,28 @@ public sealed class ProjectBoqWorkbookParserTests
             Issues(result).Where(issue => !issue.StartsWith("total", StringComparison.Ordinal)));
     }
 
+    // Quotes grow in practice: an item the customer adds between the template's rows is read like any other (#641).
+    [Fact]
+    public void Parse_ItemRowAddedBetweenTemplateRows_IsReadAndCountedInTheTotal()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(Filled(sheet =>
+        {
+            sheet.Row(18).InsertRowsAbove(1);
+            sheet.Cell("A18").Value = "1.9";
+            sheet.Cell("B18").Value = "Đầu báo khói bổ sung";
+            sheet.Cell("D18").Value = "cái";
+            sheet.Cell("E18").Value = 4;
+            sheet.Cell("F18").Value = 300000;
+            sheet.Cell("G18").FormulaA1 = "E18*F18";
+        }), Template);
+
+        Assert.True(result.IsValid, string.Join(", ", Issues(result)));
+        var added = Assert.Single(result.Lines, line => line.Description == "Đầu báo khói bổ sung");
+        Assert.Equal((18, 4m, 300000m, 1200000m), (added.SourceRow, added.Quantity, added.UnitPrice!.Value, added.Amount));
+        Assert.Equal(6, result.Lines.Count);
+        Assert.Equal(8600000 + 21000000 + 1200000 + 24000000 + 15000000, Assert.Single(result.Sheets).Total);
+    }
+
     [Fact]
     public void Parse_AmountOrTotalNotMatchingTheItems_IsRejected()
     {
