@@ -164,7 +164,7 @@ public sealed class ProjectTeamService(
         member.Roles.AddRange(ParseRoles(request.Roles, member.StartedAt, member.EndedAt));
         if (member.DesignProjectId.HasValue)
         {
-            var defaults = DesignProjectPermissions.FromRoles(member.Roles);
+            var defaults = DesignProjectPermissions.FromRoles(member.Roles, dossierMember: true);
             member.DesignPermission = new DesignProjectMemberPermission
             {
                 CanView = defaults.CanView,
@@ -881,7 +881,7 @@ public sealed class ProjectTeamService(
         DesignPermissions = member.DesignProjectId.HasValue
             ? member.DesignPermission is { } permission
                 ? MapDesignPermissions(permission)
-                : MapDesignPermissions(DesignProjectPermissions.FromRoles(member.Roles))
+                : MapDesignPermissions(DesignProjectPermissions.FromRoles(member.Roles, dossierMember: true))
             : null,
         RowVersion = Convert.ToBase64String(member.RowVersion),
     };
