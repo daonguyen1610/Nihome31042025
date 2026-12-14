@@ -13,7 +13,8 @@
   { "key": "surveys.total", "category": "surveys", "vi": "{count} phiếu", "en": "{count} surveys", "zh": "{count} 条", "ja": "{count} 件" },
   { "key": "surveys.paginationLabel", "category": "surveys", "vi": "Trang {page} / {totalPages}", "en": "Page {page} of {totalPages}", "zh": "第 {page} / {totalPages} 页", "ja": "{page} / {totalPages} ページ" },
 
-  { "key": "surveys.form.createHint", "category": "surveys", "vi": "Điền địa điểm khảo sát, ngày thực hiện và chọn dự án (bắt buộc), rồi bấm Lưu.", "en": "Fill in the site location and survey date, select a project (required), then click Save.", "zh": "填写勘察地点与日期，选择项目（必填），然后保存。", "ja": "所在地と調査日を入力し、案件（必須）を選択して保存します。" },
+  { "key": "surveys.form.createHint", "category": "surveys", "vi": "Điền địa điểm khảo sát và ngày thực hiện, gán người phụ trách + dự án/cơ hội liên kết (tuỳ chọn) rồi bấm Lưu.", "en": "Fill in the site location and survey date, optionally link a project or opportunity, then click Save.", "zh": "填写勘察地点与日期，可关联项目或机会，然后保存。", "ja": "所在地と調査日を入力し、必要に応じて案件・商機を紐付けて保存します。" },
+  { "key": "surveys.form.createHintProjectRequired", "category": "surveys", "vi": "Điền địa điểm khảo sát, ngày thực hiện và chọn dự án (bắt buộc), rồi bấm Lưu.", "en": "Fill in the site location and survey date, select a project (required), then click Save.", "zh": "填写勘察地点与日期，选择项目（必填），然后保存。", "ja": "所在地と調査日を入力し、案件（必須）を選択して保存します。" },
   { "key": "surveys.form.locationPlaceholder", "category": "surveys", "vi": "VD: Lô A5, KCN Bắc Ninh", "en": "e.g. Plot A5, Bac Ninh Industrial Park", "zh": "例如：北宁工业园 A5 号地", "ja": "例：バクニン工業団地 A5 区画" },
   { "key": "surveys.form.locationRequired", "category": "surveys", "vi": "Địa điểm khảo sát là bắt buộc.", "en": "Location is required.", "zh": "地点为必填项。", "ja": "所在地は必須です。" },
   { "key": "surveys.form.surveyDateRequired", "category": "surveys", "vi": "Vui lòng chọn ngày khảo sát.", "en": "Please pick a survey date.", "zh": "请选择勘察日期。", "ja": "調査日を選択してください。" },
