@@ -904,7 +904,7 @@ public class QuoteService(
         var subject = req.Subject.Trim();
         var body = req.Body.Trim();
         if (subject.Length is < 1 or > 200 || body.Length is < 1 or > 8000)
-            throw new QuoteOperationException("Tiêu đề email (1–200 ký tự) và nội dung (1–8000 ký tự) là bắt buộc.");
+            throw new QuoteOperationException("Tiêu đề email (1–200 ký tự) và nội dung (1–8,000 ký tự) là bắt buộc.");
         if (!canEdit && (subject != preview.Subject || body != preview.Body))
             throw new QuoteOperationException("Không có quyền chỉnh sửa nội dung email báo giá.");
         if (!EmailTemplateFormatter.IsSafeQuoteHtml(body))

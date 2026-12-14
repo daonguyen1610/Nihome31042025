@@ -292,7 +292,7 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
             {
                 code = "DISPLAY_RATE_INVALID",
                 field = "usdVndRate",
-                message = "Tỷ giá phải lớn hơn 0 và tối đa 4 chữ số thập phân. Ví dụ: 25000.",
+                message = "Tỷ giá phải lớn hơn 0 và tối đa 4 chữ số thập phân. Ví dụ: 25,000.",
             });
 
         var settings = await svc.UpdateDisplayAsync(req.TimeZoneId!, req.Currency!, rate, ct);

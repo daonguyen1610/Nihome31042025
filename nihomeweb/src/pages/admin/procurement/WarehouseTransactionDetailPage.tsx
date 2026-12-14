@@ -18,7 +18,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -697,15 +696,19 @@ const WarehouseTransactionDetailPage = () => {
                         <Label htmlFor={`warehouse-receipt-quantity-${index}`}>
                           {t("procurement.field.receivedQuantity")}
                         </Label>
-                        <MoneyInput
-                          decimalScale={6}
+                        <Input
                           className="h-11 sm:h-10"
                           id={`warehouse-receipt-quantity-${index}`}
+                          type="number"
+                          min={0.000001}
+                          step="any"
                           value={receiptLines[index]?.receivedQuantity ?? 0}
-                          onChange={(next) =>
+                          onChange={(event) =>
                             setReceiptLines((current) =>
                               current.map((item, itemIndex) =>
-                                itemIndex === index ? { ...item, receivedQuantity: next } : item,
+                                itemIndex === index
+                                  ? { ...item, receivedQuantity: Number(event.target.value) }
+                                  : item,
                               ),
                             )
                           }
@@ -726,15 +729,19 @@ const WarehouseTransactionDetailPage = () => {
                         <Label htmlFor={`warehouse-issue-quantity-${index}`}>
                           {t("procurement.warehouse.issued")}
                         </Label>
-                        <MoneyInput
-                          decimalScale={6}
+                        <Input
                           className="h-11 sm:h-10"
                           id={`warehouse-issue-quantity-${index}`}
+                          type="number"
+                          min={0.000001}
+                          step="any"
                           value={issueLines[index]?.issuedQuantity ?? 0}
-                          onChange={(next) =>
+                          onChange={(event) =>
                             setIssueLines((current) =>
                               current.map((item, itemIndex) =>
-                                itemIndex === index ? { ...item, issuedQuantity: next } : item,
+                                itemIndex === index
+                                  ? { ...item, issuedQuantity: Number(event.target.value) }
+                                  : item,
                               ),
                             )
                           }

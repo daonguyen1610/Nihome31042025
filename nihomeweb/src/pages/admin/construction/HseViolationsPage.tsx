@@ -35,7 +35,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -853,12 +852,12 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                   />
                 </Field>
                 <Field label={t("hse.field.penaltyAmount")} hint={t("hse.hint.penaltyAmount")}>
-                  <MoneyInput
-                    decimalScale={2}
-                    value={Number(form.penaltyAmount) || 0}
-                    onChange={(next) =>
-                      setForm({ ...form, penaltyAmount: next ? String(next) : "" })
-                    }
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={form.penaltyAmount}
+                    onChange={(event) => setForm({ ...form, penaltyAmount: event.target.value })}
                   />
                 </Field>
               </>

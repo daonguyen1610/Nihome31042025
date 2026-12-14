@@ -131,7 +131,7 @@
   {"key":"kpi.error.periodLocked","category":"kpi","vi":"Kỳ KPI đã khóa nên không đổi được nữa.","en":"The KPI month is locked and cannot change.","zh":"KPI周期已锁定，无法更改。","ja":"KPIの月はロック済みで変更できません。"},
   {"key":"kpi.error.shareInvalid","category":"kpi","vi":"Tỷ lệ định lượng phải từ 0 đến 100, ví dụ 70.","en":"The quantitative share must be 0 to 100, for example 70.","zh":"定量比例须在 0 到 100 之间，例如 70。","ja":"定量比率は 0〜100 で入力します（例: 70）。"},
   {"key":"kpi.error.floorInvalid","category":"kpi","vi":"Điểm sàn phải từ 0 đến dưới 100.","en":"The score floor must be from 0 to below 100.","zh":"最低分须在 0 至 100 以下。","ja":"最低点は 0 以上 100 未満です。"},
-  {"key":"kpi.error.capInvalid","category":"kpi","vi":"Điểm trần phải từ 100 đến 1000, ví dụ 120.","en":"The score cap must be 100 to 1000, for example 120.","zh":"最高分须在 100 到 1,000 之间，例如 120。","ja":"上限点は 100〜1,000 です（例: 120）。"},
+  {"key":"kpi.error.capInvalid","category":"kpi","vi":"Điểm trần phải từ 100 đến 1,000, ví dụ 120.","en":"The score cap must be 100 to 1,000, for example 120.","zh":"最高分须在 100 到 1,000 之间，例如 120。","ja":"上限点は 100〜1,000 です（例: 120）。"},
   {"key":"kpi.error.lockDayInvalid","category":"kpi","vi":"Ngày khóa kỳ phải từ 1 đến 28, ví dụ 5.","en":"The lock day must be 1 to 28, for example 5.","zh":"锁定日须在 1 到 28 之间，例如 5。","ja":"ロック日は 1〜28 です（例: 5）。"},
   {"key":"kpi.error.roleUnknown","category":"kpi","vi":"Có vai trò không tồn tại hoặc đã ngừng hoạt động.","en":"A role does not exist or is inactive.","zh":"有角色不存在或已停用。","ja":"存在しないか無効な役割があります。"},
   {"key":"kpi.error.roleMappedElsewhere","category":"kpi","vi":"Vai trò đã gắn với vị trí khác. Gỡ ở vị trí đó trước.","en":"The role is mapped to another position. Remove it there first.","zh":"该角色已关联其他岗位，请先在那里移除。","ja":"この役割は別の職位に紐づいています。先にそちらで外してください。"},

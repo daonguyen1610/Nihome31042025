@@ -19,7 +19,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -954,14 +953,18 @@ const RequestEditForm = ({
             <Label htmlFor={`request-detail-quantity-${index}`}>
               {t("procurement.field.requestedQuantity")}
             </Label>
-            <MoneyInput
-              decimalScale={6}
+            <Input
               id={`request-detail-quantity-${index}`}
+              type="number"
+              min={0.000001}
+              step="any"
               value={line.requestedQuantity}
-              onChange={(next) =>
+              onChange={(event) =>
                 setLines((current) =>
                   current.map((item, itemIndex) =>
-                    itemIndex === index ? { ...item, requestedQuantity: next } : item,
+                    itemIndex === index
+                      ? { ...item, requestedQuantity: Number(event.target.value) }
+                      : item,
                   ),
                 )
               }

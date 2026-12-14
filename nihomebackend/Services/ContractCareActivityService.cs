@@ -38,7 +38,7 @@ public sealed class ContractCareActivityService(AppDbContext db)
     {
         var content = request.Content?.Trim();
         if (string.IsNullOrEmpty(content) || content.Length > 4000)
-            throw new ArgumentException("Content must contain 1–4000 characters after trimming.");
+            throw new ArgumentException("Content must contain 1–4,000 characters after trimming.");
         if (request.Type is null or < CustomerActivityType.Call or > CustomerActivityType.Note)
             throw new ArgumentException("Activity type must be Call, Email, Meeting or Note.");
 

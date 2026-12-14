@@ -34,7 +34,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -1615,11 +1614,15 @@ const PaymentForm = ({
         </div>
         <div className="space-y-2">
           <Label htmlFor="finance-invoice-amount">{t("finance.field.amount")}</Label>
-          <MoneyInput
+          <Input
             id="finance-invoice-amount"
-            decimalScale={2}
-            value={form.invoiceAmount}
-            onChange={(next) => setForm((current) => ({ ...current, invoiceAmount: next }))}
+            type="number"
+            min={0.01}
+            step="any"
+            value={form.invoiceAmount || ""}
+            onChange={(event) =>
+              setForm((current) => ({ ...current, invoiceAmount: Number(event.target.value) }))
+            }
           />
         </div>
         <div className="space-y-2">
@@ -1908,24 +1911,26 @@ const CorrectionForm = ({
       />
       <div className="space-y-2">
         <Label htmlFor="finance-original-value">{t("finance.field.originalValue")}</Label>
-        <MoneyInput
+        <Input
           id="finance-original-value"
-          decimalScale={2}
-          allowNegative
-          showZero
+          type="number"
+          step="any"
           value={form.originalValue}
-          onChange={(next) => setForm((current) => ({ ...current, originalValue: next }))}
+          onChange={(event) =>
+            setForm((current) => ({ ...current, originalValue: Number(event.target.value) }))
+          }
         />
       </div>
       <div className="space-y-2">
         <Label htmlFor="finance-corrected-value">{t("finance.field.correctedValue")}</Label>
-        <MoneyInput
+        <Input
           id="finance-corrected-value"
-          decimalScale={2}
-          allowNegative
-          showZero
+          type="number"
+          step="any"
           value={form.correctedValue}
-          onChange={(next) => setForm((current) => ({ ...current, correctedValue: next }))}
+          onChange={(event) =>
+            setForm((current) => ({ ...current, correctedValue: Number(event.target.value) }))
+          }
         />
       </div>
       <div className="space-y-2">

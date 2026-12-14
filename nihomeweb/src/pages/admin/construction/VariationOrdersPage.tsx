@@ -12,7 +12,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
@@ -786,25 +785,25 @@ function VariationOrderForm({
                     <Label className="text-xs" htmlFor={`vo-line-${line.key}-delta`}>
                       {t("variationOrders.line.delta")}
                     </Label>
-                    <MoneyInput
+                    <Input
                       id={`vo-line-${line.key}-delta`}
-                      decimalScale={6}
-                      allowNegative
-                      value={Number(line.quantityDelta) || 0}
-                      onChange={(next) =>
-                        update(line.key, { quantityDelta: next ? String(next) : "" })
-                      }
+                      type="number"
+                      step="any"
+                      value={line.quantityDelta}
+                      onChange={(e) => update(line.key, { quantityDelta: e.target.value })}
                     />
                   </div>
                   <div className="space-y-1 sm:col-span-3">
                     <Label className="text-xs" htmlFor={`vo-line-${line.key}-price`}>
                       {t("variationOrders.line.price")}
                     </Label>
-                    <MoneyInput
+                    <Input
                       id={`vo-line-${line.key}-price`}
-                      decimalScale={4}
-                      value={Number(line.unitPrice) || 0}
-                      onChange={(next) => update(line.key, { unitPrice: next ? String(next) : "" })}
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={line.unitPrice}
+                      onChange={(e) => update(line.key, { unitPrice: e.target.value })}
                     />
                   </div>
                   <div className="flex items-end sm:col-span-1">

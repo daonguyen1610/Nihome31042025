@@ -2,7 +2,6 @@ import { FieldScope } from "@/components/ui/field-scope";
 import { personOption } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Input } from "@/components/ui/input";
-import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -207,13 +206,17 @@ export const BoqForm = ({
           </FieldScope>
           <FieldScope>
             <Label>{t("procurement.field.budgetPrice")}</Label>
-            <MoneyInput
-              decimalScale={4}
+            <Input
+              type="number"
+              min={0}
+              step="any"
               value={line.budgetUnitPrice}
-              onChange={(next) =>
+              onChange={(event) =>
                 setLines((current) =>
                   current.map((item, itemIndex) =>
-                    itemIndex === index ? { ...item, budgetUnitPrice: next } : item,
+                    itemIndex === index
+                      ? { ...item, budgetUnitPrice: Number(event.target.value) }
+                      : item,
                   ),
                 )
               }
@@ -407,20 +410,28 @@ export const ContractLineForm = ({
     />
     <div className="space-y-2">
       <Label htmlFor="contract-quantity">{t("procurement.field.quantity")}</Label>
-      <MoneyInput
-        decimalScale={6}
+      <Input
         id="contract-quantity"
+        type="number"
+        min={0.000001}
+        step="any"
         value={form.quantity}
-        onChange={(next) => setForm((current) => ({ ...current, quantity: next }))}
+        onChange={(event) =>
+          setForm((current) => ({ ...current, quantity: Number(event.target.value) }))
+        }
       />
     </div>
     <div className="space-y-2">
       <Label htmlFor="contract-price">{t("procurement.field.negotiatedPrice")}</Label>
-      <MoneyInput
+      <Input
         id="contract-price"
-        decimalScale={4}
+        type="number"
+        min={0}
+        step="any"
         value={form.negotiatedUnitPrice}
-        onChange={(next) => setForm((current) => ({ ...current, negotiatedUnitPrice: next }))}
+        onChange={(event) =>
+          setForm((current) => ({ ...current, negotiatedUnitPrice: Number(event.target.value) }))
+        }
       />
     </div>
   </div>
@@ -536,13 +547,17 @@ export const ReceiptForm = ({
             </FieldScope>
             <FieldScope className="space-y-2">
               <Label>{t("procurement.field.receivedQuantity")}</Label>
-              <MoneyInput
-                decimalScale={6}
+              <Input
+                type="number"
+                min={0.000001}
+                step="any"
                 value={line.receivedQuantity}
-                onChange={(next) =>
+                onChange={(event) =>
                   setLines((current) =>
                     current.map((item, itemIndex) =>
-                      itemIndex === index ? { ...item, receivedQuantity: next } : item,
+                      itemIndex === index
+                        ? { ...item, receivedQuantity: Number(event.target.value) }
+                        : item,
                     ),
                   )
                 }
@@ -772,13 +787,17 @@ export const DynamicChoiceLines = <
         </FieldScope>
         <FieldScope className="space-y-2">
           <Label>{t("procurement.field.quantity")}</Label>
-          <MoneyInput
-            decimalScale={6}
+          <Input
+            type="number"
+            min={0.000001}
+            step="any"
             value={line[quantityKey]}
-            onChange={(next) =>
+            onChange={(event) =>
               setLines((current) =>
                 current.map((item, itemIndex) =>
-                  itemIndex === index ? { ...item, [quantityKey]: next } : item,
+                  itemIndex === index
+                    ? { ...item, [quantityKey]: Number(event.target.value) }
+                    : item,
                 ),
               )
             }

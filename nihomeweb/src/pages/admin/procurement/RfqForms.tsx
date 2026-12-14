@@ -7,7 +7,6 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { MultiFilePicker } from "@/components/ui/multi-file-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/lib/i18n";
@@ -228,13 +227,14 @@ export function RfqDraftForm({
               <RfqField
                 label={`${line.itemCode} · ${line.description} (${line.unit}, ≤ ${formatNumber(line.quantity, null, { maximumFractionDigits: 6 })})`}
               >
-                <MoneyInput
+                <Input
                   aria-label={`${t("rfq.field.quantity")} ${line.itemCode}`}
-                  decimalScale={6}
-                  value={Number(quantities[line.id]) || 0}
-                  onChange={(next) =>
-                    setQuantities({ ...quantities, [line.id]: next ? String(next) : "" })
-                  }
+                  type="number"
+                  step="0.000001"
+                  min="0.000001"
+                  max={line.quantity}
+                  value={quantities[line.id] ?? ""}
+                  onChange={(e) => setQuantities({ ...quantities, [line.id]: e.target.value })}
                 />
               </RfqField>
             </div>
@@ -412,10 +412,13 @@ export function RfqBidForm({
               key={line.id}
               label={`${line.itemCode} · ${line.description} · ${t("rfq.field.unitPrice")} (${currency})`}
             >
-              <MoneyInput
-                decimalScale={4}
-                value={Number(prices[line.id]) || 0}
-                onChange={(next) => setPrices({ ...prices, [line.id]: next ? String(next) : "" })}
+              <Input
+                type="number"
+                min="0"
+                max="999999999999.9999"
+                step="0.0001"
+                value={prices[line.id] ?? ""}
+                onChange={(e) => setPrices({ ...prices, [line.id]: e.target.value })}
               />
             </RfqField>
           ))}
@@ -446,10 +449,12 @@ export function RfqBidForm({
             <p className="pt-2 text-sm font-medium">{currency}</p>
           </RfqField>
           <RfqField label={t("rfq.field.freight")}>
-            <MoneyInput
-              decimalScale={4}
-              value={Number(freightAmount) || 0}
-              onChange={(next) => setFreightAmount(next ? String(next) : "")}
+            <Input
+              type="number"
+              min="0"
+              step="0.0001"
+              value={freightAmount}
+              onChange={(e) => setFreightAmount(e.target.value)}
             />
           </RfqField>
           <RfqField label={t("rfq.field.discountPercent")}>
@@ -467,13 +472,15 @@ export function RfqBidForm({
             />
           </RfqField>
           <RfqField label={t("rfq.field.discountAmount")}>
-            <MoneyInput
-              decimalScale={4}
+            <Input
+              type="number"
+              min="0"
+              step="0.0001"
               disabled={Number(discountPercent) > 0}
-              value={Number(discountAmount) || 0}
-              onChange={(next) => {
-                setDiscountAmount(next ? String(next) : "");
-                if (next > 0) setDiscountPercent("0");
+              value={discountAmount}
+              onChange={(e) => {
+                setDiscountAmount(e.target.value);
+                if (Number(e.target.value) > 0) setDiscountPercent("0");
               }}
             />
           </RfqField>
@@ -994,10 +1001,12 @@ export function RfqBatchAwardForm({
                     </select>
                   </RfqField>
                   <RfqField label={t("rfq.field.quantity")}>
-                    <MoneyInput
-                      decimalScale={6}
-                      value={Number(row.quantity) || 0}
-                      onChange={(next) => update(row.key, { quantity: next ? String(next) : "" })}
+                    <Input
+                      type="number"
+                      min="0.000001"
+                      step="0.000001"
+                      value={row.quantity}
+                      onChange={(event) => update(row.key, { quantity: event.target.value })}
                     />
                   </RfqField>
                   <RfqField label={t("rfq.award.materialRequest")}>

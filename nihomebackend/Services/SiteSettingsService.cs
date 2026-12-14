@@ -96,7 +96,7 @@ public class SiteSettingsService(AppDbContext db)
     {
         if (limit is < 0m or > MaxMoney || (limit is { } amount && decimal.Round(amount, 0) != amount))
             throw new SiteSettingsValidationException("PROCUREMENT_LIMIT_INVALID", "limit",
-                "Hạn mức A phải là số tiền VND không âm, không có phần lẻ. Ví dụ: 100000000.");
+                "Hạn mức A phải là số tiền VND không âm, không có phần lẻ. Ví dụ: 100,000,000.");
         var settings = await db.SiteSettings.FirstAsync(ct);
         settings.ProcurementApprovalLimit = limit;
         settings.UpdatedAt = DateTime.UtcNow;
@@ -281,7 +281,7 @@ public class SiteSettingsService(AppDbContext db)
         var trimmed = mapEmbedUrl?.Trim();
         if (!string.IsNullOrEmpty(trimmed) && trimmed.Length > 1000)
         {
-            throw new InvalidOperationException("MapEmbedUrl không được vượt quá 1000 ký tự.");
+            throw new InvalidOperationException("MapEmbedUrl không được vượt quá 1,000 ký tự.");
         }
 
         settings.MapEmbedUrl = string.IsNullOrEmpty(trimmed) ? null : trimmed;

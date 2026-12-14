@@ -28,7 +28,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -977,14 +976,18 @@ const BoqForm = ({
           </div>
           <div>
             <Label htmlFor={`boq-edit-quantity-${index}`}>{t("procurement.field.quantity")}</Label>
-            <MoneyInput
-              decimalScale={6}
+            <Input
               id={`boq-edit-quantity-${index}`}
+              type="number"
+              min={0}
+              step="any"
               value={line.approvedQuantity}
-              onChange={(next) =>
+              onChange={(event) =>
                 setLines((current) =>
                   current.map((item, itemIndex) =>
-                    itemIndex === index ? { ...item, approvedQuantity: next } : item,
+                    itemIndex === index
+                      ? { ...item, approvedQuantity: Number(event.target.value) }
+                      : item,
                   ),
                 )
               }
@@ -992,14 +995,18 @@ const BoqForm = ({
           </div>
           <div>
             <Label htmlFor={`boq-edit-price-${index}`}>{t("procurement.field.budgetPrice")}</Label>
-            <MoneyInput
+            <Input
               id={`boq-edit-price-${index}`}
-              decimalScale={4}
+              type="number"
+              min={0}
+              step="any"
               value={line.budgetUnitPrice}
-              onChange={(next) =>
+              onChange={(event) =>
                 setLines((current) =>
                   current.map((item, itemIndex) =>
-                    itemIndex === index ? { ...item, budgetUnitPrice: next } : item,
+                    itemIndex === index
+                      ? { ...item, budgetUnitPrice: Number(event.target.value) }
+                      : item,
                   ),
                 )
               }

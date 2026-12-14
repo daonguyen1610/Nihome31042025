@@ -22,7 +22,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -430,11 +429,14 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="resource-quantity">{t("construction.resource.quantity")}</Label>
-                <MoneyInput
+                <Input
                   id="resource-quantity"
-                  decimalScale={6}
-                  value={Number(form.quantity) || 0}
-                  onChange={(next) => setForm({ ...form, quantity: next ? String(next) : "" })}
+                  type="number"
+                  required
+                  min="0.000001"
+                  step="any"
+                  value={form.quantity}
+                  onChange={(e) => setForm({ ...form, quantity: e.target.value })}
                 />
               </div>
               <div className="space-y-1.5">

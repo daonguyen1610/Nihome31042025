@@ -12,6 +12,6 @@ public class SendMailRequest
     [StringLength(255, ErrorMessage = "Subject must not exceed 255 characters")]
     public string? Subject { get; set; }
 
-    [StringLength(10000, ErrorMessage = "HtmlBody must not exceed 10000 characters")]
+    [StringLength(10000, ErrorMessage = "HtmlBody must not exceed 10,000 characters")]
     public string? HtmlBody { get; set; }
 }

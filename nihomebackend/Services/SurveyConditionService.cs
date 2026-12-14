@@ -187,7 +187,7 @@ public sealed partial class SurveyConditionService(AppDbContext db, IUtf8CsvPars
             }
             if (description?.Length > 1000)
             {
-                AddError(errors, row, "Description không được vượt quá 1000 ký tự.");
+                AddError(errors, row, "Description không được vượt quá 1,000 ký tự.");
             }
             if (note?.Length > 2000)
             {

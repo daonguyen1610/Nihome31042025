@@ -42,7 +42,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
@@ -1403,7 +1402,7 @@ const AdminMaterialRates = () => {
                                         <td className="px-4 py-2">{line.unit}</td>
                                         <>
                                           <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
-                                            {line.normPerSqm}
+                                            {groupNumber(line.normPerSqm)}
                                           </td>
                                           <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
                                             {formatMoney(line.unitRate, selectedRevision.currency)}
@@ -1465,7 +1464,7 @@ const AdminMaterialRates = () => {
                                       </span>
                                     </div>
                                     <p className="text-xs text-muted-foreground">
-                                      {`${line.materialCode} · ${line.normPerSqm} ${line.unit}/m² · ${formatMoney(line.unitRate, selectedRevision.currency)} · ${line.wastePercent}%`}
+                                      {`${line.materialCode} · ${groupNumber(line.normPerSqm)} ${line.unit}/m² · ${formatMoney(line.unitRate, selectedRevision.currency)} · ${line.wastePercent}%`}
                                     </p>
                                     {canEditLines && (
                                       <div className="mt-3 flex justify-end gap-2 border-t pt-2">
@@ -1773,15 +1772,17 @@ const AdminMaterialRates = () => {
               <Label htmlFor="material-rate-line-norm">
                 {t("materialRates.field.normPerSqm")} *
               </Label>
-              <MoneyInput
+              <Input
                 id="material-rate-line-norm"
                 data-testid="material-rates-line-norm"
-                decimalScale={6}
-                value={Number(lineForm.normPerSqm) || 0}
-                onChange={(next) =>
-                  setLineForm({ ...lineForm, normPerSqm: next ? String(next) : "" })
-                }
-                placeholder="2.5"
+                type="number"
+                inputMode="decimal"
+                min="0.000001"
+                max="999999999999.999999"
+                step="0.000001"
+                value={lineForm.normPerSqm}
+                onChange={(event) => setLineForm({ ...lineForm, normPerSqm: event.target.value })}
+                placeholder="2.500000"
               />
               <p className="mt-1 text-xs text-muted-foreground">
                 {t("materialRates.investmentLine.normHint")}
@@ -1791,16 +1792,17 @@ const AdminMaterialRates = () => {
               <Label htmlFor="material-rate-line-price">
                 {t("materialRates.field.unitRate")} *
               </Label>
-              <MoneyInput
+              <Input
                 id="material-rate-line-price"
                 data-testid="material-rates-line-price"
-                allowNegative
-                decimalScale={4}
-                value={Number(lineForm.unitPrice) || 0}
-                onChange={(next) =>
-                  setLineForm({ ...lineForm, unitPrice: next ? String(next) : "" })
-                }
-                placeholder={"15,000.25"}
+                type="number"
+                inputMode="decimal"
+                min="0"
+                max={"99999999999999.9999"}
+                step={"0.0001"}
+                value={lineForm.unitPrice}
+                onChange={(event) => setLineForm({ ...lineForm, unitPrice: event.target.value })}
+                placeholder={"15,000.2500"}
               />
               <p className="mt-1 text-xs text-muted-foreground">
                 {t("materialRates.investmentLine.rateHint")}

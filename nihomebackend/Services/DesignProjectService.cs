@@ -301,7 +301,7 @@ public class DesignProjectService(
             throw new DesignProjectOperationException("Hồ sơ đã đóng hoặc đã hoàn thành.");
         var trimmed = reason?.Trim() ?? string.Empty;
         if (trimmed.Length == 0 || trimmed.Length > 1000)
-            throw new DesignProjectOperationException("Phải ghi lý do đóng hồ sơ, tối đa 1000 ký tự.");
+            throw new DesignProjectOperationException("Phải ghi lý do đóng hồ sơ, tối đa 1,000 ký tự.");
         var now = DateTime.UtcNow;
         entity.Status = DesignProjectStatus.Cancelled;
         entity.ClosedReason = trimmed;

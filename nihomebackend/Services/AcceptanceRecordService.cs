@@ -487,7 +487,7 @@ public class AcceptanceRecordService(
     {
         if (string.IsNullOrWhiteSpace(documents)) return;
         if (documents.Length > 4000)
-            throw new AcceptanceRecordOperationException("Danh sách tài liệu không được vượt quá 4000 ký tự.");
+            throw new AcceptanceRecordOperationException("Danh sách tài liệu không được vượt quá 4,000 ký tự.");
         try
         {
             var paths = JsonSerializer.Deserialize<List<string>>(documents);
