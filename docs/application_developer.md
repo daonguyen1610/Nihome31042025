@@ -2055,7 +2055,8 @@ KPI, lập hồ sơ thầu và pháp lý vẫn cần người xác nhận độc
 `ConfirmEarlierInternalTaskCompletions` chuyển việc nội bộ đã `Completed` theo luật cũ sang `Verified` với
 `VerifiedAt = CompletedAt` để chúng không quay lại hàng chờ xác nhận. Cột: `Planned`/`NotStarted` là Mới; `Completed` cần xác nhận
 là Chờ xác nhận; `Completed` không cần xác nhận và `Verified` là Xong; trạng thái còn lại là Đang làm. Chuyển thẻ gọi
-`PUT /api/work-packages/{id}/tasks/{taskId}/progress` (`InProgress` hoặc `Completed`) hoặc `POST .../verify`. Luật quyền nằm
+`PUT /api/work-packages/{id}/tasks/{taskId}/progress` (`InProgress` hoặc `Completed`) hoặc `POST .../verify`. Việc cần xác nhận
+chỉ nhận đích Xong khi đang ở Chờ xác nhận, vì xác nhận việc chưa hoàn thành luôn bị từ chối. Luật quyền nằm
 ở máy chủ và lỗi trả về được hiện nguyên văn. Đầu việc thiết kế chỉ đọc. Test: `MyWorkBoardTests`,
 `e2e/smoke/admin-my-work-board.spec.ts`.
 
