@@ -3,7 +3,9 @@ import {
   TaskPriorityOptions,
   TaskPrioritySelect,
 } from "@/components/admin/TaskPriority";
+import { TaskPriorityHistory } from "@/components/admin/TaskPriorityHistory";
 import { useTaskPriorityChange } from "@/components/admin/useTaskPriorityChange";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { TaskPriority } from "@/lib/taskPriority";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
@@ -19,6 +21,7 @@ import {
   ChevronRight,
   Diamond,
   Filter,
+  History,
   Loader2,
   Pencil,
   Play,
@@ -129,6 +132,8 @@ export const DesignScheduleTab = ({ project }: Props) => {
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [initialPhaseId, setInitialPhaseId] = useState<number | undefined>();
   const [busyTaskId, setBusyTaskId] = useState<number | null>(null);
+  // The assignee has no Edit dialog, so the card opens the priority history on its own.
+  const [historyTask, setHistoryTask] = useState<DesignScheduleTaskResponse | null>(null);
   const [reviewReasons, setReviewReasons] = useState<Record<number, string>>({});
   const [progressDrafts, setProgressDrafts] = useState<Record<number, string>>({});
   const initializeKey = useRef(newIdempotencyKey());
@@ -853,6 +858,17 @@ export const DesignScheduleTab = ({ project }: Props) => {
                         ) : (
                           <TaskPriorityBadge priority={task.priority} />
                         )}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-11 w-11 sm:h-9 sm:w-9"
+                          aria-label={t("taskPriority.history.open")}
+                          title={t("taskPriority.history.open")}
+                          onClick={() => setHistoryTask(task)}
+                        >
+                          <History className="h-4 w-4" aria-hidden />
+                        </Button>
                       </div>
                       <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
                         {task.code} / {t(`designProjects.stage.${task.phaseCode}`)}
@@ -1123,6 +1139,24 @@ export const DesignScheduleTab = ({ project }: Props) => {
         onReload={reloadPhaseVersion}
       />
       {priorityChange.reasonDialog}
+      <Dialog open={historyTask !== null} onOpenChange={(open) => !open && setHistoryTask(null)}>
+        <DialogContent
+          className="max-h-[90vh] max-w-lg overflow-y-auto"
+          aria-describedby={undefined}
+        >
+          <DialogHeader>
+            <DialogTitle>{historyTask?.name}</DialogTitle>
+          </DialogHeader>
+          {historyTask && (
+            <TaskPriorityHistory
+              load={() =>
+                adminApi.getDesignScheduleTaskPriorityHistory(operationalProjectId, historyTask.id)
+              }
+              version={historyTask.rowVersion}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
       <DesignScheduleTaskDialog
         operationalProjectId={operationalProjectId}
         phases={schedule.phases}

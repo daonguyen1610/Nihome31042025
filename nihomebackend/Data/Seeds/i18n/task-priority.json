@@ -17,5 +17,6 @@
   {"key":"taskPriority.history.title","category":"task-priority","vi":"Lịch sử đổi mức ưu tiên","en":"Priority history","zh":"优先级历史","ja":"優先度の履歴"},
   {"key":"taskPriority.history.empty","category":"task-priority","vi":"Chưa đổi mức ưu tiên lần nào.","en":"The priority has not changed yet.","zh":"优先级尚未更改。","ja":"優先度はまだ変更されていません。"},
   {"key":"taskPriority.history.change","category":"task-priority","vi":"Từ {{from}} sang {{to}}","en":"From {{from}} to {{to}}","zh":"从{{from}}改为{{to}}","ja":"{{from}}から{{to}}へ"},
-  {"key":"taskPriority.reasonRequired","category":"task-priority","vi":"Hãy nhập lý do đổi mức ưu tiên.","en":"Enter the reason for the priority change.","zh":"请填写更改优先级的原因。","ja":"優先度を変更する理由を入力してください。"}
+  {"key":"taskPriority.reasonRequired","category":"task-priority","vi":"Hãy nhập lý do đổi mức ưu tiên.","en":"Enter the reason for the priority change.","zh":"请填写更改优先级的原因。","ja":"優先度を変更する理由を入力してください。"},
+  {"key":"taskPriority.history.open","category":"task-priority","vi":"Xem lịch sử mức ưu tiên","en":"View priority history","zh":"查看优先级历史","ja":"優先度の履歴を見る"}
 ]
