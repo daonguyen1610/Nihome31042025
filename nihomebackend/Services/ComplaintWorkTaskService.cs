@@ -108,7 +108,8 @@ public sealed class ComplaintWorkTaskService(AppDbContext db) : IComplaintWorkTa
             .Select(x => x.UserId).ToListAsync(ct);
         ids.Add(handlerUserId);
         return await db.Users.AsNoTracking().Where(x => ids.Contains(x.Id) && x.IsActive)
-            .Select(x => new ComplaintHandlerOption(x.Id, x.FullName ?? x.PhoneNumber)).OrderBy(x => x.Name).ToListAsync(ct);
+            .OrderBy(x => x.FullName ?? x.PhoneNumber)
+            .Select(x => new ComplaintHandlerOption(x.Id, x.FullName ?? x.PhoneNumber)).ToListAsync(ct);
     }
 
     public async Task<IReadOnlyDictionary<int, IReadOnlyList<ComplaintTaskResponse>>> ListAsync(
