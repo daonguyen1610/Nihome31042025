@@ -457,7 +457,7 @@ Khi gửi duyệt giá đầu vào hoặc rà soát Tài chính, xem kỹ email 
 
 #### Phiếu khiếu nại và bảo hành (PH-12)
 
-Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách phải có một phiếu. Mở **Phiếu khiếu nại** ở nhóm đầu thanh bên.
+Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách phải có một phiếu. Mở **Phiếu khiếu nại** ở nhóm đầu thanh bên. Danh sách có các tab trạng thái kèm số phiếu và tab **Chờ tôi** cho phiếu đang chờ bạn. Mỗi dòng cho thấy khách phản ánh gì, dự án và trạng thái; chấm đỏ báo phiếu cần bạn xử lý. Bấm một dòng để mở phiếu ở khung bên phải: dòng đầu khung nói bước tiếp theo và có nút để làm bước đó.
 
 1. Mọi nhân viên bấm **Lập phiếu mới**: chọn dự án (khách hàng hiện theo dự án), loại **Khiếu nại** hoặc **Bảo hành**, ngày nhận, nội dung và ảnh PNG hoặc JPG. Người lập chỉ thấy phiếu mình lập. Người được cấp quyền xem phiếu của dự án (mặc định Quản lý dự án) thấy phiếu của dự án mình xem được; Trưởng bộ phận Kinh doanh và Ban giám đốc thấy mọi phiếu. Quản trị viên cấp thêm quyền này ở **Phân quyền**.
 2. Ban giám đốc nhận thông báo, chọn phiếu rồi bấm **Giao người xử lý**. Danh sách chỉ có người giữ quyền **Xử lý phiếu khiếu nại**, không có người lập phiếu. Nếu danh sách trống, báo quản trị viên cấp quyền đó cho một vai trò.
