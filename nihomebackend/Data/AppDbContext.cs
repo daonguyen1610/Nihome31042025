@@ -2799,6 +2799,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasOne(item => item.SourcePermit).WithMany()
                 .HasForeignKey(item => item.SourcePermitId).OnDelete(DeleteBehavior.NoAction);
             b.HasIndex(item => item.SourcePermitId);
+            b.Property(item => item.SourceComplaintStep).HasConversion<string>().HasMaxLength(20);
+            b.HasOne(item => item.SourceComplaint).WithMany()
+                .HasForeignKey(item => item.SourceComplaintId).OnDelete(DeleteBehavior.NoAction);
+            b.HasIndex(item => new { item.SourceComplaintId, item.SourceComplaintStep });
             b.HasIndex(item => new { item.WorkPackageId, item.WbsCode }).IsUnique();
             b.HasIndex(item => new { item.WorkPackageId, item.DepartmentRoleGroupId, item.Status });
             b.HasIndex(item => new { item.AssigneeUserId, item.Status, item.PlannedEnd });

@@ -3918,6 +3918,13 @@ namespace nihomebackend.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<int?>("SourceComplaintId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SourceComplaintStep")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<int?>("SourcePermitId")
                         .HasColumnType("int");
 
@@ -3972,6 +3979,8 @@ namespace nihomebackend.Migrations
                     b.HasIndex("VerifiedByUserId");
 
                     b.HasIndex("KpiDefinitionId", "VerifiedAt");
+
+                    b.HasIndex("SourceComplaintId", "SourceComplaintStep");
 
                     b.HasIndex("WorkPackageId", "WbsCode")
                         .IsUnique();
@@ -16176,6 +16185,11 @@ namespace nihomebackend.Migrations
                         .HasForeignKey("ProjectScheduleNodeId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("NihomeBackend.Models.ProjectComplaint", "SourceComplaint")
+                        .WithMany()
+                        .HasForeignKey("SourceComplaintId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("NihomeBackend.Models.PermitChecklistItem", "SourcePermit")
                         .WithMany()
                         .HasForeignKey("SourcePermitId")
@@ -16203,6 +16217,8 @@ namespace nihomebackend.Migrations
                     b.Navigation("ParentTask");
 
                     b.Navigation("ProjectScheduleNode");
+
+                    b.Navigation("SourceComplaint");
 
                     b.Navigation("SourcePermit");
 

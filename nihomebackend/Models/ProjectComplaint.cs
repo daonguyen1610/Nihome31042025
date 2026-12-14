@@ -85,3 +85,5 @@ public enum ComplaintStatus { New = 0, Assigned = 1, InProgress = 2, Closed = 3 
 public enum ComplaintResolutionMode { WrittenReply = 0, FixPlan = 1 }
 
 public enum ComplaintFileKind { Photo = 0, CustomerConfirmation = 1 }
+/// <summary>Which step of a complaint a work task carries: the fix plan the handler hands out, or the improvement.</summary>
+public enum ComplaintTaskStep { FixPlan = 0, Improvement = 1 }

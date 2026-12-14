@@ -538,10 +538,10 @@
   {
     "key": "complaints.modeHint.FixPlan",
     "category": "complaints",
-    "vi": "Ghi phương án sửa; giao việc ở màn hình Công việc.",
-    "en": "Record the repair plan; assign the work on the Work screen.",
-    "zh": "记录维修方案；在“工作”页面分配任务。",
-    "ja": "修理計画を記録し、作業は「業務」画面で割り当てます。"
+    "vi": "Ghi phương án sửa và giao việc cho một người trong đội dự án.",
+    "en": "Record the repair plan and give the work to one person of the project team.",
+    "zh": "记录维修方案，并把工作交给项目团队中的一人。",
+    "ja": "修理案を記録し、プロジェクトチームの1人に作業を割り当てます。"
   },
   {
     "key": "complaints.fileKind.Photo",
@@ -986,9 +986,129 @@
   {
     "key": "complaints.error.improvementDueInvalid",
     "category": "complaints",
+    "vi": "Chọn hạn hoàn thành việc cải tiến, không trước ngày nhận khiếu nại.",
+    "en": "Pick the due date of the improvement task, not before the day the complaint was received.",
+    "zh": "请选择改进任务的完成期限，不得早于收到投诉的日期。",
+    "ja": "改善タスクの期限を、クレームを受けた日より前にならないよう選択してください。"
+  },
+  {
+    "key": "complaints.taskAssignee",
+    "category": "complaints",
+    "vi": "Người thực hiện phương án sửa",
+    "en": "Person doing the repair",
+    "zh": "维修执行人",
+    "ja": "修理の担当者"
+  },
+  {
+    "key": "complaints.taskPick",
+    "category": "complaints",
+    "vi": "Chọn người thực hiện",
+    "en": "Pick the person",
+    "zh": "选择执行人",
+    "ja": "担当者を選択"
+  },
+  {
+    "key": "complaints.taskDue",
+    "category": "complaints",
+    "vi": "Hạn hoàn thành phương án sửa",
+    "en": "Due date of the repair",
+    "zh": "维修完成期限",
+    "ja": "修理の期限"
+  },
+  {
+    "key": "complaints.improvementDueLabel",
+    "category": "complaints",
+    "vi": "Hạn hoàn thành việc cải tiến",
+    "en": "Due date of the improvement task",
+    "zh": "改进任务完成期限",
+    "ja": "改善タスクの期限"
+  },
+  {
+    "key": "complaints.improvementDueHint",
+    "category": "complaints",
+    "vi": "Việc cải tiến sẽ hiện trong Việc của tôi của người đóng phiếu.",
+    "en": "The improvement task will show in My work of the person who closes the ticket.",
+    "zh": "改进任务将显示在关闭工单的人的“我的工作”中。",
+    "ja": "改善タスクは、チケットを閉じる人の「マイワーク」に表示されます。"
+  },
+  {
+    "key": "complaints.tasks",
+    "category": "complaints",
+    "vi": "Công việc đã giao",
+    "en": "Assigned work",
+    "zh": "已分配的工作",
+    "ja": "割り当て済みの作業"
+  },
+  {
+    "key": "complaints.taskStep.FixPlan",
+    "category": "complaints",
+    "vi": "Phương án sửa",
+    "en": "Repair plan",
+    "zh": "维修方案",
+    "ja": "修理案"
+  },
+  {
+    "key": "complaints.taskStep.Improvement",
+    "category": "complaints",
+    "vi": "Việc cải tiến",
+    "en": "Improvement",
+    "zh": "改进任务",
+    "ja": "改善タスク"
+  },
+  {
+    "key": "complaints.taskOpen",
+    "category": "complaints",
+    "vi": "Mở công việc",
+    "en": "Open task",
+    "zh": "打开任务",
+    "ja": "タスクを開く"
+  },
+  {
+    "key": "complaints.taskDueShort",
+    "category": "complaints",
+    "vi": "Hạn {date}",
+    "en": "Due {date}",
+    "zh": "期限 {date}",
+    "ja": "期限 {date}"
+  },
+  {
+    "key": "complaint.notice.task",
+    "category": "complaints",
+    "vi": "Bạn được giao một việc từ phiếu khiếu nại",
+    "en": "You were given a task from a complaint ticket",
+    "zh": "您被分配了一项来自投诉单的任务",
+    "ja": "クレームチケットから作業が割り当てられました"
+  },
+  {
+    "key": "complaints.error.fixTaskMissing",
+    "category": "complaints",
+    "vi": "Chọn người thực hiện phương án sửa và hạn hoàn thành.",
+    "en": "Pick the person doing the repair and the due date.",
+    "zh": "请选择维修执行人和完成期限。",
+    "ja": "修理の担当者と期限を選択してください。"
+  },
+  {
+    "key": "complaints.error.fixTaskDueInvalid",
+    "category": "complaints",
     "vi": "Hạn hoàn thành không được trước ngày nhận khiếu nại.",
     "en": "The due date cannot be before the day the complaint was received.",
-    "zh": "完成期限不能早于收到投诉的日期。",
+    "zh": "完成期限不得早于收到投诉的日期。",
     "ja": "期限はクレームを受けた日より前にできません。"
+  },
+  {
+    "key": "complaints.error.fixTaskPersonInvalid",
+    "category": "complaints",
+    "vi": "Chọn người thực hiện trong đội dự án, hoặc chính người xử lý phiếu.",
+    "en": "Pick a person of the project team, or the ticket handler.",
+    "zh": "请选择项目团队成员，或工单处理人。",
+    "ja": "プロジェクトチームのメンバー、または担当者を選択してください。"
+  },
+  {
+    "key": "complaints.error.taskNoGroup",
+    "category": "complaints",
+    "vi": "Người xử lý chưa thuộc nhóm phòng ban nào nên chưa lập được công việc. Nhờ quản trị viên gán nhóm phòng ban cho người này.",
+    "en": "The handler belongs to no department group, so the task cannot be created. Ask an administrator to assign a department group to this person.",
+    "zh": "处理人尚未属于任何部门组，无法创建任务。请管理员为此人分配部门组。",
+    "ja": "担当者が部門グループに属していないため、タスクを作成できません。管理者に部門グループの割り当てを依頼してください。"
   }
 ]

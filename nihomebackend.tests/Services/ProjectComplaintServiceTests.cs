@@ -5,6 +5,7 @@ using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Models.Rbac;
 using NihomeBackend.Services;
 using nihomebackend.tests.Helpers;
 
@@ -18,6 +19,7 @@ public sealed class ProjectComplaintServiceTests : IDisposable
     private readonly Mock<IPermissionService> _permissions = new();
     private readonly Mock<IProjectAccessService> _access = new();
     private readonly Mock<IBusinessDocumentStorageService> _storage = new();
+    private readonly Mock<IProjectDocumentStagingService> _documents = new();
     private readonly HashSet<(int User, string Code)> _grants =
     [
         (Board, ProjectComplaintService.AssignPermission), (Board, ProjectComplaintService.ViewAllPermission),
@@ -44,7 +46,13 @@ public sealed class ProjectComplaintServiceTests : IDisposable
                 FileSize = 10,
                 ContentType = "application/pdf",
             });
-        _sut = new ProjectComplaintService(_db, _permissions.Object, _access.Object, _storage.Object);
+        _documents.Setup(x => x.StageExistingManagedFileAsync(
+                It.IsAny<int>(), It.IsAny<ProjectDocumentCategory>(), It.IsAny<ProjectDocumentSourceModule>(), It.IsAny<string>(),
+                It.IsAny<string>(), It.IsAny<long>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<int?>(),
+                It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProjectDocument());
+        _sut = new ProjectComplaintService(_db, _permissions.Object, _access.Object, _storage.Object, _documents.Object,
+            new ComplaintWorkTaskService(_db));
         Seed();
     }
 
@@ -202,6 +210,59 @@ public sealed class ProjectComplaintServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task FixPlan_NeedsAPersonFromTheTeamAndADueDate_AndBecomesAWorkTask()
+    {
+        var created = await _sut.CreateAsync(Draft(), Author, default);
+        created = (await _sut.AssignAsync(created.Id, Assign(Pm, created), Board, default))!;
+        var noPerson = Resolution(created);
+        noPerson.TaskAssigneeUserId = null;
+        Assert.Equal("COMPLAINT_FIX_TASK_MISSING",
+            (await Assert.ThrowsAsync<ProjectComplaintException>(() => _sut.RecordResolutionAsync(created.Id, noPerson, Pm, default))).Code);
+        var stranger = Resolution(created);
+        stranger.TaskAssigneeUserId = Stranger;
+        Assert.Equal("COMPLAINT_FIX_TASK_PERSON_INVALID",
+            (await Assert.ThrowsAsync<ProjectComplaintException>(() => _sut.RecordResolutionAsync(created.Id, stranger, Pm, default))).Code);
+        var toTeam = Resolution(created);
+        toTeam.TaskAssigneeUserId = Author;
+        var resolved = (await _sut.RecordResolutionAsync(created.Id, toTeam, Pm, default))!;
+        var task = await _db.DepartmentWorkTasks.SingleAsync();
+        Assert.Equal(Author, task.AssigneeUserId);
+        Assert.Equal(Pm, task.ApproverUserId);
+        Assert.Equal(ComplaintTaskStep.FixPlan, task.SourceComplaintStep);
+        Assert.Equal(task.Id, Assert.Single(resolved.Tasks).TaskId);
+        Assert.Contains(await _db.Notifications.ToListAsync(), x => x.UserId == Author && x.Title == "complaint.notice.task");
+        // Recording the plan again updates the open task instead of adding another.
+        resolved = (await _sut.RecordResolutionAsync(resolved.Id, Resolution(resolved), Pm, default))!;
+        task = await _db.DepartmentWorkTasks.SingleAsync();
+        Assert.Equal(Pm, task.AssigneeUserId);
+        Assert.Null(task.ApproverUserId);
+    }
+    [Fact]
+    public async Task ImprovementTask_FollowsTheCloserAndIsCompletedWhenTheImprovementIsDone()
+    {
+        var resolved = await ResolvedAsync();
+        var noDue = Close(resolved);
+        noDue.ImprovementDueOn = null;
+        Assert.Equal("COMPLAINT_IMPROVEMENT_DUE_INVALID",
+            (await Assert.ThrowsAsync<ProjectComplaintException>(() => _sut.CloseAsync(resolved.Id, noDue, Pm, default))).Code);
+        var closed = (await _sut.CloseAsync(resolved.Id, Close(resolved), Pm, default))!;
+        var task = await _db.DepartmentWorkTasks.SingleAsync(x => x.SourceComplaintStep == ComplaintTaskStep.Improvement);
+        Assert.Equal(Pm, task.AssigneeUserId);
+        Assert.Equal(Today().AddDays(14), DateOnly.FromDateTime(task.PlannedEnd));
+        Assert.Equal(2, closed.Tasks.Count);
+        await _sut.SaveImprovementAsync(closed.Id, new ComplaintImprovementRequest
+        {
+            Cause = "Lớp chống thấm mỏng",
+            Prevention = "Kiểm tra độ dày",
+            EffectivenessNote = "Đã kiểm tra sau 2 tuần",
+            DueOn = Today().AddDays(14),
+            Done = true,
+        }, Pm, default);
+        task = await _db.DepartmentWorkTasks.SingleAsync(x => x.SourceComplaintStep == ComplaintTaskStep.Improvement);
+        Assert.Equal(WorkTaskStatus.Completed, task.Status);
+        Assert.Equal(100, task.ProgressPercent);
+    }
+    [Fact]
     public async Task Warranty_NeverGetsAnImprovementTask()
     {
         var created = await _sut.CreateAsync(Draft(kind: "Warranty"), Author, default);
@@ -304,11 +365,14 @@ public sealed class ProjectComplaintServiceTests : IDisposable
         var reopened = (await _sut.ReopenAsync(closed.Id,
             new ComplaintReopenRequest { Reason = "Khách báo thấm lại", RowVersion = closed.RowVersion }, Pm, default))!;
         reopened = (await _sut.AssignAsync(reopened.Id, Assign(OtherPm, reopened), Board, default))!;
-        reopened = (await _sut.RecordResolutionAsync(reopened.Id, Resolution(reopened), OtherPm, default))!;
+        var plan = Resolution(reopened);
+        plan.TaskAssigneeUserId = OtherPm;
+        reopened = (await _sut.RecordResolutionAsync(reopened.Id, plan, OtherPm, default))!;
 
         closed = (await _sut.CloseAsync(reopened.Id, Close(reopened), OtherPm, default))!;
 
         Assert.Equal(OtherPm, closed.Improvement!.OwnerUserId);
+        Assert.Equal(OtherPm, (await _db.DepartmentWorkTasks.SingleAsync(x => x.SourceComplaintStep == ComplaintTaskStep.Improvement)).AssigneeUserId);
         Assert.Equal(1, await _db.ProjectComplaintImprovements.CountAsync());
     }
 
@@ -410,24 +474,50 @@ public sealed class ProjectComplaintServiceTests : IDisposable
     private static ComplaintAssignRequest Assign(int user, ComplaintResponse from) => new() { AssigneeUserId = user, RowVersion = from.RowVersion };
 
     private static ComplaintResolutionRequest Resolution(ComplaintResponse from) => new()
-    { Mode = "FixPlan", Note = "Sửa lại lớp chống thấm tường tầng 2.", RowVersion = from.RowVersion };
+    {
+        Mode = "FixPlan",
+        Note = "Sửa lại lớp chống thấm tường tầng 2.",
+        TaskAssigneeUserId = Pm,
+        TaskDueOn = Today(),
+        RowVersion = from.RowVersion,
+    };
+    private static DateOnly Today() => DateOnly.FromDateTime(DateTime.UtcNow);
 
     private static ComplaintCloseRequest Close(ComplaintResponse from, string? note = "Khách đã ký biên bản", DateOnly? confirmedOn = default, bool? justified = true) => new()
     {
         CustomerConfirmationNote = note,
         CustomerConfirmedOn = confirmedOn ?? DateOnly.FromDateTime(DateTime.UtcNow),
         IsJustified = justified,
+        ImprovementDueOn = Today().AddDays(14),
         RowVersion = from.RowVersion,
     };
 
     private void Seed()
     {
+        var group = new RoleGroup { Code = "TEST", LabelKey = "rbac.group.test" };
+        _db.RoleGroups.Add(group);
+        _db.SaveChanges();
         foreach (var id in new[] { Author, Board, Pm, OtherPm, Stranger })
-            _db.Users.Add(new ApplicationUser { Id = id, PhoneNumber = $"090000000{id}", FullName = $"User {id}", IsActive = true });
+            _db.Users.Add(new ApplicationUser
+            {
+                Id = id,
+                PhoneNumber = $"090000000{id}",
+                FullName = $"User {id}",
+                IsActive = true,
+                DepartmentRoleGroupId = group.Id,
+            });
         var customer = new Customer { Name = "Cơ khí Hòa Bình", Type = CustomerType.Company, SourceCode = "referral" };
         var project = new OperationalProject { Code = "PJ-KN", Name = "Nhà xưởng", Customer = customer, ProjectManagerUserId = Pm };
         _db.OperationalProjects.Add(project);
         _db.SaveChanges();
         _projectId = project.Id;
+        _db.OperationalProjectMembers.Add(new OperationalProjectMember
+        {
+            OperationalProjectId = project.Id,
+            UserId = Author,
+            Position = "Site engineer",
+            StartedAt = DateTime.UtcNow.AddDays(-30),
+        });
+        _db.SaveChanges();
     }
 }

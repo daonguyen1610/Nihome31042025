@@ -447,6 +447,15 @@ internal static class DeletionImpactPlanner
                 references.Add(new ManagedFileReference(operationalProjectId,
                     ProjectDocumentSourceModule.Handover, nameof(HandoverRecord), "documents",
                     handover.Id, path, handover.Title));
+
+        var complaintFiles = await db.ProjectComplaintFiles.AsNoTracking()
+            .Where(item => item.Complaint.OperationalProjectId == operationalProjectId &&
+                item.Path.StartsWith("/files/business-documents/complaints/"))
+            .Select(item => new { item.ComplaintId, item.Path, item.OriginalFileName })
+            .ToListAsync(ct);
+        references.AddRange(complaintFiles.Select(item => new ManagedFileReference(
+            operationalProjectId, ProjectDocumentSourceModule.Complaint, nameof(ProjectComplaint),
+            ProjectComplaintService.DocumentSlot, item.ComplaintId, item.Path, item.OriginalFileName)));
         return references;
     }
 

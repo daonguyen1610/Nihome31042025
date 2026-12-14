@@ -36,6 +36,15 @@ export interface ComplaintImprovement {
   canEdit: boolean;
 }
 
+export interface ComplaintTask {
+  step: "FixPlan" | "Improvement";
+  taskId: number;
+  workPackageId: number;
+  title: string;
+  assigneeName: string;
+  plannedEnd: string;
+  status: string;
+}
 export interface Complaint {
   id: number;
   operationalProjectId: number;
@@ -64,6 +73,7 @@ export interface Complaint {
   files: ComplaintFile[];
   events: ComplaintEvent[];
   improvement: ComplaintImprovement | null;
+  tasks: ComplaintTask[];
 }
 
 export interface ComplaintReferences {
@@ -105,14 +115,25 @@ export const complaintsApi = {
   },
   assign: (id: number, assigneeUserId: number, rowVersion: string) =>
     postIdempotent<Complaint>(`${base}/${id}/assign`, { assigneeUserId, rowVersion }),
-  resolution: (id: number, mode: ComplaintResolutionMode, note: string, rowVersion: string) =>
-    api.post<Complaint>(`${base}/${id}/resolution`, { mode, note, rowVersion }),
+  taskPeople: (id: number) =>
+    api.get<{ userId: number; name: string }[]>(`${base}/${id}/task-people`),
+  resolution: (
+    id: number,
+    body: {
+      mode: ComplaintResolutionMode;
+      note: string;
+      taskAssigneeUserId: number | null;
+      taskDueOn: string | null;
+    },
+    rowVersion: string,
+  ) => api.post<Complaint>(`${base}/${id}/resolution`, { ...body, rowVersion }),
   close: (
     id: number,
     body: {
       customerConfirmationNote: string;
       customerConfirmedOn: string | null;
       isJustified: boolean;
+      improvementDueOn: string | null;
     },
     rowVersion: string,
   ) => postIdempotent<Complaint>(`${base}/${id}/close`, { ...body, rowVersion }),

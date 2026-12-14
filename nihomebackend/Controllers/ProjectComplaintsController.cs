@@ -73,6 +73,8 @@ public sealed class ProjectComplaintsController(IProjectComplaintService service
         return Run(uid => service.ReopenAsync(id, request, uid, ct));
     }
 
+    [HttpGet("{id:int}/task-people"), RequirePermission(Module, "handle")]
+    public Task<IActionResult> TaskPeople(int id, CancellationToken ct) => Run(uid => service.TaskPeopleAsync(id, uid, ct));
     [HttpPut("{id:int}/improvement"), RequirePermission(Module, "handle")]
     public Task<IActionResult> Improvement(int id, ComplaintImprovementRequest request, CancellationToken ct) =>
         Run(uid => service.SaveImprovementAsync(id, request, uid, ct));

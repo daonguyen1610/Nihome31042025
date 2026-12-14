@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { FileText, Image as ImageIcon, Info } from "lucide-react";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { Button } from "@/components/ui/button";
@@ -247,6 +248,32 @@ function Detail({
             {complaint.isJustified ? t("complaints.justified") : t("complaints.notJustified")}
           </Fact>
         </dl>
+      ) : null}
+
+      {complaint.tasks.length > 0 ? (
+        <section className="space-y-2">
+          <h3 className="text-sm font-semibold">{t("complaints.tasks")}</h3>
+          <ul className="divide-y rounded-lg border">
+            {complaint.tasks.map((task) => (
+              <li key={task.taskId} className="flex items-center justify-between gap-3 p-3 text-sm">
+                <div className="min-w-0">
+                  <p className="font-medium">{t(`complaints.taskStep.${task.step}`)}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {task.assigneeName} ·{" "}
+                    {t("complaints.taskDueShort", { date: formatDate(task.plannedEnd, lang) })} ·{" "}
+                    {t(`workPackages.taskStatus.${task.status}`)}
+                  </p>
+                </div>
+                <Link
+                  className="shrink-0 text-sm font-medium text-primary underline-offset-4 hover:underline"
+                  to={`/admin/work-packages/${task.workPackageId}?taskId=${task.taskId}`}
+                >
+                  {t("complaints.taskOpen")}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       {complaint.improvement ? (

@@ -9,6 +9,9 @@ public sealed record ComplaintImprovementResponse(
     int OwnerUserId, string OwnerName, string? Cause, string? Prevention, DateOnly? DueOn, string? EffectivenessNote,
     DateTime CreatedAt, DateTime? DoneAt, bool CanEdit);
 
+/// <summary>A work task (CV-01) that carries the fix plan or the improvement, shown in My work for its assignee.</summary>
+public sealed record ComplaintTaskResponse(
+    string Step, int TaskId, int WorkPackageId, string Title, string AssigneeName, DateTime PlannedEnd, string Status);
 /// <summary>The flags tell the screen which actions this viewer may take now; the server checks them again.</summary>
 public sealed record ComplaintResponse(
     int Id,
@@ -37,7 +40,8 @@ public sealed record ComplaintResponse(
     bool CanHandle,
     IReadOnlyList<ComplaintFileResponse> Files,
     IReadOnlyList<ComplaintEventResponse> Events,
-    ComplaintImprovementResponse? Improvement);
+    ComplaintImprovementResponse? Improvement,
+    IReadOnlyList<ComplaintTaskResponse> Tasks);
 
 public sealed record ComplaintProjectOption(int Id, string Code, string Name, string CustomerName);
 

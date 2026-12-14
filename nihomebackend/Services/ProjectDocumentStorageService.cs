@@ -44,6 +44,7 @@ public sealed class ProjectDocumentStorageService(IWebHostEnvironment environmen
             [ProjectDocumentSourceModule.Acceptance] = ["/files/business-documents/acceptance/", "/files/business-documents/as-built/"],
             [ProjectDocumentSourceModule.Handover] = ["/files/business-documents/handover/"],
             [ProjectDocumentSourceModule.Legal] = ["/files/business-documents/permits/"],
+            [ProjectDocumentSourceModule.Complaint] = ["/files/business-documents/complaints/"],
         };
 
     public async Task<StoredProjectDocument> InspectUploadAsync(IFormFile? file, CancellationToken ct = default)

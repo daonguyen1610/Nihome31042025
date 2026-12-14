@@ -303,12 +303,13 @@ export default function Complaints() {
       ) : null}
       {dialog === "resolve" && selected ? (
         <ResolveDialog
+          complaint={selected}
           busy={busy}
           error={actionError}
           onClose={closeDialog}
-          onSubmit={(mode, note) =>
+          onSubmit={(body) =>
             run(
-              () => complaintsApi.resolution(selected.id, mode, note, selected.rowVersion),
+              () => complaintsApi.resolution(selected.id, body, selected.rowVersion),
               t("complaints.resolved"),
             )
           }
@@ -676,27 +677,57 @@ function AssignDialog({
 }
 
 function ResolveDialog({
+  complaint,
   busy,
   error,
   onClose,
   onSubmit,
 }: {
+  complaint: Complaint;
   busy: boolean;
   error: string | null;
   onClose: () => void;
-  onSubmit: (mode: ComplaintResolutionMode, note: string) => Promise<boolean>;
+  onSubmit: (body: {
+    mode: ComplaintResolutionMode;
+    note: string;
+    taskAssigneeUserId: number | null;
+    taskDueOn: string | null;
+  }) => Promise<boolean>;
 }) {
   const { t } = useI18n();
   const [mode, setMode] = useState<ComplaintResolutionMode>("WrittenReply");
   const [note, setNote] = useState("");
+  const [people, setPeople] = useState<{ userId: number; name: string }[]>([]);
+  // Nobody is preselected: the handler picks who does the repair.
+  const [personId, setPersonId] = useState("");
+  const [dueOn, setDueOn] = useState("");
+  const fixPlan = mode === "FixPlan";
+  useEffect(() => {
+    let active = true;
+    complaintsApi
+      .taskPeople(complaint.id)
+      .then((response) => active && setPeople(response.data))
+      .catch(() => active && setPeople([]));
+    return () => {
+      active = false;
+    };
+  }, [complaint.id]);
   return (
     <DialogShell
       title={t("complaints.resolve")}
       error={error}
       busy={busy}
       submitLabel={t("complaints.resolveSubmit")}
+      canSubmit={!fixPlan || (personId !== "" && dueOn !== "")}
       onClose={onClose}
-      onSubmit={() => void onSubmit(mode, note)}
+      onSubmit={() =>
+        void onSubmit({
+          mode,
+          note,
+          taskAssigneeUserId: fixPlan ? Number(personId) : null,
+          taskDueOn: fixPlan ? dueOn : null,
+        })
+      }
     >
       <div className="space-y-1">
         <Label htmlFor="complaint-mode">{t("complaints.resolutionLabel")} *</Label>
@@ -721,6 +752,38 @@ function ResolveDialog({
           onChange={(e) => setNote(e.target.value)}
         />
       </div>
+      {fixPlan ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <Label htmlFor="complaint-task-person">{t("complaints.taskAssignee")} *</Label>
+            <select
+              id="complaint-task-person"
+              className={selectClass}
+              value={personId}
+              required
+              onChange={(e) => setPersonId(e.target.value)}
+            >
+              <option value="">{t("complaints.taskPick")}</option>
+              {people.map((item) => (
+                <option key={item.userId} value={item.userId}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="complaint-task-due">{t("complaints.taskDue")} *</Label>
+            <Input
+              id="complaint-task-due"
+              type="date"
+              required
+              min={complaint.receivedOn}
+              value={dueOn}
+              onChange={(e) => setDueOn(e.target.value)}
+            />
+          </div>
+        </div>
+      ) : null}
     </DialogShell>
   );
 }
@@ -741,6 +804,7 @@ function CloseDialog({
       customerConfirmationNote: string;
       customerConfirmedOn: string | null;
       isJustified: boolean;
+      improvementDueOn: string | null;
     },
     file: File | null,
   ) => Promise<boolean>;
@@ -750,6 +814,9 @@ function CloseDialog({
   const [confirmedOn, setConfirmedOn] = useState(todayIsoDate());
   const [file, setFile] = useState<File | null>(null);
   const [justified, setJustified] = useState<"" | "yes" | "no">("");
+  const [improvementDue, setImprovementDue] = useState("");
+  // A justified complaint gets an improvement task, which needs a due date.
+  const needsImprovement = justified === "yes" && complaint.kind === "Complaint";
   // After a reopening only a newer file counts, the same rule the server applies.
   const reopenedAt = complaint.events
     .filter((x) => x.fromStatus === "Closed")
@@ -764,7 +831,7 @@ function CloseDialog({
       error={error}
       busy={busy}
       submitLabel={t("complaints.closeSubmit")}
-      canSubmit={justified !== ""}
+      canSubmit={justified !== "" && (!needsImprovement || improvementDue !== "")}
       onClose={onClose}
       onSubmit={() =>
         void onSubmit(
@@ -772,6 +839,7 @@ function CloseDialog({
             customerConfirmationNote: note,
             customerConfirmedOn: note.trim() ? confirmedOn : null,
             isJustified: justified === "yes",
+            improvementDueOn: needsImprovement ? improvementDue : null,
           },
           file,
         )
@@ -822,6 +890,20 @@ function CloseDialog({
         ]}
         onChange={setJustified}
       />
+      {needsImprovement ? (
+        <div className="space-y-1">
+          <Label htmlFor="complaint-improvement-due">{t("complaints.improvementDueLabel")} *</Label>
+          <Input
+            id="complaint-improvement-due"
+            type="date"
+            required
+            min={complaint.receivedOn}
+            value={improvementDue}
+            onChange={(e) => setImprovementDue(e.target.value)}
+          />
+          <p className="text-xs text-muted-foreground">{t("complaints.improvementDueHint")}</p>
+        </div>
+      ) : null}
     </DialogShell>
   );
 }

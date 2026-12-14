@@ -102,6 +102,7 @@ public enum ProjectDocumentSourceModule
     Acceptance = 5,
     Handover = 6,
     Legal = 7,
+    Complaint = 8,
 }
 
 public enum ProjectDocumentSourceType

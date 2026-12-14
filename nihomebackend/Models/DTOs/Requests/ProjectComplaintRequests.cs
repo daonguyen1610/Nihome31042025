@@ -20,6 +20,9 @@ public sealed class ComplaintResolutionRequest : IConcurrencyRequest
 {
     [Required, MaxLength(20)] public string Mode { get; set; } = string.Empty;
     [Required, MaxLength(2000)] public string Note { get; set; } = string.Empty;
+    /// <summary>For a fix plan: who does the work and by when. It becomes a work task (CV-01).</summary>
+    public int? TaskAssigneeUserId { get; set; }
+    public DateOnly? TaskDueOn { get; set; }
     public string? RowVersion { get; set; }
 }
 
@@ -28,6 +31,8 @@ public sealed class ComplaintCloseRequest : IConcurrencyRequest
     [MaxLength(2000)] public string? CustomerConfirmationNote { get; set; }
     public DateOnly? CustomerConfirmedOn { get; set; }
     public bool? IsJustified { get; set; }
+    /// <summary>For a justified complaint: the due date of the improvement task.</summary>
+    public DateOnly? ImprovementDueOn { get; set; }
     public string? RowVersion { get; set; }
 }
 

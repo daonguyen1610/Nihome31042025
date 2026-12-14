@@ -170,6 +170,10 @@ public class DepartmentWorkTask : IConcurrencyTracked
     /// <summary>The permit whose authority request this design task answers (QT-04 bước 4).</summary>
     public int? SourcePermitId { get; set; }
     public PermitChecklistItem? SourcePermit { get; set; }
+    /// <summary>The complaint ticket whose fix plan or improvement this task carries (QT-07 bước 2, QT-12).</summary>
+    public int? SourceComplaintId { get; set; }
+    public ProjectComplaint? SourceComplaint { get; set; }
+    public ComplaintTaskStep? SourceComplaintStep { get; set; }
     /// <summary>True while the design department head still has to name a designer.</summary>
     public bool AwaitingAssignment { get; set; }
     public WorkTaskStatus Status { get; set; } = WorkTaskStatus.Planned;
