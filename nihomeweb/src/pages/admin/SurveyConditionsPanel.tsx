@@ -452,13 +452,13 @@ function ConditionCard({ row, label, open, canEdit, onToggle, onEdit }: CardProp
           type="button"
           aria-expanded={open}
           onClick={onToggle}
-          className="grid min-w-0 flex-1 grid-cols-[1rem_1fr_auto] items-center gap-x-3 rounded-lg px-4 py-2.5 text-left hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="grid min-w-0 flex-1 grid-cols-[1rem_1fr] items-center gap-x-3 sm:grid-cols-[1rem_1fr_auto] rounded-lg px-4 py-2.5 text-left hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronRight
             className={`h-4 w-4 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`}
           />
           <span className="min-w-0 font-medium">{label}</span>
-          <span className="flex flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
+          <span className="col-start-2 mt-1.5 flex items-center justify-between gap-3 sm:col-start-3 sm:mt-0">
             <Badge variant="outline" className={STATUS_TONE[row.statusCode]}>
               {t(`surveys.conditions.status.${row.statusCode}`)}
             </Badge>
