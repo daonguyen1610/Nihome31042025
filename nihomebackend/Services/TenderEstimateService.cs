@@ -97,7 +97,7 @@ public sealed class TenderEstimateService(AppDbContext db, IUtf8CsvParser csvPar
             ValidateText(unit, 50, "Unit", rowNumber, 3, errors);
             if (note?.Length > 1000)
             {
-                errors.Add(Error(rowNumber, 8, "Note không được vượt quá 1000 ký tự."));
+                errors.Add(Error(rowNumber, 8, "Note không được vượt quá 1,000 ký tự."));
             }
             if (itemCode.Length > 0 && !itemCodes.Add(itemCode))
             {
@@ -374,7 +374,7 @@ public sealed class TenderEstimateService(AppDbContext db, IUtf8CsvParser csvPar
         }
         else if (value.Length > maxLength)
         {
-            errors.Add(Error(row, column, $"{field} không được vượt quá {maxLength} ký tự."));
+            errors.Add(Error(row, column, $"{field} không được vượt quá {maxLength:#,##0} ký tự."));
         }
     }
 

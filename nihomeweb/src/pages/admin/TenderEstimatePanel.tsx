@@ -38,6 +38,7 @@ import {
 } from "@/services/adminApi";
 import { isTenderChecklistEvidenceReady } from "./tenderChecklist";
 import { randomId } from "@/lib/randomId";
+import { groupNumber } from "@/lib/numberFormat";
 
 type Props = {
   tender: TenderResponse;
@@ -452,8 +453,8 @@ export default function TenderEstimatePanel({
               {importErrors.map((error, index) => (
                 <li key={`${error.row}-${error.column}-${index}`}>
                   {t("tenders.estimate.errorLocation")
-                    .replace("{row}", error.row?.toString() ?? "—")
-                    .replace("{column}", error.column?.toString() ?? "—")}
+                    .replace("{row}", groupNumber(error.row) || "—")
+                    .replace("{column}", groupNumber(error.column) || "—")}
                   : {error.message}
                 </li>
               ))}
@@ -542,7 +543,9 @@ export default function TenderEstimatePanel({
                           <td className="px-2 py-2 font-mono text-xs">{line.itemCode}</td>
                           <td className="px-2 py-2">{line.description}</td>
                           <td className="px-2 py-2">{line.unit}</td>
-                          <td className="px-2 py-2 text-right tabular-nums">{line.quantity}</td>
+                          <td className="px-2 py-2 text-right tabular-nums">
+                            {groupNumber(line.quantity)}
+                          </td>
                           <td className="px-2 py-2 text-right tabular-nums">
                             {money(line.unitCost, selected.currency)}
                           </td>

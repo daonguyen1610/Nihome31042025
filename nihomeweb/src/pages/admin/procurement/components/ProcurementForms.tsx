@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { formatNumber } from "@/lib/displaySettings";
 import { Textarea } from "@/components/ui/textarea";
 import {
   type ContractResponse,
@@ -59,6 +60,7 @@ export const UserField = ({
       <Input
         id={id}
         type="number"
+        grouping={false}
         min={1}
         value={value || ""}
         onChange={(event) => onChange(Number(event.target.value))}
@@ -368,6 +370,7 @@ export const ContractLineForm = ({
         <Input
           id="contract-id"
           type="number"
+          grouping={false}
           min={1}
           value={form.contractId || ""}
           onChange={(event) =>
@@ -688,6 +691,7 @@ export const RatingForm = ({
         <Input
           id="rating-contract-id"
           type="number"
+          grouping={false}
           min={1}
           value={form.contractId || ""}
           onChange={(event) =>

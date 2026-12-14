@@ -341,10 +341,10 @@ Không xoá `sqlserver_data` để làm mới code: volume này chứa dữ li�
 `/admin/settings` chia thành năm tab: `general`, `limits`, `files`, `content`, `drive`. `?section=<mục>` mở tab chứa mục đó và cuộn tới mục; link cũ `?tab=<mục>` tự chuyển sang đúng tab.
 
 - `ContractMaxFileSizeMb`: dung lượng tối đa mỗi file hợp đồng/phụ lục, sửa tại
-  `/admin/settings?tab=files` (mục `section=contracts`). Mặc định 100 MiB, nhận số nguyên 1–5.120 MiB
+  `/admin/settings?tab=files` (mục `section=contracts`). Mặc định 100 MiB, nhận số nguyên 1–5,120 MiB
   (5 GiB). Mỗi lần upload đọc giá trị hiện hành; transport và bước kiểm tra
   file hợp đồng cho phép tối đa 5 GiB. Multipart cần thêm dung lượng đĩa tạm.
-  Reverse proxy phải cho body ít nhất 5.126 MiB và đủ thời gian upload. API:
+  Reverse proxy phải cho body ít nhất 5,126 MiB và đủ thời gian upload. API:
   `GET/PUT /api/site-settings/upload-limits/contracts`: mọi người đã đăng nhập đọc
   được để form upload kiểm tra trước, sửa cần `system.settings.manage`.
   Các endpoint upload khác giữ giới hạn riêng.
@@ -814,10 +814,10 @@ Notification nội bộ không tự động cần email.
 
 Quy tắc template (GET/PUT cần `system.settings.view` / `system.settings.manage`):
 
-- Subject 1–200 ký tự, một dòng. Body HTML 1–8.000 ký tự, chỉ thẻ cấu trúc cơ
+- Subject 1–200 ký tự, một dòng. Body HTML 1–8,000 ký tự, chỉ thẻ cấu trúc cơ
   bản và inline style an toàn theo allowlist dùng chung. Biến viết
   `{{variableName}}`; biến lạ hoặc sai cú pháp bị từ chối. Sau render: subject
-  tối đa 200, body tối đa 16.000 ký tự. Giá trị động được HTML-encode ở server.
+  tối đa 200, body tối đa 16,000 ký tự. Giá trị động được HTML-encode ở server.
 - `EmailTemplateBaseline` định nghĩa khung HTML NICON trong code (card 600px,
   header đỏ) và áp khi render email/preview mới; snapshot đã xếp hàng không bị
   viết lại. `DbSeeder` lưu default cho settings mới và nâng cấp từng body còn
@@ -1607,7 +1607,7 @@ Customer.
   nhất trước; pageSize kẹp 1–100. Scope đọc của dự án/Finance không cho ghi.
 - `POST /api/contracts/{id}/care-activities` cần `crm.contracts.manage`, owner hoặc
   `crm.contracts.view.all`, và `Idempotency-Key`. Body: `type` (`Call`, `Email`,
-  `Meeting`, `Note`), `content` (1–4.000 ký tự, trim), `occurredAt` tuỳ chọn (chuẩn
+  `Meeting`, `Note`), `content` (1–4,000 ký tự, trim), `occurredAt` tuỳ chọn (chuẩn
   hoá UTC, mặc định giờ server). Downstream trả `400`. Chỉ thêm, không đổi điều
   khoản/VO/mốc/thanh toán, không đặt lịch nhắc.
 - Theo xác nhận của người dùng ngày 20/10/2026: đã có lịch sử chăm sóc thì không
@@ -1628,7 +1628,7 @@ thái Signed/InProgress/OnHold/Completed.
   quan hệ.
 - Route tạo có sẵn nhận thêm field nối tiếp và `sourceContractRowVersion`. Cần quyền
   xem hợp đồng + owner/view-all trên nguồn (độc lập quyền Opportunity); tạo từ
-  Opportunity còn cần quyền xem Opportunity. Kind bắt buộc, lý do 1–2.000 ký tự,
+  Opportunity còn cần quyền xem Opportunity. Kind bắt buộc, lý do 1–2,000 ký tự,
   nguồn cùng Customer. Hợp đồng mới luôn Draft, kế thừa nguồn từ Opportunity nối
   tiếp; Opportunity Lost không sinh hợp đồng. Không copy bằng chứng ký, thanh toán,
   VO, QS, chăm sóc, nhắc hạn. Không đổi nguồn qua update/link-quote; quan hệ chặn
@@ -1704,7 +1704,7 @@ hoặc `action=Publish`; `Reject` không cần), mã `project-schedule.*`. Email
 `emails/needs-review`, `resolve` đã bỏ.
 
 **Chuyển sang Thiết kế trước hợp đồng.** `POST /api/opportunities/{id}/design-project`
-(`name` 1–300, `note` ≤ 4.000; cần `crm.opportunities.manage` và
+(`name` 1–300, `note` ≤ 4,000; cần `crm.opportunities.manage` và
 `operations.projects.manage`) tạo Design Project giai đoạn Concept, không cần hợp đồng.
 Từ chối Opportunity Lost hoặc chưa có dự án; gọi lại idempotent (response có `created`).
 
@@ -2230,7 +2230,7 @@ Test: `ProjectBoqWorkbookParserTests`, `ProjectBoqWorkbooksControllerTests`,
 `boq-workbook-upload.spec.ts`, `contract-boq.spec.ts`. Workbook ME quá nặng cho
 ClosedXML tính lại, nên test ghi kết quả thẳng vào XML (`BoqWorkbookPatch`).
 
-Mẫu BOQ khác (FR-004b, #575): `templateCode = "KHAC"` (`ProjectBoqTemplateCatalog.OtherCode`, không có trong `templates.json` hay thư viện mẫu; dialog upload tự thêm lựa chọn này). Preview và import dùng `ProjectBoqWorkbookParser.Keep`: chỉ kiểm tra .xlsx, giới hạn dung lượng và ZIP, `xl/workbook.xml`, và từ chối `vbaProject.bin` (`unsafeFile`); liên kết ngoài và `connections.xml` được giữ vì file không được đọc. Import nhận thêm `manualTotal` (form, tuỳ chọn, `> 0` và tối đa 99.999.999.999.999, sai trả `boqWorkbook.error.manualTotal`); revision lưu `CostTotal = manualTotal ?? 0`, không có dòng và sheet. Gửi duyệt ở Kiểm soát cung ứng và ở gói giá đầu vào bỏ qua điều kiện "ít nhất một dòng" cho mã `KHAC`. Cùng file gửi lại trả bản Nháp cũ chỉ khi tổng không đổi. Frontend hiện "Chưa nhập" khi revision không có dòng và tổng bằng 0 (`boqTotalMissing`). `manualTotal` được nhận dạng chuỗi và đọc theo `InvariantCulture` (chỉ chữ số và dấu chấm), nên giá trị sai định dạng cũng trả `manualTotal`. Hệ quả ở module khác: VO duyệt trên BOQ `KHAC` giữ file nguồn và lấy `CostTotal` cũ cộng phát sinh; `MaterialAlertService` đóng cảnh báo đang mở với lý do riêng khi BOQ hợp đồng mới nhất là `KHAC`; báo giá BOQ (`QuoteService.ApplyProjectBoq`) nhận `boqManualSubtotal` cho BOQ `KHAC` và lưu một dòng tên file, thiếu số trả `QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED`; `QuoteProjectBoqResponse` có thêm `templateCode`.
+Mẫu BOQ khác (FR-004b, #575): `templateCode = "KHAC"` (`ProjectBoqTemplateCatalog.OtherCode`, không có trong `templates.json` hay thư viện mẫu; dialog upload tự thêm lựa chọn này). Preview và import dùng `ProjectBoqWorkbookParser.Keep`: chỉ kiểm tra .xlsx, giới hạn dung lượng và ZIP, `xl/workbook.xml`, và từ chối `vbaProject.bin` (`unsafeFile`); liên kết ngoài và `connections.xml` được giữ vì file không được đọc. Import nhận thêm `manualTotal` (form, tuỳ chọn, `> 0` và tối đa 99,999,999,999,999, sai trả `boqWorkbook.error.manualTotal`); revision lưu `CostTotal = manualTotal ?? 0`, không có dòng và sheet. Gửi duyệt ở Kiểm soát cung ứng và ở gói giá đầu vào bỏ qua điều kiện "ít nhất một dòng" cho mã `KHAC`. Cùng file gửi lại trả bản Nháp cũ chỉ khi tổng không đổi. Frontend hiện "Chưa nhập" khi revision không có dòng và tổng bằng 0 (`boqTotalMissing`). `manualTotal` được nhận dạng chuỗi và đọc theo `InvariantCulture` (chỉ chữ số và dấu chấm), nên giá trị sai định dạng cũng trả `manualTotal`. Hệ quả ở module khác: VO duyệt trên BOQ `KHAC` giữ file nguồn và lấy `CostTotal` cũ cộng phát sinh; `MaterialAlertService` đóng cảnh báo đang mở với lý do riêng khi BOQ hợp đồng mới nhất là `KHAC`; báo giá BOQ (`QuoteService.ApplyProjectBoq`) nhận `boqManualSubtotal` cho BOQ `KHAC` và lưu một dòng tên file, thiếu số trả `QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED`; `QuoteProjectBoqResponse` có thêm `templateCode`.
 
 ### 10.3 Thư viện mẫu
 
@@ -2392,7 +2392,7 @@ tạo hay tự đóng cảnh báo. So theo mã vật tư (không phân biệt ho
   khi tồn ≤ 0, còn lại Warning.
 
 Vòng đời `Open → Acknowledged → Resolved`. Người cung ứng được giao hoặc PM xác nhận
-cảnh báo Open với ghi chú 3–2.000 ký tự (không xoá chênh lệch). Resolved tự động khi
+cảnh báo Open với ghi chú 3–2,000 ký tự (không xoá chênh lệch). Resolved tự động khi
 dữ liệu hết vi phạm, tự mở lại khi vi phạm quay lại. Mỗi sự kiện ghi
 `MaterialAlertEvent`. Duyệt BOQ, duyệt/huỷ MR, post/hoàn phiếu kho đánh giá lại sau
 commit (best effort).
@@ -2543,15 +2543,15 @@ Validate (`RfqRequests.cs` cho shape, `RfqService.cs` cho quan hệ):
 | Vendor | 1–100 ID duy nhất, active, loại Supplier/SubContractor/Both |
 | Dòng BOQ / dòng báo giá | 1–500 dòng nguồn duy nhất; dòng bỏ qua là thiếu |
 | Khối lượng | > 0, ≤ khối lượng duyệt, ≤ 6 chữ số thập phân |
-| Ghi chú RFQ/báo giá | ≤ 2.000 sau trim |
+| Ghi chú RFQ/báo giá | ≤ 2,000 sau trim |
 | Đơn giá | 0–999999999999.9999, ≤ 4 chữ số |
 | Thành tiền / tổng báo giá | ≤ 99999999999999.9999 VND |
-| Thời gian giao | Số ngày 0–3.650 |
-| Điều khoản thanh toán | Bắt buộc, ≤ 1.000 |
+| Thời gian giao | Số ngày 0–3,650 |
+| Điều khoản thanh toán | Bắt buộc, ≤ 1,000 |
 | File báo giá | 0–20 file Procurement cùng dự án, chưa gắn |
 | Trọng số | Bốn giá trị 0–100, tổng đúng 100 |
-| Điểm thương mại | 0–100 kèm ghi chú 3–2.000 ký tự |
-| Lý do award/huỷ/rút | 3–2.000 sau trim |
+| Điểm thương mại | 0–100 kèm ghi chú 3–2,000 ký tự |
+| Lý do award/huỷ/rút | 3–2,000 sau trim |
 | Loại hợp đồng | Supply/Subcontract khớp loại vendor |
 | Row version | Token 8 byte bắt buộc khi thay đổi |
 | List | Search ≤ 200; sort trong whitelist; page 1–1000000; pageSize 1–100 |
@@ -2733,7 +2733,7 @@ chỉnh); việc được giao từng review vẫn quyết định quyền truy 
   option. Bản nháp gắn Project Document thuộc option; gỡ binding không xoá tài liệu.
 - Trình cần bộ file đã sync chính xác và checklist áp dụng, rồi đóng băng revision.
   Phản hồi khách chỉ gắn sau khi trình khách; phản hồi mới cần `evidenceSource`
-  (1–1.000 ký tự), giữ nguyên văn bình luận; trả lời cần `outcome` (1–2.000). Cả hai bất
+  (1–1,000 ký tự), giữ nguyên văn bình luận; trả lời cần `outcome` (1–2,000). Cả hai bất
   biến; dữ liệu cũ để null (`AddConceptFeedbackEvidence`, rollback bị chặn khi đã có
   giá trị).
 - Revision thay thế đi sau khi hồ sơ bị trả lại nội bộ, hoặc khách yêu cầu sửa hay từ
@@ -2762,7 +2762,7 @@ chỉnh); việc được giao từng review vẫn quyết định quyền truy 
 
 **Bộ hồ sơ thiết kế không xoá được** (Góp ý lập trình v2, mục 7 và N-03). Hồ sơ không
 tiếp tục (khách dừng, trượt thầu) được đóng bằng `POST /api/design-projects/{id}/close`
-với `reason` (bắt buộc, tối đa 1.000 ký tự), quyền `design.projects.close`. Mặc định cấp
+với `reason` (bắt buộc, tối đa 1,000 ký tự), quyền `design.projects.close`. Mặc định cấp
 cho `DEPT_HEAD` phòng Thiết kế (PRD v2, mục 4) và quản trị viên;
 `DESIGN_MANAGER` không có. Đây là ngoại lệ duy nhất của quy tắc `DESIGN_MANAGER` bao gồm
 mọi quyền thiết kế của bộ quyền `DEPT_HEAD` phòng Thiết kế. Hồ sơ đóng có `Status=Cancelled`, lưu lý do, người và thời
@@ -2774,7 +2774,7 @@ Concept, Basic Design, Shop Drawing và IFC không còn `DELETE`, `deletion-impa
 hàng loạt (N-03). Mỗi loại dùng `POST /api/<resource>/{id}/cancel` với body
 `{ "reason": "..." }` (`CancelDesignRecordRequest`). Server trả bản ghi sau khi hủy, kèm
 `cancelReason`. Quy tắc nằm trong `DesignRecordCancellationService`: `reason` bắt buộc, tối
-đa 1.000 ký tự; chỉ người lập (`CreatedByUserId`) hoặc Chủ nhiệm
+đa 1,000 ký tự; chỉ người lập (`CreatedByUserId`) hoặc Chủ nhiệm
 (`DesignProject.ProjectManagerUserId`) được hủy, SUPER_ADMIN không hủy thay. Hủy được:
 Basic `InProgress` (sang `Cancelled`); Concept `Drafting` (sang `Discarded`); Shop `Drafting`
 (sang `Cancelled`); IFC `Draft` (sang `Cancelled`). Bản đã trình duyệt nội bộ (Basic
@@ -2815,13 +2815,13 @@ nullable cho đọc dữ liệu cũ.
 | `POST` | `/api/legal-checklist-templates/{id}/publish`, `/retire` | `permit.templates.publish` | CM/Admin rà soát độc lập kèm mã phê duyệt; ngừng áp dụng mới |
 
 Template: `Code` ASCII bất biến (1–60 chữ/số/`-`/`_`, bắt đầu bằng chữ hoặc số);
-`NameVi` (200) và `ScopeVi` (2.000) bắt buộc. Request chỉ nhận tiếng Việt; bản tiếng
+`NameVi` (200) và `ScopeVi` (2,000) bắt buộc. Request chỉ nhận tiếng Việt; bản tiếng
 Anh, Trung, Nhật nhập ở Dịch nội dung (`/api/translations/entity/LegalChecklistTemplate/{id}`,
 trường `Name` và `Scope`), sửa được cả sau khi xuất bản. Ngôn ngữ chưa dịch giữ nguyên
 văn tiếng Việt và đổi theo khi tiếng Việt đổi. Response vẫn trả đủ
 `NameVi/Name/NameZh/NameJa` và `ScopeVi/Scope/ScopeZh/ScopeJa`.
 `Items` có thứ tự, 1–100 mã `permit_type` đang hoạt động, không trùng, có `IsRequired`,
-ít nhất một mục bắt buộc. Publish cần `ApprovalReference` (≤ 1.000); người tạo và mọi
+ít nhất một mục bắt buộc. Publish cần `ApprovalReference` (≤ 1,000); người tạo và mọi
 người sửa version đó không được publish. `Draft → Published → Retired` do server thực
 thi; nội dung tiếng Việt và danh sách giấy phép đã publish là bất biến; không có hard
 delete template.
@@ -2852,7 +2852,7 @@ Route `/api/permits` (và `/api/v1/permits`):
 | Method | Route | Permission | Mục đích |
 |---|---|---|---|
 | `GET` | `/api/permits`, `/{id}`, `/{id}/history` | `permit.checklists.view` | Lọc, phân trang, tóm tắt rủi ro; chi tiết; lịch sử trạng thái cơ quan/tài liệu |
-| `PATCH` | `/api/permits/{id}` | `permit.checklists.view` + scope actor dự án | Trạng thái cơ quan, cơ quan, ngày, ghi chú. Chuyển sang `NeedMoreDocs` cần `agencyRequest` (≤ 3.000) và `needsDrawingRevision`; nếu `true` cần thêm `designDeadline` và tuỳ chọn `designerUserId` |
+| `PATCH` | `/api/permits/{id}` | `permit.checklists.view` + scope actor dự án | Trạng thái cơ quan, cơ quan, ngày, ghi chú. Chuyển sang `NeedMoreDocs` cần `agencyRequest` (≤ 3,000) và `needsDrawingRevision`; nếu `true` cần thêm `designDeadline` và tuỳ chọn `designerUserId` |
 | `GET` | `/api/permits/{id}/design-team` | `permit.checklists.view` + scope dự án | Người thiết kế đang trong đội dự án, cho ô chọn người |
 | `GET` | `/api/permit-design-queue` | `work.packages.view` | Việc sửa bản vẽ chờ người phân việc (người đang giữ việc) phân người |
 | `POST` | `/api/permit-design-queue/{taskId}/assign` | như trên; idempotency key, row version | Người phân việc chọn người thiết kế; người ngoài đội được thêm vào đội |
@@ -2916,7 +2916,7 @@ mang `rowVersion` trong body hoặc header `If-Match`: thiếu hay sai định d
 | `GET` | `/api/ifc-releases/{id}/approval-chain` | người lập có quyền Sửa hồ sơ | Các bước, người duyệt từng bước, `blockers`; dùng cho hộp thoại Gửi duyệt |
 | `POST` | `/api/ifc-releases/{id}/submit` | như trên | `Draft` sang `PendingCheck` hoặc `PendingApproval`; body `rowVersion`, `approverUserIds` (một id cho mỗi bước thêm) |
 | `POST` | `/api/ifc-releases/{id}/approve` | người đến lượt hoặc người duyệt thay | Bước không cuối: sang bước sau. Bước cuối: kiểm lại điều kiện rồi phát hành trong cùng giao dịch |
-| `POST` | `/api/ifc-releases/{id}/return` | như `approve` | Về `Draft`; `reason` bắt buộc, tối đa 1.000 ký tự |
+| `POST` | `/api/ifc-releases/{id}/return` | như `approve` | Về `Draft`; `reason` bắt buộc, tối đa 1,000 ký tự |
 | `POST` | `/api/ifc-releases/{id}/withdraw` | người tạo hoặc người gửi gần nhất | Về `Draft` |
 | `GET` | `/api/ifc-releases/{id}/items/{itemId}/content` | người xem được gói, gồm người đang đến lượt duyệt và người duyệt thay | Tệp chính của bản vẽ trong gói; trang duyệt dùng route này |
 
@@ -3345,7 +3345,7 @@ CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch c
 | `POST /{id}/contract` | như trên | Gắn hợp đồng: một hợp đồng mỗi yêu cầu, nhiều yêu cầu mỗi hợp đồng; khoá sau khi cung cấp |
 | `POST /{id}/supply` | như trên | Xác nhận đã cung cấp kèm tài liệu; hợp đồng phải Signed/InProgress |
 
-Giá trị Draft 0–9.007.199.254.740.991, phạm vi tối đa 20.000 ký tự. Không nhận thời
+Giá trị Draft 0–9,007,199,254,740,991, phạm vi tối đa 20,000 ký tự. Không nhận thời
 điểm, người, khách, dự án hay hướng từ body. Sự kiện chuyển giao chỉ thêm, ghi cùng
 transaction serializable; tài liệu bằng chứng đã dùng không xoá được. Migration
 `20261018063226_AddConstructionProcurementHandoff` không backfill trạng thái đã cung cấp.
@@ -3950,7 +3950,7 @@ python -m unittest discover -s tools/translation_keys -p "test_*.py"
 11. Kiểm font PDF: trên IIS cài Arial, Microsoft YaHei, Meiryo cho tài khoản application
     pool hoặc đặt các biến `NIHOME_PDF_FONT_*` (và `_INDEX` cho TTC).
 12. Ghi revision/`buildSha` và phiên bản migration khi deploy; smoke rồi UAT với NICON.
-13. Giới hạn body của IIS: request filtering mặc định chặn body trên 30.000.000 byte
+13. Giới hạn body của IIS: request filtering mặc định chặn body trên 30,000,000 byte
     (~28,6 MB) trước khi tới ứng dụng. `nihomebackend/web.config` (được `dotnet publish`
     giữ lại) và `auto-deployment.sh` (chèn vào `deployment-config/web.config` nếu thiếu)
     đặt `requestLimits maxAllowedContentLength="4294967295"` (~4 GB, mức tối đa của IIS);
@@ -4206,7 +4206,7 @@ role mẫu SALE/PM/DESIGN. Test âm phải chứng minh role tuỳ chỉnh khôn
   hiện và chặn khi lệch, không phục vụ byte mới dưới danh nghĩa bằng chứng cũ.
 - Retry tài liệu/notification không được chạy lại chuyển trạng thái hay gửi trùng.
 - Form có trạng thái đang tải/rỗng/lỗi/thành công/xung đột, responsive, số nhập dễ đọc (như
-  `100.000`). Dữ liệu chọn lấy từ master data API; bản dịch qua `/admin/translations` đủ
+  `100,000`: dấu phẩy ngăn hàng nghìn, dấu chấm là dấu thập phân, ở cả bốn ngôn ngữ). Dữ liệu chọn lấy từ master data API; bản dịch qua `/admin/translations` đủ
   vi/en/zh/ja, ghi đủ ở mọi đường tạo/import/seed/migration, không fallback lúc đọc.
 - Email mới theo [6.3](#63-email-ứng-dụng).
 

@@ -56,7 +56,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useAppSelector } from "@/store";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { isConcurrencyConflict } from "@/lib/apiError";
-import { formatFileSize } from "@/lib/numberFormat";
+import { formatFileSize, groupNumber } from "@/lib/numberFormat";
 import { calculateQuoteTotals, validateQuoteValues } from "@/lib/quoteTotals";
 import { isValidVietnameseOverrideReason } from "@/lib/quoteRate";
 import { PageLoading, PageError } from "@/components/PageState";
@@ -1308,7 +1308,7 @@ const AdminQuoteDetail = () => {
                         ).length;
                         return count > 0 ? (
                           <Badge key={status} variant="secondary">
-                            {t(`workPackages.businessStatus.${status}`)}: {count}
+                            {t(`workPackages.businessStatus.${status}`)}: {groupNumber(count)}
                           </Badge>
                         ) : null;
                       })}
@@ -1484,7 +1484,7 @@ const AdminQuoteDetail = () => {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <FormField label={t("quotes.field.areaSqm")}>
                       <Input
-                        inputMode="decimal"
+                        type="number"
                         value={form.areaSqm ?? ""}
                         disabled={!editing}
                         onChange={(e) =>
@@ -2097,8 +2097,7 @@ const AdminQuoteDetail = () => {
                         : "text-muted-foreground",
                     )}
                   >
-                    {sendDraft.body.length.toLocaleString()} /{" "}
-                    {QUOTE_EMAIL_BODY_MAX.toLocaleString()}
+                    {formatNumber(sendDraft.body.length)} / {formatNumber(QUOTE_EMAIL_BODY_MAX)}
                   </span>
                 </div>
                 <Button
@@ -2126,7 +2125,7 @@ const AdminQuoteDetail = () => {
                 />
                 {sendDraft.body.length > QUOTE_EMAIL_BODY_MAX && (
                   <p className="text-xs text-destructive">
-                    {t("quotes.email.tooLong", { max: QUOTE_EMAIL_BODY_MAX.toLocaleString() })}
+                    {t("quotes.email.tooLong", { max: formatNumber(QUOTE_EMAIL_BODY_MAX) })}
                   </p>
                 )}
                 {!sendDraft.body.trim() && (
@@ -2403,7 +2402,7 @@ const QuoteVersionDetails = ({
       <div className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2">
         <div>
           <div className="text-xs text-muted-foreground">{t("quotes.field.areaSqm")}</div>
-          <div className="font-medium">{version.areaSqm ?? "—"}</div>
+          <div className="font-medium">{version.areaSqm ? groupNumber(version.areaSqm) : "—"}</div>
         </div>
         <div>
           <div className="text-xs text-muted-foreground">{t("quotes.field.unitPricePerSqm")}</div>
@@ -2573,7 +2572,9 @@ const BoqTable = ({
                       )}
                     </td>
                     <td className="px-3 py-2">{row.unit}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{row.quantity}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">
+                      {groupNumber(row.quantity)}
+                    </td>
                     <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
                       {formatMoney(row.unitPrice, currency)}
                     </td>
@@ -2604,7 +2605,7 @@ const BoqTable = ({
                   </div>
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  {row.quantity} {row.unit} × {formatMoney(row.unitPrice, currency)}
+                  {groupNumber(row.quantity)} {row.unit} × {formatMoney(row.unitPrice, currency)}
                 </div>
               </li>
             ))}

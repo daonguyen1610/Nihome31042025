@@ -47,7 +47,7 @@ test("KPI configuration lists the positions and refuses weights that do not add 
     .getByRole("main")
     .getByRole("button", { name: /^(Kinh doanh|Sales|销售|営業)/ })
     .click();
-  const revenueWeight = page.getByRole("spinbutton", {
+  const revenueWeight = page.getByRole("textbox", {
     name: /Doanh thu hợp đồng ký mới: Trọng số \(%\)|New contract revenue: Weight \(%\)/i,
   });
   await expect(revenueWeight).toBeVisible();
@@ -108,7 +108,7 @@ test("the head of Kinh doanh scores a salesperson and the total combines both pa
     page.getByRole("heading", { name: /Quản lý trực tiếp đánh giá|Line manager review/i }),
   ).toBeVisible();
 
-  const criteria = page.getByRole("spinbutton", { name: /\(\d+%\)$/ });
+  const criteria = page.getByRole("textbox", { name: /\(\d+%\)$/ });
   await expect(criteria).toHaveCount(5);
   for (let index = 0; index < 5; index += 1) await criteria.nth(index).fill("80");
   await page.getByLabel(/Nhận xét|Comment/i).fill("Chủ động bám khách, cần cập nhật CRM sớm hơn.");

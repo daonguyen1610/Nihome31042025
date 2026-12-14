@@ -50,8 +50,8 @@ import { useBulkSelection } from "@/hooks/useBulkSelection";
 import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
-import { getActiveCurrency } from "@/lib/numberFormat";
-import { formatMoney, todayIsoDate } from "@/lib/displaySettings";
+import { getActiveCurrency, groupNumber } from "@/lib/numberFormat";
+import { formatMoney, formatNumber, todayIsoDate } from "@/lib/displaySettings";
 import { cn } from "@/lib/utils";
 import {
   adminApi,
@@ -85,8 +85,8 @@ const emptyCatalog = (): UpsertMaterialRateCatalogRequest => ({
 const today = () => todayIsoDate();
 const formatFileSize = (bytes: number) =>
   bytes < 1024 * 1024
-    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-    : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    ? `${groupNumber(Math.max(1, Math.round(bytes / 1024)))} KB`
+    : `${groupNumber((bytes / (1024 * 1024)).toFixed(1))} MB`;
 const exceedsIntegerDigits = (value: string, maximumDigits: number) =>
   (value.split(".")[0].replace(/^0+/, "").length || 1) > maximumDigits;
 const toScaledInteger = (value: string, scale: number) => {
@@ -1402,7 +1402,7 @@ const AdminMaterialRates = () => {
                                         <td className="px-4 py-2">{line.unit}</td>
                                         <>
                                           <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
-                                            {line.normPerSqm}
+                                            {groupNumber(line.normPerSqm)}
                                           </td>
                                           <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
                                             {formatMoney(line.unitRate, selectedRevision.currency)}
@@ -1464,7 +1464,7 @@ const AdminMaterialRates = () => {
                                       </span>
                                     </div>
                                     <p className="text-xs text-muted-foreground">
-                                      {`${line.materialCode} · ${line.normPerSqm} ${line.unit}/m² · ${formatMoney(line.unitRate, selectedRevision.currency)} · ${line.wastePercent}%`}
+                                      {`${line.materialCode} · ${groupNumber(line.normPerSqm)} ${line.unit}/m² · ${formatMoney(line.unitRate, selectedRevision.currency)} · ${line.wastePercent}%`}
                                     </p>
                                     {canEditLines && (
                                       <div className="mt-3 flex justify-end gap-2 border-t pt-2">
@@ -1802,7 +1802,7 @@ const AdminMaterialRates = () => {
                 step={"0.0001"}
                 value={lineForm.unitPrice}
                 onChange={(event) => setLineForm({ ...lineForm, unitPrice: event.target.value })}
-                placeholder={"15000.2500"}
+                placeholder={"15,000.2500"}
               />
               <p className="mt-1 text-xs text-muted-foreground">
                 {t("materialRates.investmentLine.rateHint")}

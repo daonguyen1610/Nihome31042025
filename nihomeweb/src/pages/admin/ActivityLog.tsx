@@ -32,6 +32,7 @@ import { ListPanel, ListTabs, PageHeader } from "@/components/admin/ListLayout";
 import { ListSkeleton, PageEmpty, PageError, PageNoMatches } from "@/components/PageState";
 import { statusToneClass, type StatusTone } from "@/pages/admin/construction/constructionStatus";
 import { formatDateTime as formatDateTimeInZone } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 type RetentionUnit = "minutes" | "hours" | "days";
 
@@ -331,7 +332,7 @@ const ActivityLog = () => {
     if (!(await confirmAction(t("log.confirmClearBefore")))) return;
     try {
       const res = await adminApi.deleteAuditLogRange({ before: clearBefore });
-      toast.success(`${t("form.deleted")} (${res.data.deleted})`);
+      toast.success(`${t("form.deleted")} (${groupNumber(res.data.deleted)})`);
       fetchLogs();
     } catch {
       toast.error(t("form.error"));
@@ -513,14 +514,15 @@ const ActivityLog = () => {
                     >
                       {[10, 25, 50, 100, 200].map((s) => (
                         <option key={s} value={s}>
-                          {s}
+                          {groupNumber(s)}
                         </option>
                       ))}
                     </select>
                   </label>
                   <div className="flex items-center gap-3">
                     <span className="tabular-nums">
-                      {total === 0 ? 0 : `${showingFrom}–${showingTo}`} / {total}
+                      {total === 0 ? 0 : `${groupNumber(showingFrom)}–${groupNumber(showingTo)}`} /{" "}
+                      {groupNumber(total)}
                     </span>
                     <Button
                       size="icon"
@@ -532,7 +534,7 @@ const ActivityLog = () => {
                       <ChevronLeft className="h-4 w-4" />
                     </Button>
                     <span className="tabular-nums">
-                      {page} / {totalPages}
+                      {groupNumber(page)} / {groupNumber(totalPages)}
                     </span>
                     <Button
                       size="icon"

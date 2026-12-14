@@ -567,7 +567,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         }
         foreach (var line in entity.Lines)
             Require(request.Lines.Where(x => x.RfqLineId == line.Id).Sum(x => x.Quantity) == line.Quantity,
-                $"Award allocations for {line.ItemCode} must equal the RFQ quantity {line.Quantity}.");
+                $"Award allocations for {line.ItemCode} must equal the RFQ quantity {line.Quantity:#,##0.######}.");
 
         var requestedMrIds = request.Lines.SelectMany(x => x.MaterialRequestAllocations)
             .Select(x => x.MaterialRequestLineId).Distinct().ToList();
@@ -665,7 +665,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
                 Status = ContractStatus.Draft,
                 Value = decimal.Round(valueVnd, 2, MidpointRounding.AwayFromZero),
                 ScopeOfWork = entity.Title,
-                Note = $"{bid.PaymentTerms}\n{bid.Currency} @ {bid.ExchangeRateToVnd:0.########} VND",
+                Note = $"{bid.PaymentTerms}\n{bid.Currency} @ {bid.ExchangeRateToVnd:#,##0.########} VND",
                 CreatedByUserId = actor,
                 UpdatedByUserId = actor,
             };

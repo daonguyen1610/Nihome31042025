@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { groupNumber } from "@/lib/numberFormat";
 
 interface DeletionImpactDialogProps {
   open: boolean;
@@ -247,7 +248,7 @@ export const DeletionImpactDialog = ({
                           </span>
                         </div>
                         <Badge variant="outline" className={actionClass[item.action]}>
-                          {t(`deletionImpact.action.${item.action}`)} · {item.count}
+                          {t(`deletionImpact.action.${item.action}`)} · {groupNumber(item.count)}
                         </Badge>
                       </div>
                       {resolutionLinks.length > 0 ? (

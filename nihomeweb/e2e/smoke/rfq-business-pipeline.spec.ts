@@ -165,7 +165,7 @@ for (const outcome of ["Paid", "Rejected", "Cancelled"] as const) {
         await dialog
           .getByRole("combobox", { name: "Vendor", exact: true })
           .selectOption({ index: 1 });
-        await dialog.getByRole("spinbutton", { name: /PIPE-CABLE/ }).fill(String(price));
+        await dialog.getByRole("textbox", { name: /PIPE-CABLE/ }).fill(String(price));
         await dialog.getByLabel("Delivery lead time (days)", { exact: true }).fill("7");
         await dialog.getByLabel("Quote valid until", { exact: true }).fill("2035-02-01T09:00");
         await dialog
@@ -176,7 +176,7 @@ for (const outcome of ["Paid", "Rejected", "Cancelled"] as const) {
       }
       await expect(
         page.getByRole("region", { name: "Bid comparison matrix", exact: true }),
-      ).toContainText("3.600.000 ₫");
+      ).toContainText("3,600,000 ₫");
       await page.getByRole("button", { name: "Start evaluation / stop bids", exact: true }).click();
       await expect(
         page.getByRole("button", { name: "Submit quote revision", exact: true }),
@@ -242,8 +242,7 @@ for (const outcome of ["Paid", "Rejected", "Cancelled"] as const) {
       const dialog = page.getByRole("dialog", { name: /\S/ });
       await expect(dialog.getByRole("combobox").nth(1)).not.toHaveValue("");
       await dialog
-        .getByRole("textbox")
-        .first()
+        .getByRole("textbox", { name: "Decision / withdrawal reason", exact: true })
         .fill("Revised price meets budget, full scope and delivery confirmed");
       await dialog
         .getByTestId("rfq-few-quotes")
@@ -276,7 +275,7 @@ for (const outcome of ["Paid", "Rejected", "Cancelled"] as const) {
             { exact: true },
           ),
         ).toBeVisible();
-        // The value field formats amounts with thousand separators (3.500.000 / 3,500,000).
+        // The value field formats amounts with thousand separators (3,500,000).
         await expect(page.locator("#contract-detail-value")).toHaveValue(/^3[.,]500[.,]000$/);
         await page.getByRole("button", { name: "Cancel", exact: true }).click();
         await page.reload();
@@ -308,7 +307,7 @@ for (const outcome of ["Paid", "Rejected", "Cancelled"] as const) {
       // displayed form and native role; this test does not bypass the form/API.
       await dialog.getByRole("combobox").nth(0).click();
       await page.getByRole("option", { name: /PIPE-CABLE/ }).click();
-      await dialog.getByRole("spinbutton").fill("20");
+      await dialog.getByRole("textbox", { name: /quantity/i }).fill("20");
       await dialog.getByRole("button", { name: "Create draft", exact: true }).click();
       await expect(dialog).not.toBeVisible();
       await page.locator('a[href*="/warehouse/receipt/"]:visible').click();
@@ -414,7 +413,7 @@ for (const outcome of ["Paid", "Rejected", "Cancelled"] as const) {
         await page.reload();
         await expect(invoice()).toContainText(outcome);
         await expect(invoice()).toContainText(contractNumber);
-        await expect(invoice()).toContainText("3.600.000 ₫");
+        await expect(invoice()).toContainText("3,600,000 ₫");
         await page.screenshot({
           path: testInfo.outputPath(`04-invoice-${outcome}.png`),
           fullPage: true,
@@ -428,7 +427,7 @@ for (const outcome of ["Paid", "Rejected", "Cancelled"] as const) {
         .click();
       await expect(invoice()).toContainText("Paid");
       await expect(invoice()).toContainText(contractNumber);
-      await expect(invoice()).toContainText("3.600.000 ₫");
+      await expect(invoice()).toContainText("3,600,000 ₫");
       await page.reload();
       await expect(invoice()).toContainText("Paid");
       await page.screenshot({ path: testInfo.outputPath("03-paid-invoice.png"), fullPage: true });

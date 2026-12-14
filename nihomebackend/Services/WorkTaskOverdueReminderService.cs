@@ -98,7 +98,7 @@ public sealed class WorkTaskOverdueReminderService(AppDbContext db, INotificatio
                 ["taskTitle"] = task.Title,
                 ["packageName"] = task.PackageName,
                 ["assigneeName"] = task.AssigneeName ?? string.Empty,
-                ["days"] = (today.DayNumber - DateOnly.FromDateTime(task.PlannedEnd).DayNumber).ToString(),
+                ["days"] = (today.DayNumber - DateOnly.FromDateTime(task.PlannedEnd).DayNumber).ToString("#,##0", System.Globalization.CultureInfo.InvariantCulture),
             };
             var link = $"/admin/work-packages/{task.WorkPackageId}?taskId={task.Id}";
             var others = Escalates(item.Sequence)

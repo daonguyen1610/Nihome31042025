@@ -18,7 +18,7 @@ public sealed class UpsertMaterialRateCatalogRequest
     [StringLength(200, MinimumLength = 1, ErrorMessage = "Tên danh mục đơn giá phải có từ 1 đến 200 ký tự.")]
     public string Name { get; set; } = string.Empty;
 
-    [StringLength(1000, ErrorMessage = "Mô tả danh mục đơn giá không được vượt quá 1000 ký tự.")]
+    [StringLength(1000, ErrorMessage = "Mô tả danh mục đơn giá không được vượt quá 1,000 ký tự.")]
     public string? Description { get; set; }
 
     [Required(ErrorMessage = "Vui lòng nhập mã tiền tệ, ví dụ: VND.")]
@@ -33,13 +33,13 @@ public sealed class CreateMaterialRateRevisionRequest
     public DateOnly EffectiveFrom { get; set; }
     public DateOnly? EffectiveTo { get; set; }
 
-    [StringLength(1000, ErrorMessage = "Ghi chú phiên bản không được vượt quá 1000 ký tự.")]
+    [StringLength(1000, ErrorMessage = "Ghi chú phiên bản không được vượt quá 1,000 ký tự.")]
     public string? Note { get; set; }
 }
 
 public sealed class DecideMaterialRateRevisionRequest
 {
-    [StringLength(1000, ErrorMessage = "Ghi chú quyết định không được vượt quá 1000 ký tự.")]
+    [StringLength(1000, ErrorMessage = "Ghi chú quyết định không được vượt quá 1,000 ký tự.")]
     public string? Note { get; set; }
 }
 

@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
+import { groupNumber } from "@/lib/numberFormat";
 import { useEffect } from "react";
 
 export function ListPagination({
@@ -25,7 +26,7 @@ export function ListPagination({
       data-testid="list-pagination"
       className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground"
     >
-      <p role="status">{t("common.pagination.total").replace("{total}", String(total))}</p>
+      <p role="status">{t("common.pagination.total").replace("{total}", groupNumber(total))}</p>
       <div className="flex items-center gap-2">
         <Button
           data-testid="pagination-previous"
@@ -38,7 +39,7 @@ export function ListPagination({
           {t("common.pagination.prev")}
         </Button>
         <span className="tabular-nums">
-          {page} / {Math.max(1, Math.ceil(total / pageSize))}
+          {groupNumber(page)} / {groupNumber(Math.max(1, Math.ceil(total / pageSize)))}
         </span>
         <Button
           data-testid="pagination-next"

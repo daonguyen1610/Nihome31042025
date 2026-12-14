@@ -57,7 +57,7 @@ public class SiteSettingsService(AppDbContext db)
     {
         const int min = SiteSettings.MinMyWorkDueSoonDays, max = SiteSettings.MaxMyWorkDueSoonDays;
         var days = DaysInRange(value, min, max, "MY_WORK_DUE_SOON_DAYS_INVALID",
-            $"Số ngày báo sắp đến hạn phải từ {min} đến {max}. Ví dụ: 3.");
+            $"Số ngày báo sắp đến hạn phải từ {min:#,##0} đến {max:#,##0}. Ví dụ: 3.");
         var settings = await db.SiteSettings.FirstAsync(ct);
         settings.MyWorkDueSoonDays = days;
         settings.UpdatedAt = DateTime.UtcNow;
@@ -77,7 +77,7 @@ public class SiteSettingsService(AppDbContext db)
     {
         const int min = SiteSettings.MinWorkTaskOverdueReminderIntervalDays, max = SiteSettings.MaxWorkTaskOverdueReminderIntervalDays;
         var days = DaysInRange(value, min, max, "WORK_TASK_OVERDUE_INTERVAL_INVALID",
-            $"Số ngày giữa hai lần nhắc việc quá hạn phải từ {min} đến {max}. Ví dụ: 1.");
+            $"Số ngày giữa hai lần nhắc việc quá hạn phải từ {min:#,##0} đến {max:#,##0}. Ví dụ: 1.");
         var settings = await db.SiteSettings.FirstAsync(ct);
         settings.WorkTaskOverdueReminderIntervalDays = days;
         settings.UpdatedAt = DateTime.UtcNow;
@@ -96,7 +96,7 @@ public class SiteSettingsService(AppDbContext db)
     {
         if (limit is < 0m or > MaxMoney || (limit is { } amount && decimal.Round(amount, 0) != amount))
             throw new SiteSettingsValidationException("PROCUREMENT_LIMIT_INVALID", "limit",
-                "Hạn mức A phải là số tiền VND không âm, không có phần lẻ. Ví dụ: 100000000.");
+                "Hạn mức A phải là số tiền VND không âm, không có phần lẻ. Ví dụ: 100,000,000.");
         var settings = await db.SiteSettings.FirstAsync(ct);
         settings.ProcurementApprovalLimit = limit;
         settings.UpdatedAt = DateTime.UtcNow;
@@ -252,7 +252,7 @@ public class SiteSettingsService(AppDbContext db)
     {
         var trimmed = value.Trim();
         if (trimmed.Length is 0 || trimmed.Length > maxLength)
-            throw new ArgumentException($"{field} phải có từ 1 đến {maxLength} ký tự.");
+            throw new ArgumentException($"{field} phải có từ 1 đến {maxLength:#,##0} ký tự.");
         if (EmailTemplateFormatter.HasInvalidQuoteTokens(trimmed))
             throw new ArgumentException($"{field} chứa biến không được hỗ trợ hoặc sai cú pháp. Dùng các biến có sẵn trong màn hình Mẫu email.");
         return trimmed;
@@ -281,7 +281,7 @@ public class SiteSettingsService(AppDbContext db)
         var trimmed = mapEmbedUrl?.Trim();
         if (!string.IsNullOrEmpty(trimmed) && trimmed.Length > 1000)
         {
-            throw new InvalidOperationException("MapEmbedUrl không được vượt quá 1000 ký tự.");
+            throw new InvalidOperationException("MapEmbedUrl không được vượt quá 1,000 ký tự.");
         }
 
         settings.MapEmbedUrl = string.IsNullOrEmpty(trimmed) ? null : trimmed;

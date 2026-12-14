@@ -216,7 +216,7 @@ public sealed class KpiService(
                 "Điểm sàn phải từ 0 đến dưới 100, ví dụ 0.", "scoreFloor");
         if (request.ScoreCap is null or < 100 or > 1000)
             throw new KpiOperationException(KpiErrorCodes.CapInvalid,
-                "Điểm trần phải từ 100 đến 1000, ví dụ 120.", "scoreCap");
+                "Điểm trần phải từ 100 đến 1,000, ví dụ 120.", "scoreCap");
         if (request.LockDayOfMonth is null or < 1 or > 28)
             throw new KpiOperationException(KpiErrorCodes.LockDayInvalid,
                 "Ngày khóa kỳ phải từ 1 đến 28, ví dụ 5.", "lockDayOfMonth");
@@ -437,7 +437,7 @@ public sealed class KpiService(
                 new Dictionary<string, string>
                 {
                     ["period"] = $"{year:D4}-{month:D2}",
-                    ["count"] = lowScoreCount.ToString(CultureInfo.InvariantCulture),
+                    ["count"] = lowScoreCount.ToString("#,##0", CultureInfo.InvariantCulture),
                 },
                 "KpiPeriod",
                 period.Id,

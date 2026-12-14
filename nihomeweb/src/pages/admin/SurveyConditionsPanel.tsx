@@ -26,6 +26,7 @@ import {
   type SurveyResponse,
   type SurveySiteConditionRequest,
 } from "@/services/adminApi";
+import { groupNumber } from "@/lib/numberFormat";
 
 type Props = {
   survey: SurveyResponse;
@@ -245,8 +246,8 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
               {errors.map((error, index) => (
                 <li key={`${error.row}-${error.column}-${index}`}>
                   {t("surveys.conditions.errorLocation")
-                    .replace("{row}", error.row?.toString() ?? "—")
-                    .replace("{column}", error.column?.toString() ?? "—")}
+                    .replace("{row}", groupNumber(error.row) || "—")
+                    .replace("{column}", groupNumber(error.column) || "—")}
                   : {error.message}
                 </li>
               ))}

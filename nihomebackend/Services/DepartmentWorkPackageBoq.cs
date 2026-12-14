@@ -137,7 +137,7 @@ public sealed partial class DepartmentWorkPackageService
             throw Error("BOQ phải có ít nhất một hạng mục.");
         var unpriced = revision.Lines.Count(line => line.PriceMissing);
         if (unpriced > 0)
-            throw Error($"Còn {unpriced} hạng mục chưa có đơn giá. Nhập đủ giá trong Excel rồi upload lại trước khi gửi duyệt.");
+            throw Error($"Còn {unpriced:#,##0} hạng mục chưa có đơn giá. Nhập đủ giá trong Excel rồi upload lại trước khi gửi duyệt.");
         return revision;
     }
 

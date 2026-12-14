@@ -120,8 +120,8 @@ import MaterialRequestListToolbar from "./MaterialRequestListToolbar";
 import MaterialAlertsWorkspace from "./MaterialAlertsWorkspace";
 import WarehouseWorkspace from "./WarehouseWorkspace";
 import ConstructionResourcesWorkspace from "./ConstructionResourcesWorkspace";
-import { formatDate as formatDateInZone } from "@/lib/displaySettings";
-import { getActiveCurrency } from "@/lib/numberFormat";
+import { formatDate as formatDateInZone, numberFormatter } from "@/lib/displaySettings";
+import { getActiveCurrency, groupNumber } from "@/lib/numberFormat";
 
 const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGroup }) => {
   const uiError = useUiError();
@@ -286,8 +286,8 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
     comments: "",
   });
 
-  const number = useMemo(() => new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }), [lang]);
-  const money = useMemo(() => new Intl.NumberFormat(lang, { maximumFractionDigits: 0 }), [lang]);
+  const number = useMemo(() => numberFormatter({ maximumFractionDigits: 2 }), [lang]);
+  const money = useMemo(() => numberFormatter({ maximumFractionDigits: 0 }), [lang]);
 
   useEffect(() => {
     projectIdRef.current = projectId;
@@ -1108,19 +1108,19 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
               {canViewAlerts && groupTabs.includes("alerts") && (
                 <TabsTrigger value="alerts">
                   <TriangleAlert className="mr-2 h-4 w-4" />
-                  {t("procurement.tabs.alerts")} ({alertTotal})
+                  {t("procurement.tabs.alerts")} ({groupNumber(alertTotal)})
                 </TabsTrigger>
               )}
               {canViewBoq && groupTabs.includes("boq") && (
                 <TabsTrigger value="boq">
                   <ClipboardCheck className="mr-2 h-4 w-4" />
-                  {t("procurement.tabs.boq")} ({boqList.total})
+                  {t("procurement.tabs.boq")} ({groupNumber(boqList.total)})
                 </TabsTrigger>
               )}
               {canViewRequests && groupTabs.includes("requests") && (
                 <TabsTrigger value="requests">
                   <ShoppingCart className="mr-2 h-4 w-4" />
-                  {t("procurement.tabs.requests")} ({requestTotal})
+                  {t("procurement.tabs.requests")} ({groupNumber(requestTotal)})
                 </TabsTrigger>
               )}
               {canViewContracts && groupTabs.includes("contracts") && (
@@ -1132,13 +1132,13 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
               {canViewWarehouse && groupTabs.includes("warehouse") && (
                 <TabsTrigger value="warehouse">
                   <Boxes className="mr-2 h-4 w-4" />
-                  {t("procurement.tabs.warehouse")} ({warehouseTotal})
+                  {t("procurement.tabs.warehouse")} ({groupNumber(warehouseTotal)})
                 </TabsTrigger>
               )}
               {canViewRatings && groupTabs.includes("ratings") && (
                 <TabsTrigger value="ratings">
                   <Star className="mr-2 h-4 w-4" />
-                  {t("procurement.tabs.ratings")} ({workspace.vendorRatings.length})
+                  {t("procurement.tabs.ratings")} ({groupNumber(workspace.vendorRatings.length)})
                 </TabsTrigger>
               )}
             </ScrollableTabsList>

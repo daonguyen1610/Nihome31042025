@@ -293,7 +293,7 @@ public sealed class RollingPlanService(AppDbContext db, IProjectAccessService ac
         var text = value?.Trim();
         if (string.IsNullOrEmpty(text)) return null;
         return text.Length <= RollingPlan.MaxTextLength ? text
-            : throw LineInvalid(field, $"Ghi chú tối đa {RollingPlan.MaxTextLength} ký tự.");
+            : throw LineInvalid(field, $"Ghi chú tối đa {RollingPlan.MaxTextLength:#,##0} ký tự.");
     }
 
     private static RollingPlanException LineInvalid(string field, string message) => new(RollingPlanCodes.LineInvalid, message, field);

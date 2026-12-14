@@ -36,7 +36,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useResponsibleOptions } from "@/hooks/useResponsibleOptions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError, isConcurrencyConflict } from "@/lib/apiError";
-import { formatVnd, parseVnd } from "@/lib/numberFormat";
+import { formatVnd, groupNumber } from "@/lib/numberFormat";
 import { isOpportunityOverdue } from "@/lib/opportunityDates";
 import { isContractReadyQuote } from "@/lib/contractQuotes";
 import { InlineWarning, PageLoading, PageError } from "@/components/PageState";
@@ -89,7 +89,6 @@ import {
   formatDate,
   formatDateTime,
   formatMoney,
-  formatNumber,
   normalizeCurrency,
   useDisplaySettings,
 } from "@/lib/displaySettings";
@@ -857,7 +856,7 @@ const AdminOpportunities = () => {
           description={
             canSeeAll || !tabCounts
               ? t("opportunities.subtitle")
-              : t("opportunities.myScopeCount").replace("{count}", total.toString())
+              : t("opportunities.myScopeCount").replace("{count}", groupNumber(total))
           }
           actions={
             <>
@@ -1083,7 +1082,7 @@ const AdminOpportunities = () => {
                             <dt className="text-muted-foreground">
                               {t("opportunities.field.winProbability")}
                             </dt>
-                            <dd className="font-medium">{o.winProbability}%</dd>
+                            <dd className="font-medium">{groupNumber(o.winProbability)}%</dd>
                           </div>
                           <div>
                             <dt className="text-muted-foreground">
@@ -1195,7 +1194,7 @@ const AdminOpportunities = () => {
                             {formatMoney(o.estimatedValue, o.currency)}
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 text-xs">
-                            {o.winProbability}%
+                            {groupNumber(o.winProbability)}%
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 text-xs">
                             {o.expectedCloseDate ? (
@@ -1300,7 +1299,7 @@ const AdminOpportunities = () => {
                       </div>
                       <div className="text-xs text-muted-foreground tabular-nums">
                         {t("opportunities.pipeline.total")
-                          .replace("{count}", col.count.toString())
+                          .replace("{count}", groupNumber(col.count))
                           .replace("{value}", formatVnd(col.totalValue))}
                       </div>
                     </div>
@@ -1328,7 +1327,9 @@ const AdminOpportunities = () => {
                               <span className="tabular-nums font-medium">
                                 {formatMoney(o.estimatedValue, o.currency)}
                               </span>
-                              <span className="text-muted-foreground">{o.winProbability}%</span>
+                              <span className="text-muted-foreground">
+                                {groupNumber(o.winProbability)}%
+                              </span>
                             </div>
                             {o.expectedCloseDate && (
                               <div
@@ -1356,7 +1357,8 @@ const AdminOpportunities = () => {
           {view === "table" && total > pageSize && (
             <div className="flex items-center justify-between border-t p-3 text-sm text-muted-foreground">
               <span>
-                {(page - 1) * pageSize + 1}-{Math.min(page * pageSize, total)} / {total}
+                {groupNumber((page - 1) * pageSize + 1)}-
+                {groupNumber(Math.min(page * pageSize, total))} / {groupNumber(total)}
               </span>
               <div className="flex gap-2">
                 <Button
@@ -1532,14 +1534,9 @@ const AdminOpportunities = () => {
                     ({display.currency})
                   </span>
                 </Label>
-                <Input
-                  inputMode="numeric"
-                  value={
-                    createForm.estimatedValue ? formatNumber(createForm.estimatedValue, lang) : ""
-                  }
-                  onChange={(e) =>
-                    setCreateForm({ ...createForm, estimatedValue: parseVnd(e.target.value) })
-                  }
+                <MoneyInput
+                  value={createForm.estimatedValue}
+                  onChange={(estimatedValue) => setCreateForm({ ...createForm, estimatedValue })}
                   placeholder="0"
                 />
               </FieldScope>
@@ -1673,7 +1670,7 @@ const AdminOpportunities = () => {
                         {t("opportunities.field.winProbability")}
                       </dt>
                       <dd className="mt-1 text-base font-semibold tabular-nums text-foreground">
-                        {detail.winProbability}%
+                        {groupNumber(detail.winProbability)}%
                       </dd>
                     </div>
                   </dl>
@@ -1834,14 +1831,14 @@ const AdminOpportunities = () => {
                         value="quotes"
                         data-testid="opportunity-quotes-tab"
                       >
-                        {t("opportunities.tab.quotes")} ({opportunityQuotes.length})
+                        {t("opportunities.tab.quotes")} ({groupNumber(opportunityQuotes.length)})
                       </TabsTrigger>
                     )}
                     <TabsTrigger className="h-12 shrink-0" value="timeline">
-                      {t("opportunities.tab.timeline")} ({detail.activities.length})
+                      {t("opportunities.tab.timeline")} ({groupNumber(detail.activities.length)})
                     </TabsTrigger>
                     <TabsTrigger className="h-12 shrink-0" value="audit">
-                      {t("opportunities.tab.history")} ({auditItems.length})
+                      {t("opportunities.tab.history")} ({groupNumber(auditItems.length)})
                     </TabsTrigger>
                   </TabsList>
 
@@ -1931,7 +1928,7 @@ const AdminOpportunities = () => {
                           <div className="text-xs text-muted-foreground">
                             {t("opportunities.field.winProbability")}
                           </div>
-                          <div>{detail.winProbability}%</div>
+                          <div>{groupNumber(detail.winProbability)}%</div>
                         </div>
                         <div>
                           <div className="text-xs text-muted-foreground">
@@ -2102,18 +2099,10 @@ const AdminOpportunities = () => {
                                   ({normalizeCurrency(detail.currency)})
                                 </span>
                               </Label>
-                              <Input
-                                inputMode="numeric"
-                                value={
-                                  editForm.estimatedValue
-                                    ? formatNumber(editForm.estimatedValue, lang)
-                                    : ""
-                                }
-                                onChange={(e) =>
-                                  setEditForm({
-                                    ...editForm,
-                                    estimatedValue: parseVnd(e.target.value),
-                                  })
+                              <MoneyInput
+                                value={editForm.estimatedValue}
+                                onChange={(estimatedValue) =>
+                                  setEditForm({ ...editForm, estimatedValue })
                                 }
                                 placeholder="0"
                               />

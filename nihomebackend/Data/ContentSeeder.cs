@@ -503,10 +503,10 @@ public static class ContentSeeder
                 Intro   = "Với cương vị Tổng thầu Việt Nam – Nhật Bản, NICON thực hiện đầy đủ nhiệm vụ của một dự án xây dựng công nghiệp gồm thiết kế, xin phép, thi công và bàn giao trọn gói.",
                 SectionsJson = JsonSerializer.Serialize(new[] {
                     new { heading = "Vai trò Tổng thầu", body = new[] { "Quản lý toàn diện từ thiết kế cơ sở, thiết kế kỹ thuật đến bản vẽ thi công.", "Mua sắm vật tư – thiết bị (Procurement) và quản lý chuỗi cung ứng cho dự án.", "Tổ chức thi công, nghiệm thu từng phần và bàn giao công trình hoàn chỉnh." } },
-                    new { heading = "Năng lực mega-project", body = new[] { "NICON đã thành công thực hiện các tổ hợp công nghiệp 250.000 m² như Lâm Hiệp Hưng – Tân Toàn Phát.", "Năng lực tổ chức công trường lớn với hàng trăm công nhân, thiết bị nặng và logistics phức tạp." } },
+                    new { heading = "Năng lực mega-project", body = new[] { "NICON đã thành công thực hiện các tổ hợp công nghiệp 250,000 m² như Lâm Hiệp Hưng – Tân Toàn Phát.", "Năng lực tổ chức công trường lớn với hàng trăm công nhân, thiết bị nặng và logistics phức tạp." } },
                     new { heading = "Cam kết chất lượng", body = new[] { "100% công trình bàn giao đúng tiến độ trong 5 năm gần nhất.", "Bảo hành 24 tháng cho phần xây dựng, 12 tháng cho phần MEP." } },
                 }),
-                HighlightsJson  = JsonSerializer.Serialize(new[] { "Mega-project 250.000m²", "Procurement chuyên nghiệp", "Bảo hành 24 tháng", "Đa quốc gia" }),
+                HighlightsJson  = JsonSerializer.Serialize(new[] { "Mega-project 250,000m²", "Procurement chuyên nghiệp", "Bảo hành 24 tháng", "Đa quốc gia" }),
                 IntroBlocksJson = JsonSerializer.Serialize(new[] {
                     new { text = "", imageUrl = "/images/upload/services/2b6c2d8c9936439993180016b4654242.jpg" },
                 }),
@@ -849,7 +849,7 @@ public static class ContentSeeder
         {
             new { Slug = "hero-factory",      ImageUrl = "/images/projects/project-bma.jpg",    Title = "Tổng thầu Thiết kế & Thi công Nhà máy",    Subtitle = "Hơn 18 năm kinh nghiệm — 150+ dự án công nghiệp",                            LinkUrl = "/projects",                   LinkText = "Xem dự án",     IsActive = true, SortOrder = 0 },
             new { Slug = "hero-design-build", ImageUrl = "/images/projects/project-nbdc.jpg",   Title = "Design & Build — Giải pháp trọn gói",       Subtitle = "Một đầu mối — toàn bộ vòng đời dự án từ thiết kế đến bàn giao",              LinkUrl = "/services/design-and-build",  LinkText = "Tìm hiểu thêm", IsActive = true, SortOrder = 1 },
-            new { Slug = "hero-industrial",   ImageUrl = "/images/projects/project-lhh.jpg",    Title = "Nhà máy Công nghiệp Quy mô lớn",            Subtitle = "Tổ hợp 250.000 m² — Tiêu chuẩn Nhật Bản cùng Mori Group",                   LinkUrl = "/projects/nha-may-lhh",       LinkText = "Xem chi tiết",  IsActive = true, SortOrder = 2 },
+            new { Slug = "hero-industrial",   ImageUrl = "/images/projects/project-lhh.jpg",    Title = "Nhà máy Công nghiệp Quy mô lớn",            Subtitle = "Tổ hợp 250,000 m² — Tiêu chuẩn Nhật Bản cùng Mori Group",                   LinkUrl = "/projects/nha-may-lhh",       LinkText = "Xem chi tiết",  IsActive = true, SortOrder = 2 },
             new { Slug = "hero-sports-center",ImageUrl = "/images/projects/project-sports.jpg", Title = "Công trình Thể dục Thể thao",               Subtitle = "Thiết kế không gian thể thao đa năng phục vụ cộng đồng",                     LinkUrl = "/projects/ttdtt-thu-duc",     LinkText = "Khám phá",      IsActive = true, SortOrder = 3 },
             new { Slug = "hero-office",       ImageUrl = "/images/projects/project-office.jpg", Title = "Nội thất Văn phòng Hiện đại",               Subtitle = "Phong cách tối giản — Không gian mở — Tiêu chuẩn quốc tế",                   LinkUrl = "/projects/noi-that-b37",      LinkText = "Xem dự án",     IsActive = true, SortOrder = 4 },
         };
@@ -1206,7 +1206,7 @@ public static class ContentSeeder
                 Name = "Nguyễn Minh Anh",
                 Email = "minhanh.client@gmail.com",
                 Phone = "0901122334",
-                Subject = "Tư vấn thiết kế nhà xưởng 5.000m2",
+                Subject = "Tư vấn thiết kế nhà xưởng 5,000m2",
                 Message = "Chúng tôi cần tư vấn giải pháp tổng thầu thiết kế và thi công cho nhà xưởng sản xuất tại Bình Dương.",
                 IsReplied = true,
                 ReplyContent = "NICON đã tiếp nhận yêu cầu và sẽ liên hệ trong 24 giờ để khảo sát nhu cầu chi tiết.",
@@ -1220,7 +1220,7 @@ public static class ContentSeeder
                 Email = "huy.tran@abc-industrial.vn",
                 Phone = "0912345678",
                 Subject = "Báo giá thi công MEP",
-                Message = "Vui lòng gửi báo giá tham khảo cho hạng mục MEP nhà máy diện tích 12.000m2 tại Long An.",
+                Message = "Vui lòng gửi báo giá tham khảo cho hạng mục MEP nhà máy diện tích 12,000m2 tại Long An.",
                 IsReplied = false,
                 CreatedAt = now.AddDays(-4),
                 UpdatedAt = now.AddDays(-4),

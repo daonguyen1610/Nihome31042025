@@ -26,6 +26,7 @@ import {
   serializeQaQcTemplateSchema,
   type QaQcTemplateItem,
 } from "./qaQcChecklist";
+import { groupNumber } from "@/lib/numberFormat";
 
 const nextChecklistItem = (items: QaQcTemplateItem[]): QaQcTemplateItem => {
   const usedCodes = new Set(items.map((item) => item.code.toLocaleUpperCase()));
@@ -263,7 +264,7 @@ export function QaQcTemplatesSection({
                       <li key={`${item.code}-${index}`} className="space-y-3 p-3 sm:p-4">
                         <div className="flex items-center justify-between gap-3">
                           <p className="text-sm font-medium">
-                            {t("construction.qaQc.inspectionItem")} {index + 1}
+                            {t("construction.qaQc.inspectionItem")} {groupNumber(index + 1)}
                           </p>
                           <Button
                             type="button"

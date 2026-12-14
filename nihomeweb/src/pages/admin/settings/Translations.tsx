@@ -40,6 +40,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { groupNumber } from "@/lib/numberFormat";
 
 /* ─── Helpers ───────────────────────────────────── */
 
@@ -664,11 +665,13 @@ const TranslationsPage = () => {
   const entityStatus = (item: EntityItem) =>
     item.translationCount === item.expectedFields ? (
       <span className={statusToneClass("success")}>
-        {t("translations.translated")} ({item.translationCount}/{item.expectedFields})
+        {t("translations.translated")} ({groupNumber(item.translationCount)}/
+        {groupNumber(item.expectedFields)})
       </span>
     ) : item.translationCount > 0 ? (
       <span className={statusToneClass("info")}>
-        {t("translations.partiallyTranslated")} ({item.translationCount}/{item.expectedFields})
+        {t("translations.partiallyTranslated")} ({groupNumber(item.translationCount)}/
+        {groupNumber(item.expectedFields)})
       </span>
     ) : (
       <span className={statusToneClass("warning")}>{t("translations.notTranslated")}</span>

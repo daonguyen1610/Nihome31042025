@@ -50,6 +50,7 @@ import { useBulkSelection } from "@/hooks/useBulkSelection";
 import { createCsvFilename, downloadCsv } from "@/lib/exportCsv";
 import { matchesSearch } from "@/lib/utils";
 import { formatDate, formatDateTime } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 const EMP_TYPE_KEY_MAP: Record<string, string> = {
   "full-time": "rec.empType.fullTime",
@@ -324,8 +325,8 @@ const AdminRecruitment = () => {
           <div>
             <h1 className="text-2xl font-semibold">{t("recruit.title")}</h1>
             <p className="text-xs italic text-muted-foreground">
-              {activeCount} {t("recruit.positions")} {t("recruit.positionsOpen")} ·{" "}
-              {applications.length} {t("recruit.applications")}
+              {groupNumber(activeCount)} {t("recruit.positions")} {t("recruit.positionsOpen")} ·{" "}
+              {groupNumber(applications.length)} {t("recruit.applications")}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -346,7 +347,7 @@ const AdminRecruitment = () => {
             <div>
               <h2 className="text-lg font-semibold">{t("recruit.positions")}</h2>
               <p className="text-xs text-muted-foreground">
-                {filteredPositions.length} / {positions.length}
+                {groupNumber(filteredPositions.length)} / {groupNumber(positions.length)}
               </p>
             </div>
             <div className="w-full sm:w-72">
@@ -451,7 +452,7 @@ const AdminRecruitment = () => {
                         <MapPin className="h-3 w-3" /> {p.location}
                       </span>
                       <span className="flex items-center gap-1 text-xs font-medium text-primary">
-                        <Users className="h-3 w-3" /> {p.applicationCount}{" "}
+                        <Users className="h-3 w-3" /> {groupNumber(p.applicationCount)}{" "}
                         {t("recruit.candidateCount")}
                       </span>
                     </div>
@@ -484,7 +485,7 @@ const AdminRecruitment = () => {
             <div className="flex-1">
               <h2 className="text-lg font-semibold">{t("recruit.applications")}</h2>
               <p className="text-xs text-muted-foreground">
-                {filteredApplications.length} / {applications.length}
+                {groupNumber(filteredApplications.length)} / {groupNumber(applications.length)}
               </p>
             </div>
             <div className="min-w-[200px] flex-1">

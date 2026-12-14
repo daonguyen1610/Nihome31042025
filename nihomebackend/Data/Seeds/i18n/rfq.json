@@ -458,10 +458,10 @@
   {
     "key": "rfq.validation.price",
     "category": "rfq",
-    "en": "Unit price must be non-negative and use at most 4 decimal places, e.g. 125000.5000 VND.",
-    "vi": "Đơn giá không âm, tối đa 4 chữ số thập phân, ví dụ 125000.5000 VND.",
+    "en": "Unit price must be non-negative and use at most 4 decimal places, e.g. 125,000.5000 VND.",
+    "vi": "Đơn giá không âm, tối đa 4 chữ số thập phân, ví dụ 125,000.5000 VND.",
     "zh": "单价必须非负且最多4位小数，例如125000.5000 VND。",
-    "ja": "単価は0以上、小数4桁以内にしてください（例：125000.5000 VND）。"
+    "ja": "単価は0以上、小数4桁以内にしてください（例：125,000.5000 VND）。"
   },
   {
     "key": "rfq.validation.reason",

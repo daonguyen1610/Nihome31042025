@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { formatVnd, parseVnd, parseVndDecimal, withTypedSign } from "@/lib/numberFormat";
+import { useGroupedCaret } from "@/components/ui/use-grouped-caret";
+import { groupTyped, parseVnd, parseVndDecimal, withTypedSign } from "@/lib/numberFormat";
 import { formatNumber } from "@/lib/displaySettings";
 import { cn } from "@/lib/utils";
 
@@ -13,7 +14,6 @@ type MoneyInputProps = {
   decimalScale?: number;
   showZero?: boolean;
   formatValue?: (value: number) => string;
-  preferDecimalComma?: boolean;
   /** Accept a leading minus sign, e.g. a contract appendix that lowers the value. */
   allowNegative?: boolean;
   placeholder?: string;
@@ -41,7 +41,6 @@ export const MoneyInput = ({
   decimalScale = 0,
   showZero = false,
   formatValue,
-  preferDecimalComma = false,
   allowNegative = false,
   placeholder,
   "aria-label": ariaLabel,
@@ -49,10 +48,14 @@ export const MoneyInput = ({
   "aria-describedby": ariaDescribedBy,
   "data-testid": testId,
 }: MoneyInputProps) => {
-  // Whole amounts use locale grouping so parseVnd reads back exactly the
-  // number the user sees; decimal-aware fields keep the currency format.
+  // The field shows the same grouping as every other number, and keeps up to
+  // decimalScale places so the parser reads back exactly what the user sees.
   const formatRef = useCallback(
-    (amount: number) => (formatValue ?? (decimalScale > 0 ? formatVnd : formatNumber))(amount),
+    (amount: number) =>
+      (
+        formatValue ??
+        ((value: number) => formatNumber(value, null, { maximumFractionDigits: decimalScale }))
+      )(amount),
     [formatValue, decimalScale],
   );
 
@@ -66,6 +69,7 @@ export const MoneyInput = ({
 
   const [text, setText] = useState(() => display(value));
   const [focused, setFocused] = useState(false);
+  const { inputRef, keepCaret } = useGroupedCaret();
 
   useEffect(() => {
     if (focused) return;
@@ -76,14 +80,17 @@ export const MoneyInput = ({
   // Decimal-aware fields preserve NaN so the quote validator can reject an
   // unreadable BOQ price instead of silently changing it to zero.
   const read = (raw: string): number => {
-    const parsed =
-      decimalScale > 0 ? parseVndDecimal(raw, decimalScale, preferDecimalComma) : parseVnd(raw);
+    // The parsers read digits only, so a typed minus sign is applied afterwards.
+    // A separator still waiting for its decimals must not read as unreadable.
+    const body = (allowNegative ? raw.replace(/^\s*-/, "") : raw).replace(/[.,]$/, "");
+    const parsed = decimalScale > 0 ? parseVndDecimal(body, decimalScale) : parseVnd(body);
     if (!Number.isFinite(parsed)) return decimalScale > 0 ? Number.NaN : 0;
     return allowNegative ? withTypedSign(raw, parsed) : parsed;
   };
 
   return (
     <Input
+      ref={inputRef}
       id={id}
       aria-label={ariaLabel}
       aria-invalid={ariaInvalid}
@@ -96,8 +103,12 @@ export const MoneyInput = ({
       value={text}
       onFocus={() => setFocused(true)}
       onChange={(e) => {
-        setText(e.target.value);
-        onChange(read(e.target.value));
+        const raw = e.target.value;
+        // Grouping while typing keeps the amount readable (1000 shows as 1,000).
+        const grouped = groupTyped(text, raw, decimalScale, allowNegative);
+        keepCaret(text, raw, grouped, e.target.selectionStart);
+        setText(grouped);
+        onChange(read(grouped));
       }}
       onBlur={() => {
         setFocused(false);

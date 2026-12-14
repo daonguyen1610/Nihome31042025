@@ -349,7 +349,7 @@ test("warehouse list filters, exports, validates creates, and stays responsive",
     .getByRole("combobox")
     .click();
   await page.getByRole("option", { name: /MR-0001.*MAT-CEMENT/ }).click();
-  const receiptQuantity = receiptDialog.getByRole("spinbutton");
+  const receiptQuantity = receiptDialog.getByRole("textbox", { name: /Quantity/i });
   await receiptQuantity.fill("41");
   await receiptDialog.getByRole("button", { name: "Create draft" }).click();
   await expect(receiptDialog.getByRole("alert")).toBeVisible();
@@ -372,7 +372,7 @@ test("warehouse list filters, exports, validates creates, and stays responsive",
     .getByRole("combobox")
     .click();
   await page.getByRole("option", { name: /MAT-CEMENT/ }).click();
-  const issueQuantity = issueDialog.getByRole("spinbutton");
+  const issueQuantity = issueDialog.getByRole("textbox", { name: /Quantity/i });
   await issueQuantity.fill("31");
   await issueDialog.getByRole("button", { name: "Create draft" }).click();
   await expect(issueDialog.getByRole("alert")).toBeVisible();

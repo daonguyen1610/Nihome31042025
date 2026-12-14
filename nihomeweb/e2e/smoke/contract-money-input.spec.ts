@@ -64,7 +64,7 @@ test("the contract value field groups thousands without stealing the caret", asy
 
   // Blur formats it.
   await page.locator("#c-scope").click();
-  await expect(value).toHaveValue("1.500.000.000", { timeout: 15_000 });
+  await expect(value).toHaveValue("1,500,000,000", { timeout: 15_000 });
 
   // Clearing leaves it empty, not showing the display em dash.
   // fill("") rather than a select-all chord: Control+A is not select-all on

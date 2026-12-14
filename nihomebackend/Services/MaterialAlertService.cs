@@ -495,7 +495,7 @@ public sealed class MaterialAlertService(
                     ["alertType"] = NotificationService.Label($"procurement.alerts.type.{alert.Type}"),
                     ["itemCode"] = alert.ItemCode,
                     ["projectCode"] = projectCode,
-                    ["variance"] = alert.VarianceQuantity.ToString("0.######"),
+                    ["variance"] = alert.VarianceQuantity.ToString("#,##0.######"),
                 },
                 EntityTypes.MaterialAlert,
                 alert.Id,

@@ -52,8 +52,8 @@ import {
   type ProjectBoqRevisionRequest,
   type ProjectBoqRevisionResponse,
 } from "@/services/adminApi";
-import { formatDateTime, formatMoney } from "@/lib/displaySettings";
-import { getActiveCurrency } from "@/lib/numberFormat";
+import { formatDateTime, formatMoney, formatNumber } from "@/lib/displaySettings";
+import { getActiveCurrency, groupNumber } from "@/lib/numberFormat";
 import { randomId } from "@/lib/randomId";
 
 type BoqLineDraft = ProjectBoqRevisionRequest["lines"][number] & { draftId: string };
@@ -508,9 +508,11 @@ const BoqRevisionDetailPage = () => {
                   <p className="break-words font-medium">{sheet.name}</p>
                   <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
                     <dt className="text-muted-foreground">{t("boqWorkbook.items")}</dt>
-                    <dd className="text-right tabular-nums">{sheet.itemCount}</dd>
+                    <dd className="text-right tabular-nums">{groupNumber(sheet.itemCount)}</dd>
                     <dt className="text-muted-foreground">{t("boqWorkbook.missingPrices")}</dt>
-                    <dd className="text-right tabular-nums">{sheet.missingPriceCount}</dd>
+                    <dd className="text-right tabular-nums">
+                      {groupNumber(sheet.missingPriceCount)}
+                    </dd>
                     <dt className="text-muted-foreground">{t("boqWorkbook.total")}</dt>
                     <dd className="text-right font-semibold tabular-nums">
                       {money(sheet.total, boq.currency)}
@@ -599,7 +601,7 @@ const BoqRevisionDetailPage = () => {
                     <td className="px-3 py-3 font-medium">{line.itemCode}</td>
                     <td className="px-3 py-3">{line.description}</td>
                     <td className="px-3 py-3">{line.unit}</td>
-                    <td className="px-3 py-3 text-right">{line.approvedQuantity}</td>
+                    <td className="px-3 py-3 text-right">{groupNumber(line.approvedQuantity)}</td>
                     <td className="px-3 py-3 text-right">
                       {money(line.budgetUnitPrice, boq.currency)}
                     </td>

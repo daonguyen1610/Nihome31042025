@@ -28,6 +28,7 @@ import {
   type UpsertInputPriceOfferRequest,
 } from "@/services/adminApi";
 import { formatPriceNumber, money } from "./workPackageFormatting";
+import { groupNumber } from "@/lib/numberFormat";
 
 export const Field = ({
   label,
@@ -141,7 +142,6 @@ export const InputPriceNumberField = ({
         value={value}
         decimalScale={4}
         formatValue={formatPriceNumber}
-        preferDecimalComma
         aria-invalid={invalid || undefined}
         aria-describedby={invalid ? `${id}-error` : undefined}
         onChange={onChange}
@@ -179,7 +179,7 @@ export const InputPriceLineEditor = ({
       data-testid={`input-price-line-${index}`}
     >
       <legend className="px-2 text-sm font-semibold">
-        {t("workPackages.inputPrice.item")} {index + 1}
+        {t("workPackages.inputPrice.item")} {groupNumber(index + 1)}
       </legend>
       <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,3fr)_minmax(5rem,0.75fr)_minmax(7rem,1fr)_minmax(9rem,1.25fr)_minmax(10rem,1.25fr)]">
         <div className="min-w-0 space-y-4 sm:col-span-2 xl:col-span-1">

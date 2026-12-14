@@ -69,8 +69,9 @@ import {
   normalizeCurrency,
   todayIsoDate,
   toDateTimeLocalValue,
+  formatNumber,
 } from "@/lib/displaySettings";
-import { getActiveCurrency } from "@/lib/numberFormat";
+import { getActiveCurrency, groupNumber } from "@/lib/numberFormat";
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 type CreateDialog = "payment" | "period" | "correction" | null;
@@ -520,19 +521,19 @@ const FinanceControlPage = () => {
                 {canViewPayments && (
                   <TabsTrigger value="payments">
                     <CircleDollarSign className="mr-2 h-4 w-4" />
-                    {t("finance.tabs.payments")} ({payments.length})
+                    {t("finance.tabs.payments")} ({groupNumber(payments.length)})
                   </TabsTrigger>
                 )}
                 {canViewPeriods && (
                   <TabsTrigger value="periods">
                     <CalendarClock className="mr-2 h-4 w-4" />
-                    {t("finance.tabs.periods")} ({periods.length})
+                    {t("finance.tabs.periods")} ({groupNumber(periods.length)})
                   </TabsTrigger>
                 )}
                 {canViewCorrections && (
                   <TabsTrigger value="corrections">
                     <FileClock className="mr-2 h-4 w-4" />
-                    {t("finance.tabs.corrections")} ({corrections.length})
+                    {t("finance.tabs.corrections")} ({groupNumber(corrections.length)})
                   </TabsTrigger>
                 )}
               </TabsList>
@@ -953,7 +954,7 @@ const PaymentsPanel = ({
                     {(row.revisions?.length ?? 0) > 0 && (
                       <details className="border-t pt-3">
                         <summary className="cursor-pointer text-sm font-medium">
-                          {t("finance.field.priorRevisions")} ({row.revisions.length})
+                          {t("finance.field.priorRevisions")} ({groupNumber(row.revisions.length)})
                         </summary>
                         <ol className="mt-3 divide-y">
                           {row.revisions.map((revision) => (
@@ -991,7 +992,7 @@ const PaymentsPanel = ({
                     )}
                     <details className="border-t pt-3">
                       <summary className="cursor-pointer text-sm font-medium">
-                        {t("finance.field.timeline")} ({row.events.length})
+                        {t("finance.field.timeline")} ({groupNumber(row.events.length)})
                       </summary>
                       <ol className="mt-3 space-y-3 border-l pl-4">
                         {row.events.map((event) => (
@@ -1454,6 +1455,7 @@ const IdChoice = ({
       <Input
         id={id}
         type="number"
+        grouping={false}
         min={1}
         value={value || ""}
         onChange={(event) => onChange(Number(event.target.value))}
@@ -1582,7 +1584,7 @@ const PaymentForm = ({
                 .filter((item) => item.contractId === form.contractId)
                 .map((item) => (
                   <SelectItem key={item.id} value={String(item.id)}>
-                    {item.code} · {item.certifiedAmount.toLocaleString()}
+                    {item.code} · {formatNumber(item.certifiedAmount)}
                   </SelectItem>
                 ))}
             </SelectContent>
@@ -1748,6 +1750,7 @@ const PeriodForm = ({
       <Input
         id="finance-period-year"
         type="number"
+        grouping={false}
         min={2000}
         max={9999}
         value={form.year}
@@ -1761,6 +1764,7 @@ const PeriodForm = ({
       <Input
         id="finance-period-month"
         type="number"
+        grouping={false}
         min={1}
         max={12}
         value={form.month}

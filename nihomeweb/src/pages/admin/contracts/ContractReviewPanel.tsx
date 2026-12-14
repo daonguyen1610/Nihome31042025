@@ -29,6 +29,7 @@ import {
 import { formatDate } from "./contractDetailShared";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
+import { groupNumber } from "@/lib/numberFormat";
 
 /** The usual contract flow (NICON M-04); On hold sits on In progress; Settled → Liquidated close it (PRD v2). */
 const FLOW: ContractStatus[] = [
@@ -174,7 +175,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
           {steps.map((step, index) => (
             <li key={`${step.approverUserId}-${index}`} className="flex flex-wrap gap-x-2">
               <span className="font-medium">
-                {index + 1}. {stepLabel(step)}
+                {groupNumber(index + 1)}. {stepLabel(step)}
               </span>
               <span>{step.approverName}</span>
               <span className="text-muted-foreground">

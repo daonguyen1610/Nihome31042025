@@ -28,6 +28,7 @@ import {
 import { createCsvFilename, downloadCsv } from "@/lib/exportCsv";
 import { matchesSearch } from "@/lib/utils";
 import { resolveCategoryLabel } from "@/lib/category";
+import { groupNumber } from "@/lib/numberFormat";
 
 const AdminActivities = () => {
   const { t, lang } = useI18n();
@@ -133,7 +134,7 @@ const AdminActivities = () => {
           <div>
             <h1 className="text-2xl font-semibold">{t("activities.title")}</h1>
             <p className="text-xs italic text-muted-foreground">
-              {filtered.length} {t("common.showing")}
+              {groupNumber(filtered.length)} {t("common.showing")}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

@@ -46,6 +46,7 @@ import {
   type OpportunityExpectedContract,
   type OpportunityResponse,
 } from "@/services/adminApi";
+import { groupNumber } from "@/lib/numberFormat";
 
 interface Props {
   opportunity: OpportunityResponse;
@@ -261,7 +262,7 @@ export function OpportunityAssessmentPanel({
             <dt className="text-xs text-muted-foreground">
               {t("opportunities.assessment.field.area")}
             </dt>
-            <dd>{data.siteAreaM2 ? `${data.siteAreaM2} m²` : "-"}</dd>
+            <dd>{data.siteAreaM2 ? `${groupNumber(data.siteAreaM2)} m²` : "-"}</dd>
           </div>
           <div className="sm:col-span-2">
             <dt className="text-xs text-muted-foreground">
@@ -404,7 +405,7 @@ export function OpportunityAssessmentPanel({
           {data.steps.map((step, index) => (
             <li key={`${step.approverUserId}-${index}`} className="flex flex-wrap gap-x-2">
               <span className="font-medium">
-                {index + 1}. {stepRoleLabel(t, step, step.name)}
+                {groupNumber(index + 1)}. {stepRoleLabel(t, step, step.name)}
               </span>
               <span>{step.approverName}</span>
               <span className="text-muted-foreground">

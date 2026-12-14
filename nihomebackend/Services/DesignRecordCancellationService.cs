@@ -70,7 +70,7 @@ public sealed class DesignRecordCancellationService(AppDbContext db) : IDesignRe
                 "Cần ghi lý do hủy. Ví dụ: lập nhầm hạng mục, trùng với bản khác.", DesignRecordCancellation.ReasonRequired);
         if (text.Length > DesignRecordCancellation.MaxReasonLength)
             throw new DesignRecordCancellationException(
-                $"Lý do hủy tối đa {DesignRecordCancellation.MaxReasonLength} ký tự.", DesignRecordCancellation.ReasonTooLong);
+                $"Lý do hủy tối đa {DesignRecordCancellation.MaxReasonLength:#,##0} ký tự.", DesignRecordCancellation.ReasonTooLong);
 
         var target = await LoadAsync(resourceType, resourceId, ct);
         if (target is null) return false;

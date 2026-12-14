@@ -314,7 +314,7 @@
   {
     "key": "operationalProjects.validation.note",
     "category": "operationalProjects",
-    "vi": "Ghi chú không được vượt quá 4.000 ký tự.",
+    "vi": "Ghi chú không được vượt quá 4,000 ký tự.",
     "en": "Note cannot exceed 4,000 characters.",
     "zh": "备注不得超过 4,000 个字符。",
     "ja": "備考は4,000文字以内で入力してください。"

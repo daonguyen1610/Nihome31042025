@@ -41,6 +41,7 @@ import {
   type KpiTargetDirection,
   type SaveKpiCatalogueItemRequest,
 } from "@/services/adminApi";
+import { numberFormatter } from "@/lib/displaySettings";
 
 const WEIGHT_TOLERANCE = 0.0001;
 const toNumber = (value: string) => (value.trim() === "" ? null : Number(value));
@@ -348,7 +349,7 @@ const PositionsTab = ({
   onSaved: (position: KpiPositionResponse) => void;
 }) => {
   const { t, lang } = useI18n();
-  const number = useMemo(() => new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }), [lang]);
+  const number = useMemo(() => numberFormatter({ maximumFractionDigits: 2 }), [lang]);
   const [search, setSearch] = useState("");
   const rolesOf = (position: KpiPositionResponse) =>
     position.roleCodes
@@ -506,7 +507,7 @@ const PositionEditor = ({
 }) => {
   const { t, lang } = useI18n();
   const { busy, run, errorAt } = useSave();
-  const number = useMemo(() => new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }), [lang]);
+  const number = useMemo(() => numberFormatter({ maximumFractionDigits: 2 }), [lang]);
   const [isActive, setIsActive] = useState(position.isActive);
   const [share, setShare] = useState(position.quantitativeSharePercent?.toString() ?? "");
   const [roles, setRoles] = useState(position.roleCodes);
@@ -839,7 +840,7 @@ const CriteriaTab = ({
 }) => {
   const { t, lang } = useI18n();
   const { busy, run } = useSave();
-  const number = useMemo(() => new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }), [lang]);
+  const number = useMemo(() => numberFormatter({ maximumFractionDigits: 2 }), [lang]);
   const [changes, setChanges] = useState<
     Record<number, { weightPercent?: string; isActive?: boolean }>
   >({});

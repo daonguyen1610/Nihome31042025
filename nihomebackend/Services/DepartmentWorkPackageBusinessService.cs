@@ -357,7 +357,7 @@ public sealed partial class DepartmentWorkPackageService
         if (request.ValidUntil <= DateTime.UtcNow)
             throw Error("Hạn hiệu lực giá đầu vào phải ở tương lai.");
         if (request.Lines is null || request.Lines.Count is < 1 or > 1000)
-            throw Error("Giá đầu vào phải có từ 1 đến 1.000 dòng.");
+            throw Error("Giá đầu vào phải có từ 1 đến 1,000 dòng.");
         if (!await db.Vendors.AsNoTracking().AnyAsync(item => item.Id == request.VendorId && item.IsActive, ct))
             throw Error("Nhà cung cấp/thầu phụ không tồn tại hoặc đã ngừng hoạt động.");
         var reference = request.SupplierReference?.Trim() ?? string.Empty;

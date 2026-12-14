@@ -1311,7 +1311,7 @@ public partial class ContractsController(
             .FirstOrDefaultAsync(ct)) ?? SiteSettings.DefaultContractMaxFileSizeMb;
         if (file.Length > (long)maxFileSizeMb * 1024 * 1024)
         {
-            return new StoredFile { Result = BadRequest(new { message = $"Tệp vượt quá {maxFileSizeMb} MB. Hãy chọn tệp nhỏ hơn rồi thử lại." }) };
+            return new StoredFile { Result = BadRequest(new { message = $"Tệp vượt quá {maxFileSizeMb:#,##0} MB. Hãy chọn tệp nhỏ hơn rồi thử lại." }) };
         }
         var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(extension) || !AllowedExtensions.Contains(extension))

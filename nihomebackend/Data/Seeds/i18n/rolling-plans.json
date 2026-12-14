@@ -234,10 +234,10 @@
   {
     "key": "rollingPlans.error.lineInvalid",
     "category": "rollingPlans",
-    "vi": "Có dòng kế hoạch chưa hợp lệ. Kiểm tra công việc, % dự kiến từ 0 đến 100 và độ dài ghi chú tối đa 1000 ký tự.",
-    "en": "A plan line is not valid. Check the task, the expected % from 0 to 100 and keep notes within 1000 characters.",
-    "zh": "有计划行无效。请检查任务、0 到 100 的预计百分比，备注不超过 1000 个字符。",
-    "ja": "無効な計画行があります。作業、0〜100の予定％、1000文字以内のメモを確認してください。"
+    "vi": "Có dòng kế hoạch chưa hợp lệ. Kiểm tra công việc, % dự kiến từ 0 đến 100 và độ dài ghi chú tối đa 1,000 ký tự.",
+    "en": "A plan line is not valid. Check the task, the expected % from 0 to 100 and keep notes within 1,000 characters.",
+    "zh": "有计划行无效。请检查任务、0 到 100 的预计百分比，备注不超过 1,000 个字符。",
+    "ja": "無効な計画行があります。作業、0〜100の予定％、1,000文字以内のメモを確認してください。"
   },
   {
     "key": "rollingPlans.error.causeRequired",

@@ -28,6 +28,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { useI18n } from "@/lib/i18n";
 import { rbacApi, type PermissionResponse, type RoleGroupResponse } from "@/services/rbacApi";
+import { groupNumber } from "@/lib/numberFormat";
 
 interface Props {
   group: RoleGroupResponse;
@@ -194,7 +195,7 @@ export default function RoleGroupPermissionsDialog({
                             className="mt-0.5 w-6 shrink-0 text-right font-mono text-xs tabular-nums text-muted-foreground"
                             aria-hidden="true"
                           >
-                            {index + 1}.
+                            {groupNumber(index + 1)}.
                           </span>
                           <span className="min-w-0">
                             <span className="block text-sm font-medium">

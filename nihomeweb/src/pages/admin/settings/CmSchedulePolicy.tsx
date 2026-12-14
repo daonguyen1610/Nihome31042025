@@ -12,9 +12,10 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { cmScheduleApi } from "@/services/admin/cmScheduleApi";
 import SettingsSection from "./SettingsSection";
 import { settingsSectionDescriptionId } from "./settingsSectionIds";
+import { formatNumber } from "@/lib/displaySettings";
 
 export default function CmSchedulePolicy() {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const { toast } = useToast();
   const uiError = useUiError();
   const { has } = usePermissions();
@@ -72,8 +73,6 @@ export default function CmSchedulePolicy() {
               className="max-w-40"
               value={value}
               decimalScale={4}
-              formatValue={(number) => number.toLocaleString(lang, { maximumFractionDigits: 4 })}
-              preferDecimalComma={lang === "vi"}
               aria-describedby={settingsSectionDescriptionId("cm-schedule")}
               disabled={busy || !has(ADMIN_PERMS.settingsManage)}
               onChange={setValue}

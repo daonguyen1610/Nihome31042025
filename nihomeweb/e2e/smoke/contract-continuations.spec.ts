@@ -90,7 +90,7 @@ for (const width of [390, 768, 1440]) {
     await expect(dialog.locator("#continuation-reason")).toBeVisible();
     await dialog.locator("#c-value").fill("350000000");
     await dialog.locator("#c-value").blur();
-    await expect(dialog.locator("#c-value")).toHaveValue("350.000.000");
+    await expect(dialog.locator("#c-value")).toHaveValue("350,000,000");
     await dialog.getByRole("button", { name: /Lưu|Save/, exact: true }).click();
     await expect(dialog.locator('[role="alert"][tabindex="-1"]')).toBeFocused();
     await dialog.locator("#continuation-kind").focus();
@@ -110,7 +110,7 @@ for (const width of [390, 768, 1440]) {
     await expect(dialog.locator('[role="alert"][tabindex="-1"]')).toBeFocused();
     await dialog.getByRole("button", { name: "Cập nhật hợp đồng nguồn", exact: true }).click();
     await expect(dialog.locator("#continuation-reason")).toHaveValue(reason.slice(0, 2000));
-    await expect(dialog.locator("#c-value")).toHaveValue("350.000.000");
+    await expect(dialog.locator("#c-value")).toHaveValue("350,000,000");
     const create = page.waitForResponse(
       (r) => r.url().endsWith("/api/contracts") && r.request().method() === "POST",
     );

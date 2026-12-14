@@ -48,7 +48,6 @@ import { settingsSectionId } from "./settings/settingsSectionIds";
 import { PageError, PageLoading } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { parseVnd } from "@/lib/numberFormat";
 import { formatNumber } from "@/lib/displaySettings";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -757,22 +756,22 @@ const UploadLimitTab = ({
     setError(null);
     try {
       const { data } = await loadLimit();
-      setValue(formatNumber(data.maxFileSizeMb, lang));
-      setSavedValue(formatNumber(data.maxFileSizeMb, lang));
+      setValue(String(data.maxFileSizeMb));
+      setSavedValue(String(data.maxFileSizeMb));
       setMaxAllowed(data.maxAllowedFileSizeMb);
     } catch {
       setError(t(`${keyPrefix}.loadError`));
     } finally {
       setLoading(false);
     }
-  }, [t, lang, keyPrefix, loadLimit]);
+  }, [t, keyPrefix, loadLimit]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   const save = async () => {
-    const parsed = /^(?:\d+|\d{1,3}(?:[.,]\d{3})+)$/.test(value.trim()) ? parseVnd(value) : NaN;
+    const parsed = Number(value);
     if (maxAllowed === null || !Number.isSafeInteger(parsed) || parsed < 1 || parsed > maxAllowed) {
       setError(t(`${keyPrefix}.invalidRange`, { max: formatNumber(maxAllowed ?? 0, lang) }));
       return;
@@ -781,8 +780,8 @@ const UploadLimitTab = ({
     setError(null);
     try {
       const { data } = await saveLimit(parsed);
-      setValue(formatNumber(data.maxFileSizeMb, lang));
-      setSavedValue(formatNumber(data.maxFileSizeMb, lang));
+      setValue(String(data.maxFileSizeMb));
+      setSavedValue(String(data.maxFileSizeMb));
       setMaxAllowed(data.maxAllowedFileSizeMb);
       toast({ title: t("settings.saved") });
     } catch {
@@ -806,15 +805,11 @@ const UploadLimitTab = ({
           <Label htmlFor={inputId}>{t(`${keyPrefix}.label`)}</Label>
           <Input
             id={inputId}
+            type="number"
             inputMode="numeric"
             value={value}
             disabled={!canManage || saving || maxAllowed === null}
             onChange={(event) => setValue(event.target.value)}
-            onBlur={() => {
-              if (/^\d+$/.test(value) && Number.isSafeInteger(Number(value))) {
-                setValue(formatNumber(Number(value), lang));
-              }
-            }}
             className="max-w-40"
           />
           {maxAllowed !== null ? (

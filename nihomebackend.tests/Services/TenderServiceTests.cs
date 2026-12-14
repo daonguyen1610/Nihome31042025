@@ -1511,7 +1511,7 @@ public class TenderServiceTests : IDisposable
         var blocked = await _sut.GetReadinessAsync(ready.Created.Id, _userId);
 
         Assert.Contains(blocked!.Blockers, item => item.Code == "TENDER_MARGIN_BELOW_THRESHOLD" &&
-            item.Message.Contains("10,0%") && item.Message.Contains("15%"));
+            item.Message.Contains("10.0%") && item.Message.Contains("15%"));
         var approvers = await SeedGateTwoApproversAsync();
         await Assert.ThrowsAsync<TenderOperationException>(() => RequestGateTwoAsync(ready.Created.Id, approvers.DeptHeadId));
 

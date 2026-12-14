@@ -88,6 +88,7 @@ import {
 } from "@/lib/displaySettings";
 import { todayIsoDate } from "@/lib/displaySettings";
 import { rfqApi, type RfqHeader } from "@/services/rfqApi";
+import { groupNumber } from "@/lib/numberFormat";
 
 // ---------------------------- shared helpers ----------------------------
 
@@ -239,8 +240,8 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
             >
               <Clock className="h-3.5 w-3.5" />
               {days < 0
-                ? t("tenders.detail.header.overdue").replace("{days}", String(-days))
-                : t("tenders.detail.header.countdown").replace("{days}", String(days))}
+                ? t("tenders.detail.header.overdue").replace("{days}", groupNumber(-days))
+                : t("tenders.detail.header.countdown").replace("{days}", groupNumber(days))}
             </div>
           ) : null}
         </div>
@@ -1049,7 +1050,7 @@ const ChecklistTab = ({
                   {submission.submittedByName ?? `#${submission.submittedByUserId}`}
                 </span>
                 <span>
-                  {submission.itemCount} {t("tenders.detail.checklist.snapshotItems")}
+                  {groupNumber(submission.itemCount)} {t("tenders.detail.checklist.snapshotItems")}
                 </span>
                 <span>{submission.submissionChannel}</span>
                 {submission.receiptReference ? <span>{submission.receiptReference}</span> : null}
@@ -1421,7 +1422,7 @@ const TenderPlanTab = ({
               </span>
               <span>{item.progressPercent}%</span>
               <span>
-                {item.tasks.length} {t("tenders.plan.tasks")}
+                {groupNumber(item.tasks.length)} {t("tenders.plan.tasks")}
               </span>
             </div>
             <Progress className="mt-2 h-2" value={item.progressPercent} />
@@ -1494,7 +1495,8 @@ const TenderRfqSection = ({ tender }: { tender: TenderResponse }) => {
               </Link>
               <span className="flex items-center gap-3 text-xs text-muted-foreground">
                 <span>
-                  {row.receivedCount}/{row.invitedCount} {t("tenders.rfqs.quotes")}
+                  {groupNumber(row.receivedCount)}/{groupNumber(row.invitedCount)}{" "}
+                  {t("tenders.rfqs.quotes")}
                 </span>
                 <span>{formatDate(row.dueAt, lang)}</span>
                 <Badge variant="outline">{t(`rfq.status.${row.status}`)}</Badge>
@@ -2457,7 +2459,10 @@ const AdminTenderDetail = () => {
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <p>
                   {t("tenders.detail.alert.deadlineNear")
-                    .replace("{days}", String(Math.max(0, daysUntil(tender.submissionDeadline))))
+                    .replace(
+                      "{days}",
+                      groupNumber(Math.max(0, daysUntil(tender.submissionDeadline))),
+                    )
                     .replace("{percent}", String(tender.checklistCompletionPercent))}
                 </p>
               </div>

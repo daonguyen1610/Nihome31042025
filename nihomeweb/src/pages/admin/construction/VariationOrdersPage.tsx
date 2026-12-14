@@ -19,7 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
-import { formatDate, formatMoney } from "@/lib/displaySettings";
+import { formatDate, formatMoney, formatNumber } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { useAppSelector } from "@/store";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
@@ -303,11 +303,11 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
                       )}
                     </td>
                     <td className="p-2 text-right tabular-nums">
-                      {line.currentQuantity?.toLocaleString(lang) ?? "—"}
+                      {formatNumber(line.currentQuantity)}
                     </td>
                     <td className="p-2 text-right tabular-nums">
                       {line.quantityDelta > 0 ? "+" : ""}
-                      {line.quantityDelta.toLocaleString(lang)}
+                      {formatNumber(line.quantityDelta)}
                     </td>
                     <td className="p-2 text-right tabular-nums">{formatMoney(line.unitPrice)}</td>
                     <td className="p-2 text-right tabular-nums">{formatMoney(line.amount)}</td>
@@ -738,8 +738,8 @@ function VariationOrderForm({
                       {boq ? (
                         <p className="text-xs text-muted-foreground">
                           {t("variationOrders.line.usage", {
-                            approved: boq.approvedQuantity.toLocaleString(lang),
-                            committed: boq.committedQuantity.toLocaleString(lang),
+                            approved: formatNumber(boq.approvedQuantity),
+                            committed: formatNumber(boq.committedQuantity),
                           })}
                         </p>
                       ) : null}

@@ -57,7 +57,8 @@ import {
   type SurveyResponse,
   type SurveySyncLogResponse,
 } from "@/services/adminApi";
-import { formatDateTime } from "@/lib/displaySettings";
+import { formatDateTime, numberFormatter } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 const MAX_FILE_SIZE = 100 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = new Set([
@@ -251,8 +252,8 @@ export default function SurveyMediaPanel({
   );
   const formatSize = (bytes: number) => {
     if (bytes < 1024 * 1024)
-      return `${new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(bytes / 1024)} KB`;
-    return `${new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(bytes / 1024 / 1024)} MB`;
+      return `${numberFormatter({ maximumFractionDigits: 1 }).format(bytes / 1024)} KB`;
+    return `${numberFormatter({ maximumFractionDigits: 1 }).format(bytes / 1024 / 1024)} MB`;
   };
 
   const addFiles = (selected: File[]) => {
@@ -378,8 +379,8 @@ export default function SurveyMediaPanel({
         toast({
           title: t("common.error"),
           description: t("surveys.media.validation.uploadFailed")
-            .replace("{failed}", String(failedFiles.length))
-            .replace("{total}", String(upload.files.length)),
+            .replace("{failed}", groupNumber(failedFiles.length))
+            .replace("{total}", groupNumber(upload.files.length)),
           variant: "destructive",
         });
       }
@@ -509,7 +510,7 @@ export default function SurveyMediaPanel({
           <div>
             <h2 className="font-semibold text-foreground">{t("surveys.media.title")}</h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              {survey.media.length} · {formatSize(totalSize)} / 2 GB
+              {groupNumber(survey.media.length)} · {formatSize(totalSize)} / 2 GB
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -860,7 +861,8 @@ export default function SurveyMediaPanel({
                     ) : null}
                   </div>
                   <p className="mt-2 text-xs text-muted-foreground">
-                    {t("surveys.media.attempts")}: {media.syncAttemptCount}/{media.maxSyncAttempts}
+                    {t("surveys.media.attempts")}: {groupNumber(media.syncAttemptCount)}/
+                    {groupNumber(media.maxSyncAttempts)}
                   </p>
                 </div>
               </article>
@@ -988,7 +990,7 @@ export default function SurveyMediaPanel({
                     </td>
                     <td className="py-2 pr-3">{t(`surveys.media.syncStatus.${entry.status}`)}</td>
                     <td className="py-2 pr-3">
-                      {entry.attemptCount}/{entry.maxAttempts}
+                      {groupNumber(entry.attemptCount)}/{groupNumber(entry.maxAttempts)}
                     </td>
                     <td className="py-2">{formatDateTime(entry.lastAttemptAt)}</td>
                   </tr>
@@ -1035,7 +1037,7 @@ function ClipboardStatus({ checklist }: { checklist: SurveyChecklistResultRespon
   return (
     <Badge variant="outline" className={cn("gap-1", CHECKLIST_BADGE[status])}>
       <Icon className="h-3.5 w-3.5" />
-      {completed}/{checklist.length}
+      {groupNumber(completed)}/{groupNumber(checklist.length)}
     </Badge>
   );
 }

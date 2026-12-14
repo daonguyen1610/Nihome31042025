@@ -12,6 +12,7 @@ import {
   type DesignReviewStage,
 } from "@/services/adminApi";
 import { todayIsoDate } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 export const STATUS_STYLES: Record<ContractStatus, string> = {
   Draft: "border-border bg-muted/30 text-foreground",
@@ -47,9 +48,9 @@ export const formatDate = (value?: string | null): string => {
 
 export const formatBytes = (bytes: number | undefined | null): string => {
   if (!bytes || bytes <= 0) return "—";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  if (bytes < 1024) return `${groupNumber(bytes)} B`;
+  if (bytes < 1024 * 1024) return `${groupNumber((bytes / 1024).toFixed(1))} KB`;
+  return `${groupNumber((bytes / (1024 * 1024)).toFixed(2))} MB`;
 };
 
 export interface MilestoneDraft {

@@ -28,6 +28,7 @@ import {
   type IfcReleaseResponse,
   type ShopDrawingResponse,
 } from "@/services/adminApi";
+import { groupNumber } from "@/lib/numberFormat";
 
 interface Props {
   project: DesignProjectResponse;
@@ -227,7 +228,7 @@ export const DesignProjectDocumentsTab = ({ project }: Props) => {
           </div>
           {!loading && !error ? (
             <Badge variant="outline" className="border-border bg-muted/30 text-foreground">
-              {total} {t("designProjects.documents.recordCount")}
+              {groupNumber(total)} {t("designProjects.documents.recordCount")}
             </Badge>
           ) : null}
         </div>
@@ -260,7 +261,7 @@ export const DesignProjectDocumentsTab = ({ project }: Props) => {
                   <Icon className="h-4 w-4 text-muted-foreground" />
                   {title}
                 </h3>
-                <Badge variant="secondary">{rows.length}</Badge>
+                <Badge variant="secondary">{groupNumber(rows.length)}</Badge>
               </div>
               {rows.length === 0 ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">

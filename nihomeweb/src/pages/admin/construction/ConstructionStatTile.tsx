@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { groupNumber } from "@/lib/numberFormat";
 
 /** Consistent, readable construction totals without decorative status colors. */
 export default function ConstructionStatTile({
@@ -24,7 +25,9 @@ export default function ConstructionStatTile({
           </span>
         ) : null}
       </div>
-      <div className="mt-2 text-2xl font-semibold tabular-nums text-foreground">{value}</div>
+      <div className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
+        {typeof value === "number" ? groupNumber(value) : value}
+      </div>
       {note ? <p className="mt-1 text-xs text-muted-foreground">{note}</p> : null}
     </div>
   );

@@ -5,6 +5,7 @@ import { Loader2, UploadCloud } from "lucide-react";
 import { extractApiError } from "@/lib/apiError";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { groupNumber } from "@/lib/numberFormat";
 
 export const BUSINESS_DOCUMENT_ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg";
 
@@ -118,7 +119,7 @@ export default function AdminDocumentUpload({
         <span className="text-xs text-muted-foreground">{t("common.documentUpload.help")}</span>
         {!compact && (
           <span className="text-xs text-muted-foreground">
-            {t("common.documentUpload.maxFiles").replace("{count}", String(maxFiles))}
+            {t("common.documentUpload.maxFiles").replace("{count}", groupNumber(maxFiles))}
           </span>
         )}
       </label>

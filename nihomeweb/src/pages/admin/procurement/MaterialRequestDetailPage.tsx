@@ -45,7 +45,7 @@ import {
 import { useAppSelector } from "@/store";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
-import { formatDateTime, formatMoney } from "@/lib/displaySettings";
+import { formatDateTime, formatMoney, numberFormatter } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
 
 type UserOption = PersonIdentity & { userId: number; userName: string };
@@ -171,7 +171,7 @@ const MaterialRequestDetailPage = () => {
     void load();
   }, [load]);
 
-  const number = useMemo(() => new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }), [lang]);
+  const number = useMemo(() => numberFormatter({ maximumFractionDigits: 2 }), [lang]);
   const dateTime = (value?: string | null) =>
     value
       ? formatDateTime(value, lang, { dateStyle: "medium", timeStyle: "short" })

@@ -58,7 +58,7 @@ import {
   type ConceptOptionResponse,
   type ProjectDocumentResponse,
 } from "@/services/adminApi";
-import { formatDate, formatDateTime } from "@/lib/displaySettings";
+import { formatDate, formatDateTime, formatNumber } from "@/lib/displaySettings";
 
 type Props = (
   | { project: DesignProjectResponse; recipientProjectId?: never }
@@ -558,7 +558,7 @@ export const DesignReviewsTab = ({
                 <h3 className="break-words font-semibold">{review.title}</h3>
                 <p className="text-xs text-muted-foreground">
                   {t(`designProjects.stage.${review.stage}`)} · {t("concepts.dossier.reviewRound")}{" "}
-                  {review.revisionNumber.toLocaleString(lang)}
+                  {formatNumber(review.revisionNumber)}
                 </p>
                 {review.conceptRevisionId &&
                 conceptRevisions.some((item) => item.id === review.conceptRevisionId) ? (

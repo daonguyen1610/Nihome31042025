@@ -34,6 +34,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
+import { groupNumber } from "@/lib/numberFormat";
 
 type CategoryKind = "activities" | "projects" | "news";
 
@@ -307,7 +308,7 @@ const Categories = () => {
           <div>
             <h1 className="text-2xl font-semibold">{t("cat.title")}</h1>
             <p className="text-xs italic text-muted-foreground">
-              {loading ? "..." : `${filtered.length} / ${items.length}`}
+              {loading ? "..." : `${groupNumber(filtered.length)} / ${groupNumber(items.length)}`}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -483,7 +484,7 @@ const Categories = () => {
                   </div>
                   <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
                     <dt className="text-muted-foreground">{t("cat.order")}</dt>
-                    <dd className="font-medium">{item.sortOrder}</dd>
+                    <dd className="font-medium">{groupNumber(item.sortOrder)}</dd>
                   </dl>
                   <div className="mt-3 flex flex-wrap items-center justify-end gap-1 border-t pt-2">
                     <Button variant="ghost" size="sm" onClick={() => startEdit(item)}>
@@ -560,7 +561,7 @@ const Categories = () => {
                           <X className="h-4 w-4 text-muted-foreground" />
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3">{item.sortOrder}</td>
+                      <td className="whitespace-nowrap px-3 py-3">{groupNumber(item.sortOrder)}</td>
                       <td className="whitespace-nowrap px-3 py-3 text-right">
                         <div className="inline-flex items-center gap-1">
                           <Button variant="ghost" size="sm" onClick={() => startEdit(item)}>

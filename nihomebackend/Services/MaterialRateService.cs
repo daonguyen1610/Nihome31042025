@@ -857,9 +857,9 @@ public sealed partial class MaterialRateService(
         if (request.NormPerSqm.Value > MaxQuantity)
             throw LineError("Định mức/m² vượt quá giới hạn lưu trữ.", "materialRates.investmentLine.validation.normMaximum");
         if (request.UnitRate is null)
-            throw LineError("Vui lòng nhập đơn giá, ví dụ: 15000.25.", "materialRates.investmentLine.validation.rateRequired");
+            throw LineError("Vui lòng nhập đơn giá, ví dụ: 15,000.25.", "materialRates.investmentLine.validation.rateRequired");
         if (request.UnitRate < 0)
-            throw LineError("Đơn giá không được nhỏ hơn 0, ví dụ: 15000.25.", "materialRates.investmentLine.validation.rateNonNegative");
+            throw LineError("Đơn giá không được nhỏ hơn 0, ví dụ: 15,000.25.", "materialRates.investmentLine.validation.rateNonNegative");
         if (decimal.Round(request.UnitRate.Value, 4) != request.UnitRate.Value)
             throw LineError("Đơn giá chỉ được có tối đa 4 chữ số thập phân.", "materialRates.investmentLine.validation.rateScale");
         if (request.UnitRate.Value > MaxRate)
@@ -906,9 +906,9 @@ public sealed partial class MaterialRateService(
         if (request.Quantity.Value > MaxQuantity)
             throw LineError("Khối lượng vượt quá giới hạn lưu trữ.", "materialRates.line.validation.quantityMaximum");
         if (request.UnitPrice is null or < 0)
-            throw LineError("Đơn giá không được nhỏ hơn 0, ví dụ: 1500000.25.", "materialRates.line.validation.priceNonNegative");
+            throw LineError("Đơn giá không được nhỏ hơn 0, ví dụ: 1,500,000.25.", "materialRates.line.validation.priceNonNegative");
         if (decimal.Round(request.UnitPrice.Value, 2) != request.UnitPrice.Value)
-            throw LineError("Đơn giá chỉ được có tối đa 2 chữ số thập phân, ví dụ: 1500000.25.", "materialRates.line.validation.priceScale");
+            throw LineError("Đơn giá chỉ được có tối đa 2 chữ số thập phân, ví dụ: 1,500,000.25.", "materialRates.line.validation.priceScale");
         if (request.UnitPrice.Value > MaxRate)
             throw LineError("Đơn giá vượt quá giới hạn lưu trữ.", "materialRates.line.validation.priceMaximum");
         decimal amount;
@@ -997,7 +997,7 @@ public sealed partial class MaterialRateService(
         }
         else if (value.Length > maxLength)
         {
-            errors.Add(Error(row, null, $"{field} không được vượt quá {maxLength} ký tự.",
+            errors.Add(Error(row, null, $"{field} không được vượt quá {maxLength:#,##0} ký tự.",
                 "materialRates.csvError.maxLength", new() { ["field"] = field, ["max"] = maxLength }));
         }
     }

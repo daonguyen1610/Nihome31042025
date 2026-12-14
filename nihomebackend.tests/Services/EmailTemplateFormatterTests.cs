@@ -11,14 +11,14 @@ public class EmailTemplateFormatterTests
         {
             ["quoteCode"] = "QT-2026-001",
             ["quoteLines"] = "- Thi công hoàn thiện: 500 m2",
-            ["grandTotal"] = "810.000.000",
+            ["grandTotal"] = "810,000,000",
         };
 
         var (subject, body) = EmailTemplateFormatter.BuildQuoteEmail(
             "NICON {{quoteCode}}", "<div>{{quoteLines}}<strong>{{grandTotal}}</strong></div>", tokens);
 
         Assert.Equal("NICON QT-2026-001", subject);
-        Assert.Contains("810.000.000", body);
+        Assert.Contains("810,000,000", body);
         Assert.False(EmailTemplateFormatter.HasInvalidQuoteTokens("{{quoteCode}} {{grandTotal}}"));
         Assert.True(EmailTemplateFormatter.HasInvalidQuoteTokens("{{unlisted}}"));
         Assert.True(EmailTemplateFormatter.HasInvalidQuoteTokens("{{bad-token}}"));
@@ -35,7 +35,7 @@ public class EmailTemplateFormatterTests
             ["quoteLines"] = "Thi công <b>test</b>",
             ["discountPercent"] = "0",
             ["vatPercent"] = "8",
-            ["grandTotal"] = "1.080.000.000",
+            ["grandTotal"] = "1,080,000,000",
             ["validUntil"] = "31/12/2026",
         };
 

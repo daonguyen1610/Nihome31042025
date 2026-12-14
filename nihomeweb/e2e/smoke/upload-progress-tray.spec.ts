@@ -144,7 +144,7 @@ test("the upload tray shows progress, cancels without saving and confirms a fini
     await files.setInputFiles(pdf(signedScan, 0.3));
     await upload.click();
     await expect(tray.getByText(signedScan)).toBeVisible();
-    await expect(tray.getByText(/^Đã tải lên · 0,3 MB$/)).toBeVisible();
+    await expect(tray.getByText(/^Đã tải lên · 0\.3 MB$/)).toBeVisible();
     await expect(tray.getByText("Đã xử lý xong các tệp")).toBeVisible();
     expect(await attachmentIds()).toHaveLength(1);
 

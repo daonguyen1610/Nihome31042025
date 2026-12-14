@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { groupNumber } from "@/lib/numberFormat";
 
 /** An info button that opens help text in a popover, so the page itself shows only what people act on. */
 export function HelpButton({ children }: { children: ReactNode }) {
@@ -59,7 +60,7 @@ export function PageHeader({
         <h1 className="text-2xl font-semibold">{title}</h1>
         {/* The count sits beside the heading, so the heading is still just the page's name. */}
         {count !== undefined && (
-          <span className="tabular-nums text-muted-foreground">({count})</span>
+          <span className="tabular-nums text-muted-foreground">({groupNumber(count)})</span>
         )}
         {description && <HelpButton>{description}</HelpButton>}
       </div>
@@ -123,7 +124,7 @@ export function ListTabs<T extends string>({
                       : "bg-muted text-muted-foreground",
                 )}
               >
-                {tab.count}
+                {groupNumber(tab.count)}
               </span>
             )}
           </button>
@@ -243,7 +244,7 @@ export function ListPanel({
           {t("list.filters")}
           {filterCount > 0 && (
             <span className="rounded-full bg-primary px-2 text-xs leading-5 text-primary-foreground tabular-nums">
-              {filterCount}
+              {groupNumber(filterCount)}
             </span>
           )}
         </Button>

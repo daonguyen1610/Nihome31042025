@@ -63,6 +63,7 @@ import {
 } from "@/services/adminApi";
 import { dateTimeLocalToIso, toDateTimeLocalValue, formatDateTime } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
+import { groupNumber } from "@/lib/numberFormat";
 
 const STATUSES: HseViolationStatus[] = [
   "Draft",
@@ -538,7 +539,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                 )}
               >
                 {t(`hse.status.${item}`)}{" "}
-                <span className="ml-1 tabular-nums">{statusCounts[item] ?? 0}</span>
+                <span className="ml-1 tabular-nums">{groupNumber(statusCounts[item] ?? 0)}</span>
               </button>
             ))}
           </div>

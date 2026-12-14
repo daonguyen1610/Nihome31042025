@@ -34,7 +34,6 @@ public sealed class PaymentDemandService(
     /// <summary>Left on the document for the accountant to fill in by hand.</summary>
     private const string Blank = "……";
 
-    private static readonly NumberFormatInfo Money = new() { NumberGroupSeparator = ".", NumberDecimalSeparator = "," };
 
     public async Task GenerateDueAsync(CancellationToken ct = default)
     {
@@ -211,7 +210,7 @@ public sealed class PaymentDemandService(
         var contract = milestone.Contract;
         // The schedule screen's amount: the signed value times the milestone share.
         string Amount(ContractPaymentMilestone item) =>
-            Math.Round(contract.Value * item.PercentValue / 100m, 2).ToString("#,##0.##", Money);
+            Math.Round(contract.Value * item.PercentValue / 100m, 2).ToString("#,##0.##", CultureInfo.InvariantCulture);
         string Lines(string format) => string.Join('\n', overdue.Select(item => string.Format(
             CultureInfo.InvariantCulture, format, item.Order, item.Name, Day(item.DueDate!.Value),
             (today - item.DueDate.Value.Date).Days, Amount(item), contract.Currency)));
@@ -222,14 +221,14 @@ public sealed class PaymentDemandService(
             ["contractNumber"] = contract.ContractNumber,
             ["signedDate"] = contract.SignedDate is { } signed ? Day(signed) : Blank,
             ["contractEndDate"] = contract.EndDate is { } end ? Day(end) : Blank,
-            ["contractValue"] = contract.Value.ToString("#,##0.##", Money),
+            ["contractValue"] = contract.Value.ToString("#,##0.##", CultureInfo.InvariantCulture),
             ["currency"] = contract.Currency,
             ["projectName"] = contract.OperationalProject?.Name ?? Blank,
             ["milestoneOrder"] = milestone.Order.ToString(CultureInfo.InvariantCulture),
             ["milestoneName"] = milestone.Name,
             ["amount"] = Amount(milestone),
             ["dueDate"] = Day(milestone.DueDate!.Value),
-            ["daysOverdue"] = (today - milestone.DueDate.Value.Date).Days.ToString(CultureInfo.InvariantCulture),
+            ["daysOverdue"] = (today - milestone.DueDate.Value.Date).Days.ToString("#,##0", CultureInfo.InvariantCulture),
             ["issueDate"] = Day(today),
             ["overdueList"] = Lines("Thanh toán khối lượng đợt {0} ({1}), hạn {2}, quá hạn {3} ngày: {4} {5}"),
             ["overdueListEn"] = Lines("Payment no. {0} ({1}), due {2}, overdue {3} days: {4} {5}"),

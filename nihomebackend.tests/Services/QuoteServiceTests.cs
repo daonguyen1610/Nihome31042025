@@ -877,7 +877,7 @@ public class QuoteServiceTests : IDisposable
             _sut.SubmitAsync(quote.Id, new(), user.Id, true, true));
 
         Assert.Equal("QUOTE_MARGIN_BELOW_THRESHOLD", error.Code);
-        Assert.Contains("20,0", error.Message);
+        Assert.Contains("20.0", error.Message);
         Assert.Contains("25", error.Message);
         Assert.Equal(QuoteStatus.Draft, (await _db.Quotes.SingleAsync(q => q.Id == quote.Id)).Status);
 
@@ -948,7 +948,7 @@ public class QuoteServiceTests : IDisposable
 
         var preview = (await _sut.GetEmailPreviewAsync(quote.Id, user.Id, true, true))!;
 
-        Assert.DoesNotContain("720.000.000", preview.Body);
+        Assert.DoesNotContain("720,000,000", preview.Body);
         Assert.DoesNotContain("720000000", preview.Body);
         Assert.DoesNotContain("20,0", preview.Body);
     }
@@ -1236,7 +1236,7 @@ public class QuoteServiceTests : IDisposable
         _email.Verify(email => email.SendEmailWithAttachmentAsync(
             "khachhang@example.com",
             preview.Subject,
-            It.Is<string>(body => body.Contains("1.080.000.000") && !body.Contains("<script")),
+            It.Is<string>(body => body.Contains("1,080,000,000") && !body.Contains("<script")),
             It.Is<EmailAttachment>(attachment => attachment.FileName == $"{quote.Code}.xlsx" &&
                 attachment.ContentType == QuoteSpreadsheetService.ContentType &&
                 System.Text.Encoding.UTF8.GetString(attachment.Content) == "xlsx-content"),
@@ -1325,7 +1325,7 @@ public class QuoteServiceTests : IDisposable
         Assert.NotNull(preview);
         Assert.Contains(quote.Code, preview!.Subject);
         Assert.DoesNotContain("{{", preview.Subject);
-        Assert.Contains("1.080.000.000", preview.Body);
+        Assert.Contains("1,080,000,000", preview.Body);
         Assert.Contains("Tổng cộng", preview.Body);
         Assert.DoesNotContain("{{", preview.Body);
         var rowVersion = (await _sut.GetAsync(quote.Id, user.Id, true))!.RowVersion;
@@ -1339,7 +1339,7 @@ public class QuoteServiceTests : IDisposable
         _email.Verify(email => email.SendEmailWithAttachmentAsync(
             "khachhang@example.com",
             preview.Subject,
-            It.Is<string>(body => body.Contains("Tổng cộng") && body.Contains("1.080.000.000")),
+            It.Is<string>(body => body.Contains("Tổng cộng") && body.Contains("1,080,000,000")),
             It.Is<EmailAttachment>(attachment => attachment.FileName == $"{quote.Code}.xlsx"),
             It.IsAny<CancellationToken>()), Times.Once);
     }

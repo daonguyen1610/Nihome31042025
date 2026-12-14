@@ -18,6 +18,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useBulkSelection } from "@/hooks/useBulkSelection";
+import { groupNumber } from "@/lib/numberFormat";
 
 type MediaKind = "image" | "video";
 
@@ -329,7 +330,7 @@ const SlideshowSettings = () => {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{slide.title}</p>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                          slug: {slide.slug} · sort: {slide.sortOrder} ·{" "}
+                          slug: {slide.slug} · sort: {groupNumber(slide.sortOrder)} ·{" "}
                           {slide.isActive
                             ? t("set.slideshow.statusActive")
                             : t("set.slideshow.statusInactive")}

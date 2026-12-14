@@ -55,7 +55,8 @@ import {
   type QaQcChecklistResultValue,
   type QaQcTemplateItem,
 } from "./qaQcChecklist";
-import { formatDate } from "@/lib/displaySettings";
+import { formatDate, formatNumber } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 const evidenceTypes: QaQcEvidenceType[] = [
   "General",
@@ -453,7 +454,7 @@ export function QaQcDossiersPanel({
                   </div>
                   <div>
                     <dt className="text-muted-foreground">{t("construction.qaQc.evidence")}</dt>
-                    <dd>{row.evidenceDocumentIds.length.toLocaleString(lang)}</dd>
+                    <dd>{formatNumber(row.evidenceDocumentIds.length)}</dd>
                   </div>
                 </dl>
                 {row.evidence.length > 0 && (
@@ -680,7 +681,7 @@ export function QaQcDossiersPanel({
                         <div key={item.code} className="rounded-lg border bg-card p-3">
                           <div className="mb-3">
                             <p className="font-medium">
-                              {index + 1}. {item.title}
+                              {groupNumber(index + 1)}. {item.title}
                             </p>
                             {item.acceptanceCriteria && (
                               <p className="mt-1 text-sm text-muted-foreground">

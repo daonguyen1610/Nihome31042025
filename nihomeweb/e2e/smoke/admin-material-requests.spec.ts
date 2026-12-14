@@ -291,7 +291,7 @@ test("material request list filters and exports within the selected project on m
   await personOption(page, "Procurement Owner").click();
   const requiredAt = page.locator("#request-required-at");
   expect(new Date(await requiredAt.inputValue()).getTime()).toBeGreaterThan(Date.now());
-  const createQuantity = page.getByRole("dialog").getByRole("spinbutton", { name: "Quantity" });
+  const createQuantity = page.getByRole("dialog").getByRole("textbox", { name: "Quantity" });
   await createQuantity.fill("61");
   await page.getByRole("button", { name: "Create draft" }).click();
   await expect(page.getByRole("alert")).toContainText(/not exceed the remaining BOQ allowance/i);

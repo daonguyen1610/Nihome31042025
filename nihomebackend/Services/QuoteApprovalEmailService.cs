@@ -192,7 +192,7 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
         ["senderName"] = await Emails.NameOfAsync(senderId, ct),
         ["quoteCode"] = quote.Code,
         ["quoteVersion"] = quote.Version.ToString(CultureInfo.InvariantCulture),
-        ["grandTotal"] = quote.GrandTotal.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")),
+        ["grandTotal"] = quote.GrandTotal.ToString("N0", CultureInfo.InvariantCulture),
         ["currency"] = quote.Currency,
         ["validUntil"] = quote.ValidUntil.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
     };

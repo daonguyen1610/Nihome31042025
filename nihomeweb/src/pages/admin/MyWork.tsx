@@ -27,6 +27,7 @@ import {
   type PendingApprovalItem,
 } from "@/services/admin/myWorkApi";
 import MyWorkBoard from "./MyWorkBoard";
+import { groupNumber } from "@/lib/numberFormat";
 
 type Period = "day" | "week" | "month" | "year";
 type Relation = "all" | "Assigned" | "Created" | "Related";
@@ -208,7 +209,7 @@ function PendingApprovalsPanel({ items }: { items: PendingApprovalItem[] }) {
               <h2 id={`my-work-approvals-${group.source}`} className="px-4 text-base font-semibold">
                 {t(`myWork.approvals.source.${group.source}`)}{" "}
                 <span className="font-normal tabular-nums text-muted-foreground">
-                  ({group.items.length})
+                  ({groupNumber(group.items.length)})
                 </span>
               </h2>
               <ul className="mt-1 divide-y">
@@ -525,7 +526,7 @@ function LoadState({
 
 /** One text run, so the tab's accessible name reads "Label (3)". */
 function tabLabel(label: string, count?: number) {
-  return count === undefined ? label : `${label} (${count})`;
+  return count === undefined ? label : `${label} (${groupNumber(count)})`;
 }
 
 export default function MyWork() {
@@ -670,7 +671,7 @@ export default function MyWork() {
                     <h2 className="text-base font-semibold">
                       {t("myWork.plan.title")}{" "}
                       <span className="font-normal tabular-nums text-muted-foreground">
-                        ({planItems.length})
+                        ({groupNumber(planItems.length)})
                       </span>
                     </h2>
                     <p className="text-sm text-muted-foreground">{t("myWork.plan.help")}</p>

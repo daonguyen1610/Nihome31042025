@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { useBulkSelection } from "@/hooks/useBulkSelection";
 import { usePermissions } from "@/hooks/usePermissions";
 import { createCsvFilename, downloadCsv } from "@/lib/exportCsv";
+import { groupNumber } from "@/lib/numberFormat";
 
 type Tab = "employment" | "experience" | "benefit";
 
@@ -367,7 +368,7 @@ const EmploymentTypes = () => {
           <div>
             <h1 className="text-2xl font-semibold">{t("empTypes.title")}</h1>
             <p className="text-xs italic text-muted-foreground">
-              {loading ? "..." : `${filtered.length} / ${total}`}
+              {loading ? "..." : `${groupNumber(filtered.length)} / ${groupNumber(total)}`}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -579,7 +580,7 @@ const EmploymentTypes = () => {
                   </div>
                   <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
                     <dt className="text-muted-foreground">{t("empTypes.sortOrder")}</dt>
-                    <dd className="font-medium">{item.sortOrder}</dd>
+                    <dd className="font-medium">{groupNumber(item.sortOrder)}</dd>
                   </dl>
                   <div className="mt-3 flex flex-wrap items-center justify-end gap-1 border-t pt-2">
                     <Button variant="ghost" size="sm" onClick={() => startEmpEdit(item)}>
@@ -630,7 +631,7 @@ const EmploymentTypes = () => {
                   </div>
                   <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
                     <dt className="text-muted-foreground">{t("empTypes.sortOrder")}</dt>
-                    <dd className="font-medium">{item.sortOrder}</dd>
+                    <dd className="font-medium">{groupNumber(item.sortOrder)}</dd>
                   </dl>
                   <div className="mt-3 flex flex-wrap items-center justify-end gap-1 border-t pt-2">
                     <Button variant="ghost" size="sm" onClick={() => startDropEdit(item)}>
@@ -723,7 +724,7 @@ const EmploymentTypes = () => {
                           <X className="h-4 w-4 text-muted-foreground" />
                         )}
                       </td>
-                      <td className="px-3 py-3">{item.sortOrder}</td>
+                      <td className="px-3 py-3">{groupNumber(item.sortOrder)}</td>
                       <td className="whitespace-nowrap px-3 py-3 text-right">
                         <div className="inline-flex items-center gap-1">
                           <Button variant="ghost" size="sm" onClick={() => startEmpEdit(item)}>
@@ -760,7 +761,7 @@ const EmploymentTypes = () => {
                           <X className="h-4 w-4 text-muted-foreground" />
                         )}
                       </td>
-                      <td className="px-3 py-3">{item.sortOrder}</td>
+                      <td className="px-3 py-3">{groupNumber(item.sortOrder)}</td>
                       <td className="whitespace-nowrap px-3 py-3 text-right">
                         <div className="inline-flex items-center gap-1">
                           <Button variant="ghost" size="sm" onClick={() => startDropEdit(item)}>

@@ -515,8 +515,8 @@ public sealed class ProjectReportService(
             {
                 var cell = summary.Cell(row, column + 1);
                 if (values[column] is null) cell.Value = labels.Unavailable;
-                else if (values[column] is int intValue) cell.Value = intValue;
-                else if (values[column] is decimal decimalValue) cell.Value = decimalValue;
+                else if (values[column] is int intValue) cell.SetValue(intValue).Style.NumberFormat.Format = "#,##0";
+                else if (values[column] is decimal decimalValue) cell.SetValue(decimalValue).Style.NumberFormat.Format = "#,##0.##";
                 else cell.Value = values[column]?.ToString() ?? string.Empty;
             }
             row++;
@@ -573,24 +573,24 @@ public sealed class ProjectReportService(
         {
             lines.Add($"{project.Project.Code} - {project.Project.Name}");
             lines.Add($"{labels.DesignProgress}: {project.Design.WeightedProgressPercent?.ToString("0.##") ?? $"{labels.Unavailable} ({project.Design.ReasonCode}){IncompleteDossiers(project.Design)}"}");
-            lines.Add($"{labels.ConstructionTasks}: {AvailableValue(project.Construction.Availability, project.Construction.TotalCount, project.Construction.ReasonCode, labels.Unavailable)}; {labels.Overdue.ToLowerInvariant()} {project.Construction.OverdueCount}");
+            lines.Add($"{labels.ConstructionTasks}: {AvailableValue(project.Construction.Availability, project.Construction.TotalCount, project.Construction.ReasonCode, labels.Unavailable)}; {labels.Overdue.ToLowerInvariant()} {project.Construction.OverdueCount:#,##0}");
             foreach (var status in project.Construction.CountsByStatus)
-                lines.Add($"  {labels.Status} {status.Key}: {status.Value}");
+                lines.Add($"  {labels.Status} {status.Key}: {status.Value:#,##0.##}");
             foreach (var item in project.Construction.OverdueItems)
                 lines.Add($"  {labels.Overdue}: {item.TaskCode} - {item.Name}; {labels.PlannedEnd} {item.PlannedEnd:yyyy-MM-dd}");
-            lines.Add($"{labels.AcceptanceRecords}: {AvailableValue(project.Acceptance.Availability, project.Acceptance.TotalCount, project.Acceptance.ReasonCode, labels.Unavailable)}; {labels.Overdue.ToLowerInvariant()} {project.Acceptance.OverdueCount}");
+            lines.Add($"{labels.AcceptanceRecords}: {AvailableValue(project.Acceptance.Availability, project.Acceptance.TotalCount, project.Acceptance.ReasonCode, labels.Unavailable)}; {labels.Overdue.ToLowerInvariant()} {project.Acceptance.OverdueCount:#,##0}");
             foreach (var status in project.Acceptance.CountsByStatus)
-                lines.Add($"  {labels.Status} {status.Key}: {status.Value}");
+                lines.Add($"  {labels.Status} {status.Key}: {status.Value:#,##0.##}");
             foreach (var revision in project.Acceptance.CountsByRevision)
                 lines.Add($"  {labels.Revision} {revision.Key}: {revision.Value}");
-            lines.Add($"{labels.Permits}: {labels.Overdue.ToLowerInvariant()} {project.Permits.OverdueCount}; {labels.DueSoon.ToLowerInvariant()} {project.Permits.DueSoonCount}; {labels.Expiring.ToLowerInvariant()} {project.Permits.ExpiringCount}");
+            lines.Add($"{labels.Permits}: {labels.Overdue.ToLowerInvariant()} {project.Permits.OverdueCount:#,##0}; {labels.DueSoon.ToLowerInvariant()} {project.Permits.DueSoonCount:#,##0}; {labels.Expiring.ToLowerInvariant()} {project.Permits.ExpiringCount:#,##0}");
             foreach (var item in project.Permits.Items)
                 lines.Add($"  {item.PermitTypeCode}; {labels.Status} {item.Status}; {labels.TargetDeadline} {item.TargetDeadline?.ToString("yyyy-MM-dd") ?? "-"}; {labels.ExpiresAt} {item.ExpiresAt?.ToString("yyyy-MM-dd") ?? "-"}; {AlertFlags(item, labels)}");
-            lines.Add($"{labels.ContractualFinance}: {labels.Quotes.ToLowerInvariant()} {project.ContractualFinance.QuoteGrandTotal:0.##}; {labels.ContractBase.ToLowerInvariant()} {project.ContractualFinance.ContractBaseValue:0.##}; {labels.ApprovedVo.ToLowerInvariant()} {project.ContractualFinance.ApprovedVariationOrderDelta:0.##}; {labels.Current.ToLowerInvariant()} {project.ContractualFinance.ContractCurrentValue:0.##}");
+            lines.Add($"{labels.ContractualFinance}: {labels.Quotes.ToLowerInvariant()} {project.ContractualFinance.QuoteGrandTotal:#,##0.##}; {labels.ContractBase.ToLowerInvariant()} {project.ContractualFinance.ContractBaseValue:#,##0.##}; {labels.ApprovedVo.ToLowerInvariant()} {project.ContractualFinance.ApprovedVariationOrderDelta:#,##0.##}; {labels.Current.ToLowerInvariant()} {project.ContractualFinance.ContractCurrentValue:#,##0.##}");
             foreach (var status in project.ContractualFinance.QuoteTotalsByStatus)
-                lines.Add($"  {labels.Quotes} - {status.Key}: {status.Value:0.##}");
+                lines.Add($"  {labels.Quotes} - {status.Key}: {status.Value:#,##0.##}");
             foreach (var status in project.ContractualFinance.MilestoneScheduledValuesByStatus)
-                lines.Add($"  {labels.MilestoneSchedule} - {status.Key}: {status.Value:0.##}");
+                lines.Add($"  {labels.MilestoneSchedule} - {status.Key}: {status.Value:#,##0.##}");
             lines.Add(labels.ContractualScheduleNotice);
             foreach (var unavailable in project.UnavailableMetrics)
                 lines.Add($"{labels.Unavailable}: {unavailable.MetricCode} ({unavailable.ReasonCode})");
@@ -609,7 +609,7 @@ public sealed class ProjectReportService(
         int value,
         string? reasonCode,
         string unavailableLabel) => availability == ProjectReportAvailability.Available
-            ? value.ToString()
+            ? value.ToString("#,##0", System.Globalization.CultureInfo.InvariantCulture)
             : $"{unavailableLabel} ({reasonCode})";
 
     private static void AddConstructionSheet(

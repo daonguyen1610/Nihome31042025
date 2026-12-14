@@ -41,7 +41,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ConstructionStatusBadge } from "./constructionUi";
-import { formatDate, formatDateTime } from "@/lib/displaySettings";
+import { formatDate, formatDateTime, formatNumber } from "@/lib/displaySettings";
 
 const CM_STATUS_TONE = {
   Draft: "muted",
@@ -170,7 +170,7 @@ export function CmScheduleWorkspace({
       })) ?? [],
     [report],
   );
-  const percent = (value: number) => `${value.toLocaleString(lang, { maximumFractionDigits: 1 })}%`;
+  const percent = (value: number) => `${formatNumber(value, null, { maximumFractionDigits: 1 })}%`;
   const displayDate = (value: string) => formatDate(value, lang, { timeZone: "UTC" });
   const weightTotal = lines
     .filter((x) => x.isLeaf && !x.isMilestone)
@@ -704,7 +704,7 @@ export function CmScheduleWorkspace({
                           {x.isMilestone
                             ? t("cmSchedule.milestone")
                             : x.isLeaf
-                              ? `${x.weight.toLocaleString(lang)}%`
+                              ? `${formatNumber(x.weight)}%`
                               : t("cmSchedule.summaryTask")}
                         </td>
                       </tr>
@@ -774,9 +774,7 @@ export function CmScheduleWorkspace({
             </summary>
             <div className="mt-2 max-w-3xl space-y-3 text-muted-foreground">
               <p>{t("cmSchedule.method")}</p>
-              <p>
-                {t("cmSchedule.policy", { threshold: data.thresholdPercent.toLocaleString(lang) })}
-              </p>
+              <p>{t("cmSchedule.policy", { threshold: formatNumber(data.thresholdPercent) })}</p>
             </div>
           </details>
         </>
@@ -898,7 +896,7 @@ export function CmScheduleWorkspace({
           />
           <p className="text-sm">
             {t("cmSchedule.weightTotal", {
-              total: weightTotal.toLocaleString(lang, { maximumFractionDigits: 4 }),
+              total: formatNumber(weightTotal, null, { maximumFractionDigits: 4 }),
             })}
           </p>
           <fieldset className="space-y-2 rounded-md border p-3">

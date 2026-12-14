@@ -25,7 +25,7 @@ public class BusinessFileRulesTests
 
         Assert.NotNull(message);
         Assert.Contains("KC-02 Kết cấu.pdf", message);
-        Assert.Contains("25,3 MB", message);
+        Assert.Contains("25.3 MB", message);
         Assert.Contains("20 MB", message);
     }
 

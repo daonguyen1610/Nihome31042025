@@ -45,6 +45,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { groupNumber } from "@/lib/numberFormat";
 
 // Mirror the backend regex: code is lowercase, digits, dash/underscore.
 const CODE_RE = /^[a-z0-9][a-z0-9_-]{0,79}$/;
@@ -391,7 +392,7 @@ const MasterData = () => {
                   <SelectItem key={c.category} value={c.category}>
                     {categoryLabel(t, c.category)}
                     <span className="ml-2 text-xs text-muted-foreground">
-                      ({c.activeCount}/{c.totalCount})
+                      ({groupNumber(c.activeCount)}/{groupNumber(c.totalCount)})
                     </span>
                   </SelectItem>
                 ))}
@@ -451,7 +452,7 @@ const MasterData = () => {
                     <div className="min-w-0 flex-1 space-y-1">
                       <p className="break-words font-medium">{o.name}</p>
                       <p className="break-all text-xs text-muted-foreground">
-                        {o.code} · {t("masterData.field.sortOrder")} {o.sortOrder}
+                        {o.code} · {t("masterData.field.sortOrder")} {groupNumber(o.sortOrder)}
                       </p>
                       {o.description && (
                         <p className="break-words text-sm text-muted-foreground">{o.description}</p>
@@ -510,7 +511,9 @@ const MasterData = () => {
                         <td className="max-w-md px-4 py-3 text-muted-foreground">
                           {o.description ?? "—"}
                         </td>
-                        <td className="px-4 py-3 text-right tabular-nums">{o.sortOrder}</td>
+                        <td className="px-4 py-3 text-right tabular-nums">
+                          {groupNumber(o.sortOrder)}
+                        </td>
                         <td className="px-4 py-3">{statusPill(o)}</td>
                         {canManage && <td className="px-4 py-2">{rowActions(o)}</td>}
                       </tr>

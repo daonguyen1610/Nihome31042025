@@ -214,7 +214,7 @@
   {
     "key": "cmSchedule.reason",
     "category": "construction",
-    "vi": "Lý do / ghi chú (3–2.000 ký tự)",
+    "vi": "Lý do / ghi chú (3–2,000 ký tự)",
     "en": "Reason / note (3–2,000 characters)",
     "zh": "原因 / 备注（3至2,000字符）",
     "ja": "理由・メモ（3～2,000文字）"
@@ -262,7 +262,7 @@
   {
     "key": "cmSchedule.explanation",
     "category": "construction",
-    "vi": "Nguyên nhân chậm (3–2.000 ký tự)",
+    "vi": "Nguyên nhân chậm (3–2,000 ký tự)",
     "en": "Delay explanation (3–2,000 characters)",
     "zh": "延误原因（3至2,000字符）",
     "ja": "遅延理由（3～2,000文字）"
@@ -270,7 +270,7 @@
   {
     "key": "cmSchedule.plan",
     "category": "construction",
-    "vi": "Phương án phục hồi (3–4.000 ký tự)",
+    "vi": "Phương án phục hồi (3–4,000 ký tự)",
     "en": "Recovery plan (3–4,000 characters)",
     "zh": "恢复计划（3至4,000字符）",
     "ja": "回復計画（3～4,000文字）"
@@ -382,7 +382,7 @@
   {
     "key": "cmSchedule.error.reasonRequired",
     "category": "construction",
-    "vi": "Nhập lý do từ 3 đến 2.000 ký tự, ví dụ: Điều chỉnh mốc bàn giao kết cấu.",
+    "vi": "Nhập lý do từ 3 đến 2,000 ký tự, ví dụ: Điều chỉnh mốc bàn giao kết cấu.",
     "en": "Enter a reason of 3–2,000 characters, for example: Revise structural handover dates.",
     "zh": "请输入3至2,000字符的原因，例如：调整结构移交日期。",
     "ja": "3～2,000文字で理由を入力してください。例：構造引渡し日程の変更。"
@@ -430,7 +430,7 @@
   {
     "key": "cmSchedule.error.weightInvalid",
     "category": "construction",
-    "vi": "Trọng số phải lớn hơn 0 và không quá 1.000.000.000. Ví dụ: 10 ngày hoặc 25 điểm.",
+    "vi": "Trọng số phải lớn hơn 0 và không quá 1,000,000,000. Ví dụ: 10 ngày hoặc 25 điểm.",
     "en": "Weight must be above zero and at most 1,000,000,000, for example 10 days or 25 points.",
     "zh": "权重必须大于0且不超过1,000,000,000，例如10天或25点。",
     "ja": "重みは0より大きく1,000,000,000以下にしてください。例：10日、25点。"
@@ -478,7 +478,7 @@
   {
     "key": "cmSchedule.error.taskSetInvalid",
     "category": "construction",
-    "vi": "Danh sách công việc đã thay đổi, bị trùng hoặc vượt giới hạn 2.000 công việc mỗi bản. Tải lại dữ liệu trước khi lập kế hoạch.",
+    "vi": "Danh sách công việc đã thay đổi, bị trùng hoặc vượt giới hạn 2,000 công việc mỗi bản. Tải lại dữ liệu trước khi lập kế hoạch.",
     "en": "The task set changed, contains duplicates or exceeds the technical limit of 2,000 tasks per baseline. Reload before planning.",
     "zh": "任务列表已变化、重复或超过每版2,000项的技术上限，请刷新后编制。",
     "ja": "作業一覧が変更・重複しているか、1基準2,000作業の技術上限を超えています。再読込してください。"
@@ -690,7 +690,7 @@
   {
     "key": "cmSchedule.error.thresholdInvalid",
     "category": "construction",
-    "vi": "Ngưỡng chậm phải từ 0 đến 100, tối đa 4 chữ số thập phân. Ví dụ: 5 hoặc 5,5.",
+    "vi": "Ngưỡng chậm phải từ 0 đến 100, tối đa 4 chữ số thập phân. Ví dụ: 5 hoặc 5.5.",
     "en": "Delay threshold must be from 0 to 100 with at most 4 decimal places. For example: 5 or 5.5.",
     "zh": "延误阈值必须为0到100，最多4位小数。例如：5或5.5。",
     "ja": "遅延閾値は0～100、小数点以下4桁以内で入力してください。例：5、5.5。"
@@ -778,7 +778,7 @@
   {
     "key": "cmSchedule.error.emailTemplateInvalid",
     "category": "construction",
-    "vi": "Mẫu email phải có tiêu đề một dòng tối đa 200 ký tự và nội dung HTML an toàn tối đa 8.000 ký tự, đủ bảy biến được liệt kê.",
+    "vi": "Mẫu email phải có tiêu đề một dòng tối đa 200 ký tự và nội dung HTML an toàn tối đa 8,000 ký tự, đủ bảy biến được liệt kê.",
     "en": "Use a single-line subject up to 200 characters and safe HTML up to 8,000 characters containing all seven listed variables.",
     "zh": "邮件标题必须为单行且不超过200字符，正文为不超过8000字符的安全HTML，包含列出的全部7个变量。",
     "ja": "件名は1行200文字以内、本文は安全なHTMLで8000文字以内とし、表示された7つの変数をすべて含めてください。"
@@ -954,7 +954,7 @@
   {
     "key": "cmSchedule.error.periodTooWide",
     "category": "construction",
-    "vi": "Khoảng ngày vượt giới hạn kỹ thuật 3.660 điểm. Chọn kỳ tháng hoặc năm.",
+    "vi": "Khoảng ngày vượt giới hạn kỹ thuật 3,660 điểm. Chọn kỳ tháng hoặc năm.",
     "en": "The date span exceeds the technical limit of 3,660 points. Choose month or year.",
     "zh": "日期范围超过3,660个点的技术上限。请选择按月或按年。",
     "ja": "日付範囲が技術上限の3,660点を超えています。月次または年次を選択してください。"
@@ -1018,7 +1018,7 @@
   {
     "key": "cmSchedule.error.weightBasisInvalid",
     "category": "construction",
-    "vi": "Nhập căn cứ phân bổ tỷ trọng từ 3 đến 1.000 ký tự.",
+    "vi": "Nhập căn cứ phân bổ tỷ trọng từ 3 đến 1,000 ký tự.",
     "en": "Enter the basis for scope shares using 3 to 1,000 characters.",
     "zh": "请输入3至1,000个字符的范围权重依据。",
     "ja": "スコープ比率の根拠を3～1,000文字で入力してください。"

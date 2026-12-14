@@ -66,6 +66,7 @@ import {
 import { RevisionsPanel } from "./RevisionsPanel";
 import { CancelDesignRecordDialog, CancelReasonNote } from "./CancelDesignRecordDialog";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 /** Only a draft nobody submitted internally; the server applies the same rule (N-03). */
 const CANCELLABLE_STATUSES: BasicDesignDocStatus[] = ["InProgress"];
@@ -538,7 +539,7 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
                 <p className="text-sm font-semibold text-foreground">
                   {disciplineLabelByCode.get(code) ?? code}
                 </p>
-                <span className="text-xs text-muted-foreground">{docs.length}</span>
+                <span className="text-xs text-muted-foreground">{groupNumber(docs.length)}</span>
               </header>
               <ul className="divide-y divide-border">
                 {docs.map((row) => (

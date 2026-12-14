@@ -628,7 +628,7 @@ public class TranslationsController(
             if (values.Any(pair => pair.Value.Length > (pair.Key == nameof(LegalChecklistTemplate.Name)
                     ? LegalChecklistTemplate.MaxNameLength
                     : LegalChecklistTemplate.MaxScopeLength)))
-                return BadRequest(new { message = $"Tên bản dịch tối đa {LegalChecklistTemplate.MaxNameLength} ký tự, phạm vi tối đa {LegalChecklistTemplate.MaxScopeLength} ký tự." });
+                return BadRequest(new { message = $"Tên bản dịch tối đa {LegalChecklistTemplate.MaxNameLength:#,##0} ký tự, phạm vi tối đa {LegalChecklistTemplate.MaxScopeLength:#,##0} ký tự." });
             var checklist = await db.LegalChecklistTemplates.SingleAsync(t => t.Id == entityId);
             foreach (var (field, value) in values)
                 checklist.SetTranslation(field, req.LanguageCode, value);

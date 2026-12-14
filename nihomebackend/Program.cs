@@ -7,6 +7,11 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
+using System.Globalization;
+
+// IIS takes the culture of its Windows host (vi-VN writes "1.000"). Server text always uses a
+// comma between thousands and a dot for decimals.
+CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 
 var currentDirectory = Directory.GetCurrentDirectory();
 

@@ -47,7 +47,8 @@ import {
   RfqField,
   rfqSelectClass,
 } from "./RfqForms";
-import { formatDateTime, formatMoney } from "@/lib/displaySettings";
+import { formatDateTime, formatMoney, numberFormatter } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 const statuses: RfqStatus[] = [
   "Draft",
@@ -209,7 +210,7 @@ function RfqWorkspace({
     filter.overdue,
   ].filter(Boolean).length;
   const filterJson = JSON.stringify({ ...filter, search: settledSearch });
-  const quantity = new Intl.NumberFormat(lang, { maximumFractionDigits: 6 });
+  const quantity = numberFormatter({ maximumFractionDigits: 6 });
   const date = (value: string | null) => (value ? formatDateTime(value, lang) : "—");
   useEffect(() => {
     let cancelled = false;
@@ -584,7 +585,7 @@ function RfqWorkspace({
             loading || error ? undefined : (
               <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
                 <span>
-                  {t("rfq.totalRecords")}: {total}
+                  {t("rfq.totalRecords")}: {groupNumber(total)}
                 </span>
                 <div className="flex items-center gap-3">
                   <Button
@@ -595,7 +596,7 @@ function RfqWorkspace({
                     {t("rfq.previous")}
                   </Button>
                   <span>
-                    {filter.page}/{Math.max(1, Math.ceil(total / 20))}
+                    {groupNumber(filter.page)}/{groupNumber(Math.max(1, Math.ceil(total / 20)))}
                   </span>
                   <Button
                     variant="outline"
@@ -648,7 +649,7 @@ function RfqWorkspace({
                         <td className="p-3">{statusBadge(row)}</td>
                         <td className="p-3">{row.ownerName}</td>
                         <td className="p-3">
-                          {row.receivedCount}/{row.invitedCount}
+                          {groupNumber(row.receivedCount)}/{groupNumber(row.invitedCount)}
                         </td>
                         <td className="p-3">{date(row.issuedAt)}</td>
                         <td className="p-3">{date(row.dueAt)}</td>
@@ -676,7 +677,8 @@ function RfqWorkspace({
                       {t("rfq.field.due")}: {date(row.dueAt)}
                     </p>
                     <p className="text-sm">
-                      {t("rfq.field.bids")}: {row.receivedCount}/{row.invitedCount}
+                      {t("rfq.field.bids")}: {groupNumber(row.receivedCount)}/
+                      {groupNumber(row.invitedCount)}
                     </p>
                   </article>
                 ))}
@@ -708,7 +710,8 @@ function RfqWorkspace({
                   {t("rfq.field.due")}: {date(detail.header.dueAt)}
                 </span>
                 <span>
-                  {t("rfq.field.bids")}: {detail.header.receivedCount}/{detail.header.invitedCount}
+                  {t("rfq.field.bids")}: {groupNumber(detail.header.receivedCount)}/
+                  {groupNumber(detail.header.invitedCount)}
                 </span>
               </div>
               {detail.note && <p className="whitespace-pre-wrap text-sm">{detail.note}</p>}

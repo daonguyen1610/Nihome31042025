@@ -1,6 +1,7 @@
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
+import { groupNumber } from "@/lib/numberFormat";
 
 interface BulkActionBarProps {
   selectedCount: number;
@@ -25,7 +26,7 @@ export const BulkActionBar = ({
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">
       <span className="font-medium">
-        {t("common.selectedCount").replace("{count}", selectedCount.toString())}
+        {t("common.selectedCount").replace("{count}", groupNumber(selectedCount))}
       </span>
       <div className="flex gap-2">
         <Button variant="outline" size="sm" onClick={onClear} disabled={bulkDeleting}>

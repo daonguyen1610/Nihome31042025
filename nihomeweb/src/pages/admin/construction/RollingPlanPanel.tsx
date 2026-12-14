@@ -31,6 +31,7 @@ import {
   type RollingPlanSummary,
 } from "@/services/rollingPlansApi";
 import { ConstructionStatusBadge } from "./constructionUi";
+import { groupNumber } from "@/lib/numberFormat";
 
 const MAX_PERCENT = 100;
 const WEEK_DAYS = 7;
@@ -494,7 +495,7 @@ function Figure({
     <div className="bg-card px-4 py-3">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className={cn("text-xl font-semibold tabular-nums", attention && "text-danger-strong")}>
-        {value}
+        {groupNumber(value)}
       </dd>
     </div>
   );

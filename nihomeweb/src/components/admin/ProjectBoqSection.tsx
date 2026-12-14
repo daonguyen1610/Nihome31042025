@@ -15,6 +15,7 @@ import {
   type ContractResponse,
   type ProjectBoqRevisionListItemResponse,
 } from "@/services/adminApi";
+import { numberFormatter } from "@/lib/displaySettings";
 
 // The project's root BOQ. Procurement uploads the tender BOQ in the input-price work package and
 // the package lead approves it; the PM turns it into the contract BOQ on its detail page. A
@@ -78,7 +79,7 @@ export function ProjectBoqSection({ projectId }: { projectId: number }) {
   const detailPath = (id: number) => `/admin/procurement-control/projects/${projectId}/boq/${id}`;
   const money = (row: ProjectBoqRevisionListItemResponse) =>
     boqTotalText(row.lineCount, row.costTotal, t("boqWorkbook.totalNotEntered"), (total) =>
-      new Intl.NumberFormat(lang, {
+      numberFormatter({
         style: "currency",
         currency: row.currency,
         maximumFractionDigits: 0,

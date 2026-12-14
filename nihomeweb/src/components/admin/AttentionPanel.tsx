@@ -6,6 +6,7 @@ import { useI18n } from "@/lib/i18n";
 import { formatDate } from "@/lib/displaySettings";
 import { cn } from "@/lib/utils";
 import { myWorkApi, type MyWorkItem } from "@/services/admin/myWorkApi";
+import { groupNumber } from "@/lib/numberFormat";
 
 const SHOWN = 5;
 const urgency = (item: MyWorkItem) =>
@@ -75,7 +76,7 @@ export function AttentionPanel() {
                 <dd
                   className={cn("text-3xl font-bold tabular-nums", count.value > 0 && count.tone)}
                 >
-                  {count.value}
+                  {groupNumber(count.value)}
                 </dd>
               </div>
             ))}

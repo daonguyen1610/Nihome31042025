@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NumberInput } from "@/components/ui/number-input";
 import {
   Dialog,
   DialogContent,
@@ -37,6 +38,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { groupNumber } from "@/lib/numberFormat";
 
 type Props = {
   groupKey: string;
@@ -88,9 +90,9 @@ function getErrorMessage(error: unknown): string | null {
 }
 
 function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024) return `${groupNumber(bytes)} B`;
+  if (bytes < 1024 * 1024) return `${groupNumber((bytes / 1024).toFixed(0))} KB`;
+  return `${groupNumber((bytes / (1024 * 1024)).toFixed(1))} MB`;
 }
 
 function ImageLightbox({
@@ -131,7 +133,8 @@ function ImageLightbox({
         />
 
         <div className="mt-3 text-white/80 text-sm text-center">
-          {img.displayName} ({formatBytes(img.fileSizeBytes)}) — {idx + 1} / {images.length}
+          {img.displayName} ({formatBytes(img.fileSizeBytes)}) — {groupNumber(idx + 1)} /{" "}
+          {groupNumber(images.length)}
         </div>
 
         {images.length > 1 && (
@@ -174,7 +177,7 @@ function AssetPanel({ process }: { process: ProcessResponse }) {
             <div className="flex flex-1 items-center gap-1.5 text-xs font-medium text-muted-foreground">
               <ImageIcon className="h-3.5 w-3.5" />
               <span>
-                {t("proc.images")} ({process.images.length})
+                {t("proc.images")} ({groupNumber(process.images.length)})
               </span>
             </div>
             <Button
@@ -263,7 +266,7 @@ function AssetPanel({ process }: { process: ProcessResponse }) {
           <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
             <FileText className="h-3.5 w-3.5" />
             <span>
-              {t("proc.files")} ({process.files.length})
+              {t("proc.files")} ({groupNumber(process.files.length)})
             </span>
           </div>
           <div className="space-y-1.5">
@@ -331,9 +334,9 @@ function ProcessCard({
           </p>
           {hasAssets && (
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {p.images.length > 0 && `${p.images.length} ${t("proc.images")}`}
+              {p.images.length > 0 && `${groupNumber(p.images.length)} ${t("proc.images")}`}
               {p.images.length > 0 && p.files.length > 0 && " · "}
-              {p.files.length > 0 && `${p.files.length} ${t("proc.files")}`}
+              {p.files.length > 0 && `${groupNumber(p.files.length)} ${t("proc.files")}`}
             </p>
           )}
         </div>
@@ -560,7 +563,7 @@ const ProcessList = ({ groupKey, titleKey }: Props) => {
           <div>
             <h1 className="text-2xl font-semibold">{t(titleKey)}</h1>
             <p className="text-xs italic text-muted-foreground">
-              {filtered.length} / {items.length}
+              {groupNumber(filtered.length)} / {groupNumber(items.length)}
             </p>
           </div>
           <Button onClick={startCreate}>
@@ -694,7 +697,7 @@ const ProcessList = ({ groupKey, titleKey }: Props) => {
                         <label className="block text-sm font-semibold text-foreground mb-1.5">
                           {t("proc.fieldSortOrder")}
                         </label>
-                        <input
+                        <NumberInput
                           aria-label={t("proc.fieldSortOrder")}
                           type="number"
                           value={form.sortOrder}
@@ -722,7 +725,7 @@ const ProcessList = ({ groupKey, titleKey }: Props) => {
                         <ImageIcon className="w-4 h-4 text-danger-strong" />
                         {t("proc.images")}
                         <span className="text-xs font-bold text-muted-foreground ml-1">
-                          ({form.images.length})
+                          ({groupNumber(form.images.length)})
                         </span>
                       </label>
                       {form.images.length > 0 && (
@@ -813,7 +816,7 @@ const ProcessList = ({ groupKey, titleKey }: Props) => {
                         <FileText className="w-4 h-4 text-danger-strong" />
                         {t("proc.files")}
                         <span className="text-xs font-bold text-muted-foreground ml-1">
-                          ({form.files.length})
+                          ({groupNumber(form.files.length)})
                         </span>
                       </label>
                       {form.files.length > 0 && (

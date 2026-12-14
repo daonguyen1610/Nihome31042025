@@ -8,7 +8,7 @@
       "Nhà Máy BMA tại KCN Hựu Thạnh",
       "Khách hàng: Công ty TNHH Bảo Minh Ân Việt Nam",
       "Địa điểm: Khu công nghiệp Hựu Thạnh, Đức Hòa, Tây Ninh",
-      "Quy mô dự án: 15.000 m2",
+      "Quy mô dự án: 15,000 m2",
       "Phạm vi công việc: Thiết kế và Thi công",
       {
         "type": "image",
@@ -41,7 +41,7 @@
           "Nhà Máy BMA tại KCN Hựu Thạnh",
           "Khách hàng: Công ty TNHH Bảo Minh Ân Việt Nam",
           "Địa điểm: Khu công nghiệp Hựu Thạnh, Đức Hòa, Tây Ninh",
-          "Quy mô dự án: 15.000 m2",
+          "Quy mô dự án: 15,000 m2",
           "Phạm vi công việc: Thiết kế và Thi công",
           {
             "type": "image",
@@ -249,7 +249,7 @@
       "Dự án: Nhà máy Lam Hiệp Hưng - Tân Toàn Phát",
       "Khách hàng: Công ty TNHH Lam Hiệp Hưng & Công ty TNHH Tân Toàn Phát",
       "Địa điểm: Tỉnh Bình Dương",
-      "Diện tích dự án: 250.000 m²",
+      "Diện tích dự án: 250,000 m²",
       "Hợp đồng: Thiết kế",
       {
         "type": "image",
@@ -293,7 +293,7 @@
           "Dự án: Nhà máy Lam Hiệp Hưng - Tân Toàn Phát",
           "Khách hàng: Công ty TNHH Lam Hiệp Hưng & Công ty TNHH Tân Toàn Phát",
           "Địa điểm: Tỉnh Bình Dương",
-          "Diện tích dự án: 250.000 m²",
+          "Diện tích dự án: 250,000 m²",
           "Hợp đồng: Thiết kế",
           {
             "type": "image",
@@ -2418,7 +2418,7 @@
       "Dự án: Nhà máy Lam Hiệp Hưng - Tân Toàn Phát",
       "Khách hàng: Công ty TNHH Lam Hiệp Hưng & Công ty TNHH Tân Toàn Phát",
       "Địa điểm: Tỉnh Bình Dương",
-      "Diện tích dự án: 250.000 m²",
+      "Diện tích dự án: 250,000 m²",
       "Hợp đồng: Thiết kế",
       {
         "type": "image",
@@ -2597,7 +2597,7 @@
           "Dự án: Nhà máy Lam Hiệp Hưng - Tân Toàn Phát",
           "Khách hàng: Công ty TNHH Lam Hiệp Hưng & Công ty TNHH Tân Toàn Phát",
           "Địa điểm: Tỉnh Bình Dương",
-          "Diện tích dự án: 250.000 m²",
+          "Diện tích dự án: 250,000 m²",
           "Hợp đồng: Thiết kế",
           {
             "type": "image",
@@ -2889,7 +2889,7 @@
       "Dự án: Nhà máy Lâm Hiệp Hưng - Tân Toàn Phát",
       "Khách hàng: Công ty TNHH Lam Hiệp Hưng & Công ty TNHH Tân Toàn Phát",
       "Địa điểm: Tỉnh Bình Dương",
-      "Diện tích dự án: 250.000 m²",
+      "Diện tích dự án: 250,000 m²",
       "Hợp đồng: Thiết kế",
       {
         "type": "image",
@@ -2978,7 +2978,7 @@
           "Dự án: Nhà máy Lâm Hiệp Hưng - Tân Toàn Phát",
           "Khách hàng: Công ty TNHH Lam Hiệp Hưng & Công ty TNHH Tân Toàn Phát",
           "Địa điểm: Tỉnh Bình Dương",
-          "Diện tích dự án: 250.000 m²",
+          "Diện tích dự án: 250,000 m²",
           "Hợp đồng: Thiết kế",
           {
             "type": "image",
@@ -3124,7 +3124,7 @@
     "content": [
       "Nhà máy Great Lotus",
       "Địa điểm: Sổ 3, Đường số 24, KCN VSIP II-A, tỉnh Bình Dương",
-      "Quy mô dự án: 31.187 m2",
+      "Quy mô dự án: 31,187 m2",
       "Hợp đồng: Chìa khóa trao tay - Thiết kế bởi Nicon.",
       {
         "type": "image",
@@ -3201,7 +3201,7 @@
         "content": [
           "Nhà máy Great Lotus",
           "Địa điểm: Sổ 3, Đường số 24, KCN VSIP II-A, tỉnh Bình Dương",
-          "Quy mô dự án: 31.187 m2",
+          "Quy mô dự án: 31,187 m2",
           "Hợp đồng: Chìa khóa trao tay - Thiết kế bởi Nicon.",
           {
             "type": "image",
@@ -4092,7 +4092,7 @@
     "status": "completed",
     "client": "Rieke Packaging Vietnam Co., Ltd",
     "location": "Khu công nghiệp VSIP IIA mở rộng, Phường Vĩnh Tân, TP. Hồ Chí Minh",
-    "scale": "10.000 m2",
+    "scale": "10,000 m2",
     "scope": "Thiết kế và Thi công"
   },
   {
@@ -4477,7 +4477,7 @@
       },
       "NHÀ MÁY S.T.FOOD MARKETING TẠI VIỆT NAM",
       "Địa điểm: Đường 24, VSIP II-A, thị xã Tân Uyên, tỉnh Bình Dương",
-      "Quy mô dự án: 20.000 m²",
+      "Quy mô dự án: 20,000 m²",
       "Hợp đồng: Thiết kế và Xây dựng",
       {
         "type": "image",
@@ -4647,7 +4647,7 @@
           },
           "NHÀ MÁY S.T.FOOD MARKETING TẠI VIỆT NAM",
           "Địa điểm: Đường 24, VSIP II-A, thị xã Tân Uyên, tỉnh Bình Dương",
-          "Quy mô dự án: 20.000 m²",
+          "Quy mô dự án: 20,000 m²",
           "Hợp đồng: Thiết kế và Xây dựng",
           {
             "type": "image",
@@ -5470,7 +5470,7 @@
     "status": "completed",
     "client": "SCTV",
     "location": "Quận 2, TP Hồ Chí Minh",
-    "scale": "12.000 m2",
+    "scale": "12,000 m2",
     "scope": "Thiết kế và thi công"
   },
   {
@@ -5483,7 +5483,7 @@
       "Dự án: Nhà máy Clotex Labels Vietnam",
       "Nhà đầu tư: Công ty TNHH Clotex Labels (VN)",
       "Địa điểm: Đường 24, thị xã Tân Uyên, tỉnh Bình Dương",
-      "Quy mô dự án: 8.565,4 m²",
+      "Quy mô dự án: 8,565.4 m²",
       "Hợp đồng: Thiết kế & Xây dựng",
       {
         "type": "image",
@@ -5597,7 +5597,7 @@
           "Dự án: Nhà máy Clotex Labels Vietnam",
           "Nhà đầu tư: Công ty TNHH Clotex Labels (VN)",
           "Địa điểm: Đường 24, thị xã Tân Uyên, tỉnh Bình Dương",
-          "Quy mô dự án: 8.565,4 m²",
+          "Quy mô dự án: 8,565.4 m²",
           "Hợp đồng: Thiết kế & Xây dựng",
           {
             "type": "image",
@@ -5742,7 +5742,7 @@
       "Tên dự án: Nhà máy BKL",
       "Khách hàng: Công ty TNHH BKL International",
       "Địa điểm: Khu công nghiệp Thịnh Phát – Bến Lức – Tỉnh Long An",
-      "Quy mô dự án: 5.000 m²",
+      "Quy mô dự án: 5,000 m²",
       "Hợp đồng: Thiết kế và Xây dựng",
       {
         "type": "image",
@@ -5771,7 +5771,7 @@
           "Tên dự án: Nhà máy BKL",
           "Khách hàng: Công ty TNHH BKL International",
           "Địa điểm: Khu công nghiệp Thịnh Phát – Bến Lức – Tỉnh Long An",
-          "Quy mô dự án: 5.000 m²",
+          "Quy mô dự án: 5,000 m²",
           "Hợp đồng: Thiết kế và Xây dựng",
           {
             "type": "image",
@@ -6139,7 +6139,7 @@
     "status": "completed",
     "client": "Công ty TNHH Red Bull (Việt Nam)",
     "location": "Đường Hà Nội, Phường Bình Thắng, Thành phố Dĩ An, Tỉnh Bình Dương",
-    "scale": "2.000 m²",
+    "scale": "2,000 m²",
     "scope": "Thiết kế"
   },
   {
@@ -6278,7 +6278,7 @@
     "content": [
       "Khách hang: Công ty TNHH Great Lotus Manufacturing Vietnam",
       "Địa điểm: Số 3, đường 24, VSIP II-A, thị xã Tân Uyên, tỉnh Bình Dương",
-      "Quy mô dự án: 31.187 m²",
+      "Quy mô dự án: 31,187 m²",
       "Hợp đồng: Thiết kế và Xây dựng",
       {
         "type": "image",
@@ -6318,7 +6318,7 @@
       },
       "Nhà máy Great Lotus",
       "Địa điểm: Sổ 3, Đường số 24, KCN VSIP II-A, tỉnh Bình Dương",
-      "Quy mô dự án: 31.187 m2",
+      "Quy mô dự án: 31,187 m2",
       "Hợp đồng: Chìa khóa trao tay - Thiết kế và thi công bởi Nicon.",
       {
         "type": "image",
@@ -6389,7 +6389,7 @@
         "content": [
           "Khách hang: Công ty TNHH Great Lotus Manufacturing Vietnam",
           "Địa điểm: Số 3, đường 24, VSIP II-A, thị xã Tân Uyên, tỉnh Bình Dương",
-          "Quy mô dự án: 31.187 m²",
+          "Quy mô dự án: 31,187 m²",
           "Hợp đồng: Thiết kế và Xây dựng",
           {
             "type": "image",
@@ -6429,7 +6429,7 @@
           },
           "Nhà máy Great Lotus",
           "Địa điểm: Sổ 3, Đường số 24, KCN VSIP II-A, tỉnh Bình Dương",
-          "Quy mô dự án: 31.187 m2",
+          "Quy mô dự án: 31,187 m2",
           "Hợp đồng: Chìa khóa trao tay - Thiết kế và thi công bởi Nicon.",
           {
             "type": "image",
@@ -6596,7 +6596,7 @@
       "vi": {
         "slug": "nha-may-san-xuat-bao-bi-amiba-nha-may-san-xuat-bao-bi-amiba",
         "title": "NHÀ MÁY SẢN XUẤT BAO BÌ AMIBA",
-        "excerpt": "NHÀ MÁY GỖ CÔNG TY AKATI Tên dự án: Nhà máy Gỗ Akati Khách hàng: Công ty TNHH Akati Wood Việt Nam Địa điểm: KCN VSIP 2, Bình Dương Quy mô dự án: 20.000 m2 Hợp đồng: Thiết kế và thi công bởi Nicon.",
+        "excerpt": "NHÀ MÁY GỖ CÔNG TY AKATI Tên dự án: Nhà máy Gỗ Akati Khách hàng: Công ty TNHH Akati Wood Việt Nam Địa điểm: KCN VSIP 2, Bình Dương Quy mô dự án: 20,000 m2 Hợp đồng: Thiết kế và thi công bởi Nicon.",
         "content": [
           {
             "type": "image",
@@ -6769,7 +6769,7 @@
       "vi": {
         "slug": "nha-may-duoc-pham-trung-uong-hcm",
         "title": "DƯỢC PHẨM TRUNG ƯƠNG HCM",
-        "excerpt": "Tên dự án: Nhà máy SEMIVINA-NISSI Địa điểm: Số 48 đường số 6, KCN VSIP II, tỉnh Bình Dương. Quy mô dự án: 6.700 m2 Hợp đồng: chìa khoá trao tay - Thiết kế và thi công bởi Nicon.",
+        "excerpt": "Tên dự án: Nhà máy SEMIVINA-NISSI Địa điểm: Số 48 đường số 6, KCN VSIP II, tỉnh Bình Dương. Quy mô dự án: 6,700 m2 Hợp đồng: chìa khoá trao tay - Thiết kế và thi công bởi Nicon.",
         "content": [
           {
             "type": "image",
@@ -6924,7 +6924,7 @@
       },
       "Khách hàng: Công ty Cổ phần Tiến Lên",
       "Địa điểm: Đường số 3, khu công nghiệp Tân Tạo, thành phố Hồ Chí Minh",
-      "Quy mô dự án: 7.500 m2",
+      "Quy mô dự án: 7,500 m2",
       "Hợp đồng: Thiết kế và thi công",
       {
         "type": "image",
@@ -6981,7 +6981,7 @@
           },
           "Khách hàng: Công ty Cổ phần Tiến Lên",
           "Địa điểm: Đường số 3, khu công nghiệp Tân Tạo, thành phố Hồ Chí Minh",
-          "Quy mô dự án: 7.500 m2",
+          "Quy mô dự án: 7,500 m2",
           "Hợp đồng: Thiết kế và thi công",
           {
             "type": "image",
@@ -7030,7 +7030,7 @@
     "status": "completed",
     "client": "Tập đoàn Tiến Lên",
     "location": "Đường số 3, Khu công nghiệp Tân Tạo, TP. Hồ Chí Minh",
-    "scale": "7.500 m²",
+    "scale": "7,500 m²",
     "scope": "Thiết kế và xây dựng"
   },
   {
@@ -7043,7 +7043,7 @@
       "Tên dự án: CANTEEN STC - COFFEE",
       "Khách hàng: Công ty Phương Nam Star",
       "Địa điểm: Quận 2, TP. Hồ Chí Minh",
-      "Quy mô dự án: 10.000 m²",
+      "Quy mô dự án: 10,000 m²",
       "Hợp đồng: Thiết kế",
       {
         "type": "image",
@@ -7117,7 +7117,7 @@
           "Tên dự án: CANTEEN STC - COFFEE",
           "Khách hàng: Công ty Phương Nam Star",
           "Địa điểm: Quận 2, TP. Hồ Chí Minh",
-          "Quy mô dự án: 10.000 m²",
+          "Quy mô dự án: 10,000 m²",
           "Hợp đồng: Thiết kế",
           {
             "type": "image",
@@ -7985,7 +7985,7 @@
       "NHÀ MÁY ADVANCED CASTING ASIA",
       "Chuyên sản xuất dây cáp điện.",
       "Địa điểm: Đường số 26, KCN VSIP II, tỉnh Bình Dương",
-      "Quy mô dự án: 14.000 m2",
+      "Quy mô dự án: 14,000 m2",
       "Hợp đồng: Chìa khóa trao tay - Thiết kế và thi công bởi Nicon.",
       {
         "type": "image",
@@ -8083,7 +8083,7 @@
           "NHÀ MÁY ADVANCED CASTING ASIA",
           "Chuyên sản xuất dây cáp điện.",
           "Địa điểm: Đường số 26, KCN VSIP II, tỉnh Bình Dương",
-          "Quy mô dự án: 14.000 m2",
+          "Quy mô dự án: 14,000 m2",
           "Hợp đồng: Chìa khóa trao tay - Thiết kế và thi công bởi Nicon.",
           {
             "type": "image",
@@ -8196,7 +8196,7 @@
     "status": "completed",
     "client": "Công ty TNHH Advanced Casting Asia",
     "location": "Đường 26, VSIP II-A, thị xã Tân Uyên, tỉnh Bình Dương",
-    "scale": "15.000 m²",
+    "scale": "15,000 m²",
     "scope": "Thiết kế và Xây dựng"
   },
   {
@@ -8303,7 +8303,7 @@
     "status": "completed",
     "client": "",
     "location": "NO 48 ĐƯỜNG 6, VSIP II, TỈNH BÌNH DƯƠNG",
-    "scale": "6.700 m2",
+    "scale": "6,700 m2",
     "scope": "chìa khoá trao tay"
   },
   {
@@ -8689,7 +8689,7 @@
     "status": "completed",
     "client": "Công ty TNHH đầu tư và phát triển hệ thống phân phối VDA-HCM",
     "location": "KCN Cầu Tràm, Huyện Cần Đước, Tỉnh Long An",
-    "scale": "7.040 m2",
+    "scale": "7,040 m2",
     "scope": "Thiết kế và Thi công"
   },
   {
@@ -8906,7 +8906,7 @@
     "status": "completed",
     "client": "Công ty Sao Phương Nam",
     "location": "Quận 2, TP Hồ Chí Minh",
-    "scale": "10.000 m2",
+    "scale": "10,000 m2",
     "scope": "Thiết kế"
   },
   {
@@ -8989,7 +8989,7 @@
     "status": "completed",
     "client": "Công ty TNHH Lâm Hiệp Hưng & Công ty TNHH Tân Toàn Phát",
     "location": "Tỉnh Bình Dương",
-    "scale": "18.000 m2",
+    "scale": "18,000 m2",
     "scope": "Thiết kế"
   },
   {
@@ -9029,7 +9029,7 @@
       "vi": {
         "slug": "ray-river-resort-2",
         "title": "RESORT SÔNG RAY",
-        "excerpt": "Nhà máy Lâm Hiệp Hưng được đặt tại tỉnh Bình Dương trong một lô đất 7,5 ha, nhà máy này sản xuất đồ gỗ nội thất. Dự án này được thiết kế bởi Nicon vào năm 2016.",
+        "excerpt": "Nhà máy Lâm Hiệp Hưng được đặt tại tỉnh Bình Dương trong một lô đất 7.5 ha, nhà máy này sản xuất đồ gỗ nội thất. Dự án này được thiết kế bởi Nicon vào năm 2016.",
         "content": [
           {
             "type": "image",
@@ -9078,7 +9078,7 @@
     "status": "completed",
     "client": "River Ray Estates",
     "location": "Vũng Tàu",
-    "scale": "50.000 m2",
+    "scale": "50,000 m2",
     "scope": "Thiết kế"
   },
   {
@@ -9176,7 +9176,7 @@
     "status": "completed",
     "client": "Công ty TNHH BMT",
     "location": "số 51, 52 Nhựt Chánh Khu công nghiệp-Bến Lức tỉnh Long An",
-    "scale": "25.000 m2",
+    "scale": "25,000 m2",
     "scope": "Bê tông Nhựa nóng"
   },
   {
@@ -9290,7 +9290,7 @@
     "status": "completed",
     "client": "Công ty TNHH Akati Wood Việt Nam",
     "location": "KCN VSIP 2, Bình Dương",
-    "scale": "20.000 m2",
+    "scale": "20,000 m2",
     "scope": "Thiết kế và thi công"
   },
   {
@@ -9379,7 +9379,7 @@
     "status": "completed",
     "client": "Công ty TNHH Japan Plus",
     "location": "Khu công nghiệp Đông Nam Củ chi",
-    "scale": "8.000 m2",
+    "scale": "8,000 m2",
     "scope": "Hoàn thiện các hạng mục trang trí nội thất"
   },
   {
@@ -9540,7 +9540,7 @@
     "status": "completed",
     "client": "Nhà máy Công ty TNHH INAHVINA",
     "location": "",
-    "scale": "6.000 m2",
+    "scale": "6,000 m2",
     "scope": "Thiết kế và thi công"
   },
   {
@@ -9616,7 +9616,7 @@
     "status": "completed",
     "client": "Công ty TNHH Đồng Nhân",
     "location": "Số B6, B7, B8, B9, B10 Phố 4 – Khu công nghiệp Thịnh Phát – Bến Lức – Tỉnh Long An",
-    "scale": "24.000 m2",
+    "scale": "24,000 m2",
     "scope": "Bê tông nhẹ"
   },
   {
@@ -9847,7 +9847,7 @@
     "status": "completed",
     "client": "Công ty Toàn Vinh",
     "location": "Thành phố Trà Vinh",
-    "scale": "5.000 m2",
+    "scale": "5,000 m2",
     "scope": "Thiết kế và thi công"
   },
   {
@@ -9910,7 +9910,7 @@
     "status": "completed",
     "client": "Y Linh Hotel",
     "location": "Tỉnh Bình Định",
-    "scale": "8.000 m2",
+    "scale": "8,000 m2",
     "scope": "Thiết kế và thi công"
   },
   {
@@ -9960,7 +9960,7 @@
     "status": "completed",
     "client": "Công ty Soul Gear VINA (Hàn Quốc)",
     "location": "Mỹ Phước 2 Khu công nghiệp, Tỉnh Bình Dương",
-    "scale": "9.500 m2",
+    "scale": "9,500 m2",
     "scope": "Thiết kế"
   },
   {
@@ -10049,7 +10049,7 @@
     "status": "completed",
     "client": "Công ty JS",
     "location": "Mỹ Phước 2 Khu công nghiệp, Tỉnh Bình Dương",
-    "scale": "25.000 m2",
+    "scale": "25,000 m2",
     "scope": "Thiết kế"
   },
   {
@@ -10125,7 +10125,7 @@
     "status": "completed",
     "client": "Công ty Nestle",
     "location": "TP Biên Hòa",
-    "scale": "19.700 m2",
+    "scale": "19,700 m2",
     "scope": "Thiết kế và thi công"
   },
   {
@@ -10302,7 +10302,7 @@
     "status": "completed",
     "client": "Dream Mekong Viet nam (Hàn Quốc)",
     "location": "Tỉnh Tiền Giang",
-    "scale": "66.000 m2",
+    "scale": "66,000 m2",
     "scope": "Thiết kế và thi công"
   },
   {
@@ -10349,7 +10349,7 @@
     "status": "completed",
     "client": "Long Khánh Hotel & Resort",
     "location": "Khu dân cư Nam Xa Lộ Hà Nội, TP HCM",
-    "scale": "20.000 m2",
+    "scale": "20,000 m2",
     "scope": "Thiết kế và thi công"
   },
   {
@@ -10501,7 +10501,7 @@
     "status": "completed",
     "client": "K & V Battery Co., LTD (Hàn Quốc)",
     "location": "Khu công nghiệp Mỹ Phước 2, tỉnh Bình Dương",
-    "scale": "9.000 m2",
+    "scale": "9,000 m2",
     "scope": "Thiết kế và thi công"
   },
   {
@@ -10671,7 +10671,7 @@
     "status": "completed",
     "client": "Công ty cổ phần Republic Biscuit",
     "location": "VSIP II-A, Tỉnh Bình Dương",
-    "scale": "20.000 m2",
+    "scale": "20,000 m2",
     "scope": "Thiết kế và thi công"
   }
 ]

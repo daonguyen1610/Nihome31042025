@@ -81,7 +81,7 @@ public sealed partial class SurveyConditionService(AppDbContext db, IUtf8CsvPars
                 {
                     Row = index + 2,
                     Column = 4,
-                    Message = $"NumericValue ở dòng {index + 2} phải là số theo định dạng dấu chấm, ví dụ 3.5.",
+                    Message = $"NumericValue ở dòng {index + 2:#,##0} phải là số theo định dạng dấu chấm, ví dụ 3.5.",
                 });
             }
             else if (rawValue.Length > 0)
@@ -187,7 +187,7 @@ public sealed partial class SurveyConditionService(AppDbContext db, IUtf8CsvPars
             }
             if (description?.Length > 1000)
             {
-                AddError(errors, row, "Description không được vượt quá 1000 ký tự.");
+                AddError(errors, row, "Description không được vượt quá 1,000 ký tự.");
             }
             if (note?.Length > 2000)
             {
@@ -301,7 +301,7 @@ public sealed partial class SurveyConditionService(AppDbContext db, IUtf8CsvPars
     }
 
     private static void AddError(List<CsvImportError> errors, int? row, string message) =>
-        errors.Add(new CsvImportError { Row = row, Message = row.HasValue ? $"Dòng {row}: {message}" : message });
+        errors.Add(new CsvImportError { Row = row, Message = row.HasValue ? $"Dòng {row:#,##0}: {message}" : message });
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

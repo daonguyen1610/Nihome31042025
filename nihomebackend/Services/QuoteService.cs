@@ -904,7 +904,7 @@ public class QuoteService(
         var subject = req.Subject.Trim();
         var body = req.Body.Trim();
         if (subject.Length is < 1 or > 200 || body.Length is < 1 or > 8000)
-            throw new QuoteOperationException("Tiêu đề email (1–200 ký tự) và nội dung (1–8000 ký tự) là bắt buộc.");
+            throw new QuoteOperationException("Tiêu đề email (1–200 ký tự) và nội dung (1–8,000 ký tự) là bắt buộc.");
         if (!canEdit && (subject != preview.Subject || body != preview.Body))
             throw new QuoteOperationException("Không có quyền chỉnh sửa nội dung email báo giá.");
         if (!EmailTemplateFormatter.IsSafeQuoteHtml(body))
@@ -942,7 +942,7 @@ public class QuoteService(
         var recipient = customer.Contacts
             .OrderByDescending(contact => contact.IsPrimary)
             .FirstOrDefault(contact => !string.IsNullOrWhiteSpace(contact.Email));
-        var culture = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
         var amount = quote.GrandTotal.ToString("N0", culture);
         var currency = quote.Currency;
         // The email lists only the first BOQ lines; the attached workbook carries every line,
@@ -952,7 +952,7 @@ public class QuoteService(
             ? string.Join("\n", boqLines.Take(EmailQuoteLineLimit).Select(item =>
                 $"- {(item.Name.Length > EmailQuoteNameLimit ? item.Name[..EmailQuoteNameLimit] + "…" : item.Name)}: {item.Quantity:N2} {item.Unit} × {item.UnitPrice.ToString("N0", culture)} {currency} = {item.Amount.ToString("N0", culture)} {currency}")
                 .Concat(boqLines.Count > EmailQuoteLineLimit
-                    ? [$"… và {boqLines.Count - EmailQuoteLineLimit} hạng mục khác. Chi tiết đầy đủ {boqLines.Count} hạng mục trong file {quote.Code}.xlsx đính kèm."]
+                    ? [$"… và {boqLines.Count - EmailQuoteLineLimit:#,##0} hạng mục khác. Chi tiết đầy đủ {boqLines.Count:#,##0} hạng mục trong file {quote.Code}.xlsx đính kèm."]
                     : []))
             : $"Diện tích: {quote.AreaSqm:N2} m²; đơn giá: {quote.UnitPricePerSqm?.ToString("N0", culture)} {currency}/m².";
         var tokens = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -1777,7 +1777,7 @@ public class QuoteService(
         var margin = ExpectedMarginPercent(quote.Subtotal, quote.DiscountPercent, quote.ExpectedCost);
         if (threshold is { } minimum && margin is { } actual && actual < minimum)
         {
-            var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+            var vi = System.Globalization.CultureInfo.InvariantCulture;
             throw new QuoteOperationException(
                 $"Biên lợi nhuận dự kiến {actual.ToString("0.0", vi)}% thấp hơn ngưỡng tối thiểu {minimum.ToString("0.#", vi)}%. Điều chỉnh giá hoặc chi phí trước khi gửi duyệt.",
                 "QUOTE_MARGIN_BELOW_THRESHOLD",
@@ -1809,7 +1809,7 @@ public class QuoteService(
         if (discountPercent is < 0 or > 100 || vatPercent is < 0 or > 100)
             throw new QuoteOperationException("Thuế và chiết khấu phải nằm trong khoảng từ 0 đến 100%.");
         if (!HasScale(discountPercent, 2) || !HasScale(vatPercent, 2))
-            throw new QuoteOperationException("Thuế và chiết khấu tối đa 2 số lẻ, ví dụ: 8,25%.");
+            throw new QuoteOperationException("Thuế và chiết khấu tối đa 2 số lẻ, ví dụ: 8.25%.");
 
         if (method == QuoteMethod.UnitCost)
         {

@@ -556,20 +556,20 @@ public class HandoverRecordService(
         if (checklist.GroupBy(item => item.Name.Trim(), StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
             throw new HandoverRecordOperationException("Checklist không được trùng tên mục.");
         if (JsonSerializer.Serialize(checklist).Length > 16000)
-            throw new HandoverRecordOperationException("Checklist không được vượt quá 16000 ký tự.");
+            throw new HandoverRecordOperationException("Checklist không được vượt quá 16,000 ký tự.");
 
         documents ??= new();
         if (documents.Count > 20 || documents.Any(item => string.IsNullOrWhiteSpace(item)
             || item.Trim().Length > 500 || !IsSafeDocumentUrl(item)))
             throw new HandoverRecordOperationException("Tài liệu gồm tối đa 20 đường dẫn bắt đầu bằng / hoặc URL HTTP(S).");
         if (JsonSerializer.Serialize(documents).Length > 4000)
-            throw new HandoverRecordOperationException("Danh sách tài liệu không được vượt quá 4000 ký tự.");
+            throw new HandoverRecordOperationException("Danh sách tài liệu không được vượt quá 4,000 ký tự.");
 
         signatories ??= new();
         if (signatories.Count > 20 || signatories.Any(item => string.IsNullOrWhiteSpace(item) || item.Trim().Length > 200))
             throw new HandoverRecordOperationException("Danh sách bên ký gồm tối đa 20 tên, mỗi tên tối đa 200 ký tự.");
         if (JsonSerializer.Serialize(signatories).Length > 5000)
-            throw new HandoverRecordOperationException("Danh sách bên ký không được vượt quá 5000 ký tự.");
+            throw new HandoverRecordOperationException("Danh sách bên ký không được vượt quá 5,000 ký tự.");
     }
 
     private static void NormalizeCollections(CreateHandoverRecordRequest request)
@@ -633,7 +633,7 @@ public class HandoverRecordService(
     private static void EnsureLength(string? value, int maxLength, string field)
     {
         if (value?.Trim().Length > maxLength)
-            throw new HandoverRecordOperationException($"{field} không được vượt quá {maxLength} ký tự.");
+            throw new HandoverRecordOperationException($"{field} không được vượt quá {maxLength:#,##0} ký tự.");
     }
 
     private static string? TrimOrNull(string? value) =>

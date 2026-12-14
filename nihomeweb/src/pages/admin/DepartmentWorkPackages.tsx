@@ -95,8 +95,8 @@ import { useToast } from "@/hooks/use-toast";
 import { newIdempotencyKey } from "@/lib/api";
 import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
-import { formatDate } from "@/lib/displaySettings";
-import { formatFileSize } from "@/lib/numberFormat";
+import { formatDate, numberFormatter } from "@/lib/displaySettings";
+import { formatFileSize, groupNumber } from "@/lib/numberFormat";
 import { translateError, useI18n } from "@/lib/i18n";
 import { isValidEmail } from "@/lib/validation";
 import { cn } from "@/lib/utils";
@@ -282,7 +282,7 @@ function buildCompletionPath(
   const disabledNote =
     disabled.length > 0
       ? t("workPackages.path.disabledNote", {
-          tasks: `${disabledList}${disabled.length > 3 ? ` +${disabled.length - 3}` : ""}`,
+          tasks: `${disabledList}${disabled.length > 3 ? ` +${groupNumber(disabled.length - 3)}` : ""}`,
         })
       : null;
 
@@ -902,7 +902,7 @@ const DepartmentWorkPackages = () => {
                                 </td>
                                 <td>{line.unit}</td>
                                 <td className="text-right">
-                                  {new Intl.NumberFormat("vi-VN").format(line.quantity)}
+                                  {numberFormatter().format(line.quantity)}
                                 </td>
                                 <td className="text-right">
                                   {money(line.unitPrice, offer.currency)}
@@ -1726,7 +1726,7 @@ const DepartmentWorkPackages = () => {
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                             <span className="inline-flex items-center gap-1">
                               <ListChecks className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                              {tasks.length}{" "}
+                              {groupNumber(tasks.length)}{" "}
                               {t(
                                 tasks.length === 1
                                   ? "workPackages.card.task"
@@ -1739,7 +1739,7 @@ const DepartmentWorkPackages = () => {
                                   className="h-3.5 w-3.5 shrink-0"
                                   aria-hidden="true"
                                 />
-                                {overdueTasks} {t("workPackages.card.overdue")}
+                                {groupNumber(overdueTasks)} {t("workPackages.card.overdue")}
                               </span>
                             )}
                           </div>
@@ -1758,7 +1758,7 @@ const DepartmentWorkPackages = () => {
             </div>
             {!loading && total > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                <div>{t("common.pagination.total").replace("{total}", String(total))}</div>
+                <div>{t("common.pagination.total").replace("{total}", groupNumber(total))}</div>
                 <div className="flex gap-1">
                   <Button
                     variant="outline"

@@ -20,7 +20,7 @@ import {
 import AdminLayout from "@/components/layout/AdminLayout";
 import { useI18n } from "@/lib/i18n";
 import { customerSelectOptions } from "@/lib/customerOptions";
-import { formatVnd, formatVndWithSymbol } from "@/lib/numberFormat";
+import { formatVnd, formatVndWithSymbol, groupNumber } from "@/lib/numberFormat";
 import { useToast } from "@/hooks/use-toast";
 import {
   adminApi,
@@ -1321,7 +1321,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                 )}
               </dt>
               <dd className="font-semibold tabular-nums text-warning-strong">
-                {summary.dueSoonContractCount}
+                {groupNumber(summary.dueSoonContractCount)}
               </dd>
             </div>
           </dl>
@@ -1838,7 +1838,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                   <div className="font-semibold text-destructive">
                                     {t("contracts.demand.overdueUnrequestedCount").replace(
                                       "{count}",
-                                      String(row.overdueUnrequestedCount),
+                                      groupNumber(row.overdueUnrequestedCount),
                                     )}
                                   </div>
                                 ) : null}
@@ -2025,7 +2025,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                     <div className="max-w-28 whitespace-normal font-semibold text-destructive">
                                       {t("contracts.demand.overdueUnrequestedCount").replace(
                                         "{count}",
-                                        String(row.overdueUnrequestedCount),
+                                        groupNumber(row.overdueUnrequestedCount),
                                       )}
                                     </div>
                                   ) : null}
@@ -2098,7 +2098,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                     {t("common.prev")}
                   </Button>
                   <span className="min-w-16 text-center text-sm tabular-nums">
-                    {page} / {pages}
+                    {groupNumber(page)} / {groupNumber(pages)}
                   </span>
                   <Button
                     variant="outline"
@@ -2563,7 +2563,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-semibold text-muted-foreground">
-                            #{idx + 1}
+                            #{groupNumber(idx + 1)}
                           </span>
                           <div className="inline-flex items-center gap-1">
                             <Button

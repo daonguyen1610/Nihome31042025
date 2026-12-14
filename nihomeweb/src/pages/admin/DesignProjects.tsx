@@ -56,6 +56,7 @@ import {
   type ContractResponse,
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 // ------------------------------- helpers -------------------------------
 
@@ -843,8 +844,8 @@ const AdminDesignProjects = () => {
                 <div className="flex items-center justify-between border-t p-3 text-sm text-muted-foreground">
                   <span>
                     {t("designProjects.paginationLabel")
-                      .replace("{page}", String(page))
-                      .replace("{totalPages}", String(totalPages))}
+                      .replace("{page}", groupNumber(page))
+                      .replace("{totalPages}", groupNumber(totalPages))}
                   </span>
                   <div className="flex gap-1">
                     <Button

@@ -77,7 +77,7 @@ public class BusinessDocumentStorageService(IWebHostEnvironment env) : IBusiness
         if (file.Length > MaxFileSizeFor(area))
         {
             throw new BusinessDocumentStorageException(
-                $"File size must not exceed {MaxFileSizeFor(area) / 1024 / 1024} MB.");
+                $"File size must not exceed {MaxFileSizeFor(area) / 1024 / 1024:#,##0} MB.");
         }
 
         var extension = Path.GetExtension(file.FileName);

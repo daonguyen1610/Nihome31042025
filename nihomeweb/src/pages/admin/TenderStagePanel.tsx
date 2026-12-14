@@ -29,6 +29,7 @@ import {
   type TenderResponse,
   type TenderStageApproverOptionsResponse,
 } from "@/services/adminApi";
+import { groupNumber } from "@/lib/numberFormat";
 
 interface Props {
   tender: TenderResponse;
@@ -138,7 +139,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
               />
               <span className="min-w-0">
                 <span className="block break-words">
-                  {index + 1}. {stageLabel(stage)}
+                  {groupNumber(index + 1)}. {stageLabel(stage)}
                 </span>
                 <span className="block text-xs font-normal">
                   {t(`tenders.stage.state.${state}`)}

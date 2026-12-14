@@ -5,6 +5,7 @@ import { personOption, type PersonIdentity } from "@/lib/people";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Search, X } from "lucide-react";
+import { groupNumber } from "@/lib/numberFormat";
 
 type Person = PersonIdentity & {
   userId: number;
@@ -110,7 +111,7 @@ export function PeopleChecklist({
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-3 text-xs">
             <span className="font-medium text-muted-foreground">
-              {t("people.selected")}: {chosen.length}
+              {t("people.selected")}: {groupNumber(chosen.length)}
             </span>
             {chosen.length > 1 && (
               <button

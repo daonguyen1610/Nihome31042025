@@ -81,6 +81,7 @@ import {
   type UpdateConstructionTaskRequest,
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone, todayIsoDate } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 const CONSTRUCTION_STATUSES: ConstructionTaskStatus[] = [
   "Planned",
@@ -686,8 +687,8 @@ export function ConstructionTasksPanel({
       });
       toast({
         title: t("constructionTasks.bulkDeleted")
-          .replace("{deleted}", String(data.deleted))
-          .replace("{requested}", String(data.requested)),
+          .replace("{deleted}", groupNumber(data.deleted))
+          .replace("{requested}", groupNumber(data.requested)),
       });
       if (data.failures.length > 0) {
         // Cap the toast body so a 100-row bulk-delete doesn’t drown the
@@ -909,7 +910,7 @@ export function ConstructionTasksPanel({
                 className="ml-auto"
               >
                 <Trash2 className="mr-2 h-4 w-4" />
-                {t("constructionTasks.action.bulkDelete")} ({selected.size})
+                {t("constructionTasks.action.bulkDelete")} ({groupNumber(selected.size)})
               </Button>
             )}
           </div>
@@ -1585,7 +1586,10 @@ export function ConstructionTasksPanel({
             <AlertDialogHeader>
               <AlertDialogTitle>{t("constructionTasks.action.bulkDelete")}</AlertDialogTitle>
               <AlertDialogDescription>
-                {t("constructionTasks.confirmBulkDelete").replace("{count}", String(selected.size))}
+                {t("constructionTasks.confirmBulkDelete").replace(
+                  "{count}",
+                  groupNumber(selected.size),
+                )}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -1626,7 +1630,7 @@ const GanttChart = ({ data, lang, t, onOpen }: GanttChartProps) => {
     >
       <div className="flex items-center justify-between border-b border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
         <span>
-          {formatDate(data.startIso, lang)} — {data.totalDays} {t("common.days")}
+          {formatDate(data.startIso, lang)} — {groupNumber(data.totalDays)} {t("common.days")}
         </span>
       </div>
       <div className="max-h-[70vh] overflow-auto">

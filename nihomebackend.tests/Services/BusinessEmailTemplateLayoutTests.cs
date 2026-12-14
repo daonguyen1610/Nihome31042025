@@ -53,7 +53,7 @@ public sealed class BusinessEmailTemplateLayoutTests
                 ["quoteLines"] = "Hạng mục MEP",
                 ["discountPercent"] = "0",
                 ["vatPercent"] = "8",
-                ["grandTotal"] = "100.000.000",
+                ["grandTotal"] = "100,000,000",
                 ["validUntil"] = "30/11/2026"
             });
         AssertLayout(quote.body);

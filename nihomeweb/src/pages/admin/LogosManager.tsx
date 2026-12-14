@@ -39,6 +39,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { groupNumber } from "@/lib/numberFormat";
 
 type Kind = "clients" | "partners" | "suppliers" | "awards";
 
@@ -329,7 +330,8 @@ const LogosManager = ({ kind, titleKey }: { kind: Kind; titleKey: string }) => {
           <div>
             <h1 className="text-2xl font-semibold">{t(titleKey)}</h1>
             <p className="text-xs italic text-muted-foreground">
-              {q.trim() ? `${items.length} / ${totalCount}` : totalCount} {t("logoAdmin.logoNoun")}
+              {q.trim() ? `${groupNumber(items.length)} / ${groupNumber(totalCount)}` : totalCount}{" "}
+              {t("logoAdmin.logoNoun")}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -424,7 +426,7 @@ const LogosManager = ({ kind, titleKey }: { kind: Kind; titleKey: string }) => {
                     {item.name}
                   </p>
                   <div className="text-xs mt-1 text-muted-foreground">
-                    {t("logoAdmin.sortOrderLabel")}: {item.sortOrder ?? 0}
+                    {t("logoAdmin.sortOrderLabel")}: {groupNumber(item.sortOrder ?? 0)}
                   </div>
                   {item.href && (
                     <a
@@ -620,7 +622,7 @@ const LogoPreview = ({
         <div className="logo-preview-copy">
           <h3>{displayName}</h3>
           <p>
-            #{displayOrder} · {t("logoAdmin.fieldSortOrder")}
+            #{groupNumber(displayOrder)} · {t("logoAdmin.fieldSortOrder")}
           </p>
         </div>
       </div>

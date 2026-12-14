@@ -59,6 +59,7 @@ import { todayIsoDate } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
 import { saveBlob } from "@/lib/boqWorkbook";
 import { extractDownloadError } from "@/lib/apiError";
+import { groupNumber } from "@/lib/numberFormat";
 
 interface ProjectMasterScheduleProps {
   projectId: number;
@@ -256,7 +257,9 @@ const linksLabel = (item: DraftItem, byId: Map<string, DraftItem>) =>
     .map((link) => {
       const from = byId.get(link.predecessorNodeId);
       if (!from) return null;
-      const lag = link.lagDays ? ` ${link.lagDays > 0 ? "+" : ""}${link.lagDays}d` : "";
+      const lag = link.lagDays
+        ? ` ${link.lagDays > 0 ? "+" : ""}${groupNumber(link.lagDays)}d`
+        : "";
       return `${from.wbsCode} ${link.type}${lag}`;
     })
     .filter(Boolean)
@@ -2001,7 +2004,7 @@ export const ProjectMasterSchedule = ({
                         <div>
                           <dt className="text-xs text-muted-foreground">{t("scheduleUx.items")}</dt>
                           <dd className="mt-0.5 text-sm font-medium tabular-nums">
-                            {viewItems.length}
+                            {groupNumber(viewItems.length)}
                           </dd>
                         </div>
                         <div>
@@ -2009,7 +2012,7 @@ export const ProjectMasterSchedule = ({
                             {t("scheduleUx.milestone")}
                           </dt>
                           <dd className="mt-0.5 text-sm font-medium tabular-nums">
-                            {milestoneCount}
+                            {groupNumber(milestoneCount)}
                           </dd>
                         </div>
                       </dl>
@@ -2038,7 +2041,7 @@ export const ProjectMasterSchedule = ({
                       <table className="w-full min-w-[1000px] table-fixed text-sm">
                         <caption className="sr-only">
                           {t("operationalProjects.schedule.title")} — {t("scheduleUx.items")}:{" "}
-                          {viewItems.length}
+                          {groupNumber(viewItems.length)}
                         </caption>
                         <colgroup>
                           <col className="w-[9%]" />
@@ -2277,7 +2280,7 @@ export const ProjectMasterSchedule = ({
                 {diffBaseline && (
                   <details className="border-t pt-3" open={selected?.status !== "Published"}>
                     <summary className="cursor-pointer py-2 text-sm font-medium">
-                      {t("operationalProjects.schedule.diffTitle")} ({diffRows.length})
+                      {t("operationalProjects.schedule.diffTitle")} ({groupNumber(diffRows.length)})
                     </summary>
                     <div className="space-y-2 pt-2">
                       <p className="text-xs text-muted-foreground">

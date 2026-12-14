@@ -86,6 +86,7 @@ import {
   formatDateTime as formatDateTimeInZone,
   todayIsoDate,
 } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 const HANDOVER_STATUSES: HandoverStatus[] = [
   "Draft",
@@ -1122,7 +1123,7 @@ export function HandoverRecordsPanel({
                   </div>
                   <div>
                     <dt className="text-muted-foreground">{t("handover.field.reopenCount")}</dt>
-                    <dd>{detail.reopenCount}</dd>
+                    <dd>{groupNumber(detail.reopenCount)}</dd>
                   </div>
                 </dl>
                 {detail.description && (

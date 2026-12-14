@@ -83,6 +83,7 @@ import {
 } from "@/services/adminApi";
 import { formatDate, formatDateTime, formatMoney, todayIsoDate } from "@/lib/displaySettings";
 import { formatTime } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 const TYPES: CustomerType[] = ["Individual", "Company"];
 /** Same limits as CustomerService: earliest representative birth year and care date. */
@@ -186,9 +187,9 @@ const emptyCreate: CreateCustomerRequest = {
 };
 
 const formatFileSize = (bytes: number) => {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024) return `${groupNumber(bytes)} B`;
+  if (bytes < 1024 * 1024) return `${groupNumber((bytes / 1024).toFixed(1))} KB`;
+  return `${groupNumber((bytes / (1024 * 1024)).toFixed(1))} MB`;
 };
 
 const AdminCustomers = () => {
@@ -870,7 +871,7 @@ const AdminCustomers = () => {
           description={
             canSeeAll || !tabCounts
               ? t("customers.subtitle")
-              : t("customers.myScopeCount").replace("{count}", total.toString())
+              : t("customers.myScopeCount").replace("{count}", groupNumber(total))
           }
           actions={
             <>
@@ -1306,7 +1307,8 @@ const AdminCustomers = () => {
           {total > pageSize && (
             <div className="flex items-center justify-between border-t p-3 text-sm text-muted-foreground">
               <span>
-                {(page - 1) * pageSize + 1}-{Math.min(page * pageSize, total)} / {total}
+                {groupNumber((page - 1) * pageSize + 1)}-
+                {groupNumber(Math.min(page * pageSize, total))} / {groupNumber(total)}
               </span>
               <div className="flex gap-2">
                 <Button
@@ -1636,13 +1638,13 @@ const AdminCustomers = () => {
                     {t("customers.tab.general")}
                   </TabsTrigger>
                   <TabsTrigger className="h-12 shrink-0" value="contacts">
-                    {t("customers.tab.contacts")} ({detail.contacts.length})
+                    {t("customers.tab.contacts")} ({groupNumber(detail.contacts.length)})
                   </TabsTrigger>
                   <TabsTrigger className="h-12 shrink-0" value="related">
                     {t("customers.tab.related")}
                   </TabsTrigger>
                   <TabsTrigger className="h-12 shrink-0" value="documents">
-                    {t("customers.tab.documents")} ({documents.length})
+                    {t("customers.tab.documents")} ({groupNumber(documents.length)})
                   </TabsTrigger>
                 </TabsList>
 
@@ -1784,7 +1786,7 @@ const AdminCustomers = () => {
                       <div className="rounded-md border p-3 space-y-3">
                         <div className="flex items-center justify-between">
                           <div className="text-xs font-medium text-muted-foreground">
-                            {t("customers.tab.timeline")} ({detail.activities.length})
+                            {t("customers.tab.timeline")} ({groupNumber(detail.activities.length)})
                           </div>
                         </div>
                         {detail.activities.length === 0 ? (
@@ -2514,7 +2516,7 @@ const RelatedSection = ({
         {icon}
         <span className="truncate">{title}</span>
         <Badge variant="secondary" className="h-5 min-w-5 justify-center px-1.5 text-xs">
-          {count}
+          {groupNumber(count)}
         </Badge>
       </div>
       <Link to={viewAllHref} className="shrink-0 text-xs font-medium text-primary hover:underline">
@@ -2596,6 +2598,7 @@ function CompanyOptionalFields({
           <Input
             id={`${idPrefix}-rep-birth-year`}
             type="number"
+            grouping={false}
             inputMode="numeric"
             min={EARLIEST_BIRTH_YEAR}
             max={currentYear()}

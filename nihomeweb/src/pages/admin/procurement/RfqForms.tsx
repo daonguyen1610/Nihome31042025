@@ -21,6 +21,8 @@ import type {
   RfqFile,
   RfqReferences,
 } from "@/services/rfqApi";
+import { formatNumber, numberFormatter } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 export const rfqSelectClass =
   "h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm";
@@ -223,7 +225,7 @@ export function RfqDraftForm({
           {revision?.lines.map((line) => (
             <div key={line.id} className="grid items-center gap-2 sm:grid-cols-[1fr_140px]">
               <RfqField
-                label={`${line.itemCode} · ${line.description} (${line.unit}, ≤ ${line.quantity})`}
+                label={`${line.itemCode} · ${line.description} (${line.unit}, ≤ ${formatNumber(line.quantity, null, { maximumFractionDigits: 6 })})`}
               >
                 <Input
                   aria-label={`${t("rfq.field.quantity")} ${line.itemCode}`}
@@ -319,7 +321,7 @@ export function RfqBidForm({
   const [discountAmount, setDiscountAmount] = useState("0");
   const [vatPercent, setVatPercent] = useState("0");
   const [error, setError] = useState("");
-  const number = new Intl.NumberFormat(lang, { maximumFractionDigits: 4 });
+  const number = numberFormatter({ maximumFractionDigits: 4 });
   const preview = calculateRfqCommercialPreview(
     Object.fromEntries(detail.lines.map((line) => [line.id, line.quantity])),
     prices,
@@ -756,7 +758,7 @@ export function RfqEvaluationForm({
               <dt className="text-muted-foreground">
                 {t("rfq.scoring.commercialWeight")} · {detail.scoring.commercialWeight}%
               </dt>
-              <dd>{commercialScore}</dd>
+              <dd>{groupNumber(commercialScore)}</dd>
             </div>
           </dl>
           <p className="mt-3 border-t pt-3 font-semibold">
@@ -944,7 +946,7 @@ export function RfqBatchAwardForm({
         <section key={line.id} className="space-y-3 border-y py-4">
           <div className="flex items-center justify-between gap-3">
             <h3 className="font-medium">
-              {line.itemCode} · {line.description} ({line.quantity} {line.unit})
+              {line.itemCode} · {line.description} ({groupNumber(line.quantity)} {line.unit})
             </h3>
             <Button type="button" variant="outline" size="sm" onClick={() => add(line.id)}>
               {t("rfq.award.addSplit")}
@@ -1026,9 +1028,9 @@ export function RfqBatchAwardForm({
                       {requests.map((item) => (
                         <option key={item.lineId} value={item.lineId}>
                           {item.materialRequestCode} · {t("rfq.award.requestedShort")}:{" "}
-                          {item.requestedQuantity} · {t("rfq.award.allocatedShort")}:{" "}
-                          {item.alreadyAllocatedQuantity} · {t("rfq.award.remainingShort")}:{" "}
-                          {item.remainingQuantity}
+                          {groupNumber(item.requestedQuantity)} · {t("rfq.award.allocatedShort")}:{" "}
+                          {groupNumber(item.alreadyAllocatedQuantity)} ·{" "}
+                          {t("rfq.award.remainingShort")}: {groupNumber(item.remainingQuantity)}
                         </option>
                       ))}
                     </select>

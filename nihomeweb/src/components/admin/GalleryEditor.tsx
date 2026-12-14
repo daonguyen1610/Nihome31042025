@@ -6,6 +6,7 @@ import { isImeComposing } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { groupNumber } from "@/lib/numberFormat";
 
 interface GalleryEditorProps {
   items: string[];
@@ -32,7 +33,7 @@ const GalleryEditor = ({ items, onChange, folder }: GalleryEditorProps) => {
       onChange([...items, ...uploaded]);
       toast({
         title: t("form.updated"),
-        description: t("media.gallery.countToast").replace("{count}", String(uploaded.length)),
+        description: t("media.gallery.countToast").replace("{count}", groupNumber(uploaded.length)),
       });
     } catch {
       toast({ title: t("common.error"), variant: "destructive" });
@@ -134,7 +135,7 @@ const GalleryEditor = ({ items, onChange, folder }: GalleryEditorProps) => {
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
               <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 py-0.5 text-xs text-white">
-                #{idx + 1}
+                #{groupNumber(idx + 1)}
               </span>
             </div>
           ))}

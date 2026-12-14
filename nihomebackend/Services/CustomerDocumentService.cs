@@ -169,7 +169,7 @@ public class CustomerDocumentService(
     private static void ValidateFile(IFormFile? file, string? label)
     {
         if (file is null || file.Length == 0) throw new CustomerDocumentException("Chưa chọn file.");
-        if (file.Length > MaxFileSizeBytes) throw new CustomerDocumentException($"File quá lớn (tối đa {BusinessFileRules.MaxAllowedMb} MB).");
+        if (file.Length > MaxFileSizeBytes) throw new CustomerDocumentException($"File quá lớn (tối đa {BusinessFileRules.MaxAllowedMb:#,##0} MB).");
         var extension = Path.GetExtension(file.FileName);
         if (string.IsNullOrWhiteSpace(extension) || !AllowedExtensions.Contains(extension))
         {

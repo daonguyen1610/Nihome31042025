@@ -120,7 +120,7 @@ public sealed class ProjectDocumentStorageService(IWebHostEnvironment environmen
             ? ContractMaxFileSize : MaxFileSize;
         if (info.Length == 0 || info.Length > maxSize)
         {
-            throw new ProjectDocumentValidationException($"Tệp nguồn phải có dữ liệu và không được vượt quá {maxSize / (1024 * 1024)} MiB.");
+            throw new ProjectDocumentValidationException($"Tệp nguồn phải có dữ liệu và không được vượt quá {maxSize / (1024 * 1024):#,##0} MiB.");
         }
         await using var stream = File.OpenRead(fullPath);
         return new StoredProjectDocument(localPath, ValidateFileName(originalFileName),

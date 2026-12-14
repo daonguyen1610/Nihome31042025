@@ -42,7 +42,7 @@
   {
     "key": "continuation.reason",
     "category": "contracts",
-    "vi": "Lý do / Mục tiêu hợp tác (1–2.000 ký tự)",
+    "vi": "Lý do / Mục tiêu hợp tác (1–2,000 ký tự)",
     "en": "Reason / Business objective (1–2,000 characters)",
     "zh": "原因 / 合作目标（1–2,000字符）",
     "ja": "理由・取引目的（1～2,000文字）"
@@ -82,7 +82,7 @@
   {
     "key": "continuation.validation",
     "category": "contracts",
-    "vi": "Chọn mục đích và nhập lý do từ 1 đến 2.000 ký tự; tải lại nếu hợp đồng nguồn đã thay đổi.",
+    "vi": "Chọn mục đích và nhập lý do từ 1 đến 2,000 ký tự; tải lại nếu hợp đồng nguồn đã thay đổi.",
     "en": "Choose a purpose and enter a reason of 1–2,000 characters; reload if the source contract changed.",
     "zh": "请选择目的并输入1–2,000字符的原因；来源合同变更后请刷新。",
     "ja": "目的と1～2,000文字の理由を入力してください。元契約が変更された場合は再読込してください。"

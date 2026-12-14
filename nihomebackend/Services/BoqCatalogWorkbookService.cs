@@ -167,7 +167,7 @@ public sealed class BoqCatalogWorkbookService(AppDbContext db, IMaterialRateServ
                 else if (kind == BoqRowKind.Invalid) invalidDetails++;
             }
         }
-        if (invalidDetails > 0) warnings.Add($"Có {invalidDetails} dòng chi tiết thiếu hoặc sai đơn vị, khối lượng, đơn giá.");
+        if (invalidDetails > 0) warnings.Add($"Có {invalidDetails:#,##0} dòng chi tiết thiếu hoặc sai đơn vị, khối lượng, đơn giá.");
         var columns = header.HasValue
             ? Enumerable.Range(1, lastColumn).Select(column => new BoqWorkbookColumnPreviewResponse
             {

@@ -118,7 +118,7 @@ public class ProcessesController(ProcessService svc, IWebHostEnvironment env, IA
             return BadRequest(new { message = "No file uploaded" });
 
         if (file.Length > maxBytes)
-            return BadRequest(new { message = $"File too large (max {maxBytes / (1024 * 1024)} MB)" });
+            return BadRequest(new { message = $"File too large (max {maxBytes / (1024 * 1024):#,##0} MB)" });
 
         var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(extension) || !allowedExt.Contains(extension))

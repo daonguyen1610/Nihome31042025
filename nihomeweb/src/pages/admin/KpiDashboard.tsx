@@ -47,10 +47,11 @@ import {
   type KpiScoreStatus,
   type KpiUserOptionResponse,
 } from "@/services/adminApi";
-import { formatMonthName, todayIsoDate } from "@/lib/displaySettings";
+import { formatMonthName, todayIsoDate, numberFormatter } from "@/lib/displaySettings";
 import { kpiCodeKey } from "@/lib/apiError";
 import { useKpiValueFormat } from "@/lib/kpi";
 import { KpiAppeals, KpiExclusionDecision, KpiWorkTasks } from "./KpiAppeals";
+import { groupNumber } from "@/lib/numberFormat";
 
 const statusStyle: Record<KpiScoreStatus, string> = {
   Available: "border-success/30 bg-success-soft text-success-strong",
@@ -169,7 +170,7 @@ const KpiDashboard = () => {
   const [reviewScores, setReviewScores] = useState<Record<string, string>>({});
   const [reviewComment, setReviewComment] = useState("");
 
-  const number = useMemo(() => new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }), [lang]);
+  const number = useMemo(() => numberFormatter({ maximumFractionDigits: 2 }), [lang]);
 
   const showDashboard = useCallback((next: KpiDashboardResponse | null) => {
     setDashboard(next);
@@ -364,6 +365,7 @@ const KpiDashboard = () => {
             <Label>{t("kpi.period.year")}</Label>
             <Input
               type="number"
+              grouping={false}
               min={2020}
               max={2100}
               value={year}
@@ -681,7 +683,7 @@ const KpiLockAllPanel = ({
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const number = useMemo(() => new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }), [lang]);
+  const number = useMemo(() => numberFormatter({ maximumFractionDigits: 2 }), [lang]);
 
   const load = useCallback(async () => {
     setError(null);
@@ -866,7 +868,7 @@ const KpiUsageGuide = () => {
             {steps.map((key, index) => (
               <li key={key} className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold tabular-nums">
-                  {index + 1}
+                  {groupNumber(index + 1)}
                 </span>
                 <div className="min-w-0">
                   <p className="text-sm font-medium">{t(`kpi.howto.${key}.title`)}</p>
