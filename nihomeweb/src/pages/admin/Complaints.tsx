@@ -787,7 +787,13 @@ function CloseDialog({
   const [confirmedOn, setConfirmedOn] = useState(todayIsoDate());
   const [file, setFile] = useState<File | null>(null);
   const [justified, setJustified] = useState<"" | "yes" | "no">("");
-  const hasFile = file !== null || complaint.files.some((x) => x.kind === "CustomerConfirmation");
+  // After a reopening only a newer file counts, the same rule the server applies.
+  const reopenedAt = complaint.events
+    .filter((x) => x.fromStatus === "Closed")
+    .reduce((latest, x) => (x.createdAt > latest ? x.createdAt : latest), "");
+  const hasFile =
+    file !== null ||
+    complaint.files.some((x) => x.kind === "CustomerConfirmation" && x.createdAt > reopenedAt);
   return (
     <DialogShell
       title={t("complaints.close")}
