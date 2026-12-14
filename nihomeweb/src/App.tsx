@@ -22,7 +22,7 @@ import { ConfirmationProvider } from "@/components/ui/confirmation";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import RequirePermission from "@/components/auth/RequirePermission";
 import { PageLoading } from "@/components/PageState";
-import { ADMIN_PERMS } from "@/lib/adminPermissions";
+import { ADMIN_PERMS, COMPLAINT_PERMS } from "@/lib/adminPermissions";
 import Forbidden from "./pages/Forbidden.tsx";
 
 const Index = lazyWithReload(() => import("./pages/Index.tsx"));
@@ -116,6 +116,7 @@ const DepartmentWorkPackages = lazyWithReload(
   () => import("./pages/admin/DepartmentWorkPackages.tsx"),
 );
 const MyWork = lazyWithReload(() => import("./pages/admin/MyWork.tsx"));
+const Complaints = lazyWithReload(() => import("./pages/admin/Complaints.tsx"));
 const ApprovalDelegations = lazyWithReload(() => import("./pages/admin/ApprovalDelegations.tsx"));
 const DailyReports = lazyWithReload(() => import("./pages/admin/DailyReports.tsx"));
 const KpiDashboard = lazyWithReload(() => import("./pages/admin/KpiDashboard.tsx"));
@@ -512,6 +513,9 @@ const App = () => (
                           path="/admin/operational-projects/:id"
                           element={<OperationalProjects />}
                         />
+                      </Route>
+                      <Route element={<RequirePermission code={COMPLAINT_PERMS} />}>
+                        <Route path="/admin/complaints" element={<Complaints />} />
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.workPackages} />}>
                         <Route path="/admin/my-work" element={<MyWork />} />

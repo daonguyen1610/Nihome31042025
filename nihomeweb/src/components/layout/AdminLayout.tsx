@@ -62,6 +62,7 @@ import {
   FileDiff,
   CalendarClock,
   MessageCircleQuestion,
+  MessageSquareWarning,
   MonitorCheck,
   Search,
 } from "lucide-react";
@@ -72,7 +73,7 @@ import { matchesAllTerms } from "@/lib/searchMatch";
 import { Input } from "@/components/ui/input";
 import { useAppSelector } from "@/store";
 import { usePermissions } from "@/hooks/usePermissions";
-import { ADMIN_PERMS } from "@/lib/adminPermissions";
+import { ADMIN_PERMS, COMPLAINT_PERMS } from "@/lib/adminPermissions";
 import LanguageToggle from "@/components/LanguageToggle";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import {
@@ -212,6 +213,15 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       label: t("nav.dailyReports"),
       icon: NotebookPen,
       permission: ADMIN_PERMS.workPackages,
+    }),
+    [t],
+  );
+  const complaintsItem: NavItem = useMemo(
+    () => ({
+      to: "/admin/complaints",
+      label: t("nav.complaints"),
+      icon: MessageSquareWarning,
+      permission: COMPLAINT_PERMS,
     }),
     [t],
   );
@@ -776,6 +786,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     !notificationsItem.permission || permissions.has(notificationsItem.permission as string);
   const showWorkPackages =
     !workPackagesItem.permission || permissions.has(workPackagesItem.permission as string);
+  const showComplaints = COMPLAINT_PERMS.some((code) => permissions.has(code));
 
   // Group expand/collapse: keep group containing active route open
   const initialOpen = useMemo(() => {
@@ -836,6 +847,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       { to: workPackagesItem.to, label: workPackagesItem.label },
       { to: myWorkItem.to, label: myWorkItem.label },
       { to: dailyReportItem.to, label: dailyReportItem.label },
+      { to: complaintsItem.to, label: complaintsItem.label },
     ];
     // Only visible items: a hidden shortcut must not name the breadcrumb's department.
     for (const g of groups) {
@@ -844,7 +856,15 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       }
     }
     return all;
-  }, [dashboardItem, notificationsItem, workPackagesItem, myWorkItem, dailyReportItem, groups]);
+  }, [
+    dashboardItem,
+    notificationsItem,
+    workPackagesItem,
+    myWorkItem,
+    dailyReportItem,
+    complaintsItem,
+    groups,
+  ]);
 
   const breadcrumb = useMemo(() => {
     // find longest matching route so nested routes still resolve correctly
@@ -866,6 +886,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     ...(showDashboard ? [] : [dashboardItem.to]),
     ...(showNotifications ? [] : [notificationsItem.to]),
     ...(showWorkPackages ? [] : [myWorkItem.to, dailyReportItem.to, workPackagesItem.to]),
+    ...(showComplaints ? [] : [complaintsItem.to]),
   ];
   const pageResults = pageQuery.trim()
     ? flatItems.filter(
@@ -1019,6 +1040,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
               {showWorkPackages && renderItem(myWorkItem)}
               {showWorkPackages && renderItem(dailyReportItem)}
               {showWorkPackages && renderItem(workPackagesItem)}
+              {showComplaints && renderItem(complaintsItem)}
 
               {/* Groups */}
               {groups.map((g, index) => {

@@ -255,6 +255,16 @@ export function extractApiError(err: unknown, fallback?: string, translate?: Tra
             .replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`,
         );
       }
+      if (typeof data.code === "string" && data.code.startsWith("COMPLAINT_")) {
+        const text = translate(
+          `complaints.error.${data.code
+            .slice("COMPLAINT_".length)
+            .toLowerCase()
+            .replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`,
+        );
+        // A code without its own text keeps the server's message below.
+        if (!text.startsWith("complaints.error.")) return text;
+      }
       if (typeof data.code === "string" && data.code.startsWith("KPI_")) {
         return translate(kpiCodeKey(data.code));
       }

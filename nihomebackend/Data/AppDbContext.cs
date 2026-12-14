@@ -167,6 +167,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Rfq> Rfqs => Set<Rfq>();
     public DbSet<VariationOrder> VariationOrders => Set<VariationOrder>();
     public DbSet<ScheduleExtensionRequest> ScheduleExtensionRequests => Set<ScheduleExtensionRequest>();
+    public DbSet<ProjectComplaint> ProjectComplaints => Set<ProjectComplaint>();
+    public DbSet<ProjectComplaintFile> ProjectComplaintFiles => Set<ProjectComplaintFile>();
+    public DbSet<ProjectComplaintEvent> ProjectComplaintEvents => Set<ProjectComplaintEvent>();
+    public DbSet<ProjectComplaintImprovement> ProjectComplaintImprovements => Set<ProjectComplaintImprovement>();
     public DbSet<VariationOrderLine> VariationOrderLines => Set<VariationOrderLine>();
     public DbSet<Rfi> Rfis => Set<Rfi>();
     public DbSet<RfiEntry> RfiEntries => Set<RfiEntry>();
@@ -1823,6 +1827,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         RfqModelConfiguration.Configure(modelBuilder);
         VariationOrderModelConfiguration.Configure(modelBuilder);
         ScheduleExtensionModelConfiguration.Configure(modelBuilder);
+        ProjectComplaintModelConfiguration.Configure(modelBuilder);
         RfiModelConfiguration.Configure(modelBuilder);
         SiteSubmittalModelConfiguration.Configure(modelBuilder);
         MaterialSampleModelConfiguration.Configure(modelBuilder);
@@ -2794,6 +2799,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasOne(item => item.SourcePermit).WithMany()
                 .HasForeignKey(item => item.SourcePermitId).OnDelete(DeleteBehavior.NoAction);
             b.HasIndex(item => item.SourcePermitId);
+            b.Property(item => item.SourceComplaintStep).HasConversion<string>().HasMaxLength(20);
+            b.HasOne(item => item.SourceComplaint).WithMany()
+                .HasForeignKey(item => item.SourceComplaintId).OnDelete(DeleteBehavior.NoAction);
+            b.HasIndex(item => new { item.SourceComplaintId, item.SourceComplaintStep });
             b.HasIndex(item => new { item.WorkPackageId, item.WbsCode }).IsUnique();
             b.HasIndex(item => new { item.WorkPackageId, item.DepartmentRoleGroupId, item.Status });
             b.HasIndex(item => new { item.AssigneeUserId, item.Status, item.PlannedEnd });

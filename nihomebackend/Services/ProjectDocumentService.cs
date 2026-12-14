@@ -477,7 +477,7 @@ public sealed class ProjectDocumentService(
         if (Has("permit.checklists.view")) categories.Add(ProjectDocumentCategory.LegalPermits);
         var acceptanceViewer = Has("construction.acceptance.view", "construction.qa-qc.view", "construction.qs.view");
         if (acceptanceViewer) categories.Add(ProjectDocumentCategory.ConstructionAcceptance);
-        if (acceptanceViewer || Has("construction.handover.view", "construction.asbuilt.view"))
+        if (acceptanceViewer || Has("construction.handover.view", "construction.asbuilt.view", "operations.complaints.view", "operations.complaints.view.all"))
             categories.Add(ProjectDocumentCategory.Handover);
         if (acceptanceViewer || Has("construction.cm-preparation.view"))
             categories.Add(ProjectDocumentCategory.ConstructionPreparation);
@@ -501,6 +501,7 @@ public sealed class ProjectDocumentService(
             sources.Add(ProjectDocumentSourceModule.Construction);
         if (Has("construction.acceptance.view")) sources.Add(ProjectDocumentSourceModule.Acceptance);
         if (Has("construction.handover.view")) sources.Add(ProjectDocumentSourceModule.Handover);
+        if (Has("operations.complaints.view", "operations.complaints.view.all")) sources.Add(ProjectDocumentSourceModule.Complaint);
         query = query.Where(item => categories.Contains(item.Category) && sources.Contains(item.SourceModule));
         var allowedDesignIds = (await projectAccess.GetAccessibleDesignProjectIdsAsync(userId, ct)).ToList();
         var singleAllowedDesign = await db.DesignProjects.CountAsync(design => design.OperationalProjectId == projectId, ct) == 1 &&

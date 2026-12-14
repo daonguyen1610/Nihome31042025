@@ -175,6 +175,11 @@ export const ADMIN_PERMS = {
   scheduleExtensions: "construction.schedule-extensions.view",
   scheduleExtensionsCreate: "construction.schedule-extensions.create",
   scheduleExtensionsApprove: "construction.schedule-extensions.approve",
+  complaintsCreate: "operations.complaints.create",
+  complaintsView: "operations.complaints.view",
+  complaintsViewAll: "operations.complaints.view.all",
+  complaintsAssign: "operations.complaints.assign",
+  complaintsHandle: "operations.complaints.handle",
   rfis: "construction.rfis.view",
   rfisCreate: "construction.rfis.create",
   shopDrawings: "construction.shop-drawings.view",
@@ -214,3 +219,12 @@ export const ADMIN_PERMS = {
   workflow: "workflow.view",
   workflowManage: "workflow.manage",
 } as const;
+
+/** Any one of these opens the complaint screen; each action inside still checks its own permission. */
+export const COMPLAINT_PERMS: readonly string[] = [
+  ADMIN_PERMS.complaintsCreate,
+  ADMIN_PERMS.complaintsView,
+  ADMIN_PERMS.complaintsViewAll,
+  ADMIN_PERMS.complaintsAssign,
+  ADMIN_PERMS.complaintsHandle,
+];

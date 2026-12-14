@@ -2088,5 +2088,13 @@
     "ja": "{days} 日遅く終了"
   },
   {"key":"operationalProjects.documents.sourceModule.Legal","category":"operationalProjects","vi":"Pháp lý","en":"Legal","zh":"法务","ja":"法務"},
-  {"key":"operationalProjects.documents.membersOnly","category":"operationalProjects","vi":"Chỉ thành viên dự án xem được tài liệu của dự án.","en":"Only project team members can see the project documents.","zh":"只有项目团队成员可以查看项目文件。","ja":"プロジェクト文書はプロジェクトメンバーのみ閲覧できます。"}
+  {"key":"operationalProjects.documents.membersOnly","category":"operationalProjects","vi":"Chỉ thành viên dự án xem được tài liệu của dự án.","en":"Only project team members can see the project documents.","zh":"只有项目团队成员可以查看项目文件。","ja":"プロジェクト文書はプロジェクトメンバーのみ閲覧できます。"},
+  {
+    "key": "operationalProjects.documents.sourceModule.Complaint",
+    "category": "operationalProjects",
+    "vi": "Khiếu nại và bảo hành",
+    "en": "Complaints and warranty",
+    "zh": "投诉与保修",
+    "ja": "クレームと保証"
+  }
 ]

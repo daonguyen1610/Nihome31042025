@@ -447,6 +447,15 @@ internal static class DeletionImpactPlanner
                 references.Add(new ManagedFileReference(operationalProjectId,
                     ProjectDocumentSourceModule.Handover, nameof(HandoverRecord), "documents",
                     handover.Id, path, handover.Title));
+
+        var complaintFiles = await db.ProjectComplaintFiles.AsNoTracking()
+            .Where(item => item.Complaint.OperationalProjectId == operationalProjectId &&
+                item.Path.StartsWith("/files/business-documents/complaints/"))
+            .Select(item => new { item.ComplaintId, item.Path, item.OriginalFileName })
+            .ToListAsync(ct);
+        references.AddRange(complaintFiles.Select(item => new ManagedFileReference(
+            operationalProjectId, ProjectDocumentSourceModule.Complaint, nameof(ProjectComplaint),
+            ProjectComplaintService.DocumentSlot, item.ComplaintId, item.Path, item.OriginalFileName)));
         return references;
     }
 
@@ -602,6 +611,9 @@ internal static class DeletionImpactPlanner
             db.CmScheduleBaselines.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.Version.ToString(), ct);
         await AddAsync(items, "operations.scheduleExtensionRequests", DeletionImpactActions.Delete,
             db.ScheduleExtensionRequests.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.Number.ToString(), ct);
+        // Customer complaints keep their history and files, so a project with tickets cannot be deleted.
+        await AddAsync(items, "operations.projectComplaints", DeletionImpactActions.Block,
+            db.ProjectComplaints.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.Number.ToString(), ct);
         await AddAsync(items, "operations.cmProgressSnapshots", DeletionImpactActions.Delete,
             db.CmProgressSnapshots.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.AsOfDate.ToString(), ct);
         await AddAsync(items, "operations.constructionResources", DeletionImpactActions.Block,

@@ -31,6 +31,7 @@ Cấu trúc chung: một Khách hàng có nhiều Dự án, một Dự án có n
 | Tiến độ tổng dự án: phiên bản, duyệt, nhập MS Project XML và Excel | Implemented | |
 | Hồ sơ Thiết kế gắn Dự án qua `DesignProject.OperationalProjectId`; một Dự án có nhiều bộ hồ sơ thiết kế | Implemented | Nhiều bộ mỗi Dự án, bộ môn và hạng mục là bản ghi riêng, không có trường loại. Bộ hồ sơ chưa gắn Dự án gắn được một lần ở màn hình sửa; đổi sang Dự án khác bị chặn. Cột được phép rỗng với bộ hồ sơ không có hồ sơ Thi công (chủ sở hữu chốt 09/12/2026, FR-028) |
 | Sáu loại hồ sơ Thi công cũ (nhiệm vụ, nhật ký, Punch, nghiệm thu, bàn giao, hoàn công) chuyển sang Dự án | Implemented | Giấy phép đã dùng `OperationalProjectId`. Đã giao (bước 1, #589): mỗi dòng có `OperationalProjectId` bắt buộc, backfill có kiểm tra trước, tạo mới ghi cả hai khóa, bộ hồ sơ chưa gắn Dự án bị từ chối, một bàn giao mỗi Dự án. Đã giao (bước 2): nhiệm vụ thi công, nhật ký và Punch thuộc hẳn Dự án; bộ hồ sơ nguồn tùy chọn và phải cùng Dự án; mã và ngày nhật ký duy nhất theo Dự án; quyền theo đội Dự án; xóa bộ hồ sơ gỡ liên kết, xóa Dự án xóa chúng. Đã giao (bước 3): nghiệm thu, hoàn công và bàn giao theo cùng quy tắc; mã nghiệm thu và hoàn công duy nhất theo Dự án; điều kiện sẵn sàng bàn giao tính trên cả Dự án; chỉ xóa bản chưa gửi hoặc đã hủy. Kiểm tra toàn vẹn, `Down` và các bài kiểm thử migration đã chạy đạt (FR-029). Không gồm Pháp lý |
+| Phiếu khiếu nại và bảo hành PH-12 (Q-06): lập, phân công, xử lý, đóng, mở lại, công việc cải tiến | Partial | Issue #528; User Story 9. Đã giao: lập, phân công, giải đáp, đóng, mở lại, công việc cải tiến có nguyên nhân, cách phòng ngừa, hạn và kiểm tra hiệu quả. Phương án sửa và công việc cải tiến là công việc CV-01 (hiện trong Việc của tôi); tệp của phiếu vào hàng đợi Drive `08_BanGiao_BaoHanh`. Open decision: server chưa bắt ghi phiếu trong ngày nhận (QT-07 bước 1). Chưa có ủy quyền xử lý, xóa phiếu và nhắc quá hạn; đóng dự án theo Q-06 ở issue #529 |
 | Tab Chờ tôi duyệt cho biên bản nghiệm thu, nhật ký, giấy phép, đề nghị thanh toán, hoàn công, bản vẽ thi công | Target | |
 | Gantt kéo thả, trình dựng luồng duyệt | Target | Cần ước lượng riêng |
 
@@ -66,6 +67,25 @@ flowchart LR
 ```
 
 Công việc còn có trạng thái Đã hủy. Người giao việc chọn người xác nhận trong danh sách, hệ thống không điền sẵn ai, và người đó phải khác người thực hiện. Đây là bước người giao bấm Xong, không phải luồng duyệt (Góp ý v2 câu 4). Việc nội bộ tự giao cho chính mình thì hoàn thành là xong.
+
+### Phiếu khiếu nại và bảo hành
+
+```mermaid
+stateDiagram-v2
+  state "Mới" as New
+  state "Đã giao" as Assigned
+  state "Đang xử lý" as InProgress
+  state "Đã đóng" as Closed
+  [*] --> New: Nhân viên lập phiếu
+  New --> Assigned: Người giữ quyền phân công chọn người xử lý
+  Assigned --> Assigned: Giao lại
+  Assigned --> InProgress: Người xử lý ghi cách xử lý
+  InProgress --> InProgress: Ghi lại cách xử lý, giao lại
+  InProgress --> Closed: Có xác nhận của khách và kết luận
+  Closed --> Assigned: Khách báo lại, mở lại kèm lý do
+```
+
+Khiếu nại kết luận hợp lý tạo một công việc cải tiến cho người xử lý (nguyên nhân, cách phòng ngừa, hạn, kiểm tra hiệu quả theo QT-12). Phiếu bảo hành không tạo công việc cải tiến. Phương án sửa và công việc cải tiến cũng là một việc CV-01 trong nhóm công việc "Xử lý khiếu nại và bảo hành" của dự án, nên người làm thấy chúng trong Việc của tôi. Ảnh và tệp xác nhận của phiếu vào hàng đợi đồng bộ thư mục Drive `08_BanGiao_BaoHanh` của dự án.
 
 ### Tiến độ tổng dự án theo phiên bản
 
@@ -233,6 +253,25 @@ Phòng CM, BCH và PM làm việc với hồ sơ Thi công theo Dự án, không
 7. **Given** thành viên đang hoạt động của đội Dự án không phải PM hay trưởng nhóm thiết kế của bộ hồ sơ, **When** mở danh sách nghiệm thu, hoàn công hoặc bàn giao của Dự án, **Then** người đó thấy mọi hồ sơ của Dự án; người ngoài đội không có vai trò xem mọi Dự án thì không thấy.
 8. **Given** Dự án có nghiệm thu, hoàn công và bàn giao gắn một bộ hồ sơ thiết kế, **When** xóa bộ hồ sơ đó, **Then** ba loại hồ sơ này còn dưới Dự án, bỏ bộ hồ sơ nguồn, kể cả tệp hoàn công; xóa Dự án thì xóa chúng.
 
+### User Story 9 - Phiếu khiếu nại và bảo hành PH-12 (Priority: P2)
+
+Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách có một phiếu, một người xử lý và chỉ đóng khi khách xác nhận (Q-06, `Gop_y_lap_trinh_v2`; QT-07 bước 1 đến 3 trong `Bo_quy_trinh_quan_ly_cong_viec`; biểu mẫu ISO `KH-M04`). Trạng thái: **Partial**, issue #528 (xem FR-039).
+
+**Why this priority**: Q-06 chỉ cho đóng dự án khi không còn khiếu nại mở (xem issue #529); hiện chưa có phiếu nào để đếm.
+
+**Independent Test**: một nhân viên ngoài đội dự án lập phiếu; người giữ quyền phân công giao cho một người giữ quyền xử lý; người đó trả lời, đóng phiếu có xác nhận của khách; kiểm trạng thái, lịch sử và công việc cải tiến.
+
+**Acceptance Scenarios**:
+
+1. **Given** nhân viên không thuộc đội dự án, **When** lập phiếu có khách hàng, dự án, loại, nội dung, ngày nhận và ảnh, **Then** phiếu được lưu ở trạng thái Mới, người lập thấy phiếu và không thấy phiếu của người khác.
+2. **Given** phiếu Mới, **When** phiếu được lập, **Then** mọi người giữ quyền phân công nhận thông báo kèm đường dẫn tới phiếu.
+3. **Given** phiếu Mới, **When** người giữ quyền phân công chọn một người đang giữ quyền xử lý, **Then** phiếu chuyển sang Đã giao cho người đó; người lập phiếu không có trong danh sách chọn, và không ai giữ quyền xử lý thì màn hình nêu quyền ADMIN phải cấp.
+4. **Given** phiếu Đã giao, **When** người được giao chọn giải đáp bằng văn bản hoặc nhập phương án sửa, **Then** phiếu chuyển sang Đang xử lý và lưu cách xử lý đã chọn; người khác không làm được.
+5. **Given** phiếu Đang xử lý, **When** người được giao đóng phiếu mà chưa có xác nhận của khách (tệp hoặc ghi chú kèm ngày) hoặc chưa kết luận hợp lý hay không, **Then** server từ chối và nêu mục còn thiếu.
+6. **Given** đủ xác nhận và kết luận, **When** người được giao đóng phiếu, **Then** phiếu Đã đóng và có lịch sử người, thời điểm; nếu kết luận hợp lý thì có đúng một công việc cải tiến liên kết với phiếu để ghi nguyên nhân và cách phòng ngừa.
+7. **Given** phiếu Đã đóng, **When** khách báo lại và người được giao hoặc người giữ quyền phân công mở lại kèm lý do, **Then** phiếu về Đã giao, lý do và lịch sử được giữ (cách xử lý và xác nhận của lần đóng trước nằm trong lịch sử), công việc cải tiến cũ không bị xóa; muốn đóng lại phải có tệp hoặc ghi chú xác nhận mới của khách, tệp xác nhận cũ không tính.
+8. **Given** người giữ quyền xem phiếu của dự án (mặc định mọi vai trò giữ quyền xem dự án, nên cả đội dự án) hoặc quyền xem mọi phiếu (Trưởng bộ phận Kinh doanh, Ban giám đốc), **When** mở danh sách phiếu, **Then** người thứ nhất thấy mọi phiếu của dự án mình xem được, người thứ hai thấy tất cả; nhân viên khác chỉ thấy phiếu mình lập.
+
 ### Edge Cases
 
 - Hai người sửa cùng Dự án hoặc cùng nhóm công việc: server trả xung đột, người dùng tải lại bản mới.
@@ -299,6 +338,16 @@ Phòng CM, BCH và PM làm việc với hồ sơ Thi công theo Dự án, không
 - **FR-031** (Implemented): Tạo nhóm công việc theo Dự án MUST mở cho người giữ quyền `work.packages.assign` xem được Dự án đó, ngoài PM Dự án, người phụ trách Cơ hội và người lập Gói thầu; người khác MUST bị từ chối. Cập nhật 12/12/2026, chờ NICON xác nhận.
 - **FR-032** (Implemented): Người duyệt hồ sơ Tài chính rà soát hồ sơ thầu và rà soát thương mại MUST là thành viên đang hoạt động của phòng Tài chính có quyền duyệt nhóm công việc, khác người gửi. Danh sách chọn người duyệt và server (lúc xem trước và lúc gửi duyệt) MUST áp dụng cùng quy tắc, mã lỗi ổn định `WORK_PACKAGE_FINANCE_APPROVER_NOT_ELIGIBLE`. Giá đầu vào của Cung ứng và BOQ giữ nguyên danh sách theo quyền duyệt nhóm công việc. Cập nhật 12/12/2026 theo kết quả chạy thử luồng đấu thầu (trước đó mọi người có quyền duyệt đều chọn được, kể cả kỹ sư thiết kế), chờ NICON xác nhận.
 - **FR-026** (Implemented): Khung ngày của Dự án (M-04) MUST là ngày bắt đầu sớm nhất và ngày kết thúc muộn nhất của các hợp đồng bán ra đã ký (hợp đồng thiếu ngày không đóng góp cho ngày đó). Khi có khung, ngày Dự án MUST lấy từ khung và MUST NOT nhận ngày nhập tay; Dự án chưa có khung giữ ngày nhập tay. Khung MUST cập nhật khi hợp đồng bán ra được tạo ở trạng thái Đã ký, ký, sửa, đổi dự án, huỷ hoặc xoá. Mốc tiến độ tổng thể và hồ sơ thiết kế nằm ngoài khung MUST chỉ hiện cảnh báo kèm số ngày lệch; việc gửi và duyệt vẫn mở.
+- **FR-033** (Implemented): Mọi nhân viên đăng nhập có quyền lập phiếu MUST lập được phiếu PH-12 gồm khách hàng, dự án, loại (khiếu nại hoặc bảo hành), nội dung, ngày nhận và ảnh. Khách hàng lấy từ dự án đã chọn, không nhập riêng. Server MUST kiểm từng trường (có mặt, độ dài, ngày nhận không ở tương lai, dự án chưa huỷ) và cấp mã phiếu theo dự án (`PJ-…/KN-01`). Dự án đã hoàn thành vẫn nhận phiếu bảo hành.
+- **FR-034** (Implemented): Vòng đời phiếu MUST là Mới, Đã giao, Đang xử lý, Đã đóng; chỉ mở lại từ Đã đóng về Đã giao. Mọi chuyển trạng thái MUST ghi người, thời điểm và lý do khi có, dùng khóa phiên bản để chặn ghi đè.
+- **FR-035** (Implemented): Quyền MUST đi qua permission (Nguyên tắc X): lập phiếu, xem phiếu của dự án mình thấy, xem mọi phiếu, phân công và xử lý là năm quyền riêng, có trong ma trận vai trò với nhãn tiếng Việt, cấp mặc định theo bảng phê duyệt của QT-07 (Ban giám đốc phân công; PM xử lý; Trưởng bộ phận Kinh doanh và Ban giám đốc xem mọi phiếu; đội dự án xem phiếu của dự án mình). Server MUST NOT kiểm mã vai trò hay phòng ban.
+- **FR-036** (Implemented): Khi phiếu được lập, mọi người giữ quyền phân công đang hoạt động MUST nhận thông báo. Phân công MUST chọn một người đang hoạt động giữ quyền xử lý, khác người lập phiếu; không ai thỏa thì chặn và nêu quyền ADMIN phải cấp (mã lỗi ổn định).
+- **FR-037** (Implemented): Chỉ người được giao (và giữ quyền xử lý) MUST ghi cách xử lý, đóng phiếu và mở lại (khi khách báo lại, kèm lý do); người giữ quyền phân công MUST giao hoặc giao lại khi phiếu chưa đóng, và MUST được mở lại phiếu đã đóng để người đã rời hoặc mất quyền xử lý không làm phiếu kẹt (sau khi mở lại, giao lại cho người khác). Người lập phiếu MUST NOT xử lý phiếu của chính mình.
+- **FR-038** (Implemented): Đóng phiếu MUST có xác nhận của khách (tệp, hoặc ghi chú kèm ngày không ở tương lai) và kết luận khiếu nại hợp lý hay không; thiếu một trong hai thì server từ chối và nêu mục thiếu. Phiếu loại bảo hành MUST giữ kết luận nhưng không bắt công việc cải tiến.
+- **FR-039** (Implemented): Khi đóng phiếu khiếu nại kết luận hợp lý, hệ thống MUST tạo đúng một công việc cải tiến liên kết với phiếu, giao cho người đã xử lý; người đóng phiếu MUST chọn hạn hoàn thành (không trước ngày nhận), và đổi hạn được ở công việc cải tiến; người đó ghi nguyên nhân, cách phòng ngừa, rồi đánh dấu xong; đánh dấu xong MUST có cả nguyên nhân, cách phòng ngừa và kết quả kiểm tra hiệu quả (QT-12: "nguyên nhân, hành động khắc phục, người làm, hạn, kiểm tra hiệu quả"). Đóng lại sau khi mở lại MUST NOT tạo trùng, và công việc cải tiến MUST chuyển sang người đóng phiếu lần sau khi kết luận vẫn hợp lý; nếu lần sau kết luận không hợp lý thì công việc cải tiến cũ được giữ nguyên với chủ cũ. Đã đánh dấu xong thì lưu lại không bỏ dấu xong. Ngày khách xác nhận MUST NOT trước ngày nhận. Công việc cải tiến MUST đồng thời là một việc CV-01 giao cho chủ việc (hiện trong Việc của tôi, đổi chủ khi chủ việc đổi); đánh dấu xong MUST hoàn thành việc CV-01 đó. Hoàn thành việc CV-01 ở màn hình Công việc không đánh dấu xong công việc cải tiến: người làm vẫn ghi ba mục chữ ở phiếu.
+- **FR-041** (Implemented): Khi người xử lý chọn Lập phương án sửa, hệ thống MUST bắt chọn một người thực hiện trong đội dự án đang hoạt động (hoặc chính người xử lý) và một hạn hoàn thành không trước ngày nhận; không ai được chọn sẵn. Hệ thống MUST tạo một việc CV-01 giao cho người đó, người xử lý là người xác nhận (tự giao cho mình thì không cần xác nhận), thông báo cho người nhận việc, và ghi lại phương án ở lần ghi sau MUST cập nhật việc đang mở thay vì tạo thêm (chỉ báo người nhận khi đổi người). Hạn MUST không trước ngày nhận và không ở quá khứ. Chọn lại Giải đáp bằng văn bản MUST hủy việc đang mở; giao lại phiếu MUST đổi người xác nhận việc đang mở sang người xử lý mới. Việc cải tiến chỉ có một việc CV-01 trong suốt đời phiếu, kể cả khi đã hoàn thành ở màn hình Công việc. Việc nằm trong nhóm công việc "Xử lý khiếu nại và bảo hành" của dự án, tạo khi chưa có; nhóm lấy nhóm phòng ban của người xử lý, không kiểm phòng ban.
+- **FR-042** (Implemented): Ảnh và tệp xác nhận của phiếu MUST vào hàng đợi tài liệu dự án, loại thư mục Bàn giao và bảo hành, để quy trình bền vững hiện có đồng bộ lên thư mục Drive `08_BanGiao_BaoHanh`. Cơ sở dữ liệu là bản gốc; lỗi Drive hiện ở tài liệu dự án và thử lại được.
+- **FR-040** (Implemented): Danh sách và chi tiết MUST giới hạn theo FR-035: người lập chỉ thấy phiếu mình lập, người xem phiếu dự án thấy phiếu của dự án mình xem được, người giữ quyền xem mọi phiếu thấy tất cả. Chữ hiển thị MUST có đủ bốn ngôn ngữ.
 
 ### Key Entities
 
@@ -308,6 +357,7 @@ Phòng CM, BCH và PM làm việc với hồ sơ Thi công theo Dự án, không
 - **Công việc**: mã WBS, người thực hiện, người xác nhận, tiền nhiệm, người theo dõi CC, KPI, tệp đính kèm, cây cha con.
 - **Ủy quyền duyệt**: người ủy quyền, người nhận, khoảng ngày, loại hồ sơ, lý do, trạng thái thu hồi.
 - **Báo cáo ngày**: người gửi, ngày, dòng công việc, đề xuất, kế hoạch ngày mai, nhận xét.
+- **Phiếu khiếu nại và bảo hành (PH-12)**: thuộc Dự án và Khách hàng, mã theo dự án, loại, nội dung, ngày nhận, ảnh, người lập, người được giao, cách xử lý, xác nhận của khách, kết luận hợp lý, công việc cải tiến liên kết, lịch sử chuyển trạng thái.
 
 ## Success Criteria
 
@@ -330,6 +380,7 @@ Phòng CM, BCH và PM làm việc với hồ sơ Thi công theo Dự án, không
 - Hai quy tắc xung đột ở FR-028 (Dự án của hợp đồng khác Dự án của bộ hồ sơ; trùng khóa duy nhất khi gộp) suy ra từ yêu cầu hiến pháp về quy tắc xung đột; chủ sở hữu chưa nêu riêng. Chuyển theo ba PR nối tiếp: cột mới và backfill, rồi nhóm nhiệm vụ, nhật ký, Punch, rồi nhóm nghiệm thu, bàn giao, hoàn công.
 - Danh sách người chọn lấy từ danh bạ nhân sự, không cần quyền quản lý người dùng và không hiện số điện thoại.
 - Tệp công việc lưu trên máy chủ, không vào danh mục Drive.
+- PH-12 (issue #528): ảnh và tệp xác nhận của khách lưu trên máy chủ và đồng thời vào hàng đợi tài liệu dự án (FR-042). Người lập phiếu nhập khách hàng và dự án từ danh sách, không gõ tay. "Giao việc" khi lập phương án sửa tạo một việc CV-01 (FR-041). QT-12 (`Bo_quy_trinh_quan_ly_cong_viec`) đòi công việc cải tiến có nguyên nhân, hành động khắc phục, người làm, hạn và kiểm tra hiệu quả; bản này đã có đủ năm mục. Công việc cải tiến (FR-039) giữ nội dung ở bản ghi gắn phiếu và có một việc CV-01 đi kèm (cột `SourceComplaintId` và `SourceComplaintStep` của việc). Nhóm công việc đòi một nhóm phòng ban và người dẫn nhóm: lấy của người xử lý lần đầu giao việc, và việc lấy nhóm của người làm; người xử lý chưa có nhóm phòng ban thì bị chặn kèm câu bảo quản trị viên gán nhóm. Open decision: QT-07 bước 1 ghi "ghi phiếu trong ngày"; server chưa ép ngày nhận bằng ngày lập vì như vậy chặn ca khách báo hôm trước, chủ sở hữu quyết định có cần cảnh báo ghi trễ không. Chưa làm: ủy quyền xử lý, xóa vĩnh viễn phiếu và nhắc quá hạn xử lý, vì yêu cầu chưa nêu. Quyền xem: "đội dự án xem phiếu của dự án" (issue #528) và "quyền xem theo RACI đội dự án" (QT-12) được làm bằng quyền `operations.complaints.view`, cấp mặc định cho mọi vai trò đang giữ quyền xem dự án; máy chủ trả phiếu của dự án mà người đó ở trong đội, và mọi phiếu cho người có quyền xem mọi dự án (theo PRD v2 mục 3: người ngoài đội không xem dự án, trừ BGĐ và trưởng bộ phận liên quan; mặc định gồm Kế toán và các trưởng bộ phận). Quản trị viên thu hồi hoặc cấp thêm ở ma trận vai trò. Ngày "hôm nay" khi kiểm ngày nhận và ngày khách xác nhận lấy theo múi giờ hiển thị ADMIN cấu hình. Đóng dự án theo Q-06 thuộc issue #529.
 
 ## Yêu cầu khách hàng chưa giao (Target)
 
@@ -340,7 +391,8 @@ Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-00, QT-06, QT-07, QT-08) và
   - Cổng 3: ký hợp đồng và mở dự án, Pháp lý, Trưởng bộ phận Kinh doanh rồi Giám đốc; cần PM, đội dự án, tiến độ tổng thể, BOQ hợp đồng và lịch mốc thu.
   - Cổng 4: đủ điều kiện thi công, Chủ nhiệm thiết kế rồi PM (xem `005-construction`). Cổng 5: nghiệm thu đợt, CHT, Phòng CM, PM.
   - Cổng 6: bàn giao và quyết toán, PM rồi Ban giám đốc. Cổng 7: đóng dự án, PM rồi Ban giám đốc.
-- **Target**: Giai đoạn 6 và 7 chưa giao: bàn giao BB-12, quyết toán chủ đầu tư và thầu phụ HD-04, phiếu khiếu nại và bảo hành PH-12 (mọi nhân viên nhận ý kiến phải ghi phiếu trong ngày, Ban giám đốc phân công, PM đóng phiếu), đếm hạn bảo hành, giải tỏa bảo lưu HD-05, đánh giá thầu phụ sau thi công, chăm sóc khách hàng định kỳ, bài học kinh nghiệm. Đóng dự án chỉ khi công nợ hai chiều bằng 0, không còn PH-12 mở và đã hết bảo hành (Q-06).
+- **Target**: Giai đoạn 6 và 7 chưa giao: bàn giao BB-12, quyết toán chủ đầu tư và thầu phụ HD-04, đếm hạn bảo hành, giải tỏa bảo lưu HD-05, đánh giá thầu phụ sau thi công, chăm sóc khách hàng định kỳ, bài học kinh nghiệm. Đóng dự án chỉ khi công nợ hai chiều bằng 0, không còn PH-12 mở và đã hết bảo hành (Q-06).
+- **Implemented**: Phiếu khiếu nại và bảo hành PH-12 (Ban giám đốc phân công, PM đóng phiếu), xem User Story 9 và FR-033 đến FR-040; phương án sửa và công việc cải tiến là việc CV-01 (FR-039, FR-041), tệp vào hàng đợi Drive (FR-042). Việc ghi phiếu trong ngày chưa được server kiểm (Open decision). Đóng dự án theo Q-06 vẫn là Target (issue #529).
 - **Target**: Biên bản họp BB-13 ghi ngay trên hệ thống và giao việc từ biên bản. Họp tuần sáng thứ 2 tự tổng hợp báo cáo tuần, việc quá hạn, phiếu chờ duyệt (QT-08 bước 5).
 - **Implemented**: Phiếu gia hạn tiến độ PH-09 và tiến độ cuốn chiếu 2 tuần do BCH cập nhật (M-08), xem `005-construction` User Story 10 và 11.
 - **Target**: Mã việc ngắn dạng `PJ-yyyy-nnnn-WPnn` thay mã `WP-yyyy-` kèm chuỗi ngẫu nhiên, và bảng Kanban (N-08).

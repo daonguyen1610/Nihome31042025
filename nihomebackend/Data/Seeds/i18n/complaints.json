@@ -1,0 +1,1114 @@
+[
+  {
+    "key": "nav.complaints",
+    "category": "complaints",
+    "vi": "Phiếu khiếu nại",
+    "en": "Complaints and warranty",
+    "zh": "投诉与保修单",
+    "ja": "クレーム・保証票"
+  },
+  {
+    "key": "complaints.title",
+    "category": "complaints",
+    "vi": "Phiếu khiếu nại và bảo hành",
+    "en": "Complaint and warranty tickets",
+    "zh": "投诉与保修单",
+    "ja": "クレーム・保証票"
+  },
+  {
+    "key": "complaints.description",
+    "category": "complaints",
+    "vi": "Ghi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách. Ban giám đốc giao người xử lý; người đó đóng phiếu khi khách xác nhận.",
+    "en": "Record a customer complaint or warranty request. The board assigns a handler, who closes the ticket once the customer confirms.",
+    "zh": "记录客户的投诉或保修请求。董事会指派处理人，客户确认后由其关闭。",
+    "ja": "お客様のクレームや保証依頼を記録します。取締役会が担当者を割り当て、お客様の確認後に担当者がクローズします。"
+  },
+  {
+    "key": "complaints.new",
+    "category": "complaints",
+    "vi": "Lập phiếu mới",
+    "en": "New ticket",
+    "zh": "新建单据",
+    "ja": "新規チケット"
+  },
+  {
+    "key": "complaints.create",
+    "category": "complaints",
+    "vi": "Lập phiếu",
+    "en": "Create ticket",
+    "zh": "创建",
+    "ja": "作成"
+  },
+  {
+    "key": "complaints.empty",
+    "category": "complaints",
+    "vi": "Chưa có phiếu nào. Bấm Lập phiếu mới khi khách phản ánh.",
+    "en": "No tickets yet. Click New ticket when a customer raises an issue.",
+    "zh": "暂无单据。客户反馈时点击新建单据。",
+    "ja": "チケットはまだありません。お客様から連絡があれば新規チケットを押してください。"
+  },
+  {
+    "key": "complaints.code",
+    "category": "complaints",
+    "vi": "Mã phiếu",
+    "en": "Ticket",
+    "zh": "编号",
+    "ja": "番号"
+  },
+  {
+    "key": "complaints.statusLabel",
+    "category": "complaints",
+    "vi": "Trạng thái",
+    "en": "Status",
+    "zh": "状态",
+    "ja": "状態"
+  },
+  {
+    "key": "complaints.assignee",
+    "category": "complaints",
+    "vi": "Người xử lý",
+    "en": "Handler",
+    "zh": "处理人",
+    "ja": "担当者"
+  },
+  {
+    "key": "complaints.createdBy",
+    "category": "complaints",
+    "vi": "Người lập",
+    "en": "Created by",
+    "zh": "创建人",
+    "ja": "作成者"
+  },
+  {
+    "key": "complaints.resolutionLabel",
+    "category": "complaints",
+    "vi": "Cách xử lý",
+    "en": "How it is handled",
+    "zh": "处理方式",
+    "ja": "対応方法"
+  },
+  {
+    "key": "complaints.confirmation",
+    "category": "complaints",
+    "vi": "Khách xác nhận",
+    "en": "Customer confirmation",
+    "zh": "客户确认",
+    "ja": "お客様の確認"
+  },
+  {
+    "key": "complaints.confirmationFile",
+    "category": "complaints",
+    "vi": "Có tệp xác nhận đính kèm",
+    "en": "Confirmation file attached",
+    "zh": "已附确认文件",
+    "ja": "確認ファイルを添付済み"
+  },
+  {
+    "key": "complaints.conclusion",
+    "category": "complaints",
+    "vi": "Kết luận",
+    "en": "Conclusion",
+    "zh": "结论",
+    "ja": "結論"
+  },
+  {
+    "key": "complaints.justified",
+    "category": "complaints",
+    "vi": "Khiếu nại hợp lý",
+    "en": "Complaint is justified",
+    "zh": "投诉合理",
+    "ja": "クレームは妥当"
+  },
+  {
+    "key": "complaints.notJustified",
+    "category": "complaints",
+    "vi": "Khiếu nại không hợp lý",
+    "en": "Complaint is not justified",
+    "zh": "投诉不合理",
+    "ja": "クレームは不当"
+  },
+  {
+    "key": "complaints.files",
+    "category": "complaints",
+    "vi": "Tệp đính kèm",
+    "en": "Files",
+    "zh": "附件",
+    "ja": "添付ファイル"
+  },
+  {
+    "key": "complaints.waitingAssign",
+    "category": "complaints",
+    "vi": "Phiếu đang chờ Ban giám đốc giao người xử lý.",
+    "en": "The ticket is waiting for the board to assign a handler.",
+    "zh": "单据等待董事会指派处理人。",
+    "ja": "チケットは取締役会による担当者の割り当て待ちです。"
+  },
+  {
+    "key": "complaints.assign",
+    "category": "complaints",
+    "vi": "Giao người xử lý",
+    "en": "Assign a handler",
+    "zh": "指派处理人",
+    "ja": "担当者を割り当て"
+  },
+  {
+    "key": "complaints.reassign",
+    "category": "complaints",
+    "vi": "Đổi người xử lý",
+    "en": "Change handler",
+    "zh": "更换处理人",
+    "ja": "担当者を変更"
+  },
+  {
+    "key": "complaints.assignSubmit",
+    "category": "complaints",
+    "vi": "Giao việc",
+    "en": "Assign",
+    "zh": "指派",
+    "ja": "割り当てる"
+  },
+  {
+    "key": "complaints.resolve",
+    "category": "complaints",
+    "vi": "Ghi cách xử lý",
+    "en": "Record handling",
+    "zh": "记录处理方式",
+    "ja": "対応を記録"
+  },
+  {
+    "key": "complaints.resolveSubmit",
+    "category": "complaints",
+    "vi": "Lưu cách xử lý",
+    "en": "Save handling",
+    "zh": "保存",
+    "ja": "保存"
+  },
+  {
+    "key": "complaints.close",
+    "category": "complaints",
+    "vi": "Đóng phiếu",
+    "en": "Close ticket",
+    "zh": "关闭单据",
+    "ja": "チケットをクローズ"
+  },
+  {
+    "key": "complaints.closeSubmit",
+    "category": "complaints",
+    "vi": "Đóng phiếu",
+    "en": "Close ticket",
+    "zh": "关闭单据",
+    "ja": "クローズ"
+  },
+  {
+    "key": "complaints.reopen",
+    "category": "complaints",
+    "vi": "Mở lại phiếu",
+    "en": "Reopen ticket",
+    "zh": "重新打开",
+    "ja": "チケットを再開"
+  },
+  {
+    "key": "complaints.reopenSubmit",
+    "category": "complaints",
+    "vi": "Mở lại",
+    "en": "Reopen",
+    "zh": "重新打开",
+    "ja": "再開"
+  },
+  {
+    "key": "complaints.reopenReason",
+    "category": "complaints",
+    "vi": "Lý do mở lại (khách báo lại gì)",
+    "en": "Reason to reopen (what the customer reported)",
+    "zh": "重新打开的原因（客户反馈的内容）",
+    "ja": "再開の理由（お客様の再連絡内容）"
+  },
+  {
+    "key": "complaints.history",
+    "category": "complaints",
+    "vi": "Lịch sử",
+    "en": "History",
+    "zh": "历史",
+    "ja": "履歴"
+  },
+  {
+    "key": "complaints.improvement",
+    "category": "complaints",
+    "vi": "Công việc cải tiến",
+    "en": "Improvement task",
+    "zh": "改进任务",
+    "ja": "改善タスク"
+  },
+  {
+    "key": "complaints.improvementDone",
+    "category": "complaints",
+    "vi": "Đã xong",
+    "en": "Done",
+    "zh": "已完成",
+    "ja": "完了"
+  },
+  {
+    "key": "complaints.improvementOwner",
+    "category": "complaints",
+    "vi": "Người phụ trách: {name}",
+    "en": "Owner: {name}",
+    "zh": "负责人：{name}",
+    "ja": "担当：{name}"
+  },
+  {
+    "key": "complaints.cause",
+    "category": "complaints",
+    "vi": "Nguyên nhân",
+    "en": "Cause",
+    "zh": "原因",
+    "ja": "原因"
+  },
+  {
+    "key": "complaints.prevention",
+    "category": "complaints",
+    "vi": "Cách phòng ngừa",
+    "en": "How to prevent it",
+    "zh": "预防措施",
+    "ja": "再発防止策"
+  },
+  {
+    "key": "complaints.saveImprovement",
+    "category": "complaints",
+    "vi": "Lưu nháp",
+    "en": "Save draft",
+    "zh": "保存草稿",
+    "ja": "下書き保存"
+  },
+  {
+    "key": "complaints.markImprovementDone",
+    "category": "complaints",
+    "vi": "Đánh dấu đã xong",
+    "en": "Mark as done",
+    "zh": "标记完成",
+    "ja": "完了にする"
+  },
+  {
+    "key": "complaints.improvementSaved",
+    "category": "complaints",
+    "vi": "Đã lưu công việc cải tiến.",
+    "en": "Improvement task saved.",
+    "zh": "已保存改进任务。",
+    "ja": "改善タスクを保存しました。"
+  },
+  {
+    "key": "complaints.created",
+    "category": "complaints",
+    "vi": "Đã lập phiếu. Ban giám đốc đã nhận thông báo.",
+    "en": "Ticket created. The board has been notified.",
+    "zh": "已创建单据，董事会已收到通知。",
+    "ja": "チケットを作成しました。取締役会に通知しました。"
+  },
+  {
+    "key": "complaints.assigned",
+    "category": "complaints",
+    "vi": "Đã giao người xử lý.",
+    "en": "Handler assigned.",
+    "zh": "已指派处理人。",
+    "ja": "担当者を割り当てました。"
+  },
+  {
+    "key": "complaints.resolved",
+    "category": "complaints",
+    "vi": "Đã ghi cách xử lý.",
+    "en": "Handling recorded.",
+    "zh": "已记录处理方式。",
+    "ja": "対応を記録しました。"
+  },
+  {
+    "key": "complaints.closed",
+    "category": "complaints",
+    "vi": "Đã đóng phiếu.",
+    "en": "Ticket closed.",
+    "zh": "单据已关闭。",
+    "ja": "チケットをクローズしました。"
+  },
+  {
+    "key": "complaints.reopened",
+    "category": "complaints",
+    "vi": "Đã mở lại phiếu.",
+    "en": "Ticket reopened.",
+    "zh": "单据已重新打开。",
+    "ja": "チケットを再開しました。"
+  },
+  {
+    "key": "complaints.pickProject",
+    "category": "complaints",
+    "vi": "Chọn dự án",
+    "en": "Select a project",
+    "zh": "选择项目",
+    "ja": "案件を選択"
+  },
+  {
+    "key": "complaints.contentExample",
+    "category": "complaints",
+    "vi": "Ví dụ: Khách báo thấm tường tầng 2 sau mưa.",
+    "en": "Example: Customer reports damp on the 2nd-floor wall after rain.",
+    "zh": "例如：客户反映下雨后2楼墙面渗水。",
+    "ja": "例：雨の後に2階の壁が湿るとお客様から連絡。"
+  },
+  {
+    "key": "complaints.noHandler",
+    "category": "complaints",
+    "vi": "Chưa có ai giữ quyền xử lý phiếu khiếu nại. Nhờ quản trị viên cấp quyền \"Xử lý phiếu khiếu nại\" cho một vai trò rồi giao lại.",
+    "en": "Nobody holds the right to handle complaint tickets. Ask an administrator to grant \"Handle complaint tickets\" to a role, then assign again.",
+    "zh": "没有人拥有处理投诉单的权限。请管理员为某个角色授予“处理投诉单”后再指派。",
+    "ja": "クレーム票を処理する権限を持つ人がいません。管理者に「クレーム票の処理」権限をロールへ付与してもらい、再度割り当ててください。"
+  },
+  {
+    "key": "complaints.pickHandler",
+    "category": "complaints",
+    "vi": "Chọn người xử lý",
+    "en": "Select a handler",
+    "zh": "选择处理人",
+    "ja": "担当者を選択"
+  },
+  {
+    "key": "complaints.resolutionNote",
+    "category": "complaints",
+    "vi": "Nội dung xử lý (câu trả lời hoặc phương án sửa)",
+    "en": "Details (the reply or the repair plan)",
+    "zh": "处理内容（答复或维修方案）",
+    "ja": "対応内容（回答または修理計画）"
+  },
+  {
+    "key": "complaints.closeRule",
+    "category": "complaints",
+    "vi": "Đóng phiếu cần xác nhận của khách (tệp hoặc ghi chú kèm ngày) và kết luận khiếu nại hợp lý hay không.",
+    "en": "Closing needs the customer's confirmation (a file, or a note with a date) and a conclusion on whether the complaint is justified.",
+    "zh": "关闭需要客户确认（文件，或带日期的备注）以及投诉是否合理的结论。",
+    "ja": "クローズにはお客様の確認（ファイル、または日付付きメモ）と、クレームが妥当かの結論が必要です。"
+  },
+  {
+    "key": "complaints.confirmationFileLabel",
+    "category": "complaints",
+    "vi": "Tệp xác nhận của khách",
+    "en": "Customer confirmation file",
+    "zh": "客户确认文件",
+    "ja": "お客様の確認ファイル"
+  },
+  {
+    "key": "complaints.confirmationNote",
+    "category": "complaints",
+    "vi": "Ghi chú khách xác nhận",
+    "en": "Customer confirmation note",
+    "zh": "客户确认备注",
+    "ja": "お客様の確認メモ"
+  },
+  {
+    "key": "complaints.confirmedOn",
+    "category": "complaints",
+    "vi": "Ngày khách xác nhận",
+    "en": "Confirmed on",
+    "zh": "客户确认日期",
+    "ja": "確認日"
+  },
+  {
+    "key": "complaints.pickConclusion",
+    "category": "complaints",
+    "vi": "Chọn kết luận",
+    "en": "Select a conclusion",
+    "zh": "选择结论",
+    "ja": "結論を選択"
+  },
+  {
+    "key": "complaints.field.project",
+    "category": "complaints",
+    "vi": "Dự án",
+    "en": "Project",
+    "zh": "项目",
+    "ja": "案件"
+  },
+  {
+    "key": "complaints.field.customer",
+    "category": "complaints",
+    "vi": "Khách hàng",
+    "en": "Customer",
+    "zh": "客户",
+    "ja": "顧客"
+  },
+  {
+    "key": "complaints.field.kind",
+    "category": "complaints",
+    "vi": "Loại phiếu",
+    "en": "Type",
+    "zh": "类型",
+    "ja": "種類"
+  },
+  {
+    "key": "complaints.field.receivedOn",
+    "category": "complaints",
+    "vi": "Ngày nhận",
+    "en": "Received on",
+    "zh": "接收日期",
+    "ja": "受付日"
+  },
+  {
+    "key": "complaints.field.content",
+    "category": "complaints",
+    "vi": "Nội dung",
+    "en": "Content",
+    "zh": "内容",
+    "ja": "内容"
+  },
+  {
+    "key": "complaints.field.photos",
+    "category": "complaints",
+    "vi": "Ảnh (PNG hoặc JPG)",
+    "en": "Photos (PNG or JPG)",
+    "zh": "照片（PNG或JPG）",
+    "ja": "写真（PNGまたはJPG）"
+  },
+  {
+    "key": "complaints.kind.Complaint",
+    "category": "complaints",
+    "vi": "Khiếu nại",
+    "en": "Complaint",
+    "zh": "投诉",
+    "ja": "クレーム"
+  },
+  {
+    "key": "complaints.kind.Warranty",
+    "category": "complaints",
+    "vi": "Bảo hành",
+    "en": "Warranty",
+    "zh": "保修",
+    "ja": "保証"
+  },
+  {
+    "key": "complaints.status.New",
+    "category": "complaints",
+    "vi": "Mới",
+    "en": "New",
+    "zh": "新建",
+    "ja": "新規"
+  },
+  {
+    "key": "complaints.status.Assigned",
+    "category": "complaints",
+    "vi": "Đã giao",
+    "en": "Assigned",
+    "zh": "已指派",
+    "ja": "割り当て済み"
+  },
+  {
+    "key": "complaints.status.InProgress",
+    "category": "complaints",
+    "vi": "Đang xử lý",
+    "en": "In progress",
+    "zh": "处理中",
+    "ja": "対応中"
+  },
+  {
+    "key": "complaints.status.Closed",
+    "category": "complaints",
+    "vi": "Đã đóng",
+    "en": "Closed",
+    "zh": "已关闭",
+    "ja": "クローズ済み"
+  },
+  {
+    "key": "complaints.mode.WrittenReply",
+    "category": "complaints",
+    "vi": "Giải đáp bằng văn bản",
+    "en": "Written reply",
+    "zh": "书面答复",
+    "ja": "文書で回答"
+  },
+  {
+    "key": "complaints.mode.FixPlan",
+    "category": "complaints",
+    "vi": "Lập phương án sửa",
+    "en": "Repair plan",
+    "zh": "制定维修方案",
+    "ja": "修理計画を作成"
+  },
+  {
+    "key": "complaints.modeHint.WrittenReply",
+    "category": "complaints",
+    "vi": "Trả lời khách bằng văn bản; ghi nội dung đã trả lời.",
+    "en": "Reply to the customer in writing; record what you replied.",
+    "zh": "以书面答复客户；记录答复内容。",
+    "ja": "お客様に文書で回答し、回答内容を記録します。"
+  },
+  {
+    "key": "complaints.modeHint.FixPlan",
+    "category": "complaints",
+    "vi": "Ghi phương án sửa và giao việc cho một người trong đội dự án.",
+    "en": "Record the repair plan and give the work to one person of the project team.",
+    "zh": "记录维修方案，并把工作交给项目团队中的一人。",
+    "ja": "修理案を記録し、プロジェクトチームの1人に作業を割り当てます。"
+  },
+  {
+    "key": "complaints.fileKind.Photo",
+    "category": "complaints",
+    "vi": "Ảnh",
+    "en": "Photo",
+    "zh": "照片",
+    "ja": "写真"
+  },
+  {
+    "key": "complaints.fileKind.CustomerConfirmation",
+    "category": "complaints",
+    "vi": "Xác nhận của khách",
+    "en": "Customer confirmation",
+    "zh": "客户确认",
+    "ja": "お客様の確認"
+  },
+  {
+    "key": "complaint.notice.created",
+    "category": "complaints",
+    "vi": "Có phiếu khiếu nại mới cần giao người xử lý",
+    "en": "New complaint ticket to assign",
+    "zh": "有新的投诉单需要指派",
+    "ja": "担当者の割り当てが必要な新しいクレーム票があります"
+  },
+  {
+    "key": "complaint.notice.assigned",
+    "category": "complaints",
+    "vi": "Bạn được giao xử lý một phiếu khiếu nại",
+    "en": "You were assigned a complaint ticket",
+    "zh": "您被指派处理一张投诉单",
+    "ja": "クレーム票の担当に指名されました"
+  },
+  {
+    "key": "rbac.perm.operations.complaints.create.label",
+    "category": "rbac",
+    "vi": "Lập phiếu khiếu nại và bảo hành",
+    "en": "Create complaint and warranty tickets",
+    "zh": "创建投诉与保修单",
+    "ja": "クレーム・保証票を作成"
+  },
+  {
+    "key": "rbac.perm.operations.complaints.create.description",
+    "category": "rbac",
+    "vi": "Mọi nhân viên ghi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách và xem phiếu mình lập.",
+    "en": "Any employee records a customer complaint or warranty request and sees the tickets they created.",
+    "zh": "任何员工均可记录客户投诉或保修请求，并查看自己创建的单据。",
+    "ja": "全従業員がお客様のクレームや保証依頼を記録し、自分の作成した票を閲覧できます。"
+  },
+  {
+    "key": "rbac.perm.operations.complaints.view.label",
+    "category": "rbac",
+    "vi": "Xem phiếu khiếu nại của dự án",
+    "en": "View project complaint tickets",
+    "zh": "查看项目投诉单",
+    "ja": "案件のクレーム票を閲覧"
+  },
+  {
+    "key": "rbac.perm.operations.complaints.view.description",
+    "category": "rbac",
+    "vi": "Xem phiếu khiếu nại và bảo hành của dự án mình được xem.",
+    "en": "View complaint and warranty tickets of projects the user can see.",
+    "zh": "查看自己可见项目的投诉与保修单。",
+    "ja": "閲覧可能な案件のクレーム・保証票を閲覧します。"
+  },
+  {
+    "key": "rbac.perm.operations.complaints.view.all.label",
+    "category": "rbac",
+    "vi": "Xem mọi phiếu khiếu nại",
+    "en": "View all complaint tickets",
+    "zh": "查看全部投诉单",
+    "ja": "全てのクレーム票を閲覧"
+  },
+  {
+    "key": "rbac.perm.operations.complaints.view.all.description",
+    "category": "rbac",
+    "vi": "Xem phiếu khiếu nại và bảo hành của mọi dự án.",
+    "en": "View complaint and warranty tickets of every project.",
+    "zh": "查看所有项目的投诉与保修单。",
+    "ja": "全案件のクレーム・保証票を閲覧します。"
+  },
+  {
+    "key": "rbac.perm.operations.complaints.assign.label",
+    "category": "rbac",
+    "vi": "Giao người xử lý phiếu khiếu nại",
+    "en": "Assign complaint handlers",
+    "zh": "指派投诉处理人",
+    "ja": "クレーム票の担当者を割り当て"
+  },
+  {
+    "key": "rbac.perm.operations.complaints.assign.description",
+    "category": "rbac",
+    "vi": "Nhận thông báo phiếu mới và chọn một người giữ quyền xử lý để giao. Không chọn người lập phiếu.",
+    "en": "Receive new-ticket notices and pick one person who holds the handle right. The ticket's author cannot be picked.",
+    "zh": "接收新单据通知，并选择一位拥有处理权限的人。不能选择创建人。",
+    "ja": "新規票の通知を受け、処理権限を持つ人を1名選びます。作成者は選べません。"
+  },
+  {
+    "key": "rbac.perm.operations.complaints.handle.label",
+    "category": "rbac",
+    "vi": "Xử lý phiếu khiếu nại",
+    "en": "Handle complaint tickets",
+    "zh": "处理投诉单",
+    "ja": "クレーム票を処理"
+  },
+  {
+    "key": "rbac.perm.operations.complaints.handle.description",
+    "category": "rbac",
+    "vi": "Người được giao ghi cách xử lý, đóng phiếu khi khách xác nhận, mở lại khi khách báo lại và ghi công việc cải tiến.",
+    "en": "The assigned person records the handling, closes the ticket once the customer confirms, reopens it if the customer reports again, and writes the improvement task.",
+    "zh": "被指派人记录处理方式，客户确认后关闭，客户再次反馈时重新打开，并填写改进任务。",
+    "ja": "担当者は対応を記録し、お客様の確認後にクローズ、再連絡時に再開し、改善タスクを記入します。"
+  },
+  {
+    "key": "deletionImpact.item.operations.projectComplaints",
+    "category": "complaints",
+    "vi": "Phiếu khiếu nại và bảo hành",
+    "en": "Complaint and warranty tickets",
+    "zh": "投诉与保修单",
+    "ja": "クレーム・保証票"
+  },
+  {
+    "key": "complaints.error.kindInvalid",
+    "category": "complaints",
+    "vi": "Loại phiếu không hợp lệ. Chọn Khiếu nại hoặc Bảo hành.",
+    "en": "Invalid ticket type. Choose Complaint or Warranty.",
+    "zh": "工单类型无效。请选择“投诉”或“保修”。",
+    "ja": "票の種類が正しくありません。「クレーム」または「保証」を選んでください。"
+  },
+  {
+    "key": "complaints.error.contentShort",
+    "category": "complaints",
+    "vi": "Nội dung cần ít nhất 10 ký tự, ví dụ: Khách báo thấm tường tầng 2 sau mưa.",
+    "en": "The content needs at least 10 characters, for example: Customer reports a damp wall on floor 2 after rain.",
+    "zh": "内容至少需要 10 个字符，例如：客户反映 2 楼墙面雨后渗水。",
+    "ja": "内容は10文字以上で入力してください。例：2階の壁が雨の後に湿るとお客様から連絡あり。"
+  },
+  {
+    "key": "complaints.error.receivedDateInvalid",
+    "category": "complaints",
+    "vi": "Ngày nhận phải có và không được ở tương lai.",
+    "en": "The received date is required and cannot be in the future.",
+    "zh": "必须填写收到日期，且不能晚于今天。",
+    "ja": "受付日は必須で、未来の日付は指定できません。"
+  },
+  {
+    "key": "complaints.error.projectInvalid",
+    "category": "complaints",
+    "vi": "Chọn một dự án chưa bị huỷ trong danh sách.",
+    "en": "Choose a project from the list that is not cancelled.",
+    "zh": "请从列表中选择一个未取消的项目。",
+    "ja": "一覧から、中止されていないプロジェクトを選んでください。"
+  },
+  {
+    "key": "complaints.error.fileKindInvalid",
+    "category": "complaints",
+    "vi": "Loại tệp không hợp lệ. Chọn Ảnh hoặc Xác nhận của khách.",
+    "en": "Invalid file type. Choose Photo or Customer confirmation.",
+    "zh": "文件类型无效。请选择“照片”或“客户确认”。",
+    "ja": "ファイルの種類が正しくありません。「写真」または「お客様の確認」を選んでください。"
+  },
+  {
+    "key": "complaints.error.fileNotAllowed",
+    "category": "complaints",
+    "vi": "Chỉ người lập thêm ảnh khi phiếu còn Mới, hoặc người được giao thêm tệp khi phiếu chưa đóng.",
+    "en": "Only the author can add photos while the ticket is New, and only the assignee can add files until it is closed.",
+    "zh": "仅创建人可在工单为“新建”时添加照片，仅被指派人可在工单关闭前添加文件。",
+    "ja": "新規の間は作成者だけが写真を、完了前は担当者だけがファイルを追加できます。"
+  },
+  {
+    "key": "complaints.error.fileLimit",
+    "category": "complaints",
+    "vi": "Mỗi phiếu tối đa 20 tệp.",
+    "en": "A ticket can hold at most 20 files.",
+    "zh": "每张工单最多 20 个文件。",
+    "ja": "1枚の票に添付できるのは最大20ファイルです。"
+  },
+  {
+    "key": "complaints.error.closed",
+    "category": "complaints",
+    "vi": "Phiếu đã đóng. Người được giao mở lại phiếu trước khi giao người khác.",
+    "en": "The ticket is closed. The assignee must reopen it before it can be assigned to someone else.",
+    "zh": "工单已关闭。须由被指派人重新打开后才能改派他人。",
+    "ja": "票は完了済みです。別の人に割り当てる前に、担当者が再開してください。"
+  },
+  {
+    "key": "complaints.error.noHandler",
+    "category": "complaints",
+    "vi": "Chưa có ai giữ quyền \"Xử lý phiếu khiếu nại\" ngoài người lập phiếu. Quản trị viên cấp quyền này cho một vai trò rồi giao lại.",
+    "en": "Nobody except the author holds \"Handle complaint tickets\". An administrator must grant it to a role, then assign again.",
+    "zh": "除创建人外，没有人拥有“处理投诉单”权限。请管理员为某个角色授予该权限后再指派。",
+    "ja": "作成者以外に「クレーム票の処理」権限を持つ人がいません。管理者がいずれかのロールに権限を付与してから、もう一度割り当ててください。"
+  },
+  {
+    "key": "complaints.error.assigneeIsAuthor",
+    "category": "complaints",
+    "vi": "Người lập phiếu không được chọn làm người xử lý. Chọn người khác.",
+    "en": "The author of the ticket cannot be its assignee. Choose someone else.",
+    "zh": "创建人不能被选为处理人。请选择其他人。",
+    "ja": "票の作成者を担当者にはできません。別の人を選んでください。"
+  },
+  {
+    "key": "complaints.error.assigneeNotHandler",
+    "category": "complaints",
+    "vi": "Chỉ chọn được người đang giữ quyền xử lý phiếu khiếu nại.",
+    "en": "Only a person who holds the permission to handle complaint tickets can be chosen.",
+    "zh": "只能选择拥有处理投诉工单权限的人。",
+    "ja": "クレーム票を処理する権限を持つ人だけを選べます。"
+  },
+  {
+    "key": "complaints.error.notOpen",
+    "category": "complaints",
+    "vi": "Chỉ ghi cách xử lý khi phiếu đã giao và chưa đóng.",
+    "en": "A resolution can only be recorded while the ticket is assigned and not closed.",
+    "zh": "只有工单已指派且未关闭时才能记录处理方式。",
+    "ja": "処理方法を記録できるのは、割り当て済みで未完了の票だけです。"
+  },
+  {
+    "key": "complaints.error.modeInvalid",
+    "category": "complaints",
+    "vi": "Chọn Giải đáp bằng văn bản hoặc Lập phương án sửa.",
+    "en": "Choose Written answer or Repair plan.",
+    "zh": "请选择“书面答复”或“制定维修方案”。",
+    "ja": "「文書で回答」または「修理案の作成」を選んでください。"
+  },
+  {
+    "key": "complaints.error.noteShort",
+    "category": "complaints",
+    "vi": "Ghi cách xử lý ít nhất 3 ký tự, ví dụ: Đã hẹn khách ngày 20.",
+    "en": "Write the resolution in at least 3 characters, for example: Visit booked with the customer on the 20th.",
+    "zh": "处理方式至少需要 3 个字符，例如：已与客户约定 20 日上门。",
+    "ja": "処理方法は3文字以上で入力してください。例：20日にお客様と訪問を約束。"
+  },
+  {
+    "key": "complaints.error.notInProgress",
+    "category": "complaints",
+    "vi": "Ghi cách xử lý trước khi đóng phiếu.",
+    "en": "Record the resolution before closing the ticket.",
+    "zh": "关闭工单前请先记录处理方式。",
+    "ja": "票を完了する前に、処理方法を記録してください。"
+  },
+  {
+    "key": "complaints.error.confirmationMissing",
+    "category": "complaints",
+    "vi": "Chưa có xác nhận của khách. Tải tệp xác nhận lên, hoặc ghi chú kèm ngày khách xác nhận.",
+    "en": "The customer's confirmation is missing. Upload a confirmation file, or write a note with the date the customer confirmed.",
+    "zh": "缺少客户确认。请上传确认文件，或填写带客户确认日期的备注。",
+    "ja": "お客様の確認がありません。確認ファイルをアップロードするか、確認日つきのメモを書いてください。"
+  },
+  {
+    "key": "complaints.error.confirmedDateInvalid",
+    "category": "complaints",
+    "vi": "Ghi ngày khách xác nhận, không ở tương lai và không trước ngày nhận khiếu nại.",
+    "en": "Enter the date the customer confirmed; it cannot be in the future or before the day the complaint was received.",
+    "zh": "请填写客户确认日期，不能是未来日期，也不能早于收到投诉的日期。",
+    "ja": "お客様が確認した日付を入力してください。未来の日付や、クレームを受けた日より前の日付は指定できません。"
+  },
+  {
+    "key": "complaints.error.conclusionMissing",
+    "category": "complaints",
+    "vi": "Chọn kết luận: khiếu nại hợp lý hay không hợp lý.",
+    "en": "Choose a conclusion: complaint justified or not justified.",
+    "zh": "请选择结论：投诉合理或不合理。",
+    "ja": "結論を選んでください：クレームは妥当か、妥当でないか。"
+  },
+  {
+    "key": "complaints.error.notClosed",
+    "category": "complaints",
+    "vi": "Chỉ mở lại được phiếu đã đóng.",
+    "en": "Only a closed ticket can be reopened.",
+    "zh": "只有已关闭的工单才能重新打开。",
+    "ja": "再開できるのは完了済みの票だけです。"
+  },
+  {
+    "key": "complaints.error.reasonShort",
+    "category": "complaints",
+    "vi": "Ghi lý do mở lại ít nhất 3 ký tự, ví dụ: Khách báo lại thấm.",
+    "en": "Write the reopening reason in at least 3 characters, for example: Customer reports the leak again.",
+    "zh": "重新打开的原因至少需要 3 个字符，例如：客户再次反映渗水。",
+    "ja": "再開の理由は3文字以上で入力してください。例：お客様から再び水漏れの連絡あり。"
+  },
+  {
+    "key": "complaints.error.noImprovement",
+    "category": "complaints",
+    "vi": "Phiếu này chưa có công việc cải tiến. Chỉ khiếu nại hợp lý mới có.",
+    "en": "This ticket has no improvement task. Only a justified complaint gets one.",
+    "zh": "此工单没有改进任务。只有合理的投诉才会生成。",
+    "ja": "この票には改善タスクがありません。妥当と判断されたクレームだけに作られます。"
+  },
+  {
+    "key": "complaints.error.notHandler",
+    "category": "complaints",
+    "vi": "Chỉ người được giao xử lý phiếu (hoặc người phụ trách việc cải tiến) mới làm được thao tác này.",
+    "en": "Only the person assigned to the ticket (or the owner of its improvement task) can do this.",
+    "zh": "只有被指派处理该工单的人（或改进任务负责人）才能执行此操作。",
+    "ja": "この操作ができるのは、票の担当者（または改善タスクの担当者）だけです。"
+  },
+  {
+    "key": "complaints.error.improvementIncomplete",
+    "category": "complaints",
+    "vi": "Ghi nguyên nhân, cách phòng ngừa và kết quả kiểm tra hiệu quả trước khi đánh dấu xong.",
+    "en": "Enter the cause, the prevention and the result of the effectiveness check before marking it done.",
+    "zh": "标记完成前，请填写原因、预防措施和效果检查结果。",
+    "ja": "完了にする前に、原因、再発防止策、効果確認の結果を入力してください。"
+  },
+  {
+    "key": "complaints.search",
+    "category": "complaints",
+    "vi": "Tìm theo mã phiếu, dự án hoặc khách hàng",
+    "en": "Search by ticket, project or customer",
+    "zh": "按编号、项目或客户搜索",
+    "ja": "番号・プロジェクト・顧客で検索"
+  },
+  {
+    "key": "complaints.tab.mine",
+    "category": "complaints",
+    "vi": "Chờ tôi",
+    "en": "Waiting for me",
+    "zh": "待我处理",
+    "ja": "対応待ち"
+  },
+  {
+    "key": "complaints.allKinds",
+    "category": "complaints",
+    "vi": "Tất cả loại phiếu",
+    "en": "All types",
+    "zh": "全部类型",
+    "ja": "すべての種類"
+  },
+  {
+    "key": "complaints.noMatch",
+    "category": "complaints",
+    "vi": "Không có phiếu nào khớp. Đổi từ khoá hoặc bỏ bộ lọc.",
+    "en": "No tickets match. Change the search or clear the filters.",
+    "zh": "没有匹配的单据。请更换关键词或清除筛选。",
+    "ja": "一致するチケットがありません。検索語を変えるか、絞り込みを解除してください。"
+  },
+  {
+    "key": "complaints.unassigned",
+    "category": "complaints",
+    "vi": "Chưa giao",
+    "en": "Not assigned",
+    "zh": "未指派",
+    "ja": "未割り当て"
+  },
+  {
+    "key": "complaints.turn.assign",
+    "category": "complaints",
+    "vi": "Cần bạn giao người xử lý",
+    "en": "Needs you to assign a handler",
+    "zh": "需要您指派处理人",
+    "ja": "担当者の割り当てが必要です"
+  },
+  {
+    "key": "complaints.turn.resolve",
+    "category": "complaints",
+    "vi": "Cần bạn ghi cách xử lý",
+    "en": "Needs you to record the resolution",
+    "zh": "需要您记录处理方式",
+    "ja": "対応内容の記録が必要です"
+  },
+  {
+    "key": "complaints.turn.close",
+    "category": "complaints",
+    "vi": "Đóng phiếu khi khách xác nhận",
+    "en": "Close it once the customer confirms",
+    "zh": "客户确认后请关闭",
+    "ja": "お客様の確認後にクローズしてください"
+  },
+  {
+    "key": "complaints.next.handlerWorking",
+    "category": "complaints",
+    "vi": "{name} đang xử lý phiếu này.",
+    "en": "{name} is handling this ticket.",
+    "zh": "{name} 正在处理此单据。",
+    "ja": "{name} が対応中です。"
+  },
+  {
+    "key": "complaints.next.reopenHint",
+    "category": "complaints",
+    "vi": "Khách báo lại? Mở lại phiếu kèm lý do.",
+    "en": "Did the customer get back to you? Reopen the ticket with a reason.",
+    "zh": "客户再次反馈？请附上原因重新打开。",
+    "ja": "お客様から再連絡がありましたか？理由を付けて再開してください。"
+  },
+  {
+    "key": "complaints.receivedOnDate",
+    "category": "complaints",
+    "vi": "Nhận ngày {date}",
+    "en": "Received {date}",
+    "zh": "{date} 收到",
+    "ja": "{date} 受付"
+  },
+  {
+    "key": "complaints.searchProject",
+    "category": "complaints",
+    "vi": "Tìm dự án hoặc khách hàng",
+    "en": "Search project or customer",
+    "zh": "搜索项目或客户",
+    "ja": "プロジェクトまたは顧客を検索"
+  },
+  {
+    "key": "complaints.searchHandler",
+    "category": "complaints",
+    "vi": "Tìm người xử lý",
+    "en": "Search handler",
+    "zh": "搜索处理人",
+    "ja": "担当者を検索"
+  },
+  {
+    "key": "complaints.error.fileInvalid",
+    "category": "complaints",
+    "vi": "Tệp không đúng loại hoặc quá lớn. Dùng PDF, Word, Excel, PNG hoặc JPG; chọn tệp nhỏ hơn nếu quá lớn.",
+    "en": "The file is not an accepted type or is too large. Use PDF, Word, Excel, PNG or JPG, or pick a smaller file.",
+    "zh": "文件类型不符或过大。请使用 PDF、Word、Excel、PNG 或 JPG，或选择更小的文件。",
+    "ja": "ファイルの種類が不正か、サイズが大きすぎます。PDF、Word、Excel、PNG、JPG を使うか、より小さいファイルを選んでください。"
+  },
+  {
+    "key": "complaints.dueOn",
+    "category": "complaints",
+    "vi": "Hạn hoàn thành",
+    "en": "Due date",
+    "zh": "完成期限",
+    "ja": "期限"
+  },
+  {
+    "key": "complaints.effectiveness",
+    "category": "complaints",
+    "vi": "Kiểm tra hiệu quả",
+    "en": "Effectiveness check",
+    "zh": "效果检查",
+    "ja": "効果確認"
+  },
+  {
+    "key": "complaints.effectivenessHint",
+    "category": "complaints",
+    "vi": "Ghi cách kiểm tra việc phòng ngừa đã có tác dụng, ví dụ: Không có khiếu nại thấm mới sau 2 mùa mưa.",
+    "en": "Describe how you checked that the prevention works, for example: No new leak complaint after two rainy seasons.",
+    "zh": "写明如何检查预防措施已见效，例如：两个雨季后没有新的渗漏投诉。",
+    "ja": "再発防止策が効いたことの確認方法を書いてください。例：2回の雨季後に新しい水漏れのクレームがない。"
+  },
+  {
+    "key": "complaints.error.improvementDueInvalid",
+    "category": "complaints",
+    "vi": "Chọn hạn hoàn thành việc cải tiến, không trước ngày nhận khiếu nại.",
+    "en": "Pick the due date of the improvement task, not before the day the complaint was received.",
+    "zh": "请选择改进任务的完成期限，不得早于收到投诉的日期。",
+    "ja": "改善タスクの期限を、クレームを受けた日より前にならないよう選択してください。"
+  },
+  {
+    "key": "complaints.taskAssignee",
+    "category": "complaints",
+    "vi": "Người thực hiện phương án sửa",
+    "en": "Person doing the repair",
+    "zh": "维修执行人",
+    "ja": "修理の担当者"
+  },
+  {
+    "key": "complaints.taskPick",
+    "category": "complaints",
+    "vi": "Chọn người thực hiện",
+    "en": "Pick the person",
+    "zh": "选择执行人",
+    "ja": "担当者を選択"
+  },
+  {
+    "key": "complaints.taskDue",
+    "category": "complaints",
+    "vi": "Hạn hoàn thành phương án sửa",
+    "en": "Due date of the repair",
+    "zh": "维修完成期限",
+    "ja": "修理の期限"
+  },
+  {
+    "key": "complaints.improvementDueLabel",
+    "category": "complaints",
+    "vi": "Hạn hoàn thành việc cải tiến",
+    "en": "Due date of the improvement task",
+    "zh": "改进任务完成期限",
+    "ja": "改善タスクの期限"
+  },
+  {
+    "key": "complaints.improvementDueHint",
+    "category": "complaints",
+    "vi": "Việc cải tiến sẽ hiện trong Việc của tôi của người đóng phiếu.",
+    "en": "The improvement task will show in My work of the person who closes the ticket.",
+    "zh": "改进任务将显示在关闭工单的人的“我的工作”中。",
+    "ja": "改善タスクは、チケットを閉じる人の「マイワーク」に表示されます。"
+  },
+  {
+    "key": "complaints.tasks",
+    "category": "complaints",
+    "vi": "Công việc đã giao",
+    "en": "Assigned work",
+    "zh": "已分配的工作",
+    "ja": "割り当て済みの作業"
+  },
+  {
+    "key": "complaints.taskStep.FixPlan",
+    "category": "complaints",
+    "vi": "Phương án sửa",
+    "en": "Repair plan",
+    "zh": "维修方案",
+    "ja": "修理案"
+  },
+  {
+    "key": "complaints.taskStep.Improvement",
+    "category": "complaints",
+    "vi": "Việc cải tiến",
+    "en": "Improvement",
+    "zh": "改进任务",
+    "ja": "改善タスク"
+  },
+  {
+    "key": "complaints.taskOpen",
+    "category": "complaints",
+    "vi": "Mở công việc",
+    "en": "Open task",
+    "zh": "打开任务",
+    "ja": "タスクを開く"
+  },
+  {
+    "key": "complaints.taskDueShort",
+    "category": "complaints",
+    "vi": "Hạn {date}",
+    "en": "Due {date}",
+    "zh": "期限 {date}",
+    "ja": "期限 {date}"
+  },
+  {
+    "key": "complaint.notice.task",
+    "category": "complaints",
+    "vi": "Bạn được giao một việc từ phiếu khiếu nại",
+    "en": "You were given a task from a complaint ticket",
+    "zh": "您被分配了一项来自投诉单的任务",
+    "ja": "クレームチケットから作業が割り当てられました"
+  },
+  {
+    "key": "complaints.error.fixTaskMissing",
+    "category": "complaints",
+    "vi": "Chọn người thực hiện phương án sửa và hạn hoàn thành.",
+    "en": "Pick the person doing the repair and the due date.",
+    "zh": "请选择维修执行人和完成期限。",
+    "ja": "修理の担当者と期限を選択してください。"
+  },
+  {
+    "key": "complaints.error.fixTaskDueInvalid",
+    "category": "complaints",
+    "vi": "Hạn hoàn thành không được trước ngày nhận khiếu nại và không ở quá khứ.",
+    "en": "The due date cannot be before the day the complaint was received or in the past.",
+    "zh": "完成期限不得早于收到投诉的日期，也不得是过去的日期。",
+    "ja": "期限はクレームを受けた日より前、または過去の日付にできません。"
+  },
+  {
+    "key": "complaints.error.fixTaskPersonInvalid",
+    "category": "complaints",
+    "vi": "Chọn người thực hiện trong đội dự án, hoặc chính người xử lý phiếu.",
+    "en": "Pick a person of the project team, or the ticket handler.",
+    "zh": "请选择项目团队成员，或工单处理人。",
+    "ja": "プロジェクトチームのメンバー、または担当者を選択してください。"
+  },
+  {
+    "key": "complaints.error.taskNoGroup",
+    "category": "complaints",
+    "vi": "Người xử lý chưa thuộc nhóm phòng ban nào nên chưa lập được công việc. Nhờ quản trị viên gán nhóm phòng ban cho người này.",
+    "en": "The handler belongs to no department group, so the task cannot be created. Ask an administrator to assign a department group to this person.",
+    "zh": "处理人尚未属于任何部门组，无法创建任务。请管理员为此人分配部门组。",
+    "ja": "担当者が部門グループに属していないため、タスクを作成できません。管理者に部門グループの割り当てを依頼してください。"
+  }
+]

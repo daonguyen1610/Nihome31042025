@@ -225,6 +225,27 @@ public sealed class AggregateDeletionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task OperationalProjectDeletionImpact_BlocksOnItsComplaintTickets()
+    {
+        var (project, _) = await SeedProjectWithDossierAsync();
+        db.ProjectComplaints.Add(new ProjectComplaint
+        {
+            OperationalProjectId = project.Id,
+            Number = 1,
+            Content = "Khách báo thấm tường tầng 2 sau mưa.",
+            ReceivedOn = new DateOnly(2027, 3, 1),
+            CreatedByUserId = 1,
+        });
+        await db.SaveChangesAsync();
+
+        var impact = await DeletionImpactPlanner.ForOperationalProjectAsync(db, project.Id, CancellationToken.None);
+
+        Assert.Contains(impact!.Items, item => item.Key == "operations.projectComplaints"
+            && item.Action == DeletionImpactActions.Block && item.Count == 1);
+        Assert.False(impact.CanDelete);
+    }
+
+    [Fact]
     public async Task DeleteOperationalProjectAsync_RemovesItsScheduleExtensionRequests()
     {
         var (project, dossier) = await SeedProjectWithDossierAsync();

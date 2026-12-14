@@ -69,6 +69,7 @@ public sealed class ProjectDocumentStorageServiceTests : IDisposable
     [InlineData(ProjectDocumentSourceModule.Acceptance, "acceptance")]
     [InlineData(ProjectDocumentSourceModule.Acceptance, "as-built")]
     [InlineData(ProjectDocumentSourceModule.Handover, "handover")]
+    [InlineData(ProjectDocumentSourceModule.Complaint, "complaints")]
     public async Task InspectExistingAsync_ProjectCloseoutPaths_AreAllowed(
         ProjectDocumentSourceModule sourceModule, string area)
     {
