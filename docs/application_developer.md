@@ -3265,6 +3265,20 @@ Tệp đang gắn vào phiếu không xóa hay thay được. Khi phiếu đang 
 Người duyệt thay không thuộc dự án mở trang từ hàng chờ: khung trang thi công lấy mã dự án từ
 `GET /api/my-work/approvals` và không đọc chi tiết dự án.
 
+**Phiếu khiếu nại và bảo hành (PH-12 / Q-06).** Route `/api/complaints` (và `/api/v1`), dịch vụ `IProjectComplaintService`,
+bảng `project_complaints`, `project_complaint_files`, `project_complaint_events`, `project_complaint_improvements`.
+Không nằm dưới dự án vì người lập có thể ngoài đội dự án. Quyền (`operations.complaints.*`): `create` (mọi vai trò nghiệp vụ),
+`view` (PM; phiếu của dự án người đó xem được), `view.all` (BGĐ, Trưởng bộ phận Kinh doanh), `assign` (BGĐ), `handle` (PM).
+
+| Method/path | Quyền | Mục đích |
+|---|---|---|
+| `GET /`, `GET /{id}`, `GET /references`, `GET /{id}/files/{fileId}` | đăng nhập; dịch vụ thu hẹp | Người lập thấy phiếu mình lập, người được giao thấy phiếu của mình, `view` thêm phiếu dự án mình xem được, `view.all` thấy tất cả. Phiếu ngoài phạm vi trả 404. `references` trả dự án và, cho người giữ `assign`, danh sách người giữ `handle` |
+| `POST /`, `POST /{id}/files` (`kind`: `Photo`, `CustomerConfirmation`) | `create` | Lập phiếu (`operationalProjectId`, `kind`, `content` ≥ 10 ký tự, `receivedOn` không ở tương lai); ảnh do người lập thêm khi phiếu còn Mới, tệp do người được giao thêm khi chưa đóng; tối đa 20 tệp, PDF, Word, Excel, PNG, JPG ≤ 20 MB |
+| `POST /{id}/assign` | `assign` | Chọn một người giữ `handle`, khác người lập; không ai thỏa thì `COMPLAINT_NO_HANDLER` nêu quyền cần cấp |
+| `POST /{id}/resolution`, `POST /{id}/close`, `POST /{id}/reopen`, `PUT /{id}/improvement` | `handle` và là người được giao | Ghi `WrittenReply` hoặc `FixPlan`; đóng cần tệp hoặc ghi chú kèm ngày, và `isJustified`; mở lại kèm lý do; ghi công việc cải tiến |
+
+Trạng thái `New → Assigned → InProgress → Closed`; mở lại về `Assigned` và xóa cách xử lý, xác nhận và kết luận của lần trước (lịch sử giữ trong `project_complaint_events`). Mã lỗi ổn định (`COMPLAINT_*`) nằm trong `ProjectComplaintService`; ghi đồng thời dùng `RowVersion` (409). Đóng phiếu `Complaint` kết luận hợp lý tạo một `ProjectComplaintImprovement` (chủ việc là người đóng), chỉ một lần. Thông báo dùng khóa `complaint.notice.created` (người giữ `assign`) và `complaint.notice.assigned` (người được giao). Xóa dự án bị chặn khi còn phiếu (`operations.projectComplaints`). Tệp lưu ở vùng `Complaints` của `IBusinessDocumentStorageService`, không vào Drive.
+
 Hạn mức A cho yêu cầu vật tư ở `SiteSettings.ProcurementApprovalLimit` (`GET/PUT /api/site-settings/procurement-limit`,
 `system.settings.view/manage`, lỗi `PROCUREMENT_LIMIT_INVALID`; null = PM duyệt mọi yêu cầu). Khi trình,
 `SubmitMaterialRequestAsync` ghi `MaterialRequest.ApprovalLimit` và `RequiresBoardApproval` (giá trị = tổng

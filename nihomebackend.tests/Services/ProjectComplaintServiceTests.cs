@@ -1,0 +1,264 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Moq;
+using NihomeBackend.Data;
+using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Services;
+using nihomebackend.tests.Helpers;
+
+namespace nihomebackend.tests.Services;
+
+/// <summary>NICON PH-12 / Q-06: any employee files a ticket, the board picks a handler, the handler closes it once the customer confirms.</summary>
+public sealed class ProjectComplaintServiceTests : IDisposable
+{
+    private const int Author = 1, Board = 2, Pm = 3, OtherPm = 4, Stranger = 5;
+    private readonly AppDbContext _db = DbContextFactory.Create();
+    private readonly Mock<IPermissionService> _permissions = new();
+    private readonly Mock<IProjectAccessService> _access = new();
+    private readonly Mock<IBusinessDocumentStorageService> _storage = new();
+    private readonly HashSet<(int User, string Code)> _grants =
+    [
+        (Board, ProjectComplaintService.AssignPermission), (Board, ProjectComplaintService.ViewAllPermission),
+        (Pm, ProjectComplaintService.HandlePermission), (OtherPm, ProjectComplaintService.HandlePermission),
+    ];
+    private readonly ProjectComplaintService _sut;
+    private int _projectId;
+
+    public ProjectComplaintServiceTests()
+    {
+        _permissions.Setup(x => x.HasAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((int user, string code, CancellationToken _) => _grants.Contains((user, code)));
+        _permissions.Setup(x => x.FilterByRolePermissionAsync(
+                It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, string code, CancellationToken _) =>
+                (IReadOnlySet<int>)ids.Where(id => _grants.Contains((id, code))).ToHashSet());
+        _access.Setup(x => x.GetAccessibleOperationalProjectIdsAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlySet<int>)new HashSet<int>());
+        _storage.Setup(x => x.StoreAsync(It.IsAny<IFormFile?>(), BusinessDocumentArea.Complaints, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new BusinessDocumentUploadResponse
+            {
+                Path = "/files/business-documents/complaints/a.pdf",
+                OriginalFileName = "xac-nhan.pdf",
+                FileSize = 10,
+                ContentType = "application/pdf",
+            });
+        _sut = new ProjectComplaintService(_db, _permissions.Object, _access.Object, _storage.Object);
+        Seed();
+    }
+
+    public void Dispose() => _db.Dispose();
+
+    [Fact]
+    public async Task Create_ByAnEmployeeOutsideTheTeam_IsSeenOnlyByTheAuthorAndTheBoard_AndNotifiesTheBoard()
+    {
+        var created = await NewAsync();
+
+        Assert.Equal("PJ-KN/KN-01", created.Code);
+        Assert.Equal("Cơ khí Hòa Bình", created.CustomerName);
+        Assert.Equal("New", created.Status);
+        Assert.Single(await _sut.ListAsync(Author, null, null, default));
+        Assert.Single(await _sut.ListAsync(Board, null, null, default));
+        Assert.Empty(await _sut.ListAsync(Stranger, null, null, default));
+        Assert.Null(await _sut.GetAsync(Stranger, created.Id, default));
+        var notices = await _db.Notifications.ToListAsync();
+        Assert.Equal([Board], notices.Select(x => x.UserId));
+        Assert.All(notices, x => Assert.Equal("complaint.notice.created", x.Title));
+    }
+
+    [Fact]
+    public async Task Create_RejectsAFutureDateAndAShortContent()
+    {
+        var future = await Assert.ThrowsAsync<ProjectComplaintException>(() => _sut.CreateAsync(
+            Draft(receivedOn: DateOnly.FromDateTime(DateTime.UtcNow.AddDays(3))), Author, default));
+        Assert.Equal("COMPLAINT_RECEIVED_DATE_INVALID", future.Code);
+        var shortText = await Assert.ThrowsAsync<ProjectComplaintException>(() => _sut.CreateAsync(
+            Draft(content: "thấm"), Author, default));
+        Assert.Equal("COMPLAINT_CONTENT_SHORT", shortText.Code);
+    }
+
+    [Fact]
+    public async Task Assign_NeverPicksTheAuthorOrSomeoneWithoutTheHandleRight()
+    {
+        var created = await NewAsync();
+
+        var self = await Assert.ThrowsAsync<ProjectComplaintException>(() =>
+            _sut.AssignAsync(created.Id, Assign(Author, created), Board, default));
+        Assert.Equal("COMPLAINT_ASSIGNEE_IS_AUTHOR", self.Code);
+        var nobody = await Assert.ThrowsAsync<ProjectComplaintException>(() =>
+            _sut.AssignAsync(created.Id, Assign(Stranger, created), Board, default));
+        Assert.Equal("COMPLAINT_ASSIGNEE_NOT_HANDLER", nobody.Code);
+        Assert.Equal("New", (await _sut.GetAsync(Board, created.Id, default))!.Status);
+    }
+
+    [Fact]
+    public async Task Assign_WhenNobodyHoldsTheHandleRight_NamesThePermissionAdminMustGrant()
+    {
+        _grants.RemoveWhere(x => x.Code == ProjectComplaintService.HandlePermission);
+        var created = await NewAsync();
+
+        var error = await Assert.ThrowsAsync<ProjectComplaintException>(() =>
+            _sut.AssignAsync(created.Id, Assign(Pm, created), Board, default));
+
+        Assert.Equal("COMPLAINT_NO_HANDLER", error.Code);
+        Assert.Contains(ProjectComplaintService.HandlePermission, error.Message);
+    }
+
+    [Fact]
+    public async Task OnlyTheAssignedHandlerRecordsAndCloses()
+    {
+        var created = await AssignedAsync();
+
+        // Another handler cannot even see a ticket that was given to someone else.
+        Assert.Null(await _sut.RecordResolutionAsync(created.Id, Resolution(created), OtherPm, default));
+        var author = await Assert.ThrowsAsync<ProjectComplaintException>(() =>
+            _sut.RecordResolutionAsync(created.Id, Resolution(created), Author, default));
+        Assert.Equal("COMPLAINT_NOT_HANDLER", author.Code);
+
+        var resolved = (await _sut.RecordResolutionAsync(created.Id, Resolution(created), Pm, default))!;
+        Assert.Equal("InProgress", resolved.Status);
+        Assert.Equal("FixPlan", resolved.ResolutionMode);
+    }
+
+    [Fact]
+    public async Task Close_NeedsTheCustomersConfirmationAndAConclusion()
+    {
+        var resolved = await ResolvedAsync();
+
+        var noConfirmation = await Assert.ThrowsAsync<ProjectComplaintException>(() =>
+            _sut.CloseAsync(resolved.Id, Close(resolved, note: null), Pm, default));
+        Assert.Equal("COMPLAINT_CONFIRMATION_MISSING", noConfirmation.Code);
+        var noDate = await Assert.ThrowsAsync<ProjectComplaintException>(() =>
+            _sut.CloseAsync(resolved.Id, new ComplaintCloseRequest
+            { CustomerConfirmationNote = "Khách đã ký", IsJustified = true, RowVersion = resolved.RowVersion }, Pm, default));
+        Assert.Equal("COMPLAINT_CONFIRMED_DATE_INVALID", noDate.Code);
+        var noConclusion = await Assert.ThrowsAsync<ProjectComplaintException>(() =>
+            _sut.CloseAsync(resolved.Id, Close(resolved, justified: null), Pm, default));
+        Assert.Equal("COMPLAINT_CONCLUSION_MISSING", noConclusion.Code);
+        Assert.Equal("InProgress", (await _sut.GetAsync(Pm, resolved.Id, default))!.Status);
+    }
+
+    [Fact]
+    public async Task Close_WithAConfirmationFileAlone_Works()
+    {
+        var resolved = await ResolvedAsync();
+        var file = new Mock<IFormFile>();
+        resolved = (await _sut.AddFileAsync(resolved.Id, "CustomerConfirmation", file.Object, Pm, default))!;
+
+        var closed = (await _sut.CloseAsync(resolved.Id, Close(resolved, note: null, justified: false), Pm, default))!;
+
+        Assert.Equal("Closed", closed.Status);
+        Assert.False(closed.IsJustified);
+        Assert.Null(closed.Improvement);
+    }
+
+    [Fact]
+    public async Task Close_AJustifiedComplaint_CreatesOneImprovementTask_EvenAfterReopening()
+    {
+        var resolved = await ResolvedAsync();
+
+        var closed = (await _sut.CloseAsync(resolved.Id, Close(resolved), Pm, default))!;
+        Assert.Equal("Closed", closed.Status);
+        Assert.Equal(Pm, closed.Improvement!.OwnerUserId);
+
+        var reopened = (await _sut.ReopenAsync(closed.Id, new ComplaintReopenRequest { Reason = "Khách báo thấm lại", RowVersion = closed.RowVersion }, Pm, default))!;
+        Assert.Equal("Assigned", reopened.Status);
+        Assert.Null(reopened.IsJustified);
+        Assert.Contains(reopened.Events, x => x.Note == "Khách báo thấm lại");
+        reopened = (await _sut.RecordResolutionAsync(reopened.Id, Resolution(reopened), Pm, default))!;
+        closed = (await _sut.CloseAsync(reopened.Id, Close(reopened), Pm, default))!;
+
+        Assert.Equal(1, await _db.ProjectComplaintImprovements.CountAsync());
+    }
+
+    [Fact]
+    public async Task Warranty_NeverGetsAnImprovementTask()
+    {
+        var created = await _sut.CreateAsync(Draft(kind: "Warranty"), Author, default);
+        created = (await _sut.AssignAsync(created.Id, Assign(Pm, created), Board, default))!;
+        created = (await _sut.RecordResolutionAsync(created.Id, Resolution(created), Pm, default))!;
+
+        var closed = (await _sut.CloseAsync(created.Id, Close(created), Pm, default))!;
+
+        Assert.Null(closed.Improvement);
+    }
+
+    [Fact]
+    public async Task Improvement_CanBeMarkedDoneOnlyWithCauseAndPrevention_ByItsOwner()
+    {
+        var resolved = await ResolvedAsync();
+        var closed = (await _sut.CloseAsync(resolved.Id, Close(resolved), Pm, default))!;
+
+        var incomplete = await Assert.ThrowsAsync<ProjectComplaintException>(() => _sut.SaveImprovementAsync(
+            closed.Id, new ComplaintImprovementRequest { Cause = "Sơn lót sai", Done = true }, Pm, default));
+        Assert.Equal("COMPLAINT_IMPROVEMENT_INCOMPLETE", incomplete.Code);
+        Assert.Null(await _sut.SaveImprovementAsync(
+            closed.Id, new ComplaintImprovementRequest { Cause = "a", Prevention = "b" }, OtherPm, default));
+
+        var done = (await _sut.SaveImprovementAsync(closed.Id, new ComplaintImprovementRequest
+        { Cause = "Sơn lót sai loại", Prevention = "Kiểm vật tư trước khi thi công", Done = true }, Pm, default))!;
+        Assert.NotNull(done.Improvement!.DoneAt);
+    }
+
+    [Fact]
+    public async Task Reopen_IsForTheAssignedHandlerOfAClosedTicket()
+    {
+        var resolved = await ResolvedAsync();
+        var request = new ComplaintReopenRequest { Reason = "Khách báo lại", RowVersion = resolved.RowVersion };
+
+        var open = await Assert.ThrowsAsync<ProjectComplaintException>(() => _sut.ReopenAsync(resolved.Id, request, Pm, default));
+        Assert.Equal("COMPLAINT_NOT_CLOSED", open.Code);
+        var closed = (await _sut.CloseAsync(resolved.Id, Close(resolved), Pm, default))!;
+        request.RowVersion = closed.RowVersion;
+        Assert.Null(await _sut.ReopenAsync(closed.Id, request, OtherPm, default));
+        var author = await Assert.ThrowsAsync<ProjectComplaintException>(() => _sut.ReopenAsync(closed.Id, request, Author, default));
+        Assert.Equal("COMPLAINT_NOT_HANDLER", author.Code);
+    }
+
+    private async Task<ComplaintResponse> NewAsync() => await _sut.CreateAsync(Draft(), Author, default);
+
+    private async Task<ComplaintResponse> AssignedAsync()
+    {
+        var created = await NewAsync();
+        return (await _sut.AssignAsync(created.Id, Assign(Pm, created), Board, default))!;
+    }
+
+    private async Task<ComplaintResponse> ResolvedAsync()
+    {
+        var assigned = await AssignedAsync();
+        return (await _sut.RecordResolutionAsync(assigned.Id, Resolution(assigned), Pm, default))!;
+    }
+
+    private ComplaintCreateRequest Draft(string kind = "Complaint", string content = "Khách báo thấm tường tầng 2 sau mưa.", DateOnly? receivedOn = null) => new()
+    {
+        OperationalProjectId = _projectId,
+        Kind = kind,
+        Content = content,
+        ReceivedOn = receivedOn ?? DateOnly.FromDateTime(DateTime.UtcNow),
+    };
+
+    private static ComplaintAssignRequest Assign(int user, ComplaintResponse from) => new() { AssigneeUserId = user, RowVersion = from.RowVersion };
+
+    private static ComplaintResolutionRequest Resolution(ComplaintResponse from) => new()
+    { Mode = "FixPlan", Note = "Sửa lại lớp chống thấm tường tầng 2.", RowVersion = from.RowVersion };
+
+    private static ComplaintCloseRequest Close(ComplaintResponse from, string? note = "Khách đã ký biên bản", DateOnly? confirmedOn = default, bool? justified = true) => new()
+    {
+        CustomerConfirmationNote = note,
+        CustomerConfirmedOn = confirmedOn ?? DateOnly.FromDateTime(DateTime.UtcNow),
+        IsJustified = justified,
+        RowVersion = from.RowVersion,
+    };
+
+    private void Seed()
+    {
+        foreach (var id in new[] { Author, Board, Pm, OtherPm, Stranger })
+            _db.Users.Add(new ApplicationUser { Id = id, PhoneNumber = $"090000000{id}", FullName = $"User {id}", IsActive = true });
+        var customer = new Customer { Name = "Cơ khí Hòa Bình", Type = CustomerType.Company, SourceCode = "referral" };
+        var project = new OperationalProject { Code = "PJ-KN", Name = "Nhà xưởng", Customer = customer, ProjectManagerUserId = Pm };
+        _db.OperationalProjects.Add(project);
+        _db.SaveChanges();
+        _projectId = project.Id;
+    }
+}

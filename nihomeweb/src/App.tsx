@@ -116,6 +116,7 @@ const DepartmentWorkPackages = lazyWithReload(
   () => import("./pages/admin/DepartmentWorkPackages.tsx"),
 );
 const MyWork = lazyWithReload(() => import("./pages/admin/MyWork.tsx"));
+const Complaints = lazyWithReload(() => import("./pages/admin/Complaints.tsx"));
 const ApprovalDelegations = lazyWithReload(() => import("./pages/admin/ApprovalDelegations.tsx"));
 const DailyReports = lazyWithReload(() => import("./pages/admin/DailyReports.tsx"));
 const KpiDashboard = lazyWithReload(() => import("./pages/admin/KpiDashboard.tsx"));
@@ -515,6 +516,9 @@ const App = () => (
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.workPackages} />}>
                         <Route path="/admin/my-work" element={<MyWork />} />
+                        <Route element={<RequirePermission code={ADMIN_PERMS.complaintsCreate} />}>
+                          <Route path="/admin/complaints" element={<Complaints />} />
+                        </Route>
                         <Route
                           path="/admin/approval-delegations"
                           element={<ApprovalDelegations />}

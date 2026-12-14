@@ -454,6 +454,19 @@ Với mọi mẫu, đơn giá lưu là tổng các cột đơn giá thành phầ
 
 Khi gửi duyệt giá đầu vào hoặc rà soát Tài chính, xem kỹ email xem trước trước khi xác nhận (chi tiết ở [12.2](#122-mẫu-email-và-email-gửi-duyệt)).
 
+#### Phiếu khiếu nại và bảo hành (PH-12)
+
+Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách phải có một phiếu. Mở **Phiếu khiếu nại** ở nhóm đầu thanh bên.
+
+1. Mọi nhân viên bấm **Lập phiếu mới**: chọn dự án (khách hàng hiện theo dự án), loại **Khiếu nại** hoặc **Bảo hành**, ngày nhận, nội dung và ảnh PNG hoặc JPG. Người lập chỉ thấy phiếu mình lập. Thành viên đội dự án thấy phiếu của dự án; Trưởng bộ phận Kinh doanh và Ban giám đốc thấy mọi phiếu.
+2. Ban giám đốc nhận thông báo, chọn phiếu rồi bấm **Giao người xử lý**. Danh sách chỉ có người giữ quyền **Xử lý phiếu khiếu nại**, không có người lập phiếu. Nếu danh sách trống, báo quản trị viên cấp quyền đó cho một vai trò.
+3. Người được giao (thường là PM) bấm **Ghi cách xử lý**: giải đáp bằng văn bản, hoặc lập phương án sửa. Việc giao thợ sửa làm ở màn hình Công việc.
+4. Khi khách xác nhận, người được giao bấm **Đóng phiếu**: tải tệp xác nhận, hoặc ghi chú kèm ngày khách xác nhận, rồi chọn kết luận khiếu nại hợp lý hay không. Thiếu một trong hai thì hệ thống không đóng và nói rõ còn thiếu gì.
+5. Khiếu nại kết luận hợp lý tạo **Công việc cải tiến** ngay trong phiếu. Người được giao ghi nguyên nhân và cách phòng ngừa rồi bấm **Đánh dấu đã xong**. Phiếu bảo hành không có công việc này.
+6. Khách báo lại: người được giao bấm **Mở lại phiếu** kèm lý do. Phiếu về **Đã giao**, lịch sử được giữ.
+
+Dự án còn phiếu khiếu nại thì không xóa được. Chưa có nhắc quá hạn và chưa đóng dự án theo số phiếu mở (xem [issue #529](https://github.com/daonguyen1610/Nihome31042025/issues/529)).
+
 ### 3.1 CRM, Báo giá, Đấu thầu, Hợp đồng
 
 #### 3.1.1 Khách hàng

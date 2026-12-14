@@ -644,6 +644,8 @@ const MATRIX_PATH_EXCLUSIONS = new Set<string>([
   "/admin/work-packages/contracts",
   "/admin/work-packages/internal",
   "/admin/my-work",
+  // Every employee holds operations.complaints.create, so no role is denied this page.
+  "/admin/complaints",
   "/admin/approval-delegations",
   "/admin/daily-reports",
   // Process sub-groups all gated by ADMIN_PERMS.processes; /admin/processes/general
