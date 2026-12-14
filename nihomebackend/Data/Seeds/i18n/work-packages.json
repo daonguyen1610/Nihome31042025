@@ -27,6 +27,7 @@
   {"key":"workPackages.taskStatus.InProgress","category":"work-packages","vi":"Đang thực hiện","en":"In progress","zh":"进行中","ja":"進行中"},
   {"key":"workPackages.taskStatus.Completed","category":"work-packages","vi":"Chờ xác nhận","en":"Awaiting verification","zh":"等待确认","ja":"確認待ち"},
   {"key":"workPackages.taskStatus.Verified","category":"work-packages","vi":"Đã xác nhận KPI","en":"KPI verified","zh":"KPI已确认","ja":"KPI確認済み"},
+  {"key":"workPackages.taskStatus.Confirmed","category":"work-packages","vi":"Đã xác nhận","en":"Confirmed","zh":"已确认","ja":"確認済み"},
   {"key":"workPackages.taskStatus.Cancelled","category":"work-packages","vi":"Đã hủy","en":"Cancelled","zh":"已取消","ja":"キャンセル"},
   {"key":"workPackages.taskStatus.Disabled","category":"work-packages","vi":"Đã vô hiệu hóa","en":"Disabled","zh":"已停用","ja":"無効"},
   {"key":"workPackages.action.create","category":"work-packages","vi":"Tạo nhóm công việc","en":"Create work package","zh":"创建工作包","ja":"作業パッケージを作成"},

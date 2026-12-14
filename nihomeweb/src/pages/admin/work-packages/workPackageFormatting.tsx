@@ -12,6 +12,11 @@ export const verifyTaskTextKeys = (task: { kpiDefinitionId?: number | null }) =>
     ? { action: "workPackages.action.verify", toast: "workPackages.toast.verified" }
     : { action: "workPackages.action.confirmTask", toast: "workPackages.toast.confirmedTask" };
 
+export const taskStatusKey = (task: { status: string; kpiDefinitionId?: number | null }) =>
+  task.status === "Verified" && !task.kpiDefinitionId
+    ? "workPackages.taskStatus.Confirmed"
+    : `workPackages.taskStatus.${task.status}`;
+
 export const formatPriceNumber = (value: number) =>
   formatNumber(value, undefined, { maximumFractionDigits: 4 });
 

@@ -13,6 +13,7 @@ import type {
   DepartmentWorkTaskResponse,
 } from "@/services/admin/types/operationalProjects";
 import { taskPath } from "./taskPath";
+import { taskStatusKey } from "./workPackageFormatting";
 
 type Props = {
   t: (key: string) => string;
@@ -84,7 +85,7 @@ export function WorkTaskDetail({
                   {item.wbsCode} · {item.title}
                 </span>
                 <span className="shrink-0 text-muted-foreground">
-                  {t(`workPackages.taskStatus.${item.status}`)} · {item.progressPercent}%
+                  {t(taskStatusKey(item))} · {item.progressPercent}%
                 </span>
               </Link>
             </li>

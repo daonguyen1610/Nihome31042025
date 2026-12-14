@@ -3,7 +3,7 @@ import {
   useDepartmentWorkPackages,
 } from "./work-packages/useDepartmentWorkPackages";
 import { newPriceLine } from "./work-packages/workPackageFormatting";
-import { money, verifyTaskTextKeys } from "./work-packages/workPackageFormatting";
+import { money, taskStatusKey, verifyTaskTextKeys } from "./work-packages/workPackageFormatting";
 import {
   Field,
   ChoiceGrid,
@@ -587,7 +587,7 @@ const DepartmentWorkPackages = () => {
               <span className="inline-flex items-center gap-2">
                 <Badge variant="secondary" className="gap-1">
                   <TaskStatusIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t(`workPackages.taskStatus.${task.status}`)}
+                  {t(taskStatusKey(task))}
                 </Badge>
                 <span className="text-sm font-medium tabular-nums text-muted-foreground">
                   {task.progressPercent}%
@@ -2112,7 +2112,9 @@ const DepartmentWorkPackages = () => {
               label={t(
                 detail?.purpose === "TenderPlanning"
                   ? "workPackages.field.independentApprover"
-                  : "workPackages.field.approver",
+                  : kpiEnabled
+                    ? "workPackages.field.approver"
+                    : "workPackages.taskDetail.confirmer",
               )}
 
               required={kpiEnabled && detail?.kind !== "Internal"}
@@ -2122,7 +2124,9 @@ const DepartmentWorkPackages = () => {
                 onChange={(value) =>
                   setTaskForm((current) => ({ ...current, approverUserId: Number(value) }))
                 }
-                ariaLabel={t("workPackages.field.approver")}
+                ariaLabel={t(
+                  kpiEnabled ? "workPackages.field.approver" : "workPackages.taskDetail.confirmer",
+                )}
                 placeholder={t("people.select")}
                 options={approverCandidates.filter(canConfirm).map((user) => personOption(user, t))}
               />
