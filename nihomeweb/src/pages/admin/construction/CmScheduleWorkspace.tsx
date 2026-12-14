@@ -18,6 +18,7 @@ import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/Dele
 import { usePermissions } from "@/hooks/usePermissions";
 import { useUiError } from "@/hooks/useUiError";
 import { useI18n } from "@/lib/i18n";
+import { groupNumber } from "@/lib/numberFormat";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -913,7 +914,7 @@ export function CmScheduleWorkspace({
               <SelectItem value={NO_EXTENSION}>{t("scheduleExtension.noneForVersion")}</SelectItem>
               {data?.extensionRequests.map((x) => (
                 <SelectItem key={x.id} value={String(x.id)}>
-                  {x.code} · {x.taskName} · +{x.extraDays}
+                  {x.code} · {x.taskName} · +{groupNumber(x.extraDays)}
                 </SelectItem>
               ))}
             </SelectContent>

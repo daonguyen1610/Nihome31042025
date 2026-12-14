@@ -21,6 +21,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { formatDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
+import { groupNumber } from "@/lib/numberFormat";
 import { useAppSelector } from "@/store";
 import { rowAction } from "@/lib/utils";
 import { adminApi } from "@/services/adminApi";
@@ -190,7 +191,7 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
                   <td className="p-3">
                     {item.taskCode} · {item.taskName}
                   </td>
-                  <td className="p-3 text-right tabular-nums">{item.extraDays}</td>
+                  <td className="p-3 text-right tabular-nums">{groupNumber(item.extraDays)}</td>
                   <td className="p-3">{formatDate(item.newEnd, lang)}</td>
                   <td className="p-3">{t(`scheduleExtension.cause.${item.cause}`)}</td>
                   <td className="p-3">
@@ -233,7 +234,7 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
             <div>
               <dt className="text-muted-foreground">{t("scheduleExtension.newEnd")}</dt>
               <dd className="font-semibold">
-                {formatDate(selected.newEnd, lang)} (+{selected.extraDays})
+                {formatDate(selected.newEnd, lang)} (+{groupNumber(selected.extraDays)})
               </dd>
             </div>
             <div>
@@ -250,7 +251,7 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
             </div>
             <div>
               <dt className="text-muted-foreground">{t("scheduleExtension.evidence")}</dt>
-              <dd>{selected.evidenceDocumentIds.length}</dd>
+              <dd>{groupNumber(selected.evidenceDocumentIds.length)}</dd>
             </div>
           </dl>
           {selected.exceedsContractEnd && selected.contractEndDate ? (
