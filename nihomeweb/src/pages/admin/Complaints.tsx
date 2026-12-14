@@ -115,7 +115,7 @@ export default function Complaints() {
   const tabs = statusTabs<View>(
     t("common.all"),
     STATUS_ORDER,
-    { ...counts, "": matching.length },
+    counts,
     view === "mine" ? "" : view,
     (status) => t(`complaints.status.${status}`),
   );
