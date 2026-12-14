@@ -429,7 +429,9 @@ function Choice<T extends string>({
 }) {
   return (
     <div className="space-y-1">
-      <Label id={`${id}-label`}>{label} *</Label>
+      <p id={`${id}-label`} className="text-sm font-medium leading-none">
+        {label} *
+      </p>
       <RadioGroup
         aria-labelledby={`${id}-label`}
         className="grid-cols-2"
