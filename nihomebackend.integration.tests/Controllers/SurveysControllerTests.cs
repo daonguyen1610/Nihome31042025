@@ -699,6 +699,50 @@ public class SurveyMediaControllerTests : IntegrationTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task Conditions_ExcelTemplateFollowsMasterData_AndImportShowsErrorsInExcelWords()
+    {
+        await AuthenticateAsSalesManagerAsync();
+        var options = await ReadJsonAsync(await Client.GetAsync("/api/surveys/conditions/options"));
+        var labels = options.EnumerateArray().Select(item => item.GetProperty("label").GetString()).ToList();
+        labels.Should().StartWith(["Bề rộng lối vào", "Cao độ nền"]).And.Contain("Hạ tầng: Cấp điện");
+
+        var template = await Client.GetAsync("/api/surveys/conditions/template.xlsx");
+        template.StatusCode.Should().Be(HttpStatusCode.OK);
+        var bytes = await template.Content.ReadAsByteArrayAsync();
+        var surveyId = await CreateSurveyAsync("Excel conditions");
+
+        using (var book = new ClosedXML.Excel.XLWorkbook(new MemoryStream(bytes)))
+        {
+            var sheet = book.Worksheet(SurveyConditionWorkbook.SheetName);
+            sheet.Cell("B3").Value = "Không sẵn có";
+            using var broken = new MemoryStream();
+            book.SaveAs(broken);
+            var rejected = await Client.PostAsync($"/api/surveys/{surveyId}/conditions/import", ExcelForm(broken.ToArray()));
+            rejected.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var errors = (await ReadJsonAsync(rejected)).GetProperty("errors").EnumerateArray()
+                .Select(item => item.GetProperty("message").GetString()).ToList();
+            errors.Should().ContainSingle().Which.Should().Contain("Mô tả là bắt buộc").And.Contain("Không sẵn có")
+                .And.NotContain("Description").And.NotContain("Unavailable");
+
+            sheet.Cell("B3").Value = "Sẵn có";
+            sheet.Cell("C3").Value = 0.45;
+            using var valid = new MemoryStream();
+            book.SaveAs(valid);
+            var accepted = await Client.PostAsync($"/api/surveys/{surveyId}/conditions/import", ExcelForm(valid.ToArray()));
+            accepted.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await ReadJsonAsync(accepted)).GetProperty("conditions").GetArrayLength().Should().Be(labels.Count);
+        }
+    }
+
+    private static MultipartFormDataContent ExcelForm(byte[] workbook)
+    {
+        var file = new ByteArrayContent(workbook);
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        return new MultipartFormDataContent { { file, "file", "dieu-kien.xlsx" } };
+    }
+
+    [Fact]
     public async Task Conditions_TemplateAtomicImportJsonReplaceAndPdf_AllWork()
     {
         await AuthenticateAsSalesManagerAsync();

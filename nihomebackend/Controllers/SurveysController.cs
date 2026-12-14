@@ -224,6 +224,11 @@ public class SurveysController(
         "text/csv; charset=utf-8",
         "survey-site-conditions-template.csv");
 
+    [HttpGet("conditions/options")]
+    [RequirePermission("crm.surveys", "view")]
+    public async Task<ActionResult<List<ConditionOption>>> GetConditionOptions(CancellationToken ct) =>
+        SurveyConditionWorkbook.Conditions(await conditionSvc.GetInfrastructureTypesAsync(ct));
+
     [HttpGet("conditions/template.xlsx")]
     [RequirePermission("crm.surveys", "view")]
     public async Task<IActionResult> DownloadConditionsExcelTemplate(CancellationToken ct) => File(

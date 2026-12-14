@@ -231,5 +231,8 @@
   { "key": "surveys.conditions.field.unit", "category": "surveys", "vi": "Đơn vị", "en": "Unit", "zh": "单位", "ja": "単位" },
   { "key": "surveys.conditions.field.reference", "category": "surveys", "vi": "Mã tham chiếu", "en": "Reference code", "zh": "参考代码", "ja": "参照コード" },
   { "key": "surveys.conditions.field.description", "category": "surveys", "vi": "Mô tả", "en": "Description", "zh": "描述", "ja": "説明" },
-  { "key": "surveys.conditions.field.note", "category": "surveys", "vi": "Ghi chú", "en": "Note", "zh": "备注", "ja": "備考" }
+  { "key": "surveys.conditions.field.note", "category": "surveys", "vi": "Ghi chú", "en": "Note", "zh": "备注", "ja": "備考" },
+  { "key": "surveys.conditions.field.condition", "category": "surveys", "vi": "Điều kiện", "en": "Condition", "zh": "条件", "ja": "条件" },
+  { "key": "surveys.conditions.pickCondition", "category": "surveys", "vi": "Chọn điều kiện", "en": "Choose a condition", "zh": "选择条件", "ja": "条件を選択" },
+  { "key": "surveys.conditions.unit.none", "category": "surveys", "vi": "Không có", "en": "None", "zh": "无", "ja": "なし" }
 ]

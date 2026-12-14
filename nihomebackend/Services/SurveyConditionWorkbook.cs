@@ -7,6 +7,9 @@ namespace NihomeBackend.Services;
 /// <summary>An active infrastructure type from master data (ADMIN keeps this list).</summary>
 public sealed record InfrastructureType(string Code, string Name);
 
+/// <summary>One condition staff can pick by name; the group, code and infrastructure reference follow from it.</summary>
+public sealed record ConditionOption(string Label, string Category, string Code, string? Reference, string? Unit);
+
 /// <summary>
 /// The Excel form of the structured site conditions (#640, meeting 12/12/2026): six Vietnamese columns
 /// and pick-lists for staff, turned into the CSV that <see cref="SurveyConditionService"/> already checks,
@@ -48,13 +51,12 @@ public static class SurveyConditionWorkbook
         ("Unavailable", "Không sẵn có"),
     ];
 
-    private sealed record Condition(string Label, string Category, string Code, string? Reference, string? Unit);
-
-    private static List<Condition> Conditions(IEnumerable<InfrastructureType> infrastructure) =>
+    /// <summary>The two required measurements, then one row per active infrastructure type. Both the Excel file and the screen use it.</summary>
+    public static List<ConditionOption> Conditions(IEnumerable<InfrastructureType> infrastructure) =>
     [
         new("Bề rộng lối vào", "RightOfWay", "access-width", null, "m"),
         new("Cao độ nền", "Elevation", "site-elevation", null, "m"),
-        .. infrastructure.Select(item => new Condition($"Hạ tầng: {item.Name}", "Infrastructure", item.Code, item.Code, null)),
+        .. infrastructure.Select(item => new ConditionOption($"Hạ tầng: {item.Name}", "Infrastructure", item.Code, item.Code, null)),
     ];
 
     public static byte[] CreateTemplate(IEnumerable<InfrastructureType> infrastructure)

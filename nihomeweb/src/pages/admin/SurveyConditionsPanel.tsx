@@ -22,6 +22,7 @@ import {
   adminApi,
   type CsvImportError,
   type SurveyConditionCategory,
+  type SurveyConditionOption,
   type SurveyConditionStatus,
   type SurveyResponse,
   type SurveySiteConditionRequest,
@@ -41,6 +42,18 @@ const STATUSES: SurveyConditionStatus[] = [
   "Unavailable",
   "NeedsInvestigation",
 ];
+const NO_UNIT = "none";
+const UNITS = [
+  { code: "m", label: "m" },
+  { code: "mm", label: "mm" },
+  { code: "cm", label: "cm" },
+  { code: "km", label: "km" },
+  { code: "m2", label: "m²" },
+  { code: "m3", label: "m³" },
+  { code: "percent", label: "%" },
+];
+const conditionKey = (condition: { category: string; code: string }) =>
+  `${condition.category}:${condition.code}`;
 const emptyCondition = (): SurveySiteConditionRequest => ({
   category: "RightOfWay",
   code: "",
@@ -76,6 +89,15 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
   const [errors, setErrors] = useState<CsvImportError[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [options, setOptions] = useState<SurveyConditionOption[]>([]);
+  useEffect(() => {
+    adminApi
+      .getSurveyConditionOptions()
+      .then((response) => setOptions(response.data))
+      .catch((error) => setFormError(uiError(error)));
+    // The pick-list comes from the server once per page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     const next = survey.siteConditions ?? [];
     setRows(next);
@@ -199,6 +221,21 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
     }
   };
 
+  // A row saved earlier with a code outside the list still shows, under its own code.
+  const conditionChoices = (row: SurveySiteConditionRequest) =>
+    !row.code || options.some((option) => conditionKey(option) === conditionKey(row))
+      ? options
+      : [...options, { label: row.code, category: row.category, code: row.code }];
+  const pickCondition = (index: number, key: string) => {
+    const option = options.find((item) => conditionKey(item) === key);
+    if (!option) return;
+    update(index, {
+      category: option.category,
+      code: option.code,
+      referenceCode: option.reference,
+      ...(option.unit ? { unitCode: option.unit } : {}),
+    });
+  };
   const update = (index: number, patch: Partial<SurveySiteConditionRequest>) => {
     setRows((current) =>
       current.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)),
@@ -281,35 +318,24 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
             {rows.map((row, index) => (
               <div key={index} className="rounded-md border p-3">
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <FieldScope>
-                    <Label>{t("surveys.conditions.field.category")}</Label>
+                  <FieldScope className="sm:col-span-2">
+                    <Label>{t("surveys.conditions.field.condition")} *</Label>
                     <Select
                       disabled={!canManage}
-                      value={row.category}
-                      onValueChange={(value) =>
-                        update(index, { category: value as SurveyConditionCategory })
-                      }
+                      value={row.code ? conditionKey(row) : ""}
+                      onValueChange={(value) => pickCondition(index, value)}
                     >
                       <SelectTrigger>
-                        <SelectValue />
+                        <SelectValue placeholder={t("surveys.conditions.pickCondition")} />
                       </SelectTrigger>
                       <SelectContent>
-                        {CATEGORIES.map((category) => (
-                          <SelectItem key={category} value={category}>
-                            {t(`surveys.conditions.category.${category}`)}
+                        {conditionChoices(row).map((option) => (
+                          <SelectItem key={conditionKey(option)} value={conditionKey(option)}>
+                            {option.label}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
-                  </FieldScope>
-                  <FieldScope>
-                    <Label>{t("surveys.conditions.field.code")} *</Label>
-                    <Input
-                      disabled={!canManage}
-                      maxLength={80}
-                      value={row.code}
-                      onChange={(event) => update(index, { code: event.target.value })}
-                    />
                   </FieldScope>
                   <FieldScope>
                     <Label>{t("surveys.conditions.field.status")}</Label>
@@ -348,23 +374,27 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
                   </FieldScope>
                   <FieldScope>
                     <Label>{t("surveys.conditions.field.unit")}</Label>
-                    <Input
+                    <Select
                       disabled={!canManage}
-                      maxLength={20}
-                      value={row.unitCode ?? ""}
-                      onChange={(event) => update(index, { unitCode: event.target.value })}
-                    />
+                      value={row.unitCode ?? NO_UNIT}
+                      onValueChange={(value) =>
+                        update(index, { unitCode: value === NO_UNIT ? null : value })
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={NO_UNIT}>{t("surveys.conditions.unit.none")}</SelectItem>
+                        {UNITS.map((unit) => (
+                          <SelectItem key={unit.code} value={unit.code}>
+                            {unit.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </FieldScope>
-                  <FieldScope>
-                    <Label>{t("surveys.conditions.field.reference")}</Label>
-                    <Input
-                      disabled={!canManage}
-                      maxLength={80}
-                      value={row.referenceCode ?? ""}
-                      onChange={(event) => update(index, { referenceCode: event.target.value })}
-                    />
-                  </FieldScope>
-                  <FieldScope className="sm:col-span-2">
+                  <FieldScope className="sm:col-span-2 lg:col-span-4">
                     <Label>{t("surveys.conditions.field.description")}</Label>
                     <Input
                       disabled={!canManage}
