@@ -770,7 +770,7 @@ Chủ nhiệm và Chủ trì được giao mở được hồ sơ kể cả khi 
 - Kết thúc thành viên tại đây chỉ được khi mọi vai trò của người đó thuộc Thiết kế. Nếu người đó còn vai trò dự án chung, dùng **Chỉnh sửa thành viên** để gỡ vai trò thiết kế; muốn kết thúc hẳn thì làm ở màn hình đội ngũ của Dự án.
 - Số thành viên đếm phân công hiện tại; phân công đã kết thúc đếm riêng bên dưới.
 - Ô chọn người phụ trách ở Ý tưởng, Cơ sở, Chi tiết chỉ hiện thành viên đang hoạt động.
-- **Quyền trên hồ sơ:** người phụ trách hồ sơ mở hộp quyền của thành viên để cấp Xem, Tạo, Sửa, Xóa riêng từng quyền. Cấp quyền ghi thì giữ quyền Xem. Thành viên lưu xong phải tải lại trang hồ sơ để dùng quyền mới. Chủ nhiệm và Chủ trì chính luôn đủ quyền (khóa, có giải thích). Quyền Xóa không cho xóa vĩnh viễn hồ sơ lỗi, không cho duyệt hay phát hành IFC. Lịch sử quyền ghi quyền đã lưu tại thời điểm đó, không phải so sánh cũ/mới.
+- **Quyền trên hồ sơ:** thành viên mới thêm vào hồ sơ tự có quyền Xem, Tạo, Sửa, nên tạo được phương án, đăng hồ sơ và trình duyệt ngay; vai trò Quan sát chỉ có Xem. Người phụ trách hồ sơ mở hộp quyền của thành viên để cấp hoặc thu Xem, Tạo, Sửa, Xóa riêng từng quyền. Cấp quyền ghi thì giữ quyền Xem. Thành viên lưu xong phải tải lại trang hồ sơ để dùng quyền mới. Chủ nhiệm và Chủ trì chính luôn đủ quyền (khóa, có giải thích). Quyền Xóa không cho xóa vĩnh viễn hồ sơ lỗi, không cho duyệt hay phát hành IFC. Lịch sử quyền ghi quyền đã lưu tại thời điểm đó, không phải so sánh cũ/mới.
 - Bình luận phân công giữ nội dung chưa gửi khi gửi lỗi. Xóa bình luận có hộp xác nhận.
 
 **Tab Tiến độ**

@@ -595,6 +595,25 @@ public sealed class ProjectTeamServiceTests : IDisposable
         Assert.False(member.DesignPermissions.CanDelete);
     }
 
+    [Theory]
+    [InlineData("SiteEngineer", true, true, false)]
+    [InlineData("QuantitySurveyor", true, true, false)]
+    [InlineData("Observer", false, false, false)]
+    public async Task AddMemberAsync_DesignDossierMember_GetsDefaultRightsByRole(
+        string roleCode, bool canCreate, bool canUpdate, bool canDelete)
+    {
+        var designId = await AddDesignProjectAsync($"DP-DEFAULT-{roleCode}");
+        var request = Member(_memberUserId, "Thành viên", Role(roleCode));
+        request.DesignProjectId = designId;
+
+        var added = await _service.AddMemberAsync(_projectId, request, _callerId);
+
+        Assert.True(added.DesignPermissions!.CanView);
+        Assert.Equal(canCreate, added.DesignPermissions.CanCreate);
+        Assert.Equal(canUpdate, added.DesignPermissions.CanUpdate);
+        Assert.Equal(canDelete, added.DesignPermissions.CanDelete);
+    }
+
     [Fact]
     public async Task UpdateMemberPermissionsAsync_DesignOwner_IsRejected()
     {
