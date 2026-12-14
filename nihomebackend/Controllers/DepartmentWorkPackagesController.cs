@@ -278,9 +278,9 @@ public sealed class DepartmentWorkPackagesController(
     public async Task<ActionResult<IReadOnlyList<TaskPriorityChangeResponse>>> GetTaskPriorityHistory(
         int id, int taskId, CancellationToken ct)
     {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
-        var changes = await service.GetTaskPriorityHistoryAsync(id, taskId, userId.Value, ct);
+        var scope = await ScopeAsync(ct);
+        if (scope is null) return Unauthorized();
+        var changes = await service.GetTaskPriorityHistoryAsync(id, taskId, scope.Value.UserId, scope.Value.CanViewAll, ct);
         return changes is null ? NotFound() : Ok(changes);
     }
 

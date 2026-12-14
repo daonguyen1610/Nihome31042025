@@ -596,9 +596,9 @@ public sealed partial class DepartmentWorkPackageService(
     }
 
     public async Task<IReadOnlyList<TaskPriorityChangeResponse>?> GetTaskPriorityHistoryAsync(
-        int packageId, int taskId, int callerUserId, CancellationToken ct = default)
+        int packageId, int taskId, int callerUserId, bool canViewAll, CancellationToken ct = default)
     {
-        var package = await GetAsync(packageId, callerUserId, ct);
+        var package = await GetAsync(packageId, callerUserId, canViewAll, ct);
         if (package is null || package.Tasks.All(task => task.Id != taskId)) return null;
         return await TaskPriorityHistory.ListAsync(db, TaskPrioritySources.WorkTask, taskId, ct);
     }
