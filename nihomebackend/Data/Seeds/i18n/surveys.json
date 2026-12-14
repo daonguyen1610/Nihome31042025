@@ -235,5 +235,6 @@
   { "key": "surveys.conditions.field.note", "category": "surveys", "vi": "Ghi chú", "en": "Note", "zh": "备注", "ja": "備考" },
   { "key": "surveys.conditions.field.condition", "category": "surveys", "vi": "Điều kiện", "en": "Condition", "zh": "条件", "ja": "条件" },
   { "key": "surveys.conditions.pickCondition", "category": "surveys", "vi": "Chọn điều kiện", "en": "Choose a condition", "zh": "选择条件", "ja": "条件を選択" },
-  { "key": "surveys.conditions.unit.none", "category": "surveys", "vi": "Không có", "en": "None", "zh": "无", "ja": "なし" }
+  { "key": "surveys.conditions.unit.none", "category": "surveys", "vi": "Không có", "en": "None", "zh": "无", "ja": "なし" },
+  { "key": "surveys.conditions.noDetail", "category": "surveys", "vi": "Chưa có mô tả hay ghi chú. Bấm nút sửa để thêm.", "en": "No description or note yet. Press edit to add one.", "zh": "暂无说明或备注。点击编辑添加。", "ja": "説明もメモもまだありません。編集ボタンで追加できます。" }
 ]
