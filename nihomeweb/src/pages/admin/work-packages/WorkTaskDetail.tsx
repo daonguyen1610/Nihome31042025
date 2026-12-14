@@ -56,16 +56,17 @@ export function WorkTaskDetail({
   const facts: [string, string][] = [
     ["workPackages.field.assignee", task.assigneeName],
     ["workPackages.taskDetail.confirmer", task.approverName ?? "—"],
-    ["workPackages.field.department", t(task.departmentLabelKey)],
-    ...(task.kpiDefinitionNameKey
-      ? [["workPackages.taskDetail.kpi", t(task.kpiDefinitionNameKey)] as [string, string]]
-      : []),
     ["workPackages.field.start", date(task.plannedStart)],
     ["workPackages.field.end", date(task.plannedEnd)],
     ["workPackages.taskDetail.actualStart", day(task.actualStart)],
     ["workPackages.taskDetail.completedAt", day(task.completedAt)],
     ["workPackages.taskDetail.verifiedAt", day(task.verifiedAt)],
     ["workPackages.field.cc", task.ccUserNames.join(", ") || "—"],
+    // Last, so the date pairs stay side by side when the task scores no KPI.
+    ["workPackages.field.department", t(task.departmentLabelKey)],
+    ...(task.kpiDefinitionNameKey
+      ? [["workPackages.taskDetail.kpi", t(task.kpiDefinitionNameKey)] as [string, string]]
+      : []),
   ];
   const related = (title: string, items: DepartmentWorkTaskResponse[]) =>
     items.length > 0 && (
