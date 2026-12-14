@@ -50,6 +50,7 @@ export interface DepartmentWorkTaskResponse {
   kpiDefinitionId?: number | null;
   projectScheduleNodeId?: string | null;
   kpiDefinitionCode?: string | null;
+  kpiDefinitionNameKey?: string | null;
   status: WorkTaskStatus;
   progressPercent: number;
   isPriority: boolean;
@@ -63,6 +64,7 @@ export interface DepartmentWorkTaskResponse {
   restoreUntil?: string | null;
   isDisabledRoot: boolean;
   ccUserIds: number[];
+  ccUserNames: string[];
   predecessorTaskIds: number[];
   successorTaskIds: number[];
   blockingPredecessorTaskIds: number[];
@@ -228,8 +230,9 @@ export interface DepartmentWorkPackageOptionsResponse {
     roleName: string;
     roleLabelKey?: string | null;
     departmentLabelKey?: string | null;
+    kpiPositionId?: number | null;
   }[];
-  kpiDefinitions: { id: number; code: string; nameKey: string }[];
+  kpiDefinitions: { id: number; code: string; nameKey: string; kpiPositionId?: number | null }[];
   vendors: { id: number; code: string; name: string; type: string }[];
 }
 

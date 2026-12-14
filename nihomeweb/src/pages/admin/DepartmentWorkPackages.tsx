@@ -56,6 +56,7 @@ import { PageError, PageLoading } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { TaskKpiField } from "@/pages/admin/work-packages/TaskKpiField";
 import {
   Dialog,
   DialogContent,
@@ -396,6 +397,9 @@ const DepartmentWorkPackages = () => {
     setPackageForm,
     taskForm,
     setTaskForm,
+    taskKpi,
+    kpiEnabled,
+    setKpiEnabled,
     unavailablePredecessorIds,
     load,
     departmentUsers,
@@ -2068,6 +2072,8 @@ const DepartmentWorkPackages = () => {
                   ? "workPackages.field.independentApprover"
                   : "workPackages.field.approver",
               )}
+
+              required={kpiEnabled && detail?.kind !== "Internal"}
             >
               <SearchableSelect
                 value={taskForm.approverUserId?.toString() ?? ""}
@@ -2105,29 +2111,17 @@ const DepartmentWorkPackages = () => {
                 }
               />
             </Field>
-            <Field label={t("workPackages.field.kpi")} className="sm:col-span-2">
-              <Select
-                value={taskForm.kpiDefinitionId?.toString() ?? "none"}
-                onValueChange={(value) =>
-                  setTaskForm((current) => ({
-                    ...current,
-                    kpiDefinitionId: value === "none" ? null : Number(value),
-                  }))
+            {detail?.kind !== "Internal" && (
+              <TaskKpiField
+                t={t}
+                kpi={taskKpi}
+                enabled={kpiEnabled}
+                onEnabledChange={setKpiEnabled}
+                onChange={(kpiDefinitionId) =>
+                  setTaskForm((current) => ({ ...current, kpiDefinitionId }))
                 }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">{t("workPackages.kpi.none")}</SelectItem>
-                  {options.kpiDefinitions.map((definition) => (
-                    <SelectItem key={definition.id} value={String(definition.id)}>
-                      {t(definition.nameKey)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
+              />
+            )}
             <label className="flex items-center gap-2 text-sm sm:col-span-2">
               <Checkbox
                 checked={taskForm.isPriority}

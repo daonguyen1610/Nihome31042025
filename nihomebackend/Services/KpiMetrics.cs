@@ -577,7 +577,8 @@ public static class KpiMetrics
     private static async Task<KpiSource> VerifiedWorkTasksAsync(KpiMetricContext x)
     {
         var tasks = x.Db.DepartmentWorkTasks.AsNoTracking()
-            .Where(item => item.AssigneeUserId == x.UserId && item.KpiDefinitionId == x.DefinitionId);
+            .Where(item => item.AssigneeUserId == x.UserId && item.KpiDefinitionId == x.DefinitionId &&
+                item.WorkPackage.Kind != WorkPackageKind.Internal);
         return new(await tasks.Where(item => item.Status == WorkTaskStatus.Verified && item.VerifiedAt >= x.From && item.VerifiedAt < x.To)
                 .Select(item => new KpiRecord(EntityTypes.DepartmentWorkTask, item.Id, item.WbsCode, item.Title, 1m, 1m))
                 .ToListAsync(x.Ct),
