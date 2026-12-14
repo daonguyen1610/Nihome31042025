@@ -964,7 +964,7 @@ const AdminSurveys = () => {
             <DialogDescription className="text-xs">
               {isEdit && editingDetail
                 ? `${editingDetail.code} · ${editingDetail.location}`
-                : t("surveys.form.createHint")}
+                : t("surveys.form.createHintProjectRequired")}
             </DialogDescription>
           </DialogHeader>
 
