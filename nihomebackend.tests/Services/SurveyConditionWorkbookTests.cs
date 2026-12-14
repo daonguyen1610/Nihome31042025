@@ -27,7 +27,7 @@ public sealed class SurveyConditionWorkbookTests
         Assert.Equal(["Bề rộng lối vào", "Cao độ nền", "Hạ tầng: Cấp điện", "Hạ tầng: Cấp nước"],
             sheet.Range("A2:A5").Cells().Select(cell => cell.GetString()));
         Assert.DoesNotContain(sheet.CellsUsed(), cell => cell.GetString().Contains("access-width"));
-        Assert.Equal(6, sheet.LastColumnUsed().ColumnNumber());
+        Assert.Equal(6, sheet.LastColumnUsed()!.ColumnNumber());
     }
     [Fact]
     public void Template_ConvertsToTheSameRowsAsTheCsvTemplate()
