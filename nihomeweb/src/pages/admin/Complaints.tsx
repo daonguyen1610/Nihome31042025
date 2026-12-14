@@ -803,6 +803,7 @@ function CloseDialog({
           <Input
             id="complaint-confirm-date"
             type="date"
+            min={complaint.receivedOn}
             max={todayIsoDate()}
             value={confirmedOn}
             onChange={(e) => setConfirmedOn(e.target.value)}

@@ -299,7 +299,7 @@ function ImprovementForm({
   const [prevention, setPrevention] = useState(improvement.prevention ?? "");
   const [dueOn, setDueOn] = useState(improvement.dueOn ?? "");
   const [effectiveness, setEffectiveness] = useState(improvement.effectivenessNote ?? "");
-  const canEdit = complaint.canHandle && improvement.ownerUserId === complaint.assigneeUserId;
+  const canEdit = improvement.canEdit;
   const save = (done: boolean) =>
     void onRun(
       () =>

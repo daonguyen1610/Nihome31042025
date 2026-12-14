@@ -794,10 +794,10 @@
   {
     "key": "complaints.error.confirmedDateInvalid",
     "category": "complaints",
-    "vi": "Ghi ngày khách xác nhận, không ở tương lai.",
-    "en": "Enter the date the customer confirmed; it cannot be in the future.",
-    "zh": "请填写客户确认日期，不能是未来日期。",
-    "ja": "お客様が確認した日付を入力してください。未来の日付は指定できません。"
+    "vi": "Ghi ngày khách xác nhận, không ở tương lai và không trước ngày nhận khiếu nại.",
+    "en": "Enter the date the customer confirmed; it cannot be in the future or before the day the complaint was received.",
+    "zh": "请填写客户确认日期，不能是未来日期，也不能早于收到投诉的日期。",
+    "ja": "お客様が確認した日付を入力してください。未来の日付や、クレームを受けた日より前の日付は指定できません。"
   },
   {
     "key": "complaints.error.conclusionMissing",

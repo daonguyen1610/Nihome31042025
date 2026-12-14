@@ -33,6 +33,7 @@ export interface ComplaintImprovement {
   effectivenessNote: string | null;
   createdAt: string;
   doneAt: string | null;
+  canEdit: boolean;
 }
 
 export interface Complaint {

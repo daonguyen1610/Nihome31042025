@@ -213,8 +213,9 @@ public sealed class ProjectComplaintService(
             throw Error("COMPLAINT_CONFIRMATION_MISSING",
                 "Chưa có xác nhận của khách. Tải tệp xác nhận lên, hoặc ghi chú kèm ngày khách xác nhận.");
         var today = await DisplaySettings.TodayAsync(db, ct);
-        if (hasNote && (request.CustomerConfirmedOn is null || request.CustomerConfirmedOn > today))
-            throw Error("COMPLAINT_CONFIRMED_DATE_INVALID", "Ghi ngày khách xác nhận, không ở tương lai.");
+        if (hasNote && (request.CustomerConfirmedOn is null || request.CustomerConfirmedOn > today
+                || request.CustomerConfirmedOn < entity.ReceivedOn))
+            throw Error("COMPLAINT_CONFIRMED_DATE_INVALID", "Ghi ngày khách xác nhận, không ở tương lai và không trước ngày nhận khiếu nại.");
         if (request.IsJustified is null)
             throw Error("COMPLAINT_CONCLUSION_MISSING", "Chọn kết luận: khiếu nại hợp lý hay không hợp lý.");
         CrmConcurrency.Apply(db, entity, request.RowVersion);
@@ -272,14 +273,16 @@ public sealed class ProjectComplaintService(
         var effectiveness = request.EffectivenessNote?.Trim();
         if (request.DueOn is { } dueOn && (dueOn == default || dueOn < entity.ReceivedOn))
             throw Error("COMPLAINT_IMPROVEMENT_DUE_INVALID", "Hạn hoàn thành không được trước ngày nhận khiếu nại.");
-        if (request.Done && (string.IsNullOrEmpty(cause) || string.IsNullOrEmpty(prevention) || string.IsNullOrEmpty(effectiveness)))
+        // Marking done is one way: saving a done task again keeps it done, and still needs all three texts.
+        var done = request.Done || improvement.DoneAt is not null;
+        if (done && (string.IsNullOrEmpty(cause) || string.IsNullOrEmpty(prevention) || string.IsNullOrEmpty(effectiveness)))
             throw Error("COMPLAINT_IMPROVEMENT_INCOMPLETE",
                 "Ghi nguyên nhân, cách phòng ngừa và kết quả kiểm tra hiệu quả trước khi đánh dấu xong.");
         improvement.Cause = string.IsNullOrEmpty(cause) ? null : cause;
         improvement.Prevention = string.IsNullOrEmpty(prevention) ? null : prevention;
         improvement.DueOn = request.DueOn;
         improvement.EffectivenessNote = string.IsNullOrEmpty(effectiveness) ? null : effectiveness;
-        improvement.DoneAt = request.Done ? improvement.DoneAt ?? DateTime.UtcNow : null;
+        if (done) improvement.DoneAt ??= DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         return await GetAsync(userId, id, ct);
     }
@@ -385,7 +388,8 @@ public sealed class ProjectComplaintService(
         x.Improvement is null ? null : new ComplaintImprovementResponse(
             x.Improvement.OwnerUserId, Name(x.Improvement.Owner), x.Improvement.Cause, x.Improvement.Prevention,
             x.Improvement.DueOn, x.Improvement.EffectivenessNote,
-            Utc(x.Improvement.CreatedAt)!.Value, Utc(x.Improvement.DoneAt)));
+            Utc(x.Improvement.CreatedAt)!.Value, Utc(x.Improvement.DoneAt),
+            viewer.CanHandle && x.Improvement.OwnerUserId == viewer.UserId));
 
     public static string Code(int number) => $"KN-{number:00}";
     public static string LinkPath(int id) => $"/admin/complaints?complaintId={id}";

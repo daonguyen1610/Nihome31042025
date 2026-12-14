@@ -155,6 +155,9 @@ public sealed class ProjectComplaintServiceTests : IDisposable
         var noConfirmation = await Assert.ThrowsAsync<ProjectComplaintException>(() =>
             _sut.CloseAsync(resolved.Id, Close(resolved, note: null), Pm, default));
         Assert.Equal("COMPLAINT_CONFIRMATION_MISSING", noConfirmation.Code);
+        var beforeReceived = await Assert.ThrowsAsync<ProjectComplaintException>(() =>
+            _sut.CloseAsync(resolved.Id, Close(resolved, confirmedOn: DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-10)), Pm, default));
+        Assert.Equal("COMPLAINT_CONFIRMED_DATE_INVALID", beforeReceived.Code);
         var noDate = await Assert.ThrowsAsync<ProjectComplaintException>(() =>
             _sut.CloseAsync(resolved.Id, new ComplaintCloseRequest
             { CustomerConfirmationNote = "Khách đã ký", IsJustified = true, RowVersion = resolved.RowVersion }, Pm, default));
@@ -236,6 +239,15 @@ public sealed class ProjectComplaintServiceTests : IDisposable
         Assert.NotNull(done.Improvement!.DoneAt);
         Assert.Equal("Không có khiếu nại thấm mới sau 2 mùa mưa.", done.Improvement.EffectivenessNote);
         Assert.NotNull(done.Improvement.DueOn);
+        Assert.True(done.Improvement.CanEdit);
+
+        // Saving a done task again (a typo fix) keeps it done and still needs all the texts.
+        var again = (await _sut.SaveImprovementAsync(closed.Id, new ComplaintImprovementRequest
+        { Cause = "Sơn lót sai loại vật tư", Prevention = "Kiểm vật tư", EffectivenessNote = "Đã kiểm", Done = false }, Pm, default))!;
+        Assert.NotNull(again.Improvement!.DoneAt);
+        var blanked = await Assert.ThrowsAsync<ProjectComplaintException>(() => _sut.SaveImprovementAsync(
+            closed.Id, new ComplaintImprovementRequest { Cause = "Sơn lót sai", Done = false }, Pm, default));
+        Assert.Equal("COMPLAINT_IMPROVEMENT_INCOMPLETE", blanked.Code);
     }
 
     [Fact]

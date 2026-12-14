@@ -464,7 +464,7 @@ Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách phải 
 3. Người được giao (thường là PM) bấm **Ghi cách xử lý**: giải đáp bằng văn bản, hoặc lập phương án sửa. Việc giao thợ sửa làm ở màn hình Công việc.
 4. Khi khách xác nhận, người được giao bấm **Đóng phiếu**: tải tệp xác nhận, hoặc ghi chú kèm ngày khách xác nhận, rồi chọn kết luận khiếu nại hợp lý hay không. Thiếu một trong hai thì hệ thống không đóng và nói rõ còn thiếu gì.
 5. Khiếu nại kết luận hợp lý tạo **Công việc cải tiến** ngay trong phiếu. Người được giao ghi nguyên nhân, cách phòng ngừa và hạn hoàn thành, rồi ghi kết quả **Kiểm tra hiệu quả** (ví dụ: không có khiếu nại mới sau 2 mùa mưa) và bấm **Đánh dấu đã xong**; thiếu một trong ba mục chữ thì chưa đánh dấu xong được. Phiếu bảo hành không có công việc này.
-6. Khách báo lại: người được giao bấm **Mở lại phiếu** kèm lý do. Phiếu về **Đã giao**, lịch sử được giữ.
+6. Khách báo lại: người được giao, hoặc người phân công, bấm **Mở lại phiếu** kèm lý do. Phiếu về **Đã giao**, lịch sử được giữ.
 
 Dự án còn phiếu khiếu nại thì không xóa được. Chưa có nhắc quá hạn và chưa đóng dự án theo số phiếu mở (xem [issue #529](https://github.com/daonguyen1610/Nihome31042025/issues/529)).
 

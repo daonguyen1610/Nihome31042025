@@ -3268,7 +3268,7 @@ Người duyệt thay không thuộc dự án mở trang từ hàng chờ: khung
 **Phiếu khiếu nại và bảo hành (PH-12 / Q-06).** Route `/api/complaints` (và `/api/v1`), dịch vụ `IProjectComplaintService`,
 bảng `project_complaints`, `project_complaint_files`, `project_complaint_events`, `project_complaint_improvements`.
 Không nằm dưới dự án vì người lập có thể ngoài đội dự án. Quyền (`operations.complaints.*`): `create` (mọi vai trò nghiệp vụ),
-`view` (mọi vai trò giữ `operations.projects.view`; phiếu của dự án mà người đó ở trong đội), `view.all` (BGĐ, Trưởng bộ phận Kinh doanh), `assign` (BGĐ), `handle` (PM).
+`view` (mọi vai trò giữ `operations.projects.view`; phiếu của dự án mà người đó ở trong đội, hoặc mọi phiếu nếu giữ `operations.projects.view.all`), `view.all` (BGĐ, Trưởng bộ phận Kinh doanh), `assign` (BGĐ), `handle` (PM).
 
 | Method/path | Quyền | Mục đích |
 |---|---|---|

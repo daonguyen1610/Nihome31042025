@@ -7,7 +7,7 @@ public sealed record ComplaintEventResponse(
 
 public sealed record ComplaintImprovementResponse(
     int OwnerUserId, string OwnerName, string? Cause, string? Prevention, DateOnly? DueOn, string? EffectivenessNote,
-    DateTime CreatedAt, DateTime? DoneAt);
+    DateTime CreatedAt, DateTime? DoneAt, bool CanEdit);
 
 /// <summary>The flags tell the screen which actions this viewer may take now; the server checks them again.</summary>
 public sealed record ComplaintResponse(

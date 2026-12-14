@@ -262,7 +262,7 @@ export function extractApiError(err: unknown, fallback?: string, translate?: Tra
             .toLowerCase()
             .replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`,
         );
-        // A code without its own text (a rejected file) keeps the server's message below.
+        // A code without its own text keeps the server's message below.
         if (!text.startsWith("complaints.error.")) return text;
       }
       if (typeof data.code === "string" && data.code.startsWith("KPI_")) {
