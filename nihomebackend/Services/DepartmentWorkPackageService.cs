@@ -24,6 +24,8 @@ public sealed partial class DepartmentWorkPackageService(
 
     private const int MaxPageSize = 100;
     private const string ManagePermission = "work.packages.manage";
+    private const string AssignPermission = "work.packages.assign";
+    private const string ProgressPermission = "work.packages.progress";
     public const string ManageAllPermission = "work.packages.manage-all";
 
     public async Task<DepartmentWorkPackageListResponse> ListAsync(
@@ -481,7 +483,7 @@ public sealed partial class DepartmentWorkPackageService(
             ApproverUserId = request.ApproverUserId,
             KpiDefinitionId = request.KpiDefinitionId,
             ProjectScheduleNodeId = request.ProjectScheduleNodeId,
-            IsPriority = request.IsPriority,
+            Priority = ReadPriority(request.Priority, TaskPriority.Medium),
             PlannedStart = AsUtcDate(request.PlannedStart),
             PlannedEnd = AsUtcDate(request.PlannedEnd),
             CreatedAt = now,
@@ -538,7 +540,7 @@ public sealed partial class DepartmentWorkPackageService(
         task.ApproverUserId = request.ApproverUserId;
         task.KpiDefinitionId = request.KpiDefinitionId;
         task.ProjectScheduleNodeId = request.ProjectScheduleNodeId;
-        task.IsPriority = request.IsPriority;
+        task.Priority = ReadPriority(request.Priority, task.Priority);
         task.PlannedStart = AsUtcDate(request.PlannedStart);
         task.PlannedEnd = AsUtcDate(request.PlannedEnd);
         task.UpdatedAt = DateTime.UtcNow;
@@ -552,6 +554,50 @@ public sealed partial class DepartmentWorkPackageService(
         if (assigneeChanged) await NotifyTaskAssignedAsync(package, task, ct);
         return response;
     }
+
+    public async Task<DepartmentWorkTaskResponse?> SetTaskPriorityAsync(
+        int packageId,
+        int taskId,
+        SetTaskPriorityRequest request,
+        int callerUserId,
+        CancellationToken ct = default)
+    {
+        var package = await db.DepartmentWorkPackages.SingleOrDefaultAsync(item => item.Id == packageId, ct)
+            ?? throw Error("Không tìm thấy nhóm công việc.");
+        var task = await db.DepartmentWorkTasks
+            .SingleOrDefaultAsync(item => item.Id == taskId && item.WorkPackageId == packageId, ct);
+        if (task is null) return null;
+        // The assignee re-ranks their own task; anyone else needs the right to edit it.
+        if (task.AssigneeUserId != callerUserId || !await permissions.HasAsync(callerUserId, ProgressPermission, ct))
+        {
+            if (!await permissions.HasAsync(callerUserId, AssignPermission, ct)) throw ScopeError();
+            await EnsureCanAssignAsync(package, callerUserId, ct);
+        }
+        await EnsureTenderIsMutableAsync(package, ct);
+        if (package.Status is WorkPackageStatus.Completed or WorkPackageStatus.Cancelled)
+            throw Error("Nhóm công việc đã kết thúc và không thể chỉnh sửa đầu việc.");
+        if (task.Status is not (WorkTaskStatus.Planned or WorkTaskStatus.InProgress))
+            throw Error("Chỉ đổi được mức ưu tiên của đầu việc chưa bắt đầu hoặc đang thực hiện.");
+        var priority = ReadPriority(request.Priority, task.Priority);
+
+        await using var transaction = await BeginTransactionAsync(ct);
+        var admin = await IsAdministratorAsync(callerUserId, ct);
+        if (task.Priority == priority) return await LoadTaskAsync(task.Id, callerUserId, admin, ct);
+        CrmConcurrency.Apply(db, task, request.RowVersion);
+        task.Priority = priority;
+        task.UpdatedAt = DateTime.UtcNow;
+        task.UpdatedByUserId = callerUserId;
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        var response = await LoadTaskAsync(task.Id, callerUserId, admin, ct);
+        await AddHistoryAsync(packageId, "Task", task.Id, "Updated", response, callerUserId, ct);
+        await CommitAsync(transaction, ct);
+        return response;
+    }
+
+    private static TaskPriority ReadPriority(string? value, TaskPriority current) =>
+        TaskPriorityRules.TryRead(value, current, out var priority)
+            ? priority
+            : throw Error(TaskPriorityRules.InvalidMessage);
 
     public async Task<DepartmentWorkTaskResponse?> UpdateProgressAsync(
         int packageId,
@@ -998,7 +1044,7 @@ public sealed partial class DepartmentWorkPackageService(
 
     // RBAC route: the assign permission, limited to Projects the caller can see.
     private async Task<bool> CanAssignOnProjectAsync(int callerUserId, int projectId, CancellationToken ct) =>
-        await permissions.HasAsync(callerUserId, "work.packages.assign", ct) &&
+        await permissions.HasAsync(callerUserId, AssignPermission, ct) &&
         await projectAccess.CanViewOperationalProjectAsync(callerUserId, projectId, ct);
 
     private async Task ValidateTaskAsync(
@@ -1676,7 +1722,11 @@ public sealed partial class DepartmentWorkPackageService(
             KpiDefinitionNameKey = task.KpiDefinition?.NameKey,
             Status = task.Status.ToString(),
             ProgressPercent = task.ProgressPercent,
-            IsPriority = task.IsPriority,
+            Priority = task.Priority.ToString(),
+            CanSetPriority = task.Status is WorkTaskStatus.Planned or WorkTaskStatus.InProgress &&
+                task.WorkPackage.Status is not (WorkPackageStatus.Completed or WorkPackageStatus.Cancelled) &&
+                IsTenderMutable(task.WorkPackage) &&
+                (admin || packageLeadUserId == callerUserId || task.AssigneeUserId == callerUserId),
             PlannedStart = task.PlannedStart,
             PlannedEnd = task.PlannedEnd,
             ActualStart = task.ActualStart,

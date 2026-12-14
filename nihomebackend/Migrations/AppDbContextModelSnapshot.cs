@@ -2392,6 +2392,11 @@ namespace nihomebackend.Migrations
                     b.Property<DateOnly>("PlannedStart")
                         .HasColumnType("date");
 
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
                     b.Property<int>("ProgressPercent")
                         .HasColumnType("int");
 
@@ -3891,9 +3896,6 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("DisabledRootTaskId")
                         .HasColumnType("int");
 
-                    b.Property<bool>("IsPriority")
-                        .HasColumnType("bit");
-
                     b.Property<int?>("KpiDefinitionId")
                         .HasColumnType("int");
 
@@ -3905,6 +3907,11 @@ namespace nihomebackend.Migrations
 
                     b.Property<DateTime>("PlannedStart")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
 
                     b.Property<int?>("ProgressBeforeCompletion")
                         .HasColumnType("int");
@@ -4627,6 +4634,11 @@ namespace nihomebackend.Migrations
 
                     b.Property<DateOnly>("PlannedStart")
                         .HasColumnType("date");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
 
                     b.Property<int>("ProgressPercent")
                         .HasColumnType("int");

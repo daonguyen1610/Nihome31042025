@@ -100,6 +100,22 @@ public sealed class MyWorkServiceTests : IDisposable
         await Assert.ThrowsAsync<ArgumentException>(() => _myWork.GetAsync(_architect.Id, _today, _today.AddDays(-1)));
     }
 
+    [Theory]
+    [InlineData(TaskPriority.Low, false)]
+    [InlineData(TaskPriority.Medium, false)]
+    [InlineData(TaskPriority.High, true)]
+    [InlineData(TaskPriority.Urgent, true)]
+    public async Task MyWork_PrioritySectionHoldsHighAndUrgentOnly(TaskPriority priority, bool inSection)
+    {
+        AddTask("01", _architect, 10, 20).Priority = priority;
+        await _db.SaveChangesAsync();
+
+        var item = Assert.Single((await _myWork.GetAsync(_architect.Id, null, null)).Items);
+
+        Assert.Equal(priority.ToString(), item.Priority);
+        Assert.Equal(inSection, item.IsPriority);
+    }
+
     [Fact]
     public async Task MyWork_IncludesDesignScheduleTasksAssignedToMe()
     {
@@ -209,7 +225,7 @@ public sealed class MyWorkServiceTests : IDisposable
             DepartmentRoleGroupId = _design.Id,
             AssigneeUserId = assignee.Id,
             Status = status,
-            IsPriority = priority,
+            Priority = priority ? TaskPriority.High : TaskPriority.Medium,
             ProgressPercent = progress,
             PlannedStart = _today.AddDays(startOffset).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
             PlannedEnd = _today.AddDays(endOffset).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),

@@ -1,3 +1,9 @@
+import {
+  TaskPriorityBadge,
+  TaskPriorityOptions,
+  TaskPrioritySelect,
+} from "@/components/admin/TaskPriority";
+import type { TaskPriority } from "@/lib/taskPriority";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -195,6 +201,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
     query.departmentCode ||
     query.disciplineCode ||
     query.status ||
+    query.priority ||
     query.plannedFrom ||
     query.plannedTo ||
     query.overdueOnly,
@@ -329,6 +336,26 @@ export const DesignScheduleTab = ({ project }: Props) => {
                 percent: String(progressPercent),
               }),
       });
+      await load();
+    } catch (reason) {
+      setError(uiError(reason));
+    } finally {
+      setBusyTaskId(null);
+    }
+  };
+
+  const changePriority = async (task: DesignScheduleTaskResponse, priority: TaskPriority) => {
+    setBusyTaskId(task.id);
+    setError(null);
+    try {
+      await adminApi.setDesignScheduleTaskPriority(
+        operationalProjectId,
+        task.id,
+        priority,
+        task.rowVersion,
+        newIdempotencyKey(),
+      );
+      toast({ title: t("taskPriority.saved") });
       await load();
     } catch (reason) {
       setError(uiError(reason));
@@ -662,6 +689,23 @@ export const DesignScheduleTab = ({ project }: Props) => {
             </Select>
           </FieldScope>
           <FieldScope>
+            <Label>{t("taskPriority.label")}</Label>
+            <Select
+              value={query.priority ?? "all"}
+              onValueChange={(value) =>
+                updateQuery({ priority: value === "all" ? undefined : (value as TaskPriority) })
+              }
+            >
+              <SelectTrigger className="mt-1 min-h-11">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("taskPriority.all")}</SelectItem>
+                <TaskPriorityOptions />
+              </SelectContent>
+            </Select>
+          </FieldScope>
+          <FieldScope>
             <Label>{t("designProjects.schedule.field.status")}</Label>
             <Select
               value={query.status ?? "all"}
@@ -790,6 +834,17 @@ export const DesignScheduleTab = ({ project }: Props) => {
                             {t("designProjects.schedule.field.critical")}
                           </Badge>
                         ) : null}
+                        {task.status !== "Completed" && (schedule.canManage || isAssignee) ? (
+                          <TaskPrioritySelect
+                            id={`design-task-priority-${task.id}`}
+                            value={task.priority}
+                            disabled={busyTaskId === task.id}
+                            onChange={(priority) => void changePriority(task, priority)}
+                            className="h-11 w-40 sm:h-9"
+                          />
+                        ) : (
+                          <TaskPriorityBadge priority={task.priority} />
+                        )}
                       </div>
                       <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
                         {task.code} / {t(`designProjects.stage.${task.phaseCode}`)}

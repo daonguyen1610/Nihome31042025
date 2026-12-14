@@ -117,6 +117,7 @@ public interface IDetailDesignScheduleService
     Task<DesignSchedulePhaseResponse?> UpdatePhaseAsync(int projectId, int phaseId, UpsertDesignSchedulePhaseRequest request, int callerUserId, CancellationToken ct);
     Task<DesignScheduleTaskResponse?> CreateTaskAsync(int projectId, int phaseId, UpsertDesignScheduleTaskRequest request, int callerUserId, CancellationToken ct);
     Task<DesignScheduleTaskResponse?> UpdateTaskAsync(int projectId, int taskId, UpsertDesignScheduleTaskRequest request, int callerUserId, CancellationToken ct);
+    Task<DesignScheduleTaskResponse?> SetTaskPriorityAsync(int projectId, int taskId, SetTaskPriorityRequest request, int callerUserId, CancellationToken ct);
     Task<DesignScheduleTaskResponse?> UpdateTaskProgressAsync(int projectId, int taskId, UpdateDesignScheduleTaskProgressRequest request, int callerUserId, CancellationToken ct);
     Task<DesignScheduleTaskResponse?> CompleteTaskAsync(int projectId, int taskId, string rowVersion, int callerUserId, CancellationToken ct);
     /// <param name="actedByUserId">The delegate who pressed the button, when the decision is made for the approver.</param>
@@ -430,6 +431,47 @@ public sealed class DetailDesignScheduleService(
         if (reassigned) await NotifyAssigneeAsync(task, callerUserId, projectId, ct);
         return response;
     }
+
+    public async Task<DesignScheduleTaskResponse?> SetTaskPriorityAsync(
+        int projectId,
+        int taskId,
+        SetTaskPriorityRequest request,
+        int callerUserId,
+        CancellationToken ct)
+    {
+        await using var transaction = await BeginScheduleMutationAsync(projectId, ct);
+        var task = await db.DesignScheduleTasks
+            .Include(item => item.AssigneeMember)
+            .SingleOrDefaultAsync(item => item.Id == taskId && item.OperationalProjectId == projectId, ct);
+        if (task is null) return null;
+        await EnsureDossierOpenAsync(task.DesignProjectId, ct);
+        if (task.AssigneeMember.UserId == callerUserId)
+            await EnsureActiveAssignmentAsync(task, ct);
+        else
+        {
+            await EnsureCanManageAsync(projectId, callerUserId, ct);
+            await EnsureCanManageFlowAsync(projectId, task.DesignProjectId, callerUserId, ct);
+        }
+        if (task.Status == DesignScheduleStatus.Completed)
+            throw new DesignScheduleOperationException("Đầu việc đã hoàn thành nên không đổi mức ưu tiên được.");
+        var priority = ReadPriority(request.Priority, task.Priority);
+        if (task.Priority != priority)
+        {
+            CrmConcurrency.Apply(db, task, request.RowVersion);
+            task.Priority = priority;
+            task.UpdatedAt = DateTime.UtcNow;
+            task.UpdatedByUserId = callerUserId;
+            await CrmConcurrency.SaveChangesAsync(db, ct);
+            await AddHistoryAsync(task, "Task", task.Id, "PriorityChanged", callerUserId, ct);
+            if (transaction is not null) await transaction.CommitAsync(ct);
+        }
+        return await MapTaskAsync(task.Id, ct);
+    }
+
+    private static TaskPriority ReadPriority(string? value, TaskPriority current) =>
+        TaskPriorityRules.TryRead(value, current, out var priority)
+            ? priority
+            : throw new DesignScheduleOperationException(TaskPriorityRules.InvalidMessage);
 
     public async Task<DesignScheduleTaskResponse?> UpdateTaskProgressAsync(
         int projectId,
@@ -1070,6 +1112,11 @@ public sealed class DetailDesignScheduleService(
             filtered = filtered.Where(item => item.PlannedEnd >= query.PlannedFrom.Value);
         if (query.PlannedTo.HasValue)
             filtered = filtered.Where(item => item.PlannedStart <= query.PlannedTo.Value);
+        if (!string.IsNullOrWhiteSpace(query.Priority))
+        {
+            var priority = ReadPriority(query.Priority, TaskPriority.Medium);
+            filtered = filtered.Where(item => item.Priority == priority);
+        }
         if (query.OverdueOnly)
             filtered = filtered.Where(item => IsOverdue(item.PlannedEnd, item.Status, today));
         if (query.PendingApprovalOnly)

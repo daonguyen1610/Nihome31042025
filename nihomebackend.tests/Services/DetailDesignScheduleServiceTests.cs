@@ -196,6 +196,23 @@ public sealed class DetailDesignScheduleServiceTests : IDisposable
             NullLogger<DetailDesignScheduleService>.Instance);
     }
 
+    [Fact]
+    public async Task SetTaskPriorityAsync_ChangesAnOpenTaskAndRefusesAFinishedOne()
+    {
+        var open = AddOwnTask("UT-01");
+        var finished = AddOwnTask("HT-01", DesignScheduleStatus.Completed);
+        var request = new SetTaskPriorityRequest { Priority = "High", RowVersion = Version(open) };
+
+        var saved = await service.SetTaskPriorityAsync(projectId, open.Id, request, callerId, CancellationToken.None);
+
+        Assert.Equal("High", saved!.Priority);
+        var high = await service.GetAsync(projectId, new DesignScheduleQuery { Priority = "High" }, callerId,
+            CancellationToken.None);
+        Assert.Equal(open.Id, Assert.Single(high!.Tasks.Items).Id);
+        await Assert.ThrowsAsync<DesignScheduleOperationException>(() =>
+            service.SetTaskPriorityAsync(projectId, finished.Id, request, callerId, CancellationToken.None));
+    }
+
     /// <summary>The design task notifier with a request origin, so approval emails are queued.</summary>
     internal static DesignTaskEmails TaskEmails(AppDbContext db, INotificationService notifications)
     {

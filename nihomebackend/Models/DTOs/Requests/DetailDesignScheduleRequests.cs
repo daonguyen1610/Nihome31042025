@@ -105,6 +105,8 @@ public sealed class UpsertDesignScheduleTaskRequest
     [Required, MaxLength(100)]
     public List<int>? CcMemberIds { get; set; } = new();
     public string? RowVersion { get; set; }
+    /// <summary>Low, Medium, High or Urgent. Blank means Medium on create and unchanged on update.</summary>
+    public string? Priority { get; set; }
 }
 
 public sealed class ReviewDesignScheduleTaskRequest
@@ -146,6 +148,7 @@ public sealed class DesignScheduleQuery
     public string? DepartmentCode { get; set; }
     public string? DisciplineCode { get; set; }
     public string? Status { get; set; }
+    public string? Priority { get; set; }
     public DateOnly? PlannedFrom { get; set; }
     public DateOnly? PlannedTo { get; set; }
     public bool OverdueOnly { get; set; }

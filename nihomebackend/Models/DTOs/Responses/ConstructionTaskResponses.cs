@@ -42,6 +42,7 @@ public class ConstructionTaskResponse
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+    public string Priority { get; set; } = string.Empty;
 }
 
 public class ConstructionTaskDependencyResponse

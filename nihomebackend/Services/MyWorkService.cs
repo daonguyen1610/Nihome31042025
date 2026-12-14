@@ -77,7 +77,7 @@ public sealed class MyWorkService(AppDbContext db)
             task.ProgressPercent,
             task.PlannedStart,
             task.PlannedEnd,
-            task.IsPriority,
+            task.Priority,
             task.AssigneeUserId,
             task.CreatedByUserId,
             AssigneeName = task.AssigneeUser.FullName ?? task.AssigneeUser.Email,
@@ -99,7 +99,7 @@ public sealed class MyWorkService(AppDbContext db)
                 task.AssigneeName,
                 task.Status.ToString(), task.Status is WorkTaskStatus.Planned or WorkTaskStatus.InProgress,
                 task.ProgressPercent, DateOnly.FromDateTime(task.PlannedStart), DateOnly.FromDateTime(task.PlannedEnd),
-                task.IsPriority, $"/admin/work-packages/{task.WorkPackageId}?taskId={task.Id}",
+                task.Priority, task.Priority.IsRaised(), $"/admin/work-packages/{task.WorkPackageId}?taskId={task.Id}",
                 task.WorkPackageId, Convert.ToBase64String(task.RowVersion),
                 DepartmentWorkPackageService.RequiresConfirmation(task.Kind, task.Purpose, task.SourceTenderId,
                     task.LeadUserId, task.KpiDefinitionId, task.ApproverUserId, task.AssigneeUserId)));
@@ -115,6 +115,7 @@ public sealed class MyWorkService(AppDbContext db)
             task.PlannedStart,
             task.PlannedEnd,
             task.IsCritical,
+            task.Priority,
             AssigneeUserId = task.AssigneeMember.UserId,
             AssigneeName = task.AssigneeMember.User.FullName ?? task.AssigneeMember.User.Email,
             ProjectCode = task.DesignProject.ProjectCode,
@@ -126,7 +127,7 @@ public sealed class MyWorkService(AppDbContext db)
                 task.AssigneeUserId == userId ? MyWorkRelations.Assigned : MyWorkRelations.Created, task.AssigneeName,
                 task.Status.ToString(), task.Status != DesignScheduleStatus.Completed,
                 task.ProgressPercent, task.PlannedStart, task.PlannedEnd,
-                task.IsCritical, $"/admin/design-projects/{task.DesignProjectId}?tab=schedule"));
+                task.Priority, task.IsCritical || task.Priority.IsRaised(), $"/admin/design-projects/{task.DesignProjectId}?tab=schedule"));
         }
 
         return new MyWorkResponse
@@ -140,7 +141,7 @@ public sealed class MyWorkService(AppDbContext db)
     private static MyWorkItemResponse Item(
         DateOnly today, int dueSoonDays, string source, int id, string code, string title, string? containerCode, string? containerName,
         bool isInternal, string relation, string? assigneeName, string status, bool isOpen, int progress,
-        DateOnly start, DateOnly end, bool isPriority, string link, int? containerId = null, string? rowVersion = null,
+        DateOnly start, DateOnly end, TaskPriority priority, bool isPriority, string link, int? containerId = null, string? rowVersion = null,
         bool requiresVerification = false)
     {
         var daysLate = today.DayNumber - end.DayNumber;
@@ -167,6 +168,7 @@ public sealed class MyWorkService(AppDbContext db)
             IsDueSoon = isOpen && daysLate < 0 && -daysLate <= dueSoonDays,
             IsOverdue = isOpen && daysLate > 0,
             OverdueDays = isOpen && daysLate > 0 ? daysLate : null,
+            Priority = priority.ToString(),
             IsPriority = isOpen && isPriority,
             LinkUrl = link,
         };

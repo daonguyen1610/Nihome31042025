@@ -1,3 +1,4 @@
+import type { TaskPriority } from "@/lib/taskPriority";
 import api from "@/lib/api";
 
 export interface MyWorkItem {
@@ -20,6 +21,7 @@ export interface MyWorkItem {
   isDueSoon: boolean;
   isOverdue: boolean;
   overdueDays?: number | null;
+  priority: TaskPriority;
   isPriority: boolean;
   linkUrl: string;
   /** Work tasks only: what the status endpoints need. */

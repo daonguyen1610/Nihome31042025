@@ -75,6 +75,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useAppSelector } from "@/store";
 import { useToast } from "@/hooks/use-toast";
 import { newIdempotencyKey } from "@/lib/api";
+import { DEFAULT_TASK_PRIORITY, type TaskPriority } from "@/lib/taskPriority";
 import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { translateError, useI18n } from "@/lib/i18n";
@@ -377,7 +378,7 @@ export function useDepartmentWorkPackages() {
     approverUserId: null,
     kpiDefinitionId: null,
     projectScheduleNodeId: null,
-    isPriority: false,
+    priority: DEFAULT_TASK_PRIORITY,
     plannedStart: "",
     plannedEnd: "",
     ccUserIds: [],
@@ -866,7 +867,7 @@ export function useDepartmentWorkPackages() {
             approverUserId: task.approverUserId ?? null,
             kpiDefinitionId: task.kpiDefinitionId ?? null,
             projectScheduleNodeId: task.projectScheduleNodeId ?? null,
-            isPriority: task.isPriority,
+            priority: task.priority,
             plannedStart: dateValue(task.plannedStart),
             plannedEnd: dateValue(task.plannedEnd),
             ccUserIds: task.ccUserIds,
@@ -884,7 +885,7 @@ export function useDepartmentWorkPackages() {
             approverUserId: null,
             kpiDefinitionId: null,
             projectScheduleNodeId: null,
-            isPriority: false,
+            priority: DEFAULT_TASK_PRIORITY,
             plannedStart: dateValue(parent?.plannedStart ?? detail?.plannedStart),
             plannedEnd: dateValue(parent?.plannedEnd ?? detail?.plannedEnd),
             ccUserIds: [],
@@ -1338,6 +1339,22 @@ export function useDepartmentWorkPackages() {
         variant: "destructive",
         title: uiError(cause, t("workPackages.error.save")),
       });
+    }
+  };
+  const changeTaskPriority = async (task: DepartmentWorkTaskResponse, priority: TaskPriority) => {
+    if (!detail || priority === task.priority) return;
+    try {
+      await adminApi.setWorkTaskPriority(
+        detail.id,
+        task.id,
+        priority,
+        task.rowVersion,
+        newIdempotencyKey(),
+      );
+      toast({ title: t("taskPriority.saved") });
+      await load();
+    } catch (cause) {
+      toast({ variant: "destructive", title: uiError(cause, t("workPackages.error.save")) });
     }
   };
   const rejectTask = async () => {
@@ -1818,6 +1835,7 @@ export function useDepartmentWorkPackages() {
     approverCandidates,
     approversWithoutEmail,
     orderedTasks,
+    changeTaskPriority,
     availableDepartments,
     openCreatePackage,
     packageFieldProps,

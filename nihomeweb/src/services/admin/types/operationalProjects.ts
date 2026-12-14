@@ -1,3 +1,4 @@
+import type { TaskPriority } from "@/lib/taskPriority";
 import type { WorkPackageBoqWorkbook } from "./procurement";
 import type { OpportunityStage } from "./opportunities";
 import type { QuoteStatus, QuoteMethod, QuoteApprovalStep } from "./quotes";
@@ -53,7 +54,8 @@ export interface DepartmentWorkTaskResponse {
   kpiDefinitionNameKey?: string | null;
   status: WorkTaskStatus;
   progressPercent: number;
-  isPriority: boolean;
+  priority: TaskPriority;
+  canSetPriority: boolean;
   plannedStart: string;
   plannedEnd: string;
   actualStart?: string | null;
@@ -317,7 +319,7 @@ export interface UpsertDepartmentWorkTaskRequest {
   approverUserId?: number | null;
   kpiDefinitionId?: number | null;
   projectScheduleNodeId?: string | null;
-  isPriority: boolean;
+  priority: TaskPriority;
   plannedStart: string;
   plannedEnd: string;
   ccUserIds: number[];

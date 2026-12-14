@@ -1,0 +1,13 @@
+[
+  {"key":"taskPriority.label","category":"task-priority","vi":"Mức ưu tiên","en":"Priority","zh":"优先级","ja":"優先度"},
+  {"key":"taskPriority.all","category":"task-priority","vi":"Tất cả mức","en":"All priorities","zh":"所有优先级","ja":"すべての優先度"},
+  {"key":"taskPriority.badge","category":"task-priority","vi":"Ưu tiên: {{level}}","en":"Priority: {{level}}","zh":"优先级：{{level}}","ja":"優先度：{{level}}"},
+  {"key":"taskPriority.low","category":"task-priority","vi":"Thấp","en":"Low","zh":"低","ja":"低"},
+  {"key":"taskPriority.medium","category":"task-priority","vi":"Trung bình","en":"Medium","zh":"中","ja":"中"},
+  {"key":"taskPriority.high","category":"task-priority","vi":"Cao","en":"High","zh":"高","ja":"高"},
+  {"key":"taskPriority.urgent","category":"task-priority","vi":"Khẩn cấp","en":"Urgent","zh":"紧急","ja":"緊急"},
+  {"key":"taskPriority.saved","category":"task-priority","vi":"Đã đổi mức ưu tiên","en":"Priority updated","zh":"优先级已更新","ja":"優先度を更新しました"},
+  {"key":"myWork.group.priorityLevelHelp","category":"task-priority","vi":"Việc ưu tiên Cao hoặc Khẩn cấp, và việc thiết kế nằm trên đường găng.","en":"High and Urgent tasks, plus design tasks on the critical path.","zh":"高和紧急任务，以及关键路径上的设计任务。","ja":"優先度が高・緊急の仕事と、クリティカルパス上の設計作業。"},
+  {"key":"myWork.criticalBadge","category":"task-priority","vi":"Đường găng","en":"Critical path","zh":"关键路径","ja":"クリティカルパス"},
+  {"key":"taskPriority.noMatch","category":"task-priority","vi":"Không có đầu việc nào ở mức này.","en":"No task at this level.","zh":"没有该级别的任务。","ja":"このレベルのタスクはありません。"}
+]

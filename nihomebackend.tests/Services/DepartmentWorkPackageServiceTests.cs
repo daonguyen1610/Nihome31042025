@@ -2454,6 +2454,38 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         PlannedEnd = DateTime.UtcNow.Date.AddDays(14),
     };
 
+    [Fact]
+    public async Task TaskPriority_IsSetByTheAssigneeOrTheAssignerAndKeptByAnEdit()
+    {
+        var package = await _service.CreateAsync(ProjectRequest(), _pm.Id);
+        var request = TaskRequest(_warehouseStaff.Id, _procurementLead.Id);
+        var task = await _service.AddTaskAsync(package.Id, request, _procurementLead.Id);
+        Assert.Equal("Medium", task.Priority);
+        var version = task.RowVersion;
+        Task<DepartmentWorkTaskResponse?> Set(string priority, int caller) => _service.SetTaskPriorityAsync(
+            package.Id, task.Id, new SetTaskPriorityRequest { Priority = priority, RowVersion = version }, caller);
+
+        // Assigned is not enough: the assignee also needs the progress permission.
+        await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() => Set("Urgent", _warehouseStaff.Id));
+        _permissions.Setup(item => item.HasAsync(_warehouseStaff.Id, "work.packages.progress", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        var byAssignee = await Set("Urgent", _warehouseStaff.Id);
+        Assert.Equal("Urgent", byAssignee!.Priority);
+        Assert.True(byAssignee.CanSetPriority);
+        await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() => Set("Low", _sales.Id));
+        await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() => Set("Rất gấp", _warehouseStaff.Id));
+
+        _permissions.Setup(item => item.HasAsync(_procurementLead.Id, "work.packages.assign", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        version = byAssignee.RowVersion;
+        var byLead = await Set("High", _procurementLead.Id);
+        Assert.Equal("High", byLead!.Priority);
+
+        request.RowVersion = byLead.RowVersion;
+        var edited = await _service.UpdateTaskAsync(package.Id, task.Id, request, _procurementLead.Id);
+        Assert.Equal("High", edited!.Priority);
+    }
+
     private static UpsertDepartmentWorkTaskRequest TaskRequest(int assigneeId, int approverId, string wbs = "SUP-01") => new()
     {
         WbsCode = wbs,

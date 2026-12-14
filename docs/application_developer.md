@@ -1937,6 +1937,7 @@ nguồn.
 | `POST`/`PUT` | `/api/work-packages`, `/{id}` | `work.packages.manage` | Tạo/sửa gói, hợp đồng tuỳ chọn, vòng đời |
 | `GET`/`DELETE` | `/{id}/deletion-impact`, `/{id}` | `manage` + scope quản lý | Xoá cứng với mã, planToken, rowVersion, idempotency key |
 | `POST`/`PUT` | `/{id}/tasks`, `/{id}/tasks/{taskId}` | `work.packages.assign` | Thêm/sửa task (WBS, phụ thuộc, CC, KPI) chưa kết thúc |
+| `PUT` | `/{id}/tasks/{taskId}/priority` | `work.packages.view`; người phụ trách có `progress`, hoặc `assign` + lead | Đổi mức ưu tiên đầu việc chưa bắt đầu hoặc đang làm; yêu cầu rowVersion, idempotency key |
 | `DELETE` | `/{id}/tasks/{taskId}` | `work.packages.progress` + task scope | Vô hiệu hóa task và toàn cây con; yêu cầu rowVersion, idempotency key |
 | `POST` | `/{id}/tasks/{taskId}/restore` | `work.packages.progress` + task scope | Khôi phục trạng thái trước đó trong 30 ngày khi nhóm và gói thầu nguồn chưa kết thúc; yêu cầu rowVersion, idempotency key |
 | `GET`/`DELETE` | `/{id}/tasks/{taskId}/deletion-impact`, `/{id}/tasks/{taskId}/permanent` | `work.packages.progress` + task scope | Xem ảnh hưởng và xóa cứng cây Disabled; xác nhận mã, plan token, rowVersion, idempotency key; chặn nếu tệp chưa dọn |
@@ -1949,6 +1950,15 @@ nguồn.
 | `POST` | `/{id}/input-price-offers/{offerId}/decision`, `/{id}/finance-review/decision` | `work.packages.verify` | Duyệt/từ chối |
 | `PUT` | `/{id}/finance-review` | `work.packages.progress` | Lưu checklist Tài chính – Kế toán |
 | (xem [10.4](#104-boq-trong-gói-giá-đầu-vào)) | `/{id}/boq-workbooks` | | BOQ trong gói giá đầu vào |
+
+Mức ưu tiên (spec 001 FR-047 đến FR-050, 003 FR-038, 005 FR-069): `priority` là `Low`, `Medium`, `High` hoặc
+`Urgent` trên đầu việc phòng ban, công việc tiến độ thiết kế và công việc công trường; request tạo/sửa bỏ trống
+nghĩa là `Medium` khi tạo và giữ nguyên khi sửa. Đổi riêng mức ưu tiên:
+`PUT /api/work-packages/{id}/tasks/{taskId}/priority`,
+`PUT /api/operational-projects/{projectId}/design-schedule/tasks/{taskId}/priority` (người phụ trách hoặc người quản lý
+tiến độ; rowVersion, idempotency key) và `PUT /api/construction-tasks/{id}/priority` (người phụ trách hoặc
+`construction.tasks.manage`). `GET /api/construction-tasks` nhận `priority=High,Urgent`, tiến độ thiết kế nhận
+`priority=High`. Ở `GET /api/my-work`, `isPriority` nghĩa là thuộc mục Việc ưu tiên.
 
 KPI trên đầu việc (spec 001 FR-046): `GET /api/work-packages/options` trả thêm `kpiPositionId` cho chỉ số và người dùng (vị trí của
 tháng hiện tại) để form chỉ hiện chỉ số của người phụ trách. Đầu việc trả thêm `kpiDefinitionNameKey` và `ccUserNames`. Server

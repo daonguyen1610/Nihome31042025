@@ -286,6 +286,13 @@ Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách có m�
 
 ## Clarifications
 
+### Session 2026-12-15
+
+- Q: Việc đang đánh dấu ưu tiên chuyển thành mức nào? A: Cao. Việc còn lại và việc mới là Trung bình.
+- Q: Mức nào vào mục Việc ưu tiên? A: Cao và Khẩn cấp.
+- Q: Ai đặt và đổi mức? A: Người giao việc và cả người phụ trách.
+- Q: Áp dụng cho việc nào? A: Đầu việc phòng ban, công việc tiến độ thiết kế và công việc công trường.
+
 ### Session 2026-12-09
 
 - Q: Bộ hồ sơ thiết kế không có hồ sơ Thi công có bắt buộc phải thuộc một Dự án không? → A: Không; cột `OperationalProjectId` giữ cho phép rỗng, gắn được một lần, và chỉ bị chặn khi tạo hồ sơ Thi công trên bộ hồ sơ đó.
@@ -322,6 +329,10 @@ Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách có m�
 - **FR-044** (Implemented): Khi đầu việc Đã hoàn thành hoặc Đã hủy được mở lại, hoặc bị người xác nhận trả lại, hệ thống MUST trả tiến độ về đúng phần trăm trước lần hoàn thành gần nhất (trong khoảng 1 đến 99%). Đầu việc hoàn thành khi chưa từng báo tiến độ, hoặc không còn ghi nhận phần trăm cũ, về 1% (chủ sản phẩm chốt 14/12/2026). Máy chủ quyết định phần trăm này, không theo số client gửi.
 - **FR-045** (Implemented): Bấm tên đầu việc MUST mở hộp chi tiết ngay trên trang nhóm, không chuyển sang trang khác (chủ sản phẩm chốt 15/12/2026). Mọi liên kết tới đầu việc (Việc của tôi, thông báo, email, việc chờ duyệt) mở cùng hộp đó qua địa chỉ `?taskId=`. Hộp MUST hiện mã, tên, trạng thái, tiến độ, người phụ trách, người xác nhận, thời hạn, mô tả, KPI, việc cha, việc con, việc tiền nhiệm, người theo dõi và tệp đính kèm, kèm đúng các thao tác mà người xem được làm ở danh sách.
 - **FR-046** (Implemented): Hộp tạo và sửa đầu việc MUST có công tắc "Tính KPI". Công tắc tắt: không hiện thông tin KPI, đầu việc không ghi nhận KPI, và nhãn người xác nhận cùng trạng thái đã xác nhận không ghi chữ KPI. Công tắc bật: MUST chọn một chỉ số KPI đầu việc đang áp dụng thuộc vị trí KPI của người phụ trách mới lưu được, và người xác nhận là bắt buộc (FR-009); không có chỉ số để chọn thì nói rõ vì sao và ai xử lý được. Công việc cha không bật được (FR-011). Đầu việc đang giữ chỉ số đã tắt hoặc không còn hợp vị trí vẫn lưu được khi không đổi người phụ trách và chỉ số, và form nói rõ; đổi người phụ trách thì phải chọn lại hoặc tắt công tắc (chủ sản phẩm chốt 14/12/2026). Nhóm Công việc nội bộ MUST NOT có công tắc, và máy chủ MUST từ chối chỉ số KPI cho đầu việc nội bộ (spec 009 FR-017).
+- **FR-047** (Implemented): Mỗi đầu việc phòng ban MUST có đúng một mức ưu tiên: Thấp, Trung bình, Cao hoặc Khẩn cấp (chủ sản phẩm chốt 15/12/2026), thay ô tích Việc ưu tiên. Việc mới mặc định Trung bình. Khi chuyển đổi, việc đang được đánh dấu ưu tiên thành Cao, việc còn lại thành Trung bình.
+- **FR-048** (Implemented): Người được sửa đầu việc theo quy tắc hiện hành và người phụ trách đầu việc (giữ quyền `work.packages.progress`) MUST đổi được mức ưu tiên khi đầu việc Chưa bắt đầu hoặc Đang thực hiện; server MUST từ chối người khác và đầu việc đã kết thúc. Mỗi lần đổi MUST ghi vào lịch sử nhóm công việc.
+- **FR-049** (Implemented): Mục Việc ưu tiên của Việc của tôi MUST gồm việc chưa xong mức Cao hoặc Khẩn cấp và công việc thiết kế trên đường găng; việc Khẩn cấp đứng trước việc Cao khi cùng tình trạng hạn.
+- **FR-050** (Implemented): Danh sách đầu việc của Nhóm công việc và Việc của tôi (danh sách và bảng) MUST hiện mức ưu tiên bằng chữ và lọc được theo mức. Nhãn chỉ hiện cho Khẩn cấp, Cao và Thấp; hộp chi tiết MUST ghi mức của mọi đầu việc. Lọc trong nhóm công việc MUST giữ các việc cha của việc khớp để không mất cấu trúc.
 - **FR-013** (Implemented): Xóa nhóm công việc MUST theo quy trình xóa vĩnh viễn aggregate (hiến pháp, Hard delete): xem trước ảnh hưởng, mã xác nhận, chặn bằng chứng đã dùng, dọn tệp.
 - **FR-014** (Implemented): Mục đích nghiệp vụ của nhóm (Cung ứng báo giá đầu vào, Tài chính rà soát thương mại, Tài chính rà soát hồ sơ thầu, Kế hoạch đấu thầu, Pháp lý và xin phép, Công việc chung) MUST quyết định bản ghi gắn kèm và thao tác hiển thị.
 - **FR-015** (Implemented): Việc của tôi MUST có tab Cần chú ý, Chờ tôi duyệt, Kế hoạch, Bảng, và bộ lọc Liên quan. Ngưỡng sắp đến hạn (1 đến 90 ngày, mặc định 3) và chu kỳ nhắc (1 đến 30 ngày, mặc định 1) MUST đọc từ Cài đặt, không đặt cứng (hiến pháp, Principle III). Lần nhắc quá hạn thứ hai MUST gửi thêm cho người giao việc và mọi người giữ quyền `work.packages.receive-overdue`, không phân biệt phòng (`WorkTaskOverdueReminderService`).

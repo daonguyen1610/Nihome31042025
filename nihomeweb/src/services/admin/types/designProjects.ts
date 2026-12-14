@@ -1,3 +1,4 @@
+import type { TaskPriority } from "@/lib/taskPriority";
 export type DesignProjectStage = "Concept" | "BasicDesign" | "ShopDrawing" | "Completed";
 
 export type DesignProjectStatus = "Active" | "OnHold" | "Completed" | "Cancelled";
@@ -167,6 +168,7 @@ export interface UpsertDesignScheduleTaskRequest extends UpsertDesignSchedulePha
   isMilestone: boolean;
   predecessorTaskIds: number[];
   ccMemberIds: number[];
+  priority?: TaskPriority;
 }
 
 export interface DesignScheduleQuery {
@@ -176,6 +178,7 @@ export interface DesignScheduleQuery {
   departmentCode?: string;
   disciplineCode?: string;
   status?: DesignScheduleStatus;
+  priority?: TaskPriority;
   plannedFrom?: string;
   plannedTo?: string;
   overdueOnly?: boolean;
@@ -238,6 +241,7 @@ export interface DesignScheduleTaskResponse {
   reviewedByUserId?: number | null;
   reviewComment?: string | null;
   rowVersion: string;
+  priority: TaskPriority;
 }
 
 export interface DesignScheduleOutsourceOptionResponse {

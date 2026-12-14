@@ -27,6 +27,7 @@ import { operationalProjectsApi } from "@/services/admin/operationalProjectsApi"
 import type { MyWorkItem } from "@/services/admin/myWorkApi";
 import { groupNumber } from "@/lib/numberFormat";
 import { workPlace } from "./myWorkPlace";
+import { TaskPriorityBadge } from "@/components/admin/TaskPriority";
 
 const COLUMNS = ["todo", "doing", "review", "done"] as const;
 type Column = (typeof COLUMNS)[number];
@@ -239,6 +240,7 @@ export default function MyWorkBoard({
                       <p className="text-muted-foreground [overflow-wrap:anywhere]">
                         {workPlace(item, t)} <span className="tabular-nums">· {item.code}</span>
                       </p>
+                      <TaskPriorityBadge priority={item.priority} />
                       {item.relation === "Created" && (
                         <p className="text-muted-foreground">
                           {t("myWork.assignedTo", { name: item.assigneeName ?? "" })}

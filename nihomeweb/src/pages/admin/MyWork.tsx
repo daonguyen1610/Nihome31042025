@@ -21,6 +21,12 @@ import { formatDate, todayIsoDate } from "@/lib/displaySettings";
 import { extractApiError } from "@/lib/apiError";
 import { cn } from "@/lib/utils";
 import { statusToneClass } from "./construction/constructionStatus";
+import { TaskPriorityBadge, TaskPriorityFilter } from "@/components/admin/TaskPriority";
+import {
+  priorityRank,
+  TASK_PRIORITY_FILTERS,
+  type TaskPriorityFilterValue,
+} from "@/lib/taskPriority";
 import {
   myWorkApi,
   type MyWorkItem,
@@ -255,8 +261,10 @@ function WorkRow({ item, showReason }: { item: MyWorkItem; showReason: boolean }
             {showReason && !item.isOverdue && !item.isToday && item.isDueSoon && (
               <span className={statusToneClass("info")}>{t("myWork.group.dueSoon")}</span>
             )}
-            {item.isPriority && (
-              <span className={statusToneClass("info")}>{t("myWork.priorityBadge")}</span>
+            <TaskPriorityBadge priority={item.priority} />
+            {/* In the priority section for the critical path alone. */}
+            {item.isPriority && priorityRank(item.priority) < priorityRank("High") && (
+              <span className={statusToneClass("info")}>{t("myWork.criticalBadge")}</span>
             )}
             {item.relation === "Related" && (
               <span className={statusToneClass("muted")}>{t("myWork.relatedBadge")}</span>
@@ -304,7 +312,7 @@ function WorkRow({ item, showReason }: { item: MyWorkItem; showReason: boolean }
   );
 }
 
-/** Most urgent first: late work, then today's, then due soon, then priority, then by due date. */
+/** Late work, today's, due soon, then priority work; the higher level first within each. */
 function urgency(item: MyWorkItem) {
   if (item.isOverdue) return 0;
   if (item.isToday) return 1;
@@ -316,6 +324,7 @@ function urgency(item: MyWorkItem) {
 function byUrgency(a: MyWorkItem, b: MyWorkItem) {
   return (
     urgency(a) - urgency(b) ||
+    priorityRank(b.priority) - priorityRank(a.priority) ||
     (b.overdueDays ?? 0) - (a.overdueDays ?? 0) ||
     (a.plannedEnd ?? "9999").localeCompare(b.plannedEnd ?? "9999")
   );
@@ -375,7 +384,7 @@ function AttentionList({
     overdue: t("myWork.group.overdueHelp"),
     today: t("myWork.group.todayHelp"),
     dueSoon: t("myWork.group.dueSoonHelp", { days: dueSoonDays }),
-    priority: t("myWork.group.priorityHelp"),
+    priority: t("myWork.group.priorityLevelHelp"),
   };
 
   return (
@@ -577,6 +586,8 @@ export default function MyWork() {
   const setTab = (next: PageTab) => setParam("tab", next, "attention");
   const relation = param<Relation>("show", RELATIONS, "all");
   const setRelation = (next: Relation) => setParam("show", next, "all");
+  const priority = param<TaskPriorityFilterValue>("priority", TASK_PRIORITY_FILTERS, "all");
+  const setPriority = (next: TaskPriorityFilterValue) => setParam("priority", next, "all");
   const view = param<AttentionView>("view", ATTENTION_VIEW_KEYS, "all");
   const setView = useCallback((next: AttentionView) => setParam("view", next, "all"), [setParam]);
   const period = param<Period>("period", PERIODS, "week");
@@ -592,7 +603,17 @@ export default function MyWork() {
   const board = useMyWork(periodRange(boardPeriod, boardDay));
   const approvals = usePendingApprovals();
   const pick = (items: MyWorkItem[] = []) =>
-    items.filter((item) => relation === "all" || item.relation === relation);
+    items.filter(
+      (item) =>
+        (relation === "all" || item.relation === relation) &&
+        (priority === "all" || item.priority === priority),
+    );
+  const filters = (
+    <>
+      <RelationSelect value={relation} onChange={setRelation} />
+      <TaskPriorityFilter id="my-work-priority" value={priority} onChange={setPriority} />
+    </>
+  );
   const open = pick(attention.data?.items);
   const waiting = approvals.data?.length ?? 0;
   const planItems = pick(plan.data?.items).sort((a, b) =>
@@ -653,8 +674,12 @@ export default function MyWork() {
               <AttentionList
                 items={open}
                 dueSoonDays={attention.data.dueSoonDays}
-                toolbar={<RelationSelect value={relation} onChange={setRelation} />}
-                emptyText={t(relation === "all" ? "myWork.attention.empty" : "myWork.sectionEmpty")}
+                toolbar={filters}
+                emptyText={t(
+                  relation === "all" && priority === "all"
+                    ? "myWork.attention.empty"
+                    : "myWork.sectionEmpty",
+                )}
                 view={view}
                 onView={setView}
               />
@@ -672,7 +697,7 @@ export default function MyWork() {
           <TabsContent value="plan" className="mt-4">
             <Panel>
               <Toolbar>
-                <RelationSelect value={relation} onChange={setRelation} />
+                {filters}
                 <PeriodControls
                   idPrefix="my-work"
                   period={period}
@@ -715,7 +740,7 @@ export default function MyWork() {
           <TabsContent value="board" className="mt-4">
             <Panel>
               <Toolbar>
-                <RelationSelect value={relation} onChange={setRelation} />
+                {filters}
                 <PeriodControls
                   idPrefix="my-work-board"
                   period={boardPeriod}

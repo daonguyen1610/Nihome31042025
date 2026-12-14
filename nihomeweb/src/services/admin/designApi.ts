@@ -1,3 +1,4 @@
+import type { TaskPriority } from "@/lib/taskPriority";
 import api from "@/lib/api";
 import { withIdempotencyKey } from "@/lib/api";
 import { withIfMatch } from "@/lib/api";
@@ -175,6 +176,23 @@ export const designApi = {
     api.post<DesignScheduleTaskResponse>(
       `/operational-projects/${projectId}/design-schedule/tasks/${taskId}/progress`,
       { progressPercent, rowVersion },
+      {
+        headers: {
+          ...withIdempotencyKey(idempotencyKey).headers,
+          ...withIfMatch(rowVersion).headers,
+        },
+      },
+    ),
+  setDesignScheduleTaskPriority: (
+    projectId: number,
+    taskId: number,
+    priority: TaskPriority,
+    rowVersion: string,
+    idempotencyKey: string,
+  ) =>
+    api.put<DesignScheduleTaskResponse>(
+      `/operational-projects/${projectId}/design-schedule/tasks/${taskId}/priority`,
+      { priority, rowVersion },
       {
         headers: {
           ...withIdempotencyKey(idempotencyKey).headers,

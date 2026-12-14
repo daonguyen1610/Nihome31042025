@@ -1,3 +1,4 @@
+import type { TaskPriority } from "@/lib/taskPriority";
 export interface ConstructionDrawingResponse {
   ifcReleaseItemId: number;
   ifcReleaseId: number;
@@ -64,6 +65,7 @@ export interface ConstructionTaskResponse {
   predecessors: ConstructionTaskDependencyResponse[];
   createdAt: string;
   updatedAt: string;
+  priority: TaskPriority;
 }
 
 export interface ConstructionTaskListResponse {
@@ -84,6 +86,7 @@ export interface ConstructionTaskListParams {
   overdueOnly?: boolean;
   page?: number;
   pageSize?: number;
+  priority?: TaskPriority;
 }
 
 export interface CreateConstructionTaskRequest {
@@ -98,6 +101,7 @@ export interface CreateConstructionTaskRequest {
   ownerUserId?: number | null;
   projectScheduleNodeId?: string | null;
   predecessorTaskIds?: number[];
+  priority?: TaskPriority;
 }
 
 export interface UpdateConstructionTaskRequest {
@@ -112,6 +116,7 @@ export interface UpdateConstructionTaskRequest {
   ownerUserId?: number | null;
   projectScheduleNodeId?: string | null;
   status: ConstructionTaskStatus;
+  priority?: TaskPriority;
 }
 
 export interface UpdateConstructionTaskProgressRequest {

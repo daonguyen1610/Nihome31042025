@@ -23,6 +23,7 @@ namespace NihomeBackend.Controllers;
 public class ConstructionTasksController(
     IConstructionTaskService svc,
     IProjectAccessService projectAccess,
+    IPermissionService permissions,
     IAuditLogger audit) : ControllerBase
 {
     [HttpGet]
@@ -119,6 +120,35 @@ public class ConstructionTasksController(
         catch (ConstructionProjectKeyException exception)
         {
             return BadRequest(new { code = exception.Code, field = exception.Field, message = exception.Message });
+        }
+        catch (ConstructionTaskOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpPut("{id:int}/priority")]
+    [RequirePermission("construction.tasks", "view")]
+    public async Task<ActionResult<ConstructionTaskResponse>> SetPriority(
+        int id, [FromBody] SetTaskPriorityRequest request, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await CanAccessResourceAsync(userId.Value, id, ct)) return NotFound();
+        try
+        {
+            var canManage = await permissions.HasAsync(userId.Value, "construction.tasks.manage", ct);
+            var response = await svc.SetPriorityAsync(id, request, userId.Value, canManage, ct);
+            if (response is null) return NotFound();
+            audit.Log(new AuditEvent
+            {
+                Action = "construction-task.priority",
+                ResourceType = EntityTypes.ConstructionTask,
+                ResourceId = id.ToString(),
+                Message = $"Construction task #{id} priority -> {response.Priority}.",
+                NewValue = response,
+            });
+            return Ok(response);
         }
         catch (ConstructionTaskOperationException ex)
         {

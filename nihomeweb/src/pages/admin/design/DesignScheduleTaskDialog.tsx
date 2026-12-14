@@ -1,3 +1,5 @@
+import { TaskPrioritySelect } from "@/components/admin/TaskPriority";
+import { DEFAULT_TASK_PRIORITY } from "@/lib/taskPriority";
 import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
@@ -115,6 +117,7 @@ const emptyForm = (phaseId: number): TaskForm => ({
   resourceSummary: null,
   vendorId: null,
   downstreamContractId: null,
+  priority: DEFAULT_TASK_PRIORITY,
   isCritical: false,
   isMilestone: false,
   plannedStart: "",
@@ -150,6 +153,7 @@ const taskForm = (task: DesignScheduleTaskResponse): TaskForm => ({
   actualEnd: task.actualEnd?.slice(0, 10) ?? null,
   status: task.status,
   progressPercent: task.progressPercent,
+  priority: task.priority,
   weight: task.weight,
   predecessorTaskIds: task.predecessorTaskIds,
   ccMemberIds: task.ccMemberIds,
@@ -885,6 +889,15 @@ export const DesignScheduleTaskDialog = ({
                   </p>
                 );
               })()}
+          </div>
+          <div>
+            <Label htmlFor="design-task-priority">{t("taskPriority.label")}</Label>
+            <TaskPrioritySelect
+              id="design-task-priority"
+              value={form.priority ?? DEFAULT_TASK_PRIORITY}
+              onChange={(priority) => setForm((current) => ({ ...current, priority }))}
+              className="mt-1 min-h-11"
+            />
           </div>
           <label className="flex min-h-11 items-center gap-3 rounded-md border px-3 text-sm">
             <Checkbox

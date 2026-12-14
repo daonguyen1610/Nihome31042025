@@ -2775,6 +2775,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(item => item.Title).HasMaxLength(300).IsRequired();
             b.Property(item => item.Description).HasMaxLength(4000);
             b.Property(item => item.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+            b.Property(item => item.Priority).HasConversion<string>().HasMaxLength(16).IsRequired();
             b.Property(item => item.StatusBeforeDisabled).HasConversion<string>().HasMaxLength(20);
             b.Property(item => item.RowVersion).IsRowVersion();
             b.HasOne(item => item.WorkPackage).WithMany(package => package.Tasks)
@@ -2919,6 +2920,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(task => task.ResourceSummary).HasMaxLength(2000);
             b.Property(task => task.Status).HasConversion<string>().HasMaxLength(40).IsRequired();
             b.Property(task => task.ApprovalStatus).HasConversion<string>().HasMaxLength(30).IsRequired();
+            b.Property(task => task.Priority).HasConversion<string>().HasMaxLength(16).IsRequired();
             b.Property(task => task.ReviewComment).HasMaxLength(2000);
             b.Property(task => task.RowVersion).IsRowVersion();
             b.HasOne(task => task.OperationalProject).WithMany(project => project.DesignScheduleTasks)
@@ -3630,6 +3632,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(t => t.Name).HasMaxLength(300).IsRequired();
             b.Property(t => t.Description).HasMaxLength(4000);
             b.Property(t => t.Status).HasConversion<string>().HasMaxLength(30);
+            b.Property(t => t.Priority).HasConversion<string>().HasMaxLength(16).IsRequired();
 
             b.HasOne(t => t.DesignProject)
                 .WithMany()

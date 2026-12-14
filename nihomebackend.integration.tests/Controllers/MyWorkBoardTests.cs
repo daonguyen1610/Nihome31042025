@@ -61,6 +61,27 @@ public sealed class MyWorkBoardTests(NihomeWebApplicationFactory factory) : Inte
             await CardAsync(role, taskId), rowVersion => new { confirm = true, rowVersion });
 
     [Fact]
+    public async Task Priority_TheAssigneeRaisesTheirOwnTask_AndItJoinsThePrioritySection()
+    {
+        var (packageId, taskId) = await AddTaskAsync(projectWork: true);
+        var url = $"/api/work-packages/{packageId}/tasks/{taskId}/priority";
+
+        var before = await CardAsync(WorkTaskFixture.AssigneeRole, taskId);
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        using var refused = await MoveAsync(HttpMethod.Put, url, before, rowVersion => new { priority = "Urgent", rowVersion });
+        refused.IsSuccessStatusCode.Should().BeFalse();
+        var unchanged = await CardAsync(WorkTaskFixture.AssigneeRole, taskId);
+        unchanged.GetProperty("priority").GetString().Should().Be("Medium");
+
+        using var accepted = await MoveAsync(HttpMethod.Put, url, unchanged,
+            rowVersion => new { priority = "Urgent", rowVersion });
+        accepted.StatusCode.Should().Be(HttpStatusCode.OK, await accepted.Content.ReadAsStringAsync());
+        var card = await CardAsync(WorkTaskFixture.AssigneeRole, taskId);
+        card.GetProperty("priority").GetString().Should().Be("Urgent");
+        card.GetProperty("isPriority").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
     public async Task ProjectTask_GoesThroughChoXacNhan_AndOnlyTheAssignerMovesItToXong()
     {
         var (packageId, taskId) = await AddTaskAsync(projectWork: true);

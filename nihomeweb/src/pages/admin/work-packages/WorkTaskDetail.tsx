@@ -14,6 +14,8 @@ import type {
 } from "@/services/admin/types/operationalProjects";
 import { taskPath } from "./taskPath";
 import { taskStatusKey } from "./workPackageFormatting";
+import { TaskPriorityBadge, TaskPrioritySelect } from "@/components/admin/TaskPriority";
+import type { TaskPriority } from "@/lib/taskPriority";
 
 type Props = {
   t: (key: string) => string;
@@ -26,6 +28,7 @@ type Props = {
   /** Reloads the file list after the attachment dialog closes. */
   attachmentsOpen: boolean;
   onOpenAttachments: () => void;
+  onPriorityChange: (priority: TaskPriority) => void;
 };
 
 /** Content of the task dialog. */
@@ -37,6 +40,7 @@ export function WorkTaskDetail({
   summary,
   attachmentsOpen,
   onOpenAttachments,
+  onPriorityChange,
 }: Props) {
   const location = useLocation();
   if (!task)
@@ -105,6 +109,21 @@ export function WorkTaskDetail({
         </p>
       </section>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-y py-4 text-sm">
+        <div className="min-w-0">
+          <dt className="text-muted-foreground">{t("taskPriority.label")}</dt>
+          <dd className="mt-1">
+            {task.canSetPriority ? (
+              <TaskPrioritySelect
+                id="work-task-detail-priority"
+                value={task.priority}
+                onChange={onPriorityChange}
+                className="h-9 w-full max-w-44"
+              />
+            ) : (
+              <TaskPriorityBadge priority={task.priority} showMedium />
+            )}
+          </dd>
+        </div>
         {facts.map(([label, value]) => (
           <div key={label} className="min-w-0">
             <dt className="text-muted-foreground">{t(label)}</dt>

@@ -51,6 +51,13 @@ public partial class ConstructionTaskService(
                 .ToList();
             if (statuses.Count > 0) q = q.Where(t => statuses.Contains(t.Status));
         }
+        if (!string.IsNullOrWhiteSpace(p.Priority))
+        {
+            var priorities = p.Priority.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(value => ReadPriority(value, TaskPriority.Medium))
+                .ToList();
+            q = q.Where(t => priorities.Contains(t.Priority));
+        }
         if (!string.IsNullOrWhiteSpace(p.Search))
         {
             var term = p.Search.Trim();
@@ -164,6 +171,7 @@ public partial class ConstructionTaskService(
             ProgressPercent = 0,
             OwnerUserId = request.OwnerUserId,
             Status = ConstructionTaskStatus.Planned,
+            Priority = ReadPriority(request.Priority, TaskPriority.Medium),
             CreatedByUserId = callerUserId,
             UpdatedByUserId = callerUserId,
         };
@@ -236,6 +244,7 @@ public partial class ConstructionTaskService(
         entity.ActualStart = request.ActualStart;
         entity.ProgressPercent = request.ProgressPercent;
         entity.OwnerUserId = request.OwnerUserId;
+        entity.Priority = ReadPriority(request.Priority, entity.Priority);
         var (resolvedStatus, resolvedActualEnd) = ApplyStatusRules(
             nextStatus, request.ActualStart, request.ActualEnd, request.ProgressPercent,
             DateOnly.FromDateTime(DateTime.UtcNow));
@@ -297,6 +306,28 @@ public partial class ConstructionTaskService(
         await db.SaveChangesAsync(ct);
         return await GetAsync(id, ct);
     }
+
+    public async Task<ConstructionTaskResponse?> SetPriorityAsync(int id, SetTaskPriorityRequest request, int callerUserId,
+        bool callerCanManage, CancellationToken ct = default)
+    {
+        var entity = await db.ConstructionTasks.FirstOrDefaultAsync(t => t.Id == id, ct);
+        if (entity is null) return null;
+        if (entity.OwnerUserId != callerUserId && !callerCanManage)
+            throw new ConstructionTaskOperationException(
+                "Chỉ người phụ trách hoặc người quản lý công việc công trường mới đổi được mức ưu tiên.");
+        if (entity.Status is ConstructionTaskStatus.Completed or ConstructionTaskStatus.Cancelled)
+            throw new ConstructionTaskOperationException("Công việc đã kết thúc nên không đổi mức ưu tiên được.");
+        entity.Priority = ReadPriority(request.Priority, entity.Priority);
+        entity.UpdatedByUserId = callerUserId;
+        entity.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(id, ct);
+    }
+
+    private static TaskPriority ReadPriority(string? value, TaskPriority current) =>
+        TaskPriorityRules.TryRead(value, current, out var priority)
+            ? priority
+            : throw new ConstructionTaskOperationException(TaskPriorityRules.InvalidMessage);
 
     private async Task EnsureProgressReporterAsync(int taskId, int callerUserId, CancellationToken ct)
     {
@@ -658,6 +689,7 @@ public partial class ConstructionTaskService(
         OwnerName = t.Owner?.FullName,
         ProjectScheduleNodeId = t.ProjectScheduleNodeId,
         Status = t.Status.ToString(),
+        Priority = t.Priority.ToString(),
         IsOverdue = t.PlannedEnd < today
                     && t.Status != ConstructionTaskStatus.Completed
                     && t.Status != ConstructionTaskStatus.Cancelled,

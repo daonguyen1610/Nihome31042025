@@ -55,7 +55,12 @@ import AdminLayout from "@/components/layout/AdminLayout";
 import { PageError, PageLoading } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import {
+  TaskPriorityBadge,
+  TaskPriorityFilter,
+  TaskPrioritySelect,
+} from "@/components/admin/TaskPriority";
+import { priorityMatchIds, type TaskPriorityFilterValue } from "@/lib/taskPriority";
 import { TaskKpiField } from "@/pages/admin/work-packages/TaskKpiField";
 import { taskPath } from "@/pages/admin/work-packages/taskPath";
 import { WorkTaskDetail } from "@/pages/admin/work-packages/WorkTaskDetail";
@@ -416,6 +421,7 @@ const DepartmentWorkPackages = () => {
     approverCandidates,
     approversWithoutEmail,
     orderedTasks,
+    changeTaskPriority,
     availableDepartments,
     packageFieldProps,
     packageControlProps,
@@ -487,6 +493,11 @@ const DepartmentWorkPackages = () => {
   };
   const taskId = params.get("taskId");
   // Keep the page under an open task dialog, so an action in it does not close and reopen it.
+  // The choice belongs to one work package; opening another starts unfiltered.
+  const [priorityChoice, setPriorityChoice] = useState<{
+    packageId: number;
+    value: TaskPriorityFilterValue;
+  }>({ packageId: 0, value: "all" });
   if (loading && packageId && !(taskId && detail?.id === Number(packageId)))
     return (
       <AdminLayout>
@@ -501,6 +512,12 @@ const DepartmentWorkPackages = () => {
     );
 
   const openedTask = detail?.tasks.find((task) => task.id === Number(taskId));
+  const priorityFilter = priorityChoice.packageId === detail?.id ? priorityChoice.value : "all";
+  const shownIds =
+    priorityFilter === "all" ? null : priorityMatchIds(detail?.tasks ?? [], priorityFilter);
+  const shownTasks = shownIds
+    ? orderedTasks.filter(({ task }) => shownIds.has(task.id))
+    : orderedTasks;
   const closeTask = () => {
     // Opened from this page: step back, so Back does not show the same page twice.
     if (location.state?.taskOpened) return navigate(-1);
@@ -584,9 +601,7 @@ const DepartmentWorkPackages = () => {
                   </Link>
                 </h3>
               )}
-              {task.isPriority && (
-                <Badge variant="destructive">{t("workPackages.priority.badge")}</Badge>
-              )}
+              {!inDialog && <TaskPriorityBadge priority={task.priority} />}
               <span className="inline-flex items-center gap-2">
                 <Badge variant="secondary" className="gap-1">
                   <TaskStatusIcon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1385,8 +1400,21 @@ const DepartmentWorkPackages = () => {
               <div className="p-4">
                 <Progress value={detail.progressPercent} />
               </div>
+              {detail.tasks.length > 0 && (
+                <TaskPriorityFilter
+                  id="work-task-priority-filter"
+                  value={priorityFilter}
+                  onChange={(value) => setPriorityChoice({ packageId: detail.id, value })}
+                  className="justify-end border-t px-4 py-2"
+                />
+              )}
               <div className="divide-y">
-                {orderedTasks.map(({ task, depth }) => renderTask(task, depth))}
+                {shownTasks.map(({ task, depth }) => renderTask(task, depth))}
+                {detail.tasks.length > 0 && shownTasks.length === 0 && (
+                  <p className="p-6 text-center text-sm text-muted-foreground">
+                    {t("taskPriority.noMatch")}
+                  </p>
+                )}
                 {detail.tasks.length === 0 && (
                   <div className="p-10 text-center text-sm text-muted-foreground">
                     {t("workPackages.tasks.emptyAssigner")}
@@ -1474,6 +1502,9 @@ const DepartmentWorkPackages = () => {
               detail={detail}
               task={openedTask}
               summary={openedTask && renderTask(openedTask, 0, true)}
+              onPriorityChange={(priority) =>
+                openedTask && void changeTaskPriority(openedTask, priority)
+              }
               attachmentsOpen={attachmentsOpen}
               onOpenAttachments={() => openedTask && void openAttachments(openedTask)}
             />
@@ -2169,15 +2200,12 @@ const DepartmentWorkPackages = () => {
                 }
               />
             )}
-            <label className="flex items-center gap-2 text-sm sm:col-span-2">
-              <Checkbox
-                checked={taskForm.isPriority}
-                onCheckedChange={(value) =>
-                  setTaskForm((current) => ({ ...current, isPriority: value === true }))
-                }
+            <Field label={t("taskPriority.label")}>
+              <TaskPrioritySelect
+                value={taskForm.priority}
+                onChange={(priority) => setTaskForm((current) => ({ ...current, priority }))}
               />
-              {t("workPackages.priority.label")}
-            </label>
+            </Field>
             <Field label={t("workPackages.field.predecessors")} className="sm:col-span-2">
               <ChoiceGrid
                 emptyLabel={

@@ -81,6 +81,7 @@ public class DesignScheduleTask : IConcurrencyTracked
     public DateOnly PlannedEnd { get; set; }
     public DateOnly? ActualStart { get; set; }
     public DateOnly? ActualEnd { get; set; }
+    public TaskPriority Priority { get; set; } = TaskPriority.Medium;
     public DesignScheduleStatus Status { get; set; }
     public int ProgressPercent { get; set; }
     public int Weight { get; set; }
