@@ -168,7 +168,7 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
     try {
       saveBlob(
         (await adminApi.downloadSurveyConditionsTemplate()).data,
-        "survey-site-conditions-template.csv",
+        "mau-dieu-kien-khao-sat.xlsx",
       );
     } catch (error) {
       toast({
@@ -211,25 +211,25 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="font-semibold">{t("surveys.conditions.title")}</h2>
-            <p className="text-sm text-muted-foreground">{t("surveys.conditions.hint")}</p>
+            <p className="text-sm text-muted-foreground">{t("surveys.conditions.hintExcel")}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" disabled={busy} onClick={() => void download()}>
               <Download className="mr-2 h-4 w-4" />
-              {t("surveys.conditions.downloadTemplate")}
+              {t("surveys.conditions.downloadExcelTemplate")}
             </Button>
             {canManage && (
               <>
                 <input
                   ref={fileRef}
                   type="file"
-                  accept=".csv,text/csv"
+                  accept=".xlsx,.csv,text/csv"
                   className="hidden"
                   onChange={(event) => void importCsv(event.target.files?.[0])}
                 />
                 <Button size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>
                   <Upload className="mr-2 h-4 w-4" />
-                  {t("surveys.conditions.import")}
+                  {t("surveys.conditions.importExcel")}
                 </Button>
               </>
             )}
@@ -241,7 +241,9 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
             className="mt-3 rounded-md border border-destructive/20 bg-destructive/10 p-3"
             role="alert"
           >
-            <p className="font-medium text-danger-strong">{t("surveys.conditions.importErrors")}</p>
+            <p className="font-medium text-danger-strong">
+              {t("surveys.conditions.importFileErrors")}
+            </p>
             <ul className="mt-1 space-y-1 text-sm text-destructive">
               {errors.map((error, index) => (
                 <li key={`${error.row}-${error.column}-${index}`}>
@@ -271,7 +273,7 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
           <TabsContent value="manual" className="space-y-3">
             {rows.length === 0 && (
               <p className="rounded-md border border-dashed p-5 text-center text-sm text-muted-foreground">
-                {t("surveys.conditions.empty")}
+                {t("surveys.conditions.emptyExcel")}
               </p>
             )}
             {rows.map((row, index) => (

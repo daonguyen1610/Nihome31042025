@@ -76,7 +76,7 @@ export const surveysApi = {
   exportSurveyPdf: (id: number, lang: "vi" | "en" | "zh" | "ja") =>
     api.get<Blob>(`/surveys/${id}/export.pdf`, { params: { lang }, responseType: "blob" }),
   downloadSurveyConditionsTemplate: () =>
-    api.get<Blob>("/surveys/conditions/template.csv", { responseType: "blob" }),
+    api.get<Blob>("/surveys/conditions/template.xlsx", { responseType: "blob" }),
   replaceSurveyConditions: (id: number, conditions: SurveySiteConditionRequest[]) =>
     api.put<SurveySiteConditionResponse[]>(`/surveys/${id}/conditions`, { conditions }),
   importSurveyConditions: (id: number, file: File) => {

@@ -633,7 +633,7 @@ Mã gói thầu `TD-YYYY-NNNN` tiếp nối mã lớn nhất đang dùng, nên x
 
 #### 3.1.6 Khảo sát
 
-Ghi khảo sát gắn với Cơ hội hoặc Dự án: chụp ảnh, quay video ngay trong ứng dụng, tải tệp, ghi chú kỹ thuật, thời điểm và tọa độ. Tab **Điều kiện** ghi lộ giới, cao độ, tình trạng hạ tầng bằng form hoặc nhập CSV UTF-8 (tất cả hoặc không). Bề rộng lối vào và cao độ nền tính bằng mét. File PDF khảo sát gồm mọi điều kiện đã ghi.
+Ghi khảo sát gắn với Cơ hội hoặc Dự án: chụp ảnh, quay video ngay trong ứng dụng, tải tệp, ghi chú kỹ thuật, thời điểm và tọa độ. Tab **Điều kiện** ghi lộ giới, cao độ, tình trạng hạ tầng bằng form hoặc nhập file (tất cả hoặc không). Bấm **Tải mẫu Excel**, điền theo mẫu (nhóm điều kiện, tình trạng và đơn vị chọn từ danh sách), rồi bấm **Nhập từ Excel**. File CSV UTF-8 vẫn nhập được. Bề rộng lối vào và cao độ nền tính bằng mét. File PDF khảo sát gồm mọi điều kiện đã ghi.
 
 - Quyền: có quyền xem khảo sát và quyền quản lý khảo sát riêng. Mặc định Kinh doanh có cả hai, PM chỉ xem.
 - Chọn **Người phụ trách khảo sát**, **Người đi cùng** (gõ tên để tìm) và **Giờ khảo sát**. Người được thêm vào phiếu nhận thông báo kèm ngày giờ; khi đổi ngày hoặc giờ, mọi người đã có trên phiếu nhận thông báo lịch mới (người sửa phiếu không tự nhận). Sửa ghi chú hay địa điểm không gửi thông báo đổi lịch.
