@@ -317,7 +317,7 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
             )}
             {rows.map((row, index) => (
               <div key={index} className="rounded-md border p-3">
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                   <FieldScope className="sm:col-span-2">
                     <Label>{t("surveys.conditions.field.condition")} *</Label>
                     <Select
@@ -394,7 +394,7 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
                       </SelectContent>
                     </Select>
                   </FieldScope>
-                  <FieldScope className="sm:col-span-2 lg:col-span-4">
+                  <FieldScope className="sm:col-span-2 lg:col-span-5">
                     <Label>{t("surveys.conditions.field.description")}</Label>
                     <Input
                       disabled={!canManage}
@@ -403,7 +403,7 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
                       onChange={(event) => update(index, { description: event.target.value })}
                     />
                   </FieldScope>
-                  <FieldScope className="sm:col-span-2 lg:col-span-4">
+                  <FieldScope className="sm:col-span-2 lg:col-span-5">
                     <Label>{t("surveys.conditions.field.note")}</Label>
                     <Textarea
                       disabled={!canManage}
