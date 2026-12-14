@@ -108,11 +108,12 @@ public sealed record DesignProjectPermissions(bool CanView, bool CanCreate, bool
     public static readonly DesignProjectPermissions Full = new(true, true, true, true);
 
     /// <summary>
-    /// Defaults used when a member has no explicit matrix row yet: leadership
-    /// gets full rights, design disciplines may create/update, everyone else
-    /// may only view.
+    /// Defaults used when a member has no explicit matrix row yet: leadership gets
+    /// full rights. A member added to the dossier itself may create and update, as
+    /// may a design discipline on the Project team; an Observer only views.
     /// </summary>
-    public static DesignProjectPermissions FromRoles(IEnumerable<OperationalProjectMemberRole> memberRoles)
+    public static DesignProjectPermissions FromRoles(
+        IEnumerable<OperationalProjectMemberRole> memberRoles, bool dossierMember)
     {
         var roles = memberRoles.Where(role => role.EndedAt == null).ToList();
         static bool InDesignScope(OperationalProjectMemberRole role) =>
@@ -125,12 +126,11 @@ public sealed record DesignProjectPermissions(bool CanView, bool CanCreate, bool
             role.RoleCode is ProjectTeamRoleCode.DesignLead or ProjectTeamRoleCode.ProjectManager))
             return Full;
 
-        if (roles.Any(role => InDesignScope(role) &&
-            role.RoleCode is ProjectTeamRoleCode.Architect or ProjectTeamRoleCode.StructuralEngineer
-                or ProjectTeamRoleCode.MepEngineer or ProjectTeamRoleCode.InteriorDesigner))
-            return new DesignProjectPermissions(true, true, true, false);
-
-        return ViewOnly;
+        var worksOnDossier = roles.Any(role => role.RoleCode != ProjectTeamRoleCode.Observer &&
+            (dossierMember || InDesignScope(role) &&
+                role.RoleCode is ProjectTeamRoleCode.Architect or ProjectTeamRoleCode.StructuralEngineer
+                    or ProjectTeamRoleCode.MepEngineer or ProjectTeamRoleCode.InteriorDesigner));
+        return worksOnDossier ? new DesignProjectPermissions(true, true, true, false) : ViewOnly;
     }
 }
 

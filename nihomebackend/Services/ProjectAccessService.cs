@@ -315,7 +315,7 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
         return member.DesignPermission is { } permission
             ? new DesignProjectPermissions(
                 permission.CanView, permission.CanCreate, permission.CanUpdate, permission.CanDelete)
-            : DesignProjectPermissions.FromRoles(member.Roles);
+            : DesignProjectPermissions.FromRoles(member.Roles, member.DesignProjectId == designProjectId);
     }
 
     public Task<bool> HasDesignProjectPermissionAsync(

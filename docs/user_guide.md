@@ -406,6 +406,7 @@ Trước khi gửi báo giá hoặc nộp thầu, các phòng ban làm phần vi
 1. Tải mẫu từ **Thư viện mẫu BOQ** (**Mẫu báo giá → BOQ**), điền khối lượng và đơn giá trong Excel. Giữ tên sheet và tiêu đề cột. Dòng không có khối lượng sẽ không thành dòng BOQ.
    - Được xoá sheet, dòng tổng, các dòng phía trên tiêu đề, và cột không bắt buộc: đơn vị, quy cách, xuất xứ, kích thước, đo bóc, STT ở mẫu không đánh số hạng mục.
    - Không được xoá hay đổi tên cột tên hạng mục, khối lượng, đơn giá, thành tiền, và STT ở mẫu đánh số hạng mục. Sheet thiếu một trong các cột này không được đọc.
+   - Được thêm dòng hạng mục vào giữa các dòng của mẫu (họp 12/12/2026). Dòng thêm cần STT là số nguyên như các dòng khác, và công thức tổng của sheet phải cộng cả dòng đó; nếu tổng lệch với các dòng, file bị chặn như thường.
    - Sheet hay cột thêm vào không được đọc.
 2. Chọn **Upload BOQ từ Excel**, chọn mẫu, chọn hợp đồng hoặc giữ **Chưa có hợp đồng (BOQ dự thầu)**.
 3. Chọn **Kiểm tra file**. Bước này chưa lưu gì. Kết quả hiển thị từng sheet: số hạng mục, dòng bỏ qua, thiếu đơn giá/đơn vị, tổng; hoặc liệt kê lỗi theo sheet, ô và cách sửa. Nếu file thiếu phần nào của mẫu (sheet, cột, dòng tổng) hoặc có sheet không đọc được, khung vàng liệt kê từng phần. Đọc kỹ rồi tích **Tôi đã đọc các thông báo trên và vẫn muốn lưu BOQ này**; chưa tích thì không lưu được. Hệ thống ghi các thông báo này và người xác nhận vào nhật ký.
@@ -783,7 +784,7 @@ Chủ nhiệm và Chủ trì được giao mở được hồ sơ kể cả khi 
 - Kết thúc thành viên tại đây chỉ được khi mọi vai trò của người đó thuộc Thiết kế. Nếu người đó còn vai trò dự án chung, dùng **Chỉnh sửa thành viên** để gỡ vai trò thiết kế; muốn kết thúc hẳn thì làm ở màn hình đội ngũ của Dự án.
 - Số thành viên đếm phân công hiện tại; phân công đã kết thúc đếm riêng bên dưới.
 - Ô chọn người phụ trách ở Ý tưởng, Cơ sở, Chi tiết chỉ hiện thành viên đang hoạt động.
-- **Quyền trên hồ sơ:** người phụ trách hồ sơ mở hộp quyền của thành viên để cấp Xem, Tạo, Sửa, Xóa riêng từng quyền. Cấp quyền ghi thì giữ quyền Xem. Thành viên lưu xong phải tải lại trang hồ sơ để dùng quyền mới. Chủ nhiệm và Chủ trì chính luôn đủ quyền (khóa, có giải thích). Quyền Xóa không cho xóa vĩnh viễn hồ sơ lỗi, không cho duyệt hay phát hành IFC. Lịch sử quyền ghi quyền đã lưu tại thời điểm đó, không phải so sánh cũ/mới.
+- **Quyền trên hồ sơ:** thành viên mới thêm vào hồ sơ tự có quyền Xem, Tạo, Sửa, nên tạo được phương án, đăng hồ sơ và trình duyệt ngay; vai trò Quan sát chỉ có Xem. Người phụ trách hồ sơ mở hộp quyền của thành viên để cấp hoặc thu Xem, Tạo, Sửa, Xóa riêng từng quyền. Cấp quyền ghi thì giữ quyền Xem. Thành viên lưu xong phải tải lại trang hồ sơ để dùng quyền mới. Chủ nhiệm và Chủ trì chính luôn đủ quyền (khóa, có giải thích). Quyền Xóa không cho xóa vĩnh viễn hồ sơ lỗi, không cho duyệt hay phát hành IFC. Lịch sử quyền ghi quyền đã lưu tại thời điểm đó, không phải so sánh cũ/mới.
 - Bình luận phân công giữ nội dung chưa gửi khi gửi lỗi. Xóa bình luận có hộp xác nhận.
 
 **Tab Tiến độ**
