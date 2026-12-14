@@ -1,7 +1,7 @@
 [
   {"key":"taskPriority.label","category":"task-priority","vi":"Mức ưu tiên","en":"Priority","zh":"优先级","ja":"優先度"},
   {"key":"taskPriority.all","category":"task-priority","vi":"Tất cả mức","en":"All priorities","zh":"所有优先级","ja":"すべての優先度"},
-  {"key":"taskPriority.badge","category":"task-priority","vi":"Ưu tiên: {{level}}","en":"Priority: {{level}}","zh":"优先级：{{level}}","ja":"優先度：{{level}}"},
+  {"key":"taskPriority.badge","category":"task-priority","vi":"Ưu tiên: {level}","en":"Priority: {level}","zh":"优先级：{level}","ja":"優先度：{level}"},
   {"key":"taskPriority.low","category":"task-priority","vi":"Thấp","en":"Low","zh":"低","ja":"低"},
   {"key":"taskPriority.medium","category":"task-priority","vi":"Trung bình","en":"Medium","zh":"中","ja":"中"},
   {"key":"taskPriority.high","category":"task-priority","vi":"Cao","en":"High","zh":"高","ja":"高"},
@@ -10,13 +10,13 @@
   {"key":"myWork.group.priorityLevelHelp","category":"task-priority","vi":"Việc ưu tiên Cao hoặc Khẩn cấp, và việc thiết kế nằm trên đường găng.","en":"High and Urgent tasks, plus design tasks on the critical path.","zh":"高和紧急任务，以及关键路径上的设计任务。","ja":"優先度が高・緊急の仕事と、クリティカルパス上の設計作業。"},
   {"key":"myWork.criticalBadge","category":"task-priority","vi":"Đường găng","en":"Critical path","zh":"关键路径","ja":"クリティカルパス"},
   {"key":"taskPriority.noMatch","category":"task-priority","vi":"Không có đầu việc nào ở mức này.","en":"No task at this level.","zh":"没有该级别的任务。","ja":"このレベルのタスクはありません。"},
-  {"key":"taskPriority.reasonTitle","category":"task-priority","vi":"Lý do đổi sang mức {{level}}","en":"Why change to {{level}}?","zh":"更改为{{level}}的原因","ja":"{{level}}に変更する理由"},
+  {"key":"taskPriority.reasonTitle","category":"task-priority","vi":"Lý do đổi sang mức {level}","en":"Why change to {level}?","zh":"更改为{level}的原因","ja":"{level}に変更する理由"},
   {"key":"taskPriority.reasonConfirm","category":"task-priority","vi":"Đổi mức ưu tiên","en":"Change priority","zh":"更改优先级","ja":"優先度を変更"},
   {"key":"taskPriority.reasonLabel","category":"task-priority","vi":"Lý do đổi mức ưu tiên","en":"Reason for the change","zh":"更改原因","ja":"変更の理由"},
   {"key":"taskPriority.reasonHelp","category":"task-priority","vi":"Ví dụ: khách yêu cầu bàn giao sớm hơn","en":"For example: the client asked for an earlier handover","zh":"例如：客户要求提前交付","ja":"例：顧客が早期の引き渡しを希望"},
   {"key":"taskPriority.history.title","category":"task-priority","vi":"Lịch sử đổi mức ưu tiên","en":"Priority history","zh":"优先级历史","ja":"優先度の履歴"},
   {"key":"taskPriority.history.empty","category":"task-priority","vi":"Chưa đổi mức ưu tiên lần nào.","en":"The priority has not changed yet.","zh":"优先级尚未更改。","ja":"優先度はまだ変更されていません。"},
-  {"key":"taskPriority.history.change","category":"task-priority","vi":"Từ {{from}} sang {{to}}","en":"From {{from}} to {{to}}","zh":"从{{from}}改为{{to}}","ja":"{{from}}から{{to}}へ"},
+  {"key":"taskPriority.history.change","category":"task-priority","vi":"Từ {from} sang {to}","en":"From {from} to {to}","zh":"从{from}改为{to}","ja":"{from}から{to}へ"},
   {"key":"taskPriority.reasonRequired","category":"task-priority","vi":"Hãy nhập lý do đổi mức ưu tiên.","en":"Enter the reason for the priority change.","zh":"请填写更改优先级的原因。","ja":"優先度を変更する理由を入力してください。"},
   {"key":"taskPriority.history.open","category":"task-priority","vi":"Xem lịch sử mức ưu tiên","en":"View priority history","zh":"查看优先级历史","ja":"優先度の履歴を見る"}
 ]

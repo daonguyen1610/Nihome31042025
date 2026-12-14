@@ -36,8 +36,14 @@ public class ConstructionTasksController(
         var accessibleIds = await projectAccess.GetAccessibleOperationalProjectIdsAsync(userId.Value, ct);
         if (parameters.OperationalProjectId.HasValue && !accessibleIds.Contains(parameters.OperationalProjectId.Value))
             return NotFound();
-        var result = await svc.ListAsync(parameters, ct, accessibleIds);
-        return Ok(result);
+        try
+        {
+            return Ok(await svc.ListAsync(parameters, ct, accessibleIds));
+        }
+        catch (ConstructionTaskOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpGet("{id:int}")]

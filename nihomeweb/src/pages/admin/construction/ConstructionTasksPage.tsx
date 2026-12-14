@@ -684,8 +684,10 @@ export function ConstructionTasksPanel({
     detail.status !== "Cancelled" &&
     (has(ADMIN_PERMS.constructionTasksManage) || detail.ownerUserId === currentUserId);
 
+  const [prioritySaving, setPrioritySaving] = useState(false);
   const changePriority = async (value: TaskPriority, reason: string) => {
     if (!detail) return;
+    setPrioritySaving(true);
     try {
       const { data } = await adminApi.setConstructionTaskPriority(detail.id, value, reason);
       setDetail(data);
@@ -693,6 +695,8 @@ export function ConstructionTasksPanel({
       await fetchList();
     } catch (cause) {
       setDetailError(uiError(cause));
+    } finally {
+      setPrioritySaving(false);
     }
   };
 
@@ -1451,6 +1455,7 @@ export function ConstructionTasksPanel({
                       // The rest of the dialog is read-only, so this saves on its own.
                       <TaskPrioritySelect
                         value={detail.priority}
+                        disabled={prioritySaving}
                         onChange={(value) => priorityChange.request(detail, value)}
                       />
                     ) : (
