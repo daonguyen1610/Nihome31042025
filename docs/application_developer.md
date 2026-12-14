@@ -3849,7 +3849,7 @@ Ranh giới import:
   `GET /api/as-built-documents/export`, `GET /api/handover-records/export`).
 - Khi reload, SPA lấy user qua `GET /users/me` với token hiện có; chỉ xoay refresh token
   sau `401` của access token. Lỗi tạm thời giữ token và cho thử lại; phiên không hợp lệ
-  về trang đăng nhập. Báo giá, cơ hội, hợp đồng và phụ lục cũng theo quy tắc này: trang chỉ vẽ nút đổi dữ liệu cho người phụ trách hoặc người có quyền xem tất cả, và nút duyệt cho người được chọn duyệt, không phải người gửi (`lib/quoteActions.ts` cho báo giá).
+  về trang đăng nhập. Nút theo một quy tắc: không có quyền thì không vẽ; có quyền nhưng bản ghi không cho dùng thì vẽ xám kèm lý do (`components/admin/BlockedNote.tsx`, khóa `common.blocked.*`). Áp dụng cho báo giá (`lib/quoteActions.ts`), cơ hội, hợp đồng, phụ lục, dự án, phiếu đánh giá thiết kế, VO, gia hạn tiến độ, nghiệm thu, nhật ký, phiếu BCH, QA/QC và QS. Các màn duyệt theo chuỗi khác chỉ vẽ nút cho người được chọn và ghi tên người đang giữ bước.
 
 | Lệnh | Mục đích |
 |---|---|

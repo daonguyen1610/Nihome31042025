@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import BlockedNote from "@/components/admin/BlockedNote";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -264,8 +265,9 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
           {rows.map((vo) => {
             const editable = canManage && (vo.status === "Draft" || vo.status === "Rejected");
             const canSubmit = canManage && vo.status === "Draft";
-            const canReview =
-              canDecide && vo.status === "Submitted" && vo.submittedByUserId !== currentUserId;
+            const canReview = canDecide && vo.status === "Submitted";
+            // The sender never decides their own appendix.
+            const ownSubmission = vo.submittedByUserId === currentUserId;
             const canDelete = canManage;
             return (
               <div key={vo.id} className="rounded-lg border border-border bg-card p-4">
@@ -379,7 +381,7 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
                       <>
                         <Button
                           size="sm"
-                          disabled={pendingActionId === vo.id}
+                          disabled={ownSubmission || pendingActionId === vo.id}
                           onClick={() => runAction(vo, "approve")}
                           className="bg-success-strong hover:bg-success-strong/90"
                         >
@@ -389,13 +391,14 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={pendingActionId === vo.id}
+                          disabled={ownSubmission || pendingActionId === vo.id}
                           onClick={() => openReject(vo)}
                           className="border-destructive/20 text-destructive hover:bg-destructive/10"
                         >
                           <ShieldX className="mr-1 h-3 w-3" />
                           {t("contracts.appendix.reject")}
                         </Button>
+                        {ownSubmission && <BlockedNote reason="ownRecord" />}
                       </>
                     ) : null}
                     {canDelete ? (

@@ -4,6 +4,7 @@ import { FilePlus2, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
+import BlockedNote from "@/components/admin/BlockedNote";
 import {
   Dialog,
   DialogContent,
@@ -109,6 +110,16 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
   const canApproveOverLimit = has(ADMIN_PERMS.variationOrdersApproveOverLimit);
   const onBehalfOf = useOnBehalfDecisions();
   const decideOnBehalfOf = selected ? onBehalfOf("VariationOrder", selected.id) : null;
+  // The preparer and the checker never decide; otherwise the step belongs to the named approver.
+  const decideBlocked = !selected
+    ? null
+    : selected.preparedByUserId === userId || selected.checkedByUserId === userId
+      ? "ownRecord"
+      : canApproveOverLimit ||
+          decideOnBehalfOf !== null ||
+          (!selected.requiresBoardApproval && references?.projectManagerUserId === userId)
+        ? null
+        : "notApprover";
 
   async function run(action: () => Promise<{ data: VariationOrder }>, message: string) {
     setBusy(true);
@@ -317,15 +328,17 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
             </table>
           </div>
           <div className="flex flex-wrap gap-2">
-            {(selected.status === "Draft" || selected.status === "Returned") &&
-            canCreate &&
-            selected.preparedByUserId === userId ? (
+            {(selected.status === "Draft" || selected.status === "Returned") && canCreate ? (
               <>
-                <Button variant="outline" disabled={busy} onClick={() => setEditing(selected)}>
+                <Button
+                  variant="outline"
+                  disabled={busy || selected.preparedByUserId !== userId}
+                  onClick={() => setEditing(selected)}
+                >
                   {t("common.edit")}
                 </Button>
                 <Button
-                  disabled={busy}
+                  disabled={busy || selected.preparedByUserId !== userId}
                   onClick={() =>
                     void run(
                       () => variationOrdersApi.submit(projectId, selected.id, selected.rowVersion),
@@ -335,47 +348,44 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
                 >
                   {t("variationOrders.submit")}
                 </Button>
+                {selected.preparedByUserId !== userId && <BlockedNote reason="notCreator" />}
               </>
             ) : null}
-            {selected.status === "Submitted" && canCheck && selected.preparedByUserId !== userId ? (
+            {selected.status === "Submitted" && canCheck ? (
               <>
                 <Button
-                  disabled={busy}
+                  disabled={busy || selected.preparedByUserId === userId}
                   onClick={() => setDeciding({ kind: "check", approved: true })}
                 >
                   {t("variationOrders.check")}
                 </Button>
                 <Button
                   variant="outline"
-                  disabled={busy}
+                  disabled={busy || selected.preparedByUserId === userId}
                   onClick={() => setDeciding({ kind: "check", approved: false })}
                 >
                   {t("variationOrders.return")}
                 </Button>
+                {selected.preparedByUserId === userId && <BlockedNote reason="ownRecord" />}
               </>
             ) : null}
-            {selected.status === "Checked" &&
-            canApprove &&
-            (canApproveOverLimit ||
-              decideOnBehalfOf !== null ||
-              (!selected.requiresBoardApproval && references?.projectManagerUserId === userId)) &&
-            selected.preparedByUserId !== userId &&
-            selected.checkedByUserId !== userId ? (
+            {selected.status === "Checked" && canApprove ? (
               <>
                 <OnBehalfBadge name={decideOnBehalfOf} />
                 <Button
-                  disabled={busy}
+                  disabled={busy || !!decideBlocked}
                   onClick={() => setDeciding({ kind: "decide", approved: true })}
                 >
                   {t("variationOrders.approve")}
                 </Button>
                 <Button
                   variant="outline"
-                  disabled={busy}
+                  disabled={busy || !!decideBlocked}
                   onClick={() => setDeciding({ kind: "decide", approved: false })}
                 >
                   {t("variationOrders.return")}
                 </Button>
+                {decideBlocked && <BlockedNote reason={decideBlocked} />}
               </>
             ) : null}
             {selected.status === "Checked" &&

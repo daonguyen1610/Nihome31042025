@@ -19,6 +19,9 @@ import {
 import AdminLayout from "@/components/layout/AdminLayout";
 import { ListPanel, ListTabs, PageHeader, statusTabs } from "@/components/admin/ListLayout";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
+import { quoteActionButtons } from "@/lib/quoteActions";
+import BlockedNote from "@/components/admin/BlockedNote";
+import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import { useI18n } from "@/lib/i18n";
 import { useListExport } from "@/hooks/useListExport";
 import AdminExportButton from "@/components/admin/AdminExportButton";
@@ -109,6 +112,7 @@ const AdminQuotes = () => {
   const { toast } = useToast();
   const { has } = usePermissions();
   const currentUserId = useAppSelector((state) => state.auth.user?.userId ?? null);
+  const onBehalfOf = useOnBehalfDecisions();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -585,9 +589,14 @@ const AdminQuotes = () => {
                           >
                             <RowActions
                               row={r}
-                              canManage={canManage && reaches(r)}
-                              canApprove={canApprove && r.approvalApproverUserId === currentUserId}
-                              canSend={canSend && reaches(r)}
+                              canManage={canManage}
+                              canApprove={canApprove}
+                              decides={
+                                r.approvalApproverUserId === currentUserId ||
+                                !!onBehalfOf("Quote", r.id)
+                              }
+                              reaches={reaches(r)}
+                              canSend={canSend}
                               pending={isPending}
                               onSubmit={handleSubmit}
                               onApprove={handleApprove}
@@ -652,9 +661,14 @@ const AdminQuotes = () => {
                       >
                         <RowActions
                           row={r}
-                          canManage={canManage && reaches(r)}
-                          canApprove={canApprove && r.approvalApproverUserId === currentUserId}
-                          canSend={canSend && reaches(r)}
+                          canManage={canManage}
+                          canApprove={canApprove}
+                          decides={
+                            r.approvalApproverUserId === currentUserId ||
+                            !!onBehalfOf("Quote", r.id)
+                          }
+                          reaches={reaches(r)}
+                          canSend={canSend}
                           pending={isPending}
                           onSubmit={handleSubmit}
                           onApprove={handleApprove}
@@ -816,6 +830,8 @@ interface RowActionsProps {
   canManage: boolean;
   canApprove: boolean;
   canSend: boolean;
+  decides: boolean;
+  reaches: boolean;
   pending: boolean;
   onSubmit: (id: number) => void;
   onApprove: (id: number) => void;
@@ -832,6 +848,8 @@ const RowActions = ({
   canManage,
   canApprove,
   canSend,
+  decides,
+  reaches,
   pending,
   onSubmit,
   onApprove,
@@ -844,67 +862,76 @@ const RowActions = ({
   const actions = ACTIONS_BY_STATUS[row.status].filter(
     (action) => action !== "submit" || row.grandTotal > 0,
   );
-  const btn = (
-    label: string,
-    icon: React.ReactNode,
-    onClick: () => void,
-    opts: { danger?: boolean } = {},
-  ) => (
-    <Button
-      variant="ghost"
-      size="sm"
-      className={cn(
-        "h-8 px-2 text-muted-foreground hover:text-foreground",
-        opts.danger && "hover:bg-destructive/10 hover:text-destructive",
-      )}
-      title={label}
-      onClick={onClick}
-      disabled={pending}
-    >
-      {icon}
-      {compact && <span className="ml-1 text-xs">{label}</span>}
-    </Button>
+  const run = { submit: onSubmit, approve: onApprove, send: onSend, cancel: onCancel };
+  const icons = {
+    submit: <ThumbsUp className="h-3.5 w-3.5" />,
+    approve: <CheckCheck className="h-3.5 w-3.5" />,
+    send: <Send className="h-3.5 w-3.5" />,
+    cancel: <Ban className="h-3.5 w-3.5" />,
+  };
+  const buttons = quoteActionButtons(
+    actions.filter((action): action is keyof typeof run => action in run),
+    { canApprove, decides, canManage, canSend, reaches },
   );
+  const reasons = new Set(buttons.flatMap((button) => button.blocked ?? []));
+  if (canManage && !reaches) reasons.add("notOwner");
   return (
     <div className={cn("flex gap-1", compact ? "flex-wrap justify-start" : "justify-end")}>
-      {canManage &&
-        actions.includes("submit") &&
-        btn(t("quotes.action.submit"), <ThumbsUp className="h-3.5 w-3.5" />, () =>
-          onSubmit(row.id),
-        )}
-      {canApprove &&
-        actions.includes("approve") &&
-        btn(t("quotes.action.approve"), <CheckCheck className="h-3.5 w-3.5" />, () =>
-          onApprove(row.id),
-        )}
-      {canSend &&
-        actions.includes("send") &&
-        btn(t("quotes.action.send"), <Send className="h-3.5 w-3.5" />, () => onSend(row.id))}
-      {canManage &&
-        actions.includes("cancel") &&
-        btn(t("quotes.action.cancel"), <Ban className="h-3.5 w-3.5" />, () => onCancel(row.id))}
+      {buttons.map(({ action, blocked }) => {
+        const label = t(`quotes.action.${action}`);
+        return (
+          // A disabled button gets no pointer events, so the wrapper carries the reason.
+          <span
+            key={action}
+            title={blocked ? `${label}. ${t(`common.blocked.${blocked}`)}` : label}
+          >
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 px-2 text-muted-foreground hover:text-foreground"
+              aria-label={label}
+              onClick={() => run[action](row.id)}
+              disabled={pending || !!blocked}
+            >
+              {icons[action]}
+              {compact && <span className="ml-1 text-xs">{label}</span>}
+            </Button>
+          </span>
+        );
+      })}
+      {compact && [...reasons].map((reason) => <BlockedNote key={reason} reason={reason} />)}
       <Button
         asChild
         variant="ghost"
         size="sm"
         className="h-8 px-2 text-muted-foreground hover:text-foreground"
-        title={t(canManage ? "common.edit" : "common.view")}
+        title={t(canManage && reaches ? "common.edit" : "common.view")}
         disabled={pending}
       >
         <Link to={`/admin/quotes/${row.id}`}>
           <Pencil className="h-3.5 w-3.5" />
           {compact && (
-            <span className="ml-1 text-xs">{t(canManage ? "common.edit" : "common.view")}</span>
+            <span className="ml-1 text-xs">
+              {t(canManage && reaches ? "common.edit" : "common.view")}
+            </span>
           )}
         </Link>
       </Button>
-      {canManage &&
-        btn(
-          t("quotes.action.delete"),
-          <Trash2 className="h-3.5 w-3.5" />,
-          () => void onDelete(row.id),
-          { danger: true },
-        )}
+      {canManage && (
+        <span title={reaches ? t("quotes.action.delete") : t("common.blocked.notOwner")}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 px-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            aria-label={t("quotes.action.delete")}
+            onClick={() => void onDelete(row.id)}
+            disabled={pending || !reaches}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            {compact && <span className="ml-1 text-xs">{t("quotes.action.delete")}</span>}
+          </Button>
+        </span>
+      )}
     </div>
   );
 };

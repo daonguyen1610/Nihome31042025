@@ -284,6 +284,8 @@ public partial class IfcReleasesControllerTests : IntegrationTestBase
             db.OperationalProjectMembers.Add(new OperationalProjectMember
             {
                 OperationalProjectId = operationalProject.Id,
+                // On this dossier with one discipline: opens the dossier, not its project-wide gate.
+                DesignProjectId = projectId,
                 UserId = userId,
                 Position = "Architect",
                 StartedAt = DateTime.UtcNow.AddDays(-1),

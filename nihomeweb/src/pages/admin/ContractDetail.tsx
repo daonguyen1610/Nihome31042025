@@ -166,10 +166,11 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
   const [contract, setContract] = useState<ContractResponse | null>(null);
   // The server lets only the owner, or someone who sees every contract, change it. Reviewers and
   // project members read it, so they get no edit buttons.
-  const canManage =
-    has(ADMIN_PERMS.contractsManage) &&
-    (has(ADMIN_PERMS.contractsViewAll) || contract?.ownerUserId === currentUserId);
-  const canManageMaster = canManage && !isFinanceWorkspace;
+  const reachesContract =
+    has(ADMIN_PERMS.contractsViewAll) || contract?.ownerUserId === currentUserId;
+  // The header draws these greyed, with the reason, for a holder the record shuts out.
+  const offersMaster = has(ADMIN_PERMS.contractsManage) && !isFinanceWorkspace;
+  const canManageMaster = offersMaster && reachesContract;
   // Milestones also open to people on the project (server rule), so the owner check stays out.
   const canManageMilestones =
     (has(ADMIN_PERMS.contractsManage) && !isFinanceWorkspace) ||
@@ -681,12 +682,13 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
           contract={contract}
           returnTo={returnTo}
           canEdit={
-            canManageMaster &&
+            offersMaster &&
             contract.status !== "UnderReview" &&
             contract.status !== "Approved" &&
             contract.status !== "Liquidated"
           }
-          canTransition={canManageMaster}
+          canTransition={offersMaster}
+          blocked={!reachesContract}
           editing={editing}
           saving={saving}
           onEditInfo={() => void beginEdit()}

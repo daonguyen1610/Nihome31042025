@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import BlockedNote from "@/components/admin/BlockedNote";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -479,12 +480,12 @@ export const DesignReviewsTab = ({
               />
               {t("common.refresh")}
             </Button>
-            {canSubmitReviews ? (
+            {canSubmitReviews || has(ADMIN_PERMS.designProjectsManage) ? (
               <Button
                 ref={createTrigger}
                 data-testid="create-design-review"
                 className="min-h-11"
-                disabled={!managerToolsReady || refreshing}
+                disabled={!canSubmitReviews || !managerToolsReady || refreshing}
                 aria-describedby="design-review-role-guide"
                 onClick={() => {
                   setError(null);
@@ -495,6 +496,9 @@ export const DesignReviewsTab = ({
                 {t("designProjects.reviews.create")}
               </Button>
             ) : null}
+            {!canSubmitReviews && has(ADMIN_PERMS.designProjectsManage) && (
+              <BlockedNote reason="notTeam" />
+            )}
           </div>
         </div>
         <div

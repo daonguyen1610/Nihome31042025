@@ -47,6 +47,7 @@ import {
 } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import BlockedNote from "@/components/admin/BlockedNote";
 import {
   Dialog,
   DialogContent,
@@ -641,26 +642,34 @@ const OperationalProjects = () => {
               </div>
               <p className="mt-1 text-sm text-muted-foreground">{detail.customerName}</p>
             </div>
-            {(canManageDetail || canAssignWork || canRenameDetail) && (
+            {(canManage || canManageWorkPackages || canRename) && (
               <div className="flex flex-wrap gap-2">
-                {canAssignWork && (
+                {canAssignWork ? (
                   <Button asChild>
                     <Link to={`/admin/work-packages?create=1&projectId=${detail.id}`}>
                       <Plus className="mr-2 h-4 w-4" />
                       {t("workPackages.action.assignDepartment")}
                     </Link>
                   </Button>
+                ) : (
+                  canManageWorkPackages && (
+                    <Button disabled>
+                      <Plus className="mr-2 h-4 w-4" />
+                      {t("workPackages.action.assignDepartment")}
+                    </Button>
+                  )
                 )}
                 <Button variant="outline" asChild>
                   <Link to={`/admin/work-packages?kind=Project&projectId=${detail.id}`}>
                     {t("workPackages.action.viewProjectWork")}
                   </Link>
                 </Button>
-                {canManageDetail && (
+                {canManage && (
                   <>
                     {detail.status === "Completed" && (
                       <Button
                         variant="outline"
+                        disabled={!canManageDetail}
                         onClick={() => {
                           setReopenReason("");
                           setReopenError(null);
@@ -671,20 +680,28 @@ const OperationalProjects = () => {
                         {t("operationalProjects.reopen.action")}
                       </Button>
                     )}
-                    <Button variant="outline" onClick={() => openEdit(detail)}>
+                    <Button
+                      variant="outline"
+                      disabled={!canManageDetail}
+                      onClick={() => openEdit(detail)}
+                    >
                       <Pencil className="mr-2 h-4 w-4" />
                       {t("common.edit")}
                     </Button>
-                    <Button variant="destructiveOutline" onClick={() => void openDelete()}>
+                    <Button
+                      variant="destructiveOutline"
+                      disabled={!canManageDetail}
+                      onClick={() => void openDelete()}
+                    >
                       <Trash2 className="mr-2 h-4 w-4" />
                       {t("common.delete")}
                     </Button>
                   </>
                 )}
-                {canRenameDetail && (
+                {canRename && (
                   <Button
                     variant="outline"
-                    disabled={detail.codeLocked}
+                    disabled={detail.codeLocked || !canRenameDetail}
                     aria-describedby={detail.codeLocked ? "project-code-locked" : undefined}
                     onClick={() => {
                       setRenameCode(detail.code);
@@ -700,6 +717,9 @@ const OperationalProjects = () => {
                   <p id="project-code-locked" className="basis-full text-xs text-muted-foreground">
                     {t("operationalProjects.rename.locked")}
                   </p>
+                )}
+                {(detail.canManage === false || (canManageWorkPackages && !canAssignWork)) && (
+                  <BlockedNote reason="notTeam" />
                 )}
               </div>
             )}

@@ -7,28 +7,43 @@ const source = await readFile(new URL("../src/lib/quoteActions.ts", import.meta.
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { allowedQuoteActions } = await import(
+const { quoteActionButtons } = await import(
   "data:text/javascript;base64," + Buffer.from(compiled).toString("base64")
 );
 
-const nobody = { decides: false, canManage: false, canSend: false, reaches: true };
+const nobody = {
+  canApprove: false,
+  decides: false,
+  canManage: false,
+  canSend: false,
+  reaches: true,
+};
+const pending = ["approve", "rejectInternal"];
 const approved = ["send", "cancel"];
 
-test("an approver without the send right sees no send or cancel after approving", () => {
-  assert.deepEqual(allowedQuoteActions(approved, { ...nobody, decides: false }), []);
+test("without the right the button is not drawn", () => {
+  assert.deepEqual(quoteActionButtons([...pending, ...approved], nobody), []);
 });
 
-test("only the person asked to decide sees approve and return", () => {
-  const pending = ["approve", "rejectInternal", "cancel"];
-  assert.deepEqual(allowedQuoteActions(pending, { ...nobody, decides: true }), [
-    "approve",
-    "rejectInternal",
+test("an approve-right holder who is not asked to decide sees it greyed with a reason", () => {
+  assert.deepEqual(quoteActionButtons(pending, { ...nobody, canApprove: true }), [
+    { action: "approve", blocked: "notApprover" },
+    { action: "rejectInternal", blocked: "notApprover" },
   ]);
-  assert.deepEqual(allowedQuoteActions(pending, { ...nobody, canManage: true }), ["cancel"]);
+  assert.deepEqual(
+    quoteActionButtons(["approve"], { ...nobody, canApprove: true, decides: true }),
+    [{ action: "approve", blocked: null }],
+  );
 });
 
-test("send and manage actions also need the quote to be in the viewer's scope", () => {
+test("a send or manage right outside the quote's scope is greyed with a reason", () => {
   const sender = { ...nobody, canSend: true, canManage: true };
-  assert.deepEqual(allowedQuoteActions(approved, sender), ["send", "cancel"]);
-  assert.deepEqual(allowedQuoteActions(approved, { ...sender, reaches: false }), []);
+  assert.deepEqual(quoteActionButtons(approved, sender), [
+    { action: "send", blocked: null },
+    { action: "cancel", blocked: null },
+  ]);
+  assert.deepEqual(quoteActionButtons(approved, { ...sender, reaches: false }), [
+    { action: "send", blocked: "notOwner" },
+    { action: "cancel", blocked: "notOwner" },
+  ]);
 });

@@ -1837,7 +1837,8 @@ Người trong chuỗi xem được cả các phiên bản và tài liệu của
 Khi một người duyệt nghỉ việc, đổi vai trò hoặc mất quyền xem, duyệt báo giá:
 - Trang báo giá ghi "Không còn đủ điều kiện duyệt" ở bước của họ, trước khi ai bấm gì.
 - Người bước sau không còn đủ điều kiện: người đang duyệt không chuyển tiếp được. Họ **Từ chối duyệt** để Kinh doanh gửi lại với người khác, hoặc nhờ quản trị khôi phục tài khoản, quyền.
-- Người đang giữ báo giá không còn đủ điều kiện: không ai thấy nút Duyệt. Người phụ trách **Rút về Nháp** để chọn người khác; người khác trong chuỗi thấy ai rút được.
+- Nút xám nghĩa là bạn có quyền nhưng chưa dùng được với hồ sơ này; dòng chữ bên cạnh hoặc khi rê chuột nói vì sao. Không thấy nút nghĩa là tài khoản chưa được cấp quyền.
+- Người đang giữ báo giá không còn đủ điều kiện: không ai bấm được nút Duyệt. Người phụ trách **Rút về Nháp** để chọn người khác; người khác trong chuỗi thấy ai rút được.
 - Nếu trang đang mở đã cũ (báo giá vừa được duyệt, rút lại hoặc trả về), hệ thống báo tải lại trang thay vì làm theo trạng thái cũ. Việc duyệt làm trên hệ thống; email chỉ chứa liên kết. Báo giá đã gửi giữ nguyên chuỗi lúc gửi, kể cả khi quản trị đổi luồng sau đó; báo giá đang chờ từ trước khi có chuỗi, hoặc gửi theo luồng một bước Trưởng phòng Cung ứng cũ, vẫn do người đã chọn quyết định và hoàn tất theo chuỗi cũ. Email ở **Cần xử lý** chưa chắc là chưa gửi được: quản trị viên kiểm tra SMTP, hỏi người duyệt, rồi bấm **Gửi lại** ở **Hàng đợi email**. Báo giá Chờ duyệt cũ chưa có người duyệt cần xử lý nghiệp vụ trước khi quyết định.
 
 **Gửi duyệt giá đầu vào và rà soát Tài chính**

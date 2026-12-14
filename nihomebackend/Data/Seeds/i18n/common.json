@@ -1,5 +1,21 @@
 [
   {
+    "key": "common.blocked.notCreator",
+    "category": "common",
+    "vi": "Chỉ người lập hồ sơ mới làm được.",
+    "en": "Only the person who created this record can do this.",
+    "zh": "只有记录创建人才能执行此操作。",
+    "ja": "レコードを作成した人だけが実行できます。"
+  },
+  {
+    "key": "common.blocked.notTeam",
+    "category": "common",
+    "vi": "Chỉ người phụ trách hồ sơ này, hoặc người quản lý mọi hồ sơ, mới làm được.",
+    "en": "Only the people in charge of this record, or someone who manages every record, can do this.",
+    "zh": "只有该记录的负责人或可管理全部记录的用户才能执行此操作。",
+    "ja": "このレコードの担当者、またはすべてのレコードを管理できる人だけが実行できます。"
+  },
+  {
     "key": "common.search",
     "category": "common",
     "vi": "Tìm kiếm...",
@@ -1630,6 +1646,30 @@
     "en": "You have no open work. New assignments will appear here.",
     "zh": "当前没有待办工作。新分配的任务会显示在这里。",
     "ja": "未完了の業務はありません。新しく割り当てられた業務はここに表示されます。"
+  },
+  {
+    "key": "common.blocked.notApprover",
+    "category": "common",
+    "vi": "Bước đang chờ thuộc về người duyệt khác.",
+    "en": "The waiting step belongs to another approver.",
+    "zh": "当前步骤由其他审批人处理。",
+    "ja": "現在のステップは別の承認者が担当します。"
+  },
+  {
+    "key": "common.blocked.notOwner",
+    "category": "common",
+    "vi": "Chỉ người phụ trách hoặc người được xem tất cả mới làm được.",
+    "en": "Only the person in charge, or someone who sees every record, can do this.",
+    "zh": "只有负责人或可查看全部记录的用户才能执行此操作。",
+    "ja": "担当者、またはすべてのレコードを閲覧できる人だけが実行できます。"
+  },
+  {
+    "key": "common.blocked.ownRecord",
+    "category": "common",
+    "vi": "Bạn lập hoặc gửi hồ sơ này nên không tự duyệt được.",
+    "en": "You created or sent this record, so you cannot decide it yourself.",
+    "zh": "您创建或提交了该记录，不能自行审批。",
+    "ja": "作成または提出した本人は、自分で承認できません。"
   },
   {
     "key": "common.err.forbidden",

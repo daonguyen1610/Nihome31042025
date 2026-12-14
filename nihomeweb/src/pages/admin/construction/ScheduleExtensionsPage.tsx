@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import BlockedNote from "@/components/admin/BlockedNote";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -117,6 +118,13 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
 
   const selected = items.find((x) => x.id === selectedId) ?? null;
   const decideOnBehalfOf = selected ? onBehalfOf("ScheduleExtension", selected.id) : null;
+  const decideBlocked = !selected
+    ? null
+    : selected.requestedByUserId === userId
+      ? "ownRecord"
+      : selected.approverUserId === userId || decideOnBehalfOf !== null
+        ? null
+        : "notApprover";
   const canCreate = has(ADMIN_PERMS.scheduleExtensionsCreate);
   const canApprove = has(ADMIN_PERMS.scheduleExtensionsApprove);
 
@@ -299,15 +307,17 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2">
-            {(selected.status === "Draft" || selected.status === "Returned") &&
-            canCreate &&
-            selected.requestedByUserId === userId ? (
+            {(selected.status === "Draft" || selected.status === "Returned") && canCreate ? (
               <>
-                <Button variant="outline" disabled={busy} onClick={() => setEditing(selected)}>
+                <Button
+                  variant="outline"
+                  disabled={busy || selected.requestedByUserId !== userId}
+                  onClick={() => setEditing(selected)}
+                >
                   {t("common.edit")}
                 </Button>
                 <Button
-                  disabled={busy}
+                  disabled={busy || selected.requestedByUserId !== userId}
                   onClick={() =>
                     void run(
                       () =>
@@ -318,24 +328,26 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
                 >
                   {t("scheduleExtension.submit")}
                 </Button>
+                {selected.requestedByUserId !== userId && <BlockedNote reason="notCreator" />}
               </>
             ) : null}
-            {selected.status === "Submitted" &&
-            canApprove &&
-            (selected.approverUserId === userId || decideOnBehalfOf !== null) &&
-            selected.requestedByUserId !== userId ? (
+            {selected.status === "Submitted" && canApprove ? (
               <>
                 <OnBehalfBadge name={decideOnBehalfOf} />
-                <Button disabled={busy} onClick={() => setDeciding({ approved: true })}>
+                <Button
+                  disabled={busy || !!decideBlocked}
+                  onClick={() => setDeciding({ approved: true })}
+                >
                   {t("scheduleExtension.approve")}
                 </Button>
                 <Button
                   variant="outline"
-                  disabled={busy}
+                  disabled={busy || !!decideBlocked}
                   onClick={() => setDeciding({ approved: false })}
                 >
                   {t("scheduleExtension.return")}
                 </Button>
+                {decideBlocked === "ownRecord" && <BlockedNote reason="ownRecord" />}
               </>
             ) : null}
             {selected.status === "Submitted" &&
