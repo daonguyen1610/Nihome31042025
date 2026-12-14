@@ -2466,13 +2466,13 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             package.Id, task.Id, new SetTaskPriorityRequest { Priority = priority, Reason = "Khách dời hạn bàn giao", RowVersion = version }, caller);
 
         // Assigned is not enough: the assignee also needs the progress permission.
-        await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() => Set("Urgent", _warehouseStaff.Id));
+        await Assert.ThrowsAsync<DepartmentWorkPackageScopeException>(() => Set("Urgent", _warehouseStaff.Id));
         _permissions.Setup(item => item.HasAsync(_warehouseStaff.Id, "work.packages.progress", It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         var byAssignee = await Set("Urgent", _warehouseStaff.Id);
         Assert.Equal("Urgent", byAssignee!.Priority);
         Assert.True(byAssignee.CanSetPriority);
-        await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() => Set("Low", _sales.Id));
+        await Assert.ThrowsAsync<DepartmentWorkPackageScopeException>(() => Set("Low", _sales.Id));
         await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() => Set("Rất gấp", _warehouseStaff.Id));
         // A change needs a reason; the refusal keeps the level and writes no history.
         await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() => _service.SetTaskPriorityAsync(
