@@ -57,10 +57,9 @@ export function WorkTaskDetail({
     ["workPackages.field.assignee", task.assigneeName],
     ["workPackages.taskDetail.confirmer", task.approverName ?? "—"],
     ["workPackages.field.department", t(task.departmentLabelKey)],
-    [
-      "workPackages.taskDetail.kpi",
-      task.kpiDefinitionNameKey ? t(task.kpiDefinitionNameKey) : t("workPackages.taskDetail.noKpi"),
-    ],
+    ...(task.kpiDefinitionNameKey
+      ? [["workPackages.taskDetail.kpi", t(task.kpiDefinitionNameKey)] as [string, string]]
+      : []),
     ["workPackages.field.start", date(task.plannedStart)],
     ["workPackages.field.end", date(task.plannedEnd)],
     ["workPackages.taskDetail.actualStart", day(task.actualStart)],
@@ -85,7 +84,7 @@ export function WorkTaskDetail({
                   {item.wbsCode} · {item.title}
                 </span>
                 <span className="shrink-0 text-muted-foreground">
-                  {t(taskStatusKey(item))} · {item.progressPercent}%
+                  {t(taskStatusKey(item.status))} · {item.progressPercent}%
                 </span>
               </Link>
             </li>

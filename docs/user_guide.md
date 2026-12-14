@@ -351,7 +351,7 @@ Hồ sơ chuyên môn của Thiết kế và Thi công vẫn làm ở màn hình
 | Chưa bắt đầu | Mới tạo |
 | Đang thực hiện | Đang làm, tiến độ 1–99% |
 | Chờ xác nhận (`Completed`) | Người thực hiện báo xong, chờ người xác nhận |
-| Đã xác nhận (`Verified`) | Đã được xác nhận độc lập. Công việc tính KPI ghi là **Đã xác nhận KPI** |
+| Đã xác nhận (`Verified`) | Đã được xác nhận độc lập. Công việc tính KPI có thêm nhãn **KPI** |
 | Đã hủy | Ngừng |
 
 Nhóm công việc đi theo **Dự kiến → Đang thực hiện → Hoàn thành**, hoặc **Đã hủy**. Nhóm chỉ hoàn thành khi mọi công việc đã kết thúc và mọi công việc theo dự án đã được xác nhận.

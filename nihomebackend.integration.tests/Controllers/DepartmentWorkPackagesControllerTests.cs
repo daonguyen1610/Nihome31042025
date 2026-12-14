@@ -1132,6 +1132,7 @@ public sealed class DepartmentWorkPackagesControllerTests(NihomeWebApplicationFa
         packageResponse.StatusCode.Should().Be(HttpStatusCode.Created);
         var packageId = (await ReadJsonAsync(packageResponse)).GetProperty("id").GetInt32();
 
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PROCUREMENT"));
         var response = await SendAsync(HttpMethod.Post, $"/api/work-packages/{packageId}/tasks", new
         {
             wbsCode = "IN-01",

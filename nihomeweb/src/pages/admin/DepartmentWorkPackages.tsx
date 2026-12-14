@@ -403,6 +403,8 @@ const DepartmentWorkPackages = () => {
     setTaskForm,
     taskKpi,
     kpiEnabled,
+    kpiShown,
+    approverRequired,
     setKpiEnabled,
     unavailablePredecessorIds,
     load,
@@ -483,7 +485,9 @@ const DepartmentWorkPackages = () => {
     if (permitId) query.set("permitId", String(permitId));
     return `/admin/permits${query.toString() ? `?${query}` : ""}`;
   };
-  if (loading && packageId)
+  const taskId = params.get("taskId");
+  // Keep the page under an open task dialog, so an action in it does not close and reopen it.
+  if (loading && packageId && !(taskId && detail?.id === Number(packageId)))
     return (
       <AdminLayout>
         <PageLoading />
@@ -496,7 +500,6 @@ const DepartmentWorkPackages = () => {
       </AdminLayout>
     );
 
-  const taskId = params.get("taskId");
   const openedTask = detail?.tasks.find((task) => task.id === Number(taskId));
   const closeTask = () => {
     // Opened from this page: step back, so Back does not show the same page twice.
@@ -587,7 +590,7 @@ const DepartmentWorkPackages = () => {
               <span className="inline-flex items-center gap-2">
                 <Badge variant="secondary" className="gap-1">
                   <TaskStatusIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t(taskStatusKey(task))}
+                  {t(taskStatusKey(task.status))}
                 </Badge>
                 <span className="text-sm font-medium tabular-nums text-muted-foreground">
                   {task.progressPercent}%
@@ -1459,7 +1462,6 @@ const DepartmentWorkPackages = () => {
         onCancel={cancelRejection}
         onConfirm={(reason) => void confirmRejection(reason)}
       />
-      {/* Before the other dialogs, so the ones its actions open stack on top of it. */}
       <Dialog open={Boolean(detail && taskId)} onOpenChange={(open) => !open && closeTask()}>
         <DialogContent
           aria-describedby={undefined}
@@ -2112,12 +2114,12 @@ const DepartmentWorkPackages = () => {
               label={t(
                 detail?.purpose === "TenderPlanning"
                   ? "workPackages.field.independentApprover"
-                  : kpiEnabled
+                  : kpiShown
                     ? "workPackages.field.approver"
                     : "workPackages.taskDetail.confirmer",
               )}
 
-              required={kpiEnabled && detail?.kind !== "Internal"}
+              required={approverRequired}
             >
               <SearchableSelect
                 value={taskForm.approverUserId?.toString() ?? ""}
@@ -2125,7 +2127,7 @@ const DepartmentWorkPackages = () => {
                   setTaskForm((current) => ({ ...current, approverUserId: Number(value) }))
                 }
                 ariaLabel={t(
-                  kpiEnabled ? "workPackages.field.approver" : "workPackages.taskDetail.confirmer",
+                  kpiShown ? "workPackages.field.approver" : "workPackages.taskDetail.confirmer",
                 )}
                 placeholder={t("people.select")}
                 options={approverCandidates.filter(canConfirm).map((user) => personOption(user, t))}

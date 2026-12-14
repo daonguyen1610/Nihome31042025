@@ -61,7 +61,7 @@ stateDiagram-v2
 flowchart LR
   A["Chưa bắt đầu"] -->|"Bắt đầu, tiền nhiệm đã xong"| B["Đang thực hiện"]
   B -->|"Người thực hiện báo xong"| C["Chờ xác nhận"]
-  C -->|"Người xác nhận chọn Xác nhận"| D["Đã xác nhận KPI"]
+  C -->|"Người xác nhận chọn Xác nhận"| D["Đã xác nhận"]
   C -->|"Trả về kèm lý do"| B
   D --> E["Tính KPI, không mở lại"]
 ```
@@ -315,7 +315,7 @@ Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách có m�
 - **FR-007** (Implemented): Timeline thanh toán MUST gom đợt thanh toán của mọi hợp đồng trong Dự án. Ngày thực tế là ngày xác nhận trên đợt thanh toán. Chuyển đợt về Chờ hoặc Đã yêu cầu MUST xóa ngày thực tế.
 - **FR-008** (Implemented): Nhóm công việc MUST có ba tab: Theo dự án, Theo hợp đồng, Công việc nội bộ. Dự án và phòng nhận việc MUST NOT đổi sau khi tạo.
 - **FR-009** (Implemented): Mọi công việc theo dự án và mọi công việc có KPI MUST có người xác nhận khác người thực hiện. Người xác nhận do người giao việc chọn trong danh sách, không điền sẵn (chủ sản phẩm chốt 13/12/2026, thay mặc định trưởng nhóm của 11/12/2026); đó là bước người giao bấm Xong, không phải luồng duyệt (Góp ý v2 câu 4). Người thực hiện MUST NOT tự xác nhận. Việc nội bộ tự giao cho chính mình hoàn thành là xong.
-- **FR-010** (Implemented): Công việc MUST có trạng thái Chưa bắt đầu, Đang thực hiện, Chờ xác nhận (`Completed`), Đã xác nhận KPI (`Verified`), Đã hủy. Chỉ công việc Đã xác nhận KPI được tính KPI. Công việc đã xác nhận KPI MUST NOT mở lại.
+- **FR-010** (Implemented): Công việc MUST có trạng thái Chưa bắt đầu, Đang thực hiện, Chờ xác nhận (`Completed`), Đã xác nhận (`Verified`), Đã hủy. Chỉ công việc Đã xác nhận và có chỉ số KPI được tính KPI. Công việc đã xác nhận MUST NOT mở lại.
 - **FR-011** (Implemented): Công việc cha MUST tự tổng hợp tiến độ và trạng thái từ việc con, nhiều cấp. Chỉ việc lá nhận cập nhật tiến độ. Công việc đang gắn KPI MUST bỏ KPI trước khi thêm việc con.
 - **FR-012** (Implemented): Nhóm công việc MUST chỉ Hoàn thành khi mọi công việc đã kết thúc và mọi công việc theo dự án đã xác nhận. Nhóm chỉ đóng khi mọi công việc đã xác nhận, trừ việc người phụ trách tự giao cho mình.
 - **FR-043** (Implemented): Danh sách Nhóm công việc MUST mở ở dạng Kanban, mỗi cột một trạng thái nhóm (Dự kiến, Đang thực hiện, Hoàn thành, và Đã hủy chỉ khi có nhóm bị hủy), trong mỗi cột nhóm trễ hạn trước. Lọc theo trạng thái thì chỉ còn cột đó. Người dùng MUST đổi được sang dạng lưới thẻ và quay lại; dạng chọn MUST nằm trên địa chỉ (`view=cards`) và giữ nguyên khi quay lại từ chi tiết. Thẻ trên bảng chỉ mở nhóm: đổi trạng thái vẫn qua các bước có kiểm tra của trang chi tiết. Tìm kiếm, bộ lọc và quyền xem MUST giống nhau ở hai dạng; dạng Kanban tải tối đa 100 nhóm mỗi trang; cột, số đếm và thứ tự trễ hạn tính trong trang đang xem.

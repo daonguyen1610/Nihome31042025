@@ -686,6 +686,7 @@ export function useDepartmentWorkPackages() {
   const approverRequired = !(
     detail?.kind === "Internal" && taskForm.assigneeUserId === detail.leadUserId
   );
+  const kpiShown = kpiEnabled && detail?.kind !== "Internal";
   const taskKpi = taskKpiState(
     options,
     taskForm.assigneeUserId,
@@ -1805,6 +1806,8 @@ export function useDepartmentWorkPackages() {
     taskKpi,
     kpiEnabled,
     setKpiEnabled,
+    kpiShown,
+    approverRequired,
     unavailablePredecessorIds,
     load,
     departmentUsers,
