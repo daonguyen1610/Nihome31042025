@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -445,18 +446,20 @@ function ImprovementForm({
           >
             {t("complaints.saveImprovement")}
           </Button>
-          <Button
-            disabled={busy || !cause.trim() || !prevention.trim()}
-            onClick={() =>
-              void onRun(
-                () =>
-                  complaintsApi.saveImprovement(complaint.id, { cause, prevention, done: true }),
-                t("complaints.improvementSaved"),
-              )
-            }
-          >
-            {t("complaints.markImprovementDone")}
-          </Button>
+          {improvement.doneAt ? null : (
+            <Button
+              disabled={busy || !cause.trim() || !prevention.trim()}
+              onClick={() =>
+                void onRun(
+                  () =>
+                    complaintsApi.saveImprovement(complaint.id, { cause, prevention, done: true }),
+                  t("complaints.improvementSaved"),
+                )
+              }
+            >
+              {t("complaints.markImprovementDone")}
+            </Button>
+          )}
         </div>
       ) : null}
     </div>
@@ -465,6 +468,7 @@ function ImprovementForm({
 
 function DialogShell({
   title,
+  description,
   error,
   busy,
   submitLabel,
@@ -473,6 +477,7 @@ function DialogShell({
   children,
 }: {
   title: string;
+  description?: string;
   error: string | null;
   busy: boolean;
   submitLabel: string;
@@ -491,6 +496,9 @@ function DialogShell({
         <form onSubmit={submit} className="space-y-3">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
+            <DialogDescription className={description ? undefined : "sr-only"}>
+              {description ?? title}
+            </DialogDescription>
           </DialogHeader>
           {children}
           {error ? (
@@ -764,6 +772,7 @@ function CloseDialog({
   return (
     <DialogShell
       title={t("complaints.close")}
+      description={t("complaints.closeRule")}
       error={error}
       busy={busy}
       submitLabel={t("complaints.closeSubmit")}
@@ -779,7 +788,6 @@ function CloseDialog({
         )
       }
     >
-      <p className="text-sm text-muted-foreground">{t("complaints.closeRule")}</p>
       <div className="space-y-1">
         <Label htmlFor="complaint-confirm-file">{t("complaints.confirmationFileLabel")}</Label>
         <Input
