@@ -55,7 +55,7 @@ const UNITS = [
 ];
 const STATUS_TONE: Record<SurveyConditionStatus, string> = {
   Unknown: "text-muted-foreground",
-  Available: "border-success/40 text-success-strong",
+  Available: "text-muted-foreground",
   Unavailable: "border-destructive/40 text-danger-strong",
   NeedsInvestigation: "border-warning/40 text-warning-strong",
 };
@@ -388,7 +388,11 @@ function ConditionCard({ row, label, open, canEdit, onToggle, onEdit }: CardProp
             <Badge variant="outline" className={STATUS_TONE[row.statusCode]}>
               {t(`surveys.conditions.status.${row.statusCode}`)}
             </Badge>
-            <span className="min-w-20 text-right text-sm tabular-nums">{value}</span>
+            <span
+              className={`min-w-20 text-right text-sm tabular-nums ${row.numericValue == null ? "text-muted-foreground" : ""}`}
+            >
+              {value}
+            </span>
           </span>
         </button>
         {canEdit && (
@@ -398,7 +402,7 @@ function ConditionCard({ row, label, open, canEdit, onToggle, onEdit }: CardProp
             aria-label={`${t("common.edit")}: ${label}`}
             onClick={onEdit}
           >
-            <Pencil className="h-4 w-4" />
+            <Pencil className="h-4 w-4 text-muted-foreground" />
           </Button>
         )}
       </div>
