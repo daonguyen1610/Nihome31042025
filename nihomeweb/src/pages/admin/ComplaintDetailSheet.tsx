@@ -125,7 +125,7 @@ function Detail({
 
   return (
     <div className="space-y-5" data-testid="complaint-detail">
-      <SheetHeader>
+      <SheetHeader className="text-left">
         <SheetTitle className="flex items-center gap-3 pr-7">
           <span className="tabular-nums">{complaint.code}</span>
           <ComplaintStatusPill status={complaint.status} />

@@ -386,8 +386,8 @@ function ComplaintRow({
               {t(`complaints.kind.${item.kind}`)}
             </span>
           </span>
-          <span className="line-clamp-1 block text-sm">{item.content}</span>
-          <span className="line-clamp-1 block text-xs text-muted-foreground">
+          <span className="line-clamp-1 text-sm">{item.content}</span>
+          <span className="line-clamp-1 text-xs text-muted-foreground">
             {item.projectCode} · {item.projectName} · {item.customerName}
           </span>
         </span>
