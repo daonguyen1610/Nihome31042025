@@ -519,7 +519,9 @@ public sealed class ProjectComplaintServiceTests : IDisposable
         TaskDueOn = Today(),
         RowVersion = from.RowVersion,
     };
-    private static DateOnly Today() => DateOnly.FromDateTime(DateTime.UtcNow);
+    // The service compares with today in the display time zone, which leads UTC from 17:00 to midnight UTC.
+    private static DateOnly Today() =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, DisplaySettings.VietnamTimeZone));
 
     private static ComplaintCloseRequest Close(ComplaintResponse from, string? note = "Khách đã ký biên bản", DateOnly? confirmedOn = default, bool? justified = true) => new()
     {
