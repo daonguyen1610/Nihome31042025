@@ -116,6 +116,11 @@ test("assignee moves a card to Chờ xác nhận, only the assigner moves it to 
     await loginInBrowserAs(page, TEST_USERS.architect);
     await openBoard();
     await expect(card("Mới")).toHaveCount(1);
+    // Work that needs confirmation cannot skip to Xong: the server would always refuse it.
+    await openMenu("Mới");
+    await expect(page.getByRole("menuitem", { name: "Chuyển sang Đang làm" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Chuyển sang Xong" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
     // By keyboard: focus the card's button, open the menu, choose with Enter.
     await card("Mới")
       .getByRole("button", { name: /^Chuyển cột cho thẻ/ })

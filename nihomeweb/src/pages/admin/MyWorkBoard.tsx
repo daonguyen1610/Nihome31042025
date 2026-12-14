@@ -47,15 +47,16 @@ function columnOf(item: MyWorkItem): Column {
 
 /**
  * Where a card can be sent. The server still decides who may do it. Nothing goes back to Mới,
- * design tasks are updated in their dossier, and a confirmed task is closed.
+ * design tasks are updated in their dossier, and a confirmed task is closed. Work that needs
+ * confirmation reaches Xong only from Chờ xác nhận: confirming anything else is always refused.
  */
 function targetsOf(item: MyWorkItem): Column[] {
   if (item.source !== "WorkTask" || item.status === "Verified" || item.relation === "Related")
     return [];
-  const targets: Column[] = item.requiresVerification
-    ? ["doing", "review", "done"]
-    : ["doing", "done"];
-  return targets.filter((column) => column !== columnOf(item));
+  const current = columnOf(item);
+  const targets: Column[] =
+    !item.requiresVerification || current === "review" ? ["doing", "done"] : ["doing", "review"];
+  return targets.filter((column) => column !== current);
 }
 
 function sendMove(item: MyWorkItem, target: Column) {
