@@ -180,8 +180,15 @@ public static class SurveyConditionWorkbook
         field.IndexOfAny([',', '"', '\r', '\n']) < 0 ? field : $"\"{field.Replace("\"", "\"\"")}\"";
 
     private static void AddPickList(IXLWorksheet sheet, int column, string inlineValues) =>
-        sheet.Range(2, column, PickListRows, column).CreateDataValidation().List(inlineValues, true);
+        WithVietnameseError(sheet.Range(2, column, PickListRows, column).CreateDataValidation()).List(inlineValues, true);
 
     private static void AddPickList(IXLWorksheet sheet, int column, IXLRange source) =>
-        sheet.Range(2, column, PickListRows, column).CreateDataValidation().List(source, true);
+        WithVietnameseError(sheet.Range(2, column, PickListRows, column).CreateDataValidation()).List(source, true);
+
+    private static IXLDataValidation WithVietnameseError(IXLDataValidation validation)
+    {
+        validation.ErrorTitle = "Chưa đúng danh sách";
+        validation.ErrorMessage = "Chọn một giá trị trong danh sách thả xuống.";
+        return validation;
+    }
 }
