@@ -1296,6 +1296,40 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         }, _procurementLead.Id);
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CompletedTask_GoingBackToWork_KeepsThePercentItHadBefore(bool returnedByConfirmer)
+    {
+        var package = await _service.CreateAsync(ProjectRequest(), _pm.Id);
+        var task = await _service.AddTaskAsync(package.Id,
+            TaskRequest(_warehouseStaff.Id, _procurementLead.Id, "SUP-12"), _procurementLead.Id);
+        (await _db.DepartmentWorkPackages.FindAsync(package.Id))!.Status = WorkPackageStatus.Active;
+        await _db.SaveChangesAsync();
+        task = await ReportAsync(package.Id, task, "InProgress", 40);
+        task = await ReportAsync(package.Id, task, "Completed", 100);
+
+        var back = returnedByConfirmer
+            ? await _service.VerifyTaskAsync(package.Id, task.Id,
+                new VerifyDepartmentWorkTaskRequest { Confirm = false, Reason = "Thiếu biên bản", RowVersion = task.RowVersion },
+                _procurementLead.Id)
+            // The board sends the stored 100 back; the server decides the percent.
+            : await ReportAsync(package.Id, task, "InProgress", 100);
+
+        Assert.Equal("InProgress", back!.Status);
+        Assert.Equal(40, back.ProgressPercent);
+    }
+
+    private async Task<DepartmentWorkTaskResponse> ReportAsync(
+        int packageId, DepartmentWorkTaskResponse task, string status, int progress) =>
+        (await _service.UpdateProgressAsync(packageId, task.Id,
+            new UpdateDepartmentWorkTaskProgressRequest
+            {
+                Status = status,
+                ProgressPercent = progress,
+                RowVersion = task.RowVersion,
+            }, _warehouseStaff.Id))!;
+
+    [Theory]
     [InlineData(WorkTaskStatus.Completed, 100)]
     [InlineData(WorkTaskStatus.Cancelled, 0)]
     public async Task ChildTask_CanBeReopenedFromCompletedOrCancelled(WorkTaskStatus initialStatus, int initialProgress)
@@ -1318,7 +1352,8 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             }, _warehouseStaff.Id);
 
         Assert.Equal("InProgress", reopened!.Status);
-        Assert.Equal(99, reopened.ProgressPercent);
+        // Neither task ever reported a percent, so both come back at the lowest one.
+        Assert.Equal(1, reopened.ProgressPercent);
         var stored = await _db.DepartmentWorkTasks.SingleAsync(item => item.Id == task.Id);
         Assert.Null(stored.CompletedAt);
         Assert.Null(stored.VerifiedAt);
@@ -2166,7 +2201,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             new VerifyDepartmentWorkTaskRequest { Confirm = false, Reason = "Bổ sung bản đóng dấu." },
             _procurementLead.Id);
         Assert.Equal("InProgress", returned!.Status);
-        Assert.Equal(99, returned.ProgressPercent);
+        Assert.Equal(1, returned.ProgressPercent);
         Assert.Null(returned.CompletedAt);
 
         task.Status = WorkTaskStatus.Completed;

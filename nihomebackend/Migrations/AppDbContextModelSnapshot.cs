@@ -3906,6 +3906,9 @@ namespace nihomebackend.Migrations
                     b.Property<DateTime>("PlannedStart")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("ProgressBeforeCompletion")
+                        .HasColumnType("int");
+
                     b.Property<int>("ProgressPercent")
                         .HasColumnType("int");
 

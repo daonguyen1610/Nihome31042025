@@ -1245,7 +1245,7 @@ const DepartmentWorkPackages = () => {
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => void progressTask(task, false, 99)}
+                              onClick={() => void progressTask(task)}
                             >
                               {t("workPackages.action.reopenTask")}
                             </Button>

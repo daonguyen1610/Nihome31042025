@@ -574,8 +574,13 @@ public sealed partial class DepartmentWorkPackageService(
         if (hasSubtasks && status == WorkTaskStatus.Completed && !request.ConfirmSubtasksCompletion)
             throw Error("Cần xác nhận hoàn thành các công việc con trước khi tiếp tục.",
                 "WORK_TASK_SUBTASK_CONFIRMATION_REQUIRED");
+        // Reopening resumes where the task stopped, whatever percent the client sent.
+        var progressPercent = status == WorkTaskStatus.InProgress &&
+            task.Status is WorkTaskStatus.Completed or WorkTaskStatus.Cancelled
+                ? task.ReopenedProgress()
+                : request.ProgressPercent;
         if (!hasSubtasks)
-            ValidateTaskProgressTransition(task, status, request.ProgressPercent);
+            ValidateTaskProgressTransition(task, status, progressPercent);
         else if (status == WorkTaskStatus.Completed && request.ProgressPercent != 100)
             throw Error("Công việc cha phải đạt tiến độ 100% trước khi hoàn thành.");
 
@@ -642,10 +647,7 @@ public sealed partial class DepartmentWorkPackageService(
         {
             foreach (var child in completionTasks)
             {
-                child.Status = WorkTaskStatus.Completed;
-                child.ProgressPercent = 100;
-                child.ActualStart ??= now;
-                child.CompletedAt = now;
+                child.MarkCompleted(now);
                 child.VerifiedAt = null;
                 child.VerifiedByUserId = null;
                 child.UpdatedAt = now;
@@ -672,13 +674,20 @@ public sealed partial class DepartmentWorkPackageService(
         }
         else
         {
-            task.Status = status;
-            task.ProgressPercent = status == WorkTaskStatus.Cancelled
-                ? task.ProgressPercent
-                : request.ProgressPercent;
-            if (status is WorkTaskStatus.InProgress or WorkTaskStatus.Completed)
-                task.ActualStart ??= now;
-            task.CompletedAt = status == WorkTaskStatus.Completed ? now : null;
+            if (status == WorkTaskStatus.Completed)
+            {
+                task.MarkCompleted(now);
+            }
+            else
+            {
+                task.Status = status;
+                if (status == WorkTaskStatus.InProgress)
+                {
+                    task.ProgressPercent = progressPercent;
+                    task.ActualStart ??= now;
+                }
+                task.CompletedAt = null;
+            }
             if (status == WorkTaskStatus.InProgress)
             {
                 task.VerifiedAt = null;
@@ -778,7 +787,7 @@ public sealed partial class DepartmentWorkPackageService(
         await using var transaction = await BeginTransactionAsync(ct);
         CrmConcurrency.Apply(db, task, request.RowVersion);
         task.Status = request.Confirm ? WorkTaskStatus.Verified : WorkTaskStatus.InProgress;
-        task.ProgressPercent = request.Confirm ? 100 : 99;
+        task.ProgressPercent = request.Confirm ? 100 : task.ReopenedProgress();
         task.CompletedAt = request.Confirm ? task.CompletedAt : null;
         task.VerifiedAt = request.Confirm ? DateTime.UtcNow : null;
         task.VerifiedByUserId = request.Confirm ? callerUserId : null;
