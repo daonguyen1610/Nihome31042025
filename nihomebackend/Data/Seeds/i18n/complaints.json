@@ -846,5 +846,109 @@
     "en": "Write both the cause and the prevention before marking it done.",
     "zh": "标记完成前请同时填写原因和预防措施。",
     "ja": "完了にする前に、原因と再発防止策の両方を書いてください。"
+  },
+  {
+    "key": "complaints.search",
+    "category": "complaints",
+    "vi": "Tìm theo mã phiếu, dự án hoặc khách hàng",
+    "en": "Search by ticket, project or customer",
+    "zh": "按编号、项目或客户搜索",
+    "ja": "番号・プロジェクト・顧客で検索"
+  },
+  {
+    "key": "complaints.tab.mine",
+    "category": "complaints",
+    "vi": "Chờ tôi",
+    "en": "Waiting for me",
+    "zh": "待我处理",
+    "ja": "対応待ち"
+  },
+  {
+    "key": "complaints.allKinds",
+    "category": "complaints",
+    "vi": "Tất cả loại phiếu",
+    "en": "All types",
+    "zh": "全部类型",
+    "ja": "すべての種類"
+  },
+  {
+    "key": "complaints.noMatch",
+    "category": "complaints",
+    "vi": "Không có phiếu nào khớp. Đổi từ khoá hoặc bỏ bộ lọc.",
+    "en": "No tickets match. Change the search or clear the filters.",
+    "zh": "没有匹配的单据。请更换关键词或清除筛选。",
+    "ja": "一致するチケットがありません。検索語を変えるか、絞り込みを解除してください。"
+  },
+  {
+    "key": "complaints.unassigned",
+    "category": "complaints",
+    "vi": "Chưa giao",
+    "en": "Not assigned",
+    "zh": "未指派",
+    "ja": "未割り当て"
+  },
+  {
+    "key": "complaints.turn.assign",
+    "category": "complaints",
+    "vi": "Cần bạn giao người xử lý",
+    "en": "Needs you to assign a handler",
+    "zh": "需要您指派处理人",
+    "ja": "担当者の割り当てが必要です"
+  },
+  {
+    "key": "complaints.turn.resolve",
+    "category": "complaints",
+    "vi": "Cần bạn ghi cách xử lý",
+    "en": "Needs you to record the resolution",
+    "zh": "需要您记录处理方式",
+    "ja": "対応内容の記録が必要です"
+  },
+  {
+    "key": "complaints.turn.close",
+    "category": "complaints",
+    "vi": "Đóng phiếu khi khách xác nhận",
+    "en": "Close it once the customer confirms",
+    "zh": "客户确认后请关闭",
+    "ja": "お客様の確認後にクローズしてください"
+  },
+  {
+    "key": "complaints.next.handlerWorking",
+    "category": "complaints",
+    "vi": "{name} đang xử lý phiếu này.",
+    "en": "{name} is handling this ticket.",
+    "zh": "{name} 正在处理此单据。",
+    "ja": "{name} が対応中です。"
+  },
+  {
+    "key": "complaints.next.reopenHint",
+    "category": "complaints",
+    "vi": "Khách báo lại? Mở lại phiếu kèm lý do.",
+    "en": "Did the customer get back to you? Reopen the ticket with a reason.",
+    "zh": "客户再次反馈？请附上原因重新打开。",
+    "ja": "お客様から再連絡がありましたか？理由を付けて再開してください。"
+  },
+  {
+    "key": "complaints.receivedOnDate",
+    "category": "complaints",
+    "vi": "Nhận ngày {date}",
+    "en": "Received {date}",
+    "zh": "{date} 收到",
+    "ja": "{date} 受付"
+  },
+  {
+    "key": "complaints.searchProject",
+    "category": "complaints",
+    "vi": "Tìm dự án hoặc khách hàng",
+    "en": "Search project or customer",
+    "zh": "搜索项目或客户",
+    "ja": "プロジェクトまたは顧客を検索"
+  },
+  {
+    "key": "complaints.searchHandler",
+    "category": "complaints",
+    "vi": "Tìm người xử lý",
+    "en": "Search handler",
+    "zh": "搜索处理人",
+    "ja": "担当者を検索"
   }
 ]

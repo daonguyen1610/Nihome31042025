@@ -1,11 +1,9 @@
 import { FormEvent, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { PageHeader } from "@/components/admin/ListLayout";
-import AdminFilePreview from "@/components/admin/AdminFilePreview";
+import { ListPanel, ListTabs, PageHeader, statusTabs } from "@/components/admin/ListLayout";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,16 +15,20 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
-import { formatDate, formatDateTime, todayIsoDate } from "@/lib/displaySettings";
+import { formatDate, todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
-import { rowAction } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { matchesAllTerms } from "@/lib/searchMatch";
 import {
   COMPLAINT_KINDS,
+  complaintTurn,
   complaintsApi,
   type Complaint,
   type ComplaintKind,
@@ -34,18 +36,19 @@ import {
   type ComplaintResolutionMode,
   type ComplaintStatus,
 } from "@/services/complaintsApi";
+import {
+  ComplaintDetailSheet,
+  ComplaintStatusPill,
+  type ComplaintDialog,
+} from "./ComplaintDetailSheet";
 
 const selectClass =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-const STATUS_TONE: Record<ComplaintStatus, string> = {
-  New: "border-warning/40 text-warning-strong",
-  Assigned: "border-info/40 text-info-strong",
-  InProgress: "border-info/40 text-info-strong",
-  Closed: "border-success/40 text-success-strong",
-};
+const STATUS_ORDER: ComplaintStatus[] = ["New", "Assigned", "InProgress", "Closed"];
 
-type Dialogs = "create" | "assign" | "resolve" | "close" | "reopen" | null;
+/** A quick view over the list: everything, what waits for this person, or one status. */
+type View = "" | "mine" | ComplaintStatus;
 
 /** Phiếu khiếu nại và bảo hành (PH-12, Q-06): nhân viên lập → BGĐ phân công → PM xử lý và đóng. */
 export default function Complaints() {
@@ -61,9 +64,13 @@ export default function Complaints() {
   const [selectedId, setSelectedId] = useState<number | null>(
     () => Number(searchParams.get("complaintId")) || null,
   );
-  const [dialog, setDialog] = useState<Dialogs>(null);
+  const [dialog, setDialog] = useState<ComplaintDialog | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [view, setView] = useState<View>("");
+  const [search, setSearch] = useState("");
+  const [kind, setKind] = useState<"" | ComplaintKind>("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const canCreate = has(ADMIN_PERMS.complaintsCreate);
   // What a half-finished save already sent, so pressing Save again never files a second ticket or uploads a file twice.
   const sent = useRef<{ ticket: Complaint | null; photos: number }>({ ticket: null, photos: 0 });
@@ -91,6 +98,45 @@ export default function Complaints() {
 
   const selected = items.find((x) => x.id === selectedId) ?? null;
 
+  // Counts on the tabs follow the search and the type filter, so a tab never promises rows the list will not show.
+  const matching = items.filter(
+    (x) =>
+      (!kind || x.kind === kind) &&
+      (!search.trim() ||
+        matchesAllTerms(
+          `${x.code} ${x.projectCode} ${x.projectName} ${x.customerName} ${x.content}`,
+          search,
+        )),
+  );
+  const mineCount = matching.filter((x) => complaintTurn(x) !== null).length;
+  const counts = Object.fromEntries(
+    STATUS_ORDER.map((status) => [status, matching.filter((x) => x.status === status).length]),
+  );
+  const tabs = statusTabs<View>(
+    t("common.all"),
+    STATUS_ORDER,
+    { ...counts, "": matching.length },
+    view === "mine" ? "" : view,
+    (status) => t(`complaints.status.${status}`),
+  );
+  if (mineCount > 0 || view === "mine") {
+    tabs.splice(1, 0, {
+      value: "mine",
+      label: t("complaints.tab.mine"),
+      count: mineCount,
+      urgent: true,
+    });
+  }
+  const visible = matching.filter((x) =>
+    view === "" ? true : view === "mine" ? complaintTurn(x) !== null : x.status === view,
+  );
+  const narrowed = Boolean(search.trim() || kind || view);
+  const clear = () => {
+    setSearch("");
+    setKind("");
+    setView("");
+  };
+
   async function run(action: () => Promise<{ data: Complaint }>, message: string) {
     setBusy(true);
     setActionError(null);
@@ -115,7 +161,7 @@ export default function Complaints() {
 
   return (
     <AdminLayout>
-      <div className="space-y-4" data-testid="complaints-page">
+      <div className="space-y-5" data-testid="complaints-page">
         <PageHeader
           title={t("complaints.title")}
           count={items.length}
@@ -135,62 +181,89 @@ export default function Complaints() {
           <PageEmpty message={t("complaints.empty")} />
         ) : null}
         {!loading && !error && items.length > 0 ? (
-          <div className="overflow-x-auto rounded-lg border">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
-                <tr>
-                  <th className="p-3">{t("complaints.code")}</th>
-                  <th className="hidden p-3 md:table-cell">{t("complaints.field.project")}</th>
-                  <th className="p-3">{t("complaints.field.kind")}</th>
-                  <th className="hidden p-3 sm:table-cell">{t("complaints.field.receivedOn")}</th>
-                  <th className="hidden p-3 md:table-cell">{t("complaints.assignee")}</th>
-                  <th className="p-3">{t("complaints.statusLabel")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => (
-                  <tr
-                    key={item.id}
-                    className={`cursor-pointer border-t hover:bg-muted/30 ${item.id === selectedId ? "bg-muted/40" : ""}`}
-                    {...rowAction(() => setSelectedId(item.id))}
+          <>
+            <ListTabs<View>
+              label={t("complaints.statusLabel")}
+              tabs={tabs}
+              value={view}
+              onChange={setView}
+            />
+            <ListPanel
+              search={
+                <div className="relative">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden
+                  />
+                  <Input
+                    className="pl-9"
+                    value={search}
+                    placeholder={t("complaints.search")}
+                    aria-label={t("complaints.search")}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </div>
+              }
+              filterCount={kind ? 1 : 0}
+              filtersOpen={filtersOpen}
+              onFiltersOpenChange={setFiltersOpen}
+              onClear={narrowed ? clear : undefined}
+              filters={
+                <div className="space-y-1">
+                  <Label htmlFor="complaint-filter-kind">{t("complaints.field.kind")}</Label>
+                  <select
+                    id="complaint-filter-kind"
+                    className={selectClass}
+                    value={kind}
+                    onChange={(e) => setKind(e.target.value as "" | ComplaintKind)}
                   >
-                    <td className="whitespace-nowrap p-3 font-medium">{item.code}</td>
-                    <td className="hidden p-3 md:table-cell">
-                      {item.projectCode} · {item.projectName}
-                    </td>
-                    <td className="p-3">{t(`complaints.kind.${item.kind}`)}</td>
-                    <td className="hidden p-3 sm:table-cell">
-                      {formatDate(item.receivedOn, lang)}
-                    </td>
-                    <td className="hidden p-3 md:table-cell">{item.assigneeName ?? "—"}</td>
-                    <td className="p-3">
-                      <Badge variant="outline" className={STATUS_TONE[item.status]}>
-                        {t(`complaints.status.${item.status}`)}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    <option value="">{t("complaints.allKinds")}</option>
+                    {COMPLAINT_KINDS.map((value) => (
+                      <option key={value} value={value}>
+                        {t(`complaints.kind.${value}`)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              }
+            >
+              {visible.length === 0 ? (
+                <p className="p-6 text-center text-sm text-muted-foreground">
+                  {t("complaints.noMatch")}
+                </p>
+              ) : (
+                <ul className="divide-y">
+                  {visible.map((item) => (
+                    <ComplaintRow
+                      key={item.id}
+                      item={item}
+                      lang={lang}
+                      current={item.id === selectedId}
+                      onSelect={() => setSelectedId(item.id)}
+                    />
+                  ))}
+                </ul>
+              )}
+            </ListPanel>
+          </>
         ) : null}
         {actionError && dialog === null ? (
           <p role="alert" className="text-sm text-danger-strong">
             {actionError}
           </p>
         ) : null}
-        {selected ? (
-          <ComplaintDetail
-            complaint={selected}
-            busy={busy}
-            onOpen={(next) => {
-              setActionError(null);
-              setDialog(next);
-            }}
-            onRun={run}
-          />
-        ) : null}
       </div>
+
+      <ComplaintDetailSheet
+        complaint={selected}
+        busy={busy}
+        onClose={() => setSelectedId(null)}
+        onOpen={(next) => {
+          setActionError(null);
+          setDialog(next);
+        }}
+        onRun={run}
+      />
 
       {dialog === "create" && references ? (
         <CreateDialog
@@ -281,206 +354,102 @@ export default function Complaints() {
   );
 }
 
-function ComplaintDetail({
-  complaint,
-  busy,
-  onOpen,
-  onRun,
+/** One ticket: what happened first, then where it stands. A dot marks the ones waiting for this person. */
+function ComplaintRow({
+  item,
+  lang,
+  current,
+  onSelect,
 }: {
-  complaint: Complaint;
-  busy: boolean;
-  onOpen: (dialog: Exclude<Dialogs, null>) => void;
-  onRun: (action: () => Promise<{ data: Complaint }>, message: string) => Promise<boolean>;
-}) {
-  const { t, lang } = useI18n();
-  const resolvable = complaint.status === "Assigned" || complaint.status === "InProgress";
-  return (
-    <section className="space-y-3 rounded-lg border p-4" data-testid="complaint-detail">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="text-base font-semibold">
-            {complaint.code} · {t(`complaints.kind.${complaint.kind}`)}
-          </h2>
-          <p className="whitespace-pre-line text-sm text-muted-foreground">{complaint.content}</p>
-        </div>
-        <Badge variant="outline" className={STATUS_TONE[complaint.status]}>
-          {t(`complaints.status.${complaint.status}`)}
-        </Badge>
-      </div>
-      <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
-        <Field label={t("complaints.field.project")}>
-          {complaint.projectCode} · {complaint.projectName}
-        </Field>
-        <Field label={t("complaints.field.customer")}>{complaint.customerName}</Field>
-        <Field label={t("complaints.field.receivedOn")}>
-          {formatDate(complaint.receivedOn, lang)}
-        </Field>
-        <Field label={t("complaints.createdBy")}>{complaint.createdByName}</Field>
-        <Field label={t("complaints.assignee")}>{complaint.assigneeName ?? "—"}</Field>
-        {complaint.resolutionMode ? (
-          <Field label={t("complaints.resolutionLabel")}>
-            {t(`complaints.mode.${complaint.resolutionMode}`)}: {complaint.resolutionNote}
-          </Field>
-        ) : null}
-        {complaint.status === "Closed" ? (
-          <>
-            <Field label={t("complaints.confirmation")}>
-              {complaint.customerConfirmationNote
-                ? `${complaint.customerConfirmationNote} (${formatDate(complaint.customerConfirmedOn, lang)})`
-                : t("complaints.confirmationFile")}
-            </Field>
-            <Field label={t("complaints.conclusion")}>
-              {complaint.isJustified ? t("complaints.justified") : t("complaints.notJustified")}
-            </Field>
-          </>
-        ) : null}
-        <Field label={t("complaints.files")} wide>
-          {complaint.files.length === 0 ? (
-            "—"
-          ) : (
-            <ul className="space-y-1">
-              {complaint.files.map((file) => (
-                <li key={file.id} className="flex items-center gap-2">
-                  <span className="min-w-0 break-all">
-                    {t(`complaints.fileKind.${file.kind}`)}: {file.fileName}
-                  </span>
-                  <AdminFilePreview
-                    fileName={file.fileName}
-                    fetchFile={async () => (await complaintsApi.file(complaint.id, file.id)).data}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-        </Field>
-      </dl>
-      {complaint.status === "New" && !complaint.canAssign ? (
-        <p className="text-sm text-muted-foreground">{t("complaints.waitingAssign")}</p>
-      ) : null}
-      <div className="flex flex-wrap gap-2">
-        {complaint.canAssign ? (
-          <Button variant="outline" disabled={busy} onClick={() => onOpen("assign")}>
-            {complaint.assigneeUserId ? t("complaints.reassign") : t("complaints.assign")}
-          </Button>
-        ) : null}
-        {complaint.canHandle && resolvable ? (
-          <Button disabled={busy} onClick={() => onOpen("resolve")}>
-            {t("complaints.resolve")}
-          </Button>
-        ) : null}
-        {complaint.canHandle && complaint.status === "InProgress" ? (
-          <Button disabled={busy} onClick={() => onOpen("close")}>
-            {t("complaints.close")}
-          </Button>
-        ) : null}
-        {complaint.canHandle && complaint.status === "Closed" ? (
-          <Button variant="outline" disabled={busy} onClick={() => onOpen("reopen")}>
-            {t("complaints.reopen")}
-          </Button>
-        ) : null}
-      </div>
-      {complaint.improvement ? (
-        <ImprovementForm complaint={complaint} busy={busy} onRun={onRun} />
-      ) : null}
-      <div>
-        <h3 className="text-sm font-semibold">{t("complaints.history")}</h3>
-        <ul className="mt-1 space-y-1 text-sm text-muted-foreground">
-          {complaint.events.map((event, index) => (
-            <li key={index}>
-              {formatDateTime(event.createdAt, lang)} · {event.actorName} ·{" "}
-              {t(`complaints.status.${event.toStatus}`)}
-              {event.note ? ` — ${event.note}` : ""}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  );
-}
-
-function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
-  return (
-    <div className={wide ? "sm:col-span-2 lg:col-span-4" : undefined}>
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
-
-function ImprovementForm({
-  complaint,
-  busy,
-  onRun,
-}: {
-  complaint: Complaint;
-  busy: boolean;
-  onRun: (action: () => Promise<{ data: Complaint }>, message: string) => Promise<boolean>;
+  item: Complaint;
+  lang: string;
+  current: boolean;
+  onSelect: () => void;
 }) {
   const { t } = useI18n();
-  const improvement = complaint.improvement!;
-  const [cause, setCause] = useState(improvement.cause ?? "");
-  const [prevention, setPrevention] = useState(improvement.prevention ?? "");
-  const canEdit = complaint.canHandle && improvement.ownerUserId === complaint.assigneeUserId;
+  const turn = complaintTurn(item);
   return (
-    <div className="space-y-2 rounded-md border p-3" data-testid="complaint-improvement">
-      <h3 className="text-sm font-semibold">
-        {t("complaints.improvement")}
-        {improvement.doneAt ? ` · ${t("complaints.improvementDone")}` : ""}
-      </h3>
-      <p className="text-sm text-muted-foreground">
-        {t("complaints.improvementOwner", { name: improvement.ownerName })}
-      </p>
-      <div className="space-y-1">
-        <Label htmlFor="improvement-cause">{t("complaints.cause")}</Label>
-        <Textarea
-          id="improvement-cause"
-          value={cause}
-          disabled={!canEdit}
-          maxLength={2000}
-          onChange={(e) => setCause(e.target.value)}
-        />
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor="improvement-prevention">{t("complaints.prevention")}</Label>
-        <Textarea
-          id="improvement-prevention"
-          value={prevention}
-          disabled={!canEdit}
-          maxLength={2000}
-          onChange={(e) => setPrevention(e.target.value)}
-        />
-      </div>
-      {canEdit ? (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() =>
-              void onRun(
-                () =>
-                  complaintsApi.saveImprovement(complaint.id, { cause, prevention, done: false }),
-                t("complaints.improvementSaved"),
-              )
-            }
-          >
-            {t("complaints.saveImprovement")}
-          </Button>
-          {improvement.doneAt ? null : (
-            <Button
-              disabled={busy || !cause.trim() || !prevention.trim()}
-              onClick={() =>
-                void onRun(
-                  () =>
-                    complaintsApi.saveImprovement(complaint.id, { cause, prevention, done: true }),
-                  t("complaints.improvementSaved"),
-                )
-              }
-            >
-              {t("complaints.markImprovementDone")}
-            </Button>
+    <li>
+      <button
+        type="button"
+        aria-current={current ? "true" : undefined}
+        onClick={onSelect}
+        className={cn(
+          "flex w-full items-start justify-between gap-4 p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
+          current && "bg-muted/50",
+        )}
+      >
+        <span className="min-w-0 space-y-1">
+          <span className="flex flex-wrap items-baseline gap-x-2">
+            <span className="font-medium tabular-nums">{item.code}</span>
+            <span className="text-xs text-muted-foreground">
+              {t(`complaints.kind.${item.kind}`)}
+            </span>
+          </span>
+          <span className="line-clamp-1 block text-sm">{item.content}</span>
+          <span className="line-clamp-1 block text-xs text-muted-foreground">
+            {item.projectCode} · {item.projectName} · {item.customerName}
+          </span>
+        </span>
+        <span className="flex shrink-0 flex-col items-end gap-1 text-right">
+          <ComplaintStatusPill status={item.status} />
+          {turn ? (
+            <span className="flex max-w-40 items-start gap-1.5 text-xs font-medium">
+              <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden />
+              {t(`complaints.turn.${turn}`)}
+            </span>
+          ) : (
+            <span className="text-xs text-muted-foreground">
+              {item.assigneeName ?? t("complaints.unassigned")}
+            </span>
           )}
-        </div>
-      ) : null}
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {formatDate(item.receivedOn, lang)}
+          </span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** Two or three options that all fit on screen: radio cards beat a dropdown that hides them. */
+function Choice<T extends string>({
+  id,
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: T | "";
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="space-y-1">
+      <Label id={`${id}-label`}>{label} *</Label>
+      <RadioGroup
+        aria-labelledby={`${id}-label`}
+        className="grid-cols-2"
+        value={value}
+        required
+        onValueChange={(next) => onChange(next as T)}
+      >
+        {options.map((option) => (
+          <Label
+            key={option.value}
+            htmlFor={`${id}-${option.value}`}
+            className={cn(
+              "flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2.5 text-sm font-normal transition-colors pointer-coarse:min-h-11",
+              value === option.value ? "border-primary bg-primary/5" : "hover:bg-muted/40",
+            )}
+          >
+            <RadioGroupItem id={`${id}-${option.value}`} value={option.value} />
+            {option.label}
+          </Label>
+        ))}
+      </RadioGroup>
     </div>
   );
 }
@@ -491,6 +460,7 @@ function DialogShell({
   error,
   busy,
   submitLabel,
+  canSubmit = true,
   onClose,
   onSubmit,
   children,
@@ -500,6 +470,7 @@ function DialogShell({
   error: string | null;
   busy: boolean;
   submitLabel: string;
+  canSubmit?: boolean;
   onClose: () => void;
   onSubmit: () => void;
   children: ReactNode;
@@ -512,7 +483,7 @@ function DialogShell({
   return (
     <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
       <DialogContent>
-        <form onSubmit={submit} className="space-y-3">
+        <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription className={description ? undefined : "sr-only"}>
@@ -529,7 +500,7 @@ function DialogShell({
             <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
               {t("common.cancel")}
             </Button>
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" disabled={busy || !canSubmit}>
               {submitLabel}
             </Button>
           </DialogFooter>
@@ -573,6 +544,7 @@ function CreateDialog({
       error={error}
       busy={busy}
       submitLabel={t("complaints.create")}
+      canSubmit={projectId !== ""}
       onClose={onClose}
       onSubmit={() =>
         void onSubmit(
@@ -583,53 +555,41 @@ function CreateDialog({
     >
       <div className="space-y-1">
         <Label htmlFor="complaint-project">{t("complaints.field.project")} *</Label>
-        <select
+        <SearchableSelect
           id="complaint-project"
-          className={selectClass}
           value={projectId}
-          required
-          onChange={(e) => setProjectId(e.target.value)}
-        >
-          <option value="">{t("complaints.pickProject")}</option>
-          {references.projects.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.code} · {item.name}
-            </option>
-          ))}
-        </select>
+          onChange={setProjectId}
+          placeholder={t("complaints.pickProject")}
+          searchPlaceholder={t("complaints.searchProject")}
+          options={references.projects.map((item) => ({
+            value: String(item.id),
+            label: `${item.code} · ${item.name}`,
+            hint: item.customerName,
+          }))}
+        />
         {project ? (
           <p className="text-xs text-muted-foreground">
             {t("complaints.field.customer")}: {project.customerName}
           </p>
         ) : null}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
-          <Label htmlFor="complaint-kind">{t("complaints.field.kind")} *</Label>
-          <select
-            id="complaint-kind"
-            className={selectClass}
-            value={kind}
-            onChange={(e) => setKind(e.target.value as ComplaintKind)}
-          >
-            {COMPLAINT_KINDS.map((value) => (
-              <option key={value} value={value}>
-                {t(`complaints.kind.${value}`)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="complaint-received">{t("complaints.field.receivedOn")} *</Label>
-          <Input
-            id="complaint-received"
-            type="date"
-            required
-            max={todayIsoDate()}
-            value={receivedOn}
-            onChange={(e) => setReceivedOn(e.target.value)}
-          />
-        </div>
+      <Choice<ComplaintKind>
+        id="complaint-kind"
+        label={t("complaints.field.kind")}
+        value={kind}
+        options={COMPLAINT_KINDS.map((value) => ({ value, label: t(`complaints.kind.${value}`) }))}
+        onChange={setKind}
+      />
+      <div className="space-y-1">
+        <Label htmlFor="complaint-received">{t("complaints.field.receivedOn")} *</Label>
+        <Input
+          id="complaint-received"
+          type="date"
+          required
+          max={todayIsoDate()}
+          value={receivedOn}
+          onChange={(e) => setReceivedOn(e.target.value)}
+        />
       </div>
       <div className="space-y-1">
         <Label htmlFor="complaint-content">{t("complaints.field.content")} *</Label>
@@ -801,6 +761,7 @@ function CloseDialog({
       error={error}
       busy={busy}
       submitLabel={t("complaints.closeSubmit")}
+      canSubmit={justified !== ""}
       onClose={onClose}
       onSubmit={() =>
         void onSubmit(
@@ -847,20 +808,16 @@ function CloseDialog({
           />
         </div>
       </div>
-      <div className="space-y-1">
-        <Label htmlFor="complaint-justified">{t("complaints.conclusion")} *</Label>
-        <select
-          id="complaint-justified"
-          className={selectClass}
-          required
-          value={justified}
-          onChange={(e) => setJustified(e.target.value as "" | "yes" | "no")}
-        >
-          <option value="">{t("complaints.pickConclusion")}</option>
-          <option value="yes">{t("complaints.justified")}</option>
-          <option value="no">{t("complaints.notJustified")}</option>
-        </select>
-      </div>
+      <Choice<"yes" | "no">
+        id="complaint-justified"
+        label={t("complaints.conclusion")}
+        value={justified}
+        options={[
+          { value: "yes", label: t("complaints.justified") },
+          { value: "no", label: t("complaints.notJustified") },
+        ]}
+        onChange={setJustified}
+      />
     </DialogShell>
   );
 }

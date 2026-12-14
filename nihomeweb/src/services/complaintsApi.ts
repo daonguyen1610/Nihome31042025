@@ -75,6 +75,17 @@ export interface ComplaintDraft {
   receivedOn: string;
 }
 
+export type ComplaintTurn = "assign" | "resolve" | "close";
+
+/** The step this person owes the ticket right now, or null when the ball is not in their court. */
+export function complaintTurn(complaint: Complaint): ComplaintTurn | null {
+  if (complaint.status === "New") return complaint.canAssign ? "assign" : null;
+  if (!complaint.canHandle) return null;
+  if (complaint.status === "Assigned") return "resolve";
+  if (complaint.status === "InProgress") return "close";
+  return null;
+}
+
 const base = "/complaints";
 
 export const complaintsApi = {
