@@ -128,12 +128,14 @@ public sealed class ProjectBoqWorkbookParserTests
         var result = ProjectBoqWorkbookParser.Parse(Filled(sheet =>
         {
             sheet.Row(18).InsertRowsAbove(1);
-            sheet.Cell("A18").Value = "1.9";
+            sheet.Cell("A18").Value = 15;
             sheet.Cell("B18").Value = "Đầu báo khói bổ sung";
             sheet.Cell("D18").Value = "cái";
             sheet.Cell("E18").Value = 4;
             sheet.Cell("F18").Value = 300000;
             sheet.Cell("G18").FormulaA1 = "E18*F18";
+            // Excel moves the SUM ranges when a row is inserted; ClosedXML does not, so the grand total is written out.
+            sheet.Cell("G102").FormulaA1 = "G16+G17+G18+G30+G33+G96";
         }), Template);
 
         Assert.True(result.IsValid, string.Join(", ", Issues(result)));
