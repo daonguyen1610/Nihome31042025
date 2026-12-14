@@ -217,7 +217,8 @@ test("PM and Design deliver completed site works and a verified dossier to the c
     await expect(page.getByText(taskName, { exact: true })).toBeVisible();
     await confirmAction("acceptance", "submit", `/api/acceptance-records/${accepted.id}/status`);
     // The PM wrote the record, so the PM does not approve it; the head of Thi công does.
-    await expect(page.getByTestId("acceptance-approve")).toHaveCount(0);
+    // The PM holds the right, so the button stays but is greyed out.
+    await expect(page.getByTestId("acceptance-approve")).toBeDisabled();
     await loginInBrowserAs(page, TEST_USERS.cmHead);
     await openProjectPage("acceptance");
     await page.getByTestId(`acceptance-row-view-${accepted.id}`).click();
