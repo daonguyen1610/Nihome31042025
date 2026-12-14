@@ -85,6 +85,20 @@ test("ordinary task accepts multiple private attachments on mobile and tablet", 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/admin/work-packages/${workPackage.id}`);
     const row = page.getByTestId("work-task-row").filter({ hasText: task.title });
+
+    // The title opens the details over the package; notification links land on the same dialog.
+    const detail = page.getByRole("dialog");
+    await row.getByRole("link", { name: task.title }).click();
+    await expect(detail.getByTestId("work-task-detail")).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`\\?taskId=${task.id}$`));
+    await page.keyboard.press("Escape");
+    await expect(detail).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/admin/work-packages/${workPackage.id}$`));
+    await page.goto(`/admin/work-packages/${workPackage.id}?taskId=${task.id}`);
+    await expect(detail.getByRole("heading", { name: task.title })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(detail).toHaveCount(0);
+
     await row.getByRole("button", { name: /^(Thao tác|Actions)$/i }).click();
     await page.getByRole("menuitem", { name: /^(Sửa|Edit)$/i }).click();
     const form = page.getByRole("dialog");

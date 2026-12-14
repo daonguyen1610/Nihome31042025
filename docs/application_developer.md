@@ -1941,14 +1941,19 @@ nguồn.
 | `POST` | `/{id}/tasks/{taskId}/restore` | `work.packages.progress` + task scope | Khôi phục trạng thái trước đó trong 30 ngày khi nhóm và gói thầu nguồn chưa kết thúc; yêu cầu rowVersion, idempotency key |
 | `GET`/`DELETE` | `/{id}/tasks/{taskId}/deletion-impact`, `/{id}/tasks/{taskId}/permanent` | `work.packages.progress` + task scope | Xem ảnh hưởng và xóa cứng cây Disabled; xác nhận mã, plan token, rowVersion, idempotency key; chặn nếu tệp chưa dọn |
 | `GET`/`POST`/`DELETE` | `/{id}/tasks/{taskId}/attachments[/{attachmentId}[/content]]` | `view` + scope gói (upload: lead, thành viên phòng phụ trách hoặc PM dự án, không áp dụng task `Cancelled`/`Disabled`; xóa: cùng quyền đó, cộng quyền dọn cây `Disabled`; lead vẫn dọn được gói đã đóng) | Một file multipart `file` mỗi request kèm `Idempotency-Key`; mỗi tệp tối đa theo `GET /api/site-settings/upload-limits/workTasks` (mặc định 20 MB, 1–100 MB) |
-| `PUT` | `/{id}/tasks/{taskId}/progress` | `work.packages.progress` + task scope | Thành viên phòng phụ trách hoặc PM dự án cập nhật task; hoàn thành cha xác nhận các task con đang thực hiện, giữ nguyên task đã hủy; hủy cha cascade trạng thái xuống toàn cây con; task lá Completed/Cancelled có thể mở lại InProgress, không áp dụng cho Verified |
-| `POST` | `/{id}/tasks/{taskId}/verify` | `work.packages.verify` | Xác minh độc lập task KPI đã xong |
+| `PUT` | `/{id}/tasks/{taskId}/progress` | `work.packages.progress` + task scope | Thành viên phòng phụ trách hoặc PM dự án cập nhật task; hoàn thành cha xác nhận các task con đang thực hiện, giữ nguyên task đã hủy; hủy cha cascade trạng thái xuống toàn cây con; task lá Completed/Cancelled có thể mở lại InProgress, không áp dụng cho Verified. Khi mở lại (và khi `verify` trả về), server bỏ qua `progressPercent` của client và khôi phục cột `ProgressBeforeCompletion` (1–99, không có thì 1); đầu việc đã hủy khi đang dưới 100% giữ nguyên phần trăm đó |
+| `POST` | `/{id}/tasks/{taskId}/verify` | `work.packages.verify` | Xác minh độc lập đầu việc đã xong (`confirm: false` kèm `reason` để trả về) |
 | `POST`/`PUT` | `/{id}/input-price-offers[/{offerId}]` | `work.packages.progress` | Thêm/sửa offer giá đầu vào (Draft/Rejected) |
 | `POST` | `/{id}/input-price-offers/{offerId}/approval-email-preview`, `/{id}/finance-review/approval-email-preview` | `progress` + scope phòng | Preview email duyệt, token 15 phút |
 | `POST` | `/{id}/input-price-offers/{offerId}/submit`, `/{id}/finance-review/submit` | `work.packages.progress` | Trình duyệt độc lập |
 | `POST` | `/{id}/input-price-offers/{offerId}/decision`, `/{id}/finance-review/decision` | `work.packages.verify` | Duyệt/từ chối |
 | `PUT` | `/{id}/finance-review` | `work.packages.progress` | Lưu checklist Tài chính – Kế toán |
 | (xem [10.4](#104-boq-trong-gói-giá-đầu-vào)) | `/{id}/boq-workbooks` | | BOQ trong gói giá đầu vào |
+
+KPI trên đầu việc (spec 001 FR-046): `GET /api/work-packages/options` trả thêm `kpiPositionId` cho chỉ số và người dùng (vị trí của
+tháng hiện tại) để form chỉ hiện chỉ số của người phụ trách. Đầu việc trả thêm `kpiDefinitionNameKey` và `ccUserNames`. Server
+từ chối `kpiDefinitionId` ở nhóm `Internal`, giữ liên kết cũ khi chỉ số và người phụ trách không đổi, và không đếm việc nội bộ
+vào `VerifiedWorkTaskCount`. Hộp chi tiết đầu việc ở frontend mở bằng `/admin/work-packages/{id}?taskId={taskId}`.
 
 Email duyệt (quyết định của người dùng 25/10/2026; quy tắc chung ở
 [6.3](#63-email-ứng-dụng)):

@@ -6,6 +6,7 @@ import { getUiError } from "@/lib/apiError";
 import { newPriceLine } from "./workPackageFormatting";
 import { money, verifyTaskTextKeys } from "./workPackageFormatting";
 import { Field, ChoiceGrid, ReviewCheck, PriceOfferDialog, Summary } from "./WorkPackageControls";
+import { taskKpiState } from "./taskKpi";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useConfirm } from "@/components/ui/confirmation";
@@ -267,6 +268,7 @@ export function useDepartmentWorkPackages() {
     null,
   );
   const [taskOpen, setTaskOpen] = useState(false);
+  const [kpiEnabled, setKpiEnabled] = useState(false);
   const [taskFiles, setTaskFiles] = useState<File[]>([]);
   const taskFileKeys = useRef(new Map<File, string>());
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
@@ -546,14 +548,6 @@ export function useDepartmentWorkPackages() {
     };
   }, [approvalTracking, packageId, t, toast]);
   useEffect(() => {
-    if (!detail) return;
-    const taskId = params.get("taskId");
-    if (taskId)
-      document
-        .getElementById(`task-${taskId}`)
-        ?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [detail, params]);
-  useEffect(() => {
     adminApi
       .getWorkPackageDepartments()
       .then((response) => setOptions((current) => ({ ...current, departments: response.data })))
@@ -690,9 +684,14 @@ export function useDepartmentWorkPackages() {
   );
   // Same rule as the server: only a task its own assigner gave to themselves in an internal package has no confirmer.
   const approverRequired = !(
-    detail?.kind === "Internal" &&
-    !taskForm.kpiDefinitionId &&
-    taskForm.assigneeUserId === detail.leadUserId
+    detail?.kind === "Internal" && taskForm.assigneeUserId === detail.leadUserId
+  );
+  const kpiShown = kpiEnabled && detail?.kind !== "Internal";
+  const taskKpi = taskKpiState(
+    options,
+    taskForm.assigneeUserId,
+    taskForm.kpiDefinitionId,
+    taskEditing,
   );
   const approversWithoutEmail = useMemo(
     () =>
@@ -852,6 +851,7 @@ export function useDepartmentWorkPackages() {
   };
   const openTask = (task?: DepartmentWorkTaskResponse, parent?: DepartmentWorkTaskResponse) => {
     setTaskEditing(task ?? null);
+    setKpiEnabled(Boolean(task?.kpiDefinitionId));
     setTaskFiles([]);
     taskFileKeys.current.clear();
     setTaskForm(
@@ -1137,6 +1137,14 @@ export function useDepartmentWorkPackages() {
       toast({ variant: "destructive", title: t("workPackages.validation.task") });
       return;
     }
+    const kpiOn = kpiEnabled && detail.kind !== "Internal" && !taskKpi.isParent;
+    if (kpiOn && !taskKpi.selected) {
+      toast({
+        variant: "destructive",
+        title: t(taskKpi.emptyReasonKey ?? "workPackages.validation.kpi"),
+      });
+      return;
+    }
     // The frame loads separately, so it can still be unknown here (first save
     // after opening, or a failed fetch). Load it before validating instead of
     // skipping the link and date checks. If this fetch also fails, the server
@@ -1171,6 +1179,7 @@ export function useDepartmentWorkPackages() {
     setSaving(true);
     const body = {
       ...taskForm,
+      kpiDefinitionId: kpiOn ? (taskKpi.selected?.id ?? null) : null,
       plannedStart: apiDate(taskForm.plannedStart),
       plannedEnd: apiDate(taskForm.plannedEnd),
     };
@@ -1794,6 +1803,11 @@ export function useDepartmentWorkPackages() {
     setPackageForm,
     taskForm,
     setTaskForm,
+    taskKpi,
+    kpiEnabled,
+    setKpiEnabled,
+    kpiShown,
+    approverRequired,
     unavailablePredecessorIds,
     load,
     departmentUsers,

@@ -27,6 +27,7 @@ import {
   type ComplaintStatus,
   type ComplaintTurn,
 } from "@/services/complaintsApi";
+import { taskStatusKey } from "@/pages/admin/work-packages/workPackageFormatting";
 
 export type ComplaintDialog = "create" | "assign" | "resolve" | "close" | "reopen";
 
@@ -261,7 +262,7 @@ function Detail({
                   <p className="text-xs text-muted-foreground">
                     {task.assigneeName} ·{" "}
                     {t("complaints.taskDueShort", { date: formatDate(task.plannedEnd, lang) })} ·{" "}
-                    {t(`workPackages.taskStatus.${task.status}`)}
+                    {t(taskStatusKey(task.status))}
                   </p>
                 </div>
                 <Link

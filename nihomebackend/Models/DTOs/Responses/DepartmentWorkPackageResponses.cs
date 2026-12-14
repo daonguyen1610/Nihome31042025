@@ -137,6 +137,7 @@ public sealed class DepartmentWorkTaskResponse
     public int? KpiDefinitionId { get; set; }
     public Guid? ProjectScheduleNodeId { get; set; }
     public string? KpiDefinitionCode { get; set; }
+    public string? KpiDefinitionNameKey { get; set; }
     public string Status { get; set; } = string.Empty;
     public int ProgressPercent { get; set; }
     public bool IsPriority { get; set; }
@@ -150,6 +151,7 @@ public sealed class DepartmentWorkTaskResponse
     public DateTime? RestoreUntil { get; set; }
     public bool IsDisabledRoot { get; set; }
     public List<int> CcUserIds { get; set; } = new();
+    public List<string> CcUserNames { get; set; } = new();
     public List<int> PredecessorTaskIds { get; set; } = new();
     public List<int> BlockingPredecessorTaskIds { get; set; } = new();
     public bool CanUpdateProgress { get; set; }
@@ -200,6 +202,8 @@ public sealed class DepartmentUserOptionResponse
     public string? RoleLabelKey { get; set; }
     public string? DepartmentLabelKey { get; set; }
     public bool CanLead { get; set; }
+    /// <summary>The position this person is scored in this month; decides which task indicators fit.</summary>
+    public int? KpiPositionId { get; set; }
 }
 
 public sealed class KpiDefinitionOptionResponse
@@ -207,6 +211,7 @@ public sealed class KpiDefinitionOptionResponse
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public string NameKey { get; set; } = string.Empty;
+    public int? KpiPositionId { get; set; }
 }
 
 public sealed class DepartmentWorkPackageHistoryResponse

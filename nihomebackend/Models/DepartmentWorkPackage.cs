@@ -178,6 +178,8 @@ public class DepartmentWorkTask : IConcurrencyTracked
     public bool AwaitingAssignment { get; set; }
     public WorkTaskStatus Status { get; set; } = WorkTaskStatus.Planned;
     public int ProgressPercent { get; set; }
+    /// <summary>The percent completion overwrote with 100, so a reopen or a return can restore it.</summary>
+    public int? ProgressBeforeCompletion { get; set; }
     /// <summary>Marked by whoever assigns the task; listed under "Ưu tiên" in My work.</summary>
     public bool IsPriority { get; set; }
     public DateTime PlannedStart { get; set; }
@@ -200,6 +202,19 @@ public class DepartmentWorkTask : IConcurrencyTracked
     public List<DepartmentWorkTaskAttachment> Attachments { get; set; } = new();
     public List<DepartmentWorkTaskDependency> Predecessors { get; set; } = new();
     public List<DepartmentWorkTaskDependency> Successors { get; set; } = new();
+
+    public void MarkCompleted(DateTime now)
+    {
+        if (ProgressPercent < 100) ProgressBeforeCompletion = ProgressPercent;
+        Status = WorkTaskStatus.Completed;
+        ProgressPercent = 100;
+        ActualStart ??= now;
+        CompletedAt = now;
+    }
+
+    /// <summary>The percent to resume at; work in progress is 1 to 99.</summary>
+    public int ReopenedProgress() =>
+        Math.Clamp(ProgressPercent < 100 ? ProgressPercent : ProgressBeforeCompletion ?? 1, 1, 99);
 }
 
 public class DepartmentWorkTaskCc

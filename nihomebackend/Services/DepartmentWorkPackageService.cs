@@ -180,6 +180,9 @@ public sealed partial class DepartmentWorkPackageService(
         CancellationToken ct = default)
     {
         var departments = await DepartmentsAsync(ct);
+        var thisMonth = await DisplaySettings.TodayAsync(db, ct);
+        var positionByUser = (await KpiPeriodRules.MembersAsync(db, thisMonth.Year, thisMonth.Month, ct))
+            .ToDictionary(item => item.UserId, item => item.Position.Id);
         var users = await db.Users.AsNoTracking()
             .Where(item => item.IsActive && item.RoleEntity != null && item.RoleEntity.IsActive && item.DepartmentRoleGroupId != null)
             .OrderBy(item => item.FullName ?? item.Email)
@@ -199,10 +202,18 @@ public sealed partial class DepartmentWorkPackageService(
                     rolePermission.Permission.Module == "work.packages" &&
                     rolePermission.Permission.Action == "assign"),
             }).ToListAsync(ct);
+        foreach (var user in users)
+            user.KpiPositionId = positionByUser.TryGetValue(user.UserId, out var positionId) ? positionId : null;
         var definitions = await db.KpiDefinitions.AsNoTracking()
             .Where(item => item.IsActive && item.MetricCode == "VerifiedWorkTaskCount")
             .OrderBy(item => item.KpiPositionId).ThenBy(item => item.SortOrder).ThenBy(item => item.Code)
-            .Select(item => new KpiDefinitionOptionResponse { Id = item.Id, Code = item.Code, NameKey = item.NameKey })
+            .Select(item => new KpiDefinitionOptionResponse
+            {
+                Id = item.Id,
+                Code = item.Code,
+                NameKey = item.NameKey,
+                KpiPositionId = item.KpiPositionId,
+            })
             .ToListAsync(ct);
         return new DepartmentWorkPackageOptionsResponse
         {
@@ -574,8 +585,13 @@ public sealed partial class DepartmentWorkPackageService(
         if (hasSubtasks && status == WorkTaskStatus.Completed && !request.ConfirmSubtasksCompletion)
             throw Error("Cần xác nhận hoàn thành các công việc con trước khi tiếp tục.",
                 "WORK_TASK_SUBTASK_CONFIRMATION_REQUIRED");
+        // Reopening resumes where the task stopped, whatever percent the client sent.
+        var progressPercent = status == WorkTaskStatus.InProgress &&
+            task.Status is WorkTaskStatus.Completed or WorkTaskStatus.Cancelled
+                ? task.ReopenedProgress()
+                : request.ProgressPercent;
         if (!hasSubtasks)
-            ValidateTaskProgressTransition(task, status, request.ProgressPercent);
+            ValidateTaskProgressTransition(task, status, progressPercent);
         else if (status == WorkTaskStatus.Completed && request.ProgressPercent != 100)
             throw Error("Công việc cha phải đạt tiến độ 100% trước khi hoàn thành.");
 
@@ -642,10 +658,7 @@ public sealed partial class DepartmentWorkPackageService(
         {
             foreach (var child in completionTasks)
             {
-                child.Status = WorkTaskStatus.Completed;
-                child.ProgressPercent = 100;
-                child.ActualStart ??= now;
-                child.CompletedAt = now;
+                child.MarkCompleted(now);
                 child.VerifiedAt = null;
                 child.VerifiedByUserId = null;
                 child.UpdatedAt = now;
@@ -672,13 +685,20 @@ public sealed partial class DepartmentWorkPackageService(
         }
         else
         {
-            task.Status = status;
-            task.ProgressPercent = status == WorkTaskStatus.Cancelled
-                ? task.ProgressPercent
-                : request.ProgressPercent;
-            if (status is WorkTaskStatus.InProgress or WorkTaskStatus.Completed)
-                task.ActualStart ??= now;
-            task.CompletedAt = status == WorkTaskStatus.Completed ? now : null;
+            if (status == WorkTaskStatus.Completed)
+            {
+                task.MarkCompleted(now);
+            }
+            else
+            {
+                task.Status = status;
+                if (status == WorkTaskStatus.InProgress)
+                {
+                    task.ProgressPercent = progressPercent;
+                    task.ActualStart ??= now;
+                }
+                task.CompletedAt = null;
+            }
             if (status == WorkTaskStatus.InProgress)
             {
                 task.VerifiedAt = null;
@@ -778,7 +798,7 @@ public sealed partial class DepartmentWorkPackageService(
         await using var transaction = await BeginTransactionAsync(ct);
         CrmConcurrency.Apply(db, task, request.RowVersion);
         task.Status = request.Confirm ? WorkTaskStatus.Verified : WorkTaskStatus.InProgress;
-        task.ProgressPercent = request.Confirm ? 100 : 99;
+        task.ProgressPercent = request.Confirm ? 100 : task.ReopenedProgress();
         task.CompletedAt = request.Confirm ? task.CompletedAt : null;
         task.VerifiedAt = request.Confirm ? DateTime.UtcNow : null;
         task.VerifiedByUserId = request.Confirm ? callerUserId : null;
@@ -846,7 +866,7 @@ public sealed partial class DepartmentWorkPackageService(
         .Include(item => item.Tasks).ThenInclude(task => task.ApproverUser)
         .Include(item => item.Tasks).ThenInclude(task => task.KpiDefinition)
         .Include(item => item.Tasks).ThenInclude(task => task.DepartmentRoleGroup)
-        .Include(item => item.Tasks).ThenInclude(task => task.CcUsers)
+        .Include(item => item.Tasks).ThenInclude(task => task.CcUsers).ThenInclude(cc => cc.User)
         .Include(item => item.Tasks).ThenInclude(task => task.Predecessors)
         .Include(item => item.InputPriceOffers).ThenInclude(offer => offer.Vendor)
         .Include(item => item.InputPriceOffers).ThenInclude(offer => offer.ApprovalApprover)
@@ -1053,7 +1073,13 @@ public sealed partial class DepartmentWorkPackageService(
         if (await db.DepartmentWorkTasks.AsNoTracking().AnyAsync(item =>
             item.WorkPackageId == package.Id && item.WbsCode.Trim().ToUpper() == normalizedWbsCode && item.Id != taskId, ct))
             throw Error("Mã WBS đã tồn tại trong nhóm công việc.");
-        if (request.KpiDefinitionId.HasValue)
+        if (request.KpiDefinitionId.HasValue && package.Kind == WorkPackageKind.Internal)
+            throw Error("Công việc nội bộ không tính KPI.");
+        // A link saved earlier stays while neither side of it changes, even if the indicator was turned off.
+        var keepsKpiLink = taskId.HasValue && await db.DepartmentWorkTasks.AsNoTracking().AnyAsync(item =>
+            item.Id == taskId && item.KpiDefinitionId == request.KpiDefinitionId &&
+            item.AssigneeUserId == request.AssigneeUserId, ct);
+        if (request.KpiDefinitionId.HasValue && !keepsKpiLink)
         {
             var definitionPositionId = await db.KpiDefinitions.AsNoTracking()
                 .Where(item => item.Id == request.KpiDefinitionId && item.IsActive &&
@@ -1485,7 +1511,7 @@ public sealed partial class DepartmentWorkPackageService(
             .Include(item => item.WorkPackage).ThenInclude(item => item.SourceTender)
             .Include(item => item.AssigneeUser).Include(item => item.ApproverUser)
             .Include(item => item.DepartmentRoleGroup).Include(item => item.KpiDefinition)
-            .Include(item => item.CcUsers).Include(item => item.Predecessors)
+            .Include(item => item.CcUsers).ThenInclude(cc => cc.User).Include(item => item.Predecessors)
             .SingleAsync(item => item.Id == taskId, ct);
         var hasSubtasks = await db.DepartmentWorkTasks.AsNoTracking().AnyAsync(item => item.ParentTaskId == taskId, ct);
         var predecessorIds = task.Predecessors.Select(link => link.PredecessorTaskId).ToList();
@@ -1647,6 +1673,7 @@ public sealed partial class DepartmentWorkPackageService(
             KpiDefinitionId = task.KpiDefinitionId,
             ProjectScheduleNodeId = task.ProjectScheduleNodeId,
             KpiDefinitionCode = task.KpiDefinition?.Code,
+            KpiDefinitionNameKey = task.KpiDefinition?.NameKey,
             Status = task.Status.ToString(),
             ProgressPercent = task.ProgressPercent,
             IsPriority = task.IsPriority,
@@ -1657,6 +1684,8 @@ public sealed partial class DepartmentWorkPackageService(
             VerifiedAt = task.VerifiedAt,
             VerifiedByUserId = task.VerifiedByUserId,
             CcUserIds = task.CcUsers.Select(item => item.UserId).ToList(),
+            CcUserNames = task.CcUsers.Where(item => item.User is not null)
+                .Select(item => item.User.FullName ?? item.User.Email).ToList(),
             PredecessorTaskIds = task.Predecessors.Select(item => item.PredecessorTaskId).ToList(),
             BlockingPredecessorTaskIds = task.Status is WorkTaskStatus.Planned or WorkTaskStatus.InProgress
                 ? task.Predecessors

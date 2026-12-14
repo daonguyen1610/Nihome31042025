@@ -69,14 +69,14 @@ function sendMove(item: MyWorkItem, target: Column) {
       rowVersion,
       newIdempotencyKey(),
     );
-  const reopened = item.status === "Completed";
   return operationalProjectsApi.updateWorkTaskProgress(
     packageId,
     item.id,
     target === "doing"
       ? {
           status: "InProgress",
-          progressPercent: reopened ? 99 : Math.min(99, Math.max(1, item.progressPercent)),
+          // The server restores the earlier percent when this reopens a completed task.
+          progressPercent: Math.min(99, Math.max(1, item.progressPercent)),
           rowVersion,
         }
       : { status: "Completed", progressPercent: 100, rowVersion },

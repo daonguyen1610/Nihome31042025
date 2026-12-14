@@ -12,6 +12,10 @@ export const verifyTaskTextKeys = (task: { kpiDefinitionId?: number | null }) =>
     ? { action: "workPackages.action.verify", toast: "workPackages.toast.verified" }
     : { action: "workPackages.action.confirmTask", toast: "workPackages.toast.confirmedTask" };
 
+/** A verified task reads "confirmed": tasks without a KPI are verified too, and the KPI badge marks the rest. */
+export const taskStatusKey = (status: string) =>
+  `workPackages.taskStatus.${status === "Verified" ? "Confirmed" : status}`;
+
 export const formatPriceNumber = (value: number) =>
   formatNumber(value, undefined, { maximumFractionDigits: 4 });
 

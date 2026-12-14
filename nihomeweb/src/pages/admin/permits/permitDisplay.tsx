@@ -4,6 +4,7 @@ import { statusToneClass, type StatusTone } from "../construction/constructionSt
 import { Badge } from "@/components/ui/badge";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
 import type { PermitChecklistItemResponse, PermitStatus } from "@/services/adminApi";
+import { taskStatusKey } from "@/pages/admin/work-packages/workPackageFormatting";
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
@@ -95,6 +96,4 @@ const WORK_TASK_STATUSES = [
 ];
 
 export const taskStatusLabel = (t: Translate, status?: string | null) =>
-  status && WORK_TASK_STATUSES.includes(status)
-    ? t(`workPackages.taskStatus.${status}`)
-    : (status ?? "—");
+  status && WORK_TASK_STATUSES.includes(status) ? t(taskStatusKey(status)) : (status ?? "—");

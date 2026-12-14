@@ -100,10 +100,7 @@ public sealed class ComplaintWorkTaskService(AppDbContext db) : IComplaintWorkTa
         var task = await FindOpenAsync(complaintId, step, ct);
         if (task is null) return;
         var now = DateTime.UtcNow;
-        task.Status = WorkTaskStatus.Completed;
-        task.ProgressPercent = 100;
-        task.ActualStart ??= now;
-        task.CompletedAt = now;
+        task.MarkCompleted(now);
         task.UpdatedAt = now;
     }
 

@@ -440,7 +440,20 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
     [Fact]
     public async Task KpiTask_RequiresMatchingActiveDefinitionAndIndependentVerifier()
     {
-        // Kho has no KPI by default; the administrator maps the role to a position first.
+        var definition = await AddWarehouseKpiAsync();
+        var package = await _service.CreateAsync(ProjectRequest(), _pm.Id);
+        var request = TaskRequest(_warehouseStaff.Id, _procurementLead.Id);
+        request.KpiDefinitionId = definition.Id;
+
+        var task = await _service.AddTaskAsync(package.Id, request, _procurementLead.Id);
+
+        Assert.Equal(definition.Id, task.KpiDefinitionId);
+        Assert.False(task.CanVerify);
+    }
+
+    /// <summary>Kho has no KPI by default; the administrator maps the role to a position first.</summary>
+    private async Task<KpiDefinition> AddWarehouseKpiAsync()
+    {
         var position = new KpiPosition
         {
             Code = "WAREHOUSE",
@@ -462,14 +475,83 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         };
         _db.KpiDefinitions.Add(definition);
         await _db.SaveChangesAsync();
+        return definition;
+    }
+
+    [Fact]
+    public async Task Options_TellWhichKpiPositionEachIndicatorAndPersonBelongsTo()
+    {
+        var definition = await AddWarehouseKpiAsync();
+
+        var options = await _service.OptionsAsync(_procurementLead.Id);
+
+        Assert.Equal(definition.KpiPositionId, Assert.Single(options.KpiDefinitions).KpiPositionId);
+        Assert.Equal(definition.KpiPositionId, options.Users.Single(item => item.UserId == _warehouseStaff.Id).KpiPositionId);
+        Assert.Null(options.Users.Single(item => item.UserId == _procurementLead.Id).KpiPositionId);
+    }
+
+    [Fact]
+    public async Task KpiTask_KeepsItsTurnedOffIndicatorUntilTheAssigneeChanges()
+    {
+        var definition = await AddWarehouseKpiAsync();
         var package = await _service.CreateAsync(ProjectRequest(), _pm.Id);
         var request = TaskRequest(_warehouseStaff.Id, _procurementLead.Id);
         request.KpiDefinitionId = definition.Id;
-
         var task = await _service.AddTaskAsync(package.Id, request, _procurementLead.Id);
+        definition.IsActive = false;
+        await _db.SaveChangesAsync();
 
-        Assert.Equal(definition.Id, task.KpiDefinitionId);
-        Assert.False(task.CanVerify);
+        request.Title = "Đổi tên đầu việc";
+        request.RowVersion = task.RowVersion;
+        var saved = await _service.UpdateTaskAsync(package.Id, task.Id, request, _procurementLead.Id);
+
+        Assert.Equal(definition.Id, saved!.KpiDefinitionId);
+        Assert.Equal(definition.NameKey, saved.KpiDefinitionNameKey);
+        request.AssigneeUserId = AddUser("WAREHOUSE_HELPER", _procurementGroup).Id;
+        request.RowVersion = saved.RowVersion;
+        await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() =>
+            _service.UpdateTaskAsync(package.Id, task.Id, request, _procurementLead.Id));
+    }
+
+    [Fact]
+    public async Task InternalTask_CannotCarryOrCountForKpi()
+    {
+        // Spec 009 FR-017: the quantitative KPI never counts internal work.
+        var definition = await AddWarehouseKpiAsync();
+        var package = await _service.CreateAsync(new CreateDepartmentWorkPackageRequest
+        {
+            Kind = "Internal",
+            Name = "Kiểm kê nội bộ",
+            DepartmentRoleGroupId = _procurementGroup.Id,
+            ParticipantDepartmentRoleGroupIds = [_procurementGroup.Id],
+            LeadUserId = _procurementLead.Id,
+        }, _procurementLead.Id);
+        var request = TaskRequest(_warehouseStaff.Id, _procurementLead.Id, "INT-01");
+        request.DepartmentRoleGroupId = _procurementGroup.Id;
+        request.KpiDefinitionId = definition.Id;
+
+        await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() =>
+            _service.AddTaskAsync(package.Id, request, _procurementLead.Id));
+
+        // A row written before the rule existed must not score either.
+        request.KpiDefinitionId = null;
+        var task = await _service.AddTaskAsync(package.Id, request, _procurementLead.Id);
+        var stored = await _db.DepartmentWorkTasks.SingleAsync(item => item.Id == task.Id);
+        stored.KpiDefinitionId = definition.Id;
+        stored.Status = WorkTaskStatus.Verified;
+        stored.VerifiedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        var period = new KpiPeriod
+        {
+            PeriodStartUtc = DateTime.UtcNow.AddDays(-1),
+            PeriodEndUtc = DateTime.UtcNow.AddDays(1),
+        };
+
+        var source = await KpiMetrics.All["VerifiedWorkTaskCount"].Load!(new KpiMetricContext(
+            _db, _warehouseStaff.Id, definition.Id, period, new KpiSettings(), TimeZoneInfo.Utc, default));
+
+        Assert.Empty(source.Records);
+        Assert.False(source.HadWork);
     }
 
     [Fact]
@@ -1296,6 +1378,40 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         }, _procurementLead.Id);
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CompletedTask_GoingBackToWork_KeepsThePercentItHadBefore(bool returnedByConfirmer)
+    {
+        var package = await _service.CreateAsync(ProjectRequest(), _pm.Id);
+        var task = await _service.AddTaskAsync(package.Id,
+            TaskRequest(_warehouseStaff.Id, _procurementLead.Id, "SUP-12"), _procurementLead.Id);
+        (await _db.DepartmentWorkPackages.FindAsync(package.Id))!.Status = WorkPackageStatus.Active;
+        await _db.SaveChangesAsync();
+        task = await ReportAsync(package.Id, task, "InProgress", 40);
+        task = await ReportAsync(package.Id, task, "Completed", 100);
+
+        var back = returnedByConfirmer
+            ? await _service.VerifyTaskAsync(package.Id, task.Id,
+                new VerifyDepartmentWorkTaskRequest { Confirm = false, Reason = "Thiếu biên bản", RowVersion = task.RowVersion },
+                _procurementLead.Id)
+            // The board sends the stored 100 back; the server decides the percent.
+            : await ReportAsync(package.Id, task, "InProgress", 100);
+
+        Assert.Equal("InProgress", back!.Status);
+        Assert.Equal(40, back.ProgressPercent);
+    }
+
+    private async Task<DepartmentWorkTaskResponse> ReportAsync(
+        int packageId, DepartmentWorkTaskResponse task, string status, int progress) =>
+        (await _service.UpdateProgressAsync(packageId, task.Id,
+            new UpdateDepartmentWorkTaskProgressRequest
+            {
+                Status = status,
+                ProgressPercent = progress,
+                RowVersion = task.RowVersion,
+            }, _warehouseStaff.Id))!;
+
+    [Theory]
     [InlineData(WorkTaskStatus.Completed, 100)]
     [InlineData(WorkTaskStatus.Cancelled, 0)]
     public async Task ChildTask_CanBeReopenedFromCompletedOrCancelled(WorkTaskStatus initialStatus, int initialProgress)
@@ -1318,7 +1434,8 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             }, _warehouseStaff.Id);
 
         Assert.Equal("InProgress", reopened!.Status);
-        Assert.Equal(99, reopened.ProgressPercent);
+        // Neither task ever reported a percent, so both come back at the lowest one.
+        Assert.Equal(1, reopened.ProgressPercent);
         var stored = await _db.DepartmentWorkTasks.SingleAsync(item => item.Id == task.Id);
         Assert.Null(stored.CompletedAt);
         Assert.Null(stored.VerifiedAt);
@@ -2166,7 +2283,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             new VerifyDepartmentWorkTaskRequest { Confirm = false, Reason = "Bổ sung bản đóng dấu." },
             _procurementLead.Id);
         Assert.Equal("InProgress", returned!.Status);
-        Assert.Equal(99, returned.ProgressPercent);
+        Assert.Equal(1, returned.ProgressPercent);
         Assert.Null(returned.CompletedAt);
 
         task.Status = WorkTaskStatus.Completed;

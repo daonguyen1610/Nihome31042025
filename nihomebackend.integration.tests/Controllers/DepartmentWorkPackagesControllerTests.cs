@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
 
@@ -915,14 +916,27 @@ public sealed class DepartmentWorkPackagesControllerTests(NihomeWebApplicationFa
         activated.StatusCode.Should().Be(HttpStatusCode.OK);
 
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "WAREHOUSE"));
-        var completed = await SendAsync(HttpMethod.Put, $"/api/work-packages/{packageId}/tasks/{taskId}/progress", new
+        var reported = await ReportProgressAsync(packageId, task, "InProgress", 40);
+        var firstCompletion = await ReportProgressAsync(packageId, reported, "Completed", 100);
+
+        // Returned by the confirmer: the server restores the percent the assignee had reported.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PROCUREMENT"));
+        var returnedResponse = await SendAsync(HttpMethod.Post, $"/api/work-packages/{packageId}/tasks/{taskId}/verify", new
         {
-            status = "Completed",
-            progressPercent = 100,
-            rowVersion = task.GetProperty("rowVersion").GetString(),
-        }, task.GetProperty("rowVersion").GetString());
-        completed.StatusCode.Should().Be(HttpStatusCode.OK);
-        var completedTask = await ReadJsonAsync(completed);
+            confirm = false,
+            reason = "Thiếu biên bản giao nhận",
+            rowVersion = firstCompletion.GetProperty("rowVersion").GetString(),
+        }, firstCompletion.GetProperty("rowVersion").GetString());
+        returnedResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        var returned = await ReadJsonAsync(returnedResponse);
+        returned.GetProperty("progressPercent").GetInt32().Should().Be(40);
+
+        // Reopened by the assignee: a percent sent by the client does not replace the stored one.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "WAREHOUSE"));
+        var secondCompletion = await ReportProgressAsync(packageId, returned, "Completed", 100);
+        var reopened = await ReportProgressAsync(packageId, secondCompletion, "InProgress", 99);
+        reopened.GetProperty("progressPercent").GetInt32().Should().Be(40);
+        var completedTask = await ReportProgressAsync(packageId, reopened, "Completed", 100);
 
         var selfVerify = await SendAsync(HttpMethod.Post, $"/api/work-packages/{packageId}/tasks/{taskId}/verify", new
         {
@@ -1101,6 +1115,38 @@ public sealed class DepartmentWorkPackagesControllerTests(NihomeWebApplicationFa
 
         closed.StatusCode.Should().Be(HttpStatusCode.OK, await closed.Content.ReadAsStringAsync());
         (await ReadJsonAsync(closed)).GetProperty("status").GetString().Should().Be("Completed");
+    }
+
+    [Fact]
+    public async Task InternalPackage_RejectsKpiOnItsTasks()
+    {
+        var seed = await SeedProjectScopeAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var packageResponse = await SendAsync(HttpMethod.Post, "/api/work-packages", new
+        {
+            kind = "Internal",
+            name = "Đào tạo an toàn kho",
+            departmentRoleGroupId = seed.DepartmentGroupId,
+            leadUserId = seed.DepartmentLeadId,
+        });
+        packageResponse.StatusCode.Should().Be(HttpStatusCode.Created);
+        var packageId = (await ReadJsonAsync(packageResponse)).GetProperty("id").GetInt32();
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PROCUREMENT"));
+        var response = await SendAsync(HttpMethod.Post, $"/api/work-packages/{packageId}/tasks", new
+        {
+            wbsCode = "IN-01",
+            title = "Soạn tài liệu đào tạo",
+            departmentRoleGroupId = seed.DepartmentGroupId,
+            assigneeUserId = seed.DepartmentStaffId,
+            approverUserId = seed.DepartmentLeadId,
+            kpiDefinitionId = seed.KpiDefinitionId,
+            ccUserIds = Array.Empty<int>(),
+            predecessorTaskIds = Array.Empty<int>(),
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("Công việc nội bộ không tính KPI.");
     }
 
     [Fact]
@@ -1476,6 +1522,18 @@ public sealed class DepartmentWorkPackagesControllerTests(NihomeWebApplicationFa
         await db.SaveChangesAsync();
         return package.Id;
     });
+
+    private async Task<JsonElement> ReportProgressAsync(int packageId, JsonElement task, string status, int percent)
+    {
+        var rowVersion = task.GetProperty("rowVersion").GetString();
+        var response = await SendAsync(
+            HttpMethod.Put,
+            $"/api/work-packages/{packageId}/tasks/{task.GetProperty("id").GetInt32()}/progress",
+            new { status, progressPercent = percent, rowVersion },
+            rowVersion);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        return await ReadJsonAsync(response);
+    }
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object body, string? etag = null)
     {

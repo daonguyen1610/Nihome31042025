@@ -30,6 +30,7 @@ import {
 import MyWorkBoard from "./MyWorkBoard";
 import { workPlace } from "./myWorkPlace";
 import { groupNumber } from "@/lib/numberFormat";
+import { taskStatusKey } from "@/pages/admin/work-packages/workPackageFormatting";
 
 type Period = "day" | "week" | "month" | "year";
 type Relation = "all" | "Assigned" | "Created" | "Related";
@@ -240,7 +241,7 @@ function WorkRow({ item, showReason }: { item: MyWorkItem; showReason: boolean }
   const { t, lang } = useI18n();
   const statusKey =
     item.source === "WorkTask"
-      ? `workPackages.taskStatus.${item.status}`
+      ? taskStatusKey(item.status)
       : `designProjects.schedule.status.${item.status}`;
   return (
     <li>
