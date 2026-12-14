@@ -514,11 +514,11 @@ const App = () => (
                           element={<OperationalProjects />}
                         />
                       </Route>
+                      <Route element={<RequirePermission code={ADMIN_PERMS.complaintsCreate} />}>
+                        <Route path="/admin/complaints" element={<Complaints />} />
+                      </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.workPackages} />}>
                         <Route path="/admin/my-work" element={<MyWork />} />
-                        <Route element={<RequirePermission code={ADMIN_PERMS.complaintsCreate} />}>
-                          <Route path="/admin/complaints" element={<Complaints />} />
-                        </Route>
                         <Route
                           path="/admin/approval-delegations"
                           element={<ApprovalDelegations />}
