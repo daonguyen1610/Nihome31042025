@@ -20,6 +20,7 @@ import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { ConstructionStatusBadge } from "@/pages/admin/construction/constructionUi";
 import type { StatusTone } from "@/pages/admin/construction/constructionStatus";
+import { taskPath } from "@/pages/admin/work-packages/taskPath";
 import {
   complaintTurn,
   complaintsApi,
@@ -266,7 +267,7 @@ function Detail({
                 </div>
                 <Link
                   className="shrink-0 text-sm font-medium text-primary underline-offset-4 hover:underline"
-                  to={`/admin/work-packages/${task.workPackageId}?taskId=${task.taskId}`}
+                  to={taskPath(task.workPackageId, task.taskId)}
                 >
                   {t("complaints.taskOpen")}
                 </Link>

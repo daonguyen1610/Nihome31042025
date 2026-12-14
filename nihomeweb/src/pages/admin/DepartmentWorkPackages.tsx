@@ -18,7 +18,14 @@ import { personOption } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { PeopleChecklist } from "@/components/admin/PeopleChecklist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -57,6 +64,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TaskKpiField } from "@/pages/admin/work-packages/TaskKpiField";
+import { taskPath } from "@/pages/admin/work-packages/taskPath";
+import { WorkTaskDetail } from "@/pages/admin/work-packages/WorkTaskDetail";
 import {
   Dialog,
   DialogContent,
@@ -307,6 +316,8 @@ const completionStepIcon = (state: CompletionStepState) => {
 };
 
 const DepartmentWorkPackages = () => {
+  const { taskId } = useParams<{ taskId: string }>();
+  const location = useLocation();
   const state = useDepartmentWorkPackages();
   const {
     canConfirm,
@@ -479,6 +490,10 @@ const DepartmentWorkPackages = () => {
     if (permitId) query.set("permitId", String(permitId));
     return `/admin/permits${query.toString() ? `?${query}` : ""}`;
   };
+  const queryTaskId = params.get("taskId");
+  // Notifications, emails and My work link to the package with ?taskId; open the task itself.
+  if (packageId && !taskId && queryTaskId)
+    return <Navigate to={taskPath(packageId, queryTaskId)} replace />;
   if (loading && packageId)
     return (
       <AdminLayout>
@@ -491,6 +506,272 @@ const DepartmentWorkPackages = () => {
         <PageError message={error} onRetry={() => void load()} />
       </AdminLayout>
     );
+
+  const routeTask = detail?.tasks.find((task) => task.id === Number(taskId));
+  const renderTask = (task: DepartmentWorkTaskResponse, depth: number) => {
+    if (!detail) return null;
+    const canAddSubtask =
+      canAssign &&
+      detail.canAssignTasks &&
+      !task.kpiDefinitionId &&
+      ["Planned", "InProgress"].includes(task.status);
+    const canEditTask =
+      canAssign && detail.canAssignTasks && ["Planned", "InProgress"].includes(task.status);
+    const canCancelTask =
+      detail.status === "Active" &&
+      task.canCancel &&
+      (task.hasSubtasks || ["Planned", "InProgress"].includes(task.status));
+    const canReopenTask =
+      detail.status === "Active" &&
+      !task.hasSubtasks &&
+      task.canUpdateProgress &&
+      ["Completed", "Cancelled"].includes(task.status);
+    const canProgressTask =
+      detail.status === "Active" &&
+      task.canUpdateProgress &&
+      ["Planned", "InProgress"].includes(task.status);
+    const canCompleteTask =
+      detail.status === "Active" &&
+      task.canComplete &&
+      ["Planned", "InProgress"].includes(task.status);
+    const TaskStatusIcon = WORK_TASK_STATUS_ICON[task.status] ?? Circle;
+    const hasMoreActions =
+      canAddSubtask ||
+      canEditTask ||
+      canCancelTask ||
+      task.canDisable ||
+      task.canRestore ||
+      task.canPermanentlyDelete;
+    const permit =
+      detail.purpose === "LegalPermitting" && !task.hasSubtasks ? taskPermits[task.id] : undefined;
+    const permitReadyForTask = permitIsReady(permit);
+    const permitBlocksTask =
+      detail.purpose === "LegalPermitting" &&
+      !task.hasSubtasks &&
+      permitsLoaded &&
+      !permitReadyForTask;
+    return (
+      <article
+        key={task.id}
+        id={`task-${task.id}`}
+        data-testid="work-task-row"
+        className={cn(
+          "p-4",
+          depth > 0 && "border-l-2 border-l-primary/30",
+          task.status === "Disabled" && "bg-muted",
+        )}
+        style={{ marginLeft: Math.min(depth, 3) * 12 }}
+      >
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0 space-y-1 lg:flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline">{task.wbsCode}</Badge>
+              {taskId ? (
+                <h1 className="text-lg font-semibold [overflow-wrap:anywhere]">{task.title}</h1>
+              ) : (
+                <h3 className="font-medium">
+                  <Link
+                    to={taskPath(detail.id, task.id)}
+                    state={location.state}
+                    className="underline-offset-4 hover:underline focus-visible:underline"
+                  >
+                    {task.title}
+                  </Link>
+                </h3>
+              )}
+              {task.isPriority && (
+                <Badge variant="destructive">{t("workPackages.priority.badge")}</Badge>
+              )}
+              <span className="inline-flex items-center gap-2">
+                <Badge variant="secondary" className="gap-1">
+                  <TaskStatusIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t(`workPackages.taskStatus.${task.status}`)}
+                </Badge>
+                <span className="text-sm font-medium tabular-nums text-muted-foreground">
+                  {task.progressPercent}%
+                </span>
+              </span>
+              {detail.purpose === "LegalPermitting" &&
+                !task.hasSubtasks &&
+                !["Cancelled", "Disabled"].includes(task.status) &&
+                (permitsLoaded ? (
+                  <Link
+                    to={permitHref(permit?.id)}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
+                      permitReadyForTask
+                        ? "border-success/30 bg-success-soft text-success-strong"
+                        : "border-warning/40 bg-warning-soft text-warning-strong",
+                    )}
+                  >
+                    {permitReadyForTask ? (
+                      <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <FileClock className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    {permitReadyForTask
+                      ? t("workPackages.path.permitIssued")
+                      : permit
+                        ? t("workPackages.path.permitStatus", {
+                            status: t(`permits.status.${permit.status}`),
+                          })
+                        : t("workPackages.path.permitMissingChip")}
+                  </Link>
+                ) : (
+                  <Link
+                    to={permitHref()}
+                    className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground"
+                  >
+                    <FileClock className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t("workPackages.path.openPermit")}
+                  </Link>
+                ))}
+              {task.hasSubtasks && (
+                <Badge variant="outline">{t("workPackages.task.aggregated")}</Badge>
+              )}
+              {task.kpiDefinitionCode && <Badge>{t("workPackages.tasks.kpi")}</Badge>}
+              {task.isOverdue && (
+                <Badge
+                  className="border-destructive/20 bg-destructive/10 text-destructive"
+                  variant="outline"
+                  title={t("workPackages.overdue.help")}
+                >
+                  <AlertTriangle className="mr-1 h-3.5 w-3.5" />
+                  {(task.overdueDays ?? 0) === 1
+                    ? t("workPackages.overdue.badgeOne")
+                    : t("workPackages.overdue.badge", {
+                        count: task.overdueDays ?? 0,
+                      })}
+                </Badge>
+              )}
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {task.assigneeName} · {formatDate(task.plannedStart, lang, { timeZone: "UTC" })} →{" "}
+              {formatDate(task.plannedEnd, lang, { timeZone: "UTC" })}
+            </p>
+            {(task.blockingPredecessorTaskIds ?? []).length > 0 && (
+              <p className="text-sm text-warning-strong">
+                {t("workPackages.blockers.predecessors", {
+                  tasks: blockingPredecessorCodes(task),
+                })}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 lg:max-w-[60%] lg:shrink-0 lg:justify-end">
+            {canProgressTask && (
+              <Button variant="outline" size="sm" onClick={() => openProgress(task)}>
+                {t("workPackages.action.progress")}
+              </Button>
+            )}
+            {canReopenTask && (
+              <Button variant="outline" size="sm" onClick={() => void progressTask(task)}>
+                {t("workPackages.action.reopenTask")}
+              </Button>
+            )}
+            {canCompleteTask && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void progressTask(task, true)}
+                disabled={(task.blockingPredecessorTaskIds ?? []).length > 0 || permitBlocksTask}
+                title={
+                  permitBlocksTask
+                    ? t("workPackages.path.completeBlockedByPermit")
+                    : (task.blockingPredecessorTaskIds ?? []).length > 0
+                      ? t("workPackages.blockers.completeTask")
+                      : undefined
+                }
+              >
+                {t("workPackages.action.completeTask")}
+              </Button>
+            )}
+            {/* The task page lists the files in their own section. */}
+            {!taskId && (
+              <Button variant="outline" size="sm" onClick={() => void openAttachments(task)}>
+                <Paperclip className="mr-1.5 h-4 w-4" />
+                {t("workPackages.attachments.title")}
+              </Button>
+            )}
+            {detail.status === "Active" &&
+              (task.canVerify || onBehalfOf("TaskConfirmation", task.id)) && (
+                <>
+                  <OnBehalfBadge name={onBehalfOf("TaskConfirmation", task.id)} />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setRejectTaskEditing(task);
+                      setRejectReason("");
+                    }}
+                  >
+                    {t("common.reject")}
+                  </Button>
+                  <Button size="sm" onClick={() => void verifyTask(task)}>
+                    <CheckCircle2 className="mr-2 h-4 w-4" />
+                    {t(verifyTaskTextKeys(task).action)}
+                  </Button>
+                </>
+              )}
+            {hasMoreActions && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-11 w-11 p-0 sm:h-9 sm:w-9"
+                    aria-label={t("common.actions")}
+                  >
+                    <MoreHorizontal className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  {canAddSubtask && (
+                    <DropdownMenuItem onSelect={() => openTask(undefined, task)}>
+                      {t("workPackages.action.addSubtask")}
+                    </DropdownMenuItem>
+                  )}
+                  {canEditTask && (
+                    <DropdownMenuItem onSelect={() => openTask(task)}>
+                      {t("common.edit")}
+                    </DropdownMenuItem>
+                  )}
+                  {canCancelTask && (
+                    <DropdownMenuItem onSelect={() => void cancelTask(task)}>
+                      {t("workPackages.action.cancelTask")}
+                    </DropdownMenuItem>
+                  )}
+                  {(task.canDisable || task.canRestore || task.canPermanentlyDelete) && (
+                    <DropdownMenuSeparator />
+                  )}
+                  {task.canDisable && (
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onSelect={() => void disableTask(task)}
+                    >
+                      {t("workPackages.action.disableTask")}
+                    </DropdownMenuItem>
+                  )}
+                  {task.canRestore && (
+                    <DropdownMenuItem onSelect={() => void restoreTask(task)}>
+                      {t("workPackages.action.restoreTask")}
+                    </DropdownMenuItem>
+                  )}
+                  {task.canPermanentlyDelete && (
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onSelect={() => void previewDeleteTask(task)}
+                    >
+                      {t("workPackages.action.permanentlyDeleteTask")}
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
+        </div>
+      </article>
+    );
+  };
 
   return (
     <AdminLayout>
@@ -531,7 +812,17 @@ const DepartmentWorkPackages = () => {
             {approvalFeedback.message}
           </div>
         )}
-        {detail ? (
+        {detail && taskId ? (
+          <WorkTaskDetail
+            t={t}
+            lang={lang}
+            detail={detail}
+            task={routeTask}
+            summary={routeTask && renderTask(routeTask, 0)}
+            attachmentsOpen={attachmentsOpen}
+            onOpenAttachments={() => routeTask && void openAttachments(routeTask)}
+          />
+        ) : detail ? (
           <>
             <div className="min-w-0 space-y-4" data-testid="work-package-detail-header">
               <Button variant="ghost" asChild className="-ml-3">
@@ -1094,274 +1385,7 @@ const DepartmentWorkPackages = () => {
                 <Progress value={detail.progressPercent} />
               </div>
               <div className="divide-y">
-                {orderedTasks.map(({ task, depth }) => {
-                  const canAddSubtask =
-                    canAssign &&
-                    detail.canAssignTasks &&
-                    !task.kpiDefinitionId &&
-                    ["Planned", "InProgress"].includes(task.status);
-                  const canEditTask =
-                    canAssign &&
-                    detail.canAssignTasks &&
-                    ["Planned", "InProgress"].includes(task.status);
-                  const canCancelTask =
-                    detail.status === "Active" &&
-                    task.canCancel &&
-                    (task.hasSubtasks || ["Planned", "InProgress"].includes(task.status));
-                  const canReopenTask =
-                    detail.status === "Active" &&
-                    !task.hasSubtasks &&
-                    task.canUpdateProgress &&
-                    ["Completed", "Cancelled"].includes(task.status);
-                  const canProgressTask =
-                    detail.status === "Active" &&
-                    task.canUpdateProgress &&
-                    ["Planned", "InProgress"].includes(task.status);
-                  const canCompleteTask =
-                    detail.status === "Active" &&
-                    task.canComplete &&
-                    ["Planned", "InProgress"].includes(task.status);
-                  const TaskStatusIcon = WORK_TASK_STATUS_ICON[task.status] ?? Circle;
-                  const hasMoreActions =
-                    canAddSubtask ||
-                    canEditTask ||
-                    canCancelTask ||
-                    task.canDisable ||
-                    task.canRestore ||
-                    task.canPermanentlyDelete;
-                  const permit =
-                    detail.purpose === "LegalPermitting" && !task.hasSubtasks
-                      ? taskPermits[task.id]
-                      : undefined;
-                  const permitReadyForTask = permitIsReady(permit);
-                  const permitBlocksTask =
-                    detail.purpose === "LegalPermitting" &&
-                    !task.hasSubtasks &&
-                    permitsLoaded &&
-                    !permitReadyForTask;
-                  return (
-                    <article
-                      key={task.id}
-                      id={`task-${task.id}`}
-                      data-testid="work-task-row"
-                      className={cn(
-                        "p-4",
-                        depth > 0 && "border-l-2 border-l-primary/30",
-                        params.get("taskId") === String(task.id)
-                          ? "bg-warning-soft"
-                          : task.status === "Disabled" && "bg-muted",
-                      )}
-                      style={{ marginLeft: Math.min(depth, 3) * 12 }}
-                    >
-                      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                        <div className="min-w-0 space-y-1 lg:flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Badge variant="outline">{task.wbsCode}</Badge>
-                            <h3 className="font-medium">{task.title}</h3>
-                            {task.isPriority && (
-                              <Badge variant="destructive">
-                                {t("workPackages.priority.badge")}
-                              </Badge>
-                            )}
-                            <span className="inline-flex items-center gap-2">
-                              <Badge variant="secondary" className="gap-1">
-                                <TaskStatusIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                                {t(`workPackages.taskStatus.${task.status}`)}
-                              </Badge>
-                              <span className="text-sm font-medium tabular-nums text-muted-foreground">
-                                {task.progressPercent}%
-                              </span>
-                            </span>
-                            {detail.purpose === "LegalPermitting" &&
-                              !task.hasSubtasks &&
-                              !["Cancelled", "Disabled"].includes(task.status) &&
-                              (permitsLoaded ? (
-                                <Link
-                                  to={permitHref(permit?.id)}
-                                  className={cn(
-                                    "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
-                                    permitReadyForTask
-                                      ? "border-success/30 bg-success-soft text-success-strong"
-                                      : "border-warning/40 bg-warning-soft text-warning-strong",
-                                  )}
-                                >
-                                  {permitReadyForTask ? (
-                                    <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                  ) : (
-                                    <FileClock className="h-3.5 w-3.5" aria-hidden="true" />
-                                  )}
-                                  {permitReadyForTask
-                                    ? t("workPackages.path.permitIssued")
-                                    : permit
-                                      ? t("workPackages.path.permitStatus", {
-                                          status: t(`permits.status.${permit.status}`),
-                                        })
-                                      : t("workPackages.path.permitMissingChip")}
-                                </Link>
-                              ) : (
-                                <Link
-                                  to={permitHref()}
-                                  className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground"
-                                >
-                                  <FileClock className="h-3.5 w-3.5" aria-hidden="true" />
-                                  {t("workPackages.path.openPermit")}
-                                </Link>
-                              ))}
-                            {task.hasSubtasks && (
-                              <Badge variant="outline">{t("workPackages.task.aggregated")}</Badge>
-                            )}
-                            {task.kpiDefinitionCode && <Badge>{t("workPackages.tasks.kpi")}</Badge>}
-                            {task.isOverdue && (
-                              <Badge
-                                className="border-destructive/20 bg-destructive/10 text-destructive"
-                                variant="outline"
-                                title={t("workPackages.overdue.help")}
-                              >
-                                <AlertTriangle className="mr-1 h-3.5 w-3.5" />
-                                {(task.overdueDays ?? 0) === 1
-                                  ? t("workPackages.overdue.badgeOne")
-                                  : t("workPackages.overdue.badge", {
-                                      count: task.overdueDays ?? 0,
-                                    })}
-                              </Badge>
-                            )}
-                          </div>
-                          <p className="text-sm text-muted-foreground">
-                            {task.assigneeName} ·{" "}
-                            {formatDate(task.plannedStart, lang, { timeZone: "UTC" })} →{" "}
-                            {formatDate(task.plannedEnd, lang, { timeZone: "UTC" })}
-                          </p>
-                          {(task.blockingPredecessorTaskIds ?? []).length > 0 && (
-                            <p className="text-sm text-warning-strong">
-                              {t("workPackages.blockers.predecessors", {
-                                tasks: blockingPredecessorCodes(task),
-                              })}
-                            </p>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 lg:max-w-[60%] lg:shrink-0 lg:justify-end">
-                          {canProgressTask && (
-                            <Button variant="outline" size="sm" onClick={() => openProgress(task)}>
-                              {t("workPackages.action.progress")}
-                            </Button>
-                          )}
-                          {canReopenTask && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => void progressTask(task)}
-                            >
-                              {t("workPackages.action.reopenTask")}
-                            </Button>
-                          )}
-                          {canCompleteTask && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => void progressTask(task, true)}
-                              disabled={
-                                (task.blockingPredecessorTaskIds ?? []).length > 0 ||
-                                permitBlocksTask
-                              }
-                              title={
-                                permitBlocksTask
-                                  ? t("workPackages.path.completeBlockedByPermit")
-                                  : (task.blockingPredecessorTaskIds ?? []).length > 0
-                                    ? t("workPackages.blockers.completeTask")
-                                    : undefined
-                              }
-                            >
-                              {t("workPackages.action.completeTask")}
-                            </Button>
-                          )}
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => void openAttachments(task)}
-                          >
-                            <Paperclip className="mr-1.5 h-4 w-4" />
-                            {t("workPackages.attachments.title")}
-                          </Button>
-                          {detail.status === "Active" &&
-                            (task.canVerify || onBehalfOf("TaskConfirmation", task.id)) && (
-                              <>
-                                <OnBehalfBadge name={onBehalfOf("TaskConfirmation", task.id)} />
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => {
-                                    setRejectTaskEditing(task);
-                                    setRejectReason("");
-                                  }}
-                                >
-                                  {t("common.reject")}
-                                </Button>
-                                <Button size="sm" onClick={() => void verifyTask(task)}>
-                                  <CheckCircle2 className="mr-2 h-4 w-4" />
-                                  {t(verifyTaskTextKeys(task).action)}
-                                </Button>
-                              </>
-                            )}
-                          {hasMoreActions && (
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-11 w-11 p-0 sm:h-9 sm:w-9"
-                                  aria-label={t("common.actions")}
-                                >
-                                  <MoreHorizontal className="h-4 w-4" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end" className="w-56">
-                                {canAddSubtask && (
-                                  <DropdownMenuItem onSelect={() => openTask(undefined, task)}>
-                                    {t("workPackages.action.addSubtask")}
-                                  </DropdownMenuItem>
-                                )}
-                                {canEditTask && (
-                                  <DropdownMenuItem onSelect={() => openTask(task)}>
-                                    {t("common.edit")}
-                                  </DropdownMenuItem>
-                                )}
-                                {canCancelTask && (
-                                  <DropdownMenuItem onSelect={() => void cancelTask(task)}>
-                                    {t("workPackages.action.cancelTask")}
-                                  </DropdownMenuItem>
-                                )}
-                                {(task.canDisable ||
-                                  task.canRestore ||
-                                  task.canPermanentlyDelete) && <DropdownMenuSeparator />}
-                                {task.canDisable && (
-                                  <DropdownMenuItem
-                                    className="text-destructive focus:text-destructive"
-                                    onSelect={() => void disableTask(task)}
-                                  >
-                                    {t("workPackages.action.disableTask")}
-                                  </DropdownMenuItem>
-                                )}
-                                {task.canRestore && (
-                                  <DropdownMenuItem onSelect={() => void restoreTask(task)}>
-                                    {t("workPackages.action.restoreTask")}
-                                  </DropdownMenuItem>
-                                )}
-                                {task.canPermanentlyDelete && (
-                                  <DropdownMenuItem
-                                    className="text-destructive focus:text-destructive"
-                                    onSelect={() => void previewDeleteTask(task)}
-                                  >
-                                    {t("workPackages.action.permanentlyDeleteTask")}
-                                  </DropdownMenuItem>
-                                )}
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          )}
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
+                {orderedTasks.map(({ task, depth }) => renderTask(task, depth))}
                 {detail.tasks.length === 0 && (
                   <div className="p-10 text-center text-sm text-muted-foreground">
                     {t("workPackages.tasks.emptyAssigner")}

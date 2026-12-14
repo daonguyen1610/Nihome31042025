@@ -548,14 +548,6 @@ export function useDepartmentWorkPackages() {
     };
   }, [approvalTracking, packageId, t, toast]);
   useEffect(() => {
-    if (!detail) return;
-    const taskId = params.get("taskId");
-    if (taskId)
-      document
-        .getElementById(`task-${taskId}`)
-        ?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [detail, params]);
-  useEffect(() => {
     adminApi
       .getWorkPackageDepartments()
       .then((response) => setOptions((current) => ({ ...current, departments: response.data })))
