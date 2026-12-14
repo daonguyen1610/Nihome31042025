@@ -2486,7 +2486,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         Assert.Equal("High", byLead!.Priority);
         var history = await _service.GetTaskPriorityHistoryAsync(package.Id, task.Id, _procurementLead.Id, canViewAll: true);
         Assert.Equal(new[] { "Urgent>High", "Medium>Urgent" }, history!.Select(item => $"{item.FromPriority}>{item.ToPriority}"));
-        Assert.All(history, item => Assert.Equal("Khách dời hạn bàn giao", item.Reason));
+        Assert.All(history!, item => Assert.Equal("Khách dời hạn bàn giao", item.Reason));
 
         request.RowVersion = byLead.RowVersion;
         var edited = await _service.UpdateTaskAsync(package.Id, task.Id, request, _procurementLead.Id);
