@@ -73,7 +73,7 @@ import { matchesAllTerms } from "@/lib/searchMatch";
 import { Input } from "@/components/ui/input";
 import { useAppSelector } from "@/store";
 import { usePermissions } from "@/hooks/usePermissions";
-import { ADMIN_PERMS } from "@/lib/adminPermissions";
+import { ADMIN_PERMS, COMPLAINT_PERMS } from "@/lib/adminPermissions";
 import LanguageToggle from "@/components/LanguageToggle";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import {
@@ -221,7 +221,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       to: "/admin/complaints",
       label: t("nav.complaints"),
       icon: MessageSquareWarning,
-      permission: ADMIN_PERMS.complaintsCreate,
+      permission: COMPLAINT_PERMS,
     }),
     [t],
   );
@@ -786,8 +786,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     !notificationsItem.permission || permissions.has(notificationsItem.permission as string);
   const showWorkPackages =
     !workPackagesItem.permission || permissions.has(workPackagesItem.permission as string);
-  const showComplaints =
-    !complaintsItem.permission || permissions.has(complaintsItem.permission as string);
+  const showComplaints = COMPLAINT_PERMS.some((code) => permissions.has(code));
 
   // Group expand/collapse: keep group containing active route open
   const initialOpen = useMemo(() => {

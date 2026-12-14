@@ -43,7 +43,7 @@ import {
 } from "./ComplaintDetailSheet";
 
 const selectClass =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11";
 
 const STATUS_ORDER: ComplaintStatus[] = ["New", "Assigned", "InProgress", "Closed"];
 
@@ -61,9 +61,12 @@ export default function Complaints() {
   const [references, setReferences] = useState<ComplaintReferences | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(
-    () => Number(searchParams.get("complaintId")) || null,
-  );
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  // A notification link can arrive while the page is already open, so follow the address, not only the first load.
+  const linkedId = Number(searchParams.get("complaintId")) || null;
+  useEffect(() => {
+    if (linkedId) setSelectedId(linkedId);
+  }, [linkedId]);
   const [dialog, setDialog] = useState<ComplaintDialog | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -76,6 +79,8 @@ export default function Complaints() {
   const sent = useRef<{ ticket: Complaint | null; photos: number }>({ ticket: null, photos: 0 });
   const closeDialog = () => {
     sent.current = { ticket: null, photos: 0 };
+    // A refusal shown inside the dialog must not reappear in the panel once the dialog is gone.
+    setActionError(null);
     setDialog(null);
   };
 
@@ -247,16 +252,12 @@ export default function Complaints() {
             </ListPanel>
           </>
         ) : null}
-        {actionError && dialog === null ? (
-          <p role="alert" className="text-sm text-danger-strong">
-            {actionError}
-          </p>
-        ) : null}
       </div>
 
       <ComplaintDetailSheet
         complaint={selected}
         busy={busy}
+        error={dialog === null ? actionError : null}
         onClose={() => setSelectedId(null)}
         onOpen={(next) => {
           setActionError(null);
@@ -291,7 +292,7 @@ export default function Complaints() {
           references={references}
           busy={busy}
           error={actionError}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onSubmit={(userId) =>
             run(
               () => complaintsApi.assign(selected.id, userId, selected.rowVersion),
@@ -304,7 +305,7 @@ export default function Complaints() {
         <ResolveDialog
           busy={busy}
           error={actionError}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onSubmit={(mode, note) =>
             run(
               () => complaintsApi.resolution(selected.id, mode, note, selected.rowVersion),
@@ -341,7 +342,7 @@ export default function Complaints() {
         <ReopenDialog
           busy={busy}
           error={actionError}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onSubmit={(reason) =>
             run(
               () => complaintsApi.reopen(selected.id, reason, selected.rowVersion),
@@ -481,7 +482,7 @@ function DialogShell({
     onSubmit();
   };
   return (
-    <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
+    <Dialog open onOpenChange={(open) => (open || busy ? null : onClose())}>
       <DialogContent>
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
@@ -633,15 +634,15 @@ function AssignDialog({
 }) {
   const { t } = useI18n();
   const handlers = references.handlers.filter((x) => x.userId !== complaint.createdByUserId);
-  const [userId, setUserId] = useState(
-    complaint.assigneeUserId ? String(complaint.assigneeUserId) : "",
-  );
+  // Nobody is preselected: the person assigning picks the handler, also when reassigning.
+  const [userId, setUserId] = useState("");
   return (
     <DialogShell
       title={t("complaints.assign")}
       error={error}
       busy={busy}
       submitLabel={t("complaints.assignSubmit")}
+      canSubmit={userId !== ""}
       onClose={onClose}
       onSubmit={() => void onSubmit(Number(userId))}
     >
@@ -713,7 +714,7 @@ function ResolveDialog({
         <Textarea
           id="complaint-note"
           required
-          maxLength={4000}
+          maxLength={2000}
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />

@@ -11,6 +11,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { usePermissions } from "@/hooks/usePermissions";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { formatDate, formatDateTime } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -48,12 +50,12 @@ export function ComplaintStatusPill({ status }: { status: ComplaintStatus }) {
 function nextStepText(
   complaint: Complaint,
   turn: ComplaintTurn | null,
+  canReopen: boolean,
   t: ReturnType<typeof useI18n>["t"],
 ) {
   if (turn) return t(`complaints.turn.${turn}`);
   if (complaint.status === "New") return t("complaints.waitingAssign");
-  if (complaint.status === "Closed")
-    return complaint.canHandle ? t("complaints.next.reopenHint") : null;
+  if (complaint.status === "Closed") return canReopen ? t("complaints.next.reopenHint") : null;
   return complaint.assigneeName
     ? t("complaints.next.handlerWorking", { name: complaint.assigneeName })
     : null;
@@ -62,21 +64,24 @@ function nextStepText(
 export function ComplaintDetailSheet({
   complaint,
   busy,
+  error,
   onOpen,
   onRun,
   onClose,
 }: {
   complaint: Complaint | null;
   busy: boolean;
+  error: string | null;
   onOpen: (dialog: Exclude<ComplaintDialog, "create">) => void;
   onRun: RunAction;
   onClose: () => void;
 }) {
   return (
-    <Sheet open={complaint !== null} onOpenChange={(open) => (open ? null : onClose())}>
+    // While a save is running the panel stays open, so a second tap or an Esc cannot hide the result.
+    <Sheet open={complaint !== null} onOpenChange={(open) => (open || busy ? null : onClose())}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
         {complaint ? (
-          <Detail complaint={complaint} busy={busy} onOpen={onOpen} onRun={onRun} />
+          <Detail complaint={complaint} busy={busy} error={error} onOpen={onOpen} onRun={onRun} />
         ) : null}
       </SheetContent>
     </Sheet>
@@ -86,17 +91,22 @@ export function ComplaintDetailSheet({
 function Detail({
   complaint,
   busy,
+  error,
   onOpen,
   onRun,
 }: {
   complaint: Complaint;
   busy: boolean;
+  error: string | null;
   onOpen: (dialog: Exclude<ComplaintDialog, "create">) => void;
   onRun: RunAction;
 }) {
   const { t, lang } = useI18n();
+  const { has } = usePermissions();
   const turn = complaintTurn(complaint);
-  const message = nextStepText(complaint, turn, t);
+  // Whoever assigns can reopen too, so a ticket is never stuck when its handler is gone.
+  const canReopen = complaint.canHandle || has(ADMIN_PERMS.complaintsAssign);
+  const message = nextStepText(complaint, turn, canReopen, t);
   const actions = [
     complaint.canAssign && {
       dialog: "assign" as const,
@@ -115,7 +125,7 @@ function Detail({
         label: t("complaints.close"),
         primary: true,
       },
-    complaint.canHandle &&
+    canReopen &&
       complaint.status === "Closed" && {
         dialog: "reopen" as const,
         label: t("complaints.reopen"),
@@ -162,6 +172,12 @@ function Detail({
               ))}
           </div>
         </div>
+      ) : null}
+
+      {error ? (
+        <p role="alert" className="rounded-lg bg-danger-soft p-3 text-sm text-danger-strong">
+          {error}
+        </p>
       ) : null}
 
       <p className="whitespace-pre-line rounded-lg bg-muted/40 p-4 text-sm">{complaint.content}</p>

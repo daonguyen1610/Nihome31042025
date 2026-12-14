@@ -32,6 +32,7 @@ public sealed class ProjectComplaintService(
     IBusinessDocumentStorageService storage) : IProjectComplaintService
 {
     public const string Module = "operations.complaints";
+    public const string CreatePermission = Module + ".create";
     public const string ViewPermission = Module + ".view";
     public const string ViewAllPermission = Module + ".view.all";
     public const string AssignPermission = Module + ".assign";
@@ -40,6 +41,7 @@ public sealed class ProjectComplaintService(
     private const int MaxNumberAttempts = 3;
     private const int MaxFilesPerComplaint = 20;
     private const int MinNoteLength = 3;
+    private const int MinContentLength = 10;
 
     public async Task<IReadOnlyList<ComplaintResponse>> ListAsync(int userId, int? projectId, string? status, CancellationToken ct)
     {
@@ -60,7 +62,7 @@ public sealed class ProjectComplaintService(
     public async Task<ComplaintReferencesResponse> GetReferencesAsync(int userId, CancellationToken ct)
     {
         // Projects are only for people who file tickets and handlers only for people who assign them; others get nothing.
-        var projects = await permissions.HasAsync(userId, Module + ".create", ct)
+        var projects = await permissions.HasAsync(userId, CreatePermission, ct)
             ? await db.OperationalProjects.AsNoTracking()
                 .Where(x => x.Status != OperationalProjectStatus.Cancelled)
                 .OrderBy(x => x.Code)
@@ -75,9 +77,9 @@ public sealed class ProjectComplaintService(
         if (!Enum.TryParse<ComplaintKind>(request.Kind, out var kind) || !Enum.IsDefined(kind))
             throw Error("COMPLAINT_KIND_INVALID", "Loại phiếu không hợp lệ. Chọn Khiếu nại hoặc Bảo hành.");
         var content = request.Content.Trim();
-        if (content.Length < 10)
+        if (content.Length < MinContentLength)
             throw Error("COMPLAINT_CONTENT_SHORT", "Nội dung cần ít nhất 10 ký tự, ví dụ: Khách báo thấm tường tầng 2 sau mưa.");
-        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        var today = await DisplaySettings.TodayAsync(db, ct);
         if (request.ReceivedOn == default || request.ReceivedOn > today)
             throw Error("COMPLAINT_RECEIVED_DATE_INVALID", "Ngày nhận phải có và không được ở tương lai.");
         if (!await db.OperationalProjects.AnyAsync(x => x.Id == request.OperationalProjectId
@@ -156,10 +158,11 @@ public sealed class ProjectComplaintService(
         if (entity is null) return null;
         if (entity.Status == ComplaintStatus.Closed)
             throw Error("COMPLAINT_CLOSED", "Phiếu đã đóng. Người được giao mở lại phiếu trước khi giao người khác.");
-        var handlers = await HandlersAsync(ct);
+        // The author can never be picked, so a list holding only the author counts as empty.
+        var handlers = (await HandlersAsync(ct)).Where(x => x.UserId != entity.CreatedByUserId).ToList();
         if (handlers.Count == 0)
             throw Error("COMPLAINT_NO_HANDLER",
-                $"Chưa có ai giữ quyền xử lý phiếu khiếu nại. Quản trị viên cấp quyền {HandlePermission} cho một vai trò rồi giao lại.");
+                "Chưa có ai giữ quyền \"Xử lý phiếu khiếu nại\" ngoài người lập phiếu. Quản trị viên cấp quyền này cho một vai trò rồi giao lại.");
         if (request.AssigneeUserId == entity.CreatedByUserId)
             throw Error("COMPLAINT_ASSIGNEE_IS_AUTHOR", "Người lập phiếu không được chọn làm người xử lý. Chọn người khác.");
         if (handlers.All(x => x.UserId != request.AssigneeUserId))
@@ -189,7 +192,8 @@ public sealed class ProjectComplaintService(
         entity.ResolutionMode = mode;
         entity.ResolutionNote = request.Note.Trim();
         entity.Status = ComplaintStatus.InProgress;
-        Touch(entity, from, userId, null);
+        // The note also goes into the history, so a later reopening clears the live fields without losing what was answered.
+        Touch(entity, from, userId, entity.ResolutionNote);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return await GetAsync(userId, id, ct);
     }
@@ -208,7 +212,7 @@ public sealed class ProjectComplaintService(
         if (!hasNote && !hasFile)
             throw Error("COMPLAINT_CONFIRMATION_MISSING",
                 "Chưa có xác nhận của khách. Tải tệp xác nhận lên, hoặc ghi chú kèm ngày khách xác nhận.");
-        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        var today = await DisplaySettings.TodayAsync(db, ct);
         if (hasNote && (request.CustomerConfirmedOn is null || request.CustomerConfirmedOn > today))
             throw Error("COMPLAINT_CONFIRMED_DATE_INVALID", "Ghi ngày khách xác nhận, không ở tương lai.");
         if (request.IsJustified is null)
@@ -220,17 +224,22 @@ public sealed class ProjectComplaintService(
         entity.IsJustified = request.IsJustified;
         entity.Status = ComplaintStatus.Closed;
         entity.ClosedAt = DateTime.UtcNow;
-        Touch(entity, from, userId, null);
-        if (entity.Kind == ComplaintKind.Complaint && request.IsJustified == true && entity.Improvement is null)
-            entity.Improvement = new ProjectComplaintImprovement { OwnerUserId = userId };
+        Touch(entity, from, userId, entity.CustomerConfirmationNote);
+        // After a reopening and a new handler, the improvement follows the person who closed the ticket this time.
+        if (entity.Kind == ComplaintKind.Complaint && request.IsJustified == true)
+            (entity.Improvement ??= new ProjectComplaintImprovement()).OwnerUserId = userId;
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return await GetAsync(userId, id, ct);
     }
 
     public async Task<ComplaintResponse?> ReopenAsync(int id, ComplaintReopenRequest request, int userId, CancellationToken ct)
     {
-        var entity = await LoadHandledAsync(id, userId, ct);
+        var entity = await LoadAsync(userId, id, ct);
         if (entity is null) return null;
+        // The assigned handler reopens; so does whoever assigns, because a handler who left or lost the right would leave the ticket stuck.
+        var isHandler = entity.AssigneeUserId == userId && await permissions.HasAsync(userId, HandlePermission, ct);
+        if (!isHandler && !await permissions.HasAsync(userId, AssignPermission, ct))
+            throw Error("COMPLAINT_NOT_HANDLER", "Chỉ người được giao xử lý hoặc người phân công mới mở lại được phiếu này.");
         if (entity.Status != ComplaintStatus.Closed)
             throw Error("COMPLAINT_NOT_CLOSED", "Chỉ mở lại được phiếu đã đóng.");
         if (request.Reason.Trim().Length < MinNoteLength)
@@ -244,6 +253,7 @@ public sealed class ProjectComplaintService(
         entity.CustomerConfirmedOn = null;
         entity.IsJustified = null;
         entity.ClosedAt = null;
+        // What the closed round recorded stays in the history events (resolution note, confirmation note); the reason joins them.
         Touch(entity, from, userId, request.Reason.Trim());
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return await GetAsync(userId, id, ct);

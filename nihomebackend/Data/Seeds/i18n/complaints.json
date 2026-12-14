@@ -730,10 +730,10 @@
   {
     "key": "complaints.error.noHandler",
     "category": "complaints",
-    "vi": "Chưa có ai giữ quyền xử lý phiếu khiếu nại. Quản trị viên cấp quyền operations.complaints.handle cho một vai trò rồi giao lại.",
-    "en": "Nobody holds the permission to handle complaint tickets. An administrator must grant operations.complaints.handle to a role, then assign again.",
-    "zh": "目前没有人拥有处理投诉工单的权限。请管理员为某个角色授予 operations.complaints.handle 后再指派。",
-    "ja": "クレーム票を処理する権限を持つ人がいません。管理者が operations.complaints.handle をいずれかのロールに付与してから、もう一度割り当ててください。"
+    "vi": "Chưa có ai giữ quyền \"Xử lý phiếu khiếu nại\" ngoài người lập phiếu. Quản trị viên cấp quyền này cho một vai trò rồi giao lại.",
+    "en": "Nobody except the author holds \"Handle complaint tickets\". An administrator must grant it to a role, then assign again.",
+    "zh": "除创建人外，没有人拥有“处理投诉单”权限。请管理员为某个角色授予该权限后再指派。",
+    "ja": "作成者以外に「クレーム票の処理」権限を持つ人がいません。管理者がいずれかのロールに権限を付与してから、もう一度割り当ててください。"
   },
   {
     "key": "complaints.error.assigneeIsAuthor",
@@ -950,5 +950,13 @@
     "en": "Search handler",
     "zh": "搜索处理人",
     "ja": "担当者を検索"
+  },
+  {
+    "key": "complaints.error.fileInvalid",
+    "category": "complaints",
+    "vi": "Tệp không đúng loại hoặc quá lớn. Dùng PDF, Word, Excel, PNG hoặc JPG; chọn tệp nhỏ hơn nếu quá lớn.",
+    "en": "The file is not an accepted type or is too large. Use PDF, Word, Excel, PNG or JPG, or pick a smaller file.",
+    "zh": "文件类型不符或过大。请使用 PDF、Word、Excel、PNG 或 JPG，或选择更小的文件。",
+    "ja": "ファイルの種類が不正か、サイズが大きすぎます。PDF、Word、Excel、PNG、JPG を使うか、より小さいファイルを選んでください。"
   }
 ]

@@ -22,7 +22,7 @@ import { ConfirmationProvider } from "@/components/ui/confirmation";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import RequirePermission from "@/components/auth/RequirePermission";
 import { PageLoading } from "@/components/PageState";
-import { ADMIN_PERMS } from "@/lib/adminPermissions";
+import { ADMIN_PERMS, COMPLAINT_PERMS } from "@/lib/adminPermissions";
 import Forbidden from "./pages/Forbidden.tsx";
 
 const Index = lazyWithReload(() => import("./pages/Index.tsx"));
@@ -514,7 +514,7 @@ const App = () => (
                           element={<OperationalProjects />}
                         />
                       </Route>
-                      <Route element={<RequirePermission code={ADMIN_PERMS.complaintsCreate} />}>
+                      <Route element={<RequirePermission code={COMPLAINT_PERMS} />}>
                         <Route path="/admin/complaints" element={<Complaints />} />
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.workPackages} />}>

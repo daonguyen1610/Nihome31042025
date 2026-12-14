@@ -38,7 +38,8 @@ public sealed class ProjectComplaintsController(IProjectComplaintService service
     public Task<IActionResult> Create(ComplaintCreateRequest request, CancellationToken ct) =>
         Run(uid => service.CreateAsync(request, uid, ct), created: true);
 
-    [HttpPost("{id:int}/files"), RequirePermission(Module, "create"), Consumes("multipart/form-data")]
+    // No permission attribute: the service lets only the author (a new ticket) or the assigned handler add a file.
+    [HttpPost("{id:int}/files"), Consumes("multipart/form-data")]
     [RequestSizeLimit(25 * 1024 * 1024)]
     public Task<IActionResult> AddFile(int id, [FromForm] string kind, [FromForm] IFormFile? file, CancellationToken ct) =>
         Run(uid => service.AddFileAsync(id, kind, file, uid, ct));
@@ -64,7 +65,8 @@ public sealed class ProjectComplaintsController(IProjectComplaintService service
         return Run(uid => service.CloseAsync(id, request, uid, ct));
     }
 
-    [HttpPost("{id:int}/reopen"), RequirePermission(Module, "handle"), Idempotency("complaints.reopen", requireKey: true)]
+    // No permission attribute: the service lets the assigned handler or a holder of the assign permission reopen.
+    [HttpPost("{id:int}/reopen"), Idempotency("complaints.reopen", requireKey: true)]
     public Task<IActionResult> Reopen(int id, ComplaintReopenRequest request, CancellationToken ct)
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);

@@ -219,3 +219,12 @@ export const ADMIN_PERMS = {
   workflow: "workflow.view",
   workflowManage: "workflow.manage",
 } as const;
+
+/** Any one of these opens the complaint screen; each action inside still checks its own permission. */
+export const COMPLAINT_PERMS: readonly string[] = [
+  ADMIN_PERMS.complaintsCreate,
+  ADMIN_PERMS.complaintsView,
+  ADMIN_PERMS.complaintsViewAll,
+  ADMIN_PERMS.complaintsAssign,
+  ADMIN_PERMS.complaintsHandle,
+];

@@ -68,6 +68,66 @@ public sealed class ProjectComplaintsControllerTests(NihomeWebApplicationFactory
         closed.GetProperty("improvement").GetProperty("ownerUserId").GetInt32().Should().Be(pmUserId);
     }
 
+    [Fact]
+    public async Task Files_AreForTheAuthorAndTheHandler_StaleVersionsAreRefused_AndTheBoardCanReopen()
+    {
+        var (projectId, pmUserId) = await SeedAsync();
+        await LoginAsync("SITE_QAQC");
+        var created = await ReadJsonAsync(await PostAsync(Path, new
+        {
+            operationalProjectId = projectId,
+            kind = "Warranty",
+            content = "Khách báo cửa sổ tầng 3 kẹt khi mở.",
+            receivedOn = DateTime.UtcNow.ToString("yyyy-MM-dd"),
+        }, HttpStatusCode.Created));
+        var id = created.GetProperty("id").GetInt32();
+        using (var form = PdfForm("Photo"))
+            (await Client.PostAsync($"{Path}/{id}/files", form)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var withFile = await ReadJsonAsync(await Client.GetAsync($"{Path}/{id}"));
+        var fileId = withFile.GetProperty("files")[0].GetProperty("id").GetInt32();
+        using (var download = await Client.GetAsync($"{Path}/{id}/files/{fileId}")) download.StatusCode.Should().Be(HttpStatusCode.OK);
+        await LoginAsync("WAREHOUSE");
+        using (var other = await Client.GetAsync($"{Path}/{id}/files/{fileId}")) other.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using (var form = PdfForm("Photo"))
+            (await Client.PostAsync($"{Path}/{id}/files", form)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        await LoginAsync("BGD");
+        var stale = Version(withFile);
+        var assigned = await ReadJsonAsync(await PostAsync($"{Path}/{id}/assign", new { assigneeUserId = pmUserId, rowVersion = stale }));
+        (await PostAsync($"{Path}/{id}/assign", new { assigneeUserId = pmUserId, rowVersion = stale }, HttpStatusCode.Conflict)).Dispose();
+
+        await LoginAsync("PM");
+        var resolved = await ReadJsonAsync(await PostAsync($"{Path}/{id}/resolution", new
+        {
+            mode = "WrittenReply",
+            note = "Đã hẹn khách ngày 20 để chỉnh bản lề.",
+            rowVersion = Version(assigned),
+        }));
+        var closed = await ReadJsonAsync(await PostAsync($"{Path}/{id}/close", new
+        {
+            customerConfirmationNote = "Khách xác nhận qua điện thoại.",
+            customerConfirmedOn = DateTime.UtcNow.ToString("yyyy-MM-dd"),
+            isJustified = false,
+            rowVersion = Version(resolved),
+        }));
+        await LoginAsync("BGD");
+        var reopened = await ReadJsonAsync(await PostAsync($"{Path}/{id}/reopen", new
+        {
+            reason = "Khách báo lại cửa vẫn kẹt.",
+            rowVersion = Version(closed),
+        }));
+        reopened.GetProperty("status").GetString().Should().Be("Assigned");
+    }
+
+    private static MultipartFormDataContent PdfForm(string kind)
+    {
+        var form = new MultipartFormDataContent { { new StringContent(kind), "kind" } };
+        var file = new ByteArrayContent("%PDF-1.4 complaint photo"u8.ToArray());
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/pdf");
+        form.Add(file, "file", "anh.pdf");
+        return form;
+    }
+
     private async Task<HttpResponseMessage> PostAsync(string url, object body, HttpStatusCode expected = HttpStatusCode.OK)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };

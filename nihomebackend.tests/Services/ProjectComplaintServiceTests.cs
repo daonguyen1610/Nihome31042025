@@ -102,7 +102,20 @@ public sealed class ProjectComplaintServiceTests : IDisposable
             _sut.AssignAsync(created.Id, Assign(Pm, created), Board, default));
 
         Assert.Equal("COMPLAINT_NO_HANDLER", error.Code);
-        Assert.Contains(ProjectComplaintService.HandlePermission, error.Message);
+        Assert.DoesNotContain(ProjectComplaintService.HandlePermission, error.Message);
+    }
+
+    [Fact]
+    public async Task Assign_WhenOnlyTheAuthorHoldsTheHandleRight_IsTheSameAsNoHandler()
+    {
+        _grants.RemoveWhere(x => x.Code == ProjectComplaintService.HandlePermission);
+        _grants.Add((Author, ProjectComplaintService.HandlePermission));
+        var created = await NewAsync();
+
+        var error = await Assert.ThrowsAsync<ProjectComplaintException>(() =>
+            _sut.AssignAsync(created.Id, Assign(Author, created), Board, default));
+
+        Assert.Equal("COMPLAINT_NO_HANDLER", error.Code);
     }
 
     [Fact]
@@ -214,6 +227,66 @@ public sealed class ProjectComplaintServiceTests : IDisposable
         Assert.Null(await _sut.ReopenAsync(closed.Id, request, OtherPm, default));
         var author = await Assert.ThrowsAsync<ProjectComplaintException>(() => _sut.ReopenAsync(closed.Id, request, Author, default));
         Assert.Equal("COMPLAINT_NOT_HANDLER", author.Code);
+    }
+
+    [Fact]
+    public async Task Reopen_ByTheAssigner_WhenTheHandlerLostTheRight_LetsTheTicketMoveOn()
+    {
+        var resolved = await ResolvedAsync();
+        var closed = (await _sut.CloseAsync(resolved.Id, Close(resolved), Pm, default))!;
+        _grants.Remove((Pm, ProjectComplaintService.HandlePermission));
+        var reason = new ComplaintReopenRequest { Reason = "Khách báo thấm lại", RowVersion = closed.RowVersion };
+
+        var stranger = await Assert.ThrowsAsync<ProjectComplaintException>(() => _sut.ReopenAsync(closed.Id, reason, Author, default));
+        Assert.Equal("COMPLAINT_NOT_HANDLER", stranger.Code);
+        var reopened = (await _sut.ReopenAsync(closed.Id, reason, Board, default))!;
+        Assert.Equal("Assigned", reopened.Status);
+        reopened = (await _sut.AssignAsync(reopened.Id, Assign(OtherPm, reopened), Board, default))!;
+        Assert.Equal(OtherPm, reopened.AssigneeUserId);
+    }
+
+    [Fact]
+    public async Task Reopen_KeepsTheFirstAnswerAndConfirmationInTheHistory()
+    {
+        var resolved = await ResolvedAsync();
+        var closed = (await _sut.CloseAsync(resolved.Id, Close(resolved, note: "Khách đã ký biên bản"), Pm, default))!;
+
+        var reopened = (await _sut.ReopenAsync(closed.Id,
+            new ComplaintReopenRequest { Reason = "Khách báo thấm lại", RowVersion = closed.RowVersion }, Pm, default))!;
+
+        Assert.Null(reopened.ResolutionNote);
+        Assert.Null(reopened.CustomerConfirmationNote);
+        Assert.Contains(reopened.Events, x => x.Note == "Sửa lại lớp chống thấm tường tầng 2.");
+        Assert.Contains(reopened.Events, x => x.Note == "Khách đã ký biên bản");
+    }
+
+    [Fact]
+    public async Task Close_AfterReopeningAndReassigning_HandsTheImprovementToTheNewCloser()
+    {
+        var resolved = await ResolvedAsync();
+        var closed = (await _sut.CloseAsync(resolved.Id, Close(resolved), Pm, default))!;
+        var reopened = (await _sut.ReopenAsync(closed.Id,
+            new ComplaintReopenRequest { Reason = "Khách báo thấm lại", RowVersion = closed.RowVersion }, Pm, default))!;
+        reopened = (await _sut.AssignAsync(reopened.Id, Assign(OtherPm, reopened), Board, default))!;
+        reopened = (await _sut.RecordResolutionAsync(reopened.Id, Resolution(reopened), OtherPm, default))!;
+
+        closed = (await _sut.CloseAsync(reopened.Id, Close(reopened), OtherPm, default))!;
+
+        Assert.Equal(OtherPm, closed.Improvement!.OwnerUserId);
+        Assert.Equal(1, await _db.ProjectComplaintImprovements.CountAsync());
+    }
+
+    [Fact]
+    public async Task Create_TakesTodayFromTheAdminDisplayTimeZone()
+    {
+        _db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = "Pacific/Kiritimati" });
+        await _db.SaveChangesAsync();
+        var today = await DisplaySettings.TodayAsync(_db, default);
+
+        Assert.Equal("New", (await _sut.CreateAsync(Draft(receivedOn: today), Author, default)).Status);
+        var tomorrow = await Assert.ThrowsAsync<ProjectComplaintException>(() =>
+            _sut.CreateAsync(Draft(receivedOn: today.AddDays(1)), Author, default));
+        Assert.Equal("COMPLAINT_RECEIVED_DATE_INVALID", tomorrow.Code);
     }
 
     [Fact]

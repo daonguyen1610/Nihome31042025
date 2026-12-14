@@ -19,7 +19,7 @@ public sealed class ComplaintAssignRequest : IConcurrencyRequest
 public sealed class ComplaintResolutionRequest : IConcurrencyRequest
 {
     [Required, MaxLength(20)] public string Mode { get; set; } = string.Empty;
-    [Required, MaxLength(4000)] public string Note { get; set; } = string.Empty;
+    [Required, MaxLength(2000)] public string Note { get; set; } = string.Empty;
     public string? RowVersion { get; set; }
 }
 
