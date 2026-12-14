@@ -12,6 +12,7 @@ interface ConstructionDeletionControlProps {
   getImpact: () => Promise<{ data: DeletionImpactResponse }>;
   deleteRecord: (request: ConfirmDeletionRequest) => Promise<unknown>;
   onDeleted: () => void;
+  disabled?: boolean;
 }
 
 export function ConstructionDeletionControl({
@@ -19,6 +20,7 @@ export function ConstructionDeletionControl({
   getImpact,
   deleteRecord,
   onDeleted,
+  disabled,
 }: ConstructionDeletionControlProps) {
   const { t } = useI18n();
   const { toast } = useToast();
@@ -49,6 +51,7 @@ export function ConstructionDeletionControl({
         size="sm"
         variant="ghost"
         className="text-destructive hover:text-destructive"
+        disabled={disabled}
         onClick={() => void showImpact()}
       >
         <Trash2 className="mr-2 h-4 w-4" />

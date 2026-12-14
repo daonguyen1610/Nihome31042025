@@ -83,6 +83,7 @@ const BoqRevisionDetailPage = () => {
   const { t, lang } = useI18n();
   const { has } = usePermissions();
   const { toast } = useToast();
+  const canReadContracts = has(ADMIN_PERMS.contracts);
   const canManage = has(ADMIN_PERMS.procurementManage);
   const canApprove = has(ADMIN_PERMS.procurementApprove);
   const onBehalfOf = useOnBehalfDecisions();
@@ -115,9 +116,11 @@ const BoqRevisionDetailPage = () => {
       const [projectResponse, boqResponse, contractsResponse] = await Promise.all([
         adminApi.getOperationalProject(projectId),
         adminApi.getProjectBoqRevision(projectId, boqId),
-        collectLookupPages((page) =>
-          adminApi.listContracts({ operationalProjectId: projectId, pageSize: 200, page }),
-        ),
+        canReadContracts
+          ? collectLookupPages((page) =>
+              adminApi.listContracts({ operationalProjectId: projectId, pageSize: 200, page }),
+            )
+          : Promise.resolve({ data: { items: [] as ContractResponse[] } }),
       ]);
       setProject(projectResponse.data);
       setBoq(boqResponse.data);
@@ -764,7 +767,11 @@ const BoqRevisionDetailPage = () => {
           </DialogHeader>
           {upstreamContracts.length === 0 ? (
             <p className="rounded-md border border-warning/40 bg-warning-soft p-3 text-sm text-warning-strong">
-              {t("boqWorkbook.contractConvert.noContract")}
+              {t(
+                canReadContracts
+                  ? "boqWorkbook.contractConvert.noContract"
+                  : "boqWorkbook.contractConvert.noAccess",
+              )}
             </p>
           ) : (
             <div className="space-y-2">

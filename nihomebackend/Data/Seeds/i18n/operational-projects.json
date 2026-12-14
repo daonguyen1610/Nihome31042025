@@ -2086,5 +2086,7 @@
     "en": "ends {days} days late",
     "zh": "推迟 {days} 天结束",
     "ja": "{days} 日遅く終了"
-  }
+  },
+  {"key":"operationalProjects.documents.sourceModule.Legal","category":"operationalProjects","vi":"Pháp lý","en":"Legal","zh":"法务","ja":"法務"},
+  {"key":"operationalProjects.documents.membersOnly","category":"operationalProjects","vi":"Chỉ thành viên dự án xem được tài liệu của dự án.","en":"Only project team members can see the project documents.","zh":"只有项目团队成员可以查看项目文件。","ja":"プロジェクト文書はプロジェクトメンバーのみ閲覧できます。"}
 ]

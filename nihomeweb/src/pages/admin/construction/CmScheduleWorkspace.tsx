@@ -18,6 +18,7 @@ import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/Dele
 import { usePermissions } from "@/hooks/usePermissions";
 import { useUiError } from "@/hooks/useUiError";
 import { useI18n } from "@/lib/i18n";
+import { groupNumber } from "@/lib/numberFormat";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -42,6 +43,8 @@ import {
 } from "@/components/ui/select";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/displaySettings";
+
+const NO_EXTENSION = "none";
 
 const CM_STATUS_TONE = {
   Draft: "muted",
@@ -77,6 +80,7 @@ export function CmScheduleWorkspace({
   );
   const [reason, setReason] = useState("");
   const [siteManager, setSiteManager] = useState("");
+  const [extensionId, setExtensionId] = useState(NO_EXTENSION);
   const [decision, setDecision] = useState<CmBaseline | null>(null);
   const [note, setNote] = useState("");
   const [recovery, setRecovery] = useState<CmSnapshot | null>(null);
@@ -132,7 +136,11 @@ export function CmScheduleWorkspace({
     data?.baselines.find((x) => x.status === "Draft" || x.status === "PendingApproval") ??
     data?.baselines.find((x) => x.status === "Published") ??
     data?.baselines[0];
-  const planReady = !!data?.crmRevisionId && data.proposed.length > 0 && data.unlinked.length === 0;
+  const planReady =
+    !!data?.crmRevisionId &&
+    data.hasSignedContract &&
+    data.proposed.length > 0 &&
+    data.unlinked.length === 0;
   const anchor = periodDate || data?.asOfDate || "";
   const snapshots = useMemo(
     () => data?.snapshots.filter((x) => x.baselineId === selected?.id) ?? [],
@@ -289,7 +297,13 @@ export function CmScheduleWorkspace({
                 <li className="space-y-2 pl-1">
                   <p className="font-medium">{t("scheduleUx.planStep")}</p>
                   <p className="max-w-3xl text-sm text-muted-foreground">
-                    {t(planReady ? "scheduleUx.planReady" : "scheduleUx.planBlocked")}
+                    {t(
+                      !data.hasSignedContract
+                        ? "cmSchedule.error.signedContractRequired"
+                        : planReady
+                          ? "scheduleUx.planReady"
+                          : "scheduleUx.planBlocked",
+                    )}
                   </p>
                 </li>
               </ol>
@@ -320,7 +334,13 @@ export function CmScheduleWorkspace({
                 </Select>
               </div>
             )}
+            {selected && !data.hasSignedContract && (
+              <p className="w-full text-sm text-muted-foreground">
+                {t("cmSchedule.error.signedContractRequired")}
+              </p>
+            )}
             {manage &&
+              data.hasSignedContract &&
               (selected || planReady) &&
               !data.baselines.some(
                 (x) => x.status === "Draft" || x.status === "PendingApproval",
@@ -336,6 +356,7 @@ export function CmScheduleWorkspace({
                     setLines(data.proposed);
                     setReason("");
                     setSiteManager("");
+                    setExtensionId(NO_EXTENSION);
                     setWeightBasisNote("");
                     setWorkingDays([1, 2, 3, 4, 5, 6]);
                     setNonWorkingDates([]);
@@ -422,6 +443,16 @@ export function CmScheduleWorkspace({
                 </summary>
                 <div className="mt-2 space-y-2">
                   <p className="text-sm">{selected.changeReason}</p>
+                  {selected.scheduleExtensionRequestId !== null && (
+                    <p className="text-sm text-muted-foreground">
+                      {t("scheduleExtension.linkedReason", {
+                        code:
+                          data?.extensionRequests.find(
+                            (x) => x.id === selected.scheduleExtensionRequestId,
+                          )?.code ?? "",
+                      })}
+                    </p>
+                  )}
                   <p className="text-sm text-muted-foreground">{selected.weightBasisNote}</p>
                   <div className="space-y-1 text-sm text-muted-foreground">
                     <p>
@@ -887,6 +918,23 @@ export function CmScheduleWorkspace({
               ))}
             </SelectContent>
           </Select>
+          <Label htmlFor="cm-extension-request">{t("scheduleExtension.pickForVersion")}</Label>
+          <Select value={extensionId} onValueChange={setExtensionId}>
+            <SelectTrigger
+              id="cm-extension-request"
+              aria-label={t("scheduleExtension.pickForVersion")}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_EXTENSION}>{t("scheduleExtension.noneForVersion")}</SelectItem>
+              {data?.extensionRequests.map((x) => (
+                <SelectItem key={x.id} value={String(x.id)}>
+                  {x.code} · {x.taskName} · +{groupNumber(x.extraDays)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Label htmlFor="cm-weight-basis">{t("cmSchedule.weightBasisNote")}</Label>
           <Textarea
             id="cm-weight-basis"
@@ -1037,6 +1085,8 @@ export function CmScheduleWorkspace({
                       changeReason: reason,
                       weightBasisNote,
                       siteManagerUserId: Number(siteManager),
+                      scheduleExtensionRequestId:
+                        extensionId === NO_EXTENSION ? undefined : Number(extensionId),
                       workingDaysOfWeek: workingDays,
                       nonWorkingDates,
                       items: lines,

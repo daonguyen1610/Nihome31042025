@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import BlockedNote from "@/components/admin/BlockedNote";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -144,6 +145,10 @@ export const DesignReviewsTab = ({
     // Same rule as the backend: whoever holds the manage-all permission, or a member the dossier grants the
     // Update right (the Chủ nhiệm and Chủ trì always have it). Viewing every project does not make someone the team.
     (has(ADMIN_PERMS.designProjectsManageAll) || Boolean(project?.effectivePermissions?.canUpdate));
+  // Creating needs a team right on the whole dossier; a discipline member cannot.
+  const canSubmitReviews =
+    isDesignTeam &&
+    (has(ADMIN_PERMS.designProjectsManageAll) || project?.canSubmitReviews !== false);
   const [reviews, setReviews] = useState<DesignReviewResponse[]>([]);
   const [recipientCandidates, setRecipientCandidates] = useState<
     Array<
@@ -219,7 +224,9 @@ export const DesignReviewsTab = ({
       setReviews(reviewResponse.data);
       if (isDesignTeam) {
         const [teamResponse, documentResponse] = await Promise.all([
-          adminApi.listDesignReviewRecipientCandidates(projectId),
+          canSubmitReviews
+            ? adminApi.listDesignReviewRecipientCandidates(projectId)
+            : Promise.resolve({ data: [] }),
           operationalProjectId
             ? adminApi.listProjectDocuments(operationalProjectId, projectId)
             : Promise.resolve({ data: [] }),
@@ -244,7 +251,7 @@ export const DesignReviewsTab = ({
       setLoading(false);
       setRefreshing(false);
     }
-  }, [actionableError, isDesignTeam, projectId, operationalProjectId]);
+  }, [actionableError, isDesignTeam, canSubmitReviews, projectId, operationalProjectId]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -473,12 +480,12 @@ export const DesignReviewsTab = ({
               />
               {t("common.refresh")}
             </Button>
-            {isDesignTeam ? (
+            {canSubmitReviews || has(ADMIN_PERMS.designProjectsManage) ? (
               <Button
                 ref={createTrigger}
                 data-testid="create-design-review"
                 className="min-h-11"
-                disabled={!managerToolsReady || refreshing}
+                disabled={!canSubmitReviews || !managerToolsReady || refreshing}
                 aria-describedby="design-review-role-guide"
                 onClick={() => {
                   setError(null);
@@ -489,6 +496,9 @@ export const DesignReviewsTab = ({
                 {t("designProjects.reviews.create")}
               </Button>
             ) : null}
+            {!canSubmitReviews && has(ADMIN_PERMS.designProjectsManage) && (
+              <BlockedNote reason="notTeam" />
+            )}
           </div>
         </div>
         <div
@@ -539,7 +549,7 @@ export const DesignReviewsTab = ({
           <p className="font-medium text-foreground">{t("designProjects.reviews.emptyTitle")}</p>
           <p className="mx-auto mt-1 max-w-xl">
             {t(
-              isDesignTeam
+              canSubmitReviews
                 ? "designProjects.reviews.emptyTeam"
                 : "designProjects.reviews.emptyRecipient",
             )}

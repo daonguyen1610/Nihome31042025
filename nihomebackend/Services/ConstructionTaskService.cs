@@ -332,6 +332,8 @@ public partial class ConstructionTaskService(
         if (entity is null) return false;
         if ((await RollingPlanWeeksAsync([id], ct)).TryGetValue(id, out var planWeek))
             throw new RollingPlanException(RollingPlanCodes.TaskInRollingPlan, InRollingPlanMessage(planWeek), parameters: new { weekStart = planWeek.ToString("yyyy-MM-dd") });
+        if ((await TaskIdsWithExtensionRequestsAsync([id], ct)).Contains(id))
+            throw new ConstructionTaskOperationException(HasExtensionRequestMessage);
 
         var drawingLinks = await db.ConstructionTaskDrawings
             .Where(link => link.ConstructionTaskId == id).ToListAsync(ct);
@@ -393,6 +395,12 @@ public partial class ConstructionTaskService(
             response.Failures.Add(new ConstructionTaskBulkDeleteFailure { Id = blocked.Id, Message = InRollingPlanMessage(planWeeks[blocked.Id]) });
             rows.Remove(blocked);
         }
+        var withRequests = await TaskIdsWithExtensionRequestsAsync(rows.Select(row => row.Id), ct);
+        foreach (var blocked in rows.Where(row => withRequests.Contains(row.Id)).ToList())
+        {
+            response.Failures.Add(new ConstructionTaskBulkDeleteFailure { Id = blocked.Id, Message = HasExtensionRequestMessage });
+            rows.Remove(blocked);
+        }
 
         if (rows.Count > 0)
         {
@@ -433,6 +441,16 @@ public partial class ConstructionTaskService(
         var lines = await db.RollingPlanLines.AsNoTracking().Where(line => ids.Contains(line.TaskId))
             .Select(line => new { line.TaskId, line.RollingPlan.WeekStart }).ToListAsync(ct);
         return lines.GroupBy(line => line.TaskId).ToDictionary(group => group.Key, group => group.Max(line => line.WeekStart));
+    }
+
+    private const string HasExtensionRequestMessage =
+        "Không xóa được công việc vì đã có phiếu gia hạn tiến độ. Hủy công việc thay vì xóa.";
+
+    private async Task<HashSet<int>> TaskIdsWithExtensionRequestsAsync(IEnumerable<int> taskIds, CancellationToken ct)
+    {
+        var ids = taskIds.ToList();
+        return (await db.ScheduleExtensionRequests.AsNoTracking().Where(request => ids.Contains(request.ConstructionTaskId))
+            .Select(request => request.ConstructionTaskId).Distinct().ToListAsync(ct)).ToHashSet();
     }
 
     private static string InRollingPlanMessage(DateOnly weekStart) =>

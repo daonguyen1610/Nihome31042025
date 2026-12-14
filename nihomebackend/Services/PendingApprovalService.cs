@@ -28,6 +28,8 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         public int Key { get; init; } = Item.Id;
         public IReadOnlyList<int?> OtherAuthors { get; init; } = [];
         public int? ProjectId { get; init; }
+        /// <summary>The design dossier whose page shows the record.</summary>
+        public int? DesignProjectId { get; init; }
         public int? WorkPackageId { get; init; }
 
         /// <summary>Where a delegate opens the record, when the usual link is a list of the approver's own work.</summary>
@@ -120,6 +122,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         if (Wants(PendingApprovalSources.MaterialRequest)) entries.AddRange(await MaterialRequestsAsync(userId, ct));
         if (Wants(PendingApprovalSources.VariationOrderCheck)) entries.AddRange(await VariationOrderChecksAsync(userId, ct));
         if (Wants(PendingApprovalSources.VariationOrder)) entries.AddRange(await VariationOrderDecisionsAsync(userId, ct));
+        if (Wants(PendingApprovalSources.ScheduleExtension)) entries.AddRange(await ScheduleExtensionDecisionsAsync(userId, ct));
         if (Wants(PendingApprovalSources.QaQcSiteCheck)) entries.AddRange(await QaQcSiteChecksAsync(userId, ct));
         if (Wants(PendingApprovalSources.QaQcCmReview)) entries.AddRange(await QaQcCmReviewsAsync(userId, ct));
 
@@ -684,6 +687,41 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             }).ToList();
     }
 
+    /// <summary>Extension request (PH-09) sent to the PM of its project, who holds the approve right.</summary>
+    private async Task<List<Entry>> ScheduleExtensionDecisionsAsync(int userId, CancellationToken ct)
+    {
+        if (!await permissions.HasAsync(userId, ScheduleExtensionService.ApprovePermission, ct)) return [];
+        var waiting = await db.ScheduleExtensionRequests.AsNoTracking()
+            .Where(request => request.Status == ScheduleExtensionStatus.Submitted
+                && request.RequestedByUserId != userId && request.OperationalProject.ProjectManagerUserId == userId
+                // A closed project refuses the decision, so its requests leave the queue.
+                && request.OperationalProject.Status != OperationalProjectStatus.Completed
+                && request.OperationalProject.Status != OperationalProjectStatus.Cancelled)
+            .Select(request => new
+            {
+                request.Id,
+                request.Number,
+                request.OperationalProjectId,
+                ProjectCode = request.OperationalProject.Code,
+                TaskName = request.ConstructionTask.Name,
+                request.SubmittedAt,
+                request.RequestedByUserId,
+            }).ToListAsync(ct);
+        return waiting.Select(request => new Entry(new PendingApprovalItemResponse
+        {
+            Source = PendingApprovalSources.ScheduleExtension,
+            Id = request.Id,
+            Code = ScheduleExtensionService.Code(request.Number),
+            Title = request.TaskName,
+            ProjectCode = request.ProjectCode,
+            SubmittedAt = request.SubmittedAt,
+            LinkUrl = ScheduleExtensionService.LinkPath(request.OperationalProjectId, request.Id),
+        }, request.RequestedByUserId)
+        {
+            ProjectId = request.OperationalProjectId,
+        }).ToList();
+    }
+
     /// <summary>QA/QC dossier waiting for the site commander (CHT) of its project.</summary>
     private async Task<List<Entry>> QaQcSiteChecksAsync(int userId, CancellationToken ct)
     {
@@ -768,6 +806,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         }, task.SubmittedByUserId)
         {
             ProjectId = task.OperationalProjectId,
+            DesignProjectId = task.DesignProjectId,
             // The design approvals inbox lists the approver's own tasks only.
             OnBehalfLinkUrl = $"/admin/design-projects/{task.DesignProjectId}?tab=schedule",
         }).ToList();
@@ -779,6 +818,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             .Select(review => new
             {
                 review.Id,
+                review.DesignProjectId,
                 review.Title,
                 ProjectCode = review.DesignProject.ProjectCode,
                 review.InternalSubmittedAt,
@@ -792,7 +832,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             Title = review.Title,
             ProjectCode = review.ProjectCode,
             SubmittedAt = review.InternalSubmittedAt,
-            LinkUrl = $"/admin/design-reviews/{review.Id}",
+            LinkUrl = $"/admin/design-reviews/{review.DesignProjectId}?reviewId={review.Id}",
         }, review.DesignManagerUserId)).ToList();
 
     /// <summary>CM schedule baseline: the PM named on it, while they are still the project's PM.</summary>

@@ -84,9 +84,11 @@ export const DesignProjectDocumentsTab = ({ project }: Props) => {
         collectLookupPages((page) =>
           adminApi.listDrawingRevisions({ designProjectId: project.id, pageSize: 200, page }),
         ),
-        collectLookupPages((page) =>
-          adminApi.listIfcReleases({ designProjectId: project.id, pageSize: 200, page }),
-        ),
+        project.seesWholeDossier === false
+          ? Promise.resolve({ data: { items: [] as IfcReleaseResponse[] } })
+          : collectLookupPages((page) =>
+              adminApi.listIfcReleases({ designProjectId: project.id, pageSize: 200, page }),
+            ),
       ]);
       setData({
         concepts: concepts.data.items,
@@ -100,7 +102,7 @@ export const DesignProjectDocumentsTab = ({ project }: Props) => {
     } finally {
       setLoading(false);
     }
-  }, [project.id, uiError]);
+  }, [project.id, project.seesWholeDossier, uiError]);
 
   useEffect(() => {
     void load();

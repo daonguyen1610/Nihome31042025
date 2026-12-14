@@ -284,6 +284,8 @@ public partial class IfcReleasesControllerTests : IntegrationTestBase
             db.OperationalProjectMembers.Add(new OperationalProjectMember
             {
                 OperationalProjectId = operationalProject.Id,
+                // On this dossier with one discipline: opens the dossier, not its project-wide gate.
+                DesignProjectId = projectId,
                 UserId = userId,
                 Position = "Architect",
                 StartedAt = DateTime.UtcNow.AddDays(-1),
@@ -309,6 +311,10 @@ public partial class IfcReleasesControllerTests : IntegrationTestBase
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await Client.GetAsync($"/api/ifc-releases/{releaseId}"))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
+        // The dossier read says so, and the screen then skips the calls above.
+        var dossier = await ReadJsonAsync(await Client.GetAsync($"/api/design-projects/{projectId}"));
+        dossier.GetProperty("seesWholeDossier").GetBoolean().Should().BeFalse();
+        dossier.GetProperty("canSubmitReviews").GetBoolean().Should().BeFalse();
     }
 
     [Fact]

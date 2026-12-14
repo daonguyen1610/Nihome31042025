@@ -1996,6 +1996,7 @@ Quy tắc nằm một chỗ trong `ApprovalDecisionRules`; hành động quyết
 | `TaskConfirmation` | `ApproverUserId ?? LeadUserId` của việc `Completed`, gói `Active`, không phải người thực hiện | `IsNamedApprover` (người xác nhận khác người thực hiện nên việc luôn cần xác nhận, xem `RequiresConfirmation`) |
 | `BoqRevision`, `MaterialRequest` | PM của dự án hoặc BGĐ (vai trò `BGD`), có `proc.boq.approve` / `proc.material-requests.approve`, không phải người lập hay người gửi duyệt BOQ | `ProjectRecordDecisionBlockOf`, `IsBoardMemberAsync` |
 | `VariationOrderCheck`, `VariationOrder` | quyền `cm-review` (trừ người lập); PM trong hạn mức B hoặc người có `approve-over-limit` | `VariationOrderMayBeChecked`, `VariationOrderDecisionBlockOf` |
+| `ScheduleExtension` | PM hiện tại của dự án có `construction.schedule-extensions.approve`, không phải người lập; dự án còn mở | `ScheduleExtensionService.DecideAsync` |
 | `IfcRelease` | người giữ bước hiện tại của gói `PendingCheck` / `PendingApproval` (Chủ nhiệm hoặc PM chính, tra live), còn `design.ifc.release`, không phải người lập, chưa quyết định bước nào của lần gửi này | `ApprovalDecisionRules.IfcDecisionBlockOf`, `IfcPersonAlreadyDecided` |
 | `DesignTask`, `DesignReview` | `DesignApprovalInboxService.PendingTasks` / `PendingReviews` | cùng truy vấn với trang duyệt thiết kế |
 | `CmSchedule`, `ProjectSchedule` | PM ghi trên mốc CM; người duyệt ghi trên bản tiến độ tổng thể | `CmBaselineApproverMayDecide`, `ProjectScheduleService.IsEligibleApproverAsync` |
@@ -2019,7 +2020,7 @@ khi đã quyết định qua endpoint thật; người lập đồng thời là 
 
 Bảng `approval_delegations` (người ủy quyền, người nhận, `StartDate`, `EndDate` kiểu `date` tính cả hai ngày, `Sources` là danh sách nguồn cách nhau bằng dấu phẩy hoặc `null` cho mọi nguồn, lý do, người tạo, người thu hồi). Mỗi lần duyệt thay ghi một dòng `approval_delegation_uses`: nguồn, id hồ sơ, hành động (`approve`, `reject`, `return`, `confirm`), thời điểm, và ảnh chụp mã, tiêu đề, đường dẫn của hồ sơ lúc quyết định (`RecordCode`, `RecordTitle`, `LinkUrl`, có từ migration `AddApprovalDelegationUseRecord`; dòng cũ để trống).
 
-Nguồn ủy quyền được nằm ở `ApprovalDelegationRules.DelegableSources`, 15 nguồn: `Quote`, `ContractReview`, `ContractAppendix`, `TenderStage`, `InputPriceOffer`, `FinanceReview`, `WorkPackageBoq`, `TaskConfirmation`, `BoqRevision`, `MaterialRequest`, `VariationOrderCheck`, `VariationOrder`, `DesignTask`, `CmSchedule`, `ProjectSchedule`. `DesignReview` không ủy quyền được vì người nhận hồ sơ thiết kế chỉ góp ý, không quyết định. `ContractAppendix` và `VariationOrderCheck` đi tới mọi người có quyền tương ứng, nên người cùng vai trò tự quyết như chính mình và không ghi dòng duyệt thay. Mỗi nguồn có một quyền xem (`ApprovalDelegationRules.ViewPermissionOf`) dùng cho lịch sử duyệt thay.
+Nguồn ủy quyền được nằm ở `ApprovalDelegationRules.DelegableSources`, 16 nguồn: `Quote`, `ContractReview`, `ContractAppendix`, `TenderStage`, `InputPriceOffer`, `FinanceReview`, `WorkPackageBoq`, `TaskConfirmation`, `BoqRevision`, `MaterialRequest`, `VariationOrderCheck`, `VariationOrder`, `DesignTask`, `CmSchedule`, `ProjectSchedule`, `ScheduleExtension`. `DesignReview` không ủy quyền được vì người nhận hồ sơ thiết kế chỉ góp ý, không quyết định. `ContractAppendix` và `VariationOrderCheck` đi tới mọi người có quyền tương ứng, nên người cùng vai trò tự quyết như chính mình và không ghi dòng duyệt thay. Mỗi nguồn có một quyền xem (`ApprovalDelegationRules.ViewPermissionOf`) dùng cho lịch sử duyệt thay.
 
 API `api/approval-delegations`. Các endpoint quản lý cần quyền `work.packages.view`, giống trang Việc của tôi: `GET` danh sách (500 ủy quyền mới nhất, `hasMore` báo còn bản cũ hơn), `GET candidates`, `GET delegators`, `POST` tạo, `POST {id}/revoke`. Hai endpoint phục vụ các trang quyết định chỉ cần đăng nhập: `GET on-behalf` trả các hồ sơ người gọi duyệt thay hôm nay (nguồn, id mà endpoint quyết định dùng, tên người ủy quyền); `GET uses?source=&recordId=` trả lịch sử duyệt thay của một hồ sơ cho người có quyền xem của nguồn đó, hoặc cho chính hai người của ủy quyền. Chỉ ADMIN và SUPER_ADMIN (vai trò hệ thống) xem mọi ủy quyền, tạo ủy quyền cho người khác và thu hồi bất kỳ ủy quyền nào. Lỗi trả `{ code, message }`:
 
@@ -2040,7 +2041,7 @@ Trùng lặp tính theo từng nguồn: một người có thể ủy quyền ph
 
 Mọi endpoint quyết định đi qua `IApprovalDelegationService.DecideAsync` và có `[DelegableDecision(nguồn)]`. Nếu người gọi không tự quyết được hồ sơ, `PendingApprovalService.OnBehalfAsync` tìm hồ sơ đó trong danh sách chờ của người ủy quyền, trong phạm vi ủy quyền, và người gọi không phải người lập. Quyết định chạy dưới mã người ủy quyền, nên hạn mức A và B của người đó vẫn áp dụng. Dòng `approval_delegation_uses` lưu bằng lần lưu của chính quyết định, trong cùng giao dịch; quyết định lỗi hoặc không tìm thấy hồ sơ thì bỏ dòng đó. Nhật ký kiểm toán ghi sau khi thành công. `PendingApprovalItemResponse.OnBehalfOfUserName` đánh dấu hồ sơ chờ người khác trong Chờ tôi duyệt.
 
-Quyền xem của người nhận nằm ở `IProjectAccessService.ReachesDelegatedRecordAsync`. Người nhận chỉ chạm tới hồ sơ đang chờ người ủy quyền: đọc (`GET`, `HEAD`) và gọi endpoint quyết định có `[DelegableDecision]` của đúng nguồn, không gọi được thao tác ghi khác. Dự án mở cho người nhận khi có hồ sơ của dự án đó đang chờ (`Entry.ProjectId`); hợp đồng mở khi hợp đồng chờ người ủy quyền kiểm tra; nhóm công việc mở khi có hồ sơ của nhóm đang chờ (`Entry.WorkPackageId`). Quyết định xong thì quyền này hết. Người nhận nhận thông báo `approval-delegation.created` và `approval-delegation.revoked`.
+Quyền xem của người nhận nằm ở `IProjectAccessService.ReachesDelegatedRecordAsync`. Người nhận chỉ chạm tới hồ sơ đang chờ người ủy quyền: đọc (`GET`, `HEAD`) và gọi endpoint quyết định có `[DelegableDecision]` của đúng nguồn, không gọi được thao tác ghi khác. Dự án mở cho người nhận khi có hồ sơ của dự án đó đang chờ (`Entry.ProjectId`); hợp đồng mở khi hợp đồng chờ người ủy quyền kiểm tra; nhóm công việc mở khi có hồ sơ của nhóm đang chờ (`Entry.WorkPackageId`). Trang tổng quan và dòng thời gian của dự án cũng mở theo quy tắc này, nhưng người nhận không thuộc dự án không thấy danh sách hồ sơ thiết kế trên trang đó. Bản tiến độ tổng thể đang chờ cũng hiện cho người nhận. Danh sách tài liệu của dự án vẫn chỉ dành cho thành viên; khung tài liệu ghi rõ điều đó. Hồ sơ thiết kế mở khi có đầu việc của hồ sơ đang chờ (`Entry.DesignProjectId`), người nhận chỉ đọc. Quyết định xong thì quyền này hết. Người nhận nhận thông báo `approval-delegation.created` và `approval-delegation.revoked`.
 
 Giao diện dùng `useOnBehalfDecisions` để hiện nút quyết định và nhãn "Duyệt thay" trên trang của từng nguồn, và `DelegatedDecisionHistory` để hiện "A duyệt thay B". Xác nhận đầu việc chỉ hiện lịch sử trên trang Ủy quyền duyệt, để danh sách đầu việc không gọi API cho từng dòng. Tài khoản PM thứ hai (`0911000027`) chỉ được tạo khi seed dữ liệu mẫu (môi trường Development), dùng cho E2E.
 
@@ -3239,6 +3240,31 @@ duyệt như mọi phụ lục, chỉ `Approved` mới cộng vào giá trị hi
 `SiteSettings.VariationOrderApprovalLimit` (`GET/PUT /api/site-settings/variation-order-limit`,
 `system.settings.view/manage`, null = mọi VO lên BGĐ).
 
+**Phiếu gia hạn tiến độ (PH-09 / M-08).** Route
+`/api/operational-projects/{projectId}/construction/schedule-extensions` (và `/api/v1`), dịch vụ
+`IScheduleExtensionService`, bảng `schedule_extension_requests`:
+
+| Method/path | Permission | Mục đích |
+|---|---|---|
+| `GET /`, `GET /{id}`, `GET /references` | `construction.schedule-extensions.view` | Danh sách, chi tiết; công việc chọn được, PM nhận phiếu và PM đó đã có quyền duyệt chưa, ngày kết thúc hợp đồng |
+| `GET /{id}/evidence/{documentId}` | `…view` | Tải một tệp chứng minh của đúng phiếu đó, kể cả người duyệt thay; tệp khác trả 404 |
+| `POST /`, `PUT /{id}`, `POST /{id}/submit` | `…create` (CHT, KS hiện trường) | Lập, sửa (chỉ người lập, `Draft`/`Returned`), gửi PM |
+| `POST /{id}/decision` | `…approve` và là `ProjectManagerUserId` đang hoạt động của dự án, hoặc người PM ủy quyền | Duyệt hoặc trả lại (lý do ≥ 3 ký tự); người lập không duyệt |
+
+Body lập/sửa: `constructionTaskId`, `extraDays` (1 đến 365, ngày lịch), `cause` (`ClientChange`, `Weather`, `Design`, `Material`,
+`Subcontractor`, `Other`), `explanation` (≥ 10 ký tự, không tính khoảng trắng hai đầu), `evidenceDocumentIds` (tối đa 20 `ProjectDocument` còn hiệu lực của dự án mà người lập đọc được; tài liệu ngoài quyền bị trả `400`).
+Trạng thái `Draft → Submitted → Approved`, trả lại về `Returned`. Gửi ghi `ApproverUserId` = PM của dự án và bị chặn (400, nêu quyền
+cần cấp) khi dự án không có PM đang hoạt động hoặc PM chưa có `…approve`. Phản hồi có `newEnd` (ngày kết thúc công việc cộng `extraDays`),
+`contractEndDate` (ngày kết thúc muộn nhất của hợp đồng đầu vào đã ký) và `exceedsContractEnd` (chỉ cảnh báo, không chặn). Duyệt không đổi
+`ConstructionTask` hay tiến độ CM. `POST …/schedule/baselines` nhận `scheduleExtensionRequestId` tùy chọn, lưu ở
+`CmScheduleBaseline.ScheduleExtensionRequestId`; server chỉ nhận phiếu `Approved` của cùng dự án (mã lỗi `extensionRequestInvalid`), và
+`GET …/schedule` trả `extensionRequests` (các phiếu đã duyệt) cho biểu mẫu. Chờ tôi duyệt có nguồn `ScheduleExtension`. Thông báo
+trong ứng dụng dùng khóa `scheduleExtension.notice.*`; chưa có email cho nhóm này.
+Phản hồi có `evidenceFiles` (mã và tên tệp). Gửi và duyệt kiểm lại công việc chưa hủy và tệp còn hiệu lực; trả lại thì không kiểm.
+Tệp đang gắn vào phiếu không xóa hay thay được. Khi phiếu đang chờ, `approverUserId` là PM hiện tại của dự án.
+Người duyệt thay không thuộc dự án mở trang từ hàng chờ: khung trang thi công lấy mã dự án từ
+`GET /api/my-work/approvals` và không đọc chi tiết dự án.
+
 Hạn mức A cho yêu cầu vật tư ở `SiteSettings.ProcurementApprovalLimit` (`GET/PUT /api/site-settings/procurement-limit`,
 `system.settings.view/manage`, lỗi `PROCUREMENT_LIMIT_INVALID`; null = PM duyệt mọi yêu cầu). Khi trình,
 `SubmitMaterialRequestAsync` ghi `MaterialRequest.ApprovalLimit` và `RequiresBoardApproval` (giá trị = tổng
@@ -3795,6 +3821,12 @@ Ranh giới import:
   hint của picker không đè nhãn. `npm run check:a11y` kiểm liên kết nhãn.
 - `useConfirm` cho xác nhận đơn giản; xoá aggregate dùng `DeletionImpactDialog`.
   `useUiError` giữ lý do validate/xung đột an toàn từ server, dịch lỗi mạng, ẩn lỗi nội bộ.
+  403 hoặc 404 không kèm lý do hiện thành câu nói rõ là thiếu quyền hoặc ngoài phạm vi xem.
+- Màn hình không gọi API mà người xem chắc chắn bị từ chối. Quyền cấp toàn cục thì kiểm
+  bằng `has(...)`. Quyền theo từng bản ghi do server trả trong lượt đọc chi tiết:
+  `canManage`, `canAssignWork` (Dự án), `canReadProject` (gói công việc),
+  `canSubmitReviews`, `seesWholeDossier` (hồ sơ thiết kế), `hasSignedContract` (tiến độ CM).
+  Cờ chỉ để vẽ giao diện; server vẫn kiểm quyền ở từng API.
   Tải file lỗi đọc JSON Blob có giới hạn qua helper dùng chung.
 - Danh sách hiển thị phân trang theo tổng thật (`ListPagination`, `useListPage`,
   `useDebouncedValue`, `useRequestGuard` bỏ response cũ). `collectLookupPages` chỉ dùng
@@ -3817,7 +3849,7 @@ Ranh giới import:
   `GET /api/as-built-documents/export`, `GET /api/handover-records/export`).
 - Khi reload, SPA lấy user qua `GET /users/me` với token hiện có; chỉ xoay refresh token
   sau `401` của access token. Lỗi tạm thời giữ token và cho thử lại; phiên không hợp lệ
-  về trang đăng nhập.
+  về trang đăng nhập. Nút theo một quy tắc: không có quyền thì không vẽ; có quyền nhưng bản ghi không cho dùng thì vẽ xám kèm lý do (`components/admin/BlockedNote.tsx`, khóa `common.blocked.*`). Áp dụng cho báo giá (`lib/quoteActions.ts`), cơ hội, hợp đồng, phụ lục, dự án, phiếu đánh giá thiết kế, VO, gia hạn tiến độ, nghiệm thu, nhật ký, phiếu BCH, QA/QC và QS. Các màn duyệt theo chuỗi khác chỉ vẽ nút cho người được chọn và ghi tên người đang giữ bước.
 
 | Lệnh | Mục đích |
 |---|---|

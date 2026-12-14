@@ -32,6 +32,7 @@ import { PageEmpty, PageLoading, PageError } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { DIARY_STATUS_TONE } from "./constructionStatus";
 import { Button } from "@/components/ui/button";
+import BlockedNote from "@/components/admin/BlockedNote";
 import { Input } from "@/components/ui/input";
 import { LocalizedDateInput } from "@/components/ui/localized-inputs";
 import { Label } from "@/components/ui/label";
@@ -1276,16 +1277,20 @@ export const SiteDiaryPanel = ({
                           {t("siteDiary.action.submit")}
                         </Button>
                       )}
-                      {canConfirm && detail.status === "Submitted" && !isOwnDiary(detail) && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setConfirmAction({ kind: "confirm", row: detail })}
-                          data-testid="diary-confirm"
-                        >
-                          <CheckCircle2 className="mr-2 h-4 w-4" />
-                          {t("siteDiary.action.confirm")}
-                        </Button>
+                      {canConfirm && detail.status === "Submitted" && (
+                        <>
+                          <Button
+                            variant="outline"
+                            disabled={isOwnDiary(detail)}
+                            size="sm"
+                            onClick={() => setConfirmAction({ kind: "confirm", row: detail })}
+                            data-testid="diary-confirm"
+                          >
+                            <CheckCircle2 className="mr-2 h-4 w-4" />
+                            {t("siteDiary.action.confirm")}
+                          </Button>
+                          {isOwnDiary(detail) && <BlockedNote reason="ownRecord" />}
+                        </>
                       )}
                       {canConfirm && detail.status !== "Draft" && (
                         <Button

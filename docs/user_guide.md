@@ -1314,6 +1314,15 @@ Hạn mức B do BGĐ quyết định và ADMIN nhập ở **Cấu hình → H�
 
 **Kỳ kế toán** đi theo Đang mở → Đang đóng → Đã đóng. Sửa số liệu sau khi đóng kỳ dùng bút toán điều chỉnh hoặc đảo, không sửa trực tiếp số đã khóa. Người lập, người gửi và kế toán chịu trách nhiệm không được tự duyệt hoặc từ chối bút toán điều chỉnh.
 
+#### Phiếu gia hạn tiến độ (PH-09)
+
+Mở **Thi công → Gia hạn tiến độ**, chọn dự án.
+
+1. Chỉ huy trưởng hoặc KS hiện trường bấm **Lập phiếu gia hạn**, chọn công việc bị ảnh hưởng, số ngày xin thêm, nguyên nhân, viết giải trình (ít nhất 10 ký tự) và tick tài liệu chứng minh đã có ở Tài liệu dự án. Tệp đã gắn vào phiếu thì không xóa hay thay được. Hệ thống cho xem ngày kết thúc mới của công việc. Bấm **Gửi PM duyệt**.
+2. PM của dự án nhận thông báo và thấy phiếu ở tab **Chờ tôi duyệt**. PM bấm **Duyệt phiếu** hoặc **Trả lại** (bắt buộc ghi lý do). PM của dự án khác và người lập không duyệt được. PM bấm biểu tượng xem cạnh từng tệp để mở tài liệu chứng minh. Vắng mặt thì PM ủy quyền loại **Phiếu gia hạn tiến độ** ở **Việc của tôi → Ủy quyền duyệt**. Dự án đổi PM khi phiếu đang chờ thì PM mới duyệt. Dự án chưa có PM, hoặc PM chưa có quyền duyệt, thì không gửi được: hệ thống nêu ADMIN cần cấp quyền nào.
+3. Phiếu đã duyệt **không tự đổi tiến độ gốc**. Phòng CM tạo phiên bản tiến độ CM mới và chọn phiếu làm lý do ở ô **Phiếu gia hạn làm lý do**.
+4. Nếu ngày mới sau ngày kết thúc hợp đồng, phiếu hiện cảnh báo cần lập phụ lục hợp đồng. Cảnh báo không chặn việc duyệt.
+
 #### 3.6.4 Dòng tiền và lãi lỗ (mục tiêu)
 
 Dự kiến: ghi thu từ chủ đầu tư, chi cho vật tư và thầu phụ; so thu/chi thực tế theo dự án; trạng thái chưa trả/đã trả/quá hạn; biểu đồ dòng tiền; báo cáo lãi lỗ theo dự án, tháng/quý/năm; so chi phí thực tế với dự toán. Chưa có đầy đủ trên hệ thống.
@@ -1536,7 +1545,7 @@ Vai trò nghiệp vụ được tạo sẵn và chỉnh ở **Quản lý vai tr�
 | Chủ nhiệm thiết kế (`DESIGN_MANAGER`) | Mọi việc thiết kế của Trưởng bộ phận Thiết kế trừ đóng cả hồ sơ, thêm phối hợp nhà cung cấp/RFQ và xem hợp đồng thầu phụ. Chốt phương án Concept và kiểm tra trước khi phát hành IFC theo luồng mặc định. Không xóa vĩnh viễn hồ sơ thiết kế không đạt (chờ Q-08) |
 | Kiến trúc sư, Kỹ sư kết cấu, Kỹ sư MEP (`ARCHITECT`, `STRUCT_ENGINEER`, `MEP_ENGINEER`) | Hồ sơ thiết kế, công việc và bản vẽ theo bộ môn. Không duyệt, không chốt phương án, không phát hành IFC. Không tự tạo Dự án hay khởi tạo luồng từ Cơ hội |
 | PM (`PM`) | Quản lý dự án được giao (không tạo được bản ghi bán hàng). Đại diện Phòng CM: chuẩn bị thi công, duyệt độc lập, xuất bản mẫu checklist pháp lý, gắn hồ sơ pháp lý |
-| Chỉ huy trưởng (`SITE_COMMANDER`), QA/QC (`SITE_QAQC`) | Việc tại công trường: đề xuất nguồn lực, nhật ký, QA/QC, punchlist, HSE |
+| Chỉ huy trưởng (`SITE_COMMANDER`), QA/QC (`SITE_QAQC`) | Việc tại công trường: đề xuất nguồn lực, nhật ký, QA/QC, punchlist, HSE. Xem danh mục dùng chung (thời tiết, lĩnh vực) |
 | Pháp lý (`LEGAL_OFFICER`) | Soạn mẫu checklist pháp lý, quản lý giấy phép |
 | QS công trường (`SITE_QS`) | Đo bóc, nghiệm thu khối lượng, VO và đề xuất nguồn lực tại công trường |
 | QS đấu thầu (`TENDER_QS`) | Dự toán, BOQ và hồ sơ thầu; soát chi phí khi nộp thầu |
@@ -1828,7 +1837,8 @@ Người trong chuỗi xem được cả các phiên bản và tài liệu của
 Khi một người duyệt nghỉ việc, đổi vai trò hoặc mất quyền xem, duyệt báo giá:
 - Trang báo giá ghi "Không còn đủ điều kiện duyệt" ở bước của họ, trước khi ai bấm gì.
 - Người bước sau không còn đủ điều kiện: người đang duyệt không chuyển tiếp được. Họ **Từ chối duyệt** để Kinh doanh gửi lại với người khác, hoặc nhờ quản trị khôi phục tài khoản, quyền.
-- Người đang giữ báo giá không còn đủ điều kiện: nút Duyệt bị khóa. Người phụ trách **Rút về Nháp** để chọn người khác; người khác trong chuỗi thấy ai rút được.
+- Nút xám nghĩa là bạn có quyền nhưng chưa dùng được với hồ sơ này; dòng chữ bên cạnh hoặc khi rê chuột nói vì sao. Không thấy nút nghĩa là tài khoản chưa được cấp quyền.
+- Người đang giữ báo giá không còn đủ điều kiện: không ai bấm được nút Duyệt. Người phụ trách **Rút về Nháp** để chọn người khác; người khác trong chuỗi thấy ai rút được.
 - Nếu trang đang mở đã cũ (báo giá vừa được duyệt, rút lại hoặc trả về), hệ thống báo tải lại trang thay vì làm theo trạng thái cũ. Việc duyệt làm trên hệ thống; email chỉ chứa liên kết. Báo giá đã gửi giữ nguyên chuỗi lúc gửi, kể cả khi quản trị đổi luồng sau đó; báo giá đang chờ từ trước khi có chuỗi, hoặc gửi theo luồng một bước Trưởng phòng Cung ứng cũ, vẫn do người đã chọn quyết định và hoàn tất theo chuỗi cũ. Email ở **Cần xử lý** chưa chắc là chưa gửi được: quản trị viên kiểm tra SMTP, hỏi người duyệt, rồi bấm **Gửi lại** ở **Hàng đợi email**. Báo giá Chờ duyệt cũ chưa có người duyệt cần xử lý nghiệp vụ trước khi quyết định.
 
 **Gửi duyệt giá đầu vào và rà soát Tài chính**

@@ -127,6 +127,7 @@ export interface DepartmentWorkPackageResponse {
   completionBlockers: string[];
   canManagePackage: boolean;
   canAssignTasks: boolean;
+  canReadProject?: boolean | null;
   rowVersion: string;
   tasks: DepartmentWorkTaskResponse[];
   inputPriceOffers: InputPriceOfferResponse[];
@@ -409,6 +410,9 @@ export interface OperationalProjectResponse extends OperationalProjectListItemRe
   endFromContracts: boolean;
   /** Every category folder of the project's Drive tree exists; null while Drive is off. */
   driveFoldersReady?: boolean | null;
+  /** Set by the detail read; false when the server would refuse the action. */
+  canManage?: boolean | null;
+  canAssignWork?: boolean | null;
   driveFoldersDeleted?: boolean | null;
   latestCodeChange?: {
     id: number;

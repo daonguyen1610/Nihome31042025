@@ -1,7 +1,7 @@
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
-import { collectLookupPages } from "@/lib/pagination";
+import { collectLookupPages, emptyLookup } from "@/lib/pagination";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
 import { personOption, type PersonIdentity } from "@/lib/people";
@@ -121,6 +121,8 @@ const AdminDesignProjects = () => {
   const canCreate =
     canManage && has(ADMIN_PERMS.operationalProjectsManage) && has(ADMIN_PERMS.opportunitiesManage);
   const canPickUser = has(ADMIN_PERMS.peopleDirectory);
+  const canViewCustomers = has(ADMIN_PERMS.customers);
+  const canViewContracts = has(ADMIN_PERMS.contracts);
 
   // list state
   const [rows, setRows] = useState<DesignProjectListItemResponse[]>([]);
@@ -154,16 +156,16 @@ const AdminDesignProjects = () => {
     (async () => {
       try {
         const [custResp, ctrResp] = await Promise.all([
-          collectLookupPages((page) => adminApi.listCustomers({ pageSize: 200, page })).catch(
-            () => ({
-              data: { total: 0, page: 1, pageSize: 200, items: [] },
-            }),
-          ),
-          collectLookupPages((page) => adminApi.listContracts({ pageSize: 200, page })).catch(
-            () => ({
-              data: { total: 0, page: 1, pageSize: 200, items: [] },
-            }),
-          ),
+          canViewCustomers
+            ? collectLookupPages((page) => adminApi.listCustomers({ pageSize: 200, page })).catch(
+                emptyLookup,
+              )
+            : emptyLookup(),
+          canViewContracts
+            ? collectLookupPages((page) => adminApi.listContracts({ pageSize: 200, page })).catch(
+                emptyLookup,
+              )
+            : emptyLookup(),
         ]);
         if (cancelled) return;
         setCustomers(custResp.data.items ?? []);
@@ -199,7 +201,7 @@ const AdminDesignProjects = () => {
     return () => {
       cancelled = true;
     };
-  }, [canPickUser]);
+  }, [canPickUser, canViewCustomers, canViewContracts]);
 
   const startListRequest = useRequestGuard();
   const fetchList = useCallback(async () => {

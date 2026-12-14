@@ -53,6 +53,8 @@ import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
+import { quoteActionButtons, type QuoteAction } from "@/lib/quoteActions";
+import BlockedNote from "@/components/admin/BlockedNote";
 import { useAppSelector } from "@/store";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { isConcurrencyConflict } from "@/lib/apiError";
@@ -128,14 +130,7 @@ const STATUS_STYLES: Record<QuoteStatus, string> = {
   Cancelled: "border-border bg-muted text-muted-foreground",
 };
 
-type WorkflowKind =
-  | "submit"
-  | "approve"
-  | "rejectInternal"
-  | "send"
-  | "customerApprove"
-  | "customerReject"
-  | "cancel";
+type WorkflowKind = QuoteAction;
 
 /**
  * Set of workflow actions to expose given the current status. Delete lives
@@ -875,7 +870,7 @@ const AdminQuoteDetail = () => {
       : Math.round(((livePrice - form.expectedCost) / livePrice) * 1000) / 10
     : (quote.expectedMarginPercent ?? null);
 
-  const workflowKinds = WORKFLOW_BY_STATUS[quote.status];
+  const statusKinds = WORKFLOW_BY_STATUS[quote.status];
   const awaitingInputPrice = quote.status === "Draft" && quote.grandTotal === 0;
   const isTerminal =
     quote.status === "CustomerApproved" ||
@@ -913,9 +908,19 @@ const AdminQuoteDetail = () => {
             total: 1,
             available: quote.approvalApproverAvailable !== false,
           };
+  // The server lets only the owner, or someone who sees every quote, change one.
+  const reachesQuote = canSeeAllQuotes || quote.ownerUserId === currentUserId;
+  const mayChange = canManage && reachesQuote;
   // Taking a quote back is a change, so it stays with its owner (or someone who sees every
   // quote), even though everyone in the chain can read it.
-  const canWithdraw = canManage && (canSeeAllQuotes || quote.ownerUserId === currentUserId);
+  const canWithdraw = mayChange;
+  const workflowButtons = quoteActionButtons(statusKinds, {
+    canApprove,
+    decides: quote.approvalApproverUserId === currentUserId || !!decideOnBehalfOf,
+    canManage,
+    canSend,
+    reaches: reachesQuote,
+  });
   // Approving now would stop: the next person can no longer approve, so say so up front.
   const nextApproverBlocked = nextApprover?.available === false;
   const showEditToggle =
@@ -946,6 +951,14 @@ const AdminQuoteDetail = () => {
     navigate(`/admin/contracts?${params.toString()}`);
   };
   const canDelete = canManage;
+  const blockedReasons = editing
+    ? []
+    : [
+        ...new Set([
+          ...workflowButtons.flatMap((button) => button.blocked ?? []),
+          ...(canManage && !reachesQuote ? (["notOwner"] as const) : []),
+        ]),
+      ];
 
   return (
     <AdminLayout>
@@ -1045,7 +1058,12 @@ const AdminQuoteDetail = () => {
             </Button>
           )}
           {showEditToggle && (
-            <Button variant="outline" data-testid="quote-edit" onClick={() => setEditing(true)}>
+            <Button
+              variant="outline"
+              data-testid="quote-edit"
+              disabled={!reachesQuote}
+              onClick={() => setEditing(true)}
+            >
               <Pencil className="mr-1.5 h-4 w-4" />
               {t(awaitingInputPrice ? "quotes.action.prepareOutput" : "common.edit")}
             </Button>
@@ -1070,13 +1088,13 @@ const AdminQuoteDetail = () => {
             </>
           )}
           {!editing &&
-            (workflowKinds.includes("approve") || workflowKinds.includes("rejectInternal")) && (
-              <OnBehalfBadge name={decideOnBehalfOf} />
-            )}
+            workflowButtons.some(
+              (button) => !button.blocked && button.action.match(/^(approve|rejectInternal)$/),
+            ) && <OnBehalfBadge name={decideOnBehalfOf} />}
           {!editing &&
-            workflowKinds
-              .filter((kind) => kind !== "submit" || !awaitingInputPrice)
-              .map((k) => (
+            workflowButtons
+              .filter(({ action }) => action !== "submit" || !awaitingInputPrice)
+              .map(({ action: k, blocked }) => (
                 <Button
                   key={k}
                   variant={
@@ -1087,13 +1105,11 @@ const AdminQuoteDetail = () => {
                   onClick={() => handleWorkflowClick(k)}
                   disabled={
                     workflowBusy ||
+                    !!blocked ||
+                    // Both cases are explained on the page.
                     (k === "approve" || k === "rejectInternal"
-                      ? !canApprove ||
-                        quote.approvalApproverAvailable === false ||
-                        (quote.approvalApproverUserId !== currentUserId && !decideOnBehalfOf)
-                      : k === "send"
-                        ? !canSend || quote.isExpired
-                        : !canManage)
+                      ? quote.approvalApproverAvailable === false
+                      : k === "send" && quote.isExpired)
                   }
                 >
                   {workflowIcon(k)}
@@ -1120,12 +1136,16 @@ const AdminQuoteDetail = () => {
             <Button
               variant="outline"
               className="text-destructive hover:text-destructive"
+              disabled={!reachesQuote}
               onClick={() => void handleDelete()}
             >
               <Trash2 className="mr-1.5 h-4 w-4" />
               {t("quotes.action.delete")}
             </Button>
           )}
+          {blockedReasons.map((reason) => (
+            <BlockedNote key={reason} reason={reason} />
+          ))}
         </div>
       </div>
 
@@ -1228,13 +1248,13 @@ const AdminQuoteDetail = () => {
               })}
             </p>
           )}
-          {quote.status === "PendingApproval" && canWithdraw && (
+          {quote.status === "PendingApproval" && canManage && (
             <div className="mt-2 space-y-2">
               <p className="text-muted-foreground">{t("quotes.approval.pendingLocked")}</p>
               <Button
                 variant="outline"
                 size="sm"
-                disabled={workflowBusy}
+                disabled={workflowBusy || !canWithdraw}
                 onClick={() => void withdrawApproval()}
                 data-testid="quote-withdraw-approval"
               >
@@ -1698,7 +1718,7 @@ const AdminQuoteDetail = () => {
         </TabsContent>
 
         <TabsContent value="documents" className="mt-4 space-y-4">
-          {canManage && (
+          {mayChange && (
             <div className="grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
               <div className="space-y-1.5">
                 <Label htmlFor="quote-document-file">{t("quotes.document.file")}</Label>
@@ -1786,7 +1806,7 @@ const AdminQuoteDetail = () => {
                         (await adminApi.getQuoteDocumentContent(quote.id, document.id)).data
                       }
                     />
-                    {canManage && (
+                    {mayChange && (
                       <Button
                         type="button"
                         variant="ghost"

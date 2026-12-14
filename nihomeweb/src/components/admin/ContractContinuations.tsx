@@ -7,6 +7,8 @@ import { useI18n } from "@/lib/i18n";
 import { extractApiError } from "@/lib/apiError";
 import { useContractContinuation } from "@/hooks/useContractContinuation";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useAppSelector } from "@/store";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -77,6 +79,9 @@ export default function ContractContinuations({
   const uiError = useUiError();
   const { t } = useI18n();
   const { has } = usePermissions();
+  const userId = useAppSelector((state) => state.auth.user?.userId);
+  // Same rule as the server: the list is for the contract owner or someone who sees every contract.
+  const mayList = has(ADMIN_PERMS.contractsViewAll) || contract.ownerUserId === userId;
   const [data, setData] = useState<
     Awaited<ReturnType<typeof adminApi.getContractContinuations>>["data"] | null
   >(null);
@@ -86,6 +91,7 @@ export default function ContractContinuations({
     let active = true;
     setData(null);
     setError("");
+    if (!mayList) return;
     adminApi
       .getContractContinuations(contract.id)
       .then((r) => {
@@ -97,14 +103,16 @@ export default function ContractContinuations({
     return () => {
       active = false;
     };
-  }, [contract.id, reload, uiError]);
+  }, [contract.id, reload, uiError, mayList]);
   const canCreateOpportunity = has("crm.opportunities.manage");
   const eligible = !!contract.signedDate && !["Draft", "Cancelled"].includes(contract.status);
   return (
     <section className="space-y-3 rounded border p-4" aria-label={t("continuation.title")}>
       <h2 className="font-semibold">{t("continuation.title")}</h2>
       <p className="text-sm text-muted-foreground">{t("continuation.help")}</p>
-      {error ? (
+      {!mayList ? (
+        <p>{t("continuation.ownerOnly")}</p>
+      ) : error ? (
         <>
           <p role="alert">{error}</p>
           <Button variant="outline" onClick={() => setReload((x) => x + 1)}>

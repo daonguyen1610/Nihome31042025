@@ -14,6 +14,7 @@ import { BOQ_USAGE_TONE, REVIEW_STATUS_TONE } from "./constructionStatus";
 import { ProjectWbsField } from "./ProjectWbsField";
 import { usePublishedProjectWbs } from "./usePublishedProjectWbs";
 import { Button } from "@/components/ui/button";
+import BlockedNote from "@/components/admin/BlockedNote";
 import {
   Dialog,
   DialogContent,
@@ -328,20 +329,27 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
                   projectId={projectId}
                   lines={[{ warnings: row.materialSampleWarnings }]}
                 />
-                {row.status === "Draft" && canEditRow(row.createdByUserId) && (
+                {row.status === "Draft" && canManage && (
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
                       size="sm"
+                      disabled={!canEditRow(row.createdByUserId)}
                       onClick={() => void submit(row)}
                       data-testid={`resource-submit-${row.id}`}
                     >
                       <Send className="mr-2 h-4 w-4" />
                       {t("construction.common.submit")}
                     </Button>
-                    <Button size="sm" variant="outline" onClick={() => openEdit(row)}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!canEditRow(row.createdByUserId)}
+                      onClick={() => openEdit(row)}
+                    >
                       <Pencil className="mr-2 h-4 w-4" />
                       {t("common.edit")}
                     </Button>
+                    {!canEditRow(row.createdByUserId) && <BlockedNote reason="notCreator" />}
                   </div>
                 )}
                 {(row.status === "Draft" || row.status === "CmRejected") &&

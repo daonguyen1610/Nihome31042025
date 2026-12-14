@@ -47,6 +47,7 @@ import {
 } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import BlockedNote from "@/components/admin/BlockedNote";
 import {
   Dialog,
   DialogContent,
@@ -139,6 +140,7 @@ const OperationalProjects = () => {
   const canRename = has(ADMIN_PERMS.operationalProjectsRename);
   const canCreate = canManage && has(ADMIN_PERMS.opportunitiesManage);
   const canViewContracts = has(ADMIN_PERMS.contracts);
+  const canViewCustomers = has(ADMIN_PERMS.customers);
   const canManageWorkPackages = has(ADMIN_PERMS.workPackagesManage);
   // The server lets only people who see every project hand one to someone else.
   const canAssignOthers = has(ADMIN_PERMS.operationalProjectsViewAll);
@@ -158,6 +160,10 @@ const OperationalProjects = () => {
   const [rows, setRows] = useState<OperationalProjectListItemResponse[]>([]);
   const [total, setTotal] = useState(0);
   const [detail, setDetail] = useState<OperationalProjectResponse | null>(null);
+  // Hide what the server would refuse to this person on this project.
+  const canManageDetail = canManage && detail?.canManage !== false;
+  const canRenameDetail = canRename && detail?.canManage !== false;
+  const canAssignWork = canManageWorkPackages && detail?.canAssignWork !== false;
   const [timeline, setTimeline] = useState<OperationalProjectTimelineItem[]>([]);
   const [openSections, setOpenSections] = useState([
     "team",
@@ -232,6 +238,7 @@ const OperationalProjects = () => {
   const [creatingFolders, setCreatingFolders] = useState(false);
 
   useEffect(() => {
+    if (!canViewCustomers) return;
     let cancelled = false;
     void collectLookupPages((page) => adminApi.listCustomers({ pageSize: 200, page }))
       .then((customerResponse) => {
@@ -244,7 +251,7 @@ const OperationalProjects = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [canViewCustomers]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search), 300);
@@ -637,13 +644,20 @@ const OperationalProjects = () => {
             </div>
             {(canManage || canManageWorkPackages || canRename) && (
               <div className="flex flex-wrap gap-2">
-                {canManageWorkPackages && (
+                {canAssignWork ? (
                   <Button asChild>
                     <Link to={`/admin/work-packages?create=1&projectId=${detail.id}`}>
                       <Plus className="mr-2 h-4 w-4" />
                       {t("workPackages.action.assignDepartment")}
                     </Link>
                   </Button>
+                ) : (
+                  canManageWorkPackages && (
+                    <Button disabled>
+                      <Plus className="mr-2 h-4 w-4" />
+                      {t("workPackages.action.assignDepartment")}
+                    </Button>
+                  )
                 )}
                 <Button variant="outline" asChild>
                   <Link to={`/admin/work-packages?kind=Project&projectId=${detail.id}`}>
@@ -655,6 +669,7 @@ const OperationalProjects = () => {
                     {detail.status === "Completed" && (
                       <Button
                         variant="outline"
+                        disabled={!canManageDetail}
                         onClick={() => {
                           setReopenReason("");
                           setReopenError(null);
@@ -665,11 +680,19 @@ const OperationalProjects = () => {
                         {t("operationalProjects.reopen.action")}
                       </Button>
                     )}
-                    <Button variant="outline" onClick={() => openEdit(detail)}>
+                    <Button
+                      variant="outline"
+                      disabled={!canManageDetail}
+                      onClick={() => openEdit(detail)}
+                    >
                       <Pencil className="mr-2 h-4 w-4" />
                       {t("common.edit")}
                     </Button>
-                    <Button variant="destructiveOutline" onClick={() => void openDelete()}>
+                    <Button
+                      variant="destructiveOutline"
+                      disabled={!canManageDetail}
+                      onClick={() => void openDelete()}
+                    >
                       <Trash2 className="mr-2 h-4 w-4" />
                       {t("common.delete")}
                     </Button>
@@ -678,7 +701,7 @@ const OperationalProjects = () => {
                 {canRename && (
                   <Button
                     variant="outline"
-                    disabled={detail.codeLocked}
+                    disabled={detail.codeLocked || !canRenameDetail}
                     aria-describedby={detail.codeLocked ? "project-code-locked" : undefined}
                     onClick={() => {
                       setRenameCode(detail.code);
@@ -690,10 +713,13 @@ const OperationalProjects = () => {
                     {t("operationalProjects.rename.action")}
                   </Button>
                 )}
-                {canRename && detail.codeLocked && (
+                {canRenameDetail && detail.codeLocked && (
                   <p id="project-code-locked" className="basis-full text-xs text-muted-foreground">
                     {t("operationalProjects.rename.locked")}
                   </p>
+                )}
+                {(detail.canManage === false || (canManageWorkPackages && !canAssignWork)) && (
+                  <BlockedNote reason="notTeam" />
                 )}
               </div>
             )}
@@ -749,7 +775,7 @@ const OperationalProjects = () => {
                   {t("operationalProjects.rename.driveStatus")}:{" "}
                   {t(`operationalProjects.rename.status.${detail.latestCodeChange.status}`)}
                 </span>
-                {detail.latestCodeChange.status === "Failed" && canRename && (
+                {detail.latestCodeChange.status === "Failed" && canRenameDetail && (
                   <Button size="sm" variant="outline" onClick={() => void retryDriveRename()}>
                     <RefreshCcw className="mr-2 h-4 w-4" />
                     {t("common.retry")}
@@ -762,7 +788,7 @@ const OperationalProjects = () => {
             </div>
           )}
 
-          {detail.driveFoldersReady === false && canManage && (
+          {detail.driveFoldersReady === false && canManageDetail && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3 text-sm">
               <span>
                 {t(
@@ -833,7 +859,11 @@ const OperationalProjects = () => {
                 </div>
               </AccordionTrigger>
               <AccordionContent className="pb-4">
-                <ProjectDocumentsPanel projectId={detail.id} canManage={canManage} />
+                <ProjectDocumentsPanel
+                  projectId={detail.id}
+                  canManage={canManageDetail}
+                  canVerify={canManage}
+                />
               </AccordionContent>
             </AccordionItem>
 

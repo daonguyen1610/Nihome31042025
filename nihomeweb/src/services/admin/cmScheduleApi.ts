@@ -43,6 +43,7 @@ export interface CmBaseline {
   items: CmScheduleLine[];
   siteManagerUserId: number;
   approverUserId: number;
+  scheduleExtensionRequestId: number | null;
   createdByUserId: number;
   rowVersion: string;
   publishedAt: string | null;
@@ -86,10 +87,12 @@ export interface CmScheduleWorkspace {
   actualInputs: CmActualInput[];
   projectManagerUserId: number | null;
   crmRevisionId: number | null;
+  hasSignedContract: boolean;
   crmVersion: number | null;
   thresholdPercent: number;
   proposed: CmScheduleLine[];
   members: { userId: number; name: string }[];
+  extensionRequests: { id: number; code: string; taskName: string; extraDays: number }[];
   unlinked: { id: number; taskCode: string; name: string; designProjectId: number | null }[];
   baselines: CmBaseline[];
   snapshots: CmSnapshot[];
@@ -103,6 +106,7 @@ export const cmScheduleApi = {
       changeReason: string;
       weightBasisNote: string;
       siteManagerUserId: number;
+      scheduleExtensionRequestId?: number;
       workingDaysOfWeek: number[];
       nonWorkingDates: string[];
       items: CmScheduleLine[];

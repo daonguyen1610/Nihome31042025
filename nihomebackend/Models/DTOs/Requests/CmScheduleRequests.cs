@@ -6,6 +6,7 @@ public sealed class CmScheduleDraftRequest
     [Required, StringLength(2000, MinimumLength = 3)] public string ChangeReason { get; set; } = string.Empty;
     [Required, StringLength(1000, MinimumLength = 3)] public string WeightBasisNote { get; set; } = string.Empty;
     [Range(1, int.MaxValue)] public int SiteManagerUserId { get; set; }
+    [Range(1, int.MaxValue)] public int? ScheduleExtensionRequestId { get; set; }
     [Required, MinLength(1), MaxLength(7)] public List<int> WorkingDaysOfWeek { get; set; } = [1, 2, 3, 4, 5, 6];
     [Required, MaxLength(500)] public List<DateOnly> NonWorkingDates { get; set; } = [];
     [Required, MinLength(1), MaxLength(2000)] public List<CmSchedulePlanRequest> Items { get; set; } = [];

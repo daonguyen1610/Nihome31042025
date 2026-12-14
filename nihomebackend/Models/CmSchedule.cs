@@ -15,6 +15,8 @@ public sealed class CmScheduleBaseline : IConcurrencyTracked
     public string ItemsJson { get; set; } = "[]";
     public int SiteManagerUserId { get; set; }
     public int ApproverUserId { get; set; }
+    /// <summary>Approved extension request (PH-09) that is the reason of this version; null when none applies.</summary>
+    public int? ScheduleExtensionRequestId { get; set; }
     public int CreatedByUserId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? PublishedAt { get; set; }

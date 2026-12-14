@@ -52,6 +52,10 @@ public class OperationalProjectResponse : OperationalProjectListItemResponse
     public bool? DriveFoldersReady { get; set; }
     /// <summary>A bound folder was found trashed or removed on Drive.</summary>
     public bool? DriveFoldersDeleted { get; set; }
+    /// <summary>The caller may edit and delete (all-projects view, manager or creator); null outside the detail read.</summary>
+    public bool? CanManage { get; set; }
+    /// <summary>The caller may assign work on the project; null outside the detail read.</summary>
+    public bool? CanAssignWork { get; set; }
     /// <summary>A contract is signed (gate 3), so the project code can no longer change.</summary>
     public bool CodeLocked { get; set; }
     /// <summary>The start or end date comes from the signed sale contracts (M-04), so the form shows it read-only.</summary>

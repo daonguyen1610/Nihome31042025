@@ -39,3 +39,7 @@ export async function collectLookupPages<P extends LookupPage>(
   }
   return { data: { ...first.data, items } };
 }
+
+/** Stands in for a lookup the user may not read, so the page does not call the API for a 403. */
+export const emptyLookup = () =>
+  Promise.resolve({ data: { total: 0, page: 1, pageSize: 0, items: [] as never[] } });

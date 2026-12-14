@@ -5,6 +5,7 @@ import { formatMoney } from "@/lib/displaySettings";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import BlockedNote from "@/components/admin/BlockedNote";
 import { type ContractResponse, type ContractStatus } from "@/services/adminApi";
 import {
   transitionsFor,
@@ -19,6 +20,8 @@ export interface HeaderProps {
   returnTo: string;
   canEdit: boolean;
   canTransition: boolean;
+  /** The viewer holds the right, but this contract belongs to someone else. */
+  blocked: boolean;
   editing: boolean;
   saving: boolean;
   onEditInfo: () => void;
@@ -33,6 +36,7 @@ export const ContractHeader = ({
   returnTo,
   canEdit,
   canTransition,
+  blocked,
   editing,
   saving,
   onEditInfo,
@@ -118,7 +122,7 @@ export const ContractHeader = ({
                         ? "destructiveOutline"
                         : "outline"
                   }
-                  disabled={transitionBusy !== null}
+                  disabled={blocked || transitionBusy !== null}
                   onClick={() => onTransition(target)}
                 >
                   {transitionBusy === target ? (
@@ -130,7 +134,7 @@ export const ContractHeader = ({
                 </Button>
               ))}
           {canEdit && !editing ? (
-            <Button variant="outline" onClick={onEditInfo}>
+            <Button variant="outline" onClick={onEditInfo} disabled={blocked}>
               <Pencil />
               {t("common.edit")}
             </Button>
@@ -146,6 +150,7 @@ export const ContractHeader = ({
               </Button>
             </>
           ) : null}
+          {blocked && (showTransitions || canEdit) && <BlockedNote reason="notOwner" />}
         </div>
       </header>
 

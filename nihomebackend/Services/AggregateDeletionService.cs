@@ -398,6 +398,8 @@ internal static class AggregateDeletionService
         db.ConstructionTaskDependencies.RemoveRange(await db.ConstructionTaskDependencies
             .Where(dependency => taskIds.Contains(dependency.TaskId) || taskIds.Contains(dependency.PredecessorTaskId))
             .ToListAsync(ct));
+        // Requests point at tasks with a required key, so they go first.
+        db.ScheduleExtensionRequests.RemoveRange(await db.ScheduleExtensionRequests.Where(x => x.OperationalProjectId == projectId).ToListAsync(ct));
         db.ConstructionTasks.RemoveRange(tasks);
         var diaries = await db.SiteDiaries.Where(diary => diary.OperationalProjectId == projectId).ToListAsync(ct);
         db.SiteDiaries.RemoveRange(diaries);

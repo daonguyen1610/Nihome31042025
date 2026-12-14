@@ -36,6 +36,7 @@ import { ListPagination } from "@/components/admin/ListPagination";
 import { PageEmpty, PageLoading, PageError } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import BlockedNote from "@/components/admin/BlockedNote";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { ACCEPTANCE_STATUS_TONE, OVERDUE_TONE } from "./constructionStatus";
 import { Input } from "@/components/ui/input";
@@ -158,6 +159,7 @@ export function AcceptanceRecordsPanel({
   const { t } = useI18n();
   const { toast } = useToast();
   const { has } = usePermissions();
+  const canReadDossiers = has(ADMIN_PERMS.designProjects);
   const canManage = has(ADMIN_PERMS.constructionAcceptanceManage);
   const canApprove = scope === "review" && has(ADMIN_PERMS.constructionAcceptanceApprove);
   const currentUserId = useAppSelector((state) => state.auth.user?.userId);
@@ -235,6 +237,7 @@ export function AcceptanceRecordsPanel({
     let cancelled = false;
     (async () => {
       try {
+        if (!canReadDossiers) return;
         const res = await collectLookupPages((page) =>
           adminApi.listDesignProjects({ pageSize: 200, page }),
         );
@@ -254,7 +257,7 @@ export function AcceptanceRecordsPanel({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [canReadDossiers]);
 
   useEffect(() => {
     let cancelled = false;
@@ -551,12 +554,14 @@ export function AcceptanceRecordsPanel({
     label: string;
     testId: string;
     requiresPerm: boolean;
+    blocked?: boolean;
   }> => {
     const out: Array<{
       next: AcceptanceStatus;
       label: string;
       testId: string;
       requiresPerm: boolean;
+      blocked?: boolean;
     }> = [];
     const isOwnRecord =
       currentUserId != null &&
@@ -580,19 +585,21 @@ export function AcceptanceRecordsPanel({
         break;
       case "Submitted":
         // The author or submitter does not review their own record; the server refuses that too.
-        if (canApprove && !isOwnRecord)
+        if (canApprove)
           out.push({
             next: "Approved",
             label: t("acceptance.action.approve"),
             testId: "acceptance-approve",
             requiresPerm: true,
+            blocked: isOwnRecord,
           });
-        if (canApprove && !isOwnRecord)
+        if (canApprove)
           out.push({
             next: "Rejected",
             label: t("acceptance.action.reject"),
             testId: "acceptance-reject",
             requiresPerm: true,
+            blocked: isOwnRecord,
           });
         if (canManage)
           out.push({
@@ -1324,6 +1331,7 @@ export function AcceptanceRecordsPanel({
                         key={tr.next}
                         variant={tr.next === "Approved" ? "default" : "outline"}
                         size="sm"
+                        disabled={tr.blocked}
                         onClick={() => confirmTransition(detail, tr.next)}
                         data-testid={tr.testId}
                       >
@@ -1331,6 +1339,9 @@ export function AcceptanceRecordsPanel({
                         {tr.label}
                       </Button>
                     ))}
+                    {availableTransitions(detail).some((tr) => tr.blocked) && (
+                      <BlockedNote reason="ownRecord" />
+                    )}
                     {canManage && DELETABLE_STATUSES.has(detail.status) && (
                       <Button
                         variant="ghost"

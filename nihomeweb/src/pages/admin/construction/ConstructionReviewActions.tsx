@@ -44,16 +44,10 @@ export function ConstructionReviewActions({
   if (!allowed || status !== pendingStatus) return null;
   const site = step === "site";
   const reasonRequired = !(site && approved);
-  if (
+  // Nobody reviews their own record: the buttons stay, greyed, with the reason.
+  const ownRecord =
     (createdByUserId != null && createdByUserId === currentUserId) ||
-    (lastEditedByUserId != null && lastEditedByUserId === currentUserId)
-  ) {
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        {t("cmAreas.independentReviewer")}
-      </p>
-    );
-  }
+    (lastEditedByUserId != null && lastEditedByUserId === currentUserId);
 
   const openDialog = (nextApproved: boolean) => {
     setApproved(nextApproved);
@@ -77,7 +71,7 @@ export function ConstructionReviewActions({
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => openDialog(true)}>
+        <Button size="sm" disabled={ownRecord} onClick={() => openDialog(true)}>
           <Check className="mr-2 h-4 w-4" />
           {t(site ? "construction.qaQc.siteCheck.done" : "construction.common.approve")}
         </Button>
@@ -85,11 +79,17 @@ export function ConstructionReviewActions({
           size="sm"
           variant="outline"
           className="text-destructive hover:text-destructive"
+          disabled={ownRecord}
           onClick={() => openDialog(false)}
         >
           <X className="mr-2 h-4 w-4" />
           {t(step ? "construction.qaQc.returnAction" : "construction.common.reject")}
         </Button>
+        {ownRecord && (
+          <p role="status" className="w-full text-xs text-muted-foreground">
+            {t("cmAreas.independentReviewer")}
+          </p>
+        )}
       </div>
       <Dialog open={open} onOpenChange={(nextOpen) => !busy && setOpen(nextOpen)}>
         <DialogContent>

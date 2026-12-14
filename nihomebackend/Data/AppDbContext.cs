@@ -166,6 +166,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     // Procurement
     public DbSet<Rfq> Rfqs => Set<Rfq>();
     public DbSet<VariationOrder> VariationOrders => Set<VariationOrder>();
+    public DbSet<ScheduleExtensionRequest> ScheduleExtensionRequests => Set<ScheduleExtensionRequest>();
     public DbSet<VariationOrderLine> VariationOrderLines => Set<VariationOrderLine>();
     public DbSet<Rfi> Rfis => Set<Rfi>();
     public DbSet<RfiEntry> RfiEntries => Set<RfiEntry>();
@@ -1821,6 +1822,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         RfqModelConfiguration.Configure(modelBuilder);
         VariationOrderModelConfiguration.Configure(modelBuilder);
+        ScheduleExtensionModelConfiguration.Configure(modelBuilder);
         RfiModelConfiguration.Configure(modelBuilder);
         SiteSubmittalModelConfiguration.Configure(modelBuilder);
         MaterialSampleModelConfiguration.Configure(modelBuilder);

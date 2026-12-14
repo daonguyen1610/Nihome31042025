@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -148,7 +149,7 @@ public sealed class ProjectDocumentService(
             throw new ProjectDocumentConflictException("Tệp đang được đồng bộ. Vui lòng chờ lần xử lý hiện tại hoàn tất trước khi xoá.");
         if (document is null || document.DesiredOperation == ProjectDocumentDesiredOperation.Delete ||
             document.SyncStatus == ProjectDocumentSyncStatus.Deleted) return document is not null;
-        await EnsureConstructionEvidenceIsUnlinkedAsync(document.Id, ct);
+        await EnsureConstructionEvidenceIsUnlinkedAsync(projectId, document.Id, ct);
         if (await db.ConstructionResourceRequests.AnyAsync(x => x.SupplyDocumentId == document.Id, ct))
             throw new ProjectDocumentValidationException("This document is supply evidence for a construction resource request and cannot be deleted.");
         document.DesiredOperation = ProjectDocumentDesiredOperation.Delete;
@@ -334,7 +335,7 @@ public sealed class ProjectDocumentService(
             ? await ConceptDossierTransaction.BeginAsync(db, checked((int)optionId.Value), ct) : null;
         var document = await FindAsync(projectId, documentId, ct);
         if (document is null) return false;
-        await EnsureConstructionEvidenceIsUnlinkedAsync(documentId, ct);
+        await EnsureConstructionEvidenceIsUnlinkedAsync(projectId, documentId, ct);
         if (await db.ConceptArtifacts.AnyAsync(item => item.ProjectDocumentId == documentId &&
                 item.ConceptRevision.FrozenAt != null, ct) ||
             await db.DesignReviews.AnyAsync(review => review.Stage == DesignReviewStage.Concept &&
@@ -414,13 +415,20 @@ public sealed class ProjectDocumentService(
         return Map(document);
     }
 
-    private async Task EnsureConstructionEvidenceIsUnlinkedAsync(long documentId, CancellationToken ct)
+    private async Task EnsureConstructionEvidenceIsUnlinkedAsync(int projectId, long documentId, CancellationToken ct)
     {
         if (await db.QaQcDossierEvidence.AnyAsync(item => item.ProjectDocumentId == documentId, ct) ||
-            await db.ConstructionQsBatchEvidence.AnyAsync(item => item.ProjectDocumentId == documentId, ct))
+            await db.ConstructionQsBatchEvidence.AnyAsync(item => item.ProjectDocumentId == documentId, ct) ||
+            await IsScheduleExtensionEvidenceAsync(projectId, documentId, ct))
             throw new ProjectDocumentValidationException(
-                "Tệp là bằng chứng QA/QC hoặc nghiệm thu khối lượng; hãy xử lý liên kết tại hồ sơ nguồn trước khi xóa.");
+                "Tệp là bằng chứng QA/QC, nghiệm thu khối lượng hoặc phiếu gia hạn tiến độ; hãy xử lý liên kết tại hồ sơ nguồn trước khi xóa.");
     }
+
+    // Extension requests keep their evidence ids as JSON, so the match runs in memory over one project's requests.
+    private async Task<bool> IsScheduleExtensionEvidenceAsync(int projectId, long documentId, CancellationToken ct) =>
+        (await db.ScheduleExtensionRequests.AsNoTracking().Where(item => item.OperationalProjectId == projectId)
+            .Select(item => item.EvidenceDocumentIdsJson).ToListAsync(ct))
+        .Any(json => JsonSerializer.Deserialize<List<long>>(json)!.Contains(documentId));
 
     private async Task<bool> CanAccessProjectAsync(int projectId, int callerUserId, bool canSeeAll, CancellationToken ct) =>
         await db.OperationalProjects.AsNoTracking().AnyAsync(project => project.Id == projectId &&

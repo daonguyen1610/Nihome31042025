@@ -66,6 +66,7 @@ const ALL_ADMIN_PATHS = [
   "/admin/construction/bch/qa-qc",
   "/admin/construction/bch/qs",
   "/admin/construction/variation-orders",
+  "/admin/construction/schedule-extensions",
   "/admin/construction/rfis",
   "/admin/construction/site-submittals",
   "/admin/construction/material-samples",
@@ -254,6 +255,7 @@ const matrix: RoleExpectation[] = [
       "/admin/construction/bch/qa-qc",
       "/admin/construction/bch/qs",
       "/admin/construction/variation-orders",
+      "/admin/construction/schedule-extensions",
       "/admin/construction/cm",
       "/admin/construction/rfis",
       "/admin/construction/site-submittals",
@@ -266,6 +268,7 @@ const matrix: RoleExpectation[] = [
     // the independent CM review of those same records.
     user: TEST_USERS.siteCommander,
     allowed: [
+      "/admin/master-data",
       "/admin",
       "/admin/notifications",
       "/admin/design-approvals",
@@ -282,6 +285,7 @@ const matrix: RoleExpectation[] = [
       "/admin/construction/bch/qa-qc",
       "/admin/construction/bch/qs",
       "/admin/construction/variation-orders",
+      "/admin/construction/schedule-extensions",
       "/admin/construction/rfis",
       "/admin/construction/site-submittals",
       "/admin/construction/material-samples",
@@ -293,6 +297,7 @@ const matrix: RoleExpectation[] = [
     // no Site-QS authoring or independent CM-review permission.
     user: TEST_USERS.siteQaQc,
     allowed: [
+      "/admin/master-data",
       "/admin",
       "/admin/notifications",
       "/admin/design-approvals",

@@ -369,11 +369,15 @@ export function getUiError(err: unknown, t: Translate, fallback?: string): strin
   if (failure.response.status === 413) return t("upload.tooLargeForServer");
   if ((failure.response.status ?? 500) >= 500) return t("auth.err.unexpected");
   const data = failure.response.data;
-  if (!data || typeof data !== "object") return t("auth.err.unexpected");
   const hasReason =
-    ("message" in data && typeof data.message === "string") ||
-    ("detail" in data && typeof data.detail === "string") ||
-    ("errors" in data && typeof data.errors === "object" && data.errors !== null);
+    !!data &&
+    typeof data === "object" &&
+    (("message" in data && typeof data.message === "string") ||
+      ("detail" in data && typeof data.detail === "string") ||
+      ("errors" in data && typeof data.errors === "object" && data.errors !== null));
+  // A bare refusal is not a failure: say it is about rights or a record out of reach.
+  if (!hasReason && failure.response.status === 403) return t("common.err.forbidden");
+  if (!hasReason && failure.response.status === 404) return t("common.err.notFoundOrNoAccess");
   if (!hasReason) return t("auth.err.unexpected");
   const message = extractApiError(err, t("auth.err.unexpected"), t);
   if (

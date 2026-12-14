@@ -85,6 +85,7 @@ export const IfcReleasesTab = ({ project }: Props) => {
   const effective = project.effectivePermissions;
   const canCreate = effective?.canCreate ?? has(ADMIN_PERMS.designIfcManage);
   const canManage = effective?.canUpdate ?? has(ADMIN_PERMS.designIfcManage);
+  const partOfDossierOnly = project.seesWholeDossier === false;
 
   const isShopStage =
     project.currentStage === "ShopDrawing" || project.currentStage === "Completed";
@@ -101,6 +102,7 @@ export const IfcReleasesTab = ({ project }: Props) => {
   const [total, setTotal] = useState(0);
   const startRequest = useRequestGuard();
   const fetchRows = useCallback(async () => {
+    if (partOfDossierOnly) return;
     const isCurrent = startRequest();
     setError(null);
     try {
@@ -118,7 +120,7 @@ export const IfcReleasesTab = ({ project }: Props) => {
     } finally {
       if (isCurrent()) setLoading(false);
     }
-  }, [startRequest, project.id, page, uiError]);
+  }, [startRequest, project.id, page, uiError, partOfDossierOnly]);
 
   useEffect(() => {
     void fetchRows();
@@ -258,7 +260,7 @@ export const IfcReleasesTab = ({ project }: Props) => {
     [],
   );
   useEffect(() => {
-    if (!canManage) return;
+    if (!canManage || partOfDossierOnly) return;
     let active = true;
     void adminApi
       .listProcurementIfcRecipients(project.id)
@@ -271,7 +273,7 @@ export const IfcReleasesTab = ({ project }: Props) => {
     return () => {
       active = false;
     };
-  }, [canManage, project.id, uiError]);
+  }, [canManage, partOfDossierOnly, project.id, uiError]);
   const addRecipient = async () => {
     if (!selected || !recipientName.trim() || !recipientType) return;
     try {
@@ -344,6 +346,13 @@ export const IfcReleasesTab = ({ project }: Props) => {
     }
   };
 
+  if (partOfDossierOnly) {
+    return (
+      <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+        {t("designProjects.ifc.wholeDossierOnly")}
+      </p>
+    );
+  }
   if (loading) {
     return (
       <div className="rounded-lg border border-border bg-card p-8 text-center text-sm text-muted-foreground">

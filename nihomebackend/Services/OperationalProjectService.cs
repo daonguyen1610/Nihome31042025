@@ -20,7 +20,9 @@ public class OperationalProjectService(
     IProjectHardDeletePlanService hardDeletePlans,
     IHardDeleteOperationService hardDeleteOperations,
     IRequestLanguage? requestLanguage = null,
-    GoogleDrive.IProjectDriveFolderService? driveFolders = null) : IOperationalProjectService
+    GoogleDrive.IProjectDriveFolderService? driveFolders = null,
+    IProjectAccessService? access = null,
+    IPermissionService? permissions = null) : IOperationalProjectService
 {
     private static readonly Regex ProjectCodePattern = new(
         "^[A-Z0-9][A-Z0-9_-]{1,39}$",
@@ -145,7 +147,7 @@ public class OperationalProjectService(
             .Include(item => item.TeamMembers)
             .FirstOrDefaultAsync(item => item.Id == id, ct);
 
-        if (project is null || !CanView(project, callerUserId, canSeeAll)) return null;
+        if (project is null || !await OpensAsync(project, callerUserId, canSeeAll, ct)) return null;
         var contractIds = project.Contracts.Select(contract => contract.Id).ToList();
         var approvedVoRows = await db.ContractAppendices
             .AsNoTracking()
@@ -188,6 +190,8 @@ public class OperationalProjectService(
         var (displayCurrency, usdVndRate) = await SystemCurrency.ResolveDisplayAsync(db, ct);
         var response = Map(project, approvedVoTotals, milestoneSummaries, displayCurrency, usdVndRate);
         response.CodeLocked = project.Contracts.Any(LocksProjectCodeInMemory);
+        response.CanManage = CanManage(project, callerUserId, canSeeAll);
+        response.CanAssignWork = await CanAssignWorkAsync(project, callerUserId, canSeeAll, ct);
         var contractFrame = ContractFrame(project.Contracts);
         response.StartFromContracts = contractFrame.Start is not null;
         response.EndFromContracts = contractFrame.End is not null;
@@ -226,7 +230,7 @@ public class OperationalProjectService(
             .AsNoTracking()
             .Include(item => item.TeamMembers)
             .FirstOrDefaultAsync(item => item.Id == id, ct);
-        if (project is null || !CanView(project, callerUserId, canSeeAll)) return null;
+        if (project is null || !await OpensAsync(project, callerUserId, canSeeAll, ct)) return null;
 
         var milestones = await db.ContractPaymentMilestones
             .AsNoTracking()
@@ -907,6 +911,22 @@ public class OperationalProjectService(
         bool canSeeAll) => canSeeAll ||
             project.ProjectManagerUserId == callerUserId ||
             project.CreatedByUserId == callerUserId;
+
+    // Mirrors the project-scope check of DepartmentWorkPackageService.CreateAsync.
+    // Mirrors the server rule for the project page's button, which names no opportunity or tender.
+    private async Task<bool> CanAssignWorkAsync(OperationalProject project, int callerUserId, bool canSeeAll,
+        CancellationToken ct) =>
+        project.ProjectManagerUserId == callerUserId ||
+        permissions is not null &&
+        await permissions.HasAsync(callerUserId, DepartmentWorkPackageService.ManageAllPermission, ct) ||
+        permissions is not null && CanView(project, callerUserId, canSeeAll) &&
+        await permissions.HasAsync(callerUserId, "work.packages.assign", ct);
+
+    // A schedule approver or a delegate who is not on the team opens the project while a record waits.
+    private async Task<bool> OpensAsync(OperationalProject project, int callerUserId, bool canSeeAll,
+        CancellationToken ct) =>
+        CanView(project, callerUserId, canSeeAll) ||
+        access is not null && await access.CanViewOperationalProjectAsync(callerUserId, project.Id, ct);
 
     /// <summary>
     /// Who may open a project (given project view): all-projects view, its manager, its creator

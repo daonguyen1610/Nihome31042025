@@ -170,6 +170,7 @@ export function useDepartmentWorkPackages() {
   const canManage = has(ADMIN_PERMS.workPackagesManage);
   const canAssign = has(ADMIN_PERMS.workPackagesAssign);
   const canProgress = has(ADMIN_PERMS.workPackagesProgress);
+  const canReadPermits = has(ADMIN_PERMS.permits);
   const canCreate = canManage && (kind !== "Internal" || canAssign);
   const [rows, setRows] = useState<DepartmentWorkPackageResponse[]>([]);
   const [total, setTotal] = useState(0);
@@ -435,8 +436,11 @@ export function useDepartmentWorkPackages() {
   // step instead of letting the user hit the server guard.
   const permitProjectId = detail?.operationalProjectId;
   const permitPackagePurpose = detail?.purpose;
+  // A stand-in opens the package without the project; its lookups would answer 404.
+  const readsProject = detail?.canReadProject !== false;
   useEffect(() => {
-    if (!permitProjectId || permitPackagePurpose !== "LegalPermitting") {
+    const loadsPermits = readsProject && canReadPermits;
+    if (!permitProjectId || !loadsPermits || permitPackagePurpose !== "LegalPermitting") {
       setTaskPermits({});
       setPermitsLoaded(false);
       return;
@@ -462,7 +466,7 @@ export function useDepartmentWorkPackages() {
     return () => {
       cancelled = true;
     };
-  }, [permitProjectId, permitPackagePurpose]);
+  }, [permitProjectId, permitPackagePurpose, readsProject, canReadPermits]);
   useEffect(() => {
     if (loading || packageId || page <= 1 || rows.length > 0 || total <= 0) return;
     setParams(
@@ -548,7 +552,7 @@ export function useDepartmentWorkPackages() {
   useEffect(() => {
     const projectIdValue = detail?.operationalProjectId;
     setProjectSchedule(null);
-    if (!projectIdValue) return;
+    if (!projectIdValue || !readsProject) return;
     let cancelled = false;
     adminApi
       .getProjectSchedule(projectIdValue)
@@ -561,7 +565,7 @@ export function useDepartmentWorkPackages() {
     return () => {
       cancelled = true;
     };
-  }, [detail?.operationalProjectId]);
+  }, [detail?.operationalProjectId, readsProject]);
   const autoOpenedCreateRef = useRef<string | null>(null);
   useEffect(() => {
     if (packageId || params.get("create") !== "1" || !canManage) return;

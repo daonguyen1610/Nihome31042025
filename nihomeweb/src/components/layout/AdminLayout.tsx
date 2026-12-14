@@ -60,6 +60,7 @@ import {
   PackageCheck,
   CircleDollarSign,
   FileDiff,
+  CalendarClock,
   MessageCircleQuestion,
   MonitorCheck,
   Search,
@@ -434,6 +435,12 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             label: t("nav.variationOrders"),
             icon: FileDiff,
             permission: ADMIN_PERMS.variationOrders,
+          },
+          {
+            to: "/admin/construction/schedule-extensions",
+            label: t("nav.scheduleExtensions"),
+            icon: CalendarClock,
+            permission: ADMIN_PERMS.scheduleExtensions,
           },
           {
             to: "/admin/construction/rfis",

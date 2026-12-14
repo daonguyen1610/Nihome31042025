@@ -595,9 +595,11 @@ const AdminLeads = () => {
                 disabled={total === 0 || exporting}
                 label={exporting ? t("common.exporting") : undefined}
               />
-              <Button onClick={() => setCreating(true)}>
-                <Plus className="mr-1.5 h-4 w-4" /> {t("leads.new")}
-              </Button>
+              {canManage && (
+                <Button onClick={() => setCreating(true)}>
+                  <Plus className="mr-1.5 h-4 w-4" /> {t("leads.new")}
+                </Button>
+              )}
             </>
           }
         />

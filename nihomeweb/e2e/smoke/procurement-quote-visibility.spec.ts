@@ -127,8 +127,8 @@ test("Procurement sees every quote and the chosen approver is notified with a li
     await page.goto("/admin/quotes", { waitUntil: "networkidle" });
     await page.getByRole("link", { name: quote.code }).first().click();
     await expect(page).toHaveURL(new RegExp(`/admin/quotes/${quoteId}$`));
-    await expect(page.getByRole("button", { name: "Duyệt", exact: true })).toBeDisabled();
-    // The disabled decision says who can take it.
+    await expect(page.getByRole("button", { name: "Duyệt", exact: true })).toHaveCount(0);
+    // The page says who can decide.
     await expect(page.getByTestId("quote-approval-email-status")).toContainText(
       "(người duyệt được chọn) được Duyệt hoặc Từ chối duyệt báo giá này",
     );

@@ -68,6 +68,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.CmSchedule => CmScheduleAsync(),
         PendingApprovalSources.ProjectSchedule => ProjectScheduleAsync(),
         PendingApprovalSources.IfcRelease => IfcReleaseAsync(),
+        PendingApprovalSources.ScheduleExtension => ScheduleExtensionAsync(),
         _ => throw new ArgumentOutOfRangeException(nameof(source), source, null),
     };
 
@@ -80,6 +81,13 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         (await SeesAsync(waiting.ApproverRole, waiting)).Should().BeTrue("the approver has it to decide");
         (await SeesAsync(waiting.AuthorRole, waiting)).Should().BeFalse("the author never decides their own record");
         (await SeesAsync(Unrelated, waiting)).Should().BeFalse("a person outside the flow has nothing to decide");
+        if (source == PendingApprovalSources.DesignReview)
+        {
+            // The page reads the design dossier from the route and the review from the query.
+            var dossierId = System.Text.RegularExpressions.Regex.Match(waiting.DecideUrl, @"design-projects/(\d+)/").Groups[1].Value;
+            (await ListAsync(waiting.ApproverRole)).Single(item => item.Source == source && item.Id == waiting.RecordId)
+                .LinkUrl.Should().Be($"/admin/design-reviews/{dossierId}?reviewId={waiting.RecordId}");
+        }
 
         await DecideAsync(waiting.DecideRole ?? waiting.ApproverRole, waiting.DecideUrl, waiting.DecideBody);
 
@@ -105,7 +113,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.DesignReview,
         PendingApprovalSources.CmSchedule,
         PendingApprovalSources.ProjectSchedule,
-        PendingApprovalSources.IfcRelease
+        PendingApprovalSources.IfcRelease,
+        PendingApprovalSources.ScheduleExtension
     };
 
     [Theory]
@@ -140,6 +149,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             case PendingApprovalSources.MaterialRequest: (await db.MaterialRequests.SingleAsync(x => x.Id == id)).SiteRequesterUserId = approver; break;
             case PendingApprovalSources.VariationOrderCheck:
             case PendingApprovalSources.VariationOrder: (await db.VariationOrders.SingleAsync(x => x.Id == id)).PreparedByUserId = approver; break;
+            case PendingApprovalSources.ScheduleExtension: (await db.ScheduleExtensionRequests.SingleAsync(x => x.Id == id)).RequestedByUserId = approver; break;
             case PendingApprovalSources.DesignTask:
                 var task = await db.DesignScheduleTasks.SingleAsync(x => x.Id == id);
                 task.AssigneeMemberId = task.ApproverMemberId;
@@ -194,7 +204,19 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             }
 
             using (var page = await SendCurrentAsync(HttpMethod.Get, ViewUrlOf(waiting.DecideUrl)))
+            {
                 page.StatusCode.Should().Be(HttpStatusCode.OK, "the delegate opens the record before deciding it");
+                if (source == PendingApprovalSources.ProjectSchedule)
+                    (await page.Content.ReadAsStringAsync()).Should().Contain($"\"id\":{waiting.RecordId},",
+                        "the delegate reads the revision they decide");
+            }
+
+            // The page behind the link reads its project or dossier before it shows the record.
+            if (PageRootOf(item!.LinkUrl) is { } pageRoot)
+            {
+                using var opened = await SendCurrentAsync(HttpMethod.Get, pageRoot);
+                opened.StatusCode.Should().Be(HttpStatusCode.OK, $"the delegate opens {item.LinkUrl}");
+            }
 
             using (var decided = await SendCurrentAsync(HttpMethod.Post, waiting.DecideUrl, waiting.DecideBody))
                 decided.StatusCode.Should().BeOneOf([HttpStatusCode.OK, HttpStatusCode.NoContent], await decided.Content.ReadAsStringAsync());
@@ -246,6 +268,16 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         }
     }
 
+    /// <summary>The project or design dossier a page link reads first, or null when it reads neither.</summary>
+    private static string? PageRootOf(string linkUrl)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(
+            linkUrl, @"^/admin/(operational-projects|design-projects|procurement-control/projects)/(\d+)");
+        if (!match.Success) return null;
+        var resource = match.Groups[1].Value == "design-projects" ? "design-projects" : "operational-projects";
+        return $"/api/{resource}/{match.Groups[2].Value}";
+    }
+
     /// <summary>The read endpoint of the page a decide endpoint belongs to.</summary>
     private static string ViewUrlOf(string decideUrl)
     {
@@ -253,7 +285,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         {
             @"^/api/work-packages/\d+",
             @"^/api/operational-projects/\d+/(construction/schedule|master-schedule|design-schedule)",
-            @"^/api/operational-projects/\d+/(procurement/boq-revisions|procurement/material-requests|construction/variation-orders)/\d+",
+            @"^/api/operational-projects/\d+/(procurement/boq-revisions|procurement/material-requests|construction/variation-orders|construction/schedule-extensions)/\d+",
             @"^/api/(quotes|contracts|tenders|opportunities|ifc-releases)/\d+",
         })
         {
@@ -904,6 +936,42 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
     }
 
     // ---- Schedules: the PM named on the CM baseline, the approver named on the master schedule revision ----
+
+    private async Task<Waiting> ScheduleExtensionAsync()
+    {
+        var (projectId, requestId, version) = await WithDbAsync(async db =>
+        {
+            var project = await PendingApprovalFixture.ProjectAsync(db, "PM");
+            var task = new ConstructionTask
+            {
+                OperationalProjectId = project.Id,
+                TaskCode = PendingApprovalFixture.Unique("T-GH"),
+                Name = "Đổ bê tông móng khu B",
+                PlannedStart = new DateOnly(2027, 1, 1),
+                PlannedEnd = new DateOnly(2027, 3, 1),
+            };
+            db.ConstructionTasks.Add(task);
+            await db.SaveChangesAsync();
+            var request = new ScheduleExtensionRequest
+            {
+                OperationalProjectId = project.Id,
+                Number = 1,
+                ConstructionTaskId = task.Id,
+                ExtraDays = 5,
+                Explanation = "Mưa kéo dài, không đổ bê tông được.",
+                Status = ScheduleExtensionStatus.Submitted,
+                RequestedByUserId = await PendingApprovalFixture.UserIdAsync(db, "SITE_COMMANDER"),
+                ApproverUserId = await PendingApprovalFixture.UserIdAsync(db, "PM"),
+                SubmittedAt = DateTime.UtcNow,
+            };
+            db.ScheduleExtensionRequests.Add(request);
+            await db.SaveChangesAsync();
+            return (project.Id, request.Id, Convert.ToBase64String(request.RowVersion));
+        });
+        return new(PendingApprovalSources.ScheduleExtension, requestId, "PM", "SITE_COMMANDER",
+            $"/api/operational-projects/{projectId}/construction/schedule-extensions/{requestId}/decision",
+            new { approved = false, note = "Thiếu biên bản hiện trường", rowVersion = version });
+    }
 
     private async Task<Waiting> CmScheduleAsync()
     {

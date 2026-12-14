@@ -680,6 +680,14 @@
     "ja": "契約BOQになりました"
   },
   {
+    "key": "boqWorkbook.contractConvert.noAccess",
+    "category": "procurement",
+    "vi": "Bạn chưa có quyền xem hợp đồng nên không chọn được hợp đồng đầu ra. Nhờ ADMIN cấp quyền xem Hợp đồng.",
+    "en": "You cannot view contracts, so no upstream contract can be picked. Ask ADMIN for the Contracts view right.",
+    "zh": "您没有查看合同的权限，无法选择上游合同。请向管理员申请合同查看权限。",
+    "ja": "契約の閲覧権限がないため、上流契約を選択できません。管理者に契約の閲覧権限を依頼してください。"
+  },
+  {
     "key": "boqWorkbook.contractConvert.noContract",
     "category": "procurement",
     "vi": "Dự án chưa có hợp đồng đầu ra đã ký. Ký hợp đồng (có bản scan) trước khi chuyển.",

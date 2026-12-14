@@ -240,7 +240,8 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
     {
         if (await HasAdministrativeBypassAsync(userId, ct))
             return await db.DesignProjects.AsNoTracking().AnyAsync(project => project.Id == designProjectId, ct);
-        return await AccessibleDesignProjects(userId).AnyAsync(project => project.Id == designProjectId, ct);
+        return await AccessibleDesignProjects(userId).AnyAsync(project => project.Id == designProjectId, ct) ||
+            await ReachesDelegatedRecordAsync(userId, entry => entry.DesignProjectId == designProjectId, ct);
     }
 
     public Task<DesignProjectPermissions> GetDesignProjectPermissionsAsync(
@@ -703,10 +704,15 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
         if (roles.Any(role => role.Scope == ProjectRoleScope.Project ||
             role.Scope == ProjectRoleScope.Module && role.ScopeValue == "Design")) return null;
 
-        return roles
+        var disciplines = roles
             .Where(role => role.Scope == ProjectRoleScope.Discipline && role.ScopeValue != null)
             .Select(role => role.ScopeValue!)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // A delegate on none of the dossier's disciplines reads it whole while a task waits.
+        if (disciplines.Count == 0 &&
+            await ReachesDelegatedRecordAsync(userId, entry => entry.DesignProjectId == designProjectId, ct))
+            return null;
+        return disciplines;
     }
 
     private async Task<string?> ResolveRevisionDisciplineAsync(int revisionId, CancellationToken ct)

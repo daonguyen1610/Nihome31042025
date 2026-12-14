@@ -44,6 +44,8 @@ public sealed class DepartmentWorkPackageResponse
     public List<string> CompletionBlockers { get; set; } = new();
     public bool CanManagePackage { get; set; }
     public bool CanAssignTasks { get; set; }
+    /// <summary>False when the caller may not read the linked project, so the page skips its lookups.</summary>
+    public bool? CanReadProject { get; set; }
     public string RowVersion { get; set; } = string.Empty;
     public List<DepartmentWorkTaskResponse> Tasks { get; set; } = new();
     public List<InputPriceOfferResponse> InputPriceOffers { get; set; } = new();
