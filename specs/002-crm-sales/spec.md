@@ -357,7 +357,7 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 2. **Given** tệp có nội dung không đúng với đuôi tệp, hoặc quá 100 MiB, **Then** server từ chối.
 3. **Given** đổi ngày hoặc giờ, **Then** mọi người đã có trên phiếu (trừ người sửa) nhận thông báo lịch mới. Sửa ghi chú hoặc địa điểm không gửi thông báo.
 4. **Given** CSV điều kiện có một dòng lỗi, **Then** không dòng nào được lưu.
-5. **Given** file Excel (.xlsx) theo mẫu tiếng Việt, **Then** hệ thống đổi nhãn tiếng Việt (nhóm, tình trạng, đơn vị) về mã rồi kiểm bằng đúng quy tắc của CSV (họp 12/12/2026, issue #640; `Implemented` khi PR giao). Cột đọc theo vị trí; nhãn chỉ có tiếng Việt, mã tiếng Anh vẫn nhận. `Open decision`: nhãn và tiêu đề mẫu bằng cả bốn ngôn ngữ (Principle VI).
+5. **Given** file Excel (.xlsx) theo mẫu tiếng Việt, **Then** nhân viên chỉ chọn Điều kiện, Tình trạng và Đơn vị từ danh sách; nhóm, mã và mã hạ tầng suy ra từ điều kiện đã chọn (danh sách hạ tầng lấy từ dữ liệu ADMIN), rồi hệ thống kiểm bằng đúng quy tắc của CSV. Lỗi nêu dòng và cột của tệp Excel bằng tên cột tiếng Việt (họp 12/12/2026, issue #640; `Implemented` khi PR giao). Cột đọc theo vị trí. `Open decision`: nhãn và tiêu đề mẫu bằng cả bốn ngôn ngữ (Principle VI).
 5. **Given** PM, **Then** chỉ xem khảo sát. Kinh doanh có cả xem và quản lý.
 
 ### Edge Cases

@@ -247,10 +247,12 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
             <ul className="mt-1 space-y-1 text-sm text-destructive">
               {errors.map((error, index) => (
                 <li key={`${error.row}-${error.column}-${index}`}>
-                  {t("surveys.conditions.errorLocation")
-                    .replace("{row}", groupNumber(error.row) || "—")
-                    .replace("{column}", groupNumber(error.column) || "—")}
-                  : {error.message}
+                  {error.row && error.column
+                    ? `${t("surveys.conditions.errorLocation")
+                        .replace("{row}", groupNumber(error.row))
+                        .replace("{column}", groupNumber(error.column))}: `
+                    : ""}
+                  {error.message}
                 </li>
               ))}
             </ul>

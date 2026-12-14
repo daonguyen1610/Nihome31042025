@@ -226,8 +226,8 @@ public class SurveysController(
 
     [HttpGet("conditions/template.xlsx")]
     [RequirePermission("crm.surveys", "view")]
-    public IActionResult DownloadConditionsExcelTemplate() => File(
-        SurveyConditionWorkbook.CreateTemplate(),
+    public async Task<IActionResult> DownloadConditionsExcelTemplate(CancellationToken ct) => File(
+        SurveyConditionWorkbook.CreateTemplate(await conditionSvc.GetInfrastructureTypesAsync(ct)),
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "mau-dieu-kien-khao-sat.xlsx");
 
@@ -276,15 +276,22 @@ public class SurveysController(
         {
             await using var upload = file.OpenReadStream();
             Stream stream = upload;
-            if (Path.GetExtension(file.FileName).Equals(SurveyConditionWorkbook.Extension, StringComparison.OrdinalIgnoreCase))
+            var isWorkbook = Path.GetExtension(file.FileName).Equals(SurveyConditionWorkbook.Extension, StringComparison.OrdinalIgnoreCase);
+            var infrastructure = isWorkbook ? await conditionSvc.GetInfrastructureTypesAsync(ct) : [];
+            if (isWorkbook)
             {
-                if (!SurveyConditionWorkbook.TryToCsv(upload, out var csv, out var workbookError))
+                if (!SurveyConditionWorkbook.TryToCsv(upload, infrastructure, out var csv, out var workbookError))
                     return BadRequest(new { message = workbookError });
                 stream = new MemoryStream(csv);
             }
             var result = await conditionSvc.ImportAsync(id, stream, userId.Value, ct);
             if (result is null) return NotFound();
-            if (result.Errors.Count > 0) return BadRequest(result);
+            if (result.Errors.Count > 0)
+            {
+                if (isWorkbook)
+                    result.Errors = result.Errors.Select(error => SurveyConditionWorkbook.ToExcelError(error, infrastructure)).ToList();
+                return BadRequest(result);
+            }
             audit.Log("survey.conditions.import", EntityTypes.Survey, id.ToString(),
                 $"Imported {result.Conditions.Count} structured site conditions.");
             return Ok(result);
