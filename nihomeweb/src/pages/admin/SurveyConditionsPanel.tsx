@@ -2,17 +2,7 @@ import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useEffect, useRef, useState } from "react";
-import {
-  Braces,
-  ChevronRight,
-  Download,
-  Loader2,
-  Pencil,
-  Plus,
-  Save,
-  Trash2,
-  Upload,
-} from "lucide-react";
+import { ChevronRight, Download, Loader2, Pencil, Plus, Save, Trash2, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirmation";
@@ -26,7 +16,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { extractApiError } from "@/lib/apiError";
 import { useI18n } from "@/lib/i18n";
@@ -103,7 +92,6 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
   const { toast } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [rows, setRows] = useState<SurveySiteConditionRequest[]>(survey.siteConditions ?? []);
-  const [json, setJson] = useState("");
   const [errors, setErrors] = useState<CsvImportError[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -124,33 +112,6 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
   useEffect(() => {
     const next = survey.siteConditions ?? [];
     setRows(next);
-    setJson(
-      JSON.stringify(
-        next.map(
-          ({
-            category,
-            code,
-            statusCode,
-            numericValue,
-            unitCode,
-            referenceCode,
-            description,
-            note,
-          }) => ({
-            category,
-            code,
-            statusCode,
-            numericValue,
-            unitCode,
-            referenceCode,
-            description,
-            note,
-          }),
-        ),
-        null,
-        2,
-      ),
-    );
   }, [survey.siteConditions]);
 
   const validate = (conditions: SurveySiteConditionRequest[]) => {
@@ -196,17 +157,6 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
       return false;
     } finally {
       setBusy(false);
-    }
-  };
-
-  const saveJson = async () => {
-    try {
-      const parsed = JSON.parse(json) as SurveySiteConditionRequest[];
-      if (!Array.isArray(parsed)) throw new Error();
-      setRows(parsed);
-      await save(parsed);
-    } catch {
-      setFormError(t("surveys.conditions.validation.json"));
     }
   };
 
@@ -344,48 +294,16 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
           </p>
         )}
 
-        <Tabs defaultValue="manual" className="mt-4">
-          <TabsList>
-            <TabsTrigger value="manual">{t("surveys.conditions.manual")}</TabsTrigger>
-            <TabsTrigger value="json">
-              <Braces className="mr-1 h-4 w-4" />
-              {t("surveys.conditions.json")}
-            </TabsTrigger>
-          </TabsList>
-          <TabsContent value="manual" className="space-y-2">
-            {rows.length === 0 && editing === null && (
-              <p className="rounded-md border border-dashed p-5 text-center text-sm text-muted-foreground">
-                {t("surveys.conditions.emptyExcel")}
-              </p>
-            )}
-            <ul className="space-y-2">
-              {rows.map((row, index) => (
-                <li key={`${conditionKey(row)}-${index}`}>
-                  {editing === index ? (
-                    <ConditionForm
-                      draft={draft}
-                      choices={conditionChoices(draft)}
-                      busy={busy}
-                      onPick={pickCondition}
-                      onChange={update}
-                      onSave={() => void saveDraft()}
-                      onCancel={() => setEditing(null)}
-                      onDelete={() => void removeRow(index)}
-                    />
-                  ) : (
-                    <ConditionCard
-                      row={row}
-                      label={conditionLabel(row)}
-                      open={openIndex === index}
-                      canEdit={canManage && editing === null}
-                      onToggle={() => setOpenIndex(openIndex === index ? null : index)}
-                      onEdit={() => startEdit(index)}
-                    />
-                  )}
-                </li>
-              ))}
-              {editing === rows.length && (
-                <li>
+        <div className="mt-4 space-y-2">
+          {rows.length === 0 && editing === null && (
+            <p className="rounded-md border border-dashed p-5 text-center text-sm text-muted-foreground">
+              {t("surveys.conditions.emptyExcel")}
+            </p>
+          )}
+          <ul className="space-y-2">
+            {rows.map((row, index) => (
+              <li key={`${conditionKey(row)}-${index}`}>
+                {editing === index ? (
                   <ConditionForm
                     draft={draft}
                     choices={conditionChoices(draft)}
@@ -394,38 +312,46 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
                     onChange={update}
                     onSave={() => void saveDraft()}
                     onCancel={() => setEditing(null)}
+                    onDelete={() => void removeRow(index)}
                   />
-                </li>
-              )}
-            </ul>
-            {canManage && editing === null && (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={() => startEdit(rows.length)}
-              >
-                <Plus className="mr-2 h-4 w-4" />
-                {t("surveys.conditions.add")}
-              </Button>
+                ) : (
+                  <ConditionCard
+                    row={row}
+                    label={conditionLabel(row)}
+                    open={openIndex === index}
+                    canEdit={canManage && editing === null}
+                    onToggle={() => setOpenIndex(openIndex === index ? null : index)}
+                    onEdit={() => startEdit(index)}
+                  />
+                )}
+              </li>
+            ))}
+            {editing === rows.length && (
+              <li>
+                <ConditionForm
+                  draft={draft}
+                  choices={conditionChoices(draft)}
+                  busy={busy}
+                  onPick={pickCondition}
+                  onChange={update}
+                  onSave={() => void saveDraft()}
+                  onCancel={() => setEditing(null)}
+                />
+              </li>
             )}
-          </TabsContent>
-          <TabsContent value="json" className="space-y-3">
-            <Textarea
-              className="min-h-80 font-mono text-xs"
-              disabled={!canManage}
-              value={json}
-              onChange={(event) => setJson(event.target.value)}
-              aria-label={t("surveys.conditions.json")}
-            />
-            {canManage && (
-              <Button disabled={busy} onClick={() => void saveJson()}>
-                <Save className="mr-2 h-4 w-4" />
-                {t("surveys.conditions.saveJson")}
-              </Button>
-            )}
-          </TabsContent>
-        </Tabs>
+          </ul>
+          {canManage && editing === null && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => startEdit(rows.length)}
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              {t("surveys.conditions.add")}
+            </Button>
+          )}
+        </div>
       </section>
     </div>
   );

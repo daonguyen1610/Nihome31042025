@@ -171,7 +171,7 @@ test("migrated survey renders project-routed mutation controls", async ({
   await page.getByTestId("survey-conditions-tab").click();
   const panel = page.getByTestId("survey-conditions");
   await expect(panel).toBeVisible();
-  await expect(panel.getByRole("tab")).toHaveCount(2);
+  await expect(panel.getByRole("tab")).toHaveCount(0);
   await expect(panel.getByRole("button").nth(1)).toBeEnabled();
 
   await page.getByTestId("survey-media-tab").click();
