@@ -210,6 +210,23 @@ public class ShopDrawingServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task TransitionStatus_KeepsTheFirstApprovalDate()
+    {
+        var created = await _sut.CreateAsync(ValidCreate(), _userId);
+        async Task<DateTime?> ApprovedAtAfter(string status)
+        {
+            await Transition(created.Id, status);
+            return (await _db.ShopDrawings.FindAsync(created.Id))!.ApprovedAt;
+        }
+
+        Assert.Null(await ApprovedAtAfter("InReview"));
+        var approvedAt = await ApprovedAtAfter("Approved");
+        Assert.NotNull(approvedAt);
+        await ApprovedAtAfter("PendingIfc");
+        Assert.Equal(approvedAt, await ApprovedAtAfter("Approved"));
+    }
+
+    [Fact]
     public async Task TransitionStatus_CanBounceBackFromInReviewToDrafting()
     {
         var created = await _sut.CreateAsync(ValidCreate(), _userId);

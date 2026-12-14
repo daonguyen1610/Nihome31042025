@@ -415,6 +415,7 @@ public class ShopDrawingService(
 
         entity.Status = next;
         entity.UpdatedAt = DateTime.UtcNow;
+        if (next == ShopDrawingStatus.Approved) entity.ApprovedAt ??= entity.UpdatedAt;
         entity.UpdatedByUserId = callerUserId;
         await db.SaveChangesAsync(ct);
         logger.LogInformation(

@@ -1385,7 +1385,7 @@ public sealed partial class DepartmentWorkPackageService(
                     NotCompletableCode);
         }
         if (status == WorkPackageStatus.Cancelled && package.Tasks.Any(task => task.Status == WorkTaskStatus.Verified))
-            throw Error("Không thể hủy nhóm công việc đã có bằng chứng KPI được xác nhận.");
+            throw Error("Không thể hủy nhóm công việc đã có đầu việc được xác nhận.");
     }
 
     private async Task<bool> CanViewAsync(DepartmentWorkPackage item, int callerUserId, bool canViewAll, CancellationToken ct)

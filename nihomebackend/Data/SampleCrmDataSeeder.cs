@@ -2778,6 +2778,7 @@ public static class SampleCrmDataSeeder
                 Note = $"{BasicMarker} Approved lifecycle document.",
                 CreatedByUserId = owner.Id,
                 UpdatedByUserId = owner.Id,
+                ApprovedAt = now.AddDays(-85),
                 CreatedAt = now.AddDays(-96),
                 UpdatedAt = now.AddDays(-85),
             });
@@ -3130,6 +3131,7 @@ public static class SampleCrmDataSeeder
                 Note = "[SAMPLE_SD] Bản vẽ thiết kế chi tiết mẫu chờ phát hành IFC.",
                 CreatedByUserId = architect.Id,
                 UpdatedByUserId = architect.Id,
+                ApprovedAt = now.AddDays(-4),
                 CreatedAt = now.AddDays(-9),
                 UpdatedAt = now.AddDays(-4),
             };

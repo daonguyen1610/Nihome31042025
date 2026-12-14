@@ -195,6 +195,25 @@ public class BasicDesignDocServiceTests : IDisposable
         Assert.Equal("InternallyApproved", approved!.Status);
     }
 
+    [Fact]
+    public async Task TransitionStatus_KeepsTheFirstApprovalDate()
+    {
+        var created = await _sut.CreateAsync(ValidCreate(), _userId);
+        async Task<DateTime?> MoveToAsync(string status)
+        {
+            await _sut.TransitionStatusAsync(created.Id,
+                new TransitionBasicDesignDocStatusRequest { Status = status }, _userId);
+            return (await _db.BasicDesignDocs.FindAsync(created.Id))!.ApprovedAt;
+        }
+
+        Assert.Null(await MoveToAsync("SubmittedForReview"));
+        var approvedAt = await MoveToAsync("InternallyApproved");
+        Assert.NotNull(approvedAt);
+        await MoveToAsync("InProgress");
+        await MoveToAsync("SubmittedForReview");
+        Assert.Equal(approvedAt, await MoveToAsync("InternallyApproved"));
+    }
+
     // ---------------- Readiness / unlock ----------------
 
     [Fact]
