@@ -541,10 +541,6 @@ const App = () => (
                           path="/admin/work-packages/:id"
                           element={<DepartmentWorkPackages />}
                         />
-                        <Route
-                          path="/admin/work-packages/:id/tasks/:taskId"
-                          element={<DepartmentWorkPackages />}
-                        />
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.kpi} />}>
                         <Route path="/admin/kpi" element={<KpiDashboard />} />

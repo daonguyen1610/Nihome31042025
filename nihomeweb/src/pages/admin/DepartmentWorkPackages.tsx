@@ -18,14 +18,7 @@ import { personOption } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { PeopleChecklist } from "@/components/admin/PeopleChecklist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Link,
-  Navigate,
-  useLocation,
-  useNavigate,
-  useParams,
-  useSearchParams,
-} from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -316,8 +309,8 @@ const completionStepIcon = (state: CompletionStepState) => {
 };
 
 const DepartmentWorkPackages = () => {
-  const { taskId } = useParams<{ taskId: string }>();
   const location = useLocation();
+  const [, setSearchParams] = useSearchParams();
   const state = useDepartmentWorkPackages();
   const {
     canConfirm,
@@ -490,10 +483,6 @@ const DepartmentWorkPackages = () => {
     if (permitId) query.set("permitId", String(permitId));
     return `/admin/permits${query.toString() ? `?${query}` : ""}`;
   };
-  const queryTaskId = params.get("taskId");
-  // Notifications, emails and My work link to the package with ?taskId; open the task itself.
-  if (packageId && !taskId && queryTaskId)
-    return <Navigate to={taskPath(packageId, queryTaskId)} replace />;
   if (loading && packageId)
     return (
       <AdminLayout>
@@ -507,8 +496,16 @@ const DepartmentWorkPackages = () => {
       </AdminLayout>
     );
 
-  const routeTask = detail?.tasks.find((task) => task.id === Number(taskId));
-  const renderTask = (task: DepartmentWorkTaskResponse, depth: number) => {
+  const taskId = params.get("taskId");
+  const openedTask = detail?.tasks.find((task) => task.id === Number(taskId));
+  const closeTask = () => {
+    // Opened from this page: step back, so Back does not show the same page twice.
+    if (location.state?.taskOpened) return navigate(-1);
+    const next = new URLSearchParams(params);
+    next.delete("taskId");
+    setSearchParams(next, { replace: true, state: location.state });
+  };
+  const renderTask = (task: DepartmentWorkTaskResponse, depth: number, inDialog = false) => {
     if (!detail) return null;
     const canAddSubtask =
       canAssign &&
@@ -553,26 +550,31 @@ const DepartmentWorkPackages = () => {
     return (
       <article
         key={task.id}
-        id={`task-${task.id}`}
-        data-testid="work-task-row"
+        id={inDialog ? undefined : `task-${task.id}`}
+        data-testid={inDialog ? "work-task-summary" : "work-task-row"}
         className={cn(
-          "p-4",
+          !inDialog && "p-4",
           depth > 0 && "border-l-2 border-l-primary/30",
           task.status === "Disabled" && "bg-muted",
         )}
         style={{ marginLeft: Math.min(depth, 3) * 12 }}
       >
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div
+          className={cn(
+            "flex flex-col gap-3",
+            !inDialog && "lg:flex-row lg:items-start lg:justify-between",
+          )}
+        >
           <div className="min-w-0 space-y-1 lg:flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline">{task.wbsCode}</Badge>
-              {taskId ? (
-                <h1 className="text-lg font-semibold [overflow-wrap:anywhere]">{task.title}</h1>
+              {inDialog ? (
+                <DialogTitle className="[overflow-wrap:anywhere] text-lg">{task.title}</DialogTitle>
               ) : (
                 <h3 className="font-medium">
                   <Link
                     to={taskPath(detail.id, task.id)}
-                    state={location.state}
+                    state={{ ...location.state, taskOpened: true }}
                     className="underline-offset-4 hover:underline focus-visible:underline"
                   >
                     {task.title}
@@ -657,7 +659,12 @@ const DepartmentWorkPackages = () => {
               </p>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2 lg:max-w-[60%] lg:shrink-0 lg:justify-end">
+          <div
+            className={cn(
+              "flex flex-wrap items-center gap-2",
+              !inDialog && "lg:max-w-[60%] lg:shrink-0 lg:justify-end",
+            )}
+          >
             {canProgressTask && (
               <Button variant="outline" size="sm" onClick={() => openProgress(task)}>
                 {t("workPackages.action.progress")}
@@ -686,7 +693,7 @@ const DepartmentWorkPackages = () => {
               </Button>
             )}
             {/* The task page lists the files in their own section. */}
-            {!taskId && (
+            {!inDialog && (
               <Button variant="outline" size="sm" onClick={() => void openAttachments(task)}>
                 <Paperclip className="mr-1.5 h-4 w-4" />
                 {t("workPackages.attachments.title")}
@@ -798,6 +805,7 @@ const DepartmentWorkPackages = () => {
         onConfirm={confirmDeleteTask}
         onCompleted={() => {
           setTaskDeleteOpen(false);
+          closeTask();
           void load();
         }}
       />
@@ -812,17 +820,7 @@ const DepartmentWorkPackages = () => {
             {approvalFeedback.message}
           </div>
         )}
-        {detail && taskId ? (
-          <WorkTaskDetail
-            t={t}
-            lang={lang}
-            detail={detail}
-            task={routeTask}
-            summary={routeTask && renderTask(routeTask, 0)}
-            attachmentsOpen={attachmentsOpen}
-            onOpenAttachments={() => routeTask && void openAttachments(routeTask)}
-          />
-        ) : detail ? (
+        {detail ? (
           <>
             <div className="min-w-0 space-y-4" data-testid="work-package-detail-header">
               <Button variant="ghost" asChild className="-ml-3">
@@ -1461,6 +1459,26 @@ const DepartmentWorkPackages = () => {
         onCancel={cancelRejection}
         onConfirm={(reason) => void confirmRejection(reason)}
       />
+      {/* Before the other dialogs, so the ones its actions open stack on top of it. */}
+      <Dialog open={Boolean(detail && taskId)} onOpenChange={(open) => !open && closeTask()}>
+        <DialogContent
+          aria-describedby={undefined}
+          className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+        >
+          {detail && taskId && (
+            <WorkTaskDetail
+              t={t}
+              lang={lang}
+              detail={detail}
+              task={openedTask}
+              summary={openedTask && renderTask(openedTask, 0, true)}
+              attachmentsOpen={attachmentsOpen}
+              onOpenAttachments={() => openedTask && void openAttachments(openedTask)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={packageOpen} onOpenChange={setPackageOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader className="pr-6">

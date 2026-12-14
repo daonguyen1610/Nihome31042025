@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, Paperclip } from "lucide-react";
+import { Paperclip } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { DialogTitle } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { formatDate } from "@/lib/displaySettings";
 import { formatFileSize } from "@/lib/numberFormat";
@@ -26,6 +27,7 @@ type Props = {
   onOpenAttachments: () => void;
 };
 
+/** Content of the task dialog. */
 export function WorkTaskDetail({
   t,
   lang,
@@ -36,32 +38,12 @@ export function WorkTaskDetail({
   onOpenAttachments,
 }: Props) {
   const location = useLocation();
-  const back = (
-    <Button
-      variant="ghost"
-      asChild
-      className="-ml-3 h-auto min-h-11 max-w-full justify-start whitespace-normal py-2 text-left"
-    >
-      <Link
-        data-testid="work-task-back"
-        to={`/admin/work-packages/${detail.id}`}
-        state={location.state}
-      >
-        <ArrowLeft className="mr-2 h-4 w-4 shrink-0" />
-        <span className="min-w-0 [overflow-wrap:anywhere]">
-          {detail.code} · {detail.name}
-        </span>
-      </Link>
-    </Button>
-  );
   if (!task)
     return (
-      <div className="space-y-4">
-        {back}
-        <p className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">
-          {t("workPackages.taskDetail.notFound")}
-        </p>
-      </div>
+      <>
+        <DialogTitle>{t("workPackages.taskDetail.title")}</DialogTitle>
+        <p className="text-sm text-muted-foreground">{t("workPackages.taskDetail.notFound")}</p>
+      </>
     );
 
   const date = (value?: string | null) =>
@@ -74,28 +56,29 @@ export function WorkTaskDetail({
     ["workPackages.field.assignee", task.assigneeName],
     ["workPackages.taskDetail.confirmer", task.approverName ?? "—"],
     ["workPackages.field.department", t(task.departmentLabelKey)],
+    [
+      "workPackages.taskDetail.kpi",
+      task.kpiDefinitionNameKey ? t(task.kpiDefinitionNameKey) : t("workPackages.taskDetail.noKpi"),
+    ],
     ["workPackages.field.start", date(task.plannedStart)],
     ["workPackages.field.end", date(task.plannedEnd)],
     ["workPackages.taskDetail.actualStart", day(task.actualStart)],
     ["workPackages.taskDetail.completedAt", day(task.completedAt)],
     ["workPackages.taskDetail.verifiedAt", day(task.verifiedAt)],
-    [
-      "workPackages.taskDetail.kpi",
-      task.kpiDefinitionNameKey ? t(task.kpiDefinitionNameKey) : t("workPackages.taskDetail.noKpi"),
-    ],
     ["workPackages.field.cc", task.ccUserNames.join(", ") || "—"],
   ];
   const related = (title: string, items: DepartmentWorkTaskResponse[]) =>
     items.length > 0 && (
-      <section className="rounded-xl border bg-card">
-        <h2 className="border-b p-4 font-semibold">{t(title)}</h2>
-        <ul className="divide-y">
+      <section>
+        <h3 className="text-sm font-semibold">{t(title)}</h3>
+        <ul className="mt-1 divide-y rounded-lg border">
           {items.map((item) => (
             <li key={item.id}>
               <Link
                 to={taskPath(detail.id, item.id)}
                 state={location.state}
-                className="flex min-h-11 flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm hover:bg-muted/50"
+                replace
+                className="flex min-h-11 flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm hover:bg-muted/50"
               >
                 <span className="min-w-0 break-words">
                   {item.wbsCode} · {item.title}
@@ -111,41 +94,34 @@ export function WorkTaskDetail({
     );
 
   return (
-    <div className="space-y-4" data-testid="work-task-detail">
-      {back}
-      <section className="rounded-xl border bg-card">
-        {summary}
-        <Progress value={task.progressPercent} className="mx-4 mb-4 w-auto" />
+    <div className="min-w-0 space-y-4" data-testid="work-task-detail">
+      {summary}
+      <Progress value={task.progressPercent} />
+      <section>
+        <h3 className="text-sm font-semibold">{t("workPackages.field.description")}</h3>
+        <p className="mt-1 whitespace-pre-wrap break-words text-sm">
+          {task.description || t("workPackages.taskDetail.noDescription")}
+        </p>
       </section>
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="min-w-0 space-y-4">
-          <section className="rounded-xl border bg-card p-4">
-            <h2 className="font-semibold">{t("workPackages.field.description")}</h2>
-            <p className="mt-2 whitespace-pre-wrap break-words text-sm">
-              {task.description || t("workPackages.taskDetail.noDescription")}
-            </p>
-          </section>
-          <TaskFiles
-            t={t}
-            lang={lang}
-            packageId={detail.id}
-            taskId={task.id}
-            reload={attachmentsOpen}
-            onOpen={onOpenAttachments}
-          />
-          {related("workPackages.taskDetail.parent", parent ? [parent] : [])}
-          {related("workPackages.taskDetail.subtasks", subtasks)}
-          {related("workPackages.taskDetail.predecessors", predecessors)}
-        </div>
-        <dl className="divide-y rounded-xl border bg-card text-sm">
-          {facts.map(([label, value]) => (
-            <div key={label} className="flex items-start justify-between gap-3 px-4 py-2.5">
-              <dt className="text-muted-foreground">{t(label)}</dt>
-              <dd className="min-w-0 break-words text-right font-medium">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-y py-4 text-sm">
+        {facts.map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-muted-foreground">{t(label)}</dt>
+            <dd className="break-words font-medium">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <TaskFiles
+        t={t}
+        lang={lang}
+        packageId={detail.id}
+        taskId={task.id}
+        reload={attachmentsOpen}
+        onOpen={onOpenAttachments}
+      />
+      {related("workPackages.taskDetail.parent", parent ? [parent] : [])}
+      {related("workPackages.taskDetail.subtasks", subtasks)}
+      {related("workPackages.taskDetail.predecessors", predecessors)}
     </div>
   );
 }
@@ -171,6 +147,7 @@ function TaskFiles({
   useEffect(() => {
     if (reload) return;
     let current = true;
+    setFiles(null);
     setFailed(false);
     adminApi
       .listWorkTaskAttachments(packageId, taskId)
@@ -182,24 +159,24 @@ function TaskFiles({
   }, [packageId, taskId, reload]);
 
   return (
-    <section className="rounded-xl border bg-card">
-      <div className="flex items-center justify-between gap-3 border-b p-4">
-        <h2 className="font-semibold">{t("workPackages.attachments.title")}</h2>
+    <section>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{t("workPackages.attachments.title")}</h3>
         <Button variant="outline" size="sm" onClick={onOpen}>
           <Paperclip className="mr-1.5 h-4 w-4" />
           {t("workPackages.taskDetail.openFiles")}
         </Button>
       </div>
       {failed ? (
-        <p role="alert" className="p-4 text-sm text-destructive">
+        <p role="alert" className="mt-1 text-sm text-destructive">
           {t("workPackages.taskDetail.filesFailed")}
         </p>
       ) : files && files.length === 0 ? (
-        <p className="p-4 text-sm text-muted-foreground">{t("workPackages.taskDetail.noFiles")}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{t("workPackages.taskDetail.noFiles")}</p>
       ) : (
-        <ul className="divide-y">
+        <ul className="mt-1 divide-y">
           {files?.map((file) => (
-            <li key={file.id} className="flex flex-wrap justify-between gap-2 px-4 py-2 text-sm">
+            <li key={file.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
               <span className="min-w-0 break-words">{file.originalFileName}</span>
               <span className="shrink-0 text-muted-foreground">
                 {formatFileSize(file.fileSize)} · {formatDate(file.createdAt, lang)}

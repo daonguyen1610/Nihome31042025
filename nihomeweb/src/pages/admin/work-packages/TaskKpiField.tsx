@@ -44,7 +44,7 @@ export function TaskKpiField({ t, kpi, enabled, onEnabledChange, onChange }: Pro
                 value={kpi.selected ? String(kpi.selected.id) : ""}
                 onValueChange={(value) => onChange(Number(value))}
               >
-                <SelectTrigger aria-label={t("workPackages.field.kpi")}>
+                <SelectTrigger aria-label={t("workPackages.kpi.indicator")}>
                   <SelectValue placeholder={t("workPackages.kpi.select")} />
                 </SelectTrigger>
                 <SelectContent>
