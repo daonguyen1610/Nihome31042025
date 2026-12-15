@@ -247,13 +247,13 @@
       "code": "work-task.awaiting-verification",
       "module": "work.packages",
       "channel": "InApp",
-      "adminDescription": "Người xác nhận nhận thông báo khi đầu việc KPI hoàn thành."
+      "adminDescription": "Người xác nhận nhận thông báo khi đầu việc hoàn thành và chờ xác nhận."
     },
     {
       "code": "work-task.verified",
       "module": "work.packages",
       "channel": "InApp",
-      "adminDescription": "Người phụ trách được thông báo khi đầu việc đã được xác nhận KPI."
+      "adminDescription": "Người phụ trách được thông báo khi đầu việc nội bộ đã được xác nhận."
     },
     {
       "code": "work-task.legal-verified",

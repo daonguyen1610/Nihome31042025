@@ -76,6 +76,8 @@ public class ShopDrawing
     public DateTime? SupersededAt { get; set; }
 
     // --- Audit ---
+    /// <summary>First approval; KPI counts the drawing in that month only.</summary>
+    public DateTime? ApprovedAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public int? CreatedByUserId { get; set; }
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

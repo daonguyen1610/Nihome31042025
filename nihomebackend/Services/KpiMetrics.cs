@@ -229,12 +229,12 @@ public static class KpiMetrics
         return x.OnTime(nameof(DesignScheduleTask), rows);
     }
 
-    /// <summary>Drawings approved in the month without a revision caused by the designer's own error.</summary>
+    /// <summary>Drawings first approved in the month without a revision caused by the designer's own error.</summary>
     private static async Task<KpiSource> DesignFirstPassAsync(KpiMetricContext x)
     {
         var ownErrors = x.Settings.InternalRevisionReasonCodes.Split(',').ToList();
         var basic = await x.Db.BasicDesignDocs.AsNoTracking()
-            .Where(item => item.OwnerUserId == x.UserId && item.UpdatedAt >= x.From && item.UpdatedAt < x.To &&
+            .Where(item => item.OwnerUserId == x.UserId && item.ApprovedAt >= x.From && item.ApprovedAt < x.To &&
                 (item.Status == BasicDesignDocStatus.InternallyApproved || item.Status == BasicDesignDocStatus.SubmittedForPermit ||
                  item.Status == BasicDesignDocStatus.PermitApproved))
             .Select(item => new KpiRecord(nameof(BasicDesignDoc), item.Id, item.DocumentCode, item.Title,
@@ -242,7 +242,7 @@ public static class KpiMetrics
                     revision.TargetId == item.Id && ownErrors.Contains(revision.ReasonCode)) ? 0m : 1m, 1m))
             .ToListAsync(x.Ct);
         var shop = await x.Db.ShopDrawings.AsNoTracking()
-            .Where(item => item.OwnerUserId == x.UserId && item.UpdatedAt >= x.From && item.UpdatedAt < x.To &&
+            .Where(item => item.OwnerUserId == x.UserId && item.ApprovedAt >= x.From && item.ApprovedAt < x.To &&
                 (item.Status == ShopDrawingStatus.Approved || item.Status == ShopDrawingStatus.PendingIfc || item.Status == ShopDrawingStatus.Released))
             .Select(item => new KpiRecord(nameof(ShopDrawing), item.Id, item.DrawingCode, item.Title,
                 x.Db.DrawingRevisions.Any(revision => revision.TargetType == DrawingRevisionTargetType.ShopDrawing &&

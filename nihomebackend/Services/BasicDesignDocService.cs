@@ -303,6 +303,7 @@ public class BasicDesignDocService(
 
         entity.Status = next;
         entity.UpdatedAt = DateTime.UtcNow;
+        if (next == BasicDesignDocStatus.InternallyApproved) entity.ApprovedAt ??= entity.UpdatedAt;
         entity.UpdatedByUserId = callerUserId;
         await db.SaveChangesAsync(ct);
         logger.LogInformation(

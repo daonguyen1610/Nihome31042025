@@ -2638,6 +2638,7 @@ public static class SampleCrmDataSeeder
                 Note = $"{SampleMarker} Sample basic design document.",
                 CreatedByUserId = owner.Id,
                 UpdatedByUserId = owner.Id,
+                ApprovedAt = status == BasicDesignDocStatus.InternallyApproved ? now.AddDays(-daysAgo) : null,
                 CreatedAt = now.AddDays(-daysAgo - 3),
                 UpdatedAt = now.AddDays(-daysAgo),
             });
@@ -2703,6 +2704,7 @@ public static class SampleCrmDataSeeder
                 Note = $"{SampleMarker} Bản vẽ thiết kế chi tiết mẫu.",
                 CreatedByUserId = owner.Id,
                 UpdatedByUserId = owner.Id,
+                ApprovedAt = status is ShopDrawingStatus.Approved or ShopDrawingStatus.PendingIfc ? now.AddDays(-daysAgo) : null,
                 CreatedAt = now.AddDays(-daysAgo - 3),
                 UpdatedAt = now.AddDays(-daysAgo),
             });
@@ -2778,6 +2780,7 @@ public static class SampleCrmDataSeeder
                 Note = $"{BasicMarker} Approved lifecycle document.",
                 CreatedByUserId = owner.Id,
                 UpdatedByUserId = owner.Id,
+                ApprovedAt = now.AddDays(-85),
                 CreatedAt = now.AddDays(-96),
                 UpdatedAt = now.AddDays(-85),
             });
@@ -3130,6 +3133,7 @@ public static class SampleCrmDataSeeder
                 Note = "[SAMPLE_SD] Bản vẽ thiết kế chi tiết mẫu chờ phát hành IFC.",
                 CreatedByUserId = architect.Id,
                 UpdatedByUserId = architect.Id,
+                ApprovedAt = now.AddDays(-4),
                 CreatedAt = now.AddDays(-9),
                 UpdatedAt = now.AddDays(-4),
             };

@@ -209,7 +209,9 @@ public class KpiIndicatorTests : IntegrationTestBase, IDisposable
     [Fact]
     public async Task FirstPassDrawings_OnlyCountRevisionsCausedByTheDesigner()
     {
-        db.BasicDesignDocs.AddRange(Drawing(1, "Mặt bằng"), Drawing(2, "Mặt cắt"));
+        var approvedBefore = Drawing(3, "Mặt đứng");
+        approvedBefore.ApprovedAt = Day(7, 18);
+        db.BasicDesignDocs.AddRange(Drawing(1, "Mặt bằng"), Drawing(2, "Mặt cắt"), approvedBefore);
         db.DrawingRevisions.AddRange(Revision(1, "client-request"), Revision(2, "internal-error"));
 
         await AssertRecordsAsync("ARCHITECT", "DESIGN_FIRST_PASS", ("Mặt bằng", 1), ("Mặt cắt", 0));
@@ -223,6 +225,7 @@ public class KpiIndicatorTests : IntegrationTestBase, IDisposable
             Title = title,
             OwnerUserId = UserId("ARCHITECT"),
             Status = BasicDesignDocStatus.InternallyApproved,
+            ApprovedAt = Day(8, 18),
             UpdatedAt = Day(8, 18),
         };
         static DrawingRevision Revision(int drawing, string reason) => new()
