@@ -484,6 +484,19 @@ public class RbacSeederTests : IDisposable
         Assert.Equal(expected.Order(), holders.Order());
     }
 
+    // The head of the design department (and the former Design Manager role) appoints the design manager, nobody else.
+    [Fact]
+    public void Seed_AppointingTheDesignManager_GoesToTheDesignHeadOnly()
+    {
+        RbacSeeder.Seed(_db);
+
+        var holders = _db.RolePermissions
+            .Where(item => item.Permission.Module + "." + item.Permission.Action == "design.projects.assign-manager")
+            .Select(item => item.Role.Code).Distinct().ToList();
+
+        Assert.Equal(new[] { "ADMIN", "DEPT_HEAD", "DESIGN_MANAGER", "SUPER_ADMIN" }, holders.Order());
+    }
+
     private static int ExpectedCount(string roleCode, IReadOnlyList<string> allCodes)
     {
         var defaults = RbacSeedData.Default.RolePermissions[roleCode];

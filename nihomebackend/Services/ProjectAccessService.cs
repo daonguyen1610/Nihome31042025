@@ -240,7 +240,8 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
     {
         if (await HasAdministrativeBypassAsync(userId, ct))
             return await db.DesignProjects.AsNoTracking().AnyAsync(project => project.Id == designProjectId, ct);
-        return await AccessibleDesignProjects(userId).AnyAsync(project => project.Id == designProjectId, ct) ||
+        return await AccessibleDesignProjects(userId, await AppointsDesignManagerAsync(userId, ct))
+                .AnyAsync(project => project.Id == designProjectId, ct) ||
             await ReachesDelegatedRecordAsync(userId, entry => entry.DesignProjectId == designProjectId, ct);
     }
 
@@ -290,7 +291,10 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
         if (viewAllBypass && await HasAdministrativeBypassAsync(userId, ct)) return DesignProjectPermissions.Full;
         if (project.DesignLeadUserId == userId || project.ProjectManagerUserId == userId)
             return DesignProjectPermissions.Full;
-        if (!project.OperationalProjectId.HasValue) return DesignProjectPermissions.None;
+        var appointer = project.ProjectManagerUserId is null && await AppointsDesignManagerAsync(userId, ct)
+            ? DesignProjectPermissions.ViewOnly
+            : DesignProjectPermissions.None;
+        if (!project.OperationalProjectId.HasValue) return appointer;
 
         var members = await db.OperationalProjectMembers.AsNoTracking()
             .Include(member => member.Roles)
@@ -307,7 +311,7 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
             // not automatically write in it.
             return project.RootManagerUserId == userId || project.RootCreatedByUserId == userId
                 ? DesignProjectPermissions.ViewOnly
-                : DesignProjectPermissions.None;
+                : appointer;
         }
 
         // A member scoped to this design project wins over a root-scope member.
@@ -352,7 +356,6 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
         };
         if (!allowed) return false;
         if (action == DesignProjectAction.View) return true;
-
         var disciplines = await GetAccessibleDesignDisciplinesAsync(userId, designProjectId, ct);
         return disciplines is null ||
             disciplineCode is not null && disciplines.Contains(disciplineCode);
@@ -561,12 +564,26 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
                 .ToHashSet();
         }
 
-        return (await AccessibleDesignProjects(userId).Select(project => project.Id).ToListAsync(ct))
+        return (await AccessibleDesignProjects(userId, await AppointsDesignManagerAsync(userId, ct))
+                .Select(project => project.Id).ToListAsync(ct))
             .ToHashSet();
     }
 
-    private IQueryable<DesignProject> AccessibleDesignProjects(int userId) =>
+    // Whoever may appoint the design manager must reach a dossier that has none, or they could never do it.
+    private Task<bool> AppointsDesignManagerAsync(int userId, CancellationToken ct) =>
+        permissions.HasAsync(userId, DesignProjectService.AssignManagerPermission, ct);
+
+    // Whoever may appoint the manager can only look at a dossier that has none; the appointment itself
+    // goes through CanAppointDesignManagerAsync, so uploads and edits of the dossier stay closed to them.
+    public async Task<bool> CanAppointDesignManagerAsync(int userId, int designProjectId, CancellationToken ct = default) =>
+        await db.DesignProjects.AsNoTracking().AnyAsync(project => project.Id == designProjectId &&
+            project.ProjectManagerUserId == null && project.Status != DesignProjectStatus.Cancelled, ct) &&
+        await AppointsDesignManagerAsync(userId, ct);
+
+    private IQueryable<DesignProject> AccessibleDesignProjects(int userId, bool appointsManager) =>
         db.DesignProjects.AsNoTracking().Where(project =>
+            appointsManager && project.ProjectManagerUserId == null &&
+                project.Status != DesignProjectStatus.Cancelled ||
             project.ProjectManagerUserId == userId || project.DesignLeadUserId == userId ||
             project.OperationalProject != null &&
             // A dossier-specific revocation takes precedence over root access.

@@ -786,7 +786,7 @@ Mục tiêu: kiểm soát hồ sơ kỹ thuật, tránh sai lệch trước khi 
 | Thành viên thiết kế | Thực hiện công việc được giao |
 | PM dự án | Quản lý Dự án chung; khác Chủ nhiệm thiết kế |
 
-Chủ nhiệm và Chủ trì được giao mở được hồ sơ kể cả khi không phải PM dự án. Gán hoặc gỡ hai vai trò này ở **Đội ngũ** sẽ cập nhật tên trên Tổng quan và form hồ sơ, và ngược lại; vai trò cũ còn trong lịch sử. Hệ thống chặn thêm Chủ nhiệm thứ hai. Gỡ Chủ trì chính thì hệ thống tự chọn một Chủ trì khác còn hiệu lực, hoặc để trống nếu không còn ai.
+Chỉ người có quyền **Chỉ định Chủ nhiệm thiết kế** (mặc định Trưởng bộ phận Thiết kế) chọn hoặc đổi Chủ nhiệm, ở ô chọn trên hồ sơ hoặc ở **Đội ngũ**. Khi hồ sơ được tạo mà chưa có Chủ nhiệm, những người này nhận thông báo và mở được hồ sơ đó để chọn. Chủ nhiệm và Chủ trì được giao mở được hồ sơ kể cả khi không phải PM dự án. Gán hoặc gỡ hai vai trò này ở **Đội ngũ** sẽ cập nhật tên trên Tổng quan và form hồ sơ, và ngược lại; vai trò cũ còn trong lịch sử. Hệ thống chặn thêm Chủ nhiệm thứ hai. Gỡ Chủ trì chính thì hệ thống tự chọn một Chủ trì khác còn hiệu lực, hoặc để trống nếu không còn ai.
 
 **Tab Đội ngũ**
 

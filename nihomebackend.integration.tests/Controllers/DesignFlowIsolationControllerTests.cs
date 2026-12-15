@@ -190,7 +190,8 @@ public sealed class DesignFlowIsolationControllerTests(NihomeWebApplicationFacto
                 Customer = customer,
                 ProjectCode = $"DP-ISOLATE-{Guid.NewGuid():N}"[..30],
                 Name = $"NICON – {name}",
-                ProjectManagerUserId = index == 0 ? manager.Id : null,
+                // Flow 2 has its own manager: one without a manager is open to whoever may appoint one.
+                ProjectManagerUserId = index == 0 ? manager.Id : architect.Id,
                 DesignLeadUserId = lead.Id,
                 StartDate = new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc),
                 Deadline = new DateTime(2027, 1, 31, 0, 0, 0, DateTimeKind.Utc),

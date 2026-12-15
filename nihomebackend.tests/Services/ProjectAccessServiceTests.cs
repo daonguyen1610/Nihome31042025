@@ -376,6 +376,40 @@ public sealed class ProjectAccessServiceTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
+    [Fact]
+    public async Task DesignDossierWithoutManager_IsOpenToWhoMayAppointOne_AndOnlyUntilItHasOne()
+    {
+        var (_, projectId, designProjectId) = AddProjectMember(ProjectTeamRoleCode.Observer, ProjectRoleScope.Project);
+        var appointer = new ApplicationUser
+        {
+            PhoneNumber = $"09{Guid.NewGuid():N}"[..10],
+            FullName = "Chủ nhiệm",
+            Email = $"{Guid.NewGuid():N}@example.com",
+            PasswordHash = "x",
+            Role = UserRole.USER,
+            IsActive = true,
+        };
+        _db.Users.Add(appointer);
+        _db.SaveChanges();
+        Grant(appointer.Id, DesignProjectService.AssignManagerPermission);
+        var service = new ProjectAccessService(_db, _permissions.Object);
+        var dossier = _db.DesignProjects.Single(item => item.Id == designProjectId);
+        dossier.ProjectManagerUserId = null;
+        _db.SaveChanges();
+
+        Assert.True(await service.CanViewDesignProjectAsync(appointer.Id, designProjectId));
+        // Looking is allowed; editing or uploading is not. Only the appointment itself goes through.
+        Assert.False(await service.HasDesignProjectPermissionAsync(appointer.Id, designProjectId, DesignProjectAction.Update));
+        Assert.False(await service.HasDesignProjectPermissionAsync(appointer.Id, designProjectId, DesignProjectAction.Create));
+        Assert.True(await service.CanAppointDesignManagerAsync(appointer.Id, designProjectId));
+
+        dossier.ProjectManagerUserId = _db.Users.First(user => user.Id != appointer.Id).Id;
+        _db.SaveChanges();
+
+        Assert.False(await service.CanViewDesignProjectAsync(appointer.Id, designProjectId));
+        Assert.False(await service.CanAppointDesignManagerAsync(appointer.Id, designProjectId));
+    }
+
     private (int UserId, int ProjectId, int DesignProjectId) AddProjectMember(
         ProjectTeamRoleCode roleCode,
         ProjectRoleScope scope,
