@@ -60,6 +60,64 @@ internal static class DeletionImpactPlanner
         return impact;
     }
 
+    private static readonly (string Group, string[] Prefixes)[] UserRecordGroups =
+    [
+        ("sales", ["Customer", "Lead", "Opportunity", "Quote", "Survey", "Tender", "CapabilityDocument"]),
+        ("contracts", ["Contract", "VariationOrder"]),
+        ("design", ["BasicDesignDoc", "ConceptOption", "DesignProject", "DesignReview", "DesignSchedule",
+            "DrawingRevision", "IfcRelease", "ShopDrawing"]),
+        ("projects", ["OperationalProject", "DepartmentWork", "DepartmentFinance", "ProjectBoq", "ProjectSchedule",
+            "ProjectComplaint", "ScheduleExtension", "PermitChecklist"]),
+        ("construction", ["AcceptanceRecord", "AsBuilt", "Construction", "DailyWork", "Handover", "Hse",
+            "MaterialAlert", "MaterialSample", "Punch", "QaQc", "Rfi", "Site"]),
+        ("procurementFinance", ["Accounting", "MaterialRequest", "PaymentRequest", "Procurement", "Rfq", "Vendor", "Warehouse"]),
+        ("kpi", ["Kpi"]),
+        ("approvals", ["ApprovalDelegation", "ApprovalEmail"]),
+    ];
+
+    private static string UserRecordGroup(string entity) =>
+        UserRecordGroups.FirstOrDefault(group => group.Prefixes.Any(prefix =>
+            entity.StartsWith(prefix, StringComparison.Ordinal))).Group ?? "other";
+
+    /// <summary>
+    /// What deleting an account removes, unlinks or is blocked by. Records that carry the person's
+    /// name as creator, owner or approver block the delete: they are history, and the account can be
+    /// deactivated instead.
+    /// </summary>
+    public static async Task<DeletionImpactResponse?> ForUserAsync(AppDbContext db, int id, CancellationToken ct)
+    {
+        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, ct);
+        if (user is null) return null;
+        var items = new List<PlanItem>();
+        var blocked = new Dictionary<string, (List<string> Ids, List<string> Labels)>();
+        var personal = new List<string>();
+        var unlinked = new List<string>();
+        foreach (var reference in await UserReferenceScanner.ScanAsync(db, id, ct))
+        {
+            var rows = Enumerable.Range(1, reference.Count).Select(index => $"{reference.Entity}.{reference.Property}:{index}");
+            var (ids, labels) = reference.Behavior switch
+            {
+                // Only the blocking records need names; the rest is cleanup the user cannot act on.
+                DeleteBehavior.Cascade => (personal, new List<string>()),
+                DeleteBehavior.SetNull => (unlinked, new List<string>()),
+                _ => blocked.TryGetValue(UserRecordGroup(reference.Entity), out var group)
+                    ? group
+                    : blocked[UserRecordGroup(reference.Entity)] = ([], []),
+            };
+            ids.AddRange(rows);
+            labels.AddRange(reference.Examples);
+        }
+        foreach (var (group, (ids, labels)) in blocked)
+            AddRaw(items, $"user.records.{group}", DeletionImpactActions.Block, ids, labels);
+        AddRaw(items, "user.personalData", DeletionImpactActions.Delete, personal, []);
+        AddRaw(items, "user.unlinked", DeletionImpactActions.Unlink, unlinked, []);
+        // Their place in quote approval chains only gave them sight of those quotes.
+        await AddAsync(items, "user.approvalChains", DeletionImpactActions.Delete,
+            db.QuoteChainApprovers.Where(item => item.UserId == id), item => item.Id, item => item.QuoteId.ToString(), ct);
+        var label = user.FullName ?? user.Email;
+        return Build("User", id, label, user.Email, items);
+    }
+
     internal static void ApplyDurableFileEvidence(
         DeletionImpactResponse impact,
         IReadOnlyCollection<string> identities,
@@ -839,7 +897,7 @@ internal static class DeletionImpactPlanner
         existing.Labels.AddRange(distinctLabels);
     }
 
-    private static DeletionImpactResponse Build(
+    internal static DeletionImpactResponse Build(
         string resourceType,
         int resourceId,
         string resourceLabel,
@@ -870,7 +928,7 @@ internal static class DeletionImpactPlanner
         };
     }
 
-    private sealed record PlanItem(string Key, string Action, List<string> Ids, List<string> Labels);
+    internal sealed record PlanItem(string Key, string Action, List<string> Ids, List<string> Labels);
 
     /// <param name="OwnerId">The design dossier of a design file, or the Project of an acceptance, as-built or handover file (Q-16).</param>
     internal sealed record ManagedFileReference(

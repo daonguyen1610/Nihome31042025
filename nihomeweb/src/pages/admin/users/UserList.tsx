@@ -1,5 +1,4 @@
 import { getUiError } from "@/lib/apiError";
-import { useConfirm } from "@/components/ui/confirmation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Edit, Plus, RefreshCw, Search, Trash2, UserRound } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -8,7 +7,6 @@ import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -21,19 +19,19 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import { useBulkSelection } from "@/hooks/useBulkSelection";
 import { useI18n, translateError } from "@/lib/i18n";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { codedErrorMessage, extractApiError } from "@/lib/apiError";
 import {
   adminApi,
   type CreateUserRequest,
+  type DeletionImpactResponse,
   type UpdateUserRequest,
   type UserDetailResponse,
   type UserListItemResponse,
 } from "@/services/adminApi";
 import { rbacApi, type RoleResponse, type RoleGroupResponse } from "@/services/rbacApi";
-import { BulkActionBar } from "@/components/admin/BulkActionBar";
+import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { newIdempotencyKey } from "@/lib/api";
 import UserFormModal from "./UserFormModal";
 
@@ -77,7 +75,6 @@ const getErrorMessage = (
 };
 
 export default function UserList() {
-  const confirmAction = useConfirm();
   const { t } = useI18n();
   const { toast } = useToast();
   const [items, setItems] = useState<UserListItemResponse[]>([]);
@@ -97,6 +94,11 @@ export default function UserList() {
   const [editingUser, setEditingUser] = useState<UserDetailResponse | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [busyUserId, setBusyUserId] = useState<number | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<UserListItemResponse | null>(null);
+  const [deleteImpact, setDeleteImpact] = useState<DeletionImpactResponse | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [loadingImpact, setLoadingImpact] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const roles = useMemo(() => allRoles.filter((item) => item.isActive), [allRoles]);
@@ -223,46 +225,40 @@ export default function UserList() {
     }
   };
 
-  const deleteUser = async (user: UserListItemResponse) => {
-    if (!(await confirmAction(t("adminUsers.confirmHardDelete")))) return;
-
-    setBusyUserId(user.id);
+  const askDelete = async (user: UserListItemResponse) => {
+    setPendingDelete(user);
+    setDeleteImpact(null);
+    setDeleteError(null);
+    setLoadingImpact(true);
     try {
-      await adminApi.hardDeleteUser(user.id);
-      toast({ title: t("form.deleted") });
-      await loadData();
+      setDeleteImpact((await adminApi.getUserDeletionImpact(user.id)).data);
     } catch (err) {
-      toast({
-        title: t("common.error"),
-        description: getErrorMessage(err, t),
-        variant: "destructive",
-      });
+      setDeleteError(getErrorMessage(err, t) ?? t("common.error"));
     } finally {
-      setBusyUserId(null);
+      setLoadingImpact(false);
     }
   };
-
-  const visibleIds = useMemo(() => items.map((u) => u.id), [items]);
-  const {
-    selectedIds,
-    bulkDeleting,
-    allVisibleSelected,
-    someVisibleSelected,
-    toggleAllVisible,
-    toggleOne,
-    clearSelection,
-    handleBulkDelete,
-  } = useBulkSelection<number>({
-    visibleIds,
-    deleteOne: (id) => adminApi.hardDeleteUser(id),
-    onAfter: async () => {
-      await loadData();
-    },
-  });
-  useEffect(() => {
-    clearSelection();
-  }, [page, role, search, department, clearSelection]);
-
+  const confirmDelete = async (confirmation: string) => {
+    if (!pendingDelete || !deleteImpact) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await adminApi.hardDeleteUser(pendingDelete.id, {
+        planToken: deleteImpact.planToken,
+        confirmation,
+      });
+    } catch (err) {
+      setDeleteError(getErrorMessage(err, t) ?? t("common.error"));
+      throw err;
+    } finally {
+      setDeleting(false);
+    }
+  };
+  const deleteCompleted = async () => {
+    toast({ title: t("form.deleted") });
+    setPendingDelete(null);
+    await loadData();
+  };
   // Search waits for a pause in typing, so there is no separate search button.
   useEffect(() => {
     const next = searchText.trim();
@@ -350,7 +346,7 @@ export default function UserList() {
           type="button"
           variant="ghost"
           size="icon"
-          onClick={() => deleteUser(user)}
+          onClick={() => void askDelete(user)}
           disabled={disabled}
           title={t("common.delete")}
           aria-label={`${t("common.delete")} · ${name}`}
@@ -361,14 +357,6 @@ export default function UserList() {
       </div>
     );
   };
-
-  const selectBox = (user: UserListItemResponse) => (
-    <Checkbox
-      checked={selectedIds.has(user.id)}
-      onCheckedChange={(v) => toggleOne(user.id, v === true)}
-      aria-label={`${t("common.selectItem")} · ${user.fullName ?? user.phoneNumber}`}
-    />
-  );
 
   return (
     <AdminLayout>
@@ -382,13 +370,6 @@ export default function UserList() {
               <Plus className="mr-1.5 h-4 w-4" /> {t("adminUsers.addUser")}
             </Button>
           }
-        />
-
-        <BulkActionBar
-          selectedCount={selectedIds.size}
-          bulkDeleting={bulkDeleting}
-          onClear={clearSelection}
-          onBulkDelete={() => void handleBulkDelete()}
         />
 
         <ListPanel
@@ -498,7 +479,6 @@ export default function UserList() {
               <ul className="divide-y xl:hidden">
                 {items.map((user) => (
                   <li key={user.id} className="flex items-start gap-3 p-4">
-                    <div className="pt-2.5">{selectBox(user)}</div>
                     {avatar(user)}
                     <div className="min-w-0 flex-1 space-y-2">
                       <div>
@@ -519,19 +499,6 @@ export default function UserList() {
                 <table className="w-full text-sm">
                   <thead className="border-b bg-muted/40 text-left text-muted-foreground">
                     <tr>
-                      <th className="w-10 px-4 py-2.5">
-                        <Checkbox
-                          checked={
-                            allVisibleSelected
-                              ? true
-                              : someVisibleSelected
-                                ? "indeterminate"
-                                : false
-                          }
-                          onCheckedChange={(v) => toggleAllVisible(v === true)}
-                          aria-label={t("common.selectAll")}
-                        />
-                      </th>
                       <th className="px-4 py-2.5 font-medium">{t("adminUsers.user")}</th>
                       <th className="px-4 py-2.5 font-medium">{t("adminUsers.role")}</th>
                       <th className="px-4 py-2.5 font-medium">{t("common.status")}</th>
@@ -543,7 +510,6 @@ export default function UserList() {
                   <tbody className="divide-y">
                     {items.map((user) => (
                       <tr key={user.id} className="hover:bg-muted/40">
-                        <td className="px-4 py-3">{selectBox(user)}</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-3">
                             {avatar(user)}
@@ -570,6 +536,18 @@ export default function UserList() {
         </ListPanel>
       </div>
 
+      <DeletionImpactDialog
+        open={pendingDelete !== null}
+        impact={deleteImpact}
+        loading={loadingImpact}
+        deleting={deleting}
+        error={deleteError}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setPendingDelete(null);
+        }}
+        onConfirm={confirmDelete}
+        onCompleted={deleteCompleted}
+      />
       <UserFormModal
         open={modalOpen}
         onOpenChange={setModalOpen}

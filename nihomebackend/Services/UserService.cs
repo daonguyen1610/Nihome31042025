@@ -16,6 +16,9 @@ public enum UserServiceError
     LastSuperAdmin,
     TooManySuperAdmins,
     DepartmentRequired,
+    DeletionConfirmationMismatch,
+    DeletionPlanChanged,
+    DeletionBlocked,
 }
 
 public class UserServiceException(UserServiceError error, string message) : InvalidOperationException(message)
@@ -367,14 +370,43 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
         return true;
     }
 
-    public async Task<bool> HardDeleteAsync(int id, int currentUserId)
+    public async Task<DeletionImpactResponse?> GetHardDeleteImpactAsync(
+        int id, int currentUserId, CancellationToken ct = default)
     {
+        var impact = await DeletionImpactPlanner.ForUserAsync(db, id, ct);
+        if (impact is null) return null;
+        var user = await db.Users.AsNoTracking().Include(u => u.RoleEntity).SingleAsync(u => u.Id == id, ct);
+        try
+        {
+            await EnsureRoleAndStatusChangeAllowedAsync(
+                user, currentUserId, user.RoleEntityId, user.Role, nextIsActive: false);
+        }
+        catch (UserServiceException protection)
+        {
+            impact.CanDelete = false;
+            impact.Items.Add(new DeletionImpactItemResponse
+            {
+                Key = "user.protected",
+                Action = DeletionImpactActions.Block,
+                Count = 1,
+                Examples = [protection.Message],
+            });
+        }
+        return impact;
+    }
+
+    public async Task<bool> HardDeleteAsync(
+        int id, int currentUserId, ConfirmDeletionRequest request, CancellationToken ct = default)
+    {
+        await using var transaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct)
+            : null;
         var user = await db.Users
             .Include(u => u.RoleEntity)
             .Include(u => u.RefreshTokens)
             .Include(u => u.Notifications)
             .Include(u => u.Documents)
-            .FirstOrDefaultAsync(u => u.Id == id);
+            .FirstOrDefaultAsync(u => u.Id == id, ct);
         if (user == null)
         {
             return false;
@@ -382,6 +414,17 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
 
         await EnsureRoleAndStatusChangeAllowedAsync(
             user, currentUserId, user.RoleEntityId, user.Role, nextIsActive: false);
+
+        var impact = (await DeletionImpactPlanner.ForUserAsync(db, id, ct))!;
+        if (request.Confirmation != impact.RequiredConfirmation)
+            throw new UserServiceException(UserServiceError.DeletionConfirmationMismatch,
+                $"Mã xác nhận chưa đúng. Nhập đúng \"{impact.RequiredConfirmation}\".");
+        if (!string.Equals(request.PlanToken, impact.PlanToken, StringComparison.Ordinal))
+            throw new UserServiceException(UserServiceError.DeletionPlanChanged,
+                "Dữ liệu gắn với tài khoản đã đổi. Đóng hộp này và mở lại để xem danh sách mới.");
+        if (!impact.CanDelete)
+            throw new UserServiceException(UserServiceError.DeletionBlocked,
+                "Tài khoản còn dữ liệu gắn tên. Xử lý các mục đang chặn, hoặc vô hiệu hoá tài khoản thay vì xoá.");
 
         // Remove user-specific data (cascade delete)
         db.RefreshTokens.RemoveRange(user.RefreshTokens);
@@ -393,7 +436,8 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
         // Remove the user
         db.Users.Remove(user);
 
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
 
         return true;
     }

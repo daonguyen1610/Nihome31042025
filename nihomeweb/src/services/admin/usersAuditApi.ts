@@ -13,6 +13,7 @@ import type {
   DeleteAuditRangeParams,
   AuditConfigDto,
 } from "./types/usersAudit";
+import type { ConfirmDeletionRequest, DeletionImpactResponse } from "./types/operationalProjects";
 
 export const usersAuditApi = {
   getUsers: (params: {
@@ -55,7 +56,10 @@ export const usersAuditApi = {
     api.put<UserDetailResponse>(`/users/${id}`, data, withIdempotencyKey(idempotencyKey)),
   toggleUserActive: (id: number) => api.patch<UserDetailResponse>(`/users/${id}/toggle-active`),
   deleteUser: (id: number) => api.delete(`/users/${id}`),
-  hardDeleteUser: (id: number) => api.delete(`/users/${id}/hard`),
+  getUserDeletionImpact: (id: number) =>
+    api.get<DeletionImpactResponse>(`/users/${id}/deletion-impact`),
+  hardDeleteUser: (id: number, body: ConfirmDeletionRequest) =>
+    api.delete(`/users/${id}/hard`, { data: body }),
   getUserRoles: () => api.get<RoleCatalogResponse>("/users/roles"),
   listAuditLogs: (params: ListAuditLogParams = {}) => {
     const query = new URLSearchParams();

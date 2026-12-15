@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Models.Rbac;
 using NihomeBackend.Services;
 using nihomebackend.tests.Helpers;
@@ -371,6 +372,105 @@ public class UserServiceTests : IDisposable
     }
 
     // -------------------- Hard Delete --------------------
+    private async Task<bool> ConfirmedHardDeleteAsync(int id, int actorId)
+    {
+        var impact = (await _sut.GetHardDeleteImpactAsync(id, actorId))!;
+        return await _sut.HardDeleteAsync(id, actorId, new ConfirmDeletionRequest
+        {
+            PlanToken = impact.PlanToken,
+            Confirmation = impact.RequiredConfirmation,
+        });
+    }
+
+    [Fact]
+    public async Task GetHardDeleteImpactAsync_UserWithRecords_BlocksAndNamesThemByGroup()
+    {
+        var actor = await SeedUser("0900002101", "Actor", UserRole.SUPER_ADMIN);
+        var target = await SeedUser("0900002102", "Target", UserRole.USER);
+        _db.Vendors.Add(new Vendor
+        {
+            VendorCode = "NCC-DO-NGUOI-NAY",
+            CompanyName = "Nhà cung cấp do người này tạo",
+            VendorType = VendorType.Supplier,
+            CreatedByUserId = target.Id,
+        });
+        _db.Notifications.Add(new Notification { UserId = target.Id, Module = "User", Title = "Thông báo", Body = "Nội dung" });
+        await _db.SaveChangesAsync();
+
+        var impact = await _sut.GetHardDeleteImpactAsync(target.Id, actor.Id);
+
+        Assert.NotNull(impact);
+        Assert.False(impact!.CanDelete);
+        var records = Assert.Single(impact.Items, item => item.Key == "user.records.procurementFinance");
+        Assert.Equal(DeletionImpactActions.Block, records.Action);
+        Assert.Equal(1, records.Count);
+        Assert.Contains("NCC-DO-NGUOI-NAY", records.Examples);
+        Assert.Equal(DeletionImpactActions.Delete,
+            Assert.Single(impact.Items, item => item.Key == "user.personalData").Action);
+    }
+
+    [Fact]
+    public async Task HardDeleteAsync_UserStillOwnsRecords_IsRefusedAndKeepsTheAccount()
+    {
+        var actor = await SeedUser("0900002103", "Actor", UserRole.SUPER_ADMIN);
+        var target = await SeedUser("0900002104", "Target", UserRole.USER);
+        _db.Vendors.Add(new Vendor
+        {
+            VendorCode = "NCC-GIU-TAI-KHOAN",
+            CompanyName = "Nhà cung cấp",
+            VendorType = VendorType.Supplier,
+            CreatedByUserId = target.Id,
+        });
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<UserServiceException>(() => ConfirmedHardDeleteAsync(target.Id, actor.Id));
+
+        Assert.Equal(UserServiceError.DeletionBlocked, error.Error);
+        Assert.NotNull(_db.Users.Find(target.Id));
+    }
+
+    [Fact]
+    public async Task HardDeleteAsync_WrongConfirmation_IsRefused()
+    {
+        var actor = await SeedUser("0900002105", "Actor", UserRole.SUPER_ADMIN);
+        var target = await SeedUser("0900002106", "Target", UserRole.USER);
+        var impact = (await _sut.GetHardDeleteImpactAsync(target.Id, actor.Id))!;
+
+        var error = await Assert.ThrowsAsync<UserServiceException>(() => _sut.HardDeleteAsync(
+            target.Id, actor.Id, new ConfirmDeletionRequest { PlanToken = impact.PlanToken, Confirmation = "sai" }));
+
+        Assert.Equal(UserServiceError.DeletionConfirmationMismatch, error.Error);
+        Assert.NotNull(_db.Users.Find(target.Id));
+    }
+
+    [Fact]
+    public async Task HardDeleteAsync_DataChangedAfterThePreview_IsRefused()
+    {
+        var actor = await SeedUser("0900002107", "Actor", UserRole.SUPER_ADMIN);
+        var target = await SeedUser("0900002108", "Target", UserRole.USER);
+        var impact = (await _sut.GetHardDeleteImpactAsync(target.Id, actor.Id))!;
+        _db.Notifications.Add(new Notification { UserId = target.Id, Module = "User", Title = "Mới", Body = "Mới" });
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<UserServiceException>(() => _sut.HardDeleteAsync(
+            target.Id, actor.Id,
+            new ConfirmDeletionRequest { PlanToken = impact.PlanToken, Confirmation = impact.RequiredConfirmation }));
+
+        Assert.Equal(UserServiceError.DeletionPlanChanged, error.Error);
+        Assert.NotNull(_db.Users.Find(target.Id));
+    }
+
+    [Fact]
+    public async Task GetHardDeleteImpactAsync_YourOwnAccount_IsBlockedWithTheReason()
+    {
+        var actor = await SeedUser("0900002109", "Actor", UserRole.SUPER_ADMIN);
+
+        var impact = await _sut.GetHardDeleteImpactAsync(actor.Id, actor.Id);
+
+        Assert.False(impact!.CanDelete);
+        Assert.Contains(impact.Items, item => item.Key == "user.protected" && item.Action == DeletionImpactActions.Block);
+    }
+
 
     [Fact]
     public async Task HardDeleteAsync_RemovesUserFromDatabase()
@@ -378,7 +478,7 @@ public class UserServiceTests : IDisposable
         var actor = await SeedUser("0900002001", "Actor", UserRole.SUPER_ADMIN);
         var target = await SeedUser("0900002002", "Target", UserRole.USER);
 
-        var deleted = await _sut.HardDeleteAsync(target.Id, actor.Id);
+        var deleted = await ConfirmedHardDeleteAsync(target.Id, actor.Id);
 
         Assert.True(deleted);
         Assert.Null(_db.Users.Find(target.Id));
@@ -408,7 +508,7 @@ public class UserServiceTests : IDisposable
         });
         await _db.SaveChangesAsync();
 
-        var deleted = await _sut.HardDeleteAsync(target.Id, actor.Id);
+        var deleted = await ConfirmedHardDeleteAsync(target.Id, actor.Id);
 
         Assert.True(deleted);
         Assert.Null(_db.Users.Find(target.Id));
@@ -419,7 +519,7 @@ public class UserServiceTests : IDisposable
     [Fact]
     public async Task HardDeleteAsync_ReturnsFalseForNonexistentUser()
     {
-        var deleted = await _sut.HardDeleteAsync(999999, currentUserId: 1);
+        var deleted = await _sut.HardDeleteAsync(999999, currentUserId: 1, new ConfirmDeletionRequest());
         Assert.False(deleted);
     }
 
@@ -429,7 +529,7 @@ public class UserServiceTests : IDisposable
         var superAdmin = await SeedUser("0900002005", "Only Super Admin", UserRole.SUPER_ADMIN);
 
         var ex = await Assert.ThrowsAsync<UserServiceException>(() =>
-            _sut.HardDeleteAsync(superAdmin.Id, currentUserId: 999));
+            _sut.HardDeleteAsync(superAdmin.Id, currentUserId: 999, new ConfirmDeletionRequest()));
 
         Assert.Equal(UserServiceError.LastSuperAdmin, ex.Error);
     }
@@ -440,7 +540,7 @@ public class UserServiceTests : IDisposable
         var user = await SeedUser("0900002006", "Self", UserRole.ADMIN);
 
         var ex = await Assert.ThrowsAsync<UserServiceException>(() =>
-            _sut.HardDeleteAsync(user.Id, currentUserId: user.Id));
+            _sut.HardDeleteAsync(user.Id, currentUserId: user.Id, new ConfirmDeletionRequest()));
 
         Assert.Equal(UserServiceError.SelfActionNotAllowed, ex.Error);
     }

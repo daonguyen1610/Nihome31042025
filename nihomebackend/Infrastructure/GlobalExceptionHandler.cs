@@ -100,6 +100,18 @@ public sealed class GlobalExceptionHandler(
         {
             problem.Extensions["code"] = "USER_DEPARTMENT_REQUIRED";
         }
+        else if (exception is UserServiceException { Error: UserServiceError.DeletionConfirmationMismatch })
+        {
+            problem.Extensions["code"] = "USER_DELETE_CONFIRMATION_MISMATCH";
+        }
+        else if (exception is UserServiceException { Error: UserServiceError.DeletionPlanChanged })
+        {
+            problem.Extensions["code"] = "USER_DELETE_PLAN_CHANGED";
+        }
+        else if (exception is UserServiceException { Error: UserServiceError.DeletionBlocked })
+        {
+            problem.Extensions["code"] = "USER_DELETE_BLOCKED";
+        }
 
         // Only echo the raw exception message in Development to avoid leaking
         // internals (e.g. SQL fragments) to clients in production.
@@ -158,12 +170,16 @@ public sealed class GlobalExceptionHandler(
                 {
                     UserServiceError.DuplicatePhoneNumber => StatusCodes.Status409Conflict,
                     UserServiceError.DuplicateEmail => StatusCodes.Status409Conflict,
+                    UserServiceError.DeletionPlanChanged => StatusCodes.Status409Conflict,
+                    UserServiceError.DeletionBlocked => StatusCodes.Status409Conflict,
                     _ => StatusCodes.Status400BadRequest,
                 },
                 userEx.Error switch
                 {
                     UserServiceError.DuplicatePhoneNumber => "Conflict.",
                     UserServiceError.DuplicateEmail => "Conflict.",
+                    UserServiceError.DeletionPlanChanged => "Conflict.",
+                    UserServiceError.DeletionBlocked => "Conflict.",
                     _ => "Bad request.",
                 },
                 userEx.Message),
