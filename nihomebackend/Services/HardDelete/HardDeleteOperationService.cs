@@ -49,6 +49,7 @@ public sealed class HardDeleteOperationService(
             }).ToList(),
         };
         HardDeleteStateMachine.Transition(operation, HardDeleteOperationStatus.Ready, now);
+        await SupersedeDeadAttemptsAsync(operation.ResourceType, operation.ResourceId, ct);
         db.HardDeleteOperations.Add(operation);
         try
         {
@@ -215,6 +216,19 @@ public sealed class HardDeleteOperationService(
         var cause = exception is DbUpdateException ? exception.InnerException : exception;
         return cause is SqlException { Number: 547 } ||
             cause is DbException && cause.Message.Contains("FOREIGN KEY constraint", StringComparison.OrdinalIgnoreCase);
+    }
+
+    // The dialog forgets a failed operation once closed, so a confirmed new delete replaces
+    // every attempt that stopped without deleting anything; otherwise the record stays locked.
+    private async Task SupersedeDeadAttemptsAsync(string resourceType, string resourceId, CancellationToken ct)
+    {
+        var stopped = await db.HardDeleteOperations.Include(item => item.Items)
+            .Where(item => item.ResourceType == resourceType && item.ResourceId == resourceId &&
+                (item.Status == HardDeleteOperationStatus.Failed ||
+                 item.Status == HardDeleteOperationStatus.ManualActionRequired))
+            .ToListAsync(ct);
+        foreach (var attempt in stopped.Where(item => !HasDeletedAnything(item)))
+            await CancelAsync(attempt, "superseded", "Đã được thay bằng một yêu cầu xoá mới.", ct);
     }
 
     private async Task QuarantineLocalFilesAsync(HardDeleteOperation operation, CancellationToken ct)

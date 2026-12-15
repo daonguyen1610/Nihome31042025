@@ -384,6 +384,37 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
         Assert.Equal(HardDeleteOperationStatus.ManualActionRequired, result.Status);
     }
 
+    [Theory]
+    [InlineData(HardDeleteOperationStatus.Failed)]
+    [InlineData(HardDeleteOperationStatus.ManualActionRequired)]
+    public async Task CreateAsync_DeadAttemptDeletedNothing_IsSuperseded(HardDeleteOperationStatus status)
+    {
+        var dead = await service.CreateAsync(Request(LocalItem(0), DatabaseItem(1)));
+        var persisted = await db.HardDeleteOperations.SingleAsync(item => item.Id == dead.OperationId);
+        persisted.Status = status;
+        await db.SaveChangesAsync();
+
+        await service.CreateAsync(Request(DatabaseItem(0)));
+
+        Assert.Equal(HardDeleteOperationStatus.Cancelled, persisted.Status);
+    }
+
+    [Fact]
+    public async Task CreateAsync_DeadAttemptAlreadyDeletedDriveItems_KeepsItForRecovery()
+    {
+        var dead = await service.CreateAsync(Request(DriveItem(0, "drive-1"), DatabaseItem(1)));
+        var persisted = await db.HardDeleteOperations.Include(item => item.Items)
+            .SingleAsync(item => item.Id == dead.OperationId);
+        persisted.Status = HardDeleteOperationStatus.ManualActionRequired;
+        persisted.Items.Single(item => item.Kind == HardDeleteItemKind.DriveFile).Status =
+            HardDeleteItemStatus.Completed;
+        await db.SaveChangesAsync();
+
+        await service.CreateAsync(Request(DatabaseItem(0)));
+
+        Assert.Equal(HardDeleteOperationStatus.ManualActionRequired, persisted.Status);
+    }
+
     [Fact]
     public async Task ProcessAsync_PostFinalizerRecovery_SkipsAuthorizationAndPurgesQuarantine()
     {

@@ -243,7 +243,8 @@ public sealed class BusinessRootHardDeletePlanService(
         var payments = await db.PaymentRequests.AsNoTracking().Where(item => item.VendorId == id)
             .OrderBy(item => item.Id).Select(item => new { item.Id, item.Code }).ToListAsync(ct);
         var scheduleTasks = await db.DesignScheduleTasks.AsNoTracking().Where(item => item.VendorId == id)
-            .Select(item => item.Id).OrderBy(item => item).ToListAsync(ct);
+            .OrderBy(item => item.Id)
+            .Select(item => new { item.Id, item.OperationalProjectId, item.Name }).ToListAsync(ct);
         var offers = await db.ProcurementInputPriceOffers.AsNoTracking().Where(item => item.VendorId == id)
             .OrderBy(item => item.Id)
             .Select(item => new { item.Id, item.WorkPackageId, item.SupplierReference }).ToListAsync(ct);
@@ -282,8 +283,9 @@ public sealed class BusinessRootHardDeletePlanService(
             "/admin/procurement-control", [Link(root.CompanyName, detail)]);
         Add(items, "vendor.paymentRequests", payments.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Block,
             "/admin/finance-control", payments.Select(item => Link(item.Code, "/admin/finance-control")).ToList());
-        Add(items, "vendor.scheduleTasks", scheduleTasks.Select(Id).ToList(), DeletionImpactActions.Block,
-            "/admin/operational-projects", [Link(root.CompanyName, detail)]);
+        Add(items, "vendor.scheduleTasks", scheduleTasks.Select(item => Id(item.Id)).ToList(),
+            DeletionImpactActions.Block, "/admin/operational-projects",
+            scheduleTasks.Select(item => Link(item.Name, $"/admin/operational-projects/{item.OperationalProjectId}")).ToList());
         Add(items, "vendor.inputPriceOffers", offers.Select(item => Id(item.Id)).ToList(),
             DeletionImpactActions.Block, "/admin/work-packages",
             offers.Select(item => Link(item.SupplierReference, $"/admin/work-packages/{item.WorkPackageId}")).ToList());
@@ -296,7 +298,7 @@ public sealed class BusinessRootHardDeletePlanService(
         {
             Part("rfqs", rfqs), Part("contracts", contracts.Select(item => item.Id)), Part("ratings", ratings.Select(item => item.Id)),
             Part("payments", payments.Select(item => item.Id)), Part("paths", localPaths), Part("external-links", externalLinks),
-            Part("file-blockers", fileBlockers), Part("schedule-tasks", scheduleTasks),
+            Part("file-blockers", fileBlockers), Part("schedule-tasks", scheduleTasks.Select(item => item.Id)),
             Part("offers", offers.Select(item => item.Id)),
         };
         var definitions = localPaths.Select((path, index) =>

@@ -1037,7 +1037,8 @@ Khi finalizer DB lỗi vì còn dòng tham chiếu tới root (lỗi khoá ngo�
 đã đổi, và chưa xoá item Drive hay dữ liệu nào, thử lại không sửa được vì token
 plan cố định: processor khôi phục file, chuyển operation sang `Cancelled` với mã
 `hard_delete_blocked_by_dependency` hoặc `deletion_plan_changed` và không thử
-lại. `Cancelled` không chặn yêu cầu xoá mới, nên người dùng mở lại hộp
+lại. Một yêu cầu xoá mới cho cùng root cũng chuyển operation `Failed` hoặc
+`ManualActionRequired` chưa xoá gì sang `Cancelled` (mã `superseded`). `Cancelled` không chặn yêu cầu xoá mới, nên người dùng mở lại hộp
 xoá, xử lý phụ thuộc rồi xoá lại.
 
 ### 7.5 Frontend
