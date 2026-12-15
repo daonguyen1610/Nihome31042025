@@ -82,6 +82,87 @@ public class UsersControllerTests : IntegrationTestBase
         (await Client.DeleteAsync($"/api/users/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
+    private async Task<int> CreateUserAsync(string suffix)
+    {
+        var created = await Client.PostAsJsonAsync("/api/users", new
+        {
+            phoneNumber = "0987" + new Random().Next(100000, 999999),
+            fullName = "Hard delete " + suffix,
+            email = $"hd-{suffix}-{Guid.NewGuid():N}@example.com",
+            password = "P@ssword1",
+            role = "ADMIN",
+        });
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        return (await ReadJsonAsync(created)).GetProperty("id").GetInt32();
+    }
+
+    private Task<HttpResponseMessage> HardDeleteAsync(int id, object body) =>
+        Client.SendAsync(new HttpRequestMessage(HttpMethod.Delete, $"/api/users/{id}/hard")
+        {
+            Content = JsonContent.Create(body),
+        });
+
+    [Fact]
+    public async Task HardDelete_PreviewThenConfirm_RemovesTheAccount()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        var id = await CreateUserAsync("clean");
+
+        var impact = await ReadJsonAsync(await Client.GetAsync($"/api/users/{id}/deletion-impact"));
+        impact.GetProperty("canDelete").GetBoolean().Should().BeTrue();
+        var response = await HardDeleteAsync(id, new
+        {
+            planToken = impact.GetProperty("planToken").GetString(),
+            confirmation = impact.GetProperty("requiredConfirmation").GetString(),
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Client.GetAsync($"/api/users/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task HardDelete_WithoutThePreviewToken_IsRejectedAndKeepsTheAccount()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        var id = await CreateUserAsync("untokened");
+
+        (await HardDeleteAsync(id, new { })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Client.GetAsync($"/api/users/{id}")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task HardDelete_AccountWithRecords_ListsThemAndRefusesToDelete()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        var id = await CreateUserAsync("owner");
+        await WithDbAsync(async db =>
+        {
+            db.Vendors.Add(new Vendor
+            {
+                VendorCode = $"HD-{Guid.NewGuid():N}"[..20],
+                CompanyName = "Vendor of the account",
+                VendorType = VendorType.Supplier,
+                CreatedByUserId = id,
+            });
+            await db.SaveChangesAsync();
+        });
+
+        var impact = await ReadJsonAsync(await Client.GetAsync($"/api/users/{id}/deletion-impact"));
+        impact.GetProperty("canDelete").GetBoolean().Should().BeFalse();
+        impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
+            item.GetProperty("key").GetString() == "user.records.procurementFinance" &&
+            item.GetProperty("action").GetString() == "Block");
+        var response = await HardDeleteAsync(id, new
+        {
+            planToken = impact.GetProperty("planToken").GetString(),
+            confirmation = impact.GetProperty("requiredConfirmation").GetString(),
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("USER_DELETE_BLOCKED");
+        (await Client.GetAsync($"/api/users/{id}")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
     [Fact]
     public async Task GlobalExceptionHandler_ReturnsProblemDetailsWithTraceId_OnDuplicatePhone()
     {

@@ -78,10 +78,18 @@ public class UsersController(UserService svc) : ControllerBase
     public async Task<IActionResult> Delete(int id)
         => await svc.DeleteAsync(id, GetCurrentUserId()) ? NoContent() : NotFound();
 
+    [HttpGet("{id:int}/deletion-impact")]
+    [RequirePermission("users", "manage")]
+    public async Task<ActionResult<DeletionImpactResponse>> GetDeletionImpact(int id, CancellationToken ct)
+    {
+        var impact = await svc.GetHardDeleteImpactAsync(id, GetCurrentUserId(), ct);
+        return impact is null ? NotFound() : Ok(impact);
+    }
+
     [HttpDelete("{id:int}/hard")]
     [RequirePermission("users", "manage")]
-    public async Task<IActionResult> HardDelete(int id)
-        => await svc.HardDeleteAsync(id, GetCurrentUserId()) ? NoContent() : NotFound();
+    public async Task<IActionResult> HardDelete(int id, [FromBody] ConfirmDeletionRequest request, CancellationToken ct)
+        => await svc.HardDeleteAsync(id, GetCurrentUserId(), request, ct) ? NoContent() : NotFound();
 
     [HttpGet("roles")]
     public async Task<ActionResult<RoleCatalogResponse>> GetRoles()

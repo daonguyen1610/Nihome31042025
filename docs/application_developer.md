@@ -982,9 +982,15 @@ poll kết quả an toàn; operation chỉ chứng minh root đã xoá khi ở `
 | Customer | Contacts, activities, documents, translations, file dưới `/files/customers/{customerId}/` | Link metadata của Lead đã convert và Project Document | Opportunity, Tender, Contract, Design Project, Operational Project |
 | Vendor | File hồ sơ năng lực managed | — | Contract, Vendor Rating, Payment Request, công việc thiết kế đang giao, giá đầu vào của nhà cung cấp, file dùng chung/không an toàn, RFQ |
 | Work package | Xem [9.2](#92-gói-công-việc-phòng-ban-department-work-package) | | |
+| User (tài khoản) | Thông báo, phiên đăng nhập, tài liệu cá nhân, vị trí người duyệt trong chuỗi báo giá | Dữ liệu chỉ ghi tên người đó (khóa ngoại `SetNull`) | Mọi bản ghi có khóa ngoại tới người dùng (người tạo, phụ trách, duyệt), gom theo nhóm nghiệp vụ; tài khoản của chính mình và Super Admin cuối cùng |
 
 Chi tiết thêm:
 
+- Xoá User đọc các khóa ngoại tới `users` từ mô hình EF (`UserReferenceScanner`), nên bảng mới
+  được tính mà không sửa mã. `GET /api/users/{id}/deletion-impact` và
+  `DELETE /api/users/{id}/hard` (body `ConfirmDeletionRequest`, mã xác nhận là email) theo hợp đồng ở 7.1.
+  Lỗi: `USER_DELETE_CONFIRMATION_MISMATCH` (400), `USER_DELETE_PLAN_CHANGED` và
+  `USER_DELETE_BLOCKED` (409). Không có xoá hàng loạt.
 - Design/Operational Project không bao giờ tự xoá file phụ thuộc. Người dùng xoá
   bản ghi nguồn hoặc project document qua luồng có quyền của module đó; service
   đồng bộ hiện có sẽ xoá replica Drive an toàn. Sidecar xoá Drive thất bại vẫn

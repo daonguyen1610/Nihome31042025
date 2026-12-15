@@ -1622,7 +1622,7 @@ Trong **Quản lý vai trò**, quản trị viên:
 
 Mỗi người dùng có một phòng ban. Vai trò thuộc một nhóm thì phòng ban tự theo nhóm đó (đổi vai trò hoặc chuyển vai trò sang nhóm khác thì phòng ban đổi theo). Trưởng bộ phận thì quản trị viên chọn phòng ở ô **Phòng** trên form người dùng; ô này bắt buộc với vai trò đó, và đổi phòng thì người đó phải đăng nhập lại. Vai trò khác không thuộc nhóm nào thì người dùng không thuộc phòng ban nào.
 
-**Người dùng** (`/admin/users`): tìm, lọc theo vai trò và phòng ban, tạo/sửa, khóa/mở, xóa (ẩn tài khoản). Chỉ SUPER_ADMIN được thay đổi người dùng.
+**Người dùng** (`/admin/users`): tìm, lọc theo vai trò và phòng ban, tạo/sửa, khóa/mở, xóa vĩnh viễn. Xóa vĩnh viễn mở hộp liệt kê dữ liệu gắn tên người đó (hồ sơ họ tạo hoặc phụ trách) và bắt gõ lại email của tài khoản để xác nhận. Tài khoản còn hồ sơ gắn tên thì không xóa được: khóa tài khoản thay vì xóa. Chỉ SUPER_ADMIN được thay đổi người dùng.
 
 ### 4.4 Quyền theo nghiệp vụ
 
