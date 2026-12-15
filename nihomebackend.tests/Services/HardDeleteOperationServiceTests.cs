@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
@@ -328,6 +329,32 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
         Assert.Equal(HardDeleteOperationStatus.Failed, persisted.Status);
         Assert.Null(persisted.CompletedAt);
         Assert.DoesNotContain(faultingDb.AuditLogs, item => item.AuditId == operation.OperationId.ToString("N"));
+    }
+
+    [Fact]
+    public async Task ProcessAsync_RowStillReferencesRoot_EndsTheOperationAndRestoresFiles()
+    {
+        files.Setup(item => item.QuarantineAsync(It.IsAny<Guid>(), It.IsAny<string>(), default))
+            .ReturnsAsync(new HardDeleteQuarantineResult(
+                "/files/quotes/a.pdf", "/files/.hard-delete-quarantine/op/a.pdf", false));
+        handler.Setup(item => item.FinalizeAsync(It.IsAny<HardDeleteResourceContext>(), default))
+            .ThrowsAsync(new DbUpdateException("save failed", new SqliteException("FOREIGN KEY constraint failed", 19)));
+        var operation = await service.CreateAsync(Request(LocalItem(0), DatabaseItem(1)));
+
+        var result = await service.ProcessAsync(operation.OperationId);
+
+        Assert.Equal(HardDeleteOperationStatus.Cancelled, result.Status);
+        Assert.Equal("hard_delete_blocked_by_dependency", result.ErrorCode);
+        Assert.False(result.RequiresManualAction);
+        files.Verify(item => item.RestoreAsync(
+            "/files/quotes/a.pdf", "/files/.hard-delete-quarantine/op/a.pdf", default), Times.Once);
+        var persisted = await db.HardDeleteOperations.FindAsync(operation.OperationId);
+        Assert.Null(persisted!.NextAttemptAt);
+
+        var repeated = await service.ProcessAsync(operation.OperationId);
+
+        Assert.Equal(HardDeleteOperationStatus.Cancelled, repeated.Status);
+        handler.Verify(item => item.FinalizeAsync(It.IsAny<HardDeleteResourceContext>(), default), Times.Once);
     }
 
     [Fact]

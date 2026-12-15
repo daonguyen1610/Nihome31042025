@@ -80,6 +80,7 @@ export const DeletionImpactDialog = ({
       !operation ||
       operation.isComplete ||
       operation.status === "Failed" ||
+      operation.status === "Cancelled" ||
       operation.requiresManualAction
     )
       return;
@@ -113,6 +114,7 @@ export const DeletionImpactDialog = ({
     operation != null &&
     !operation.isComplete &&
     operation.status !== "Failed" &&
+    operation.status !== "Cancelled" &&
     !operation.requiresManualAction;
   const canSubmit =
     impact?.canDelete === true && confirmed && !loading && !deleting && operation == null;
@@ -190,7 +192,9 @@ export const DeletionImpactDialog = ({
                     ? t("deletionImpact.operation.manualAction")
                     : operation.status === "Failed"
                       ? t("deletionImpact.operation.failed")
-                      : t("deletionImpact.operation.processing")}
+                      : operation.status === "Cancelled"
+                        ? t("deletionImpact.operation.cancelled")
+                        : t("deletionImpact.operation.processing")}
                 </p>
                 <p className="text-xs">
                   {t("deletionImpact.operation.reference", { id: operation.operationId })}

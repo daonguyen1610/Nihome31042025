@@ -48,7 +48,8 @@ public sealed partial class ProjectDriveSyncProcessor(
             .Where(project => project.Id > afterProjectId &&
                 db.ProjectDriveFolders.Count(folder => folder.OperationalProjectId == project.Id) < categoryCount &&
                 !db.HardDeleteOperations.Any(operation => operation.ResourceType == EntityTypes.OperationalProject &&
-                    operation.ResourceId == project.Id.ToString() && operation.Status != HardDeleteOperationStatus.Completed))
+                    operation.ResourceId == project.Id.ToString() && operation.Status != HardDeleteOperationStatus.Completed &&
+                    operation.Status != HardDeleteOperationStatus.Cancelled))
             .OrderBy(project => project.Id).Take(5).ToListAsync(ct);
         if (projects.Count == 0) return 0;
         if (!await HasWritableConnectionAsync(ct)) return afterProjectId;

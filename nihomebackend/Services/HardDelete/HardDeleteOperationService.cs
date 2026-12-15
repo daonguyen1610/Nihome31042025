@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Data.Common;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Constants;
 using NihomeBackend.Data;
@@ -69,7 +71,8 @@ public sealed class HardDeleteOperationService(
             .SingleOrDefaultAsync(item => item.Id == operationId &&
                 (requestedBy == null || item.RequestedBy == requestedBy), ct)
             ?? throw new HardDeleteOperationException("operation_not_found", "Không tìm thấy tác vụ xóa.");
-        if (operation.Status == HardDeleteOperationStatus.Completed) return ToResult(operation);
+        if (operation.Status is HardDeleteOperationStatus.Completed or HardDeleteOperationStatus.Cancelled)
+            return ToResult(operation);
         var now = DateTime.UtcNow;
         if (operation.Status == HardDeleteOperationStatus.Processing &&
             operation.LastAttemptAt > now.Subtract(ProcessingLease))
@@ -148,6 +151,20 @@ public sealed class HardDeleteOperationService(
             if (!driveDeletionCompleted) await RestoreLocalFilesAsync(operation, ct);
             return await MarkManualAsync(operation, "deletion_plan_changed", exception.Message, ct);
         }
+        // Retrying cannot fix a row that still references the root, so end the operation
+        // and let the user remove the dependency and delete again.
+        catch (DbUpdateException exception) when (!operation.HasIrreversibleStep && IsReferenceViolation(exception))
+        {
+            logger.LogWarning(exception, "Hard-delete operation {OperationId} cancelled: data still references the root",
+                operation.Id);
+            await RestoreLocalFilesAsync(operation, ct);
+            operation.LastErrorCode = "hard_delete_blocked_by_dependency";
+            operation.LastErrorMessage = "Còn dữ liệu khác đang tham chiếu. Chưa có gì bị xoá.";
+            operation.NextAttemptAt = null;
+            HardDeleteStateMachine.Transition(operation, HardDeleteOperationStatus.Cancelled, DateTime.UtcNow);
+            await db.SaveChangesAsync(ct);
+            return ToResult(operation);
+        }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             if (!operation.HasIrreversibleStep) await RestoreLocalFilesAsync(operation, ct);
@@ -177,6 +194,12 @@ public sealed class HardDeleteOperationService(
                 (requestedBy == null || item.RequestedBy == requestedBy), ct);
         return operation is null ? null : ToResult(operation);
     }
+
+    // 547 is SQL Server's constraint conflict; the message covers SQLite in tests.
+    private static bool IsReferenceViolation(DbUpdateException exception) =>
+        exception.InnerException is SqlException { Number: 547 } ||
+        exception.InnerException is DbException inner &&
+        inner.Message.Contains("FOREIGN KEY constraint", StringComparison.OrdinalIgnoreCase);
 
     private async Task QuarantineLocalFilesAsync(HardDeleteOperation operation, CancellationToken ct)
     {

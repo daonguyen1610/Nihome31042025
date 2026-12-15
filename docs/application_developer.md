@@ -980,7 +980,7 @@ poll kết quả an toàn; operation chỉ chứng minh root đã xoá khi ở `
 | Survey | Checklist results, site conditions | Binding thư mục Drive ngoài | Survey Media chưa xoá qua luồng file riêng |
 | Capability Document | Versions, file dưới `/files/capability/` | — | Đường dẫn không an toàn/dùng chung; tham chiếu từ checklist Tender (kể cả lịch sử evidence) |
 | Customer | Contacts, activities, documents, translations, file dưới `/files/customers/{customerId}/` | Link metadata của Lead đã convert và Project Document | Opportunity, Tender, Contract, Design Project, Operational Project |
-| Vendor | File hồ sơ năng lực managed | — | Contract, Vendor Rating, Payment Request, file dùng chung/không an toàn, RFQ |
+| Vendor | File hồ sơ năng lực managed, giá đầu vào chưa được báo giá dùng | — | Contract, Vendor Rating, Payment Request, công việc thiết kế đang giao, giá đầu vào đã vào báo giá, file dùng chung/không an toàn, RFQ |
 | Work package | Xem [9.2](#92-gói-công-việc-phòng-ban-department-work-package) | | |
 
 Chi tiết thêm:
@@ -1016,7 +1016,7 @@ Chi tiết thêm:
 ### 7.4 Vòng đời durable operation
 
 Trạng thái: `Preparing`, `Ready`, `Processing`, `Completed`, `Failed`,
-`ManualActionRequired`.
+`ManualActionRequired`, `Cancelled`.
 
 1. Domain service kiểm quyền, xác nhận, concurrency, blocker và plan hiện tại
    rồi mới tạo operation.
@@ -1032,6 +1032,12 @@ nữa: operation chỉ đi tiếp tới khi các bước idempotent còn lại x
 hoặc hết lượt thử chuyển `ManualActionRequired`; operator xử lý blocker rồi chủ
 động retry. Handler dùng operation ID làm idempotency key vì restart có thể xảy
 ra sau commit DB nhưng trước khi item được đánh dấu xong.
+
+Khi finalizer DB lỗi vì còn dòng tham chiếu tới root (lỗi khoá ngoại) và chưa có
+bước nào không đảo ngược, thử lại không sửa được: processor khôi phục file,
+chuyển operation sang `Cancelled` với mã `hard_delete_blocked_by_dependency` và
+không thử lại. `Cancelled` không chặn yêu cầu xoá mới, nên người dùng mở lại hộp
+xoá, xử lý phụ thuộc rồi xoá lại.
 
 ### 7.5 Frontend
 

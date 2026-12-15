@@ -102,6 +102,19 @@ internal static class DeletionImpactPlanner
             $"{impact.PlanToken}:{source}"))).ToLowerInvariant();
     }
 
+    // Input offers and finance reviews of a package can be referenced by quotations and tender
+    // submissions, which outlive the package and its project.
+    private static async Task AddWorkPackageReferencesAsync(
+        List<PlanItem> items, AppDbContext db, IQueryable<int> packageIds, CancellationToken ct)
+    {
+        var offerIds = db.ProcurementInputPriceOffers
+            .Where(item => packageIds.Contains(item.WorkPackageId)).Select(item => item.Id);
+        await AddAsync(items, "workPackages.quoteOffers", DeletionImpactActions.Block, db.Quotes.Where(item => item.InputPriceOfferId.HasValue && offerIds.Contains(item.InputPriceOfferId.Value)), item => item.Id, item => item.Code, ct);
+        await AddAsync(items, "workPackages.quoteSnapshots", DeletionImpactActions.Block, db.QuoteVersionSnapshots.Where(item => item.InputPriceOfferId.HasValue && offerIds.Contains(item.InputPriceOfferId.Value)), item => item.Id, item => item.Id.ToString(), ct);
+        await AddAsync(items, "workPackages.submissions", DeletionImpactActions.Block, db.TenderSubmissions.Where(item => item.FinanceReviewWorkPackageId.HasValue &&
+                packageIds.Contains(item.FinanceReviewWorkPackageId.Value)), item => item.Id, item => item.Id.ToString(), ct);
+    }
+
     public static async Task<DeletionImpactResponse?> ForWorkPackageAsync(AppDbContext db, int id, CancellationToken ct)
     {
         var package = await db.DepartmentWorkPackages.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, ct);
@@ -134,9 +147,8 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "workPackages.financeReview", DeletionImpactActions.Delete, db.DepartmentFinanceReviews.Where(item => item.WorkPackageId == id), item => item.Id, item => item.Status.ToString(), ct);
         await AddAsync(items, "workPackages.permits", DeletionImpactActions.Unlink, db.PermitChecklistItems.Where(item => item.WorkTaskId.HasValue && taskIds.Contains(item.WorkTaskId.Value)), item => item.Id, item => item.PermitTypeCode, ct);
         await AddAsync(items, "workPackages.tenderChecklist", DeletionImpactActions.Unlink, db.TenderChecklistItems.Where(item => item.WorkTaskId.HasValue && taskIds.Contains(item.WorkTaskId.Value)), item => item.Id, item => item.Title, ct);
-        await AddAsync(items, "workPackages.quoteOffers", DeletionImpactActions.Block, db.Quotes.Where(item => item.InputPriceOfferId.HasValue && offerIds.Contains(item.InputPriceOfferId.Value)), item => item.Id, item => item.Code, ct);
-        await AddAsync(items, "workPackages.quoteSnapshots", DeletionImpactActions.Block, db.QuoteVersionSnapshots.Where(item => item.InputPriceOfferId.HasValue && offerIds.Contains(item.InputPriceOfferId.Value)), item => item.Id, item => item.Id.ToString(), ct);
-        await AddAsync(items, "workPackages.submissions", DeletionImpactActions.Block, db.TenderSubmissions.Where(item => item.FinanceReviewWorkPackageId == id), item => item.Id, item => item.Id.ToString(), ct);
+        await AddWorkPackageReferencesAsync(items, db,
+            db.DepartmentWorkPackages.Where(item => item.Id == id).Select(item => item.Id), ct);
         await AddAsync(items, "workPackages.legalActivations", DeletionImpactActions.Block, db.ContractLegalActivations.Where(item => item.WorkPackageId == id), item => item.Id, item => item.Id.ToString(), ct);
         if (package.SourceQuoteId.HasValue && package.Purpose == WorkPackagePurpose.FinanceCommercialReview)
             await AddAsync(items, "workPackages.sentQuotes", DeletionImpactActions.Block, db.Quotes.Where(item => item.Id == package.SourceQuoteId &&
@@ -577,6 +589,8 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "operations.workPackages", DeletionImpactActions.Delete,
             db.DepartmentWorkPackages.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Code, ct);
+        await AddWorkPackageReferencesAsync(items, db, db.DepartmentWorkPackages
+            .Where(item => item.OperationalProjectId == projectId).Select(item => item.Id), ct);
         await AddAsync(items, "operations.legalPermits", DeletionImpactActions.Delete,
             db.PermitChecklistItems.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.PermitTypeCode, ct);

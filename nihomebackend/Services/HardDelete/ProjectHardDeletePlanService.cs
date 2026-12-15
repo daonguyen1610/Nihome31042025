@@ -163,6 +163,7 @@ public sealed class ProjectHardDeletePlanService(
                             .Where(item => item.Operation.ResourceType == EntityTypes.OperationalProject &&
                                 item.Operation.ResourceId == impact.ResourceId.ToString() &&
                                 item.Operation.Status != HardDeleteOperationStatus.Completed &&
+                                item.Operation.Status != HardDeleteOperationStatus.Cancelled &&
                                 (item.Kind == HardDeleteItemKind.DriveFolder || item.Kind == HardDeleteItemKind.DriveFile))
                             .OrderBy(item => item.Sequence).ToListAsync(ct);
                         folderDeletes = activeItems.Count > 0

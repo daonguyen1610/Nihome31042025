@@ -363,7 +363,13 @@ export interface ConfirmDeletionRequest {
 }
 
 export type HardDeleteOperationStatus =
-  "Preparing" | "Ready" | "Processing" | "Completed" | "ManualActionRequired" | "Failed";
+  | "Preparing"
+  | "Ready"
+  | "Processing"
+  | "Completed"
+  | "ManualActionRequired"
+  | "Failed"
+  | "Cancelled";
 
 export interface HardDeleteOperationResult {
   operationId: string;

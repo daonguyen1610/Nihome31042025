@@ -246,6 +246,29 @@ public sealed class AggregateDeletionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task OperationalProjectDeletionImpact_BlocksWhenAQuotationUsesAWorkPackageInputPrice()
+    {
+        var (project, _) = await SeedProjectWithDossierAsync();
+        var package = new DepartmentWorkPackage
+        {
+            Code = "WP-LT-01",
+            Name = "Giá đầu vào thép",
+            OperationalProjectId = project.Id,
+        };
+        var offer = new ProcurementInputPriceOffer { WorkPackage = package, VendorId = 1, SupplierReference = "BG-01" };
+        db.ProcurementInputPriceOffers.Add(offer);
+        await db.SaveChangesAsync();
+        db.Quotes.Add(new Quote { Code = "QT-LT-01", InputPriceOfferId = offer.Id });
+        await db.SaveChangesAsync();
+
+        var impact = await DeletionImpactPlanner.ForOperationalProjectAsync(db, project.Id, CancellationToken.None);
+
+        Assert.Contains(impact!.Items, item => item.Key == "workPackages.quoteOffers"
+            && item.Action == DeletionImpactActions.Block && item.Count == 1);
+        Assert.False(impact.CanDelete);
+    }
+
+    [Fact]
     public async Task DeleteOperationalProjectAsync_RemovesItsScheduleExtensionRequests()
     {
         var (project, dossier) = await SeedProjectWithDossierAsync();

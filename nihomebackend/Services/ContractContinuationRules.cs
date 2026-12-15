@@ -32,7 +32,7 @@ public static class ContractContinuationRules
             throw new ContractValidationException("Source must be a signed, active, paused or completed Upstream contract for the same customer.");
         var resourceId = source.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (await db.HardDeleteOperations.AnyAsync(o => o.ResourceType == "Contract" && o.ResourceId == resourceId &&
-            o.Status != HardDeleteOperationStatus.Completed, ct))
+            o.Status != HardDeleteOperationStatus.Completed && o.Status != HardDeleteOperationStatus.Cancelled, ct))
             throw new ContractValidationException("Source contract has a pending deletion operation.");
     }
 }
