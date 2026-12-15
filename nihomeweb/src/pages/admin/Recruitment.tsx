@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Outlet } from "react-router-dom";
 import {
   Plus,
   Briefcase,
@@ -860,6 +860,7 @@ const AdminRecruitment = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <Outlet context={{ onSaved: loadPositions }} />
     </AdminLayout>
   );
 };

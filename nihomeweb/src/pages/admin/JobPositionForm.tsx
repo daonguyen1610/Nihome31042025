@@ -1,8 +1,9 @@
 import { FieldScope, FieldControl } from "@/components/ui/field-scope";
 import { useEffect, useState } from "react";
-import { useNavigate, useParams, Link } from "react-router-dom";
-import { ArrowLeft, Save, Plus, Trash2, Loader2 } from "lucide-react";
-import AdminLayout from "@/components/layout/AdminLayout";
+import { useParams, Link } from "react-router-dom";
+import { Save, Plus, Trash2, Loader2 } from "lucide-react";
+import { RouteFormDialog } from "@/components/admin/RouteFormDialog";
+import { useFormDialog } from "@/hooks/useFormDialog";
 import { useI18n } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { adminApi } from "@/services/adminApi";
@@ -53,7 +54,7 @@ const selectClasses =
 
 const JobPositionForm = ({ mode }: { mode: "create" | "edit" }) => {
   const { id: idParam } = useParams();
-  const navigate = useNavigate();
+  const { close, saved } = useFormDialog("/admin/recruitment");
   const { t, lang } = useI18n();
   const { toast } = useToast();
   const [data, setData] = useState<FormData>(empty);
@@ -206,7 +207,7 @@ const JobPositionForm = ({ mode }: { mode: "create" | "edit" }) => {
         title: mode === "create" ? t("form.created") : t("form.updated"),
         description: data.title,
       });
-      navigate("/admin/recruitment");
+      saved();
     } catch {
       toast({ title: t("common.error"), variant: "destructive" });
     } finally {
@@ -216,236 +217,225 @@ const JobPositionForm = ({ mode }: { mode: "create" | "edit" }) => {
 
   if (loading) {
     return (
-      <AdminLayout>
+      <RouteFormDialog
+        title={
+          mode === "create" ? t("recruit.jobForm.titleCreate") : t("recruit.jobForm.titleEdit")
+        }
+        onClose={close}
+      >
         <div className="flex h-64 items-center justify-center">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
-      </AdminLayout>
+      </RouteFormDialog>
     );
   }
 
   return (
-    <AdminLayout>
-      <div className="space-y-4">
-        <header className="flex items-center gap-3">
-          <Button asChild size="icon" variant="outline" className="h-10 w-10 rounded-full">
-            <Link to="/admin/recruitment" aria-label={t("common.back")}>
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
-          </Button>
-          <div>
-            <h1 className="text-2xl font-semibold">
-              {mode === "create"
-                ? t("recruit.jobForm.titleCreate")
-                : t("recruit.jobForm.titleEdit")}
-            </h1>
-            {mode === "edit" && data.title && (
-              <p className="text-sm text-muted-foreground">{data.title}</p>
-            )}
-          </div>
-        </header>
-
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <div className="space-y-4 lg:col-span-2">
-            {/* Basic info */}
-            <section className="rounded-lg border bg-card p-6">
-              <h2 className="mb-4 text-base font-semibold">{t("form.basicInfo")}</h2>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <Field label={t("recruit.jobForm.positionTitle")} className="md:col-span-2">
-                  <Input
-                    className="h-9"
-                    value={data.title}
-                    onChange={(e) => update("title", e.target.value)}
-                    placeholder={t("recruit.jobForm.positionTitlePlaceholder")}
+    <RouteFormDialog
+      title={mode === "create" ? t("recruit.jobForm.titleCreate") : t("recruit.jobForm.titleEdit")}
+      subtitle={mode === "edit" && data.title}
+      onClose={close}
+    >
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-2">
+          {/* Basic info */}
+          <section className="rounded-lg border bg-card p-6">
+            <h2 className="mb-4 text-base font-semibold">{t("form.basicInfo")}</h2>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Field label={t("recruit.jobForm.positionTitle")} className="md:col-span-2">
+                <Input
+                  className="h-9"
+                  value={data.title}
+                  onChange={(e) => update("title", e.target.value)}
+                  placeholder={t("recruit.jobForm.positionTitlePlaceholder")}
+                  required
+                />
+              </Field>
+              <Field label={t("recruit.jobForm.department")}>
+                <FieldControl>
+                  <select
+                    className={selectClasses}
+                    value={data.department}
+                    onChange={(e) => update("department", e.target.value)}
                     required
-                  />
-                </Field>
-                <Field label={t("recruit.jobForm.department")}>
-                  <FieldControl>
-                    <select
-                      className={selectClasses}
-                      value={data.department}
-                      onChange={(e) => update("department", e.target.value)}
-                      required
-                    >
-                      <option value="">{t("recruit.jobForm.departmentPlaceholder")}</option>
-                      {data.department &&
-                        !departmentOptions.some((option) => option.code === data.department) && (
-                          <option value={data.department}>{data.department}</option>
-                        )}
-                      {departmentOptions.map((option) => (
-                        <option key={option.id} value={option.code}>
-                          {t(option.labelKey)}
-                        </option>
-                      ))}
-                    </select>
-                  </FieldControl>
-                </Field>
-                <Field label={t("recruit.jobForm.location")}>
-                  <Input
-                    className="h-9"
-                    value={data.location}
-                    onChange={(e) => update("location", e.target.value)}
-                    placeholder={t("recruit.jobForm.locationPlaceholder")}
+                  >
+                    <option value="">{t("recruit.jobForm.departmentPlaceholder")}</option>
+                    {data.department &&
+                      !departmentOptions.some((option) => option.code === data.department) && (
+                        <option value={data.department}>{data.department}</option>
+                      )}
+                    {departmentOptions.map((option) => (
+                      <option key={option.id} value={option.code}>
+                        {t(option.labelKey)}
+                      </option>
+                    ))}
+                  </select>
+                </FieldControl>
+              </Field>
+              <Field label={t("recruit.jobForm.location")}>
+                <Input
+                  className="h-9"
+                  value={data.location}
+                  onChange={(e) => update("location", e.target.value)}
+                  placeholder={t("recruit.jobForm.locationPlaceholder")}
+                  required
+                />
+              </Field>
+              <Field label={t("recruit.jobForm.employmentType")}>
+                <FieldControl>
+                  <select
+                    className={selectClasses}
+                    value={data.employmentType}
+                    onChange={(e) => update("employmentType", e.target.value)}
                     required
+                    disabled={employmentTypes.length === 0}
+                  >
+                    {employmentTypes.length === 0 && (
+                      <option value="">{t("recruit.jobForm.noOptions")}</option>
+                    )}
+                    {employmentTypes.map((type) => (
+                      <option key={type.id} value={type.code}>
+                        {type.name}
+                      </option>
+                    ))}
+                  </select>
+                </FieldControl>
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  {t("recruit.jobForm.manageAt")}{" "}
+                  <Link to="/admin/recruitment/employment-types" className="underline">
+                    {t("empTypes.employmentTypes")}
+                  </Link>
+                  .
+                </p>
+              </Field>
+              <Field label={t("recruit.jobForm.experienceLevel")}>
+                <FieldControl>
+                  <select
+                    className={selectClasses}
+                    value={data.experienceLevel}
+                    onChange={(e) => update("experienceLevel", e.target.value)}
+                    disabled={experienceLevels.length === 0}
+                  >
+                    {experienceLevels.length === 0 && (
+                      <option value="">{t("recruit.jobForm.noOptions")}</option>
+                    )}
+                    {experienceLevels.map((lvl) => (
+                      <option key={lvl.id} value={lvl.code}>
+                        {lvl.name}
+                      </option>
+                    ))}
+                  </select>
+                </FieldControl>
+              </Field>
+            </div>
+          </section>
+
+          {/* Description */}
+          <section className="rounded-lg border bg-card p-6">
+            <h2 className="mb-4 text-base font-semibold">{t("recruit.jobForm.description")}</h2>
+            <Textarea
+              aria-label={t("recruit.jobForm.description")}
+              className="min-h-28"
+              value={data.description}
+              onChange={(e) => update("description", e.target.value)}
+              placeholder={t("recruit.jobForm.descPlaceholder")}
+            />
+          </section>
+
+          {/* Requirements */}
+          <section className="rounded-lg border bg-card p-6">
+            <h2 className="mb-4 text-base font-semibold">{t("recruit.jobForm.requirements")}</h2>
+            <div className="space-y-2">
+              {data.requirements.map((req, i) => (
+                <div key={i} className="flex gap-2">
+                  <Input
+                    aria-label={t("recruit.jobForm.requirements")}
+                    className="h-9 flex-1"
+                    value={req}
+                    onChange={(e) => updateRequirement(i, e.target.value)}
+                    placeholder={t("recruit.jobForm.reqPlaceholder")}
                   />
-                </Field>
-                <Field label={t("recruit.jobForm.employmentType")}>
-                  <FieldControl>
-                    <select
-                      className={selectClasses}
-                      value={data.employmentType}
-                      onChange={(e) => update("employmentType", e.target.value)}
-                      required
-                      disabled={employmentTypes.length === 0}
-                    >
-                      {employmentTypes.length === 0 && (
-                        <option value="">{t("recruit.jobForm.noOptions")}</option>
-                      )}
-                      {employmentTypes.map((type) => (
-                        <option key={type.id} value={type.code}>
-                          {type.name}
-                        </option>
-                      ))}
-                    </select>
-                  </FieldControl>
-                  <p className="mt-1.5 text-xs text-muted-foreground">
-                    {t("recruit.jobForm.manageAt")}{" "}
-                    <Link to="/admin/recruitment/employment-types" className="underline">
-                      {t("empTypes.employmentTypes")}
-                    </Link>
-                    .
-                  </p>
-                </Field>
-                <Field label={t("recruit.jobForm.experienceLevel")}>
-                  <FieldControl>
-                    <select
-                      className={selectClasses}
-                      value={data.experienceLevel}
-                      onChange={(e) => update("experienceLevel", e.target.value)}
-                      disabled={experienceLevels.length === 0}
-                    >
-                      {experienceLevels.length === 0 && (
-                        <option value="">{t("recruit.jobForm.noOptions")}</option>
-                      )}
-                      {experienceLevels.map((lvl) => (
-                        <option key={lvl.id} value={lvl.code}>
-                          {lvl.name}
-                        </option>
-                      ))}
-                    </select>
-                  </FieldControl>
-                </Field>
-              </div>
-            </section>
-
-            {/* Description */}
-            <section className="rounded-lg border bg-card p-6">
-              <h2 className="mb-4 text-base font-semibold">{t("recruit.jobForm.description")}</h2>
-              <Textarea
-                aria-label={t("recruit.jobForm.description")}
-                className="min-h-28"
-                value={data.description}
-                onChange={(e) => update("description", e.target.value)}
-                placeholder={t("recruit.jobForm.descPlaceholder")}
-              />
-            </section>
-
-            {/* Requirements */}
-            <section className="rounded-lg border bg-card p-6">
-              <h2 className="mb-4 text-base font-semibold">{t("recruit.jobForm.requirements")}</h2>
-              <div className="space-y-2">
-                {data.requirements.map((req, i) => (
-                  <div key={i} className="flex gap-2">
-                    <Input
-                      aria-label={t("recruit.jobForm.requirements")}
-                      className="h-9 flex-1"
-                      value={req}
-                      onChange={(e) => updateRequirement(i, e.target.value)}
-                      placeholder={t("recruit.jobForm.reqPlaceholder")}
-                    />
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="outline"
-                      className="h-9 w-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                      onClick={() => removeRequirement(i)}
-                      aria-label={t("common.delete")}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  onClick={addRequirement}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed py-2 text-sm text-muted-foreground transition hover:bg-muted"
-                >
-                  <Plus className="h-3.5 w-3.5" /> {t("recruit.jobForm.addReq")}
-                </button>
-              </div>
-            </section>
-
-            {/* Benefits */}
-            {benefitOptions.length > 0 && (
-              <section className="rounded-lg border bg-card p-6">
-                <h2 className="mb-4 text-base font-semibold">{t("recruit.jobForm.benefits")}</h2>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {benefitOptions.map((opt) => (
-                    <label key={opt.id} className="flex cursor-pointer items-center gap-3">
-                      <Checkbox
-                        checked={data.benefits.includes(opt.code)}
-                        onCheckedChange={() => toggleBenefit(opt.code)}
-                      />
-                      <span className="text-sm">{opt.name}</span>
-                    </label>
-                  ))}
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="outline"
+                    className="h-9 w-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    onClick={() => removeRequirement(i)}
+                    aria-label={t("common.delete")}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
                 </div>
-              </section>
-            )}
-          </div>
+              ))}
+              <button
+                type="button"
+                onClick={addRequirement}
+                className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed py-2 text-sm text-muted-foreground transition hover:bg-muted"
+              >
+                <Plus className="h-3.5 w-3.5" /> {t("recruit.jobForm.addReq")}
+              </button>
+            </div>
+          </section>
 
-          {/* Sidebar */}
-          <div className="space-y-4">
+          {/* Benefits */}
+          {benefitOptions.length > 0 && (
             <section className="rounded-lg border bg-card p-6">
-              <h2 className="mb-4 text-base font-semibold">{t("recruit.jobForm.settings")}</h2>
-              <div className="space-y-4">
-                <label className="flex cursor-pointer items-center gap-3">
-                  <Checkbox
-                    checked={data.isActive}
-                    onCheckedChange={(v) => update("isActive", v === true)}
-                  />
-                  <span className="text-sm font-medium">{t("recruit.jobForm.isHiring")}</span>
-                </label>
-                <Field label={t("recruit.jobForm.sortOrder")}>
-                  <Input
-                    type="number"
-                    className="h-9"
-                    value={data.sortOrder}
-                    onChange={(e) => update("sortOrder", Number(e.target.value))}
-                    min="0"
-                  />
-                </Field>
+              <h2 className="mb-4 text-base font-semibold">{t("recruit.jobForm.benefits")}</h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {benefitOptions.map((opt) => (
+                  <label key={opt.id} className="flex cursor-pointer items-center gap-3">
+                    <Checkbox
+                      checked={data.benefits.includes(opt.code)}
+                      onCheckedChange={() => toggleBenefit(opt.code)}
+                    />
+                    <span className="text-sm">{opt.name}</span>
+                  </label>
+                ))}
               </div>
             </section>
+          )}
+        </div>
 
-            <Button
-              type="submit"
-              disabled={
-                submitting ||
-                employmentTypesLoading ||
-                employmentTypes.length === 0 ||
-                !data.employmentType.trim()
-              }
-              className="w-full"
-            >
-              <Save className="mr-1.5 h-4 w-4" />
-              {mode === "create" ? t("form.create") : t("form.update")}
-            </Button>
-          </div>
-        </form>
-      </div>
-    </AdminLayout>
+        {/* Sidebar */}
+        <div className="space-y-4">
+          <section className="rounded-lg border bg-card p-6">
+            <h2 className="mb-4 text-base font-semibold">{t("recruit.jobForm.settings")}</h2>
+            <div className="space-y-4">
+              <label className="flex cursor-pointer items-center gap-3">
+                <Checkbox
+                  checked={data.isActive}
+                  onCheckedChange={(v) => update("isActive", v === true)}
+                />
+                <span className="text-sm font-medium">{t("recruit.jobForm.isHiring")}</span>
+              </label>
+              <Field label={t("recruit.jobForm.sortOrder")}>
+                <Input
+                  type="number"
+                  className="h-9"
+                  value={data.sortOrder}
+                  onChange={(e) => update("sortOrder", Number(e.target.value))}
+                  min="0"
+                />
+              </Field>
+            </div>
+          </section>
+
+          <Button
+            type="submit"
+            disabled={
+              submitting ||
+              employmentTypesLoading ||
+              employmentTypes.length === 0 ||
+              !data.employmentType.trim()
+            }
+            className="w-full"
+          >
+            <Save className="mr-1.5 h-4 w-4" />
+            {mode === "create" ? t("form.create") : t("form.update")}
+          </Button>
+        </div>
+      </form>
+    </RouteFormDialog>
   );
 };
 

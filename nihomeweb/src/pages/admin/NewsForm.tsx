@@ -1,8 +1,9 @@
 import { FieldScope } from "@/components/ui/field-scope";
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams, Link } from "react-router-dom";
-import { ArrowLeft, Save } from "lucide-react";
-import AdminLayout from "@/components/layout/AdminLayout";
+import { useParams } from "react-router-dom";
+import { Save } from "lucide-react";
+import { RouteFormDialog } from "@/components/admin/RouteFormDialog";
+import { useFormDialog } from "@/hooks/useFormDialog";
 import { useI18n } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { adminApi, slugify } from "@/services/adminApi";
@@ -73,7 +74,7 @@ const empty: FormData = {
 
 const NewsForm = ({ mode }: { mode: "create" | "edit" }) => {
   const { slug } = useParams();
-  const navigate = useNavigate();
+  const { close, saved } = useFormDialog("/admin/news");
   const { t, lang } = useI18n();
   const { toast } = useToast();
   const {
@@ -175,7 +176,7 @@ const NewsForm = ({ mode }: { mode: "create" | "edit" }) => {
         title: mode === "create" ? t("form.created") : t("form.updated"),
         description: data.title,
       });
-      navigate("/admin/news");
+      saved();
     } catch {
       toast({ title: t("common.error"), variant: "destructive" });
     } finally {
@@ -186,138 +187,126 @@ const NewsForm = ({ mode }: { mode: "create" | "edit" }) => {
 
   if (mode === "edit" && loading)
     return (
-      <AdminLayout>
+      <RouteFormDialog title={t("adminNews.editTitle")} onClose={close}>
         <PageLoading />
-      </AdminLayout>
+      </RouteFormDialog>
     );
   if (mode === "edit" && error)
     return (
-      <AdminLayout>
+      <RouteFormDialog title={t("adminNews.editTitle")} onClose={close}>
         <PageError message={error} onRetry={refetch} />
-      </AdminLayout>
+      </RouteFormDialog>
     );
 
   return (
-    <AdminLayout>
-      <div className="space-y-4">
-        <header className="flex items-center gap-3">
-          <Button asChild variant="outline" size="icon" className="rounded-full shrink-0">
-            <Link to="/admin/news">
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
-          </Button>
-          <div>
-            <h1 className="tracking-tight text-2xl font-semibold">
-              {mode === "create" ? t("adminNews.addTitle") : t("adminNews.editTitle")}
-            </h1>
-            <p className="text-sm text-muted-foreground">{mode === "edit" && data.slug}</p>
-          </div>
-        </header>
-
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <div className="lg:col-span-2 space-y-4">
-            <div className="rounded-lg border bg-card p-6">
-              <h2 className="mb-4 text-base font-semibold">{t("form.basicInfo")}</h2>
-              <div className="space-y-4">
-                <Field label={t("adminNews.field.title") + " *"}>
+    <RouteFormDialog
+      title={mode === "create" ? t("adminNews.addTitle") : t("adminNews.editTitle")}
+      subtitle={mode === "edit" && data.slug}
+      onClose={close}
+    >
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="lg:col-span-2 space-y-4">
+          <div className="rounded-lg border bg-card p-6">
+            <h2 className="mb-4 text-base font-semibold">{t("form.basicInfo")}</h2>
+            <div className="space-y-4">
+              <Field label={t("adminNews.field.title") + " *"}>
+                <Input
+                  value={data.title}
+                  onChange={(e) => update("title", e.target.value)}
+                  required
+                />
+              </Field>
+              <Field label={t("adminNews.field.excerpt")}>
+                <Textarea
+                  className="min-h-20"
+                  value={data.excerpt}
+                  onChange={(e) => update("excerpt", e.target.value)}
+                />
+              </Field>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <Field label={t("adminNews.field.category")}>
+                  <Select
+                    value={data.newsCategoryId != null ? String(data.newsCategoryId) : undefined}
+                    onValueChange={(v) => {
+                      const found = categoryOptions.find((opt) => String(opt.id) === v);
+                      setData((d) => ({
+                        ...d,
+                        newsCategoryId: found?.id ?? null,
+                        category: found?.name ?? "",
+                      }));
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder={t("form.selectCategory")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {categoryOptions.map((opt) => (
+                        <SelectItem key={opt.id} value={String(opt.id)}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field label={t("adminNews.field.date")}>
                   <Input
-                    value={data.title}
-                    onChange={(e) => update("title", e.target.value)}
-                    required
+                    type="date"
+                    value={data.date}
+                    onChange={(e) => update("date", e.target.value)}
                   />
                 </Field>
-                <Field label={t("adminNews.field.excerpt")}>
-                  <Textarea
-                    className="min-h-20"
-                    value={data.excerpt}
-                    onChange={(e) => update("excerpt", e.target.value)}
-                  />
-                </Field>
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                  <Field label={t("adminNews.field.category")}>
-                    <Select
-                      value={data.newsCategoryId != null ? String(data.newsCategoryId) : undefined}
-                      onValueChange={(v) => {
-                        const found = categoryOptions.find((opt) => String(opt.id) === v);
-                        setData((d) => ({
-                          ...d,
-                          newsCategoryId: found?.id ?? null,
-                          category: found?.name ?? "",
-                        }));
-                      }}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder={t("form.selectCategory")} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {categoryOptions.map((opt) => (
-                          <SelectItem key={opt.id} value={String(opt.id)}>
-                            {opt.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <Field label={t("adminNews.field.date")}>
-                    <Input
-                      type="date"
-                      value={data.date}
-                      onChange={(e) => update("date", e.target.value)}
-                    />
-                  </Field>
-                </div>
               </div>
             </div>
-
-            <div className="rounded-lg border bg-card p-6">
-              <h2 className="mb-4 text-base font-semibold">{t("form.content")}</h2>
-              <Field label={t("adminNews.field.content")}>
-                <ContentBlockEditor
-                  value={data.content}
-                  onChange={(items) => update("content", items)}
-                  folder={`news/${data.slug || slugify(data.title)}`}
-                />
-              </Field>
-            </div>
           </div>
 
-          <div className="space-y-4">
-            <div className="rounded-lg border bg-card p-6">
-              <h2 className="mb-4 text-base font-semibold">{t("form.media")}</h2>
-              <Field label={t("adminNews.field.image") + " *"}>
-                <FeaturedImageUploader
-                  imageUrl={data.imageUrl}
-                  pendingPreview={pendingImagePreview}
-                  pendingFileName={pendingImageFile?.name}
-                  onUrlChange={(url) => update("imageUrl", url)}
-                  onFileSelected={(file) => {
-                    setPendingImageFile(file);
-                    toast({ title: t("form.updated"), description: file.name });
-                  }}
-                  onClearPending={() => setPendingImageFile(null)}
-                  disabled={uploadingImage}
-                />
-              </Field>
-            </div>
-
-            <div className="rounded-lg border bg-card p-6">
-              <h2 className="mb-1 text-base font-semibold">{t("media.gallery.title")}</h2>
-              <p className="mb-4 text-xs text-muted-foreground">{t("media.gallery.descPost")}</p>
-              <GalleryEditor
-                items={data.gallery}
-                onChange={(items) => update("gallery", items)}
+          <div className="rounded-lg border bg-card p-6">
+            <h2 className="mb-4 text-base font-semibold">{t("form.content")}</h2>
+            <Field label={t("adminNews.field.content")}>
+              <ContentBlockEditor
+                value={data.content}
+                onChange={(items) => update("content", items)}
                 folder={`news/${data.slug || slugify(data.title)}`}
               />
-            </div>
-
-            <Button type="submit" disabled={submitting || uploadingImage} className="w-full">
-              <Save className="mr-1.5 h-4 w-4" />
-              {mode === "create" ? t("form.create") : t("form.update")}
-            </Button>
+            </Field>
           </div>
-        </form>
-      </div>
-    </AdminLayout>
+        </div>
+
+        <div className="space-y-4">
+          <div className="rounded-lg border bg-card p-6">
+            <h2 className="mb-4 text-base font-semibold">{t("form.media")}</h2>
+            <Field label={t("adminNews.field.image") + " *"}>
+              <FeaturedImageUploader
+                imageUrl={data.imageUrl}
+                pendingPreview={pendingImagePreview}
+                pendingFileName={pendingImageFile?.name}
+                onUrlChange={(url) => update("imageUrl", url)}
+                onFileSelected={(file) => {
+                  setPendingImageFile(file);
+                  toast({ title: t("form.updated"), description: file.name });
+                }}
+                onClearPending={() => setPendingImageFile(null)}
+                disabled={uploadingImage}
+              />
+            </Field>
+          </div>
+
+          <div className="rounded-lg border bg-card p-6">
+            <h2 className="mb-1 text-base font-semibold">{t("media.gallery.title")}</h2>
+            <p className="mb-4 text-xs text-muted-foreground">{t("media.gallery.descPost")}</p>
+            <GalleryEditor
+              items={data.gallery}
+              onChange={(items) => update("gallery", items)}
+              folder={`news/${data.slug || slugify(data.title)}`}
+            />
+          </div>
+
+          <Button type="submit" disabled={submitting || uploadingImage} className="w-full">
+            <Save className="mr-1.5 h-4 w-4" />
+            {mode === "create" ? t("form.create") : t("form.update")}
+          </Button>
+        </div>
+      </form>
+    </RouteFormDialog>
   );
 };
 
