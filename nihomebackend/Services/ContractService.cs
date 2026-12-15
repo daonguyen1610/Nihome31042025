@@ -1222,6 +1222,9 @@ public class ContractService(
         var wonOpportunity = newStatus == ContractStatus.Signed && entity.Direction == ContractDirection.Upstream
             ? await ApplySignedSaleAsync(entity, callerUserId, ct)
             : null;
+        var contractBoq = newStatus == ContractStatus.Signed && entity.Direction == ContractDirection.Upstream
+            ? await ConvertTenderBoqOnSignAsync(entity, ct)
+            : null;
 
         if (newStatus == ContractStatus.Draft) ContractReviewService.ClearReview(entity);
         entity.Status = newStatus;
@@ -1235,8 +1238,47 @@ public class ContractService(
         if (transaction is not null) await transaction.CommitAsync(ct);
         logger.LogInformation("Transitioned contract {Id} to {Status}", entity.Id, newStatus);
         if (wonOpportunity is not null) await AnnounceWonOpportunityAsync(wonOpportunity, ct);
+        if (contractBoq is not null)
+        {
+            audit?.Log(new AuditEvent
+            {
+                Action = "proc.boq.contract",
+                ResourceType = EntityTypes.ProjectBoqRevision,
+                ResourceId = contractBoq.Id.ToString(),
+                Message = $"BOQ R{contractBoq.RevisionNumber} became the contract BOQ (contract {entity.ContractNumber} signed).",
+                OldValue = new { Status = ProjectBoqRevisionStatus.TenderApproved },
+                NewValue = new { Status = ProjectBoqRevisionStatus.Approved, contractBoq.UpstreamContractId },
+            });
+        }
 
         return await GetAsync(entity.Id, callerUserId, canSeeAll: true, ct);
+    }
+
+    /// <summary>
+    /// FR-002a: signing a sale contract turns the project's latest approved tender BOQ into the contract
+    /// BOQ, keeping its file and lines, in the signing's own save. The signing does not depend on it: with
+    /// a type without construction scope, a finished or cancelled project, no tender BOQ, or a contract
+    /// BOQ already there, nothing changes and the manual conversion stays open.
+    /// </summary>
+    private async Task<ProjectBoqRevision?> ConvertTenderBoqOnSignAsync(Contract entity, CancellationToken ct)
+    {
+        if (!entity.OperationalProjectId.HasValue || !ContractTypes.WithConstructionScope.Contains(entity.Type)) return null;
+        var projectId = entity.OperationalProjectId.Value;
+        if (!await db.OperationalProjects.AnyAsync(item => item.Id == projectId &&
+                item.Status != OperationalProjectStatus.Completed && item.Status != OperationalProjectStatus.Cancelled, ct))
+            return null;
+        if (await db.ProjectBoqRevisions.AnyAsync(item => item.OperationalProjectId == projectId &&
+                item.Status == ProjectBoqRevisionStatus.Approved, ct))
+            return null;
+        var tender = await db.ProjectBoqRevisions
+            .Where(item => item.OperationalProjectId == projectId && item.Status == ProjectBoqRevisionStatus.TenderApproved)
+            .OrderByDescending(item => item.RevisionNumber)
+            .FirstOrDefaultAsync(ct);
+        if (tender is null) return null;
+        tender.UpstreamContractId = entity.Id;
+        tender.Status = ProjectBoqRevisionStatus.Approved;
+        tender.UpdatedAt = DateTime.UtcNow;
+        return tender;
     }
 
     /// <summary>
