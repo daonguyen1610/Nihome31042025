@@ -292,7 +292,7 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
         if (project.DesignLeadUserId == userId || project.ProjectManagerUserId == userId)
             return DesignProjectPermissions.Full;
         var appointer = project.ProjectManagerUserId is null && await AppointsDesignManagerAsync(userId, ct)
-            ? ManagerAppointer
+            ? DesignProjectPermissions.ViewOnly
             : DesignProjectPermissions.None;
         if (!project.OperationalProjectId.HasValue) return appointer;
 
@@ -356,9 +356,6 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
         };
         if (!allowed) return false;
         if (action == DesignProjectAction.View) return true;
-        // Not on the team, so no discipline limit applies: they only come to pick the manager.
-        if (ReferenceEquals(permissions, ManagerAppointer)) return true;
-
         var disciplines = await GetAccessibleDesignDisciplinesAsync(userId, designProjectId, ct);
         return disciplines is null ||
             disciplineCode is not null && disciplines.Contains(disciplineCode);
@@ -576,7 +573,12 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
     private Task<bool> AppointsDesignManagerAsync(int userId, CancellationToken ct) =>
         permissions.HasAsync(userId, DesignProjectService.AssignManagerPermission, ct);
 
-    private static readonly DesignProjectPermissions ManagerAppointer = new(true, false, true, false);
+    // Whoever may appoint the manager can only look at a dossier that has none; the appointment itself
+    // goes through CanAppointDesignManagerAsync, so uploads and edits of the dossier stay closed to them.
+    public async Task<bool> CanAppointDesignManagerAsync(int userId, int designProjectId, CancellationToken ct = default) =>
+        await db.DesignProjects.AsNoTracking().AnyAsync(project => project.Id == designProjectId &&
+            project.ProjectManagerUserId == null && project.Status != DesignProjectStatus.Cancelled, ct) &&
+        await AppointsDesignManagerAsync(userId, ct);
 
     private IQueryable<DesignProject> AccessibleDesignProjects(int userId, bool appointsManager) =>
         db.DesignProjects.AsNoTracking().Where(project =>

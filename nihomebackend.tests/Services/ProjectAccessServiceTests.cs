@@ -398,14 +398,16 @@ public sealed class ProjectAccessServiceTests : IDisposable
         _db.SaveChanges();
 
         Assert.True(await service.CanViewDesignProjectAsync(appointer.Id, designProjectId));
-        Assert.True((await service.GetDesignProjectPermissionsAsync(appointer.Id, designProjectId)).CanUpdate);
-        Assert.True(await service.HasDesignProjectPermissionAsync(appointer.Id, designProjectId, DesignProjectAction.Update));
-        Assert.False((await service.GetDesignProjectPermissionsAsync(appointer.Id, designProjectId)).CanDelete);
+        // Looking is allowed; editing or uploading is not. Only the appointment itself goes through.
+        Assert.False(await service.HasDesignProjectPermissionAsync(appointer.Id, designProjectId, DesignProjectAction.Update));
+        Assert.False(await service.HasDesignProjectPermissionAsync(appointer.Id, designProjectId, DesignProjectAction.Create));
+        Assert.True(await service.CanAppointDesignManagerAsync(appointer.Id, designProjectId));
 
         dossier.ProjectManagerUserId = _db.Users.First(user => user.Id != appointer.Id).Id;
         _db.SaveChanges();
 
         Assert.False(await service.CanViewDesignProjectAsync(appointer.Id, designProjectId));
+        Assert.False(await service.CanAppointDesignManagerAsync(appointer.Id, designProjectId));
     }
 
     private (int UserId, int ProjectId, int DesignProjectId) AddProjectMember(
