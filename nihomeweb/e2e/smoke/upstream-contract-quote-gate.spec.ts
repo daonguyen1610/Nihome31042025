@@ -144,6 +144,15 @@ test("Opportunity offers a direct contract and optionally prefills an approved q
       quote.rowVersion,
     );
 
+    // Finance sign-off has its own spec; here only the send dialog is under test.
+    const quotePattern = new RegExp(`/api/(?:v1/)?quotes/${quoteId}$`);
+    await page.route(quotePattern, async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        json: { ...(await response.json()), financeReviewApproved: true },
+      });
+    });
     await page.goto(`/admin/quotes/${quoteId}`, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Gửi khách" }).click();
     const emailDialog = page.getByRole("dialog");
@@ -156,6 +165,7 @@ test("Opportunity offers a direct contract and optionally prefills an approved q
     await emailDialog.getByLabel("Email khách hàng").fill("minhchau@example.com");
     await expect(emailDialog.getByRole("button", { name: "Gửi khách" })).toBeEnabled();
     await page.keyboard.press("Escape");
+    await page.unroute(quotePattern);
     await page.goto(`/admin/opportunities/${opportunityId}`, { waitUntil: "networkidle" });
 
     const quoteListPattern = /\/api\/quotes\?/;

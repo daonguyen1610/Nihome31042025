@@ -691,21 +691,26 @@ test.describe("MoM §5 pre-contract department controls", () => {
       rowVersion: checkedQuote.rowVersion,
     });
     await page.reload({ waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Gửi khách" }).click();
-    const sendDialog = page.getByRole("dialog");
-    await expect(sendDialog.getByText("Email khách hàng")).toBeVisible({ timeout: 15_000 });
-    const sendResponse = page.waitForResponse(
-      (response) =>
-        response.request().method() === "POST" &&
-        /\/api\/(?:v1\/)?quotes\/\d+\/send$/.test(response.url()),
-    );
-    await sendDialog.getByRole("button", { name: "Gửi khách" }).click();
-    const rejected = await sendResponse;
+    // The page explains the block and keeps the send button off.
+    await expect(page.getByRole("button", { name: "Gửi khách" })).toBeDisabled();
+    await expect(page.getByTestId("quote-send-finance-blocked")).toBeVisible();
+    await shot("s5-06-chan-gui-khi-chua-ra-soat.png");
+    // The server refuses the send too, and the quote stays unsent.
+    const blockedQuote = await call("salesManager", "get", `/api/quotes/${quoteId}`);
+    const rejected = await api.post(`/api/quotes/${quoteId}/send`, {
+      headers: {
+        Authorization: `Bearer ${tokens.get("salesManager")!}`,
+        "Idempotency-Key": randomUUID(),
+      },
+      data: {
+        rowVersion: blockedQuote.rowVersion,
+        toEmail: `ha.do.${suffix}@vinamech.test`,
+        subject: `Báo giá ${suffix}`,
+        body: "Kính gửi quý khách, đính kèm báo giá.",
+      },
+    });
     expect(rejected.status()).toBe(400);
     expect(await rejected.text()).toContain("Tài chính – Kế toán rà soát");
-    await expect(page.getByText(/Tài chính – Kế toán rà soát/).first()).toBeVisible();
-    await shot("s5-06-chan-gui-khi-chua-ra-soat.png");
-    // The blocked send must not have moved the quote or emailed the customer.
     const blocked = await call("salesManager", "get", `/api/quotes/${quoteId}`);
     expect(blocked.status).toBe("Approved");
     expect(blocked.sentAt).toBeNull();
@@ -713,7 +718,6 @@ test.describe("MoM §5 pre-contract department controls", () => {
     // ---- Finance – Accounting reviews the commercial dossier on the quote.
     // Kinh doanh raises the request straight from the quotation screen, which
     // is what hands the project, opportunity and quotation to the work package.
-    await sendDialog.getByRole("button", { name: "Huỷ", exact: true }).click();
     await page.getByRole("link", { name: "Yêu cầu Tài chính rà soát" }).click();
     const reviewPackageDialog = page.getByRole("dialog");
     await reviewPackageDialog.getByText("Tài chính rà soát thương mại").first().waitFor();
