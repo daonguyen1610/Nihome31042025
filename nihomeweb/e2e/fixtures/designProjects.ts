@@ -36,8 +36,7 @@ export async function createDesignProject(
     data: {
       name: `${options.name} operational project`,
       customerId: options.customerId,
-      // The design manager manages the project root too; the server requires a chosen manager.
-      projectManagerUserId: designManagerUserId,
+      // The root's manager stays empty: only people holding the PM permission may be picked.
     },
   });
   if (!operationalProjectResponse.ok()) {

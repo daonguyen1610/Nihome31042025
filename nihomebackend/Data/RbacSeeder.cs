@@ -61,6 +61,14 @@ public static class RbacSeeder
             permission.Module == PeopleDirectoryModule && permission.Action == "view");
         var contentTranslationIsNew = !db.Permissions.Any(permission =>
             permission.Module == EntityTypes.PermissionModule);
+        var existingPermissionCodes = db.Permissions
+            .Select(permission => new { permission.Module, permission.Action })
+            .ToList()
+            .Select(permission => RbacConventions.BuildCode(permission.Module, permission.Action))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var newPermissionCodes = catalog.Select(entry => entry.Code)
+            .Where(code => !existingPermissionCodes.Contains(code))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         SeedPermissions(db, catalog);
         SeedRoleGroups(db, bundle);
@@ -70,7 +78,7 @@ public static class RbacSeeder
         foreach (var line in RbacRoleConsolidation.Apply(db))
             logger?.LogInformation("RBAC 16-role conversion (N-05): {Change}", line);
         ForceSyncSystemRolePermissions(db, catalog, bundle);
-        SeedInitialBusinessRolePermissionsIfMissing(db, catalog, bundle, newStepCodes);
+        SeedInitialBusinessRolePermissionsIfMissing(db, catalog, bundle, newStepCodes, newPermissionCodes);
         RemoveAccidentalDesignLeadDeletionGrant(db);
         SeedNewLegalTemplatePermissions(db, newLegalTemplateActions);
         if (closingDossiersIsNew) GrantDossierClosingToDesignHead(db);
@@ -416,7 +424,8 @@ public static class RbacSeeder
         AppDbContext db,
         IReadOnlyList<PermissionCatalog.Entry> catalog,
         RbacSeedData.Bundle bundle,
-        IReadOnlySet<string> newStepCodes)
+        IReadOnlySet<string> newStepCodes,
+        IReadOnlySet<string> newPermissionCodes)
     {
         var permissionIdByCode = db.Permissions
             .ToDictionary(p => RbacConventions.BuildCode(p.Module, p.Action), p => p.Id, StringComparer.OrdinalIgnoreCase);
@@ -431,7 +440,8 @@ public static class RbacSeeder
             if (!bundle.RolePermissions.TryGetValue(role.Code, out var defaults)) continue;
             if (role.GrantsByDepartment)
             {
-                SeedDepartmentGrants(db, role, defaults, allCodes, permissionIdByCode, groupIdByCode, newStepCodes);
+                SeedDepartmentGrants(db, role, defaults, allCodes, permissionIdByCode, groupIdByCode,
+                    newStepCodes, newPermissionCodes);
                 continue;
             }
 
@@ -474,6 +484,7 @@ public static class RbacSeeder
                     .Select(rp => rp.PermissionId)
                     .ToHashSet();
                 var toAdd = declaredCodes
+                    .Where(code => newPermissionCodes.Contains(code))
                     // Legal template grants are introduced once by SeedNewLegalTemplatePermissions.
                     // Do not re-grant them after an administrator explicitly revokes them.
                     .Where(code => !code.StartsWith("permit.templates.", StringComparison.OrdinalIgnoreCase))
@@ -505,7 +516,8 @@ public static class RbacSeeder
         IReadOnlyList<string> allCodes,
         IReadOnlyDictionary<string, int> permissionIdByCode,
         IReadOnlyDictionary<string, int> groupIdByCode,
-        IReadOnlySet<string> newStepCodes)
+        IReadOnlySet<string> newStepCodes,
+        IReadOnlySet<string> newPermissionCodes)
     {
         foreach (var (groupCode, department) in defaults.Departments ?? new Dictionary<string, RbacSeedData.RolePermissionDefaults>())
         {
@@ -518,6 +530,7 @@ public static class RbacSeeder
             var rows = PermissionCatalog.ExpandPatterns(department.Patterns, allCodes, department.Deny)
                 .Where(permissionIdByCode.ContainsKey)
                 .Where(code => !role.InitialPermissionsSeeded ||
+                    newPermissionCodes.Contains(code) &&
                     !code.StartsWith("permit.templates.", StringComparison.OrdinalIgnoreCase) &&
                     !IsRevocableStepGrant(code, newStepCodes))
                 .Select(code => permissionIdByCode[code])

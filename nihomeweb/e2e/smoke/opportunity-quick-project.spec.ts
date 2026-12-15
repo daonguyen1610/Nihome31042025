@@ -52,7 +52,6 @@ test("creating an opportunity can create and select its operational project in p
       )
         projectPosts++;
     });
-    await pickFirstPerson(page, form.getByRole("combobox", { name: /Quản lý dự án/ }));
     await name.fill("  ");
     await form.getByRole("button", { name: "Tạo dự án" }).click();
     await expect(form.getByRole("alert")).toHaveText("Nhập tên dự án trước khi tạo.");

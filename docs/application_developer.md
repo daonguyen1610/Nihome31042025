@@ -1669,6 +1669,7 @@ website hay `DesignProject`. Route `/api/operational-projects` (và `/api/v1`):
 
 | Method | Path (tương đối) | Permission | Mục đích |
 |---|---|---|---|
+| `GET` | `/manager-candidates` | `operations.projects.view` | Danh sách ID người đang hoạt động có quyền `operations.projects.be-manager`; dùng làm lựa chọn PM. |
 | `GET` | `/`, `/{id}`, `/{id}/timeline` | `operations.projects.view` | List theo scope; chi tiết (ETag); mốc thanh toán của các hợp đồng (chỉ đọc) |
 | `GET`/`POST`/`PUT` | `/code-suggestion`, `/`, `/{id}` | `operations.projects.manage` | Mã đề xuất; tạo dự án Planning (`PJ-YYYY-NNNN` hoặc `code` tuỳ chọn); sửa metadata/vòng đời (không sửa mã). Đổi `customerId` bị chặn `OPERATIONAL_PROJECT_CUSTOMER_IN_USE` (tham số `opportunities`, `quotes`, `tenders`, `contracts`, `designs`) khi dự án đã có các bản ghi đó |
 | `PATCH`/`POST` | `/{id}/code`, `/{id}/code/drive-retry` | `operations.projects.rename` | Đổi mã kèm lý do và lịch sử; thử lại đổi tên thư mục Drive |
@@ -1679,6 +1680,8 @@ website hay `DesignProject`. Route `/api/operational-projects` (và `/api/v1`):
 | `POST` | `/{id}/master-schedule/import` (multipart `file`) | `operations.projects.manage`, người được lập tiến độ | Đọc XML MS Project (MSPDI, `MsProjectXmlImporter`, chặn DTD/XXE, ≤ 10 MB, ≤ 500 công việc), hoặc `.xlsx` theo mẫu (`MasterScheduleExcelImporter`: 9 cột từ dòng 3, báo lỗi theo dòng bằng bản dịch `scheduleUx.excel.error.*` theo ngôn ngữ người dùng, ô số không phải ngày và năm ngoài 2000–2100 bị từ chối, tất cả hoặc không; cha theo cột WBS cha hoặc tiền tố mã) thành hạng mục nháp; không ghi DB. Hạng mục lưu thêm `IsMilestone`, `BaselineStart/End`, `PredecessorsJson` (FS/SS/FF/SF + lag ngày) |
 | `GET` | `/document-categories`, `/{id}/documents`, `.../{documentId}/content` | `operations.projects.view` | Danh mục, catalog, tải file riêng tư |
 | `POST`/`DELETE` | `/{id}/documents` (mỗi tệp ≤ `upload-limits/projectDocuments`, mặc định 100 MB, 1–100 MB), `.../retry`, `/verify`, `/classify`, `/resolve-conflict`, `/{documentId}` | `operations.projects.manage` | Upload, thử lại đồng bộ, phân loại file từ Drive, giữ cả hai phiên bản, xoá |
+
+**Quản lý dự án.** `projectManagerUserId` có thể để trống khi tạo hoặc sửa; nếu có giá trị, người được chọn phải đang hoạt động và có quyền `operations.projects.be-manager`. API `GET /api/operational-projects/manager-candidates` trả các ID phù hợp cho danh sách chọn.
 
 **Mã dự án.** Mã `PJ-`, `TD-`, `SV-` lấy số lớn nhất đang dùng cộng một
 (`SequentialCodes`), không đếm dòng; cấp mã dự án dùng SQL application lock theo năm

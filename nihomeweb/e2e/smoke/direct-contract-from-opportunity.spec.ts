@@ -1,5 +1,4 @@
 import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
-import { pickFirstPerson } from "../fixtures/people";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 import { passGate1 } from "../fixtures/opportunityGate";
 
@@ -61,7 +60,7 @@ test("agreed opportunity value creates an upstream contract without a quote", as
     await dialog
       .getByTestId("contract-quick-project-name")
       .fill(`Dự án thiết kế văn phòng chị Lan ${suffix}`);
-    await pickFirstPerson(page, dialog.getByRole("combobox", { name: /Quản lý dự án/ }));
+    // The manager stays empty: the director appoints one later.
     const projectResponsePromise = page.waitForResponse(
       (response) =>
         response.url().includes("/api/operational-projects") &&

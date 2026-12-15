@@ -485,6 +485,60 @@ public class RbacSeederTests : IDisposable
         Assert.Equal(expected.Order(), holders.Order());
     }
 
+    [Fact]
+    public void Seed_DoesNotRestoreAnAdminRevokedProjectManagerPermission()
+    {
+        RbacSeeder.Seed(_db);
+        var permission = _db.Permissions.Single(item => item.Module == "operations.projects" &&
+            item.Action == "be-manager");
+        var projectManager = _db.Roles.Single(item => item.Code == "PM");
+        var grant = _db.RolePermissions.Single(item => item.RoleId == projectManager.Id &&
+            item.PermissionId == permission.Id);
+        _db.RolePermissions.Remove(grant);
+        _db.SaveChanges();
+
+        RbacSeeder.Seed(_db);
+
+        Assert.DoesNotContain(_db.RolePermissions, item => item.RoleId == projectManager.Id &&
+            item.PermissionId == permission.Id);
+    }
+
+    [Fact]
+    public void Seed_GrantsNewProjectManagerPermissionToExistingDefaultRoleOnce()
+    {
+        const string managerPermissionCode = "operations.projects.be-manager";
+        var current = RbacSeedData.Default;
+        var oldRolePermissions = current.RolePermissions.ToDictionary(
+            item => item.Key,
+            item => item.Value,
+            StringComparer.OrdinalIgnoreCase);
+        var projectManagerDefaults = oldRolePermissions["PM"];
+        oldRolePermissions["PM"] = projectManagerDefaults with
+        {
+            Patterns = projectManagerDefaults.Patterns
+                .Where(pattern => !string.Equals(pattern, managerPermissionCode, StringComparison.OrdinalIgnoreCase))
+                .ToList(),
+        };
+        var previousBundle = new RbacSeedData.Bundle(
+            current.BaseCatalog.Where(entry => !string.Equals(entry.Code, managerPermissionCode,
+                StringComparison.OrdinalIgnoreCase)).ToList(),
+            current.BusinessRoles,
+            oldRolePermissions,
+            current.RoleGroups);
+
+        RbacSeeder.Seed(_db, assemblies: [], seedData: previousBundle);
+        var projectManager = _db.Roles.Single(item => item.Code == "PM");
+        Assert.False(_db.Permissions.Any(item => item.Module == "operations.projects" &&
+            item.Action == "be-manager"));
+
+        RbacSeeder.Seed(_db);
+
+        var permission = _db.Permissions.Single(item => item.Module == "operations.projects" &&
+            item.Action == "be-manager");
+        Assert.Contains(_db.RolePermissions, item => item.RoleId == projectManager.Id &&
+            item.PermissionId == permission.Id);
+    }
+
     private static int ExpectedCount(string roleCode, IReadOnlyList<string> allCodes)
     {
         var defaults = RbacSeedData.Default.RolePermissions[roleCode];

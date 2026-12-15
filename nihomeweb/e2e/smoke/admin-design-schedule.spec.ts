@@ -52,7 +52,6 @@ test.describe("Detail Design Schedule — assigned Design Lead flow", () => {
         data: {
           name: `${projectName} operational`,
           customerId,
-          projectManagerUserId: designLead!.id,
           startDate: "2026-04-01",
           endDate: "2026-06-30",
         },

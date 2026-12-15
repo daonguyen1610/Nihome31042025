@@ -42,6 +42,7 @@ import {
   type UpsertContractRequest,
 } from "@/services/adminApi";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useManagerOptions } from "@/hooks/useManagerOptions";
 import { useResponsibleOptions } from "@/hooks/useResponsibleOptions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
@@ -721,7 +722,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
   // null = the quick-create row is closed; a string is the draft project name.
   const [quickProjectName, setQuickProjectName] = useState<string | null>(null);
   const [quickManagerId, setQuickManagerId] = useState<number | null>(null);
-  const managerOptions = useResponsibleOptions(has(ADMIN_PERMS.operationalProjectsViewAll));
+  const managerOptions = useManagerOptions(has(ADMIN_PERMS.operationalProjectsViewAll));
   const ownerOptions = useResponsibleOptions(has(ADMIN_PERMS.contractsViewAll));
   const [creatingProject, setCreatingProject] = useState(false);
   const customerProjects = useMemo(
@@ -954,10 +955,6 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
     if (form.customerId == null) return;
     if (!name) {
       setFormError(t("contracts.quickProject.nameRequired"));
-      return;
-    }
-    if (!quickManagerId) {
-      setFormError(t("people.managerRequired"));
       return;
     }
     setCreatingProject(true);
