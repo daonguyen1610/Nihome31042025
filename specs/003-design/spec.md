@@ -495,7 +495,7 @@ Nguồn: `Gop_y_lap_trinh_v2` câu 6 và 7, QT-04 trong `docs/Nicon/MoMs/2026-11
 
 - **Implemented**: Khách yêu cầu phát hành IFC qua ba bước: KTS lập, Chủ nhiệm thiết kế kiểm tra, PM phê duyệt. Đã giao đủ ba bước theo FR-018 và FR-021 đến FR-030 (issue #511): migration, server, giao diện và test.
 - **Implemented**: Không xóa bản ghi con của hồ sơ thiết kế. Bản nháp chưa trình nội bộ thì Hủy kèm lý do (FR-019, N-03); đã trình khách hoặc phát hành IFC thì chỉ thay bằng Rev mới và bản cũ chuyển "Hết hiệu lực". Đóng cả bộ hồ sơ đã có (FR-016). Phần Rev mới và Hết hiệu lực ở công trường: FR-031 đến FR-037 (issue #512, M-05).
-- **Target** (issue #615 mục 1 và issue #658 B13; `010-platform` FR-025 đến FR-029): FR-019 và FR-016 cấm xóa hồ sơ thiết kế. Nicon cho phép xóa mềm hồ sơ đã duyệt, có khôi phục. Cả bộ hồ sơ thiết kế xóa mềm và xóa cứng được như mọi hồ sơ khác, kể cả khi Đã đóng (người dùng chốt 15/12/2026), thay câu "Hồ sơ thiết kế MUST NOT bị xóa" của FR-019 khi giao. Bản ghi con vẫn chỉ Hủy kèm lý do và lập Rev mới.
+- **Target** (issue #615 mục 1 và issue #658 B13; `010-platform` FR-025 đến FR-032): FR-019 và FR-016 cấm xóa hồ sơ thiết kế. Nicon cho phép xóa mềm hồ sơ đã duyệt, có khôi phục. Cả bộ hồ sơ thiết kế xóa mềm và xóa cứng được như mọi hồ sơ khác, kể cả khi Đã đóng (người dùng chốt 15/12/2026), thay câu "Hồ sơ thiết kế MUST NOT bị xóa" của FR-019 khi giao. Bản ghi con vẫn chỉ Hủy kèm lý do và lập Rev mới.
 - Họp 03/10/2026: "Dự án thiết kế" đổi tên "Hồ sơ thiết kế"; Phòng Thiết kế không tạo dự án; Chủ nhiệm thiết kế là Design Manager, cao hơn Design Lead.
 
 ## Khoảng trống so với bảng BreakTask
