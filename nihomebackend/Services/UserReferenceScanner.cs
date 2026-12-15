@@ -59,6 +59,6 @@ internal static class UserReferenceScanner
         if (count == 0 || label is null) return (count, []);
         var examples = await rows.Select(row => EF.Property<string?>(row, label))
             .Where(value => value != null && value != "").Distinct().Take(3).ToListAsync(ct);
-        return (count, examples!);
+        return (count, examples.OfType<string>().ToList());
     }
 }
