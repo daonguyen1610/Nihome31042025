@@ -53,7 +53,7 @@ import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
-import { quoteActionButtons, type QuoteAction } from "@/lib/quoteActions";
+import { isPendingApprover, quoteActionButtons, type QuoteAction } from "@/lib/quoteActions";
 import BlockedNote from "@/components/admin/BlockedNote";
 import { useAppSelector } from "@/store";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
@@ -224,6 +224,7 @@ const AdminQuoteDetail = () => {
     DepartmentWorkPackageResponse[]
   >([]);
   const [inputOffersUnavailable, setInputOffersUnavailable] = useState(false);
+  const [financeReviewUnavailable, setFinanceReviewUnavailable] = useState(false);
   const [saving, setSaving] = useState(false);
   const [effectiveRevision, setEffectiveRevision] = useState<MaterialRateRevisionResponse | null>(
     null,
@@ -299,6 +300,7 @@ const AdminQuoteDetail = () => {
           setProjectBoqError(uiError(reason));
         });
       setInputOffersUnavailable(false);
+      setFinanceReviewUnavailable(false);
       // Show requests tied to this quote. Keep legacy opportunity-level offers
       // selectable so existing quotes can still be priced after this change.
       if (data.operationalProjectId && canViewWorkPackages) {
@@ -360,6 +362,7 @@ const AdminQuoteDetail = () => {
           setFinanceReviewPackages(linkedPackages);
         } catch {
           setFinanceReviewPackages([]);
+          setFinanceReviewUnavailable(true);
         }
       } else {
         setFinanceReviewPackages([]);
@@ -920,9 +923,11 @@ const AdminQuoteDetail = () => {
   // Taking a quote back is a change, so it stays with its owner (or someone who sees every
   // quote), even though everyone in the chain can read it.
   const canWithdraw = mayChange;
+  const decides = quote.approvalApproverUserId === currentUserId || !!decideOnBehalfOf;
+  const approverOnly = isPendingApprover(statusKinds, { canApprove, decides });
   const workflowButtons = quoteActionButtons(statusKinds, {
     canApprove,
-    decides: quote.approvalApproverUserId === currentUserId || !!decideOnBehalfOf,
+    decides,
     canManage,
     canSend,
     reaches: reachesQuote,
@@ -938,16 +943,9 @@ const AdminQuoteDetail = () => {
   const primaryInputPackage =
     inputPricePackages.find((item) => item.status !== "Completed") ?? inputPricePackages[0];
   const primaryFinancePackage = selectQuoteFinanceReview(financeReviewPackages, quote.version);
-  const financeApproved =
-    quote.financeReviewApproved ??
-    (primaryFinancePackage?.financeReview?.status === "Approved" &&
-      primaryFinancePackage.financeReview.reviewedQuoteVersion === quote.version);
+  const financeApproved = quote.financeReviewApproved === true;
   const sendNeedsFinanceReview =
     !editing && quote.status === "Approved" && !quote.isExpired && !financeApproved;
-  const isPendingApprover =
-    quote.status === "PendingApproval" &&
-    canApprove &&
-    (quote.approvalApproverUserId === currentUserId || !!decideOnBehalfOf);
 
   // A quote the customer or an approver has signed off on is the point where a
   // contract can be raised from it.
@@ -969,13 +967,13 @@ const AdminQuoteDetail = () => {
     if (quote.type) params.set("quoteType", quote.type);
     navigate(`/admin/contracts?${params.toString()}`);
   };
-  const canDelete = canManage && !isPendingApprover;
+  const canDelete = canManage && !approverOnly;
   const blockedReasons = editing
     ? []
     : [
         ...new Set([
           ...workflowButtons.flatMap((button) => button.blocked ?? []),
-          ...(canManage && !isPendingApprover && !reachesQuote ? (["notOwner"] as const) : []),
+          ...(canManage && !approverOnly && !reachesQuote ? (["notOwner"] as const) : []),
         ]),
       ];
 
@@ -1037,7 +1035,12 @@ const AdminQuoteDetail = () => {
                   </Link>
                 </Button>
               )}
-              {quote.status === "Approved" && (
+              {quote.status === "Approved" && financeReviewUnavailable && (
+                <p className="w-full text-xs text-muted-foreground">
+                  {t("quotes.financeReview.unavailable")}
+                </p>
+              )}
+              {quote.status === "Approved" && !financeReviewUnavailable && (
                 <Button variant="outline" asChild>
                   <Link
                     to={
@@ -1179,7 +1182,11 @@ const AdminQuoteDetail = () => {
                 className="w-full text-xs text-muted-foreground"
                 data-testid="quote-send-finance-blocked"
               >
-                {t("quotes.blocked.financeReviewRequired")}
+                {t(
+                  quote.operationalProjectId
+                    ? "quotes.blocked.financeReviewRequired"
+                    : "quotes.blocked.projectRequiredForFinance",
+                )}
               </p>
             )}
         </div>
@@ -1282,7 +1289,7 @@ const AdminQuoteDetail = () => {
               })}
             </p>
           )}
-          {quote.status === "PendingApproval" && canManage && !isPendingApprover && (
+          {quote.status === "PendingApproval" && canManage && !approverOnly && (
             <div className="mt-2 space-y-2">
               <p className="text-muted-foreground">{t("quotes.approval.pendingLocked")}</p>
               <Button

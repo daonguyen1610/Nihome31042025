@@ -17,6 +17,18 @@ export interface QuoteViewer {
   reaches: boolean;
 }
 
+/** The viewer has an approval step to decide on this quote, so cancelling or deleting is not theirs to do. */
+export function isPendingApprover(
+  actions: readonly QuoteAction[],
+  viewer: Pick<QuoteViewer, "canApprove" | "decides">,
+): boolean {
+  return (
+    viewer.canApprove &&
+    viewer.decides &&
+    actions.some((action) => action === "approve" || action === "rejectInternal")
+  );
+}
+
 /**
  * The workflow buttons to draw. Without the right there is no button; with the right but no way
  * to use it on this quote, `blocked` names the reason and the button is drawn greyed.
@@ -25,12 +37,9 @@ export function quoteActionButtons<T extends QuoteAction>(
   actions: readonly T[],
   viewer: QuoteViewer,
 ): { action: T; blocked: "notApprover" | "notOwner" | null }[] {
-  const isActiveApprover =
-    viewer.canApprove &&
-    viewer.decides &&
-    actions.some((action) => action === "approve" || action === "rejectInternal");
+  const hidesCancel = isPendingApprover(actions, viewer);
   return actions.flatMap((action) => {
-    if (isActiveApprover && action === "cancel") return [];
+    if (hidesCancel && action === "cancel") return [];
     const decision = action === "approve" || action === "rejectInternal";
     const permitted = decision
       ? viewer.canApprove

@@ -29,3 +29,17 @@ test("reads large quote totals, decimals and USD suffix", () => {
   assert.equal(toVietnameseCurrencyWords(2500, "USD"), "Hai nghìn năm trăm đô la Mỹ");
   assert.equal(toVietnameseCurrencyWords(2500, "usd"), "Hai nghìn năm trăm đô la Mỹ");
 });
+
+// Same cases as nihomebackend.tests/Services/VietnameseNumberFormatterTests.cs: the preview and
+// the saved quote must read alike.
+test("matches the server formatter on shared cases", () => {
+  const cases = [
+    [10, "Mười đồng"],
+    [24, "Hai mươi bốn đồng"],
+    [110, "Một trăm mười đồng"],
+    [1000050, "Một triệu không trăm năm mươi đồng"],
+    [1100000000, "Một tỷ một trăm triệu đồng"],
+    [-5, "Âm năm đồng"],
+  ];
+  for (const [amount, words] of cases) assert.equal(toVietnameseCurrencyWords(amount), words);
+});
