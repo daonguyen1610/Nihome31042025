@@ -20,8 +20,9 @@ export interface QuoteCurrentApproval {
 /** Shows which step of the quote flow the quotation is at, who acts next and what to press. */
 export function QuoteProgressPanel({
   currentApproval,
+  contractNumber,
   ...props
-}: QuoteProgressInput & { currentApproval?: QuoteCurrentApproval }) {
+}: QuoteProgressInput & { currentApproval?: QuoteCurrentApproval; contractNumber?: string }) {
   const { t } = useI18n();
   const progress = getQuoteProgress(props);
   // The internal approval follows the chain in Cấu hình → Luồng duyệt, so its owner is
@@ -53,7 +54,9 @@ export function QuoteProgressPanel({
                 : `quotes.progress.next.${progress.step}`,
             )
       : progress.kind === "done"
-        ? t("quotes.progress.done")
+        ? contractNumber
+          ? t("quotes.progress.doneWithContract", { number: contractNumber })
+          : t("quotes.progress.done")
         : t("quotes.progress.stopped", { status: t(`quotes.status.${props.status}`) });
 
   return (

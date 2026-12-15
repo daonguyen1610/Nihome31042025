@@ -175,6 +175,11 @@ public class QuoteService(
             .OrderByDescending(e => e.Id).Select(e => new { e.Status, e.SentAt }).FirstOrDefaultAsync(ct);
         response.ApprovalEmailStatus = email?.Status;
         response.ApprovalEmailSentAt = email?.SentAt;
+        var contract = await db.Contracts.AsNoTracking()
+            .Where(c => c.QuoteId == id && c.Status != ContractStatus.Cancelled)
+            .OrderBy(c => c.Id).Select(c => new { c.Id, c.ContractNumber }).FirstOrDefaultAsync(ct);
+        response.ContractId = contract?.Id;
+        response.ContractNumber = contract?.ContractNumber;
         return await WithApproverAvailabilityAsync(response, ct);
     }
 
