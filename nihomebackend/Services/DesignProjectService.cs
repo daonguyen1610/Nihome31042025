@@ -207,6 +207,7 @@ public class DesignProjectService(
                 OperationalProjectId = source.OperationalProjectId.Value,
                 Name = name,
                 CustomerId = source.CustomerId,
+                ContractId = await FindContractToLinkAsync(opportunityId, source.OperationalProjectId.Value, ct),
                 Note = note,
             }, callerUserId, ct);
             if (handoffTransaction is not null) await handoffTransaction.CommitAsync(ct);
@@ -368,6 +369,20 @@ public class DesignProjectService(
     }
 
     // ------------------------------ Helpers ---------------------------------
+
+    // The opportunity's signed sale contract, when no dossier holds it yet (one dossier per contract).
+    // The newest one wins; the user can pick another in the dossier form.
+    private Task<int?> FindContractToLinkAsync(int opportunityId, int operationalProjectId, CancellationToken ct) =>
+        db.Contracts.AsNoTracking()
+            .Where(contract => contract.OpportunityId == opportunityId &&
+                contract.OperationalProjectId == operationalProjectId &&
+                contract.Direction == ContractDirection.Upstream &&
+                contract.SignedDate.HasValue &&
+                contract.Status != ContractStatus.Draft && contract.Status != ContractStatus.Cancelled &&
+                !db.DesignProjects.Any(dossier => dossier.ContractId == contract.Id))
+            .OrderByDescending(contract => contract.SignedDate).ThenByDescending(contract => contract.Id)
+            .Select(contract => (int?)contract.Id)
+            .FirstOrDefaultAsync(ct);
 
     private async Task<IReadOnlyCollection<ProjectDocumentMoveDescriptor>> GetMoveDescriptorsAsync(
         DesignProject project, CancellationToken ct)
