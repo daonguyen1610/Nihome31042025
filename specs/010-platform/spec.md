@@ -321,7 +321,7 @@ Hồ sơ nghiệp vụ, kể cả hồ sơ đã duyệt hoặc đã ký, vẫn c
 - **FR-019** (Target): Hệ thống SHOULD có trình dựng luồng duyệt kéo thả, ma trận duyệt thống nhất, tìm kiếm toàn hệ thống, bộ lọc lưu sẵn, mẫu theo dự án.
 - **FR-020** (Implemented): Nhóm phòng ban MUST khớp sơ đồ ở mục 2 của Bộ quy trình ISO lần 2 (câu 5): Cung ứng là nhóm riêng, Pháp lý thuộc nhóm Quản lý dự án và Kỹ thuật thi công (nhóm Construction trong seed).
 - **FR-021** (Open decision): Ủy quyền phát hành điện tử, thu hồi phiên bản cũ, thời hạn lưu và thẩm quyền hủy hồ sơ theo quy trình kiểm soát tài liệu ISO. Chủ sở hữu quyết định: Ban giám đốc NICON.
-- **FR-022** (Open decision): Khách yêu cầu bỏ xoá cứng, chỉ Huỷ hoặc Lưu trữ có lý do (N-03); hiến pháp và FR-010 cho xoá vĩnh viễn có kế hoạch. Xem `001-projects`. Chủ sở hữu quyết định: Ban giám đốc NICON. Nicon cập nhật trong issue #615 (mục 1): hồ sơ đã duyệt vẫn xóa được theo kiểu xóa mềm có khôi phục, muốn xóa thẳng thì xác nhận xóa cứng (FR-025 đến FR-029). Ban giám đốc cần xác nhận quyết định này thay N-03 thì mới đóng mục này.
+- **FR-022** (Open decision): Khách yêu cầu bỏ xoá cứng, chỉ Huỷ hoặc Lưu trữ có lý do (N-03); hiến pháp và FR-010 cho xoá vĩnh viễn có kế hoạch. Xem `001-projects`. Chủ sở hữu quyết định: Ban giám đốc NICON. Nicon cập nhật trong issue #615 (mục 1): hồ sơ đã duyệt vẫn xóa được theo kiểu xóa mềm có khôi phục, muốn xóa thẳng thì xác nhận xóa cứng (FR-025 đến FR-029). Người dùng chốt 15/12/2026: giữ xóa cứng có xác nhận và thêm xóa mềm; N-03 không còn bỏ xóa cứng. Mục này đóng khi FR-025 đến FR-029 giao (Implemented).
 - **FR-023** (Open decision): Bộ quy trình lần 2 mục 6 tính cả bước Lập trong tối đa 3 bước; code cho người lập cộng tối đa 3 bước duyệt (FR-005). Chủ sở hữu quyết định: Ban giám đốc NICON.
 - **FR-024** (Implemented): Việc giao, nhắc và thao tác trong nghiệp vụ MUST đi theo quyền, không theo mã vai trò hay phòng ban (hiến pháp, Principle X; #634). Mặc định cấp đúng cho người đang làm việc đó:
 
@@ -343,10 +343,10 @@ Hồ sơ nghiệp vụ, kể cả hồ sơ đã duyệt hoặc đã ký, vẫn c
   | `analytics.kpi.exclusions.approve-any` | Duyệt loại trừ KPI của mọi dự án | BGĐ |
 
   Vai trò hệ thống `ADMIN` và `SUPER_ADMIN` giữ mọi quyền. Hàng chờ RFI cần đúng một người nhận, nên không tính hai vai trò này. Gói việc phòng ban vẫn dùng phòng ban làm phạm vi xem và làm việc (chủ sở hữu chốt 13/12/2026).
-- **FR-025** (Target): Hệ thống MUST cho xóa mềm hồ sơ nghiệp vụ ở mọi trạng thái, kể cả đã duyệt hoặc đã ký. Xóa mềm MUST có lý do bắt buộc, đưa hồ sơ sang Đã xóa mềm và ẩn khỏi danh sách thường, ô chọn, tìm kiếm và báo cáo; MUST NOT xóa dữ liệu hay tệp nào. Phạm vi gồm mọi gốc đang có nút xóa vĩnh viễn ở mục 7.3 của `docs/application_developer.md` (người dùng chốt 15/12/2026).
-- **FR-026** (Target): Hệ thống MUST có màn hình mục đã xóa, hiện bản Đã xóa mềm màu xám kèm người xóa, ngày xóa, lý do và ngày hết hạn lưu. Người giữ quyền khôi phục MUST khôi phục được hồ sơ về đúng trạng thái và dữ liệu trước khi xóa; dữ liệu đã ẩn cùng hồ sơ MUST hiện lại. Server MUST từ chối khôi phục khi trùng mã đang dùng hoặc cha của hồ sơ vẫn Đã xóa mềm, và MUST nói rõ hồ sơ nào đang chặn. Mọi lượt xóa mềm, khôi phục và xóa cứng MUST ghi nhật ký với người thực hiện, thời điểm và lý do.
+- **FR-025** (Target): Hệ thống MUST cho xóa mềm hồ sơ nghiệp vụ ở mọi trạng thái, kể cả đã duyệt hoặc đã ký. Xóa mềm MUST có lý do bắt buộc, đưa hồ sơ sang Đã xóa mềm và ẩn khỏi danh sách thường, ô chọn, tìm kiếm và báo cáo; MUST NOT xóa dữ liệu hay tệp nào. Phạm vi gồm mọi gốc đang có nút xóa vĩnh viễn ở mục 7.3 của `docs/application_developer.md` (người dùng chốt 15/12/2026). Bản Đã xóa mềm MUST NOT được tính vào số đếm, báo cáo, KPI và tiến độ, như chưa từng có; khôi phục thì tính lại.
+- **FR-026** (Target): Hệ thống MUST có màn hình mục đã xóa, chỉ người giữ quyền xem mục đã xóa của gốc đó thấy bản Đã xóa mềm của gốc đó; người không có quyền MUST NOT thấy dấu vết bản xóa mềm. Màn hình hiện bản Đã xóa mềm màu xám kèm người xóa, ngày xóa, lý do và ngày hết hạn lưu. Người giữ quyền khôi phục MUST khôi phục được hồ sơ về đúng trạng thái và dữ liệu trước khi xóa; dữ liệu đã ẩn cùng hồ sơ MUST hiện lại. Server MUST từ chối khôi phục khi trùng mã đang dùng hoặc cha của hồ sơ vẫn Đã xóa mềm, và MUST nói rõ hồ sơ nào đang chặn. Mọi lượt xóa mềm, khôi phục và xóa cứng MUST ghi nhật ký với người thực hiện, thời điểm và lý do.
 - **FR-027** (Target): Cài đặt chung MUST có số ngày lưu bản xóa mềm, mặc định 30 ngày, ADMIN sửa được không cần deploy (hiến pháp, Principle III). Hạn lưu MUST tính và lưu riêng cho từng bản ghi lúc xóa mềm; đổi cài đặt MUST chỉ áp dụng cho các lượt xóa sau, bản đã xóa trước đó giữ hạn cũ. Server MUST kiểm tra giá trị là số nguyên dương; trần kỹ thuật nếu có MUST được tài liệu hóa, hiện trong giao diện ADMIN và MUST NOT cắt im lặng (FR-006). Khi bản xóa mềm hết hạn lưu, hệ thống MUST khóa nút Khôi phục, giữ bản trong mục đã xóa và chờ người giữ quyền xóa cứng xác nhận; hệ thống MUST NOT tự xóa cứng (người dùng chốt 15/12/2026, hiến pháp Principle IV).
-- **FR-028** (Target): Xóa mềm, khôi phục, xem mục đã xóa và xóa cứng MUST mỗi thao tác nằm sau một quyền riêng trong danh mục quyền, có nhãn tiếng Việt dễ hiểu ở ma trận vai trò và cấp mặc định cho đúng người đang làm việc đó (hiến pháp, Principle X). Server và giao diện MUST kiểm tra theo mã quyền, MUST NOT kiểm theo mã vai trò hay phòng ban. Xóa cứng MUST giữ hộp xác nhận ở FR-010.
+- **FR-028** (Target): Xóa mềm, khôi phục, xem mục đã xóa và xóa cứng MUST mỗi thao tác nằm sau một quyền riêng trong danh mục quyền, có nhãn tiếng Việt dễ hiểu ở ma trận vai trò và cấp mặc định cho đúng người đang làm việc đó (hiến pháp, Principle X): với mỗi gốc, quyền xóa mềm, khôi phục và xem mục đã xóa mặc định cấp cho người đang giữ quyền xóa của gốc đó hôm nay, cộng `ADMIN` và `SUPER_ADMIN`; ADMIN chỉnh trong ma trận quyền. Server và giao diện MUST kiểm tra theo mã quyền, MUST NOT kiểm theo mã vai trò hay phòng ban. Xóa cứng MUST giữ hộp xác nhận ở FR-010.
 - **FR-029** (Target): Xóa mềm MUST NOT bị các chặn của xóa cứng mà Nicon yêu cầu bỏ để dọn dữ liệu: hợp đồng đủ điều kiện cuối cùng của Cơ hội đã Won, báo giá có hợp đồng tham chiếu, khách hàng còn cơ hội hoặc hợp đồng (`002-crm-sales` mục Edge Cases). Mọi chặn của xóa cứng MUST giữ nguyên. Khi xóa mềm hợp đồng đã ký, trạng thái Won của cơ hội, CustomerApproved của báo giá và Signed của khách hàng (`002-crm-sales` FR-026) MUST giữ nguyên và chỉ hợp đồng bị ẩn; cơ hội MUST hiện cảnh báo rằng chưa có hợp đồng hợp lệ, và khôi phục hợp đồng MUST NOT cần đặt lại trạng thái nào (người dùng chốt 15/12/2026).
 
 ### Key Entities
@@ -373,13 +373,21 @@ Hồ sơ nghiệp vụ, kể cả hồ sơ đã duyệt hoặc đã ký, vẫn c
 - **SC-006** (Target): Sau một lần chạy thử đầu cuối (khách hàng đến hợp đồng đã ký), người giữ quyền dọn được toàn bộ dữ liệu thử bằng giao diện, không cần sửa cơ sở dữ liệu.
 - **SC-007** (Target): Người xóa mềm nhầm một hồ sơ khôi phục được trong vòng 1 phút, bằng một thao tác từ màn hình mục đã xóa, không mất dữ liệu hay tệp nào.
 
+## Clarifications
+
+### Session 2026-12-15
+
+- Q: Quyền xóa mềm, khôi phục và xem mục đã xóa mặc định cấp cho ai? → A: Người đang giữ quyền xóa của từng gốc, cộng ADMIN và SUPER_ADMIN (FR-028).
+- Q: Ai nhìn thấy mục đã xóa? → A: Người có quyền xem mục đã xóa của gốc đó; người khác không thấy dấu vết (FR-026).
+- Q: Bản xóa mềm có tính vào số đếm, báo cáo, KPI và tiến độ không? → A: Không, như chưa từng có; khôi phục thì tính lại (FR-025).
+- Q: FR-022 có đóng bằng quyết định mới của Nicon không? → A: Đóng: giữ xóa cứng có xác nhận, thêm xóa mềm (FR-022).
+
 ## Assumptions
 
 - Tài khoản do Quản trị viên tạo theo quy trình QT-11. Số SUPER_ADMIN tối đa 2 theo NICON N-05.
 - Khung 11 vị trí KPI là trách nhiệm công việc, không phải vai trò hệ thống (`009-reports-kpi`).
 - Xóa mềm (Target): xóa mềm không đổi hiến pháp, vì hiến pháp (Hard delete) chỉ quy định xóa cứng. Hồ sơ đang Đã xóa mềm giữ nguyên dữ liệu nên Principle IV vẫn đúng. Nicon nêu "bôi xám" và "restore" nhưng chưa nêu màn hình cụ thể; spec giả định một màn hình mục đã xóa chung, plan quyết định bố cục.
-- Xóa mềm (Target): quyền xóa mềm, khôi phục và xem mục đã xóa mặc định cấp cho người đang giữ quyền xóa của từng gốc hôm nay, cộng `ADMIN` và `SUPER_ADMIN`; bước clarify xác nhận lại với Nicon.
-- Issue #615 còn một bình luận sau cùng nói "vẫn áp dụng quy tắc xóa như hiện tại, không áp dụng theo MoM 19/11". Spec hiểu bình luận này giữ xóa cứng và không theo mục N-03 (bỏ xóa cứng), nên không mâu thuẫn mục 1; Nicon xác nhận ở FR-022.
+- Issue #615 còn một bình luận sau cùng nói "vẫn áp dụng quy tắc xóa như hiện tại, không áp dụng theo MoM 19/11". Spec hiểu bình luận này giữ xóa cứng và không theo mục N-03 (bỏ xóa cứng), nên không mâu thuẫn mục 1; đã chốt ở FR-022.
 
 ## Yêu cầu khách hàng chưa giao (Target)
 
