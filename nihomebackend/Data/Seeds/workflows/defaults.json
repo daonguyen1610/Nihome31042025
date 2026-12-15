@@ -23,7 +23,7 @@
       "steps": [
         { "order": 1, "name": "Pháp chế và Kế toán soát xét", "approverPermission": "approval.contracts.legal", "additionalApproverPermissions": ["approval.contracts.finance"], "slaHours": 24, "requireAllApprovers": false },
         { "order": 2, "name": "Trưởng phòng Kinh doanh xác nhận", "approverPermission": "approval.contracts.sales", "slaHours": 24, "requireAllApprovers": false },
-        { "order": 3, "name": "Ban Giám đốc ký", "approverPermission": "approval.contracts.board", "slaHours": 48, "requireAllApprovers": true }
+        { "order": 3, "name": "Ban Giám đốc ký", "approverPermission": "approval.contracts.board", "slaHours": 48, "requireAllApprovers": false }
       ]
     },
     {
