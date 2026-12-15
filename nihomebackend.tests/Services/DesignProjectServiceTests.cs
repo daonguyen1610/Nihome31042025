@@ -553,6 +553,63 @@ public class DesignProjectServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task EnsureForOpportunityAsync_LinksTheSignedSaleContractOfTheOpportunity()
+    {
+        var operational = new OperationalProject { Code = "OP-NICON-LINK", Name = "NICON - Nhà xưởng", CustomerId = _customerId };
+        _db.OperationalProjects.Add(operational);
+        await _db.SaveChangesAsync();
+        var opportunity = new Opportunity { Name = "Nhà xưởng", CustomerId = _customerId, OperationalProjectId = operational.Id };
+        _db.Opportunities.Add(opportunity);
+        await _db.SaveChangesAsync();
+        Contract Sale(string number, ContractStatus status, DateTime? signed) => new()
+        {
+            ContractNumber = number,
+            CustomerId = _customerId,
+            OpportunityId = opportunity.Id,
+            OperationalProjectId = operational.Id,
+            Direction = ContractDirection.Upstream,
+            Status = status,
+            SignedDate = signed,
+            Value = 1000000,
+        };
+        _db.Contracts.AddRange(
+            Sale("HD-DRAFT", ContractStatus.Draft, null),
+            Sale("HD-OLD", ContractStatus.Signed, new DateTime(2026, 1, 5)));
+        var newest = Sale("HD-NEW", ContractStatus.Signed, new DateTime(2026, 3, 5));
+        _db.Contracts.Add(newest);
+        await _db.SaveChangesAsync();
+
+        var result = await _sut.EnsureForOpportunityAsync(opportunity.Id, _userId, "Hồ sơ nhà xưởng", null);
+
+        Assert.True(result.Created);
+        Assert.Equal(newest.Id, result.DesignProject.ContractId);
+    }
+
+    [Fact]
+    public async Task EnsureForOpportunityAsync_LeavesTheContractEmptyWhenThereIsNoSignedOne()
+    {
+        var operational = new OperationalProject { Code = "OP-NICON-NOSIGN", Name = "NICON - Chưa ký", CustomerId = _customerId };
+        _db.OperationalProjects.Add(operational);
+        await _db.SaveChangesAsync();
+        var opportunity = new Opportunity { Name = "Chưa ký", CustomerId = _customerId, OperationalProjectId = operational.Id };
+        _db.Opportunities.Add(opportunity);
+        _db.Contracts.Add(new Contract
+        {
+            ContractNumber = "HD-DRAFT-ONLY",
+            CustomerId = _customerId,
+            OperationalProjectId = operational.Id,
+            Direction = ContractDirection.Upstream,
+            Status = ContractStatus.Draft,
+            Value = 1000000,
+        });
+        await _db.SaveChangesAsync();
+
+        var result = await _sut.EnsureForOpportunityAsync(opportunity.Id, _userId, "Hồ sơ chưa ký", null);
+
+        Assert.Null(result.DesignProject.ContractId);
+    }
+
+    [Fact]
     public async Task CloseAsync_RefusesADossierThatAlreadyEnded()
     {
         var created = await _sut.CreateAsync(ValidCreate(), _userId);
