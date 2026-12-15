@@ -3662,7 +3662,7 @@ của dự án có bản ghi, trừ người đề nghị và người được 
 |---|---|---|
 | Kinh doanh | Tỷ lệ Lead → hợp đồng (40%); doanh thu hợp đồng mới ký (40%); thời gian tương tác đầu tiên (20%) | Lead, hợp đồng Upstream, activity đầu tiên không phải ghi chú |
 | Đấu thầu | Tỷ lệ trúng (40%); chuẩn bị đúng hạn (30%); độ chính xác dự toán (30%) | Lần nộp đầu, checklist, dự toán duyệt so BOQ thi công cuối |
-| Thiết kế | Giao bản vẽ đúng hạn (40%); duyệt lần đầu (30%); lỗi thiết kế công trường báo (30%) | Lịch thiết kế, revision bản vẽ, Punch đã xác minh có nguyên nhân Design |
+| Thiết kế | Giao bản vẽ đúng hạn (40%); duyệt lần đầu (30%); lỗi thiết kế công trường báo (30%) | Lịch thiết kế, revision bản vẽ (tính vào tháng có `ApprovedAt`, ngày duyệt lần đầu, ghi một lần), Punch đã xác minh có nguyên nhân Design |
 | PM | Độ lệch tiến độ; ngày đóng punch | Snapshot đường cong S cuối tháng, punch đã xác minh của dự án mình quản lý |
 | Chỉ huy trưởng | Mốc WBS đúng hạn; hao hụt vật tư; an toàn | Task thi công đến hạn trong tháng, xuất kho so BOQ cuối, vi phạm HSE đóng đúng hạn |
 | QA/QC công trường | Nghiệm thu đạt lần đầu; ngày xử lý punch; hồ sơ chất lượng đúng hạn | Biên bản nghiệm thu, punch được giao đã xác minh, hồ sơ theo hạn WBS |
