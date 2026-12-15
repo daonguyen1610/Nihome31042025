@@ -1475,6 +1475,29 @@ public class QuoteServiceTests : IDisposable
     }
 
     [Theory]
+    [InlineData(ContractStatus.Draft, true)]
+    [InlineData(ContractStatus.Signed, true)]
+    [InlineData(ContractStatus.Cancelled, false)]
+    public async Task GetAsync_ReportsTheContractAlreadyRaisedFromTheQuote(ContractStatus status, bool expected)
+    {
+        var (owner, quote) = await SeedApprovedReadyQuoteAsync();
+        _db.Contracts.Add(new Contract
+        {
+            ContractNumber = "HD-2026-0900",
+            CustomerId = (await _db.Opportunities.FindAsync(quote.OpportunityId))!.CustomerId,
+            QuoteId = quote.Id,
+            Status = status,
+            Type = ContractType.Design,
+        });
+        await _db.SaveChangesAsync();
+
+        var response = await _sut.GetAsync(quote.Id, owner.Id, canSeeAll: false);
+
+        Assert.Equal(expected ? "HD-2026-0900" : null, response!.ContractNumber);
+        Assert.Equal(expected, response.ContractId.HasValue);
+    }
+
+    [Theory]
     [InlineData(QuoteStatus.Draft)]
     [InlineData(QuoteStatus.PendingApproval)]
     [InlineData(QuoteStatus.Approved)]

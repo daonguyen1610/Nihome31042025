@@ -935,7 +935,10 @@ const AdminQuoteDetail = () => {
 
   // A quote the customer or an approver has signed off on is the point where a
   // contract can be raised from it.
-  const canRaiseContract = canManageContracts && !editing && isContractReadyQuote(quote);
+  // One contract per quote: the server refuses a second, so the page does not offer it.
+  const contractRaised = quote.contractId != null;
+  const canRaiseContract =
+    canManageContracts && !editing && !contractRaised && isContractReadyQuote(quote);
   const canLinkContract = canRaiseContract && quote.customerId != null;
 
   // Build with URLSearchParams so absent optional references do not reach the
@@ -1132,6 +1135,14 @@ const AdminQuoteDetail = () => {
               {t("quoteLink.fromQuote.action")}
             </Button>
           )}
+          {contractRaised && (
+            <Button variant="outline" asChild data-testid="quote-open-contract">
+              <Link to={`/admin/contracts/${quote.contractId}`}>
+                <FileText className="mr-1.5 h-4 w-4" />
+                {t("quotes.contractRaised.open", { number: quote.contractNumber ?? "" })}
+              </Link>
+            </Button>
+          )}
           {!editing && canDelete && (
             <Button
               variant="outline"
@@ -1157,6 +1168,7 @@ const AdminQuoteDetail = () => {
       />
       <QuoteProgressPanel
         currentApproval={currentApproval}
+        contractNumber={quote.contractNumber ?? undefined}
         status={quote.status}
         grandTotal={quote.grandTotal}
         priceSourceReady={priceSourceReady}

@@ -146,6 +146,9 @@ export interface QuoteResponse {
   approvalApproverAvailable?: boolean | null;
   approvalEmailStatus?: "Pending" | "Sending" | "Sent" | "NeedsAction" | "Cancelled" | null;
   approvalEmailSentAt?: string | null;
+  /** The contract already raised from this quote (any status but Cancelled). */
+  contractId?: number | null;
+  contractNumber?: string | null;
   approvedAt?: string;
   sentAt?: string;
   closedAt?: string;
