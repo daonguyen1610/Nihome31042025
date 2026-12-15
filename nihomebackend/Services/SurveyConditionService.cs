@@ -130,7 +130,7 @@ public sealed partial class SurveyConditionService(AppDbContext db, IUtf8CsvPars
         if (!projectState.Exists) return null;
         EnsureProjectAssigned(projectState.OperationalProjectId);
         var errors = new List<CsvImportError>();
-        var validated = await ValidateAsync(conditions, errors, includeRows: false, ct);
+        var validated = await ValidateAsync(WithRequiredMeasurements(conditions), errors, includeRows: false, ct);
         if (errors.Count > 0)
         {
             throw new SurveyOperationException(string.Join(" ", errors.Select(error => error.Message)));
@@ -232,8 +232,7 @@ public sealed partial class SurveyConditionService(AppDbContext db, IUtf8CsvPars
                 referenceCode, description, note));
         }
 
-        RequireMeasurement(result, errors, SurveySiteConditionCategory.RightOfWay, "access-width");
-        RequireMeasurement(result, errors, SurveySiteConditionCategory.Elevation, "site-elevation");
+        foreach (var (category, code) in RequiredMeasurements) RequireMeasurement(result, errors, category, code);
         return result;
     }
 
@@ -282,6 +281,12 @@ public sealed partial class SurveyConditionService(AppDbContext db, IUtf8CsvPars
         return state ?? new SurveyProjectState(false, null);
     }
 
+    private static readonly (SurveySiteConditionCategory Category, string Code)[] RequiredMeasurements =
+    [
+        (SurveySiteConditionCategory.RightOfWay, "access-width"),
+        (SurveySiteConditionCategory.Elevation, "site-elevation"),
+    ];
+
     private static void EnsureProjectAssigned(int? projectId)
     {
         if (!projectId.HasValue || projectId.Value <= 0)
@@ -289,6 +294,26 @@ public sealed partial class SurveyConditionService(AppDbContext db, IUtf8CsvPars
             throw new SurveyOperationException(
                 "Dự án của phiếu khảo sát không hợp lệ. Hãy chọn một dự án có mã số lớn hơn 0, ví dụ 1, trước khi nhập điều kiện khảo sát.");
         }
+    }
+
+    // The form edits one row at a time, so a save from it fills in the measurements the user has
+    // not reached yet, as the Excel template does: unknown, in metres. An empty list stays an error.
+    private static IReadOnlyCollection<SurveySiteConditionRequest> WithRequiredMeasurements(
+        IReadOnlyCollection<SurveySiteConditionRequest> requests)
+    {
+        if (requests.Count == 0) return requests;
+        var missing = RequiredMeasurements
+            .Where(required => !requests.Any(request =>
+                string.Equals(request.Category.Trim(), required.Category.ToString(), StringComparison.OrdinalIgnoreCase) &&
+                request.Code.Trim() == required.Code))
+            .Select(required => new SurveySiteConditionRequest
+            {
+                Category = required.Category.ToString(),
+                Code = required.Code,
+                StatusCode = nameof(SurveySiteConditionStatus.Unknown),
+                UnitCode = "m",
+            });
+        return [.. requests, .. missing];
     }
 
     private static void RequireMeasurement(
