@@ -40,6 +40,8 @@ test("department filtering keeps the form role choices", async ({ page, loginInB
   await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
   await loginInBrowserAs(page, TEST_USERS.superAdmin);
   await page.goto("/admin/users");
+  // Wait for the rows first, so the check below runs against the loaded list and not the loading state.
+  await expect(page.locator("table tbody tr").first()).toBeVisible();
   // The user list has no row selection: a delete goes through the preview dialog, one account at a time.
   await expect(page.locator('button[role="checkbox"]')).toHaveCount(0);
   await page.getByRole("button", { name: /^Filters/ }).click();
