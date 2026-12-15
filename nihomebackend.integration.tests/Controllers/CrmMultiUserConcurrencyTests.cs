@@ -238,7 +238,8 @@ public class CrmMultiUserConcurrencyTests : IntegrationTestBase
         var customerId = customer.GetProperty("id").GetInt32();
         using var projectResponse = await manager.PostAsJsonAsync("/api/operational-projects", new
         {
-            projectManagerUserId = UserIdOf(manager),
+            // A sales head may not pick themselves as manager: the director appoints one later.
+            projectManagerUserId = (int?)null,
             name = $"Concurrent contract project {Guid.NewGuid():N}",
             customerId,
         });
