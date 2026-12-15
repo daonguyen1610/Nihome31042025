@@ -110,6 +110,50 @@ public sealed class SurveyConditionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ReplaceAsync_OneRowFromTheForm_AddsTheTwoRequiredMeasurementsAsUnknown()
+    {
+        var conditions = await service.ReplaceAsync(survey.Id,
+        [
+            new SurveySiteConditionRequest
+            {
+                Category = "Infrastructure",
+                Code = "road-access",
+                StatusCode = "Available",
+                ReferenceCode = "road-access",
+            },
+        ], 8);
+
+        Assert.NotNull(conditions);
+        Assert.Equal(3, conditions!.Count);
+        Assert.All(conditions.Where(condition => condition.Category != "Infrastructure"), condition =>
+        {
+            Assert.Equal("Unknown", condition.StatusCode);
+            Assert.Equal("m", condition.UnitCode);
+            Assert.Null(condition.NumericValue);
+        });
+        Assert.Contains(conditions, condition => condition.Code == "access-width");
+        Assert.Contains(conditions, condition => condition.Code == "site-elevation");
+    }
+
+    [Fact]
+    public async Task ReplaceAsync_RequiredRowGivenByTheUser_IsKeptNotReplacedByTheDefault()
+    {
+        var conditions = await service.ReplaceAsync(survey.Id,
+            [RequiredMeasurement("RightOfWay", "access-width", 5)], 8);
+
+        Assert.Equal(2, conditions!.Count);
+        var width = Assert.Single(conditions, condition => condition.Code == "access-width");
+        Assert.Equal(5, width.NumericValue);
+        Assert.Equal("Unknown", Assert.Single(conditions, condition => condition.Code == "site-elevation").StatusCode);
+    }
+
+    [Fact]
+    public async Task ReplaceAsync_EmptyList_IsStillRejected()
+    {
+        await Assert.ThrowsAsync<SurveyOperationException>(() => service.ReplaceAsync(survey.Id, [], 8));
+    }
+
+    [Fact]
     public async Task ReplaceAsync_ValueExceedingStoragePrecision_PreservesExistingRows()
     {
         db.SurveySiteConditions.Add(new SurveySiteCondition
