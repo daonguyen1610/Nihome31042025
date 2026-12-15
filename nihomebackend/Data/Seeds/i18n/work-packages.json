@@ -40,6 +40,8 @@
   {"key":"workPackages.action.completeTask","category":"work-packages","vi":"Hoàn thành","en":"Complete","zh":"完成","ja":"完了"},
   {"key":"workPackages.action.verify","category":"work-packages","vi":"Xác nhận KPI","en":"Verify KPI","zh":"确认KPI","ja":"KPIを確認"},
   {"key":"workPackages.action.confirmTask","category":"work-packages","vi":"Xác nhận","en":"Confirm","zh":"确认","ja":"確認"},
+  {"key":"workPackages.action.returnTask","category":"work-packages","vi":"Trả lại","en":"Return","zh":"退回","ja":"差し戻す"},
+  {"key":"workPackages.confirmTask.message","category":"work-packages","vi":"Xác nhận đầu việc “{title}” đã đạt? Nếu chưa đạt, bấm Hủy rồi chọn Trả lại để yêu cầu làm lại.","en":"Confirm that the task “{title}” is done properly? If it is not, cancel and choose Return to ask for a redo.","zh":"确认任务“{title}”已合格？如不合格，请取消并选择“退回”要求重做。","ja":"タスク「{title}」を合格として確認しますか？ 不合格の場合はキャンセルして「差し戻す」を選び、やり直しを依頼してください。"},
   {"key":"workPackages.toast.confirmedTask","category":"work-packages","vi":"Đã xác nhận đầu việc","en":"Task confirmed","zh":"任务已确认","ja":"タスクを確認しました"},
   {"key":"workPackages.field.type","category":"work-packages","vi":"Loại công việc","en":"Work type","zh":"工作类型","ja":"作業種別"},
   {"key":"workPackages.field.scope","category":"work-packages","vi":"Phạm vi","en":"Scope","zh":"范围","ja":"範囲"},

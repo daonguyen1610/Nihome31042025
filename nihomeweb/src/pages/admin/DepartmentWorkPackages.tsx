@@ -734,7 +734,7 @@ const DepartmentWorkPackages = () => {
                       setRejectReason("");
                     }}
                   >
-                    {t("common.reject")}
+                    {t("workPackages.action.returnTask")}
                   </Button>
                   <Button size="sm" onClick={() => void verifyTask(task)}>
                     <CheckCircle2 className="mr-2 h-4 w-4" />
