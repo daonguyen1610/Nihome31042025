@@ -205,3 +205,48 @@ test("vendor detail shows traceability and blocks unsafe deletion on mobile", as
   );
   expect(overflow).toBe(false);
 });
+
+test("vendor detail returns to the list after a delete answered with no content", async ({
+  page,
+  loginInBrowserAs,
+  baseURL,
+}) => {
+  const appUrl = baseURL ?? "http://localhost:5043";
+  await loginInBrowserAs(page, TEST_USERS.superAdmin);
+  if (page.url() === "about:blank") await page.goto(appUrl, { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => localStorage.setItem("nicon_lang", "en"));
+  await mockVendorList(page);
+  await page.route(new RegExp(`/api/(?:v1/)?vendors/${vendorId}$`), (route) =>
+    route.request().method() === "DELETE"
+      ? route.fulfill({ status: 204 })
+      : route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(vendor),
+        }),
+  );
+  await page.route(new RegExp(`/api/(?:v1/)?vendors/${vendorId}/deletion-impact$`), (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        resourceType: "Vendor",
+        resourceId: vendorId,
+        resourceLabel: "NCC-ALPHA · Alpha Industrial Supply",
+        requiredConfirmation: "NCC-ALPHA",
+        planToken: "a".repeat(64),
+        canDelete: true,
+        totalAffected: 1,
+        items: [],
+      }),
+    }),
+  );
+
+  await page.goto(`${appUrl}/admin/vendors/${vendorId}`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Delete" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await dialog.getByRole("textbox").fill("NCC-ALPHA");
+  await dialog.getByRole("button", { name: /Delete permanently/i }).click();
+
+  await expect(page).toHaveURL(/\/admin\/vendors$/);
+});

@@ -8,6 +8,8 @@ public enum HardDeleteOperationStatus
     Completed,
     ManualActionRequired,
     Failed,
+    // Ended without deleting anything; it does not block a new delete request.
+    Cancelled,
 }
 
 public enum HardDeleteItemKind

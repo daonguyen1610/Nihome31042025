@@ -101,10 +101,12 @@ internal static class HardDeleteStateMachine
             (HardDeleteOperationStatus.Ready, HardDeleteOperationStatus.Processing or
                 HardDeleteOperationStatus.ManualActionRequired) => true,
             (HardDeleteOperationStatus.Processing, HardDeleteOperationStatus.Completed or
-                HardDeleteOperationStatus.ManualActionRequired or HardDeleteOperationStatus.Failed) => true,
+                HardDeleteOperationStatus.ManualActionRequired or HardDeleteOperationStatus.Failed or
+                HardDeleteOperationStatus.Cancelled) => true,
             (HardDeleteOperationStatus.Failed, HardDeleteOperationStatus.Processing or
-                HardDeleteOperationStatus.ManualActionRequired) => true,
-            (HardDeleteOperationStatus.ManualActionRequired, HardDeleteOperationStatus.Processing) => true,
+                HardDeleteOperationStatus.ManualActionRequired or HardDeleteOperationStatus.Cancelled) => true,
+            (HardDeleteOperationStatus.ManualActionRequired, HardDeleteOperationStatus.Processing or
+                HardDeleteOperationStatus.Cancelled) => true,
             _ => false,
         };
 }

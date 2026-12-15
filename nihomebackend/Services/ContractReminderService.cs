@@ -162,7 +162,8 @@ public sealed class ContractReminderService(AppDbContext db, IDataProtectionProv
             var contractId = reminder.ContractId.ToString(System.Globalization.CultureInfo.InvariantCulture);
             var deleting = await db.HardDeleteOperations.AsNoTracking().AnyAsync(item =>
                 item.ResourceType == EntityTypes.Contract && item.ResourceId == contractId &&
-                item.Status != HardDeleteOperationStatus.Completed, ct);
+                item.Status != HardDeleteOperationStatus.Completed &&
+                item.Status != HardDeleteOperationStatus.Cancelled, ct);
             if (contract is null || contact is null || !canManage || !hasScope || deleting ||
                 contract.Direction != ContractDirection.Upstream ||
                 contract.Status is ContractStatus.Draft or ContractStatus.Cancelled or ContractStatus.Settled or ContractStatus.Liquidated ||

@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Data.Common;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Constants;
 using NihomeBackend.Data;
@@ -47,6 +49,7 @@ public sealed class HardDeleteOperationService(
             }).ToList(),
         };
         HardDeleteStateMachine.Transition(operation, HardDeleteOperationStatus.Ready, now);
+        await SupersedeDeadAttemptsAsync(operation.ResourceType, operation.ResourceId, ct);
         db.HardDeleteOperations.Add(operation);
         try
         {
@@ -69,7 +72,8 @@ public sealed class HardDeleteOperationService(
             .SingleOrDefaultAsync(item => item.Id == operationId &&
                 (requestedBy == null || item.RequestedBy == requestedBy), ct)
             ?? throw new HardDeleteOperationException("operation_not_found", "Không tìm thấy tác vụ xóa.");
-        if (operation.Status == HardDeleteOperationStatus.Completed) return ToResult(operation);
+        if (operation.Status is HardDeleteOperationStatus.Completed or HardDeleteOperationStatus.Cancelled)
+            return ToResult(operation);
         var now = DateTime.UtcNow;
         if (operation.Status == HardDeleteOperationStatus.Processing &&
             operation.LastAttemptAt > now.Subtract(ProcessingLease))
@@ -139,14 +143,21 @@ public sealed class HardDeleteOperationService(
             if (!operation.HasIrreversibleStep) await RestoreLocalFilesAsync(operation, ct);
             return await MarkManualAsync(operation, exception.Code, exception.Message, ct);
         }
+        // The plan token is fixed and a referencing row stays, so retrying either of these can
+        // never pass. With nothing deleted yet, end the operation so the user can delete again.
         catch (DeletionPlanChangedException exception)
         {
-            var driveDeletionCompleted = operation.Items.Any(item =>
-                item.Kind is HardDeleteItemKind.DriveFile or HardDeleteItemKind.DriveFolder &&
-                item.Status == HardDeleteItemStatus.Completed);
-            operation.HasIrreversibleStep = driveDeletionCompleted;
-            if (!driveDeletionCompleted) await RestoreLocalFilesAsync(operation, ct);
+            if (!HasDeletedAnything(operation))
+                return await CancelAsync(operation, "deletion_plan_changed", exception.Message, ct);
+            operation.HasIrreversibleStep = true;
             return await MarkManualAsync(operation, "deletion_plan_changed", exception.Message, ct);
+        }
+        catch (Exception exception) when (IsReferenceViolation(exception) && !HasDeletedAnything(operation))
+        {
+            logger.LogWarning(exception, "Hard-delete operation {OperationId} cancelled: data still references the root",
+                operation.Id);
+            return await CancelAsync(operation, "hard_delete_blocked_by_dependency",
+                "Còn dữ liệu khác đang tham chiếu. Chưa có gì bị xoá.", ct);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -176,6 +187,48 @@ public sealed class HardDeleteOperationService(
             .SingleOrDefaultAsync(item => item.Id == operationId &&
                 (requestedBy == null || item.RequestedBy == requestedBy), ct);
         return operation is null ? null : ToResult(operation);
+    }
+
+    // HasIrreversibleStep is set before the database finalizer runs, and the finalizer rolls
+    // back when it throws, so the completed items are what tell whether anything is gone.
+    private static bool HasDeletedAnything(HardDeleteOperation operation) => operation.Items.Any(item =>
+        item.Kind is HardDeleteItemKind.DriveFile or HardDeleteItemKind.DriveFolder
+            or HardDeleteItemKind.DatabaseAggregate &&
+        item.Status == HardDeleteItemStatus.Completed);
+
+    private async Task<HardDeleteOperationResult> CancelAsync(
+        HardDeleteOperation operation, string code, string message, CancellationToken ct)
+    {
+        operation.HasIrreversibleStep = false;
+        await RestoreLocalFilesAsync(operation, ct);
+        operation.LastErrorCode = code;
+        operation.LastErrorMessage = Sanitize(message);
+        operation.NextAttemptAt = null;
+        HardDeleteStateMachine.Transition(operation, HardDeleteOperationStatus.Cancelled, DateTime.UtcNow);
+        await db.SaveChangesAsync(ct);
+        return ToResult(operation);
+    }
+
+    // Set-based deletes throw the database error itself; SaveChanges wraps it.
+    // 547 is SQL Server's constraint conflict; the message covers SQLite in tests.
+    private static bool IsReferenceViolation(Exception exception)
+    {
+        var cause = exception is DbUpdateException ? exception.InnerException : exception;
+        return cause is SqlException { Number: 547 } ||
+            cause is DbException && cause.Message.Contains("FOREIGN KEY constraint", StringComparison.OrdinalIgnoreCase);
+    }
+
+    // The dialog forgets a failed operation once closed, so a confirmed new delete replaces
+    // every attempt that stopped without deleting anything; otherwise the record stays locked.
+    private async Task SupersedeDeadAttemptsAsync(string resourceType, string resourceId, CancellationToken ct)
+    {
+        var stopped = await db.HardDeleteOperations.Include(item => item.Items)
+            .Where(item => item.ResourceType == resourceType && item.ResourceId == resourceId &&
+                (item.Status == HardDeleteOperationStatus.Failed ||
+                 item.Status == HardDeleteOperationStatus.ManualActionRequired))
+            .ToListAsync(ct);
+        foreach (var attempt in stopped.Where(item => !HasDeletedAnything(item)))
+            await CancelAsync(attempt, "superseded", "Đã được thay bằng một yêu cầu xoá mới.", ct);
     }
 
     private async Task QuarantineLocalFilesAsync(HardDeleteOperation operation, CancellationToken ct)

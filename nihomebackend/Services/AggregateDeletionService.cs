@@ -277,6 +277,11 @@ internal static class AggregateDeletionService
         var workPackages = await db.DepartmentWorkPackages
             .Where(item => item.OperationalProjectId == projectId)
             .ToListAsync(ct);
+        // The predecessor key does not cascade, so the links go before the tasks.
+        db.DepartmentWorkTaskDependencies.RemoveRange(await db.DepartmentWorkTaskDependencies
+            .Where(item => item.WorkTask.WorkPackage.OperationalProjectId == projectId ||
+                item.PredecessorTask.WorkPackage.OperationalProjectId == projectId)
+            .ToListAsync(ct));
         db.DepartmentWorkTasks.RemoveRange(await db.DepartmentWorkTasks
             .Where(item => item.WorkPackage.OperationalProjectId == projectId).ToListAsync(ct));
         db.DesignScheduleTasks.RemoveRange(await db.DesignScheduleTasks

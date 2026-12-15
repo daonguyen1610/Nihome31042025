@@ -246,6 +246,56 @@ public sealed class AggregateDeletionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task OperationalProjectDeletionImpact_BlocksWhenAQuotationUsesAWorkPackageInputPrice()
+    {
+        var (project, _) = await SeedProjectWithDossierAsync();
+        var package = new DepartmentWorkPackage
+        {
+            Code = "WP-LT-01",
+            Name = "Giá đầu vào thép",
+            OperationalProjectId = project.Id,
+        };
+        var offer = new ProcurementInputPriceOffer { WorkPackage = package, VendorId = 1, SupplierReference = "BG-01" };
+        db.ProcurementInputPriceOffers.Add(offer);
+        await db.SaveChangesAsync();
+        db.Quotes.Add(new Quote { Code = "QT-LT-01", InputPriceOfferId = offer.Id });
+        await db.SaveChangesAsync();
+
+        var impact = await DeletionImpactPlanner.ForOperationalProjectAsync(db, project.Id, CancellationToken.None);
+
+        Assert.Contains(impact!.Items, item => item.Key == "workPackages.quoteOffers"
+            && item.Action == DeletionImpactActions.Block && item.Count == 1);
+        Assert.False(impact.CanDelete);
+    }
+
+    [Fact]
+    public async Task DeleteOperationalProjectAsync_RemovesDependenciesBetweenItsWorkTasks()
+    {
+        var (project, _) = await SeedProjectWithDossierAsync();
+        var package = new DepartmentWorkPackage
+        {
+            Code = "WP-LT-02",
+            Name = "Kế hoạch thiết kế",
+            OperationalProjectId = project.Id,
+        };
+        var first = new DepartmentWorkTask { WorkPackage = package, Title = "Dựng phương án" };
+        var second = new DepartmentWorkTask { WorkPackage = package, Title = "Triển khai bản vẽ" };
+        db.DepartmentWorkTasks.AddRange(first, second);
+        await db.SaveChangesAsync();
+        db.DepartmentWorkTaskDependencies.Add(
+            new DepartmentWorkTaskDependency { WorkTaskId = second.Id, PredecessorTaskId = first.Id });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        await AggregateDeletionService.DeleteOperationalProjectAsync(
+            db, await db.OperationalProjects.SingleAsync(item => item.Id == project.Id),
+            projectDocuments.Object, null, CancellationToken.None);
+        await db.SaveChangesAsync();
+
+        Assert.False(await db.DepartmentWorkTaskDependencies.AnyAsync());
+    }
+
+    [Fact]
     public async Task DeleteOperationalProjectAsync_RemovesItsScheduleExtensionRequests()
     {
         var (project, dossier) = await SeedProjectWithDossierAsync();
