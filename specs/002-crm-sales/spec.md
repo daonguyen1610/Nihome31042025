@@ -365,6 +365,7 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 - Không xóa được Khách hàng còn Cơ hội, Gói thầu, Hợp đồng hoặc Dự án độc lập.
 - Hợp đồng đủ điều kiện cuối cùng của Cơ hội đã ký không được hủy, gỡ liên kết hay xóa.
 - Báo giá có hợp đồng tham chiếu không xóa được. Bảng ảnh hưởng chỉ ra hợp đồng.
+- **Target** (issue #615 mục 1 và issue #658 H5; `010-platform` FR-025 đến FR-029): ba chặn ở trên chỉ giữ cho xóa cứng. Xóa mềm hợp đồng đã ký, báo giá và cơ hội thắng được phép và khôi phục được. Trạng thái Won, CustomerApproved và Signed của FR-026 giữ nguyên khi xóa mềm hợp đồng; cơ hội hiện cảnh báo chưa có hợp đồng hợp lệ (`010-platform` FR-029).
 - Số hợp đồng đề xuất `HD-YYYY-NNNN` có thể nhảy khi có người vừa tạo hợp đồng khác.
 - Báo giá cũ lập từ bảng đơn giá hoặc dòng gõ tay vẫn xem được nhưng phải áp dụng BOQ dự án trước khi lưu hoặc gửi duyệt lại.
 - Biên bản quyết toán hoặc thanh lý duy nhất của hợp đồng đã ở trạng thái đó không xóa được.
