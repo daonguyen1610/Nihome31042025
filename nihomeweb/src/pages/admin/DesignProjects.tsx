@@ -118,6 +118,7 @@ const AdminDesignProjects = () => {
   const [searchParams] = useSearchParams();
   const canManage = has(ADMIN_PERMS.designProjectsManage);
   const canClose = has(ADMIN_PERMS.designProjectsClose);
+  const canAssignManager = has(ADMIN_PERMS.designProjectsAssignManager);
   const canCreate =
     canManage && has(ADMIN_PERMS.operationalProjectsManage) && has(ADMIN_PERMS.opportunitiesManage);
   const canPickUser = has(ADMIN_PERMS.peopleDirectory);
@@ -1006,6 +1007,7 @@ const AdminDesignProjects = () => {
                   <SearchableSelect
                     ariaLabel={t("designProjects.field.pm")}
                     className="mt-1"
+                    disabled={!canAssignManager}
                     value={
                       form.projectManagerUserId != null ? String(form.projectManagerUserId) : ""
                     }
@@ -1018,6 +1020,11 @@ const AdminDesignProjects = () => {
                     ]}
                     placeholder={t("designProjects.form.pmNone")}
                   />
+                  {!canAssignManager && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {t("designProjects.form.pmNeedsPermission")}
+                    </p>
+                  )}
                 </FieldScope>
                 <FieldScope>
                   <Label>{t("designProjects.field.designLead")}</Label>

@@ -74,6 +74,67 @@ public class DesignProjectServiceTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
+    private (DesignProjectService Service, Mock<INotificationService> Notifications) ServiceWhereOnlyTheseMayAppoint(params int[] holders)
+    {
+        var permissions = new Mock<IPermissionService>();
+        permissions.Setup(item => item.HasAsync(It.IsAny<int>(), DesignProjectService.AssignManagerPermission,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((int user, string _, CancellationToken _) => holders.Contains(user));
+        permissions.Setup(item => item.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                DesignProjectService.AssignManagerPermission, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, string _, CancellationToken _) =>
+                ids.Where(holders.Contains).ToHashSet());
+        var notifications = new Mock<INotificationService>();
+        var service = new DesignProjectService(_db, NullLogger<DesignProjectService>.Instance, _projectAccess.Object,
+            new LegacyProjectTeamSyncService(_db), permissions.Object, notifications.Object);
+        return (service, notifications);
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithAManagerPickedByNonHolder_IsRefused()
+    {
+        var (service, _) = ServiceWhereOnlyTheseMayAppoint();
+        var request = ValidCreate();
+        request.ProjectManagerUserId = _userId;
+
+        var error = await Assert.ThrowsAsync<DesignProjectOperationException>(() => service.CreateAsync(request, _userId));
+
+        Assert.Contains("Chỉ định Chủ nhiệm thiết kế", error.Message);
+        Assert.Empty(await _db.DesignProjects.ToListAsync());
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithAManagerPickedByHolder_IsAccepted()
+    {
+        var (service, notifications) = ServiceWhereOnlyTheseMayAppoint(_userId);
+        var request = ValidCreate();
+        request.ProjectManagerUserId = _userId;
+
+        var created = await service.CreateAsync(request, _userId);
+
+        Assert.Equal(_userId, created.DesignManagerUserId);
+        notifications.Verify(item => item.NotifyManyFromTemplateAsync(It.IsAny<IEnumerable<int>>(),
+            DesignProjectService.ManagerNeededTemplate, It.IsAny<IDictionary<string, string>>(),
+            It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithoutAManager_TellsEveryHolderWhoCanPickOne()
+    {
+        var (service, notifications) = ServiceWhereOnlyTheseMayAppoint(_userId);
+        IEnumerable<int>? told = null;
+        notifications.Setup(item => item.NotifyManyFromTemplateAsync(It.IsAny<IEnumerable<int>>(),
+                DesignProjectService.ManagerNeededTemplate, It.IsAny<IDictionary<string, string>>(),
+                It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<string>()))
+            .Callback((IEnumerable<int> ids, string _, IDictionary<string, string>? _, string? _, int? _, string? _, string _) => told = ids.ToList())
+            .ReturnsAsync(1);
+
+        var created = await service.CreateAsync(ValidCreate(), _userId);
+
+        Assert.Null(created.DesignManagerUserId);
+        Assert.Equal(new[] { _userId }, told);
+    }
+
     private CreateDesignProjectRequest ValidCreate(
         string? name = null,
         int? customerId = null,

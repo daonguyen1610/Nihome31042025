@@ -440,6 +440,22 @@
     "ja": "{{rfiCode}} の担当者割当をお願いします"
   },
   {
+    "key": "notification.design.project.manager-needed.title",
+    "category": "notifications",
+    "vi": "Hồ sơ {{projectCode}} chờ chọn Chủ nhiệm",
+    "en": "Dossier {{projectCode}} needs a design manager",
+    "zh": "档案 {{projectCode}} 待指定设计经理",
+    "ja": "図書 {{projectCode}} の設計マネージャー指名待ち"
+  },
+  {
+    "key": "notification.design.project.manager-needed.body",
+    "category": "notifications",
+    "vi": "Hồ sơ thiết kế {{projectName}} chưa có Chủ nhiệm thiết kế. Mở hồ sơ và chọn một người.",
+    "en": "The design dossier {{projectName}} has no design manager yet. Open it and pick someone.",
+    "zh": "设计档案 {{projectName}} 尚无设计经理，请打开档案并选择人员。",
+    "ja": "設計図書 {{projectName}} には設計マネージャーがいません。開いて担当者を選んでください。"
+  },
+  {
     "key": "notification.construction.rfi.queued.body",
     "category": "notifications",
     "vi": "Dự án {{projectCode}}: {{subject}}. Chọn người của phòng Thiết kế trả lời trước ngày {{requiredBy}}.",
