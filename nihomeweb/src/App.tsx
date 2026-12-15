@@ -74,9 +74,6 @@ const FinanceControlPage = lazyWithReload(
   () => import("./pages/admin/finance/FinanceControlPage.tsx"),
 );
 const AdminOpportunities = lazyWithReload(() => import("./pages/admin/Opportunities.tsx"));
-const OpportunityDesignCreate = lazyWithReload(
-  () => import("./pages/admin/OpportunityDesignCreate.tsx"),
-);
 const AdminQuotes = lazyWithReload(() => import("./pages/admin/Quotes.tsx"));
 const AdminQuoteDetail = lazyWithReload(() => import("./pages/admin/QuoteDetail.tsx"));
 const AdminMaterialRates = lazyWithReload(() => import("./pages/admin/MaterialRates.tsx"));
@@ -274,16 +271,11 @@ const App = () => (
                         <Route path="/admin/roles/:id" element={<AdminRoles />} />
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.activities} />}>
-                        <Route path="/admin/activities" element={<AdminActivities />} />
-                        <Route
-                          path="/admin/activities/new"
-                          element={<ActivityForm mode="create" />}
-                        />
+                        <Route path="/admin/activities" element={<AdminActivities />}>
+                          <Route path="new" element={<ActivityForm mode="create" />} />
+                          <Route path=":slug/edit" element={<ActivityForm mode="edit" />} />
+                        </Route>
                         <Route path="/admin/activities/:slug" element={<ActivityView />} />
-                        <Route
-                          path="/admin/activities/:slug/edit"
-                          element={<ActivityForm mode="edit" />}
-                        />
                         <Route
                           path="/admin/posts"
                           element={<Navigate to="/admin/activities" replace />}
@@ -299,19 +291,18 @@ const App = () => (
                         />
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.news} />}>
-                        <Route path="/admin/news" element={<AdminNews />} />
-                        <Route path="/admin/news/new" element={<NewsForm mode="create" />} />
+                        <Route path="/admin/news" element={<AdminNews />}>
+                          <Route path="new" element={<NewsForm mode="create" />} />
+                          <Route path=":slug/edit" element={<NewsForm mode="edit" />} />
+                        </Route>
                         <Route path="/admin/news/:slug" element={<NewsView />} />
-                        <Route path="/admin/news/:slug/edit" element={<NewsForm mode="edit" />} />
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.projects} />}>
-                        <Route path="/admin/projects" element={<AdminProjects />} />
-                        <Route path="/admin/projects/new" element={<ProjectForm mode="create" />} />
+                        <Route path="/admin/projects" element={<AdminProjects />}>
+                          <Route path="new" element={<ProjectForm mode="create" />} />
+                          <Route path=":slug/edit" element={<ProjectForm mode="edit" />} />
+                        </Route>
                         <Route path="/admin/projects/:slug" element={<ProjectView />} />
-                        <Route
-                          path="/admin/projects/:slug/edit"
-                          element={<ProjectForm mode="edit" />}
-                        />
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.services} />}>
                         <Route path="/admin/services" element={<AdminServices />} />
@@ -459,20 +450,6 @@ const App = () => (
                       <Route element={<RequirePermission code={ADMIN_PERMS.opportunities} />}>
                         <Route path="/admin/opportunities" element={<AdminOpportunities />} />
                         <Route path="/admin/opportunities/:id" element={<AdminOpportunities />} />
-                        <Route
-                          element={<RequirePermission code={ADMIN_PERMS.opportunitiesManage} />}
-                        >
-                          <Route
-                            element={
-                              <RequirePermission code={ADMIN_PERMS.operationalProjectsManage} />
-                            }
-                          >
-                            <Route
-                              path="/admin/opportunities/:id/design-project/new"
-                              element={<OpportunityDesignCreate />}
-                            />
-                          </Route>
-                        </Route>
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.quotes} />}>
                         <Route path="/admin/quotes" element={<AdminQuotes />} />
@@ -823,15 +800,10 @@ const App = () => (
                         <Route path="/admin/construction/cm" element={<LegacyCmAreaRedirect />} />
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.recruitment} />}>
-                        <Route path="/admin/recruitment" element={<AdminRecruitment />} />
-                        <Route
-                          path="/admin/recruitment/new"
-                          element={<JobPositionForm mode="create" />}
-                        />
-                        <Route
-                          path="/admin/recruitment/:id/edit"
-                          element={<JobPositionForm mode="edit" />}
-                        />
+                        <Route path="/admin/recruitment" element={<AdminRecruitment />}>
+                          <Route path="new" element={<JobPositionForm mode="create" />} />
+                          <Route path=":id/edit" element={<JobPositionForm mode="edit" />} />
+                        </Route>
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.recruitmentOptions} />}>
                         <Route

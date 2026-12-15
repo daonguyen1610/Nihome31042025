@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Outlet } from "react-router-dom";
 import { Plus, Search, Edit, Trash2, Eye } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { useI18n } from "@/lib/i18n";
@@ -436,6 +436,7 @@ const AdminActivities = () => {
           </>
         )}
       </div>
+      <Outlet context={{ onSaved: refetch }} />
     </AdminLayout>
   );
 };
