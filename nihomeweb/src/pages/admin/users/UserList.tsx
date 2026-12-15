@@ -243,10 +243,11 @@ export default function UserList() {
     setDeleting(true);
     setDeleteError(null);
     try {
-      await adminApi.hardDeleteUser(pendingDelete.id, {
+      const response = await adminApi.hardDeleteUser(pendingDelete.id, {
         planToken: deleteImpact.planToken,
         confirmation,
       });
+      return response.status === 204 ? null : response.data;
     } catch (err) {
       setDeleteError(getErrorMessage(err, t) ?? t("common.error"));
       throw err;
