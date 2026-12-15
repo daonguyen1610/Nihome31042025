@@ -62,7 +62,13 @@ public class ContractReviewServiceTests : IDisposable
         var tagged = User("Tran Review", sales);
         var legalUser = User("Le Phap Che", legal);
         var otherLegal = User("Pham Phap Che", legal);
-        var customer = new Customer { Name = "Công ty Minh Long", Type = CustomerType.Company };
+        var customer = new Customer
+        {
+            Name = "Công ty Minh Long",
+            Type = CustomerType.Company,
+            TaxId = "0312345678",
+            Contacts = [new CustomerContact { FullName = "Lê Minh Long", IsLegalRepresentative = true }],
+        };
         _db.AddRange(sales, legal, author, tagged, legalUser, otherLegal, customer);
         _db.WorkflowConfigs.Add(new WorkflowConfig
         {
@@ -97,6 +103,20 @@ public class ContractReviewServiceTests : IDisposable
             ReviewerUserIds = [.. tagged],
             ApproverUserIds = [_legal],
         }, _author, canSeeAll: false, CancellationToken.None);
+
+    [Fact]
+    public async Task Submit_CompanyCustomerWithoutALegalRepresentative_IsRefusedBeforeAnyoneIsAsked()
+    {
+        var customer = await _db.Customers.Include(item => item.Contacts).SingleAsync();
+        customer.Contacts.Clear();
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ContractValidationException>(() => Submit());
+
+        Assert.Equal("CONTRACT_CUSTOMER_NOT_READY", error.Code);
+        Assert.Contains("người đại diện theo pháp luật", error.Message);
+        Assert.Equal(ContractStatus.Draft, (await _db.Contracts.AsNoTracking().SingleAsync()).Status);
+    }
 
     private Task<NihomeBackend.Models.DTOs.Responses.ContractResponse?> Approve(int caller) =>
         _sut.ApproveAsync(_contractId, new ContractReviewDecisionRequest(), caller, CancellationToken.None);

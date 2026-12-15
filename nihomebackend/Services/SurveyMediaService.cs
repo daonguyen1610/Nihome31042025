@@ -122,6 +122,10 @@ public sealed class SurveyMediaService(
             : storage.GetContent(surveyId, media.RelativePath, media.OriginalFileName, media.ContentType);
     }
 
+    private static bool IsSiteEvidence(SurveyMedia media) =>
+        media.ContentType.StartsWith("image/", StringComparison.Ordinal) ||
+        media.ContentType.StartsWith("video/", StringComparison.Ordinal);
+
     public async Task<bool> DeleteAsync(int surveyId, long mediaId, CancellationToken ct = default)
     {
         var media = await db.SurveyMedia
@@ -134,6 +138,13 @@ public sealed class SurveyMediaService(
         {
             throw new SurveyMediaConflictException(
                 "Tệp đang được đồng bộ. Vui lòng chờ lần xử lý hiện tại hoàn tất trước khi xoá.");
+        }
+        if (media.Survey.Status == SurveyStatus.Completed && IsSiteEvidence(media) &&
+            !await db.SurveyMedia.AnyAsync(other => other.SurveyId == surveyId && other.Id != mediaId &&
+                (other.ContentType.StartsWith("image/") || other.ContentType.StartsWith("video/")), ct))
+        {
+            throw new SurveyMediaValidationException(
+                "Không xoá được ảnh hoặc video cuối cùng của phiếu đã khảo sát. Mở lại phiếu (chưa khảo sát) hoặc tải thêm ảnh hoặc video khác trước.");
         }
 
         await using var transaction = db.Database.IsRelational()

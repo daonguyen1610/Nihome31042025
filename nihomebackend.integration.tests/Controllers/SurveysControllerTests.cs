@@ -197,6 +197,25 @@ public class SurveysControllerTests : IntegrationTestBase
         survey.GetProperty("surveyTime").GetString().Should().Be("08:30:00");
         survey.GetProperty("status").GetString().Should().Be("Planned");
 
+        var withoutEvidence = await Client.PostAsync($"/api/surveys/{id}/complete", null);
+        withoutEvidence.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await withoutEvidence.Content.ReadAsStringAsync()).Should().Contain("ảnh hoặc video");
+        await WithDbAsync(async db =>
+        {
+            db.SurveyMedia.Add(new SurveyMedia
+            {
+                SurveyId = id,
+                OriginalFileName = "site.jpg",
+                StoredFileName = "site.jpg",
+                ContentType = "image/jpeg",
+                Extension = ".jpg",
+                Size = 10,
+                RelativePath = $"/files/survey-media/{id}/site.jpg",
+                SyncStatus = SurveyMediaSyncStatus.Synced,
+            });
+            await db.SaveChangesAsync();
+        });
+
         var done = await Client.PostAsync($"/api/surveys/{id}/complete", null);
         done.StatusCode.Should().Be(HttpStatusCode.OK);
         var doneBody = await ReadJsonAsync(done);

@@ -112,10 +112,57 @@ public class SurveyServiceTests : IDisposable
         Assert.Null(survey.CompletedAt);
     }
 
+    private async Task AddMediaAsync(int surveyId, string contentType, string extension)
+    {
+        _db.SurveyMedia.Add(new SurveyMedia
+        {
+            SurveyId = surveyId,
+            OriginalFileName = $"file{extension}",
+            StoredFileName = $"{Guid.NewGuid():N}{extension}",
+            ContentType = contentType,
+            Extension = extension,
+            Size = 10,
+            RelativePath = $"/files/survey-media/{surveyId}/{Guid.NewGuid():N}{extension}",
+            SyncStatus = SurveyMediaSyncStatus.Synced,
+        });
+        await _db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task SetCompletedAsync_WithoutAPhotoOrVideo_IsRefusedWithWhatToDo()
+    {
+        var survey = await _sut.CreateAsync(ValidCreate(), _userId);
+
+        var error = await Assert.ThrowsAsync<SurveyOperationException>(() =>
+            _sut.SetCompletedAsync(survey.Id, true, _userId));
+
+        Assert.Contains("ảnh hoặc video", error.Message);
+        Assert.Equal(SurveyStatus.Planned, (await _db.Surveys.AsNoTracking().SingleAsync(s => s.Id == survey.Id)).Status);
+    }
+
+    [Fact]
+    public async Task SetCompletedAsync_WithOnlyAPdf_IsStillRefused()
+    {
+        var survey = await _sut.CreateAsync(ValidCreate(), _userId);
+        await AddMediaAsync(survey.Id, "application/pdf", ".pdf");
+
+        await Assert.ThrowsAsync<SurveyOperationException>(() => _sut.SetCompletedAsync(survey.Id, true, _userId));
+    }
+
+    [Fact]
+    public async Task SetCompletedAsync_WithAVideo_Completes()
+    {
+        var survey = await _sut.CreateAsync(ValidCreate(), _userId);
+        await AddMediaAsync(survey.Id, "video/mp4", ".mp4");
+
+        Assert.Equal("Completed", (await _sut.SetCompletedAsync(survey.Id, true, _userId))!.Status);
+    }
+
     [Fact]
     public async Task SetCompletedAsync_RecordsWhoAndWhen_AndCanBeReopened()
     {
         var survey = await _sut.CreateAsync(ValidCreate(), _userId);
+        await AddMediaAsync(survey.Id, "image/jpeg", ".jpg");
 
         var done = await _sut.SetCompletedAsync(survey.Id, true, _userId);
         Assert.Equal("Completed", done!.Status);
@@ -149,6 +196,7 @@ public class SurveyServiceTests : IDisposable
     {
         var planned = await _sut.CreateAsync(ValidCreate(), _userId);
         var done = await _sut.CreateAsync(ValidCreate(location: "Đã khảo sát xong"), _userId);
+        await AddMediaAsync(done.Id, "image/jpeg", ".jpg");
         await _sut.SetCompletedAsync(done.Id, true, _userId);
 
         var completed = await _sut.ListAsync(

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -1628,6 +1629,55 @@ public class ContractServiceTests : IDisposable
         await AddSignedScanAsync(contract.Id);
         await ApproveReviewAsync(contract.Id);
         return (await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true))!;
+    }
+
+    private async Task<Opportunity> SignAndReadOpportunityAsync(
+        decimal contractValue, Action<Opportunity>? prepare = null)
+    {
+        var request = Req(value: contractValue);
+        var contract = await _sut.CreateAsync(request, 1, canReassignOwner: true);
+        var opportunityId = (await _db.Contracts.AsNoTracking().SingleAsync(c => c.Id == contract.Id)).OpportunityId!.Value;
+        var opportunity = await _db.Opportunities.SingleAsync(o => o.Id == opportunityId);
+        prepare?.Invoke(opportunity);
+        await _db.SaveChangesAsync();
+        await AddSignedScanAsync(contract.Id);
+        await ApproveReviewAsync(contract.Id);
+        await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true);
+        _db.ChangeTracker.Clear();
+        return await _db.Opportunities.AsNoTracking().SingleAsync(o => o.Id == opportunityId);
+    }
+
+    [Fact]
+    public async Task Transition_Signing_FillsAnEmptyOpportunityValueFromTheContract()
+    {
+        var opportunity = await SignAndReadOpportunityAsync(630_864_720m, o => o.EstimatedValue = 0);
+
+        Assert.Equal(OpportunityStage.Won, opportunity.Stage);
+        Assert.Equal(630_864_720m, opportunity.EstimatedValue);
+        Assert.Equal((await _db.Contracts.AsNoTracking().FirstAsync()).Currency, opportunity.Currency);
+        Assert.Contains(await _db.OpportunityActivities.AsNoTracking()
+            .Where(a => a.OpportunityId == opportunity.Id).Select(a => a.Content).ToListAsync(),
+            content => content.Contains("giá trị", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Transition_Signing_KeepsAValueTheSalesPersonTyped()
+    {
+        var opportunity = await SignAndReadOpportunityAsync(630_864_720m, o => o.EstimatedValue = 500_000_000m);
+
+        Assert.Equal(500_000_000m, opportunity.EstimatedValue);
+    }
+
+    [Fact]
+    public async Task Transition_Signing_FillsTheValueOfAnOpportunityThatIsAlreadyWon()
+    {
+        var opportunity = await SignAndReadOpportunityAsync(42_000_000m, o =>
+        {
+            o.Stage = OpportunityStage.Won;
+            o.EstimatedValue = 0;
+        });
+
+        Assert.Equal(42_000_000m, opportunity.EstimatedValue);
     }
 
     [Fact]

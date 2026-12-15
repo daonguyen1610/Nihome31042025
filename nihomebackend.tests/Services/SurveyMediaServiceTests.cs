@@ -227,6 +227,23 @@ public sealed class SurveyMediaServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DeleteAsync_LastPhotoOfACompletedSurvey_IsRefusedAndKept()
+    {
+        var (survey, _) = await AddLinkedSurveyAsync();
+        var media = Media(survey.Id);
+        media.SyncStatus = SurveyMediaSyncStatus.Synced;
+        db.SurveyMedia.Add(media);
+        (await db.Surveys.SingleAsync(item => item.Id == survey.Id)).Status = SurveyStatus.Completed;
+        await db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<SurveyMediaValidationException>(() =>
+            service.DeleteAsync(survey.Id, media.Id));
+
+        Assert.Contains("ảnh hoặc video", error.Message);
+        Assert.True(await db.SurveyMedia.AnyAsync(item => item.Id == media.Id));
+    }
+
+    [Fact]
     public async Task DeleteAsync_ProcessingMedia_PreservesActiveClaimAndFiles()
     {
         var (survey, _) = await AddLinkedSurveyAsync();
