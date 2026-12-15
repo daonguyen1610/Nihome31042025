@@ -139,6 +139,9 @@ export function OpportunityAssessmentPanel({
     (current?.approverUserId === currentUserId || decideOnBehalfOf !== null);
   const currentIndex = data.steps.findIndex((step) => step.state === "Current");
   const onLastStep = currentIndex === data.steps.length - 1;
+  const approveLabel = t(
+    onLastStep ? "opportunities.assessment.goAhead" : "opportunities.assessment.approve",
+  );
   const highWithoutNote = ASSESSMENT_RISK_GROUPS.some(
     (group) => form.risks[group].level === "High" && !form.risks[group].note.trim(),
   );
@@ -463,7 +466,14 @@ export function OpportunityAssessmentPanel({
               disabled={busy}
               data-testid="opportunity-assessment-approve"
               onClick={async () => {
-                if (!(await confirmAction(t("opportunities.assessment.approveConfirm")))) return;
+                const confirmed = await confirmAction(
+                  t("opportunities.assessment.approveConfirm"),
+                  {
+                    destructive: false,
+                    confirmLabel: approveLabel,
+                  },
+                );
+                if (!confirmed) return;
                 await run(
                   () =>
                     adminApi.decideOpportunityAssessment(data.opportunityId, "approve", {
@@ -473,11 +483,7 @@ export function OpportunityAssessmentPanel({
                 );
               }}
             >
-              {t(
-                onLastStep
-                  ? "opportunities.assessment.goAhead"
-                  : "opportunities.assessment.approve",
-              )}
+              {approveLabel}
             </Button>
             <Button
               size="sm"

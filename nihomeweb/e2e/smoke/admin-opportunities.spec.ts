@@ -2,7 +2,7 @@ import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import { pickFirstPerson } from "../fixtures/people";
 import type { APIRequestContext } from "@playwright/test";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
-import { passGate1 } from "../fixtures/opportunityGate";
+import { passGate1, pendGate1 } from "../fixtures/opportunityGate";
 import { fillProjectSite } from "../fixtures/projectSite";
 
 // These browser journeys create and permanently delete related business roots.
@@ -669,4 +669,45 @@ test("lead form names exactly the required fields still empty", async ({
     .click();
   // Segment has a default, so only the name and source are listed.
   await expect(dialog.getByRole("alert")).toHaveText(/Còn thiếu: Tên liên hệ, Nguồn\./);
+});
+
+test("approving Cổng 1 asks for confirmation with the approve label, never Delete", async ({
+  api,
+  page,
+  loginAs,
+  loginInBrowserAs,
+  baseURL,
+}) => {
+  const saleToken = await loginAs(TEST_USERS.sale);
+  const customerId = await createCustomer(api, saleToken);
+  const opportunityId = await createOpportunity(api, saleToken, customerId);
+  await loginInBrowserAs(page, TEST_USERS.salesManager);
+  if (page.url() === "about:blank")
+    await page.goto(`${baseURL}/`, { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => localStorage.setItem("nicon_lang", "en"));
+
+  const confirmLabel = async (chain: string[]) => {
+    pendGate1(opportunityId, chain);
+    await page.goto(`${baseURL}/admin/opportunities/${opportunityId}`, {
+      waitUntil: "networkidle",
+    });
+    await page.getByRole("tab", { name: /Assessment \(gate 1\)/ }).click();
+    await page.getByTestId("opportunity-assessment-approve").click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog.getByRole("button", { name: /Delete/ })).toHaveCount(0);
+    return dialog;
+  };
+
+  const middle = await confirmLabel([
+    TEST_USERS.salesManager.phoneNumber,
+    TEST_USERS.bgd.phoneNumber,
+  ]);
+  await expect(middle.getByRole("button", { name: "Approve", exact: true })).toBeVisible();
+  await middle.getByRole("button", { name: /Cancel/ }).click();
+
+  const last = await confirmLabel([TEST_USERS.salesManager.phoneNumber]);
+  await expect(last.getByRole("button", { name: "Go ahead", exact: true })).toBeVisible();
+  await last.getByRole("button", { name: /Cancel/ }).click();
+
+  await deleteOpportunity(api, saleToken, opportunityId);
 });
