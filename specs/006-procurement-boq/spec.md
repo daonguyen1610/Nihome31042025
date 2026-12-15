@@ -2,7 +2,7 @@
 
 **Module**: 006-procurement-boq (module spec sống, không phải feature spec)
 
-**Cập nhật**: 2026-12-04
+**Cập nhật**: 2026-12-15
 
 **Nguồn**: `docs/user_guide.md` mục 2.5.3, 3.0.2, 3.5; `docs/application_developer.md` mục 10, 11
 
@@ -22,6 +22,7 @@ Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), gi�
 | Mẫu cố định bị khách xoá sheet, cột hoặc dòng vẫn upload được (#576) | Implemented | FR-004a |
 | Mẫu BOQ khác: chỉ lưu file, tổng giá trị nhập tay tuỳ chọn (#575) | Implemented | FR-004b |
 | BOQ dự thầu chuyển thành BOQ hợp đồng, upload BOQ hợp đồng | Implemented | Một lần mỗi dự án |
+| BOQ dự thầu tự chuyển thành BOQ hợp đồng khi ký hợp đồng bán ra (#658 B8) | Implemented | FR-002a; quyết định của chủ sở hữu ngày 15/12/2026; nút Chuyển thành BOQ hợp đồng còn làm đường dự phòng |
 | Thư viện mẫu BOQ chỉ đọc | Implemented | |
 | RFQ, cổng báo giá nhà cung cấp, so sánh, trao thầu | Implemented | Trao thầu dưới 3 báo giá cần lý do, giải trình và tài liệu |
 | Yêu cầu vật tư, hạn mức A | Implemented | MR do PM, Cung ứng, Trưởng bộ phận Cung ứng lập trực tiếp, hoặc tạo từ đề xuất BCH đã được Phòng CM duyệt |
@@ -43,11 +44,11 @@ Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đ�
 flowchart LR
   A["Giá đầu vào Đã duyệt: BOQ dự thầu hoặc báo giá nhà cung cấp"] --> B["Nguồn giá cho báo giá đầu ra"]
   B --> C["Trúng thầu, ký hợp đồng đầu ra"]
-  C --> D["BOQ dự thầu chuyển thành BOQ hợp đồng, một lần mỗi dự án"]
+  C --> D["Ký hợp đồng bán ra: BOQ dự thầu đã duyệt mới nhất tự chuyển thành BOQ hợp đồng, một lần mỗi dự án"]
   D --> E["BOQ hợp đồng: hạn mức cho MR, RFQ và kho"]
 ```
 
-BOQ hợp đồng khác BOQ dự thầu thì Cung ứng hoặc QS upload phiên bản mới. Chỉ BOQ hợp đồng đã duyệt hiện hành ràng buộc MR, RFQ và kho.
+Khi lúc ký dự án chưa có BOQ dự thầu đã duyệt, hợp đồng vẫn ký được và PM hoặc BGĐ bấm Chuyển thành BOQ hợp đồng sau khi BOQ được duyệt. BOQ hợp đồng khác BOQ dự thầu thì Cung ứng hoặc QS upload phiên bản mới. Chỉ BOQ hợp đồng đã duyệt hiện hành ràng buộc MR, RFQ và kho.
 
 ### Giá đầu vào của báo giá
 
@@ -182,6 +183,8 @@ Sau khi trúng thầu và ký hợp đồng đầu ra, BOQ dự thầu đã duy�
 **Acceptance Scenarios**:
 
 1. **Given** hợp đồng đầu ra đã ký, **When** PM hoặc BGĐ Chuyển thành BOQ hợp đồng, **Then** giữ nguyên file và dòng, không tạo file mới.
+1a. (FR-002a) **Given** dự án có BOQ dự thầu đã duyệt mới nhất và chưa có BOQ hợp đồng, **When** người có quyền chuyển hợp đồng bán ra của dự án sang Đã ký, **Then** BOQ dự thầu đó thành BOQ hợp đồng gắn hợp đồng vừa ký, giữ nguyên file và dòng, trong cùng một lần lưu với việc ký; nếu bước chuyển lỗi thì hợp đồng vẫn là trạng thái cũ.
+1b. (FR-002a) **Given** dự án đã có BOQ hợp đồng, hoặc hợp đồng không có thi công, hoặc dự án đã hoàn thành hoặc hủy, **When** ký hợp đồng bán ra, **Then** hệ thống không chuyển BOQ và hợp đồng vẫn ký được.
 2. **Given** dự án đã chuyển một lần, **When** chuyển lại, **Then** server từ chối.
 3. **Given** BOQ hợp đồng khác BOQ dự thầu, **When** Cung ứng hoặc QS upload BOQ hợp đồng, **Then** tạo phiên bản Nháp gắn hợp đồng đã ký. PM của dự án hoặc BGĐ duyệt.
 4. **Given** người lập hoặc người gửi duyệt BOQ, **Then** server từ chối, kể cả khi là PM.
@@ -344,12 +347,23 @@ Cung ứng hoặc QS có file BOQ của khách không theo mẫu cố định n�
 - Q: BOQ dự án mới nhất là Mẫu BOQ khác thì báo giá BOQ đầu ra làm sao? → A: Không chặn; hướng dẫn Sales nhập tay tổng giá trị cho báo giá đầu ra.
 - Q: BOQ Mẫu khác chưa nhập tổng rồi có VO được duyệt thì tổng hiện gì? → A: Hiện giá trị phát sinh; không hiện "Chưa nhập".
 
+### Session 2026-12-15 (#658 B8)
+
+- Q: Ký hợp đồng bán ra có tự chuyển BOQ dự thầu thành BOQ hợp đồng không? → A: Có, trong cùng lần lưu với việc ký, nếu dự án có BOQ dự thầu đã duyệt mới nhất và chưa có BOQ hợp đồng (chủ sở hữu, 15/12/2026).
+- Q: Dự án chưa có BOQ dự thầu đã duyệt lúc ký, hoặc BOQ được duyệt sau khi ký? → A: Vẫn ký được, không chuyển; người có quyền bấm chuyển tay sau.
+- Q: Nút Chuyển thành BOQ hợp đồng còn không? → A: Còn, làm đường dự phòng, cùng quyền như hiện nay.
+- Q: Ai được ghi nhận và cần quyền gì? → A: Người chuyển hợp đồng sang Đã ký; quyền ký là đủ, không thêm quyền.
+
 ## Requirements
 
 ### Functional Requirements
 
 - **FR-001** (Implemented): Hệ thống MUST phân biệt năm loại BOQ: BOQ sơ bộ, BOQ dự thầu, khối lượng từ hồ sơ thiết kế, BOQ hợp đồng, BOQ cuối. Chỉ BOQ hợp đồng đã duyệt hiện hành MUST ràng buộc MR, RFQ và kho.
 - **FR-002** (Implemented): Mỗi dự án MUST có một BOQ gốc. Khi trúng thầu, BOQ dự thầu MUST chuyển thành BOQ hợp đồng không tạo file mới, một lần mỗi dự án.
+- **FR-002a** (Implemented): Khi hợp đồng bán ra có thi công (Thi công, Thiết kế và thi công, Cấp phép và thi công, Thiết kế cấp phép và thi công) của một dự án chuyển sang Đã ký, hệ thống MUST tự chuyển BOQ dự thầu đã duyệt mới nhất của dự án thành BOQ hợp đồng nếu dự án chưa hoàn thành, chưa hủy và chưa có BOQ hợp đồng. Hợp đồng loại khác ký bình thường và không chuyển BOQ; PM hoặc BGĐ chuyển tay khi cần. Bản BOQ dự thầu còn chờ duyệt không ngăn việc chuyển: hệ thống chuyển bản đã duyệt mới nhất. Việc chuyển MUST giữ nguyên file và dòng, MUST gắn hợp đồng vừa ký, MUST nằm trong cùng giao dịch với việc ký, và MUST diễn ra một lần mỗi dự án (issue #658 B8, quyết định của chủ sở hữu ngày 15/12/2026). Máy chủ MUST chỉ dựa vào quyền, không dựa vào mã vai trò hay phòng ban (Nguyên tắc X).
+  - Ký khi dự án chưa có BOQ dự thầu đã duyệt, hoặc BOQ dự thầu được duyệt sau khi ký: hợp đồng vẫn ký được và không chuyển gì; người có quyền bấm Chuyển thành BOQ hợp đồng sau. Nút Chuyển thành BOQ hợp đồng ở trang Dự án vẫn giữ, cùng quyền như hiện nay.
+  - Người chuyển hợp đồng sang Đã ký là người kích hoạt việc chuyển BOQ và được ghi nhận; quyền ký hợp đồng là đủ, không thêm quyền mới.
+  - Mặc định (không hỏi): trạng thái dự án không đổi sau khi ký; nhãn "Chưa có hợp đồng (BOQ dự thầu)" và dòng giải thích BOQ gốc trong `boq-workbook.json` sửa lại cho khớp, đủ bốn ngôn ngữ.
 - **FR-003** (Implemented): Upload BOQ MUST kiểm tra trước khi lưu và MUST NOT ghi gì khi chỉ kiểm tra. Mỗi lần upload MUST tạo phiên bản mới và giữ bản cũ.
 - **FR-004** (Implemented): Hệ thống MUST chỉ đọc các mẫu BOQ cố định: nhà xưởng GNF, xây dựng và ME và PCCC, trọn gói thiết kế xin phép thi công, CSA 3 Bill, PCCC căn hộ dịch vụ, thiết kế và xin phép. Đơn giá lưu MUST là tổng các cột đơn giá thành phần.
 - **FR-004a** (Implemented): Khi đọc BOQ theo một mẫu cố định (FR-004), hệ thống MUST đọc được file mà khách đã xoá sheet, cột hoặc dòng của mẫu; phần bị xoá là tuỳ chọn và MUST NOT chặn upload (issue #576, quyết định của chủ sở hữu ngày 07/12/2026). Áp dụng cho cả sáu mẫu và giữ quy tắc dòng riêng của từng mẫu (dòng đo bóc, hạng mục không STT, nhiều cột đơn giá).

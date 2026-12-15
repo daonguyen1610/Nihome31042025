@@ -4,19 +4,15 @@ import { approveContractReview, uploadSignedContractScan } from "../fixtures/con
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { approveProjectBoq, fillWorkbook, xlsxType } from "../fixtures/projectBoq";
 
-// 31/10 meeting: the won tender BOQ becomes the contract BOQ without a new file; a contract BOQ
-// that differs (or a later change) is uploaded on the project page against the signed contract.
-test("the PM turns the approved tender BOQ into the contract BOQ, then a revised contract BOQ is uploaded", async ({
-  page,
-  api,
-  baseURL,
-  loginAs,
-  loginInBrowserAs,
-}, testInfo) => {
-  test.setTimeout(150_000);
-  const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
+type Api = Parameters<typeof createOwnCustomer>[0];
+
+async function createProject(
+  api: Api,
+  headers: { Authorization: string },
+  salesHeaders: { Authorization: string },
+) {
   const stamp = Date.now().toString(36).toUpperCase();
-  const customerId = await createOwnCustomer(api, headers, `Chủ đầu tư ${stamp}`);
+  const customerId = await createOwnCustomer(api, salesHeaders, `Chủ đầu tư ${stamp}`);
   const managers = await api.get(`/api/users?role=PM&search=${TEST_USERS.pm.phoneNumber}&take=10`, {
     headers,
   });
@@ -29,15 +25,25 @@ test("the PM turns the approved tender BOQ into the contract BOQ, then a revised
     },
   });
   expect(created.status(), await created.text()).toBe(201);
-  const projectId = (await created.json()).id as number;
-  const tender = await approveProjectBoq(api, headers, projectId, [
+  return { customerId, projectId: (await created.json()).id as number };
+}
+
+const approveSmokeBoq = (api: Api, headers: { Authorization: string }, projectId: number) =>
+  approveProjectBoq(api, headers, projectId, [
     { name: "Đầu báo khói", unit: "cái", quantity: 50, unitPrice: 420_000 },
   ]);
 
+async function signSaleContract(
+  api: Api,
+  headers: { Authorization: string },
+  signerHeaders: { Authorization: string },
+  customerId: number,
+  projectId: number,
+) {
   const contractResponse = await api.post("/api/contracts", {
-    headers,
+    headers: signerHeaders,
     data: {
-      ownerUserId: actorId(headers),
+      ownerUserId: actorId(signerHeaders),
       customerId,
       operationalProjectId: projectId,
       direction: "Upstream",
@@ -52,13 +58,60 @@ test("the PM turns the approved tender BOQ into the contract BOQ, then a revised
   const contract = await contractResponse.json();
   await uploadSignedContractScan(api, headers, contract.id);
   const signed = await api.post(`/api/contracts/${contract.id}/transition`, {
-    headers,
+    headers: signerHeaders,
     data: {
       newStatus: "Signed",
       rowVersion: await approveContractReview(api, headers, contract.id),
     },
   });
   expect(signed.status(), await signed.text()).toBe(200);
+  return contract as { id: number; contractNumber: string };
+}
+
+// FR-002a (#658 B8): signing a sale contract turns the latest approved tender BOQ into the contract BOQ.
+test("signing a sale contract turns the approved tender BOQ into the contract BOQ", async ({
+  page,
+  api,
+  baseURL,
+  loginAs,
+  loginInBrowserAs,
+}) => {
+  test.setTimeout(120_000);
+  const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
+  const signerHeaders = { Authorization: `Bearer ${await loginAs(TEST_USERS.sale)}` };
+  const { customerId, projectId } = await createProject(api, headers, signerHeaders);
+  const tender = await approveSmokeBoq(api, headers, projectId);
+  const contract = await signSaleContract(api, headers, signerHeaders, customerId, projectId);
+
+  await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
+  await loginInBrowserAs(page, TEST_USERS.pm);
+  await page.goto(`${baseURL}/admin/procurement-control/projects/${projectId}/boq/${tender.id}`, {
+    waitUntil: "networkidle",
+  });
+  await expect(page.getByTestId("boq-contract-convert")).toHaveCount(0);
+  await expect(page.locator("main")).toContainText(contract.contractNumber);
+  const requests = await api.get(
+    `/api/operational-projects/${projectId}/procurement/material-requests`,
+    { headers },
+  );
+  expect((await requests.json()).currentApprovedBoq.revisionId).toBe(tender.id);
+});
+
+// 31/10 meeting: a tender BOQ approved after the contract is signed is turned into the contract BOQ by hand
+// without a new file; a contract BOQ that differs (or a later change) is uploaded on the project page.
+test("the PM turns a tender BOQ approved after signing into the contract BOQ, then a revised contract BOQ is uploaded", async ({
+  page,
+  api,
+  baseURL,
+  loginAs,
+  loginInBrowserAs,
+}, testInfo) => {
+  test.setTimeout(150_000);
+  const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
+  const signerHeaders = { Authorization: `Bearer ${await loginAs(TEST_USERS.sale)}` };
+  const { customerId, projectId } = await createProject(api, headers, signerHeaders);
+  const contract = await signSaleContract(api, headers, signerHeaders, customerId, projectId);
+  const tender = await approveSmokeBoq(api, headers, projectId);
 
   await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
   await loginInBrowserAs(page, TEST_USERS.pm);

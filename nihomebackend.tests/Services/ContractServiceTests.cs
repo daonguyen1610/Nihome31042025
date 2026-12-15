@@ -2302,6 +2302,96 @@ public class ContractServiceTests : IDisposable
         return (await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true))!;
     }
 
+    private async Task SeedBoqRevisionsAsync(int projectId, params (int Number, ProjectBoqRevisionStatus Status)[] revisions)
+    {
+        _db.ProjectBoqRevisions.AddRange(revisions.Select(item => new ProjectBoqRevision
+        {
+            OperationalProjectId = projectId,
+            RevisionNumber = item.Number,
+            Status = item.Status,
+            PreparedByUserId = 1,
+        }));
+        await _db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Transition_SigningASaleContract_TurnsTheLatestTenderBoqIntoTheContractBoq()
+    {
+        await SeedBoqRevisionsAsync(_projectA,
+            (1, ProjectBoqRevisionStatus.TenderApproved), (2, ProjectBoqRevisionStatus.TenderApproved));
+        var contract = await _sut.CreateAsync(Req(signed: DateTime.UtcNow.Date), 1, canReassignOwner: true);
+
+        await SignSaleAsync(contract);
+
+        _db.ChangeTracker.Clear();
+        var latest = _db.ProjectBoqRevisions.Single(item => item.RevisionNumber == 2);
+        Assert.Equal(ProjectBoqRevisionStatus.Approved, latest.Status);
+        Assert.Equal(contract.Id, latest.UpstreamContractId);
+        Assert.Equal(ProjectBoqRevisionStatus.TenderApproved,
+            _db.ProjectBoqRevisions.Single(item => item.RevisionNumber == 1).Status);
+    }
+
+    [Fact]
+    public async Task Transition_SigningASaleContract_WithoutATenderBoqStillSigns()
+    {
+        var contract = await _sut.CreateAsync(Req(signed: DateTime.UtcNow.Date), 1, canReassignOwner: true);
+
+        var signed = await SignSaleAsync(contract);
+
+        Assert.Equal(ContractStatus.Signed, signed.Status);
+        Assert.Empty(_db.ProjectBoqRevisions);
+    }
+
+    [Fact]
+    public async Task Transition_SigningASaleContract_KeepsAnExistingContractBoq()
+    {
+        await SeedBoqRevisionsAsync(_projectA,
+            (1, ProjectBoqRevisionStatus.Approved), (2, ProjectBoqRevisionStatus.TenderApproved));
+        var contract = await _sut.CreateAsync(Req(signed: DateTime.UtcNow.Date), 1, canReassignOwner: true);
+
+        await SignSaleAsync(contract);
+
+        _db.ChangeTracker.Clear();
+        Assert.Equal(ProjectBoqRevisionStatus.TenderApproved,
+            _db.ProjectBoqRevisions.Single(item => item.RevisionNumber == 2).Status);
+        Assert.Null(_db.ProjectBoqRevisions.Single(item => item.RevisionNumber == 2).UpstreamContractId);
+    }
+
+    [Fact]
+    public async Task Transition_SigningASaleContractWithoutConstructionScope_LeavesTheTenderBoq()
+    {
+        await SeedBoqRevisionsAsync(_projectA, (1, ProjectBoqRevisionStatus.TenderApproved));
+        var request = Req(signed: DateTime.UtcNow.Date);
+        request.Type = ContractType.Design;
+        var contract = await _sut.CreateAsync(request, 1, canReassignOwner: true);
+
+        var signed = await SignSaleAsync(contract);
+
+        Assert.Equal(ContractStatus.Signed, signed.Status);
+        _db.ChangeTracker.Clear();
+        var revision = _db.ProjectBoqRevisions.Single();
+        Assert.Equal(ProjectBoqRevisionStatus.TenderApproved, revision.Status);
+        Assert.Null(revision.UpstreamContractId);
+    }
+
+    [Theory]
+    [InlineData(OperationalProjectStatus.Completed)]
+    [InlineData(OperationalProjectStatus.Cancelled)]
+    public async Task Transition_SigningASaleContractOnAClosedProject_LeavesTheTenderBoq(OperationalProjectStatus status)
+    {
+        await SeedBoqRevisionsAsync(_projectA, (1, ProjectBoqRevisionStatus.TenderApproved));
+        var contract = await _sut.CreateAsync(Req(signed: DateTime.UtcNow.Date), 1, canReassignOwner: true);
+        await AddSignedScanAsync(contract.Id);
+        await ApproveReviewAsync(contract.Id);
+        _db.OperationalProjects.Single(project => project.Id == _projectA).Status = status;
+        await _db.SaveChangesAsync();
+
+        await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true);
+
+        _db.ChangeTracker.Clear();
+        Assert.Equal(ProjectBoqRevisionStatus.TenderApproved, _db.ProjectBoqRevisions.Single().Status);
+    }
+
     [Fact]
     public async Task Transition_SigningASaleContract_WinsOpportunityLocksQuoteAndSignsCustomer()
     {

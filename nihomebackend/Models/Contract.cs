@@ -148,6 +148,15 @@ public enum ContractDirection
 
 public static class ContractTypes
 {
+    /// <summary>Upstream types whose scope includes construction: the ones that own the project's contract BOQ.</summary>
+    public static readonly IReadOnlyList<ContractType> WithConstructionScope =
+    [
+        ContractType.Construction,
+        ContractType.DesignAndBuild,
+        ContractType.PermitAndConstruction,
+        ContractType.DesignPermitAndConstruction,
+    ];
+
     /// <summary>
     /// Upstream types with design, permit or construction scope: signing one sets up
     /// Legal work through the activation step before the contract can start.

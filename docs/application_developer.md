@@ -2206,6 +2206,12 @@ BOQ thầu và BOQ hợp đồng:
 - Revision upload không có `upstreamContractId` là BOQ thầu; duyệt đặt
   `TenderApproved`, nằm ngoài mọi truy vấn `Approved`, nên không bao giờ thành hạn mức
   MR, RFQ, kho hay QS. Revision gắn hợp đồng đã ký đi theo `Approved` bình thường.
+- Từ 15/12/2026 (#658 B8), `ContractService.TransitionStatusAsync` chuyển revision `TenderApproved`
+  mới nhất của dự án thành `Approved` gắn hợp đồng vừa ký, trong cùng giao dịch với việc ký hợp đồng
+  Upstream có thi công (`ContractTypes.WithConstructionScope`); bỏ qua im lặng khi loại hợp đồng khác,
+  dự án `Completed` hoặc `Cancelled`, không có revision đó hoặc dự án đã có BOQ `Approved`. Audit
+  `proc.boq.contract` (có giá trị cũ và mới), quyền ký hợp đồng là đủ. Xung đột `RowVersion` với
+  một lần chuyển tay cùng lúc làm lần ký trả 409 và hoàn tác cả lần ký.
 - Từ 14/11/2026 (MoM 31/10: "trúng thầu thì chuyển thành BOQ hợp đồng, không tạo file
   mới") `ConvertTenderBoqToContractAsync` gắn revision `TenderApproved` mới nhất với
   hợp đồng Upstream đã ký và đặt `Approved` tại chỗ, giữ số revision, file, dòng và

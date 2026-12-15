@@ -74,10 +74,10 @@
   {
     "key": "boqWorkbook.projectSection.hint",
     "category": "procurement",
-    "vi": "Mỗi dự án có một BOQ gốc: BOQ dự thầu, khi ký hợp đồng thì thành BOQ hợp đồng. Cung ứng upload BOQ trong nhóm công việc yêu cầu giá đầu vào và người phụ trách nhóm duyệt; các phòng có quyền cùng xem tại đây.",
-    "en": "Each project has one root BOQ: the tender BOQ, which becomes the contract BOQ once the contract is signed. Procurement uploads it in the input-price work package and the package lead approves it; permitted departments view it here.",
-    "zh": "每个项目有一份基准BOQ：投标BOQ，合同签订后成为合同BOQ。采购部在进货报价工作组中上传，由工作组负责人审批；有权限的部门在此查看。",
-    "ja": "各プロジェクトには基準BOQが1つあります。入札BOQは契約締結後に契約BOQになります。購買部が仕入見積のワークパッケージでアップロードし、担当者が承認します。権限のある部門はここで閲覧します。"
+    "vi": "Mỗi dự án có một BOQ gốc: BOQ dự thầu. Khi hợp đồng bán ra được ký, BOQ dự thầu đã duyệt mới nhất tự thành BOQ hợp đồng. Cung ứng upload BOQ trong nhóm công việc yêu cầu giá đầu vào và người phụ trách nhóm duyệt; các phòng có quyền cùng xem tại đây.",
+    "en": "Each project has one root BOQ: the tender BOQ. When the sale contract is signed, the latest approved tender BOQ becomes the contract BOQ automatically. Procurement uploads it in the input-price work package and the package lead approves it; permitted departments view it here.",
+    "zh": "每个项目有一份基准BOQ：投标BOQ。销售合同签订后，最新已批准的投标BOQ自动成为合同BOQ。采购部在进货报价工作组中上传，由工作组负责人审批；有权限的部门在此查看。",
+    "ja": "各プロジェクトには基準BOQが1つあります。それが入札BOQです。販売契約を締結すると、承認済みの最新の入札BOQが自動的に契約BOQになります。購買部が仕入見積のワークパッケージでアップロードし、担当者が承認します。権限のある部門はここで閲覧します。"
   },
   {
     "key": "boqWorkbook.title",
@@ -130,10 +130,10 @@
   {
     "key": "boqWorkbook.tenderStage",
     "category": "procurement",
-    "vi": "Chưa có hợp đồng (BOQ dự thầu)",
-    "en": "No contract yet (tender BOQ)",
-    "zh": "尚无合同（投标清单）",
-    "ja": "契約なし（入札BOQ）"
+    "vi": "Chưa là BOQ hợp đồng (BOQ dự thầu)",
+    "en": "Not a contract BOQ yet (tender BOQ)",
+    "zh": "尚未成为合同BOQ（投标BOQ）",
+    "ja": "契約BOQ未転換（入札BOQ）"
   },
   {
     "key": "boqWorkbook.file",
