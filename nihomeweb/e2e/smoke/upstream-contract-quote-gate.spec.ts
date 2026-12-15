@@ -67,7 +67,7 @@ test("Opportunity offers a direct contract and optionally prefills an approved q
     const projectResponse = await api.post("/api/operational-projects", {
       headers,
       data: {
-        projectManagerUserId: actorId(headers),
+        projectManagerUserId: null,
         name: `Văn phòng Minh Châu ${suffix}`,
         customerId,
       },

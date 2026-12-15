@@ -30,6 +30,11 @@ public class OperationalProjectsController(
     IProjectDriveSyncProcessor driveSync,
     ILogger<OperationalProjectsController> logger) : ControllerBase
 {
+    [HttpGet("manager-candidates")]
+    [RequirePermission("operations.projects", "view")]
+    public async Task<ActionResult<IReadOnlySet<int>>> ManagerCandidates(CancellationToken ct) =>
+        Ok(await service.GetManagerCandidateIdsAsync(ct));
+
     [HttpGet("code-suggestion")]
     [RequirePermission("operations.projects", "view")]
     public async Task<ActionResult<OperationalProjectCodeSuggestionResponse>> SuggestCode(

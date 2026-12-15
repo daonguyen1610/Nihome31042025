@@ -380,6 +380,7 @@ export const operationalProjectsApi = {
     ),
   listOperationalProjects: (params: OperationalProjectListParams = {}) =>
     api.get<OperationalProjectListResponse>("/operational-projects", { params }),
+  getProjectManagerCandidates: () => api.get<number[]>("/operational-projects/manager-candidates"),
   suggestOperationalProjectCode: () =>
     api.get<OperationalProjectCodeSuggestionResponse>("/operational-projects/code-suggestion"),
   getProjectReports: (params: ProjectReportFilters = {}) =>

@@ -71,6 +71,7 @@
     { "module": "operations.projects", "action": "view" },
     { "module": "operations.projects", "action": "view.all" },
     { "module": "operations.projects", "action": "manage" },
+    { "module": "operations.projects", "action": "be-manager" },
     { "module": "operations.projects", "action": "rename" },
     { "module": "work.packages", "action": "view" },
     { "module": "work.packages", "action": "view.all" },
@@ -554,6 +555,7 @@
         "master-data.view",
         "workflow.view",
         "operations.projects.view", "operations.complaints.view", "operations.projects.manage",
+        "operations.projects.be-manager",
         "work.packages.view", "work.packages.manage", "work.packages.assign",
         "work.packages.progress", "work.packages.verify",
         "analytics.kpi.view",
@@ -706,7 +708,7 @@
       "departments": {
         "CRM": {
           "patterns": ["operations.complaints.view.all", "approval.quotes.sales-check", "approval.contracts.sales", "approval.opportunities.sales-check", "approval.tenders.sales-check", "approval.schedule.approve", "finance.payment-demands.view", "work.daily-reports.review", "operations.projects.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "work.packages.receive-overdue", "work.packages.lead-department", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "operations.complaints.create", "design.reviews.receive", "contacts.*", "recruitment.applications.view", "crm.**", "operations.projects.**", "analytics.kpi.view.all", "analytics.kpi.export"],
-          "deny": ["operations.projects.rename"]
+          "deny": ["operations.projects.rename", "operations.projects.be-manager"]
         },
         "DESIGN": {
           "patterns": ["construction.rfis.assign", "construction.rfis.answer", "work.daily-reports.review", "operations.projects.view", "operations.complaints.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "work.packages.receive-overdue", "work.packages.lead-department", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "operations.complaints.create", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "content.**", "processes.view", "design.**", "construction.tasks.**", "construction.diary.**", "construction.punch.**", "construction.hse.view", "construction.acceptance.*", "construction.asbuilt.**", "construction.asbuilt-categories.view", "construction.handover.*"],

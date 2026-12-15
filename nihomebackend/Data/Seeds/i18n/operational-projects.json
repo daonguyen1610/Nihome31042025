@@ -1,5 +1,13 @@
 [
   {
+    "key": "operationalProjects.managerOptionalHint",
+    "category": "operationalProjects",
+    "vi": "Có thể để trống: Giám đốc chỉ định PM sau. Danh sách chỉ có người được phép làm PM dự án.",
+    "en": "You can leave this empty: the director appoints the PM later. The list shows only people allowed to be project manager.",
+    "zh": "可留空，由总经理稍后指定项目经理。名单只包含被允许担任项目经理的人。",
+    "ja": "空欄のままで構いません。PMは後で取締役が指名します。候補には、PMになれる人だけが表示されます。"
+  },
+  {
     "key": "operationalProjects.managerPickHint",
     "category": "operationalProjects",
     "vi": "Bạn chỉ được chọn chính mình. Muốn giao cho người khác, nhờ người xem được mọi dự án đổi Quản lý dự án.",

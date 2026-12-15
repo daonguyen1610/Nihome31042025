@@ -233,7 +233,7 @@ test("Sales starts Concept from Opportunity before a contract", async ({
   const customerId = await createCustomer(api, token);
   const client = authed(api, token);
   const projectResponse = await client.post("/api/operational-projects", {
-    projectManagerUserId: client.me,
+    projectManagerUserId: null,
     name: `[E2E-OPP] Design first ${Math.random().toString(36).slice(2, 8)}`,
     customerId,
   });
@@ -391,7 +391,7 @@ test("Opportunity create and edit forms expose customer-scoped project linking",
   const client = authed(api, token);
   const projectName = `Project picker ${Math.random().toString(36).slice(2, 8)}`;
   const projectResponse = await client.post("/api/operational-projects", {
-    projectManagerUserId: client.me,
+    projectManagerUserId: null,
     name: projectName,
     customerId,
   });

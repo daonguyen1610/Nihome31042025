@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { usePermissions } from "@/hooks/usePermissions";
-import { useResponsibleOptions } from "@/hooks/useResponsibleOptions";
+import { useManagerOptions } from "@/hooks/useManagerOptions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
 import { isImeComposing } from "@/lib/utils";
@@ -32,7 +32,7 @@ export function OperationalProjectQuickCreate({
   const uiError = useUiError();
   const inputId = useId();
   const { has } = usePermissions();
-  const managerOptions = useResponsibleOptions(has(ADMIN_PERMS.operationalProjectsViewAll));
+  const managerOptions = useManagerOptions(has(ADMIN_PERMS.operationalProjectsViewAll));
   const [managerId, setManagerId] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
@@ -60,10 +60,6 @@ export function OperationalProjectQuickCreate({
     const trimmed = name.trim();
     if (!trimmed) {
       setError(t("opportunities.project.quickNameRequired"));
-      return;
-    }
-    if (!managerId) {
-      setError(t("people.managerRequired"));
       return;
     }
     setSaving(true);
@@ -153,7 +149,7 @@ export function OperationalProjectQuickCreate({
         </div>
       </div>
       <div className="space-y-1">
-        <Label htmlFor={`${inputId}-manager`}>{t("operationalProjects.field.manager")} *</Label>
+        <Label htmlFor={`${inputId}-manager`}>{t("operationalProjects.field.manager")}</Label>
         <SearchableSelect
           value={managerId ? String(managerId) : ""}
           onChange={(value) => {

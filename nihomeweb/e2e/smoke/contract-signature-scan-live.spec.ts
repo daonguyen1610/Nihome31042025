@@ -20,7 +20,7 @@ test("signing without a scan opens Documents and keeps the approved contract in 
     const project = await api.post("/api/operational-projects", {
       headers,
       data: {
-        projectManagerUserId: actorId(headers),
+        projectManagerUserId: null,
         customerId,
         name: "NICON – Thiết kế văn phòng trước ký hợp đồng",
       },

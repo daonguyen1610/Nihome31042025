@@ -165,7 +165,8 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var foreignResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
-            projectManagerUserId = UserIdOf(Client),
+            // A salesperson may not pick themselves as manager: the director appoints one later.
+            projectManagerUserId = (int?)null,
             name = "Other team's project",
             customerId,
         });
@@ -187,7 +188,8 @@ public class OpportunitiesControllerTests : IntegrationTestBase
 
         var ownResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
-            projectManagerUserId = UserIdOf(Client),
+            // A salesperson may not pick themselves as manager: the director appoints one later.
+            projectManagerUserId = (int?)null,
             name = "Own design-first project",
             customerId,
         });
@@ -196,7 +198,8 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         var otherCustomerId = await CreateCustomerAsync();
         var otherCustomerProjectResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
-            projectManagerUserId = UserIdOf(Client),
+            // A salesperson may not pick themselves as manager: the director appoints one later.
+            projectManagerUserId = (int?)null,
             name = "Different customer's project",
             customerId = otherCustomerId,
         });
@@ -1147,7 +1150,8 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var projectResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
-            projectManagerUserId = UserIdOf(Client),
+            // A salesperson may not pick themselves as manager: the director appoints one later.
+            projectManagerUserId = (int?)null,
             name = "Design-first project " + Guid.NewGuid().ToString("N")[..6],
             customerId,
         });

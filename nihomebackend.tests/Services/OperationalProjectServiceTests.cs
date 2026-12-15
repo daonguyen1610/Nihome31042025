@@ -61,6 +61,78 @@ public class OperationalProjectServiceTests : IDisposable
             role.EndedAt == null);
     }
 
+    private OperationalProjectService ServiceWhereOnlyTheseCanBeManager(params int[] holders)
+    {
+        var permissions = new Mock<IPermissionService>();
+        permissions.Setup(item => item.HasAsync(It.IsAny<int>(), OperationalProjectService.ManagerPermission,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((int user, string _, CancellationToken _) => holders.Contains(user));
+        permissions.Setup(item => item.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                OperationalProjectService.ManagerPermission, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, string _, CancellationToken _) =>
+                ids.Where(holders.Contains).ToHashSet());
+        var hardDelete = HardDeleteTestServices.Create(_db, _projectDocuments.Object);
+        return new OperationalProjectService(_db, new LegacyProjectTeamSyncService(_db),
+            NullLogger<OperationalProjectService>.Instance, hardDelete.Plans, hardDelete.Operations,
+            permissions: permissions.Object);
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithoutAManager_LeavesItEmptyForTheDirectorToAssign()
+    {
+        var request = ValidCreate();
+        request.ProjectManagerUserId = null;
+
+        var result = await ServiceWhereOnlyTheseCanBeManager().CreateAsync(request, _otherUserId, false);
+
+        Assert.Null(result.ProjectManagerUserId);
+        Assert.Empty(await _db.OperationalProjectMembers.ToListAsync());
+    }
+
+    [Fact]
+    public async Task CreateAsync_ManagerWhoMayNotBeOne_IsRefusedWithWhoCanBe()
+    {
+        var request = ValidCreate();
+        request.ProjectManagerUserId = _otherUserId;
+        var service = ServiceWhereOnlyTheseCanBeManager(_managerId);
+
+        var error = await Assert.ThrowsAsync<OperationalProjectOperationException>(() =>
+            service.CreateAsync(request, _otherUserId, canSeeAll: true));
+
+        Assert.Contains("Được làm PM dự án", error.Message);
+        Assert.Empty(await _db.OperationalProjects.ToListAsync());
+    }
+
+    [Fact]
+    public async Task CreateAsync_ManagerWhoMayBeOne_IsAccepted()
+    {
+        var request = ValidCreate();
+        request.ProjectManagerUserId = _managerId;
+
+        var result = await ServiceWhereOnlyTheseCanBeManager(_managerId).CreateAsync(request, _otherUserId, canSeeAll: true);
+
+        Assert.Equal(_managerId, result.ProjectManagerUserId);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_KeepsAnExistingManagerWhoNoLongerHoldsThePermission()
+    {
+        var created = await _service.CreateAsync(ValidCreate(), _managerId, false);
+        var request = ValidUpdate(created, OperationalProjectStatus.Planning);
+
+        var updated = await ServiceWhereOnlyTheseCanBeManager().UpdateAsync(created.Id, request, _otherUserId, canSeeAll: true);
+
+        Assert.Equal(_managerId, updated!.ProjectManagerUserId);
+    }
+
+    [Fact]
+    public async Task ManagerCandidateIdsAsync_ListsOnlyActiveHoldersOfThePermission()
+    {
+        var ids = await ServiceWhereOnlyTheseCanBeManager(_managerId).GetManagerCandidateIdsAsync();
+
+        Assert.Equal([_managerId], ids);
+    }
+
     [Fact]
     public async Task SuggestCodeAsync_ReturnsNextAutomaticCodeWithoutCreatingProject()
     {

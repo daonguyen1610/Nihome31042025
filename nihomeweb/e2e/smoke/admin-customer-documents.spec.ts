@@ -71,7 +71,7 @@ test("customer related records, documents, and contract owner inheritance work i
     const projectResponse = await api.post("/api/operational-projects", {
       headers,
       data: {
-        projectManagerUserId: actorId(headers),
+        projectManagerUserId: null,
         name: `NIH-428 Project ${unique}`,
         customerId,
       },

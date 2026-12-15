@@ -56,7 +56,7 @@ test("multi-file upload stores every quote and customer document", async ({
     const projectResponse = await api.post("/api/operational-projects", {
       headers,
       data: {
-        projectManagerUserId: actorId(headers),
+        projectManagerUserId: null,
         name: `Multi-file project ${unique}`,
         customerId,
       },

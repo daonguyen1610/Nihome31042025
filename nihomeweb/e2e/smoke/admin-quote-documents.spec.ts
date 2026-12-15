@@ -325,7 +325,7 @@ test.describe.serial("quote document management", () => {
       const projectResponse = await api.post("/api/operational-projects", {
         headers,
         data: {
-          projectManagerUserId: actorId(headers),
+          projectManagerUserId: null,
           name: `NIH-430 BOQ Project ${unique}`,
           customerId,
         },

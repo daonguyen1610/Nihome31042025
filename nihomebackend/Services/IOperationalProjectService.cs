@@ -43,6 +43,9 @@ public interface IOperationalProjectService
         bool canSeeAll,
         CancellationToken ct = default);
 
+    /// <summary>Active users who may be picked as project manager.</summary>
+    Task<IReadOnlySet<int>> GetManagerCandidateIdsAsync(CancellationToken ct = default);
+
     Task<OperationalProjectResponse?> UpdateAsync(
         int id,
         UpdateOperationalProjectRequest request,

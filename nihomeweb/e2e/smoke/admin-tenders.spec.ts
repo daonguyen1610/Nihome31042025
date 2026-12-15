@@ -110,7 +110,7 @@ test("SALE can prepare a tender but cannot submit or cancel it", async ({
     const projectResponse = await api.post("/api/operational-projects", {
       headers,
       data: {
-        projectManagerUserId: actorId(headers),
+        projectManagerUserId: null,
         name: `Tender permission project ${unique}`,
         customerId,
       },
@@ -185,7 +185,7 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
     const projectResponse = await api.post("/api/operational-projects", {
       headers,
       data: {
-        projectManagerUserId: actorId(headers),
+        projectManagerUserId: null,
         name: `Tender shared project ${unique}`,
         customerId,
         note: "Dự án có trước gói thầu theo quy trình NICON",

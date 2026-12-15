@@ -8,7 +8,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { MoneyInput } from "@/components/ui/money-input";
 import { ProjectSiteDetails } from "@/components/admin/ProjectSiteDetails";
-import { useResponsibleOptions, withCurrentPerson } from "@/hooks/useResponsibleOptions";
+import { withCurrentPerson } from "@/hooks/useResponsibleOptions";
+import { useManagerOptions } from "@/hooks/useManagerOptions";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowDownToLine,
@@ -144,7 +145,7 @@ const OperationalProjects = () => {
   const canManageWorkPackages = has(ADMIN_PERMS.workPackagesManage);
   // The server lets only people who see every project hand one to someone else.
   const canAssignOthers = has(ADMIN_PERMS.operationalProjectsViewAll);
-  const managerOptions = useResponsibleOptions(canAssignOthers);
+  const managerOptions = useManagerOptions(canAssignOthers);
   const projectId = id && /^\d+$/.test(id) ? Number(id) : null;
   const currentProjectId = useRef(projectId);
   currentProjectId.current = projectId;
@@ -425,8 +426,7 @@ const OperationalProjects = () => {
       return t("operationalProjects.validation.dateRange");
     }
     if ((form.note?.length ?? 0) > 4000) return t("operationalProjects.validation.note");
-    // NICON keeps these for every project (feedback row 27).
-    if (!form.projectManagerUserId) return t("people.managerRequired");
+    // The manager stays empty until the director appoints one (QT-03 step 5); the rest is kept for every project (feedback row 27).
     if (!form.siteAddress?.trim()) return t("operationalProjects.validation.siteAddress");
     if (!form.constructionKind) return t("operationalProjects.validation.constructionKind");
     if (!form.businessSectorCode) return t("operationalProjects.validation.businessSector");
@@ -1733,7 +1733,7 @@ const OperationalProjects = () => {
               />
             </FieldScope>
             <FieldScope>
-              <Label>{t("operationalProjects.field.manager")} *</Label>
+              <Label>{t("operationalProjects.field.manager")}</Label>
               <SearchableSelect
                 ariaLabel={t("operationalProjects.field.manager")}
                 value={form.projectManagerUserId ? String(form.projectManagerUserId) : ""}
@@ -1749,11 +1749,9 @@ const OperationalProjects = () => {
                   detail?.projectManagerName,
                 )}
               />
-              {!canAssignOthers && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {t("operationalProjects.managerPickHint")}
-                </p>
-              )}
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t("operationalProjects.managerOptionalHint")}
+              </p>
             </FieldScope>
             {detail && (
               <FieldScope className="sm:col-span-2">

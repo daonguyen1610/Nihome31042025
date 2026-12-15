@@ -285,6 +285,7 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
   | `permit.all-checklists.manage` | Thao tác hồ sơ pháp lý của dự án mình không phụ trách | chỉ quản trị |
   | `approval.delegations.manage-all` | Tạo và thu hồi ủy quyền của người khác | chỉ quản trị |
   | `approval.schedule.approve` | Duyệt tiến độ tổng trước khi ký | Trưởng bộ phận Kinh doanh |
+  | `operations.projects.be-manager` | Có tên trong danh sách chọn PM dự án và được chọn làm PM | PM |
   | `work.packages.receive-overdue` | Nhận nhắc việc quá hạn lần hai | Trưởng bộ phận |
   | `work.packages.lead-department` | Phụ trách gói việc của phòng: kế hoạch đấu thầu tự tạo | Trưởng bộ phận |
   | `work.packages.review-finance` | Rà soát tài chính gói thầu | Kế toán, Trưởng bộ phận Tài chính |

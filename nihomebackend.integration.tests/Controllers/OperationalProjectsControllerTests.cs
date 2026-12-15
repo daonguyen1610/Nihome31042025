@@ -255,7 +255,8 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync("Nhà máy bao bì Tân Uyên");
         var created = await ReadJsonAsync(await Client.PostAsJsonAsync("/api/operational-projects", new
         {
-            projectManagerUserId = UserIdOf(Client),
+            // A salesperson may not pick themselves as manager: the director appoints one later.
+            projectManagerUserId = (int?)null,
             name = $"Nhà xưởng bao bì {Guid.NewGuid():N}",
             customerId,
         }));

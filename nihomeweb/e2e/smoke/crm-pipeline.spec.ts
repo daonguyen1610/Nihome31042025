@@ -100,7 +100,7 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
       expect(customer.sourceCode).toBe("marketing");
 
       const projectRes = await c.post("/api/operational-projects", {
-        projectManagerUserId: c.me,
+        projectManagerUserId: null,
         name: `Pipeline Project ${unique}`,
         customerId,
       });

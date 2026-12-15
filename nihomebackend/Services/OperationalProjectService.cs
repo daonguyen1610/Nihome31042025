@@ -24,6 +24,9 @@ public class OperationalProjectService(
     IProjectAccessService? access = null,
     IPermissionService? permissions = null) : IOperationalProjectService
 {
+    /// <summary>Who may be picked as project manager: not every holder of the project rights (Sales hold them too).</summary>
+    public const string ManagerPermission = "operations.projects.be-manager";
+
     private static readonly Regex ProjectCodePattern = new(
         "^[A-Z0-9][A-Z0-9_-]{1,39}$",
         RegexOptions.CultureInvariant);
@@ -302,7 +305,7 @@ public class OperationalProjectService(
             Code = code,
             Name = request.Name.Trim(),
             CustomerId = request.CustomerId,
-            ProjectManagerUserId = request.ProjectManagerUserId!.Value,
+            ProjectManagerUserId = request.ProjectManagerUserId,
             Status = OperationalProjectStatus.Planning,
             StartDate = request.StartDate,
             EndDate = request.EndDate,
@@ -382,7 +385,7 @@ public class OperationalProjectService(
 
         project.Name = request.Name.Trim();
         project.CustomerId = request.CustomerId;
-        project.ProjectManagerUserId = request.ProjectManagerUserId!.Value;
+        project.ProjectManagerUserId = request.ProjectManagerUserId;
         project.Status = request.Status;
         var frame = await ContractFrameAsync(db, project.Id, ct);
         project.StartDate = frame.Start ?? request.StartDate;
@@ -801,8 +804,8 @@ public class OperationalProjectService(
                 $"Khách hàng #{request.CustomerId} không tồn tại.");
         }
 
-        var managerId = request.ProjectManagerUserId
-            ?? throw new OperationalProjectOperationException("Hãy chọn Quản lý dự án.");
+        // The manager can stay empty: the director appoints one later (QT-03 step 5).
+        if (request.ProjectManagerUserId is not { } managerId) return;
         if (!await db.Users.AnyAsync(user => user.Id == managerId && user.IsActive, ct))
         {
             throw new OperationalProjectOperationException(
@@ -813,7 +816,18 @@ public class OperationalProjectService(
             throw new OperationalProjectOperationException(
                 "Bạn không có quyền phân công Dự án cho người khác.");
         }
+        if (managerId != keptManagerUserId && permissions is not null &&
+            !await permissions.HasAsync(managerId, ManagerPermission, ct))
+        {
+            throw new OperationalProjectOperationException(
+                "Người này chưa được phép làm PM dự án. Chọn người có quyền \"Được làm PM dự án\" (xem Phân quyền).");
+        }
     }
+
+    public async Task<IReadOnlySet<int>> GetManagerCandidateIdsAsync(CancellationToken ct = default) =>
+        permissions is null
+            ? new HashSet<int>()
+            : await permissions.ActiveHoldersAsync(db, ManagerPermission, ct);
 
     private async Task<string> ResolveCreateCodeAsync(
         string? requestedCode,

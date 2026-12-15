@@ -69,7 +69,7 @@ test("people going on a survey are listed, can open it and are notified", async 
     const project = await api.post("/api/operational-projects", {
       headers,
       data: {
-        projectManagerUserId: actorId(headers),
+        projectManagerUserId: null,
         name: `Nhà phố khảo sát ${unique}`,
         customerId,
       },

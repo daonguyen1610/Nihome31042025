@@ -35,7 +35,7 @@ test("the upload tray shows progress, cancels without saving and confirms a fini
     const project = await api.post("/api/operational-projects", {
       headers,
       data: {
-        projectManagerUserId: actorId(headers),
+        projectManagerUserId: null,
         customerId,
         name: "NICON – Nhà xưởng Long An giai đoạn 1",
       },

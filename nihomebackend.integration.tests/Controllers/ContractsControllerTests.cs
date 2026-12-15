@@ -1186,7 +1186,8 @@ public class ContractsControllerTests : IntegrationTestBase
         {
             var response = await Client.PostAsJsonAsync("/api/operational-projects", new
             {
-                projectManagerUserId = UserIdOf(Client),
+                // A salesperson may not pick themselves as manager: the director appoints one later.
+                projectManagerUserId = (int?)null,
                 name,
                 customerId,
             });
@@ -1265,7 +1266,8 @@ public class ContractsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var secondProject = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
-            projectManagerUserId = UserIdOf(Client),
+            // A salesperson may not pick themselves as manager: the director appoints one later.
+            projectManagerUserId = (int?)null,
             name = $"Second project {Guid.NewGuid():N}",
             customerId,
         });
@@ -1295,7 +1297,8 @@ public class ContractsControllerTests : IntegrationTestBase
         var projectCustomerId = await CreateCustomerAsync();
         var projectResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
-            projectManagerUserId = UserIdOf(Client),
+            // A salesperson may not pick themselves as manager: the director appoints one later.
+            projectManagerUserId = (int?)null,
             name = $"Cross-customer {Guid.NewGuid():N}",
             customerId = projectCustomerId,
         });

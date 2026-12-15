@@ -466,6 +466,7 @@ public class RbacSeederTests : IDisposable
     [Theory]
     [InlineData("approval.material-requests.over-limit", "BGD")]
     [InlineData("proc.purchasing.be-buyer", "PROCUREMENT")]
+    [InlineData("operations.projects.be-manager", "PM")]
     [InlineData("finance.payments.be-accountant", "ACCOUNTANT")]
     [InlineData("operations.all-design-records.manage", "")]
     [InlineData("permit.all-checklists.manage", "")]

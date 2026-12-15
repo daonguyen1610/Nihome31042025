@@ -65,7 +65,7 @@ test("tender and capability upload limits set in Settings stop wrong files befor
     const project = await api.post("/api/operational-projects", {
       headers,
       data: {
-        projectManagerUserId: actorId(headers),
+        projectManagerUserId: null,
         name: `Nhà xưởng Bình Dương ${unique}`,
         customerId,
       },
