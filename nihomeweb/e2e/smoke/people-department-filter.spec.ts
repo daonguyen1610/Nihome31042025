@@ -36,20 +36,18 @@ test("inactive departments retain their roles under the unassigned filter", asyn
   }
 });
 
-test("department filtering clears hidden user selections and preserves form role choices", async ({
+test("department filtering keeps the form role choices", async ({
   page,
   loginInBrowserAs,
 }) => {
   await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
   await loginInBrowserAs(page, TEST_USERS.superAdmin);
   await page.goto("/admin/users");
-  const checkbox = page.locator('button[role="checkbox"]:visible').first();
-  await checkbox.check();
-  await expect(page.getByRole("button", { name: "Clear selection", exact: true })).toBeVisible();
+  // The user list has no row selection: a delete goes through the preview dialog, one account at a time.
+  await expect(page.locator('button[role="checkbox"]')).toHaveCount(0);
   await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByLabel("Department / Group", { exact: true }).click();
   await page.getByRole("option", { name: "Procurement", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Clear selection", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Add user", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("combobox").click();
