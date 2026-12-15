@@ -47,3 +47,34 @@ test("a send or manage right outside the quote's scope is greyed with a reason",
     { action: "cancel", blocked: "notOwner" },
   ]);
 });
+
+test("an active pending approver does not see cancel even with manage rights", () => {
+  const actions = ["approve", "rejectInternal", "cancel"];
+  assert.deepEqual(
+    quoteActionButtons(actions, {
+      ...nobody,
+      canApprove: true,
+      decides: true,
+      canManage: true,
+      reaches: true,
+    }),
+    [
+      { action: "approve", blocked: null },
+      { action: "rejectInternal", blocked: null },
+    ],
+  );
+  assert.deepEqual(
+    quoteActionButtons(actions, {
+      ...nobody,
+      canApprove: true,
+      decides: false,
+      canManage: true,
+      reaches: true,
+    }),
+    [
+      { action: "approve", blocked: "notApprover" },
+      { action: "rejectInternal", blocked: "notApprover" },
+      { action: "cancel", blocked: null },
+    ],
+  );
+});

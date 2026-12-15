@@ -25,7 +25,12 @@ export function quoteActionButtons<T extends QuoteAction>(
   actions: readonly T[],
   viewer: QuoteViewer,
 ): { action: T; blocked: "notApprover" | "notOwner" | null }[] {
+  const isActiveApprover =
+    viewer.canApprove &&
+    viewer.decides &&
+    actions.some((action) => action === "approve" || action === "rejectInternal");
   return actions.flatMap((action) => {
+    if (isActiveApprover && action === "cancel") return [];
     const decision = action === "approve" || action === "rejectInternal";
     const permitted = decision
       ? viewer.canApprove

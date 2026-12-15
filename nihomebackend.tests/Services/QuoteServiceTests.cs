@@ -1497,6 +1497,30 @@ public class QuoteServiceTests : IDisposable
         Assert.Equal(expected, response.ContractId.HasValue);
     }
 
+    [Fact]
+    public async Task GetAsync_ReportsFinanceReviewApprovedForCurrentQuoteVersionOnly()
+    {
+        var (owner, quote) = await SeedApprovedReadyQuoteAsync();
+        var seededPackages = await _db.DepartmentWorkPackages
+            .Where(p => p.SourceQuoteId == quote.Id)
+            .ToListAsync();
+        _db.DepartmentWorkPackages.RemoveRange(seededPackages);
+        quote.Status = QuoteStatus.Approved;
+        await _db.SaveChangesAsync();
+
+        var before = await _sut.GetAsync(quote.Id, owner.Id, canSeeAll: false);
+        Assert.False(before!.FinanceReviewApproved);
+
+        await SeedApprovedFinanceReviewAsync(quote, owner.Id);
+        var current = await _sut.GetAsync(quote.Id, owner.Id, canSeeAll: false);
+        Assert.True(current!.FinanceReviewApproved);
+
+        quote.Version += 1;
+        await _db.SaveChangesAsync();
+        var stale = await _sut.GetAsync(quote.Id, owner.Id, canSeeAll: false);
+        Assert.False(stale!.FinanceReviewApproved);
+    }
+
     [Theory]
     [InlineData(QuoteStatus.Draft)]
     [InlineData(QuoteStatus.PendingApproval)]

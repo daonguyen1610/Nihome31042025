@@ -873,8 +873,9 @@ const RowActions = ({
     actions.filter((action): action is keyof typeof run => action in run),
     { canApprove, decides, canManage, canSend, reaches },
   );
+  const isPendingApprover = row.status === "PendingApproval" && canApprove && decides;
   const reasons = new Set(buttons.flatMap((button) => button.blocked ?? []));
-  if (canManage && !reaches) reasons.add("notOwner");
+  if (canManage && !isPendingApprover && !reaches) reasons.add("notOwner");
   return (
     <div className={cn("flex gap-1", compact ? "flex-wrap justify-start" : "justify-end")}>
       {buttons.map(({ action, blocked }) => {
@@ -917,7 +918,7 @@ const RowActions = ({
           )}
         </Link>
       </Button>
-      {canManage && (
+      {canManage && !isPendingApprover && (
         <span title={reaches ? t("quotes.action.delete") : t("common.blocked.notOwner")}>
           <Button
             variant="ghost"

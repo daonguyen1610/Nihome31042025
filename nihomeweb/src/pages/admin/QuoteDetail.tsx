@@ -59,6 +59,7 @@ import { useAppSelector } from "@/store";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { isConcurrencyConflict } from "@/lib/apiError";
 import { formatFileSize, groupNumber } from "@/lib/numberFormat";
+import { toVietnameseCurrencyWords } from "@/lib/vietnameseWords";
 import { calculateQuoteTotals, validateQuoteValues } from "@/lib/quoteTotals";
 import { isValidVietnameseOverrideReason } from "@/lib/quoteRate";
 import { PageLoading, PageError } from "@/components/PageState";
@@ -342,20 +343,24 @@ const AdminQuoteDetail = () => {
         setInputOffersUnavailable(!canViewWorkPackages);
       }
       if (data.status === "Approved" && data.operationalProjectId && canViewWorkPackages) {
-        const linkedPackages: DepartmentWorkPackageResponse[] = [];
-        let page = 1;
-        while (true) {
-          const response = await adminApi.listWorkPackages({
-            purpose: "FinanceCommercialReview",
-            sourceQuoteId: data.id,
-            page,
-            pageSize: 100,
-          });
-          linkedPackages.push(...response.data.items);
-          if (page * response.data.pageSize >= response.data.totalCount) break;
-          page += 1;
+        try {
+          const linkedPackages: DepartmentWorkPackageResponse[] = [];
+          let page = 1;
+          while (true) {
+            const response = await adminApi.listWorkPackages({
+              purpose: "FinanceCommercialReview",
+              sourceQuoteId: data.id,
+              page,
+              pageSize: 100,
+            });
+            linkedPackages.push(...response.data.items);
+            if (page * response.data.pageSize >= response.data.totalCount) break;
+            page += 1;
+          }
+          setFinanceReviewPackages(linkedPackages);
+        } catch {
+          setFinanceReviewPackages([]);
         }
-        setFinanceReviewPackages(linkedPackages);
       } else {
         setFinanceReviewPackages([]);
       }
@@ -870,6 +875,7 @@ const AdminQuoteDetail = () => {
       : Math.round(((livePrice - form.expectedCost) / livePrice) * 1000) / 10
     : (quote.expectedMarginPercent ?? null);
 
+  const activeWordsCurrency = editing && preview ? previewCurrency : quote.currency;
   const statusKinds = WORKFLOW_BY_STATUS[quote.status];
   const awaitingInputPrice = quote.status === "Draft" && quote.grandTotal === 0;
   const isTerminal =
@@ -932,6 +938,16 @@ const AdminQuoteDetail = () => {
   const primaryInputPackage =
     inputPricePackages.find((item) => item.status !== "Completed") ?? inputPricePackages[0];
   const primaryFinancePackage = selectQuoteFinanceReview(financeReviewPackages, quote.version);
+  const financeApproved =
+    quote.financeReviewApproved ??
+    (primaryFinancePackage?.financeReview?.status === "Approved" &&
+      primaryFinancePackage.financeReview.reviewedQuoteVersion === quote.version);
+  const sendNeedsFinanceReview =
+    !editing && quote.status === "Approved" && !quote.isExpired && !financeApproved;
+  const isPendingApprover =
+    quote.status === "PendingApproval" &&
+    canApprove &&
+    (quote.approvalApproverUserId === currentUserId || !!decideOnBehalfOf);
 
   // A quote the customer or an approver has signed off on is the point where a
   // contract can be raised from it.
@@ -953,13 +969,13 @@ const AdminQuoteDetail = () => {
     if (quote.type) params.set("quoteType", quote.type);
     navigate(`/admin/contracts?${params.toString()}`);
   };
-  const canDelete = canManage;
+  const canDelete = canManage && !isPendingApprover;
   const blockedReasons = editing
     ? []
     : [
         ...new Set([
           ...workflowButtons.flatMap((button) => button.blocked ?? []),
-          ...(canManage && !reachesQuote ? (["notOwner"] as const) : []),
+          ...(canManage && !isPendingApprover && !reachesQuote ? (["notOwner"] as const) : []),
         ]),
       ];
 
@@ -1112,7 +1128,7 @@ const AdminQuoteDetail = () => {
                     // Both cases are explained on the page.
                     (k === "approve" || k === "rejectInternal"
                       ? quote.approvalApproverAvailable === false
-                      : k === "send" && quote.isExpired)
+                      : k === "send" && (quote.isExpired || !financeApproved))
                   }
                 >
                   {workflowIcon(k)}
@@ -1157,6 +1173,15 @@ const AdminQuoteDetail = () => {
           {blockedReasons.map((reason) => (
             <BlockedNote key={reason} reason={reason} />
           ))}
+          {sendNeedsFinanceReview &&
+            workflowButtons.some((button) => button.action === "send" && !button.blocked) && (
+              <p
+                className="w-full text-xs text-muted-foreground"
+                data-testid="quote-send-finance-blocked"
+              >
+                {t("quotes.blocked.financeReviewRequired")}
+              </p>
+            )}
         </div>
       </div>
 
@@ -1172,10 +1197,7 @@ const AdminQuoteDetail = () => {
         status={quote.status}
         grandTotal={quote.grandTotal}
         priceSourceReady={priceSourceReady}
-        financeApproved={
-          primaryFinancePackage?.financeReview?.status === "Approved" &&
-          primaryFinancePackage.financeReview.reviewedQuoteVersion === quote.version
-        }
+        financeApproved={financeApproved}
       />
 
       {quote.approvalApproverUserId && (
@@ -1260,7 +1282,7 @@ const AdminQuoteDetail = () => {
               })}
             </p>
           )}
-          {quote.status === "PendingApproval" && canManage && (
+          {quote.status === "PendingApproval" && canManage && !isPendingApprover && (
             <div className="mt-2 space-y-2">
               <p className="text-muted-foreground">{t("quotes.approval.pendingLocked")}</p>
               <Button
@@ -1713,12 +1735,14 @@ const AdminQuoteDetail = () => {
               <p className="break-words text-xs italic text-muted-foreground">
                 <span className="mr-1 font-medium not-italic">
                   {t("quotes.field.grandTotalInWords")}
-                  {display.currency !== normalizeCurrency(quote.currency)
-                    ? ` (${normalizeCurrency(quote.currency)})`
+                  {display.currency !== normalizeCurrency(activeWordsCurrency)
+                    ? ` (${normalizeCurrency(activeWordsCurrency)})`
                     : ""}
                   :
                 </span>
-                {quote.grandTotalInWords}
+                {editing && preview
+                  ? toVietnameseCurrencyWords(preview.grandTotal, previewCurrency)
+                  : quote.grandTotalInWords}
               </p>
               {editing && preview && preview.grandTotal !== quote.grandTotal && (
                 <p className="mt-2 rounded bg-warning-soft p-2 text-xs text-warning-strong">

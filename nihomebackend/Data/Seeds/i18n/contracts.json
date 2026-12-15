@@ -682,10 +682,10 @@
   {
     "key": "contracts.milestonePreset.item2",
     "category": "contracts",
-    "vi": "Đợt 2 - Nghiệm thu 50%",
-    "en": "Milestone 2 - 50% acceptance",
-    "zh": "第 2 期 - 50% 验收",
-    "ja": "第2回 - 50% 検収"
+    "vi": "Đợt 2 - Nghiệm thu tiến độ",
+    "en": "Milestone 2 - Progress acceptance",
+    "zh": "第 2 期 - 进度验收",
+    "ja": "第2回 - 進捗検収"
   },
   {
     "key": "contracts.milestonePreset.item3",

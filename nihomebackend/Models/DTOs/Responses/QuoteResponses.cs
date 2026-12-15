@@ -150,6 +150,8 @@ public class QuoteResponse
     /// <summary>The contract already raised from this quote (any status but Cancelled), so the page does not offer a second one.</summary>
     public int? ContractId { get; set; }
     public string? ContractNumber { get; set; }
+    /// <summary>True when Finance &amp; Accounting approved the commercial review for the current quote version.</summary>
+    public bool FinanceReviewApproved { get; set; }
     public DateTime? ApprovedAt { get; set; }
     public DateTime? SentAt { get; set; }
     public DateTime? ClosedAt { get; set; }
