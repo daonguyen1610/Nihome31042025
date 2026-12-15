@@ -1848,6 +1848,22 @@
     "ja": "設計図書の作成・編集及び専門チームの設定を許可します。"
   },
   {
+    "key": "rbac.perm.design.projects.assign-manager.label",
+    "category": "rbac",
+    "vi": "Chỉ định Chủ nhiệm thiết kế",
+    "en": "Appoint the design manager",
+    "zh": "指定设计经理",
+    "ja": "設計マネージャーを指名"
+  },
+  {
+    "key": "rbac.perm.design.projects.assign-manager.description",
+    "category": "rbac",
+    "vi": "Chọn hoặc đổi Chủ nhiệm thiết kế của hồ sơ thiết kế. Người giữ quyền cũng nhận thông báo khi có hồ sơ chưa có Chủ nhiệm.",
+    "en": "Pick or change the design manager of a design dossier. Holders are also told when a dossier has no manager.",
+    "zh": "选择或更换设计档案的设计经理。档案尚无设计经理时，持有此权限者会收到通知。",
+    "ja": "設計図書の設計マネージャーを選択・変更します。マネージャー未設定の図書があると通知されます。"
+  },
+  {
     "key": "rbac.perm.design.projects.close.label",
     "category": "rbac",
     "vi": "Đóng hồ sơ thiết kế",

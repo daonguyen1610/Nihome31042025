@@ -17,8 +17,13 @@ public class DesignProjectService(
     AppDbContext db,
     ILogger<DesignProjectService> logger,
     IProjectAccessService projectAccess,
-    ILegacyProjectTeamSyncService projectTeamSync) : IDesignProjectService
+    ILegacyProjectTeamSyncService projectTeamSync,
+    IPermissionService? permissions = null,
+    INotificationService? notifications = null) : IDesignProjectService
 {
+    /// <summary>Picks the Chủ nhiệm thiết kế of a dossier. Held by the head of the design department.</summary>
+    public const string AssignManagerPermission = "design.projects.assign-manager";
+    public const string ManagerNeededTemplate = "design.project.manager-needed";
     private const int MaxPageSize = 100;
 
     public async Task<DesignProjectListResponse> ListAsync(
@@ -119,6 +124,7 @@ public class DesignProjectService(
         var allocationYear = DateTime.UtcNow.Year;
         await using var allocationTransaction = await BeginCodeAllocationAsync(allocationYear, ct);
         await EnsureRelationsAsync(request, designManagerUserId, excludeDesignProjectId: null, ct);
+        await EnsureCanAssignManagerAsync(designManagerUserId, keptManagerUserId: null, callerUserId, ct);
 
         var entity = new DesignProject
         {
@@ -156,6 +162,7 @@ public class DesignProjectService(
         {
             await allocationTransaction.CommitAsync(ct);
         }
+        await NotifyManagerNeededAsync(entity, ct);
 
         logger.LogInformation("DesignProject {Id} ({Code}) created by user {UserId}",
             entity.Id, entity.ProjectCode, callerUserId);
@@ -207,6 +214,7 @@ public class DesignProjectService(
                 OperationalProjectId = source.OperationalProjectId.Value,
                 Name = name,
                 CustomerId = source.CustomerId,
+                ContractId = await FindContractToLinkAsync(opportunityId, source.OperationalProjectId.Value, ct),
                 Note = note,
             }, callerUserId, ct);
             if (handoffTransaction is not null) await handoffTransaction.CommitAsync(ct);
@@ -251,6 +259,7 @@ public class DesignProjectService(
         }
         var designManagerUserId = ResolveDesignManagerId(request.DesignManagerUserId, request.ProjectManagerUserId);
         await EnsureRelationsAsync(request, designManagerUserId, id, ct);
+        await EnsureCanAssignManagerAsync(designManagerUserId, entity.ProjectManagerUserId, callerUserId, ct);
 
         entity.Name = name;
         entity.OperationalProjectId = request.OperationalProjectId;
@@ -359,6 +368,7 @@ public class DesignProjectService(
         {
             await allocationTransaction.CommitAsync(ct);
         }
+        await NotifyManagerNeededAsync(entity, ct);
         logger.LogInformation(
             "DesignProject {Id} ({Code}) created from contract {ContractId} ({ContractNumber})",
             entity.Id, entity.ProjectCode, contract.Id, contract.ContractNumber);
@@ -368,6 +378,58 @@ public class DesignProjectService(
     }
 
     // ------------------------------ Helpers ---------------------------------
+
+    // The opportunity's signed sale contract, when no dossier holds it yet (one dossier per contract).
+    // The newest one wins; the user can pick another in the dossier form.
+    private Task<int?> FindContractToLinkAsync(int opportunityId, int operationalProjectId, CancellationToken ct) =>
+        db.Contracts.AsNoTracking()
+            .Where(contract => contract.OpportunityId == opportunityId &&
+                contract.OperationalProjectId == operationalProjectId &&
+                contract.Direction == ContractDirection.Upstream &&
+                contract.SignedDate.HasValue &&
+                contract.Status != ContractStatus.Draft && contract.Status != ContractStatus.Cancelled &&
+                !db.DesignProjects.Any(dossier => dossier.ContractId == contract.Id))
+            .OrderByDescending(contract => contract.SignedDate).ThenByDescending(contract => contract.Id)
+            .Select(contract => (int?)contract.Id)
+            .FirstOrDefaultAsync(ct);
+
+    // Keeping the manager a dossier already has is always allowed; picking or changing one is not.
+    private async Task EnsureCanAssignManagerAsync(
+        int? managerUserId, int? keptManagerUserId, int callerUserId, CancellationToken ct)
+    {
+        if (managerUserId is null || managerUserId == keptManagerUserId || permissions is null) return;
+        if (!await permissions.HasAsync(callerUserId, AssignManagerPermission, ct))
+            throw new DesignProjectOperationException(
+                "Bạn chưa có quyền chỉ định Chủ nhiệm thiết kế. Nhờ người có quyền \"Chỉ định Chủ nhiệm thiết kế\" (xem Phân quyền) chọn người này.");
+    }
+
+    // A dossier without a manager waits for someone to pick one, so tell everyone who may.
+    private async Task NotifyManagerNeededAsync(DesignProject dossier, CancellationToken ct)
+    {
+        if (dossier.ProjectManagerUserId.HasValue || permissions is null || notifications is null) return;
+        try
+        {
+            var holders = await permissions.ActiveHoldersAsync(db, AssignManagerPermission, ct);
+            if (holders.Count == 0)
+            {
+                logger.LogWarning(
+                    "DesignProject {Id} has no manager and nobody holds {Permission} to pick one.",
+                    dossier.Id, AssignManagerPermission);
+                return;
+            }
+            await notifications.NotifyManyFromTemplateAsync(holders.ToList(), ManagerNeededTemplate,
+                new Dictionary<string, string>
+                {
+                    ["projectCode"] = dossier.ProjectCode,
+                    ["projectName"] = dossier.Name,
+                },
+                nameof(DesignProject), dossier.Id, $"/admin/design-projects/{dossier.Id}");
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Could not notify who picks the manager of DesignProject {Id}.", dossier.Id);
+        }
+    }
 
     private async Task<IReadOnlyCollection<ProjectDocumentMoveDescriptor>> GetMoveDescriptorsAsync(
         DesignProject project, CancellationToken ct)

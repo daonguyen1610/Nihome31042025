@@ -722,7 +722,10 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
   // null = the quick-create row is closed; a string is the draft project name.
   const [quickProjectName, setQuickProjectName] = useState<string | null>(null);
   const [quickManagerId, setQuickManagerId] = useState<number | null>(null);
-  const managerOptions = useManagerOptions(has(ADMIN_PERMS.operationalProjectsViewAll));
+  const managerOptions = useManagerOptions(
+    has(ADMIN_PERMS.operationalProjectsViewAll),
+    quickProjectName !== null,
+  );
   const ownerOptions = useResponsibleOptions(has(ADMIN_PERMS.contractsViewAll));
   const [creatingProject, setCreatingProject] = useState(false);
   const customerProjects = useMemo(
@@ -968,6 +971,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
       setProjects((current) => [...current, data]);
       setForm((current) => ({ ...current, operationalProjectId: data.id }));
       setQuickProjectName(null);
+      setQuickManagerId(null);
       toast({ title: t("contracts.quickProject.created", { code: data.code }) });
     } catch (err) {
       setFormError(getErrorMessage(err) ?? t("common.error"));
@@ -2278,7 +2282,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                     />
                     <SearchableSelect
                       value={quickManagerId ? String(quickManagerId) : ""}
-                      onChange={(value) => setQuickManagerId(Number(value))}
+                      onChange={(value) => setQuickManagerId(value ? Number(value) : null)}
                       ariaLabel={t("operationalProjects.field.manager")}
                       placeholder={t("operationalProjects.field.manager")}
                       options={managerOptions}

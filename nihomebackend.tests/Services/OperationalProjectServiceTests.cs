@@ -126,6 +126,23 @@ public class OperationalProjectServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task UpdateAsync_CreatorWithoutViewAll_CannotClearAnotherUsersManagerAssignment()
+    {
+        var create = ValidCreate();
+        create.ProjectManagerUserId = null;
+        var created = await ServiceWhereOnlyTheseCanBeManager(_managerId).CreateAsync(create, _otherUserId, canSeeAll: false);
+        var assign = ValidUpdate(created, OperationalProjectStatus.Planning);
+        assign.ProjectManagerUserId = _managerId;
+        var assigned = await ServiceWhereOnlyTheseCanBeManager(_managerId).UpdateAsync(created.Id, assign, _managerId, canSeeAll: true);
+
+        var clear = ValidUpdate(assigned!, OperationalProjectStatus.Planning);
+        clear.ProjectManagerUserId = null;
+
+        await Assert.ThrowsAsync<OperationalProjectOperationException>(() =>
+            ServiceWhereOnlyTheseCanBeManager(_managerId).UpdateAsync(created.Id, clear, _otherUserId, canSeeAll: false));
+    }
+
+    [Fact]
     public async Task ManagerCandidateIdsAsync_ListsOnlyActiveHoldersOfThePermission()
     {
         var ids = await ServiceWhereOnlyTheseCanBeManager(_managerId).GetManagerCandidateIdsAsync();

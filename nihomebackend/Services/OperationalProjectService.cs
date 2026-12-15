@@ -805,7 +805,15 @@ public class OperationalProjectService(
         }
 
         // The manager can stay empty: the director appoints one later (QT-03 step 5).
-        if (request.ProjectManagerUserId is not { } managerId) return;
+        if (request.ProjectManagerUserId is not { } managerId)
+        {
+            if (keptManagerUserId is { } kept && !canSeeAll && kept != callerUserId)
+            {
+                throw new OperationalProjectOperationException(
+                    "Bạn không có quyền phân công Dự án cho người khác.");
+            }
+            return;
+        }
         if (!await db.Users.AnyAsync(user => user.Id == managerId && user.IsActive, ct))
         {
             throw new OperationalProjectOperationException(

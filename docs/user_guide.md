@@ -533,7 +533,7 @@ Trang chi tiết liệt kê các hợp đồng liên kết (với người có q
 **Thiết kế trước hợp đồng.** Kinh doanh có thể gắn Dự án của cùng khách hàng khi tạo/sửa Cơ hội.
 
 - **Liên kết Dự án** mở ô chọn dự án. **Tạo Dự án mới** mở form Dự án với khách hàng đã chọn sẵn; tạo xong quay lại Cơ hội và lưu để xác nhận liên kết. Tạo dự án ở đây cần cả quyền quản lý Cơ hội và quyền quản lý Dự án; PM quản lý được dự án được giao nhưng không tạo được bản ghi bán hàng này.
-- **Tạo hồ sơ thiết kế** (cạnh **Tạo Báo giá**, khi Cơ hội chưa Thua): xác nhận dự án và tên hồ sơ rồi lưu. Nếu Cơ hội chưa có dự án, chọn dự án có sẵn hoặc tạo qua **CRM → Dự án**. Lưu sẽ gắn dự án vào Cơ hội và mở một Hồ sơ thiết kế ở giai đoạn Ý tưởng, không cần hợp đồng. Lưu lại lần nữa trả về hồ sơ đã có, không tạo trùng. Nhân sự thiết kế nhận hồ sơ sau khi được phân công vào dự án.
+- **Tạo hồ sơ thiết kế** (cạnh **Tạo Báo giá**, khi Cơ hội chưa Thua): mở hộp thoại ngay trên Cơ hội, xác nhận dự án và tên hồ sơ rồi lưu. Nếu Cơ hội chưa có dự án, chọn dự án có sẵn hoặc bấm **Tạo dự án** ngay trong hộp thoại. Lưu sẽ gắn dự án vào Cơ hội và mở một Hồ sơ thiết kế ở giai đoạn Ý tưởng, không cần hợp đồng. Lưu lại lần nữa trả về hồ sơ đã có, không tạo trùng. Nhân sự thiết kế nhận hồ sơ sau khi được phân công vào dự án.
 - Tạo trực tiếp từ danh sách Hồ sơ thiết kế cần quyền quản lý Hồ sơ thiết kế, quản lý Cơ hội và quản lý đội ngũ Dự án; vai trò chỉ có quyền Thiết kế không khởi tạo được.
 
 **Tạo hợp đồng từ Cơ hội.** Với Cơ hội chưa Thua, **Tạo hợp đồng** mở hợp đồng nháp kèm khách hàng và dự án. Không bắt buộc báo giá khi khách đã đồng ý giá trị. Nếu có báo giá đã duyệt còn dùng được, form điền sẵn báo giá và giá. Dự toán gói thầu không phải là báo giá CRM.
@@ -771,7 +771,7 @@ Mục tiêu: kiểm soát hồ sơ kỹ thuật, tránh sai lệch trước khi 
 
 #### 3.2.1 Hồ sơ thiết kế, đội ngũ và tiến độ
 
-**Tạo hồ sơ.** Hồ sơ thiết kế chỉ được tạo bằng thao tác chủ động, kể cả trước khi có hợp đồng (thiết kế trước, ký sau). Chuyển hợp đồng sang Đang thực hiện không tự tạo hồ sơ. Trong **Tạo hồ sơ thiết kế**, chọn Dự án hoặc một hợp đồng đã thuộc dự án. Ô Hợp đồng chỉ liệt kê hợp đồng ký với khách hàng đã chọn (không có đơn mua hàng với nhà cung cấp), mỗi dòng ghi đủ khách hàng và dự án; chọn hợp đồng thì ô Khách hàng tự điền theo hợp đồng, và Ngày bắt đầu, Hạn hoàn thành còn trống được lấy từ ngày bắt đầu, ngày kết thúc dự kiến của hợp đồng (vẫn sửa được). Đổi sang hợp đồng khác, kể cả khi sửa hồ sơ đã lưu, thì ngày đang lấy từ hợp đồng trước đổi theo hợp đồng mới; ngày bạn đã tự nhập được giữ nguyên. Hồ sơ tạo từ Cơ hội vẫn là hồ sơ đó khi dự án có thêm hợp đồng; tạo từ hợp đồng không sinh hồ sơ trùng. Kinh doanh cần quyền quản lý Cơ hội, quản lý Dự án và quản lý đội ngũ dự án để khởi tạo (xem [3.1.3](#313-cơ-hội)).
+**Tạo hồ sơ.** Hồ sơ thiết kế chỉ được tạo bằng thao tác chủ động, kể cả trước khi có hợp đồng (thiết kế trước, ký sau). Tạo từ Cơ hội đã có hợp đồng bán ra đã ký thì hồ sơ gắn sẵn hợp đồng đó (đổi được ở form hồ sơ). Chuyển hợp đồng sang Đang thực hiện không tự tạo hồ sơ. Trong **Tạo hồ sơ thiết kế**, chọn Dự án hoặc một hợp đồng đã thuộc dự án. Ô Hợp đồng chỉ liệt kê hợp đồng ký với khách hàng đã chọn (không có đơn mua hàng với nhà cung cấp), mỗi dòng ghi đủ khách hàng và dự án; chọn hợp đồng thì ô Khách hàng tự điền theo hợp đồng, và Ngày bắt đầu, Hạn hoàn thành còn trống được lấy từ ngày bắt đầu, ngày kết thúc dự kiến của hợp đồng (vẫn sửa được). Đổi sang hợp đồng khác, kể cả khi sửa hồ sơ đã lưu, thì ngày đang lấy từ hợp đồng trước đổi theo hợp đồng mới; ngày bạn đã tự nhập được giữ nguyên. Hồ sơ tạo từ Cơ hội vẫn là hồ sơ đó khi dự án có thêm hợp đồng; tạo từ hợp đồng không sinh hồ sơ trùng. Kinh doanh cần quyền quản lý Cơ hội, quản lý Dự án và quản lý đội ngũ dự án để khởi tạo (xem [3.1.3](#313-cơ-hội)).
 
 **Cảnh báo hạn hoàn thành.** Nếu Hạn hoàn thành của hồ sơ nằm sau ngày kết thúc muộn nhất của các hợp đồng đã ký trong dự án (xem [3.0](#30-dự-án)), trang hồ sơ hiện cảnh báo kèm số ngày vượt. Ngày bắt đầu không bị cảnh báo vì thiết kế được làm trước khi ký hợp đồng. Cảnh báo không chặn việc lưu.
 
@@ -786,7 +786,7 @@ Mục tiêu: kiểm soát hồ sơ kỹ thuật, tránh sai lệch trước khi 
 | Thành viên thiết kế | Thực hiện công việc được giao |
 | PM dự án | Quản lý Dự án chung; khác Chủ nhiệm thiết kế |
 
-Chủ nhiệm và Chủ trì được giao mở được hồ sơ kể cả khi không phải PM dự án. Gán hoặc gỡ hai vai trò này ở **Đội ngũ** sẽ cập nhật tên trên Tổng quan và form hồ sơ, và ngược lại; vai trò cũ còn trong lịch sử. Hệ thống chặn thêm Chủ nhiệm thứ hai. Gỡ Chủ trì chính thì hệ thống tự chọn một Chủ trì khác còn hiệu lực, hoặc để trống nếu không còn ai.
+Chỉ người có quyền **Chỉ định Chủ nhiệm thiết kế** (mặc định Trưởng bộ phận Thiết kế) chọn hoặc đổi Chủ nhiệm, ở ô chọn trên hồ sơ hoặc ở **Đội ngũ**. Khi hồ sơ được tạo mà chưa có Chủ nhiệm, những người này nhận thông báo và mở được hồ sơ đó để chọn. Chủ nhiệm và Chủ trì được giao mở được hồ sơ kể cả khi không phải PM dự án. Gán hoặc gỡ hai vai trò này ở **Đội ngũ** sẽ cập nhật tên trên Tổng quan và form hồ sơ, và ngược lại; vai trò cũ còn trong lịch sử. Hệ thống chặn thêm Chủ nhiệm thứ hai. Gỡ Chủ trì chính thì hệ thống tự chọn một Chủ trì khác còn hiệu lực, hoặc để trống nếu không còn ai.
 
 **Tab Đội ngũ**
 

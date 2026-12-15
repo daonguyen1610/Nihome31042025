@@ -74,6 +74,67 @@ public class DesignProjectServiceTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
+    private (DesignProjectService Service, Mock<INotificationService> Notifications) ServiceWhereOnlyTheseMayAppoint(params int[] holders)
+    {
+        var permissions = new Mock<IPermissionService>();
+        permissions.Setup(item => item.HasAsync(It.IsAny<int>(), DesignProjectService.AssignManagerPermission,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((int user, string _, CancellationToken _) => holders.Contains(user));
+        permissions.Setup(item => item.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                DesignProjectService.AssignManagerPermission, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, string _, CancellationToken _) =>
+                ids.Where(holders.Contains).ToHashSet());
+        var notifications = new Mock<INotificationService>();
+        var service = new DesignProjectService(_db, NullLogger<DesignProjectService>.Instance, _projectAccess.Object,
+            new LegacyProjectTeamSyncService(_db), permissions.Object, notifications.Object);
+        return (service, notifications);
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithAManagerPickedByNonHolder_IsRefused()
+    {
+        var (service, _) = ServiceWhereOnlyTheseMayAppoint();
+        var request = ValidCreate();
+        request.ProjectManagerUserId = _userId;
+
+        var error = await Assert.ThrowsAsync<DesignProjectOperationException>(() => service.CreateAsync(request, _userId));
+
+        Assert.Contains("Chỉ định Chủ nhiệm thiết kế", error.Message);
+        Assert.Empty(await _db.DesignProjects.ToListAsync());
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithAManagerPickedByHolder_IsAccepted()
+    {
+        var (service, notifications) = ServiceWhereOnlyTheseMayAppoint(_userId);
+        var request = ValidCreate();
+        request.ProjectManagerUserId = _userId;
+
+        var created = await service.CreateAsync(request, _userId);
+
+        Assert.Equal(_userId, created.DesignManagerUserId);
+        notifications.Verify(item => item.NotifyManyFromTemplateAsync(It.IsAny<IEnumerable<int>>(),
+            DesignProjectService.ManagerNeededTemplate, It.IsAny<IDictionary<string, string>>(),
+            It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithoutAManager_TellsEveryHolderWhoCanPickOne()
+    {
+        var (service, notifications) = ServiceWhereOnlyTheseMayAppoint(_userId);
+        IEnumerable<int>? told = null;
+        notifications.Setup(item => item.NotifyManyFromTemplateAsync(It.IsAny<IEnumerable<int>>(),
+                DesignProjectService.ManagerNeededTemplate, It.IsAny<IDictionary<string, string>>(),
+                It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<string>()))
+            .Callback((IEnumerable<int> ids, string _, IDictionary<string, string>? _, string? _, int? _, string? _, string _) => told = ids.ToList())
+            .ReturnsAsync(1);
+
+        var created = await service.CreateAsync(ValidCreate(), _userId);
+
+        Assert.Null(created.DesignManagerUserId);
+        Assert.Equal(new[] { _userId }, told);
+    }
+
     private CreateDesignProjectRequest ValidCreate(
         string? name = null,
         int? customerId = null,
@@ -550,6 +611,63 @@ public class DesignProjectServiceTests : IDisposable
 
         Assert.True(result.Created);
         Assert.NotEqual(closed.Id, result.DesignProject.Id);
+    }
+
+    [Fact]
+    public async Task EnsureForOpportunityAsync_LinksTheSignedSaleContractOfTheOpportunity()
+    {
+        var operational = new OperationalProject { Code = "OP-NICON-LINK", Name = "NICON - Nhà xưởng", CustomerId = _customerId };
+        _db.OperationalProjects.Add(operational);
+        await _db.SaveChangesAsync();
+        var opportunity = new Opportunity { Name = "Nhà xưởng", CustomerId = _customerId, OperationalProjectId = operational.Id };
+        _db.Opportunities.Add(opportunity);
+        await _db.SaveChangesAsync();
+        Contract Sale(string number, ContractStatus status, DateTime? signed) => new()
+        {
+            ContractNumber = number,
+            CustomerId = _customerId,
+            OpportunityId = opportunity.Id,
+            OperationalProjectId = operational.Id,
+            Direction = ContractDirection.Upstream,
+            Status = status,
+            SignedDate = signed,
+            Value = 1000000,
+        };
+        _db.Contracts.AddRange(
+            Sale("HD-DRAFT", ContractStatus.Draft, null),
+            Sale("HD-OLD", ContractStatus.Signed, new DateTime(2026, 1, 5)));
+        var newest = Sale("HD-NEW", ContractStatus.Signed, new DateTime(2026, 3, 5));
+        _db.Contracts.Add(newest);
+        await _db.SaveChangesAsync();
+
+        var result = await _sut.EnsureForOpportunityAsync(opportunity.Id, _userId, "Hồ sơ nhà xưởng", null);
+
+        Assert.True(result.Created);
+        Assert.Equal(newest.Id, result.DesignProject.ContractId);
+    }
+
+    [Fact]
+    public async Task EnsureForOpportunityAsync_LeavesTheContractEmptyWhenThereIsNoSignedOne()
+    {
+        var operational = new OperationalProject { Code = "OP-NICON-NOSIGN", Name = "NICON - Chưa ký", CustomerId = _customerId };
+        _db.OperationalProjects.Add(operational);
+        await _db.SaveChangesAsync();
+        var opportunity = new Opportunity { Name = "Chưa ký", CustomerId = _customerId, OperationalProjectId = operational.Id };
+        _db.Opportunities.Add(opportunity);
+        _db.Contracts.Add(new Contract
+        {
+            ContractNumber = "HD-DRAFT-ONLY",
+            CustomerId = _customerId,
+            OperationalProjectId = operational.Id,
+            Direction = ContractDirection.Upstream,
+            Status = ContractStatus.Draft,
+            Value = 1000000,
+        });
+        await _db.SaveChangesAsync();
+
+        var result = await _sut.EnsureForOpportunityAsync(opportunity.Id, _userId, "Hồ sơ chưa ký", null);
+
+        Assert.Null(result.DesignProject.ContractId);
     }
 
     [Fact]

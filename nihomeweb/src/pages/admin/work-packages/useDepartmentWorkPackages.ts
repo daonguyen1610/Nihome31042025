@@ -1338,6 +1338,15 @@ export function useDepartmentWorkPackages() {
   };
   const verifyTask = async (task: DepartmentWorkTaskResponse) => {
     if (!detail) return;
+    // Confirming ends the work, so ask first and point at the way back for a task that is not right.
+    const confirmed = await confirmAction(
+      t("workPackages.confirmTask.message", { title: task.title }),
+      {
+        destructive: false,
+        confirmLabel: t(verifyTaskTextKeys(task).action),
+      },
+    );
+    if (!confirmed) return;
     try {
       await adminApi.verifyWorkTask(detail.id, task.id, task.rowVersion, newIdempotencyKey());
       toast({ title: t(verifyTaskTextKeys(task).toast) });

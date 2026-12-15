@@ -1,38 +1,55 @@
-import { useUiError } from "@/hooks/useUiError";
-import { getUiError } from "@/lib/apiError";
-import { FieldScope } from "@/components/ui/field-scope";
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Plus } from "lucide-react";
-import AdminLayout from "@/components/layout/AdminLayout";
+import { FieldScope } from "@/components/ui/field-scope";
+import { OperationalProjectQuickCreate } from "@/components/admin/OperationalProjectQuickCreate";
 import { PageError, PageLoading } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { extractApiError } from "@/lib/apiError";
+import { usePermissions } from "@/hooks/usePermissions";
+import { useUiError } from "@/hooks/useUiError";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
 import {
   adminApi,
-  type OpportunityResponse,
   type OperationalProjectListItemResponse,
+  type OpportunityResponse,
 } from "@/services/adminApi";
 
-const OpportunityDesignCreate = () => {
+const NAME_MAX = 300;
+const NOTE_MAX = 4000;
+
+/**
+ * Starts the design dossier of an opportunity in a dialog over the page the user is on.
+ * The Project can be created here too, so nobody leaves the opportunity to make one.
+ */
+export function OpportunityDesignCreateDialog({
+  opportunityId,
+  open,
+  onOpenChange,
+  onDone,
+}: {
+  opportunityId: number;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Called after the dossier is created or found, so the caller reloads what it shows. */
+  onDone: () => void;
+}) {
   const uiError = useUiError();
-  const { id } = useParams();
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
   const { t } = useI18n();
   const { toast } = useToast();
-  const opportunityId = Number(id);
-  const requestedProjectId = Number(searchParams.get("projectId"));
-  const invalidOpportunity = !Number.isInteger(opportunityId) || opportunityId < 1;
-  const backPath = invalidOpportunity
-    ? "/admin/opportunities"
-    : `/admin/opportunities/${opportunityId}`;
+  const { has } = usePermissions();
+  const canCreateProject = has(ADMIN_PERMS.operationalProjectsManage);
   const [opportunity, setOpportunity] = useState<OpportunityResponse | null>(null);
   const [projects, setProjects] = useState<OperationalProjectListItemResponse[]>([]);
   const [projectId, setProjectId] = useState<number | null>(null);
@@ -44,14 +61,14 @@ const OpportunityDesignCreate = () => {
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (invalidOpportunity) {
-      setLoading(false);
-      return;
-    }
+    if (!open) return;
     let cancelled = false;
     (async () => {
       try {
         setLoading(true);
+        setError(null);
+        setFormError(null);
+        setNote("");
         const { data } = await adminApi.getOpportunity(opportunityId);
         const items: OperationalProjectListItemResponse[] = [];
         let page = 1;
@@ -71,12 +88,7 @@ const OpportunityDesignCreate = () => {
         setOpportunity(data);
         setProjects(items);
         setName(data.name);
-        setProjectId(
-          data.operationalProjectId ??
-            (items.some((project) => project.id === requestedProjectId)
-              ? requestedProjectId
-              : null),
-        );
+        setProjectId(data.operationalProjectId ?? null);
       } catch (reason) {
         if (!cancelled) setError(uiError(reason));
       } finally {
@@ -86,16 +98,12 @@ const OpportunityDesignCreate = () => {
     return () => {
       cancelled = true;
     };
-  }, [opportunityId, requestedProjectId, invalidOpportunity, uiError]);
-
-  const createProjectPath = opportunity
-    ? `/admin/operational-projects?create=1&customerId=${opportunity.customerId}&returnOpportunity=${opportunity.id}`
-    : "/admin/operational-projects";
+  }, [open, opportunityId, uiError]);
 
   const submit = async () => {
     if (!opportunity || saving) return;
     const trimmedName = name.trim();
-    if (!trimmedName || trimmedName.length > 300) {
+    if (!trimmedName || trimmedName.length > NAME_MAX) {
       setFormError(t("opportunities.designProject.nameRule"));
       return;
     }
@@ -103,7 +111,7 @@ const OpportunityDesignCreate = () => {
       setFormError(t("opportunities.designProject.projectRule"));
       return;
     }
-    if (note.length > 4000) {
+    if (note.length > NOTE_MAX) {
       setFormError(t("opportunities.designProject.noteRule"));
       return;
     }
@@ -135,7 +143,8 @@ const OpportunityDesignCreate = () => {
             : "opportunities.designProject.alreadyExists",
         ),
       });
-      navigate(backPath);
+      onOpenChange(false);
+      onDone();
     } catch (reason) {
       setFormError(uiError(reason));
     } finally {
@@ -144,34 +153,22 @@ const OpportunityDesignCreate = () => {
   };
 
   return (
-    <AdminLayout>
-      <div className="mx-auto max-w-2xl space-y-5 px-2 py-4 sm:px-0">
-        <Button variant="ghost" asChild>
-          <Link to={backPath}>
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            {t("common.back")}
-          </Link>
-        </Button>
-        {invalidOpportunity ? (
-          <PageError message={t("opportunities.designProject.invalidOpportunity")} />
-        ) : loading ? (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"
+        data-testid="opportunity-design-form"
+      >
+        <DialogHeader>
+          <DialogTitle>{t("opportunities.action.createDesignProject")}</DialogTitle>
+          <DialogDescription>{t("opportunities.designProject.formHint")}</DialogDescription>
+        </DialogHeader>
+        {loading ? (
           <PageLoading />
         ) : error ? (
           <PageError message={error} />
         ) : (
           opportunity && (
-            <div
-              className="space-y-5 rounded-lg border bg-card p-4 sm:p-6"
-              data-testid="opportunity-design-form"
-            >
-              <div>
-                <h1 className="text-2xl font-semibold">
-                  {t("opportunities.action.createDesignProject")}
-                </h1>
-                <p className="text-sm text-muted-foreground">
-                  {t("opportunities.designProject.formHint")}
-                </p>
-              </div>
+            <div className="space-y-4">
               {opportunity.stage === "Lost" && (
                 <p role="alert" className="text-sm text-destructive">
                   {t("opportunities.designProject.lost")}
@@ -194,7 +191,7 @@ const OpportunityDesignCreate = () => {
                 <Input
                   id="design-project-name"
                   value={name}
-                  maxLength={300}
+                  maxLength={NAME_MAX}
                   onChange={(event) => setName(event.target.value)}
                 />
               </div>
@@ -211,13 +208,18 @@ const OpportunityDesignCreate = () => {
                   ariaLabel={t("opportunities.field.operationalProject")}
                   placeholder={t("opportunities.project.select")}
                 />
-                {!opportunity.operationalProjectId && (
-                  <Button variant="link" className="h-auto p-0" asChild>
-                    <Link to={createProjectPath}>
-                      <Plus className="mr-1 h-4 w-4" />
-                      {t("opportunities.project.create")}
-                    </Link>
-                  </Button>
+                {!opportunity.operationalProjectId && canCreateProject && (
+                  <OperationalProjectQuickCreate
+                    customerId={opportunity.customerId}
+                    suggestedName={opportunity.name}
+                    onCreated={(project) => {
+                      setProjects((current) => [
+                        ...current,
+                        { ...project, opportunityCount: 0, quoteCount: 0 },
+                      ]);
+                      setProjectId(project.id);
+                    }}
+                  />
                 )}
               </FieldScope>
               <div>
@@ -225,7 +227,7 @@ const OpportunityDesignCreate = () => {
                 <Textarea
                   id="design-project-note"
                   rows={3}
-                  maxLength={4000}
+                  maxLength={NOTE_MAX}
                   value={note}
                   onChange={(event) => setNote(event.target.value)}
                 />
@@ -235,24 +237,27 @@ const OpportunityDesignCreate = () => {
                   {formError}
                 </p>
               )}
-              <div className="flex flex-wrap justify-end gap-2">
-                <Button variant="outline" asChild>
-                  <Link to={backPath}>{t("common.cancel")}</Link>
-                </Button>
-                <Button
-                  data-testid="opportunity-design-submit"
-                  disabled={saving || opportunity.stage === "Lost" || !!opportunity.designProjectId}
-                  onClick={() => void submit()}
-                >
-                  {t("common.save")}
-                </Button>
-              </div>
             </div>
           )
         )}
-      </div>
-    </AdminLayout>
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+            {t("common.cancel")}
+          </Button>
+          <Button
+            data-testid="opportunity-design-submit"
+            disabled={
+              saving ||
+              !opportunity ||
+              opportunity.stage === "Lost" ||
+              !!opportunity.designProjectId
+            }
+            onClick={() => void submit()}
+          >
+            {t("common.save")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
-};
-
-export default OpportunityDesignCreate;
+}

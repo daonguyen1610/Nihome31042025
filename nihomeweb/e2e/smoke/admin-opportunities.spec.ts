@@ -3,7 +3,6 @@ import { pickFirstPerson } from "../fixtures/people";
 import type { APIRequestContext } from "@playwright/test";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 import { passGate1, pendGate1 } from "../fixtures/opportunityGate";
-import { fillProjectSite } from "../fixtures/projectSite";
 
 // These browser journeys create and permanently delete related business roots.
 // Keep their cleanup transactions from contending with each other in SQL Server.
@@ -250,9 +249,8 @@ test("Sales starts Concept from Opportunity before a contract", async ({
   await expect(createDesign).toBeVisible();
 
   await createDesign.click();
-  await expect(page).toHaveURL(
-    new RegExp(`/admin/opportunities/${opportunityId}/design-project/new$`),
-  );
+  // A dialog over the opportunity, not a new page.
+  await expect(page).toHaveURL(new RegExp(`/admin/opportunities/${opportunityId}$`));
   const form = page.getByTestId("opportunity-design-form");
   await expect(form).toBeVisible();
   await expect(form.getByRole("alert")).toHaveCount(0);
@@ -303,7 +301,7 @@ test("Sales starts Concept from Opportunity before a contract", async ({
   await hardDeleteBusinessRoot(api, managerHeaders, `/api/customers/${customerId}`);
 });
 
-test("Sales can create the missing operational project and return to the design form", async ({
+test("Sales can create the missing operational project inside the design dialog", async ({
   api,
   page,
   loginAs,
@@ -317,32 +315,25 @@ test("Sales can create the missing operational project and return to the design 
   await page.goto(`${baseURL}/admin/opportunities/${opportunityId}`, { waitUntil: "networkidle" });
   await page.getByTestId("opportunity-create-design-project").click();
   const form = page.getByTestId("opportunity-design-form");
-  await form.getByRole("link", { name: /Tạo Dự án mới|Create an operational project/i }).click();
-  await expect(page).toHaveURL(/\/admin\/operational-projects\?create=1/);
-  const projectDialog = page.getByRole("dialog");
-  await expect(projectDialog).toBeVisible();
-  const codeInput = projectDialog.getByTestId("operational-project-code");
-  await expect(codeInput).toHaveValue(/^PJ-\d{4}-\d{4}$/);
-  await expect(projectDialog).toContainText(
-    /Sau khi tạo dự án, mã này không thể thay đổi|cannot be changed after/i,
-  );
+  await form.getByTestId("opportunity-project-quick-create").click();
+  const quick = form.getByTestId("opportunity-project-quick-form");
+  const codeInput = quick.getByLabel(/Mã dự án|Project code/i);
+  await expect(codeInput).toHaveValue(/^PJ-\d{4}-\d+$/);
   const customProjectCode = `DB-E2E-${Date.now().toString().slice(-8)}`;
   await codeInput.fill(customProjectCode.toLowerCase());
-  await projectDialog.getByLabel(/Tên dự án|Project name/i).fill("Project from design handoff");
-  await fillProjectSite(page, projectDialog);
+  await quick.getByLabel(/Tên dự án|Project name/i).fill("Project from design handoff");
+  // The manager stays empty: the director appoints one later.
   const projectCreateResponsePromise = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
       new URL(response.url()).pathname === "/api/operational-projects",
   );
-  await projectDialog.getByRole("button", { name: /Lưu|Save/i }).click();
+  await quick.getByRole("button", { name: /Tạo dự án|Create project/i }).click();
   const projectCreateResponse = await projectCreateResponsePromise;
   expect(projectCreateResponse.status()).toBe(201);
   const createdProject = (await projectCreateResponse.json()) as { id: number; code: string };
   expect(createdProject.code).toBe(customProjectCode);
-  await expect(page).toHaveURL(
-    new RegExp(`/admin/opportunities/${opportunityId}/design-project/new\\?projectId=\\d+`),
-  );
+  await expect(page).toHaveURL(new RegExp(`/admin/opportunities/${opportunityId}$`));
   await expect(form.getByRole("combobox", { name: /Dự án|Operational project/i })).toContainText(
     "Project from design handoff",
   );
@@ -417,7 +408,7 @@ test("Opportunity create and edit forms expose customer-scoped project linking",
   await page.goto(`${baseURL}/admin/opportunities/${opportunityId}`, { waitUntil: "networkidle" });
   const editDialog = page.getByTestId("opportunity-detail-dialog");
   await expect(editDialog.getByTestId("opportunity-link-project")).toBeVisible();
-  await expect(editDialog.getByTestId("opportunity-create-operational-project")).toBeVisible();
+  await expect(editDialog.getByTestId("opportunity-project-quick-create")).toBeVisible();
   await editDialog.getByTestId("opportunity-link-project").click();
   await editDialog.getByRole("combobox", { name: /Dự án|Operational project/i }).click();
   await page.getByRole("option", { name: new RegExp(projectName) }).click();
@@ -440,7 +431,7 @@ test("Opportunity create and edit forms expose customer-scoped project linking",
   await hardDeleteBusinessRoot(api, headers, `/api/customers/${customerId}`);
 });
 
-test("Sales creates an operational project from Opportunity detail and confirms its link", async ({
+test("Sales creates an operational project from Opportunity detail and it links at once", async ({
   api,
   page,
   loginAs,
@@ -455,25 +446,15 @@ test("Sales creates an operational project from Opportunity detail and confirms 
   await loginInBrowserAs(page, TEST_USERS.salesManager);
   await page.goto(`${baseURL}/admin/opportunities/${opportunityId}`, { waitUntil: "networkidle" });
   const detail = page.getByTestId("opportunity-detail-dialog");
-  await detail.getByTestId("opportunity-create-operational-project").click();
-  await expect(page).toHaveURL(/\/admin\/operational-projects\?create=1/);
-  const projectDialog = page.getByRole("dialog");
-  await expect(projectDialog).toBeVisible();
-  await projectDialog.getByLabel(/Tên dự án|Project name/i).fill(projectName);
-  await fillProjectSite(page, projectDialog);
-  await expect(projectDialog.getByTestId("operational-project-code")).toHaveValue(
+  await detail.getByTestId("opportunity-project-quick-create").click();
+  // The project is made in place: no new page, and the code is suggested by the server.
+  await expect(page).toHaveURL(new RegExp(`/admin/opportunities/${opportunityId}$`));
+  const quick = detail.getByTestId("opportunity-project-quick-form");
+  await expect(quick.getByLabel(/Mã dự án|Project code/i)).toHaveValue(
     /^[A-Za-z0-9][A-Za-z0-9_-]{1,39}$/,
   );
-  await projectDialog.getByRole("button", { name: /Lưu|Save/i }).click();
-  // The create form saves the project and then routes back through the
-  // opportunity, so allow for the server round trip on a loaded runner.
-  await expect(page).toHaveURL(
-    new RegExp(`/admin/opportunities/${opportunityId}\\?edit=1&projectId=\\d+`),
-    { timeout: 15_000 },
-  );
-  await expect(detail.getByRole("combobox", { name: /Dự án|Operational project/i })).toContainText(
-    projectName,
-  );
+  await quick.getByLabel(/Tên dự án|Project name/i).fill(projectName);
+  // The manager stays empty: the director appoints one later.
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   const responsePromise = page.waitForResponse(
@@ -481,7 +462,7 @@ test("Sales creates an operational project from Opportunity detail and confirms 
       response.request().method() === "PUT" &&
       new URL(response.url()).pathname === `/api/opportunities/${opportunityId}`,
   );
-  await detail.getByRole("button", { name: /Lưu|Save/i }).click();
+  await quick.getByRole("button", { name: /Tạo dự án|Create project/i }).click();
   expect((await responsePromise).status()).toBe(200);
   await expect(page).toHaveURL(new RegExp(`/admin/opportunities/${opportunityId}$`));
   await expect(detail).toContainText(projectName);
@@ -553,7 +534,7 @@ test("Opportunity actions follow the sequential and terminal UI contract", async
   await page.goto(`${baseURL}/admin/opportunities/${opportunityId}`, { waitUntil: "networkidle" });
   const closedDetail = page.getByTestId("opportunity-detail-dialog");
   await expect(closedDetail.getByTestId("opportunity-link-project")).toHaveCount(0);
-  await expect(closedDetail.getByTestId("opportunity-create-operational-project")).toHaveCount(0);
+  await expect(closedDetail.getByTestId("opportunity-project-quick-create")).toHaveCount(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${baseURL}/admin/opportunities`, { waitUntil: "networkidle" });
@@ -563,13 +544,10 @@ test("Opportunity actions follow the sequential and terminal UI contract", async
   await expect(mobileCard).toBeVisible({ timeout: 10_000 });
   await expect(mobileCard).toContainText(opportunityName);
   await expect(mobileCard.getByRole("button", { name: /^Sửa$|^Edit$/i })).toHaveCount(0);
-  await page.goto(`${baseURL}/admin/opportunities/${opportunityId}/design-project/new`, {
-    waitUntil: "networkidle",
-  });
-  await expect(page.getByTestId("opportunity-design-form").getByRole("alert")).toContainText(
-    /Cơ hội đã đánh dấu Thua|lost opportunity/i,
-  );
-  await expect(page.getByTestId("opportunity-design-submit")).toBeDisabled();
+  // A lost opportunity offers no design dossier at all.
+  await page.goto(`${baseURL}/admin/opportunities/${opportunityId}`, { waitUntil: "networkidle" });
+  await expect(page.getByTestId("opportunity-detail-dialog")).toBeVisible();
+  await expect(page.getByTestId("opportunity-create-design-project")).toHaveCount(0);
 
   const headers = { Authorization: `Bearer ${token}` };
   await hardDeleteBusinessRoot(api, headers, `/api/opportunities/${opportunityId}`);

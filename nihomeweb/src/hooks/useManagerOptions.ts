@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useResponsibleOptions } from "@/hooks/useResponsibleOptions";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { adminApi } from "@/services/adminApi";
 
 /**
  * People who can be picked as project manager: the responsible options narrowed to the holders of
  * the "be project manager" permission. The server refuses anyone else, so the list never offers them.
  */
-export function useManagerOptions(includeOthers: boolean) {
-  const options = useResponsibleOptions(includeOthers);
+export function useManagerOptions(includeOthers: boolean, enabled = true) {
+  const { has } = usePermissions();
+  const canRead = enabled && has(ADMIN_PERMS.operationalProjects);
+  const options = useResponsibleOptions(includeOthers && canRead);
   const [holders, setHolders] = useState<Set<number> | null>(null);
 
   useEffect(() => {
+    if (!canRead) return;
     let cancelled = false;
     void adminApi
       .getProjectManagerCandidates()
@@ -24,10 +29,10 @@ export function useManagerOptions(includeOthers: boolean) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [canRead]);
 
   return useMemo(
-    () => (holders ? options.filter((option) => holders.has(Number(option.value))) : []),
-    [options, holders],
+    () => (canRead && holders ? options.filter((option) => holders.has(Number(option.value))) : []),
+    [canRead, options, holders],
   );
 }

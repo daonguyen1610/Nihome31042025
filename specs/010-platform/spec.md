@@ -292,6 +292,7 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
   | `work.packages.manage-all` | Thao tác mọi gói việc phòng ban | chỉ quản trị |
   | `construction.rfis.assign` | Phân RFI và việc sửa bản vẽ trong hàng chờ | Trưởng bộ phận Thiết kế |
   | `construction.rfis.answer` | Được giao trả lời RFI | nhóm thiết kế |
+  | `design.projects.assign-manager` | Chọn hoặc đổi Chủ nhiệm thiết kế của hồ sơ; nhận báo khi hồ sơ chưa có Chủ nhiệm | Trưởng bộ phận Thiết kế |
   | `analytics.kpi.exclusions.approve-any` | Duyệt loại trừ KPI của mọi dự án | BGĐ |
 
   Vai trò hệ thống `ADMIN` và `SUPER_ADMIN` giữ mọi quyền. Hàng chờ RFI cần đúng một người nhận, nên không tính hai vai trò này. Gói việc phòng ban vẫn dùng phòng ban làm phạm vi xem và làm việc (chủ sở hữu chốt 13/12/2026).

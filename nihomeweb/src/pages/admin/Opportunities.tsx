@@ -1,5 +1,6 @@
 import { useUiError } from "@/hooks/useUiError";
 import { OperationalProjectQuickCreate } from "@/components/admin/OperationalProjectQuickCreate";
+import { OpportunityDesignCreateDialog } from "@/components/admin/OpportunityDesignCreateDialog";
 import { getUiError } from "@/lib/apiError";
 import { collectLookupPages } from "@/lib/pagination";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -194,6 +195,7 @@ const AdminOpportunities = () => {
   const canCreateContract = has(ADMIN_PERMS.contractsManage);
   const canStartDesign = canManage && has(ADMIN_PERMS.operationalProjectsManage);
   const canCreateProject = has(ADMIN_PERMS.operationalProjectsManage);
+  const canCreateDesignProject = canCreateProject && canManage;
   const canViewDesign = has(ADMIN_PERMS.designProjects);
   const canManageWorkPackages = has(ADMIN_PERMS.workPackagesManage);
 
@@ -512,6 +514,27 @@ const AdminOpportunities = () => {
     const { data } = await adminApi.getOpportunity(id);
     setDetail(data);
     await fetchList();
+  };
+  const [designDialogOpen, setDesignDialogOpen] = useState(false);
+  // A Project made from the opportunity's own page is linked to it at once, as the edit form would.
+  const linkCreatedProject = async (opportunity: OpportunityResponse, projectId: number) => {
+    try {
+      const { data } = await adminApi.updateOpportunity(opportunity.id, {
+        rowVersion: opportunity.rowVersion,
+        name: opportunity.name,
+        customerId: opportunity.customerId,
+        operationalProjectId: projectId,
+        ownerUserId: opportunity.ownerUserId,
+        estimatedValue: opportunity.estimatedValue,
+        winProbability: opportunity.winProbability,
+        expectedCloseDate: opportunity.expectedCloseDate,
+        note: opportunity.note,
+      });
+      setDetail(data);
+      await fetchList();
+    } catch (err) {
+      toast({ title: t("common.error"), description: uiError(err), variant: "destructive" });
+    }
   };
   const [deletingOpportunity, setDeletingOpportunity] = useState<OpportunityResponse | null>(null);
   const [deleteImpact, setDeleteImpact] = useState<DeletionImpactResponse | null>(null);
@@ -1792,10 +1815,8 @@ const AdminOpportunities = () => {
                             size="sm"
                             variant="outline"
                             data-testid="opportunity-create-design-project"
-                            disabled={!reachesDetail}
-                            onClick={() =>
-                              navigate(`/admin/opportunities/${detail.id}/design-project/new`)
-                            }
+                            disabled={!reachesDetail || !canCreateDesignProject}
+                            onClick={() => setDesignDialogOpen(true)}
                           >
                             <PenTool className="mr-1.5 h-4 w-4" />
                             {t("opportunities.action.createDesignProject")}
@@ -1917,21 +1938,22 @@ const AdminOpportunities = () => {
                               >
                                 {t("opportunities.project.link")}
                               </Button>
-                              {!detail.operationalProjectId && canStartDesign && (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  data-testid="opportunity-create-operational-project"
-                                  disabled={!canEditDetail}
-                                  onClick={() =>
-                                    navigate(
-                                      `/admin/operational-projects?create=1&customerId=${detail.customerId}&returnOpportunity=${detail.id}&returnMode=link`,
-                                    )
-                                  }
-                                >
-                                  <Plus className="mr-1.5 h-4 w-4" />
-                                  {t("opportunities.project.create")}
-                                </Button>
+                              {!detail.operationalProjectId && canStartDesign && canEditDetail && (
+                                <OperationalProjectQuickCreate
+                                  customerId={detail.customerId}
+                                  suggestedName={detail.name}
+                                  onCreated={(project) => {
+                                    setProjects((current) => [
+                                      ...current,
+                                      {
+                                        ...project,
+                                        opportunityCount: 0,
+                                        quoteCount: 0,
+                                      } as OperationalProjectListItemResponse,
+                                    ]);
+                                    void linkCreatedProject(detail, project.id);
+                                  }}
+                                />
                               )}
                               {detail.operationalProjectId && canManageWorkPackages && (
                                 <Button
@@ -2116,13 +2138,26 @@ const AdminOpportunities = () => {
                               </p>
                             )}
                             {!detail.operationalProjectId && canStartDesign && (
-                              <Button variant="link" className="h-auto p-0" asChild>
-                                <Link
-                                  to={`/admin/operational-projects?create=1&customerId=${editForm.customerId}&returnOpportunity=${detail.id}&returnMode=link`}
-                                >
-                                  {t("opportunities.project.create")}
-                                </Link>
-                              </Button>
+                              <OperationalProjectQuickCreate
+                                key={editForm.customerId}
+                                customerId={editForm.customerId}
+                                suggestedName={editForm.name}
+                                onCreated={(project) => {
+                                  setProjects((current) => [
+                                    ...current,
+                                    {
+                                      ...project,
+                                      opportunityCount: 0,
+                                      quoteCount: 0,
+                                    } as OperationalProjectListItemResponse,
+                                  ]);
+                                  setEditForm((current) =>
+                                    current
+                                      ? { ...current, operationalProjectId: project.id }
+                                      : current,
+                                  );
+                                }}
+                              />
                             )}
                           </FieldScope>
                           <div className="grid gap-5 sm:grid-cols-2">
@@ -2465,6 +2500,15 @@ const AdminOpportunities = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {detail && (
+        <OpportunityDesignCreateDialog
+          opportunityId={detail.id}
+          open={designDialogOpen}
+          onOpenChange={setDesignDialogOpen}
+          onDone={() => void refreshDetail(detail.id)}
+        />
+      )}
 
       {/* ---------- Won / Lost sub-dialog ---------- */}
       <Dialog

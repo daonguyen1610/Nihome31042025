@@ -32,9 +32,9 @@ export function OperationalProjectQuickCreate({
   const uiError = useUiError();
   const inputId = useId();
   const { has } = usePermissions();
-  const managerOptions = useManagerOptions(has(ADMIN_PERMS.operationalProjectsViewAll));
-  const [managerId, setManagerId] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
+  const managerOptions = useManagerOptions(has(ADMIN_PERMS.operationalProjectsViewAll), open);
+  const [managerId, setManagerId] = useState<number | null>(null);
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
@@ -43,6 +43,7 @@ export function OperationalProjectQuickCreate({
   const start = async () => {
     setCode("");
     setName(suggestedName.trim());
+    setManagerId(null);
     setError(null);
     setOpen(true);
     try {
@@ -153,7 +154,7 @@ export function OperationalProjectQuickCreate({
         <SearchableSelect
           value={managerId ? String(managerId) : ""}
           onChange={(value) => {
-            setManagerId(Number(value));
+            setManagerId(value ? Number(value) : null);
             setError(null);
           }}
           id={`${inputId}-manager`}

@@ -11,7 +11,8 @@ namespace NihomeBackend.Services;
 
 public sealed class ProjectTeamService(
     AppDbContext db,
-    IProjectAccessService access) : IProjectTeamService
+    IProjectAccessService access,
+    IPermissionService? permissions = null) : IProjectTeamService
 {
     private static readonly IReadOnlyList<ProjectRoleDefinitionResponse> RoleDefinitions =
     [
@@ -162,6 +163,8 @@ public sealed class ProjectTeamService(
             UpdatedByUserId = callerUserId,
         };
         member.Roles.AddRange(ParseRoles(request.Roles, member.StartedAt, member.EndedAt));
+        if (member.Roles.Any(role => IsDesignLeadershipRole(role, ProjectTeamRoleCode.ProjectManager)))
+            await EnsureCanAssignDesignManagerAsync(callerUserId, ct);
         if (member.DesignProjectId.HasValue)
         {
             var defaults = DesignProjectPermissions.FromRoles(member.Roles, dossierMember: true);
@@ -224,6 +227,9 @@ public sealed class ProjectTeamService(
         var wasManager = member.EndedAt == null && member.Roles.Any(role =>
             role.EndedAt == null && IsDesignLeadershipRole(role, ProjectTeamRoleCode.ProjectManager));
         var requestedRoles = ParseRoles(request.Roles, now, request.EndedAt);
+        if (!wasManager && !request.EndedAt.HasValue &&
+            requestedRoles.Any(role => IsDesignLeadershipRole(role, ProjectTeamRoleCode.ProjectManager)))
+            await EnsureCanAssignDesignManagerAsync(callerUserId, ct);
         foreach (var role in member.Roles.Where(role => role.EndedAt == null))
         {
             var matchingRole = requestedRoles.FirstOrDefault(candidate =>
@@ -761,6 +767,13 @@ public sealed class ProjectTeamService(
             design.OperationalProjectId == projectId, ct) &&
             (await access.CanManageTeamAsync(userId, projectId, ct) ||
              await access.CanManageDesignProjectTeamAsync(userId, designProjectId.Value, ct));
+    }
+
+    private async Task EnsureCanAssignDesignManagerAsync(int callerUserId, CancellationToken ct)
+    {
+        if (permissions is null || await permissions.HasAsync(callerUserId, DesignProjectService.AssignManagerPermission, ct)) return;
+        throw new ProjectTeamOperationException(
+            "Bạn chưa có quyền chỉ định Chủ nhiệm thiết kế. Nhờ người có quyền \"Chỉ định Chủ nhiệm thiết kế\" (xem Phân quyền) chọn người này.");
     }
 
     private async Task EnsureCanManageAsync(int projectId, int callerUserId, CancellationToken ct, int? designProjectId = null)

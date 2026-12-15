@@ -530,9 +530,9 @@ public static class RbacSeeder
             var rows = PermissionCatalog.ExpandPatterns(department.Patterns, allCodes, department.Deny)
                 .Where(permissionIdByCode.ContainsKey)
                 .Where(code => !role.InitialPermissionsSeeded ||
-                    newPermissionCodes.Contains(code) &&
-                    !code.StartsWith("permit.templates.", StringComparison.OrdinalIgnoreCase) &&
-                    !IsRevocableStepGrant(code, newStepCodes))
+                    (newPermissionCodes.Contains(code) &&
+                     !code.StartsWith("permit.templates.", StringComparison.OrdinalIgnoreCase) &&
+                     !IsRevocableStepGrant(code, newStepCodes)))
                 .Select(code => permissionIdByCode[code])
                 .Where(id => !existingIds.Contains(id))
                 .Select(id => new RolePermission
