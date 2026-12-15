@@ -36,10 +36,7 @@ test("inactive departments retain their roles under the unassigned filter", asyn
   }
 });
 
-test("department filtering keeps the form role choices", async ({
-  page,
-  loginInBrowserAs,
-}) => {
+test("department filtering keeps the form role choices", async ({ page, loginInBrowserAs }) => {
   await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
   await loginInBrowserAs(page, TEST_USERS.superAdmin);
   await page.goto("/admin/users");
