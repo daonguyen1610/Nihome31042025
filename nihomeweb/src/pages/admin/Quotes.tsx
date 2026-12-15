@@ -19,7 +19,7 @@ import {
 import AdminLayout from "@/components/layout/AdminLayout";
 import { ListPanel, ListTabs, PageHeader, statusTabs } from "@/components/admin/ListLayout";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
-import { quoteActionButtons } from "@/lib/quoteActions";
+import { isPendingApprover, quoteActionButtons } from "@/lib/quoteActions";
 import BlockedNote from "@/components/admin/BlockedNote";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import { useI18n } from "@/lib/i18n";
@@ -873,8 +873,9 @@ const RowActions = ({
     actions.filter((action): action is keyof typeof run => action in run),
     { canApprove, decides, canManage, canSend, reaches },
   );
+  const approverOnly = isPendingApprover(actions, { canApprove, decides });
   const reasons = new Set(buttons.flatMap((button) => button.blocked ?? []));
-  if (canManage && !reaches) reasons.add("notOwner");
+  if (canManage && !approverOnly && !reaches) reasons.add("notOwner");
   return (
     <div className={cn("flex gap-1", compact ? "flex-wrap justify-start" : "justify-end")}>
       {buttons.map(({ action, blocked }) => {
@@ -917,7 +918,7 @@ const RowActions = ({
           )}
         </Link>
       </Button>
-      {canManage && (
+      {canManage && !approverOnly && (
         <span title={reaches ? t("quotes.action.delete") : t("common.blocked.notOwner")}>
           <Button
             variant="ghost"

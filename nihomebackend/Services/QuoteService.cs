@@ -180,6 +180,14 @@ public class QuoteService(
             .OrderBy(c => c.Id).Select(c => new { c.Id, c.ContractNumber }).FirstOrDefaultAsync(ct);
         response.ContractId = contract?.Id;
         response.ContractNumber = contract?.ContractNumber;
+        if (quote.Status == QuoteStatus.Approved && quote.OperationalProjectId.HasValue)
+        {
+            var financeReview = await LatestFinanceReviewAsync(quote.Id, quote.OperationalProjectId, ct);
+            response.FinanceReviewApproved = financeReview is not null &&
+                financeReview.PackageStatus != WorkPackageStatus.Cancelled &&
+                financeReview.ReviewStatus == FinanceReviewStatus.Approved &&
+                financeReview.ReviewedQuoteVersion == quote.Version;
+        }
         return await WithApproverAvailabilityAsync(response, ct);
     }
 
@@ -877,20 +885,8 @@ public class QuoteService(
             throw new QuoteOperationException("Gắn Dự án cho báo giá để Tài chính – Kế toán rà soát trước khi gửi khách hàng.");
         // Only the most recent review of this quote speaks for Finance: an older
         // one may have been approved for a version that has since changed.
-        var financePackage = await db.DepartmentWorkPackages.AsNoTracking()
-            .Where(package => package.SourceQuoteId == quote.Id &&
-                package.OperationalProjectId == quote.OperationalProjectId &&
-                package.Purpose == WorkPackagePurpose.FinanceCommercialReview &&
-                package.FinanceReview != null)
-            .OrderByDescending(package => package.FinanceReview!.ReviewedAt ?? package.FinanceReview!.UpdatedAt)
-            .Select(package => new
-            {
-                package.Status,
-                ReviewStatus = package.FinanceReview!.Status,
-                package.FinanceReview!.ReviewedQuoteVersion,
-            })
-            .FirstOrDefaultAsync(ct);
-        if (financePackage is null || financePackage.Status == WorkPackageStatus.Cancelled ||
+        var financePackage = await LatestFinanceReviewAsync(quote.Id, quote.OperationalProjectId, ct);
+        if (financePackage is null || financePackage.PackageStatus == WorkPackageStatus.Cancelled ||
             financePackage.ReviewStatus != FinanceReviewStatus.Approved)
             throw new QuoteOperationException("Báo giá phải được Tài chính – Kế toán rà soát và phê duyệt trước khi gửi khách hàng.");
         // A quote re-versioned after a material edit resets to Draft and is
@@ -1378,6 +1374,27 @@ public class QuoteService(
             quote.Status = QuoteStatus.Expired;
         }
     }
+
+    private sealed record FinanceReviewSnapshot(
+        WorkPackageStatus PackageStatus,
+        FinanceReviewStatus ReviewStatus,
+        int? ReviewedQuoteVersion);
+
+    private Task<FinanceReviewSnapshot?> LatestFinanceReviewAsync(
+        int quoteId, int? operationalProjectId, CancellationToken ct) =>
+        !operationalProjectId.HasValue
+            ? Task.FromResult<FinanceReviewSnapshot?>(null)
+            : db.DepartmentWorkPackages.AsNoTracking()
+                .Where(package => package.SourceQuoteId == quoteId &&
+                    package.OperationalProjectId == operationalProjectId &&
+                    package.Purpose == WorkPackagePurpose.FinanceCommercialReview &&
+                    package.FinanceReview != null)
+                .OrderByDescending(package => package.FinanceReview!.ReviewedAt ?? package.FinanceReview!.UpdatedAt)
+                .Select(package => new FinanceReviewSnapshot(
+                    package.Status,
+                    package.FinanceReview!.Status,
+                    package.FinanceReview!.ReviewedQuoteVersion))
+                .FirstOrDefaultAsync(ct);
 
     /// <summary>Vietnamese reading of the currency for "bằng chữ" totals.</summary>
     private static string CurrencyWords(string? currency) =>

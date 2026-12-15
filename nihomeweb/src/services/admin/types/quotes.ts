@@ -149,6 +149,7 @@ export interface QuoteResponse {
   /** The contract already raised from this quote (any status but Cancelled). */
   contractId?: number | null;
   contractNumber?: string | null;
+  financeReviewApproved?: boolean;
   approvedAt?: string;
   sentAt?: string;
   closedAt?: string;

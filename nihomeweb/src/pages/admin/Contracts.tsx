@@ -804,7 +804,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
   ]);
 
   const clearCreateParams = () => {
-    if (!sourceContractId && !prefillOpportunityId) return;
+    if (!sourceContractId && !prefillOpportunityId && !fromQuoteId) return;
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current);
@@ -815,6 +815,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
           "customerId",
           "operationalProjectId",
           "value",
+          "quoteType",
         ])
           next.delete(key);
         return next;
@@ -1082,6 +1083,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
       }
       toast({ title: t("form.created") });
       setDialogOpen(false);
+      clearCreateParams();
       await load();
     } catch (err) {
       setFormError(getErrorMessage(err) ?? t("common.error"));
