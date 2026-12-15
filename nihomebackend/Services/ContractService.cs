@@ -1257,6 +1257,7 @@ public class ContractService(
                 if (opportunity.Stage == OpportunityStage.Won)
                 {
                     opportunity.WonQuoteId ??= entity.QuoteId;
+                    FillEmptyOpportunityValue(opportunity, entity, callerUserId, now);
                 }
                 else if (opportunity.Stage != OpportunityStage.Lost)
                 {
@@ -1278,6 +1279,7 @@ public class ContractService(
                         CreatedByUserId = callerUserId,
                         CreatedAt = now,
                     });
+                    FillEmptyOpportunityValue(opportunity, entity, callerUserId, now);
                     won = opportunity;
                 }
             }
@@ -1313,6 +1315,29 @@ public class ContractService(
             customer.UpdatedAt = now;
         }
         return won;
+    }
+
+    /// <summary>
+    /// A deal signed with no estimate would show 0 in the pipeline, so the contract value fills it in
+    /// with its currency. A value the sales person typed is never overwritten.
+    /// </summary>
+    private void FillEmptyOpportunityValue(Opportunity opportunity, Contract contract, int callerUserId, DateTime now)
+    {
+        if (opportunity.EstimatedValue != 0 || contract.Value <= 0) return;
+        opportunity.EstimatedValue = contract.Value;
+        opportunity.Currency = contract.Currency;
+        opportunity.UpdatedAt = now;
+        opportunity.UpdatedByUserId = callerUserId;
+        db.OpportunityActivities.Add(new OpportunityActivity
+        {
+            OpportunityId = opportunity.Id,
+            Type = OpportunityActivityType.Note,
+            OccurredAt = now,
+            Content = $"Giá trị cơ hội lấy theo hợp đồng {contract.ContractNumber}: " +
+                $"{contract.Value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} {contract.Currency}.",
+            CreatedByUserId = callerUserId,
+            CreatedAt = now,
+        });
     }
 
     /// <summary>History entry and owner notice for the stage change, like OpportunityService.ChangeStageAsync.</summary>
@@ -1684,9 +1709,15 @@ public class ContractService(
         }
     }
 
-    private async Task EnsureCustomerReadyForSignatureAsync(
-        int customerId,
-        CancellationToken ct)
+    private Task EnsureCustomerReadyForSignatureAsync(int customerId, CancellationToken ct) =>
+        EnsureCustomerReadyAsync(db, customerId, "Chưa ký được Hợp đồng", "ký lại", ct);
+
+    /// <summary>
+    /// A company customer needs its tax ID and a legal representative before a contract goes out for
+    /// review or is signed, so the gap shows when the sender starts and not after the approvals.
+    /// </summary>
+    internal static async Task EnsureCustomerReadyAsync(
+        AppDbContext db, int customerId, string refusal, string retry, CancellationToken ct)
     {
         var customer = await db.Customers.AsNoTracking()
             .Where(item => item.Id == customerId)
@@ -1706,8 +1737,9 @@ public class ContractService(
         if (!customer.HasLegalRepresentative) missing.Add("người đại diện theo pháp luật");
         if (missing.Count > 0)
             throw new ContractValidationException(
-                $"Chưa ký được Hợp đồng: khách hàng {customer.Name} còn thiếu {string.Join(" và ", missing)}. " +
-                "Bổ sung tại trang Khách hàng (Sửa thông tin) rồi ký lại.");
+                $"{refusal}: khách hàng {customer.Name} còn thiếu {string.Join(" và ", missing)}. " +
+                $"Bổ sung tại trang Khách hàng (Sửa thông tin) rồi {retry}.",
+                "CONTRACT_CUSTOMER_NOT_READY");
     }
 
     private static bool RequiresSignedCustomer(ContractStatus status) => ContractStatuses.Signed.Contains(status);

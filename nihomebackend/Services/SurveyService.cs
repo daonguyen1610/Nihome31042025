@@ -422,6 +422,14 @@ public class SurveyService(
                 ? $"Phiếu {entity.Code} đã được ghi nhận là đã khảo sát."
                 : $"Phiếu {entity.Code} đang ở trạng thái chưa khảo sát, không cần mở lại.");
         }
+        // QT-01 step 3: a survey is evidence of the site, so one photo or video must be on it first.
+        if (completed && !await db.SurveyMedia.AnyAsync(media => media.SurveyId == id &&
+                (media.ContentType.StartsWith("image/") || media.ContentType.StartsWith("video/")), ct))
+        {
+            throw new SurveyOperationException(
+                $"Chưa ghi nhận được phiếu {entity.Code} là đã khảo sát: cần ít nhất một ảnh hoặc video hiện trường. " +
+                "Tải ảnh hoặc video lên tab Media của phiếu rồi ghi nhận lại.");
+        }
         entity.Status = target;
         entity.CompletedAt = completed ? DateTime.UtcNow : null;
         entity.CompletedByUserId = completed ? callerUserId : null;

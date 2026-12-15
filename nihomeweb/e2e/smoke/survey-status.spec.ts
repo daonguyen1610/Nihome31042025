@@ -2,6 +2,12 @@ import type { APIRequestContext } from "@playwright/test";
 import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
+// A 1x1 PNG, enough for the server to accept it as a site photo.
+const pngBytes = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZQmcAAAAASUVORK5CYII=",
+  "base64",
+);
+
 async function deleteSurvey(api: APIRequestContext, headers: Record<string, string>, id: number) {
   const impact = await api.get(`/api/surveys/${id}/deletion-impact`, { headers });
   expect(impact.status(), await impact.text()).toBe(200);
@@ -79,6 +85,16 @@ test("a survey shows its time, is recorded as surveyed and can be reopened", asy
     await expect(row).toContainText("08:30");
     await expect(row).toContainText("Chưa khảo sát");
 
+    // Without a photo or video the record is refused and says what to add.
+    const early = await api.post(`/api/surveys/${upcoming.id}/complete`, { headers });
+    expect(early.status()).toBe(400);
+    expect(await early.text()).toContain("ảnh hoặc video");
+    const photo = await api.post(`/api/surveys/${upcoming.id}/media`, {
+      headers,
+      multipart: { file: { name: `site-${unique}.png`, mimeType: "image/png", buffer: pngBytes } },
+    });
+    expect(photo.status(), await photo.text()).toBe(201);
+
     // Record it as surveyed from the detail page.
     await page.goto(`/admin/surveys/${upcoming.id}`, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Ghi nhận đã khảo sát" }).click();
@@ -116,7 +132,21 @@ test("a survey shows its time, is recorded as surveyed and can be reopened", asy
     await expect(page.getByText("Quá ngày, chưa ghi nhận").first()).toBeVisible();
     await expect(page.getByRole("status").filter({ hasText: "chưa ai ghi nhận" })).toBeVisible();
   } finally {
-    for (const id of surveyIds) await deleteSurvey(api, headers, id);
+    for (const id of surveyIds) {
+      // A survey with files cannot be deleted; the test reopened it, so its photo can go first.
+      const detail = (await (await api.get(`/api/surveys/${id}`, { headers })).json()) as {
+        media: { id: number }[];
+      };
+      for (const media of detail.media)
+        await expect
+          .poll(
+            async () =>
+              (await api.delete(`/api/surveys/${id}/media/${media.id}`, { headers })).status(),
+            { timeout: 20_000 },
+          )
+          .toBe(204);
+      await deleteSurvey(api, headers, id);
+    }
     if (operationalProjectId)
       await hardDeleteBusinessRoot(
         api,

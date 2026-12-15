@@ -81,6 +81,8 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
         if (entity.Type == ContractType.Unclassified)
             throw new ContractValidationException("Vui lòng phân loại Hợp đồng trước khi chuyển trạng thái.");
 
+        await ContractService.EnsureCustomerReadyAsync(db, entity.CustomerId, "Chưa gửi xem xét được Hợp đồng",
+            "gửi lại", ct);
         var chain = await ChainAsync(id, callerId, ct);
         var steps = new List<QuoteApprovalStep>();
         foreach (var reviewerId in req.ReviewerUserIds)
