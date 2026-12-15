@@ -74,9 +74,6 @@ const FinanceControlPage = lazyWithReload(
   () => import("./pages/admin/finance/FinanceControlPage.tsx"),
 );
 const AdminOpportunities = lazyWithReload(() => import("./pages/admin/Opportunities.tsx"));
-const OpportunityDesignCreate = lazyWithReload(
-  () => import("./pages/admin/OpportunityDesignCreate.tsx"),
-);
 const AdminQuotes = lazyWithReload(() => import("./pages/admin/Quotes.tsx"));
 const AdminQuoteDetail = lazyWithReload(() => import("./pages/admin/QuoteDetail.tsx"));
 const AdminMaterialRates = lazyWithReload(() => import("./pages/admin/MaterialRates.tsx"));
@@ -459,20 +456,6 @@ const App = () => (
                       <Route element={<RequirePermission code={ADMIN_PERMS.opportunities} />}>
                         <Route path="/admin/opportunities" element={<AdminOpportunities />} />
                         <Route path="/admin/opportunities/:id" element={<AdminOpportunities />} />
-                        <Route
-                          element={<RequirePermission code={ADMIN_PERMS.opportunitiesManage} />}
-                        >
-                          <Route
-                            element={
-                              <RequirePermission code={ADMIN_PERMS.operationalProjectsManage} />
-                            }
-                          >
-                            <Route
-                              path="/admin/opportunities/:id/design-project/new"
-                              element={<OpportunityDesignCreate />}
-                            />
-                          </Route>
-                        </Route>
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.quotes} />}>
                         <Route path="/admin/quotes" element={<AdminQuotes />} />

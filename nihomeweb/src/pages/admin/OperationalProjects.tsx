@@ -151,10 +151,6 @@ const OperationalProjects = () => {
   const customerFilter = /^\d+$/.test(searchParams.get("customerId") ?? "")
     ? Number(searchParams.get("customerId"))
     : undefined;
-  const returnOpportunity = /^\d+$/.test(searchParams.get("returnOpportunity") ?? "")
-    ? Number(searchParams.get("returnOpportunity"))
-    : null;
-  const returnToOpportunityEdit = searchParams.get("returnMode") === "link";
   const openedFromQuery = useRef(false);
 
   const [rows, setRows] = useState<OperationalProjectListItemResponse[]>([]);
@@ -474,13 +470,7 @@ const OperationalProjects = () => {
         void load();
         return;
       }
-      navigate(
-        returnOpportunity
-          ? returnToOpportunityEdit
-            ? `/admin/opportunities/${returnOpportunity}?edit=1&projectId=${response.data.id}`
-            : `/admin/opportunities/${returnOpportunity}/design-project/new?projectId=${response.data.id}`
-          : `/admin/operational-projects/${response.data.id}`,
-      );
+      navigate(`/admin/operational-projects/${response.data.id}`);
     } catch (reason) {
       setFormError(uiError(reason));
     } finally {
