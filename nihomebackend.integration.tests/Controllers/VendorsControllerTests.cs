@@ -226,7 +226,7 @@ public class VendorsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task DeletionImpact_VendorWithInputPrices_BlocksQuotedOnesAndListsTheRest()
+    public async Task DeletionImpact_VendorWithInputPrices_IsBlocked()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ADMIN"));
         var vendorId = await WithDbAsync(async db =>
@@ -239,21 +239,12 @@ public class VendorsControllerTests : IntegrationTestBase
                 VendorType = VendorType.Supplier,
                 CreatedByUserId = userId,
             };
-            var quoted = new ProcurementInputPriceOffer
+            db.ProcurementInputPriceOffers.Add(new ProcurementInputPriceOffer
             {
                 Vendor = vendor,
                 WorkPackageId = 1,
-                SupplierReference = "BG-QUOTED",
-            };
-            var free = new ProcurementInputPriceOffer
-            {
-                Vendor = vendor,
-                WorkPackageId = 1,
-                SupplierReference = "BG-FREE",
-            };
-            db.AddRange(quoted, free);
-            await db.SaveChangesAsync();
-            db.Quotes.Add(new Quote { Code = $"QT-{Guid.NewGuid():N}"[..20], InputPriceOfferId = quoted.Id });
+                SupplierReference = "BG-OFFER",
+            });
             await db.SaveChangesAsync();
             return vendor.Id;
         });
@@ -263,11 +254,8 @@ public class VendorsControllerTests : IntegrationTestBase
         impact.GetProperty("canDelete").GetBoolean().Should().BeFalse();
         var items = impact.GetProperty("items").EnumerateArray().ToList();
         items.Should().Contain(item =>
-            item.GetProperty("key").GetString() == "vendor.quotedInputPrices" &&
-            item.GetProperty("action").GetString() == "Block" && item.GetProperty("count").GetInt32() == 1);
-        items.Should().Contain(item =>
             item.GetProperty("key").GetString() == "vendor.inputPriceOffers" &&
-            item.GetProperty("action").GetString() == "Delete" && item.GetProperty("count").GetInt32() == 1);
+            item.GetProperty("action").GetString() == "Block" && item.GetProperty("count").GetInt32() == 1);
     }
 
     [Theory]

@@ -122,7 +122,8 @@ export const DeletionImpactDialog = ({
   const submit = async () => {
     try {
       const result = await onConfirm(confirmation);
-      if (result == null || result.isComplete) {
+      // A 204 has no body, which the client returns as an empty string.
+      if (!result || result.isComplete) {
         await onCompleted();
         return;
       }

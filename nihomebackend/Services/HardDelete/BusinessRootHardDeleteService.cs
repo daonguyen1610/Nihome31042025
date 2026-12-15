@@ -244,17 +244,9 @@ public sealed class BusinessRootHardDeletePlanService(
             .OrderBy(item => item.Id).Select(item => new { item.Id, item.Code }).ToListAsync(ct);
         var scheduleTasks = await db.DesignScheduleTasks.AsNoTracking().Where(item => item.VendorId == id)
             .Select(item => item.Id).OrderBy(item => item).ToListAsync(ct);
-        // Offers cascade with the vendor, except the ones a quotation still holds as price evidence.
         var offers = await db.ProcurementInputPriceOffers.AsNoTracking().Where(item => item.VendorId == id)
-            .OrderBy(item => item.Id).Select(item => new
-            {
-                item.Id,
-                item.SupplierReference,
-                Quoted = db.Quotes.Any(quote => quote.InputPriceOfferId == item.Id) ||
-                    db.QuoteVersionSnapshots.Any(snapshot => snapshot.InputPriceOfferId == item.Id),
-            }).ToListAsync(ct);
-        var quotedOffers = offers.Where(item => item.Quoted).ToList();
-        var freeOffers = offers.Where(item => !item.Quoted).ToList();
+            .OrderBy(item => item.Id)
+            .Select(item => new { item.Id, item.WorkPackageId, item.SupplierReference }).ToListAsync(ct);
 
         var localPaths = new List<string>();
         var fileBlockers = new List<string>();
@@ -292,11 +284,9 @@ public sealed class BusinessRootHardDeletePlanService(
             "/admin/finance-control", payments.Select(item => Link(item.Code, "/admin/finance-control")).ToList());
         Add(items, "vendor.scheduleTasks", scheduleTasks.Select(Id).ToList(), DeletionImpactActions.Block,
             "/admin/operational-projects", [Link(root.CompanyName, detail)]);
-        Add(items, "vendor.quotedInputPrices", quotedOffers.Select(item => Id(item.Id)).ToList(),
-            DeletionImpactActions.Block, "/admin/quotes",
-            quotedOffers.Select(item => Link(item.SupplierReference, "/admin/quotes")).ToList());
-        Add(items, "vendor.inputPriceOffers", freeOffers.Select(item => Id(item.Id)).ToList(),
-            DeletionImpactActions.Delete, detail, [Link(root.CompanyName, detail)]);
+        Add(items, "vendor.inputPriceOffers", offers.Select(item => Id(item.Id)).ToList(),
+            DeletionImpactActions.Block, "/admin/work-packages",
+            offers.Select(item => Link(item.SupplierReference, $"/admin/work-packages/{item.WorkPackageId}")).ToList());
         Add(items, "vendor.capabilityFile", localPaths, DeletionImpactActions.Delete, detail, [Link(root.CompanyName, detail)]);
         Add(items, "vendor.externalLinks", externalLinks.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList(),
             DeletionImpactActions.Unlink, detail, [Link(root.CompanyName, detail)]);
@@ -307,14 +297,13 @@ public sealed class BusinessRootHardDeletePlanService(
             Part("rfqs", rfqs), Part("contracts", contracts.Select(item => item.Id)), Part("ratings", ratings.Select(item => item.Id)),
             Part("payments", payments.Select(item => item.Id)), Part("paths", localPaths), Part("external-links", externalLinks),
             Part("file-blockers", fileBlockers), Part("schedule-tasks", scheduleTasks),
-            Part("quoted-offers", quotedOffers.Select(item => item.Id)),
-            Part("offers", freeOffers.Select(item => item.Id)),
+            Part("offers", offers.Select(item => item.Id)),
         };
         var definitions = localPaths.Select((path, index) =>
             new HardDeleteItemDefinition(HardDeleteItemKind.LocalFile, path, index)).ToList();
         return Plan(EntityTypes.Vendor, id, $"{root.VendorCode} · {root.CompanyName}", root.VendorCode,
             root.RowVersion, rfqs.Count == 0 && contracts.Count == 0 && ratings.Count == 0 && payments.Count == 0 && fileBlockers.Count == 0 &&
-                scheduleTasks.Count == 0 && quotedOffers.Count == 0,
+                scheduleTasks.Count == 0 && offers.Count == 0,
             items, identities, definitions);
     }
 

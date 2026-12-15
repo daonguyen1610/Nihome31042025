@@ -224,7 +224,7 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ProcessAsync_PlanChangesAtFinalizer_RestoresQuarantineAndRequiresManualAction()
+    public async Task ProcessAsync_PlanChangesAtFinalizer_RestoresQuarantineAndEndsTheOperation()
     {
         files.Setup(item => item.QuarantineAsync(It.IsAny<Guid>(), It.IsAny<string>(), default))
             .ReturnsAsync(new HardDeleteQuarantineResult(
@@ -235,7 +235,7 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
 
         var result = await service.ProcessAsync(operation.OperationId);
 
-        Assert.Equal(HardDeleteOperationStatus.ManualActionRequired, result.Status);
+        Assert.Equal(HardDeleteOperationStatus.Cancelled, result.Status);
         Assert.Equal("deletion_plan_changed", result.ErrorCode);
         files.Verify(item => item.RestoreAsync(
             "/files/quotes/a.pdf", "/files/.hard-delete-quarantine/op/a.pdf", default), Times.Once);
@@ -355,6 +355,33 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
 
         Assert.Equal(HardDeleteOperationStatus.Cancelled, repeated.Status);
         handler.Verify(item => item.FinalizeAsync(It.IsAny<HardDeleteResourceContext>(), default), Times.Once);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_SetBasedDeleteHitsReference_EndsTheOperation()
+    {
+        handler.Setup(item => item.FinalizeAsync(It.IsAny<HardDeleteResourceContext>(), default))
+            .ThrowsAsync(new SqliteException("FOREIGN KEY constraint failed", 19));
+        var operation = await service.CreateAsync(Request(DatabaseItem(0)));
+
+        var result = await service.ProcessAsync(operation.OperationId);
+
+        Assert.Equal(HardDeleteOperationStatus.Cancelled, result.Status);
+        Assert.Equal("hard_delete_blocked_by_dependency", result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_PlanChangesAfterADriveDelete_StillRequiresManualAction()
+    {
+        drive.Setup(item => item.PermanentDeleteOwnedAsync(It.IsAny<DrivePermanentDeleteRequest>(), default))
+            .Returns(Task.CompletedTask);
+        handler.Setup(item => item.FinalizeAsync(It.IsAny<HardDeleteResourceContext>(), default))
+            .ThrowsAsync(new DeletionPlanChangedException("plan changed"));
+        var operation = await service.CreateAsync(Request(DriveItem(0, "drive-1"), DatabaseItem(1)));
+
+        var result = await service.ProcessAsync(operation.OperationId);
+
+        Assert.Equal(HardDeleteOperationStatus.ManualActionRequired, result.Status);
     }
 
     [Fact]

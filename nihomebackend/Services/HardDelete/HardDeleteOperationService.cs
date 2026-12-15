@@ -142,28 +142,21 @@ public sealed class HardDeleteOperationService(
             if (!operation.HasIrreversibleStep) await RestoreLocalFilesAsync(operation, ct);
             return await MarkManualAsync(operation, exception.Code, exception.Message, ct);
         }
+        // The plan token is fixed and a referencing row stays, so retrying either of these can
+        // never pass. With nothing deleted yet, end the operation so the user can delete again.
         catch (DeletionPlanChangedException exception)
         {
-            var driveDeletionCompleted = operation.Items.Any(item =>
-                item.Kind is HardDeleteItemKind.DriveFile or HardDeleteItemKind.DriveFolder &&
-                item.Status == HardDeleteItemStatus.Completed);
-            operation.HasIrreversibleStep = driveDeletionCompleted;
-            if (!driveDeletionCompleted) await RestoreLocalFilesAsync(operation, ct);
+            if (!HasDeletedAnything(operation))
+                return await CancelAsync(operation, "deletion_plan_changed", exception.Message, ct);
+            operation.HasIrreversibleStep = true;
             return await MarkManualAsync(operation, "deletion_plan_changed", exception.Message, ct);
         }
-        // Retrying cannot fix a row that still references the root, so end the operation
-        // and let the user remove the dependency and delete again.
-        catch (DbUpdateException exception) when (!operation.HasIrreversibleStep && IsReferenceViolation(exception))
+        catch (Exception exception) when (IsReferenceViolation(exception) && !HasDeletedAnything(operation))
         {
             logger.LogWarning(exception, "Hard-delete operation {OperationId} cancelled: data still references the root",
                 operation.Id);
-            await RestoreLocalFilesAsync(operation, ct);
-            operation.LastErrorCode = "hard_delete_blocked_by_dependency";
-            operation.LastErrorMessage = "Còn dữ liệu khác đang tham chiếu. Chưa có gì bị xoá.";
-            operation.NextAttemptAt = null;
-            HardDeleteStateMachine.Transition(operation, HardDeleteOperationStatus.Cancelled, DateTime.UtcNow);
-            await db.SaveChangesAsync(ct);
-            return ToResult(operation);
+            return await CancelAsync(operation, "hard_delete_blocked_by_dependency",
+                "Còn dữ liệu khác đang tham chiếu. Chưa có gì bị xoá.", ct);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -195,11 +188,34 @@ public sealed class HardDeleteOperationService(
         return operation is null ? null : ToResult(operation);
     }
 
+    // HasIrreversibleStep is set before the database finalizer runs, and the finalizer rolls
+    // back when it throws, so the completed items are what tell whether anything is gone.
+    private static bool HasDeletedAnything(HardDeleteOperation operation) => operation.Items.Any(item =>
+        item.Kind is HardDeleteItemKind.DriveFile or HardDeleteItemKind.DriveFolder
+            or HardDeleteItemKind.DatabaseAggregate &&
+        item.Status == HardDeleteItemStatus.Completed);
+
+    private async Task<HardDeleteOperationResult> CancelAsync(
+        HardDeleteOperation operation, string code, string message, CancellationToken ct)
+    {
+        operation.HasIrreversibleStep = false;
+        await RestoreLocalFilesAsync(operation, ct);
+        operation.LastErrorCode = code;
+        operation.LastErrorMessage = Sanitize(message);
+        operation.NextAttemptAt = null;
+        HardDeleteStateMachine.Transition(operation, HardDeleteOperationStatus.Cancelled, DateTime.UtcNow);
+        await db.SaveChangesAsync(ct);
+        return ToResult(operation);
+    }
+
+    // Set-based deletes throw the database error itself; SaveChanges wraps it.
     // 547 is SQL Server's constraint conflict; the message covers SQLite in tests.
-    private static bool IsReferenceViolation(DbUpdateException exception) =>
-        exception.InnerException is SqlException { Number: 547 } ||
-        exception.InnerException is DbException inner &&
-        inner.Message.Contains("FOREIGN KEY constraint", StringComparison.OrdinalIgnoreCase);
+    private static bool IsReferenceViolation(Exception exception)
+    {
+        var cause = exception is DbUpdateException ? exception.InnerException : exception;
+        return cause is SqlException { Number: 547 } ||
+            cause is DbException && cause.Message.Contains("FOREIGN KEY constraint", StringComparison.OrdinalIgnoreCase);
+    }
 
     private async Task QuarantineLocalFilesAsync(HardDeleteOperation operation, CancellationToken ct)
     {

@@ -69,7 +69,6 @@
   { "key": "deletionImpact.item.vendor.ratings", "category": "deletionImpact", "vi": "Đánh giá đối tác", "en": "Vendor ratings", "zh": "供应商评级", "ja": "仕入先評価" },
   { "key": "deletionImpact.item.vendor.paymentRequests", "category": "deletionImpact", "vi": "Đề nghị thanh toán", "en": "Payment requests", "zh": "付款申请", "ja": "支払申請" },
   { "key": "deletionImpact.item.vendor.scheduleTasks", "category": "deletionImpact", "vi": "Công việc thiết kế đang giao cho đối tác", "en": "Design tasks assigned to this vendor", "zh": "分配给该供应商的设计任务", "ja": "この取引先に割り当てた設計タスク" },
-  { "key": "deletionImpact.item.vendor.quotedInputPrices", "category": "deletionImpact", "vi": "Giá đầu vào đang được báo giá sử dụng", "en": "Input prices used by quotations", "zh": "报价单正在使用的采购报价", "ja": "見積書で使用中の仕入価格" },
   { "key": "deletionImpact.item.vendor.inputPriceOffers", "category": "deletionImpact", "vi": "Giá đầu vào của đối tác", "en": "Input price offers from this vendor", "zh": "该供应商的采购报价", "ja": "この取引先の仕入見積" },
   { "key": "deletionImpact.item.vendor.capabilityFile", "category": "deletionImpact", "vi": "Hồ sơ năng lực được quản lý", "en": "Managed capability document", "zh": "托管能力文件", "ja": "管理対象能力資料" },
   { "key": "deletionImpact.item.vendor.externalLinks", "category": "deletionImpact", "vi": "Liên kết tài liệu bên ngoài được giữ lại", "en": "Preserved external document links", "zh": "保留的外部文档链接", "ja": "保持される外部資料リンク" },
