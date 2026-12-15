@@ -160,6 +160,15 @@ export default function PermitDetailDialog({
 
   const decide = async (approve: boolean) => {
     if (!permit?.workPackageId || !task || (!approve && !rejectReason.trim())) return;
+    // Same question as the task card: confirming ends the work, so ask before it.
+    if (
+      approve &&
+      !(await confirmAction(t("workPackages.confirmTask.message", { title: task.title }), {
+        destructive: false,
+        confirmLabel: t(verifyTaskTextKeys(task).action),
+      }))
+    )
+      return;
     await runTaskAction(async () => {
       if (approve) {
         await adminApi.verifyWorkTask(
@@ -352,7 +361,7 @@ export default function PermitDetailDialog({
                           disabled={saving || !rejectReason.trim()}
                           onClick={() => void decide(false)}
                         >
-                          {t("common.reject")}
+                          {t("workPackages.action.returnTask")}
                         </Button>
                         <Button
                           variant="outline"

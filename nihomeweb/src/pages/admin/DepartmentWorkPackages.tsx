@@ -2468,7 +2468,7 @@ const DepartmentWorkPackages = () => {
               disabled={!rejectReason.trim()}
               onClick={() => void rejectTask()}
             >
-              {t("common.reject")}
+              {t("workPackages.action.returnTask")}
             </Button>
           </DialogFooter>
         </DialogContent>
