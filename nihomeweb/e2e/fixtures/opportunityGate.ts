@@ -14,3 +14,29 @@ export function passGate1(opportunityId: number) {
        VALUES (${opportunityId}, 'Approved', GETUTCDATE(), GETUTCDATE());`,
   );
 }
+
+/**
+ * Puts the Cổng 1 assessment of an opportunity in front of its approvers: the first is current,
+ * the others wait. The ids are looked up in SQL, so the steps JSON is built there too. The real
+ * submit step needs a survey and site data, which a spec about the approval does not.
+ */
+export function pendGate1(opportunityId: number, approverPhones: string[]) {
+  const steps = approverPhones.map((phone, index) => {
+    const permission = index === 0 ? "sales-check" : "board";
+    const started = index === 0 ? '"2026-12-15T01:00:00Z"' : "null";
+    return (
+      `'{"order":${index + 1},"name":"E2E step ${index + 1}",` +
+      `"roleCode":"approval.opportunities.${permission}","slaHours":24,"approverUserId":' + ` +
+      `CAST((SELECT Id FROM users WHERE PhoneNumber='${phone}') AS varchar(10)) + ` +
+      `',"approverName":"E2E","startedAt":${started},"decidedAt":null}'`
+    );
+  });
+  execSql(
+    `DECLARE @steps nvarchar(max) = '[' + ${steps.join(" + ',' + ")} + ']';
+     DELETE FROM opportunity_assessments WHERE OpportunityId=${opportunityId};
+     INSERT INTO opportunity_assessments
+       (OpportunityId, Status, StepsJson, StepIndex, SubmittedByUserId, CreatedAt, UpdatedAt)
+     VALUES (${opportunityId}, 'PendingApproval', @steps, 0,
+       (SELECT Id FROM users WHERE PhoneNumber='0911000003'), GETUTCDATE(), GETUTCDATE());`,
+  );
+}
