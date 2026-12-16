@@ -184,9 +184,9 @@ public sealed class LegacyProjectTeamSyncService(AppDbContext db) : ILegacyProje
             db.OperationalProjectTeamHistory.Add(new OperationalProjectTeamHistory
             {
                 OperationalProjectId = operationalProjectId,
-                EntityType = "LegacyTeamSync",
+                EntityType = ProjectHistoryEntity.LegacyTeamSync,
                 EntityId = operationalProjectId,
-                Action = "Synchronized",
+                Action = ProjectHistoryAction.Synchronized,
                 SnapshotJson = JsonSerializer.Serialize(desiredRoles.Select(role => new
                 {
                     role.UserId,

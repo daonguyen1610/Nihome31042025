@@ -4013,8 +4013,12 @@ python -m unittest discover -s tools/translation_keys -p "test_*.py"
   `AccessViolationException`); đổi `shm_size` phải recreate bằng
   `docker compose up -d --no-deps nihomeBackend`.
 - Script translation quét key ở frontend/backend và key từ seed notification, master data,
-  RBAC, kiểm đủ bốn ngôn ngữ. Thiếu key trả exit `1`, lỗi đọc trả `2`; job CI
-  `translations (missing keys)` đăng bảng lên GitHub Job Summary.
+  RBAC, kiểm đủ bốn ngôn ngữ và kiểm key khai báo trùng trong các file seed (mỗi key chỉ một lần). Thiếu key hoặc
+  trùng key trả exit `1`, lỗi đọc trả `2`; job CI `translations (missing keys)` đăng bảng lên
+  GitHub Job Summary. Key dựng từ giá trị lúc chạy, như `t(`prefix.${item.action}`)` với `action` do server ghi,
+  chỉ kiểm được tiền tố; muốn kiểm từng giá trị, đặt dòng `// translation-keys: prefix.` ngay trên enum hoặc
+  `static class` các `const string` của backend (xem `ProjectHistoryEntity`) và để mã ghi dùng đúng các hằng đó.
+  Tool kiểm mọi `prefix + giá trị` có đủ bốn ngôn ngữ. Không viết test .NET để kiểm key thiếu: tool và CI lo.
 - Smoke thủ công: đăng nhập `SUPER_ADMIN` tại `http://localhost:5043/login`, đi qua
   `/admin/construction/asbuilt` (tạo, lọc, xuất `as-built-documents-YYYY-MM-DD.csv`, trình,
   duyệt, archive) và `/admin/construction/handover` (tạo, readiness, hoàn thành cần người
