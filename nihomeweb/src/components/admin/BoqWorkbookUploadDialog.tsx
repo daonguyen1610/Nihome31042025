@@ -335,7 +335,7 @@ export function BoqWorkbookUploadDialog({
                 .map((key) => (
                   <p
                     key={key}
-                    className="flex gap-2 rounded-md border border-warning/70 bg-warning-soft p-2 text-xs text-warning-strong dark:border-warning/40 dark:bg-warning/30 dark:text-amber-100"
+                    className="flex gap-2 rounded-md border border-warning/70 bg-warning-soft p-2 text-xs text-warning-strong"
                   >
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                     {t(key)}
@@ -343,7 +343,7 @@ export function BoqWorkbookUploadDialog({
                 ))}
               {preview.warningCount > 0 && (
                 <div
-                  className="space-y-2 rounded-md border border-warning/70 bg-warning-soft p-3 text-warning-strong dark:border-warning/40 dark:bg-warning/30 dark:text-amber-100"
+                  className="space-y-2 rounded-md border border-warning/70 bg-warning-soft p-3 text-warning-strong"
                   data-testid="boq-workbook-warnings"
                 >
                   <p className="flex gap-2 text-sm font-medium">

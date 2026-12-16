@@ -38,13 +38,62 @@ export function PageError({ message, onRetry }: { message: string; onRetry?: () 
 }
 
 /** A list that is still loading keeps its shape, so the page does not jump when data lands. */
-export function ListSkeleton() {
+export function ListSkeleton({ rows = 5 }: { rows?: number } = {}) {
   const { t } = useI18n();
   return (
     <div className="space-y-2" role="status" aria-live="polite">
       <span className="sr-only">{t("common.loading")}</span>
-      {[0, 1, 2, 3, 4].map((row) => (
+      {Array.from({ length: rows }, (_, row) => (
         <div key={row} className="h-12 animate-pulse rounded-md bg-muted" aria-hidden />
+      ))}
+    </div>
+  );
+}
+
+/** In-place table skeleton keeping header and row cadence stable while records load. */
+export function TableSkeleton({ rows = 5, columns = 5 }: { rows?: number; columns?: number } = {}) {
+  const { t } = useI18n();
+  return (
+    <div className="divide-y" role="status" aria-live="polite">
+      <span className="sr-only">{t("common.loading")}</span>
+      <div className="flex gap-3 bg-muted/40 px-3 py-3" aria-hidden>
+        {Array.from({ length: columns }, (_, col) => (
+          <div
+            key={col}
+            className={col === 0 ? "h-3.5 w-1/3 rounded bg-muted" : "h-3.5 flex-1 rounded bg-muted"}
+          />
+        ))}
+      </div>
+      {Array.from({ length: rows }, (_, row) => (
+        <div key={row} className="flex items-center gap-3 px-3 py-3.5" aria-hidden>
+          {Array.from({ length: columns }, (_, col) => (
+            <div
+              key={col}
+              className={
+                col === 0
+                  ? "h-4 w-1/3 animate-pulse rounded bg-muted"
+                  : "h-4 flex-1 animate-pulse rounded bg-muted/70"
+              }
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** In-place card grid skeleton for dashboard or summary tiles. */
+export function CardGridSkeleton({ count = 4 }: { count?: number } = {}) {
+  const { t } = useI18n();
+  return (
+    <div
+      className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      role="status"
+      aria-live="polite"
+    >
+      <span className="sr-only">{t("common.loading")}</span>
+      {Array.from({ length: count }, (_, idx) => (
+        <div key={idx} className="h-28 animate-pulse rounded-lg border bg-muted/60" aria-hidden />
       ))}
     </div>
   );

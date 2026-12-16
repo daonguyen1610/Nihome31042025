@@ -58,7 +58,7 @@ const FeaturedImageUploader = ({
             onError={(e) => ((e.target as HTMLImageElement).src = "/placeholder.svg")}
           />
           {pendingPreview && (
-            <span className="absolute top-2 left-2 text-xs px-2 py-1 rounded bg-warning-strong text-white font-bold uppercase tracking-wider">
+            <span className="absolute top-2 left-2 rounded-full bg-warning-strong px-2.5 py-0.5 text-xs font-medium text-white">
               {t("media.featured.pendingBadge")}
             </span>
           )}
