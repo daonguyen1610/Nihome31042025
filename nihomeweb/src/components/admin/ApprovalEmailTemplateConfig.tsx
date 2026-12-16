@@ -239,7 +239,7 @@ export default function ApprovalEmailTemplateConfig({
               )}
             </div>
             <EmailTemplateEditor
-              id={`${id}-email-${language}`}
+              id={language === "vi" ? `${id}-email` : `${id}-email-${language}`}
               previewTitle={t("approvalEmail.templatePreview")}
               subject={text?.subject ?? ""}
               body={text?.body ?? ""}
