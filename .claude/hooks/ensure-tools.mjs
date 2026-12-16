@@ -24,6 +24,20 @@ function findUv() {
   return exe && existsSync(exe) ? quote(exe) : null;
 }
 
+// EGM (document review) is a Claude Code plugin, so it installs through the claude CLI, not uv.
+const egmPlugin = "egm@egm";
+const pluginList = spawnSync("claude plugin list", { shell: true, encoding: "utf8", timeout: 60_000 });
+// A failed `claude plugin list` (CLI missing or too old) skips the install instead of guessing.
+if (pluginList.status === 0 && !pluginList.stdout.includes(egmPlugin)) {
+  const installed =
+    ok("claude plugin marketplace add google/elephant-goldfish-model") && ok(`claude plugin install ${egmPlugin}`);
+  console.log(
+    installed
+      ? `EGM plugin was missing; installed ${egmPlugin}. Start a new session to use /egm:egm-review.`
+      : `Could not install the EGM plugin. Run: claude plugin marketplace add google/elephant-goldfish-model && claude plugin install ${egmPlugin}`,
+  );
+}
+
 const tools = [
   { name: "graphify", check: "graphify --version", pkg: "graphifyy" },
   { name: "specify", check: "specify --version", pkg: "specify-cli" },

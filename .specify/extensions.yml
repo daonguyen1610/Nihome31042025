@@ -1,0 +1,8 @@
+hooks:
+  after_plan:
+    - extension: nihome-review
+      command: spec-review-gate
+      enabled: true
+      optional: false
+      description: Review the spec and plan with spec-plan-reviewer and the EGM goldfish reviewers
+      prompt: Run the spec review gate in plan mode, then hand the merged findings to the Revise step.

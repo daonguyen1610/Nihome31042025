@@ -37,9 +37,9 @@ Run the spec-kit skills in order, one at a time, and review each result before t
 
 1. `/speckit-specify <what and why>`: writes the change into the existing spec. For a change to a module spec, keep the current branch, name the module spec as the target and the GitHub issue in the request, and do not let the skill create a directory or overwrite the spec with its template. If it created a `specs/<NNN>-*` directory, delete it. Only when no spec covers the area does it create `specs/<NNN>-<name>/spec.md`, which names its module spec and the GitHub issue.
 2. `/speckit-clarify`: resolves every `[NEEDS CLARIFICATION]`. Ask the user; never guess a business rule.
-3. `/speckit-plan <technical approach>`: writes `plan.md` with the Constitution Check, `research.md`, `data-model.md` and `contracts/`. For a change to an existing spec, keep these working artifacts (and `quickstart.md`, `tasks.md` and checklists) in the job's temporary directory, outside the repo, and summarize them in the PR body.
+3. `/speckit-plan <technical approach>`: writes `plan.md` with the Constitution Check, `research.md`, `data-model.md` and `contracts/`. For a change to an existing spec, keep these working artifacts (and `quickstart.md`, `tasks.md` and checklists) in the job's temporary directory, outside the repo, and summarize them in the PR body. When the skill ends, the `after_plan` hook in `.specify/extensions.yml` runs the `spec-review-gate` skill (mode `plan`); if it did not run, run it before `/speckit-tasks` and hand its merged findings to the Revise step.
 4. `/speckit-tasks`, then `/speckit-analyze`: fix every critical finding before implementing.
-5. `/speckit-implement`, then `/speckit-converge` until no gap is left.
+5. `/speckit-implement`, then `/speckit-converge` until no gap is left, then `spec-review-gate` with `final`, which converge does not start by itself.
 6. In the same PR, make the spec match the delivered behavior (rules flipped to `Implemented`, flowcharts updated, see "Flowcharts in specs"), and update `docs/user_guide.md` and `docs/application_developer.md` where behavior or contracts changed.
 
 ### Flowcharts in specs
@@ -64,12 +64,12 @@ Each step runs on a fixed model and effort. The speckit skills set theirs in the
 | Clarify | Sonnet | High | `speckit-clarify` skill |
 | Plan | Sonnet | High | `speckit-plan` skill |
 | Tasks | Sonnet | Medium | `speckit-tasks` skill |
-| Review spec and plan | Opus | High | `spec-plan-reviewer` agent |
+| Review spec and plan | Opus (EGM comprehension and zoom-out: Sonnet) | High | `spec-review-gate` skill (`spec-plan-reviewer` plus EGM reviewers) |
 | Revise spec and plan after review | Sonnet | High | main session |
 | Analyze | Sonnet | High | `speckit-analyze` skill |
 | Implement CRUD | Sonnet | Medium | `crud-implementer` agent |
 | Implement business logic | Sonnet | High | `speckit-implement` skill |
-| Final architecture review | Opus | High | `architecture-reviewer` agent |
+| Final architecture review | Opus | High | `spec-review-gate` skill, mode `final` (`architecture-reviewer` plus EGM) |
 
 The review steps sit after Plan (review, then revise, then Tasks) and after Converge (final review before the PR). During `/speckit-implement`, hand plain CRUD tasks to `crud-implementer` and keep business logic in the skill. When spec-kit regenerates a skill, put its `model` and `effort` lines back.
 
@@ -85,6 +85,7 @@ Project skills live in `.claude/skills/` and ship with the repo. `.claude/settin
   4. Run `npx -y modern-web-guidance@latest legacy-scan nihomeweb --json` only when asked to modernize or audit old patterns across the app, never for a named feature.
   5. If the plugin is missing (the skill is not in the list, or `/plugin` does not show it), run `npx -y modern-web-guidance@latest install`, then `/reload-plugins`. If a step fails, fix the cause and rerun: on Windows run `npx.cmd` in PowerShell or cmd as the skill documents, and `npx` in Git Bash, where `npx.cmd` breaks on the space in `C:\Program Files`; offline, add `--offline`; a read-only npm cache needs `NPM_CONFIG_CACHE` set to a temporary folder.
 - **CLI tools.** At session start, `.claude/hooks/ensure-tools.mjs` installs uv when it is missing, then `graphify` (package `graphifyy`) and `specify` (package `specify-cli`) with `uv tool install`. When it cannot, it prints the command to run.
+- **EGM (document review only).** The plugin `egm@egm` (`google/elephant-goldfish-model`) gives read-only reviewers that read a document without the chat. The `spec-review-gate` skill dispatches them as agents next to `spec-plan-reviewer`, merges the findings and lets the constitution and `spec-plan-reviewer` win on a conflict. Do not call the EGM skills: `/egm`, `egm-brainstorm`, `egm-draft`, `egm-lite`, `egm-resolve` and `egm-bootstrap` write specs and docs outside the spec-kit flow and the `docs/` layout, and `egm-review` writes report files into `specs/`. EGM never reviews a code diff: use `/code-review` and `architecture-reviewer`. The `ensure-tools.mjs` hook installs the plugin when it is missing; start a new session after that.
 
 Default loading: for every task, invoke each skill from `.claude/skills/` and each enabled plugin in `.claude/settings.json` that fits the task (even a 1% chance) before you act. Examples: coding loads ponytail, UI loads senior-designer, design-taste-frontend, impeccable and modern-web-guidance, a feature loads the speckit skills, a bug loads the debugging skills, validation loads the business skills. Skip a skill only when it clearly does not apply.
 
