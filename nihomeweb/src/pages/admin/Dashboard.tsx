@@ -225,12 +225,20 @@ const Dashboard = () => {
           }
         />
 
+        {stats.length > 0 && (
+          <div className={`grid gap-3 ${statsGridClass}`}>
+            {stats.map((s) => (
+              <StatTile key={s.label} {...s} value={s.value ?? "—"} />
+            ))}
+          </div>
+        )}
+
         {(showAttention || showFunnel) && (
           <div
             className={
               showAttention && showFunnel
-                ? "grid grid-cols-1 items-start gap-5 xl:grid-cols-12"
-                : "grid grid-cols-1 gap-5"
+                ? "grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12"
+                : "grid grid-cols-1 gap-4"
             }
           >
             {showAttention && (
@@ -243,14 +251,6 @@ const Dashboard = () => {
                 <SalesFunnelPanel />
               </div>
             )}
-          </div>
-        )}
-
-        {stats.length > 0 && (
-          <div className={`grid gap-4 ${statsGridClass}`}>
-            {stats.map((s) => (
-              <StatTile key={s.label} {...s} value={s.value ?? "—"} />
-            ))}
           </div>
         )}
 
@@ -267,11 +267,13 @@ const Dashboard = () => {
               <section
                 className={
                   canProjects
-                    ? "rounded-lg border bg-card p-5 sm:p-6 xl:col-span-2"
-                    : "rounded-lg border bg-card p-5 sm:p-6"
+                    ? "rounded-lg border border-border bg-card p-4 sm:p-5 xl:col-span-2"
+                    : "rounded-lg border border-border bg-card p-4 sm:p-5"
                 }
               >
-                <h2 className="mb-4 text-lg font-semibold">{t("dash.postsOverTime")}</h2>
+                <h2 className="mb-3 text-sm font-semibold tracking-tight">
+                  {t("dash.postsOverTime")}
+                </h2>
                 {!activities ? (
                   <ListSkeleton rows={4} />
                 ) : postsOverTime.length === 0 ? (
@@ -279,19 +281,19 @@ const Dashboard = () => {
                     {t("common.noData")}
                   </p>
                 ) : (
-                  <ChartContainer config={postsOverTimeConfig} className="aspect-auto h-64 w-full">
-                    <BarChart data={postsOverTime} margin={{ left: 8, right: 8, top: 8 }}>
-                      <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                  <ChartContainer config={postsOverTimeConfig} className="aspect-auto h-56 w-full">
+                    <BarChart data={postsOverTime} margin={{ left: 4, right: 8, top: 8 }}>
+                      <CartesianGrid vertical={false} strokeDasharray="3 3" strokeOpacity={0.5} />
                       <XAxis dataKey="month" tickLine={false} axisLine={false} />
                       <YAxis
                         tickLine={false}
                         axisLine={false}
                         allowDecimals={false}
-                        width={48}
+                        width={40}
                         tickFormatter={groupNumber}
                       />
                       <ChartTooltip content={<ChartTooltipContent />} />
-                      <Bar dataKey="count" fill="var(--color-count)" radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="count" fill="var(--color-count)" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ChartContainer>
                 )}
@@ -299,8 +301,10 @@ const Dashboard = () => {
             )}
 
             {canProjects && (
-              <section className="rounded-lg border bg-card p-5 sm:p-6">
-                <h2 className="mb-4 text-lg font-semibold">{t("dash.projectsByStatus")}</h2>
+              <section className="rounded-lg border border-border bg-card p-4 sm:p-5">
+                <h2 className="mb-3 text-sm font-semibold tracking-tight">
+                  {t("dash.projectsByStatus")}
+                </h2>
                 {!projects ? (
                   <ListSkeleton rows={4} />
                 ) : projectStatusData.length === 0 ? (
@@ -308,7 +312,7 @@ const Dashboard = () => {
                     {t("common.noData")}
                   </p>
                 ) : (
-                  <ChartContainer config={projectStatusConfig} className="aspect-auto h-64 w-full">
+                  <ChartContainer config={projectStatusConfig} className="aspect-auto h-56 w-full">
                     <PieChart>
                       <ChartTooltip content={<ChartTooltipContent nameKey="status" />} />
                       <Pie

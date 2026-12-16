@@ -628,168 +628,175 @@ const OperationalProjects = () => {
       ) : projectId != null && error ? (
         <PageError message={error} onRetry={() => void load()} />
       ) : projectId != null && detail ? (
-        <div className="space-y-5">
-          {/* Project Record Header Sheet */}
-          <section className="rounded-lg border border-border bg-card p-5">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="min-w-0">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="mb-2 -ml-2.5 text-muted-foreground"
-                  asChild
-                >
-                  <Link to="/admin/operational-projects">
-                    <ArrowLeft className="mr-1.5 h-4 w-4" />
-                    {t("operationalProjects.back")}
-                  </Link>
-                </Button>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-                    {detail.code} · {detail.name}
-                  </h1>
-                  <Badge variant="outline" className={operationalProjectStatusClass[detail.status]}>
-                    {t(`operationalProjects.status.${detail.status}`)}
-                  </Badge>
-                </div>
-                <p className="mt-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
-                  <Building2 className="h-4 w-4 shrink-0" aria-hidden />
-                  <span>{detail.customerName}</span>
-                </p>
-              </div>
-              {(canManage || canManageWorkPackages || canRename) && (
-                <div className="flex flex-wrap gap-2">
-                  {canAssignWork ? (
-                    <Button asChild>
-                      <Link to={`/admin/work-packages?create=1&projectId=${detail.id}`}>
-                        <Plus className="mr-2 h-4 w-4" />
-                        {t("workPackages.action.assignDepartment")}
-                      </Link>
-                    </Button>
-                  ) : (
-                    canManageWorkPackages && (
-                      <Button disabled>
-                        <Plus className="mr-2 h-4 w-4" />
-                        {t("workPackages.action.assignDepartment")}
-                      </Button>
-                    )
-                  )}
-                  <Button variant="outline" asChild>
-                    <Link to={`/admin/work-packages?kind=Project&projectId=${detail.id}`}>
-                      {t("workPackages.action.viewProjectWork")}
+        <div className="space-y-4">
+          {/* Unified Procore-style Project Record Header Sheet */}
+          <section className="overflow-hidden rounded-lg border border-border bg-card">
+            <div className="p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="mb-1.5 -ml-2.5 h-7 text-xs text-muted-foreground"
+                    asChild
+                  >
+                    <Link to="/admin/operational-projects">
+                      <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                      {t("operationalProjects.back")}
                     </Link>
                   </Button>
-                  {has(ADMIN_PERMS.projectClosureApprove) && detail.status === "Completed" && (
-                    <Button
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-[22px]">
+                      {detail.code} · {detail.name}
+                    </h1>
+                    <Badge
                       variant="outline"
-                      onClick={() => {
-                        setReopenReason("");
-                        setReopenError(null);
-                        setReopenOpen(true);
-                      }}
+                      className={operationalProjectStatusClass[detail.status]}
                     >
-                      <RotateCcw className="mr-2 h-4 w-4" />
-                      {t("operationalProjects.reopen.action")}
+                      {t(`operationalProjects.status.${detail.status}`)}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                    <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                    <span>{detail.customerName}</span>
+                  </p>
+                </div>
+                {(canManage || canManageWorkPackages || canRename) && (
+                  <div className="flex flex-wrap gap-2">
+                    {canAssignWork ? (
+                      <Button asChild>
+                        <Link to={`/admin/work-packages?create=1&projectId=${detail.id}`}>
+                          <Plus className="mr-2 h-4 w-4" />
+                          {t("workPackages.action.assignDepartment")}
+                        </Link>
+                      </Button>
+                    ) : (
+                      canManageWorkPackages && (
+                        <Button disabled>
+                          <Plus className="mr-2 h-4 w-4" />
+                          {t("workPackages.action.assignDepartment")}
+                        </Button>
+                      )
+                    )}
+                    <Button variant="outline" asChild>
+                      <Link to={`/admin/work-packages?kind=Project&projectId=${detail.id}`}>
+                        {t("workPackages.action.viewProjectWork")}
+                      </Link>
                     </Button>
-                  )}
-                  {canManage && (
-                    <>
+                    {has(ADMIN_PERMS.projectClosureApprove) && detail.status === "Completed" && (
                       <Button
                         variant="outline"
-                        disabled={!canManageDetail || detail.status === "Completed"}
-                        onClick={() => openEdit(detail)}
+                        onClick={() => {
+                          setReopenReason("");
+                          setReopenError(null);
+                          setReopenOpen(true);
+                        }}
                       >
-                        <Pencil className="mr-2 h-4 w-4" />
-                        {t("common.edit")}
+                        <RotateCcw className="mr-2 h-4 w-4" />
+                        {t("operationalProjects.reopen.action")}
                       </Button>
+                    )}
+                    {canManage && (
+                      <>
+                        <Button
+                          variant="outline"
+                          disabled={!canManageDetail || detail.status === "Completed"}
+                          onClick={() => openEdit(detail)}
+                        >
+                          <Pencil className="mr-2 h-4 w-4" />
+                          {t("common.edit")}
+                        </Button>
+                        <Button
+                          variant="destructiveOutline"
+                          disabled={!canManageDetail}
+                          onClick={() => void openDelete()}
+                        >
+                          <Trash2 className="mr-2 h-4 w-4" />
+                          {t("common.delete")}
+                        </Button>
+                      </>
+                    )}
+                    {canRename && (
                       <Button
-                        variant="destructiveOutline"
-                        disabled={!canManageDetail}
-                        onClick={() => void openDelete()}
+                        variant="outline"
+                        disabled={
+                          detail.codeLocked || !canRenameDetail || detail.status === "Completed"
+                        }
+                        aria-describedby={detail.codeLocked ? "project-code-locked" : undefined}
+                        onClick={() => {
+                          setRenameCode(detail.code);
+                          setRenameReason("");
+                          setRenameError(null);
+                          setRenameOpen(true);
+                        }}
                       >
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        {t("common.delete")}
+                        {t("operationalProjects.rename.action")}
                       </Button>
-                    </>
-                  )}
-                  {canRename && (
-                    <Button
-                      variant="outline"
-                      disabled={
-                        detail.codeLocked || !canRenameDetail || detail.status === "Completed"
-                      }
-                      aria-describedby={detail.codeLocked ? "project-code-locked" : undefined}
-                      onClick={() => {
-                        setRenameCode(detail.code);
-                        setRenameReason("");
-                        setRenameError(null);
-                        setRenameOpen(true);
-                      }}
-                    >
-                      {t("operationalProjects.rename.action")}
-                    </Button>
-                  )}
-                  {detail.status === "Completed" && (
-                    <p className="basis-full text-xs text-muted-foreground">
-                      {t("projectClosure.close.closedReadOnly")}
-                    </p>
-                  )}
-                  {canRenameDetail && detail.codeLocked && detail.status !== "Completed" && (
-                    <p
-                      id="project-code-locked"
-                      className="basis-full text-xs text-muted-foreground"
-                    >
-                      {t("operationalProjects.rename.locked")}
-                    </p>
-                  )}
-                  {(detail.canManage === false || (canManageWorkPackages && !canAssignWork)) && (
-                    <BlockedNote reason="notTeam" />
-                  )}
-                </div>
-              )}
+                    )}
+                    {detail.status === "Completed" && (
+                      <p className="basis-full text-xs text-muted-foreground">
+                        {t("projectClosure.close.closedReadOnly")}
+                      </p>
+                    )}
+                    {canRenameDetail && detail.codeLocked && detail.status !== "Completed" && (
+                      <p
+                        id="project-code-locked"
+                        className="basis-full text-xs text-muted-foreground"
+                      >
+                        {t("operationalProjects.rename.locked")}
+                      </p>
+                    )}
+                    {(detail.canManage === false || (canManageWorkPackages && !canAssignWork)) && (
+                      <BlockedNote reason="notTeam" />
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="border-t border-border bg-muted/15">
+              <KeyFigureStrip
+                columns={4}
+                className="rounded-none border-0 bg-transparent"
+                items={[
+                  {
+                    label: t("operationalProjects.field.manager"),
+                    value: detail.projectManagerName || "—",
+                    valueClassName: "text-sm font-semibold",
+                  },
+                  {
+                    label: t("operationalProjects.field.period"),
+                    value: `${formatDate(detail.startDate)} – ${formatDate(detail.endDate)}`,
+                    valueClassName: "text-sm font-semibold",
+                  },
+                  {
+                    label: t("operationalProjects.field.designProject"),
+                    value: detail.designProjects?.length ? (
+                      <ul className="space-y-0.5 text-[13px] font-medium">
+                        {detail.designProjects.map((design) => (
+                          <li key={design.id}>
+                            <Link
+                              className="break-words text-primary underline-offset-4 hover:underline"
+                              to={`/admin/design-projects/${design.id}`}
+                            >
+                              {design.projectCode} · {design.name}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      "—"
+                    ),
+                    valueClassName: "text-sm font-semibold",
+                  },
+                  {
+                    label: t("operationalProjects.field.updatedAt"),
+                    value: formatDate(detail.updatedAt),
+                    valueClassName: "text-sm font-semibold",
+                  },
+                ]}
+              />
             </div>
           </section>
-
-          <KeyFigureStrip
-            columns={4}
-            items={[
-              {
-                label: t("operationalProjects.field.manager"),
-                value: detail.projectManagerName || "—",
-                valueClassName: "text-base font-medium",
-              },
-              {
-                label: t("operationalProjects.field.period"),
-                value: `${formatDate(detail.startDate)} – ${formatDate(detail.endDate)}`,
-                valueClassName: "text-base font-medium",
-              },
-              {
-                label: t("operationalProjects.field.designProject"),
-                value: detail.designProjects?.length ? (
-                  <ul className="space-y-1 text-sm font-normal">
-                    {detail.designProjects.map((design) => (
-                      <li key={design.id}>
-                        <Link
-                          className="break-words text-primary underline underline-offset-4"
-                          to={`/admin/design-projects/${design.id}`}
-                        >
-                          {design.projectCode} · {design.name}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  "—"
-                ),
-                valueClassName: "text-base font-medium",
-              },
-              {
-                label: t("operationalProjects.field.updatedAt"),
-                value: formatDate(detail.updatedAt),
-                valueClassName: "text-base font-medium",
-              },
-            ]}
-          />
 
           {/* Procore-style CM control area quick-launch strip (permission-gated) */}
           {(() => {
@@ -849,16 +856,16 @@ const OperationalProjects = () => {
                     <Link
                       key={tool.to}
                       to={tool.to}
-                      className="group flex items-center justify-between gap-2.5 rounded-lg border border-border bg-card px-3.5 py-3 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="group flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2.5 text-[13px] font-medium text-foreground transition-colors hover:border-foreground/25 hover:bg-muted/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-workspace text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
-                          <Icon className="h-4 w-4" aria-hidden />
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-muted text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
+                          <Icon className="h-3.5 w-3.5" aria-hidden />
                         </span>
                         <span className="min-w-0 leading-snug">{tool.label}</span>
                       </span>
                       <ArrowUpRight
-                        className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary"
+                        className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
                         aria-hidden
                       />
                     </Link>
@@ -1606,7 +1613,7 @@ const OperationalProjects = () => {
                   onChanged={() => void load()}
                 />
               </div>
-              <ProjectSiteDetails site={detail} />
+              <ProjectSiteDetails site={detail} compact />
               {detail.note && (
                 <section className="rounded-lg border border-border bg-card p-4">
                   <h2 className="mb-2 text-sm font-semibold">

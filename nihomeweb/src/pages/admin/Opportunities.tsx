@@ -1186,55 +1186,67 @@ const AdminOpportunities = () => {
 
                 {/* Desktop table view (lg+) */}
                 <div className="hidden overflow-x-auto xl:block">
-                  <table className="min-w-[960px] w-full divide-y text-sm">
-                    <thead className="bg-muted/50 text-xs text-muted-foreground">
+                  <table className="min-w-[840px] w-full divide-y text-sm">
+                    <thead className="bg-muted/40 text-xs text-muted-foreground">
                       <tr>
-                        <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                        <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                           {t("opportunities.field.name")}
                         </th>
-                        <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                        <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                           {t("opportunities.field.customer")}
                         </th>
-                        <th className="whitespace-nowrap px-3 py-3 text-right font-medium">
+                        <th className="whitespace-nowrap px-2.5 py-2.5 text-right font-medium">
                           {t("opportunities.field.estimatedValue")}
                         </th>
-                        <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                        <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                           {t("opportunities.field.winProbability")}
                         </th>
-                        <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                        <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                           {t("opportunities.field.expectedCloseDate")}
                         </th>
-                        <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                        <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                           {t("opportunities.field.stage")}
                         </th>
                         {canSeeAll && (
-                          <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                          <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                             {t("opportunities.field.owner")}
                           </th>
                         )}
-                        {canManage && <th className="px-3 py-3" />}
+                        {canManage && <th className="px-2 py-2.5" />}
                       </tr>
                     </thead>
-                    <tbody className="divide-y">
+                    <tbody className="divide-y divide-border/80">
                       {rows.map((o) => (
                         <tr
                           key={o.id}
-                          className="cursor-pointer hover:bg-muted/40"
+                          className="cursor-pointer transition-colors hover:bg-muted/35"
                           {...rowAction(() => void openDetail(o.id))}
                         >
-                          <td className="px-3 py-3 font-medium">{o.name}</td>
-                          <td className="px-3 py-3">
+                          <td
+                            className="max-w-[205px] truncate px-2.5 py-2.5 text-[13px] font-medium text-foreground"
+                            title={o.name}
+                          >
+                            {o.name}
+                          </td>
+                          <td
+                            className="max-w-[170px] truncate px-2.5 py-2.5 text-[13px] text-muted-foreground"
+                            title={
+                              o.customerName ??
+                              customerLabel.get(o.customerId) ??
+                              `#${o.customerId}`
+                            }
+                          >
                             {o.customerName ??
                               customerLabel.get(o.customerId) ??
                               `#${o.customerId}`}
                           </td>
-                          <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
+                          <td className="whitespace-nowrap px-2.5 py-2.5 text-right text-[13px] font-medium tabular-nums">
                             {formatMoney(o.estimatedValue, o.currency)}
                           </td>
-                          <td className="whitespace-nowrap px-3 py-3 text-xs">
+                          <td className="whitespace-nowrap px-2.5 py-2.5 text-xs tabular-nums">
                             {groupNumber(o.winProbability)}%
                           </td>
-                          <td className="whitespace-nowrap px-3 py-3 text-xs">
+                          <td className="whitespace-nowrap px-2.5 py-2.5 text-xs tabular-nums">
                             {o.expectedCloseDate ? (
                               <span
                                 className={
@@ -1255,7 +1267,7 @@ const AdminOpportunities = () => {
                               <span className="text-muted-foreground">—</span>
                             )}
                           </td>
-                          <td className="px-3 py-3">
+                          <td className="whitespace-nowrap px-2.5 py-2.5">
                             <Badge
                               variant="outline"
                               className={cn(
@@ -1273,12 +1285,12 @@ const AdminOpportunities = () => {
                             </Badge>
                           </td>
                           {canSeeAll && (
-                            <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">
+                            <td className="whitespace-nowrap px-2.5 py-2.5 text-xs text-muted-foreground">
                               {o.ownerName || "—"}
                             </td>
                           )}
                           {canManage && (
-                            <td className="px-3 py-3 text-right">
+                            <td className="whitespace-nowrap px-2 py-2 text-right">
                               <div
                                 className="flex justify-end gap-1"
                                 title={

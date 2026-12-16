@@ -69,8 +69,6 @@ import {
 import { cn } from "@/lib/utils";
 import { logout } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
-import { matchesAllTerms } from "@/lib/searchMatch";
-import { Input } from "@/components/ui/input";
 import { useAppSelector } from "@/store";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS, COMPLAINT_PERMS } from "@/lib/adminPermissions";
@@ -910,7 +908,6 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     return crumbs;
   }, [flatItems, location.pathname, location.search, t]);
 
-  const [pageQuery, setPageQuery] = useState("");
   // The top items are listed for the breadcrumb even when this account cannot open them.
   const hiddenTopItems = useMemo(
     () => [
@@ -941,13 +938,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       ),
     [flatItems, hiddenTopItems],
   );
-  const pageResults = pageQuery.trim()
-    ? permittedJumpItems.filter((item) =>
-        matchesAllTerms(`${item.label} ${item.groupLabel ?? ""}`, pageQuery),
-      )
-    : null;
   const openResult = (to: string) => {
-    setPageQuery("");
     setOpen(false);
     navigate(to);
   };
@@ -977,10 +968,10 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         aria-label={effectiveCollapsed ? item.label : undefined}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "flex items-center gap-2.5 rounded-md text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
-          effectiveCollapsed ? "px-2.5 py-2.5 justify-center" : "px-3 py-2",
+          "relative flex items-center gap-2.5 rounded-md text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
+          effectiveCollapsed ? "px-2.5 py-2 justify-center" : "px-2.5 py-1.5",
           active
-            ? "bg-primary/10 font-semibold text-primary"
+            ? "bg-primary/[0.08] font-semibold text-primary before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
             : "text-foreground/75 hover:bg-muted/70 hover:text-foreground",
         )}
       >
@@ -1015,28 +1006,28 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         aria-modal={!isDesktop && open ? true : undefined}
         aria-label={t("nav.dashboard")}
         className={cn(
-          "fixed lg:sticky top-0 left-0 z-40 h-dvh transition-[transform,width,visibility] duration-200 ease-out bg-background border-r flex flex-col",
-          effectiveCollapsed ? "lg:w-20" : "lg:w-72",
-          "w-72",
+          "fixed lg:sticky top-0 left-0 z-40 h-dvh transition-[transform,width,visibility] duration-200 ease-out bg-background border-r border-border flex flex-col",
+          effectiveCollapsed ? "lg:w-16" : "lg:w-64",
+          "w-64",
           open ? "translate-x-0" : "-translate-x-full max-lg:invisible lg:translate-x-0",
         )}
       >
         <div
           className={cn(
-            "h-16 border-b border-border/80 flex items-center justify-between shrink-0",
-            effectiveCollapsed ? "px-3 justify-center" : "px-5",
+            "h-14 border-b border-border flex items-center justify-between shrink-0",
+            effectiveCollapsed ? "px-2 justify-center" : "px-4",
           )}
         >
           <Link
             to="/admin"
-            className="flex items-center gap-2.5 min-w-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex items-center gap-2 min-w-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <img
               src={logoNicon}
               alt="NICON"
               className={cn(
                 "w-auto object-contain transition-[height] duration-150",
-                effectiveCollapsed ? "h-8" : "h-9",
+                effectiveCollapsed ? "h-7" : "h-8",
               )}
             />
           </Link>
@@ -1051,143 +1042,95 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
           </button>
         </div>
 
-        {!effectiveCollapsed && (
-          <form
-            role="search"
-            className="relative px-3.5 pt-3 pb-2.5"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (pageResults?.[0]) openResult(pageResults[0].to);
-            }}
-          >
-            <Search
-              className="pointer-events-none absolute left-6.5 top-5.5 h-3.5 w-3.5 text-muted-foreground"
-              aria-hidden
-            />
-            <Input
-              type="search"
-              value={pageQuery}
-              onChange={(event) => setPageQuery(event.target.value)}
-              aria-label={t("nav.findPage")}
-              placeholder={t("nav.findPage")}
-              className="h-9 bg-workspace/70 pl-8 text-sm border-border/80 focus-visible:bg-card"
-            />
-          </form>
-        )}
+        <nav className="flex-1 overflow-y-auto px-2.5 pb-5 pt-2.5 space-y-0.5">
+          <>
+            {!effectiveCollapsed && (
+              <p className="px-2.5 pb-1 pt-0.5 text-[11px] font-semibold text-muted-foreground">
+                {t("nav.section.mine")}
+              </p>
+            )}
+            {/* Dashboard */}
+            {showDashboard && renderItem(dashboardItem)}
+            {showNotifications && renderItem(notificationsItem)}
+            {showWorkPackages && renderItem(myWorkItem)}
+            {showWorkPackages && renderItem(dailyReportItem)}
+            {showWorkPackages && renderItem(workPackagesItem)}
+            {showComplaints && renderItem(complaintsItem)}
 
-        <nav className="flex-1 overflow-y-auto px-3 pb-6 pt-1 space-y-0.5">
-          {pageResults && !effectiveCollapsed ? (
-            <ul className="space-y-1" aria-live="polite">
-              {pageResults.length === 0 && (
-                <li className="px-4 py-2 text-sm text-muted-foreground">{t("common.noResults")}</li>
-              )}
-              {pageResults.map((item) => (
-                <li key={item.to}>
-                  <button
-                    type="button"
-                    onClick={() => openResult(item.to)}
-                    className="w-full rounded-md px-4 py-2 text-left text-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <span className="block font-medium">{item.label}</span>
-                    {item.groupLabel && (
-                      <span className="block text-xs text-muted-foreground">{item.groupLabel}</span>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <>
-              {!effectiveCollapsed && (
-                <p className="px-4 pb-1 pt-1 text-xs font-semibold text-muted-foreground">
-                  {t("nav.section.mine")}
-                </p>
-              )}
-              {/* Dashboard */}
-              {showDashboard && renderItem(dashboardItem)}
-              {showNotifications && renderItem(notificationsItem)}
-              {showWorkPackages && renderItem(myWorkItem)}
-              {showWorkPackages && renderItem(dailyReportItem)}
-              {showWorkPackages && renderItem(workPackagesItem)}
-              {showComplaints && renderItem(complaintsItem)}
-
-              {/* Groups */}
-              {groups.map((g, index) => {
-                const section = NAV_SECTIONS.find((entry) => entry.groupIds.includes(g.id));
-                const startsSection =
-                  section &&
-                  !groups.slice(0, index).some((other) => section.groupIds.includes(other.id));
-                const groupActive = g.items.some((it) =>
-                  matchesNavRoute(it.to, location.pathname, location.search, it.end),
-                );
-                const isOpen = openGroups[g.id] ?? false;
-                if (effectiveCollapsed) {
-                  // In collapsed mode: keep direct icon links separated by group with tooltips.
-                  return (
-                    <div key={g.id} className="mt-2 space-y-0.5 border-t border-border/70 pt-2">
-                      {g.items.map((item) => renderItem(item, g.label))}
-                    </div>
-                  );
-                }
+            {/* Groups */}
+            {groups.map((g, index) => {
+              const section = NAV_SECTIONS.find((entry) => entry.groupIds.includes(g.id));
+              const startsSection =
+                section &&
+                !groups.slice(0, index).some((other) => section.groupIds.includes(other.id));
+              const groupActive = g.items.some((it) =>
+                matchesNavRoute(it.to, location.pathname, location.search, it.end),
+              );
+              const isOpen = openGroups[g.id] ?? false;
+              if (effectiveCollapsed) {
+                // In collapsed mode: keep direct icon links separated by group with tooltips.
                 return (
-                  <div key={g.id} className="pt-0.5">
-                    {startsSection && (
-                      <p className="mt-3 border-t border-border/70 px-3 pb-1.5 pt-3 text-xs font-semibold text-muted-foreground">
-                        {t(section.labelKey)}
-                      </p>
-                    )}
-                    <button
-                      onClick={() => toggleGroup(g.id)}
-                      aria-expanded={isOpen}
-                      aria-controls={`admin-nav-group-${g.id}`}
-                      className={cn(
-                        "w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
-                        groupActive
-                          ? "bg-primary/10 text-primary font-semibold"
-                          : "text-foreground/80 hover:bg-muted/70 hover:text-foreground",
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "flex h-6 w-6 shrink-0 items-center justify-center rounded-sm transition-colors",
-                          groupActive
-                            ? "bg-primary text-primary-foreground"
-                            : "bg-muted/80 text-muted-foreground",
-                        )}
-                      >
-                        <g.icon className="h-3.5 w-3.5" aria-hidden />
-                      </span>
-                      <span className="flex-1 text-left truncate">{g.label}</span>
-                      <ChevronDown
-                        className={cn(
-                          "w-3.5 h-3.5 shrink-0 text-muted-foreground transition-transform duration-150",
-                          isOpen ? "rotate-180" : "",
-                        )}
-                        aria-hidden
-                      />
-                    </button>
-                    {isOpen && (
-                      <div
-                        id={`admin-nav-group-${g.id}`}
-                        className="ml-5 mt-1 space-y-0.5 border-l border-border pl-2.5 py-0.5"
-                      >
-                        {g.items.map((item) => renderItem(item, g.label))}
-                      </div>
-                    )}
+                  <div key={g.id} className="mt-2 space-y-0.5 border-t border-border/70 pt-2">
+                    {g.items.map((item) => renderItem(item, g.label))}
                   </div>
                 );
-              })}
-            </>
-          )}
+              }
+              return (
+                <div key={g.id} className="pt-0.5">
+                  {startsSection && (
+                    <p className="mt-2.5 border-t border-border/70 px-2.5 pb-1 pt-2.5 text-[11px] font-semibold text-muted-foreground">
+                      {t(section.labelKey)}
+                    </p>
+                  )}
+                  <button
+                    onClick={() => toggleGroup(g.id)}
+                    aria-expanded={isOpen}
+                    aria-controls={`admin-nav-group-${g.id}`}
+                    className={cn(
+                      "w-full flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
+                      groupActive
+                        ? "text-foreground font-semibold"
+                        : "text-foreground/75 hover:bg-muted/70 hover:text-foreground",
+                    )}
+                  >
+                    <g.icon
+                      className={cn(
+                        "h-4 w-4 shrink-0 transition-colors",
+                        groupActive ? "text-primary" : "text-muted-foreground",
+                      )}
+                      strokeWidth={groupActive ? 2 : 1.75}
+                      aria-hidden
+                    />
+                    <span className="flex-1 text-left truncate">{g.label}</span>
+                    <ChevronDown
+                      className={cn(
+                        "w-3.5 h-3.5 shrink-0 text-muted-foreground transition-transform duration-150",
+                        isOpen ? "rotate-180" : "",
+                      )}
+                      aria-hidden
+                    />
+                  </button>
+                  {isOpen && (
+                    <div
+                      id={`admin-nav-group-${g.id}`}
+                      className="ml-4 mt-0.5 space-y-0.5 border-l border-border pl-2 py-0.5"
+                    >
+                      {g.items.map((item) => renderItem(item, g.label))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </>
         </nav>
 
-        <div className="px-4 py-4 border-t space-y-1">
+        <div className="px-2.5 py-3 border-t border-border space-y-0.5">
           <Link
             to="/"
             title={effectiveCollapsed ? t("nav.viewSite") : undefined}
             className={cn(
-              "flex items-center gap-3 rounded-md text-sm font-medium hover:bg-muted transition-colors duration-150 text-foreground/75 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
-              effectiveCollapsed ? "px-3 py-2.5 justify-center" : "px-3.5 py-2",
+              "flex items-center gap-2.5 rounded-md text-[13px] font-medium hover:bg-muted transition-colors duration-150 text-foreground/75 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
+              effectiveCollapsed ? "px-2.5 py-2 justify-center" : "px-2.5 py-1.5",
             )}
           >
             <ExternalLink className="w-4 h-4 shrink-0" aria-hidden />{" "}
@@ -1198,8 +1141,8 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             onClick={handleLogout}
             title={effectiveCollapsed ? t("nav.logout") : undefined}
             className={cn(
-              "w-full flex items-center gap-3 rounded-md text-sm font-medium hover:bg-destructive/10 transition-colors duration-150 text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
-              effectiveCollapsed ? "px-3 py-2.5 justify-center" : "px-3.5 py-2",
+              "w-full flex items-center gap-2.5 rounded-md text-[13px] font-medium hover:bg-destructive/10 transition-colors duration-150 text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
+              effectiveCollapsed ? "px-2.5 py-2 justify-center" : "px-2.5 py-1.5",
             )}
           >
             <LogOut className="w-4 h-4 shrink-0" aria-hidden />{" "}
@@ -1220,12 +1163,12 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       {/* Main */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Topbar */}
-        <header className="sticky top-0 z-20 h-16 bg-background border-b flex items-center px-4 sm:px-5 lg:px-8 gap-2 sm:gap-3">
+        <header className="sticky top-0 z-20 h-14 bg-background border-b border-border flex items-center px-4 sm:px-5 lg:px-6 gap-2 sm:gap-3">
           <button
             ref={menuButtonRef}
             type="button"
             onClick={() => setOpen(true)}
-            className="lg:hidden h-10 w-10 pointer-coarse:h-11 pointer-coarse:w-11 rounded-md bg-muted/70 hover:bg-muted flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="lg:hidden h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 rounded-md bg-muted/70 hover:bg-muted flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t("nav.openSidebar")}
           >
             <Menu className="w-4 h-4" aria-hidden />
@@ -1233,7 +1176,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
           <button
             type="button"
             onClick={() => setCollapsed((c) => !c)}
-            className="hidden lg:flex h-9 w-9 rounded-md bg-muted/70 hover:bg-muted items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="hidden lg:flex h-8 w-8 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t("nav.toggleSidebar")}
             title={collapsed ? t("nav.expand") : t("nav.collapse")}
           >
@@ -1247,14 +1190,14 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
           {/* Breadcrumb */}
           <nav
             aria-label="breadcrumb"
-            className="hidden md:flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground"
+            className="hidden md:flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground"
           >
             {breadcrumb.map((c, i) => {
               const isLast = i === breadcrumb.length - 1;
               return (
                 <span key={`${c.label}-${i}`} className="flex items-center gap-1.5 min-w-0">
                   {i > 0 && (
-                    <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-60" aria-hidden />
+                    <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-50" aria-hidden />
                   )}
                   {c.to ? (
                     <Link
@@ -1276,18 +1219,18 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             })}
           </nav>
 
-          <div className="ml-auto flex items-center gap-2 sm:gap-3">
+          <div className="ml-auto flex items-center gap-2 sm:gap-2.5">
             <button
               type="button"
               onClick={() => setJumpOpen(true)}
               aria-label={t("nav.findPage")}
-              className="inline-flex h-9 pointer-coarse:h-11 items-center gap-2 rounded-md border border-border/90 bg-workspace/75 px-3 text-sm text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-60"
+              className="inline-flex h-8.5 pointer-coarse:h-11 items-center gap-2 rounded-md border border-border bg-workspace/80 px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-56"
             >
-              <Search className="h-4 w-4 shrink-0" aria-hidden />
+              <Search className="h-3.5 w-3.5 shrink-0" aria-hidden />
               <span className="hidden lg:inline flex-1 text-left truncate">
                 {t("nav.findPage")}
               </span>
-              <kbd className="hidden xl:inline-flex items-center rounded border border-border bg-card px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+              <kbd className="hidden xl:inline-flex items-center rounded-sm border border-border bg-card px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                 Ctrl K
               </kbd>
             </button>
@@ -1297,17 +1240,19 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="flex items-center gap-2.5 pl-2 md:border-l md:border-border rounded-full md:rounded-md p-1 hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
+                  className="flex items-center gap-2 pl-2 md:border-l md:border-border rounded-full md:rounded-md p-1 hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
                   aria-label={t("nav.userMenu")}
                 >
-                  <div className="w-9 h-9 rounded-full text-primary-foreground flex items-center justify-center font-semibold text-xs bg-primary">
+                  <div className="w-8 h-8 rounded-full text-primary-foreground flex items-center justify-center font-semibold text-xs bg-primary">
                     {user?.fullName?.[0]?.toUpperCase() ?? "A"}
                   </div>
                   <div className="hidden md:block text-xs text-left">
                     <p className="font-semibold leading-tight text-foreground">
                       {user?.fullName ?? "Admin"}
                     </p>
-                    <p className="text-muted-foreground">{user?.email ?? "admin@nicon.vn"}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {user?.email ?? "admin@nicon.vn"}
+                    </p>
                   </div>
                 </button>
               </DropdownMenuTrigger>
@@ -1345,7 +1290,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         <main
           id="admin-content"
           tabIndex={-1}
-          className="flex-1 overflow-x-clip bg-workspace p-4 sm:p-5 lg:p-8"
+          className="flex-1 overflow-x-clip bg-workspace p-4 sm:p-5 lg:px-6 lg:py-5"
         >
           <div className="mx-auto w-full max-w-[1600px]">{children}</div>
         </main>

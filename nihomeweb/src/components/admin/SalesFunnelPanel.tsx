@@ -28,13 +28,13 @@ const rangeFor = (key: RangeKey) => {
 };
 
 /** Sales funnel on the dashboard: how leads turn into opportunities, wins and signed contracts. */
-// One hue that deepens down the funnel: the steps are one series, not five categories.
+// Architectural slate progression culminating in Nicon crimson for won deals & signed contracts.
 const FUNNEL_SHADES = [
-  "hsl(243 80% 70%)",
-  "hsl(244 74% 65%)",
-  "hsl(245 68% 60%)",
-  "hsl(246 62% 54%)",
-  "hsl(247 60% 48%)",
+  "hsl(220 20% 58%)",
+  "hsl(220 26% 46%)",
+  "hsl(220 38% 34%)",
+  "hsl(354 68% 48%)",
+  "hsl(354 84% 43%)",
 ];
 
 export function SalesFunnelPanel() {
@@ -72,23 +72,23 @@ export function SalesFunnelPanel() {
 
   return (
     <section
-      className="overflow-hidden rounded-lg border border-border bg-card"
+      className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card"
       aria-labelledby="sales-funnel-title"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/20 px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border bg-muted/25 px-4 py-3">
         <div className="min-w-0">
-          <h2 id="sales-funnel-title" className="text-base font-semibold tracking-tight">
+          <h2 id="sales-funnel-title" className="text-sm font-semibold tracking-tight">
             {t("dash.funnel.title")}
           </h2>
           {data && (
-            <p className="mt-0.5 text-xs text-muted-foreground">
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
               {formatDate(data.from)} – {formatDate(data.to)} ·{" "}
               {t(data.includesAllOwners ? "dash.funnel.scopeAll" : "dash.funnel.scopeOwn")}
             </p>
           )}
         </div>
         <Select value={range} onValueChange={(value) => setRange(value as RangeKey)}>
-          <SelectTrigger className="h-8 w-36 bg-card text-xs" aria-label={t("dash.funnel.range")}>
+          <SelectTrigger className="h-8 w-32 bg-card text-xs" aria-label={t("dash.funnel.range")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -108,42 +108,48 @@ export function SalesFunnelPanel() {
           <ListSkeleton rows={4} />
         </div>
       ) : (
-        <>
+        <div className="flex flex-1 flex-col">
           <dl className="grid grid-cols-3 divide-x divide-border border-b border-border">
-            <div className="px-4 py-3 sm:px-5">
-              <dt className="text-xs text-muted-foreground">{t("dash.funnel.conversionRate")}</dt>
-              <dd className="mt-0.5 text-xl font-bold tracking-tight tabular-nums text-foreground">
+            <div className="flex flex-col justify-between px-4 py-3">
+              <dt className="text-[11px] leading-snug text-muted-foreground">
+                {t("dash.funnel.conversionRate")}
+              </dt>
+              <dd className="mt-1 text-xl font-bold leading-none tracking-tight tabular-nums text-foreground">
                 {rate(data.leadConversionRate)}
               </dd>
             </div>
-            <div className="px-4 py-3 sm:px-5">
-              <dt className="text-xs text-muted-foreground">{t("dash.funnel.winRate")}</dt>
-              <dd className="mt-0.5 text-xl font-bold tracking-tight tabular-nums text-foreground">
+            <div className="flex flex-col justify-between px-4 py-3">
+              <dt className="text-[11px] leading-snug text-muted-foreground">
+                {t("dash.funnel.winRate")}
+              </dt>
+              <dd className="mt-1 text-xl font-bold leading-none tracking-tight tabular-nums text-foreground">
                 {rate(data.winRate)}
               </dd>
             </div>
-            <div className="px-4 py-3 sm:px-5">
-              <dt className="text-xs text-muted-foreground">{t("dash.funnel.open")}</dt>
-              <dd className="mt-0.5 text-xl font-bold tracking-tight tabular-nums text-foreground">
+            <div className="flex flex-col justify-between px-4 py-3">
+              <dt className="text-[11px] leading-snug text-muted-foreground">
+                {t("dash.funnel.open")}
+              </dt>
+              <dd className="mt-1 text-xl font-bold leading-none tracking-tight tabular-nums text-foreground">
                 {formatNumber(data.opportunitiesOpen)}
               </dd>
             </div>
           </dl>
-          <div className="px-5 py-4">
-            <ol className="space-y-2.5" aria-label={t("dash.funnel.title")}>
+          <div className="flex flex-1 flex-col justify-between px-4 py-3.5">
+            <ol className="space-y-2" aria-label={t("dash.funnel.title")}>
               {steps.map((step, index) => (
                 <li key={step.key}>
                   <Link
                     to={step.to}
-                    className="group grid grid-cols-[minmax(0,8.5rem)_1fr_auto] items-center gap-3 rounded-md px-1.5 py-1 text-sm transition-colors hover:bg-workspace/80 sm:grid-cols-[minmax(0,10.5rem)_1fr_auto]"
+                    className="group grid grid-cols-[minmax(0,8.5rem)_1fr_auto] items-center gap-3 rounded-sm px-1.5 py-1 text-sm transition-colors hover:bg-workspace/80 sm:grid-cols-[minmax(0,10rem)_1fr_auto]"
                     title={`${t(`dash.funnel.step.${step.key}`)}: ${formatNumber(step.value)}`}
                   >
-                    <span className="min-w-0 break-words text-xs font-medium leading-tight text-foreground/80 group-hover:text-primary transition-colors">
+                    <span className="min-w-0 truncate text-xs font-medium text-foreground/80 group-hover:text-primary transition-colors">
                       {t(`dash.funnel.step.${step.key}`)}
                     </span>
-                    <span className="h-3.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+                    <span className="h-2.5 overflow-hidden rounded-sm bg-muted" aria-hidden>
                       <span
-                        className="block h-full rounded-full transition-[width] group-hover:opacity-85"
+                        className="block h-full rounded-sm transition-[width] group-hover:opacity-85"
                         style={{
                           width: `${(step.value / max) * 100}%`,
                           backgroundColor: FUNNEL_SHADES[index % FUNNEL_SHADES.length],
@@ -157,11 +163,11 @@ export function SalesFunnelPanel() {
                 </li>
               ))}
             </ol>
-            <p className="mt-3.5 border-t border-border/60 pt-2.5 text-xs text-muted-foreground">
+            <p className="mt-3 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
               {t("dash.funnel.help")}
             </p>
           </div>
-        </>
+        </div>
       )}
     </section>
   );
