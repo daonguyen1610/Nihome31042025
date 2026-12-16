@@ -61,7 +61,7 @@ export function InfoTip({
       <PopoverContent
         side="bottom"
         align="start"
-        className="w-80 max-w-[calc(100vw-2rem)] space-y-1 p-3 text-sm font-normal leading-relaxed"
+        className="w-80 max-w-[calc(100vw-2rem)] space-y-2 p-3 text-sm font-normal leading-relaxed"
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
       >

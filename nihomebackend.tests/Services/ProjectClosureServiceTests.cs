@@ -52,7 +52,11 @@ public sealed class ProjectClosureServiceTests : IDisposable
     [Fact]
     public async Task Approvers_carry_role_and_department_so_the_submitter_can_tell_people_apart()
     {
-        var role = new Role { Code = "BGD", Name = "Ban Giám đốc", LabelKey = "rbac.role.bgd" };
+        // A user's department follows the group of the role, so the role carries the group.
+        var role = new Role
+        {
+            Code = "BGD", Name = "Ban Giám đốc", LabelKey = "rbac.role.bgd", RoleGroup = _db.RoleGroups.Single(),
+        };
         _db.Users.Single(x => x.Id == Bgd).RoleEntity = role;
         await _db.SaveChangesAsync();
 
