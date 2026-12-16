@@ -860,6 +860,7 @@ export function HandoverRecordsPanel({
           </div>
           <label className="flex cursor-pointer items-center gap-2 text-sm">
             <Checkbox
+              aria-label={t("handover.filter.readyOnly")}
               checked={readyOnly}
               onCheckedChange={(checked) => {
                 setReadyOnly(Boolean(checked));
@@ -1394,6 +1395,7 @@ export function HandoverRecordsPanel({
             </FieldScope>
             <label className="flex items-center gap-2 sm:col-span-2">
               <Checkbox
+                aria-label={t("handover.field.commissioningCompleted")}
                 checked={form.commissioningCompleted}
                 onCheckedChange={(checked) =>
                   setForm((current) => ({ ...current, commissioningCompleted: Boolean(checked) }))

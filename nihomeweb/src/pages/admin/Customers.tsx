@@ -1344,7 +1344,7 @@ const AdminCustomers = () => {
             <DialogDescription>{t("customers.create.hint")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <FieldScope>
                 <Label>{t("customers.field.type")} *</Label>
                 <Select
@@ -1399,7 +1399,7 @@ const AdminCustomers = () => {
             />
             {createForm.type === "Company" && (
               <>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <FieldScope>
                     <Label>{t("customers.field.taxId")}</Label>
                     <Input
@@ -1459,7 +1459,7 @@ const AdminCustomers = () => {
                   />
                 </FieldScope>
               )}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <FieldScope>
                   <Label>{t("customers.contact.phone")}</Label>
                   <Input
@@ -1893,7 +1893,7 @@ const AdminCustomers = () => {
                   ) : (
                     editForm && (
                       <div className="space-y-3">
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <FieldScope>
                             <Label>{t("customers.field.type")}</Label>
                             <Select
@@ -1947,7 +1947,7 @@ const AdminCustomers = () => {
                         </FieldScope>
                         {editForm.type === "Company" && (
                           <>
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                               <FieldScope>
                                 <Label>{t("customers.field.taxId")}</Label>
                                 <Input

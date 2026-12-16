@@ -333,12 +333,26 @@ function DepartmentReports({ canViewAll }: { canViewAll: boolean }) {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (canViewAll)
-      void operationalProjectsApi
-        .getWorkPackageDepartments()
-        .then((response) => setDepartments(response.data));
+    if (!canViewAll) return;
+    let active = true;
+    void operationalProjectsApi.getWorkPackageDepartments().then((response) => {
+      if (!active) return;
+      setDepartments(response.data);
+      if (response.data.length > 0) {
+        setDepartmentId((current) => current ?? response.data[0].id);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [canViewAll]);
   const load = useCallback(() => {
+    if (canViewAll && departmentId == null) {
+      setData(null);
+      setError(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     myWorkApi

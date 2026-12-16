@@ -713,6 +713,7 @@ export function AsBuiltDocumentsPanel({
           <div className="mt-2 flex items-center gap-4">
             <label className="flex items-center gap-2 text-sm">
               <Checkbox
+                aria-label={t("asbuilt.filter.openOnly")}
                 checked={openOnly}
                 onCheckedChange={(v) => {
                   setOpenOnly(!!v);

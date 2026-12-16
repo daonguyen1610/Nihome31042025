@@ -57,3 +57,28 @@ Every phase was tested against the real running backend before committing and pu
 - **SQL-container E2E specs:** Specs that invoke `execSql` via `E2E_SQL_CONTAINER` (such as 2 tests in `admin-opportunities.spec.ts`) could not run inside this sandbox because the local Docker CLI is blocked by permissions; all browser/API tests in those suites passed.
 - **Cross-boundary feature requests (CB-1 through CB-4):** Backend API additions documented in `04-ui-ux-audit.md` (cross-module entity search endpoint, dashboard KPI aggregation endpoint, server-side folder counts, and pagination metadata) remain owned by backend engineering and were not altered.
 - **Public website CSS (`MyProfile.tsx`, `Recruitment.tsx`):** The core `.admin-card`, `.admin-btn-primary`, and `.admin-input` classes (~45 lines in `src/index.css`) remain intact because public account and recruitment pages still reference them outside the authenticated admin scope.
+
+## Nicon Full-Flow Live QA (QT-00 to QT-12)
+
+Tested 77 authenticated routes at `1440px`, `768px`, and `390px` against the live Docker Compose API (`http://localhost:5043`) via `http://localhost:5175`, plus full interactive CRUD (`Create -> View/Detail -> Update -> Hard Delete -> Verify Gone`) and mobile dialog checks across QT-01 through QT-12.
+
+### Defects Found and Fixed
+
+1. **`/admin/daily-reports` HTTP 403 on load (`DailyReports.tsx`):** Users with `work.packages.view.all` and no personal department triggered `GET /api/my-work/daily-reports/department` before choosing a department, causing a 403 console error. Fixed by selecting the first loaded department and skipping the request until a department id is available. Verified live: `0` console errors, `0` failed requests, department reports load at `1440px` and `390px`.
+2. **`/admin/operational-projects/:id` raw i18n keys (`DesignProjectTeamTab.tsx`):** History rows with `entityType="Project"` and `action="Reopened"` displayed raw keys (`designProjects.team.history.entity.Project` and `designProjects.team.history.action.Reopened`). Added a 4-language fallback to existing dictionary keys (`designProjects.field.operationalProject` and `handover.status.reopened`). Verified live: `0` raw keys.
+3. **Mobile `390px` dialog horizontal overflow (`dialog.tsx`, `FinanceControlPage.tsx`):** The Create Payment Request dialog stretched to `410px` on a `390px` viewport because CSS grid children lacked `min-w-0`. Added `[&>*]:min-w-0 overflow-x-hidden` on `DialogContent` and `min-w-0` on `PaymentForm`. Verified live in a real browser at `390x844`: dialog width `370.5px`, `0px` horizontal overflow.
+4. **Cramped `390px` two-column and four-column modal forms:** Switched fixed `grid-cols-2` form rows to `grid-cols-1 sm:grid-cols-2` (and `SiteDiaryPage` headcount rows from `grid-cols-4` to `grid-cols-2 sm:grid-cols-4`) in `Leads.tsx`, `Customers.tsx`, `MaterialRates.tsx`, `AcceptanceRecordsPage.tsx`, `ConstructionTasksPage.tsx`, `PunchListPage.tsx`, and `SiteDiaryPage.tsx`.
+5. **Accessible names on Radix checkboxes:** Added localized `aria-label` attributes to filter and form checkboxes in `MaterialRates.tsx`, `AsBuiltDocumentsPage.tsx`, `HandoverRecordsPage.tsx`, and `ApprovalDelegations.tsx`. Verified live: `0` unnamed visible controls.
+
+### Live CRUD Verification Results
+
+- **QT-01 Leads:** Create, Detail, Edit, Hard Delete (via `DeletionImpactDialog`), and Verify Gone all passed (`0` console or HTTP errors, `0` leftovers).
+- **QT-01 Customers:** Create, Detail, Edit, Hard Delete, and Verify Gone all passed.
+- **QT-01 Opportunities & QT-02 Quotes/Tenders/Material Rates:** Table and Pipeline views, detail tabs, and `390px` dialogs passed (`0px` overflow).
+- **QT-03 Contracts & Operational Projects:** Two-column workspace, CM links, documents, and detail views passed at `1440px` and `390px`.
+- **QT-04 to QT-07 Design, Construction, Handover, Complaints:** Project-scoped create dialogs (`RFIs`, `MaterialSamples`, `ScheduleExtensions`, `VariationOrders`, `Acceptance`, `Handover`, `AsBuilt`) and `390px` layouts passed.
+- **QT-08 to QT-12 Work Packages, Daily Reports, Vendors, Finance, Categories:** Full CRUD verified on Vendors and Categories; Daily Reports and Finance Control verified live at `1440px` and `390px`.
+
+### Cross-Boundary Note for Backend Engineering
+
+- **Missing backend translation seed keys:** `OperationalProjectService.cs` writes `EntityType = "Project"` and `Action = "Reopened"` into `OperationalProjectTeamHistory`, while backend `TranslationSeed` omits `designProjects.team.history.entity.Project` and `designProjects.team.history.action.Reopened`. Frontend now falls back cleanly to existing 4-language keys without backend changes; backend engineering can add the two dedicated seed keys when convenient.

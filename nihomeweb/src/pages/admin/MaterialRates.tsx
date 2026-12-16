@@ -895,6 +895,7 @@ const AdminMaterialRates = () => {
                 <label className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
                   <Checkbox
                     data-testid="material-rates-include-inactive"
+                    aria-label={t("materialRates.catalog.includeInactive")}
                     checked={includeInactive}
                     onCheckedChange={(value) => setIncludeInactive(value === true)}
                   />
@@ -1583,7 +1584,7 @@ const AdminMaterialRates = () => {
             <DialogDescription>{selectedCatalog?.name}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <FieldScope>
                 <Label>{t("materialRates.revision.effectiveFrom")} *</Label>
                 <Input
