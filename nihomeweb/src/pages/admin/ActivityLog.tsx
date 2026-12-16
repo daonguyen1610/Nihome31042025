@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { useI18n } from "@/lib/i18n";
-import { toast } from "sonner";
+import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useBulkSelection } from "@/hooks/useBulkSelection";
 import { BulkActionBar } from "@/components/admin/BulkActionBar";
@@ -24,6 +24,13 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { adminApi, type AuditLogItem, type AuditLogPage } from "@/services/adminApi";
 import { cn } from "@/lib/utils";
@@ -104,9 +111,6 @@ const FilterField = ({ label, children }: { label: string; children: React.React
   </FieldScope>
 );
 
-const selectClasses =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
 const DetailDrawer = ({ item, onClose }: { item: AuditLogItem | null; onClose: () => void }) => {
   const { t } = useI18n();
   if (!item) return null;
@@ -170,6 +174,7 @@ const DetailDrawer = ({ item, onClose }: { item: AuditLogItem | null; onClose: (
 const ActivityLog = () => {
   const confirmAction = useConfirm();
   const { t } = useI18n();
+  const { toast } = useToast();
   const uiError = useUiError();
   const { has: hasPermission } = usePermissions();
   const canManageAudit = hasPermission("system.audit.manage");
@@ -287,10 +292,10 @@ const ActivityLog = () => {
     if (!(await confirmAction(t("form.confirmDelete")))) return;
     try {
       await adminApi.deleteAuditLog(id);
-      toast.success(t("form.deleted"));
+      toast({ title: t("form.deleted") });
       fetchLogs();
     } catch {
-      toast.error(t("form.error"));
+      toast({ title: t("form.error"), variant: "destructive" });
     }
   };
 
@@ -333,10 +338,10 @@ const ActivityLog = () => {
     if (!(await confirmAction(t("log.confirmClearBefore")))) return;
     try {
       const res = await adminApi.deleteAuditLogRange({ before: clearBefore });
-      toast.success(`${t("form.deleted")} (${groupNumber(res.data.deleted)})`);
+      toast({ title: `${t("form.deleted")} (${groupNumber(res.data.deleted)})` });
       fetchLogs();
     } catch {
-      toast.error(t("form.error"));
+      toast({ title: t("form.error"), variant: "destructive" });
     }
   };
 
@@ -347,9 +352,9 @@ const ActivityLog = () => {
     try {
       const res = await adminApi.updateAuditConfig({ retentionMinutes: minutes });
       setRetentionMinutes(res.data.retentionMinutes);
-      toast.success(t("form.saved"));
+      toast({ title: t("form.saved") });
     } catch {
-      toast.error(t("form.error"));
+      toast({ title: t("form.error"), variant: "destructive" });
     } finally {
       setSavingConfig(false);
     }
@@ -475,23 +480,27 @@ const ActivityLog = () => {
                   />
                 </FilterField>
                 <FilterField label={t("log.action")}>
-                  <FieldControl>
-                    <select
-                      value={actionFilter}
-                      onChange={(e) => {
-                        setActionFilter(e.target.value);
-                        setPage(1);
-                      }}
-                      className={selectClasses}
-                    >
-                      <option value="">{t("common.all")}</option>
+                  <Select
+                    value={actionFilter || "__all__"}
+                    onValueChange={(value) => {
+                      setActionFilter(value === "__all__" ? "" : value);
+                      setPage(1);
+                    }}
+                  >
+                    <FieldControl>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FieldControl>
+                    <SelectContent>
+                      <SelectItem value="__all__">{t("common.all")}</SelectItem>
                       {actions.map((a) => (
-                        <option key={a} value={a}>
+                        <SelectItem key={a} value={a}>
                           {a}
-                        </option>
+                        </SelectItem>
                       ))}
-                    </select>
-                  </FieldControl>
+                    </SelectContent>
+                  </Select>
                 </FilterField>
                 {textFilter(t("log.actor"), actorPhone, setActorPhone, t("log.actorPlaceholder"))}
                 {textFilter(t("log.ip"), ip, setIp)}
@@ -502,24 +511,27 @@ const ActivityLog = () => {
             footer={
               !loadError && (
                 <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-                  <label className="flex items-center gap-2">
+                  <div className="flex items-center gap-2">
                     <span>{t("common.rowsPerPage")}</span>
-                    <select
-                      aria-label={t("a11yUi.pageSize")}
-                      value={pageSize}
-                      onChange={(e) => {
-                        setPageSize(Number(e.target.value));
+                    <Select
+                      value={String(pageSize)}
+                      onValueChange={(value) => {
+                        setPageSize(Number(value));
                         setPage(1);
                       }}
-                      className={cn(selectClasses, "w-auto")}
                     >
-                      {[10, 25, 50, 100, 200].map((s) => (
-                        <option key={s} value={s}>
-                          {groupNumber(s)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      <SelectTrigger aria-label={t("a11yUi.pageSize")} className="w-20">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[10, 25, 50, 100, 200].map((s) => (
+                          <SelectItem key={s} value={String(s)}>
+                            {groupNumber(s)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                   <div className="flex items-center gap-3">
                     <span className="tabular-nums">
                       {total === 0 ? 0 : `${groupNumber(showingFrom)}–${groupNumber(showingTo)}`} /{" "}
@@ -771,17 +783,21 @@ const ActivityLog = () => {
                 />
               </FilterField>
               <FilterField label={t("log.retentionUnit")}>
-                <FieldControl>
-                  <select
-                    value={retentionUnit}
-                    onChange={(e) => setRetentionUnit(e.target.value as RetentionUnit)}
-                    className={cn(selectClasses, "w-40")}
-                  >
-                    <option value="minutes">{t("log.unit.minutes")}</option>
-                    <option value="hours">{t("log.unit.hours")}</option>
-                    <option value="days">{t("log.unit.days")}</option>
-                  </select>
-                </FieldControl>
+                <Select
+                  value={retentionUnit}
+                  onValueChange={(value) => setRetentionUnit(value as RetentionUnit)}
+                >
+                  <FieldControl>
+                    <SelectTrigger className="w-40">
+                      <SelectValue />
+                    </SelectTrigger>
+                  </FieldControl>
+                  <SelectContent>
+                    <SelectItem value="minutes">{t("log.unit.minutes")}</SelectItem>
+                    <SelectItem value="hours">{t("log.unit.hours")}</SelectItem>
+                    <SelectItem value="days">{t("log.unit.days")}</SelectItem>
+                  </SelectContent>
+                </Select>
               </FilterField>
               <Button onClick={onSaveConfig} disabled={savingConfig}>
                 {savingConfig ? (

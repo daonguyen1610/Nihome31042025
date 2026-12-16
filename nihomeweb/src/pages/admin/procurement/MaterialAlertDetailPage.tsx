@@ -22,27 +22,15 @@ import { useToast } from "@/hooks/use-toast";
 import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
-import {
-  adminApi,
-  type MaterialAlertResponse,
-  type MaterialAlertSeverity,
-  type MaterialAlertStatus,
-} from "@/services/adminApi";
+import { adminApi, type MaterialAlertResponse } from "@/services/adminApi";
 import { useAppSelector } from "@/store";
 import { formatDateTime, numberFormatter } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 import { InfoTip } from "@/components/ui/info-tip";
-
-const statusClass: Record<MaterialAlertStatus, string> = {
-  Open: "border-destructive/20 bg-destructive/10 text-danger-strong",
-  Acknowledged: "border-warning/40 bg-warning-soft text-warning-strong",
-  Resolved: "border-success/30 bg-success-soft text-success-strong",
-};
-
-const severityClass: Record<MaterialAlertSeverity, string> = {
-  Critical: "border-danger/40 bg-danger-soft text-danger-strong",
-  Warning: "border-warning/40 bg-warning-soft text-warning-strong",
-};
+import {
+  alertSeverityClass as severityClass,
+  alertStatusClass as statusClass,
+} from "./components/procurementValues";
 
 const MaterialAlertDetailPage = () => {
   const uiError = useUiError();

@@ -30,6 +30,7 @@ export default {
           dark: "hsl(var(--surface-dark))",
           "dark-foreground": "hsl(var(--surface-dark-foreground))",
         },
+        workspace: "hsl(var(--admin-bg))",
         primary: {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",
@@ -54,22 +55,22 @@ export default {
         success: {
           DEFAULT: "hsl(var(--admin-success))",
           soft: "hsl(var(--admin-success-soft))",
-          strong: "hsl(150 62% 28%)",
+          strong: "hsl(var(--admin-success-strong))",
         },
         warning: {
           DEFAULT: "hsl(var(--admin-warning))",
           soft: "hsl(var(--admin-warning-soft))",
-          strong: "hsl(28 85% 30%)",
+          strong: "hsl(var(--admin-warning-strong))",
         },
         danger: {
           DEFAULT: "hsl(var(--admin-danger))",
           soft: "hsl(var(--admin-danger-soft))",
-          strong: "hsl(354 75% 40%)",
+          strong: "hsl(var(--admin-danger-strong))",
         },
         info: {
           DEFAULT: "hsl(var(--admin-info))",
           soft: "hsl(var(--admin-info-soft))",
-          strong: "hsl(199 90% 28%)",
+          strong: "hsl(var(--admin-info-strong))",
         },
         muted: {
           DEFAULT: "hsl(var(--muted))",

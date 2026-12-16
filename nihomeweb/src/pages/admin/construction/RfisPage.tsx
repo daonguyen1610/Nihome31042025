@@ -12,6 +12,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { useToast } from "@/hooks/use-toast";
@@ -26,9 +33,6 @@ import { rowAction } from "@/lib/utils";
 import { useAppSelector } from "@/store";
 import { rfisApi, type Rfi, type RfiDraft, type RfiResponders } from "@/services/rfisApi";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
-
-const selectClass =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const STATUS_TONE: Record<Rfi["status"], string> = {
   Open: "border-info/40 text-info-strong",
@@ -441,28 +445,36 @@ function RfiForm({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="rfi-assigned-to">{t("rfis.field.assignedTo")}</Label>
-              <select
-                id="rfi-assigned-to"
-                className={selectClass}
-                value={draft.routeToDesignHead ? "design-head" : draft.assignedToUserId || ""}
-                onChange={(e) =>
-                  e.target.value === "design-head"
+              <Select
+                value={
+                  draft.routeToDesignHead
+                    ? "design-head"
+                    : draft.assignedToUserId
+                      ? String(draft.assignedToUserId)
+                      : undefined
+                }
+                onValueChange={(value) =>
+                  value === "design-head"
                     ? set({ routeToDesignHead: true, assignedToUserId: 0 })
-                    : set({ routeToDesignHead: false, assignedToUserId: Number(e.target.value) })
+                    : set({ routeToDesignHead: false, assignedToUserId: Number(value) })
                 }
               >
-                <option value="">{t("rfis.choose")}</option>
-                {responders.designHead ? (
-                  <option value="design-head">
-                    {t("rfis.toDesignHead", { name: responders.designHead.name })}
-                  </option>
-                ) : null}
-                {responders.members.map((person) => (
-                  <option key={person.userId} value={person.userId}>
-                    {person.position ? `${person.name} · ${person.position}` : person.name}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id="rfi-assigned-to">
+                  <SelectValue placeholder={t("rfis.choose")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {responders.designHead ? (
+                    <SelectItem value="design-head">
+                      {t("rfis.toDesignHead", { name: responders.designHead.name })}
+                    </SelectItem>
+                  ) : null}
+                  {responders.members.map((person) => (
+                    <SelectItem key={person.userId} value={String(person.userId)}>
+                      {person.position ? `${person.name} · ${person.position}` : person.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="rfi-required-by">{t("rfis.field.requiredBy")}</Label>

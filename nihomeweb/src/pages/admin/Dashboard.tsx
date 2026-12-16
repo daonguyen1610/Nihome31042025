@@ -16,7 +16,7 @@ import { groupNumber } from "@/lib/numberFormat";
 import { getCurrentUser } from "@/lib/auth";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
-import { PageLoading } from "@/components/PageState";
+import { ListSkeleton } from "@/components/PageState";
 import { PageHeader } from "@/components/admin/ListLayout";
 import { StatTile } from "@/components/admin/StatTile";
 import { AttentionPanel } from "@/components/admin/AttentionPanel";
@@ -70,6 +70,10 @@ const Dashboard = () => {
     return entries.slice(-12);
   }, [activities]);
 
+  const canActivities = has(ADMIN_PERMS.activities);
+  const canProjects = has(ADMIN_PERMS.projects);
+  const canRecruitment = has(ADMIN_PERMS.recruitment);
+
   const projectStatusData = useMemo(() => {
     const counts = new Map<string, number>();
 
@@ -83,10 +87,10 @@ const Dashboard = () => {
       value,
       fill:
         status === "ongoing"
-          ? "hsl(244 75% 64%)"
+          ? "hsl(var(--chart-1))"
           : status === "completed"
-            ? "hsl(150 65% 45%)"
-            : "hsl(210 16% 82%)",
+            ? "hsl(var(--chart-3))"
+            : "hsl(var(--muted-foreground))",
     }));
   }, [projects]);
 
@@ -131,7 +135,7 @@ const Dashboard = () => {
     () => ({
       applications: {
         label: t("dash.totalApplications"),
-        color: "hsl(195 85% 50%)",
+        color: "hsl(var(--chart-4))",
       },
     }),
     [t],
@@ -140,35 +144,60 @@ const Dashboard = () => {
   const truncateLabel = (value: string) => (value.length > 25 ? `${value.slice(0, 25)}...` : value);
 
   const stats = [
-    {
-      tone: "indigo" as const,
-      label: t("dash.totalPosts"),
-      value: activities ? totalPosts : undefined,
-      icon: FileText,
-      to: "/admin/activities",
-    },
-    {
-      tone: "coral" as const,
-      label: t("dash.activeProjects"),
-      value: projects ? `${ongoingProjects}/${totalProjects}` : undefined,
-      icon: Building2,
-      to: "/admin/projects",
-    },
-    {
-      tone: "green" as const,
-      label: t("dash.openPositions"),
-      value: jobPositions ? openPositions : undefined,
-      icon: Briefcase,
-      to: "/admin/recruitment",
-    },
-    {
-      tone: "sky" as const,
-      label: t("dash.totalApplications"),
-      value: jobPositions ? totalApplications : undefined,
-      icon: Users,
-      to: "/admin/recruitment",
-    },
+    ...(canActivities
+      ? [
+          {
+            tone: "indigo" as const,
+            label: t("dash.totalPosts"),
+            value: activities ? totalPosts : undefined,
+            icon: FileText,
+            to: "/admin/activities",
+          },
+        ]
+      : []),
+    ...(canProjects
+      ? [
+          {
+            tone: "coral" as const,
+            label: t("dash.activeProjects"),
+            value: projects ? `${ongoingProjects}/${totalProjects}` : undefined,
+            icon: Building2,
+            to: "/admin/projects",
+          },
+        ]
+      : []),
+    ...(canRecruitment
+      ? [
+          {
+            tone: "green" as const,
+            label: t("dash.openPositions"),
+            value: jobPositions ? openPositions : undefined,
+            icon: Briefcase,
+            to: "/admin/recruitment",
+          },
+          {
+            tone: "sky" as const,
+            label: t("dash.totalApplications"),
+            value: jobPositions ? totalApplications : undefined,
+            icon: Users,
+            to: "/admin/recruitment",
+          },
+        ]
+      : []),
   ];
+
+  const statsGridClass =
+    stats.length <= 1
+      ? "grid-cols-1"
+      : stats.length === 2
+        ? "grid-cols-1 sm:grid-cols-2"
+        : stats.length === 3
+          ? "grid-cols-1 sm:grid-cols-3"
+          : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4";
+
+  const showAttention = has(ADMIN_PERMS.workPackages);
+  const showFunnel = has(ADMIN_PERMS.opportunities);
+  const canOperationalProjects = has(ADMIN_PERMS.operationalProjects);
 
   return (
     <AdminLayout>
@@ -177,157 +206,222 @@ const Dashboard = () => {
           title={t("dash.overview")}
           description={`${t("dash.welcome")}, ${user?.name ?? "Admin"}`}
           actions={
-            has(ADMIN_PERMS.activitiesManage) && (
-              <Button asChild variant="outline">
-                <Link to="/admin/activities/new">
-                  <Plus /> {t("activities.create")}
-                </Link>
-              </Button>
-            )
+            <>
+              {canOperationalProjects && (
+                <Button asChild variant="outline" className="bg-card">
+                  <Link to="/admin/operational-projects">
+                    <Building2 /> {t("nav.operationalProjects")}
+                  </Link>
+                </Button>
+              )}
+              {has(ADMIN_PERMS.activitiesManage) && (
+                <Button asChild variant="default">
+                  <Link to="/admin/activities/new">
+                    <Plus /> {t("activities.create")}
+                  </Link>
+                </Button>
+              )}
+            </>
           }
         />
 
-        {has(ADMIN_PERMS.workPackages) && <AttentionPanel />}
+        {stats.length > 0 && (
+          <div className={`grid gap-3 ${statsGridClass}`}>
+            {stats.map((s) => (
+              <StatTile key={s.label} {...s} value={s.value ?? "—"} />
+            ))}
+          </div>
+        )}
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {stats.map((s) => (
-            <StatTile key={s.label} {...s} value={s.value ?? "—"} />
-          ))}
-        </div>
-
-        {has(ADMIN_PERMS.opportunities) && <SalesFunnelPanel />}
-
-        {/* Charts row */}
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-          <section className="rounded-lg border bg-card p-6 xl:col-span-2">
-            <h2 className="mb-5 text-lg font-semibold">{t("dash.postsOverTime")}</h2>
-            {!activities ? (
-              <PageLoading />
-            ) : postsOverTime.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">{t("common.noData")}</p>
-            ) : (
-              <ChartContainer config={postsOverTimeConfig} className="aspect-auto h-64 w-full">
-                <BarChart data={postsOverTime} margin={{ left: 8, right: 8, top: 8 }}>
-                  <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                  <XAxis dataKey="month" tickLine={false} axisLine={false} />
-                  <YAxis
-                    tickLine={false}
-                    axisLine={false}
-                    allowDecimals={false}
-                    width={48}
-                    tickFormatter={groupNumber}
-                  />
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                  <Bar dataKey="count" fill="var(--color-count)" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ChartContainer>
-            )}
-          </section>
-
-          <section className="rounded-lg border bg-card p-6">
-            <h2 className="mb-5 text-lg font-semibold">{t("dash.projectsByStatus")}</h2>
-            {!projects ? (
-              <PageLoading />
-            ) : projectStatusData.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">{t("common.noData")}</p>
-            ) : (
-              <ChartContainer config={projectStatusConfig} className="aspect-auto h-64 w-full">
-                <PieChart>
-                  <ChartTooltip content={<ChartTooltipContent nameKey="status" />} />
-                  <Pie
-                    data={projectStatusData}
-                    dataKey="value"
-                    nameKey="status"
-                    innerRadius={60}
-                    strokeWidth={0}
-                  >
-                    {projectStatusData.map((entry) => (
-                      <Cell key={entry.status} fill={entry.fill} />
-                    ))}
-                  </Pie>
-                  <ChartLegend content={<ChartLegendContent nameKey="status" />} />
-                </PieChart>
-              </ChartContainer>
-            )}
-          </section>
-        </div>
-
-        {/* Two column */}
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-          {/* Recent posts */}
-          <section className="rounded-lg border bg-card p-6 xl:col-span-2">
-            <div className="mb-5 flex items-center justify-between">
-              <h2 className="text-lg font-semibold">{t("dash.recentPosts")}</h2>
-              <Link
-                to="/admin/activities"
-                className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-              >
-                {t("dash.viewAll")} <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-            {!activities ? (
-              <PageLoading />
-            ) : recentPosts.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">{t("common.noData")}</p>
-            ) : (
-              <div className="divide-y">
-                {recentPosts.map((p) => (
-                  <div key={p.id} className="flex items-center gap-4 py-3 first:pt-0">
-                    <img
-                      loading="lazy"
-                      decoding="async"
-                      src={p.imageUrl}
-                      alt=""
-                      className="h-14 w-14 rounded-lg object-cover"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-1 text-sm font-medium">{p.title}</p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {p.date} · {p.category}
-                      </p>
-                    </div>
-                  </div>
-                ))}
+        {(showAttention || showFunnel) && (
+          <div
+            className={
+              showAttention && showFunnel
+                ? "grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12"
+                : "grid grid-cols-1 gap-4"
+            }
+          >
+            {showAttention && (
+              <div className={showFunnel ? "xl:col-span-7" : undefined}>
+                <AttentionPanel />
               </div>
             )}
-          </section>
-        </div>
+            {showFunnel && (
+              <div className={showAttention ? "xl:col-span-5" : undefined}>
+                <SalesFunnelPanel />
+              </div>
+            )}
+          </div>
+        )}
 
-        {applicationsPerPosition.length > 0 ? (
-          <section className="rounded-lg border bg-card p-6">
-            <h2 className="mb-5 text-lg font-semibold">{t("dash.applicationsByPos")}</h2>
-            <ChartContainer config={applicationsConfig} className="aspect-auto h-72 w-full">
-              <BarChart
-                data={applicationsPerPosition}
-                layout="vertical"
-                margin={{ left: 40, right: 16 }}
+        {/* Charts row */}
+        {(canActivities || canProjects) && (
+          <div
+            className={
+              canActivities && canProjects
+                ? "grid grid-cols-1 gap-4 xl:grid-cols-3"
+                : "grid grid-cols-1 gap-4"
+            }
+          >
+            {canActivities && (
+              <section
+                className={
+                  canProjects
+                    ? "rounded-lg border border-border bg-card p-4 sm:p-5 xl:col-span-2"
+                    : "rounded-lg border border-border bg-card p-4 sm:p-5"
+                }
               >
-                <CartesianGrid horizontal={false} strokeDasharray="3 3" />
-                <XAxis
-                  type="number"
-                  tickLine={false}
-                  axisLine={false}
-                  allowDecimals={false}
-                  tickFormatter={groupNumber}
-                />
-                <YAxis
-                  dataKey="title"
-                  type="category"
-                  tickLine={false}
-                  axisLine={false}
-                  width={140}
-                  tickFormatter={truncateLabel}
-                />
-                <ChartTooltip content={<ChartTooltipContent />} />
-                <Bar
-                  dataKey="applications"
-                  fill="var(--color-applications)"
-                  radius={[0, 6, 6, 0]}
-                />
-              </BarChart>
-            </ChartContainer>
-          </section>
-        ) : null}
+                <h2 className="mb-3 text-sm font-semibold tracking-tight">
+                  {t("dash.postsOverTime")}
+                </h2>
+                {!activities ? (
+                  <ListSkeleton rows={4} />
+                ) : postsOverTime.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-muted-foreground">
+                    {t("common.noData")}
+                  </p>
+                ) : (
+                  <ChartContainer config={postsOverTimeConfig} className="aspect-auto h-56 w-full">
+                    <BarChart data={postsOverTime} margin={{ left: 4, right: 8, top: 8 }}>
+                      <CartesianGrid vertical={false} strokeDasharray="3 3" strokeOpacity={0.5} />
+                      <XAxis dataKey="month" tickLine={false} axisLine={false} />
+                      <YAxis
+                        tickLine={false}
+                        axisLine={false}
+                        allowDecimals={false}
+                        width={40}
+                        tickFormatter={groupNumber}
+                      />
+                      <ChartTooltip content={<ChartTooltipContent />} />
+                      <Bar dataKey="count" fill="var(--color-count)" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ChartContainer>
+                )}
+              </section>
+            )}
+
+            {canProjects && (
+              <section className="rounded-lg border border-border bg-card p-4 sm:p-5">
+                <h2 className="mb-3 text-sm font-semibold tracking-tight">
+                  {t("dash.projectsByStatus")}
+                </h2>
+                {!projects ? (
+                  <ListSkeleton rows={4} />
+                ) : projectStatusData.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-muted-foreground">
+                    {t("common.noData")}
+                  </p>
+                ) : (
+                  <ChartContainer config={projectStatusConfig} className="aspect-auto h-56 w-full">
+                    <PieChart>
+                      <ChartTooltip content={<ChartTooltipContent nameKey="status" />} />
+                      <Pie
+                        data={projectStatusData}
+                        dataKey="value"
+                        nameKey="status"
+                        innerRadius={60}
+                        strokeWidth={0}
+                      >
+                        {projectStatusData.map((entry) => (
+                          <Cell key={entry.status} fill={entry.fill} />
+                        ))}
+                      </Pie>
+                      <ChartLegend content={<ChartLegendContent nameKey="status" />} />
+                    </PieChart>
+                  </ChartContainer>
+                )}
+              </section>
+            )}
+          </div>
+        )}
+
+        {/* Recent posts + Recruitment applications */}
+        {(canActivities || (canRecruitment && applicationsPerPosition.length > 0)) && (
+          <div
+            className={
+              canActivities && canRecruitment && applicationsPerPosition.length > 0
+                ? "grid grid-cols-1 gap-4 xl:grid-cols-2"
+                : "grid grid-cols-1 gap-4"
+            }
+          >
+            {canActivities && (
+              <section className="rounded-lg border bg-card p-5 sm:p-6">
+                <div className="mb-4 flex items-center justify-between">
+                  <h2 className="text-lg font-semibold">{t("dash.recentPosts")}</h2>
+                  <Link
+                    to="/admin/activities"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                  >
+                    {t("dash.viewAll")} <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+                  </Link>
+                </div>
+                {!activities ? (
+                  <ListSkeleton rows={4} />
+                ) : recentPosts.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-muted-foreground">
+                    {t("common.noData")}
+                  </p>
+                ) : (
+                  <div className="divide-y">
+                    {recentPosts.map((p) => (
+                      <div key={p.id} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
+                        <img
+                          loading="lazy"
+                          decoding="async"
+                          src={p.imageUrl}
+                          alt=""
+                          className="h-12 w-12 shrink-0 rounded-md object-cover"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="line-clamp-1 text-sm font-medium">{p.title}</p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            {p.date} · {p.category}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {canRecruitment && applicationsPerPosition.length > 0 && (
+              <section className="rounded-lg border bg-card p-5 sm:p-6">
+                <h2 className="mb-4 text-lg font-semibold">{t("dash.applicationsByPos")}</h2>
+                <ChartContainer config={applicationsConfig} className="aspect-auto h-72 w-full">
+                  <BarChart
+                    data={applicationsPerPosition}
+                    layout="vertical"
+                    margin={{ left: 16, right: 16 }}
+                  >
+                    <CartesianGrid horizontal={false} strokeDasharray="3 3" />
+                    <XAxis
+                      type="number"
+                      tickLine={false}
+                      axisLine={false}
+                      allowDecimals={false}
+                      tickFormatter={groupNumber}
+                    />
+                    <YAxis
+                      dataKey="title"
+                      type="category"
+                      tickLine={false}
+                      axisLine={false}
+                      width={130}
+                      tickFormatter={truncateLabel}
+                    />
+                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <Bar
+                      dataKey="applications"
+                      fill="var(--color-applications)"
+                      radius={[0, 6, 6, 0]}
+                    />
+                  </BarChart>
+                </ChartContainer>
+              </section>
+            )}
+          </div>
+        )}
       </div>
     </AdminLayout>
   );

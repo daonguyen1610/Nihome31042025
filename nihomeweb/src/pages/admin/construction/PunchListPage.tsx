@@ -1095,7 +1095,7 @@ export const PunchListPanel = ({
                   onChange={(e) => setCreateForm((f) => ({ ...f, description: e.target.value }))}
                 />
               </FieldScope>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <FieldScope>
                   <Label>{t("punch.field.location")}</Label>
                   <Input
@@ -1124,7 +1124,7 @@ export const PunchListPanel = ({
                   </Select>
                 </FieldScope>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <FieldScope>
                   <Label>{t("punch.field.assignee")}</Label>
                   {canListUsers ? (
@@ -1221,7 +1221,7 @@ export const PunchListPanel = ({
                       disabled={!canEditDetail}
                     />
                   </FieldScope>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <FieldScope>
                       <Label>{t("punch.field.location")}</Label>
                       <Input

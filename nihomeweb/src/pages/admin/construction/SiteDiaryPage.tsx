@@ -964,7 +964,7 @@ export const SiteDiaryPanel = ({
               <DialogDescription>{t("siteDiary.form.hint")}</DialogDescription>
             </DialogHeader>
             <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <FieldScope>
                   <Label>{t("siteDiary.field.date")}</Label>
                   <LocalizedDateInput
@@ -973,7 +973,7 @@ export const SiteDiaryPanel = ({
                   />
                 </FieldScope>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <FieldScope>
                   <Label>{t("siteDiary.field.weather")}</Label>
                   <Select
@@ -1000,7 +1000,7 @@ export const SiteDiaryPanel = ({
                   />
                 </FieldScope>
               </div>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <HeadcountField
                   label={t("siteDiary.field.headcountLabor")}
                   value={createForm.headcountLabor}
@@ -1031,7 +1031,7 @@ export const SiteDiaryPanel = ({
                   data-testid="diary-new-work"
                 />
               </FieldScope>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <FieldScope>
                   <Label>{t("siteDiary.field.machines")}</Label>
                   <Textarea
@@ -1106,7 +1106,7 @@ export const SiteDiaryPanel = ({
                     {renderStatusBadge(detail)}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <FieldScope>
                       <Label>{t("siteDiary.field.date")}</Label>
                       <LocalizedDateInput
@@ -1147,7 +1147,7 @@ export const SiteDiaryPanel = ({
                       disabled={!canEditDetail}
                     />
                   </FieldScope>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     <HeadcountField
                       label={t("siteDiary.field.headcountLabor")}
                       value={detailForm.headcountLabor}
@@ -1186,7 +1186,7 @@ export const SiteDiaryPanel = ({
                       disabled={!canEditDetail}
                     />
                   </FieldScope>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <FieldScope>
                       <Label>{t("siteDiary.field.machines")}</Label>
                       <Textarea

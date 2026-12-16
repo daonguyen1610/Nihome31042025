@@ -14,7 +14,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
 import { ConceptDossierFiles } from "./ConceptDossierFiles";
 import { extractApiError } from "@/lib/apiError";
 import { translateError, useI18n } from "@/lib/i18n";
@@ -359,7 +360,7 @@ export const ConceptDossierPanel = ({
             value={activeSection}
             onValueChange={(value) => setActiveSection(value as "files" | "feedback")}
           >
-            <TabsList className="h-auto flex-wrap justify-start">
+            <ScrollableTabsList previousLabel={t("common.prev")} nextLabel={t("common.next")}>
               <TabsTrigger className="min-h-11" value="files">
                 {t("concepts.dossier.tab.files")}
               </TabsTrigger>
@@ -367,7 +368,7 @@ export const ConceptDossierPanel = ({
                 {t("concepts.dossier.feedback")}
                 {revision.feedback.length ? ` (${revision.feedback.length})` : ""}
               </TabsTrigger>
-            </TabsList>
+            </ScrollableTabsList>
             {/* Stays mounted so a half-filled form survives a look at the feedback tab. */}
             <TabsContent value="files" forceMount className="data-[state=inactive]:hidden">
               <ConceptDossierFiles

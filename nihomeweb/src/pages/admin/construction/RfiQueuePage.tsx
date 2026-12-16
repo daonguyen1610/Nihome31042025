@@ -2,7 +2,15 @@ import { useCallback, useEffect, useState } from "react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { PageHeader } from "@/components/admin/ListLayout";
+import { ListSkeleton, PageEmpty, PageError } from "@/components/PageState";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
 import { formatDate } from "@/lib/displaySettings";
@@ -13,9 +21,6 @@ import {
   type RfiQueueItem,
   type RfiResponder,
 } from "@/services/rfisApi";
-
-const selectClass =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
  * Góp ý v2 §7 câu 3: an RFI sent to Thiết kế without a named person waits here until the design
@@ -92,17 +97,15 @@ export function RfiQueuePage() {
 
   return (
     <AdminLayout>
-      <div className="space-y-4" data-testid="rfi-queue-page">
-        <header>
-          <h1 className="text-2xl font-semibold">{t("rfis.queue.pageTitle")}</h1>
-        </header>
+      <div className="space-y-5" data-testid="rfi-queue-page">
+        <PageHeader title={t("rfis.queue.pageTitle")} />
         {actionError ? (
           <p role="alert" className="text-sm text-danger-strong">
             {actionError}
           </p>
         ) : null}
         {loading ? (
-          <PageLoading />
+          <ListSkeleton rows={4} />
         ) : error ? (
           <PageError message={error} onRetry={() => void load()} />
         ) : (
@@ -115,7 +118,10 @@ export function RfiQueuePage() {
               ) : (
                 <ul className="space-y-3">
                   {items.map((item) => (
-                    <li key={item.id} className="space-y-3 rounded-lg border p-4">
+                    <li
+                      key={item.id}
+                      className="space-y-3 rounded-lg border border-border bg-card p-4"
+                    >
                       <div>
                         <p className="font-medium">
                           {item.projectCode} · {item.code} · {item.subject}
@@ -131,23 +137,25 @@ export function RfiQueuePage() {
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
                         <div className="space-y-1.5 sm:w-80">
                           <Label htmlFor={`rfi-queue-${item.id}`}>{t("rfis.queue.assignTo")}</Label>
-                          <select
-                            id={`rfi-queue-${item.id}`}
-                            className={selectClass}
-                            value={choice[item.id] ?? ""}
-                            onChange={(e) =>
-                              setChoice((x) => ({ ...x, [item.id]: Number(e.target.value) }))
+                          <Select
+                            value={choice[item.id] ? String(choice[item.id]) : undefined}
+                            onValueChange={(value) =>
+                              setChoice((x) => ({ ...x, [item.id]: Number(value) }))
                             }
                           >
-                            <option value="">{t("rfis.choose")}</option>
-                            {designers.map((person) => (
-                              <option key={person.userId} value={person.userId}>
-                                {person.position
-                                  ? `${person.name} · ${person.position}`
-                                  : person.name}
-                              </option>
-                            ))}
-                          </select>
+                            <SelectTrigger id={`rfi-queue-${item.id}`}>
+                              <SelectValue placeholder={t("rfis.choose")} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {designers.map((person) => (
+                                <SelectItem key={person.userId} value={String(person.userId)}>
+                                  {person.position
+                                    ? `${person.name} · ${person.position}`
+                                    : person.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         </div>
                         <Button
                           disabled={busy || !choice[item.id]}
@@ -169,7 +177,10 @@ export function RfiQueuePage() {
               ) : (
                 <ul className="space-y-3">
                   {tasks.map((item) => (
-                    <li key={item.taskId} className="space-y-3 rounded-lg border p-4">
+                    <li
+                      key={item.taskId}
+                      className="space-y-3 rounded-lg border border-border bg-card p-4"
+                    >
                       <div>
                         <p className="font-medium">
                           {item.projectCode} · {item.title}
@@ -188,26 +199,30 @@ export function RfiQueuePage() {
                           <Label htmlFor={`permit-task-${item.taskId}`}>
                             {t("rfis.queue.assignTo")}
                           </Label>
-                          <select
-                            id={`permit-task-${item.taskId}`}
-                            className={selectClass}
-                            value={taskChoice[item.taskId] ?? ""}
-                            onChange={(e) =>
+                          <Select
+                            value={
+                              taskChoice[item.taskId] ? String(taskChoice[item.taskId]) : undefined
+                            }
+                            onValueChange={(value) =>
                               setTaskChoice((x) => ({
                                 ...x,
-                                [item.taskId]: Number(e.target.value),
+                                [item.taskId]: Number(value),
                               }))
                             }
                           >
-                            <option value="">{t("rfis.choose")}</option>
-                            {designers.map((person) => (
-                              <option key={person.userId} value={person.userId}>
-                                {person.position
-                                  ? `${person.name} · ${person.position}`
-                                  : person.name}
-                              </option>
-                            ))}
-                          </select>
+                            <SelectTrigger id={`permit-task-${item.taskId}`}>
+                              <SelectValue placeholder={t("rfis.choose")} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {designers.map((person) => (
+                                <SelectItem key={person.userId} value={String(person.userId)}>
+                                  {person.position
+                                    ? `${person.name} · ${person.position}`
+                                    : person.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         </div>
                         <Button
                           disabled={busy || !taskChoice[item.taskId]}

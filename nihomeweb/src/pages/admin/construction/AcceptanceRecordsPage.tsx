@@ -1406,7 +1406,7 @@ export function AcceptanceRecordsPanel({
                 data-testid="acceptance-form-title"
               />
             </FieldScope>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <FieldScope>
                 <Label>{t("acceptance.field.date")}</Label>
                 <Input

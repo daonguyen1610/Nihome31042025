@@ -14,9 +14,14 @@ import {
   ArrowDownToLine,
   ArrowLeft,
   ArrowUpFromLine,
+  ArrowUpRight,
+  Boxes,
   BriefcaseBusiness,
+  Building2,
   CalendarClock,
+  ChartNoAxesCombined,
   CircleDollarSign,
+  ClipboardCheck,
   ExternalLink,
   FileText,
   Pencil,
@@ -24,6 +29,7 @@ import {
   RefreshCcw,
   RotateCcw,
   Search,
+  ShieldCheck,
   ShoppingCart,
   Trash2,
   Users,
@@ -40,6 +46,8 @@ import {
   ProjectTeamHistory,
 } from "@/pages/admin/design/DesignProjectTeamTab";
 import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
+import { KeyFigureStrip } from "@/components/admin/KeyFigureStrip";
+import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
 import { PageEmpty, PageError, PageLoading, PageNoMatches } from "@/components/PageState";
 import {
   Accordion,
@@ -99,10 +107,10 @@ import { formatDate as formatDateInZone, formatMoney, formatNumber } from "@/lib
 import { formatVnd, groupNumber } from "@/lib/numberFormat";
 import { operationalProjectStatusClass } from "@/lib/operationalProjectStatus";
 
-const milestoneStatusClass: Record<PaymentMilestoneStatus, string> = {
-  Pending: "border-warning/40 bg-warning-soft text-warning-strong",
-  Requested: "border-info/30 bg-info-soft text-info-strong",
-  Paid: "border-success/30 bg-success-soft text-success-strong",
+const milestoneStatusTone: Record<PaymentMilestoneStatus, StatusTone> = {
+  Pending: "warning",
+  Requested: "info",
+  Paid: "success",
 };
 
 /** The page section a notification or link opens, by its tab name. */
@@ -620,828 +628,1002 @@ const OperationalProjects = () => {
       ) : projectId != null && error ? (
         <PageError message={error} onRetry={() => void load()} />
       ) : projectId != null && detail ? (
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <Button variant="ghost" className="mb-2 -ml-3" asChild>
-                <Link to="/admin/operational-projects">
-                  <ArrowLeft className="mr-2 h-4 w-4" />
-                  {t("operationalProjects.back")}
-                </Link>
-              </Button>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-semibold">
-                  {detail.code} · {detail.name}
-                </h1>
-                <Badge variant="outline" className={operationalProjectStatusClass[detail.status]}>
-                  {t(`operationalProjects.status.${detail.status}`)}
-                </Badge>
-              </div>
-              <p className="mt-1 text-sm text-muted-foreground">{detail.customerName}</p>
-            </div>
-            {(canManage || canManageWorkPackages || canRename) && (
-              <div className="flex flex-wrap gap-2">
-                {canAssignWork ? (
-                  <Button asChild>
-                    <Link to={`/admin/work-packages?create=1&projectId=${detail.id}`}>
-                      <Plus className="mr-2 h-4 w-4" />
-                      {t("workPackages.action.assignDepartment")}
+        <div className="space-y-4">
+          {/* Unified Procore-style Project Record Header Sheet */}
+          <section className="overflow-hidden rounded-lg border border-border bg-card">
+            <div className="p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="mb-1.5 -ml-2.5 h-7 text-xs text-muted-foreground"
+                    asChild
+                  >
+                    <Link to="/admin/operational-projects">
+                      <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                      {t("operationalProjects.back")}
                     </Link>
                   </Button>
-                ) : (
-                  canManageWorkPackages && (
-                    <Button disabled>
-                      <Plus className="mr-2 h-4 w-4" />
-                      {t("workPackages.action.assignDepartment")}
-                    </Button>
-                  )
-                )}
-                <Button variant="outline" asChild>
-                  <Link to={`/admin/work-packages?kind=Project&projectId=${detail.id}`}>
-                    {t("workPackages.action.viewProjectWork")}
-                  </Link>
-                </Button>
-                {has(ADMIN_PERMS.projectClosureApprove) && detail.status === "Completed" && (
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setReopenReason("");
-                      setReopenError(null);
-                      setReopenOpen(true);
-                    }}
-                  >
-                    <RotateCcw className="mr-2 h-4 w-4" />
-                    {t("operationalProjects.reopen.action")}
-                  </Button>
-                )}
-                {canManage && (
-                  <>
-                    <Button
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-[22px]">
+                      {detail.code} · {detail.name}
+                    </h1>
+                    <Badge
                       variant="outline"
-                      disabled={!canManageDetail || detail.status === "Completed"}
-                      onClick={() => openEdit(detail)}
+                      className={operationalProjectStatusClass[detail.status]}
                     >
-                      <Pencil className="mr-2 h-4 w-4" />
-                      {t("common.edit")}
+                      {t(`operationalProjects.status.${detail.status}`)}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                    <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                    <span>{detail.customerName}</span>
+                  </p>
+                </div>
+                {(canManage || canManageWorkPackages || canRename) && (
+                  <div className="flex flex-wrap gap-2">
+                    {canAssignWork ? (
+                      <Button asChild>
+                        <Link to={`/admin/work-packages?create=1&projectId=${detail.id}`}>
+                          <Plus className="mr-2 h-4 w-4" />
+                          {t("workPackages.action.assignDepartment")}
+                        </Link>
+                      </Button>
+                    ) : (
+                      canManageWorkPackages && (
+                        <Button disabled>
+                          <Plus className="mr-2 h-4 w-4" />
+                          {t("workPackages.action.assignDepartment")}
+                        </Button>
+                      )
+                    )}
+                    <Button variant="outline" asChild>
+                      <Link to={`/admin/work-packages?kind=Project&projectId=${detail.id}`}>
+                        {t("workPackages.action.viewProjectWork")}
+                      </Link>
                     </Button>
-                    <Button
-                      variant="destructiveOutline"
-                      disabled={!canManageDetail}
-                      onClick={() => void openDelete()}
-                    >
-                      <Trash2 className="mr-2 h-4 w-4" />
-                      {t("common.delete")}
-                    </Button>
-                  </>
-                )}
-                {canRename && (
-                  <Button
-                    variant="outline"
-                    disabled={
-                      detail.codeLocked || !canRenameDetail || detail.status === "Completed"
-                    }
-                    aria-describedby={detail.codeLocked ? "project-code-locked" : undefined}
-                    onClick={() => {
-                      setRenameCode(detail.code);
-                      setRenameReason("");
-                      setRenameError(null);
-                      setRenameOpen(true);
-                    }}
-                  >
-                    {t("operationalProjects.rename.action")}
-                  </Button>
-                )}
-                {detail.status === "Completed" && (
-                  <p className="basis-full text-xs text-muted-foreground">
-                    {t("projectClosure.close.closedReadOnly")}
-                  </p>
-                )}
-                {canRenameDetail && detail.codeLocked && detail.status !== "Completed" && (
-                  <p id="project-code-locked" className="basis-full text-xs text-muted-foreground">
-                    {t("operationalProjects.rename.locked")}
-                  </p>
-                )}
-                {(detail.canManage === false || (canManageWorkPackages && !canAssignWork)) && (
-                  <BlockedNote reason="notTeam" />
-                )}
-              </div>
-            )}
-          </div>
-
-          <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Summary
-              label={t("operationalProjects.field.manager")}
-              value={detail.projectManagerName || "—"}
-            />
-            <Summary
-              label={t("operationalProjects.field.period")}
-              value={`${formatDate(detail.startDate)} – ${formatDate(detail.endDate)}`}
-            />
-            <div className="min-w-0 rounded-lg border bg-card p-3">
-              <p className="text-xs text-muted-foreground">
-                {t("operationalProjects.field.designProject")}
-              </p>
-              <ul className="mt-1 space-y-2 text-sm">
-                {(detail.designProjects ?? []).map((design) => (
-                  <li key={design.id}>
-                    <Link
-                      className="break-words text-primary underline underline-offset-4"
-                      to={`/admin/design-projects/${design.id}`}
-                    >
-                      {design.projectCode} · {design.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              {!detail.designProjects?.length && <p>—</p>}
-            </div>
-            <Summary
-              label={t("operationalProjects.field.updatedAt")}
-              value={formatDate(detail.updatedAt)}
-            />
-          </section>
-
-          <ProjectSiteDetails site={detail} />
-
-          <ProjectMasterSchedule
-            projectId={detail.id}
-            projectStart={detail.startDate}
-            projectEnd={detail.endDate}
-          />
-
-          {/* Keyed by status so reopening or completing the project reloads both gates. */}
-          <div id="project-closure" key={detail.status} className="space-y-5">
-            <ProjectClosureSection projectId={detail.id} onChanged={() => void load()} />
-            <ProjectClosureSection
-              projectId={detail.id}
-              gate="ProjectClose"
-              onChanged={() => void load()}
-            />
-          </div>
-
-          {has(ADMIN_PERMS.procurement) && <ProjectBoqSection projectId={detail.id} />}
-
-          {detail.latestCodeChange && detail.latestCodeChange.status !== "NotRequired" && (
-            <div className="rounded-lg border bg-card p-3 text-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span>
-                  {t("operationalProjects.rename.driveStatus")}:{" "}
-                  {t(`operationalProjects.rename.status.${detail.latestCodeChange.status}`)}
-                </span>
-                {detail.latestCodeChange.status === "Failed" && canRenameDetail && (
-                  <Button size="sm" variant="outline" onClick={() => void retryDriveRename()}>
-                    <RefreshCcw className="mr-2 h-4 w-4" />
-                    {t("common.retry")}
-                  </Button>
-                )}
-              </div>
-              {detail.latestCodeChange.error && (
-                <p className="mt-1 text-destructive">{detail.latestCodeChange.error}</p>
-              )}
-            </div>
-          )}
-
-          {detail.driveFoldersReady === false && canManageDetail && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3 text-sm">
-              <span>
-                {t(
-                  detail.driveFoldersDeleted
-                    ? "operationalProjects.driveFolders.deleted"
-                    : "operationalProjects.driveFolders.missing",
-                )}
-              </span>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={creatingFolders}
-                onClick={() => void ensureDriveFolders()}
-              >
-                <RefreshCcw className="mr-2 h-4 w-4" />
-                {t(
-                  detail.driveFoldersDeleted
-                    ? "operationalProjects.driveFolders.recreate"
-                    : "operationalProjects.driveFolders.create",
-                )}
-              </Button>
-            </div>
-          )}
-
-          {detail.note && (
-            <section className="rounded-lg border bg-card p-4">
-              <h2 className="mb-2 font-medium">{t("operationalProjects.field.note")}</h2>
-              <p className="whitespace-pre-wrap text-sm text-muted-foreground">{detail.note}</p>
-            </section>
-          )}
-
-          <Accordion
-            type="multiple"
-            value={openSections}
-            onValueChange={setOpenSections}
-            className="space-y-3"
-          >
-            <AccordionItem value="team" className="rounded-lg border bg-card px-4">
-              <AccordionTrigger className="py-4 hover:no-underline">
-                <div className="flex items-center gap-3">
-                  <Users className="h-4 w-4 text-muted-foreground" />
-                  <span className="font-semibold">{t("designProjects.detail.tab.team")}</span>
-                </div>
-              </AccordionTrigger>
-              <AccordionContent
-                forceMount
-                className={openSections.includes("team") ? "pb-4" : "hidden"}
-              >
-                <OperationalProjectTeamPanel
-                  operationalProjectId={detail.id}
-                  refreshKey={detail.code}
-                  onHistoryChange={handleTeamHistoryChange}
-                />
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem
-              id="project-documents"
-              value="documents"
-              className="scroll-mt-4 rounded-lg border bg-card px-4"
-            >
-              <AccordionTrigger
-                className="py-4 hover:no-underline"
-                data-testid="project-documents-trigger"
-              >
-                <div className="flex items-center gap-3">
-                  <FileText className="h-4 w-4 text-muted-foreground" />
-                  <span className="font-semibold">{t("operationalProjects.documents.title")}</span>
-                  <InfoTip inTrigger>{t("operationalProjects.documents.description")}</InfoTip>
-                </div>
-              </AccordionTrigger>
-              <AccordionContent className="pb-4">
-                <ProjectDocumentsPanel
-                  showDescription={false}
-                  projectId={detail.id}
-                  canManage={canManageDetail}
-                  canVerify={canManage}
-                />
-              </AccordionContent>
-            </AccordionItem>
-
-            <AccordionItem value="timeline" className="rounded-lg border bg-card px-4">
-              <AccordionTrigger className="py-4 hover:no-underline">
-                <div className="flex items-center gap-3">
-                  <CalendarClock className="h-4 w-4 text-muted-foreground" />
-                  <span className="font-semibold">{t("operationalProjects.timeline.title")}</span>
-                  <InfoTip inTrigger>{t("operationalProjects.timeline.description")}</InfoTip>
-                  <Badge variant="secondary" className="ml-1">
-                    {groupNumber(timeline.length)}
-                  </Badge>
-                </div>
-              </AccordionTrigger>
-              <AccordionContent className="pb-4">
-                {timeline.length === 0 ? (
-                  <p className="rounded-md border border-dashed p-5 text-center text-sm text-muted-foreground">
-                    {t("operationalProjects.timeline.empty")}
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {timeline.map((item) => (
-                      <article key={item.id} className="rounded-md border p-4">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="break-words font-medium">{item.name}</h3>
-                              <Badge
-                                variant="outline"
-                                className={milestoneStatusClass[item.status]}
-                              >
-                                {t(`contracts.milestoneStatus.${item.status}`)}
-                              </Badge>
-                            </div>
-                            {canViewContracts ? (
-                              <Link
-                                to={`/admin/contracts/${item.contractId}`}
-                                className="mt-1 inline-flex items-center gap-1 break-all font-mono text-sm text-primary hover:underline"
-                              >
-                                {item.contractNumber}
-                                <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-                              </Link>
-                            ) : (
-                              <p className="mt-1 break-all font-mono text-sm text-muted-foreground">
-                                {item.contractNumber}
-                              </p>
-                            )}
-                          </div>
-                          <p className="shrink-0 font-semibold text-primary">
-                            {formatMoney(item.amount, item.currency)}
-                          </p>
-                        </div>
-                        <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-                          <div>
-                            <dt className="text-xs text-muted-foreground">
-                              {t("operationalProjects.timeline.plannedDate")}
-                            </dt>
-                            <dd>{formatDate(item.plannedDate)}</dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-muted-foreground">
-                              {t("operationalProjects.timeline.actualDate")}
-                            </dt>
-                            <dd>{formatDate(item.actualDate)}</dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-muted-foreground">
-                              {t("operationalProjects.timeline.updatedAt")}
-                            </dt>
-                            <dd>{formatDate(item.updatedAt)}</dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-muted-foreground">
-                              {t("operationalProjects.timeline.source")}
-                            </dt>
-                            <dd>{t(`operationalProjects.timeline.source.${item.source}`)}</dd>
-                          </div>
-                        </dl>
-                        <p className="mt-3 text-xs text-muted-foreground">
-                          {t("operationalProjects.timeline.percent", {
-                            percent: item.percentValue,
-                          })}
-                        </p>
-                        {item.note && (
-                          <p className="mt-3 whitespace-pre-wrap break-words border-t pt-3 text-sm text-muted-foreground">
-                            {item.note}
-                          </p>
-                        )}
-                      </article>
-                    ))}
+                    {has(ADMIN_PERMS.projectClosureApprove) && detail.status === "Completed" && (
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setReopenReason("");
+                          setReopenError(null);
+                          setReopenOpen(true);
+                        }}
+                      >
+                        <RotateCcw className="mr-2 h-4 w-4" />
+                        {t("operationalProjects.reopen.action")}
+                      </Button>
+                    )}
+                    {canManage && (
+                      <>
+                        <Button
+                          variant="outline"
+                          disabled={!canManageDetail || detail.status === "Completed"}
+                          onClick={() => openEdit(detail)}
+                        >
+                          <Pencil className="mr-2 h-4 w-4" />
+                          {t("common.edit")}
+                        </Button>
+                        <Button
+                          variant="destructiveOutline"
+                          disabled={!canManageDetail}
+                          onClick={() => void openDelete()}
+                        >
+                          <Trash2 className="mr-2 h-4 w-4" />
+                          {t("common.delete")}
+                        </Button>
+                      </>
+                    )}
+                    {canRename && (
+                      <Button
+                        variant="outline"
+                        disabled={
+                          detail.codeLocked || !canRenameDetail || detail.status === "Completed"
+                        }
+                        aria-describedby={detail.codeLocked ? "project-code-locked" : undefined}
+                        onClick={() => {
+                          setRenameCode(detail.code);
+                          setRenameReason("");
+                          setRenameError(null);
+                          setRenameOpen(true);
+                        }}
+                      >
+                        {t("operationalProjects.rename.action")}
+                      </Button>
+                    )}
+                    {detail.status === "Completed" && (
+                      <p className="basis-full text-xs text-muted-foreground">
+                        {t("projectClosure.close.closedReadOnly")}
+                      </p>
+                    )}
+                    {canRenameDetail && detail.codeLocked && detail.status !== "Completed" && (
+                      <p
+                        id="project-code-locked"
+                        className="basis-full text-xs text-muted-foreground"
+                      >
+                        {t("operationalProjects.rename.locked")}
+                      </p>
+                    )}
+                    {(detail.canManage === false || (canManageWorkPackages && !canAssignWork)) && (
+                      <BlockedNote reason="notTeam" />
+                    )}
                   </div>
                 )}
-              </AccordionContent>
-            </AccordionItem>
+              </div>
+            </div>
+            <div className="border-t border-border bg-muted/15">
+              <KeyFigureStrip
+                columns={4}
+                className="rounded-none border-0 bg-transparent"
+                items={[
+                  {
+                    label: t("operationalProjects.field.manager"),
+                    value: detail.projectManagerName || "—",
+                    valueClassName: "text-sm font-semibold",
+                  },
+                  {
+                    label: t("operationalProjects.field.period"),
+                    value: `${formatDate(detail.startDate)} – ${formatDate(detail.endDate)}`,
+                    valueClassName: "text-sm font-semibold",
+                  },
+                  {
+                    label: t("operationalProjects.field.designProject"),
+                    value: detail.designProjects?.length ? (
+                      <ul className="space-y-0.5 text-[13px] font-medium">
+                        {detail.designProjects.map((design) => (
+                          <li key={design.id}>
+                            <Link
+                              className="break-words text-primary underline-offset-4 hover:underline"
+                              to={`/admin/design-projects/${design.id}`}
+                            >
+                              {design.projectCode} · {design.name}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      "—"
+                    ),
+                    valueClassName: "text-sm font-semibold",
+                  },
+                  {
+                    label: t("operationalProjects.field.updatedAt"),
+                    value: formatDate(detail.updatedAt),
+                    valueClassName: "text-sm font-semibold",
+                  },
+                ]}
+              />
+            </div>
+          </section>
 
-            <AccordionItem value="opportunities" className="rounded-lg border bg-card px-4">
-              <AccordionTrigger className="hover:no-underline py-4">
-                <div className="flex items-center gap-3">
-                  <BriefcaseBusiness className="h-4 w-4 text-muted-foreground" />
-                  <span className="font-semibold">
-                    {t("operationalProjects.related.opportunities")}
-                  </span>
-                  <Badge variant="secondary" className="ml-1">
-                    {groupNumber(detail.opportunities.length)}
-                  </Badge>
+          {/* Procore-style CM control area quick-launch strip (permission-gated) */}
+          {(() => {
+            const cmTools = [
+              {
+                show:
+                  has(ADMIN_PERMS.constructionCmPreparation) ||
+                  has(ADMIN_PERMS.constructionTasksManage) ||
+                  has(ADMIN_PERMS.constructionTasks),
+                to: `/admin/construction/cm/schedule?projectId=${detail.id}`,
+                label: t("construction.cm.area.schedule"),
+                icon: ChartNoAxesCombined,
+              },
+              {
+                show:
+                  has(ADMIN_PERMS.constructionResourceRequestsReview) ||
+                  has(ADMIN_PERMS.constructionQsReview) ||
+                  has(ADMIN_PERMS.constructionQs),
+                to: `/admin/construction/cm/commercial?projectId=${detail.id}`,
+                label: t("construction.cm.area.quantityCost"),
+                icon: Boxes,
+              },
+              {
+                show:
+                  has(ADMIN_PERMS.constructionQaQcReview) ||
+                  has(ADMIN_PERMS.constructionPunchVerify) ||
+                  has(ADMIN_PERMS.constructionQaQc),
+                to: `/admin/construction/cm/quality?projectId=${detail.id}`,
+                label: t("construction.cm.area.quality"),
+                icon: ClipboardCheck,
+              },
+              {
+                show:
+                  has(ADMIN_PERMS.constructionHseConfirm) ||
+                  has(ADMIN_PERMS.constructionHseClose) ||
+                  has(ADMIN_PERMS.constructionHse),
+                to: `/admin/construction/cm/safety?projectId=${detail.id}`,
+                label: t("construction.cm.area.safety"),
+                icon: ShieldCheck,
+              },
+              {
+                show: has(ADMIN_PERMS.contracts),
+                to: `/admin/construction/cm/contracts?projectId=${detail.id}`,
+                label: t("construction.cm.area.contracts"),
+                icon: FileText,
+              },
+            ].filter((tool) => tool.show);
+            if (cmTools.length === 0) return null;
+            return (
+              <div
+                className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+                aria-label={t("nav.constructionCm")}
+              >
+                {cmTools.map((tool) => {
+                  const Icon = tool.icon;
+                  return (
+                    <Link
+                      key={tool.to}
+                      to={tool.to}
+                      className="group flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2.5 text-[13px] font-medium text-foreground transition-colors hover:border-foreground/25 hover:bg-muted/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-muted text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
+                          <Icon className="h-3.5 w-3.5" aria-hidden />
+                        </span>
+                        <span className="min-w-0 leading-snug">{tool.label}</span>
+                      </span>
+                      <ArrowUpRight
+                        className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
+                        aria-hidden
+                      />
+                    </Link>
+                  );
+                })}
+              </div>
+            );
+          })()}
+
+          {/* 2-Column Enterprise Project Workspace (DESIGN.md Record Detail Anatomy) */}
+          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+            {/* Left primary working column */}
+            <div className="order-2 min-w-0 space-y-5 xl:order-1">
+              <nav
+                aria-label={t("operationalProjects.title")}
+                className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_hsl(var(--border))]"
+              >
+                {[
+                  {
+                    href: "#project-master-schedule",
+                    label: t("operationalProjects.field.period"),
+                  },
+                  { href: "#project-team", label: t("designProjects.detail.tab.team") },
+                  { href: "#project-documents", label: t("operationalProjects.documents.title") },
+                  {
+                    href: "#project-timeline",
+                    label: `${t("operationalProjects.timeline.title")} (${groupNumber(timeline.length)})`,
+                  },
+                  {
+                    href: "#project-contracts",
+                    label: `${t("operationalProjects.related.contracts")} (${groupNumber(detail.contracts.length)})`,
+                  },
+                ].map((anchor) => (
+                  <a
+                    key={anchor.href}
+                    href={anchor.href}
+                    className="shrink-0 whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11"
+                  >
+                    {anchor.label}
+                  </a>
+                ))}
+              </nav>
+
+              {detail.latestCodeChange && detail.latestCodeChange.status !== "NotRequired" && (
+                <div className="rounded-lg border border-border bg-card p-3.5 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      {t("operationalProjects.rename.driveStatus")}:{" "}
+                      {t(`operationalProjects.rename.status.${detail.latestCodeChange.status}`)}
+                    </span>
+                    {detail.latestCodeChange.status === "Failed" && canRenameDetail && (
+                      <Button size="sm" variant="outline" onClick={() => void retryDriveRename()}>
+                        <RefreshCcw className="mr-2 h-4 w-4" />
+                        {t("common.retry")}
+                      </Button>
+                    )}
+                  </div>
+                  {detail.latestCodeChange.error && (
+                    <p className="mt-1 text-destructive">{detail.latestCodeChange.error}</p>
+                  )}
                 </div>
-              </AccordionTrigger>
-              <AccordionContent className="pb-4">
-                {detail.opportunities.length === 0 ? (
-                  <p className="py-2 text-sm text-muted-foreground">
-                    {t("operationalProjects.related.empty")}
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {detail.opportunities.map((item) => (
-                      <div key={item.id} className="rounded-md border p-4">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0 flex-1 space-y-2">
-                            <div className="flex items-center gap-2">
-                              <p className="font-medium">{item.name}</p>
-                              <Badge variant="outline" className="text-xs">
-                                {t(`opportunities.stage.${item.stage}`)}
-                              </Badge>
+              )}
+
+              {detail.driveFoldersReady === false && canManageDetail && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3.5 text-sm">
+                  <span>
+                    {t(
+                      detail.driveFoldersDeleted
+                        ? "operationalProjects.driveFolders.deleted"
+                        : "operationalProjects.driveFolders.missing",
+                    )}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={creatingFolders}
+                    onClick={() => void ensureDriveFolders()}
+                  >
+                    <RefreshCcw className="mr-2 h-4 w-4" />
+                    {t(
+                      detail.driveFoldersDeleted
+                        ? "operationalProjects.driveFolders.recreate"
+                        : "operationalProjects.driveFolders.create",
+                    )}
+                  </Button>
+                </div>
+              )}
+
+              <ProjectMasterSchedule
+                projectId={detail.id}
+                projectStart={detail.startDate}
+                projectEnd={detail.endDate}
+              />
+
+              {has(ADMIN_PERMS.procurement) && <ProjectBoqSection projectId={detail.id} />}
+
+              <Accordion
+                type="multiple"
+                value={openSections}
+                onValueChange={setOpenSections}
+                className="space-y-3"
+              >
+                <AccordionItem
+                  id="project-team"
+                  value="team"
+                  className="scroll-mt-20 rounded-lg border bg-card px-4"
+                >
+                  <AccordionTrigger className="py-4 hover:no-underline">
+                    <div className="flex items-center gap-3">
+                      <Users className="h-4 w-4 text-muted-foreground" />
+                      <span className="font-semibold">{t("designProjects.detail.tab.team")}</span>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent
+                    forceMount
+                    className={openSections.includes("team") ? "pb-4" : "hidden"}
+                  >
+                    <OperationalProjectTeamPanel
+                      operationalProjectId={detail.id}
+                      refreshKey={detail.code}
+                      onHistoryChange={handleTeamHistoryChange}
+                    />
+                  </AccordionContent>
+                </AccordionItem>
+                <AccordionItem
+                  id="project-documents"
+                  value="documents"
+                  className="scroll-mt-4 rounded-lg border bg-card px-4"
+                >
+                  <AccordionTrigger
+                    className="py-4 hover:no-underline"
+                    data-testid="project-documents-trigger"
+                  >
+                    <div className="flex items-center gap-3">
+                      <FileText className="h-4 w-4 text-muted-foreground" />
+                      <span className="font-semibold">
+                        {t("operationalProjects.documents.title")}
+                      </span>
+                      <InfoTip inTrigger>{t("operationalProjects.documents.description")}</InfoTip>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="pb-4">
+                    <ProjectDocumentsPanel
+                      showDescription={false}
+                      projectId={detail.id}
+                      canManage={canManageDetail}
+                      canVerify={canManage}
+                    />
+                  </AccordionContent>
+                </AccordionItem>
+
+                <AccordionItem
+                  id="project-timeline"
+                  value="timeline"
+                  className="scroll-mt-20 rounded-lg border bg-card px-4"
+                >
+                  <AccordionTrigger className="py-4 hover:no-underline">
+                    <div className="flex items-center gap-3">
+                      <CalendarClock className="h-4 w-4 text-muted-foreground" />
+                      <span className="font-semibold">
+                        {t("operationalProjects.timeline.title")}
+                      </span>
+                      <InfoTip inTrigger>{t("operationalProjects.timeline.description")}</InfoTip>
+                      <Badge variant="secondary" className="ml-1 tabular-nums">
+                        {groupNumber(timeline.length)}
+                      </Badge>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="pb-4">
+                    {timeline.length === 0 ? (
+                      <p className="rounded-md border border-dashed p-5 text-center text-sm text-muted-foreground">
+                        {t("operationalProjects.timeline.empty")}
+                      </p>
+                    ) : (
+                      <div className="divide-y border-t">
+                        {timeline.map((item) => (
+                          <article key={item.id} className="py-4 first:pt-3 last:pb-0">
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <h3 className="break-words font-medium">{item.name}</h3>
+                                  <StatusPill tone={milestoneStatusTone[item.status]}>
+                                    {t(`contracts.milestoneStatus.${item.status}`)}
+                                  </StatusPill>
+                                </div>
+                                {canViewContracts ? (
+                                  <Link
+                                    to={`/admin/contracts/${item.contractId}`}
+                                    className="mt-1 inline-flex items-center gap-1 break-all font-mono text-sm text-primary hover:underline"
+                                  >
+                                    {item.contractNumber}
+                                    <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                                  </Link>
+                                ) : (
+                                  <p className="mt-1 break-all font-mono text-sm text-muted-foreground">
+                                    {item.contractNumber}
+                                  </p>
+                                )}
+                              </div>
+                              <p className="shrink-0 font-semibold text-primary">
+                                {formatMoney(item.amount, item.currency)}
+                              </p>
                             </div>
-                            <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-                              <div className="flex gap-2">
-                                <dt className="text-muted-foreground">
-                                  {t("opportunities.field.estimatedValue")}:
+                            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                              <div>
+                                <dt className="text-xs text-muted-foreground">
+                                  {t("operationalProjects.timeline.plannedDate")}
                                 </dt>
-                                <dd className="font-medium">
-                                  {formatMoney(item.estimatedValue, item.currency)}
-                                </dd>
+                                <dd>{formatDate(item.plannedDate)}</dd>
                               </div>
-                              <div className="flex gap-2">
-                                <dt className="text-muted-foreground">
-                                  {t("opportunities.field.winProbability")}:
+                              <div>
+                                <dt className="text-xs text-muted-foreground">
+                                  {t("operationalProjects.timeline.actualDate")}
                                 </dt>
-                                <dd className="font-medium">{groupNumber(item.winProbability)}%</dd>
+                                <dd>{formatDate(item.actualDate)}</dd>
                               </div>
-                              {item.expectedCloseDate && (
-                                <div className="flex gap-2">
-                                  <dt className="text-muted-foreground">
-                                    {t("opportunities.field.expectedCloseDate")}:
+                              <div>
+                                <dt className="text-xs text-muted-foreground">
+                                  {t("operationalProjects.timeline.updatedAt")}
+                                </dt>
+                                <dd>{formatDate(item.updatedAt)}</dd>
+                              </div>
+                              <div>
+                                <dt className="text-xs text-muted-foreground">
+                                  {t("operationalProjects.timeline.source")}
+                                </dt>
+                                <dd>{t(`operationalProjects.timeline.source.${item.source}`)}</dd>
+                              </div>
+                            </dl>
+                            <p className="mt-3 text-xs text-muted-foreground">
+                              {t("operationalProjects.timeline.percent", {
+                                percent: item.percentValue,
+                              })}
+                            </p>
+                            {item.note && (
+                              <p className="mt-3 whitespace-pre-wrap break-words border-t pt-3 text-sm text-muted-foreground">
+                                {item.note}
+                              </p>
+                            )}
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </AccordionContent>
+                </AccordionItem>
+
+                <AccordionItem value="opportunities" className="rounded-lg border bg-card px-4">
+                  <AccordionTrigger className="hover:no-underline py-4">
+                    <div className="flex items-center gap-3">
+                      <BriefcaseBusiness className="h-4 w-4 text-muted-foreground" />
+                      <span className="font-semibold">
+                        {t("operationalProjects.related.opportunities")}
+                      </span>
+                      <Badge variant="secondary" className="ml-1">
+                        {groupNumber(detail.opportunities.length)}
+                      </Badge>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="pb-4">
+                    {detail.opportunities.length === 0 ? (
+                      <p className="py-2 text-sm text-muted-foreground">
+                        {t("operationalProjects.related.empty")}
+                      </p>
+                    ) : (
+                      <div className="divide-y border-t">
+                        {detail.opportunities.map((item) => (
+                          <div key={item.id} className="py-4 first:pt-3 last:pb-0">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0 flex-1 space-y-2">
+                                <div className="flex items-center gap-2">
+                                  <p className="font-medium">{item.name}</p>
+                                  <Badge variant="outline" className="text-xs">
+                                    {t(`opportunities.stage.${item.stage}`)}
+                                  </Badge>
+                                </div>
+                                <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                                  <div className="flex gap-2">
+                                    <dt className="text-muted-foreground">
+                                      {t("opportunities.field.estimatedValue")}:
+                                    </dt>
+                                    <dd className="font-medium">
+                                      {formatMoney(item.estimatedValue, item.currency)}
+                                    </dd>
+                                  </div>
+                                  <div className="flex gap-2">
+                                    <dt className="text-muted-foreground">
+                                      {t("opportunities.field.winProbability")}:
+                                    </dt>
+                                    <dd className="font-medium">
+                                      {groupNumber(item.winProbability)}%
+                                    </dd>
+                                  </div>
+                                  {item.expectedCloseDate && (
+                                    <div className="flex gap-2">
+                                      <dt className="text-muted-foreground">
+                                        {t("opportunities.field.expectedCloseDate")}:
+                                      </dt>
+                                      <dd>{formatDate(item.expectedCloseDate)}</dd>
+                                    </div>
+                                  )}
+                                  {item.ownerName && (
+                                    <div className="flex gap-2">
+                                      <dt className="text-muted-foreground">
+                                        {t("opportunities.field.owner")}:
+                                      </dt>
+                                      <dd>{item.ownerName}</dd>
+                                    </div>
+                                  )}
+                                  {item.lostReasonCode && (
+                                    <div className="col-span-2 flex gap-2">
+                                      <dt className="text-muted-foreground">
+                                        {t("opportunities.field.lostReason")}:
+                                      </dt>
+                                      <dd>{item.lostReasonCode}</dd>
+                                    </div>
+                                  )}
+                                </dl>
+                              </div>
+                              <Button variant="ghost" size="sm" asChild>
+                                <Link to={`/admin/opportunities/${item.id}`}>
+                                  <ExternalLink className="h-4 w-4" />
+                                </Link>
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </AccordionContent>
+                </AccordionItem>
+
+                <AccordionItem value="quotes" className="rounded-lg border bg-card px-4">
+                  <AccordionTrigger className="hover:no-underline py-4">
+                    <div className="flex items-center gap-3">
+                      <FileText className="h-4 w-4 text-muted-foreground" />
+                      <span className="font-semibold">
+                        {t("operationalProjects.related.quotes")}
+                      </span>
+                      <Badge variant="secondary" className="ml-1">
+                        {groupNumber(detail.quotes.length)}
+                      </Badge>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="pb-4">
+                    {detail.quotes.length === 0 ? (
+                      <p className="py-2 text-sm text-muted-foreground">
+                        {t("operationalProjects.related.empty")}
+                      </p>
+                    ) : (
+                      <div className="divide-y border-t">
+                        {detail.quotes.map((item) => (
+                          <div key={item.id} className="py-4 first:pt-3 last:pb-0">
+                            <div className="flex items-start justify-between gap-3 mb-3">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <p className="font-medium font-mono">{item.code}</p>
+                                <Badge variant="outline" className="text-xs">
+                                  {t(`quotes.status.${item.status}`)}
+                                </Badge>
+                                {item.isExpired && (
+                                  <Badge variant="destructive" className="text-xs">
+                                    {t("quotes.expired")}
+                                  </Badge>
+                                )}
+                                <span className="text-xs text-muted-foreground">
+                                  v{item.version}
+                                </span>
+                              </div>
+                              <Button variant="ghost" size="sm" asChild>
+                                <Link to={`/admin/quotes/${item.id}`}>
+                                  <ExternalLink className="h-4 w-4" />
+                                </Link>
+                              </Button>
+                            </div>
+
+                            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm mb-3">
+                              <div>
+                                <dt className="text-muted-foreground text-xs">
+                                  {t("quotes.field.method")}
+                                </dt>
+                                <dd>{t(`quotes.method.${item.method}`)}</dd>
+                              </div>
+                              {item.method === "UnitCost" && item.areaSqm && (
+                                <div>
+                                  <dt className="text-muted-foreground text-xs">
+                                    {t("quotes.field.area")}
                                   </dt>
-                                  <dd>{formatDate(item.expectedCloseDate)}</dd>
+                                  <dd>{groupNumber(item.areaSqm)} m²</dd>
                                 </div>
                               )}
+                              {item.method === "UnitCost" && item.unitPricePerSqm && (
+                                <div>
+                                  <dt className="text-muted-foreground text-xs">
+                                    {t("quotes.field.unitPrice")}
+                                  </dt>
+                                  <dd>{formatMoney(item.unitPricePerSqm, item.currency)}/m²</dd>
+                                </div>
+                              )}
+                              <div>
+                                <dt className="text-muted-foreground text-xs">
+                                  {t("quotes.field.subtotal")}
+                                </dt>
+                                <dd>{formatMoney(item.subtotal, item.currency)}</dd>
+                              </div>
+                              {item.discountPercent > 0 && (
+                                <div>
+                                  <dt className="text-muted-foreground text-xs">
+                                    {t("quotes.field.discount")}
+                                  </dt>
+                                  <dd>-{item.discountPercent}%</dd>
+                                </div>
+                              )}
+                              <div>
+                                <dt className="text-muted-foreground text-xs">
+                                  {t("quotes.field.vat")}
+                                </dt>
+                                <dd>{item.vatPercent}%</dd>
+                              </div>
+                              <div>
+                                <dt className="text-muted-foreground text-xs">
+                                  {t("quotes.field.grandTotal")}
+                                </dt>
+                                <dd className="font-semibold text-primary">
+                                  {formatMoney(item.grandTotal, item.currency)}
+                                </dd>
+                              </div>
+                              <div>
+                                <dt className="text-muted-foreground text-xs">
+                                  {t("quotes.field.validUntil")}
+                                </dt>
+                                <dd>{formatDate(item.validUntil)}</dd>
+                              </div>
                               {item.ownerName && (
-                                <div className="flex gap-2">
-                                  <dt className="text-muted-foreground">
-                                    {t("opportunities.field.owner")}:
+                                <div>
+                                  <dt className="text-muted-foreground text-xs">
+                                    {t("quotes.field.owner")}
                                   </dt>
                                   <dd>{item.ownerName}</dd>
                                 </div>
                               )}
-                              {item.lostReasonCode && (
-                                <div className="col-span-2 flex gap-2">
-                                  <dt className="text-muted-foreground">
-                                    {t("opportunities.field.lostReason")}:
+                              {item.submittedAt && (
+                                <div>
+                                  <dt className="text-muted-foreground text-xs">
+                                    {t("quotes.field.submittedAt")}
                                   </dt>
-                                  <dd>{item.lostReasonCode}</dd>
+                                  <dd>{formatDate(item.submittedAt)}</dd>
+                                </div>
+                              )}
+                              {item.approvedAt && (
+                                <div>
+                                  <dt className="text-muted-foreground text-xs">
+                                    {t("quotes.field.approvedAt")}
+                                  </dt>
+                                  <dd>{formatDate(item.approvedAt)}</dd>
+                                </div>
+                              )}
+                              {item.sentAt && (
+                                <div>
+                                  <dt className="text-muted-foreground text-xs">
+                                    {t("quotes.field.sentAt")}
+                                  </dt>
+                                  <dd>{formatDate(item.sentAt)}</dd>
                                 </div>
                               )}
                             </dl>
-                          </div>
-                          <Button variant="ghost" size="sm" asChild>
-                            <Link to={`/admin/opportunities/${item.id}`}>
-                              <ExternalLink className="h-4 w-4" />
-                            </Link>
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </AccordionContent>
-            </AccordionItem>
 
-            <AccordionItem value="quotes" className="rounded-lg border bg-card px-4">
-              <AccordionTrigger className="hover:no-underline py-4">
-                <div className="flex items-center gap-3">
-                  <FileText className="h-4 w-4 text-muted-foreground" />
-                  <span className="font-semibold">{t("operationalProjects.related.quotes")}</span>
-                  <Badge variant="secondary" className="ml-1">
-                    {groupNumber(detail.quotes.length)}
-                  </Badge>
-                </div>
-              </AccordionTrigger>
-              <AccordionContent className="pb-4">
-                {detail.quotes.length === 0 ? (
-                  <p className="py-2 text-sm text-muted-foreground">
-                    {t("operationalProjects.related.empty")}
-                  </p>
-                ) : (
-                  <div className="space-y-4">
-                    {detail.quotes.map((item) => (
-                      <div key={item.id} className="rounded-md border p-4">
-                        <div className="flex items-start justify-between gap-3 mb-3">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <p className="font-medium font-mono">{item.code}</p>
-                            <Badge variant="outline" className="text-xs">
-                              {t(`quotes.status.${item.status}`)}
-                            </Badge>
-                            {item.isExpired && (
-                              <Badge variant="destructive" className="text-xs">
-                                {t("quotes.expired")}
-                              </Badge>
+                            {item.packageDescription && (
+                              <div className="mb-3 text-sm">
+                                <p className="text-muted-foreground text-xs mb-1">
+                                  {t("quotes.field.packageDescription")}
+                                </p>
+                                <p className="whitespace-pre-wrap">{item.packageDescription}</p>
+                              </div>
                             )}
-                            <span className="text-xs text-muted-foreground">v{item.version}</span>
-                          </div>
-                          <Button variant="ghost" size="sm" asChild>
-                            <Link to={`/admin/quotes/${item.id}`}>
-                              <ExternalLink className="h-4 w-4" />
-                            </Link>
-                          </Button>
-                        </div>
 
-                        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm mb-3">
-                          <div>
-                            <dt className="text-muted-foreground text-xs">
-                              {t("quotes.field.method")}
-                            </dt>
-                            <dd>{t(`quotes.method.${item.method}`)}</dd>
-                          </div>
-                          {item.method === "UnitCost" && item.areaSqm && (
-                            <div>
-                              <dt className="text-muted-foreground text-xs">
-                                {t("quotes.field.area")}
-                              </dt>
-                              <dd>{groupNumber(item.areaSqm)} m²</dd>
-                            </div>
-                          )}
-                          {item.method === "UnitCost" && item.unitPricePerSqm && (
-                            <div>
-                              <dt className="text-muted-foreground text-xs">
-                                {t("quotes.field.unitPrice")}
-                              </dt>
-                              <dd>{formatMoney(item.unitPricePerSqm, item.currency)}/m²</dd>
-                            </div>
-                          )}
-                          <div>
-                            <dt className="text-muted-foreground text-xs">
-                              {t("quotes.field.subtotal")}
-                            </dt>
-                            <dd>{formatMoney(item.subtotal, item.currency)}</dd>
-                          </div>
-                          {item.discountPercent > 0 && (
-                            <div>
-                              <dt className="text-muted-foreground text-xs">
-                                {t("quotes.field.discount")}
-                              </dt>
-                              <dd>-{item.discountPercent}%</dd>
-                            </div>
-                          )}
-                          <div>
-                            <dt className="text-muted-foreground text-xs">
-                              {t("quotes.field.vat")}
-                            </dt>
-                            <dd>{item.vatPercent}%</dd>
-                          </div>
-                          <div>
-                            <dt className="text-muted-foreground text-xs">
-                              {t("quotes.field.grandTotal")}
-                            </dt>
-                            <dd className="font-semibold text-primary">
-                              {formatMoney(item.grandTotal, item.currency)}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="text-muted-foreground text-xs">
-                              {t("quotes.field.validUntil")}
-                            </dt>
-                            <dd>{formatDate(item.validUntil)}</dd>
-                          </div>
-                          {item.ownerName && (
-                            <div>
-                              <dt className="text-muted-foreground text-xs">
-                                {t("quotes.field.owner")}
-                              </dt>
-                              <dd>{item.ownerName}</dd>
-                            </div>
-                          )}
-                          {item.submittedAt && (
-                            <div>
-                              <dt className="text-muted-foreground text-xs">
-                                {t("quotes.field.submittedAt")}
-                              </dt>
-                              <dd>{formatDate(item.submittedAt)}</dd>
-                            </div>
-                          )}
-                          {item.approvedAt && (
-                            <div>
-                              <dt className="text-muted-foreground text-xs">
-                                {t("quotes.field.approvedAt")}
-                              </dt>
-                              <dd>{formatDate(item.approvedAt)}</dd>
-                            </div>
-                          )}
-                          {item.sentAt && (
-                            <div>
-                              <dt className="text-muted-foreground text-xs">
-                                {t("quotes.field.sentAt")}
-                              </dt>
-                              <dd>{formatDate(item.sentAt)}</dd>
-                            </div>
-                          )}
-                        </dl>
+                            {item.method === "Boq" && item.items.length > 0 && (
+                              <div className="mt-3 border-t pt-3">
+                                <p className="text-xs font-medium text-muted-foreground mb-2">
+                                  {t("quotes.items")} ({groupNumber(item.items.length)})
+                                </p>
+                                <div className="overflow-x-auto">
+                                  <table className="w-full text-xs">
+                                    <thead>
+                                      <tr className="border-b text-left text-muted-foreground">
+                                        <th className="pb-1 pr-2">{t("quotes.item.name")}</th>
+                                        <th className="pb-1 pr-2 text-right">
+                                          {t("quotes.item.quantity")}
+                                        </th>
+                                        <th className="pb-1 pr-2">{t("quotes.item.unit")}</th>
+                                        <th className="pb-1 pr-2 text-right">
+                                          {t("quotes.item.unitPrice")}
+                                        </th>
+                                        <th className="pb-1 text-right">
+                                          {t("quotes.item.amount")}
+                                        </th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {item.items.map((line) => (
+                                        <tr key={line.id} className="border-b border-dashed">
+                                          <td className="py-1 pr-2">
+                                            {line.itemCode && (
+                                              <span className="text-muted-foreground">
+                                                {line.itemCode} -{" "}
+                                              </span>
+                                            )}
+                                            {line.name}
+                                          </td>
+                                          <td className="py-1 pr-2 text-right">
+                                            {groupNumber(line.quantity)}
+                                          </td>
+                                          <td className="py-1 pr-2">{line.unit}</td>
+                                          <td className="py-1 pr-2 text-right">
+                                            {formatMoney(line.unitPrice, item.currency)}
+                                          </td>
+                                          <td className="py-1 text-right font-medium">
+                                            {formatMoney(line.amount, item.currency)}
+                                          </td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              </div>
+                            )}
 
-                        {item.packageDescription && (
-                          <div className="mb-3 text-sm">
-                            <p className="text-muted-foreground text-xs mb-1">
-                              {t("quotes.field.packageDescription")}
-                            </p>
-                            <p className="whitespace-pre-wrap">{item.packageDescription}</p>
+                            {item.note && (
+                              <div className="mt-3 border-t pt-3 text-sm">
+                                <p className="text-muted-foreground text-xs mb-1">
+                                  {t("quotes.field.note")}
+                                </p>
+                                <p className="whitespace-pre-wrap text-muted-foreground">
+                                  {item.note}
+                                </p>
+                              </div>
+                            )}
                           </div>
-                        )}
-
-                        {item.method === "Boq" && item.items.length > 0 && (
-                          <div className="mt-3 border-t pt-3">
-                            <p className="text-xs font-medium text-muted-foreground mb-2">
-                              {t("quotes.items")} ({groupNumber(item.items.length)})
-                            </p>
-                            <div className="overflow-x-auto">
-                              <table className="w-full text-xs">
-                                <thead>
-                                  <tr className="border-b text-left text-muted-foreground">
-                                    <th className="pb-1 pr-2">{t("quotes.item.name")}</th>
-                                    <th className="pb-1 pr-2 text-right">
-                                      {t("quotes.item.quantity")}
-                                    </th>
-                                    <th className="pb-1 pr-2">{t("quotes.item.unit")}</th>
-                                    <th className="pb-1 pr-2 text-right">
-                                      {t("quotes.item.unitPrice")}
-                                    </th>
-                                    <th className="pb-1 text-right">{t("quotes.item.amount")}</th>
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {item.items.map((line) => (
-                                    <tr key={line.id} className="border-b border-dashed">
-                                      <td className="py-1 pr-2">
-                                        {line.itemCode && (
-                                          <span className="text-muted-foreground">
-                                            {line.itemCode} -{" "}
-                                          </span>
-                                        )}
-                                        {line.name}
-                                      </td>
-                                      <td className="py-1 pr-2 text-right">
-                                        {groupNumber(line.quantity)}
-                                      </td>
-                                      <td className="py-1 pr-2">{line.unit}</td>
-                                      <td className="py-1 pr-2 text-right">
-                                        {formatMoney(line.unitPrice, item.currency)}
-                                      </td>
-                                      <td className="py-1 text-right font-medium">
-                                        {formatMoney(line.amount, item.currency)}
-                                      </td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
-                          </div>
-                        )}
-
-                        {item.note && (
-                          <div className="mt-3 border-t pt-3 text-sm">
-                            <p className="text-muted-foreground text-xs mb-1">
-                              {t("quotes.field.note")}
-                            </p>
-                            <p className="whitespace-pre-wrap text-muted-foreground">{item.note}</p>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </AccordionContent>
-            </AccordionItem>
-
-            <AccordionItem value="contracts" className="rounded-lg border bg-card px-4">
-              <AccordionTrigger className="hover:no-underline py-4">
-                <div className="flex items-center gap-3">
-                  <ShoppingCart className="h-4 w-4 text-muted-foreground" />
-                  <span className="font-semibold">
-                    {t("operationalProjects.related.contracts")}
-                  </span>
-                  <Badge variant="secondary" className="ml-1">
-                    {groupNumber(detail.contracts.length)}
-                  </Badge>
-                </div>
-              </AccordionTrigger>
-              <AccordionContent className="pb-4">
-                {detail.contracts.length === 0 ? (
-                  <p className="py-2 text-sm text-muted-foreground">
-                    {t("operationalProjects.related.empty")}
-                  </p>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="grid gap-4 border-y bg-muted/20 px-1 py-4 sm:grid-cols-2 xl:grid-cols-4">
-                      <ContractMetric
-                        icon={ArrowDownToLine}
-                        label={t("operationalProjects.contractSummary.upstream")}
-                        value={formatVnd(detail.contractSummary.upstreamCurrentValue)}
-                        detail={t("operationalProjects.count.contractsWithValue", {
-                          count: detail.contractSummary.upstreamContractCount,
-                        })}
-                      />
-                      <ContractMetric
-                        icon={ArrowUpFromLine}
-                        label={t("operationalProjects.contractSummary.downstream")}
-                        value={formatVnd(detail.contractSummary.downstreamCurrentValue)}
-                        detail={t("operationalProjects.count.contractsWithValue", {
-                          count: detail.contractSummary.downstreamContractCount,
-                        })}
-                      />
-                      <ContractMetric
-                        icon={CircleDollarSign}
-                        label={t("operationalProjects.contractSummary.paid")}
-                        value={`${detail.contractSummary.paymentProgressPercent}%`}
-                        detail={`${formatVnd(detail.contractSummary.paidPaymentAmount)} / ${formatVnd(detail.contractSummary.scheduledPaymentAmount)}`}
-                      />
-                      <ContractMetric
-                        icon={ShoppingCart}
-                        label={t("operationalProjects.contractSummary.active")}
-                        value={String(detail.contractSummary.activeContractCount)}
-                        detail={t("operationalProjects.related.contracts")}
-                      />
-                    </div>
-                    {canViewContracts && (
-                      <div className="flex justify-end">
-                        <Button variant="outline" size="sm" asChild>
-                          <Link to={`/admin/contracts?operationalProjectId=${detail.id}`}>
-                            {t("operationalProjects.contractSummary.viewAll")}
-                            <ExternalLink className="ml-2 h-3.5 w-3.5" />
-                          </Link>
-                        </Button>
+                        ))}
                       </div>
                     )}
-                    {detail.contracts.map((item) => (
-                      <div key={item.id} className="rounded-md border p-4">
-                        <div className="flex items-start justify-between gap-3 mb-3">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <p className="font-medium font-mono">{item.contractNumber}</p>
-                            <Badge variant="outline" className="text-xs">
-                              {t(`contracts.status.${item.status}`)}
-                            </Badge>
-                            <Badge variant="secondary" className="text-xs">
-                              {t(`contracts.type.${item.type}`)}
-                            </Badge>
-                          </div>
-                          <Button variant="ghost" size="sm" asChild>
-                            <Link
-                              to={`/admin/contracts/${item.id}`}
-                              aria-label={`${t("common.view")} ${item.contractNumber}`}
-                            >
-                              <ExternalLink className="h-4 w-4" />
-                            </Link>
-                          </Button>
+                  </AccordionContent>
+                </AccordionItem>
+
+                <AccordionItem
+                  id="project-contracts"
+                  value="contracts"
+                  className="scroll-mt-20 rounded-lg border bg-card px-4"
+                >
+                  <AccordionTrigger className="hover:no-underline py-4">
+                    <div className="flex items-center gap-3">
+                      <ShoppingCart className="h-4 w-4 text-muted-foreground" />
+                      <span className="font-semibold">
+                        {t("operationalProjects.related.contracts")}
+                      </span>
+                      <Badge variant="secondary" className="ml-1">
+                        {groupNumber(detail.contracts.length)}
+                      </Badge>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="pb-4">
+                    {detail.contracts.length === 0 ? (
+                      <p className="py-2 text-sm text-muted-foreground">
+                        {t("operationalProjects.related.empty")}
+                      </p>
+                    ) : (
+                      <div className="space-y-4">
+                        <div className="grid gap-4 border-y bg-muted/20 px-1 py-4 sm:grid-cols-2 xl:grid-cols-4">
+                          <ContractMetric
+                            icon={ArrowDownToLine}
+                            label={t("operationalProjects.contractSummary.upstream")}
+                            value={formatVnd(detail.contractSummary.upstreamCurrentValue)}
+                            detail={t("operationalProjects.count.contractsWithValue", {
+                              count: detail.contractSummary.upstreamContractCount,
+                            })}
+                          />
+                          <ContractMetric
+                            icon={ArrowUpFromLine}
+                            label={t("operationalProjects.contractSummary.downstream")}
+                            value={formatVnd(detail.contractSummary.downstreamCurrentValue)}
+                            detail={t("operationalProjects.count.contractsWithValue", {
+                              count: detail.contractSummary.downstreamContractCount,
+                            })}
+                          />
+                          <ContractMetric
+                            icon={CircleDollarSign}
+                            label={t("operationalProjects.contractSummary.paid")}
+                            value={`${detail.contractSummary.paymentProgressPercent}%`}
+                            detail={`${formatVnd(detail.contractSummary.paidPaymentAmount)} / ${formatVnd(detail.contractSummary.scheduledPaymentAmount)}`}
+                          />
+                          <ContractMetric
+                            icon={ShoppingCart}
+                            label={t("operationalProjects.contractSummary.active")}
+                            value={String(detail.contractSummary.activeContractCount)}
+                            detail={t("operationalProjects.related.contracts")}
+                          />
                         </div>
-
-                        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                          <div>
-                            <dt className="text-muted-foreground text-xs">
-                              {t("contracts.field.value")}
-                            </dt>
-                            <dd className="font-semibold text-primary">
-                              {formatMoney(item.currentValue, item.currency)}
-                            </dd>
-                          </div>
-                          {item.signedDate && (
-                            <div>
-                              <dt className="text-muted-foreground text-xs">
-                                {t("contracts.field.signedDate")}
-                              </dt>
-                              <dd>{formatDate(item.signedDate)}</dd>
-                            </div>
-                          )}
-                          {(item.startDate || item.endDate) && (
-                            <div className="col-span-2">
-                              <dt className="text-muted-foreground text-xs">
-                                {t("contracts.field.duration")}
-                              </dt>
-                              <dd>
-                                {item.startDate && formatDate(item.startDate)}
-                                {item.startDate && item.endDate && " - "}
-                                {item.endDate && formatDate(item.endDate)}
-                              </dd>
-                            </div>
-                          )}
-                          {item.ownerName && (
-                            <div>
-                              <dt className="text-muted-foreground text-xs">
-                                {t("contracts.field.owner")}
-                              </dt>
-                              <dd>{item.ownerName}</dd>
-                            </div>
-                          )}
-                          {item.customerName && (
-                            <div>
-                              <dt className="text-muted-foreground text-xs">
-                                {t("contracts.field.customer")}
-                              </dt>
-                              <dd>{item.customerName}</dd>
-                            </div>
-                          )}
-                          <div>
-                            <dt className="text-muted-foreground text-xs">
-                              {t("contracts.field.counterparty")}
-                            </dt>
-                            <dd>{item.vendorName ?? item.customerName ?? "—"}</dd>
-                          </div>
-                        </dl>
-
-                        <div className="mt-3 border-t pt-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <span className="font-medium">
-                              {t("operationalProjects.contractSummary.paymentProgress")}
-                            </span>
-                            <span className="text-muted-foreground">
-                              {item.paymentProgressPercent}% ·{" "}
-                              {groupNumber(item.paidMilestoneCount)}/
-                              {groupNumber(item.paymentMilestoneCount)}
-                            </span>
-                          </div>
-                          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
-                            <div
-                              className="h-full rounded-full bg-success"
-                              style={{
-                                width: `${Math.min(Math.max(item.paymentProgressPercent, 0), 100)}%`,
-                              }}
-                            />
-                          </div>
-                        </div>
-
-                        {item.scopeOfWork && (
-                          <div className="mt-3 border-t pt-3 text-sm">
-                            <p className="text-muted-foreground text-xs mb-1">
-                              {t("contracts.field.scopeOfWork")}
-                            </p>
-                            <div className="whitespace-pre-wrap text-sm">{item.scopeOfWork}</div>
+                        {canViewContracts && (
+                          <div className="flex justify-end">
+                            <Button variant="outline" size="sm" asChild>
+                              <Link to={`/admin/contracts?operationalProjectId=${detail.id}`}>
+                                {t("operationalProjects.contractSummary.viewAll")}
+                                <ExternalLink className="ml-2 h-3.5 w-3.5" />
+                              </Link>
+                            </Button>
                           </div>
                         )}
+                        <div className="divide-y border-t">
+                          {detail.contracts.map((item) => (
+                            <div key={item.id} className="py-4 first:pt-3 last:pb-0">
+                              <div className="flex items-start justify-between gap-3 mb-3">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <p className="font-medium font-mono">{item.contractNumber}</p>
+                                  <Badge variant="outline" className="text-xs">
+                                    {t(`contracts.status.${item.status}`)}
+                                  </Badge>
+                                  <Badge variant="secondary" className="text-xs">
+                                    {t(`contracts.type.${item.type}`)}
+                                  </Badge>
+                                </div>
+                                <Button variant="ghost" size="sm" asChild>
+                                  <Link
+                                    to={`/admin/contracts/${item.id}`}
+                                    aria-label={`${t("common.view")} ${item.contractNumber}`}
+                                  >
+                                    <ExternalLink className="h-4 w-4" />
+                                  </Link>
+                                </Button>
+                              </div>
 
-                        {item.note && (
-                          <div className="mt-3 border-t pt-3 text-sm">
-                            <p className="text-muted-foreground text-xs mb-1">
-                              {t("contracts.field.note")}
-                            </p>
-                            <p className="whitespace-pre-wrap text-muted-foreground">{item.note}</p>
-                          </div>
-                        )}
+                              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                                <div>
+                                  <dt className="text-muted-foreground text-xs">
+                                    {t("contracts.field.value")}
+                                  </dt>
+                                  <dd className="font-semibold text-primary">
+                                    {formatMoney(item.currentValue, item.currency)}
+                                  </dd>
+                                </div>
+                                {item.signedDate && (
+                                  <div>
+                                    <dt className="text-muted-foreground text-xs">
+                                      {t("contracts.field.signedDate")}
+                                    </dt>
+                                    <dd>{formatDate(item.signedDate)}</dd>
+                                  </div>
+                                )}
+                                {(item.startDate || item.endDate) && (
+                                  <div className="col-span-2">
+                                    <dt className="text-muted-foreground text-xs">
+                                      {t("contracts.field.duration")}
+                                    </dt>
+                                    <dd>
+                                      {item.startDate && formatDate(item.startDate)}
+                                      {item.startDate && item.endDate && " - "}
+                                      {item.endDate && formatDate(item.endDate)}
+                                    </dd>
+                                  </div>
+                                )}
+                                {item.ownerName && (
+                                  <div>
+                                    <dt className="text-muted-foreground text-xs">
+                                      {t("contracts.field.owner")}
+                                    </dt>
+                                    <dd>{item.ownerName}</dd>
+                                  </div>
+                                )}
+                                {item.customerName && (
+                                  <div>
+                                    <dt className="text-muted-foreground text-xs">
+                                      {t("contracts.field.customer")}
+                                    </dt>
+                                    <dd>{item.customerName}</dd>
+                                  </div>
+                                )}
+                                <div>
+                                  <dt className="text-muted-foreground text-xs">
+                                    {t("contracts.field.counterparty")}
+                                  </dt>
+                                  <dd>{item.vendorName ?? item.customerName ?? "—"}</dd>
+                                </div>
+                              </dl>
+
+                              <div className="mt-3 border-t pt-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                  <span className="font-medium">
+                                    {t("operationalProjects.contractSummary.paymentProgress")}
+                                  </span>
+                                  <span className="text-muted-foreground">
+                                    {item.paymentProgressPercent}% ·{" "}
+                                    {groupNumber(item.paidMilestoneCount)}/
+                                    {groupNumber(item.paymentMilestoneCount)}
+                                  </span>
+                                </div>
+                                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+                                  <div
+                                    className="h-full rounded-full bg-success"
+                                    style={{
+                                      width: `${Math.min(Math.max(item.paymentProgressPercent, 0), 100)}%`,
+                                    }}
+                                  />
+                                </div>
+                              </div>
+
+                              {item.scopeOfWork && (
+                                <div className="mt-3 border-t pt-3 text-sm">
+                                  <p className="text-muted-foreground text-xs mb-1">
+                                    {t("contracts.field.scopeOfWork")}
+                                  </p>
+                                  <div className="whitespace-pre-wrap text-sm">
+                                    {item.scopeOfWork}
+                                  </div>
+                                </div>
+                              )}
+
+                              {item.note && (
+                                <div className="mt-3 border-t pt-3 text-sm">
+                                  <p className="text-muted-foreground text-xs mb-1">
+                                    {t("contracts.field.note")}
+                                  </p>
+                                  <p className="whitespace-pre-wrap text-muted-foreground">
+                                    {item.note}
+                                  </p>
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
-          {teamHistory?.projectId === detail.id && (
-            <ProjectTeamHistory history={teamHistory.entries} />
-          )}
+                    )}
+                  </AccordionContent>
+                </AccordionItem>
+              </Accordion>
+              {teamHistory?.projectId === detail.id && (
+                <ProjectTeamHistory history={teamHistory.entries} />
+              )}
+            </div>
+
+            {/* Right status & site rail (promoted first below xl per DESIGN.md Record Detail) */}
+            <aside className="order-1 min-w-0 space-y-5 xl:order-2 xl:sticky xl:top-20">
+              {/* Keyed by status so reopening or completing the project reloads both gates. */}
+              <div id="project-closure" key={detail.status} className="space-y-4">
+                <ProjectClosureSection projectId={detail.id} onChanged={() => void load()} />
+                <ProjectClosureSection
+                  projectId={detail.id}
+                  gate="ProjectClose"
+                  onChanged={() => void load()}
+                />
+              </div>
+              <ProjectSiteDetails site={detail} compact />
+              {detail.note && (
+                <section className="rounded-lg border border-border bg-card p-4">
+                  <h2 className="mb-2 text-sm font-semibold">
+                    {t("operationalProjects.field.note")}
+                  </h2>
+                  <p className="whitespace-pre-wrap text-sm text-muted-foreground">{detail.note}</p>
+                </section>
+              )}
+            </aside>
+          </div>
         </div>
       ) : (
         <div className="space-y-5">

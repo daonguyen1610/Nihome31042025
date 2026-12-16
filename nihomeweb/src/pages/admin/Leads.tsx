@@ -72,27 +72,9 @@ const STATUSES: LeadStatus[] = [
   "Converted",
   "Junk",
 ];
+import { LEAD_STATUS_DOT, LEAD_STATUS_STYLES } from "@/lib/crmStatusStyles";
+
 const ACTIVITY_TYPES: LeadActivityType[] = ["Call", "Email", "Meeting", "Note"];
-
-// Soft-colored pills so every status looks equally weighted in the table.
-// Kept as tailwind class strings so we don't need extra Badge variants.
-const LEAD_STATUS_STYLES: Record<LeadStatus, string> = {
-  New: "border-info/30 bg-info-soft text-info-strong",
-  Contacted: "border-warning/40 bg-warning-soft text-warning-strong",
-  Interested: "border-success/30 bg-success-soft text-success-strong",
-  NotInterested: "border-border bg-muted text-muted-foreground",
-  Converted: "border-success/40 bg-success-soft text-success-strong",
-  Junk: "border-destructive/20 bg-destructive/10 text-destructive",
-};
-
-const LEAD_STATUS_DOT: Record<LeadStatus, string> = {
-  New: "bg-info",
-  Contacted: "bg-warning",
-  Interested: "bg-success",
-  NotInterested: "bg-muted-foreground",
-  Converted: "bg-success",
-  Junk: "bg-destructive",
-};
 
 const emptyCreate: CreateLeadRequest = {
   name: "",
@@ -839,59 +821,71 @@ const AdminLeads = () => {
               {/* Desktop table (lg+) */}
               <div className="hidden overflow-x-auto xl:block">
                 <table className="w-full divide-y text-sm">
-                  <thead className="bg-muted/50 text-xs text-muted-foreground">
+                  <thead className="bg-muted/40 text-xs text-muted-foreground">
                     <tr>
-                      <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                         {t("leads.field.name")}
                       </th>
-                      <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                         {t("leads.field.company")}
                       </th>
-                      <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                         {t("leads.field.phone")} / {t("leads.field.email")}
                       </th>
-                      <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                         {t("leads.field.source")}
                       </th>
-                      <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                         {t("leads.field.segment")}
                       </th>
-                      <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                         {t("leads.field.status")}
                       </th>
                       {canSeeAll && (
-                        <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                        <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                           {t("leads.field.owner")}
                         </th>
                       )}
-                      <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                         {t("leads.field.createdAt")}
                       </th>
-                      <th className="px-3 py-3" />
+                      <th className="px-2 py-2.5" />
                     </tr>
                   </thead>
-                  <tbody className="divide-y">
+                  <tbody className="divide-y divide-border/80">
                     {leads.map((lead) => (
                       <tr
                         key={lead.id}
-                        className="cursor-pointer hover:bg-muted/40"
+                        className="cursor-pointer transition-colors hover:bg-muted/35"
                         {...rowAction(() => void openDetail(lead.id))}
                       >
-                        <td className="px-3 py-3 font-medium">{lead.name}</td>
-                        <td className="px-3 py-3 text-muted-foreground">
+                        <td className="whitespace-nowrap px-2.5 py-2.5 text-[13px] font-medium text-foreground">
+                          {lead.name}
+                        </td>
+                        <td
+                          className="max-w-[170px] truncate px-2.5 py-2.5 text-[13px] text-muted-foreground"
+                          title={lead.companyName || undefined}
+                        >
                           {lead.companyName || "—"}
                         </td>
-                        <td className="px-3 py-3 text-xs">
+                        <td className="whitespace-nowrap px-2.5 py-2.5 text-xs tabular-nums">
                           <div>{lead.phone || "—"}</div>
-                          <div className="text-muted-foreground">{lead.email || ""}</div>
+                          {lead.email && (
+                            <div
+                              className="max-w-[160px] truncate text-muted-foreground"
+                              title={lead.email}
+                            >
+                              {lead.email}
+                            </div>
+                          )}
                         </td>
-                        <td className="px-3 py-3 text-xs">
+                        <td className="whitespace-nowrap px-2.5 py-2.5 text-xs text-foreground/80">
                           {sourceLabelByCode.get(lead.sourceCode) ?? lead.sourceCode}
                         </td>
-                        <td className="px-3 py-3 text-xs">
+                        <td className="whitespace-nowrap px-2.5 py-2.5 text-xs text-foreground/80">
                           {segmentLabelByCode.get(lead.segmentCode) ?? lead.segmentCode}
                         </td>
-                        <td className="px-3 py-3">
+                        <td className="whitespace-nowrap px-2.5 py-2.5">
                           <Badge
                             variant="outline"
                             className={cn(
@@ -914,20 +908,17 @@ const AdminLeads = () => {
                           )}
                         </td>
                         {canSeeAll && (
-                          <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">
+                          <td className="whitespace-nowrap px-2.5 py-2.5 text-xs text-muted-foreground">
                             {lead.ownerName || "—"}
                           </td>
                         )}
-                        <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">
-                          <div>{formatDate(lead.createdAt)}</div>
-                          <div className="text-xs opacity-70">
-                            {formatTime(lead.createdAt, lang, {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </div>
+                        <td
+                          className="whitespace-nowrap px-2.5 py-2.5 text-xs tabular-nums text-muted-foreground"
+                          title={`${formatDate(lead.createdAt)} ${formatTime(lead.createdAt, lang, { hour: "2-digit", minute: "2-digit" })}`}
+                        >
+                          {formatDate(lead.createdAt)}
                         </td>
-                        <td className="px-3 py-3 text-right">
+                        <td className="whitespace-nowrap px-2 py-2 text-right">
                           <Button
                             variant="ghost"
                             size="icon"
@@ -937,7 +928,7 @@ const AdminLeads = () => {
                             }}
                             title={t("common.delete")}
                             aria-label={t("common.delete")}
-                            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            className="h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -1002,7 +993,7 @@ const AdminLeads = () => {
                 onChange={(e) => setCreateForm({ ...createForm, companyName: e.target.value })}
               />
             </FieldScope>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <FieldScope>
                 <Label>{t("leads.field.phone")}</Label>
                 <Input

@@ -1267,7 +1267,7 @@ export function ConstructionTasksPanel({
                   placeholder={t("construction.common.noSourceDossier")}
                 />
               </FieldScope>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <FieldScope>
                   <Label>{t("constructionTasks.field.taskCode")}</Label>
                   <Input
@@ -1301,7 +1301,7 @@ export function ConstructionTasksPanel({
                   onChange={(e) => setCreateForm((f) => ({ ...f, description: e.target.value }))}
                 />
               </FieldScope>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <FieldScope>
                   <Label>{t("constructionTasks.field.plannedStart")}</Label>
                   <Input
@@ -1416,7 +1416,7 @@ export function ConstructionTasksPanel({
                       disabled={!canManage}
                     />
                   </FieldScope>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <FieldScope>
                       <Label>{t("constructionTasks.field.wbs")}</Label>
                       <Input
@@ -1526,7 +1526,7 @@ export function ConstructionTasksPanel({
                       disabled={!canManage}
                     />
                   </FieldScope>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <FieldScope>
                       <Label>{t("constructionTasks.field.plannedStart")}</Label>
                       <Input

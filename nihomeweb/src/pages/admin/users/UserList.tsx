@@ -282,7 +282,7 @@ export default function UserList() {
   };
 
   const avatar = (user: UserListItemResponse) => (
-    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
       {user.avatarUrl ? (
         <img
           loading="lazy"
@@ -498,21 +498,21 @@ export default function UserList() {
 
               <div className="hidden overflow-x-auto xl:block">
                 <table className="w-full text-sm">
-                  <thead className="border-b bg-muted/40 text-left text-muted-foreground">
+                  <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
                     <tr>
-                      <th className="px-4 py-2.5 font-medium">{t("adminUsers.user")}</th>
-                      <th className="px-4 py-2.5 font-medium">{t("adminUsers.role")}</th>
-                      <th className="px-4 py-2.5 font-medium">{t("common.status")}</th>
-                      <th className="w-24 px-4 py-2.5">
+                      <th className="px-3.5 py-2.5 font-medium">{t("adminUsers.user")}</th>
+                      <th className="px-3.5 py-2.5 font-medium">{t("adminUsers.role")}</th>
+                      <th className="px-3.5 py-2.5 font-medium">{t("common.status")}</th>
+                      <th className="w-24 px-3.5 py-2.5">
                         <span className="sr-only">{t("common.actions")}</span>
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y">
+                  <tbody className="divide-y divide-border/80">
                     {items.map((user) => (
-                      <tr key={user.id} className="hover:bg-muted/40">
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-3">
+                      <tr key={user.id} className="transition-colors hover:bg-muted/35">
+                        <td className="px-3.5 py-2.5">
+                          <div className="flex items-center gap-2.5">
                             {avatar(user)}
                             <div className="min-w-0">
                               <p className="font-medium">

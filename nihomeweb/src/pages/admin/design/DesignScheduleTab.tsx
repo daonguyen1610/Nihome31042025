@@ -521,7 +521,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
                 {phase.overdue ? (
                   <Badge
                     variant="outline"
-                    className="ml-1 border-destructive/20 bg-destructive/10 text-destructive"
+                    className="ml-1 border-danger/30 bg-danger-soft text-danger-strong"
                   >
                     {t("designProjects.schedule.overdue")}
                   </Badge>

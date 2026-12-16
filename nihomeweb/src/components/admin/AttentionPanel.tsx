@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronRight } from "lucide-react";
 import { ListSkeleton, PageError } from "@/components/PageState";
+import { StatusPill } from "@/components/admin/StatusPill";
 import { useI18n } from "@/lib/i18n";
 import { formatDate } from "@/lib/displaySettings";
 import { cn } from "@/lib/utils";
@@ -40,16 +41,26 @@ export function AttentionPanel() {
   ];
 
   return (
-    <section className="rounded-lg border bg-card" aria-labelledby="dash-attention-title">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
-        <h2 id="dash-attention-title" className="text-lg font-semibold">
-          {t("dash.attention.title")}
-        </h2>
+    <section
+      className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card"
+      aria-labelledby="dash-attention-title"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/25 px-4 py-3">
+        <div className="flex items-center gap-2">
+          <h2 id="dash-attention-title" className="text-sm font-semibold tracking-tight">
+            {t("dash.attention.title")}
+          </h2>
+          {!query.isLoading && !query.isError && open.length > 0 && (
+            <span className="inline-flex items-center rounded-sm bg-primary/10 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-primary">
+              {groupNumber(open.length)}
+            </span>
+          )}
+        </div>
         <Link
           to="/admin/my-work"
-          className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline pointer-coarse:min-h-11"
+          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline pointer-coarse:min-h-11"
         >
-          {t("dash.attention.all")} <ArrowRight className="h-4 w-4" aria-hidden />
+          {t("dash.attention.all")} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </Link>
       </div>
       {query.isLoading ? (
@@ -61,20 +72,25 @@ export function AttentionPanel() {
           <PageError message={t("myWork.loadError")} onRetry={() => void query.refetch()} />
         </div>
       ) : (
-        <>
-          <dl className="grid grid-cols-3 gap-2 border-b p-3 sm:gap-3 sm:p-4">
+        <div className="flex flex-1 flex-col">
+          <dl className="grid grid-cols-3 divide-x divide-border border-b border-border">
             {counts.map((count) => (
               // Colour only when something waits, so a quiet day stays quiet.
               <div
                 key={count.label}
                 className={cn(
-                  "flex flex-col-reverse justify-end rounded-md border p-3 sm:p-4",
-                  count.value > 0 && count.surface,
+                  "flex flex-col-reverse justify-end px-4 py-3",
+                  count.value > 0 && count.surface && "bg-opacity-60",
+                  count.value > 0 && count.tone === "text-danger-strong" && "bg-danger-soft/65",
+                  count.value > 0 && count.tone === "text-warning-strong" && "bg-warning-soft/65",
                 )}
               >
-                <dt className="text-sm text-foreground/75">{count.label}</dt>
+                <dt className="mt-0.5 text-xs font-medium text-muted-foreground">{count.label}</dt>
                 <dd
-                  className={cn("text-3xl font-bold tabular-nums", count.value > 0 && count.tone)}
+                  className={cn(
+                    "text-2xl font-bold tracking-tight tabular-nums leading-none",
+                    count.value > 0 ? count.tone : "text-foreground",
+                  )}
                 >
                   {groupNumber(count.value)}
                 </dd>
@@ -82,50 +98,66 @@ export function AttentionPanel() {
             ))}
           </dl>
           {urgent.length === 0 ? (
-            <p className="p-4 text-sm text-muted-foreground">{t("dash.attention.none")}</p>
+            <div className="flex flex-1 items-center px-4 py-6 text-sm text-muted-foreground">
+              {t("dash.attention.none")}
+            </div>
           ) : (
-            <ul className="divide-y">
+            <ul className="divide-y divide-border/80">
               {urgent.slice(0, SHOWN).map((item) => (
                 <li key={`${item.source}-${item.id}`}>
                   <Link
                     to={item.linkUrl}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    className="group flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 transition-colors hover:bg-workspace/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >
-                    <span className="min-w-0 flex-1 basis-60">
-                      <span className="block text-sm font-medium">{item.title}</span>
-                      <span className="block text-xs text-muted-foreground">
+                    <span
+                      className={cn(
+                        "h-2 w-2 shrink-0 rounded-full",
+                        item.isOverdue
+                          ? "bg-danger-strong"
+                          : item.isDueSoon
+                            ? "bg-warning-strong"
+                            : "bg-muted-foreground/40",
+                      )}
+                      aria-hidden
+                    />
+                    <span className="min-w-0 flex-1 basis-52">
+                      <span className="block text-sm font-medium text-foreground group-hover:text-primary transition-colors">
+                        {item.title}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
                         {[item.code, item.containerCode, item.containerName]
                           .filter(Boolean)
                           .join(" · ")}
                       </span>
                       {item.relation === "Created" && item.assigneeName && (
-                        <span className="block text-xs font-medium">
+                        <span className="mt-0.5 block text-xs font-medium text-foreground/80">
                           {t("myWork.assignedTo", { name: item.assigneeName })}
                         </span>
                       )}
                     </span>
-                    {item.isOverdue ? (
-                      <span className="status-pill chip-danger">
-                        {t("myWork.overdueDays", { days: item.overdueDays ?? 0 })}
-                      </span>
-                    ) : item.plannedEnd ? (
-                      <span
-                        className={cn(
-                          "status-pill",
-                          item.isDueSoon ? "chip-warning" : "chip-muted",
-                        )}
-                      >
-                        {t("myWork.due", {
-                          date: formatDate(item.plannedEnd, lang, { timeZone: "UTC" }),
-                        })}
-                      </span>
-                    ) : null}
+                    <span className="flex items-center gap-2 shrink-0">
+                      {item.isOverdue ? (
+                        <StatusPill tone="danger">
+                          {t("myWork.overdueDays", { days: item.overdueDays ?? 0 })}
+                        </StatusPill>
+                      ) : item.plannedEnd ? (
+                        <StatusPill tone={item.isDueSoon ? "warning" : "neutral"}>
+                          {t("myWork.due", {
+                            date: formatDate(item.plannedEnd, lang, { timeZone: "UTC" }),
+                          })}
+                        </StatusPill>
+                      ) : null}
+                      <ChevronRight
+                        className="h-4 w-4 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+                        aria-hidden
+                      />
+                    </span>
                   </Link>
                 </li>
               ))}
             </ul>
           )}
-        </>
+        </div>
       )}
     </section>
   );

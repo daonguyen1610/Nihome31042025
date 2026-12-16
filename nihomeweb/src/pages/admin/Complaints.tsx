@@ -17,6 +17,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
@@ -42,8 +49,7 @@ import {
   type ComplaintDialog,
 } from "./ComplaintDetailSheet";
 
-const selectClass =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11";
+const ALL_KINDS = "__all__";
 
 const STATUS_ORDER: ComplaintStatus[] = ["New", "Assigned", "InProgress", "Closed"];
 
@@ -216,19 +222,24 @@ export default function Complaints() {
               filters={
                 <div className="space-y-1">
                   <Label htmlFor="complaint-filter-kind">{t("complaints.field.kind")}</Label>
-                  <select
-                    id="complaint-filter-kind"
-                    className={selectClass}
-                    value={kind}
-                    onChange={(e) => setKind(e.target.value as "" | ComplaintKind)}
+                  <Select
+                    value={kind || ALL_KINDS}
+                    onValueChange={(value) =>
+                      setKind(value === ALL_KINDS ? "" : (value as ComplaintKind))
+                    }
                   >
-                    <option value="">{t("complaints.allKinds")}</option>
-                    {COMPLAINT_KINDS.map((value) => (
-                      <option key={value} value={value}>
-                        {t(`complaints.kind.${value}`)}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger id="complaint-filter-kind">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={ALL_KINDS}>{t("complaints.allKinds")}</SelectItem>
+                      {COMPLAINT_KINDS.map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {t(`complaints.kind.${value}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               }
             >
@@ -656,20 +667,18 @@ function AssignDialog({
       ) : (
         <div className="space-y-1">
           <Label htmlFor="complaint-assignee">{t("complaints.assignee")} *</Label>
-          <select
-            id="complaint-assignee"
-            className={selectClass}
-            value={userId}
-            required
-            onChange={(e) => setUserId(e.target.value)}
-          >
-            <option value="">{t("complaints.pickHandler")}</option>
-            {handlers.map((item) => (
-              <option key={item.userId} value={item.userId}>
-                {item.name}
-              </option>
-            ))}
-          </select>
+          <Select value={userId || undefined} onValueChange={setUserId} required>
+            <SelectTrigger id="complaint-assignee">
+              <SelectValue placeholder={t("complaints.pickHandler")} />
+            </SelectTrigger>
+            <SelectContent>
+              {handlers.map((item) => (
+                <SelectItem key={item.userId} value={String(item.userId)}>
+                  {item.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       )}
     </DialogShell>
@@ -731,15 +740,15 @@ function ResolveDialog({
     >
       <div className="space-y-1">
         <Label htmlFor="complaint-mode">{t("complaints.resolutionLabel")} *</Label>
-        <select
-          id="complaint-mode"
-          className={selectClass}
-          value={mode}
-          onChange={(e) => setMode(e.target.value as ComplaintResolutionMode)}
-        >
-          <option value="WrittenReply">{t("complaints.mode.WrittenReply")}</option>
-          <option value="FixPlan">{t("complaints.mode.FixPlan")}</option>
-        </select>
+        <Select value={mode} onValueChange={(value) => setMode(value as ComplaintResolutionMode)}>
+          <SelectTrigger id="complaint-mode">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="WrittenReply">{t("complaints.mode.WrittenReply")}</SelectItem>
+            <SelectItem value="FixPlan">{t("complaints.mode.FixPlan")}</SelectItem>
+          </SelectContent>
+        </Select>
         <p className="text-xs text-muted-foreground">{t(`complaints.modeHint.${mode}`)}</p>
       </div>
       <div className="space-y-1">
@@ -756,20 +765,18 @@ function ResolveDialog({
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="complaint-task-person">{t("complaints.taskAssignee")} *</Label>
-            <select
-              id="complaint-task-person"
-              className={selectClass}
-              value={personId}
-              required
-              onChange={(e) => setPersonId(e.target.value)}
-            >
-              <option value="">{t("complaints.taskPick")}</option>
-              {people.map((item) => (
-                <option key={item.userId} value={item.userId}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
+            <Select value={personId || undefined} onValueChange={setPersonId} required>
+              <SelectTrigger id="complaint-task-person">
+                <SelectValue placeholder={t("complaints.taskPick")} />
+              </SelectTrigger>
+              <SelectContent>
+                {people.map((item) => (
+                  <SelectItem key={item.userId} value={String(item.userId)}>
+                    {item.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-1">
             <Label htmlFor="complaint-task-due">{t("complaints.taskDue")} *</Label>

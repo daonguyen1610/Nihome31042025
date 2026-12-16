@@ -55,6 +55,7 @@ import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { isPendingApprover, quoteActionButtons, type QuoteAction } from "@/lib/quoteActions";
 import BlockedNote from "@/components/admin/BlockedNote";
+import { KeyFigureStrip } from "@/components/admin/KeyFigureStrip";
 import { useAppSelector } from "@/store";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { isConcurrencyConflict } from "@/lib/apiError";
@@ -76,7 +77,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
 import {
   Dialog,
   DialogContent,
@@ -117,20 +119,11 @@ import {
 import { InfoTip } from "@/components/ui/info-tip";
 
 // Matches the server-side body limit in QuoteService.SendToCustomerAsync.
+import { QUOTE_STATUS_STYLES as STATUS_STYLES } from "@/lib/crmStatusStyles";
+
 const QUOTE_EMAIL_BODY_MAX = 8000;
 // A BOQ preview shows this many lines until the user expands it.
 const BOQ_PREVIEW_ROWS = 8;
-
-const STATUS_STYLES: Record<QuoteStatus, string> = {
-  Draft: "border-border bg-muted/30 text-foreground",
-  PendingApproval: "border-warning/40 bg-warning-soft text-warning-strong",
-  Approved: "border-success/30 bg-success-soft text-success-strong",
-  SentToCustomer: "border-info/30 bg-info-soft text-info-strong",
-  CustomerApproved: "border-success/40 bg-success-soft text-success-strong",
-  Rejected: "border-destructive/20 bg-destructive/10 text-destructive",
-  Expired: "border-warning/40 bg-warning-soft text-warning-strong",
-  Cancelled: "border-border bg-muted text-muted-foreground",
-};
 
 type WorkflowKind = QuoteAction;
 
@@ -981,7 +974,10 @@ const AdminQuoteDetail = () => {
   return (
     <AdminLayout>
       {/* ---------- Header ---------- */}
-      <div className="mb-3 flex min-w-0 flex-col gap-4" data-testid="quote-detail-header">
+      <section
+        className="mb-4 flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-card p-5"
+        data-testid="quote-detail-header"
+      >
         <div className="min-w-0 w-full">
           <div className="mb-1 flex items-center gap-2 text-sm text-muted-foreground">
             <Button variant="ghost" size="sm" asChild className="h-7 px-2">
@@ -1191,7 +1187,34 @@ const AdminQuoteDetail = () => {
               </p>
             )}
         </div>
-      </div>
+      </section>
+
+      <KeyFigureStrip
+        className="mb-4"
+        columns={4}
+        items={[
+          {
+            label: t("quotes.field.grandTotal"),
+            value: formatMoney(quote.grandTotal, quote.currency),
+            valueClassName: "text-xl font-bold",
+          },
+          {
+            label: t("quotes.field.method"),
+            value: t(`quotes.method.${quote.method}`),
+            valueClassName: "text-base font-medium",
+          },
+          {
+            label: t("quotes.field.validUntil"),
+            value: quote.validUntil ? formatDate(quote.validUntil) : "—",
+            valueClassName: "text-base font-medium",
+          },
+          {
+            label: t("quotes.field.version"),
+            value: `V${quote.version}`,
+            valueClassName: "text-base font-medium",
+          },
+        ]}
+      />
 
       <DelegatedDecisionHistory
         source="Quote"
@@ -1451,7 +1474,7 @@ const AdminQuoteDetail = () => {
           if (v === "documents" && documents === null && !documentsLoading) void loadDocuments();
         }}
       >
-        <TabsList className="w-full justify-start overflow-x-auto">
+        <ScrollableTabsList previousLabel={t("common.prev")} nextLabel={t("common.next")}>
           <TabsTrigger value="content">
             <ListChecks className="mr-1.5 h-4 w-4" />
             {t("quotes.tab.content")}
@@ -1465,7 +1488,7 @@ const AdminQuoteDetail = () => {
             {t("quotes.tab.documents")}
           </TabsTrigger>
           <TabsTrigger value="workflow">{t("quotes.tab.workflow")}</TabsTrigger>
-        </TabsList>
+        </ScrollableTabsList>
 
         {/* ---------- CONTENT ---------- */}
         <TabsContent value="content" className="mt-4">

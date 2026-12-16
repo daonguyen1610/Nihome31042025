@@ -15,7 +15,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
 import { useI18n } from "@/lib/i18n";
 import { formatDate, todayIsoDate } from "@/lib/displaySettings";
 import { extractApiError } from "@/lib/apiError";
@@ -641,7 +642,7 @@ export default function MyWork() {
         />
 
         <Tabs value={tab} onValueChange={(value) => setTab(value as PageTab)}>
-          <TabsList className="h-auto flex-wrap justify-start">
+          <ScrollableTabsList previousLabel={t("common.prev")} nextLabel={t("common.next")}>
             <TabsTrigger value="attention">
               {tabLabel(t("myWork.tab.attention"), attention.data ? open.length : undefined)}
             </TabsTrigger>
@@ -650,7 +651,7 @@ export default function MyWork() {
             </TabsTrigger>
             <TabsTrigger value="plan">{t("myWork.tab.plan")}</TabsTrigger>
             <TabsTrigger value="board">{t("myWork.tab.board")}</TabsTrigger>
-          </TabsList>
+          </ScrollableTabsList>
 
           <TabsContent value="attention" className="mt-4 space-y-4">
             {waiting > 0 && (

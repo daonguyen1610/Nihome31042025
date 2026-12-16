@@ -14,6 +14,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
@@ -39,9 +46,6 @@ import {
   type ScheduleExtensionReferences,
 } from "@/services/scheduleExtensionsApi";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
-
-const selectClass =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const STATUS_TONE: Record<ScheduleExtension["status"], string> = {
   Draft: "border-border text-muted-foreground",
@@ -538,21 +542,21 @@ function ScheduleExtensionForm({
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="se-task">{t("scheduleExtension.field.task")}</Label>
-            <select
-              id="se-task"
-              className={selectClass}
-              value={taskId}
-              onChange={(e) => setTaskId(Number(e.target.value))}
+            <Select
+              value={taskId > 0 ? String(taskId) : undefined}
+              onValueChange={(value) => setTaskId(Number(value))}
             >
-              <option value={0} disabled>
-                {t("scheduleExtension.pickTask")}
-              </option>
-              {references.tasks.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.code} · {x.name}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="se-task">
+                <SelectValue placeholder={t("scheduleExtension.pickTask")} />
+              </SelectTrigger>
+              <SelectContent>
+                {references.tasks.map((x) => (
+                  <SelectItem key={x.id} value={String(x.id)}>
+                    {x.code} · {x.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             {references.tasks.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("scheduleExtension.noTasks")}</p>
             ) : null}
@@ -572,21 +576,21 @@ function ScheduleExtensionForm({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="se-cause">{t("scheduleExtension.field.cause")}</Label>
-              <select
-                id="se-cause"
-                className={selectClass}
-                value={cause}
-                onChange={(e) => setCause(e.target.value as ScheduleExtensionCause)}
+              <Select
+                value={cause || undefined}
+                onValueChange={(value) => setCause(value as ScheduleExtensionCause)}
               >
-                <option value="" disabled>
-                  {t("scheduleExtension.pickCause")}
-                </option>
-                {SCHEDULE_EXTENSION_CAUSES.map((x) => (
-                  <option key={x} value={x}>
-                    {t(`scheduleExtension.cause.${x}`)}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id="se-cause">
+                  <SelectValue placeholder={t("scheduleExtension.pickCause")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {SCHEDULE_EXTENSION_CAUSES.map((x) => (
+                    <SelectItem key={x} value={x}>
+                      {t(`scheduleExtension.cause.${x}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
           {task && newEnd ? (

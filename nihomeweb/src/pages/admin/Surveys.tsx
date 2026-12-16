@@ -74,15 +74,9 @@ import { formatDate as formatDateInZone } from "@/lib/displaySettings";
 import { todayIsoDate } from "@/lib/displaySettings";
 import { surveyProgress, surveyTimeLabel } from "@/lib/surveyStatus";
 import { DriveStatusHelp, SurveyStatusBadge } from "@/components/admin/SurveyStatus";
+import { SURVEY_DRIVE_STATUS_STYLES as DRIVE_STATUS_BADGE } from "@/lib/crmStatusStyles";
 
 // ------------------------------- helpers -------------------------------
-
-const DRIVE_STATUS_BADGE: Record<SurveyDriveSyncStatus, string> = {
-  NotSynced: "border-border bg-muted/30 text-foreground",
-  Syncing: "border-warning/40 bg-warning-soft text-warning-strong",
-  Synced: "border-success/30 bg-success-soft text-success-strong",
-  Failed: "border-destructive/20 bg-destructive/10 text-destructive",
-};
 
 const formatDate = (iso?: string | null, lang: string = "vi"): string => {
   if (!iso) return "—";

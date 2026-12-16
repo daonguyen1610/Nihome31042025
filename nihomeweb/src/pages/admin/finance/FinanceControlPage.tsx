@@ -5,6 +5,7 @@ import { FieldScope } from "@/components/ui/field-scope";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { personOption } from "@/lib/people";
 import { PageHeader } from "@/components/admin/ListLayout";
+import { KeyFigureStrip } from "@/components/admin/KeyFigureStrip";
 import { SearchableSelect, type SearchableSelectOption } from "@/components/ui/searchable-select";
 import {
   Banknote,
@@ -22,7 +23,9 @@ import {
   X,
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { ListSkeleton, PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
+import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,7 +45,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useToast } from "@/hooks/use-toast";
@@ -121,18 +124,18 @@ const emptyCorrection = () => ({
 });
 
 const statusClass: Record<string, string> = {
-  Draft: "border-border bg-muted/30 text-foreground",
-  UnderValidation: "border-info/30 bg-info-soft text-info-strong",
-  ReadyForApproval: "border-warning/40 bg-warning-soft text-warning-strong",
-  Approved: "border-success/30 bg-success-soft text-success-strong",
-  Paid: "border-success/40 bg-success-soft text-success-strong",
-  Rejected: "border-destructive/20 bg-destructive/10 text-destructive",
-  Cancelled: "border-border bg-muted/30 text-muted-foreground",
-  Open: "border-info/30 bg-info-soft text-info-strong",
-  Closing: "border-warning/40 bg-warning-soft text-warning-strong",
-  Closed: "border-input bg-muted text-foreground",
-  Submitted: "border-info/30 bg-info-soft text-info-strong",
-  Reversed: "border-destructive/20 bg-destructive/10 text-destructive",
+  Draft: STATUS_TONE_CLASSES.neutral,
+  UnderValidation: STATUS_TONE_CLASSES.info,
+  ReadyForApproval: STATUS_TONE_CLASSES.warning,
+  Approved: STATUS_TONE_CLASSES.success,
+  Paid: STATUS_TONE_CLASSES.success,
+  Rejected: STATUS_TONE_CLASSES.danger,
+  Cancelled: STATUS_TONE_CLASSES.muted,
+  Open: STATUS_TONE_CLASSES.info,
+  Closing: STATUS_TONE_CLASSES.warning,
+  Closed: STATUS_TONE_CLASSES.neutral,
+  Submitted: STATUS_TONE_CLASSES.info,
+  Reversed: STATUS_TONE_CLASSES.danger,
 };
 
 const ALL_STATUSES = "all";
@@ -489,7 +492,7 @@ const FinanceControlPage = () => {
   if (loading)
     return (
       <AdminLayout>
-        <PageLoading />
+        <ListSkeleton rows={6} />
       </AdminLayout>
     );
 
@@ -516,9 +519,60 @@ const FinanceControlPage = () => {
         {error ? (
           <PageError message={error} onRetry={() => void loadFinance()} />
         ) : (
-          <Tabs defaultValue={defaultTab} className="space-y-4">
-            <div className="overflow-x-auto pb-1">
-              <TabsList className="h-auto w-max min-w-full justify-start">
+          <div className="space-y-5">
+            {(() => {
+              const pendingApprovalCount = payments.filter(
+                (row) => row.status === "ReadyForApproval",
+              ).length;
+              const paidCount = payments.filter((row) => row.status === "Paid").length;
+              const openPeriodCount = periods.filter((row) => row.status === "Open").length;
+              const figures = [
+                ...(canViewPayments
+                  ? [
+                      {
+                        label: t("finance.tabs.payments"),
+                        value: groupNumber(payments.length),
+                        note:
+                          pendingApprovalCount > 0
+                            ? `${groupNumber(pendingApprovalCount)} · ${t("finance.status.ReadyForApproval")}`
+                            : undefined,
+                        valueClassName:
+                          pendingApprovalCount > 0 ? "text-warning-strong" : undefined,
+                      },
+                      {
+                        label: t("finance.status.Paid"),
+                        value: groupNumber(paidCount),
+                        valueClassName: paidCount > 0 ? "text-success-strong" : undefined,
+                      },
+                    ]
+                  : []),
+                ...(canViewPeriods
+                  ? [
+                      {
+                        label: t("finance.tabs.periods"),
+                        value: groupNumber(periods.length),
+                        note:
+                          openPeriodCount > 0
+                            ? `${groupNumber(openPeriodCount)} · ${t("finance.status.Open")}`
+                            : undefined,
+                      },
+                    ]
+                  : []),
+                ...(canViewCorrections
+                  ? [
+                      {
+                        label: t("finance.tabs.corrections"),
+                        value: groupNumber(corrections.length),
+                      },
+                    ]
+                  : []),
+              ];
+              return figures.length > 0 ? (
+                <KeyFigureStrip items={figures} columns={figures.length <= 3 ? 3 : 4} />
+              ) : null;
+            })()}
+            <Tabs defaultValue={defaultTab} className="space-y-4">
+              <ScrollableTabsList previousLabel={t("common.prev")} nextLabel={t("common.next")}>
                 {canViewPayments && (
                   <TabsTrigger value="payments">
                     <CircleDollarSign className="mr-2 h-4 w-4" />
@@ -537,90 +591,90 @@ const FinanceControlPage = () => {
                     {t("finance.tabs.corrections")} ({groupNumber(corrections.length)})
                   </TabsTrigger>
                 )}
-              </TabsList>
-            </div>
-            {canViewPayments && (
-              <TabsContent value="payments">
-                <PaymentsPanel
-                  rows={payments}
-                  canManage={canManagePayments}
-                  canApprove={canApprovePayments}
-                  canPay={canPayPayments}
-                  currentUserId={currentUserId}
-                  busy={busy}
-                  status={status}
-                  formatDate={formatDate}
-                  formatDay={formatDay}
-                  t={t}
-                  onCreate={() => openCreate("payment")}
-                  onEdit={openEditPayment}
-                  onSubmit={(row) =>
-                    void runMutation(
-                      () => adminApi.submitPaymentRequest(row.id, row.rowVersion),
-                      "finance.success.paymentSubmitted",
-                      false,
-                    )
-                  }
-                  onValidate={(row) =>
-                    void runMutation(
-                      () => adminApi.validatePaymentRequest(row.id, row.rowVersion),
-                      "finance.success.paymentValidated",
-                      false,
-                    )
-                  }
-                  onAction={openAction}
-                />
-              </TabsContent>
-            )}
-            {canViewPeriods && (
-              <TabsContent value="periods">
-                <PeriodsPanel
-                  rows={periods}
-                  canClose={canClosePeriods}
-                  busy={busy}
-                  status={status}
-                  formatDate={formatDate}
-                  formatDay={formatDay}
-                  t={t}
-                  onCreate={() => openCreate("period")}
-                  onStart={(row) =>
-                    void runMutation(
-                      () => adminApi.startClosingAccountingPeriod(row.id, row.rowVersion),
-                      "finance.success.periodClosing",
-                      false,
-                    )
-                  }
-                  onClose={(row) =>
-                    openAction({ kind: "periodClose", id: row.id, rowVersion: row.rowVersion })
-                  }
-                />
-              </TabsContent>
-            )}
-            {canViewCorrections && (
-              <TabsContent value="corrections">
-                <CorrectionsPanel
-                  rows={corrections}
-                  canManage={canManageCorrections}
-                  canApprove={canApproveCorrections}
-                  canReverse={canReverseCorrections}
-                  currentUserId={currentUserId}
-                  busy={busy}
-                  status={status}
-                  formatDate={formatDate}
-                  t={t}
-                  onCreate={() => openCreate("correction")}
-                  onSubmit={(row) =>
-                    void runMutation(
-                      () => adminApi.submitAccountingCorrection(row.id, row.rowVersion),
-                      "finance.success.correctionSubmitted",
-                      false,
-                    )
-                  }
-                  onAction={openAction}
-                />
-              </TabsContent>
-            )}
-          </Tabs>
+              </ScrollableTabsList>
+              {canViewPayments && (
+                <TabsContent value="payments">
+                  <PaymentsPanel
+                    rows={payments}
+                    canManage={canManagePayments}
+                    canApprove={canApprovePayments}
+                    canPay={canPayPayments}
+                    currentUserId={currentUserId}
+                    busy={busy}
+                    status={status}
+                    formatDate={formatDate}
+                    formatDay={formatDay}
+                    t={t}
+                    onCreate={() => openCreate("payment")}
+                    onEdit={openEditPayment}
+                    onSubmit={(row) =>
+                      void runMutation(
+                        () => adminApi.submitPaymentRequest(row.id, row.rowVersion),
+                        "finance.success.paymentSubmitted",
+                        false,
+                      )
+                    }
+                    onValidate={(row) =>
+                      void runMutation(
+                        () => adminApi.validatePaymentRequest(row.id, row.rowVersion),
+                        "finance.success.paymentValidated",
+                        false,
+                      )
+                    }
+                    onAction={openAction}
+                  />
+                </TabsContent>
+              )}
+              {canViewPeriods && (
+                <TabsContent value="periods">
+                  <PeriodsPanel
+                    rows={periods}
+                    canClose={canClosePeriods}
+                    busy={busy}
+                    status={status}
+                    formatDate={formatDate}
+                    formatDay={formatDay}
+                    t={t}
+                    onCreate={() => openCreate("period")}
+                    onStart={(row) =>
+                      void runMutation(
+                        () => adminApi.startClosingAccountingPeriod(row.id, row.rowVersion),
+                        "finance.success.periodClosing",
+                        false,
+                      )
+                    }
+                    onClose={(row) =>
+                      openAction({ kind: "periodClose", id: row.id, rowVersion: row.rowVersion })
+                    }
+                  />
+                </TabsContent>
+              )}
+              {canViewCorrections && (
+                <TabsContent value="corrections">
+                  <CorrectionsPanel
+                    rows={corrections}
+                    canManage={canManageCorrections}
+                    canApprove={canApproveCorrections}
+                    canReverse={canReverseCorrections}
+                    currentUserId={currentUserId}
+                    busy={busy}
+                    status={status}
+                    formatDate={formatDate}
+                    t={t}
+                    onCreate={() => openCreate("correction")}
+                    onSubmit={(row) =>
+                      void runMutation(
+                        () => adminApi.submitAccountingCorrection(row.id, row.rowVersion),
+                        "finance.success.correctionSubmitted",
+                        false,
+                      )
+                    }
+                    onAction={openAction}
+                  />
+                </TabsContent>
+              )}
+            </Tabs>
+          </div>
         )}
       </div>
 
@@ -1492,8 +1546,8 @@ const PaymentForm = ({
     ? vendors.filter((vendor) => vendor.id === selectedContract.vendorId)
     : vendors;
   return (
-    <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2">
+    <div className="min-w-0 space-y-5">
+      <div className="grid min-w-0 gap-4 sm:grid-cols-2">
         <IdChoice
           id="finance-contract"
           label={t("finance.field.contract")}

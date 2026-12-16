@@ -22,7 +22,8 @@ import { useBulkSelection } from "@/hooks/useBulkSelection";
 import { usePermissions } from "@/hooks/usePermissions";
 import { adminApi, type UpsertLogoRequest } from "@/services/adminApi";
 import type { LogoResponse } from "@/services/contentApi";
-import { PageLoading, PageError } from "@/components/PageState";
+import { CardGridSkeleton, PageError } from "@/components/PageState";
+import { PageHeader } from "@/components/admin/ListLayout";
 import AdminExportButton from "@/components/admin/AdminExportButton";
 import { BulkActionBar } from "@/components/admin/BulkActionBar";
 import { Button } from "@/components/ui/button";
@@ -313,7 +314,10 @@ const LogosManager = ({ kind, titleKey }: { kind: Kind; titleKey: string }) => {
   if (loading)
     return (
       <AdminLayout>
-        <PageLoading />
+        <div className="space-y-4">
+          <PageHeader title={t(titleKey)} />
+          <CardGridSkeleton count={isAwards ? 6 : 10} />
+        </div>
       </AdminLayout>
     );
   if (error)
@@ -325,29 +329,26 @@ const LogosManager = ({ kind, titleKey }: { kind: Kind; titleKey: string }) => {
 
   return (
     <AdminLayout>
-      <div className={`admin-logo-manager space-y-4 ${isAwards ? "is-awards" : ""}`}>
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold">{t(titleKey)}</h1>
-            <p className="text-xs italic text-muted-foreground">
-              {q.trim() ? `${groupNumber(items.length)} / ${groupNumber(totalCount)}` : totalCount}{" "}
-              {t("logoAdmin.logoNoun")}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {has("content.entity-translations.view") && (
-              <Button asChild type="button" variant="outline" size="sm">
-                <Link to="/admin/translations?tab=entity&type=ClientLogo">
-                  {t("translations.action.openContent")}
-                </Link>
+      <div className="space-y-5">
+        <PageHeader
+          title={t(titleKey)}
+          description={`${q.trim() ? `${groupNumber(items.length)} / ${groupNumber(totalCount)}` : groupNumber(totalCount)} ${t("logoAdmin.logoNoun")}`}
+          actions={
+            <>
+              {has("content.entity-translations.view") && (
+                <Button asChild type="button" variant="outline" size="sm">
+                  <Link to="/admin/translations?tab=entity&type=ClientLogo">
+                    {t("translations.action.openContent")}
+                  </Link>
+                </Button>
+              )}
+              <AdminExportButton onClick={handleExport} disabled={items.length === 0} />
+              <Button type="button" onClick={startCreate}>
+                <Plus className="mr-1.5 h-4 w-4" /> {t("logoAdmin.add")}
               </Button>
-            )}
-            <AdminExportButton onClick={handleExport} disabled={items.length === 0} />
-            <Button type="button" onClick={startCreate}>
-              <Plus className="mr-1.5 h-4 w-4" /> {t("logoAdmin.add")}
-            </Button>
-          </div>
-        </header>
+            </>
+          }
+        />
 
         <section className="rounded-lg border bg-card p-3">
           <div className="w-full sm:max-w-sm">
@@ -468,9 +469,7 @@ const LogosManager = ({ kind, titleKey }: { kind: Kind; titleKey: string }) => {
         )}
 
         <Dialog open={openModal} onOpenChange={setOpenModal}>
-          <DialogContent
-            className={`admin-scope logo-modal ${isAwards ? "is-awards" : ""} p-0 overflow-hidden gap-0 sm:max-w-3xl`}
-          >
+          <DialogContent className="p-0 overflow-hidden gap-0 sm:max-w-3xl">
             <DialogHeader className="px-5 sm:px-7 pt-5 sm:pt-6 pb-4 border-b">
               <DialogTitle className="flex items-center gap-3 text-xl leading-tight sm:text-2xl">
                 <span className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10 text-primary">
@@ -598,35 +597,45 @@ const LogoPreview = ({
   const hasImage = imageUrl.trim().length > 0;
 
   return (
-    <>
-      <p className="logo-preview-heading">{t("logoAdmin.previewTitle")}</p>
-      <div className="logo-preview-card">
-        <div className="logo-preview-topline">
-          <span className="logo-preview-badge">
-            {isAward ? <Trophy className="w-4 h-4" /> : <ImageIcon className="w-4 h-4" />}
+    <div className="space-y-3">
+      <p className="text-xs font-medium text-muted-foreground">{t("logoAdmin.previewTitle")}</p>
+      <div className="rounded-lg border border-border bg-card p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/50 px-2.5 py-1 text-xs font-medium text-foreground">
+            {isAward ? (
+              <Trophy className="h-3.5 w-3.5 text-primary" />
+            ) : (
+              <ImageIcon className="h-3.5 w-3.5 text-primary" />
+            )}
             {badge}
           </span>
         </div>
 
-        <div className="logo-preview-image">
+        <div className="flex h-40 items-center justify-center overflow-hidden rounded-md border border-border bg-background p-4">
           {hasImage ? (
-            <img loading="lazy" decoding="async" src={imageUrl} alt={displayName} />
+            <img
+              loading="lazy"
+              decoding="async"
+              src={imageUrl}
+              alt={displayName}
+              className="max-h-full max-w-full object-contain"
+            />
           ) : (
-            <div className="logo-preview-empty">
-              <ImageIcon className="w-7 h-7" />
+            <div className="flex flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
+              <ImageIcon className="h-7 w-7" />
               <span>{t("logoAdmin.fieldImage")}</span>
             </div>
           )}
         </div>
 
-        <div className="logo-preview-copy">
-          <h3>{displayName}</h3>
-          <p>
+        <div className="space-y-1">
+          <h3 className="text-sm font-semibold text-foreground break-words">{displayName}</h3>
+          <p className="text-xs text-muted-foreground tabular-nums">
             #{groupNumber(displayOrder)} · {t("logoAdmin.fieldSortOrder")}
           </p>
         </div>
       </div>
-    </>
+    </div>
   );
 };
 

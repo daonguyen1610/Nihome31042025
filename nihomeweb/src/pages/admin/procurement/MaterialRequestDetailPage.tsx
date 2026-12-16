@@ -48,20 +48,11 @@ import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/Dele
 import { formatDateTime, formatMoney, numberFormatter } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
 import { InfoTip } from "@/components/ui/info-tip";
+import { statusClass } from "./components/procurementValues";
 
 type UserOption = PersonIdentity & { userId: number; userName: string };
 type RequestLineDraft = MaterialRequestUpsertRequest["lines"][number] & { draftId: string };
 type Decision = { approved: boolean } | null;
-
-const statusClass: Record<string, string> = {
-  Draft: "border-border bg-muted/30 text-foreground",
-  Submitted: "border-info/30 bg-info-soft text-info-strong",
-  Approved: "border-success/30 bg-success-soft text-success-strong",
-  Rejected: "border-destructive/20 bg-destructive/10 text-destructive",
-  PartiallyFulfilled: "border-warning/40 bg-warning-soft text-warning-strong",
-  Fulfilled: "border-success/30 bg-success-soft text-success-strong",
-  Cancelled: "border-border bg-muted/30 text-muted-foreground",
-};
 
 const toLocalDateTime = (value: string) => {
   const date = new Date(value);

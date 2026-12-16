@@ -12,6 +12,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { useToast } from "@/hooks/use-toast";
@@ -34,9 +41,6 @@ import {
   type MaterialSampleStatus,
 } from "@/services/materialSamplesApi";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
-
-const selectClass =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const STATUS_TONE: Record<MaterialSampleStatus, string> = {
   Draft: "border-border text-muted-foreground",
@@ -701,19 +705,24 @@ function StepDialog({
               {field(
                 "ms-recipient",
                 t("materialSamples.field.recipient"),
-                <select
-                  id="ms-recipient"
-                  aria-label={t("materialSamples.field.recipient")}
-                  className={selectClass}
+                <Select
                   value={v.recipient}
-                  onChange={(e) => set({ recipient: e.target.value as MaterialSampleRecipient })}
+                  onValueChange={(value) => set({ recipient: value as MaterialSampleRecipient })}
                 >
-                  {RECIPIENTS.map((r) => (
-                    <option key={r} value={r}>
-                      {t(`materialSamples.recipient.${r}`)}
-                    </option>
-                  ))}
-                </select>,
+                  <SelectTrigger
+                    id="ms-recipient"
+                    aria-label={t("materialSamples.field.recipient")}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {RECIPIENTS.map((r) => (
+                      <SelectItem key={r} value={r}>
+                        {t(`materialSamples.recipient.${r}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>,
               )}
               {dateInput("ms-needby", t("materialSamples.field.needBy"), "needByDate", {
                 min: v.submittedDate,
@@ -739,19 +748,21 @@ function StepDialog({
               {field(
                 "ms-result",
                 t("materialSamples.field.result"),
-                <select
-                  id="ms-result"
-                  aria-label={t("materialSamples.field.result")}
-                  className={selectClass}
+                <Select
                   value={v.result}
-                  onChange={(e) => set({ result: e.target.value as MaterialSampleResult })}
+                  onValueChange={(value) => set({ result: value as MaterialSampleResult })}
                 >
-                  {RESULTS.map((r) => (
-                    <option key={r} value={r}>
-                      {t(`materialSamples.result.${r}`)}
-                    </option>
-                  ))}
-                </select>,
+                  <SelectTrigger id="ms-result" aria-label={t("materialSamples.field.result")}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {RESULTS.map((r) => (
+                      <SelectItem key={r} value={r}>
+                        {t(`materialSamples.result.${r}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>,
               )}
               {dateInput("ms-result-date", t("materialSamples.field.resultDate"), "resultDate", {
                 min: lastRound?.submittedDate,

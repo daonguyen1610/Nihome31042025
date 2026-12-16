@@ -58,21 +58,12 @@ import {
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 
+import {
+  DESIGN_STAGE_BADGE as STAGE_BADGE,
+  DESIGN_STATUS_BADGE as STATUS_BADGE,
+} from "@/lib/designStatusStyles";
+
 // ------------------------------- helpers -------------------------------
-
-const STAGE_BADGE: Record<DesignProjectStage, string> = {
-  Concept: "border-info/30 bg-info-soft text-info-strong",
-  BasicDesign: "border-info/40 bg-info-soft text-info-strong",
-  ShopDrawing: "border-info/40 bg-info-soft text-info-strong",
-  Completed: "border-success/30 bg-success-soft text-success-strong",
-};
-
-const STATUS_BADGE: Record<DesignProjectStatus, string> = {
-  Active: "border-success/30 bg-success-soft text-success-strong",
-  OnHold: "border-warning/40 bg-warning-soft text-warning-strong",
-  Completed: "border-border bg-muted/30 text-foreground",
-  Cancelled: "border-destructive/20 bg-destructive/10 text-destructive",
-};
 
 const formatDate = (iso?: string | null, lang: string = "vi"): string => {
   if (!iso) return "—";
@@ -752,45 +743,66 @@ const AdminDesignProjects = () => {
 
               {/* Desktop table */}
               <div className="hidden overflow-x-auto xl:block">
-                <table className="min-w-full text-sm">
-                  <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
+                <table className="min-w-full divide-y text-sm">
+                  <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
                     <tr>
-                      <th className="px-2 py-2 2xl:px-3">{t("designProjects.field.code")}</th>
-                      <th className="px-2 py-2 2xl:px-3">{t("designProjects.field.name")}</th>
-                      <th className="px-2 py-2 2xl:px-3">{t("designProjects.field.customer")}</th>
-                      <th className="px-2 py-2 2xl:px-3">{t("designProjects.field.pm")}</th>
-                      <th className="px-2 py-2 2xl:px-3">{t("designProjects.field.stage")}</th>
-                      <th className="px-2 py-2 2xl:px-3">{t("designProjects.field.status")}</th>
-                      <th className="px-2 py-2 2xl:px-3">{t("designProjects.field.deadline")}</th>
-                      <th className="px-2 py-2 2xl:px-3 text-right">{t("common.actions")}</th>
+                      <th className="whitespace-nowrap px-2.5 py-2.5 font-medium">
+                        {t("designProjects.field.code")}
+                      </th>
+                      <th className="whitespace-nowrap px-2.5 py-2.5 font-medium">
+                        {t("designProjects.field.name")}
+                      </th>
+                      <th className="whitespace-nowrap px-2.5 py-2.5 font-medium">
+                        {t("designProjects.field.customer")}
+                      </th>
+                      <th className="whitespace-nowrap px-2.5 py-2.5 font-medium">
+                        {t("designProjects.field.pm")}
+                      </th>
+                      <th className="whitespace-nowrap px-2.5 py-2.5 font-medium">
+                        {t("designProjects.field.stage")}
+                      </th>
+                      <th className="whitespace-nowrap px-2.5 py-2.5 font-medium">
+                        {t("designProjects.field.status")}
+                      </th>
+                      <th className="whitespace-nowrap px-2.5 py-2.5 font-medium">
+                        {t("designProjects.field.deadline")}
+                      </th>
+                      <th className="whitespace-nowrap px-2.5 py-2.5 text-right font-medium">
+                        {t("common.actions")}
+                      </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                  <tbody className="divide-y divide-border/80">
                     {rows.map((r) => {
                       const open = r.status !== "Cancelled";
                       const closable = canClose && open && r.status !== "Completed";
                       return (
                         <tr
                           key={r.id}
-                          className="cursor-pointer transition-colors hover:bg-muted/70"
+                          className="cursor-pointer transition-colors hover:bg-muted/35"
                           {...rowAction(() => openDetail(r.id))}
                         >
-                          <td className="whitespace-nowrap px-2 py-2 2xl:px-3 font-mono text-xs text-muted-foreground">
+                          <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-xs text-muted-foreground">
                             {r.projectCode}
                           </td>
-                          <td className="px-2 py-2 2xl:px-3 font-medium text-foreground">
-                            <div className="flex items-center gap-2">
+                          <td className="max-w-[200px] px-2.5 py-2.5 text-[13px] font-medium text-foreground">
+                            <div className="flex items-center gap-1.5">
                               <PenTool className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                              <span className="break-words">{r.name}</span>
+                              <span className="truncate" title={r.name}>
+                                {r.name}
+                              </span>
                             </div>
                           </td>
-                          <td className="px-2 py-2 2xl:px-3 text-foreground">
+                          <td
+                            className="max-w-[160px] truncate px-2.5 py-2.5 text-[13px] text-muted-foreground"
+                            title={r.customerName ?? undefined}
+                          >
                             {r.customerName ?? "—"}
                           </td>
-                          <td className="px-2 py-2 2xl:px-3 text-foreground">
+                          <td className="max-w-[130px] truncate whitespace-nowrap px-2.5 py-2.5 text-xs text-foreground/85">
                             {r.projectManagerName ?? "—"}
                           </td>
-                          <td className="px-2 py-2 2xl:px-3">
+                          <td className="whitespace-nowrap px-2.5 py-2.5">
                             <Badge
                               variant="outline"
                               className={cn("whitespace-nowrap", STAGE_BADGE[r.currentStage])}
@@ -798,7 +810,7 @@ const AdminDesignProjects = () => {
                               {t(`designProjects.stage.${r.currentStage}`)}
                             </Badge>
                           </td>
-                          <td className="px-2 py-2 2xl:px-3">
+                          <td className="whitespace-nowrap px-2.5 py-2.5">
                             <Badge
                               variant="outline"
                               className={cn("whitespace-nowrap", STATUS_BADGE[r.status])}
@@ -806,11 +818,11 @@ const AdminDesignProjects = () => {
                               {t(`designProjects.status.${r.status}`)}
                             </Badge>
                           </td>
-                          <td className="px-2 py-2 2xl:px-3 whitespace-nowrap text-foreground">
+                          <td className="whitespace-nowrap px-2.5 py-2.5 text-xs tabular-nums text-foreground">
                             {formatDate(r.deadline, lang)}
                           </td>
-                          <td className="px-2 py-2 2xl:px-3" onClick={(e) => e.stopPropagation()}>
-                            <div className="flex justify-end gap-1">
+                          <td className="px-2 py-2" onClick={(e) => e.stopPropagation()}>
+                            <div className="flex justify-end gap-0.5">
                               {canManage && open ? (
                                 <Button
                                   aria-label={t("common.edit")}

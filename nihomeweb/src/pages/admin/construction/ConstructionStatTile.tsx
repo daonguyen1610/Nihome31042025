@@ -16,7 +16,7 @@ export default function ConstructionStatTile({
   testId?: string;
 }) {
   return (
-    <div className="min-w-0 rounded-xl border bg-card p-4" data-testid={testId}>
+    <div className="min-w-0 rounded-lg border border-border bg-card p-4" data-testid={testId}>
       <div className="flex items-start justify-between gap-2 text-sm text-muted-foreground">
         <span>{label}</span>
         {icon ? (

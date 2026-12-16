@@ -123,7 +123,7 @@ export function UploadTray() {
     <section
       aria-label={t("upload.tray.title")}
       aria-live="off"
-      className="pointer-events-auto fixed inset-x-4 bottom-4 z-[60] rounded-lg border border-border bg-card shadow-lg sm:right-auto sm:w-80"
+      className="pointer-events-auto fixed inset-x-4 bottom-4 z-[60] rounded-lg border border-border bg-card shadow-lg sm:right-auto sm:w-80 lg:left-3 lg:w-[232px]"
       data-testid="upload-tray"
       {...{ [UPLOAD_TRAY_ATTRIBUTE]: "" }}
     >

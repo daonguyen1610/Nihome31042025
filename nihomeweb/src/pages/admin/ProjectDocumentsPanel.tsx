@@ -2,21 +2,29 @@ import { useUiError } from "@/hooks/useUiError";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
 import { useConfirm } from "@/components/ui/confirmation";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Download,
   ExternalLink,
   FileText,
+  FolderOpen,
   Loader2,
   RefreshCcw,
   RotateCcw,
+  Search,
   Trash2,
   Upload,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
+import { matchesAllTerms } from "@/lib/searchMatch";
+import { groupNumber, formatFileSize } from "@/lib/numberFormat";
+import AdminFilePreview from "@/components/admin/AdminFilePreview";
+import { ListTabs, type ListTab } from "@/components/admin/ListLayout";
+import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
+import { ListSkeleton, PageEmpty, PageError, PageNoMatches } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MultiFilePicker } from "@/components/ui/multi-file-picker";
 import {
@@ -26,12 +34,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { useProjectDocumentSync } from "@/hooks/useProjectDocumentSync";
-import { extractApiError } from "@/lib/apiError";
 import { newIdempotencyKey } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import { formatFileSize } from "@/lib/numberFormat";
 import {
   adminApi,
   type ProjectDocumentCategoryResponse,
@@ -55,19 +69,28 @@ const BLOCKED_EXTENSIONS = new Set([
   "svg",
 ]);
 
-const statusClass: Record<ProjectDocumentSyncStatus, string> = {
-  Pending: "border-border bg-muted/30 text-foreground",
-  Processing: "border-warning/40 bg-warning-soft text-warning-strong",
-  Synced: "border-success/30 bg-success-soft text-success-strong",
-  Failed: "border-destructive/20 bg-destructive/10 text-destructive",
-  Deleted: "border-border bg-muted/30 text-muted-foreground",
-  Conflict: "border-warning/40 bg-warning-soft text-warning-strong",
-  Missing: "border-destructive/20 bg-destructive/10 text-destructive",
-  Damaged: "border-warning/40 bg-warning-soft text-warning-strong",
+const syncStatusTone: Record<ProjectDocumentSyncStatus, StatusTone> = {
+  Pending: "neutral",
+  Processing: "warning",
+  Synced: "success",
+  Failed: "danger",
+  Deleted: "neutral",
+  Conflict: "warning",
+  Missing: "danger",
+  Damaged: "warning",
 };
 
 const isLostOnDrive = (document: ProjectDocumentResponse) =>
   document.syncStatus === "Missing" || document.syncStatus === "Damaged";
+
+const isProblemDocument = (document: ProjectDocumentResponse) =>
+  document.syncStatus === "Failed" ||
+  document.syncStatus === "Missing" ||
+  document.syncStatus === "Damaged" ||
+  document.syncStatus === "Conflict" ||
+  document.conflictState === "PendingConfirmation";
+
+type StatusView = "all" | "problems" | "unclassified" | "pending" | "synced";
 
 type Props = {
   projectId: number;
@@ -110,6 +133,9 @@ export default function ProjectDocumentsPanel({
   const [uploading, setUploading] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [classifications, setClassifications] = useState<Record<number, string>>({});
+  const [searchQuery, setSearchQuery] = useState("");
+  const [folderFilter, setFolderFilter] = useState<string>("all");
+  const [statusView, setStatusView] = useState<StatusView>("all");
   const updateDocuments = useCallback(
     (nextDocuments: ProjectDocumentResponse[]) => {
       setDocuments(nextDocuments);
@@ -336,16 +362,126 @@ export default function ProjectDocumentsPanel({
     document.syncStatus === "Failed" ||
     (document.syncStatus === "Pending" && Boolean(document.nextSyncAttemptAt));
 
-  const categoryLabel = (value: string) => {
-    if (value === "Unclassified") return t("operationalProjects.documents.category.Unclassified");
-    const item = categories.find((option) => option.value === value);
-    return item ? t(item.translationKey) : value;
+  const categoryLabel = useCallback(
+    (value: string) => {
+      if (value === "Unclassified") return t("operationalProjects.documents.category.Unclassified");
+      const item = categories.find((option) => option.value === value);
+      return item ? t(item.translationKey) : value;
+    },
+    [categories, t],
+  );
+
+  const folderCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const doc of documents) {
+      counts.set(doc.category, (counts.get(doc.category) ?? 0) + 1);
+    }
+    return counts;
+  }, [documents]);
+
+  const folderEntries = useMemo(() => {
+    const list: { value: string; label: string; path?: string; count: number }[] = [];
+    const unclassifiedCount = folderCounts.get("Unclassified") ?? 0;
+    if (unclassifiedCount > 0) {
+      list.push({
+        value: "Unclassified",
+        label: t("operationalProjects.documents.category.Unclassified"),
+        count: unclassifiedCount,
+      });
+    }
+    for (const item of categories) {
+      const count = folderCounts.get(item.value) ?? 0;
+      if (count > 0 || folderFilter === item.value) {
+        list.push({
+          value: item.value,
+          label: t(item.translationKey),
+          path: item.folderPath,
+          count,
+        });
+      }
+    }
+    return list;
+  }, [categories, folderCounts, folderFilter, t]);
+
+  const statusTabsList = useMemo<ListTab<StatusView>[]>(() => {
+    const problemCount = documents.filter(isProblemDocument).length;
+    const unclassifiedCount = folderCounts.get("Unclassified") ?? 0;
+    const pendingCount = documents.filter(
+      (doc) => doc.syncStatus === "Pending" || doc.syncStatus === "Processing",
+    ).length;
+    const syncedCount = documents.filter((doc) => doc.syncStatus === "Synced").length;
+    const tabs: ListTab<StatusView>[] = [
+      { value: "all", label: t("common.all"), count: documents.length },
+    ];
+    if (problemCount > 0 || statusView === "problems") {
+      tabs.push({
+        value: "problems",
+        label: t("operationalProjects.documents.syncStatus.Failed"),
+        count: problemCount,
+        urgent: true,
+      });
+    }
+    if (unclassifiedCount > 0 || statusView === "unclassified") {
+      tabs.push({
+        value: "unclassified",
+        label: t("operationalProjects.documents.category.Unclassified"),
+        count: unclassifiedCount,
+      });
+    }
+    if (pendingCount > 0 || statusView === "pending") {
+      tabs.push({
+        value: "pending",
+        label: t("operationalProjects.documents.syncStatus.Pending"),
+        count: pendingCount,
+      });
+    }
+    if (syncedCount > 0 || statusView === "synced") {
+      tabs.push({
+        value: "synced",
+        label: t("operationalProjects.documents.syncStatus.Synced"),
+        count: syncedCount,
+      });
+    }
+    return tabs;
+  }, [documents, folderCounts, statusView, t]);
+
+  const filteredDocuments = useMemo(
+    () =>
+      documents.filter((doc) => {
+        if (folderFilter !== "all" && doc.category !== folderFilter) return false;
+        if (statusView === "problems" && !isProblemDocument(doc)) return false;
+        if (statusView === "unclassified" && doc.category !== "Unclassified") return false;
+        if (
+          statusView === "pending" &&
+          doc.syncStatus !== "Pending" &&
+          doc.syncStatus !== "Processing"
+        )
+          return false;
+        if (statusView === "synced" && doc.syncStatus !== "Synced") return false;
+        if (searchQuery.trim()) {
+          const haystack = `${doc.originalFileName} ${categoryLabel(doc.category)} ${t(
+            `operationalProjects.documents.sourceModule.${doc.sourceModule}`,
+          )}`;
+          if (!matchesAllTerms(haystack, searchQuery)) return false;
+        }
+        return true;
+      }),
+    [documents, folderFilter, statusView, searchQuery, categoryLabel, t],
+  );
+
+  const hasActiveFilter =
+    searchQuery.trim().length > 0 || folderFilter !== "all" || statusView !== "all";
+
+  const clearDocumentFilters = () => {
+    setSearchQuery("");
+    setFolderFilter("all");
+    setStatusView("all");
   };
 
   const statusBadge = (document: ProjectDocumentResponse) => (
-    <Badge variant="outline" className={cn("whitespace-nowrap", statusClass[document.syncStatus])}>
+    <StatusPill tone={syncStatusTone[document.syncStatus]}>
       {t(`operationalProjects.documents.syncStatus.${document.syncStatus}`)}
-    </Badge>
+    </StatusPill>
   );
 
   // Reference data sits quietly under the file name so name, category, status and actions stay scannable.
@@ -450,18 +586,31 @@ export default function ProjectDocumentsPanel({
       data-testid={`project-document-actions-${document.id}`}
     >
       {document.isDownloadable && (document.syncStatus !== "Missing" || document.hasServerCopy) && (
-        <Button
-          size="sm"
-          variant={variant}
-          onClick={() => void download(document)}
-          disabled={busyId === document.id}
-          aria-label={t("operationalProjects.documents.downloadAria", {
-            name: document.originalFileName,
-          })}
-        >
-          <Download className="mr-1.5 h-4 w-4" />
-          {t("operationalProjects.documents.download")}
-        </Button>
+        <>
+          <AdminFilePreview
+            fileName={document.originalFileName}
+            contentType={document.contentType}
+            label={t("common.previewFile")}
+            showLabel={variant === "outline"}
+            variant={variant}
+            size="sm"
+            fetchFile={() =>
+              adminApi.downloadProjectDocument(projectId, document.id).then((res) => res.data)
+            }
+          />
+          <Button
+            size="sm"
+            variant={variant}
+            onClick={() => void download(document)}
+            disabled={busyId === document.id}
+            aria-label={t("operationalProjects.documents.downloadAria", {
+              name: document.originalFileName,
+            })}
+          >
+            <Download className="mr-1.5 h-4 w-4" />
+            {t("operationalProjects.documents.download")}
+          </Button>
+        </>
       )}
       {document.driveWebViewLink && (
         <Button size="sm" variant={variant} asChild>
@@ -616,123 +765,170 @@ export default function ProjectDocumentsPanel({
         </p>
       ) : null}
       {loading ? (
-        <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          {t("operationalProjects.documents.loading")}
-        </div>
+        <ListSkeleton rows={4} />
       ) : error ? (
-        <div className="rounded-md border border-destructive/30 bg-destructive/5 p-4">
-          <p className="text-sm text-destructive">
-            {t("operationalProjects.documents.loadError")}: {error}
-          </p>
-          <Button className="mt-3" size="sm" variant="outline" onClick={() => void load()}>
-            <RefreshCcw className="mr-2 h-4 w-4" />
-            {t("common.retry")}
-          </Button>
-        </div>
+        <PageError
+          message={`${t("operationalProjects.documents.loadError")}: ${error}`}
+          onRetry={() => void load()}
+        />
       ) : documents.length === 0 ? (
-        <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-          {t("operationalProjects.documents.empty")}
-        </div>
+        <PageEmpty message={t("operationalProjects.documents.empty")} />
       ) : (
-        <div data-testid="project-documents-list">
+        <div className="space-y-3" data-testid="project-documents-list">
           {documents.some(isLostOnDrive) && (
             <div
               role="alert"
-              className="mb-3 flex items-start gap-2 rounded-md bg-destructive/5 p-3"
+              className="flex items-start gap-2 rounded-md border border-danger/30 bg-danger-soft p-3 text-danger-strong"
             >
-              <AlertTriangle
-                aria-hidden="true"
-                className="mt-0.5 h-4 w-4 shrink-0 text-destructive"
-              />
-              <p className="text-sm font-medium text-foreground">
+              <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+              <p className="text-sm font-medium">
                 {t("operationalProjects.documents.driveProblem.summary", {
                   count: documents.filter(isLostOnDrive).length,
                 })}
               </p>
             </div>
           )}
-          <div className="space-y-3 xl:hidden">
-            {documents.map((document) => (
-              <article key={document.id} className="space-y-3 rounded-md border p-4">
-                <div className="flex items-start gap-2">
-                  <FileText className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                  <div className="min-w-0">
-                    <h3 className="font-medium [overflow-wrap:anywhere]">
-                      {document.originalFileName}
-                    </h3>
-                    {fileMeta(document)}
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                  {statusBadge(document)}
-                  <span>{categoryLabel(document.category)}</span>
-                </div>
-                {notice(document)}
-                {document.category === "Unclassified" && canManage && (
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <Select
-                      value={classifications[document.id] ?? ""}
-                      onValueChange={(value) =>
-                        setClassifications((current) => ({ ...current, [document.id]: value }))
-                      }
-                    >
-                      <SelectTrigger
-                        aria-label={t("operationalProjects.documents.classifyAria", {
-                          name: document.originalFileName,
-                        })}
-                      >
-                        <SelectValue
-                          placeholder={t("operationalProjects.documents.selectCategory")}
-                        />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {categories.map((item) => (
-                          <SelectItem key={item.value} value={item.value}>
-                            {t(item.translationKey)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <Button
-                      variant="outline"
-                      onClick={() => void mutate(document, "classify")}
-                      disabled={busyId === document.id}
-                    >
-                      {t("operationalProjects.documents.classify")}
-                    </Button>
-                  </div>
-                )}
-                {actions(document, "outline")}
-              </article>
-            ))}
+
+          {statusTabsList.length > 1 && (
+            <ListTabs
+              label={t("operationalProjects.documents.field.status")}
+              tabs={statusTabsList}
+              value={statusView}
+              onChange={(next) => setStatusView(next as StatusView)}
+            />
+          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-0 flex-1 basis-52 sm:max-w-sm">
+              <Search
+                className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground"
+                aria-hidden
+              />
+              <Input
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                aria-label={t("common.search")}
+                placeholder={t("common.search")}
+                className="pl-9"
+              />
+            </div>
+            {folderEntries.length > 1 && (
+              <div className="w-full sm:w-64 xl:hidden">
+                <Select value={folderFilter} onValueChange={setFolderFilter}>
+                  <SelectTrigger aria-label={t("operationalProjects.documents.field.category")}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">
+                      {t("common.all")} ({groupNumber(documents.length)})
+                    </SelectItem>
+                    {folderEntries.map((entry) => (
+                      <SelectItem key={entry.value} value={entry.value}>
+                        {entry.label} ({groupNumber(entry.count)})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            {hasActiveFilter && (
+              <Button type="button" variant="ghost" size="sm" onClick={clearDocumentFilters}>
+                {t("common.clearFilters")}
+              </Button>
+            )}
           </div>
-          <div className="hidden overflow-x-auto xl:block">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b text-left text-muted-foreground">
-                  <th className="p-3">{t("operationalProjects.documents.field.fileName")}</th>
-                  <th className="p-3">{t("operationalProjects.documents.field.category")}</th>
-                  <th className="p-3">{t("operationalProjects.documents.field.status")}</th>
-                  <th className="p-3">{t("operationalProjects.documents.field.actions")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {documents.map((document) => (
-                  <Fragment key={document.id}>
-                    <tr
+
+          <div
+            className={cn(
+              "grid grid-cols-1 gap-4",
+              folderEntries.length > 1 && "xl:grid-cols-[15rem_minmax(0,1fr)]",
+            )}
+          >
+            {folderEntries.length > 1 && (
+              <aside
+                aria-label={t("operationalProjects.documents.field.category")}
+                className="hidden xl:block"
+              >
+                <ul className="space-y-0.5 rounded-md border bg-muted/20 p-2">
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setFolderFilter("all")}
+                      aria-pressed={folderFilter === "all"}
                       className={cn(
-                        "align-top",
-                        !hasNotice(document) && !document.unsupportedReason && "border-b",
+                        "flex w-full items-center justify-between gap-2 rounded-sm px-2.5 py-2 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        folderFilter === "all"
+                          ? "bg-primary/10 text-primary"
+                          : "text-foreground/80 hover:bg-muted",
                       )}
                     >
-                      <td className="min-w-56 p-3 font-medium [overflow-wrap:anywhere]">
-                        {document.originalFileName}
-                        {fileMeta(document)}
-                      </td>
-                      <td className="p-3">
-                        {document.category === "Unclassified" && canManage ? (
-                          <div className="min-w-48 space-y-2">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <FolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                        <span className="truncate">{t("common.all")}</span>
+                      </span>
+                      <span className="tabular-nums text-muted-foreground">
+                        {groupNumber(documents.length)}
+                      </span>
+                    </button>
+                  </li>
+                  {folderEntries.map((entry) => (
+                    <li key={entry.value}>
+                      <button
+                        type="button"
+                        onClick={() => setFolderFilter(entry.value)}
+                        aria-pressed={folderFilter === entry.value}
+                        title={entry.path ?? entry.label}
+                        className={cn(
+                          "flex w-full items-center justify-between gap-2 rounded-sm px-2.5 py-2 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          folderFilter === entry.value
+                            ? "bg-primary/10 text-primary"
+                            : "text-foreground/80 hover:bg-muted",
+                        )}
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <FolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                          <span className="truncate">{entry.label}</span>
+                        </span>
+                        <span className="tabular-nums text-muted-foreground">
+                          {groupNumber(entry.count)}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </aside>
+            )}
+
+            <div className="min-w-0">
+              {filteredDocuments.length === 0 ? (
+                <PageNoMatches onClear={clearDocumentFilters} />
+              ) : (
+                <>
+                  <div className="divide-y rounded-md border xl:hidden">
+                    {filteredDocuments.map((document) => (
+                      <article key={document.id} className="space-y-3 p-4">
+                        <div className="flex items-start gap-2">
+                          <FileText
+                            className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                            aria-hidden
+                          />
+                          <div className="min-w-0">
+                            <h3 className="font-medium [overflow-wrap:anywhere]">
+                              {document.originalFileName}
+                            </h3>
+                            {fileMeta(document)}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                          {statusBadge(document)}
+                          <span className="text-muted-foreground">
+                            {categoryLabel(document.category)}
+                          </span>
+                        </div>
+                        {notice(document)}
+                        {document.category === "Unclassified" && canManage && (
+                          <div className="flex flex-col gap-2 sm:flex-row">
                             <Select
                               value={classifications[document.id] ?? ""}
                               onValueChange={(value) =>
@@ -760,7 +956,6 @@ export default function ProjectDocumentsPanel({
                               </SelectContent>
                             </Select>
                             <Button
-                              size="sm"
                               variant="outline"
                               onClick={() => void mutate(document, "classify")}
                               disabled={busyId === document.id}
@@ -768,24 +963,101 @@ export default function ProjectDocumentsPanel({
                               {t("operationalProjects.documents.classify")}
                             </Button>
                           </div>
-                        ) : (
-                          categoryLabel(document.category)
                         )}
-                      </td>
-                      <td className="p-3">{statusBadge(document)}</td>
-                      <td className="w-px whitespace-nowrap p-2">{actions(document, "ghost")}</td>
-                    </tr>
-                    {(hasNotice(document) || document.unsupportedReason) && (
-                      <tr className="border-b">
-                        <td colSpan={4} className="space-y-2 px-3 pb-3">
-                          {notice(document)}
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                ))}
-              </tbody>
-            </table>
+                        {actions(document, "outline")}
+                      </article>
+                    ))}
+                  </div>
+                  <div className="hidden overflow-hidden rounded-md border xl:block">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>{t("operationalProjects.documents.field.fileName")}</TableHead>
+                          <TableHead>{t("operationalProjects.documents.field.category")}</TableHead>
+                          <TableHead>{t("operationalProjects.documents.field.status")}</TableHead>
+                          <TableHead>{t("operationalProjects.documents.field.actions")}</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {filteredDocuments.map((document) => (
+                          <Fragment key={document.id}>
+                            <TableRow
+                              className={cn(
+                                "align-top",
+                                (hasNotice(document) || document.unsupportedReason) && "border-b-0",
+                              )}
+                            >
+                              <TableCell className="min-w-56 font-medium [overflow-wrap:anywhere]">
+                                {document.originalFileName}
+                                {fileMeta(document)}
+                              </TableCell>
+                              <TableCell>
+                                {document.category === "Unclassified" && canManage ? (
+                                  <div className="min-w-48 space-y-2">
+                                    <Select
+                                      value={classifications[document.id] ?? ""}
+                                      onValueChange={(value) =>
+                                        setClassifications((current) => ({
+                                          ...current,
+                                          [document.id]: value,
+                                        }))
+                                      }
+                                    >
+                                      <SelectTrigger
+                                        aria-label={t(
+                                          "operationalProjects.documents.classifyAria",
+                                          {
+                                            name: document.originalFileName,
+                                          },
+                                        )}
+                                      >
+                                        <SelectValue
+                                          placeholder={t(
+                                            "operationalProjects.documents.selectCategory",
+                                          )}
+                                        />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        {categories.map((item) => (
+                                          <SelectItem key={item.value} value={item.value}>
+                                            {t(item.translationKey)}
+                                          </SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => void mutate(document, "classify")}
+                                      disabled={busyId === document.id}
+                                    >
+                                      {t("operationalProjects.documents.classify")}
+                                    </Button>
+                                  </div>
+                                ) : (
+                                  categoryLabel(document.category)
+                                )}
+                              </TableCell>
+                              <TableCell>{statusBadge(document)}</TableCell>
+                              <TableCell className="w-px whitespace-nowrap">
+                                {actions(document, "ghost")}
+                              </TableCell>
+                            </TableRow>
+                            {(hasNotice(document) || document.unsupportedReason) && (
+                              <TableRow className="hover:bg-transparent">
+                                <TableCell colSpan={4} className="space-y-2 pt-0 pb-3">
+                                  {notice(document)}
+                                </TableCell>
+                              </TableRow>
+                            )}
+                          </Fragment>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}

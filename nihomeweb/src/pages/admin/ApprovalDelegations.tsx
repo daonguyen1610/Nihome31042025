@@ -187,6 +187,7 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
         <legend className="text-sm font-medium">{t("delegation.field.scope")}</legend>
         <label className="flex items-center gap-2 text-sm">
           <Checkbox
+            aria-label={t("delegation.field.scopeAll")}
             checked={allSources}
             onCheckedChange={(checked) => setAllSources(checked === true)}
           />
@@ -197,6 +198,7 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
             {list.sources.map((source) => (
               <label key={source} className="flex items-center gap-2 text-sm">
                 <Checkbox
+                  aria-label={t(`myWork.approvals.source.${source}`)}
                   checked={sources.includes(source)}
                   onCheckedChange={(checked) =>
                     setSources((current) =>

@@ -572,7 +572,7 @@ export function CmScheduleWorkspace({
                         type="linear"
                         dataKey="crmPercent"
                         name={t("scheduleUx.seriesCrm")}
-                        stroke="var(--chart-1, #2563eb)"
+                        stroke="hsl(var(--chart-1))"
                         strokeWidth={2}
                         strokeDasharray="6 4"
                         dot={false}
@@ -581,7 +581,7 @@ export function CmScheduleWorkspace({
                         type="linear"
                         dataKey="planPercent"
                         name={t("scheduleUx.seriesCm")}
-                        stroke="var(--chart-2, #d97706)"
+                        stroke="hsl(var(--chart-2))"
                         strokeWidth={2}
                         strokeDasharray="2 3"
                         dot={false}
@@ -590,10 +590,10 @@ export function CmScheduleWorkspace({
                         type="linear"
                         dataKey="actualPercent"
                         name={t("scheduleUx.seriesActual")}
-                        stroke="var(--chart-3, #16a34a)"
+                        stroke="hsl(var(--chart-3))"
                         strokeWidth={3}
                         connectNulls={false}
-                        dot={{ r: 4, fill: "var(--chart-3, #16a34a)", strokeWidth: 0 }}
+                        dot={{ r: 4, fill: "hsl(var(--chart-3))", strokeWidth: 0 }}
                       />
                     </LineChart>
                   </ResponsiveContainer>

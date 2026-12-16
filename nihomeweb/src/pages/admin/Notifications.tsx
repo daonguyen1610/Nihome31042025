@@ -3,6 +3,8 @@ import type { KeyboardEvent, MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Bell, CheckCheck, Loader2, Trash2 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
+import { PageHeader } from "@/components/admin/ListLayout";
+import { ListSkeleton, PageEmpty, PageError } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useI18n } from "@/lib/i18n";
@@ -89,50 +91,45 @@ const Notifications = () => {
 
   return (
     <AdminLayout>
-      <div className="space-y-6">
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold text-foreground">{t("notify.pageTitle")}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t("notify.unreadCount").replace("{count}", groupNumber(unreadCount))}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" onClick={handleRefresh} disabled={loading}>
-              {loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Bell className="h-4 w-4" />
-              )}
-              {t("notify.refresh")}
-            </Button>
-            <Button
-              type="button"
-              onClick={() => void dispatch(markAllNotificationsRead())}
-              disabled={unreadCount === 0}
-            >
-              <CheckCheck className="h-4 w-4" />
-              {t("notify.markAllRead")}
-            </Button>
-          </div>
-        </div>
+      <div className="space-y-5">
+        <PageHeader
+          title={t("notify.pageTitle")}
+          count={unreadCount > 0 ? unreadCount : undefined}
+          description={t("notify.unreadCount").replace("{count}", groupNumber(unreadCount))}
+          actions={
+            <>
+              <Button type="button" variant="outline" onClick={handleRefresh} disabled={loading}>
+                {loading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                ) : (
+                  <Bell className="h-4 w-4" aria-hidden />
+                )}
+                {t("notify.refresh")}
+              </Button>
+              <Button
+                type="button"
+                onClick={() => void dispatch(markAllNotificationsRead())}
+                disabled={unreadCount === 0}
+              >
+                <CheckCheck className="h-4 w-4" aria-hidden />
+                {t("notify.markAllRead")}
+              </Button>
+            </>
+          }
+        />
 
         <section className="overflow-hidden rounded-lg border bg-card">
           {loading && items.length === 0 ? (
-            <div className="flex items-center justify-center gap-2 px-4 py-20 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              {t("notify.loading")}
+            <div className="p-4">
+              <ListSkeleton rows={6} />
             </div>
           ) : error && items.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-3 px-4 py-20 text-center">
-              <p className="text-sm font-semibold text-destructive">{t("notify.error")}</p>
-              <Button type="button" variant="outline" onClick={handleRefresh}>
-                {t("common.retry")}
-              </Button>
+            <div className="p-4">
+              <PageError message={t("notify.error")} onRetry={handleRefresh} />
             </div>
           ) : items.length === 0 ? (
-            <div className="px-4 py-20 text-center text-sm text-muted-foreground">
-              {t("notify.empty")}
+            <div className="p-4">
+              <PageEmpty message={t("notify.empty")} />
             </div>
           ) : (
             <>
@@ -142,7 +139,7 @@ const Notifications = () => {
                 onClear={clearSelection}
                 onBulkDelete={() => void handleBulkDelete()}
               />
-              <div className="flex items-center gap-2 px-4 py-2 text-xs text-muted-foreground">
+              <div className="flex items-center gap-2 border-b bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground">
                 <Checkbox
                   checked={
                     allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false

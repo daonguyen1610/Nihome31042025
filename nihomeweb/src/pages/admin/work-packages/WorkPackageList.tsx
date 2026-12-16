@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { Kanban, LayoutGrid, Plus, Search } from "lucide-react";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
-import { PageLoading } from "@/components/PageState";
+import { ListSkeleton } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,7 +27,8 @@ const PURPOSES: readonly WorkPackagePurpose[] = [
   "LegalPermitting",
 ];
 
-const FILTER_SELECT = "h-10 w-full rounded-md border bg-background px-3 text-sm";
+const filterSelectClass =
+  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
 
 const VIEWS: readonly { value: WorkPackageListView; icon: typeof Kanban; labelKey: string }[] = [
   { value: "board", icon: Kanban, labelKey: "workPackages.view.board" },
@@ -118,7 +119,7 @@ export function WorkPackageList({ state }: { state: ListState }) {
         }
       />
       <nav
-        className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1 sm:inline-flex sm:flex-wrap"
+        className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_hsl(var(--border))]"
         aria-label={t("workPackages.subpage.navLabel")}
       >
         {subPages.map((subPage) => {
@@ -133,10 +134,10 @@ export function WorkPackageList({ state }: { state: ListState }) {
               to={query ? `${subPage.path}?${query}` : subPage.path}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex items-center justify-center whitespace-nowrap rounded-md px-1.5 py-2 text-center text-xs font-medium transition-colors sm:px-3 sm:py-1.5 sm:text-sm",
+                "shrink-0 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
                 active
-                  ? "bg-background text-foreground"
-                  : "text-muted-foreground hover:text-foreground",
+                  ? "border-primary text-primary"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >
               {t(subPage.tabKey)}
@@ -184,9 +185,9 @@ export function WorkPackageList({ state }: { state: ListState }) {
               <Label htmlFor="wp-department">{t("workPackages.field.department")}</Label>
               <select
                 id="wp-department"
-                className={FILTER_SELECT}
                 value={departmentFilter}
                 onChange={(event) => updateFilter("departmentId", event.target.value)}
+                className={filterSelectClass}
               >
                 <option value="">{t("workPackages.filters.allDepartments")}</option>
                 {options.departments.map((department) => (
@@ -200,9 +201,9 @@ export function WorkPackageList({ state }: { state: ListState }) {
               <Label htmlFor="wp-status">{t("workPackages.filters.status")}</Label>
               <select
                 id="wp-status"
-                className={FILTER_SELECT}
                 value={statusFilter}
                 onChange={(event) => updateFilter("status", event.target.value)}
+                className={filterSelectClass}
               >
                 <option value="">{t("workPackages.filters.allStatuses")}</option>
                 {(Object.keys(statusTone) as WorkPackageStatus[]).map((status) => (
@@ -217,9 +218,9 @@ export function WorkPackageList({ state }: { state: ListState }) {
                 <Label htmlFor="wp-project">{t("workPackages.field.project")}</Label>
                 <select
                   id="wp-project"
-                  className={FILTER_SELECT}
                   value={projectFilter}
                   onChange={(event) => updateFilter("projectId", event.target.value)}
+                  className={filterSelectClass}
                 >
                   <option value="">{t("workPackages.filters.allProjects")}</option>
                   {projects.map((project) => (
@@ -234,9 +235,9 @@ export function WorkPackageList({ state }: { state: ListState }) {
               <Label htmlFor="wp-purpose">{t("workPackages.field.purpose")}</Label>
               <select
                 id="wp-purpose"
-                className={FILTER_SELECT}
                 value={purposeFilter}
                 onChange={(event) => updateFilter("purpose", event.target.value)}
+                className={filterSelectClass}
               >
                 <option value="">{t("workPackages.filters.allPurposes")}</option>
                 {PURPOSES.map((purpose) => (
@@ -260,7 +261,9 @@ export function WorkPackageList({ state }: { state: ListState }) {
         }
       >
         {loading ? (
-          <PageLoading />
+          <div className="p-4">
+            <ListSkeleton rows={5} />
+          </div>
         ) : rows.length === 0 ? (
           <p className="px-4 py-12 text-center text-muted-foreground">{t("workPackages.empty")}</p>
         ) : view === "board" ? (

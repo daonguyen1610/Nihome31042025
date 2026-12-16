@@ -17,6 +17,13 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useBulkSelection } from "@/hooks/useBulkSelection";
 import { groupNumber } from "@/lib/numberFormat";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -390,18 +397,22 @@ const SlideshowSettings = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <FieldRow label={t("set.slideshow.fieldMediaType")}>
-                  <FieldControl>
-                    <select
-                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                      value={draft.mediaKind}
-                      onChange={(e) =>
-                        setDraft((prev) => ({ ...prev, mediaKind: e.target.value as MediaKind }))
-                      }
-                    >
-                      <option value="image">{t("set.slideshow.mediaTypeImage")}</option>
-                      <option value="video">{t("set.slideshow.mediaTypeVideo")}</option>
-                    </select>
-                  </FieldControl>
+                  <Select
+                    value={draft.mediaKind}
+                    onValueChange={(value) =>
+                      setDraft((prev) => ({ ...prev, mediaKind: value as MediaKind }))
+                    }
+                  >
+                    <FieldControl>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FieldControl>
+                    <SelectContent>
+                      <SelectItem value="image">{t("set.slideshow.mediaTypeImage")}</SelectItem>
+                      <SelectItem value="video">{t("set.slideshow.mediaTypeVideo")}</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </FieldRow>
                 <FieldRow label={t("set.slideshow.fieldSortOrder")}>
                   <Input

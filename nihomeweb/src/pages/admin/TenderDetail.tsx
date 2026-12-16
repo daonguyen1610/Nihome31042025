@@ -53,7 +53,8 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
 import {
   Select,
   SelectContent,
@@ -90,16 +91,9 @@ import { todayIsoDate } from "@/lib/displaySettings";
 import { rfqApi, type RfqHeader } from "@/services/rfqApi";
 import { groupNumber } from "@/lib/numberFormat";
 import { InfoTip } from "@/components/ui/info-tip";
+import { TENDER_STATUS_STYLES as STATUS_BADGE_STYLES } from "@/lib/crmStatusStyles";
 
 // ---------------------------- shared helpers ----------------------------
-
-const STATUS_BADGE_STYLES: Record<TenderStatus, string> = {
-  Preparing: "border-border bg-muted/30 text-foreground",
-  Submitted: "border-info/30 bg-info-soft text-info-strong",
-  Won: "border-success/30 bg-success-soft text-success-strong",
-  Lost: "border-destructive/20 bg-destructive/10 text-destructive",
-  Cancelled: "border-border bg-muted text-muted-foreground",
-};
 
 const CHECKLIST_STATUS_STYLES: Record<TenderChecklistItemStatus, string> = {
   NotStarted: "border-border bg-muted/30 text-foreground",
@@ -166,8 +160,8 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
     tender.status === "Won" || tender.status === "Lost" || tender.status === "Cancelled";
 
   return (
-    <div className="rounded-xl border border-border bg-card p-4 md:p-5">
-      <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div className="overflow-hidden rounded-lg border border-border bg-card">
+      <div className="flex flex-col items-stretch gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1">
           <div className="text-sm text-muted-foreground">
             <Link
@@ -178,8 +172,8 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
               {t("tenders.detail.back")}
             </Link>
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            <h1 className="min-w-0 break-words text-foreground xl:truncate text-2xl font-semibold">
+          <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
+            <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight text-foreground xl:truncate">
               {tender.name}
             </h1>
             <Badge className={cn("border", STATUS_BADGE_STYLES[tender.status])} variant="outline">
@@ -189,7 +183,7 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
           <p className="mt-1 flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 break-words text-sm text-muted-foreground">
             <span className="font-mono text-muted-foreground">{tender.code}</span>
             <span>·</span>
-            <span className="font-medium">{tender.customerName}</span>
+            <span className="font-medium text-foreground/85">{tender.customerName}</span>
             {tender.preparerName ? (
               <span className="text-xs text-muted-foreground">• {tender.preparerName}</span>
             ) : null}
@@ -211,21 +205,23 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
         ) : null}
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+      <div className="grid divide-y divide-border border-t border-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         <div
           className={cn(
-            "rounded-lg p-3",
+            "px-5 py-3.5",
             isTerminal
-              ? "bg-muted/30"
+              ? "bg-muted/15"
               : days < 0
-                ? "bg-destructive/10"
+                ? "bg-danger-soft/75"
                 : days <= DEADLINE_ALERT_DAYS
-                  ? "bg-warning-soft"
-                  : "bg-muted/30",
+                  ? "bg-warning-soft/75"
+                  : "bg-muted/15",
           )}
         >
-          <div className="text-xs text-muted-foreground">{t("tenders.field.deadline")}</div>
-          <div className="mt-0.5 text-sm font-semibold text-foreground">
+          <div className="text-xs font-medium text-muted-foreground">
+            {t("tenders.field.deadline")}
+          </div>
+          <div className="mt-1 text-base font-semibold tabular-nums text-foreground">
             {formatDate(tender.submissionDeadline)}
           </div>
           {!isTerminal ? (
@@ -233,7 +229,7 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
               className={cn(
                 "mt-1 inline-flex items-center gap-1 text-xs font-medium",
                 days < 0
-                  ? "text-destructive"
+                  ? "text-danger-strong"
                   : days <= DEADLINE_ALERT_DAYS
                     ? "text-warning-strong"
                     : "text-muted-foreground",
@@ -246,13 +242,13 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
             </div>
           ) : null}
         </div>
-        <div className="rounded-lg bg-muted/30 p-3">
-          <div className="text-xs text-muted-foreground">
+        <div className="bg-muted/15 px-5 py-3.5">
+          <div className="text-xs font-medium text-muted-foreground">
             {t("tenders.detail.header.checklistProgress")}
           </div>
-          <div className="mt-1 flex items-center gap-2">
+          <div className="mt-1.5 flex items-center gap-2.5">
             <Progress value={tender.checklistCompletionPercent} className="h-2 flex-1" />
-            <span className="text-sm font-semibold tabular-nums text-foreground">
+            <span className="text-base font-semibold tabular-nums text-foreground">
               {tender.checklistCompletionPercent}%
             </span>
           </div>
@@ -263,9 +259,11 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
             )}
           </div>
         </div>
-        <div className="rounded-lg bg-muted/30 p-3">
-          <div className="text-xs text-muted-foreground">{t("tenders.field.openingDate")}</div>
-          <div className="mt-0.5 text-sm font-semibold text-foreground">
+        <div className="bg-muted/15 px-5 py-3.5">
+          <div className="text-xs font-medium text-muted-foreground">
+            {t("tenders.field.openingDate")}
+          </div>
+          <div className="mt-1 text-base font-semibold tabular-nums text-foreground">
             {formatDate(tender.openingDate)}
           </div>
           {tender.infoSource ? (
@@ -2042,7 +2040,7 @@ const ResultTab = ({
             ) : null}
           </div>
         ) : tender.status === "Lost" ? (
-          <div className="mt-3 rounded-md border border-destructive/20 bg-destructive/10 p-3">
+          <div className="mt-3 rounded-md border border-danger/30 bg-danger-soft p-3">
             <div className="inline-flex items-center gap-2 text-sm font-semibold text-danger-strong">
               <XCircle className="h-4 w-4" />
               {t("tenders.detail.result.lostBadge")}
@@ -2484,9 +2482,10 @@ const AdminTenderDetail = () => {
             )}
 
             <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 w-full">
-              <TabsList
+              <ScrollableTabsList
                 data-testid="tender-detail-tabs"
-                className="grid h-auto w-full grid-cols-2 gap-1 rounded-lg bg-muted p-1 sm:grid-cols-3 md:grid-cols-5"
+                previousLabel={t("common.prev")}
+                nextLabel={t("common.next")}
               >
                 <TabsTrigger
                   value="info"
@@ -2525,7 +2524,7 @@ const AdminTenderDetail = () => {
                   <Trophy className="mr-1 h-4 w-4 shrink-0" />
                   {t("tenders.detail.tab.resultHistory")}
                 </TabsTrigger>
-              </TabsList>
+              </ScrollableTabsList>
 
               <TabsContent value="info" className="mt-3">
                 <InfoTab

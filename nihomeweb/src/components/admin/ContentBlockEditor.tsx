@@ -152,7 +152,7 @@ const ContentBlockEditor = ({ value, onChange, folder }: ContentBlockEditorProps
                         >
                           <GripVertical className="h-3.5 w-3.5 text-muted-foreground" />
                         </button>
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                           {block.type === "text" ? (
                             <>
                               <Type className="h-3.5 w-3.5" />

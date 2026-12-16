@@ -24,11 +24,11 @@ export function HelpButton({ children }: { children: ReactNode }) {
           type="button"
           variant="ghost"
           size="icon"
-          className="-my-2 h-11 w-11 text-muted-foreground"
+          className="-my-1 h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11 text-muted-foreground hover:text-foreground"
           aria-label={t("list.pageHelp")}
           title={t("list.pageHelp")}
         >
-          <Info className="h-5 w-5" />
+          <Info className="h-4 w-4" />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] space-y-2 text-sm">
@@ -55,16 +55,20 @@ export function PageHeader({
 }) {
   const { t } = useI18n();
   return (
-    <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-        <h1 className="text-2xl font-semibold">{title}</h1>
+    <header className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-[22px]">
+          {title}
+        </h1>
         {/* The count sits beside the heading, so the heading is still just the page's name. */}
         {count !== undefined && (
-          <span className="tabular-nums text-muted-foreground">({groupNumber(count)})</span>
+          <span className="inline-flex items-center rounded-sm border border-border bg-card px-2 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground">
+            {groupNumber(count)}
+          </span>
         )}
         {description && <HelpButton>{description}</HelpButton>}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }
@@ -106,7 +110,7 @@ export function ListTabs<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(tab.value)}
             className={cn(
-              "flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
+              "flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
               active
                 ? "border-primary text-primary"
                 : "border-transparent text-muted-foreground hover:text-foreground",
@@ -116,11 +120,11 @@ export function ListTabs<T extends string>({
             {tab.count !== undefined && (
               <span
                 className={cn(
-                  "rounded-full px-2 text-xs tabular-nums leading-5",
+                  "rounded-sm px-1.5 text-[11px] font-semibold tabular-nums leading-4 py-0.5",
                   tab.urgent && tab.count > 0
                     ? "bg-danger-soft text-danger-strong"
                     : active
-                      ? "bg-primary text-primary-foreground"
+                      ? "bg-primary/10 text-primary"
                       : "bg-muted text-muted-foreground",
                 )}
               >
@@ -165,7 +169,7 @@ export function PageTabs<T extends string>({
             data-testid={tab.testId}
             // The page renders the panel itself, so there is no tab panel to point at.
             aria-controls={undefined}
-            className="min-h-11 shrink-0 rounded-none border-b-2 border-transparent px-3 py-2.5 text-muted-foreground ring-offset-0 hover:text-foreground focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none"
+            className="min-h-9 pointer-coarse:min-h-11 shrink-0 rounded-none border-b-2 border-transparent px-3 py-2 text-[13px] text-muted-foreground ring-offset-0 hover:text-foreground focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none"
           >
             {tab.label}
           </TabsTrigger>
@@ -231,12 +235,13 @@ export function ListPanel({
 }) {
   const { t } = useI18n();
   return (
-    <section className="overflow-hidden rounded-lg border bg-card">
-      <div className="flex flex-wrap items-center gap-2 border-b p-3">
+    <section className="overflow-hidden rounded-lg border border-border bg-card">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/25 px-3.5 py-2.5">
         <div className="min-w-0 flex-1 basis-56 sm:max-w-md">{search}</div>
         <Button
           type="button"
           variant="outline"
+          className="bg-card"
           aria-expanded={filtersOpen}
           onClick={() => onFiltersOpenChange(!filtersOpen)}
         >
@@ -256,12 +261,12 @@ export function ListPanel({
         {tools && <div className="ml-auto flex items-center gap-2">{tools}</div>}
       </div>
       {filtersOpen && (
-        <div className="grid gap-3 border-b bg-muted/30 p-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 border-b border-border bg-workspace/70 px-4 py-3.5 sm:grid-cols-2 lg:grid-cols-4">
           {filters}
         </div>
       )}
       {children}
-      {footer && <div className="border-t p-3">{footer}</div>}
+      {footer && <div className="border-t border-border bg-muted/15 px-4 py-3">{footer}</div>}
     </section>
   );
 }

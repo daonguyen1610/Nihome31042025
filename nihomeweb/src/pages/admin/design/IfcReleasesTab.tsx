@@ -45,16 +45,10 @@ import {
   type ShopDrawingResponse,
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
+import { IFC_RELEASE_STATUS_BADGE as STATUS_BADGE } from "@/lib/designStatusStyles";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { IfcApprovalPanel } from "./IfcApprovalPanel";
 import { groupNumber } from "@/lib/numberFormat";
-
-const STATUS_BADGE: Record<IfcReleaseStatus, string> = {
-  Draft: "border-border bg-muted/30 text-foreground",
-  PendingCheck: "border-warning/40 bg-warning-soft text-warning-strong",
-  PendingApproval: "border-warning/40 bg-warning-soft text-warning-strong",
-  Released: "border-success/30 bg-success-soft text-success-strong",
-  Cancelled: "border-destructive/20 bg-destructive/10 text-destructive",
-};
 
 const formatDate = (iso?: string | null, lang: string = "vi"): string => {
   if (!iso) return "—";
@@ -815,7 +809,7 @@ const TONE_BG: Record<string, string> = {
   slate: "border-border bg-muted/30 text-foreground",
   amber: "border-warning/40 bg-warning-soft text-warning-strong",
   emerald: "border-success/30 bg-success-soft text-success-strong",
-  rose: "border-destructive/20 bg-destructive/10 text-destructive",
+  rose: STATUS_TONE_CLASSES.danger,
 };
 
 const StatPill = ({

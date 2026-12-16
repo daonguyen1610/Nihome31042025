@@ -64,13 +64,7 @@ import {
   type UpsertMaterialRateCatalogRequest,
 } from "@/services/adminApi";
 import { InfoTip } from "@/components/ui/info-tip";
-
-const STATUS_STYLES: Record<MaterialRateRevisionStatus, string> = {
-  Draft: "border-border bg-muted/30 text-foreground",
-  Approved: "border-success/30 bg-success-soft text-success-strong",
-  Rejected: "border-destructive/20 bg-destructive/10 text-destructive",
-  Retired: "border-border bg-muted text-muted-foreground",
-};
+import { MATERIAL_RATE_STATUS_STYLES as STATUS_STYLES } from "@/lib/crmStatusStyles";
 
 const catalogType = "InvestmentRate";
 
@@ -901,6 +895,7 @@ const AdminMaterialRates = () => {
                 <label className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
                   <Checkbox
                     data-testid="material-rates-include-inactive"
+                    aria-label={t("materialRates.catalog.includeInactive")}
                     checked={includeInactive}
                     onCheckedChange={(value) => setIncludeInactive(value === true)}
                   />
@@ -1589,7 +1584,7 @@ const AdminMaterialRates = () => {
             <DialogDescription>{selectedCatalog?.name}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <FieldScope>
                 <Label>{t("materialRates.revision.effectiveFrom")} *</Label>
                 <Input

@@ -22,7 +22,8 @@ import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { PageError } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   adminApi,
@@ -44,14 +45,9 @@ import {
   todayIsoDate,
 } from "@/lib/displaySettings";
 
-// ---------------------------- shared ----------------------------
+import { SURVEY_DRIVE_STATUS_STYLES as DRIVE_STATUS_BADGE } from "@/lib/crmStatusStyles";
 
-const DRIVE_STATUS_BADGE: Record<SurveyDriveSyncStatus, string> = {
-  NotSynced: "border-border bg-muted/30 text-foreground",
-  Syncing: "border-warning/40 bg-warning-soft text-warning-strong",
-  Synced: "border-success/30 bg-success-soft text-success-strong",
-  Failed: "border-destructive/20 bg-destructive/10 text-destructive",
-};
+// ---------------------------- shared ----------------------------
 
 /** Same look as the list's badge — kept local because SurveyDetail is a
  * placeholder page that will be replaced once NIH-101 gets its full media
@@ -373,7 +369,7 @@ const AdminSurveyDetail = () => {
 
             {/* Tabs */}
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <TabsList className="w-full justify-start overflow-x-auto whitespace-nowrap rounded-lg bg-muted p-1">
+              <ScrollableTabsList previousLabel={t("common.prev")} nextLabel={t("common.next")}>
                 <TabsTrigger value="info">
                   <Info className="mr-1 h-4 w-4" />
                   {t("surveys.detail.tab.info")}
@@ -390,7 +386,7 @@ const AdminSurveyDetail = () => {
                   <History className="mr-1 h-4 w-4" />
                   {t("surveys.detail.tab.timeline")}
                 </TabsTrigger>
-              </TabsList>
+              </ScrollableTabsList>
 
               <TabsContent value="info" className="mt-3">
                 <div className="rounded-lg border border-border bg-card p-4">

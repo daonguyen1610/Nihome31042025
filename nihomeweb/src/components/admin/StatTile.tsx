@@ -5,7 +5,17 @@ import { groupNumber } from "@/lib/numberFormat";
 
 export type StatTileTone = "indigo" | "coral" | "green" | "sky";
 
-/** A headline number on a bright gradient that opens the list behind it. */
+const TONE_ACCENT: Record<StatTileTone, string> = {
+  indigo: "text-foreground/75",
+  coral: "text-primary",
+  green: "text-success-strong",
+  sky: "text-info-strong",
+};
+
+/**
+ * Architectural flat KPI cell (Procore / Odoo / DESIGN.md): white paper on desk,
+ * crisp 1px rule, restrained icon tone, bold tabular figure, zero candy gradients.
+ */
 export function StatTile({
   tone,
   icon: Icon,
@@ -23,21 +33,26 @@ export function StatTile({
     <Link
       to={to}
       className={cn(
-        `tile-${tone}`,
-        "block rounded-lg p-5 text-white shadow-md transition-[transform,box-shadow] duration-150 ease-out hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        "group flex flex-col justify-between rounded-lg border border-border bg-card px-4 py-3.5 transition-colors duration-150 hover:border-foreground/25 hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
       )}
     >
-      <span className="mb-5 flex items-start justify-between">
-        <span className="flex h-11 w-11 items-center justify-center rounded-md bg-white/20">
-          <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden />
+      <span className="flex items-center justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-2">
+          <Icon
+            className={cn("h-4 w-4 shrink-0", TONE_ACCENT[tone])}
+            strokeWidth={1.75}
+            aria-hidden
+          />
+          <span className="truncate text-xs font-medium text-muted-foreground">{label}</span>
         </span>
-        <ArrowUpRight className="h-4 w-4" aria-hidden />
+        <ArrowUpRight
+          className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50 transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
+          aria-hidden
+        />
       </span>
-      <span className="block break-words text-4xl font-bold leading-none tabular-nums">
+      <span className="mt-2.5 block break-words text-2xl font-bold leading-none tracking-tight tabular-nums text-foreground sm:text-[1.75rem]">
         {typeof value === "number" ? groupNumber(value) : value}
       </span>
-      {/* 19px bold counts as large text, which the bright gradients are measured against. */}
-      <span className="mt-2 block text-[19px] font-bold leading-snug">{label}</span>
     </Link>
   );
 }

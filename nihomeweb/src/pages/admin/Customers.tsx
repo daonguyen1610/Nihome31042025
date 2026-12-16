@@ -60,7 +60,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
+import { CUSTOMER_STATUS_STYLES } from "@/lib/crmStatusStyles";
 import {
   adminApi,
   type CreateCustomerRequest,
@@ -93,14 +95,6 @@ const EARLIEST_CARE_DATE = "2000-01-01";
 const currentYear = () => Number(todayIsoDate().slice(0, 4));
 const STATUSES: CustomerRelationshipStatus[] = ["Prospect", "InProgress", "Signed", "Suspended"];
 const ACTIVITY_TYPES: CustomerActivityType[] = ["Call", "Email", "Meeting", "Note"];
-
-// Soft-colored pills so every relationship status looks equally weighted in the table.
-const CUSTOMER_STATUS_STYLES: Record<CustomerRelationshipStatus, string> = {
-  Prospect: "border-info/30 bg-info-soft text-info-strong",
-  InProgress: "border-info/40 bg-info-soft text-info-strong",
-  Signed: "border-success/40 bg-success-soft text-success-strong",
-  Suspended: "border-border bg-muted text-muted-foreground",
-};
 
 const CUSTOMER_STATUS_DOT: Record<CustomerRelationshipStatus, string> = {
   Prospect: "bg-info",
@@ -1163,44 +1157,44 @@ const AdminCustomers = () => {
               {/* Desktop table view (lg+). */}
               <div className="hidden overflow-x-auto xl:block">
                 <table className="w-full divide-y text-sm">
-                  <thead className="bg-muted/50 text-xs text-muted-foreground">
+                  <thead className="bg-muted/40 text-xs text-muted-foreground">
                     <tr>
-                      <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                         {t("customers.field.type")}
                       </th>
-                      <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                         {t("customers.field.name")}
                       </th>
-                      <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                         {t("customers.field.primaryContact")}
                       </th>
-                      <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                         {t("customers.field.source")}
                       </th>
-                      <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                         {t("customers.field.status")}
                       </th>
                       {canSeeAll && (
-                        <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                        <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                           {t("customers.field.owner")}
                         </th>
                       )}
-                      <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                         {t("customers.field.createdAt")}
                       </th>
-                      {canManage && <th className="px-3 py-3" />}
+                      {canManage && <th className="px-2 py-2.5" />}
                     </tr>
                   </thead>
-                  <tbody className="divide-y">
+                  <tbody className="divide-y divide-border/80">
                     {rows.map((c) => {
                       const primary = primaryContact(c);
                       return (
                         <tr
                           key={c.id}
-                          className="cursor-pointer hover:bg-muted/40"
+                          className="cursor-pointer transition-colors hover:bg-muted/35"
                           {...rowAction(() => void openDetail(c.id))}
                         >
-                          <td className="px-3 py-3">
+                          <td className="whitespace-nowrap px-2.5 py-2.5">
                             <Badge
                               variant="outline"
                               className={cn(
@@ -1211,18 +1205,27 @@ const AdminCustomers = () => {
                               {t(`customers.type.${c.type}`)}
                             </Badge>
                           </td>
-                          <td className="px-3 py-3 font-medium">
-                            {c.name}
+                          <td className="max-w-[240px] px-2.5 py-2.5 text-[13px] font-medium text-foreground">
+                            <div className="truncate" title={c.name}>
+                              {c.name}
+                            </div>
                             {c.type === "Company" && c.taxId && (
-                              <div className="text-xs text-muted-foreground">MST: {c.taxId}</div>
+                              <div className="text-[11px] tabular-nums text-muted-foreground">
+                                MST: {c.taxId}
+                              </div>
                             )}
                           </td>
-                          <td className="px-3 py-3 text-xs">
+                          <td className="whitespace-nowrap px-2.5 py-2.5 text-xs tabular-nums">
                             {primary ? (
                               <>
                                 {primary.phone && <div>{primary.phone}</div>}
                                 {primary.email && (
-                                  <div className="text-muted-foreground">{primary.email}</div>
+                                  <div
+                                    className="max-w-[180px] truncate text-muted-foreground"
+                                    title={primary.email}
+                                  >
+                                    {primary.email}
+                                  </div>
                                 )}
                                 {!primary.phone && !primary.email && "—"}
                               </>
@@ -1230,10 +1233,10 @@ const AdminCustomers = () => {
                               "—"
                             )}
                           </td>
-                          <td className="px-3 py-3 text-xs">
+                          <td className="whitespace-nowrap px-2.5 py-2.5 text-xs text-foreground/80">
                             {sourceLabelByCode.get(c.sourceCode) ?? c.sourceCode}
                           </td>
-                          <td className="px-3 py-3">
+                          <td className="whitespace-nowrap px-2.5 py-2.5">
                             <Badge
                               variant="outline"
                               className={cn(
@@ -1251,25 +1254,23 @@ const AdminCustomers = () => {
                             </Badge>
                           </td>
                           {canSeeAll && (
-                            <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">
+                            <td className="whitespace-nowrap px-2.5 py-2.5 text-xs text-muted-foreground">
                               {c.ownerName || "—"}
                             </td>
                           )}
-                          <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">
-                            <div>{formatDate(c.createdAt)}</div>
-                            <div className="text-xs opacity-70">
-                              {formatTime(c.createdAt, lang, {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })}
-                            </div>
+                          <td
+                            className="whitespace-nowrap px-2.5 py-2.5 text-xs tabular-nums text-muted-foreground"
+                            title={`${formatDate(c.createdAt)} ${formatTime(c.createdAt, lang, { hour: "2-digit", minute: "2-digit" })}`}
+                          >
+                            {formatDate(c.createdAt)}
                           </td>
                           {canManage && (
-                            <td className="px-3 py-3 text-right">
-                              <div className="flex justify-end gap-1">
+                            <td className="whitespace-nowrap px-2 py-2 text-right">
+                              <div className="flex justify-end gap-0.5">
                                 <Button
                                   variant="ghost"
                                   size="icon"
+                                  className="h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11 text-muted-foreground hover:text-foreground"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     void openDetail(c.id, { startEditing: true });
@@ -1288,7 +1289,7 @@ const AdminCustomers = () => {
                                   }}
                                   title={t("common.delete")}
                                   aria-label={t("common.delete")}
-                                  className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                  className="h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                                 >
                                   <Trash2 className="h-4 w-4" />
                                 </Button>
@@ -1350,7 +1351,7 @@ const AdminCustomers = () => {
             <DialogDescription>{t("customers.create.hint")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <FieldScope>
                 <Label>{t("customers.field.type")} *</Label>
                 <Select
@@ -1405,7 +1406,7 @@ const AdminCustomers = () => {
             />
             {createForm.type === "Company" && (
               <>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <FieldScope>
                     <Label>{t("customers.field.taxId")}</Label>
                     <Input
@@ -1465,7 +1466,7 @@ const AdminCustomers = () => {
                   />
                 </FieldScope>
               )}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <FieldScope>
                   <Label>{t("customers.contact.phone")}</Label>
                   <Input
@@ -1630,8 +1631,10 @@ const AdminCustomers = () => {
               </DialogHeader>
 
               <Tabs defaultValue="general" className="flex min-h-0 flex-col">
-                <TabsList
-                  className="h-auto w-full shrink-0 justify-start overflow-x-auto"
+                <ScrollableTabsList
+                  previousLabel={t("common.prev")}
+                  nextLabel={t("common.next")}
+                  className="shrink-0"
                   data-testid="customer-detail-tabs"
                 >
                   <TabsTrigger className="h-12 shrink-0" value="general">
@@ -1646,7 +1649,7 @@ const AdminCustomers = () => {
                   <TabsTrigger className="h-12 shrink-0" value="documents">
                     {t("customers.tab.documents")} ({groupNumber(documents.length)})
                   </TabsTrigger>
-                </TabsList>
+                </ScrollableTabsList>
 
                 <TabsContent
                   value="general"
@@ -1897,7 +1900,7 @@ const AdminCustomers = () => {
                   ) : (
                     editForm && (
                       <div className="space-y-3">
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <FieldScope>
                             <Label>{t("customers.field.type")}</Label>
                             <Select
@@ -1951,7 +1954,7 @@ const AdminCustomers = () => {
                         </FieldScope>
                         {editForm.type === "Company" && (
                           <>
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                               <FieldScope>
                                 <Label>{t("customers.field.taxId")}</Label>
                                 <Input
