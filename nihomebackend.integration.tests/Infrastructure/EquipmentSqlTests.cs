@@ -95,7 +95,7 @@ public sealed class EquipmentSqlTests
     }
 
     /// <summary>Everyone holds every right, so the tests are about the data and not the role grants.</summary>
-    private sealed class AllowAll(AppDbContext db) : IPermissionService
+    private sealed class AllowAll : IPermissionService
     {
         public Task<IReadOnlySet<string>> GetForUserAsync(int userId, CancellationToken ct = default) => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
         public Task<IReadOnlySet<int>> FilterByRolePermissionAsync(IReadOnlyCollection<int> userIds, string permissionCode, CancellationToken ct = default) =>
@@ -121,7 +121,7 @@ public sealed class EquipmentSqlTests
 
         public (IEquipmentService Equipment, IEquipmentRequestService Requests, IEquipmentTransferService Transfers) Services(AppDbContext db)
         {
-            var permissions = new AllowAll(db);
+            var permissions = new AllowAll();
             var equipment = new EquipmentService(db, permissions);
             return (equipment, new EquipmentRequestService(db, permissions, equipment), new EquipmentTransferService(db, permissions, equipment));
         }

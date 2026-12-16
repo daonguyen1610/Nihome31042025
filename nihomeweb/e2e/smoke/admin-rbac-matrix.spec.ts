@@ -43,6 +43,7 @@ const ALL_ADMIN_PATHS = [
   "/admin/finance/contracts",
   "/admin/finance/input-contracts",
   "/admin/vendors",
+  "/admin/equipment",
   "/admin/procurement-control",
   "/admin/procurement-control/rfqs",
   "/admin/finance-control",
@@ -224,6 +225,7 @@ const matrix: RoleExpectation[] = [
     user: TEST_USERS.pm,
     allowed: [
       "/admin",
+      "/admin/equipment",
       "/admin/notifications",
       "/admin/design-approvals",
       "/admin/projects",
@@ -270,6 +272,7 @@ const matrix: RoleExpectation[] = [
     allowed: [
       "/admin/master-data",
       "/admin",
+      "/admin/equipment",
       "/admin/notifications",
       "/admin/design-approvals",
       "/admin/operational-projects",
@@ -462,6 +465,7 @@ const matrix: RoleExpectation[] = [
     user: TEST_USERS.procurement,
     allowed: [
       "/admin",
+      "/admin/equipment",
       "/admin/notifications",
       "/admin/design-approvals",
       "/admin/quotes",
@@ -521,6 +525,7 @@ const matrix: RoleExpectation[] = [
     user: TEST_USERS.warehouse,
     allowed: [
       "/admin",
+      "/admin/equipment",
       "/admin/notifications",
       "/admin/design-approvals",
       "/admin/vendors",
