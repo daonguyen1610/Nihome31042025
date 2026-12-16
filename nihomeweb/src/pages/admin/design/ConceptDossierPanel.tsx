@@ -360,7 +360,7 @@ export const ConceptDossierPanel = ({
             value={activeSection}
             onValueChange={(value) => setActiveSection(value as "files" | "feedback")}
           >
-            <ScrollableTabsList>
+            <ScrollableTabsList previousLabel={t("common.prev")} nextLabel={t("common.next")}>
               <TabsTrigger className="min-h-11" value="files">
                 {t("concepts.dossier.tab.files")}
               </TabsTrigger>

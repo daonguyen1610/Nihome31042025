@@ -119,6 +119,9 @@ test("tender detail renders estimate revisions, totals, and blocked submission g
 
   await page.route("**/api/tenders/77/estimates", (route) => route.fulfill(json([estimate])));
   await page.route("**/api/tenders/77/readiness", (route) => route.fulfill(json(readiness)));
+  await page.route("**/api/tenders/77/stage-approval/approvers", (route) =>
+    route.fulfill(json({ candidates: [] })),
+  );
   await page.route("**/api/tenders/77/timeline?*", (route) => route.fulfill(json([])));
   await page.route(
     (url) =>

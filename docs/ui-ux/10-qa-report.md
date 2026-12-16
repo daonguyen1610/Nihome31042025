@@ -4,7 +4,7 @@ This report records the actual automated checks and live browser tests executed 
 
 ## Scope and boundary verification
 
-- **Branch:** `ux/redesign` (9 phased commits on top of `main` at `114a687a`)
+- **Branch:** `ux/redesign` (rebased onto latest `origin/main` at `d6cd96c9`, preserving `#529` closed-project view-only and Gate 6/7 approval email changes)
 - **Backend / DB / API changes:** `0` files modified outside `nihomeweb/` and `docs/ui-ux/`.
 - **RBAC guard grep check:** `0` added matches for `RbacRoleCodes`, `ROLE_CODES`, or `RoleEntity.Code` across `git diff main...HEAD -- nihomeweb/`.
 - **Bundle size impact:** Removing duplicate `sonner` provider reduced main entry chunk `dist/assets/index-*.js` from `212.41 kB` to `180.43 kB` (`-31.98 kB`), and `src/index.css` dropped by `700` lines (`1,245` to `546` lines).
@@ -17,9 +17,10 @@ Executed after every phase and after the final Phase 9 commit:
 | --- | --- | --- |
 | Code formatting | `npm run format:check` | Passed (0 unformatted files) |
 | Static lint | `npm run lint` | Passed (0 errors) |
+| TypeScript check | `npx tsc --noEmit -p tsconfig.app.json` | Passed (0 errors) |
 | Accessibility static audit | `npm run check:a11y` | Passed (0 failures) |
 | Unit and token tests | `npm run test:unit` | Passed (140/140 tests, including `designTokens.test.mjs`, `uiSafety.test.mjs`, `rowAction.test.mjs`) |
-| Production build | `npm run build` | Passed (`✓ built in 1.44s`) |
+| Production build | `npm run build` | Passed (`✓ built in 2.10s`) |
 
 ## Per-phase live browser verification results
 
@@ -43,6 +44,13 @@ Every phase was tested against the real running backend before committing and pu
 2. **Mobile drawer keyboard focus trap:** `offsetParent` returned `null` inside `position: fixed`, breaking `Shift+Tab` wrapping. Fixed in `AdminLayout.tsx` using `requestAnimationFrame` and `el.getClientRects().length > 0`.
 3. **Construction schedule chart SVG colors:** `CmScheduleWorkspace.tsx` passed raw `var(--chart-1)` HSL triples to Recharts stroke/dot props. Fixed to `hsl(var(--chart-1))`, `hsl(var(--chart-2))`, and `hsl(var(--chart-3))`.
 4. **Playwright `.selectOption` compatibility:** Restored cleanly styled native `<select>` elements on the four filter controls in `WorkPackageList.tsx` (`#wp-department`, `#wp-status`, `#wp-project`, `#wp-purpose`) and preserved native `<select>` on `RoleList`, `ApprovalEmailQueue`, and `RfqForms` where existing E2E specs invoke `.selectOption(...)`.
+5. **CI TypeScript strict checks (`tsc --noEmit`):** Fixed `ProjectDocumentsPanel.tsx` `ListTabs` `onChange` callback typing (`(next) => setStatusView(next as StatusView)`) and added explicit localized `previousLabel={t("common.prev")}` and `nextLabel={t("common.next")}` props to `ScrollableTabsList` in `QuoteDetail.tsx`, `SurveyDetail.tsx`, `TenderDetail.tsx`, `ConceptDossierPanel.tsx`, and `FinanceControlPage.tsx`.
+6. **Spurious E2E 404 log:** Added the missing `**/api/tenders/77/stage-approval/approvers` route mock to `e2e/smoke/admin-crm-alignment-render.spec.ts`.
+
+## Post-rebase live verification (onto `origin/main` `d6cd96c9`)
+
+- **Playwright full live sweep:** `62/62` tests passed across Navigation, My Work, Operational Projects, Documents, Work Packages, CRM, Tenders, Design, Construction CM, Finance, RFQs, Vendors, Audit Log, Master Data, Roles, Settings, and Users (plus `verify-phase1.mjs` and `verify-phase2.mjs`).
+- **Real browser interactive walkthrough (`http://localhost:5175`):** Signed in as `0335240370` (`SUPER_ADMIN`) at `1440x900` and `390x844`; exercised Dashboard, NotificationBell, `Ctrl+K` quick jump (`hop dong`), Operational Project detail (`PJ-SAMPLE-003`, Documents search/tabs, `#529` Project Closure Gate 6/7 panel), Finance Control underlined tabs, Construction CM schedule/Gantt, About Content, Clients logo grid and Add modal, and mobile navigation drawer. Result: `0` console errors, `0` failed network requests, `0px` horizontal overflow, and `0` visual bugs.
 
 ## Known limitations and out-of-scope items
 

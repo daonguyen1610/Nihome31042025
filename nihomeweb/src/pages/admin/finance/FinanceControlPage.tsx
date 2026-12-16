@@ -519,7 +519,7 @@ const FinanceControlPage = () => {
           <PageError message={error} onRetry={() => void loadFinance()} />
         ) : (
           <Tabs defaultValue={defaultTab} className="space-y-4">
-            <ScrollableTabsList>
+            <ScrollableTabsList previousLabel={t("common.prev")} nextLabel={t("common.next")}>
               {canViewPayments && (
                 <TabsTrigger value="payments">
                   <CircleDollarSign className="mr-2 h-4 w-4" />

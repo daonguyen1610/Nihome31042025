@@ -2478,7 +2478,11 @@ const AdminTenderDetail = () => {
             )}
 
             <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 w-full">
-              <ScrollableTabsList data-testid="tender-detail-tabs">
+              <ScrollableTabsList
+                data-testid="tender-detail-tabs"
+                previousLabel={t("common.prev")}
+                nextLabel={t("common.next")}
+              >
                 <TabsTrigger
                   value="info"
                   className="h-full min-w-0 whitespace-normal px-2 py-2 text-center text-xs sm:text-sm"

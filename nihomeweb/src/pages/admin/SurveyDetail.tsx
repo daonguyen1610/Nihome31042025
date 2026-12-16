@@ -369,7 +369,7 @@ const AdminSurveyDetail = () => {
 
             {/* Tabs */}
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <ScrollableTabsList>
+              <ScrollableTabsList previousLabel={t("common.prev")} nextLabel={t("common.next")}>
                 <TabsTrigger value="info">
                   <Info className="mr-1 h-4 w-4" />
                   {t("surveys.detail.tab.info")}

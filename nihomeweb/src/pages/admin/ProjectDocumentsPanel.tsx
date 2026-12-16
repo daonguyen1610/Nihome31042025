@@ -794,7 +794,7 @@ export default function ProjectDocumentsPanel({
               label={t("operationalProjects.documents.field.status")}
               tabs={statusTabsList}
               value={statusView}
-              onChange={setStatusView}
+              onChange={(next) => setStatusView(next as StatusView)}
             />
           )}
 

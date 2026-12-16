@@ -1443,7 +1443,7 @@ const AdminQuoteDetail = () => {
           if (v === "documents" && documents === null && !documentsLoading) void loadDocuments();
         }}
       >
-        <ScrollableTabsList>
+        <ScrollableTabsList previousLabel={t("common.prev")} nextLabel={t("common.next")}>
           <TabsTrigger value="content">
             <ListChecks className="mr-1.5 h-4 w-4" />
             {t("quotes.tab.content")}
