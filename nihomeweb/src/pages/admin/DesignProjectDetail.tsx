@@ -241,59 +241,78 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
   return (
     <AdminLayout>
       <div className="space-y-4">
-        <Link
-          to="/admin/design-projects"
-          className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {t("designProjects.detail.back")}
-        </Link>
+        {/* Unified Design Project Record Header & Stage Stepper */}
+        <section className="overflow-hidden rounded-lg border border-border bg-card">
+          <div className="p-5">
+            <Link
+              to="/admin/design-projects"
+              className="mb-2 inline-flex min-h-9 items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground pointer-coarse:min-h-11"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              {t("designProjects.detail.back")}
+            </Link>
 
-        <PageHeader
-          title={project.name}
-          description={t(`designProjects.detail.help.${group}`)}
-          actions={
-            <Button
-              asChild
-              variant="outline"
-              className="h-auto min-h-11 whitespace-normal py-2 text-left"
-            >
-              <Link to={groupPath(idParam, otherGroup)}>
-                {group === "design" ? null : (
-                  <ArrowLeft className="mr-2 h-4 w-4 shrink-0" aria-hidden="true" />
-                )}
-                {t(`designProjects.detail.switch.${otherGroup}`)}
-                {group === "design" ? (
-                  <ArrowRight className="ml-2 h-4 w-4 shrink-0" aria-hidden="true" />
-                ) : null}
-              </Link>
-            </Button>
-          }
-        />
+            <PageHeader
+              title={project.name}
+              description={t(`designProjects.detail.help.${group}`)}
+              actions={
+                <Button
+                  asChild
+                  variant="outline"
+                  className="h-auto min-h-10 whitespace-normal bg-card py-2 text-left pointer-coarse:min-h-11"
+                >
+                  <Link to={groupPath(idParam, otherGroup)}>
+                    {group === "design" ? null : (
+                      <ArrowLeft className="mr-2 h-4 w-4 shrink-0" aria-hidden="true" />
+                    )}
+                    {t(`designProjects.detail.switch.${otherGroup}`)}
+                    {group === "design" ? (
+                      <ArrowRight className="ml-2 h-4 w-4 shrink-0" aria-hidden="true" />
+                    ) : null}
+                  </Link>
+                </Button>
+              }
+            />
 
-        <section className="rounded-lg border border-border bg-card p-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="mr-auto text-sm text-muted-foreground">{project.projectCode}</p>
-            <Badge
-              variant="outline"
-              className={cn("whitespace-nowrap", STAGE_BADGE[project.currentStage])}
-            >
-              {t(`designProjects.stage.${project.currentStage}`)}
-            </Badge>
-            <Badge
-              variant="outline"
-              className={cn("whitespace-nowrap", STATUS_BADGE[project.status])}
-            >
-              {t(`designProjects.status.${project.status}`)}
-            </Badge>
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              <span className="rounded-sm border border-border bg-workspace px-2 py-0.5 font-mono text-xs font-medium text-foreground">
+                {project.projectCode}
+              </span>
+              {project.customerName && (
+                <>
+                  <span aria-hidden>·</span>
+                  <span className="font-medium text-foreground/85">{project.customerName}</span>
+                </>
+              )}
+              {project.designLeadName && (
+                <>
+                  <span aria-hidden>·</span>
+                  <span>{project.designLeadName}</span>
+                </>
+              )}
+              <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
+                <Badge
+                  variant="outline"
+                  className={cn("whitespace-nowrap", STAGE_BADGE[project.currentStage])}
+                >
+                  {t(`designProjects.stage.${project.currentStage}`)}
+                </Badge>
+                <Badge
+                  variant="outline"
+                  className={cn("whitespace-nowrap", STATUS_BADGE[project.status])}
+                >
+                  {t(`designProjects.status.${project.status}`)}
+                </Badge>
+              </div>
+            </div>
           </div>
 
-          {/* 3-stage progress strip */}
-          <div className="mt-4">
-            <p className="mb-2 text-sm font-medium text-muted-foreground">
+          {/* 3-stage connected architectural progress stepper */}
+          <div className="border-t border-border bg-muted/15 px-5 py-3.5">
+            <p className="mb-2.5 text-xs font-medium text-muted-foreground">
               {t("designProjects.detail.progress")}
             </p>
-            <ol className="grid grid-cols-3 gap-2">
+            <ol className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {STAGE_ORDER.slice(0, 3).map((s, i) => {
                 const done = i < stageIndex;
                 const current = i === stageIndex;
@@ -302,16 +321,30 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
                     key={s}
                     aria-current={current ? "step" : undefined}
                     className={cn(
-                      "flex items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-center text-xs font-medium",
+                      "flex items-center gap-2.5 rounded-md border px-3 py-2 text-xs font-medium transition-colors",
                       current
-                        ? "border-foreground/40 bg-muted font-semibold text-foreground"
+                        ? "border-primary/40 bg-primary/5 font-semibold text-primary"
                         : done
-                          ? "border-success/40 bg-success-soft text-success-strong"
-                          : "border-border bg-muted/30 text-muted-foreground",
+                          ? "border-success/35 bg-success-soft/70 text-success-strong"
+                          : "border-border bg-card text-muted-foreground",
                     )}
                   >
-                    {done ? <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0" /> : null}
-                    {t(`designProjects.stage.${s}`)}
+                    <span
+                      className={cn(
+                        "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums",
+                        current
+                          ? "bg-primary text-primary-foreground"
+                          : done
+                            ? "bg-success-strong text-white"
+                            : "bg-muted text-muted-foreground",
+                      )}
+                      aria-hidden="true"
+                    >
+                      {done ? <Check className="h-3 w-3" /> : i + 1}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate">
+                      {t(`designProjects.stage.${s}`)}
+                    </span>
                     {done ? (
                       <span className="sr-only">{t("designProjects.detail.stageDone")}</span>
                     ) : null}
