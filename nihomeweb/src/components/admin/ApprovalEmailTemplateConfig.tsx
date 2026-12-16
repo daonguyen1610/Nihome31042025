@@ -222,7 +222,9 @@ export default function ApprovalEmailTemplateConfig({
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label id={`${id}-language`}>{t("approvalQueue.language")}</Label>
+              <p id={`${id}-language`} className="text-sm font-medium leading-none">
+                {t("approvalQueue.language")}
+              </p>
               <Tabs value={language} onValueChange={setLanguage}>
                 <TabsList aria-labelledby={`${id}-language`}>
                   {LANGUAGES.map((item) => (
