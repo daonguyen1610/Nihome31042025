@@ -172,7 +172,7 @@ for (const width of [390, 768, 1440]) {
       await page.evaluate((value) => localStorage.setItem("nicon_lang", value), lang);
       await page.reload();
       const title = translations.find((r) => r.key === "tenders.stats.title")[lang];
-      await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: title })).toBeVisible();
       await expect(page.getByTestId("tender-statistics")).not.toContainText("tenders.stats.");
     }
     expect(errors).toEqual([]);

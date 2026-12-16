@@ -32,7 +32,8 @@ test("project BOQ is read-only on the project page and a tender BOQ never become
     waitUntil: "networkidle",
   });
   const projectBoq = page.getByTestId("project-boq");
-  await expect(projectBoq).toContainText("input-price work package");
+  await projectBoq.getByRole("button", { name: "Show explanation" }).first().hover();
+  await expect(page.getByText("input-price work package").first()).toBeVisible();
   await expect(projectBoq.getByRole("listitem")).toHaveCount(1);
   await expect(projectBoq.getByRole("listitem").first()).toContainText("Approved (tender)");
   await expect(projectBoq.getByRole("button", { name: "Upload BOQ from Excel" })).toHaveCount(0);

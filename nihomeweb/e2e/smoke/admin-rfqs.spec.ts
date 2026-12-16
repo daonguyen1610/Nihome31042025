@@ -94,10 +94,8 @@ for (const viewport of [
     await expect(page.getByRole("button", { name: "Create RFQ", exact: true })).toHaveCount(0);
     await page.getByLabel("Search code, title or vendor", { exact: true }).fill("RFQ-SAMPLE-002");
     await page.getByRole("button", { name: rfq.title, exact: true }).click();
-    await expect(
-      page.getByRole("heading", { name: "Bid comparison matrix", exact: true }),
-    ).toBeVisible();
-    const matrix = page.getByRole("region", { name: "Bid comparison matrix", exact: true });
+    await expect(page.getByRole("heading", { name: "Bid comparison matrix" })).toBeVisible();
+    const matrix = page.getByRole("region", { name: "Bid comparison matrix" });
     await expect(matrix.getByText("Not quoted", { exact: true })).toBeVisible();
     await expect(matrix.getByText("Partial quote", { exact: true })).toBeVisible();
     expect(
@@ -140,7 +138,7 @@ for (const [language, title, matrixTitle] of [
     await loginInBrowserAs(page, TEST_USERS.pm);
     await page.goto(`/admin/procurement-control/rfqs?projectId=${project.id}&rfqId=${rfqId}`);
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: matrixTitle, exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: matrixTitle })).toBeVisible();
     await expect(page.getByRole("main")).not.toContainText(/rfq\.[a-z]/);
     await expect(page.getByRole("link", { name: title, exact: true })).toHaveAttribute(
       "aria-current",

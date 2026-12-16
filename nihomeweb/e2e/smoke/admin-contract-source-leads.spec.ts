@@ -145,7 +145,7 @@ test("source lead panel handles direct contracts, multiple leads, languages and 
     await page.evaluate((value) => localStorage.setItem("nicon_lang", value), language);
     await page.reload();
     await expect(
-      page.getByTestId("contract-source-leads").getByRole("heading", { name: title, exact: true }),
+      page.getByTestId("contract-source-leads").getByRole("heading", { name: title }),
     ).toBeVisible();
     await expect(page.getByTestId("contract-source-leads")).not.toContainText(
       "contracts.sourceLeads.",
