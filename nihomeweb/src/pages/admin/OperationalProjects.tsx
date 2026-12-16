@@ -762,7 +762,8 @@ const OperationalProjects = () => {
             projectEnd={detail.endDate}
           />
 
-          <div id="project-closure">
+          {/* Keyed by status so reopening or completing the project reloads both gates. */}
+          <div id="project-closure" key={detail.status}>
             <ProjectClosureSection projectId={detail.id} onChanged={() => void load()} />
             <ProjectClosureSection
               projectId={detail.id}
