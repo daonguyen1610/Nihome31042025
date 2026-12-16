@@ -1466,10 +1466,10 @@
   {
     "key": "equipment.error.attachmentInvalid",
     "category": "equipment",
-    "vi": "Tệp chưa được nhận. Chỉ nhận PDF, Word, Excel và ảnh PNG, JPG, tối đa 20 MB.",
-    "en": "The file was not accepted. Only PDF, Word, Excel and PNG or JPG images up to 20 MB are accepted.",
-    "zh": "文件未被接受。仅支持 PDF、Word、Excel 和 PNG、JPG 图片，最大 20 MB。",
-    "ja": "ファイルを受け付けられません。PDF、Word、Excel、PNG・JPG 画像（最大 20 MB）のみ対応しています。"
+    "vi": "Tệp chưa được nhận. Hãy kiểm tra tệp không trống, tên tệp có từ 1 đến 255 ký tự, loại tệp là PDF, Word, Excel, PNG hoặc JPG và dung lượng tối đa 20 MB.",
+    "en": "The file was not accepted. Check that it is not empty, that its name has 1 to 255 characters, that it is a PDF, Word, Excel, PNG or JPG file, and that it is at most 20 MB.",
+    "zh": "文件未被接受。请确认文件不为空，文件名为 1 至 255 个字符，类型为 PDF、Word、Excel、PNG 或 JPG，且不超过 20 MB。",
+    "ja": "ファイルを受け付けられません。ファイルが空でないこと、名前が 1～255 文字であること、PDF・Word・Excel・PNG・JPG であること、20 MB 以下であることを確認してください。"
   },
   {
     "key": "equipment.error.attachmentCleanupFailed",
