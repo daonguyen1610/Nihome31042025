@@ -98,7 +98,7 @@
   {"key":"workPackages.attachments.uploaded","category":"work-packages","vi":"Đã tải tệp đính kèm lên.","en":"Attachments uploaded.","zh":"附件已上传。","ja":"添付ファイルをアップロードしました。"},
   {"key":"workPackages.attachments.download","category":"work-packages","vi":"Tải xuống","en":"Download","zh":"下载","ja":"ダウンロード"},
   {"key":"workPackages.attachments.deleted","category":"work-packages","vi":"Đã xóa tệp đính kèm.","en":"Attachment deleted.","zh":"附件已删除。","ja":"添付ファイルを削除しました。"},
-  {"key":"workPackages.attachments.deleteConfirm","category":"work-packages","vi":"Xóa tệp đính kèm “{{name}}”?","en":"Delete attachment “{{name}}”?","zh":"删除附件“{{name}}”？","ja":"添付ファイル「{{name}}」を削除しますか？"},
+  {"key":"workPackages.attachments.deleteConfirm","category":"work-packages","vi":"Xóa tệp đính kèm “{name}”?","en":"Delete attachment “{name}”?","zh":"删除附件“{name}”？","ja":"添付ファイル「{name}」を削除しますか？"},
   {"key":"workPackages.placeholder.project","category":"work-packages","vi":"Chọn dự án dùng chung","en":"Select the shared project","zh":"选择共享项目","ja":"共有プロジェクトを選択"},
   {"key":"workPackages.placeholder.contract","category":"work-packages","vi":"Chọn hợp đồng của dự án","en":"Select a project contract","zh":"选择项目合同","ja":"プロジェクトの契約を選択"},
   {"key":"workPackages.validation.contractRequired","category":"work-packages","vi":"Hợp đồng: chọn hợp đồng thuộc dự án trước khi tạo nhóm công việc.","en":"Contract: select a contract belonging to the project before creating the work package.","zh":"合同：创建工作包前请选择所属项目的合同。","ja":"契約: 作業パッケージを作成する前に、プロジェクトに属する契約を選択してください。"},

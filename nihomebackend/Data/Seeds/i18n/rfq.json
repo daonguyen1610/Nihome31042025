@@ -1022,7 +1022,7 @@
     "key": "rfq.award.remainingShort", "category": "rfq", "en": "remaining", "vi": "còn lại", "zh": "剩余", "ja": "残り"
   },
   {
-    "key": "rfq.award.lineSummary", "category": "rfq", "en": "Allocated {{allocated}} / {{total}}; remaining {{remaining}}.", "vi": "Đã phân bổ {{allocated}} / {{total}}; còn lại {{remaining}}.", "zh": "已分配 {{allocated}} / {{total}}；剩余 {{remaining}}。", "ja": "配分済み {{allocated}} / {{total}}、残り {{remaining}}。"
+    "key": "rfq.award.lineSummary", "category": "rfq", "en": "Allocated {allocated} / {total}; remaining {remaining}.", "vi": "Đã phân bổ {allocated} / {total}; còn lại {remaining}.", "zh": "已分配 {allocated} / {total}；剩余 {remaining}。", "ja": "配分済み {allocated} / {total}、残り {remaining}。"
   },
   {
     "key": "rfq.award.overrideWarning", "category": "rfq", "en": "This plan uses a quotation below the best line score. Record the business justification.", "vi": "Phương án có dòng không chọn báo giá đạt điểm cao nhất. Cần ghi rõ căn cứ nghiệp vụ.", "zh": "该方案有明细未选择最高评分报价，请记录业务理由。", "ja": "最高得点ではない見積を含むため、業務上の理由を記録してください。"
