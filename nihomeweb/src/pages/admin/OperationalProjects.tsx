@@ -661,22 +661,21 @@ const OperationalProjects = () => {
                     {t("workPackages.action.viewProjectWork")}
                   </Link>
                 </Button>
+                {has(ADMIN_PERMS.projectClosureApprove) && detail.status === "Completed" && (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setReopenReason("");
+                      setReopenError(null);
+                      setReopenOpen(true);
+                    }}
+                  >
+                    <RotateCcw className="mr-2 h-4 w-4" />
+                    {t("operationalProjects.reopen.action")}
+                  </Button>
+                )}
                 {canManage && (
                   <>
-                    {detail.status === "Completed" && (
-                      <Button
-                        variant="outline"
-                        disabled={!canManageDetail}
-                        onClick={() => {
-                          setReopenReason("");
-                          setReopenError(null);
-                          setReopenOpen(true);
-                        }}
-                      >
-                        <RotateCcw className="mr-2 h-4 w-4" />
-                        {t("operationalProjects.reopen.action")}
-                      </Button>
-                    )}
                     <Button
                       variant="outline"
                       disabled={!canManageDetail}
@@ -764,7 +763,12 @@ const OperationalProjects = () => {
           />
 
           <div id="project-closure">
-            <ProjectClosureSection projectId={detail.id} />
+            <ProjectClosureSection projectId={detail.id} onChanged={() => void load()} />
+            <ProjectClosureSection
+              projectId={detail.id}
+              gate="ProjectClose"
+              onChanged={() => void load()}
+            />
           </div>
 
           {has(ADMIN_PERMS.procurement) && <ProjectBoqSection projectId={detail.id} />}
@@ -1772,7 +1776,9 @@ const OperationalProjects = () => {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {OPERATIONAL_PROJECT_STATUSES.map((item) => (
+                    {OPERATIONAL_PROJECT_STATUSES.filter(
+                      (item) => item !== "Completed" || form.status === "Completed",
+                    ).map((item) => (
                       <SelectItem key={item} value={item}>
                         {t(`operationalProjects.status.${item}`)}
                       </SelectItem>

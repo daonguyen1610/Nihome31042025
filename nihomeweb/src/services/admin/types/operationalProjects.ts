@@ -1782,8 +1782,11 @@ export interface ClosureGateRequestResponse {
   decidedAt?: string | null;
   decisionNote?: string | null;
   warrantyEndsOn?: string | null;
+  lessonsLearned?: string | null;
   rowVersion: string;
 }
+
+export type ProjectClosureGate = "HandoverSettlement" | "ProjectClose";
 
 export interface ClosureApproverResponse {
   userId: number;

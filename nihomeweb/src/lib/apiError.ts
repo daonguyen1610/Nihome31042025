@@ -53,6 +53,7 @@ const CODED_ERRORS: Record<string, string> = {
   WORK_TASK_HIERARCHY_DEPENDENCY_INVALID: "workPackages.error.hierarchyDependency",
   OPERATIONAL_PROJECT_CUSTOMER_IN_USE: "operationalProjects.error.customerInUse",
   OPERATIONAL_PROJECT_CODE_LOCKED: "operationalProjects.error.codeLocked",
+  PROJECT_COMPLETE_VIA_GATE_7: "operationalProjects.error.completeViaGate7",
   SITE_DIARY_HANDOVER_REQUIRED: "siteDiary.error.handoverRequired",
   SITE_DIARY_DATE_TAKEN: "siteDiary.error.dateTaken",
   DESIGN_PROJECT_WITHOUT_PROJECT: "designProjects.error.withoutProject",
