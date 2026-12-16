@@ -1037,10 +1037,10 @@ const AdminDesignProjects = () => {
                       setForm((f) => ({ ...f, projectManagerUserId: v ? Number(v) : null }))
                     }
                     options={[
-                      { value: "", label: t("designProjects.form.pmNone") },
+                      { value: "", label: t("designProjects.form.designManagerNone") },
                       ...userOptions,
                     ]}
-                    placeholder={t("designProjects.form.pmNone")}
+                    placeholder={t("designProjects.form.designManagerNone")}
                   />
                 </FieldScope>
                 <FieldScope>
