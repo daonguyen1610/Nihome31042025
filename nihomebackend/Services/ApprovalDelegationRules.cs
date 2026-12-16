@@ -30,10 +30,11 @@ public static class ApprovalDelegationStatuses
 /// </summary>
 public static class ApprovalDelegationRules
 {
-    /// <summary>A right to decide something: an approval step, the concept finalise step or an approve action.</summary>
+    /// <summary>A right to decide something: an approval step, the concept finalise step, an equipment receipt or an approve action.</summary>
     public static bool IsApprovalRight(string code) =>
         code.StartsWith(ApprovalPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase) ||
         code.Equals(ApprovalPermissions.ConceptFinalize, StringComparison.OrdinalIgnoreCase) ||
+        code.Equals(EquipmentRules.ConfirmPermission, StringComparison.OrdinalIgnoreCase) ||
         code.EndsWith(".approve", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
@@ -61,6 +62,7 @@ public static class ApprovalDelegationRules
         (PendingApprovalSources.ProjectSchedule, "operations.projects.view"),
         (PendingApprovalSources.IfcRelease, "design.ifc.view"),
         (PendingApprovalSources.ProjectClosure, "operations.projects.view"),
+        (PendingApprovalSources.EquipmentTransfer, EquipmentRules.ViewPermission),
     ];
 
     public static readonly IReadOnlyList<string> DelegableSources = Delegable.Select(item => item.Source).ToList();

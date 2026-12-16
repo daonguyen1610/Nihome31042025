@@ -1,0 +1,1386 @@
+[
+  {
+    "key": "nav.equipment",
+    "category": "equipment",
+    "vi": "Máy móc, thiết bị",
+    "en": "Equipment",
+    "zh": "机械设备",
+    "ja": "機械・設備"
+  },
+  {
+    "key": "equipment.title",
+    "category": "equipment",
+    "vi": "Máy móc, thiết bị",
+    "en": "Equipment",
+    "zh": "机械设备",
+    "ja": "機械・設備"
+  },
+  {
+    "key": "equipment.description",
+    "category": "equipment",
+    "vi": "Danh sách máy thi công, thiết bị trắc đạc và công cụ dụng cụ của công ty: máy đang ở công trường nào, ai giữ và khi nào đến hạn bảo trì hoặc hiệu chuẩn.",
+    "en": "The company's construction machines, surveying instruments and tools: which site each one is on, who holds it and when maintenance or calibration is due.",
+    "zh": "公司的施工机械、测量仪器和工具清单：每台设备在哪个工地、由谁保管，以及何时到期保养或校准。",
+    "ja": "会社の施工機械、測量機器、工具の一覧です。どの現場にあるか、誰が保管しているか、保守・校正の期限はいつかを確認できます。"
+  },
+  {
+    "key": "equipment.register",
+    "category": "equipment",
+    "vi": "Đăng ký máy",
+    "en": "Register equipment",
+    "zh": "登记设备",
+    "ja": "設備を登録"
+  },
+  {
+    "key": "equipment.search",
+    "category": "equipment",
+    "vi": "Tìm theo mã, tên hoặc số máy",
+    "en": "Search by code, name or serial number",
+    "zh": "按编号、名称或机号搜索",
+    "ja": "コード・名称・機番で検索"
+  },
+  {
+    "key": "equipment.viewsLabel",
+    "category": "equipment",
+    "vi": "Chế độ xem máy móc",
+    "en": "Equipment views",
+    "zh": "设备视图",
+    "ja": "設備の表示切替"
+  },
+  {
+    "key": "equipment.tab.overdue",
+    "category": "equipment",
+    "vi": "Quá hạn",
+    "en": "Overdue",
+    "zh": "已逾期",
+    "ja": "期限超過"
+  },
+  {
+    "key": "equipment.allPlaces",
+    "category": "equipment",
+    "vi": "Mọi nơi",
+    "en": "All places",
+    "zh": "所有地点",
+    "ja": "すべての場所"
+  },
+  {
+    "key": "equipment.allKinds",
+    "category": "equipment",
+    "vi": "Mọi loại",
+    "en": "All kinds",
+    "zh": "所有类型",
+    "ja": "すべての種類"
+  },
+  {
+    "key": "equipment.allStatuses",
+    "category": "equipment",
+    "vi": "Mọi trạng thái",
+    "en": "All statuses",
+    "zh": "所有状态",
+    "ja": "すべての状態"
+  },
+  {
+    "key": "equipment.empty",
+    "category": "equipment",
+    "vi": "Chưa có máy hay thiết bị nào được đăng ký.",
+    "en": "No equipment has been registered yet.",
+    "zh": "尚未登记任何设备。",
+    "ja": "登録された設備はまだありません。"
+  },
+  {
+    "key": "equipment.emptyManage",
+    "category": "equipment",
+    "vi": "Chưa có máy nào. Bấm Đăng ký máy để nhập máy đầu tiên.",
+    "en": "No equipment yet. Choose Register equipment to add the first one.",
+    "zh": "还没有设备。点击“登记设备”添加第一台。",
+    "ja": "設備はまだありません。「設備を登録」から最初の1台を追加してください。"
+  },
+  {
+    "key": "equipment.calibrationOverdue",
+    "category": "equipment",
+    "vi": "{count} thiết bị trắc đạc đã quá hạn hiệu chuẩn.",
+    "en": "{count} surveying instruments are past their calibration day.",
+    "zh": "有 {count} 台测量仪器已逾期未校准。",
+    "ja": "{count} 台の測量機器が校正期限を過ぎています。"
+  },
+  {
+    "key": "equipment.showThem",
+    "category": "equipment",
+    "vi": "Xem danh sách",
+    "en": "Show them",
+    "zh": "查看清单",
+    "ja": "一覧を見る"
+  },
+  {
+    "key": "equipment.place.company",
+    "category": "equipment",
+    "vi": "Kho công ty",
+    "en": "Company warehouse",
+    "zh": "公司仓库",
+    "ja": "会社倉庫"
+  },
+  {
+    "key": "equipment.pickPerson",
+    "category": "equipment",
+    "vi": "Chọn người",
+    "en": "Choose a person",
+    "zh": "选择人员",
+    "ja": "担当者を選択"
+  },
+  {
+    "key": "equipment.created",
+    "category": "equipment",
+    "vi": "Đã đăng ký máy",
+    "en": "Equipment registered",
+    "zh": "设备已登记",
+    "ja": "設備を登録しました"
+  },
+  {
+    "key": "equipment.saved",
+    "category": "equipment",
+    "vi": "Đã lưu lý lịch máy",
+    "en": "History card saved",
+    "zh": "设备履历已保存",
+    "ja": "履歴カードを保存しました"
+  },
+  {
+    "key": "equipment.retired",
+    "category": "equipment",
+    "vi": "Đã chuyển máy sang Ngừng dùng",
+    "en": "Equipment marked as no longer used",
+    "zh": "设备已停用",
+    "ja": "設備を使用停止にしました"
+  },
+  {
+    "key": "equipment.reactivated",
+    "category": "equipment",
+    "vi": "Đã cho máy dùng lại",
+    "en": "Equipment is in use again",
+    "zh": "设备已恢复使用",
+    "ja": "設備の使用を再開しました"
+  },
+  {
+    "key": "equipment.cycleMonths",
+    "category": "equipment",
+    "vi": "{months} tháng một lần",
+    "en": "Every {months} months",
+    "zh": "每 {months} 个月一次",
+    "ja": "{months} か月ごと"
+  },
+  {
+    "key": "equipment.noSchedule",
+    "category": "equipment",
+    "vi": "Chưa đặt chu kỳ",
+    "en": "No schedule set",
+    "zh": "未设置周期",
+    "ja": "周期は未設定"
+  },
+  {
+    "key": "equipment.kind.Machinery",
+    "category": "equipment",
+    "vi": "Máy thi công",
+    "en": "Construction machine",
+    "zh": "施工机械",
+    "ja": "施工機械"
+  },
+  {
+    "key": "equipment.kind.Surveying",
+    "category": "equipment",
+    "vi": "Thiết bị trắc đạc",
+    "en": "Surveying instrument",
+    "zh": "测量仪器",
+    "ja": "測量機器"
+  },
+  {
+    "key": "equipment.kind.Tool",
+    "category": "equipment",
+    "vi": "Công cụ dụng cụ",
+    "en": "Tool",
+    "zh": "工具",
+    "ja": "工具"
+  },
+  {
+    "key": "equipment.status.Active",
+    "category": "equipment",
+    "vi": "Đang dùng",
+    "en": "In use",
+    "zh": "使用中",
+    "ja": "使用中"
+  },
+  {
+    "key": "equipment.status.InService",
+    "category": "equipment",
+    "vi": "Đang sửa hoặc hiệu chuẩn",
+    "en": "Being repaired or calibrated",
+    "zh": "维修或校准中",
+    "ja": "修理・校正中"
+  },
+  {
+    "key": "equipment.status.Retired",
+    "category": "equipment",
+    "vi": "Ngừng dùng",
+    "en": "No longer used",
+    "zh": "已停用",
+    "ja": "使用停止"
+  },
+  {
+    "key": "equipment.transferStatus.Pending",
+    "category": "equipment",
+    "vi": "Chờ xác nhận",
+    "en": "Waiting for confirmation",
+    "zh": "待确认",
+    "ja": "確認待ち"
+  },
+  {
+    "key": "equipment.transferStatus.Confirmed",
+    "category": "equipment",
+    "vi": "Đã xác nhận",
+    "en": "Confirmed",
+    "zh": "已确认",
+    "ja": "確認済み"
+  },
+  {
+    "key": "equipment.transferStatus.Cancelled",
+    "category": "equipment",
+    "vi": "Đã hủy",
+    "en": "Cancelled",
+    "zh": "已取消",
+    "ja": "取消済み"
+  },
+  {
+    "key": "equipment.requestKind.Repair",
+    "category": "equipment",
+    "vi": "Sửa chữa",
+    "en": "Repair",
+    "zh": "维修",
+    "ja": "修理"
+  },
+  {
+    "key": "equipment.requestKind.Calibration",
+    "category": "equipment",
+    "vi": "Hiệu chuẩn",
+    "en": "Calibration",
+    "zh": "校准",
+    "ja": "校正"
+  },
+  {
+    "key": "equipment.requestStatus.Open",
+    "category": "equipment",
+    "vi": "Mới",
+    "en": "New",
+    "zh": "新建",
+    "ja": "新規"
+  },
+  {
+    "key": "equipment.requestStatus.InProgress",
+    "category": "equipment",
+    "vi": "Đang xử lý",
+    "en": "In progress",
+    "zh": "处理中",
+    "ja": "対応中"
+  },
+  {
+    "key": "equipment.requestStatus.Done",
+    "category": "equipment",
+    "vi": "Đã xong",
+    "en": "Done",
+    "zh": "已完成",
+    "ja": "完了"
+  },
+  {
+    "key": "equipment.requestStatus.Cancelled",
+    "category": "equipment",
+    "vi": "Đã hủy",
+    "en": "Cancelled",
+    "zh": "已取消",
+    "ja": "取消済み"
+  },
+  {
+    "key": "equipment.serviceKind.Maintenance",
+    "category": "equipment",
+    "vi": "Bảo trì",
+    "en": "Maintenance",
+    "zh": "保养",
+    "ja": "保守"
+  },
+  {
+    "key": "equipment.serviceKind.Calibration",
+    "category": "equipment",
+    "vi": "Hiệu chuẩn",
+    "en": "Calibration",
+    "zh": "校准",
+    "ja": "校正"
+  },
+  {
+    "key": "equipment.overdue.Maintenance",
+    "category": "equipment",
+    "vi": "Quá hạn bảo trì",
+    "en": "Maintenance overdue",
+    "zh": "保养逾期",
+    "ja": "保守期限超過"
+  },
+  {
+    "key": "equipment.overdue.Calibration",
+    "category": "equipment",
+    "vi": "Quá hạn hiệu chuẩn",
+    "en": "Calibration overdue",
+    "zh": "校准逾期",
+    "ja": "校正期限超過"
+  },
+  {
+    "key": "equipment.nextDue.Maintenance",
+    "category": "equipment",
+    "vi": "Hạn bảo trì kế tiếp",
+    "en": "Next maintenance due",
+    "zh": "下次保养到期日",
+    "ja": "次回の保守期限"
+  },
+  {
+    "key": "equipment.nextDue.Calibration",
+    "category": "equipment",
+    "vi": "Hạn hiệu chuẩn kế tiếp",
+    "en": "Next calibration due",
+    "zh": "下次校准到期日",
+    "ja": "次回の校正期限"
+  },
+  {
+    "key": "equipment.field.code",
+    "category": "equipment",
+    "vi": "Mã máy",
+    "en": "Code",
+    "zh": "设备编号",
+    "ja": "設備コード"
+  },
+  {
+    "key": "equipment.field.name",
+    "category": "equipment",
+    "vi": "Tên máy",
+    "en": "Name",
+    "zh": "设备名称",
+    "ja": "設備名"
+  },
+  {
+    "key": "equipment.field.kind",
+    "category": "equipment",
+    "vi": "Loại",
+    "en": "Kind",
+    "zh": "类型",
+    "ja": "種類"
+  },
+  {
+    "key": "equipment.field.serial",
+    "category": "equipment",
+    "vi": "Số máy",
+    "en": "Serial number",
+    "zh": "机号",
+    "ja": "機番"
+  },
+  {
+    "key": "equipment.field.purchasedOn",
+    "category": "equipment",
+    "vi": "Ngày mua",
+    "en": "Purchase date",
+    "zh": "购买日期",
+    "ja": "購入日"
+  },
+  {
+    "key": "equipment.field.condition",
+    "category": "equipment",
+    "vi": "Tình trạng",
+    "en": "Condition",
+    "zh": "状况",
+    "ja": "状態"
+  },
+  {
+    "key": "equipment.field.place",
+    "category": "equipment",
+    "vi": "Nơi đang giữ",
+    "en": "Current place",
+    "zh": "当前所在地",
+    "ja": "現在の場所"
+  },
+  {
+    "key": "equipment.field.holder",
+    "category": "equipment",
+    "vi": "Người giữ",
+    "en": "Held by",
+    "zh": "保管人",
+    "ja": "保管者"
+  },
+  {
+    "key": "equipment.field.cycle",
+    "category": "equipment",
+    "vi": "Chu kỳ bảo trì hoặc hiệu chuẩn (tháng)",
+    "en": "Maintenance or calibration cycle (months)",
+    "zh": "保养或校准周期（月）",
+    "ja": "保守・校正の周期（か月）"
+  },
+  {
+    "key": "equipment.field.nextDue",
+    "category": "equipment",
+    "vi": "Hạn kế tiếp",
+    "en": "Next due day",
+    "zh": "下次到期日",
+    "ja": "次回の期限"
+  },
+  {
+    "key": "equipment.field.status",
+    "category": "equipment",
+    "vi": "Trạng thái",
+    "en": "Status",
+    "zh": "状态",
+    "ja": "状態"
+  },
+  {
+    "key": "equipment.form.createTitle",
+    "category": "equipment",
+    "vi": "Đăng ký máy",
+    "en": "Register equipment",
+    "zh": "登记设备",
+    "ja": "設備を登録"
+  },
+  {
+    "key": "equipment.form.editTitle",
+    "category": "equipment",
+    "vi": "Sửa lý lịch máy",
+    "en": "Edit history card",
+    "zh": "修改设备履历",
+    "ja": "履歴カードを編集"
+  },
+  {
+    "key": "equipment.form.create",
+    "category": "equipment",
+    "vi": "Đăng ký máy",
+    "en": "Register equipment",
+    "zh": "登记设备",
+    "ja": "設備を登録"
+  },
+  {
+    "key": "equipment.form.codeHint",
+    "category": "equipment",
+    "vi": "Mã dán trên máy, không trùng máy khác. Ví dụ: MTC-014.",
+    "en": "The code on the equipment tag, different from every other item. Example: MTC-014.",
+    "zh": "设备标签上的编号，不能与其他设备重复。例如：MTC-014。",
+    "ja": "設備のタグのコードです。他の設備と重複できません。例：MTC-014"
+  },
+  {
+    "key": "equipment.form.cycleHint",
+    "category": "equipment",
+    "vi": "Số tháng giữa hai lần làm, ví dụ 6. Nhập cùng hạn kế tiếp, hoặc để trống cả hai.",
+    "en": "Months between two services, for example 6. Fill it with the next due day, or leave both empty.",
+    "zh": "两次作业之间的月数，例如 6。需与下次到期日一起填写，或两者都留空。",
+    "ja": "実施間隔の月数です。例：6。次回の期限と一緒に入力するか、両方空欄にしてください。"
+  },
+  {
+    "key": "equipment.form.scheduleIncomplete",
+    "category": "equipment",
+    "vi": "Hãy nhập cả chu kỳ và hạn kế tiếp, hoặc để trống cả hai.",
+    "en": "Enter both the cycle and the next due day, or leave both empty.",
+    "zh": "请同时填写周期和下次到期日，或两者都留空。",
+    "ja": "周期と次回の期限は両方入力するか、両方空欄にしてください。"
+  },
+  {
+    "key": "equipment.action.transfer",
+    "category": "equipment",
+    "vi": "Điều chuyển máy",
+    "en": "Transfer",
+    "zh": "调拨设备",
+    "ja": "設備を移動"
+  },
+  {
+    "key": "equipment.action.request",
+    "category": "equipment",
+    "vi": "Lập phiếu sửa chữa",
+    "en": "Raise a repair request",
+    "zh": "创建维修单",
+    "ja": "修理依頼を作成"
+  },
+  {
+    "key": "equipment.action.recordService.Maintenance",
+    "category": "equipment",
+    "vi": "Ghi bảo trì xong",
+    "en": "Record maintenance done",
+    "zh": "记录保养完成",
+    "ja": "保守完了を記録"
+  },
+  {
+    "key": "equipment.action.recordService.Calibration",
+    "category": "equipment",
+    "vi": "Ghi hiệu chuẩn xong",
+    "en": "Record calibration done",
+    "zh": "记录校准完成",
+    "ja": "校正完了を記録"
+  },
+  {
+    "key": "equipment.action.retire",
+    "category": "equipment",
+    "vi": "Ngừng dùng",
+    "en": "Stop using",
+    "zh": "停用",
+    "ja": "使用停止"
+  },
+  {
+    "key": "equipment.action.reactivate",
+    "category": "equipment",
+    "vi": "Dùng lại máy",
+    "en": "Use again",
+    "zh": "恢复使用",
+    "ja": "使用を再開"
+  },
+  {
+    "key": "equipment.action.confirmReceipt",
+    "category": "equipment",
+    "vi": "Xác nhận đã nhận máy",
+    "en": "Confirm receipt",
+    "zh": "确认已接收",
+    "ja": "受領を確認"
+  },
+  {
+    "key": "equipment.action.cancelTransfer",
+    "category": "equipment",
+    "vi": "Hủy phiếu",
+    "en": "Cancel transfer",
+    "zh": "取消调拨",
+    "ja": "移動を取消"
+  },
+  {
+    "key": "equipment.action.accept",
+    "category": "equipment",
+    "vi": "Nhận xử lý",
+    "en": "Take it on",
+    "zh": "受理处理",
+    "ja": "対応を引き受ける"
+  },
+  {
+    "key": "equipment.action.complete",
+    "category": "equipment",
+    "vi": "Xác nhận đã xong",
+    "en": "Confirm it is done",
+    "zh": "确认已完成",
+    "ja": "完了を確認"
+  },
+  {
+    "key": "equipment.action.cancelRequest",
+    "category": "equipment",
+    "vi": "Hủy phiếu",
+    "en": "Cancel request",
+    "zh": "取消单据",
+    "ja": "依頼を取消"
+  },
+  {
+    "key": "equipment.blocked.retired",
+    "category": "equipment",
+    "vi": "Máy đã ngừng dùng nên không điều chuyển hay lập phiếu mới được. Người quản lý có thể cho máy dùng lại.",
+    "en": "This equipment is no longer used, so it cannot be moved or get a new request. A manager can put it back in use.",
+    "zh": "该设备已停用，无法调拨或新建单据。管理人员可以恢复使用。",
+    "ja": "この設備は使用停止のため、移動や新しい依頼はできません。管理者が使用を再開できます。"
+  },
+  {
+    "key": "equipment.blocked.inService",
+    "category": "equipment",
+    "vi": "Máy đang sửa hoặc hiệu chuẩn. Điều chuyển được sau khi người lập phiếu xác nhận đã xong.",
+    "en": "The equipment is being repaired or calibrated. It can move once the person who raised the request confirms it is done.",
+    "zh": "设备正在维修或校准。提单人确认完成后才能调拨。",
+    "ja": "設備は修理または校正中です。依頼者が完了を確認した後に移動できます。"
+  },
+  {
+    "key": "equipment.blocked.pendingTransfer",
+    "category": "equipment",
+    "vi": "Máy đang chờ người nhận xác nhận điều chuyển. Hãy chờ xác nhận hoặc hủy phiếu điều chuyển trước khi làm việc khác.",
+    "en": "A transfer is waiting for the receiver to confirm. Wait for the confirmation or cancel the transfer before anything else.",
+    "zh": "有一张调拨单正等待接收人确认。请先等待确认或取消调拨单。",
+    "ja": "移動伝票が受領者の確認待ちです。確認を待つか、移動伝票を取り消してから進めてください。"
+  },
+  {
+    "key": "equipment.blocked.openRequest",
+    "category": "equipment",
+    "vi": "Máy còn phiếu sửa chữa hoặc hiệu chuẩn chưa xong. Hãy xử lý phiếu đó trước khi điều chuyển.",
+    "en": "A repair or calibration request is still open. Finish it before moving the equipment.",
+    "zh": "仍有未完成的维修或校准单。请先处理后再调拨。",
+    "ja": "修理または校正の依頼が未完了です。先に処理してから移動してください。"
+  },
+  {
+    "key": "equipment.transfers.title",
+    "category": "equipment",
+    "vi": "Điều chuyển (BB-09)",
+    "en": "Transfers (BB-09)",
+    "zh": "调拨（BB-09）",
+    "ja": "移動（BB-09）"
+  },
+  {
+    "key": "equipment.transfers.empty",
+    "category": "equipment",
+    "vi": "Máy chưa được điều chuyển lần nào.",
+    "en": "This equipment has not been moved yet.",
+    "zh": "该设备尚未调拨过。",
+    "ja": "この設備はまだ移動されていません。"
+  },
+  {
+    "key": "equipment.transfers.by",
+    "category": "equipment",
+    "vi": "Lập bởi {name}, {date}",
+    "en": "Raised by {name}, {date}",
+    "zh": "由 {name} 创建，{date}",
+    "ja": "{name} が作成、{date}"
+  },
+  {
+    "key": "equipment.transfers.confirmer",
+    "category": "equipment",
+    "vi": "Người xác nhận: {name}",
+    "en": "To confirm: {name}",
+    "zh": "确认人：{name}",
+    "ja": "確認者：{name}"
+  },
+  {
+    "key": "equipment.transfers.condition",
+    "category": "equipment",
+    "vi": "Tình trạng khi nhận: {text}",
+    "en": "Condition on receipt: {text}",
+    "zh": "接收时状况：{text}",
+    "ja": "受領時の状態：{text}"
+  },
+  {
+    "key": "equipment.transfers.created",
+    "category": "equipment",
+    "vi": "Đã lập phiếu điều chuyển. Máy ở nguyên chỗ cũ cho tới khi người nhận xác nhận.",
+    "en": "Transfer raised. The equipment stays where it is until the receiver confirms.",
+    "zh": "已创建调拨单。接收人确认前，设备保持在原处。",
+    "ja": "移動伝票を作成しました。受領者が確認するまで設備は元の場所にあります。"
+  },
+  {
+    "key": "equipment.transfers.confirmed",
+    "category": "equipment",
+    "vi": "Đã xác nhận nhận máy",
+    "en": "Receipt confirmed",
+    "zh": "已确认接收",
+    "ja": "受領を確認しました"
+  },
+  {
+    "key": "equipment.transfers.cancelled",
+    "category": "equipment",
+    "vi": "Đã hủy phiếu điều chuyển",
+    "en": "Transfer cancelled",
+    "zh": "调拨单已取消",
+    "ja": "移動伝票を取り消しました"
+  },
+  {
+    "key": "equipment.transfer.title",
+    "category": "equipment",
+    "vi": "Điều chuyển máy {code}",
+    "en": "Transfer {code}",
+    "zh": "调拨设备 {code}",
+    "ja": "設備 {code} を移動"
+  },
+  {
+    "key": "equipment.transfer.description",
+    "category": "equipment",
+    "vi": "Máy chỉ đổi nơi khi người nhận xác nhận.",
+    "en": "The equipment changes place only when the receiver confirms.",
+    "zh": "接收人确认后，设备才会变更地点。",
+    "ja": "受領者が確認した時点で設備の場所が変わります。"
+  },
+  {
+    "key": "equipment.transfer.to",
+    "category": "equipment",
+    "vi": "Nơi nhận",
+    "en": "Move to",
+    "zh": "接收地点",
+    "ja": "移動先"
+  },
+  {
+    "key": "equipment.transfer.pickPlace",
+    "category": "equipment",
+    "vi": "Chọn kho công ty hoặc dự án",
+    "en": "Choose the warehouse or a project",
+    "zh": "选择公司仓库或项目",
+    "ja": "会社倉庫またはプロジェクトを選択"
+  },
+  {
+    "key": "equipment.transfer.confirmer",
+    "category": "equipment",
+    "vi": "Người xác nhận nhận máy",
+    "en": "Who confirms receipt",
+    "zh": "确认接收的人",
+    "ja": "受領を確認する担当者"
+  },
+  {
+    "key": "equipment.transfer.confirmerHint",
+    "category": "equipment",
+    "vi": "Thủ kho hoặc Chỉ huy trưởng ở nơi nhận. Người này nhận thông báo và xác nhận.",
+    "en": "The storekeeper or site commander at the destination. They get a notification and confirm.",
+    "zh": "接收地点的仓库管理员或现场指挥。该人员会收到通知并进行确认。",
+    "ja": "移動先の倉庫担当者または現場指揮者です。通知を受けて確認します。"
+  },
+  {
+    "key": "equipment.transfer.noConfirmer",
+    "category": "equipment",
+    "vi": "Chưa có ai giữ quyền xác nhận nhận máy. ADMIN cần cấp quyền \"Xác nhận nhận máy\" cho một vai trò.",
+    "en": "Nobody holds the right to confirm receipt. An admin must grant \"Confirm receipt of equipment\" to a role.",
+    "zh": "目前没有人拥有“确认接收设备”的权限。需要管理员为某个角色授予该权限。",
+    "ja": "受領を確認できる権限を持つ人がいません。管理者が「設備の受領を確認」の権限をロールに付与してください。"
+  },
+  {
+    "key": "equipment.transfer.note",
+    "category": "equipment",
+    "vi": "Ghi chú",
+    "en": "Note",
+    "zh": "备注",
+    "ja": "メモ"
+  },
+  {
+    "key": "equipment.transfer.submit",
+    "category": "equipment",
+    "vi": "Lập phiếu điều chuyển",
+    "en": "Raise transfer",
+    "zh": "创建调拨单",
+    "ja": "移動伝票を作成"
+  },
+  {
+    "key": "equipment.confirm.title",
+    "category": "equipment",
+    "vi": "Xác nhận nhận máy {code}",
+    "en": "Confirm receipt of {code}",
+    "zh": "确认接收设备 {code}",
+    "ja": "設備 {code} の受領を確認"
+  },
+  {
+    "key": "equipment.confirm.description",
+    "category": "equipment",
+    "vi": "Sau khi xác nhận, máy ở {place} và bạn là người giữ máy.",
+    "en": "After you confirm, the equipment is at {place} and you hold it.",
+    "zh": "确认后，设备将位于 {place}，由您保管。",
+    "ja": "確認すると設備は {place} に移り、あなたが保管者になります。"
+  },
+  {
+    "key": "equipment.confirm.condition",
+    "category": "equipment",
+    "vi": "Tình trạng máy khi nhận",
+    "en": "Condition on receipt",
+    "zh": "接收时的设备状况",
+    "ja": "受領時の設備の状態"
+  },
+  {
+    "key": "equipment.confirm.conditionExample",
+    "category": "equipment",
+    "vi": "Ví dụ: chạy tốt, thiếu một bộ phụ kiện",
+    "en": "Example: works well, one accessory set missing",
+    "zh": "例如：运行良好，缺少一套配件",
+    "ja": "例：正常に動作、付属品が1式不足"
+  },
+  {
+    "key": "equipment.confirm.submit",
+    "category": "equipment",
+    "vi": "Xác nhận đã nhận",
+    "en": "Confirm receipt",
+    "zh": "确认已接收",
+    "ja": "受領を確認"
+  },
+  {
+    "key": "equipment.request.title",
+    "category": "equipment",
+    "vi": "Phiếu cho máy {code}",
+    "en": "Request for {code}",
+    "zh": "设备 {code} 的单据",
+    "ja": "設備 {code} の依頼"
+  },
+  {
+    "key": "equipment.request.kind",
+    "category": "equipment",
+    "vi": "Loại phiếu",
+    "en": "Request type",
+    "zh": "单据类型",
+    "ja": "依頼の種類"
+  },
+  {
+    "key": "equipment.request.description",
+    "category": "equipment",
+    "vi": "Mô tả",
+    "en": "Description",
+    "zh": "说明",
+    "ja": "内容"
+  },
+  {
+    "key": "equipment.request.descriptionHint",
+    "category": "equipment",
+    "vi": "Ví dụ: máy phát điện không khởi động được, cần thợ kiểm tra.",
+    "en": "Example: the generator will not start and needs a technician.",
+    "zh": "例如：发电机无法启动，需要技师检查。",
+    "ja": "例：発電機が起動しない。技術者の点検が必要。"
+  },
+  {
+    "key": "equipment.request.submit",
+    "category": "equipment",
+    "vi": "Lập phiếu",
+    "en": "Raise request",
+    "zh": "创建单据",
+    "ja": "依頼を作成"
+  },
+  {
+    "key": "equipment.requests.title",
+    "category": "equipment",
+    "vi": "Sửa chữa và hiệu chuẩn (PH-13)",
+    "en": "Repairs and calibration (PH-13)",
+    "zh": "维修与校准（PH-13）",
+    "ja": "修理・校正（PH-13）"
+  },
+  {
+    "key": "equipment.requests.empty",
+    "category": "equipment",
+    "vi": "Máy chưa có phiếu sửa chữa hay hiệu chuẩn.",
+    "en": "No repair or calibration requests yet.",
+    "zh": "该设备暂无维修或校准单。",
+    "ja": "修理・校正の依頼はまだありません。"
+  },
+  {
+    "key": "equipment.requests.by",
+    "category": "equipment",
+    "vi": "Lập bởi {name}, {date}",
+    "en": "Raised by {name}, {date}",
+    "zh": "由 {name} 创建，{date}",
+    "ja": "{name} が作成、{date}"
+  },
+  {
+    "key": "equipment.requests.handler",
+    "category": "equipment",
+    "vi": "Người xử lý: {name}",
+    "en": "Handled by {name}",
+    "zh": "处理人：{name}",
+    "ja": "対応者：{name}"
+  },
+  {
+    "key": "equipment.requests.conditionAfter",
+    "category": "equipment",
+    "vi": "Tình trạng sau khi xong: {text}",
+    "en": "Condition afterwards: {text}",
+    "zh": "完成后状况：{text}",
+    "ja": "完了後の状態：{text}"
+  },
+  {
+    "key": "equipment.requests.created",
+    "category": "equipment",
+    "vi": "Đã lập phiếu. Cung ứng sẽ nhận xử lý.",
+    "en": "Request raised. Procurement will pick it up.",
+    "zh": "已创建单据，采购部门将受理。",
+    "ja": "依頼を作成しました。調達部門が対応します。"
+  },
+  {
+    "key": "equipment.requests.accepted",
+    "category": "equipment",
+    "vi": "Đã nhận xử lý phiếu",
+    "en": "Request taken on",
+    "zh": "已受理单据",
+    "ja": "依頼を引き受けました"
+  },
+  {
+    "key": "equipment.requests.completed",
+    "category": "equipment",
+    "vi": "Đã xác nhận xong. Máy dùng lại được.",
+    "en": "Confirmed as done. The equipment is back in use.",
+    "zh": "已确认完成，设备可重新使用。",
+    "ja": "完了を確認しました。設備は再び使用できます。"
+  },
+  {
+    "key": "equipment.requests.cancelled",
+    "category": "equipment",
+    "vi": "Đã hủy phiếu",
+    "en": "Request cancelled",
+    "zh": "单据已取消",
+    "ja": "依頼を取り消しました"
+  },
+  {
+    "key": "equipment.complete.title",
+    "category": "equipment",
+    "vi": "Xác nhận phiếu đã xong",
+    "en": "Confirm the request is done",
+    "zh": "确认单据已完成",
+    "ja": "依頼の完了を確認"
+  },
+  {
+    "key": "equipment.complete.description",
+    "category": "equipment",
+    "vi": "Chỉ người lập phiếu xác nhận. Máy sẽ dùng lại được.",
+    "en": "Only the person who raised it confirms. The equipment goes back into use.",
+    "zh": "只有提单人可以确认。设备将恢复使用。",
+    "ja": "確認できるのは依頼者のみです。設備は再び使用できるようになります。"
+  },
+  {
+    "key": "equipment.complete.condition",
+    "category": "equipment",
+    "vi": "Tình trạng máy sau khi xong",
+    "en": "Condition after the work",
+    "zh": "完成后的设备状况",
+    "ja": "作業後の設備の状態"
+  },
+  {
+    "key": "equipment.complete.submit",
+    "category": "equipment",
+    "vi": "Xác nhận đã xong",
+    "en": "Confirm done",
+    "zh": "确认完成",
+    "ja": "完了を確認"
+  },
+  {
+    "key": "equipment.logs.title",
+    "category": "equipment",
+    "vi": "Lịch sử bảo trì và hiệu chuẩn",
+    "en": "Maintenance and calibration history",
+    "zh": "保养与校准记录",
+    "ja": "保守・校正の履歴"
+  },
+  {
+    "key": "equipment.logs.empty",
+    "category": "equipment",
+    "vi": "Chưa ghi lần bảo trì hay hiệu chuẩn nào.",
+    "en": "No maintenance or calibration recorded yet.",
+    "zh": "尚无保养或校准记录。",
+    "ja": "保守・校正の記録はまだありません。"
+  },
+  {
+    "key": "equipment.logs.recorded",
+    "category": "equipment",
+    "vi": "Đã ghi. Hạn kế tiếp đã tính lại theo chu kỳ.",
+    "en": "Recorded. The next due day follows the cycle.",
+    "zh": "已记录，下次到期日已按周期重新计算。",
+    "ja": "記録しました。次回の期限は周期に従って更新されました。"
+  },
+  {
+    "key": "equipment.serviceLog.title.Maintenance",
+    "category": "equipment",
+    "vi": "Ghi bảo trì xong cho máy {code}",
+    "en": "Record maintenance done for {code}",
+    "zh": "记录设备 {code} 保养完成",
+    "ja": "設備 {code} の保守完了を記録"
+  },
+  {
+    "key": "equipment.serviceLog.title.Calibration",
+    "category": "equipment",
+    "vi": "Ghi hiệu chuẩn xong cho máy {code}",
+    "en": "Record calibration done for {code}",
+    "zh": "记录设备 {code} 校准完成",
+    "ja": "設備 {code} の校正完了を記録"
+  },
+  {
+    "key": "equipment.serviceLog.doneOn",
+    "category": "equipment",
+    "vi": "Ngày làm xong",
+    "en": "Day it was done",
+    "zh": "完成日期",
+    "ja": "実施日"
+  },
+  {
+    "key": "equipment.serviceLog.note",
+    "category": "equipment",
+    "vi": "Ghi chú",
+    "en": "Note",
+    "zh": "备注",
+    "ja": "メモ"
+  },
+  {
+    "key": "equipment.serviceLog.submit",
+    "category": "equipment",
+    "vi": "Ghi nhận",
+    "en": "Record",
+    "zh": "记录",
+    "ja": "記録"
+  },
+  {
+    "key": "equipment.serviceLog.cycleHint",
+    "category": "equipment",
+    "vi": "Hạn kế tiếp sẽ là ngày làm xong cộng {months} tháng.",
+    "en": "The next due day will be the day it was done plus {months} months.",
+    "zh": "下次到期日为完成日期加 {months} 个月。",
+    "ja": "次回の期限は実施日の {months} か月後になります。"
+  },
+  {
+    "key": "equipment.serviceLog.noCycle",
+    "category": "equipment",
+    "vi": "Máy chưa có chu kỳ nên hạn kế tiếp không đổi.",
+    "en": "This equipment has no cycle, so the next due day does not change.",
+    "zh": "该设备未设置周期，下次到期日不变。",
+    "ja": "この設備には周期がないため、次回の期限は変わりません。"
+  },
+  {
+    "key": "equipment.retire.title",
+    "category": "equipment",
+    "vi": "Ngừng dùng máy {code}",
+    "en": "Stop using {code}",
+    "zh": "停用设备 {code}",
+    "ja": "設備 {code} の使用を停止"
+  },
+  {
+    "key": "equipment.retire.description",
+    "category": "equipment",
+    "vi": "Máy vẫn xem được cùng lịch sử, không bị xóa và không nhận nhắc hạn. Có thể cho dùng lại sau.",
+    "en": "The equipment stays on record with its history, is not deleted and gets no reminders. It can be put back in use later.",
+    "zh": "设备及其履历仍可查看，不会被删除，也不再发送到期提醒。之后可以恢复使用。",
+    "ja": "設備は履歴とともに残り、削除されず、期限のリマインダーも届きません。後で使用を再開できます。"
+  },
+  {
+    "key": "equipment.retire.submit",
+    "category": "equipment",
+    "vi": "Ngừng dùng",
+    "en": "Stop using",
+    "zh": "停用",
+    "ja": "使用停止"
+  },
+  {
+    "key": "equipment.row.pendingTransfer",
+    "category": "equipment",
+    "vi": "Chờ xác nhận điều chuyển",
+    "en": "Transfer waiting for confirmation",
+    "zh": "调拨待确认",
+    "ja": "移動の確認待ち"
+  },
+  {
+    "key": "equipment.row.openRequest.Repair",
+    "category": "equipment",
+    "vi": "Có phiếu sửa chữa",
+    "en": "Repair request open",
+    "zh": "有维修单",
+    "ja": "修理依頼あり"
+  },
+  {
+    "key": "equipment.row.openRequest.Calibration",
+    "category": "equipment",
+    "vi": "Có phiếu hiệu chuẩn",
+    "en": "Calibration request open",
+    "zh": "有校准单",
+    "ja": "校正依頼あり"
+  },
+  {
+    "key": "equipment.settings.reminder.title",
+    "category": "equipment",
+    "vi": "Nhắc hạn bảo trì máy",
+    "en": "Equipment service reminders",
+    "zh": "设备保养到期提醒",
+    "ja": "設備の保守期限リマインダー"
+  },
+  {
+    "key": "equipment.settings.reminder.description",
+    "category": "equipment",
+    "vi": "Số ngày báo trước khi máy đến hạn bảo trì hoặc hiệu chuẩn. Người giữ máy và những người xử lý phiếu sửa chữa nhận thông báo; máy quá hạn nhận thêm một thông báo.",
+    "en": "How many days before a service is due the holder and the people who handle repair requests are told. Overdue equipment gets one more notice.",
+    "zh": "在保养或校准到期前多少天通知。保管人和处理维修单的人员会收到通知；逾期后再通知一次。",
+    "ja": "保守・校正の期限の何日前に通知するかを設定します。保管者と修理依頼の担当者に通知され、期限を過ぎるとさらに1回通知されます。"
+  },
+  {
+    "key": "equipment.settings.reminder.days",
+    "category": "equipment",
+    "vi": "Số ngày báo trước",
+    "en": "Days of notice",
+    "zh": "提前通知天数",
+    "ja": "事前通知の日数"
+  },
+  {
+    "key": "equipment.settings.reminder.saved",
+    "category": "equipment",
+    "vi": "Đã lưu số ngày nhắc hạn bảo trì",
+    "en": "Reminder days saved",
+    "zh": "提醒天数已保存",
+    "ja": "リマインダーの日数を保存しました"
+  },
+  {
+    "key": "equipment.error.codeDuplicate",
+    "category": "equipment",
+    "vi": "Mã máy đã có. Hãy dùng mã khác.",
+    "en": "That code is already used. Choose another code.",
+    "zh": "该设备编号已存在，请使用其他编号。",
+    "ja": "このコードは既に使われています。別のコードを使ってください。"
+  },
+  {
+    "key": "equipment.error.retired",
+    "category": "equipment",
+    "vi": "Máy đã ngừng dùng.",
+    "en": "This equipment is no longer used.",
+    "zh": "该设备已停用。",
+    "ja": "この設備は使用停止です。"
+  },
+  {
+    "key": "equipment.error.inService",
+    "category": "equipment",
+    "vi": "Máy đang sửa hoặc hiệu chuẩn nên chưa điều chuyển được.",
+    "en": "The equipment is being repaired or calibrated, so it cannot be moved yet.",
+    "zh": "设备正在维修或校准，暂不能调拨。",
+    "ja": "設備は修理または校正中のため、まだ移動できません。"
+  },
+  {
+    "key": "equipment.error.transferPending",
+    "category": "equipment",
+    "vi": "Máy đã có một phiếu điều chuyển đang chờ xác nhận.",
+    "en": "A transfer is already waiting for confirmation.",
+    "zh": "该设备已有一张调拨单待确认。",
+    "ja": "既に確認待ちの移動伝票があります。"
+  },
+  {
+    "key": "equipment.error.requestOpen",
+    "category": "equipment",
+    "vi": "Máy còn phiếu sửa chữa hoặc hiệu chuẩn chưa xong.",
+    "en": "A repair or calibration request is still open.",
+    "zh": "该设备仍有未完成的维修或校准单。",
+    "ja": "修理または校正の依頼が未完了です。"
+  },
+  {
+    "key": "equipment.error.hasOpenDocument",
+    "category": "equipment",
+    "vi": "Máy còn phiếu điều chuyển hoặc phiếu sửa chữa chưa xong. Hãy xử lý các phiếu đó trước khi ngừng dùng.",
+    "en": "A transfer or repair request is still open. Finish or cancel it before you stop using the equipment.",
+    "zh": "仍有未完成的调拨单或维修单。请先处理后再停用。",
+    "ja": "移動伝票または修理依頼が未完了です。先に完了または取消してから使用を停止してください。"
+  },
+  {
+    "key": "equipment.error.stateInvalid",
+    "category": "equipment",
+    "vi": "Phiếu này đã đổi trạng thái. Hãy tải lại trang.",
+    "en": "This request has changed. Reload the page.",
+    "zh": "该单据状态已变更，请刷新页面。",
+    "ja": "この伝票の状態が変わりました。ページを再読み込みしてください。"
+  },
+  {
+    "key": "equipment.error.notConfirmer",
+    "category": "equipment",
+    "vi": "Chỉ người được chọn xác nhận mới xác nhận được phiếu này.",
+    "en": "Only the person chosen to confirm can confirm this transfer.",
+    "zh": "只有被指定的确认人才能确认该调拨单。",
+    "ja": "この移動伝票を確認できるのは指定された確認者だけです。"
+  },
+  {
+    "key": "equipment.error.notOwner",
+    "category": "equipment",
+    "vi": "Chỉ người lập phiếu hoặc người quản lý máy mới hủy được phiếu này.",
+    "en": "Only the person who raised it or an equipment manager can cancel it.",
+    "zh": "只有提单人或设备管理人员才能取消。",
+    "ja": "取り消せるのは作成者または設備の管理者だけです。"
+  },
+  {
+    "key": "equipment.error.notRequester",
+    "category": "equipment",
+    "vi": "Chỉ người lập phiếu mới xác nhận xong được phiếu này.",
+    "en": "Only the person who raised the request can confirm it is done.",
+    "zh": "只有提单人才能确认该单据已完成。",
+    "ja": "完了を確認できるのは依頼者だけです。"
+  },
+  {
+    "key": "equipment.error.handlerIsRequester",
+    "category": "equipment",
+    "vi": "Người lập phiếu không tự nhận xử lý phiếu của mình.",
+    "en": "The person who raised a request cannot take it on themselves.",
+    "zh": "提单人不能受理自己的单据。",
+    "ja": "依頼者が自分の依頼を引き受けることはできません。"
+  },
+  {
+    "key": "equipment.error.dateInvalid",
+    "category": "equipment",
+    "vi": "Ngày mua và ngày làm xong không được ở tương lai. Mọi ngày phải từ năm 2000 trở đi.",
+    "en": "Purchase and done dates cannot be in the future. Every date must be 2000 or later.",
+    "zh": "购买日期和完成日期不能晚于今天。所有日期必须为2000年或以后。",
+    "ja": "購入日と完了日は未来の日付にできません。すべての日付は2000年以降にしてください。"
+  },
+  {
+    "key": "equipment.error.cycleIncomplete",
+    "category": "equipment",
+    "vi": "Hãy nhập cả chu kỳ và hạn kế tiếp, hoặc để trống cả hai.",
+    "en": "Enter both the cycle and the next due day, or leave both empty.",
+    "zh": "请同时填写周期和下次到期日，或两者都留空。",
+    "ja": "周期と次回の期限は両方入力するか、両方空欄にしてください。"
+  },
+  {
+    "key": "equipment.error.cycleInvalid",
+    "category": "equipment",
+    "vi": "Chu kỳ phải là số tháng nguyên từ 1 đến 120, ví dụ 6.",
+    "en": "The cycle must be a whole number of months from 1 to 120, for example 6.",
+    "zh": "周期必须是 1 到 120 之间的整数月，例如 6。",
+    "ja": "周期は1〜120の整数（か月）で入力してください。例：6"
+  },
+  {
+    "key": "equipment.error.holderInvalid",
+    "category": "equipment",
+    "vi": "Người giữ máy phải là người dùng đang hoạt động.",
+    "en": "The holder must be an active user.",
+    "zh": "保管人必须是正在使用的账号。",
+    "ja": "保管者は有効なユーザーである必要があります。"
+  },
+  {
+    "key": "equipment.error.placeInvalid",
+    "category": "equipment",
+    "vi": "Chọn kho công ty hoặc một dự án chưa hoàn thành, chưa hủy.",
+    "en": "Choose the company warehouse or a project that is not completed or cancelled.",
+    "zh": "请选择公司仓库或未完成、未取消的项目。",
+    "ja": "会社倉庫、または完了・取消前のプロジェクトを選択してください。"
+  },
+  {
+    "key": "equipment.error.samePlace",
+    "category": "equipment",
+    "vi": "Máy đang ở nơi này. Hãy chọn nơi nhận khác.",
+    "en": "The equipment is already there. Choose another place.",
+    "zh": "设备已在该地点，请选择其他地点。",
+    "ja": "設備は既にその場所にあります。別の場所を選んでください。"
+  },
+  {
+    "key": "equipment.error.confirmerInvalid",
+    "category": "equipment",
+    "vi": "Người xác nhận phải đang hoạt động, giữ quyền xác nhận nhận máy và không phải người lập phiếu.",
+    "en": "The person who confirms must be active, hold the right to confirm receipt and not be the sender.",
+    "zh": "确认人必须是有效账号，拥有确认接收的权限，且不能是创建人。",
+    "ja": "確認者は有効なユーザーで、受領確認の権限を持ち、作成者以外である必要があります。"
+  },
+  {
+    "key": "equipment.error.calibrationNotSurveying",
+    "category": "equipment",
+    "vi": "Chỉ thiết bị trắc đạc mới lập phiếu hiệu chuẩn. Với máy này hãy lập phiếu sửa chữa.",
+    "en": "Only surveying instruments get calibration requests. Raise a repair request for this equipment.",
+    "zh": "只有测量仪器才能创建校准单。该设备请创建维修单。",
+    "ja": "校正依頼を作成できるのは測量機器だけです。この設備には修理依頼を作成してください。"
+  },
+  {
+    "key": "equipment.notice.transferRequested",
+    "category": "equipment",
+    "vi": "Có phiếu điều chuyển máy chờ bạn xác nhận",
+    "en": "An equipment transfer waits for your confirmation",
+    "zh": "有设备调拨单等待您确认",
+    "ja": "確認待ちの設備移動伝票があります"
+  },
+  {
+    "key": "equipment.notice.transferConfirmed",
+    "category": "equipment",
+    "vi": "Người nhận đã xác nhận điều chuyển máy",
+    "en": "The receiver confirmed the equipment transfer",
+    "zh": "接收人已确认设备调拨",
+    "ja": "受領者が設備の移動を確認しました"
+  },
+  {
+    "key": "equipment.notice.transferCancelled",
+    "category": "equipment",
+    "vi": "Phiếu điều chuyển máy đã bị hủy",
+    "en": "The equipment transfer was cancelled",
+    "zh": "设备调拨单已取消",
+    "ja": "設備の移動伝票が取り消されました"
+  },
+  {
+    "key": "equipment.notice.requestCreated",
+    "category": "equipment",
+    "vi": "Có phiếu sửa chữa hoặc hiệu chuẩn máy mới",
+    "en": "A new equipment repair or calibration request",
+    "zh": "有新的设备维修或校准单",
+    "ja": "設備の修理・校正依頼が新しく届きました"
+  },
+  {
+    "key": "equipment.notice.requestAccepted",
+    "category": "equipment",
+    "vi": "Phiếu sửa chữa hoặc hiệu chuẩn máy đã có người nhận xử lý",
+    "en": "Your equipment request has been taken on",
+    "zh": "您的设备单据已有人受理",
+    "ja": "設備の依頼が引き受けられました"
+  },
+  {
+    "key": "equipment.notice.requestDone",
+    "category": "equipment",
+    "vi": "Phiếu sửa chữa hoặc hiệu chuẩn máy đã được xác nhận xong",
+    "en": "The equipment request was confirmed as done",
+    "zh": "设备单据已确认完成",
+    "ja": "設備の依頼の完了が確認されました"
+  },
+  {
+    "key": "equipment.notice.requestCancelled",
+    "category": "equipment",
+    "vi": "Phiếu sửa chữa hoặc hiệu chuẩn máy đã bị hủy",
+    "en": "The equipment request was cancelled",
+    "zh": "设备单据已取消",
+    "ja": "設備の依頼が取り消されました"
+  },
+  {
+    "key": "equipment.notice.dueSoon",
+    "category": "equipment",
+    "vi": "Máy sắp đến hạn bảo trì hoặc hiệu chuẩn",
+    "en": "Equipment is coming due for maintenance or calibration",
+    "zh": "设备即将到期需保养或校准",
+    "ja": "設備の保守・校正の期限が近づいています"
+  },
+  {
+    "key": "equipment.notice.overdue",
+    "category": "equipment",
+    "vi": "Máy đã quá hạn bảo trì hoặc hiệu chuẩn",
+    "en": "Equipment is overdue for maintenance or calibration",
+    "zh": "设备已逾期未保养或校准",
+    "ja": "設備の保守・校正の期限を過ぎています"
+  },
+  {
+    "key": "deletionImpact.item.operations.equipment",
+    "category": "equipment",
+    "vi": "Máy móc, thiết bị đang ở dự án",
+    "en": "Equipment held at the project",
+    "zh": "项目现有设备",
+    "ja": "プロジェクトにある設備"
+  },
+  {
+    "key": "deletionImpact.item.operations.equipmentTransfers",
+    "category": "equipment",
+    "vi": "Phiếu điều chuyển máy",
+    "en": "Equipment transfers",
+    "zh": "设备调拨单",
+    "ja": "設備の移動伝票"
+  },
+  {
+    "key": "equipment.error.codeInvalid",
+    "category": "equipment",
+    "vi": "Mã máy phải từ 2 đến 30 ký tự, ví dụ MTC-014.",
+    "en": "The code must be 2 to 30 characters, for example MTC-014.",
+    "zh": "设备编号必须为 2 到 30 个字符，例如 MTC-014。",
+    "ja": "コードは2〜30文字で入力してください。例：MTC-014"
+  },
+  {
+    "key": "equipment.error.reminderDaysInvalid",
+    "category": "equipment",
+    "vi": "Số ngày nhắc phải là số nguyên từ 1 đến 365, ví dụ 7.",
+    "en": "Reminder days must be a whole number from 1 to 365, for example 7.",
+    "zh": "提醒天数必须是1到365之间的整数，例如7。",
+    "ja": "通知日数は1から365の整数にしてください（例：7）。"
+  },
+  {
+    "key": "myWork.approvals.source.EquipmentTransfer",
+    "category": "my-work",
+    "vi": "Xác nhận nhận máy",
+    "en": "Equipment receipt",
+    "zh": "设备接收确认",
+    "ja": "機械の受領確認"
+  },
+  {
+    "key": "equipment.cancelTransfer.title",
+    "category": "equipment",
+    "vi": "Hủy phiếu điều chuyển máy {code}?",
+    "en": "Cancel the transfer of {code}?",
+    "zh": "取消设备 {code} 的调拨单？",
+    "ja": "{code} の移動伝票を取り消しますか？"
+  },
+  {
+    "key": "equipment.cancelTransfer.description",
+    "category": "equipment",
+    "vi": "Máy ở nguyên nơi cũ. Phiếu đã hủy không mở lại được.",
+    "en": "The machine stays where it is. A cancelled transfer cannot be reopened.",
+    "zh": "设备仍在原处。已取消的调拨单无法重新打开。",
+    "ja": "機械は元の場所のままです。取り消した伝票は再開できません。"
+  },
+  {
+    "key": "equipment.cancelRequest.title",
+    "category": "equipment",
+    "vi": "Hủy phiếu sửa chữa, hiệu chuẩn của máy {code}?",
+    "en": "Cancel the repair or calibration request of {code}?",
+    "zh": "取消设备 {code} 的维修或校准单？",
+    "ja": "{code} の修理・校正依頼を取り消しますか？"
+  },
+  {
+    "key": "equipment.cancelRequest.description",
+    "category": "equipment",
+    "vi": "Máy trở lại trạng thái Đang dùng. Phiếu đã hủy không mở lại được.",
+    "en": "The machine goes back to In use. A cancelled request cannot be reopened.",
+    "zh": "设备将恢复为使用中。已取消的单据无法重新打开。",
+    "ja": "機械は「使用中」に戻ります。取り消した依頼は再開できません。"
+  },
+  {
+    "key": "equipment.error.transferPlaceClosed",
+    "category": "equipment",
+    "vi": "Dự án nhận đã hoàn thành hoặc đã hủy. Hãy nhờ người lập phiếu hủy phiếu này và lập phiếu mới.",
+    "en": "The receiving project is completed or cancelled. Ask the sender to cancel this transfer and raise a new one.",
+    "zh": "接收项目已完成或已取消。请让制单人取消此调拨单并重新制单。",
+    "ja": "受入先のプロジェクトは完了または取消済みです。作成者にこの伝票を取り消して作り直すよう依頼してください。"
+  }
+]

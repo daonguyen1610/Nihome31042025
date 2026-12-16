@@ -2425,6 +2425,28 @@ hạng mục tuỳ chọn. Phiếu posted bất biến; sửa bằng phiếu ho�
   hàng đợi client bền, ID offline ổn định, chính sách xung đột và quan sát được; chưa
   có. Không coi browser storage thông thường là hỗ trợ offline.
 
+### 11.3a Máy móc, thiết bị (M-12)
+
+`Equipment` (`equipment_items`) giữ lý lịch máy; nơi giữ là `CurrentProjectId` hoặc kho công ty khi rỗng.
+`EquipmentTransfer` (BB-09), `EquipmentServiceRequest` (PH-13) và `EquipmentServiceLog` giữ lịch sử, không xóa.
+Mỗi máy có tối đa một phiếu điều chuyển `Pending` và một phiếu sửa chữa `Open` hoặc `InProgress` (chỉ mục duy nhất có lọc).
+Quyền `proc.equipment.{view, manage, transfer, confirm, request, handle}`; người xác nhận điều chuyển do người lập chọn từ
+những người giữ cả `confirm` và `view`, không phải người lập (Principle X). Phiếu chờ hiện trong Chờ tôi duyệt. Mọi lệnh ghi dùng `Idempotency-Key`; lệnh sửa một phiếu hoặc một máy có sẵn dùng thêm `rowVersion`. Người giữ máy chỉ là nhân viên đang hoạt động (không gồm tài khoản website).
+
+- `GET /api/equipment` (`view`): `search`, `projectId`, `atCompany`, `kind`, `status`, `overdue`, `page`, `pageSize`;
+  trả thêm `overdueCount` và `overdueCalibrationCount` của cả sổ. `GET /api/equipment/{id}` trả lý lịch, phiếu và lịch sử.
+- `GET /api/equipment/places` (`view`), `/holders` (`manage`), `/confirmers` (`transfer`): danh sách chọn.
+- `POST /api/equipment` và `PUT /api/equipment/{id}` (`manage`); `POST .../{id}/retire`, `.../reactivate`, `.../service-logs` (`manage`).
+- `POST .../{id}/transfers` (`transfer`); `POST .../transfers/{id}/confirm` (endpoint cần `view`; người được chọn, hoặc người được ủy quyền duyệt thay, nguồn `EquipmentTransfer`; service kiểm `confirm` của người được chọn; `proc.equipment.confirm` tính là quyền duyệt khi xét người nhận ủy quyền); `.../cancel` (người lập hoặc `manage`).
+- `POST .../{id}/requests` (`request`); `.../requests/{id}/accept` (`handle`, không phải người lập); `.../complete` (người lập); `.../cancel` (người lập hoặc `manage`).
+- Mã lỗi `EQUIPMENT_*`: 403 `NOT_CONFIRMER`, `NOT_OWNER`, `NOT_REQUESTER`, `HANDLER_IS_REQUESTER`; 409 `CODE_DUPLICATE`,
+  `STATE_INVALID`, `RETIRED`, `IN_SERVICE`, `TRANSFER_PENDING`, `REQUEST_OPEN`, `HAS_OPEN_DOCUMENT`; còn lại 400.
+- Nhắc hạn: `EquipmentReminderService` chạy trong `ContractMilestoneDueWorker`; số ngày ở `site_settings.EquipmentReminderDays`
+  (`GET/PUT /api/site-settings/equipment-reminder`, 1 đến 365, mặc định 7). Mỗi hạn nhắc một lần cho "sắp đến" và một lần cho "quá hạn"
+  (bảng `equipment_reminders`, duy nhất theo máy, ngày hạn và loại, nên job nhắc không đổi `rowVersion` của máy); đổi hạn thì nhắc lại cho hạn mới.
+- Chỉ mục duy nhất có lọc giữ một phiếu điều chuyển chờ và một phiếu sửa chữa mở cho mỗi máy; va chạm chỉ mục được đổi thành `EQUIPMENT_TRANSFER_PENDING`, `EQUIPMENT_REQUEST_OPEN` hoặc `EQUIPMENT_CODE_DUPLICATE`.
+- Xóa dự án bị chặn khi còn máy ở dự án hoặc phiếu điều chuyển nhắc tới dự án (`DeletionImpactPlanner`).
+
 ### 11.4 Cảnh báo vật tư
 
 Projection bền từ BOQ duyệt, nhu cầu MR đã duyệt và sổ kho posted; người dùng không

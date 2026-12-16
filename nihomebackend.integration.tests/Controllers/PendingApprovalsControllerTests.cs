@@ -70,6 +70,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.ProjectClosure => ProjectClosureAsync(),
         PendingApprovalSources.IfcRelease => IfcReleaseAsync(),
         PendingApprovalSources.ScheduleExtension => ScheduleExtensionAsync(),
+        PendingApprovalSources.EquipmentTransfer => EquipmentTransferAsync(),
         _ => throw new ArgumentOutOfRangeException(nameof(source), source, null),
     };
 
@@ -116,7 +117,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.ProjectSchedule,
         PendingApprovalSources.ProjectClosure,
         PendingApprovalSources.IfcRelease,
-        PendingApprovalSources.ScheduleExtension
+        PendingApprovalSources.ScheduleExtension,
+        PendingApprovalSources.EquipmentTransfer
     };
 
     [Theory]
@@ -165,6 +167,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
                 release.CreatedByUserId = approver;
                 release.SubmittedByUserId = approver;
                 break;
+            case PendingApprovalSources.EquipmentTransfer: (await db.EquipmentTransfers.SingleAsync(x => x.Id == id)).CreatedByUserId = approver; break;
             default: throw new ArgumentOutOfRangeException(nameof(waiting), waiting.Source, null);
         }
         await db.SaveChangesAsync();
@@ -232,9 +235,13 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             {
                 var use = uses.Should().ContainSingle().Subject;
                 use.Source.Should().Be(source);
-                use.Action.Should().Be(source is PendingApprovalSources.TenderStage or PendingApprovalSources.TaskConfirmation
-                    or PendingApprovalSources.OpportunityAssessment or PendingApprovalSources.IfcRelease
-                    ? ApprovalDelegationActions.Return : ApprovalDelegationActions.Reject);
+                use.Action.Should().Be(source switch
+                {
+                    PendingApprovalSources.EquipmentTransfer => ApprovalDelegationActions.Approve,
+                    PendingApprovalSources.TenderStage or PendingApprovalSources.TaskConfirmation
+                        or PendingApprovalSources.OpportunityAssessment or PendingApprovalSources.IfcRelease => ApprovalDelegationActions.Return,
+                    _ => ApprovalDelegationActions.Reject,
+                });
                 use.RecordCode.Should().NotBeNullOrEmpty();
                 use.LinkUrl.Should().StartWith("/admin/");
             }
@@ -290,6 +297,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             @"^/api/operational-projects/\d+/(construction/schedule|master-schedule|design-schedule|closure)",
             @"^/api/operational-projects/\d+/(procurement/boq-revisions|procurement/material-requests|construction/variation-orders|construction/schedule-extensions)/\d+",
             @"^/api/(quotes|contracts|tenders|opportunities|ifc-releases)/\d+",
+            @"^/api/equipment",
         })
         {
             var match = System.Text.RegularExpressions.Regex.Match(decideUrl, pattern);
@@ -1022,6 +1030,33 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         });
         return new(PendingApprovalSources.ProjectSchedule, revisionId, "DEPT_HEAD:CRM", "SALE", $"/api/operational-projects/{projectId}/master-schedule/revisions/{revisionId}/review",
             new { decision = "Reject", comment = "Mốc bàn giao mặt bằng chưa khớp hợp đồng.", rowVersion = version });
+    }
+
+    private async Task<Waiting> EquipmentTransferAsync()
+    {
+        var (transferId, version) = await WithDbAsync(async db =>
+        {
+            var sender = await PendingApprovalFixture.UserIdAsync(db, "WAREHOUSE");
+            var project = await PendingApprovalFixture.ProjectAsync(db, "PM");
+            var transfer = new EquipmentTransfer
+            {
+                Equipment = new Equipment
+                {
+                    Code = UniqueSlug("TB").ToUpperInvariant(),
+                    Name = "Máy trộn bê tông",
+                    HolderUserId = sender,
+                    CreatedByUserId = sender,
+                },
+                ToProjectId = project.Id,
+                ConfirmerUserId = await PendingApprovalFixture.UserIdAsync(db, "SITE_COMMANDER"),
+                CreatedByUserId = sender,
+            };
+            db.EquipmentTransfers.Add(transfer);
+            await db.SaveChangesAsync();
+            return (transfer.Id, Convert.ToBase64String(transfer.RowVersion));
+        });
+        return new(PendingApprovalSources.EquipmentTransfer, transferId, "SITE_COMMANDER", "WAREHOUSE",
+            $"/api/equipment/transfers/{transferId}/confirm", new { conditionOnReceipt = "Chạy tốt", rowVersion = version });
     }
 
     private async Task<Waiting> ProjectClosureAsync()
