@@ -68,8 +68,11 @@ test("Concept dossier preserves context and supports accessible responsive forms
     await page.setViewportSize({ width, height: 900 });
     if (width < 1024) {
       await expect
-        .poll(async () => (await page.locator("aside").boundingBox())?.x ?? 0)
-        .toBeLessThan(-280);
+        .poll(async () => {
+          const box = await page.locator("aside").boundingBox();
+          return box ? box.x + box.width : 0;
+        })
+        .toBeLessThanOrEqual(0);
     }
     const panelWidth = await dossier.evaluate((element) => element.getBoundingClientRect().width);
     if (width === 768) expect(panelWidth).toBeGreaterThan(600);
