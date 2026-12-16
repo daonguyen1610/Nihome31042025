@@ -56,6 +56,17 @@ public sealed class PaymentBatchesControllerTests(NihomeWebApplicationFactory fa
         var batchId = batch.GetProperty("id").GetInt32();
         batch.GetProperty("totals")[0].GetProperty("amount").GetDecimal().Should().Be(3000m);
 
+        // The approver is reviewing this line, so its contract cannot be deleted from under the run.
+        var contractId = await WithDbAsync(db => db.PaymentRequests.AsNoTracking()
+            .Where(x => x.Id == returned).Select(x => x.ContractId).SingleAsync());
+        Client.DefaultRequestHeaders.Authorization = null;
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        var impact = await ReadJsonAsync(await Client.GetAsync($"/api/contracts/{contractId}/deletion-impact"));
+        var blocker = impact.GetProperty("items").EnumerateArray()
+            .Single(x => x.GetProperty("key").GetString() == "contract.financeCommittedPayments");
+        blocker.GetProperty("action").GetString().Should().Be("Block");
+        blocker.GetProperty("examples").EnumerateArray().Select(x => x.GetString()).Should().Contain(returned.ToString());
+
         await LoginAsync("BGD");
         batch = await GetAsync($"{Root}/{batchId}");
         using var noReason = await DecideAsync(batchId, Line(batch, returned), approved: false);

@@ -364,11 +364,14 @@ public sealed class BusinessRootHardDeletePlanService(
             .OrderBy(item => item.Id).Select(item => new { item.Id, item.ProjectBoqLine.ItemCode }).ToListAsync(ct);
         var vendorRatings = await db.VendorRatings.AsNoTracking().Where(item => item.ContractId == id)
             .OrderBy(item => item.Id).Select(item => item.Id).ToListAsync(ct);
+        // A request in a weekly payment run is what the approver is reviewing, so it blocks like a decided one.
         var openPayments = await db.PaymentRequests.AsNoTracking().Where(item => item.ContractId == id &&
-                item.Status != PaymentRequestStatus.Approved && item.Status != PaymentRequestStatus.Paid)
+                item.Status != PaymentRequestStatus.Approved && item.Status != PaymentRequestStatus.Paid &&
+                !db.PaymentBatchItems.Any(line => line.PaymentRequestId == item.Id))
             .OrderBy(item => item.Id).Select(item => new { item.Id, item.Code }).ToListAsync(ct);
         var committedPayments = await db.PaymentRequests.AsNoTracking().Where(item => item.ContractId == id &&
-                (item.Status == PaymentRequestStatus.Approved || item.Status == PaymentRequestStatus.Paid))
+                (item.Status == PaymentRequestStatus.Approved || item.Status == PaymentRequestStatus.Paid ||
+                 db.PaymentBatchItems.Any(line => line.PaymentRequestId == item.Id)))
             .OrderBy(item => item.Id).Select(item => new { item.Id, item.Code }).ToListAsync(ct);
         var boqRevisions = await db.ProjectBoqRevisions.AsNoTracking().Where(item =>
                 item.SourceContractAppendixId.HasValue && item.SourceContractAppendix!.ContractId == id)
@@ -943,7 +946,8 @@ public sealed class ContractHardDeleteHandler(
         foreach (var workPackage in await Db.DepartmentWorkPackages.Where(item => item.ContractId == id).ToListAsync(ct))
             workPackage.ContractId = null;
         var removablePayments = await Db.PaymentRequests.Where(item => item.ContractId == id &&
-            item.Status != PaymentRequestStatus.Approved && item.Status != PaymentRequestStatus.Paid).ToListAsync(ct);
+            item.Status != PaymentRequestStatus.Approved && item.Status != PaymentRequestStatus.Paid &&
+            !Db.PaymentBatchItems.Any(line => line.PaymentRequestId == item.Id)).ToListAsync(ct);
         Db.PaymentRequests.RemoveRange(removablePayments);
         var attachmentIds = await Db.ContractAttachments.Where(item => item.ContractId == id)
             .Select(item => (long)item.Id).ToListAsync(ct);

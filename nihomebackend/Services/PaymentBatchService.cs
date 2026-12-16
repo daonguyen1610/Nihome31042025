@@ -139,7 +139,15 @@ public sealed class PaymentBatchService(
             Items = run.Lines.Select(x => x.Item).ToList(),
         };
         db.PaymentBatches.Add(batch);
-        await CrmConcurrency.SaveChangesAsync(db, ct);
+        try
+        {
+            await CrmConcurrency.SaveChangesAsync(db, ct);
+        }
+        catch (DbUpdateException)
+        {
+            // The unique cut-off date or a deadlock: someone else locked this run first.
+            throw Error("PAYMENT_BATCH_RUN_CHANGED", "Đợt chi đã thay đổi. Tải lại trang rồi khóa lại.", 409);
+        }
         Notify(batch, batch.ApproverUserId, "finance.batch.notice.approval");
         await approvalEmails.EnqueueRequestAsync(batch, TotalsOf(batch.Items), ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
