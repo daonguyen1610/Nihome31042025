@@ -22,7 +22,8 @@ import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { PageError } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   adminApi,
@@ -368,7 +369,7 @@ const AdminSurveyDetail = () => {
 
             {/* Tabs */}
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <TabsList className="w-full justify-start overflow-x-auto whitespace-nowrap rounded-lg bg-muted p-1">
+              <ScrollableTabsList>
                 <TabsTrigger value="info">
                   <Info className="mr-1 h-4 w-4" />
                   {t("surveys.detail.tab.info")}
@@ -385,7 +386,7 @@ const AdminSurveyDetail = () => {
                   <History className="mr-1 h-4 w-4" />
                   {t("surveys.detail.tab.timeline")}
                 </TabsTrigger>
-              </TabsList>
+              </ScrollableTabsList>
 
               <TabsContent value="info" className="mt-3">
                 <div className="rounded-lg border border-border bg-card p-4">

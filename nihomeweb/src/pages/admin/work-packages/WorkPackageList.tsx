@@ -6,13 +6,6 @@ import { ListSkeleton } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import type { WorkPackagePurpose, WorkPackageStatus } from "@/services/adminApi";
 import { WorkPackageBoard } from "./WorkPackageBoard";
@@ -34,7 +27,8 @@ const PURPOSES: readonly WorkPackagePurpose[] = [
   "LegalPermitting",
 ];
 
-const ALL_FILTER = "__all__";
+const filterSelectClass =
+  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
 
 const VIEWS: readonly { value: WorkPackageListView; icon: typeof Kanban; labelKey: string }[] = [
   { value: "board", icon: Kanban, labelKey: "workPackages.view.board" },
@@ -189,95 +183,69 @@ export function WorkPackageList({ state }: { state: ListState }) {
           <>
             <div className="min-w-0 space-y-1">
               <Label htmlFor="wp-department">{t("workPackages.field.department")}</Label>
-              <Select
-                value={departmentFilter || ALL_FILTER}
-                onValueChange={(value) =>
-                  updateFilter("departmentId", value === ALL_FILTER ? "" : value)
-                }
+              <select
+                id="wp-department"
+                value={departmentFilter}
+                onChange={(event) => updateFilter("departmentId", event.target.value)}
+                className={filterSelectClass}
               >
-                <SelectTrigger id="wp-department">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL_FILTER}>
-                    {t("workPackages.filters.allDepartments")}
-                  </SelectItem>
-                  {options.departments.map((department) => (
-                    <SelectItem key={department.id} value={String(department.id)}>
-                      {t(department.labelKey)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                <option value="">{t("workPackages.filters.allDepartments")}</option>
+                {options.departments.map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {t(department.labelKey)}
+                  </option>
+                ))}
+              </select>
             </div>
             <div className="min-w-0 space-y-1">
               <Label htmlFor="wp-status">{t("workPackages.filters.status")}</Label>
-              <Select
-                value={statusFilter || ALL_FILTER}
-                onValueChange={(value) => updateFilter("status", value === ALL_FILTER ? "" : value)}
+              <select
+                id="wp-status"
+                value={statusFilter}
+                onChange={(event) => updateFilter("status", event.target.value)}
+                className={filterSelectClass}
               >
-                <SelectTrigger id="wp-status">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL_FILTER}>
-                    {t("workPackages.filters.allStatuses")}
-                  </SelectItem>
-                  {(Object.keys(statusTone) as WorkPackageStatus[]).map((status) => (
-                    <SelectItem key={status} value={status}>
-                      {t(`workPackages.status.${status}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                <option value="">{t("workPackages.filters.allStatuses")}</option>
+                {(Object.keys(statusTone) as WorkPackageStatus[]).map((status) => (
+                  <option key={status} value={status}>
+                    {t(`workPackages.status.${status}`)}
+                  </option>
+                ))}
+              </select>
             </div>
             {kind !== "Internal" && canViewProjects && (
               <div className="min-w-0 space-y-1">
                 <Label htmlFor="wp-project">{t("workPackages.field.project")}</Label>
-                <Select
-                  value={projectFilter || ALL_FILTER}
-                  onValueChange={(value) =>
-                    updateFilter("projectId", value === ALL_FILTER ? "" : value)
-                  }
+                <select
+                  id="wp-project"
+                  value={projectFilter}
+                  onChange={(event) => updateFilter("projectId", event.target.value)}
+                  className={filterSelectClass}
                 >
-                  <SelectTrigger id="wp-project">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL_FILTER}>
-                      {t("workPackages.filters.allProjects")}
-                    </SelectItem>
-                    {projects.map((project) => (
-                      <SelectItem key={project.id} value={String(project.id)}>
-                        {project.code} · {project.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  <option value="">{t("workPackages.filters.allProjects")}</option>
+                  {projects.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.code} · {project.name}
+                    </option>
+                  ))}
+                </select>
               </div>
             )}
             <div className="min-w-0 space-y-1">
               <Label htmlFor="wp-purpose">{t("workPackages.field.purpose")}</Label>
-              <Select
-                value={purposeFilter || ALL_FILTER}
-                onValueChange={(value) =>
-                  updateFilter("purpose", value === ALL_FILTER ? "" : value)
-                }
+              <select
+                id="wp-purpose"
+                value={purposeFilter}
+                onChange={(event) => updateFilter("purpose", event.target.value)}
+                className={filterSelectClass}
               >
-                <SelectTrigger id="wp-purpose">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL_FILTER}>
-                    {t("workPackages.filters.allPurposes")}
-                  </SelectItem>
-                  {PURPOSES.map((purpose) => (
-                    <SelectItem key={purpose} value={purpose}>
-                      {t(`workPackages.purpose.${purpose}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                <option value="">{t("workPackages.filters.allPurposes")}</option>
+                {PURPOSES.map((purpose) => (
+                  <option key={purpose} value={purpose}>
+                    {t(`workPackages.purpose.${purpose}`)}
+                  </option>
+                ))}
+              </select>
             </div>
           </>
         }

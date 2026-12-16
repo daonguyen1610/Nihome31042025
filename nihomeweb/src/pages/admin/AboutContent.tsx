@@ -38,7 +38,19 @@ import {
   type UpsertAboutSectionRequest,
 } from "@/services/adminApi";
 import { PageHeader } from "@/components/admin/ListLayout";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import { groupNumber } from "@/lib/numberFormat";
 
 type AboutForm = {
@@ -447,37 +459,43 @@ const SortOrderField = ({
   const safeValue = Math.max(0, Number.isFinite(value) ? value : 0);
 
   return (
-    <div className="about-sort-field">
-      <div className="about-sort-badge">
-        <span className="about-sort-badge-label">{label}</span>
-        <strong className="about-sort-badge-value">#{groupNumber(safeValue)}</strong>
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="font-medium text-muted-foreground">{label}</span>
+        <strong className="font-semibold tabular-nums text-foreground">
+          #{groupNumber(safeValue)}
+        </strong>
       </div>
 
-      <div className="about-sort-stepper">
-        <button
+      <div className="flex items-center gap-1.5">
+        <Button
           type="button"
-          className="about-sort-stepper-btn"
+          variant="outline"
+          size="icon"
+          className="h-9 w-9 shrink-0"
           onClick={() => onChange(Math.max(0, safeValue - 1))}
           aria-label={`${label} -1`}
         >
-          <Minus className="w-4 h-4" />
-        </button>
+          <Minus className="h-4 w-4" />
+        </Button>
         <NumberInput
           aria-label={label}
-          className="about-sort-input"
+          className="h-9 flex-1 text-center font-medium tabular-nums"
           type="number"
           min={0}
           value={safeValue}
           onChange={(e) => onChange(Math.max(0, Number(e.target.value) || 0))}
         />
-        <button
+        <Button
           type="button"
-          className="about-sort-stepper-btn"
+          variant="outline"
+          size="icon"
+          className="h-9 w-9 shrink-0"
           onClick={() => onChange(safeValue + 1)}
           aria-label={`${label} +1`}
         >
-          <Plus className="w-4 h-4" />
-        </button>
+          <Plus className="h-4 w-4" />
+        </Button>
       </div>
     </div>
   );
@@ -498,26 +516,45 @@ const VisibilityField = ({
   hiddenLabel: string;
   t: (key: string) => string;
 }) => (
-  <div className="about-visibility-field">
-    <div className="about-visibility-badge">
-      <span className="about-visibility-badge-label">{label}</span>
-      <strong className={`about-visibility-badge-value ${checked ? "is-active" : "is-hidden"}`}>
+  <div className="space-y-2">
+    <div className="flex items-center justify-between gap-2 text-xs">
+      <span className="font-medium text-muted-foreground">{label}</span>
+      <strong
+        className={cn("font-medium", checked ? "text-success-strong" : "text-muted-foreground")}
+      >
         {checked ? activeLabel : hiddenLabel}
       </strong>
     </div>
 
     <button
       type="button"
-      className={`about-visibility-toggle ${checked ? "is-active" : ""}`}
+      className={cn(
+        "flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        checked
+          ? "border-primary/40 bg-primary/5"
+          : "border-border bg-background hover:bg-muted/40",
+      )}
       aria-pressed={checked}
       onClick={() => onChange(!checked)}
     >
-      <span className="about-visibility-toggle-track">
-        <span className="about-visibility-toggle-thumb" />
+      <span
+        className={cn(
+          "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors",
+          checked ? "bg-primary" : "bg-muted-foreground/30",
+        )}
+      >
+        <span
+          className={cn(
+            "inline-block h-4 w-4 rounded-full bg-background shadow-sm transition-transform",
+            checked ? "translate-x-4" : "translate-x-0.5",
+          )}
+        />
       </span>
-      <span className="about-visibility-toggle-copy">
-        <span className="about-visibility-toggle-title">{checked ? activeLabel : hiddenLabel}</span>
-        <span className="about-visibility-toggle-subtitle">
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium text-foreground">
+          {checked ? activeLabel : hiddenLabel}
+        </span>
+        <span className="block text-xs text-muted-foreground">
           {checked ? t("aboutAdmin.visibleHint") : t("aboutAdmin.hiddenHint")}
         </span>
       </span>
@@ -537,21 +574,18 @@ const IconPicker = ({
   const PreviewIcon = ABOUT_ICON_META[value].icon;
 
   return (
-    <div className="about-icon-picker space-y-4">
-      <div className="about-icon-current">
-        <div className="about-icon-current-mark">
-          <PreviewIcon className="w-6 h-6" style={{ color: "white" }} />
+    <div className="space-y-4">
+      <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/30 p-3">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <PreviewIcon className="h-5 w-5" />
         </div>
-        <div className="text-sm min-w-0 flex-1">
-          <p className="text-lg font-extrabold">{ABOUT_ICON_META[value].label}</p>
-          <p style={{ color: "hsl(var(--muted-foreground))" }}>
-            {t("aboutAdmin.iconCurrentLabel")}
-          </p>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-foreground">{ABOUT_ICON_META[value].label}</p>
+          <p className="text-xs text-muted-foreground">{t("aboutAdmin.iconCurrentLabel")}</p>
         </div>
-        <div className="about-icon-current-badge">NICON</div>
       </div>
 
-      <div className="about-icon-grid">
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
         {Object.entries(ABOUT_ICON_META).map(([iconKey, meta]) => {
           const Icon = meta.icon;
           const isSelected = value === iconKey;
@@ -561,16 +595,24 @@ const IconPicker = ({
               key={iconKey}
               type="button"
               onClick={() => onChange(iconKey as AboutIconKey)}
-              className={`about-icon-option ${isSelected ? "is-active" : ""}`}
+              className={cn(
+                "flex flex-col items-center justify-center gap-1.5 rounded-lg border p-2.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                isSelected
+                  ? "border-primary bg-primary/5 text-primary"
+                  : "border-border bg-card text-muted-foreground hover:border-foreground/20 hover:text-foreground",
+              )}
               aria-label={meta.label}
               title={meta.label}
             >
-              <div className="flex flex-col items-center justify-center gap-2">
-                <div className="about-icon-option-mark">
-                  <Icon className="w-5 h-5" />
-                </div>
-                <span className="about-icon-option-label">{meta.label}</span>
+              <div
+                className={cn(
+                  "flex h-9 w-9 items-center justify-center rounded-md",
+                  isSelected ? "bg-primary text-primary-foreground" : "bg-muted text-foreground",
+                )}
+              >
+                <Icon className="h-4 w-4" />
               </div>
+              <span className="line-clamp-1 text-xs font-medium">{meta.label}</span>
             </button>
           );
         })}
@@ -1760,26 +1802,34 @@ const AboutContent = () => {
 
   return (
     <AdminLayout>
-      <div className="admin-about-page space-y-6">
+      <div className="space-y-5">
         <PageHeader title={t("aboutAdmin.title")} description={t("aboutAdmin.pageDesc")} />
 
-        <div className="about-tabs">
-          {localizedTabs.map((tab) => (
-            <button
-              type="button"
-              key={tab.slug}
-              onClick={() => setActiveSlug(tab.slug)}
-              className={`about-tab ${activeSlug === tab.slug ? "is-active" : ""}`}
-              aria-pressed={activeSlug === tab.slug}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div className="flex gap-1 overflow-x-auto border-b border-border">
+          {localizedTabs.map((tab) => {
+            const active = activeSlug === tab.slug;
+            return (
+              <button
+                type="button"
+                key={tab.slug}
+                onClick={() => setActiveSlug(tab.slug)}
+                className={cn(
+                  "shrink-0 whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
+                  active
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted-foreground hover:text-foreground",
+                )}
+                aria-pressed={active}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
         <div
           ref={editorRef}
-          className="rounded-lg border bg-card about-editor p-5 lg:p-7 space-y-6"
+          className="rounded-lg border border-border bg-card p-5 lg:p-6 space-y-6"
         >
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
@@ -1966,38 +2016,22 @@ const AboutContent = () => {
           if (!open) setStatDraft(null);
         }}
       >
-        <DialogContent
-          className="admin-scope admin-about-dialog sm:max-w-6xl p-0 overflow-hidden gap-0 rounded-[2rem] border shadow-2xl"
-          style={{ borderColor: "hsl(var(--border))" }}
-        >
-          <DialogHeader
-            className="admin-about-dialog-header px-5 sm:px-7 pt-5 sm:pt-6 pb-5 border-b"
-            style={{
-              borderColor: "hsl(var(--border))",
-              background:
-                "radial-gradient(at 90% 10%, hsl(var(--primary) / 0.18) 0px, transparent 42%), linear-gradient(135deg, hsl(var(--muted)), hsl(var(--primary) / 0.44))",
-            }}
-          >
-            <p className="text-xs font-bold mb-3" style={{ color: "hsl(var(--primary))" }}>
-              NICON • {t("nav.about")}
-            </p>
-            <DialogTitle className="text-[2rem] leading-none tracking-tight">
+        <DialogContent className="sm:max-w-5xl max-h-[90vh] overflow-y-auto p-0 gap-0">
+          <DialogHeader className="border-b border-border px-5 sm:px-6 pt-5 pb-4">
+            <DialogTitle className="text-lg font-semibold">
               {statDraft ? t("aboutAdmin.editStatDialog") : t("aboutAdmin.addStatDialog")}
             </DialogTitle>
-            <DialogDescription
-              className="text-base mt-2 max-w-2xl"
-              style={{ color: "hsl(var(--muted-foreground))" }}
-            >
+            <DialogDescription className="text-sm text-muted-foreground">
               {t("aboutAdmin.editStatDialogDesc")}
             </DialogDescription>
           </DialogHeader>
 
           {statDraft && (
             <>
-              <div className="about-dialog-body grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px]">
-                <div className="about-dialog-main px-5 sm:px-7 py-5 sm:py-6 space-y-5">
+              <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px]">
+                <div className="px-5 sm:px-6 py-5 space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <div className="about-form-card">
+                    <div className="rounded-lg border border-border bg-card p-3.5">
                       <SortOrderField
                         label={t("aboutAdmin.fieldSortOrder")}
                         value={statDraft.sortOrder}
@@ -2006,11 +2040,11 @@ const AboutContent = () => {
                         }
                       />
                     </div>
-                    <div className="about-form-card">
+                    <div className="rounded-lg border border-border bg-card p-3.5">
                       <Field label={t("aboutAdmin.statValue")}>
                         <FieldControl>
-                          <input
-                            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 text-xl font-extrabold"
+                          <Input
+                            className="text-base font-semibold tabular-nums"
                             value={statDraft.num}
                             onChange={(e) =>
                               setStatDraft((prev) =>
@@ -2022,31 +2056,34 @@ const AboutContent = () => {
                         </FieldControl>
                       </Field>
                     </div>
-                    <div className="about-form-card">
+                    <div className="rounded-lg border border-border bg-card p-3.5">
                       <Field label={t("aboutAdmin.fieldStatus")}>
-                        <FieldControl>
-                          <select
-                            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                            value={statDraft.isActive ? "true" : "false"}
-                            onChange={(e) =>
-                              setStatDraft((prev) =>
-                                prev ? { ...prev, isActive: e.target.value === "true" } : prev,
-                              )
-                            }
-                          >
-                            <option value="true">{t("aboutAdmin.statusActive")}</option>
-                            <option value="false">{t("aboutAdmin.statusHidden")}</option>
-                          </select>
-                        </FieldControl>
+                        <Select
+                          value={statDraft.isActive ? "true" : "false"}
+                          onValueChange={(value) =>
+                            setStatDraft((prev) =>
+                              prev ? { ...prev, isActive: value === "true" } : prev,
+                            )
+                          }
+                        >
+                          <FieldControl>
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                          </FieldControl>
+                          <SelectContent>
+                            <SelectItem value="true">{t("aboutAdmin.statusActive")}</SelectItem>
+                            <SelectItem value="false">{t("aboutAdmin.statusHidden")}</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </Field>
                     </div>
                   </div>
 
-                  <div className="about-form-card about-form-card-accent">
+                  <div className="rounded-lg border border-border bg-card p-4">
                     <Field label={t("aboutAdmin.statLabel")}>
                       <FieldControl>
-                        <input
-                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                        <Input
                           value={statDraft.label}
                           onChange={(e) =>
                             setStatDraft((prev) =>
@@ -2059,7 +2096,7 @@ const AboutContent = () => {
                     </Field>
                   </div>
 
-                  <div className="about-form-card about-form-card-accent p-4 sm:p-5">
+                  <div className="rounded-lg border border-border bg-card p-4">
                     <Field label={t("aboutAdmin.chooseIcon")}>
                       <IconPicker
                         value={statDraft.iconKey}
@@ -2072,75 +2109,54 @@ const AboutContent = () => {
                   </div>
                 </div>
 
-                <aside
-                  className="about-dialog-side border-t xl:border-t-0 xl:border-l px-5 sm:px-7 py-5 sm:py-6 space-y-5"
-                  style={{
-                    borderColor: "hsl(var(--border))",
-                    background:
-                      "linear-gradient(180deg, hsl(var(--primary) / 0.55), hsl(var(--muted)))",
-                  }}
-                >
+                <aside className="border-t xl:border-t-0 xl:border-l border-border bg-muted/30 px-5 sm:px-6 py-5 space-y-4">
                   <div>
-                    <p className="text-xs font-bold mb-2" style={{ color: "hsl(var(--primary))" }}>
+                    <p className="text-xs font-medium text-muted-foreground mb-1">
                       {t("aboutAdmin.previewTitle")}
                     </p>
-                    <h3 className="text-xl font-extrabold leading-tight">
+                    <h3 className="text-lg font-semibold leading-tight tabular-nums">
                       {statDraft.num || t("aboutAdmin.defaultStatValue")}
                     </h3>
-                    <p className="text-sm mt-1" style={{ color: "hsl(var(--muted-foreground))" }}>
+                    <p className="text-sm text-muted-foreground mt-1">
                       {statDraft.label || t("aboutAdmin.defaultStatLabel")}
                     </p>
                   </div>
 
-                  <div
-                    className="admin-stat-card"
-                    style={{
-                      background: "linear-gradient(135deg, hsl(var(--primary)), hsl(22 95% 58%))",
-                    }}
-                  >
-                    <div className="w-14 h-14 rounded-2xl bg-card/15 backdrop-blur-sm flex items-center justify-center mb-6">
+                  <div className="rounded-lg tile-coral p-5 text-white space-y-4">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-white/15">
                       <PreviewIconProxy iconKey={statDraft.iconKey} />
                     </div>
-                    <div className="space-y-2">
-                      <p className="text-sm font-semibold text-white/80">
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-medium text-white/85">
                         {ABOUT_ICON_META[statDraft.iconKey].label}
                       </p>
-                      <p className="text-5xl font-extrabold leading-none">
+                      <p className="text-4xl font-bold leading-none tabular-nums">
                         {statDraft.num || t("aboutAdmin.defaultStatValue")}
                       </p>
-                      <p className="text-sm text-white/85 leading-relaxed">
+                      <p className="text-sm text-white/90 leading-relaxed">
                         {statDraft.label || t("aboutAdmin.defaultStatLabel")}
                       </p>
                     </div>
                   </div>
 
-                  <div
-                    className="rounded-[1.5rem] border p-4 space-y-3"
-                    style={{
-                      borderColor: "hsl(var(--border))",
-                      background: "hsl(var(--card) / 0.88)",
-                    }}
-                  >
-                    <div className="flex items-center justify-between text-sm">
-                      <span style={{ color: "hsl(var(--muted-foreground))" }}>
+                  <div className="rounded-lg border border-border bg-card p-4 space-y-2.5 text-sm">
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">
                         {t("aboutAdmin.fieldSortOrder")}
                       </span>
-                      <span className="font-bold">#{groupNumber(statDraft.sortOrder)}</span>
-                    </div>
-                    <div className="flex items-center justify-between text-sm">
-                      <span style={{ color: "hsl(var(--muted-foreground))" }}>
-                        {t("aboutAdmin.fieldStatus")}
+                      <span className="font-semibold tabular-nums">
+                        #{groupNumber(statDraft.sortOrder)}
                       </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">{t("aboutAdmin.fieldStatus")}</span>
                       <span
-                        className="inline-flex items-center rounded-full px-3 py-1 text-xs font-bold"
-                        style={
+                        className={cn(
+                          "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",
                           statDraft.isActive
-                            ? { background: "hsl(142 71% 45% / 0.1)", color: "hsl(142 71% 35%)" }
-                            : {
-                                background: "hsl(var(--muted))",
-                                color: "hsl(var(--muted-foreground))",
-                              }
-                        }
+                            ? STATUS_TONE_CLASSES.success
+                            : STATUS_TONE_CLASSES.muted,
+                        )}
                       >
                         {statDraft.isActive
                           ? t("aboutAdmin.statusActive")
@@ -2151,24 +2167,13 @@ const AboutContent = () => {
                 </aside>
               </div>
 
-              <div
-                className="about-dialog-footer px-5 sm:px-7 py-4 border-t flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2"
-                style={{ borderColor: "hsl(var(--border))", background: "hsl(var(--muted))" }}
-              >
-                <button
-                  type="button"
-                  className="about-secondary-btn"
-                  onClick={() => setStatDialogOpen(false)}
-                >
+              <div className="border-t border-border bg-muted/20 px-5 sm:px-6 py-3.5 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setStatDialogOpen(false)}>
                   {t("common.cancel")}
-                </button>
-                <button
-                  type="button"
-                  className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50 px-5 py-2.5 sm:min-w-[152px]"
-                  onClick={saveStatDialog}
-                >
+                </Button>
+                <Button type="button" onClick={saveStatDialog} className="sm:min-w-[140px]">
                   {t("aboutAdmin.saveStat")}
-                </button>
+                </Button>
               </div>
             </>
           )}
@@ -2182,40 +2187,24 @@ const AboutContent = () => {
           if (!open) setIconDraft(null);
         }}
       >
-        <DialogContent
-          className="admin-scope admin-about-dialog sm:max-w-5xl p-0 gap-0 overflow-hidden rounded-[2rem] border shadow-2xl"
-          style={{ borderColor: "hsl(var(--border))" }}
-        >
-          <DialogHeader
-            className="admin-about-dialog-header px-5 sm:px-7 pt-5 sm:pt-6 pb-5 border-b"
-            style={{
-              borderColor: "hsl(var(--border))",
-              background:
-                "radial-gradient(at 90% 10%, hsl(var(--primary) / 0.18) 0px, transparent 42%), linear-gradient(135deg, hsl(var(--muted)), hsl(var(--primary) / 0.44))",
-            }}
-          >
-            <p className="text-xs font-bold mb-3" style={{ color: "hsl(var(--primary))" }}>
-              NICON • {t("nav.about")}
-            </p>
-            <DialogTitle className="text-[1.75rem] leading-none tracking-tight">
+        <DialogContent className="sm:max-w-5xl max-h-[90vh] overflow-y-auto p-0 gap-0">
+          <DialogHeader className="border-b border-border px-5 sm:px-6 pt-5 pb-4">
+            <DialogTitle className="text-lg font-semibold">
               {iconDialogEditor === "values"
                 ? t("aboutAdmin.editValueDialog")
                 : t("aboutAdmin.editStrategyDialog")}
             </DialogTitle>
-            <DialogDescription
-              className="text-base mt-2 max-w-2xl"
-              style={{ color: "hsl(var(--muted-foreground))" }}
-            >
+            <DialogDescription className="text-sm text-muted-foreground">
               {t("aboutAdmin.editItemDialogDesc")}
             </DialogDescription>
           </DialogHeader>
 
           {iconDraft && (
             <>
-              <div className="about-dialog-body grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px]">
-                <div className="about-dialog-main px-5 sm:px-7 py-5 sm:py-6 space-y-5">
+              <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px]">
+                <div className="px-5 sm:px-6 py-5 space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <div className="about-form-card">
+                    <div className="rounded-lg border border-border bg-card p-3.5">
                       <SortOrderField
                         label={t("aboutAdmin.fieldSortOrder")}
                         value={iconDraft.sortOrder}
@@ -2224,29 +2213,32 @@ const AboutContent = () => {
                         }
                       />
                     </div>
-                    <div className="about-form-card">
+                    <div className="rounded-lg border border-border bg-card p-3.5">
                       <Field label={t("aboutAdmin.fieldStatus")}>
-                        <FieldControl>
-                          <select
-                            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                            value={iconDraft.isActive ? "true" : "false"}
-                            onChange={(e) =>
-                              setIconDraft((prev) =>
-                                prev ? { ...prev, isActive: e.target.value === "true" } : prev,
-                              )
-                            }
-                          >
-                            <option value="true">{t("aboutAdmin.statusActive")}</option>
-                            <option value="false">{t("aboutAdmin.statusHidden")}</option>
-                          </select>
-                        </FieldControl>
+                        <Select
+                          value={iconDraft.isActive ? "true" : "false"}
+                          onValueChange={(value) =>
+                            setIconDraft((prev) =>
+                              prev ? { ...prev, isActive: value === "true" } : prev,
+                            )
+                          }
+                        >
+                          <FieldControl>
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                          </FieldControl>
+                          <SelectContent>
+                            <SelectItem value="true">{t("aboutAdmin.statusActive")}</SelectItem>
+                            <SelectItem value="false">{t("aboutAdmin.statusHidden")}</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </Field>
                     </div>
-                    <div className="about-form-card">
+                    <div className="rounded-lg border border-border bg-card p-3.5">
                       <Field label={t("aboutAdmin.fieldTitle")}>
                         <FieldControl>
-                          <input
-                            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                          <Input
                             value={iconDraft.title}
                             onChange={(e) =>
                               setIconDraft((prev) =>
@@ -2259,11 +2251,11 @@ const AboutContent = () => {
                     </div>
                   </div>
 
-                  <div className="about-form-card about-form-card-accent">
+                  <div className="rounded-lg border border-border bg-card p-4">
                     <Field label={t("aboutAdmin.fieldDesc")}>
                       <FieldControl>
-                        <textarea
-                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 min-h-28"
+                        <Textarea
+                          className="min-h-24"
                           value={iconDraft.desc}
                           onChange={(e) =>
                             setIconDraft((prev) =>
@@ -2275,7 +2267,7 @@ const AboutContent = () => {
                     </Field>
                   </div>
 
-                  <div className="about-form-card about-form-card-accent p-4 sm:p-5">
+                  <div className="rounded-lg border border-border bg-card p-4">
                     <Field label={t("aboutAdmin.chooseIcon")}>
                       <IconPicker
                         value={iconDraft.iconKey}
@@ -2288,73 +2280,54 @@ const AboutContent = () => {
                   </div>
                 </div>
 
-                <aside
-                  className="about-dialog-side border-t xl:border-t-0 xl:border-l px-5 sm:px-7 py-5 sm:py-6 space-y-5"
-                  style={{
-                    borderColor: "hsl(var(--border))",
-                    background:
-                      "linear-gradient(180deg, hsl(var(--primary) / 0.55), hsl(var(--muted)))",
-                  }}
-                >
+                <aside className="border-t xl:border-t-0 xl:border-l border-border bg-muted/30 px-5 sm:px-6 py-5 space-y-4">
                   <div>
-                    <p className="text-xs font-bold mb-2" style={{ color: "hsl(var(--primary))" }}>
+                    <p className="text-xs font-medium text-muted-foreground mb-1">
                       {t("aboutAdmin.previewTitle")}
                     </p>
-                    <h3 className="text-xl font-extrabold leading-tight">
+                    <h3 className="text-lg font-semibold leading-tight">
                       {iconDraft.title || t("aboutAdmin.defaultItemTitle")}
                     </h3>
-                    <p className="text-sm mt-1" style={{ color: "hsl(var(--muted-foreground))" }}>
+                    <p className="text-sm text-muted-foreground mt-1">
                       {iconDraft.desc || t("aboutAdmin.defaultItemDesc")}
                     </p>
                   </div>
 
-                  <div className="about-icon-preview-card">
-                    <div className="about-icon-preview-mark">
+                  <div className="rounded-lg border border-border bg-card p-5 space-y-3">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                       <PreviewIconProxy iconKey={iconDraft.iconKey} />
                     </div>
-                    <div className="space-y-2">
-                      <p className="text-sm font-semibold" style={{ color: "hsl(var(--primary))" }}>
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-medium text-primary">
                         {ABOUT_ICON_META[iconDraft.iconKey].label}
                       </p>
-                      <p className="text-2xl font-extrabold leading-tight">
+                      <p className="text-base font-semibold leading-tight text-foreground">
                         {iconDraft.title || t("aboutAdmin.defaultItemTitle")}
                       </p>
-                      <p
-                        className="text-sm leading-relaxed"
-                        style={{ color: "hsl(var(--muted-foreground))" }}
-                      >
+                      <p className="text-sm leading-relaxed text-muted-foreground">
                         {iconDraft.desc || t("aboutAdmin.defaultItemDesc")}
                       </p>
                     </div>
                   </div>
 
-                  <div
-                    className="rounded-[1.5rem] border p-4 space-y-3"
-                    style={{
-                      borderColor: "hsl(var(--border))",
-                      background: "hsl(var(--card) / 0.88)",
-                    }}
-                  >
-                    <div className="flex items-center justify-between text-sm">
-                      <span style={{ color: "hsl(var(--muted-foreground))" }}>
+                  <div className="rounded-lg border border-border bg-card p-4 space-y-2.5 text-sm">
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">
                         {t("aboutAdmin.fieldSortOrder")}
                       </span>
-                      <span className="font-bold">#{groupNumber(iconDraft.sortOrder)}</span>
-                    </div>
-                    <div className="flex items-center justify-between text-sm">
-                      <span style={{ color: "hsl(var(--muted-foreground))" }}>
-                        {t("aboutAdmin.fieldStatus")}
+                      <span className="font-semibold tabular-nums">
+                        #{groupNumber(iconDraft.sortOrder)}
                       </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">{t("aboutAdmin.fieldStatus")}</span>
                       <span
-                        className="inline-flex items-center rounded-full px-3 py-1 text-xs font-bold"
-                        style={
+                        className={cn(
+                          "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",
                           iconDraft.isActive
-                            ? { background: "hsl(142 71% 45% / 0.1)", color: "hsl(142 71% 35%)" }
-                            : {
-                                background: "hsl(var(--muted))",
-                                color: "hsl(var(--muted-foreground))",
-                              }
-                        }
+                            ? STATUS_TONE_CLASSES.success
+                            : STATUS_TONE_CLASSES.muted,
+                        )}
                       >
                         {iconDraft.isActive
                           ? t("aboutAdmin.statusActive")
@@ -2365,24 +2338,13 @@ const AboutContent = () => {
                 </aside>
               </div>
 
-              <div
-                className="about-dialog-footer px-5 sm:px-7 py-4 border-t flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2"
-                style={{ borderColor: "hsl(var(--border))", background: "hsl(var(--muted))" }}
-              >
-                <button
-                  type="button"
-                  className="about-secondary-btn"
-                  onClick={() => setIconDialogOpen(false)}
-                >
+              <div className="border-t border-border bg-muted/20 px-5 sm:px-6 py-3.5 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setIconDialogOpen(false)}>
                   {t("common.cancel")}
-                </button>
-                <button
-                  type="button"
-                  className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50 px-4 py-2.5 sm:min-w-[152px]"
-                  onClick={saveIconDialog}
-                >
+                </Button>
+                <Button type="button" onClick={saveIconDialog} className="sm:min-w-[140px]">
                   {t("aboutAdmin.saveItem")}
-                </button>
+                </Button>
               </div>
             </>
           )}

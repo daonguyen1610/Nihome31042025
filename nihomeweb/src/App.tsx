@@ -14,7 +14,6 @@ import {
 import { Provider } from "react-redux";
 import { store } from "@/store";
 import { queryClient } from "@/lib/queryClient";
-import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { I18nProvider } from "@/lib/i18n";
@@ -232,7 +231,6 @@ const App = () => (
       <I18nProvider>
         <TooltipProvider>
           <Toaster />
-          <Sonner />
           <BrowserRouter>
             <ConfirmationProvider>
               <PageLoadBoundary>

@@ -76,7 +76,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
 import {
   Dialog,
   DialogContent,
@@ -1442,7 +1443,7 @@ const AdminQuoteDetail = () => {
           if (v === "documents" && documents === null && !documentsLoading) void loadDocuments();
         }}
       >
-        <TabsList className="w-full justify-start overflow-x-auto">
+        <ScrollableTabsList>
           <TabsTrigger value="content">
             <ListChecks className="mr-1.5 h-4 w-4" />
             {t("quotes.tab.content")}
@@ -1456,7 +1457,7 @@ const AdminQuoteDetail = () => {
             {t("quotes.tab.documents")}
           </TabsTrigger>
           <TabsTrigger value="workflow">{t("quotes.tab.workflow")}</TabsTrigger>
-        </TabsList>
+        </ScrollableTabsList>
 
         {/* ---------- CONTENT ---------- */}
         <TabsContent value="content" className="mt-4">

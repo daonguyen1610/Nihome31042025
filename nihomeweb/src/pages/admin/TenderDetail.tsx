@@ -53,7 +53,8 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
 import {
   Select,
   SelectContent,
@@ -2477,10 +2478,7 @@ const AdminTenderDetail = () => {
             )}
 
             <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 w-full">
-              <TabsList
-                data-testid="tender-detail-tabs"
-                className="grid h-auto w-full grid-cols-2 gap-1 rounded-lg bg-muted p-1 sm:grid-cols-3 md:grid-cols-5"
-              >
+              <ScrollableTabsList data-testid="tender-detail-tabs">
                 <TabsTrigger
                   value="info"
                   className="h-full min-w-0 whitespace-normal px-2 py-2 text-center text-xs sm:text-sm"
@@ -2518,7 +2516,7 @@ const AdminTenderDetail = () => {
                   <Trophy className="mr-1 h-4 w-4 shrink-0" />
                   {t("tenders.detail.tab.resultHistory")}
                 </TabsTrigger>
-              </TabsList>
+              </ScrollableTabsList>
 
               <TabsContent value="info" className="mt-3">
                 <InfoTab
