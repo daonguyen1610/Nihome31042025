@@ -1,7 +1,10 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { FileText, Trash2 } from "lucide-react";
+import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import { PersonChip } from "@/components/admin/PersonChip";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirmation";
 import {
   Sheet,
   SheetContent,
@@ -103,6 +106,8 @@ function Detail({
   const { has } = usePermissions();
   const placeLabel = usePlaceLabel();
   const onBehalfOf = useOnBehalfDecisions();
+  const confirmAction = useConfirm();
+  const fileInput = useRef<HTMLInputElement>(null);
   const { item } = detail;
   const retired = item.status === "Retired";
   // Why the machine cannot move or take a new request right now; a missing button always has its reason beside it.
@@ -387,6 +392,83 @@ function Detail({
           </li>
         ))}
       </Section>
+
+      <section className="space-y-1">
+        <h3 className="text-sm font-semibold">{t("equipment.documents.title")}</h3>
+        {detail.documents.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("equipment.documents.empty")}</p>
+        ) : (
+          <ul className="divide-y rounded-lg border px-3">
+            {detail.documents.map((paper) => (
+              <li key={paper.id} className="flex items-center gap-3 py-3 text-sm">
+                <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="block break-all">{paper.fileName}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {t("equipment.documents.by", {
+                      name: paper.addedByName,
+                      date: formatDate(paper.createdAt, lang),
+                    })}
+                  </span>
+                </span>
+                <AdminFilePreview
+                  fileName={paper.fileName}
+                  fetchFile={async () => (await equipmentApi.document(item.id, paper.id)).data}
+                />
+                {canManage && !retired ? (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t("equipment.documents.delete")}
+                    disabled={busy}
+                    onClick={async () => {
+                      const confirmed = await confirmAction(
+                        t("equipment.documents.deleteConfirm", { name: paper.fileName }),
+                        { destructive: true, confirmLabel: t("equipment.documents.delete") },
+                      );
+                      if (confirmed)
+                        await onRun(
+                          () => equipmentApi.deleteDocument(item.id, paper.id),
+                          t("equipment.documents.deleted"),
+                        );
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden />
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+        {canManage && retired ? (
+          <p className="text-sm text-muted-foreground">{t("equipment.documents.retired")}</p>
+        ) : null}
+        {canManage && !retired ? (
+          <div className="space-y-1.5 pt-1">
+            <input
+              ref={fileInput}
+              type="file"
+              className="sr-only"
+              tabIndex={-1}
+              aria-label={t("equipment.documents.add")}
+              accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file)
+                  void onRun(
+                    () => equipmentApi.uploadDocument(item.id, file),
+                    t("equipment.documents.added"),
+                  );
+              }}
+            />
+            <Button variant="outline" disabled={busy} onClick={() => fileInput.current?.click()}>
+              {t("equipment.documents.add")}
+            </Button>
+            <p className="text-xs text-muted-foreground">{t("equipment.documents.hint")}</p>
+          </div>
+        ) : null}
+      </section>
     </div>
   );
 }

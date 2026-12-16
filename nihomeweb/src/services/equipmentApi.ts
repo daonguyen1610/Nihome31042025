@@ -1,4 +1,5 @@
-import api from "@/lib/api";
+import api, { withIdempotencyKey } from "@/lib/api";
+import { randomId } from "@/lib/randomId";
 import { postIdempotent } from "@/services/admin/helpers";
 
 export const EQUIPMENT_KINDS = ["Machinery", "Surveying", "Tool"] as const;
@@ -92,6 +93,13 @@ export interface EquipmentServiceLog {
   requestId: number | null;
 }
 
+export interface EquipmentDocument {
+  id: number;
+  fileName: string;
+  fileSize: number;
+  addedByName: string;
+  createdAt: string;
+}
 export interface EquipmentDetail {
   item: EquipmentListItem;
   purchasedOn: string | null;
@@ -100,6 +108,7 @@ export interface EquipmentDetail {
   transfers: EquipmentTransfer[];
   requests: EquipmentRequest[];
   serviceLogs: EquipmentServiceLog[];
+  documents: EquipmentDocument[];
 }
 
 export interface EquipmentPerson {
@@ -144,6 +153,19 @@ export const equipmentApi = {
   list: (query: EquipmentListQuery) => api.get<EquipmentList>(base, { params: query }),
   get: (id: number) => api.get<EquipmentDetail>(`${base}/${id}`),
   places: () => api.get<EquipmentProjectOption[]>(`${base}/places`),
+  uploadDocument: (id: number, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return api.post<EquipmentDetail>(
+      `${base}/${id}/documents`,
+      form,
+      withIdempotencyKey(randomId()),
+    );
+  },
+  document: (id: number, documentId: number) =>
+    api.get<Blob>(`${base}/${id}/documents/${documentId}/content`, { responseType: "blob" }),
+  deleteDocument: (id: number, documentId: number) =>
+    api.delete<EquipmentDetail>(`${base}/${id}/documents/${documentId}`),
   holders: () => api.get<EquipmentPerson[]>(`${base}/holders`),
   confirmers: () => api.get<EquipmentPerson[]>(`${base}/confirmers`),
   create: (body: EquipmentFields & { projectId: number | null }) =>

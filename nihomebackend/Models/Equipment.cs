@@ -154,3 +154,20 @@ public sealed class EquipmentServiceLog
     /// <summary>Set when a finished calibration request produced the log.</summary>
     public int? RequestId { get; set; }
 }
+
+/// <summary>A paper kept with a machine's history card: an inspection certificate, a manual, a photo (M-12).</summary>
+public sealed class EquipmentAttachment
+{
+    public long Id { get; set; }
+    public int EquipmentId { get; set; }
+    public Equipment Equipment { get; set; } = null!;
+    public string Path { get; set; } = string.Empty;
+    public string OriginalFileName { get; set; } = string.Empty;
+    public long FileSize { get; set; }
+    public string ContentType { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public int CreatedByUserId { get; set; }
+    public ApplicationUser CreatedBy { get; set; } = null!;
+    public DateTime? DeletedAt { get; set; }
+    public DateTime? StorageDeletedAt { get; set; }
+}

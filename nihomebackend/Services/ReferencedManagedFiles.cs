@@ -148,6 +148,8 @@ public static class ReferencedManagedFiles
             .Where(x => x.StorageDeletedAt == null).Select(x => x.Path));
         await AddValuesAsync(db.DepartmentWorkTaskAttachments
             .Where(x => x.StorageDeletedAt == null).Select(x => x.Path));
+        await AddValuesAsync(db.EquipmentAttachments
+            .Where(x => x.StorageDeletedAt == null).Select(x => x.Path));
         await AddValuesAsync(db.BasicDesignDocs.Select(x => x.FilePath));
         await AddValuesAsync(db.ShopDrawings.Select(x => x.FilePath));
 

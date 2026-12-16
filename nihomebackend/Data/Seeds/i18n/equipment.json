@@ -1382,5 +1382,101 @@
     "en": "The receiving project is completed or cancelled. Ask the sender to cancel this transfer and raise a new one.",
     "zh": "接收项目已完成或已取消。请让制单人取消此调拨单并重新制单。",
     "ja": "受入先のプロジェクトは完了または取消済みです。作成者にこの伝票を取り消して作り直すよう依頼してください。"
+  },
+  {
+    "key": "equipment.documents.title",
+    "category": "equipment",
+    "vi": "Tài liệu",
+    "en": "Documents",
+    "zh": "文件",
+    "ja": "書類"
+  },
+  {
+    "key": "equipment.documents.empty",
+    "category": "equipment",
+    "vi": "Máy chưa có tài liệu nào.",
+    "en": "This machine has no documents yet.",
+    "zh": "该设备还没有文件。",
+    "ja": "この機械にはまだ書類がありません。"
+  },
+  {
+    "key": "equipment.documents.add",
+    "category": "equipment",
+    "vi": "Thêm tài liệu",
+    "en": "Add a document",
+    "zh": "添加文件",
+    "ja": "書類を追加"
+  },
+  {
+    "key": "equipment.documents.hint",
+    "category": "equipment",
+    "vi": "Giấy kiểm định, hướng dẫn sử dụng hoặc ảnh máy. Nhận PDF, Word, Excel và ảnh PNG, JPG, tối đa 20 MB mỗi tệp.",
+    "en": "Inspection papers, manuals or photos. PDF, Word, Excel and PNG or JPG images, up to 20 MB each.",
+    "zh": "检定证书、使用说明或设备照片。支持 PDF、Word、Excel 和 PNG、JPG 图片，每个文件最大 20 MB。",
+    "ja": "検査証、取扱説明書、機械の写真。PDF、Word、Excel、PNG・JPG 画像に対応、1ファイル最大 20 MB。"
+  },
+  {
+    "key": "equipment.documents.by",
+    "category": "equipment",
+    "vi": "{name} thêm ngày {date}",
+    "en": "Added by {name} on {date}",
+    "zh": "{name} 于 {date} 添加",
+    "ja": "{name} が {date} に追加"
+  },
+  {
+    "key": "equipment.documents.added",
+    "category": "equipment",
+    "vi": "Đã thêm tài liệu.",
+    "en": "Document added.",
+    "zh": "已添加文件。",
+    "ja": "書類を追加しました。"
+  },
+  {
+    "key": "equipment.documents.deleted",
+    "category": "equipment",
+    "vi": "Đã xóa tài liệu.",
+    "en": "Document deleted.",
+    "zh": "已删除文件。",
+    "ja": "書類を削除しました。"
+  },
+  {
+    "key": "equipment.documents.delete",
+    "category": "equipment",
+    "vi": "Xóa tài liệu",
+    "en": "Delete document",
+    "zh": "删除文件",
+    "ja": "書類を削除"
+  },
+  {
+    "key": "equipment.documents.deleteConfirm",
+    "category": "equipment",
+    "vi": "Xóa tài liệu “{name}”? Tệp bị xóa khỏi máy chủ và không khôi phục được.",
+    "en": "Delete the document “{name}”? The file is removed from the server and cannot be restored.",
+    "zh": "删除文件“{name}”？文件将从服务器移除，无法恢复。",
+    "ja": "書類「{name}」を削除しますか？ファイルはサーバーから削除され、元に戻せません。"
+  },
+  {
+    "key": "equipment.documents.retired",
+    "category": "equipment",
+    "vi": "Máy đã ngừng dùng nên không thêm hoặc xóa tài liệu được. Cho máy dùng lại để thay đổi.",
+    "en": "This machine is out of service, so documents cannot be added or deleted. Put it back in service to change them.",
+    "zh": "该设备已停用，无法添加或删除文件。请先恢复使用。",
+    "ja": "この機械は使用停止中のため、書類を追加・削除できません。使用を再開してから変更してください。"
+  },
+  {
+    "key": "equipment.error.attachmentInvalid",
+    "category": "equipment",
+    "vi": "Tệp chưa được nhận. Chỉ nhận PDF, Word, Excel và ảnh PNG, JPG, tối đa 20 MB.",
+    "en": "The file was not accepted. Only PDF, Word, Excel and PNG or JPG images up to 20 MB are accepted.",
+    "zh": "文件未被接受。仅支持 PDF、Word、Excel 和 PNG、JPG 图片，最大 20 MB。",
+    "ja": "ファイルを受け付けられません。PDF、Word、Excel、PNG・JPG 画像（最大 20 MB）のみ対応しています。"
+  },
+  {
+    "key": "equipment.error.attachmentCleanupFailed",
+    "category": "equipment",
+    "vi": "Không dọn được tệp trên máy chủ nên tài liệu vẫn còn. Hãy thử xóa lại.",
+    "en": "The file could not be removed from the server, so the document is still there. Try deleting again.",
+    "zh": "无法从服务器移除该文件，文件仍保留。请再次尝试删除。",
+    "ja": "サーバーからファイルを削除できなかったため、書類は残っています。もう一度削除してください。"
   }
 ]
