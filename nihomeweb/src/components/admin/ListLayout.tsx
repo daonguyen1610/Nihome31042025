@@ -97,7 +97,7 @@ export function ListTabs<T extends string>({
     // The bottom rule is an inset shadow so the active underline can sit on it without
     // spilling out of the row, which would add a vertical scrollbar.
     <div
-      className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_hsl(var(--border))]"
+      className="no-scrollbar flex snap-x snap-proximity gap-1 overflow-x-auto shadow-[inset_0_-1px_0_hsl(var(--border))]"
       role="group"
       aria-label={label}
     >
@@ -110,7 +110,7 @@ export function ListTabs<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(tab.value)}
             className={cn(
-              "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-[13px] font-medium transition-[color,background-color,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
+              "flex shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-[13px] font-medium transition-[color,background-color,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
               active
                 ? "border-brand font-semibold text-foreground"
                 : "border-transparent text-muted-foreground hover:bg-slate-200/45 hover:text-foreground",
@@ -235,39 +235,48 @@ export function ListPanel({
 }) {
   const { t } = useI18n();
   return (
-    <section className="erp-surface overflow-hidden rounded-xl border border-border/80 bg-card">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border/80 bg-slate-50/85 px-3.5 py-2.5">
+    <section className="erp-surface overflow-hidden rounded-xl border border-border/85 bg-card">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border/80 bg-slate-50/70 px-3.5 py-2.5">
         <div className="min-w-0 flex-1 basis-56 sm:max-w-md">{search}</div>
         <Button
           type="button"
           variant="outline"
-          className="bg-card"
+          className={cn(
+            "h-9 bg-card",
+            (filterCount > 0 || filtersOpen) &&
+              "border-blue-500/35 bg-blue-50/60 text-blue-700 hover:bg-blue-50 hover:text-blue-800",
+          )}
           aria-expanded={filtersOpen}
           onClick={() => onFiltersOpenChange(!filtersOpen)}
         >
           <SlidersHorizontal />
           {t("list.filters")}
           {filterCount > 0 && (
-            <span className="rounded-md bg-brand px-1.5 font-mono text-[11px] leading-4 text-white tabular-nums">
+            <span className="rounded-md bg-blue-600 px-1.5 font-mono text-[11px] leading-4 text-white tabular-nums">
               {groupNumber(filterCount)}
             </span>
           )}
         </Button>
         {onClear && (
-          <Button type="button" variant="ghost" onClick={onClear}>
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-9 text-xs text-muted-foreground hover:text-foreground"
+            onClick={onClear}
+          >
             {t("common.clearFilters")}
           </Button>
         )}
         {tools && <div className="ml-auto flex items-center gap-2">{tools}</div>}
       </div>
       {filtersOpen && (
-        <div className="animate-erp-reveal grid gap-3 border-b border-border/80 bg-workspace/45 px-4 py-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="animate-erp-reveal grid gap-3 border-b border-border/80 bg-slate-50/45 px-4 py-3.5 sm:grid-cols-2 lg:grid-cols-4">
           {filters}
         </div>
       )}
       {children}
       {footer && (
-        <div className="border-t border-border/80 bg-workspace/45 px-4 py-2.5">{footer}</div>
+        <div className="border-t border-border/80 bg-slate-50/45 px-4 py-2.5">{footer}</div>
       )}
     </section>
   );

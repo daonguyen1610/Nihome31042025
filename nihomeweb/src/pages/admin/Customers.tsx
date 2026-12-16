@@ -1156,34 +1156,43 @@ const AdminCustomers = () => {
               </div>
 
               {/* Desktop table view (lg+). */}
-              <div className="hidden overflow-x-auto xl:block">
+              <div
+                role="region"
+                tabIndex={0}
+                aria-label={t("nav.customers")}
+                className="hidden overflow-x-auto xl:block"
+              >
                 <table className="w-full divide-y text-sm">
-                  <thead className="bg-workspace/65 text-xs text-muted-foreground">
+                  <thead className="border-b bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                     <tr>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
+                      <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">
                         {t("customers.field.type")}
                       </th>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
                         {t("customers.field.name")}
                       </th>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
                         {t("customers.field.primaryContact")}
                       </th>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
                         {t("customers.field.source")}
                       </th>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
                         {t("customers.field.status")}
                       </th>
                       {canSeeAll && (
-                        <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
+                        <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
                           {t("customers.field.owner")}
                         </th>
                       )}
-                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
                         {t("customers.field.createdAt")}
                       </th>
-                      {canManage && <th className="px-2 py-2.5" />}
+                      {canManage && (
+                        <th scope="col" className="px-2 py-2.5">
+                          <span className="sr-only">{t("common.actions")}</span>
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/80">
@@ -1192,10 +1201,10 @@ const AdminCustomers = () => {
                       return (
                         <tr
                           key={c.id}
-                          className="cursor-pointer transition-colors hover:bg-workspace/50"
+                          className="group cursor-pointer transition-colors hover:bg-workspace/50"
                           {...rowAction(() => void openDetail(c.id))}
                         >
-                          <td className="whitespace-nowrap px-2.5 py-2.5">
+                          <td className="whitespace-nowrap px-3 py-2.5">
                             <Badge
                               variant="outline"
                               className={cn(
@@ -1206,23 +1215,40 @@ const AdminCustomers = () => {
                               {t(`customers.type.${c.type}`)}
                             </Badge>
                           </td>
-                          <td className="max-w-[240px] px-2.5 py-2.5 text-[13px] font-medium text-foreground">
-                            <div className="truncate" title={c.name}>
-                              {c.name}
-                            </div>
-                            {c.type === "Company" && c.taxId && (
-                              <div className="font-mono text-[11px] tabular-nums text-muted-foreground">
-                                MST: {c.taxId}
+                          <td className="max-w-[260px] px-2.5 py-2.5 text-[13px] font-medium text-foreground">
+                            <div className="flex items-start gap-2">
+                              <span
+                                className={cn(
+                                  "mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border font-mono text-[10.5px] font-semibold uppercase",
+                                  c.type === "Company"
+                                    ? "border-blue-500/20 bg-blue-500/8 text-blue-700"
+                                    : "border-border/80 bg-slate-100 text-slate-600",
+                                )}
+                                aria-hidden
+                              >
+                                {c.name.trim().slice(0, 1)}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="truncate" title={c.name}>
+                                  {c.name}
+                                </div>
+                                {c.type === "Company" && c.taxId && (
+                                  <div className="mt-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+                                    MST: {c.taxId}
+                                  </div>
+                                )}
                               </div>
-                            )}
+                            </div>
                           </td>
-                          <td className="whitespace-nowrap px-2.5 py-2.5 text-xs tabular-nums">
+                          <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-xs tabular-nums">
                             {primary ? (
                               <>
-                                {primary.phone && <div>{primary.phone}</div>}
+                                {primary.phone && (
+                                  <div className="text-foreground/90">{primary.phone}</div>
+                                )}
                                 {primary.email && (
                                   <div
-                                    className="max-w-[180px] truncate text-muted-foreground"
+                                    className="max-w-[180px] truncate text-[11px] text-muted-foreground"
                                     title={primary.email}
                                   >
                                     {primary.email}

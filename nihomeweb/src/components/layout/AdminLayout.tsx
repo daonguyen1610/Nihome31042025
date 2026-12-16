@@ -1013,14 +1013,18 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
           "relative flex items-center gap-2.5 rounded-lg text-[13px] font-medium transition-[background-color,color,transform,box-shadow] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 pointer-coarse:min-h-11",
           effectiveCollapsed ? "px-2.5 py-2 justify-center" : "px-2.5 py-1.5",
           active
-            ? "bg-gradient-to-r from-[#D91E36] to-[#EB3E4A] font-semibold text-white ring-1 ring-inset ring-white/15 shadow-[0_4px_14px_-2px_rgba(217,30,54,0.55)]"
-            : "text-slate-300/90 hover:bg-white/[0.08] hover:text-white",
+            ? "bg-white/[0.12] font-semibold text-white ring-1 ring-inset ring-white/[0.14] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-r-full before:bg-[#EF4444]"
+            : "text-slate-300/85 hover:bg-white/[0.07] hover:text-white",
           !active && !effectiveCollapsed && "hover:translate-x-[2px]",
         )}
       >
         <item.icon
-          className={cn("h-4 w-4 shrink-0 transition-colors", active ? "text-white" : iconTint)}
-          strokeWidth={active ? 2.1 : 1.75}
+          className={cn(
+            "h-4 w-4 shrink-0 transition-colors",
+            active ? iconTint : iconTint,
+            active && "brightness-125",
+          )}
+          strokeWidth={active ? 2.15 : 1.75}
           aria-hidden
         />
         {!effectiveCollapsed && <span className="min-w-0 leading-snug">{item.label}</span>}
@@ -1061,7 +1065,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       >
         <div
           className={cn(
-            "h-[56px] border-b border-white/[0.08] flex items-center justify-between shrink-0",
+            "h-[52px] border-b border-white/[0.08] flex items-center justify-between shrink-0",
             effectiveCollapsed ? "px-2 justify-center" : "px-4",
           )}
         >
@@ -1213,10 +1217,10 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         />
       )}
 
-      {/* Main — Crisp luminous white topbar + airy sky-porcelain canvas */}
+      {/* Main — Crisp luminous white topbar + airy porcelain canvas */}
       <div className="flex-1 min-w-0 flex flex-col bg-workspace">
-        {/* Topbar with subtle signature Nicon brand gradient hairline */}
-        <header className="sticky top-0 z-20 h-[56px] bg-white/95 backdrop-blur-md border-b border-border/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex items-center px-4 sm:px-5 lg:px-6 gap-2 sm:gap-3 before:absolute before:inset-x-0 before:top-0 before:h-[2.5px] before:bg-gradient-to-r before:from-[#D91E36] before:via-[#F97316] before:to-[#2563EB]">
+        {/* Compact 52px global topbar modeled after Attio / Midday / Jobber */}
+        <header className="sticky top-0 z-20 flex h-[52px] items-center gap-2 border-b border-border/85 bg-white/95 px-4 backdrop-blur-md sm:gap-3 sm:px-5 lg:px-6">
           <button
             ref={menuButtonRef}
             type="button"
@@ -1250,7 +1254,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
               return (
                 <span key={`${c.label}-${i}`} className="flex items-center gap-1.5 min-w-0">
                   {i > 0 && (
-                    <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-45" aria-hidden />
+                    <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-40" aria-hidden />
                   )}
                   {c.to ? (
                     <Link
@@ -1278,13 +1282,13 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
               type="button"
               onClick={() => setJumpOpen(true)}
               aria-label={t("nav.findPage")}
-              className="inline-flex h-8.5 pointer-coarse:h-11 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/90 px-2.5 text-[13px] text-slate-500 transition-[border-color,background-color,color,box-shadow] duration-150 hover:border-blue-300/90 hover:bg-white hover:text-slate-900 hover:shadow-[0_2px_8px_-2px_rgba(37,99,235,0.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-56"
+              className="inline-flex h-8 pointer-coarse:h-11 items-center gap-2 rounded-lg border border-border/90 bg-slate-50/85 px-2.5 text-[12.5px] text-slate-500 transition-[border-color,background-color,color] duration-150 hover:border-slate-300 hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-56"
             >
               <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
               <span className="hidden lg:inline flex-1 text-left truncate">
                 {t("nav.findPage")}
               </span>
-              <kbd className="hidden xl:inline-flex items-center rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-500 shadow-xs">
+              <kbd className="hidden xl:inline-flex items-center rounded border border-border/80 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-500">
                 Ctrl K
               </kbd>
             </button>

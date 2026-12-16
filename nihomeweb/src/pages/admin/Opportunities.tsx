@@ -1052,9 +1052,9 @@ const AdminOpportunities = () => {
             ) : error ? (
               <PageError message={error} onRetry={() => void fetchList()} />
             ) : rows.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 p-10 text-center text-sm text-muted-foreground">
-                <div className="rounded-full bg-muted p-3">
-                  <Search className="h-5 w-5" aria-hidden />
+              <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-blueprint-grid m-3 p-10 text-center text-sm text-muted-foreground">
+                <div className="rounded-full bg-card p-3 shadow-xs ring-1 ring-border/70">
+                  <Search className="h-5 w-5 text-primary/70" aria-hidden />
                 </div>
                 <p>{t("opportunities.empty")}</p>
                 {canManage && (
@@ -1074,7 +1074,7 @@ const AdminOpportunities = () => {
                       <li
                         key={o.id}
                         data-testid={`opportunity-card-${o.id}`}
-                        className="cursor-pointer rounded-lg border bg-card p-3 hover:bg-muted/30"
+                        className="erp-surface erp-surface-interactive cursor-pointer rounded-xl border border-border/80 bg-card p-3.5"
                         {...rowAction(() => void openDetail(o.id))}
                       >
                         <header className="flex items-start gap-2">
@@ -1186,172 +1186,193 @@ const AdminOpportunities = () => {
                 </ul>
 
                 {/* Desktop table view (xl+) */}
-                <div className="hidden overflow-x-auto xl:block">
+                <div
+                  role="region"
+                  tabIndex={0}
+                  aria-label={t("nav.opportunities")}
+                  className="hidden overflow-x-auto xl:block"
+                >
                   <table className="w-full divide-y text-sm">
-                    <thead className="bg-muted/40 text-xs text-muted-foreground">
+                    <thead className="border-b bg-slate-50/90 text-[10.5px] font-semibold uppercase tracking-[0.03em] text-muted-foreground">
                       <tr>
-                        <th className="whitespace-nowrap py-2.5 pl-3 pr-2 text-left font-medium">
+                        <th scope="col" className="whitespace-nowrap py-2.5 pl-3 pr-1.5 text-left">
                           {t("opportunities.field.name")}
                         </th>
-                        <th className="whitespace-nowrap px-2 py-2.5 text-left font-medium">
+                        <th scope="col" className="whitespace-nowrap px-1.5 py-2.5 text-left">
                           {t("opportunities.field.customer")}
                         </th>
-                        <th className="whitespace-nowrap px-2 py-2.5 text-right font-medium">
+                        <th scope="col" className="whitespace-nowrap px-1.5 py-2.5 text-right">
                           {t("opportunities.field.estimatedValue")}
                         </th>
-                        <th className="whitespace-nowrap px-2 py-2.5 text-left font-medium">
+                        <th scope="col" className="whitespace-nowrap px-1.5 py-2.5 text-left">
                           {t("opportunities.field.winProbability")}
                         </th>
-                        <th className="whitespace-nowrap px-2 py-2.5 text-left font-medium">
+                        <th scope="col" className="whitespace-nowrap px-1.5 py-2.5 text-left">
                           {t("opportunities.field.expectedCloseDate")}
                         </th>
-                        <th className="whitespace-nowrap px-2 py-2.5 text-left font-medium">
+                        <th scope="col" className="whitespace-nowrap px-1.5 py-2.5 text-left">
                           {t("opportunities.field.stage")}
                         </th>
                         {canSeeAll && (
-                          <th className="whitespace-nowrap px-2 py-2.5 text-left font-medium">
+                          <th scope="col" className="whitespace-nowrap px-1.5 py-2.5 text-left">
                             {t("opportunities.field.owner")}
                           </th>
                         )}
-                        {canManage && <th className="py-2.5 pl-1 pr-2" />}
+                        {canManage && (
+                          <th scope="col" className="py-2.5 pl-1 pr-2">
+                            <span className="sr-only">{t("common.actions")}</span>
+                          </th>
+                        )}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/80">
-                      {rows.map((o) => (
-                        <tr
-                          key={o.id}
-                          className="cursor-pointer transition-colors hover:bg-muted/35"
-                          {...rowAction(() => void openDetail(o.id))}
-                        >
-                          <td
-                            className="max-w-[175px] truncate py-2.5 pl-3 pr-2 text-[13px] font-medium text-foreground"
-                            title={o.name}
+                      {rows.map((o) => {
+                        const customerDisplay =
+                          o.customerName ?? customerLabel.get(o.customerId) ?? `#${o.customerId}`;
+                        const overdue = isOpportunityOverdue(o.expectedCloseDate, o.stage);
+                        return (
+                          <tr
+                            key={o.id}
+                            className="group cursor-pointer transition-colors hover:bg-muted/35"
+                            {...rowAction(() => void openDetail(o.id))}
                           >
-                            {o.name}
-                          </td>
-                          <td
-                            className="max-w-[145px] truncate px-2 py-2.5 text-[13px] text-muted-foreground"
-                            title={
-                              o.customerName ??
-                              customerLabel.get(o.customerId) ??
-                              `#${o.customerId}`
-                            }
-                          >
-                            {o.customerName ??
-                              customerLabel.get(o.customerId) ??
-                              `#${o.customerId}`}
-                          </td>
-                          <td className="whitespace-nowrap px-2 py-2.5 text-right font-mono text-[13px] font-semibold tabular-nums text-blue-700">
-                            {formatMoney(o.estimatedValue, o.currency)}
-                          </td>
-                          <td className="whitespace-nowrap px-2 py-2.5 text-xs tabular-nums">
-                            <span className="inline-flex items-center gap-1.5">
-                              <span className="h-1.5 w-8 overflow-hidden rounded-full bg-slate-200/80">
+                            <td
+                              className="max-w-[140px] truncate py-2.5 pl-3 pr-1.5 text-[13px] font-medium text-foreground"
+                              title={o.name}
+                            >
+                              {o.name}
+                            </td>
+                            <td className="max-w-[124px] px-1.5 py-2.5 text-[13px] text-muted-foreground">
+                              <span className="inline-flex max-w-full items-center gap-1.5">
+                                <span
+                                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border/80 bg-slate-100 font-mono text-[10px] font-semibold uppercase text-slate-600"
+                                  aria-hidden
+                                >
+                                  {customerDisplay.trim().slice(0, 1)}
+                                </span>
+                                <span className="truncate" title={customerDisplay}>
+                                  {customerDisplay}
+                                </span>
+                              </span>
+                            </td>
+                            <td className="whitespace-nowrap px-1.5 py-2.5 text-right font-mono text-[12.5px] font-semibold tabular-nums text-blue-700">
+                              {formatMoney(o.estimatedValue, o.currency)}
+                            </td>
+                            <td className="whitespace-nowrap px-1.5 py-2.5 text-xs tabular-nums">
+                              <span className="inline-flex items-center gap-1.5">
+                                <span className="h-1.5 w-6 overflow-hidden rounded-full bg-slate-200/80">
+                                  <span
+                                    className={cn(
+                                      "block h-full rounded-full",
+                                      o.winProbability >= 70
+                                        ? "bg-emerald-500"
+                                        : o.winProbability >= 40
+                                          ? "bg-blue-500"
+                                          : "bg-amber-500",
+                                    )}
+                                    style={{
+                                      width: `${Math.min(100, Math.max(0, o.winProbability))}%`,
+                                    }}
+                                  />
+                                </span>
+                                <span className="font-mono font-medium text-foreground/85">
+                                  {groupNumber(o.winProbability)}%
+                                </span>
+                              </span>
+                            </td>
+                            <td className="whitespace-nowrap px-1.5 py-2.5 text-xs tabular-nums">
+                              {o.expectedCloseDate ? (
+                                <span
+                                  className={
+                                    overdue
+                                      ? "inline-flex items-center gap-1 rounded border border-rose-500/25 bg-rose-500/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-rose-700"
+                                      : "font-mono text-[11.5px] text-muted-foreground"
+                                  }
+                                >
+                                  {overdue && (
+                                    <AlertTriangle
+                                      className="h-3 w-3"
+                                      aria-label={t("opportunities.overdue")}
+                                    />
+                                  )}
+                                  {formatDate(o.expectedCloseDate)}
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground">—</span>
+                              )}
+                            </td>
+                            <td className="whitespace-nowrap px-1.5 py-2.5">
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  "gap-1.5 whitespace-nowrap px-2 py-0.5 text-[11px] font-medium",
+                                  OPPORTUNITY_STAGE_STYLES[o.stage],
+                                )}
+                              >
                                 <span
                                   className={cn(
-                                    "block h-full rounded-full",
-                                    o.winProbability >= 70
-                                      ? "bg-emerald-500"
-                                      : o.winProbability >= 40
-                                        ? "bg-blue-500"
-                                        : "bg-amber-500",
+                                    "h-1.5 w-1.5 rounded-full",
+                                    OPPORTUNITY_STAGE_DOT[o.stage],
                                   )}
-                                  style={{
-                                    width: `${Math.min(100, Math.max(0, o.winProbability))}%`,
-                                  }}
                                 />
-                              </span>
-                              <span className="font-mono font-medium text-foreground/85">
-                                {groupNumber(o.winProbability)}%
-                              </span>
-                            </span>
-                          </td>
-                          <td className="whitespace-nowrap px-2 py-2.5 text-xs tabular-nums">
-                            {o.expectedCloseDate ? (
-                              <span
-                                className={
-                                  isOpportunityOverdue(o.expectedCloseDate, o.stage)
-                                    ? "inline-flex items-center gap-1 text-destructive font-medium"
-                                    : "text-muted-foreground"
-                                }
-                              >
-                                {isOpportunityOverdue(o.expectedCloseDate, o.stage) && (
-                                  <AlertTriangle
-                                    className="h-3 w-3"
-                                    aria-label={t("opportunities.overdue")}
-                                  />
-                                )}
-                                {formatDate(o.expectedCloseDate)}
-                              </span>
-                            ) : (
-                              <span className="text-muted-foreground">—</span>
-                            )}
-                          </td>
-                          <td className="whitespace-nowrap px-2 py-2.5">
-                            <Badge
-                              variant="outline"
-                              className={cn(
-                                "gap-1.5 whitespace-nowrap font-medium",
-                                OPPORTUNITY_STAGE_STYLES[o.stage],
-                              )}
-                            >
-                              <span
-                                className={cn(
-                                  "h-1.5 w-1.5 rounded-full",
-                                  OPPORTUNITY_STAGE_DOT[o.stage],
-                                )}
-                              />
-                              {t(`opportunities.stage.${o.stage}`)}
-                            </Badge>
-                          </td>
-                          {canSeeAll && (
-                            <td className="max-w-[140px] whitespace-nowrap px-2 py-2.5 text-xs">
-                              <PersonChip name={o.ownerName} size="xs" className="max-w-[132px]" />
+                                {t(`opportunities.stage.${o.stage}`)}
+                              </Badge>
                             </td>
-                          )}
-                          {canManage && (
-                            <td className="whitespace-nowrap py-2 pl-1 pr-2 text-right">
-                              <div
-                                className="flex justify-end gap-0.5"
-                                title={
-                                  reaches(o.ownerUserId) ? undefined : t("common.blocked.notOwner")
-                                }
-                              >
-                                {!isTerminalStage(o.stage) && (
+                            {canSeeAll && (
+                              <td className="max-w-[112px] whitespace-nowrap px-1.5 py-2.5 text-xs">
+                                <PersonChip
+                                  name={o.ownerName}
+                                  size="xs"
+                                  className="max-w-[106px]"
+                                />
+                              </td>
+                            )}
+                            {canManage && (
+                              <td className="whitespace-nowrap py-2 pl-1 pr-2 text-right">
+                                <div
+                                  className="row-actions-reveal flex justify-end gap-0.5"
+                                  title={
+                                    reaches(o.ownerUserId)
+                                      ? undefined
+                                      : t("common.blocked.notOwner")
+                                  }
+                                >
+                                  {!isTerminalStage(o.stage) && (
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-7 w-7"
+                                      disabled={!reaches(o.ownerUserId)}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        void openDetail(o.id, { startEditing: true });
+                                      }}
+                                      title={t("common.edit")}
+                                      aria-label={t("common.edit")}
+                                    >
+                                      <Pencil className="h-3.5 w-3.5" />
+                                    </Button>
+                                  )}
                                   <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="h-8 w-8"
                                     disabled={!reaches(o.ownerUserId)}
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      void openDetail(o.id, { startEditing: true });
+                                      void handleDelete(o.id);
                                     }}
-                                    title={t("common.edit")}
-                                    aria-label={t("common.edit")}
+                                    title={t("common.delete")}
+                                    aria-label={t("common.delete")}
+                                    className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                                   >
-                                    <Pencil className="h-4 w-4" />
+                                    <Trash2 className="h-3.5 w-3.5" />
                                   </Button>
-                                )}
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  disabled={!reaches(o.ownerUserId)}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    void handleDelete(o.id);
-                                  }}
-                                  title={t("common.delete")}
-                                  aria-label={t("common.delete")}
-                                  className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </td>
-                          )}
-                        </tr>
-                      ))}
+                                </div>
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

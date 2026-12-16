@@ -228,11 +228,14 @@ const Dashboard = () => {
         />
 
         {stats.length > 0 && (
-          <div className={`grid gap-3 ${statsGridClass}`}>
+          <section
+            aria-label={t("dash.overview")}
+            className={`erp-surface grid overflow-hidden rounded-xl border border-border/85 bg-card divide-y divide-border/75 sm:divide-x sm:divide-y-0 ${statsGridClass}`}
+          >
             {stats.map((s) => (
-              <StatTile key={s.label} {...s} value={s.value ?? "—"} />
+              <StatTile key={s.label} {...s} variant="strip" value={s.value ?? "—"} />
             ))}
-          </div>
+          </section>
         )}
 
         {(showAttention || showFunnel) && (
@@ -269,14 +272,19 @@ const Dashboard = () => {
               <section
                 className={
                   canProjects
-                    ? "overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] xl:col-span-2"
-                    : "overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+                    ? "erp-surface overflow-hidden rounded-xl border border-border/85 bg-card xl:col-span-2"
+                    : "erp-surface overflow-hidden rounded-xl border border-border/85 bg-card"
                 }
               >
-                <div className="border-b border-border/80 bg-slate-50/80 px-4 py-3">
+                <div className="flex items-center justify-between border-b border-border/80 bg-slate-50/70 px-4 py-3">
                   <h2 className="text-sm font-semibold tracking-tight">
                     {t("dash.postsOverTime")}
                   </h2>
+                  {activities && (
+                    <span className="font-mono text-xs font-medium tabular-nums text-muted-foreground">
+                      {groupNumber(totalPosts)}
+                    </span>
+                  )}
                 </div>
                 <div className="p-4 sm:p-5">
                   {!activities ? (
@@ -289,7 +297,11 @@ const Dashboard = () => {
                       className="aspect-auto h-56 w-full"
                     >
                       <BarChart data={postsOverTime} margin={{ left: 4, right: 8, top: 8 }}>
-                        <CartesianGrid vertical={false} strokeDasharray="3 3" strokeOpacity={0.5} />
+                        <CartesianGrid
+                          vertical={false}
+                          strokeDasharray="3 3"
+                          strokeOpacity={0.45}
+                        />
                         <XAxis dataKey="month" tickLine={false} axisLine={false} />
                         <YAxis
                           tickLine={false}
@@ -299,7 +311,7 @@ const Dashboard = () => {
                           tickFormatter={groupNumber}
                         />
                         <ChartTooltip content={<ChartTooltipContent />} />
-                        <Bar dataKey="count" fill="var(--color-count)" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="count" fill="var(--color-count)" radius={[3, 3, 0, 0]} />
                       </BarChart>
                     </ChartContainer>
                   )}
@@ -308,8 +320,8 @@ const Dashboard = () => {
             )}
 
             {canProjects && (
-              <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
-                <div className="flex items-center justify-between border-b border-border/80 bg-slate-50/80 px-4 py-3">
+              <section className="erp-surface overflow-hidden rounded-xl border border-border/85 bg-card">
+                <div className="flex items-center justify-between border-b border-border/80 bg-slate-50/70 px-4 py-3">
                   <h2 className="text-sm font-semibold tracking-tight">
                     {t("dash.projectsByStatus")}
                   </h2>
@@ -372,8 +384,8 @@ const Dashboard = () => {
             }
           >
             {canActivities && (
-              <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
-                <div className="flex items-center justify-between border-b border-border/80 bg-slate-50/80 px-4 py-3">
+              <section className="erp-surface overflow-hidden rounded-xl border border-border/85 bg-card">
+                <div className="flex items-center justify-between border-b border-border/80 bg-slate-50/70 px-4 py-3">
                   <h2 className="text-sm font-semibold tracking-tight">{t("dash.recentPosts")}</h2>
                   <Link
                     to="/admin/activities"
@@ -388,11 +400,12 @@ const Dashboard = () => {
                   ) : recentPosts.length === 0 ? (
                     <PageEmpty message={t("common.noData")} />
                   ) : (
-                    <div className="divide-y divide-border/80">
+                    <div className="divide-y divide-border/75">
                       {recentPosts.map((p) => (
-                        <div
+                        <Link
                           key={p.id}
-                          className="flex items-center gap-3.5 py-2.5 first:pt-0 last:pb-0"
+                          to={`/admin/activities/${p.slug}`}
+                          className="group -mx-2 flex items-center gap-3.5 rounded-lg px-2 py-2.5 transition-colors hover:bg-slate-50/90"
                         >
                           <img
                             loading="lazy"
@@ -402,14 +415,14 @@ const Dashboard = () => {
                             className="h-11 w-11 shrink-0 rounded-lg border border-border/80 object-cover"
                           />
                           <div className="min-w-0 flex-1">
-                            <p className="line-clamp-1 text-[13px] font-medium text-foreground">
+                            <p className="line-clamp-1 text-[13px] font-medium text-foreground transition-colors group-hover:text-primary">
                               {p.title}
                             </p>
                             <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
                               {p.date} · {p.category}
                             </p>
                           </div>
-                        </div>
+                        </Link>
                       ))}
                     </div>
                   )}
@@ -418,11 +431,14 @@ const Dashboard = () => {
             )}
 
             {canRecruitment && applicationsPerPosition.length > 0 && (
-              <section className="overflow-hidden rounded-xl border border-border/90 bg-card shadow-[0_1px_2px_rgba(22,25,32,0.03)]">
-                <div className="border-b border-border/80 bg-workspace/60 px-4 py-3">
+              <section className="erp-surface overflow-hidden rounded-xl border border-border/85 bg-card">
+                <div className="flex items-center justify-between border-b border-border/80 bg-slate-50/70 px-4 py-3">
                   <h2 className="text-sm font-semibold tracking-tight">
                     {t("dash.applicationsByPos")}
                   </h2>
+                  <span className="font-mono text-xs font-medium tabular-nums text-muted-foreground">
+                    {groupNumber(totalApplications)}
+                  </span>
                 </div>
                 <div className="p-4 sm:p-5">
                   <ChartContainer config={applicationsConfig} className="aspect-auto h-72 w-full">
@@ -431,7 +447,11 @@ const Dashboard = () => {
                       layout="vertical"
                       margin={{ left: 16, right: 16 }}
                     >
-                      <CartesianGrid horizontal={false} strokeDasharray="3 3" />
+                      <CartesianGrid
+                        horizontal={false}
+                        strokeDasharray="3 3"
+                        strokeOpacity={0.45}
+                      />
                       <XAxis
                         type="number"
                         tickLine={false}
@@ -451,7 +471,7 @@ const Dashboard = () => {
                       <Bar
                         dataKey="applications"
                         fill="var(--color-applications)"
-                        radius={[0, 4, 4, 0]}
+                        radius={[0, 3, 3, 0]}
                       />
                     </BarChart>
                   </ChartContainer>
