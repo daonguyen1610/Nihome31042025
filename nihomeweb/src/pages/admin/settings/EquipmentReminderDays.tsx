@@ -85,6 +85,12 @@ export default function EquipmentReminderDays() {
               disabled={busy || !canManage}
               onChange={(event) => setDays(event.target.value)}
             />
+            {/* A disabled Save never stands alone. */}
+            {!valid ? (
+              <p className="text-sm text-destructive">
+                {t("equipment.error.reminderDaysInvalid")}
+              </p>
+            ) : null}
           </div>
           <Button disabled={busy || !canManage || !valid} onClick={() => void save()}>
             {t("common.save")}
