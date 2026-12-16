@@ -224,6 +224,16 @@ export const InfoTab = ({
         )}
       </div>
 
+      {contract.warrantyMonths != null ? (
+        <div className="rounded-lg border border-border bg-card p-4">
+          <div className="text-xs font-medium text-muted-foreground">
+            {t("contracts.field.warrantyMonths")}
+          </div>
+          <p className="mt-2 text-sm text-foreground">
+            {t("contracts.field.warrantyMonths.value", { months: contract.warrantyMonths })}
+          </p>
+        </div>
+      ) : null}
       {contract.scopeOfWork ? (
         <div className="rounded-lg border border-border bg-card p-4">
           <div className="text-xs font-medium text-muted-foreground">

@@ -83,8 +83,13 @@ export interface ContractEditForm {
   value: number;
   scopeOfWork: string;
   note: string;
+  warrantyMonths: string;
   milestones: MilestoneDraft[];
 }
+
+/** The warranty months a sale contract sends; a purchase contract sends none. */
+export const warrantyMonthsPayload = (direction: string, value: string): number | null =>
+  direction === "Upstream" && value.trim() !== "" ? Number(value) : null;
 
 export const toIsoDate = (value?: string | null): string => value?.slice(0, 10) ?? "";
 
@@ -110,6 +115,7 @@ export const toEditForm = (contract: ContractResponse): ContractEditForm => ({
   value: contract.value,
   scopeOfWork: contract.scopeOfWork ?? "",
   note: contract.note ?? "",
+  warrantyMonths: contract.warrantyMonths?.toString() ?? "",
   milestones: contract.paymentMilestones.map((milestone) => ({
     id: milestone.id,
     order: milestone.order,

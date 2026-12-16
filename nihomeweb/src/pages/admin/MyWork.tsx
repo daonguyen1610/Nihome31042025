@@ -155,6 +155,7 @@ const APPROVAL_SOURCE_ORDER = [
   "DesignTask",
   "DesignReview",
   "IfcRelease",
+  "ProjectClosure",
 ];
 
 const ROW_LINK =

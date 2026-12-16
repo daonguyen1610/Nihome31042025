@@ -1,0 +1,196 @@
+using Microsoft.EntityFrameworkCore;
+using Moq;
+using NihomeBackend.Data;
+using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.Rbac;
+using NihomeBackend.Services;
+using nihomebackend.tests.Helpers;
+
+namespace nihomebackend.tests.Services;
+
+/// <summary>Gate 6 (#529): the project manager submits, one chosen approver decides, the warranty deadline follows.</summary>
+public sealed class ProjectClosureServiceTests : IDisposable
+{
+    private const int Creator = 1, Bgd = 2, Pm = 3, OtherBgd = 4;
+    private readonly AppDbContext _db = DbContextFactory.Create();
+    private readonly Mock<IPermissionService> _permissions = new();
+    private readonly Mock<IProjectAccessService> _access = new();
+    private readonly HashSet<(int User, string Code)> _grants =
+    [
+        (Pm, ProjectClosureService.SubmitPermission),
+        (Creator, ProjectClosureService.ApprovePermission), (Bgd, ProjectClosureService.ApprovePermission),
+        (OtherBgd, ProjectClosureService.ApprovePermission), (Pm, ProjectClosureService.ApprovePermission),
+    ];
+    private readonly ProjectClosureService _sut;
+    private int _projectId;
+
+    public ProjectClosureServiceTests()
+    {
+        _permissions.Setup(x => x.HasAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((int user, string code, CancellationToken _) => _grants.Contains((user, code)));
+        _permissions.Setup(x => x.FilterByRolePermissionAsync(
+                It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, string code, CancellationToken _) =>
+                (IReadOnlySet<int>)ids.Where(id => _grants.Contains((id, code))).ToHashSet());
+        _access.Setup(x => x.CanViewOperationalProjectAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        _sut = new ProjectClosureService(_db, _permissions.Object, _access.Object);
+        Seed();
+    }
+
+    public void Dispose() => _db.Dispose();
+
+    [Fact]
+    public async Task Approvers_exclude_the_submitter_and_the_author_of_the_project()
+    {
+        var approvers = await _sut.ListApproversAsync(_projectId, Pm, default);
+
+        Assert.Equal([Bgd, OtherBgd], approvers!.Select(x => x.UserId).Order());
+    }
+
+    [Fact]
+    public async Task Submit_is_refused_while_conditions_are_missing()
+    {
+        _db.HandoverRecords.RemoveRange(_db.HandoverRecords);
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ProjectClosureException>(() => SubmitAsync(Bgd));
+
+        Assert.Equal("CLOSURE_CONDITIONS_NOT_MET", error.Code);
+        Assert.Empty(_db.ProjectClosureGates);
+    }
+
+    [Theory]
+    [InlineData(Pm)]
+    [InlineData(Creator)]
+    [InlineData(999)]
+    public async Task Submit_refuses_a_submitter_a_creator_or_a_stranger_as_approver(int approver)
+    {
+        var error = await Assert.ThrowsAsync<ProjectClosureException>(() => SubmitAsync(approver));
+
+        Assert.Equal("CLOSURE_APPROVER_INVALID", error.Code);
+    }
+
+    [Fact]
+    public async Task Submit_with_nobody_holding_the_permission_names_the_missing_grant()
+    {
+        _grants.RemoveWhere(x => x.Code == ProjectClosureService.ApprovePermission);
+
+        var error = await Assert.ThrowsAsync<ProjectClosureException>(() => SubmitAsync(Bgd));
+
+        Assert.Equal("CLOSURE_NO_APPROVER", error.Code);
+        Assert.Contains("Duyệt cổng bàn giao và quyết toán", error.Message);
+    }
+
+    [Fact]
+    public async Task Submit_notifies_the_chosen_approver_and_blocks_a_second_request()
+    {
+        var response = await SubmitAsync(Bgd);
+
+        Assert.Equal(Bgd, response!.Pending!.ApproverUserId);
+        Assert.Contains(_db.Notifications, x => x.UserId == Bgd && x.Title == "projectClosure.notice.approval");
+        var error = await Assert.ThrowsAsync<ProjectClosureException>(() => SubmitAsync(OtherBgd));
+        Assert.Equal("CLOSURE_GATE_ALREADY_OPEN", error.Code);
+    }
+
+    [Fact]
+    public async Task Only_the_chosen_approver_decides()
+    {
+        var pending = (await SubmitAsync(Bgd))!.Pending!;
+
+        var error = await Assert.ThrowsAsync<ProjectClosureException>(() => DecideAsync(pending, OtherBgd, approve: true));
+
+        Assert.Equal("CLOSURE_NOT_APPROVER", error.Code);
+        Assert.Equal(ProjectClosureGateStatus.Pending, _db.ProjectClosureGates.Single().Status);
+    }
+
+    [Fact]
+    public async Task Approve_sets_the_warranty_deadline_from_the_largest_contract_months()
+    {
+        _db.Contracts.Add(NewContract("HD-02", months: 24));
+        await _db.SaveChangesAsync();
+        var pending = (await SubmitAsync(Bgd))!.Pending!;
+
+        var response = await DecideAsync(pending, Bgd, approve: true);
+
+        var today = await DisplaySettings.TodayAsync(_db, default);
+        Assert.Equal(today.AddMonths(24), response!.WarrantyEndsOn);
+        Assert.False(response.CanSubmit);
+        Assert.Contains(_db.Notifications, x => x.UserId == Pm && x.Title == "projectClosure.notice.approved");
+    }
+
+    [Fact]
+    public async Task Return_needs_a_reason_then_the_manager_submits_again()
+    {
+        var pending = (await SubmitAsync(Bgd))!.Pending!;
+
+        var error = await Assert.ThrowsAsync<ProjectClosureException>(() => DecideAsync(pending, Bgd, approve: false, note: "ok"));
+        Assert.Equal("CLOSURE_REASON_REQUIRED", error.Code);
+        var returned = await DecideAsync(pending, Bgd, approve: false, note: "Thiếu biên bản khu B");
+
+        Assert.Null(returned!.Pending);
+        Assert.True((await _sut.GetAsync(_projectId, Pm, default))!.CanSubmit);
+        Assert.Single(returned.History, x => x.Status == "Rejected" && x.DecisionNote == "Thiếu biên bản khu B");
+        Assert.NotNull(await SubmitAsync(OtherBgd));
+        Assert.Equal(2, _db.ProjectClosureGates.Count());
+    }
+
+    [Fact]
+    public async Task Approve_is_refused_when_a_condition_broke_after_submitting()
+    {
+        var pending = (await SubmitAsync(Bgd))!.Pending!;
+        _db.HandoverRecords.Single().Status = HandoverStatus.Reopened;
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ProjectClosureException>(() => DecideAsync(pending, Bgd, approve: true));
+
+        Assert.Equal("CLOSURE_CONDITIONS_NOT_MET", error.Code);
+    }
+
+    private Task<NihomeBackend.Models.DTOs.Responses.ProjectClosureResponse?> SubmitAsync(int approver) =>
+        _sut.SubmitAsync(_projectId, new ClosureSubmitRequest { ApproverUserId = approver }, Pm, default);
+
+    private Task<NihomeBackend.Models.DTOs.Responses.ProjectClosureResponse?> DecideAsync(
+        NihomeBackend.Models.DTOs.Responses.ClosureGateRequestResponse pending, int actor, bool approve, string? note = null) =>
+        _sut.DecideAsync(_projectId, pending.Id,
+            new ClosureDecisionRequest { Approve = approve, Note = note, RowVersion = pending.RowVersion }, actor, default);
+
+    private Contract NewContract(string number, int months) => new()
+    {
+        ContractNumber = number,
+        Direction = ContractDirection.Upstream,
+        Type = ContractType.Construction,
+        Status = ContractStatus.Settled,
+        WarrantyMonths = months,
+        OperationalProjectId = _projectId,
+        CustomerId = _db.Customers.Select(x => x.Id).First(),
+    };
+
+    private void Seed()
+    {
+        var group = new RoleGroup { Code = "TEST", LabelKey = "rbac.group.test" };
+        _db.RoleGroups.Add(group);
+        _db.SaveChanges();
+        foreach (var id in new[] { Creator, Bgd, Pm, OtherBgd })
+            _db.Users.Add(new ApplicationUser
+            {
+                Id = id, PhoneNumber = $"090000000{id}", FullName = $"User {id}", IsActive = true, DepartmentRoleGroupId = group.Id,
+            });
+        var customer = new Customer { Name = "Cơ khí Hòa Bình", Type = CustomerType.Company, SourceCode = "referral" };
+        var project = new OperationalProject
+        {
+            Code = "PJ-KN", Name = "Nhà xưởng", Customer = customer, ProjectManagerUserId = Pm,
+            CreatedByUserId = Creator, Status = OperationalProjectStatus.Active,
+        };
+        _db.OperationalProjects.Add(project);
+        _db.SaveChanges();
+        _projectId = project.Id;
+        _db.Contracts.Add(NewContract("HD-01", months: 12));
+        _db.HandoverRecords.Add(new HandoverRecord
+        {
+            OperationalProjectId = project.Id, HandoverCode = "BG-01", Status = HandoverStatus.HandedOver,
+        });
+        _db.SaveChanges();
+    }
+}

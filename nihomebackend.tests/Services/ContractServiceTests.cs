@@ -308,6 +308,33 @@ public class ContractServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Create_UpstreamContract_StoresWarrantyMonths()
+    {
+        var request = Req();
+        request.WarrantyMonths = 12;
+
+        var created = await _sut.CreateAsync(request, 1, canReassignOwner: true);
+
+        Assert.Equal(12, created.WarrantyMonths);
+        Assert.Equal(12, _db.Contracts.Single().WarrantyMonths);
+    }
+
+    [Fact]
+    public async Task Create_DownstreamContractWithWarrantyMonths_IsRejected()
+    {
+        var request = Req();
+        request.Direction = ContractDirection.Downstream;
+        request.Type = ContractType.Supply;
+        request.WarrantyMonths = 12;
+
+        var error = await Assert.ThrowsAsync<ContractValidationException>(
+            () => _sut.CreateAsync(request, 1, canReassignOwner: true));
+
+        Assert.Contains("Số tháng bảo hành", error.Message);
+        Assert.Empty(_db.Contracts);
+    }
+
+    [Fact]
     public async Task Create_UnapprovedQuote_RejectsWithoutPersistingContract()
     {
         var request = Req();

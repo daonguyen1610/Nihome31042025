@@ -130,6 +130,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         if (Wants(PendingApprovalSources.DesignReview)) entries.AddRange(await DesignReviewsAsync(userId, ct));
         if (Wants(PendingApprovalSources.CmSchedule)) entries.AddRange(await CmSchedulesAsync(userId, ct));
         if (Wants(PendingApprovalSources.ProjectSchedule)) entries.AddRange(await ProjectSchedulesAsync(userId, ct));
+        if (Wants(PendingApprovalSources.ProjectClosure)) entries.AddRange(await ProjectClosuresAsync(userId, ct));
         if (Wants(PendingApprovalSources.IfcRelease)) entries.AddRange(await IfcReleasesAsync(userId, ct));
         return entries;
     }
@@ -910,6 +911,38 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             });
         }
         return entries;
+    }
+
+    private async Task<List<Entry>> ProjectClosuresAsync(int userId, CancellationToken ct)
+    {
+        if (!await permissions.HasAsync(userId, ProjectClosureService.ApprovePermission, ct)) return [];
+        var waiting = await db.ProjectClosureGates.AsNoTracking()
+            .Where(gate => gate.Status == ProjectClosureGateStatus.Pending
+                && gate.ApproverUserId == userId && gate.SubmittedByUserId != userId)
+            .Select(gate => new
+            {
+                gate.Id,
+                gate.Gate,
+                gate.OperationalProjectId,
+                ProjectCode = gate.OperationalProject.Code,
+                ProjectName = gate.OperationalProject.Name,
+                gate.SubmittedAt,
+                gate.SubmittedByUserId,
+            }).ToListAsync(ct);
+        return waiting.Select(gate => new Entry(new PendingApprovalItemResponse
+        {
+            Source = PendingApprovalSources.ProjectClosure,
+            Id = gate.Id,
+            Code = $"G{(int)gate.Gate}",
+            Title = gate.ProjectName,
+            ProjectCode = gate.ProjectCode,
+            SubmittedAt = gate.SubmittedAt,
+            StepNameKey = ProjectClosureService.GateNameKey(gate.Gate),
+            LinkUrl = $"/admin/operational-projects/{gate.OperationalProjectId}?tab=closure",
+        }, gate.SubmittedByUserId)
+        {
+            ProjectId = gate.OperationalProjectId,
+        }).ToList();
     }
 
     private static string? CurrentStepName(string? stepsJson, int? stepIndex)

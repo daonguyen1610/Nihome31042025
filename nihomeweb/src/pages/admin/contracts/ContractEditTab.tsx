@@ -19,6 +19,7 @@ import {
   type OperationalProjectListItemResponse,
 } from "@/services/adminApi";
 import { ContractEditForm } from "./contractDetailShared";
+import { WarrantyMonthsField } from "./WarrantyMonthsField";
 
 export interface EditInfoTabProps {
   form: ContractEditForm;
@@ -228,6 +229,13 @@ export const EditInfoTab = ({
         />
         <p className="text-xs text-muted-foreground">{formatMoney(form.value, currency)}</p>
       </div>
+      {form.direction === "Upstream" && (
+        <WarrantyMonthsField
+          id="contract-detail-warranty"
+          value={form.warrantyMonths}
+          onChange={(warrantyMonths) => onChange({ ...form, warrantyMonths })}
+        />
+      )}
       <div className="space-y-1.5">
         <Label htmlFor="contract-detail-scope">{t("contracts.field.scope")}</Label>
         <Textarea

@@ -8,6 +8,7 @@ import {
   toEditForm,
   hasScheduleChanges,
   toMilestoneRequests,
+  warrantyMonthsPayload,
 } from "./contracts/contractDetailShared";
 import { ContractHeader } from "./contracts/ContractHeader";
 import { ContractReviewPanel } from "./contracts/ContractReviewPanel";
@@ -614,6 +615,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
       value: Number.isFinite(form.value) ? Math.max(0, form.value) : 0,
       scopeOfWork: form.scopeOfWork.trim() || null,
       note: form.note.trim() || null,
+      warrantyMonths: warrantyMonthsPayload(effectiveDirection, form.warrantyMonths),
       paymentMilestones,
     };
     setSaving(true);

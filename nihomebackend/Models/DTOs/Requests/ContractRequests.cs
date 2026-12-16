@@ -54,6 +54,10 @@ public class UpsertContractRequest : IConcurrencyRequest
     [StringLength(4000)]
     public string? Note { get; set; }
 
+    [Range(ContractWarranty.MinMonths, ContractWarranty.MaxMonths,
+        ErrorMessage = "Số tháng bảo hành phải là số nguyên từ 0 đến 120; ví dụ: 12.")]
+    public int? WarrantyMonths { get; set; }
+
     /// <summary>
     /// Ordered payment schedule. When null the milestones list is left
     /// untouched by the server (useful for a status-only patch); when an

@@ -1531,6 +1531,7 @@ export interface ContractExecutionProgressResponse {
 }
 
 export interface ContractResponse {
+  warrantyMonths?: number | null;
   sourceContractId?: number | null;
   continuationKind?: string | null;
   continuationReason?: string | null;
@@ -1698,6 +1699,7 @@ export interface ContractListParams {
 }
 
 export interface UpsertContractRequest {
+  warrantyMonths?: number | null;
   sourceContractId?: number | null;
   continuationKind?: string | null;
   continuationReason?: string | null;
@@ -1750,4 +1752,43 @@ export interface ContractClassificationOptions {
   /** Upstream types whose signed contract starts through the Legal activation step. */
   legalActivationTypes: ContractType[];
   vendors: Pick<VendorResponse, "id" | "vendorCode" | "companyName" | "vendorType">[];
+}
+
+export interface ClosureMissingItem {
+  code: string;
+  reference?: string | null;
+  linkUrl?: string | null;
+}
+
+export interface ClosureGateRequestResponse {
+  id: number;
+  gate: string;
+  status: "Pending" | "Approved" | "Rejected";
+  submittedByUserId: number;
+  submittedByName: string;
+  submittedAt: string;
+  submitNote?: string | null;
+  approverUserId: number;
+  approverName: string;
+  decidedByName?: string | null;
+  decidedAt?: string | null;
+  decisionNote?: string | null;
+  warrantyEndsOn?: string | null;
+  rowVersion: string;
+}
+
+export interface ClosureApproverResponse {
+  userId: number;
+  name: string;
+}
+
+export interface ProjectClosureResponse {
+  projectId: number;
+  projectStatus: string;
+  missing: ClosureMissingItem[];
+  canSubmit: boolean;
+  canDecide: boolean;
+  pending?: ClosureGateRequestResponse | null;
+  warrantyEndsOn?: string | null;
+  history: ClosureGateRequestResponse[];
 }

@@ -465,6 +465,18 @@ Với mọi mẫu, đơn giá lưu là tổng các cột đơn giá thành phầ
 
 Khi gửi duyệt giá đầu vào hoặc rà soát Tài chính, xem kỹ email xem trước trước khi xác nhận (chi tiết ở [12.2](#122-mẫu-email-và-email-gửi-duyệt)).
 
+#### Bàn giao, quyết toán và bảo hành (cổng 6)
+
+Khi đã bàn giao và quyết toán xong, quản lý dự án mở **Dự án**, chọn dự án và tìm phần **Bàn giao, quyết toán và bảo hành**.
+
+1. Trước hết, mở hợp đồng bán ra có thi công, bấm **Sửa** và nhập **Số tháng bảo hành** (từ 0 đến 120).
+2. Nếu còn thiếu điều kiện, phần này liệt kê từng mục kèm nút **Mở**: dự án phải Đang thực hiện, có biên bản bàn giao **Đã bàn giao** và không còn biên bản chưa hoàn tất, mọi hợp đồng bán ra có thi công đã quyết toán hoặc thanh lý và đã có số tháng bảo hành.
+3. Khi đủ, bấm **Trình duyệt cổng 6**, chọn một người duyệt trong danh sách người giữ quyền **Duyệt cổng bàn giao và quyết toán** (không có chính bạn và người lập dự án) và gửi. Nếu danh sách trống, nhờ quản trị viên cấp quyền đó cho một vai trò.
+4. Người được chọn (hoặc người được ủy quyền) nhận thông báo, thấy đề nghị trong **Chờ tôi duyệt** và bấm **Duyệt cổng 6** hoặc **Trả lại** kèm lý do. Quản lý dự án thấy lý do trả lại và trình lại được.
+5. Sau khi duyệt, màn hình hiện **Hạn bảo hành**: ngày duyệt cộng số tháng lớn nhất trong các hợp đồng bán ra có thi công.
+
+Cổng 7 (đóng dự án), nhắc trước khi hết bảo hành và mở lại dự án chưa có (xem [issue #529](https://github.com/daonguyen1610/Nihome31042025/issues/529)).
+
 #### Phiếu khiếu nại và bảo hành (PH-12)
 
 Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách phải có một phiếu. Mở **Phiếu khiếu nại** ở nhóm đầu thanh bên. Danh sách có các tab trạng thái kèm số phiếu và tab **Chờ tôi** cho phiếu đang chờ bạn. Mỗi dòng cho thấy khách phản ánh gì, dự án và trạng thái; chấm đỏ báo phiếu cần bạn xử lý. Bấm một dòng để mở phiếu ở khung bên phải: dòng đầu khung nói bước tiếp theo và có nút để làm bước đó.
@@ -476,7 +488,7 @@ Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách phải 
 5. Khiếu nại kết luận hợp lý cần chọn **Hạn hoàn thành việc cải tiến** khi đóng phiếu, và tạo **Công việc cải tiến** ngay trong phiếu (cũng hiện trong **Việc của tôi**). Người được giao ghi nguyên nhân, cách phòng ngừa, rồi ghi kết quả **Kiểm tra hiệu quả** (ví dụ: không có khiếu nại mới sau 2 mùa mưa) và bấm **Đánh dấu đã xong**; thiếu một trong ba mục chữ thì chưa đánh dấu xong được. Phiếu bảo hành không có công việc này.
 6. Khách báo lại: người được giao, hoặc người phân công, bấm **Mở lại phiếu** kèm lý do. Phiếu về **Đã giao**, lịch sử được giữ.
 
-Dự án còn phiếu khiếu nại thì không xóa được. Chưa có nhắc quá hạn và chưa đóng dự án theo số phiếu mở (xem [issue #529](https://github.com/daonguyen1610/Nihome31042025/issues/529)).
+Dự án còn phiếu khiếu nại thì không xóa được. Chưa có nhắc quá hạn và chưa đóng dự án theo số phiếu mở (cổng 7, xem [issue #529](https://github.com/daonguyen1610/Nihome31042025/issues/529)).
 
 ### 3.1 CRM, Báo giá, Đấu thầu, Hợp đồng
 
