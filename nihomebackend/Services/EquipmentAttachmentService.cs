@@ -2,7 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Responses;
+
 namespace NihomeBackend.Services;
+
 public interface IEquipmentAttachmentService
 {
     Task<EquipmentDetailResponse?> UploadAsync(int equipmentId, IFormFile? file, int userId, CancellationToken ct);
