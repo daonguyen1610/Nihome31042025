@@ -10,14 +10,14 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-[0_1px_2px_rgba(16,24,40,0.14),inset_0_1px_0_rgba(255,255,255,0.12)] hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100",
+          "bg-gradient-to-r from-[#D91E36] to-[#EA434E] text-white shadow-[0_2px_8px_-1px_rgba(217,30,54,0.36),inset_0_1px_0_rgba(255,255,255,0.2)] hover:from-[#C2182F] hover:to-[#DC313D] hover:shadow-[0_4px_12px_-1px_rgba(217,30,54,0.44)] disabled:bg-muted disabled:bg-none disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-[0_1px_2px_rgba(16,24,40,0.12)] hover:bg-destructive/90 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100",
+          "bg-destructive text-destructive-foreground shadow-[0_1px_3px_rgba(185,28,28,0.22)] hover:bg-destructive/90 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100",
         // A delete or reject trigger; the filled variant is only for the final confirmation.
         destructiveOutline:
-          "border border-input bg-card text-destructive shadow-[0_1px_2px_rgba(16,24,40,0.03)] hover:border-destructive/35 hover:bg-destructive/10 hover:text-destructive",
+          "border border-danger/30 bg-card text-destructive shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-destructive/50 hover:bg-danger-soft/70 hover:text-destructive",
         outline:
-          "border border-input bg-card text-foreground shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:bg-accent/70 hover:text-accent-foreground",
+          "border border-input bg-card text-foreground shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:bg-accent/70 hover:text-accent-foreground",
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost: "hover:bg-accent/75 hover:text-accent-foreground",
         link: "text-brand underline-offset-4 hover:underline",

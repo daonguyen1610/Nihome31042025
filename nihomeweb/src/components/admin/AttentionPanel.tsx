@@ -42,10 +42,10 @@ export function AttentionPanel() {
 
   return (
     <section
-      className="flex h-full flex-col overflow-hidden rounded-xl border border-border/90 bg-card shadow-[0_1px_2px_rgba(22,25,32,0.03)]"
+      className="flex h-full flex-col overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
       aria-labelledby="dash-attention-title"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 bg-workspace/60 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 bg-slate-50/80 px-4 py-3">
         <div className="flex items-center gap-2">
           <h2 id="dash-attention-title" className="text-sm font-semibold tracking-tight">
             {t("dash.attention.title")}
@@ -99,10 +99,10 @@ export function AttentionPanel() {
           </dl>
           {urgent.length === 0 ? (
             <div className="bg-blueprint-grid flex flex-1 flex-col items-center justify-center gap-2.5 px-6 py-8 text-center">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-success-strong shadow-[0_1px_2px_rgba(22,25,32,0.05)]">
-                <CheckCircle2 className="h-4.5 w-4.5" strokeWidth={1.85} aria-hidden />
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-200 shadow-xs">
+                <CheckCircle2 className="h-5 w-5" strokeWidth={2} aria-hidden />
               </span>
-              <p className="max-w-sm text-[13px] font-medium text-foreground/75">
+              <p className="max-w-sm text-[13px] font-medium text-slate-600">
                 {t("dash.attention.none")}
               </p>
             </div>

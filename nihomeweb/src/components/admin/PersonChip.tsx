@@ -5,12 +5,12 @@ import { cn } from "@/lib/utils";
  * Low-saturation mineral tones keep tables calm while making owners scannable at a glance.
  */
 const AVATAR_TONES = [
-  "bg-[hsl(214_35%_92%)] text-[hsl(214_48%_30%)] ring-[hsl(214_30%_84%)]",
-  "bg-[hsl(158_28%_91%)] text-[hsl(158_44%_26%)] ring-[hsl(158_24%_82%)]",
-  "bg-[hsl(34_42%_91%)] text-[hsl(28_58%_29%)] ring-[hsl(34_34%_82%)]",
-  "bg-[hsl(354_34%_93%)] text-[hsl(354_52%_36%)] ring-[hsl(354_28%_85%)]",
-  "bg-[hsl(258_28%_93%)] text-[hsl(258_38%_34%)] ring-[hsl(258_22%_85%)]",
-  "bg-[hsl(192_32%_91%)] text-[hsl(196_48%_28%)] ring-[hsl(192_26%_82%)]",
+  "bg-blue-100 text-blue-700 ring-blue-200",
+  "bg-emerald-100 text-emerald-700 ring-emerald-200",
+  "bg-amber-100 text-amber-800 ring-amber-200",
+  "bg-rose-100 text-rose-700 ring-rose-200",
+  "bg-violet-100 text-violet-700 ring-violet-200",
+  "bg-cyan-100 text-cyan-800 ring-cyan-200",
 ] as const;
 
 function hashName(name: string): number {

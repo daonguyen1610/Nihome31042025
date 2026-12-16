@@ -811,6 +811,7 @@ const OperationalProjects = () => {
                 to: `/admin/construction/cm/schedule?projectId=${detail.id}`,
                 label: t("construction.cm.area.schedule"),
                 icon: ChartNoAxesCombined,
+                accent: "bg-blue-50 text-blue-600 ring-blue-100",
               },
               {
                 show:
@@ -820,6 +821,7 @@ const OperationalProjects = () => {
                 to: `/admin/construction/cm/commercial?projectId=${detail.id}`,
                 label: t("construction.cm.area.quantityCost"),
                 icon: Boxes,
+                accent: "bg-amber-50 text-amber-600 ring-amber-100",
               },
               {
                 show:
@@ -829,6 +831,7 @@ const OperationalProjects = () => {
                 to: `/admin/construction/cm/quality?projectId=${detail.id}`,
                 label: t("construction.cm.area.quality"),
                 icon: ClipboardCheck,
+                accent: "bg-emerald-50 text-emerald-600 ring-emerald-100",
               },
               {
                 show:
@@ -838,18 +841,20 @@ const OperationalProjects = () => {
                 to: `/admin/construction/cm/safety?projectId=${detail.id}`,
                 label: t("construction.cm.area.safety"),
                 icon: ShieldCheck,
+                accent: "bg-orange-50 text-orange-600 ring-orange-100",
               },
               {
                 show: has(ADMIN_PERMS.contracts),
                 to: `/admin/construction/cm/contracts?projectId=${detail.id}`,
                 label: t("construction.cm.area.contracts"),
                 icon: FileText,
+                accent: "bg-violet-50 text-violet-600 ring-violet-100",
               },
             ].filter((tool) => tool.show);
             if (cmTools.length === 0) return null;
             return (
               <div
-                className="grid grid-cols-2 divide-y divide-border/80 overflow-hidden rounded-xl border border-border/90 bg-card shadow-[0_1px_2px_rgba(22,25,32,0.03)] sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:grid-cols-5"
+                className="grid grid-cols-2 divide-y divide-border/80 overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:grid-cols-5"
                 aria-label={t("nav.constructionCm")}
               >
                 {cmTools.map((tool) => {
@@ -858,16 +863,21 @@ const OperationalProjects = () => {
                     <Link
                       key={tool.to}
                       to={tool.to}
-                      className="group flex items-center justify-between gap-2 px-3.5 py-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-workspace/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      className="group flex items-center justify-between gap-2 px-3.5 py-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-blue-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border/80 bg-workspace text-muted-foreground transition-colors group-hover:border-brand/30 group-hover:bg-brand-soft group-hover:text-brand">
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          className={cn(
+                            "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset transition-transform group-hover:scale-105",
+                            tool.accent,
+                          )}
+                        >
                           <Icon className="h-3.5 w-3.5" aria-hidden />
                         </span>
                         <span className="min-w-0 truncate leading-snug">{tool.label}</span>
                       </span>
                       <ArrowUpRight
-                        className="h-3.5 w-3.5 shrink-0 text-muted-foreground/45 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand"
+                        className="h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-blue-600"
                         aria-hidden
                       />
                     </Link>

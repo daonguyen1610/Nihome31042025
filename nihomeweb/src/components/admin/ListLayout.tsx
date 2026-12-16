@@ -235,8 +235,8 @@ export function ListPanel({
 }) {
   const { t } = useI18n();
   return (
-    <section className="overflow-hidden rounded-xl border border-border/90 bg-card shadow-[0_1px_2px_rgba(22,25,32,0.03)]">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border/80 bg-workspace/65 px-3.5 py-2.5">
+    <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_12px_-4px_rgba(15,23,42,0.07)]">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border/80 bg-slate-50/85 px-3.5 py-2.5">
         <div className="min-w-0 flex-1 basis-56 sm:max-w-md">{search}</div>
         <Button
           type="button"

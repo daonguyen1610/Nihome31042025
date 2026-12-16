@@ -102,7 +102,7 @@ export function NotificationBell() {
         >
           <Bell className="w-4 h-4" aria-hidden />
           {unreadCount > 0 ? (
-            <Badge className="absolute -right-1 -top-1 min-w-[18px] h-[18px] px-1 justify-center border-workspace bg-brand text-white text-[10px] leading-none tabular-nums shadow-sm">
+            <Badge className="absolute -right-1 -top-1 min-w-[18px] h-[18px] px-1 justify-center border-white bg-gradient-to-r from-[#D91E36] to-[#F43F5E] text-white text-[10px] leading-none tabular-nums shadow-sm">
               {unreadLabel}
             </Badge>
           ) : null}

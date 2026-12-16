@@ -269,11 +269,11 @@ const Dashboard = () => {
               <section
                 className={
                   canProjects
-                    ? "overflow-hidden rounded-xl border border-border/90 bg-card shadow-[0_1px_2px_rgba(22,25,32,0.03)] xl:col-span-2"
-                    : "overflow-hidden rounded-xl border border-border/90 bg-card shadow-[0_1px_2px_rgba(22,25,32,0.03)]"
+                    ? "overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] xl:col-span-2"
+                    : "overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
                 }
               >
-                <div className="border-b border-border/80 bg-workspace/60 px-4 py-3">
+                <div className="border-b border-border/80 bg-slate-50/80 px-4 py-3">
                   <h2 className="text-sm font-semibold tracking-tight">
                     {t("dash.postsOverTime")}
                   </h2>
@@ -308,8 +308,8 @@ const Dashboard = () => {
             )}
 
             {canProjects && (
-              <section className="overflow-hidden rounded-xl border border-border/90 bg-card shadow-[0_1px_2px_rgba(22,25,32,0.03)]">
-                <div className="flex items-center justify-between border-b border-border/80 bg-workspace/60 px-4 py-3">
+              <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+                <div className="flex items-center justify-between border-b border-border/80 bg-slate-50/80 px-4 py-3">
                   <h2 className="text-sm font-semibold tracking-tight">
                     {t("dash.projectsByStatus")}
                   </h2>
@@ -372,8 +372,8 @@ const Dashboard = () => {
             }
           >
             {canActivities && (
-              <section className="overflow-hidden rounded-xl border border-border/90 bg-card shadow-[0_1px_2px_rgba(22,25,32,0.03)]">
-                <div className="flex items-center justify-between border-b border-border/80 bg-workspace/60 px-4 py-3">
+              <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+                <div className="flex items-center justify-between border-b border-border/80 bg-slate-50/80 px-4 py-3">
                   <h2 className="text-sm font-semibold tracking-tight">{t("dash.recentPosts")}</h2>
                   <Link
                     to="/admin/activities"
