@@ -63,3 +63,24 @@ public sealed class AccountingCorrectionReversalRequest : IConcurrencyRequest
     [Required, MinLength(3), MaxLength(2000)] public string Reason { get; set; } = string.Empty;
     public string? RowVersion { get; set; }
 }
+
+public sealed class PaymentBatchSubmitRequest
+{
+    /// <summary>The cut-off date of the run the accountant saw, so a run that moved on is not locked blind.</summary>
+    public DateOnly CutoffDate { get; set; }
+    [Range(1, int.MaxValue)] public int ApproverUserId { get; set; }
+}
+
+public sealed class PaymentBatchApproverRequest : IConcurrencyRequest
+{
+    [Range(1, int.MaxValue)] public int ApproverUserId { get; set; }
+    public string? RowVersion { get; set; }
+}
+
+public sealed class PaymentBatchDecisionRequest : IConcurrencyRequest
+{
+    public bool Approved { get; set; }
+    [MaxLength(2000)] public string? Reason { get; set; }
+    /// <summary>Row version of the payment request behind the line.</summary>
+    public string? RowVersion { get; set; }
+}

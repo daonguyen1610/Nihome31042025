@@ -208,6 +208,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<PaymentRequest> PaymentRequests => Set<PaymentRequest>();
     public DbSet<PaymentRequestAttachment> PaymentRequestAttachments => Set<PaymentRequestAttachment>();
     public DbSet<PaymentRequestEvent> PaymentRequestEvents => Set<PaymentRequestEvent>();
+    public DbSet<PaymentBatch> PaymentBatches => Set<PaymentBatch>();
+    public DbSet<PaymentBatchItem> PaymentBatchItems => Set<PaymentBatchItem>();
     public DbSet<AccountingPeriod> AccountingPeriods => Set<AccountingPeriod>();
     public DbSet<AccountingCorrection> AccountingCorrections => Set<AccountingCorrection>();
 
@@ -2146,6 +2148,37 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(item => new { item.AssignedAccountantUserId, item.PaidAt, item.Status });
         });
 
+        modelBuilder.Entity<PaymentBatch>(b =>
+        {
+            b.ToTable("payment_batches");
+            b.Property(item => item.Code).HasMaxLength(60).IsRequired();
+            b.Property(item => item.RowVersion).IsRowVersion();
+            b.HasOne(item => item.SubmittedBy).WithMany().HasForeignKey(item => item.SubmittedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(item => item.Approver).WithMany().HasForeignKey(item => item.ApproverUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasIndex(item => item.CutoffDate).IsUnique();
+        });
+
+        modelBuilder.Entity<PaymentBatchItem>(b =>
+        {
+            b.ToTable("payment_batch_items");
+            b.Property(item => item.ProjectCode).HasMaxLength(60).IsRequired();
+            b.Property(item => item.ProjectName).HasMaxLength(300).IsRequired();
+            b.Property(item => item.VendorName).HasMaxLength(300).IsRequired();
+            b.Property(item => item.ContractNumber).HasMaxLength(120).IsRequired();
+            b.Property(item => item.SupplierInvoiceNumber).HasMaxLength(120).IsRequired();
+            b.Property(item => item.Amount).HasPrecision(18, 2);
+            b.Property(item => item.Currency).HasMaxLength(3).IsRequired();
+            b.Property(item => item.Decision).HasConversion<string>().HasMaxLength(20);
+            b.Property(item => item.DecisionReason).HasMaxLength(2000);
+            b.HasOne(item => item.PaymentBatch).WithMany(batch => batch.Items)
+                .HasForeignKey(item => item.PaymentBatchId).OnDelete(DeleteBehavior.Cascade);
+            // Like the request's events: a hard-deleted contract takes its unpaid requests and their run lines.
+            b.HasOne(item => item.PaymentRequest).WithMany()
+                .HasForeignKey(item => item.PaymentRequestId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(item => item.DecidedBy).WithMany().HasForeignKey(item => item.DecidedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasIndex(item => new { item.PaymentRequestId, item.RevisionNumber }).IsUnique();
+        });
+
         modelBuilder.Entity<PaymentRequestAttachment>(b =>
         {
             b.ToTable("payment_request_attachments");
@@ -3097,6 +3130,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(item => item.ScoreFloor).HasColumnType("decimal(8,4)");
             b.Property(item => item.ScoreCap).HasColumnType("decimal(8,4)");
             b.Property(item => item.InternalRevisionReasonCodes).HasMaxLength(500).IsRequired();
+            b.Property(item => item.PaymentRunCutoffHour).HasDefaultValue(KpiSettings.DefaultPaymentRunCutoffHour);
             b.Property(item => item.RowVersion).IsRowVersion();
         });
 

@@ -57,8 +57,10 @@ public sealed record KpiMetricContext(
     public DateOnly FirstDay => new(Period.Year, Period.Month, 1);
     public DateOnly NextMonth => FirstDay.AddMonths(1);
 
-    public DateOnly Local(DateTime value) => DateOnly.FromDateTime(
-        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(value, DateTimeKind.Utc), Zone));
+    public DateOnly Local(DateTime value) => DateOnly.FromDateTime(LocalTime(value));
+
+    public DateTime LocalTime(DateTime value) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(value, DateTimeKind.Utc), Zone);
 
     public DateOnly? Local(DateTime? value) => value is { } date ? Local(date) : null;
 
@@ -509,8 +511,8 @@ public static class KpiMetrics
     }
 
     /// <summary>
-    /// Weekly payment run: a request checked by the cut-off day is paid on the next pay day. Both
-    /// days are KPI settings (PRD v2: submitted by Friday, paid on Tuesday).
+    /// Weekly payment run: a request checked before the cut-off is paid on the pay day after it. The
+    /// cut-off and pay day are KPI settings (PRD v2: by Friday afternoon, paid on Tuesday).
     /// </summary>
     private static async Task<KpiSource> PaymentsInRunAsync(KpiMetricContext x)
     {
@@ -522,16 +524,15 @@ public static class KpiMetrics
             .ToListAsync(x.Ct);
         return x.OnTime(nameof(PaymentRequest), rows
             .Select(item => new KpiDeadline(item.Id, item.Code, item.CompanyName,
-                PayDay(x.Local(item.ValidatedAt!.Value), x.Settings), x.Local(item.PaidAt)))
+                PayDay(x.LocalTime(item.ValidatedAt!.Value), x.Settings), x.Local(item.PaidAt)))
             .Where(item => item.Due >= x.FirstDay && item.Due < x.NextMonth));
     }
 
-    /// <summary>The pay day of the first run whose cut-off is on or after the day the request was checked.</summary>
-    private static DateOnly PayDay(DateOnly day, KpiSettings settings)
+    /// <summary>The pay day of the run that takes a request checked at this local time.</summary>
+    private static DateOnly PayDay(DateTime checkedAt, KpiSettings settings)
     {
-        while ((int)day.DayOfWeek != settings.PaymentRunCutoffDay) day = day.AddDays(1);
-        do day = day.AddDays(1); while ((int)day.DayOfWeek != settings.PaymentRunPayDay);
-        return day;
+        var schedule = PaymentRunSchedule.From(settings);
+        return schedule.PayDateFor(schedule.CutoffFor(checkedAt));
     }
 
     private static async Task<KpiSource> PaymentHoursAsync(KpiMetricContext x)

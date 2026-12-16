@@ -292,6 +292,8 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<MaterialSampleReminderWorker>();
         services.AddScoped<IMaterialAlertService, MaterialAlertService>();
         services.AddScoped<IFinanceService, FinanceService>();
+        services.AddScoped<IPaymentBatchService, PaymentBatchService>();
+        services.AddScoped<PaymentBatchEmails>();
         services.AddScoped<IAcceptanceRecordService, AcceptanceRecordService>();
         services.AddScoped<IAsBuiltDocumentService, AsBuiltDocumentService>();
         services.AddScoped<IHandoverRecordService, HandoverRecordService>();

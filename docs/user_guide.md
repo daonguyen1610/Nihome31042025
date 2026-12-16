@@ -1328,16 +1328,27 @@ ADMIN đổi số ngày và thay tệp mẫu Word ở **Cài đặt, Hạn mức
 |---|---|
 | Nháp | Đang soạn; sửa hợp đồng, QS, tài liệu được |
 | Đang kiểm tra | Kế toán kiểm tra |
-| Sẵn sàng phê duyệt | Chờ duyệt độc lập |
+| Sẵn sàng phê duyệt | Đã kiểm tra, chờ vào đợt chi và được duyệt |
 | Đã phê duyệt / Đã từ chối | Đã quyết định |
 | Đã thanh toán | Đã chi |
 | Đã hủy | Ngừng |
 
 1. Tạo đề nghị, chọn hợp đồng. Có thể chọn một đợt QS đầu vào đã duyệt của hợp đồng đó; bỏ trống khi là tạm ứng hoặc chưa có khối lượng nghiệm thu.
 2. Bản nháp mở lại được từ danh sách để sửa trước khi gửi. QS cũ được đánh dấu trong ô chọn; xem có cần QS thay thế hay đây là tạm ứng hợp lệ.
-3. Gửi kế toán kiểm tra rồi duyệt độc lập.
+3. Gửi kế toán kiểm tra. Đề nghị đã kiểm tra được gom vào đợt chi tuần để duyệt; không duyệt riêng ngoài đợt.
 
 Nếu QS đã gắn bị thay thế, việc kiểm tra, duyệt và chi dừng lại. Dùng **Tạo revision** kèm lý do: bản trước và tài liệu vẫn xem được trong lịch sử, số hóa đơn giữ với đề nghị; sửa bản Nháp mới (chọn QS đúng, cập nhật tài liệu) rồi gửi lại. Đề nghị đã gửi hoặc đã duyệt revision được khi QS không còn hợp lệ; đề nghị bị từ chối revision được để sửa hồ sơ. Liên kết QS chỉ ghi nguồn gốc, không thay kiểm tra hóa đơn, chứng từ, hợp đồng. Người lập, sửa, gửi hoặc kiểm tra một đề nghị không được duyệt chính đề nghị đó.
+
+**Đợt chi tuần** (tab **Đợt chi** ở **Tài chính**)
+
+Đề nghị kiểm tra trước 17:00 thứ 6 vào đợt tuần đó; từ 17:00 trở đi vào đợt tuần sau. Ngày chốt, giờ chốt và ngày chi (mặc định thứ 3) do quản trị viên đặt ở Cấu hình KPI.
+
+1. Sau giờ chốt, Kế toán xem danh sách khoản, tổng theo dự án và tổng đợt, bấm **Khóa đợt và trình duyệt**, chọn một người duyệt. Người đã lập, gửi hoặc kiểm tra một khoản trong đợt không có trong danh sách.
+2. Người được chọn nhận thông báo và email, mở đợt từ **Chờ tôi duyệt** hoặc tab **Đợt chi**, bấm **Duyệt** hoặc **Trả lại** cho từng khoản. Trả lại cần lý do; khoản khác vẫn duyệt được. Vắng mặt thì ủy quyền loại **Đợt chi tuần**.
+3. Từ ngày chi, Kế toán bấm **Xác nhận thanh toán** cho từng khoản đã duyệt. Trước ngày đó hệ thống không cho ghi.
+4. Khoản bị trả lại: tạo revision, sửa, gửi và kiểm tra lại; bản mới vào đợt kế tiếp.
+
+**Xuất Excel** tải bảng tổng hợp đợt. Người được chọn không duyệt được nữa thì người có quyền khóa đợt bấm **Đổi người duyệt**. Đề nghị đã duyệt trước khi có đợt chi vẫn ghi chi như cũ.
 
 #### 3.6.3 Phát sinh (VO)
 
@@ -1661,7 +1672,7 @@ Mỗi người dùng có một phòng ban. Vai trò thuộc một nhóm thì ph�
 | Pháp lý | Gắn hồ sơ, thiết lập: người có quyền quản lý giấy phép. Trưởng nhóm Pháp lý cấu hình gói. Người thực hiện cập nhật và gửi hoàn thành; người duyệt (hoặc Admin) xác nhận/trả lại; người thực hiện không tự duyệt. Chuyển giấy phép sang Đã cấp cần quyền riêng. Soạn mẫu: Pháp lý; xuất bản mẫu: PM/Admin chưa từng soạn/sửa phiên bản đó |
 | Thi công | PM: chuẩn bị CM và duyệt cấp 2, không lập hồ sơ BCH. Chỉ huy trưởng, QA/QC, QS: lập hồ sơ công trường. Người lập không duyệt chính hồ sơ đó dù có vai trò khác cho phép |
 | Bàn giao | Quyền xem, quyền sửa, quyền hoàn tất tách riêng; có thể giới hạn theo dự án hoặc mở cho mọi dự án ([3.4.4](#344-bàn-giao)) |
-| Tài chính | Đề nghị thanh toán chỉ trong dự án mình là thành viên, quản lý hoặc người tạo; xem toàn danh mục cần thêm quyền xem mọi dự án. Người lập, sửa, gửi, kiểm tra không duyệt cùng đề nghị |
+| Tài chính | Đề nghị thanh toán chỉ trong dự án mình là thành viên, quản lý hoặc người tạo; xem toàn danh mục cần thêm quyền xem mọi dự án. Đề nghị chỉ được duyệt trong đợt chi tuần, bởi người được chọn lúc khóa đợt; người lập, sửa, gửi, kiểm tra không duyệt đề nghị đó |
 | Báo cáo | Báo cáo dự án, tỷ lệ trúng thầu, KPI: theo quyền xem phân hệ nguồn; thiếu quyền thì không hiện số |
 
 Chủ nhiệm thiết kế là người phụ trách thiết kế cấp phòng; Chủ trì thiết kế là vai trò cấp nhóm. Mỗi công việc một người duyệt, người khác theo dõi qua CC; không áp chuỗi duyệt hai cấp của PRD cũ nếu chưa có quyết định mới.

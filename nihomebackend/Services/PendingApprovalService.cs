@@ -131,6 +131,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         if (Wants(PendingApprovalSources.CmSchedule)) entries.AddRange(await CmSchedulesAsync(userId, ct));
         if (Wants(PendingApprovalSources.ProjectSchedule)) entries.AddRange(await ProjectSchedulesAsync(userId, ct));
         if (Wants(PendingApprovalSources.ProjectClosure)) entries.AddRange(await ProjectClosuresAsync(userId, ct));
+        if (Wants(PendingApprovalSources.PaymentBatch)) entries.AddRange(await PaymentBatchesAsync(userId, ct));
         if (Wants(PendingApprovalSources.IfcRelease)) entries.AddRange(await IfcReleasesAsync(userId, ct));
         return entries;
     }
@@ -943,6 +944,28 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         {
             ProjectId = gate.OperationalProjectId,
         }).ToList();
+    }
+
+    /// <summary>One entry per run that still has a line waiting for the person the accountant picked.</summary>
+    private async Task<List<Entry>> PaymentBatchesAsync(int userId, CancellationToken ct)
+    {
+        if (!await permissions.HasAsync(userId, PaymentBatchService.ApprovePermission, ct)) return [];
+        var waiting = await db.PaymentBatches.AsNoTracking()
+            .Where(batch => batch.ApproverUserId == userId && batch.SubmittedByUserId != userId &&
+                batch.Items.Any(item => item.Decision == null &&
+                    item.PaymentRequest.RevisionNumber == item.RevisionNumber &&
+                    item.PaymentRequest.Status == PaymentRequestStatus.ReadyForApproval))
+            .Select(batch => new { batch.Id, batch.Code, batch.PayDate, batch.SubmittedAt, batch.SubmittedByUserId })
+            .ToListAsync(ct);
+        return waiting.Select(batch => new Entry(new PendingApprovalItemResponse
+        {
+            Source = PendingApprovalSources.PaymentBatch,
+            Id = batch.Id,
+            Code = batch.Code,
+            Title = batch.PayDate.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture),
+            SubmittedAt = batch.SubmittedAt,
+            LinkUrl = PaymentBatchService.LinkOf(batch.Id),
+        }, batch.SubmittedByUserId)).ToList();
     }
 
     private static string? CurrentStepName(string? stepsJson, int? stepIndex)

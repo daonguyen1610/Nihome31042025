@@ -22,6 +22,9 @@ public class KpiSettings : IConcurrencyTracked
     /// <summary>Weekly payment run: last day a checked request joins the run, and the day it is paid (0 = Sunday).</summary>
     public int PaymentRunCutoffDay { get; set; }
     public int PaymentRunPayDay { get; set; }
+    /// <summary>Hour of the cut-off day (company time) from which a checked request joins the next run.</summary>
+    public int PaymentRunCutoffHour { get; set; } = DefaultPaymentRunCutoffHour;
+    public const int DefaultPaymentRunCutoffHour = 17;
     /// <summary>Days after the month ends during which the employee can still complain.</summary>
     public int ComplaintDays { get; set; } = 2;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

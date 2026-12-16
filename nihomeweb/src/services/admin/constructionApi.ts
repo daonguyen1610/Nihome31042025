@@ -70,6 +70,9 @@ import type {
 } from "./types/procurement";
 import type {
   PaymentReferencesResponse,
+  PaymentBatchApproverResponse,
+  PaymentBatchBoardResponse,
+  PaymentBatchResponse,
   PaymentRequestResponse,
   PaymentRequestUpsertRequest,
   AccountingPeriodResponse,
@@ -597,6 +600,39 @@ export const constructionApi = {
       rowVersion,
       reason,
     }),
+  getPaymentBatchBoard: () => api.get<PaymentBatchBoardResponse>("/finance/payment-batches"),
+  getPaymentBatch: (id: number) => api.get<PaymentBatchResponse>(`/finance/payment-batches/${id}`),
+  listPaymentBatchApprovers: (batchId?: number | null) =>
+    api.get<PaymentBatchApproverResponse[]>("/finance/payment-batches/approvers", {
+      params: batchId ? { batchId } : undefined,
+    }),
+  submitPaymentBatch: (cutoffDate: string, approverUserId: number) =>
+    postIdempotent<PaymentBatchResponse>("/finance/payment-batches", {
+      cutoffDate,
+      approverUserId,
+    }),
+  reassignPaymentBatch: (id: number, approverUserId: number, rowVersion: string) =>
+    postIdempotent<PaymentBatchResponse>(`/finance/payment-batches/${id}/approver`, {
+      approverUserId,
+      rowVersion,
+    }),
+  decidePaymentBatchItem: (
+    id: number,
+    itemId: number,
+    approved: boolean,
+    rowVersion: string,
+    reason?: string,
+  ) =>
+    postIdempotent<PaymentBatchResponse>(
+      `/finance/payment-batches/${id}/items/${itemId}/decision`,
+      {
+        approved,
+        rowVersion,
+        reason,
+      },
+    ),
+  exportPaymentBatch: (id: number) =>
+    api.get<Blob>(`/finance/payment-batches/${id}/export`, { responseType: "blob" }),
   listAccountingPeriods: () => api.get<AccountingPeriodResponse[]>("/finance/periods"),
   createAccountingPeriod: (year: number, month: number) =>
     postIdempotent<AccountingPeriodResponse>("/finance/periods", { year, month }),

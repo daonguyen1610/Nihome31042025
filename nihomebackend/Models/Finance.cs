@@ -135,6 +135,56 @@ public sealed class AccountingCorrection : IConcurrencyTracked
     public byte[] RowVersion { get; set; } = [];
 }
 
+/// <summary>The weekly payment run (HD-03) the accountant locked and sent to one chosen approver.</summary>
+public sealed class PaymentBatch : IConcurrencyTracked
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    /// <summary>Company-local date of the cut-off; one run per date.</summary>
+    public DateOnly CutoffDate { get; set; }
+    public DateOnly PayDate { get; set; }
+    public int SubmittedByUserId { get; set; }
+    public ApplicationUser SubmittedBy { get; set; } = null!;
+    public DateTime SubmittedAt { get; set; }
+    public int ApproverUserId { get; set; }
+    public ApplicationUser Approver { get; set; } = null!;
+    public byte[] RowVersion { get; set; } = [];
+    public List<PaymentBatchItem> Items { get; set; } = [];
+}
+
+/// <summary>
+/// One request in a run, as it was when the run was locked. The snapshot keeps the sheet readable after a later
+/// revision. It is still waiting while <see cref="Decision"/> is null and the request keeps the same revision.
+/// </summary>
+public sealed class PaymentBatchItem
+{
+    public int Id { get; set; }
+    public int PaymentBatchId { get; set; }
+    public PaymentBatch PaymentBatch { get; set; } = null!;
+    public int PaymentRequestId { get; set; }
+    public PaymentRequest PaymentRequest { get; set; } = null!;
+    public int RevisionNumber { get; set; }
+    public int OperationalProjectId { get; set; }
+    public string ProjectCode { get; set; } = string.Empty;
+    public string ProjectName { get; set; } = string.Empty;
+    public string VendorName { get; set; } = string.Empty;
+    public string ContractNumber { get; set; } = string.Empty;
+    public string SupplierInvoiceNumber { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "VND";
+    public PaymentBatchDecision? Decision { get; set; }
+    public string? DecisionReason { get; set; }
+    public int? DecidedByUserId { get; set; }
+    public ApplicationUser? DecidedBy { get; set; }
+    public DateTime? DecidedAt { get; set; }
+}
+
+public enum PaymentBatchDecision
+{
+    Approved = 0,
+    Returned = 1,
+}
+
 public enum PaymentRequestStatus
 {
     Draft = 0,

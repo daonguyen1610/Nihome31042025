@@ -37,6 +37,7 @@ public static class EntityTypes
     public const string MaterialAlert = "MaterialAlert";
     public const string VendorRating = "VendorRating";
     public const string PaymentRequest = "PaymentRequest";
+    public const string PaymentBatch = "PaymentBatch";
     public const string AccountingPeriod = "AccountingPeriod";
     public const string AccountingCorrection = "AccountingCorrection";
     public const string Opportunity = "Opportunity";

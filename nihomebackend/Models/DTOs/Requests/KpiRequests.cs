@@ -16,6 +16,7 @@ public class UpdateKpiSettingsRequest : IConcurrencyRequest
     /// <summary>Day of the week, 0 = Sunday.</summary>
     public int? PaymentRunCutoffDay { get; set; }
     public int? PaymentRunPayDay { get; set; }
+    public int? PaymentRunCutoffHour { get; set; }
     public int? ComplaintDays { get; set; }
     public string? RowVersion { get; set; }
 }

@@ -61,6 +61,7 @@ public static class ApprovalDelegationRules
         (PendingApprovalSources.ProjectSchedule, "operations.projects.view"),
         (PendingApprovalSources.IfcRelease, "design.ifc.view"),
         (PendingApprovalSources.ProjectClosure, "operations.projects.view"),
+        (PendingApprovalSources.PaymentBatch, "finance.payments.view"),
     ];
 
     public static readonly IReadOnlyList<string> DelegableSources = Delegable.Select(item => item.Source).ToList();

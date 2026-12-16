@@ -213,10 +213,16 @@ const SettingsTab = ({
     internalRevisionReasonCodes: settings.internalRevisionReasonCodes,
     paymentRunCutoffDay: settings.paymentRunCutoffDay,
     paymentRunPayDay: settings.paymentRunPayDay,
+    paymentRunCutoffHour: String(settings.paymentRunCutoffHour),
   });
   const field = (
     name:
-      "quantitativeSharePercent" | "scoreFloor" | "scoreCap" | "lockDayOfMonth" | "complaintDays",
+      | "quantitativeSharePercent"
+      | "scoreFloor"
+      | "scoreCap"
+      | "lockDayOfMonth"
+      | "complaintDays"
+      | "paymentRunCutoffHour",
     help: string,
   ) => (
     <FieldScope>
@@ -277,6 +283,7 @@ const SettingsTab = ({
             <p className="text-xs text-muted-foreground">{t(`kpi.config.settings.${name}Help`)}</p>
           </FieldScope>
         ))}
+        {field("paymentRunCutoffHour", t("kpi.config.settings.paymentRunCutoffHourHelp"))}
       </div>
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">
@@ -322,6 +329,7 @@ const SettingsTab = ({
               internalRevisionReasonCodes: draft.internalRevisionReasonCodes,
               paymentRunCutoffDay: draft.paymentRunCutoffDay,
               paymentRunPayDay: draft.paymentRunPayDay,
+              paymentRunCutoffHour: Number(draft.paymentRunCutoffHour),
               rowVersion: settings.rowVersion,
             });
             onSaved(response.data);

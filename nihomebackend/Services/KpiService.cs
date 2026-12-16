@@ -226,6 +226,9 @@ public sealed class KpiService(
         if (request.PaymentRunCutoffDay is null or < 0 or > 6 || request.PaymentRunPayDay is null or < 0 or > 6)
             throw new KpiOperationException(KpiErrorCodes.PaymentRunDayInvalid,
                 "Chọn một ngày trong tuần cho đợt chi.", "paymentRunPayDay");
+        if (request.PaymentRunCutoffHour is null or < 1 or > 23)
+            throw new KpiOperationException(KpiErrorCodes.PaymentRunHourInvalid,
+                "Giờ chốt đợt chi là số nguyên từ 1 đến 23, ví dụ 17.", "paymentRunCutoffHour");
         var reasons = await RevisionReasonsAsync(ct);
         if (request.InternalRevisionReasonCodes.Any(code => reasons.All(item => item.Code != code)))
             throw new KpiOperationException(KpiErrorCodes.RevisionReasonUnknown,
@@ -235,7 +238,7 @@ public sealed class KpiService(
         CrmConcurrency.Apply(db, settings, request.RowVersion);
         // Settings the stored scores depend on. The share and the data rule apply when the month is evaluated.
         var scoring = (settings.ScoreFloor, settings.ScoreCap, settings.LockDayOfMonth, settings.InternalRevisionReasonCodes,
-            settings.PaymentRunCutoffDay, settings.PaymentRunPayDay);
+            settings.PaymentRunCutoffDay, settings.PaymentRunPayDay, settings.PaymentRunCutoffHour);
         settings.QuantitativeSharePercent = request.QuantitativeSharePercent.GetValueOrDefault();
         settings.ScoreFloor = request.ScoreFloor.GetValueOrDefault();
         settings.ScoreCap = request.ScoreCap.GetValueOrDefault();
@@ -245,10 +248,11 @@ public sealed class KpiService(
         settings.InternalRevisionReasonCodes = string.Join(',', request.InternalRevisionReasonCodes);
         settings.PaymentRunCutoffDay = request.PaymentRunCutoffDay.GetValueOrDefault();
         settings.PaymentRunPayDay = request.PaymentRunPayDay.GetValueOrDefault();
+        settings.PaymentRunCutoffHour = request.PaymentRunCutoffHour.GetValueOrDefault();
         settings.ComplaintDays = request.ComplaintDays.GetValueOrDefault();
         settings.UpdatedAt = DateTime.UtcNow;
         if (scoring != (settings.ScoreFloor, settings.ScoreCap, settings.LockDayOfMonth, settings.InternalRevisionReasonCodes,
-                settings.PaymentRunCutoffDay, settings.PaymentRunPayDay))
+                settings.PaymentRunCutoffDay, settings.PaymentRunPayDay, settings.PaymentRunCutoffHour))
             settings.ScoringUpdatedAt = settings.UpdatedAt;
         settings.UpdatedByUserId = callerUserId;
         await CrmConcurrency.SaveChangesAsync(db, ct);
@@ -1121,6 +1125,7 @@ public sealed class KpiService(
         InternalRevisionReasonCodes = item.InternalRevisionReasonCodes.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList(),
         PaymentRunCutoffDay = item.PaymentRunCutoffDay,
         PaymentRunPayDay = item.PaymentRunPayDay,
+        PaymentRunCutoffHour = item.PaymentRunCutoffHour,
         ComplaintDays = item.ComplaintDays,
         RowVersion = CrmConcurrency.Encode(item.RowVersion),
     };

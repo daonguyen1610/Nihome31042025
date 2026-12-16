@@ -13,6 +13,20 @@ type Translate = (key: string, params?: Record<string, string | number>) => stri
  * table every error path uses.
  */
 const CODED_ERRORS: Record<string, string> = {
+  PAYMENT_BATCH_RUN_CHANGED: "finance.batch.error.runChanged",
+  PAYMENT_BATCH_CUTOFF_NOT_PASSED: "finance.batch.error.cutoffNotPassed",
+  PAYMENT_BATCH_EMPTY: "finance.batch.error.empty",
+  PAYMENT_BATCH_NO_APPROVER: "finance.batch.error.noApprover",
+  PAYMENT_BATCH_APPROVER_INVALID: "finance.batch.error.approverInvalid",
+  PAYMENT_BATCH_NOT_APPROVER: "finance.batch.error.notApprover",
+  PAYMENT_BATCH_SELF_APPROVAL: "finance.batch.error.selfApproval",
+  PAYMENT_BATCH_ITEM_DECIDED: "finance.batch.error.itemDecided",
+  PAYMENT_BATCH_REASON_REQUIRED: "finance.batch.error.reasonRequired",
+  PAYMENT_BATCH_QS_INVALID: "finance.batch.error.qsInvalid",
+  PAYMENT_BATCH_DECIDED: "finance.batch.error.decided",
+  PAYMENT_APPROVE_IN_BATCH_ONLY: "finance.payments.error.batchOnly",
+  PAYMENT_IN_BATCH: "finance.payments.error.inBatch",
+  PAYMENT_BEFORE_PAY_DAY: "finance.payments.error.beforePayDay",
   HSE_INDEPENDENT_REVIEW_REQUIRED: "hse.independentReviewRequired",
   IFC_RELEASED_FILE_CHANGED: "procurement.ifc.fileChanged",
   CONTRACT_SIGNED_SCAN_REQUIRED: "contracts.detail.transition.needScan",

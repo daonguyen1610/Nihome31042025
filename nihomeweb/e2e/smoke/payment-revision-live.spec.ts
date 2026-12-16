@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 
-test("superseded QS blocks payment until the same request is revised and approved", async ({
+test("a request whose QS is superseded is revised, rechecked and waits for the weekly run", async ({
   page,
   api,
   loginAs,
@@ -15,7 +15,6 @@ test("superseded QS blocks payment until the same request is revised and approve
   const qsToken = await loginAs(TEST_USERS.qs);
   const pmToken = await loginAs(TEST_USERS.pm);
   const accountantToken = await loginAs(TEST_USERS.accountant);
-  const bgdToken = await loginAs(TEST_USERS.bgd);
   const headers = (token: string) => ({
     Authorization: `Bearer ${token}`,
     "Idempotency-Key": randomUUID(),
@@ -255,11 +254,6 @@ test("superseded QS blocks payment until the same request is revised and approve
     expect(response.status(), await response.text()).toBe(200);
     payment = await response.json();
   }
-  const approvedPayment = await api.post(`/api/finance/payment-requests/${payment.id}/decision`, {
-    headers: headers(bgdToken),
-    data: { approved: true, rowVersion: payment.rowVersion },
-  });
-  expect(approvedPayment.status(), await approvedPayment.text()).toBe(200);
   const replacementQs = await approveQs(originalQs.id);
 
   await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
@@ -268,13 +262,7 @@ test("superseded QS blocks payment until the same request is revised and approve
   await loginInBrowserAs(page, TEST_USERS.accountant);
   await page.goto("/admin/finance-control");
   const invoice = page.locator("article").filter({ hasText: invoiceNumber });
-  await expect(invoice).toContainText("Approved");
-  await invoice.getByRole("button", { name: "Mark paid", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Confirm paid", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toBeVisible();
-  await expect(invoice).toContainText("Approved");
-  await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(page.getByRole("dialog")).not.toBeVisible();
+  await expect(invoice).toContainText("Ready for approval");
 
   await invoice.getByRole("button", { name: "Create revision", exact: true }).click();
   await page.locator("#finance-action-reason").fill("CM superseded the accepted QS batch");
@@ -297,16 +285,14 @@ test("superseded QS blocks payment until the same request is revised and approve
   await invoice.getByRole("button", { name: "Validate", exact: true }).click();
   await expect(invoice).toContainText("Ready for approval");
 
+  // Approval happens only in the weekly run, after the Friday cut-off, so a live run cannot reach it the same
+  // day; PaymentBatchesControllerTests covers the lock, the decision and the payment.
   await loginInBrowserAs(page, TEST_USERS.bgd);
   await page.goto("/admin/finance-control");
-  await invoice.getByRole("button", { name: "Approve", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Approve", exact: true }).click();
-  await expect(invoice).toContainText("Approved");
-  await loginInBrowserAs(page, TEST_USERS.accountant);
-  await page.goto("/admin/finance-control");
-  await invoice.getByRole("button", { name: "Mark paid", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Confirm paid", exact: true }).click();
-  await expect(invoice).toContainText("Paid");
+  await expect(invoice).toContainText("Ready for approval");
+  await expect(invoice.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Payment runs" }).click();
+  await expect(page.getByTestId("payment-run-open")).toBeVisible();
   await expect(invoice).toHaveCount(1);
   expect(pageErrors).toEqual([]);
 });

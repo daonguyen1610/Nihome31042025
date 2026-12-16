@@ -312,7 +312,13 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
             await AssertUnpayableTerminalAsync(fixture, payment, "Rejected", contractId);
             return;
         }
-        payment = await PostAsync(paymentPath + "/decision", new { approved = true, rowVersion = Version(payment) });
+        // Approval happens line by line in the locked weekly run; BGD is its chosen approver.
+        var (batchId, itemId) = await WithDbAsync(db => PaymentRunFixture.LockAsync(db, paymentId, fixture.BgdId));
+        await PostAsync($"/api/finance/payment-batches/{batchId}/items/{itemId}/decision",
+            new { approved = true, rowVersion = Version(payment) });
+        using var approvedList = await Client.GetAsync("/api/finance/payment-requests");
+        approvedList.EnsureSuccessStatusCode();
+        payment = (await ReadJsonAsync(approvedList)).EnumerateArray().Single(x => Id(x) == paymentId);
         if (outcome == "Cancelled")
         {
             await RejectAsync(paymentPath + "/cancel", new { rowVersion = Version(payment) }, HttpStatusCode.BadRequest);
