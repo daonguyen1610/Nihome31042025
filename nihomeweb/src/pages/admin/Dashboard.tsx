@@ -16,7 +16,7 @@ import { groupNumber } from "@/lib/numberFormat";
 import { getCurrentUser } from "@/lib/auth";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
-import { ListSkeleton } from "@/components/PageState";
+import { ListSkeleton, PageEmpty } from "@/components/PageState";
 import { PageHeader } from "@/components/admin/ListLayout";
 import { StatTile } from "@/components/admin/StatTile";
 import { AttentionPanel } from "@/components/admin/AttentionPanel";
@@ -109,7 +109,7 @@ const Dashboard = () => {
     () => ({
       count: {
         label: t("dash.totalPosts"),
-        color: "hsl(var(--primary))",
+        color: "hsl(var(--chart-1))",
       },
     }),
     [t],
@@ -161,6 +161,8 @@ const Dashboard = () => {
             tone: "coral" as const,
             label: t("dash.activeProjects"),
             value: projects ? `${ongoingProjects}/${totalProjects}` : undefined,
+            progress:
+              projects && totalProjects > 0 ? (ongoingProjects / totalProjects) * 100 : undefined,
             icon: Building2,
             to: "/admin/projects",
           },
@@ -267,69 +269,94 @@ const Dashboard = () => {
               <section
                 className={
                   canProjects
-                    ? "rounded-lg border border-border bg-card p-4 sm:p-5 xl:col-span-2"
-                    : "rounded-lg border border-border bg-card p-4 sm:p-5"
+                    ? "overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] xl:col-span-2"
+                    : "overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
                 }
               >
-                <h2 className="mb-3 text-sm font-semibold tracking-tight">
-                  {t("dash.postsOverTime")}
-                </h2>
-                {!activities ? (
-                  <ListSkeleton rows={4} />
-                ) : postsOverTime.length === 0 ? (
-                  <p className="py-8 text-center text-sm text-muted-foreground">
-                    {t("common.noData")}
-                  </p>
-                ) : (
-                  <ChartContainer config={postsOverTimeConfig} className="aspect-auto h-56 w-full">
-                    <BarChart data={postsOverTime} margin={{ left: 4, right: 8, top: 8 }}>
-                      <CartesianGrid vertical={false} strokeDasharray="3 3" strokeOpacity={0.5} />
-                      <XAxis dataKey="month" tickLine={false} axisLine={false} />
-                      <YAxis
-                        tickLine={false}
-                        axisLine={false}
-                        allowDecimals={false}
-                        width={40}
-                        tickFormatter={groupNumber}
-                      />
-                      <ChartTooltip content={<ChartTooltipContent />} />
-                      <Bar dataKey="count" fill="var(--color-count)" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ChartContainer>
-                )}
+                <div className="border-b border-border/80 bg-slate-50/80 px-4 py-3">
+                  <h2 className="text-sm font-semibold tracking-tight">
+                    {t("dash.postsOverTime")}
+                  </h2>
+                </div>
+                <div className="p-4 sm:p-5">
+                  {!activities ? (
+                    <ListSkeleton rows={4} />
+                  ) : postsOverTime.length === 0 ? (
+                    <PageEmpty message={t("common.noData")} />
+                  ) : (
+                    <ChartContainer
+                      config={postsOverTimeConfig}
+                      className="aspect-auto h-56 w-full"
+                    >
+                      <BarChart data={postsOverTime} margin={{ left: 4, right: 8, top: 8 }}>
+                        <CartesianGrid vertical={false} strokeDasharray="3 3" strokeOpacity={0.5} />
+                        <XAxis dataKey="month" tickLine={false} axisLine={false} />
+                        <YAxis
+                          tickLine={false}
+                          axisLine={false}
+                          allowDecimals={false}
+                          width={40}
+                          tickFormatter={groupNumber}
+                        />
+                        <ChartTooltip content={<ChartTooltipContent />} />
+                        <Bar dataKey="count" fill="var(--color-count)" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ChartContainer>
+                  )}
+                </div>
               </section>
             )}
 
             {canProjects && (
-              <section className="rounded-lg border border-border bg-card p-4 sm:p-5">
-                <h2 className="mb-3 text-sm font-semibold tracking-tight">
-                  {t("dash.projectsByStatus")}
-                </h2>
-                {!projects ? (
-                  <ListSkeleton rows={4} />
-                ) : projectStatusData.length === 0 ? (
-                  <p className="py-8 text-center text-sm text-muted-foreground">
-                    {t("common.noData")}
-                  </p>
-                ) : (
-                  <ChartContainer config={projectStatusConfig} className="aspect-auto h-56 w-full">
-                    <PieChart>
-                      <ChartTooltip content={<ChartTooltipContent nameKey="status" />} />
-                      <Pie
-                        data={projectStatusData}
-                        dataKey="value"
-                        nameKey="status"
-                        innerRadius={60}
-                        strokeWidth={0}
+              <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+                <div className="flex items-center justify-between border-b border-border/80 bg-slate-50/80 px-4 py-3">
+                  <h2 className="text-sm font-semibold tracking-tight">
+                    {t("dash.projectsByStatus")}
+                  </h2>
+                  {projects && (
+                    <span className="font-mono text-xs font-medium tabular-nums text-muted-foreground">
+                      {groupNumber(totalProjects)}
+                    </span>
+                  )}
+                </div>
+                <div className="p-4 sm:p-5">
+                  {!projects ? (
+                    <ListSkeleton rows={4} />
+                  ) : projectStatusData.length === 0 ? (
+                    <PageEmpty message={t("common.noData")} />
+                  ) : (
+                    <div className="relative">
+                      <ChartContainer
+                        config={projectStatusConfig}
+                        className="aspect-auto h-56 w-full"
                       >
-                        {projectStatusData.map((entry) => (
-                          <Cell key={entry.status} fill={entry.fill} />
-                        ))}
-                      </Pie>
-                      <ChartLegend content={<ChartLegendContent nameKey="status" />} />
-                    </PieChart>
-                  </ChartContainer>
-                )}
+                        <PieChart>
+                          <ChartTooltip content={<ChartTooltipContent nameKey="status" />} />
+                          <Pie
+                            data={projectStatusData}
+                            dataKey="value"
+                            nameKey="status"
+                            innerRadius={52}
+                            outerRadius={78}
+                            paddingAngle={2}
+                            cornerRadius={3}
+                            strokeWidth={0}
+                          >
+                            {projectStatusData.map((entry) => (
+                              <Cell key={entry.status} fill={entry.fill} />
+                            ))}
+                          </Pie>
+                          <ChartLegend content={<ChartLegendContent nameKey="status" />} />
+                        </PieChart>
+                      </ChartContainer>
+                      <div className="pointer-events-none absolute inset-x-0 top-[42%] flex -translate-y-1/2 flex-col items-center justify-center">
+                        <span className="text-2xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-foreground">
+                          {groupNumber(totalProjects)}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </section>
             )}
           </div>
@@ -345,79 +372,90 @@ const Dashboard = () => {
             }
           >
             {canActivities && (
-              <section className="rounded-lg border bg-card p-5 sm:p-6">
-                <div className="mb-4 flex items-center justify-between">
-                  <h2 className="text-lg font-semibold">{t("dash.recentPosts")}</h2>
+              <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+                <div className="flex items-center justify-between border-b border-border/80 bg-slate-50/80 px-4 py-3">
+                  <h2 className="text-sm font-semibold tracking-tight">{t("dash.recentPosts")}</h2>
                   <Link
                     to="/admin/activities"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
                   >
                     {t("dash.viewAll")} <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
                   </Link>
                 </div>
-                {!activities ? (
-                  <ListSkeleton rows={4} />
-                ) : recentPosts.length === 0 ? (
-                  <p className="py-8 text-center text-sm text-muted-foreground">
-                    {t("common.noData")}
-                  </p>
-                ) : (
-                  <div className="divide-y">
-                    {recentPosts.map((p) => (
-                      <div key={p.id} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
-                        <img
-                          loading="lazy"
-                          decoding="async"
-                          src={p.imageUrl}
-                          alt=""
-                          className="h-12 w-12 shrink-0 rounded-md object-cover"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="line-clamp-1 text-sm font-medium">{p.title}</p>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            {p.date} · {p.category}
-                          </p>
+                <div className="p-4 sm:p-5">
+                  {!activities ? (
+                    <ListSkeleton rows={4} />
+                  ) : recentPosts.length === 0 ? (
+                    <PageEmpty message={t("common.noData")} />
+                  ) : (
+                    <div className="divide-y divide-border/80">
+                      {recentPosts.map((p) => (
+                        <div
+                          key={p.id}
+                          className="flex items-center gap-3.5 py-2.5 first:pt-0 last:pb-0"
+                        >
+                          <img
+                            loading="lazy"
+                            decoding="async"
+                            src={p.imageUrl}
+                            alt=""
+                            className="h-11 w-11 shrink-0 rounded-lg border border-border/80 object-cover"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="line-clamp-1 text-[13px] font-medium text-foreground">
+                              {p.title}
+                            </p>
+                            <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                              {p.date} · {p.category}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                      ))}
+                    </div>
+                  )}
+                </div>
               </section>
             )}
 
             {canRecruitment && applicationsPerPosition.length > 0 && (
-              <section className="rounded-lg border bg-card p-5 sm:p-6">
-                <h2 className="mb-4 text-lg font-semibold">{t("dash.applicationsByPos")}</h2>
-                <ChartContainer config={applicationsConfig} className="aspect-auto h-72 w-full">
-                  <BarChart
-                    data={applicationsPerPosition}
-                    layout="vertical"
-                    margin={{ left: 16, right: 16 }}
-                  >
-                    <CartesianGrid horizontal={false} strokeDasharray="3 3" />
-                    <XAxis
-                      type="number"
-                      tickLine={false}
-                      axisLine={false}
-                      allowDecimals={false}
-                      tickFormatter={groupNumber}
-                    />
-                    <YAxis
-                      dataKey="title"
-                      type="category"
-                      tickLine={false}
-                      axisLine={false}
-                      width={130}
-                      tickFormatter={truncateLabel}
-                    />
-                    <ChartTooltip content={<ChartTooltipContent />} />
-                    <Bar
-                      dataKey="applications"
-                      fill="var(--color-applications)"
-                      radius={[0, 6, 6, 0]}
-                    />
-                  </BarChart>
-                </ChartContainer>
+              <section className="overflow-hidden rounded-xl border border-border/90 bg-card shadow-[0_1px_2px_rgba(22,25,32,0.03)]">
+                <div className="border-b border-border/80 bg-workspace/60 px-4 py-3">
+                  <h2 className="text-sm font-semibold tracking-tight">
+                    {t("dash.applicationsByPos")}
+                  </h2>
+                </div>
+                <div className="p-4 sm:p-5">
+                  <ChartContainer config={applicationsConfig} className="aspect-auto h-72 w-full">
+                    <BarChart
+                      data={applicationsPerPosition}
+                      layout="vertical"
+                      margin={{ left: 16, right: 16 }}
+                    >
+                      <CartesianGrid horizontal={false} strokeDasharray="3 3" />
+                      <XAxis
+                        type="number"
+                        tickLine={false}
+                        axisLine={false}
+                        allowDecimals={false}
+                        tickFormatter={groupNumber}
+                      />
+                      <YAxis
+                        dataKey="title"
+                        type="category"
+                        tickLine={false}
+                        axisLine={false}
+                        width={130}
+                        tickFormatter={truncateLabel}
+                      />
+                      <ChartTooltip content={<ChartTooltipContent />} />
+                      <Bar
+                        dataKey="applications"
+                        fill="var(--color-applications)"
+                        radius={[0, 4, 4, 0]}
+                      />
+                    </BarChart>
+                  </ChartContainer>
+                </div>
               </section>
             )}
           </div>

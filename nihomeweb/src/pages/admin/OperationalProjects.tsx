@@ -47,6 +47,7 @@ import {
 } from "@/pages/admin/design/DesignProjectTeamTab";
 import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
 import { KeyFigureStrip } from "@/components/admin/KeyFigureStrip";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
 import { PageEmpty, PageError, PageLoading, PageNoMatches } from "@/components/PageState";
 import {
@@ -753,20 +754,20 @@ const OperationalProjects = () => {
                 )}
               </div>
             </div>
-            <div className="border-t border-border bg-muted/15">
+            <div className="border-t border-border/80 bg-workspace/55">
               <KeyFigureStrip
                 columns={4}
                 className="rounded-none border-0 bg-transparent"
                 items={[
                   {
                     label: t("operationalProjects.field.manager"),
-                    value: detail.projectManagerName || "—",
-                    valueClassName: "text-sm font-semibold",
+                    value: <PersonChip name={detail.projectManagerName} size="xs" />,
+                    valueClassName: "text-[13px] font-semibold",
                   },
                   {
                     label: t("operationalProjects.field.period"),
                     value: `${formatDate(detail.startDate)} – ${formatDate(detail.endDate)}`,
-                    valueClassName: "text-sm font-semibold",
+                    valueClassName: "font-mono text-[13px] font-medium",
                   },
                   {
                     label: t("operationalProjects.field.designProject"),
@@ -775,10 +776,11 @@ const OperationalProjects = () => {
                         {detail.designProjects.map((design) => (
                           <li key={design.id}>
                             <Link
-                              className="break-words text-primary underline-offset-4 hover:underline"
+                              className="break-words text-brand underline-offset-4 hover:underline"
                               to={`/admin/design-projects/${design.id}`}
                             >
-                              {design.projectCode} · {design.name}
+                              <span className="font-mono text-xs">{design.projectCode}</span> ·{" "}
+                              {design.name}
                             </Link>
                           </li>
                         ))}
@@ -786,19 +788,19 @@ const OperationalProjects = () => {
                     ) : (
                       "—"
                     ),
-                    valueClassName: "text-sm font-semibold",
+                    valueClassName: "text-[13px] font-semibold",
                   },
                   {
                     label: t("operationalProjects.field.updatedAt"),
                     value: formatDate(detail.updatedAt),
-                    valueClassName: "text-sm font-semibold",
+                    valueClassName: "font-mono text-[13px] font-medium",
                   },
                 ]}
               />
             </div>
           </section>
 
-          {/* Procore-style CM control area quick-launch strip (permission-gated) */}
+          {/* Unified CM control workspace dock (Autodesk/Procore style, permission-gated) */}
           {(() => {
             const cmTools = [
               {
@@ -809,6 +811,7 @@ const OperationalProjects = () => {
                 to: `/admin/construction/cm/schedule?projectId=${detail.id}`,
                 label: t("construction.cm.area.schedule"),
                 icon: ChartNoAxesCombined,
+                accent: "bg-blue-50 text-blue-600 ring-blue-100",
               },
               {
                 show:
@@ -818,6 +821,7 @@ const OperationalProjects = () => {
                 to: `/admin/construction/cm/commercial?projectId=${detail.id}`,
                 label: t("construction.cm.area.quantityCost"),
                 icon: Boxes,
+                accent: "bg-amber-50 text-amber-600 ring-amber-100",
               },
               {
                 show:
@@ -827,6 +831,7 @@ const OperationalProjects = () => {
                 to: `/admin/construction/cm/quality?projectId=${detail.id}`,
                 label: t("construction.cm.area.quality"),
                 icon: ClipboardCheck,
+                accent: "bg-emerald-50 text-emerald-600 ring-emerald-100",
               },
               {
                 show:
@@ -836,18 +841,20 @@ const OperationalProjects = () => {
                 to: `/admin/construction/cm/safety?projectId=${detail.id}`,
                 label: t("construction.cm.area.safety"),
                 icon: ShieldCheck,
+                accent: "bg-orange-50 text-orange-600 ring-orange-100",
               },
               {
                 show: has(ADMIN_PERMS.contracts),
                 to: `/admin/construction/cm/contracts?projectId=${detail.id}`,
                 label: t("construction.cm.area.contracts"),
                 icon: FileText,
+                accent: "bg-violet-50 text-violet-600 ring-violet-100",
               },
             ].filter((tool) => tool.show);
             if (cmTools.length === 0) return null;
             return (
               <div
-                className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+                className="grid grid-cols-2 divide-y divide-border/80 overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:grid-cols-5"
                 aria-label={t("nav.constructionCm")}
               >
                 {cmTools.map((tool) => {
@@ -856,16 +863,21 @@ const OperationalProjects = () => {
                     <Link
                       key={tool.to}
                       to={tool.to}
-                      className="group flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2.5 text-[13px] font-medium text-foreground transition-colors hover:border-foreground/25 hover:bg-muted/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="group flex items-center justify-between gap-2 px-3.5 py-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-blue-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-muted text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          className={cn(
+                            "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset transition-transform group-hover:scale-105",
+                            tool.accent,
+                          )}
+                        >
                           <Icon className="h-3.5 w-3.5" aria-hidden />
                         </span>
-                        <span className="min-w-0 leading-snug">{tool.label}</span>
+                        <span className="min-w-0 truncate leading-snug">{tool.label}</span>
                       </span>
                       <ArrowUpRight
-                        className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
+                        className="h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-blue-600"
                         aria-hidden
                       />
                     </Link>
@@ -1602,20 +1614,28 @@ const OperationalProjects = () => {
               )}
             </div>
 
-            {/* Right status & site rail (promoted first below xl per DESIGN.md Record Detail) */}
-            <aside className="order-1 min-w-0 space-y-5 xl:order-2 xl:sticky xl:top-20">
+            {/* Right status & site rail: Stage-Gate Stepper progression + Site specs */}
+            <aside className="order-1 min-w-0 space-y-4 xl:order-2 xl:sticky xl:top-20">
               {/* Keyed by status so reopening or completing the project reloads both gates. */}
-              <div id="project-closure" key={detail.status} className="space-y-4">
-                <ProjectClosureSection projectId={detail.id} onChanged={() => void load()} />
-                <ProjectClosureSection
-                  projectId={detail.id}
-                  gate="ProjectClose"
-                  onChanged={() => void load()}
-                />
+              <div
+                id="project-closure"
+                key={detail.status}
+                className="relative space-y-3.5 pl-4 before:absolute before:bottom-6 before:left-[5px] before:top-6 before:w-px before:bg-border"
+              >
+                <div className="relative before:absolute before:-left-[15px] before:top-5 before:h-2.5 before:w-2.5 before:rounded-full before:border-2 before:border-card before:bg-success before:ring-1 before:ring-border">
+                  <ProjectClosureSection projectId={detail.id} onChanged={() => void load()} />
+                </div>
+                <div className="relative before:absolute before:-left-[15px] before:top-5 before:h-2.5 before:w-2.5 before:rounded-full before:border-2 before:border-card before:bg-brand before:ring-1 before:ring-border">
+                  <ProjectClosureSection
+                    projectId={detail.id}
+                    gate="ProjectClose"
+                    onChanged={() => void load()}
+                  />
+                </div>
               </div>
               <ProjectSiteDetails site={detail} compact />
               {detail.note && (
-                <section className="rounded-lg border border-border bg-card p-4">
+                <section className="rounded-xl border border-border/90 bg-workspace/45 p-4">
                   <h2 className="mb-2 text-sm font-semibold">
                     {t("operationalProjects.field.note")}
                   </h2>

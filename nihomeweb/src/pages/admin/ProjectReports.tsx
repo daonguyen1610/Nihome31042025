@@ -3,16 +3,21 @@ import { getUiError } from "@/lib/apiError";
 import { Fragment, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowUpRight,
+  Building2,
+  CalendarClock,
   ChevronRight,
   Download,
   FileSpreadsheet,
+  HardHat,
   Loader2,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageHeader, PageTabs } from "@/components/admin/ListLayout";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,9 +50,9 @@ import type {
 import { formatDate, formatDateTime, formatNumber } from "@/lib/displaySettings";
 
 const ALL_PROJECTS = "all";
-// The list heading and every project row share these columns, with a rule between them.
-const LIST_COLUMNS = "xl:grid-cols-[minmax(0,1fr)_9rem_10rem_12rem_6rem_2.5rem]";
-const CELL = "py-1 xl:border-l xl:px-4 xl:py-3";
+// The list heading and every project row share these columns with crisp horizontal rhythm.
+const LIST_COLUMNS = "xl:grid-cols-[minmax(0,1fr)_10rem_11.5rem_11.5rem_6.5rem_2.25rem]";
+const CELL = "py-1 xl:flex xl:items-center xl:px-3.5 xl:py-3";
 const RECORD_LINK =
   "break-words font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground";
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -286,39 +291,54 @@ function ProjectRow({ report, href }: { report: ProjectOperationalReportResponse
   const overdue = overdueTotal(report);
   const id = report.project.operationalProjectId;
   return (
-    <li className="border-b last:border-b-0">
+    <li className="border-b border-border/75 last:border-b-0">
       <Link
         to={href}
         data-testid={`project-report-trigger-${id}`}
-        className={cn("grid px-4 py-2 hover:bg-muted/40 xl:items-stretch xl:py-0", LIST_COLUMNS)}
+        className={cn(
+          "group grid px-4 py-2.5 transition-colors hover:bg-blue-50/40 xl:items-center xl:py-0",
+          LIST_COLUMNS,
+        )}
       >
         <div className="min-w-0 py-1 xl:py-3 xl:pr-4">
-          <p className="font-mono text-xs text-muted-foreground">{report.project.code}</p>
-          <h2 className="break-words text-sm font-medium">{report.project.name}</h2>
-          <p className="break-words text-sm text-muted-foreground">{report.project.customerName}</p>
+          <p className="font-mono text-[11.5px] font-medium text-blue-600/90">
+            {report.project.code}
+          </p>
+          <h2 className="break-words text-[13.5px] font-semibold text-foreground group-hover:text-blue-700 transition-colors">
+            {report.project.name}
+          </h2>
+          <p className="break-words text-xs text-muted-foreground">{report.project.customerName}</p>
         </div>
         <div
           className={cn(
             CELL,
-            "flex flex-wrap items-center gap-2 xl:flex-col xl:items-start xl:gap-1",
+            "flex flex-wrap items-center gap-1.5 xl:flex-col xl:items-start xl:justify-center xl:gap-1",
           )}
         >
           <Badge variant="outline" className={statusPillClass(report.project.status)}>
             {t(statusKey("project", report.project.status))}
           </Badge>
           {isPartial(report) && (
-            <span className="text-xs text-muted-foreground">{t("projectReports.partialData")}</span>
+            <span className="text-[11px] text-muted-foreground">
+              {t("projectReports.partialData")}
+            </span>
           )}
         </div>
-        <p className={cn(CELL, "break-words text-sm")}>
-          <span className="text-muted-foreground xl:sr-only">{t("projectReports.manager")}: </span>
-          {report.project.projectManagerName || t("projectReports.notAssigned")}
-        </p>
+        <div className={cn(CELL, "min-w-0 text-xs font-medium text-foreground/90")}>
+          <span className="mr-1.5 text-muted-foreground xl:sr-only">
+            {t("projectReports.manager")}:{" "}
+          </span>
+          <PersonChip
+            name={report.project.projectManagerName}
+            fallback={t("projectReports.notAssigned")}
+            size="xs"
+          />
+        </div>
         <p
           className={cn(
             CELL,
-            "text-sm tabular-nums",
-            !(report.project.startDate || report.project.endDate) && "hidden xl:block",
+            "font-mono text-xs tabular-nums text-foreground/85",
+            !(report.project.startDate || report.project.endDate) && "hidden xl:flex",
           )}
         >
           <span className="text-muted-foreground xl:sr-only">
@@ -328,20 +348,27 @@ function ProjectRow({ report, href }: { report: ProjectOperationalReportResponse
             ? `${rowDate(report.project.startDate)} – ${rowDate(report.project.endDate)}`
             : "—"}
         </p>
-        <p
-          className={cn(
-            CELL,
-            "text-sm tabular-nums xl:text-right",
-            overdue ? "font-semibold text-danger-strong" : "hidden text-muted-foreground xl:block",
-          )}
+        <div
+          className={cn(CELL, "text-xs tabular-nums xl:justify-end", !overdue && "hidden xl:flex")}
         >
-          <span className="font-normal text-muted-foreground xl:sr-only">
+          <span className="mr-1.5 font-normal text-muted-foreground xl:sr-only">
             {t("projectReports.overdue")}:{" "}
           </span>
-          {groupNumber(overdue) || "—"}
-        </p>
+          {overdue > 0 ? (
+            <span className="inline-flex items-center rounded-md border border-danger/30 bg-danger-soft px-2 py-0.5 font-mono text-xs font-semibold text-danger-strong">
+              {groupNumber(overdue)}
+            </span>
+          ) : (
+            <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200/80">
+              0
+            </span>
+          )}
+        </div>
         <span className="hidden items-center justify-end xl:flex">
-          <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
+          <ChevronRight
+            className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-600"
+            aria-hidden
+          />
         </span>
       </Link>
     </li>
@@ -350,16 +377,16 @@ function ProjectRow({ report, href }: { report: ProjectOperationalReportResponse
 
 function ListHeading() {
   const { t } = useI18n();
-  const cell = "py-2 xl:border-l xl:px-4";
+  const cell = "py-2.5 xl:px-3.5";
   return (
     <div
       className={cn(
-        "hidden border-y bg-muted/30 px-4 text-xs font-medium text-muted-foreground xl:grid",
+        "hidden border-y border-border/80 bg-slate-50/90 px-4 text-xs font-semibold text-slate-600 xl:grid",
         LIST_COLUMNS,
       )}
       aria-hidden
     >
-      <span className="py-2 pr-4">{t("operationalProjects.list.projectColumn")}</span>
+      <span className="py-2.5 pr-4">{t("operationalProjects.list.projectColumn")}</span>
       <span className={cell}>{t("operationalProjects.field.status")}</span>
       <span className={cell}>{t("operationalProjects.field.manager")}</span>
       <span className={cell}>{t("operationalProjects.field.period")}</span>
@@ -990,9 +1017,72 @@ export default function ProjectReports() {
           }
         />
 
-        <section className="overflow-hidden rounded-lg border bg-card">
+        {projectId == null && stateNode === undefined && projects.length > 0 && (
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            {[
+              {
+                label: t("nav.operationalProjects"),
+                value: projects.length,
+                icon: Building2,
+                borderTop: "border-t-blue-500",
+                iconBg: "bg-blue-50 text-blue-600 ring-blue-100",
+              },
+              {
+                label: t("operationalProjects.status.Planning"),
+                value: projects.filter((item) => item.project.status === "Planning").length,
+                icon: CalendarClock,
+                borderTop: "border-t-indigo-500",
+                iconBg: "bg-indigo-50 text-indigo-600 ring-indigo-100",
+              },
+              {
+                label: t("operationalProjects.status.Active"),
+                value: projects.filter((item) => item.project.status === "Active").length,
+                icon: HardHat,
+                borderTop: "border-t-emerald-500",
+                iconBg: "bg-emerald-50 text-emerald-600 ring-emerald-100",
+              },
+              {
+                label: t("projectReports.overdue"),
+                value: projects.reduce((sum, item) => sum + overdueTotal(item), 0),
+                icon: AlertTriangle,
+                borderTop: "border-t-rose-500",
+                iconBg: "bg-rose-50 text-rose-600 ring-rose-100",
+              },
+            ].map((card) => {
+              const Icon = card.icon;
+              return (
+                <div
+                  key={card.label}
+                  className={cn(
+                    "flex flex-col justify-between rounded-xl border border-border/80 border-t-[3px] bg-card px-4 py-3.5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]",
+                    card.borderTop,
+                  )}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className={cn(
+                        "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset",
+                        card.iconBg,
+                      )}
+                    >
+                      <Icon className="h-4 w-4" strokeWidth={2} aria-hidden />
+                    </span>
+                    <span className="truncate text-xs font-semibold text-slate-600">
+                      {card.label}
+                    </span>
+                  </div>
+                  <p className="mt-2.5 text-2xl font-bold leading-none tracking-[-0.03em] tabular-nums text-slate-900">
+                    {groupNumber(card.value)}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_12px_-4px_rgba(15,23,42,0.07)]">
           <div
-            className="grid gap-4 p-4 md:grid-cols-[minmax(0,1fr)_12rem_12rem]"
+            className="grid gap-4 bg-slate-50/60 p-4 md:grid-cols-[minmax(0,1fr)_12rem_12rem]"
             role="group"
             aria-label={t("projectReports.filters.title")}
           >

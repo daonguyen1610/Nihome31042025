@@ -36,6 +36,10 @@ export default {
           foreground: "hsl(var(--primary-foreground))",
           glow: "hsl(var(--primary-glow))",
         },
+        brand: {
+          DEFAULT: "hsl(var(--brand))",
+          soft: "hsl(var(--brand-soft))",
+        },
         "accent-orange": {
           DEFAULT: "hsl(var(--accent-orange))",
           foreground: "hsl(var(--accent-orange-foreground))",
@@ -110,7 +114,7 @@ export default {
       fontFamily: {
         display: ['"Be Vietnam Pro"', "Inter", "system-ui", "sans-serif"],
         sans: ['"Be Vietnam Pro"', "Inter", "system-ui", "sans-serif"],
-        mono: ["Manrope", "sans-serif"],
+        mono: ['"IBM Plex Mono"', "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       backgroundImage: {
         "gradient-primary": "var(--gradient-primary)",

@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { ListPanel, ListTabs, PageHeader, statusTabs } from "@/components/admin/ListLayout";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { ActivityTimeline } from "@/components/admin/ActivityTimeline";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { MultiFilePicker } from "@/components/ui/multi-file-picker";
@@ -1157,7 +1158,7 @@ const AdminCustomers = () => {
               {/* Desktop table view (lg+). */}
               <div className="hidden overflow-x-auto xl:block">
                 <table className="w-full divide-y text-sm">
-                  <thead className="bg-muted/40 text-xs text-muted-foreground">
+                  <thead className="bg-workspace/65 text-xs text-muted-foreground">
                     <tr>
                       <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
                         {t("customers.field.type")}
@@ -1191,7 +1192,7 @@ const AdminCustomers = () => {
                       return (
                         <tr
                           key={c.id}
-                          className="cursor-pointer transition-colors hover:bg-muted/35"
+                          className="cursor-pointer transition-colors hover:bg-workspace/50"
                           {...rowAction(() => void openDetail(c.id))}
                         >
                           <td className="whitespace-nowrap px-2.5 py-2.5">
@@ -1210,7 +1211,7 @@ const AdminCustomers = () => {
                               {c.name}
                             </div>
                             {c.type === "Company" && c.taxId && (
-                              <div className="text-[11px] tabular-nums text-muted-foreground">
+                              <div className="font-mono text-[11px] tabular-nums text-muted-foreground">
                                 MST: {c.taxId}
                               </div>
                             )}
@@ -1254,19 +1255,19 @@ const AdminCustomers = () => {
                             </Badge>
                           </td>
                           {canSeeAll && (
-                            <td className="whitespace-nowrap px-2.5 py-2.5 text-xs text-muted-foreground">
-                              {c.ownerName || "—"}
+                            <td className="max-w-[160px] whitespace-nowrap px-2.5 py-2.5 text-xs text-foreground/85">
+                              <PersonChip name={c.ownerName} size="xs" />
                             </td>
                           )}
                           <td
-                            className="whitespace-nowrap px-2.5 py-2.5 text-xs tabular-nums text-muted-foreground"
+                            className="whitespace-nowrap px-2.5 py-2.5 font-mono text-[11.5px] tabular-nums text-muted-foreground"
                             title={`${formatDate(c.createdAt)} ${formatTime(c.createdAt, lang, { hour: "2-digit", minute: "2-digit" })}`}
                           >
                             {formatDate(c.createdAt)}
                           </td>
                           {canManage && (
                             <td className="whitespace-nowrap px-2 py-2 text-right">
-                              <div className="flex justify-end gap-0.5">
+                              <div className="row-actions-reveal flex justify-end gap-0.5">
                                 <Button
                                   variant="ghost"
                                   size="icon"

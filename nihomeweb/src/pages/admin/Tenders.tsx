@@ -21,6 +21,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
 import { ListPanel, PageHeader, PageTabs } from "@/components/admin/ListLayout";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { ListPagination } from "@/components/admin/ListPagination";
 import {
   InlineWarning,
@@ -843,7 +844,7 @@ const AdminTenders = () => {
                     data-testid="tender-list-table"
                   >
                     <table className="w-full min-w-[840px] divide-y text-sm">
-                      <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+                      <thead className="bg-workspace/65 text-left text-xs text-muted-foreground">
                         <tr>
                           <th className="min-w-[200px] px-3 py-2.5 font-medium">
                             {t("tenders.field.name")}
@@ -874,7 +875,7 @@ const AdminTenders = () => {
                           return (
                             <tr
                               key={r.id}
-                              className="cursor-pointer align-middle transition-colors hover:bg-muted/35"
+                              className="cursor-pointer align-middle transition-colors hover:bg-workspace/50"
                               {...rowAction(() => openDetail(r.id))}
                             >
                               <td className="max-w-[260px] px-3 py-2.5">
@@ -891,7 +892,7 @@ const AdminTenders = () => {
                               <td className="max-w-[180px] truncate px-3 py-2.5 text-[13px] text-muted-foreground">
                                 {r.customerName}
                               </td>
-                              <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums">
+                              <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11.5px] tabular-nums">
                                 <div
                                   className={cn(
                                     r.isDeadlineImminent && "font-semibold text-destructive",
@@ -919,19 +920,21 @@ const AdminTenders = () => {
                                     value={r.checklistCompletionPercent}
                                     className="h-1.5 w-20"
                                   />
-                                  <span className="text-xs font-medium tabular-nums text-muted-foreground">
+                                  <span className="font-mono text-[11.5px] font-medium tabular-nums text-muted-foreground">
                                     {r.checklistCompletionPercent}%
                                   </span>
                                 </div>
                               </td>
-                              <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted-foreground">
-                                {r.preparerName ?? "—"}
+                              <td className="max-w-[160px] whitespace-nowrap px-3 py-2.5 text-xs text-foreground/85">
+                                <PersonChip name={r.preparerName} size="xs" />
                               </td>
-                              <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-muted-foreground">
+                              <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11.5px] tabular-nums text-muted-foreground">
                                 {formatDate(r.updatedAt, lang)}
                               </td>
                               <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
-                                <div className="flex justify-end gap-1">{renderRowActions(r)}</div>
+                                <div className="row-actions-reveal flex justify-end gap-1">
+                                  {renderRowActions(r)}
+                                </div>
                               </td>
                             </tr>
                           );

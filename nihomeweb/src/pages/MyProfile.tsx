@@ -1,11 +1,14 @@
 import { FieldControl } from "@/components/ui/field-scope";
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Eye,
   EyeOff,
   FolderOpen,
   Key,
   Lock,
+  Mail,
+  Phone,
   Save,
   Shield,
   Trash2,
@@ -14,9 +17,19 @@ import {
 } from "lucide-react";
 import { isAxiosError } from "axios";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
+import AdminLayout from "@/components/layout/AdminLayout";
 import Layout from "@/components/layout/Layout";
+import { PageHeader, PageTabs } from "@/components/admin/ListLayout";
+import { StatusPill } from "@/components/admin/StatusPill";
+import { PageEmpty } from "@/components/PageState";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useI18n } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { setUser } from "@/store/authSlice";
 import { meApi, type UserDocumentResponse } from "@/services/meApi";
@@ -28,6 +41,8 @@ interface FormData {
   email: string;
   phoneNumber: string;
 }
+
+type ProfileTab = "profile" | "documents" | "security";
 
 const DOCUMENT_TYPES = [
   { value: "CCCD", labelKey: "profile.docType.cccd", fallback: "CCCD" },
@@ -50,11 +65,36 @@ const extractError = (err: unknown, fallback: string): string => {
   return fallback;
 };
 
+const getInitials = (name?: string | null) => {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "U";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+};
+
 const MyProfile = () => {
   const { t } = useI18n();
   const { toast } = useToast();
   const dispatch = useAppDispatch();
   const authUser = useAppSelector((s) => s.auth.user);
+  const { permissions } = usePermissions();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const rawTab = searchParams.get("tab");
+  const activeTab: ProfileTab =
+    rawTab === "security" || rawTab === "documents" ? rawTab : "profile";
+
+  const setActiveTab = (next: ProfileTab) => {
+    setSearchParams(
+      (current) => {
+        const params = new URLSearchParams(current);
+        if (next === "profile") params.delete("tab");
+        else params.set("tab", next);
+        return params;
+      },
+      { replace: true },
+    );
+  };
 
   const [data, setData] = useState<FormData>({ fullName: "", email: "", phoneNumber: "" });
   const [savingProfile, setSavingProfile] = useState(false);
@@ -119,123 +159,236 @@ const MyProfile = () => {
 
   if (!authUser) return null;
 
-  return (
-    <Layout>
-      <div className="admin-scope">
-        <div className="container-custom pt-28 pb-16">
-          <div className="flex items-center gap-3 mb-6">
-            <div
-              className="w-10 h-10 rounded-full bg-card border flex items-center justify-center"
-              style={{ borderColor: "hsl(var(--admin-border))" }}
-            >
-              <UserIcon className="w-4 h-4" />
-            </div>
-            <div>
-              <h1 className="font-display text-2xl lg:text-3xl font-extrabold tracking-tight">
-                {t("profile.myProfile") || "Hồ sơ của tôi"}
-              </h1>
-              <p className="text-sm" style={{ color: "hsl(var(--admin-muted))" }}>
-                {t("profile.manageInfo") || "Quản lý thông tin tài khoản của bạn"}
-              </p>
-            </div>
-          </div>
+  const isAdminShell = permissions.size > 0;
+  const initials = getInitials(authUser.fullName);
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <div className="lg:col-span-2 space-y-5">
-              <form onSubmit={handleSubmitProfile} className="admin-card overflow-hidden">
-                <SectionHeader
-                  icon={<UserIcon className="w-4 h-4" />}
-                  iconBg="bg-primary/10 text-primary"
-                  title={t("profile.personalInfo") || "Thông tin cá nhân"}
-                  subtitle={t("profile.personalInfoHint") || "Cập nhật thông tin liên hệ của bạn"}
-                />
-                <div className="p-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Field
-                      label={`${t("profile.fullName") || "Họ và tên"} *`}
-                      className="md:col-span-2"
-                    >
-                      <FieldControl>
-                        <input
-                          className="admin-input"
-                          value={data.fullName}
-                          onChange={(e) => update("fullName", e.target.value)}
-                          required
-                        />
-                      </FieldControl>
-                    </Field>
-                    <Field label={t("profile.email") || "Email"}>
-                      <FieldControl>
-                        <input
-                          type="email"
-                          className="admin-input"
-                          value={data.email}
-                          onChange={(e) => update("email", e.target.value)}
-                          required
-                        />
-                      </FieldControl>
-                    </Field>
-                    <Field label={t("profile.phone") || "Số điện thoại"}>
-                      <FieldControl>
-                        <input
-                          type="tel"
-                          className="admin-input"
-                          value={data.phoneNumber}
-                          disabled
-                        />
-                      </FieldControl>
-                    </Field>
-                  </div>
-                  <p className="text-xs mt-3" style={{ color: "hsl(var(--admin-muted))" }}>
-                    {t("profile.phoneLocked") ||
-                      "Số điện thoại được sử dụng để đăng nhập và không thể thay đổi."}
-                  </p>
-                  <div
-                    className="flex justify-end mt-5 pt-4 border-t"
-                    style={{ borderColor: "hsl(var(--admin-border))" }}
-                  >
-                    <button
-                      type="submit"
-                      disabled={savingProfile}
-                      className="admin-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm disabled:opacity-50"
-                    >
-                      <Save className="w-4 h-4" />
-                      {savingProfile
-                        ? t("form.saving") || "Đang lưu..."
-                        : t("form.update") || "Cập nhật"}
-                    </button>
-                  </div>
+  const content = (
+    <div className="space-y-5">
+      <PageHeader
+        title={t("profile.myProfile") || "Hồ sơ của tôi"}
+        description={t("profile.manageInfo") || "Quản lý thông tin tài khoản của bạn"}
+      />
+
+      {/* Profile Identity Hero */}
+      <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_12px_-4px_rgba(15,23,42,0.08)]">
+        <div className="h-20 bg-gradient-to-r from-[#0F172A] via-[#1B3156] to-[#2563EB] relative">
+          <div
+            className="absolute inset-0 opacity-20"
+            style={{
+              backgroundImage: "radial-gradient(rgba(255,255,255,0.6) 1px, transparent 1px)",
+              backgroundSize: "18px 18px",
+            }}
+            aria-hidden
+          />
+        </div>
+        <div className="px-5 pb-5 pt-3 sm:px-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-start gap-4">
+              <div className="relative z-10 -mt-10 flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2563EB] to-[#4F46E5] text-lg font-bold text-white shadow-md ring-4 ring-card">
+                {initials}
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="truncate text-lg font-bold tracking-tight text-foreground">
+                    {authUser.fullName || authUser.email}
+                  </h2>
+                  <StatusPill tone={authUser.isActive ? "success" : "neutral"}>
+                    {authUser.isActive
+                      ? t("profile.active") || "Đang hoạt động"
+                      : t("profile.inactive") || "Tạm khoá"}
+                  </StatusPill>
                 </div>
-              </form>
-
-              <DocumentsCard />
-
-              <ChangePasswordCard />
-            </div>
-
-            <div className="space-y-5">
-              <div className="admin-card overflow-hidden">
-                <SectionHeader
-                  icon={<Shield className="w-4 h-4" />}
-                  iconBg="bg-secondary text-foreground"
-                  title={t("profile.account") || "Tài khoản"}
-                  subtitle={t("profile.accountHint") || "Quyền và trạng thái"}
-                />
-                <div className="p-6 space-y-3 text-sm">
-                  <Row label={t("profile.role") || "Vai trò"} value={authUser.role} />
-                  <Row
-                    label={t("profile.status") || "Trạng thái"}
-                    value={
-                      authUser.isActive
-                        ? t("profile.active") || "Đang hoạt động"
-                        : t("profile.inactive") || "Tạm khoá"
-                    }
-                  />
+                <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                  {authUser.email && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Mail className="h-3.5 w-3.5 text-blue-500" aria-hidden />
+                      <span className="truncate">{authUser.email}</span>
+                    </span>
+                  )}
+                  {authUser.phoneNumber && (
+                    <span className="inline-flex items-center gap-1.5 font-mono">
+                      <Phone className="h-3.5 w-3.5 text-emerald-500" aria-hidden />
+                      <span>{authUser.phoneNumber}</span>
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <Badge
+                variant="outline"
+                className="border-indigo-200 bg-indigo-50 font-mono text-[11px] font-semibold text-indigo-700"
+              >
+                <Shield className="h-3 w-3" aria-hidden />
+                {authUser.role}
+              </Badge>
+            </div>
           </div>
         </div>
+      </section>
+
+      <PageTabs
+        label={t("profile.myProfile") || "Hồ sơ của tôi"}
+        value={activeTab}
+        onChange={setActiveTab}
+        tabs={[
+          {
+            value: "profile",
+            label: t("profile.personalInfo") || "Thông tin cá nhân",
+          },
+          {
+            value: "documents",
+            label: t("profile.myDocuments") || "Tài liệu của tôi",
+          },
+          {
+            value: "security",
+            label: t("profile.security") || "Bảo mật tài khoản",
+          },
+        ]}
+      />
+
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0">
+          {activeTab === "profile" && (
+            <form
+              onSubmit={handleSubmitProfile}
+              className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_12px_-4px_rgba(15,23,42,0.07)]"
+            >
+              <SectionHeader
+                icon={<UserIcon className="h-4 w-4" />}
+                iconBg="bg-blue-50 text-blue-600 ring-blue-100"
+                title={t("profile.personalInfo") || "Thông tin cá nhân"}
+                subtitle={t("profile.personalInfoHint") || "Cập nhật thông tin liên hệ của bạn"}
+              />
+              <div className="p-5 sm:p-6">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="space-y-1.5 md:col-span-2">
+                    <Label htmlFor="profile-full-name" className="text-xs font-semibold">
+                      {t("profile.fullName") || "Họ và tên"} *
+                    </Label>
+                    <FieldControl>
+                      <Input
+                        id="profile-full-name"
+                        value={data.fullName}
+                        onChange={(e) => update("fullName", e.target.value)}
+                        required
+                      />
+                    </FieldControl>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="profile-email" className="text-xs font-semibold">
+                      {t("profile.email") || "Email"} *
+                    </Label>
+                    <FieldControl>
+                      <Input
+                        id="profile-email"
+                        type="email"
+                        value={data.email}
+                        onChange={(e) => update("email", e.target.value)}
+                        required
+                      />
+                    </FieldControl>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="profile-phone"
+                      className="flex items-center gap-1.5 text-xs font-semibold"
+                    >
+                      <span>{t("profile.phone") || "Số điện thoại"}</span>
+                      <Lock className="h-3 w-3 text-muted-foreground" aria-hidden />
+                    </Label>
+                    <FieldControl>
+                      <Input
+                        id="profile-phone"
+                        type="tel"
+                        className="bg-slate-50 font-mono text-slate-600"
+                        value={data.phoneNumber}
+                        disabled
+                      />
+                    </FieldControl>
+                  </div>
+                </div>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  {t("profile.phoneLocked") ||
+                    "Số điện thoại được sử dụng để đăng nhập và không thể thay đổi."}
+                </p>
+                <div className="mt-5 flex justify-end border-t border-border/80 pt-4">
+                  <Button type="submit" disabled={savingProfile}>
+                    <Save className="h-4 w-4" />
+                    {savingProfile
+                      ? t("form.saving") || "Đang lưu..."
+                      : t("form.update") || "Cập nhật"}
+                  </Button>
+                </div>
+              </div>
+            </form>
+          )}
+
+          {activeTab === "documents" && <DocumentsCard />}
+
+          {activeTab === "security" && <ChangePasswordCard />}
+        </div>
+
+        {/* Account summary rail */}
+        <aside className="space-y-4">
+          <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_12px_-4px_rgba(15,23,42,0.07)]">
+            <SectionHeader
+              icon={<Shield className="h-4 w-4" />}
+              iconBg="bg-indigo-50 text-indigo-600 ring-indigo-100"
+              title={t("profile.account") || "Tài khoản"}
+              subtitle={t("profile.accountHint") || "Quyền và trạng thái"}
+            />
+            <dl className="divide-y divide-border/75 px-5 py-2 text-[13px]">
+              <div className="flex items-center justify-between gap-3 py-3">
+                <dt className="text-muted-foreground">{t("profile.role") || "Vai trò"}</dt>
+                <dd className="font-mono text-xs font-semibold text-foreground">{authUser.role}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 py-3">
+                <dt className="text-muted-foreground">{t("profile.status") || "Trạng thái"}</dt>
+                <dd>
+                  <StatusPill tone={authUser.isActive ? "success" : "neutral"}>
+                    {authUser.isActive
+                      ? t("profile.active") || "Đang hoạt động"
+                      : t("profile.inactive") || "Tạm khoá"}
+                  </StatusPill>
+                </dd>
+              </div>
+              {authUser.phoneNumber && (
+                <div className="flex items-center justify-between gap-3 py-3">
+                  <dt className="text-muted-foreground">{t("profile.phone") || "Số điện thoại"}</dt>
+                  <dd className="font-mono text-xs font-medium text-foreground">
+                    {authUser.phoneNumber}
+                  </dd>
+                </div>
+              )}
+              {authUser.email && (
+                <div className="flex items-center justify-between gap-3 py-3">
+                  <dt className="shrink-0 text-muted-foreground">
+                    {t("profile.email") || "Email"}
+                  </dt>
+                  <dd
+                    className="truncate text-xs font-medium text-foreground"
+                    title={authUser.email}
+                  >
+                    {authUser.email}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+
+  if (isAdminShell) {
+    return <AdminLayout>{content}</AdminLayout>;
+  }
+
+  return (
+    <Layout>
+      <div className="admin-scope min-h-[calc(100dvh-5rem)] bg-workspace">
+        <div className="container-custom pb-16 pt-28">{content}</div>
       </div>
     </Layout>
   );
@@ -252,18 +405,18 @@ const SectionHeader = ({
   title: string;
   subtitle?: string;
 }) => (
-  <div
-    className="px-6 py-4 border-b flex items-center gap-3"
-    style={{ borderColor: "hsl(var(--admin-border))", background: "hsl(var(--surface))" }}
-  >
-    <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${iconBg}`}>{icon}</div>
-    <div className="min-w-0">
-      <h2 className="font-bold text-sm leading-tight">{title}</h2>
-      {subtitle && (
-        <p className="text-xs mt-0.5" style={{ color: "hsl(var(--admin-muted))" }}>
-          {subtitle}
-        </p>
+  <div className="flex items-center gap-3 border-b border-border/80 bg-slate-50/80 px-5 py-3.5 sm:px-6">
+    <div
+      className={cn(
+        "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset",
+        iconBg,
       )}
+    >
+      {icon}
+    </div>
+    <div className="min-w-0">
+      <h3 className="text-sm font-semibold leading-tight text-foreground">{title}</h3>
+      {subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}
     </div>
   </div>
 );
@@ -351,45 +504,51 @@ const DocumentsCard = () => {
   };
 
   return (
-    <div className="admin-card overflow-hidden">
+    <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_12px_-4px_rgba(15,23,42,0.07)]">
       <SectionHeader
-        icon={<FolderOpen className="w-4 h-4" />}
-        iconBg="bg-primary/10 text-primary"
+        icon={<FolderOpen className="h-4 w-4" />}
+        iconBg="bg-violet-50 text-violet-600 ring-violet-100"
         title={t("profile.myDocuments") || "Tài liệu của tôi"}
         subtitle={
           t("profile.myDocumentsHint") || "Tải lên các tài liệu cá nhân (CCCD, hộ chiếu, giấy tờ)"
         }
       />
-      <div className="p-6 space-y-5">
+      <div className="space-y-5 p-5 sm:p-6">
         <div className="flex flex-wrap items-center gap-3">
-          <span
-            className="text-xs font-bold uppercase tracking-wider"
-            style={{ color: "hsl(var(--admin-muted))" }}
-          >
+          <span className="text-xs font-semibold text-muted-foreground">
             {t("profile.docType") || "Loại tài liệu"}
           </span>
           <div className="flex flex-wrap gap-2">
-            {DOCUMENT_TYPES.map((type) => (
-              <button
-                key={type.value}
-                type="button"
-                onClick={() => setDocType(type.value)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-full border transition-colors ${
-                  docType === type.value
-                    ? "bg-primary text-primary-foreground border-primary"
-                    : "bg-card text-foreground hover:bg-secondary"
-                }`}
-                style={
-                  docType !== type.value ? { borderColor: "hsl(var(--admin-border))" } : undefined
-                }
-              >
-                {t(type.labelKey) || type.fallback}
-              </button>
-            ))}
+            {DOCUMENT_TYPES.map((type) => {
+              const selected = docType === type.value;
+              return (
+                <button
+                  key={type.value}
+                  type="button"
+                  onClick={() => setDocType(type.value)}
+                  className={cn(
+                    "rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all pointer-coarse:min-h-11",
+                    selected
+                      ? "border-blue-600 bg-blue-600 text-white shadow-xs"
+                      : "border-border bg-card text-foreground/80 hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-700",
+                  )}
+                >
+                  {t(type.labelKey) || type.fallback}
+                </button>
+              );
+            })}
           </div>
         </div>
 
         <div
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              inputRef.current?.click();
+            }
+          }}
           onDragOver={(e) => {
             e.preventDefault();
             setDragOver(true);
@@ -397,10 +556,12 @@ const DocumentsCard = () => {
           onDragLeave={() => setDragOver(false)}
           onDrop={handleDrop}
           onClick={() => inputRef.current?.click()}
-          className={`rounded-xl border-2 border-dashed cursor-pointer transition-colors p-10 text-center ${
-            dragOver ? "bg-primary/10 border-primary" : "bg-primary/5 hover:bg-primary/10"
-          }`}
-          style={{ borderColor: dragOver ? undefined : "hsl(var(--primary) / 0.4)" }}
+          className={cn(
+            "cursor-pointer rounded-xl border-2 border-dashed p-8 text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            dragOver
+              ? "border-blue-500 bg-blue-50/80"
+              : "border-blue-200/90 bg-blue-50/35 hover:border-blue-400 hover:bg-blue-50/70",
+          )}
         >
           <input
             ref={inputRef}
@@ -410,41 +571,32 @@ const DocumentsCard = () => {
             className="hidden"
             onChange={handleSelect}
           />
-          <div className="w-14 h-14 rounded-full bg-primary text-primary-foreground flex items-center justify-center mx-auto mb-3 shadow-lg">
-            <Upload className="w-6 h-6" />
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-[#2563EB] to-[#4F46E5] text-white shadow-md">
+            <Upload className="h-5 w-5" />
           </div>
-          <p className="font-bold text-sm">
+          <p className="text-sm font-semibold text-foreground">
             {uploading
               ? t("profile.uploading") || "Đang tải lên..."
               : t("profile.dragDrop") || "Nhấn hoặc kéo thả ảnh vào đây"}
           </p>
-          <p className="text-xs mt-1.5" style={{ color: "hsl(var(--admin-muted))" }}>
+          <p className="mt-1 text-xs text-muted-foreground">
             {t("profile.formatsHint") || "Hỗ trợ: JPEG, PNG, GIF, WebP (tối đa 10MB)"}
           </p>
         </div>
 
         <div>
           {loading ? (
-            <p className="text-sm text-center py-6" style={{ color: "hsl(var(--admin-muted))" }}>
+            <p className="py-6 text-center text-sm text-muted-foreground">
               {t("common.loading") || "Đang tải..."}
             </p>
           ) : docs.length === 0 ? (
-            <div className="text-center py-8">
-              <FolderOpen
-                className="w-10 h-10 mx-auto mb-2"
-                style={{ color: "hsl(var(--admin-muted))" }}
-              />
-              <p className="text-sm" style={{ color: "hsl(var(--admin-muted))" }}>
-                {t("profile.noDocuments") || "Bạn chưa tải lên tài liệu nào"}
-              </p>
-            </div>
+            <PageEmpty message={t("profile.noDocuments") || "Bạn chưa tải lên tài liệu nào"} />
           ) : (
-            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {docs.map((doc) => (
                 <li
                   key={doc.id}
-                  className="flex items-center gap-3 p-3 rounded-lg border bg-card"
-                  style={{ borderColor: "hsl(var(--admin-border))" }}
+                  className="flex items-center gap-3 rounded-xl border border-border/80 bg-card p-3 shadow-xs transition-colors hover:border-blue-200 hover:bg-blue-50/20"
                 >
                   <AdminFilePreview
                     url={doc.fileUrl}
@@ -452,32 +604,34 @@ const DocumentsCard = () => {
                     contentType={doc.contentType}
                     fetchFile={async () => (await meApi.getDocumentContent(doc.id)).data}
                   />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold truncate" title={doc.originalName}>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-semibold" title={doc.originalName}>
                       {doc.originalName}
                     </p>
-                    <p className="text-xs" style={{ color: "hsl(var(--admin-muted))" }}>
+                    <p className="font-mono text-[11px] text-muted-foreground">
                       {(t(`profile.docType.${doc.documentType.toLowerCase()}`) ||
                         doc.documentType) +
-                        " • " +
+                        " · " +
                         formatBytes(doc.size)}
                     </p>
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
                     onClick={() => handleDelete(doc.id)}
-                    className="w-8 h-8 rounded-md flex items-center justify-center text-destructive hover:bg-destructive/10 transition-colors"
+                    className="h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                     aria-label={t("common.delete") || "Xoá"}
                   >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
                 </li>
               ))}
             </ul>
           )}
         </div>
       </div>
-    </div>
+    </section>
   );
 };
 
@@ -526,57 +680,56 @@ const ChangePasswordCard = () => {
   };
 
   return (
-    <form onSubmit={submit} className="admin-card overflow-hidden">
+    <form
+      onSubmit={submit}
+      className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_12px_-4px_rgba(15,23,42,0.07)]"
+    >
       <SectionHeader
-        icon={<Shield className="w-4 h-4" />}
-        iconBg="bg-orange-100 text-orange-600"
+        icon={<Shield className="h-4 w-4" />}
+        iconBg="bg-amber-50 text-amber-600 ring-amber-100"
         title={t("profile.security") || "Bảo mật tài khoản"}
         subtitle={t("profile.securityHint") || "Thay đổi mật khẩu để bảo vệ tài khoản"}
       />
-      <div className="p-6 space-y-4">
+      <div className="space-y-4 p-5 sm:p-6">
         <PasswordField
+          id="profile-current-password"
           label={t("profile.currentPassword") || "Mật khẩu hiện tại"}
           placeholder={t("profile.currentPasswordPlaceholder") || "Nhập mật khẩu hiện tại"}
-          icon={<Lock className="w-3.5 h-3.5 text-destructive" />}
+          icon={<Lock className="h-3.5 w-3.5 text-amber-600" />}
           value={currentPassword}
           onChange={setCurrentPassword}
           show={showCurrent}
           toggleShow={() => setShowCurrent((v) => !v)}
         />
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <PasswordField
+            id="profile-new-password"
             label={t("profile.newPassword") || "Mật khẩu mới"}
             placeholder={t("profile.newPasswordPlaceholder") || "Tối thiểu 6 ký tự"}
-            icon={<Key className="w-3.5 h-3.5 text-destructive" />}
+            icon={<Key className="h-3.5 w-3.5 text-blue-600" />}
             value={newPassword}
             onChange={setNewPassword}
             show={showNew}
             toggleShow={() => setShowNew((v) => !v)}
           />
           <PasswordField
+            id="profile-confirm-password"
             label={t("profile.confirmPassword") || "Xác nhận mật khẩu"}
             placeholder={t("profile.confirmPasswordPlaceholder") || "Nhập lại mật khẩu mới"}
-            icon={<Shield className="w-3.5 h-3.5 text-destructive" />}
+            icon={<Shield className="h-3.5 w-3.5 text-emerald-600" />}
             value={confirmPassword}
             onChange={setConfirmPassword}
             show={showConfirm}
             toggleShow={() => setShowConfirm((v) => !v)}
           />
         </div>
-        <div
-          className="flex justify-end pt-4 border-t"
-          style={{ borderColor: "hsl(var(--admin-border))" }}
-        >
-          <button
-            type="submit"
-            disabled={submitting}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md text-sm font-semibold text-white bg-orange-500 hover:bg-orange-600 transition-colors disabled:opacity-50"
-          >
-            <Key className="w-4 h-4" />
+        <div className="flex justify-end border-t border-border/80 pt-4">
+          <Button type="submit" disabled={submitting}>
+            <Key className="h-4 w-4" />
             {submitting
               ? t("form.saving") || "Đang lưu..."
               : t("profile.changePassword") || "Đổi mật khẩu"}
-          </button>
+          </Button>
         </div>
       </div>
     </form>
@@ -584,6 +737,7 @@ const ChangePasswordCard = () => {
 };
 
 const PasswordField = ({
+  id,
   label,
   placeholder,
   icon,
@@ -592,6 +746,7 @@ const PasswordField = ({
   show,
   toggleShow,
 }: {
+  id: string;
   label: string;
   placeholder: string;
   icon: React.ReactNode;
@@ -600,62 +755,30 @@ const PasswordField = ({
   show: boolean;
   toggleShow: () => void;
 }) => (
-  <label className="block">
-    <span
-      className="text-xs font-bold uppercase tracking-wider mb-1.5 flex items-center gap-1.5"
-      style={{ color: "hsl(var(--admin-muted))" }}
-    >
+  <div className="space-y-1.5">
+    <Label htmlFor={id} className="flex items-center gap-1.5 text-xs font-semibold">
       {icon}
-      {label}
-    </span>
+      <span>{label}</span>
+    </Label>
     <div className="relative">
-      <input
+      <Input
+        id={id}
         type={show ? "text" : "password"}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="admin-input pr-10"
+        className="pr-10"
         required
       />
       <button
         type="button"
         onClick={toggleShow}
-        className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center text-muted-foreground hover:text-foreground"
-        tabIndex={-1}
+        aria-label={label}
+        className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
       >
-        {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+        {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
       </button>
     </div>
-  </label>
-);
-
-const Field = ({
-  label,
-  children,
-  className,
-}: {
-  label: string;
-  children: React.ReactNode;
-  className?: string;
-}) => (
-  <label className={["block", className].filter(Boolean).join(" ")}>
-    <span
-      className="text-xs font-bold uppercase tracking-wider mb-1.5 block"
-      style={{ color: "hsl(var(--admin-muted))" }}
-    >
-      {label}
-    </span>
-    {children}
-  </label>
-);
-
-const Row = ({ label, value }: { label: string; value: string }) => (
-  <div
-    className="flex items-center justify-between gap-3 py-1.5 border-b last:border-0"
-    style={{ borderColor: "hsl(var(--admin-border))" }}
-  >
-    <span style={{ color: "hsl(var(--admin-muted))" }}>{label}</span>
-    <span className="font-semibold">{value}</span>
   </div>
 );
 

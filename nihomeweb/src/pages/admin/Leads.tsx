@@ -7,6 +7,7 @@ import { Link, useParams } from "react-router-dom";
 import { Plus, Search, Trash2, ArrowRight, RefreshCw, Pencil, Save } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { ListPanel, ListTabs, PageHeader, statusTabs } from "@/components/admin/ListLayout";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { useI18n } from "@/lib/i18n";
 import { useListExport } from "@/hooks/useListExport";
@@ -908,30 +909,32 @@ const AdminLeads = () => {
                           )}
                         </td>
                         {canSeeAll && (
-                          <td className="whitespace-nowrap px-2.5 py-2.5 text-xs text-muted-foreground">
-                            {lead.ownerName || "—"}
+                          <td className="max-w-[160px] whitespace-nowrap px-2.5 py-2.5 text-xs text-foreground/85">
+                            <PersonChip name={lead.ownerName} size="xs" />
                           </td>
                         )}
                         <td
-                          className="whitespace-nowrap px-2.5 py-2.5 text-xs tabular-nums text-muted-foreground"
+                          className="whitespace-nowrap px-2.5 py-2.5 font-mono text-[11.5px] tabular-nums text-muted-foreground"
                           title={`${formatDate(lead.createdAt)} ${formatTime(lead.createdAt, lang, { hour: "2-digit", minute: "2-digit" })}`}
                         >
                           {formatDate(lead.createdAt)}
                         </td>
                         <td className="whitespace-nowrap px-2 py-2 text-right">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void handleDelete(lead.id);
-                            }}
-                            title={t("common.delete")}
-                            aria-label={t("common.delete")}
-                            className="h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          <div className="row-actions-reveal inline-flex justify-end">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleDelete(lead.id);
+                              }}
+                              title={t("common.delete")}
+                              aria-label={t("common.delete")}
+                              className="h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     ))}

@@ -28,14 +28,8 @@ const rangeFor = (key: RangeKey) => {
 };
 
 /** Sales funnel on the dashboard: how leads turn into opportunities, wins and signed contracts. */
-// Architectural slate progression culminating in Nicon crimson for won deals & signed contracts.
-const FUNNEL_SHADES = [
-  "hsl(220 20% 58%)",
-  "hsl(220 26% 46%)",
-  "hsl(220 38% 34%)",
-  "hsl(354 68% 48%)",
-  "hsl(354 84% 43%)",
-];
+// Vibrant executive funnel progression: Sky -> Cobalt -> Indigo -> Amber -> Emerald.
+const FUNNEL_SHADES = ["#0EA5E9", "#2563EB", "#6366F1", "#F59E0B", "#10B981"];
 
 export function SalesFunnelPanel() {
   const { t } = useI18n();
@@ -72,10 +66,10 @@ export function SalesFunnelPanel() {
 
   return (
     <section
-      className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card"
+      className="flex h-full flex-col overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
       aria-labelledby="sales-funnel-title"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border bg-muted/25 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border/80 bg-slate-50/80 px-4 py-3">
         <div className="min-w-0">
           <h2 id="sales-funnel-title" className="text-sm font-semibold tracking-tight">
             {t("dash.funnel.title")}
@@ -114,7 +108,7 @@ export function SalesFunnelPanel() {
               <dt className="text-[11px] leading-snug text-muted-foreground">
                 {t("dash.funnel.conversionRate")}
               </dt>
-              <dd className="mt-1 text-xl font-bold leading-none tracking-tight tabular-nums text-foreground">
+              <dd className="mt-1 text-xl font-bold leading-none tracking-tight tabular-nums text-blue-600">
                 {rate(data.leadConversionRate)}
               </dd>
             </div>
@@ -122,7 +116,7 @@ export function SalesFunnelPanel() {
               <dt className="text-[11px] leading-snug text-muted-foreground">
                 {t("dash.funnel.winRate")}
               </dt>
-              <dd className="mt-1 text-xl font-bold leading-none tracking-tight tabular-nums text-foreground">
+              <dd className="mt-1 text-xl font-bold leading-none tracking-tight tabular-nums text-emerald-600">
                 {rate(data.winRate)}
               </dd>
             </div>
@@ -130,7 +124,7 @@ export function SalesFunnelPanel() {
               <dt className="text-[11px] leading-snug text-muted-foreground">
                 {t("dash.funnel.open")}
               </dt>
-              <dd className="mt-1 text-xl font-bold leading-none tracking-tight tabular-nums text-foreground">
+              <dd className="mt-1 text-xl font-bold leading-none tracking-tight tabular-nums text-indigo-600">
                 {formatNumber(data.opportunitiesOpen)}
               </dd>
             </div>
@@ -147,7 +141,7 @@ export function SalesFunnelPanel() {
                     <span className="min-w-0 truncate text-xs font-medium text-foreground/80 group-hover:text-primary transition-colors">
                       {t(`dash.funnel.step.${step.key}`)}
                     </span>
-                    <span className="h-2.5 overflow-hidden rounded-sm bg-muted" aria-hidden>
+                    <span className="h-2.5 overflow-hidden rounded-sm bg-workspace" aria-hidden>
                       <span
                         className="block h-full rounded-sm transition-[width] group-hover:opacity-85"
                         style={{
@@ -156,7 +150,7 @@ export function SalesFunnelPanel() {
                         }}
                       />
                     </span>
-                    <span className="min-w-[3ch] text-right text-xs font-semibold tabular-nums text-foreground">
+                    <span className="min-w-[3ch] text-right font-mono text-xs font-semibold tabular-nums text-foreground">
                       {formatNumber(step.value)}
                     </span>
                   </Link>

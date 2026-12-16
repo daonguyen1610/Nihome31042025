@@ -498,7 +498,7 @@ export default function UserList() {
 
               <div className="hidden overflow-x-auto xl:block">
                 <table className="w-full text-sm">
-                  <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
+                  <thead className="border-b bg-workspace/65 text-left text-xs text-muted-foreground">
                     <tr>
                       <th className="px-3.5 py-2.5 font-medium">{t("adminUsers.user")}</th>
                       <th className="px-3.5 py-2.5 font-medium">{t("adminUsers.role")}</th>
@@ -510,23 +510,25 @@ export default function UserList() {
                   </thead>
                   <tbody className="divide-y divide-border/80">
                     {items.map((user) => (
-                      <tr key={user.id} className="transition-colors hover:bg-muted/35">
+                      <tr key={user.id} className="transition-colors hover:bg-workspace/50">
                         <td className="px-3.5 py-2.5">
                           <div className="flex items-center gap-2.5">
                             {avatar(user)}
                             <div className="min-w-0">
-                              <p className="font-medium">
+                              <p className="text-[13px] font-medium">
                                 {user.fullName ?? t("adminUsers.unnamed")}
                               </p>
-                              <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                              <p className="font-mono text-[11.5px] text-muted-foreground [overflow-wrap:anywhere]">
                                 {[user.phoneNumber, user.email].filter(Boolean).join(" · ")}
                               </p>
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3">{roleCell(user)}</td>
-                        <td className="whitespace-nowrap px-4 py-3">{activeSwitch(user)}</td>
-                        <td className="px-4 py-3">{rowActions(user)}</td>
+                        <td className="px-3.5 py-2.5">{roleCell(user)}</td>
+                        <td className="whitespace-nowrap px-3.5 py-2.5">{activeSwitch(user)}</td>
+                        <td className="px-3.5 py-2.5">
+                          <div className="row-actions-reveal">{rowActions(user)}</div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
