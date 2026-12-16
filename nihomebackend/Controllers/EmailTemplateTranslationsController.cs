@@ -50,7 +50,7 @@ public sealed class EmailTemplateTranslationsController(AppDbContext db) : Contr
             catch (ArgumentException error) { return Invalid($"translations.{language}.body", error.Message); }
             if (row is null)
                 db.ApprovalEmailTemplateTranslations.Add(new ApprovalEmailTemplateTranslation
-                    { TemplateCode = code, LanguageCode = language, Subject = subject, Body = body });
+                { TemplateCode = code, LanguageCode = language, Subject = subject, Body = body });
             else
                 (row.Subject, row.Body) = (subject, body);
         }

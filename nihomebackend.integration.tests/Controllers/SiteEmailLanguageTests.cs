@@ -88,20 +88,28 @@ public sealed class SiteEmailLanguageTests(NihomeWebApplicationFactory factory) 
 
         var english = await Client.PostAsJsonAsync($"/api/customers/{id}/contacts", new
         {
-            id = contactId, fullName = "Ms. Language", phone = "0911" + Random.Shared.Next(100000, 999999), emailLanguage = "en",
+            id = contactId,
+            fullName = "Ms. Language",
+            phone = "0911" + Random.Shared.Next(100000, 999999),
+            emailLanguage = "en",
         });
         english.IsSuccessStatusCode.Should().BeTrue(await english.Content.ReadAsStringAsync());
         (await ReadJsonAsync(english)).GetProperty("emailLanguage").GetString().Should().Be("en");
 
         var kept = await Client.PostAsJsonAsync($"/api/customers/{id}/contacts", new
         {
-            id = contactId, fullName = "Ms. Language Renamed", phone = "0911" + Random.Shared.Next(100000, 999999),
+            id = contactId,
+            fullName = "Ms. Language Renamed",
+            phone = "0911" + Random.Shared.Next(100000, 999999),
         });
         (await ReadJsonAsync(kept)).GetProperty("emailLanguage").GetString().Should().Be("en");
 
         var unknown = await Client.PostAsJsonAsync($"/api/customers/{id}/contacts", new
         {
-            id = contactId, fullName = "Ms. Language", phone = "0911" + Random.Shared.Next(100000, 999999), emailLanguage = "fr",
+            id = contactId,
+            fullName = "Ms. Language",
+            phone = "0911" + Random.Shared.Next(100000, 999999),
+            emailLanguage = "fr",
         });
         unknown.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await WithDbAsync(db => db.CustomerContacts.Where(c => c.Id == contactId).Select(c => c.EmailLanguage).SingleAsync()))

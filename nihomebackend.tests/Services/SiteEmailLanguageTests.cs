@@ -65,7 +65,10 @@ public sealed class SiteEmailLanguageTests : IDisposable
         var sut = new ContactMessageService(_db, _mail.Object, Mock.Of<INotificationService>(), Mock.Of<ILogger<ContactMessageService>>());
         var created = await sut.SubmitAsync(new SubmitContactRequest
         {
-            Name = "Mary Tran", Email = "mary@example.test", Subject = "Factory design", Message = "Please call me",
+            Name = "Mary Tran",
+            Email = "mary@example.test",
+            Subject = "Factory design",
+            Message = "Please call me",
         }, "en");
 
         await sut.ReplyAsync(created.Id, new ReplyContactRequest { ReplyContent = "We will call tomorrow." });
