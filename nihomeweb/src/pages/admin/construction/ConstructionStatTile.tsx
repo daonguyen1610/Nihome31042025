@@ -16,16 +16,22 @@ export default function ConstructionStatTile({
   testId?: string;
 }) {
   return (
-    <div className="min-w-0 rounded-lg border border-border bg-card p-4" data-testid={testId}>
-      <div className="flex items-start justify-between gap-2 text-sm text-muted-foreground">
+    <div
+      className="erp-surface erp-surface-interactive min-w-0 rounded-xl border border-border/80 bg-card p-4"
+      data-testid={testId}
+    >
+      <div className="flex items-start justify-between gap-2 text-xs font-medium text-muted-foreground">
         <span>{label}</span>
         {icon ? (
-          <span aria-hidden className="shrink-0 [&>svg]:h-4 [&>svg]:w-4">
+          <span
+            aria-hidden
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-workspace text-slate-600 ring-1 ring-inset ring-border/70 [&>svg]:h-3.5 [&>svg]:w-3.5"
+          >
             {icon}
           </span>
         ) : null}
       </div>
-      <div className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
+      <div className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
         {typeof value === "number" ? groupNumber(value) : value}
       </div>
       {note ? <p className="mt-1 text-xs text-muted-foreground">{note}</p> : null}

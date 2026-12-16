@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { personOption } from "@/lib/people";
 import { PageHeader } from "@/components/admin/ListLayout";
 import { KeyFigureStrip } from "@/components/admin/KeyFigureStrip";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { SearchableSelect, type SearchableSelectOption } from "@/components/ui/searchable-select";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -583,7 +584,11 @@ const FinanceControlPage = () => {
                   : []),
               ];
               return figures.length > 0 ? (
-                <KeyFigureStrip items={figures} columns={figures.length <= 3 ? 3 : 4} />
+                <KeyFigureStrip
+                  items={figures}
+                  columns={figures.length <= 3 ? 3 : 4}
+                  className="border-t-[3px] border-t-emerald-600 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+                />
               ) : null;
             })()}
             <Tabs
@@ -950,7 +955,7 @@ const PaymentsPanel = ({
         <PageEmpty message={t("finance.payments.empty")} />
       ) : (
         <div className="space-y-4">
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex flex-col gap-2.5 rounded-xl border border-border/80 bg-card p-3.5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:flex-row">
             <div className="relative flex-1 sm:max-w-sm">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -980,253 +985,288 @@ const PaymentsPanel = ({
             <PageEmpty message={t("finance.payments.noMatches")} />
           ) : (
             <div className="space-y-3">
-              {visibleRows.map((row) => (
-                <article className="rounded-lg border bg-card" key={row.id}>
-                  <div className="flex flex-col gap-3 p-4 sm:p-5">
-                    <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="font-semibold tabular-nums">{row.code}</h3>
-                          {(row.revisionNumber ?? 1) > 1 && (
-                            <span className="text-xs text-muted-foreground">
-                              {t("finance.field.revision")} {row.revisionNumber}
-                            </span>
-                          )}
-                          {status(row.status)}
+              {visibleRows.map((row) => {
+                const topAccent =
+                  row.status === "Paid" || row.status === "Approved"
+                    ? "border-t-emerald-600"
+                    : row.status === "ReadyForApproval"
+                      ? "border-t-amber-500"
+                      : row.status === "UnderValidation"
+                        ? "border-t-blue-600"
+                        : row.status === "Rejected"
+                          ? "border-t-rose-500"
+                          : "border-t-slate-400";
+                return (
+                  <article
+                    className={`rounded-xl border border-border/80 border-t-[3px] ${topAccent} bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]`}
+                    key={row.id}
+                  >
+                    <div className="flex flex-col gap-3 p-4 sm:p-5">
+                      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="rounded-md border border-emerald-200/80 bg-emerald-50/75 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-emerald-800">
+                              {row.code}
+                            </h3>
+                            {(row.revisionNumber ?? 1) > 1 && (
+                              <span className="rounded bg-amber-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-amber-800 ring-1 ring-inset ring-amber-200/80">
+                                {t("finance.field.revision")} {row.revisionNumber}
+                              </span>
+                            )}
+                            {status(row.status)}
+                          </div>
+                          <p className="mt-1.5 font-mono text-xs text-muted-foreground">
+                            {row.supplierInvoiceNumber}
+                          </p>
                         </div>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          {row.supplierInvoiceNumber}
+                        <p className="font-mono text-xl font-semibold tabular-nums tracking-tight text-blue-700">
+                          {formatMoney(row.invoiceAmount, row.currency)}
                         </p>
-                      </div>
-                      <p className="text-xl font-semibold tabular-nums tracking-tight">
-                        {formatMoney(row.invoiceAmount, row.currency)}
-                      </p>
-                    </header>
-                    <dl className="grid grid-cols-2 gap-x-6 gap-y-3 lg:grid-cols-3">
-                      <Data label={t("finance.field.contract")}>{row.contractNumber}</Data>
-                      {row.constructionQsBatchId && (
-                        <Data label={t("finance.field.downstreamQs")}>
-                          {row.constructionQsCode ?? `#${row.constructionQsBatchId}`}
+                      </header>
+                      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-border/60 bg-workspace/40 p-3 lg:grid-cols-3">
+                        <Data label={t("finance.field.contract")}>
+                          <span className="font-mono text-[13px] font-medium">
+                            {row.contractNumber}
+                          </span>
                         </Data>
+                        {row.constructionQsBatchId && (
+                          <Data label={t("finance.field.downstreamQs")}>
+                            <span className="font-mono text-[13px]">
+                              {row.constructionQsCode ?? `#${row.constructionQsBatchId}`}
+                            </span>
+                          </Data>
+                        )}
+                        <Data label={t("finance.field.vendor")}>{row.vendorName}</Data>
+                        <Data label={t("finance.field.invoiceDate")}>
+                          <span className="font-mono text-[13px]">
+                            {formatDay(row.invoiceDate)}
+                          </span>
+                        </Data>
+                        <Data label={t("finance.field.receivedAt")}>
+                          <span className="font-mono text-[13px]">
+                            {formatDate(row.receivedAt)}
+                          </span>
+                        </Data>
+                        <Data label={t("finance.field.accountant")}>
+                          <PersonChip
+                            name={row.assignedAccountantName ?? `#${row.assignedAccountantUserId}`}
+                            size="xs"
+                          />
+                        </Data>
+                      </dl>
+                      {row.attachments.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                          <span className="text-xs font-medium text-muted-foreground">
+                            {t("finance.field.attachments")}
+                          </span>
+                          {row.attachments.map((item) => (
+                            <a
+                              className="text-primary underline-offset-4 hover:underline"
+                              href={item.filePath}
+                              target="_blank"
+                              rel="noreferrer noopener"
+                              key={item.id}
+                            >
+                              {item.fileName}
+                            </a>
+                          ))}
+                        </div>
                       )}
-                      <Data label={t("finance.field.vendor")}>{row.vendorName}</Data>
-                      <Data label={t("finance.field.invoiceDate")}>
-                        {formatDay(row.invoiceDate)}
-                      </Data>
-                      <Data label={t("finance.field.receivedAt")}>
-                        {formatDate(row.receivedAt)}
-                      </Data>
-                      <Data label={t("finance.field.accountant")}>
-                        {row.assignedAccountantName ?? `#${row.assignedAccountantUserId}`}
-                      </Data>
-                    </dl>
-                    {row.attachments.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                        <span className="text-xs font-medium text-muted-foreground">
-                          {t("finance.field.attachments")}
-                        </span>
-                        {row.attachments.map((item) => (
-                          <a
-                            className="text-primary underline-offset-4 hover:underline"
-                            href={item.filePath}
-                            target="_blank"
-                            rel="noreferrer noopener"
-                            key={item.id}
-                          >
-                            {item.fileName}
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                    {(row.revisions?.length ?? 0) > 0 && (
+                      {(row.revisions?.length ?? 0) > 0 && (
+                        <details className="border-t pt-3">
+                          <summary className="cursor-pointer text-sm font-medium">
+                            {t("finance.field.priorRevisions")} ({groupNumber(row.revisions.length)}
+                            )
+                          </summary>
+                          <ol className="mt-3 divide-y">
+                            {row.revisions.map((revision) => (
+                              <li
+                                className="py-3 text-sm first:pt-0 last:pb-0"
+                                key={revision.revisionNumber}
+                              >
+                                <p className="font-medium">
+                                  {t("finance.field.revision")} {revision.revisionNumber} ·{" "}
+                                  {t(`finance.status.${revision.status}`)}
+                                </p>
+                                <p>{revision.supplierInvoiceNumber}</p>
+                                <p>
+                                  {formatMoney(revision.invoiceAmount, revision.currency)} · QS #
+                                  {revision.constructionQsBatchId ?? "-"}
+                                </p>
+                                <p className="text-muted-foreground">
+                                  {formatDate(revision.capturedAt)} · {revision.revisionReason}
+                                </p>
+                                {revision.attachments.map((attachment) => (
+                                  <a
+                                    key={attachment.id}
+                                    href={attachment.filePath}
+                                    target="_blank"
+                                    rel="noreferrer noopener"
+                                    className="mr-3 text-primary underline-offset-4 hover:underline"
+                                  >
+                                    {attachment.fileName}
+                                  </a>
+                                ))}
+                              </li>
+                            ))}
+                          </ol>
+                        </details>
+                      )}
                       <details className="border-t pt-3">
                         <summary className="cursor-pointer text-sm font-medium">
-                          {t("finance.field.priorRevisions")} ({groupNumber(row.revisions.length)})
+                          {t("finance.field.timeline")} ({groupNumber(row.events.length)})
                         </summary>
-                        <ol className="mt-3 divide-y">
-                          {row.revisions.map((revision) => (
-                            <li
-                              className="py-3 text-sm first:pt-0 last:pb-0"
-                              key={revision.revisionNumber}
-                            >
-                              <p className="font-medium">
-                                {t("finance.field.revision")} {revision.revisionNumber} ·{" "}
-                                {t(`finance.status.${revision.status}`)}
+                        <ol className="mt-3 space-y-3 border-l pl-4">
+                          {row.events.map((event) => (
+                            <li key={event.id}>
+                              <div className="flex flex-wrap items-center gap-2">
+                                {event.fromStatus && (
+                                  <span className="text-xs text-muted-foreground">
+                                    {t(`finance.status.${event.fromStatus}`)} {"->"}
+                                  </span>
+                                )}
+                                {status(event.toStatus)}
+                              </div>
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                {event.changedByName ?? `#${event.changedByUserId}`} ·{" "}
+                                {formatDate(event.changedAt)}
                               </p>
-                              <p>{revision.supplierInvoiceNumber}</p>
-                              <p>
-                                {formatMoney(revision.invoiceAmount, revision.currency)} · QS #
-                                {revision.constructionQsBatchId ?? "-"}
-                              </p>
-                              <p className="text-muted-foreground">
-                                {formatDate(revision.capturedAt)} · {revision.revisionReason}
-                              </p>
-                              {revision.attachments.map((attachment) => (
-                                <a
-                                  key={attachment.id}
-                                  href={attachment.filePath}
-                                  target="_blank"
-                                  rel="noreferrer noopener"
-                                  className="mr-3 text-primary underline-offset-4 hover:underline"
-                                >
-                                  {attachment.fileName}
-                                </a>
-                              ))}
+                              {event.reason && <p className="mt-1 text-sm">{event.reason}</p>}
                             </li>
                           ))}
                         </ol>
                       </details>
-                    )}
-                    <details className="border-t pt-3">
-                      <summary className="cursor-pointer text-sm font-medium">
-                        {t("finance.field.timeline")} ({groupNumber(row.events.length)})
-                      </summary>
-                      <ol className="mt-3 space-y-3 border-l pl-4">
-                        {row.events.map((event) => (
-                          <li key={event.id}>
-                            <div className="flex flex-wrap items-center gap-2">
-                              {event.fromStatus && (
-                                <span className="text-xs text-muted-foreground">
-                                  {t(`finance.status.${event.fromStatus}`)} {"->"}
-                                </span>
-                              )}
-                              {status(event.toStatus)}
-                            </div>
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              {event.changedByName ?? `#${event.changedByUserId}`} ·{" "}
-                              {formatDate(event.changedAt)}
-                            </p>
-                            {event.reason && <p className="mt-1 text-sm">{event.reason}</p>}
-                          </li>
-                        ))}
-                      </ol>
-                    </details>
-                    {row.decisionReason && (
-                      <div className="rounded-md bg-muted/50 px-3 py-2">
-                        <p className="text-xs font-medium text-muted-foreground">
-                          {t("finance.field.decisionReason")}
-                        </p>
-                        <p className="mt-0.5 text-sm">{row.decisionReason}</p>
-                      </div>
-                    )}
-                    {row.batchId && row.batchPayDate && (
-                      <p className="text-sm text-muted-foreground">
-                        {t(
-                          waitsForPayDay(row)
-                            ? "finance.payments.inBatchPayLater"
-                            : "finance.payments.inBatch",
-                          { code: row.batchCode ?? "", date: formatDay(row.batchPayDate) },
-                        )}{" "}
-                        <Link
-                          className="font-medium text-primary underline underline-offset-4"
-                          to={`/admin/finance-control?tab=batches&batch=${row.batchId}`}
-                        >
-                          {t("finance.payments.openBatch")}
-                        </Link>
-                      </p>
-                    )}
-                    <div className="flex flex-wrap justify-end gap-2 border-t pt-3 empty:hidden">
-                      {canManage && row.status === "Draft" && (
-                        <ActionButton
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() => onEdit(row)}
-                          icon={<Pencil className="mr-2 h-4 w-4" />}
-                        >
-                          {t("finance.action.edit")}
-                        </ActionButton>
+                      {row.decisionReason && (
+                        <div className="rounded-md bg-muted/50 px-3 py-2">
+                          <p className="text-xs font-medium text-muted-foreground">
+                            {t("finance.field.decisionReason")}
+                          </p>
+                          <p className="mt-0.5 text-sm">{row.decisionReason}</p>
+                        </div>
                       )}
-                      {canManage &&
-                        (row.status === "Rejected" ||
-                          (Boolean(row.constructionQsBatchId) &&
-                            ["UnderValidation", "ReadyForApproval", "Approved"].includes(
-                              row.status,
-                            ))) && (
+                      {row.batchId && row.batchPayDate && (
+                        <p className="text-sm text-muted-foreground">
+                          {t(
+                            waitsForPayDay(row)
+                              ? "finance.payments.inBatchPayLater"
+                              : "finance.payments.inBatch",
+                            { code: row.batchCode ?? "", date: formatDay(row.batchPayDate) },
+                          )}{" "}
+                          <Link
+                            className="font-medium text-primary underline underline-offset-4"
+                            to={`/admin/finance-control?tab=batches&batch=${row.batchId}`}
+                          >
+                            {t("finance.payments.openBatch")}
+                          </Link>
+                        </p>
+                      )}
+                      <div className="flex flex-wrap justify-end gap-2 border-t pt-3 empty:hidden">
+                        {canManage && row.status === "Draft" && (
                           <ActionButton
                             variant="outline"
                             disabled={busy}
+                            onClick={() => onEdit(row)}
+                            icon={<Pencil className="mr-2 h-4 w-4" />}
+                          >
+                            {t("finance.action.edit")}
+                          </ActionButton>
+                        )}
+                        {canManage &&
+                          (row.status === "Rejected" ||
+                            (Boolean(row.constructionQsBatchId) &&
+                              ["UnderValidation", "ReadyForApproval", "Approved"].includes(
+                                row.status,
+                              ))) && (
+                            <ActionButton
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() =>
+                                onAction({
+                                  kind: "paymentRevise",
+                                  id: row.id,
+                                  rowVersion: row.rowVersion,
+                                })
+                              }
+                              icon={<RotateCcw className="mr-2 h-4 w-4" />}
+                            >
+                              {t("finance.action.paymentRevise")}
+                            </ActionButton>
+                          )}
+                        {canManage && row.status === "Draft" && (
+                          <ActionButton
+                            disabled={busy}
+                            onClick={() => onSubmit(row)}
+                            icon={<Send className="mr-2 h-4 w-4" />}
+                          >
+                            {t("finance.action.submit")}
+                          </ActionButton>
+                        )}
+                        {canManage &&
+                          row.status === "UnderValidation" &&
+                          row.assignedAccountantUserId === currentUserId && (
+                            <ActionButton
+                              disabled={busy || row.attachments.length === 0}
+                              onClick={() => onValidate(row)}
+                              icon={<ShieldCheck className="mr-2 h-4 w-4" />}
+                            >
+                              {t("finance.action.validate")}
+                            </ActionButton>
+                          )}
+                        {canApprove &&
+                          ["UnderValidation", "ReadyForApproval"].includes(row.status) &&
+                          !row.batchId && (
+                            <ActionButton
+                              variant="outline"
+                              className="text-destructive hover:text-destructive"
+                              disabled={busy}
+                              onClick={() =>
+                                onAction({
+                                  kind: "paymentReject",
+                                  id: row.id,
+                                  rowVersion: row.rowVersion,
+                                })
+                              }
+                              icon={<X className="mr-2 h-4 w-4" />}
+                            >
+                              {t("finance.action.reject")}
+                            </ActionButton>
+                          )}
+                        {canPay && row.status === "Approved" && !waitsForPayDay(row) && (
+                          <ActionButton
+                            disabled={busy}
                             onClick={() =>
                               onAction({
-                                kind: "paymentRevise",
+                                kind: "paymentPay",
                                 id: row.id,
                                 rowVersion: row.rowVersion,
                               })
                             }
-                            icon={<RotateCcw className="mr-2 h-4 w-4" />}
+                            icon={<Banknote className="mr-2 h-4 w-4" />}
                           >
-                            {t("finance.action.paymentRevise")}
+                            {t("finance.action.pay")}
                           </ActionButton>
                         )}
-                      {canManage && row.status === "Draft" && (
-                        <ActionButton
-                          disabled={busy}
-                          onClick={() => onSubmit(row)}
-                          icon={<Send className="mr-2 h-4 w-4" />}
-                        >
-                          {t("finance.action.submit")}
-                        </ActionButton>
-                      )}
-                      {canManage &&
-                        row.status === "UnderValidation" &&
-                        row.assignedAccountantUserId === currentUserId && (
-                          <ActionButton
-                            disabled={busy || row.attachments.length === 0}
-                            onClick={() => onValidate(row)}
-                            icon={<ShieldCheck className="mr-2 h-4 w-4" />}
-                          >
-                            {t("finance.action.validate")}
-                          </ActionButton>
-                        )}
-                      {canApprove &&
-                        ["UnderValidation", "ReadyForApproval"].includes(row.status) &&
-                        !row.batchId && (
+                        {canApprove && row.status === "Approved" && (
                           <ActionButton
                             variant="outline"
-                            className="text-destructive hover:text-destructive"
                             disabled={busy}
                             onClick={() =>
                               onAction({
-                                kind: "paymentReject",
+                                kind: "paymentCancel",
                                 id: row.id,
                                 rowVersion: row.rowVersion,
                               })
                             }
                             icon={<X className="mr-2 h-4 w-4" />}
                           >
-                            {t("finance.action.reject")}
+                            {t("finance.action.cancelPayment")}
                           </ActionButton>
                         )}
-                      {canPay && row.status === "Approved" && !waitsForPayDay(row) && (
-                        <ActionButton
-                          disabled={busy}
-                          onClick={() =>
-                            onAction({ kind: "paymentPay", id: row.id, rowVersion: row.rowVersion })
-                          }
-                          icon={<Banknote className="mr-2 h-4 w-4" />}
-                        >
-                          {t("finance.action.pay")}
-                        </ActionButton>
-                      )}
-                      {canApprove && row.status === "Approved" && (
-                        <ActionButton
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() =>
-                            onAction({
-                              kind: "paymentCancel",
-                              id: row.id,
-                              rowVersion: row.rowVersion,
-                            })
-                          }
-                          icon={<X className="mr-2 h-4 w-4" />}
-                        >
-                          {t("finance.action.cancelPayment")}
-                        </ActionButton>
-                      )}
+                      </div>
                     </div>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           )}
         </div>
@@ -1275,51 +1315,62 @@ const PeriodsPanel = ({
       <PageEmpty message={t("finance.periods.empty")} />
     ) : (
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {rows.map((row) => (
-          <article className="rounded-md border p-4" key={row.id}>
-            <div className="flex items-start justify-between gap-3">
-              <h3 className="font-semibold">
-                {String(row.month).padStart(2, "0")}/{row.year}
-              </h3>
-              {status(row.status)}
-            </div>
-            <dl className="mt-4 grid grid-cols-2 gap-3">
-              <Data label={t("finance.field.periodStart")}>{formatDay(row.periodStartUtc)}</Data>
-              <Data label={t("finance.field.periodEnd")}>{formatDay(row.periodEndUtc)}</Data>
-              <Data label={t("finance.field.closingAt")}>{formatDate(row.closingAt)}</Data>
-              <Data label={t("finance.field.closedAt")}>{formatDate(row.closedAt)}</Data>
-            </dl>
-            {row.closeReason && (
-              <div className="mt-3 rounded-md bg-muted/50 px-3 py-2">
-                <p className="text-xs font-medium text-muted-foreground">
-                  {t("finance.field.decisionReason")}
-                </p>
-                <p className="mt-0.5 text-sm">{row.closeReason}</p>
+        {rows.map((row) => {
+          const accent =
+            row.status === "Open"
+              ? "border-t-blue-600"
+              : row.status === "Closing"
+                ? "border-t-amber-500"
+                : "border-t-slate-400";
+          return (
+            <article
+              className={`rounded-xl border border-border/80 border-t-[3px] ${accent} bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]`}
+              key={row.id}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="font-mono text-base font-semibold tracking-tight">
+                  {String(row.month).padStart(2, "0")}/{row.year}
+                </h3>
+                {status(row.status)}
               </div>
-            )}
-            <div className="mt-4 flex flex-wrap justify-end gap-2 border-t pt-3">
-              {canClose && row.status === "Open" && (
-                <ActionButton
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => onStart(row)}
-                  icon={<CalendarClock className="mr-2 h-4 w-4" />}
-                >
-                  {t("finance.action.startClosing")}
-                </ActionButton>
+              <dl className="mt-4 grid grid-cols-2 gap-3">
+                <Data label={t("finance.field.periodStart")}>{formatDay(row.periodStartUtc)}</Data>
+                <Data label={t("finance.field.periodEnd")}>{formatDay(row.periodEndUtc)}</Data>
+                <Data label={t("finance.field.closingAt")}>{formatDate(row.closingAt)}</Data>
+                <Data label={t("finance.field.closedAt")}>{formatDate(row.closedAt)}</Data>
+              </dl>
+              {row.closeReason && (
+                <div className="mt-3 rounded-md bg-muted/50 px-3 py-2">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {t("finance.field.decisionReason")}
+                  </p>
+                  <p className="mt-0.5 text-sm">{row.closeReason}</p>
+                </div>
               )}
-              {canClose && row.status === "Closing" && (
-                <ActionButton
-                  disabled={busy}
-                  onClick={() => onClose(row)}
-                  icon={<ShieldCheck className="mr-2 h-4 w-4" />}
-                >
-                  {t("finance.action.closePeriod")}
-                </ActionButton>
-              )}
-            </div>
-          </article>
-        ))}
+              <div className="mt-4 flex flex-wrap justify-end gap-2 border-t pt-3">
+                {canClose && row.status === "Open" && (
+                  <ActionButton
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => onStart(row)}
+                    icon={<CalendarClock className="mr-2 h-4 w-4" />}
+                  >
+                    {t("finance.action.startClosing")}
+                  </ActionButton>
+                )}
+                {canClose && row.status === "Closing" && (
+                  <ActionButton
+                    disabled={busy}
+                    onClick={() => onClose(row)}
+                    icon={<ShieldCheck className="mr-2 h-4 w-4" />}
+                  >
+                    {t("finance.action.closePeriod")}
+                  </ActionButton>
+                )}
+              </div>
+            </article>
+          );
+        })}
       </div>
     )}
   </section>
@@ -1370,32 +1421,50 @@ const CorrectionsPanel = ({
     ) : (
       <div className="grid gap-4 xl:grid-cols-2">
         {rows.map((row) => (
-          <article className="rounded-md border p-4" key={row.id}>
+          <article
+            className="rounded-xl border border-border/80 border-t-[3px] border-t-emerald-600 bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+            key={row.id}
+          >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="font-semibold">{row.code}</h3>
-                <p className="text-sm text-muted-foreground">
+                <h3 className="inline-flex rounded-md border border-emerald-200/80 bg-emerald-50/75 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-800">
+                  {row.code}
+                </h3>
+                <p className="mt-1.5 text-sm text-muted-foreground">
                   {row.projectName} · {row.periodLabel}
                 </p>
               </div>
               {status(row.status)}
             </div>
-            <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <dl className="mt-4 grid grid-cols-2 gap-3 rounded-lg border border-border/60 bg-workspace/40 p-3 sm:grid-cols-3">
               <Data label={t("finance.field.source")}>
-                {row.sourceEntityType} #{row.sourceEntityId}
+                <span className="font-mono text-[13px]">
+                  {row.sourceEntityType} #{row.sourceEntityId}
+                </span>
               </Data>
-              <Data label={t("finance.field.reasonCode")}>{row.reasonCode}</Data>
+              <Data label={t("finance.field.reasonCode")}>
+                <span className="font-mono text-xs">{row.reasonCode}</span>
+              </Data>
               <Data label={t("finance.field.accountant")}>
-                {row.responsibleAccountantName ?? `#${row.responsibleAccountantUserId}`}
+                <PersonChip
+                  name={row.responsibleAccountantName ?? `#${row.responsibleAccountantUserId}`}
+                  size="xs"
+                />
               </Data>
               <Data label={t("finance.field.originalValue")}>
-                {formatMoney(row.originalValue, row.currency)}
+                <span className="font-mono text-[13px] tabular-nums">
+                  {formatMoney(row.originalValue, row.currency)}
+                </span>
               </Data>
               <Data label={t("finance.field.correctedValue")}>
-                {formatMoney(row.correctedValue, row.currency)}
+                <span className="font-mono text-[13px] font-medium tabular-nums text-blue-700">
+                  {formatMoney(row.correctedValue, row.currency)}
+                </span>
               </Data>
               <Data label={t("finance.field.delta")}>
-                {formatMoney(row.correctedValue - row.originalValue, row.currency)}
+                <span className="font-mono text-[13px] font-semibold tabular-nums">
+                  {formatMoney(row.correctedValue - row.originalValue, row.currency)}
+                </span>
               </Data>
             </dl>
             {row.note && <p className="mt-3 text-sm">{row.note}</p>}

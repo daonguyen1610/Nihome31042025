@@ -239,7 +239,7 @@ const SettingsTab = ({
   );
 
   return (
-    <section className="max-w-3xl space-y-4 rounded-lg border bg-card p-4">
+    <section className="max-w-3xl space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-indigo-600 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
       <div className="grid gap-4 sm:grid-cols-2">
         {field("quantitativeSharePercent", t("kpi.config.settings.quantitativeShareHelp"))}
         {field("lockDayOfMonth", t("kpi.config.settings.lockDayHelp"))}
@@ -385,7 +385,7 @@ const PositionsTab = ({
   return (
     <div className="space-y-3">
       <p className="max-w-3xl text-sm text-muted-foreground">{t("kpi.config.positions.help")}</p>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-card p-3.5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
         <div className="relative min-w-0 flex-1 basis-56 sm:max-w-md">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -412,14 +412,19 @@ const PositionsTab = ({
         </Button>
       </div>
       {shown.length === 0 && <PageNoMatches onClear={() => setSearch("")} />}
-      <Accordion type="single" collapsible className="space-y-3">
+      <Accordion type="single" collapsible className="space-y-2.5">
         {shown.map((position) => {
           const readiness = readinessOf(position);
+          const leftAccent = !position.isActive
+            ? "border-l-slate-300"
+            : readiness.ready
+              ? "border-l-emerald-500"
+              : "border-l-amber-400";
           return (
             <AccordionItem
               key={position.id}
               value={String(position.id)}
-              className="rounded-lg border bg-card px-4"
+              className={`rounded-xl border border-border/80 border-l-[3px] ${leftAccent} bg-card px-4 shadow-[0_1px_4px_-1px_rgba(15,23,42,0.04)] transition-shadow hover:shadow-[0_3px_12px_-3px_rgba(15,23,42,0.08)]`}
             >
               <AccordionTrigger className="py-4 text-left hover:no-underline">
                 <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
@@ -864,7 +869,7 @@ const CriteriaTab = ({
     .reduce((sum, item) => sum + (Number(item.weightPercent) || 0), 0);
 
   return (
-    <section className="max-w-3xl space-y-4 rounded-lg border bg-card p-4">
+    <section className="max-w-3xl space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-indigo-600 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-xl text-sm text-muted-foreground">{t("kpi.config.criteria.intro")}</p>
         <Button

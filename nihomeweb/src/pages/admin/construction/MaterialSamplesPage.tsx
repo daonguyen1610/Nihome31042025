@@ -217,27 +217,35 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
           message={t(canManage ? "materialSamples.emptyManage" : "materialSamples.empty")}
         />
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="erp-surface overflow-x-auto rounded-xl border border-border/80 bg-card">
           <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+            <thead className="border-b border-border/80 bg-slate-50/90 text-left text-xs font-medium text-muted-foreground">
               <tr>
-                <th className="p-3">{t("materialSamples.col.number")}</th>
-                <th className="p-3">{t("materialSamples.col.material")}</th>
-                <th className="hidden p-3 sm:table-cell">{t("materialSamples.col.brand")}</th>
-                <th className="hidden p-3 sm:table-cell">{t("materialSamples.col.needBy")}</th>
-                <th className="p-3">{t("materialSamples.col.status")}</th>
+                <th className="px-4 py-3 font-medium">{t("materialSamples.col.number")}</th>
+                <th className="px-4 py-3 font-medium">{t("materialSamples.col.material")}</th>
+                <th className="hidden px-4 py-3 font-medium sm:table-cell">
+                  {t("materialSamples.col.brand")}
+                </th>
+                <th className="hidden px-4 py-3 font-medium sm:table-cell">
+                  {t("materialSamples.col.needBy")}
+                </th>
+                <th className="px-4 py-3 font-medium">{t("materialSamples.col.status")}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border/70">
               {items.map((item) => (
                 <tr
                   key={item.id}
-                  className={`cursor-pointer border-t hover:bg-muted/30 ${item.id === selectedId ? "bg-muted/40" : ""}`}
+                  className={`cursor-pointer ${item.id === selectedId ? "bg-amber-50/45" : ""}`}
                   {...rowAction(() => setSelectedId(item.id))}
                 >
-                  <td className="whitespace-nowrap p-3 font-medium">{item.code}</td>
-                  <td className="p-3 sm:min-w-[14rem]">
-                    <span className="block">{item.name}</span>
+                  <td className="whitespace-nowrap px-4 py-3">
+                    <span className="inline-flex rounded-md border border-amber-200/80 bg-amber-50/80 px-2 py-0.5 font-mono text-xs font-medium text-amber-800">
+                      {item.code}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 sm:min-w-[14rem]">
+                    <span className="block font-medium text-foreground">{item.name}</span>
                     <span className="block text-xs text-muted-foreground">
                       {item.specification}
                     </span>
@@ -245,13 +253,13 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
                       {[item.brand, item.origin].filter(Boolean).join(" · ")}
                     </span>
                   </td>
-                  <td className="hidden p-3 sm:table-cell">
+                  <td className="hidden px-4 py-3 text-muted-foreground sm:table-cell">
                     {[item.brand, item.origin].filter(Boolean).join(" · ")}
                   </td>
-                  <td className="hidden whitespace-nowrap p-3 sm:table-cell">
+                  <td className="hidden whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums sm:table-cell">
                     {date(item.needByDate)}
                   </td>
-                  <td className="p-3">
+                  <td className="px-4 py-3">
                     {statusBadge(item)}
                     {item.lateDays > 0 ? (
                       <span className="mt-1 block text-xs font-semibold text-danger-strong">
@@ -267,7 +275,10 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
       )}
 
       {selected ? (
-        <section className="space-y-3 rounded-lg border p-4" aria-live="polite">
+        <section
+          className="erp-surface animate-erp-reveal space-y-3 rounded-xl border border-border/80 border-t-[3px] border-t-amber-500 bg-card p-5"
+          aria-live="polite"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="space-y-1">
               <h2 className="font-semibold">
