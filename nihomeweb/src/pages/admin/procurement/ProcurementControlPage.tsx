@@ -1256,7 +1256,7 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
 
               {canViewBoq && (
                 <TabsContent value="boq" className="space-y-4">
-                  <div className="grid gap-3 border-y py-4 sm:grid-cols-2 lg:grid-cols-[minmax(220px,1fr)_180px_180px_150px_auto]">
+                  <div className="grid gap-3 rounded-xl border border-border/80 bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:grid-cols-2 lg:grid-cols-[minmax(220px,1fr)_180px_180px_150px_auto]">
                     <div className="space-y-1.5">
                       <Label htmlFor="boq-search">{t("procurement.boq.filter.search")}</Label>
                       <div className="relative">

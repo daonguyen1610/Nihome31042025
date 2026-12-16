@@ -258,14 +258,14 @@ const Workflows = () => {
                 <span
                   className={
                     blocked
-                      ? "inline-flex items-center gap-1.5 rounded-md border border-destructive/50 bg-destructive/5 px-2 py-0.5 text-xs"
-                      : "inline-flex items-center gap-1.5 rounded-md border bg-muted/40 px-2 py-0.5 text-xs"
+                      ? "inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50/75 px-2.5 py-1 text-xs"
+                      : "inline-flex items-center gap-1.5 rounded-lg border border-blue-200/80 bg-blue-50/45 px-2.5 py-1 text-xs"
                   }
                 >
                   {blocked ? (
-                    <AlertTriangle className="h-3 w-3 text-destructive" aria-hidden />
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-rose-600" aria-hidden />
                   ) : (
-                    <span className="tabular-nums text-muted-foreground">
+                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-blue-600 font-mono text-[10px] font-semibold tabular-nums text-white">
                       {groupNumber(index + 1)}
                     </span>
                   )}
@@ -613,7 +613,7 @@ const Workflows = () => {
           />
         )}
 
-        <section className="overflow-hidden rounded-lg border bg-card">
+        <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
           <div className="flex flex-wrap items-center gap-2 border-b p-3">
             <div className="relative min-w-0 flex-1 basis-56 sm:max-w-md">
               <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
