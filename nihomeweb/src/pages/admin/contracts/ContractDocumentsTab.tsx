@@ -112,7 +112,7 @@ export const DocumentsTab = ({ contract, rows, canManage, error, refresh }: Docu
   return (
     <div className="space-y-4">
       {canManage ? (
-        <div className="rounded-lg border border-border bg-card p-4">
+        <div className="erp-surface rounded-xl border border-border bg-card p-5">
           <div className="grid gap-3 md:grid-cols-3">
             <FieldScope>
               <Label>{t("contracts.documents.typeLabel")}</Label>
@@ -178,7 +178,7 @@ export const DocumentsTab = ({ contract, rows, canManage, error, refresh }: Docu
           </Button>
         </div>
       ) : rows.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-input p-6 text-center text-sm text-muted-foreground">
+        <div className="bg-blueprint-grid rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
           {t("contracts.documents.empty")}
         </div>
       ) : (
@@ -209,11 +209,11 @@ export const DocumentsTab = ({ contract, rows, canManage, error, refresh }: Docu
               onBulkDelete={bulk.handleBulkDelete}
             />
           ) : null}
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {rows.map((att) => (
               <div
                 key={att.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3"
+                className="erp-surface erp-surface-interactive flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-3.5"
               >
                 <div className="flex min-w-0 gap-3">
                   {canManage ? (
@@ -237,13 +237,13 @@ export const DocumentsTab = ({ contract, rows, canManage, error, refresh }: Docu
                       >
                         {t(`contracts.documents.kind.${att.kind}`)}
                       </Badge>
-                      <span className="truncate text-sm font-medium text-foreground">
+                      <span className="truncate font-mono text-xs font-medium text-foreground">
                         {att.originalFileName}
                       </span>
                     </div>
-                    <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-                      <span>{formatBytes(att.fileSize)}</span>
-                      <span>{formatDate(att.createdAt)}</span>
+                    <div className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                      <span className="font-mono tabular-nums">{formatBytes(att.fileSize)}</span>
+                      <span className="font-mono tabular-nums">{formatDate(att.createdAt)}</span>
                       {att.uploadedByName ? (
                         <span>
                           {t("contracts.documents.uploadedBy")}: {att.uploadedByName}

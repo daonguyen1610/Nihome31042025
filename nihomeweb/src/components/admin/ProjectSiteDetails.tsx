@@ -58,25 +58,40 @@ export function ProjectSiteDetails({
     .map((field) => t(`operationalProjects.field.${field.key}`))
     .join(", ");
   return (
-    <section className={cn("rounded-lg border bg-card p-4", className)} data-testid={testId}>
-      <h2 className="mb-3 font-medium">{t("operationalProjects.site.title")}</h2>
-      <dl className={cn("grid gap-3 text-sm sm:grid-cols-2", !compact && "lg:grid-cols-4")}>
+    <section
+      className={cn("erp-surface rounded-xl border bg-card p-5", className)}
+      data-testid={testId}
+    >
+      <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+        {t("operationalProjects.site.title")}
+      </h2>
+      <dl className={cn("grid gap-2.5 text-sm sm:grid-cols-2", !compact && "lg:grid-cols-4")}>
         {fields.map((field) => (
-          <div key={field.key} className="min-w-0">
-            <dt className="text-xs text-muted-foreground">
+          <div
+            key={field.key}
+            className="min-w-0 rounded-lg border border-border/60 bg-workspace/40 px-3 py-2"
+          >
+            <dt className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
               {t(`operationalProjects.field.${field.key}`)}
             </dt>
-            <dd className="break-words">{field.value || "—"}</dd>
+            <dd
+              className={cn(
+                "mt-0.5 break-words font-medium text-foreground",
+                field.key === "siteArea" && field.value && "font-mono tabular-nums",
+              )}
+            >
+              {field.value || "—"}
+            </dd>
           </div>
         ))}
       </dl>
       {missing && (
-        <p className="mt-3 text-sm text-warning-strong">
+        <p className="mt-3 rounded-lg border border-warning/35 bg-warning-soft/70 px-3 py-2 text-xs font-medium text-warning-strong">
           {projectHref ? (
             <>
               {t("operationalProjects.site.missingElsewhere", { fields: missing })}{" "}
               <Link
-                className="underline underline-offset-4"
+                className="font-semibold underline underline-offset-4"
                 to={projectHref}
                 {...(openInNewTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}
               >

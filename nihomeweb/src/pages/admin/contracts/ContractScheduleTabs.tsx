@@ -68,7 +68,7 @@ export const ScheduleTab = ({
 
   if (milestones.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-input p-6 text-center text-sm text-muted-foreground">
+      <div className="bg-blueprint-grid rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
         {t("contracts.milestonesEmpty")}
       </div>
     );
@@ -91,21 +91,37 @@ export const ScheduleTab = ({
           <div
             key={m.id}
             className={cn(
-              "rounded-lg border bg-card p-4 ",
-              overdue ? "border-danger/40 ring-1 ring-danger/20" : "border-border",
+              "erp-surface erp-surface-interactive rounded-xl border bg-card p-4",
+              overdue
+                ? "border-danger/45 border-l-[3px] border-l-destructive ring-1 ring-danger/15"
+                : m.status === "Paid"
+                  ? "border-border border-l-[3px] border-l-emerald-500"
+                  : "border-border border-l-[3px] border-l-blue-500",
             )}
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-muted-foreground">#{m.order}</span>
-                  <span className="truncate text-base font-semibold text-foreground">{m.name}</span>
-                </div>
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <span>
-                    {m.percentValue}% • {formatMoney(m.amount, contract.currency)}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-md border border-blue-200/80 bg-blue-50/80 px-1.5 py-0.5 font-mono text-xs font-semibold text-blue-700">
+                    #{m.order}
                   </span>
-                  <span>
+                  <span className="truncate text-base font-semibold text-foreground">{m.name}</span>
+                  <Badge className={cn("border", MILESTONE_STATUS_STYLES[m.status])}>
+                    {statusLabel(m.status)}
+                  </Badge>
+                  {overdue ? (
+                    <Badge className="border border-danger/40 bg-danger-soft text-destructive">
+                      {unrequested
+                        ? t("contracts.demand.overdueUnrequested")
+                        : t("contracts.schedule.overdue")}
+                    </Badge>
+                  ) : null}
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <span className="font-mono text-sm font-bold tabular-nums text-blue-700">
+                    {m.percentValue}% · {formatMoney(m.amount, contract.currency)}
+                  </span>
+                  <span className="font-mono tabular-nums">
                     • {t("contracts.milestone.dueDate")}: {formatDate(m.dueDate)}
                   </span>
                   {m.opensOnDesignStage ? (
@@ -122,7 +138,7 @@ export const ScheduleTab = ({
                     </span>
                   ) : null}
                   {m.status === "Paid" ? (
-                    <span>
+                    <span className="font-mono font-medium tabular-nums text-emerald-700">
                       •{" "}
                       {t(
                         upstream
@@ -131,16 +147,6 @@ export const ScheduleTab = ({
                       )}
                       : {formatDate(m.actualPaymentDate)}
                     </span>
-                  ) : null}
-                  <Badge className={cn("border", MILESTONE_STATUS_STYLES[m.status])}>
-                    {statusLabel(m.status)}
-                  </Badge>
-                  {overdue ? (
-                    <Badge className="border border-danger/40 bg-danger-soft text-destructive">
-                      {unrequested
-                        ? t("contracts.demand.overdueUnrequested")
-                        : t("contracts.schedule.overdue")}
-                    </Badge>
                   ) : null}
                 </div>
               </div>
@@ -284,7 +290,7 @@ export const EditScheduleTab = ({
         </Button>
       </div>
       {milestones.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-input p-6 text-center text-sm text-muted-foreground">
+        <div className="bg-blueprint-grid rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
           {t("contracts.milestonesEmpty")}
         </div>
       ) : (
@@ -293,11 +299,11 @@ export const EditScheduleTab = ({
           return (
             <div
               key={index}
-              className="space-y-3 rounded-lg border border-border bg-card p-4"
+              className="erp-surface space-y-3 rounded-xl border border-border bg-card p-4"
               data-testid={`contract-detail-milestone-${index}`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-semibold text-muted-foreground">
+                <span className="rounded-md border border-blue-200/80 bg-blue-50/80 px-1.5 py-0.5 font-mono text-xs font-semibold text-blue-700">
                   #{groupNumber(index + 1)}
                 </span>
                 <div className="flex gap-1">

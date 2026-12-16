@@ -564,8 +564,8 @@ const CapabilityDocuments = () => {
         {canManage && (
           <div
             className={cn(
-              "rounded-lg border border-dashed bg-card p-4 transition-colors",
-              dragging ? "border-primary bg-primary/5" : "border-input",
+              "erp-surface bg-blueprint-grid rounded-xl border border-dashed bg-card p-4 transition-colors",
+              dragging ? "border-blue-500 bg-blue-50/40" : "border-border hover:border-blue-400/70",
             )}
             onDragOver={(e) => {
               e.preventDefault();
@@ -699,29 +699,40 @@ const CapabilityDocuments = () => {
           ) : (
             <>
               {/* Mobile / tablet card view (<lg) */}
-              <div className="divide-y xl:hidden">
+              <div className="grid gap-3 p-3 xl:hidden">
                 {rows.map((r) => (
-                  <article key={r.id} className="p-4">
+                  <article
+                    key={r.id}
+                    className="erp-surface erp-surface-interactive rounded-xl border bg-card p-4"
+                  >
                     <header className="flex items-start gap-2">
                       <div className="min-w-0 flex-1">
                         <button
                           type="button"
-                          className="min-h-11 break-words text-left text-sm font-semibold leading-tight text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="min-h-11 break-words text-left text-sm font-semibold leading-tight text-foreground hover:text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           onClick={() => setPreviewRow(r)}
                         >
                           {r.name}
                         </button>
-                        <p className="mt-0.5 break-all text-xs text-muted-foreground">
+                        <p className="mt-0.5 break-all font-mono text-[11px] text-muted-foreground">
                           {r.originalFileName}
                         </p>
                       </div>
-                      <Badge variant="secondary" className="shrink-0 whitespace-nowrap">
+                      <Badge
+                        variant="outline"
+                        className="shrink-0 whitespace-nowrap border-sky-200/90 bg-sky-50/90 font-mono text-xs font-semibold text-sky-800"
+                      >
                         V{r.currentVersion}
                       </Badge>
                     </header>
 
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <Badge variant="outline">{localTagLabel(r.tagCode, r.tagLabel)}</Badge>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                      <Badge
+                        variant="outline"
+                        className="border-indigo-200/80 bg-indigo-50/70 text-indigo-800"
+                      >
+                        {localTagLabel(r.tagCode, r.tagLabel)}
+                      </Badge>
                       {r.expiryState !== "none" && r.expiryState !== "ok" && (
                         <Badge variant="outline" className={EXPIRY_BADGE_STYLES[r.expiryState]}>
                           {expiryLabel(r.expiryState)}
@@ -729,27 +740,35 @@ const CapabilityDocuments = () => {
                       )}
                     </div>
 
-                    <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                    <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border border-border/60 bg-workspace/40 px-3 py-2 text-xs">
                       <div>
                         <dt className="text-muted-foreground">{t("capDocs.field.issuedDate")}</dt>
-                        <dd className="font-medium">{formatDate(r.issuedDate, lang)}</dd>
+                        <dd className="font-mono font-medium tabular-nums">
+                          {formatDate(r.issuedDate, lang)}
+                        </dd>
                       </div>
                       <div>
                         <dt className="text-muted-foreground">{t("capDocs.field.expiryDate")}</dt>
-                        <dd className="font-medium">{formatDate(r.expiryDate, lang)}</dd>
+                        <dd className="font-mono font-medium tabular-nums">
+                          {formatDate(r.expiryDate, lang)}
+                        </dd>
                       </div>
                       <div>
                         <dt className="text-muted-foreground">{t("capDocs.field.fileSize")}</dt>
-                        <dd className="font-medium">{formatBytes(r.fileSize)}</dd>
+                        <dd className="font-mono font-medium tabular-nums">
+                          {formatBytes(r.fileSize)}
+                        </dd>
                       </div>
                       <div>
                         <dt className="text-muted-foreground">{t("capDocs.field.updatedAt")}</dt>
-                        <dd className="font-medium">{formatDate(r.updatedAt, lang)}</dd>
+                        <dd className="font-mono font-medium tabular-nums">
+                          {formatDate(r.updatedAt, lang)}
+                        </dd>
                       </div>
                     </dl>
 
                     <footer
-                      className="mt-2 flex items-center justify-end gap-1"
+                      className="mt-2.5 flex items-center justify-end gap-1 border-t border-border/60 pt-2"
                       onClick={(e) => e.stopPropagation()}
                     >
                       {renderRowActions(r)}
@@ -760,50 +779,62 @@ const CapabilityDocuments = () => {
 
               {/* Desktop table view (lg+) */}
               <div className="hidden overflow-x-auto xl:block">
-                <table className="w-full min-w-[960px] text-sm [&_td:not(:first-child)]:border-l [&_th:not(:first-child)]:border-l">
-                  <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
+                <table className="w-full min-w-[960px] text-sm">
+                  <thead className="bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                     <tr>
-                      <th className="min-w-[240px] px-3 py-2">{t("capDocs.field.name")}</th>
-                      <th className="min-w-[140px] px-3 py-2">{t("capDocs.field.tag")}</th>
-                      <th className="whitespace-nowrap px-3 py-2">
+                      <th className="min-w-[240px] px-3.5 py-3">{t("capDocs.field.name")}</th>
+                      <th className="min-w-[140px] px-3.5 py-3">{t("capDocs.field.tag")}</th>
+                      <th className="whitespace-nowrap px-3.5 py-3">
                         {t("capDocs.field.issuedDate")}
                       </th>
-                      <th className="whitespace-nowrap px-3 py-2">
+                      <th className="whitespace-nowrap px-3.5 py-3">
                         {t("capDocs.field.expiryDate")}
                       </th>
-                      <th className="whitespace-nowrap px-3 py-2">{t("capDocs.field.version")}</th>
-                      <th className="whitespace-nowrap px-3 py-2">{t("capDocs.field.fileSize")}</th>
-                      <th className="whitespace-nowrap px-3 py-2">
+                      <th className="whitespace-nowrap px-3.5 py-3">
+                        {t("capDocs.field.version")}
+                      </th>
+                      <th className="whitespace-nowrap px-3.5 py-3">
+                        {t("capDocs.field.fileSize")}
+                      </th>
+                      <th className="whitespace-nowrap px-3.5 py-3">
                         {t("capDocs.field.updatedAt")}
                       </th>
-                      <th className="w-32 px-3 py-2 text-right"> </th>
+                      <th className="w-32 px-3.5 py-3 text-right">{t("common.actions")}</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-border/70">
                     {rows.map((r) => (
-                      <tr key={r.id} className="border-t align-top hover:bg-muted/50">
-                        <td className="min-w-[240px] px-3 py-2">
+                      <tr
+                        key={r.id}
+                        className="group align-top transition-colors hover:bg-sky-50/50"
+                      >
+                        <td className="min-w-[240px] px-3.5 py-3">
                           <button
                             type="button"
-                            className="min-h-11 text-left font-medium text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="text-left font-semibold text-foreground hover:text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             onClick={() => setPreviewRow(r)}
                           >
                             {r.name}
                           </button>
-                          <div className="break-all text-xs text-muted-foreground">
+                          <div className="mt-0.5 break-all font-mono text-[11px] text-muted-foreground">
                             {r.originalFileName}
                           </div>
                         </td>
-                        <td className="px-3 py-2">
-                          <Badge variant="outline" className="whitespace-nowrap">
+                        <td className="px-3.5 py-3">
+                          <Badge
+                            variant="outline"
+                            className="whitespace-nowrap border-indigo-200/80 bg-indigo-50/70 text-indigo-800"
+                          >
                             {localTagLabel(r.tagCode, r.tagLabel)}
                           </Badge>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2">
+                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums">
                           {formatDate(r.issuedDate, lang)}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2">
-                          <div>{formatDate(r.expiryDate, lang)}</div>
+                        <td className="whitespace-nowrap px-3.5 py-3">
+                          <div className="font-mono text-xs tabular-nums">
+                            {formatDate(r.expiryDate, lang)}
+                          </div>
                           {r.expiryState !== "none" && r.expiryState !== "ok" && (
                             <Badge
                               className={cn("mt-1", EXPIRY_BADGE_STYLES[r.expiryState])}
@@ -813,15 +844,21 @@ const CapabilityDocuments = () => {
                             </Badge>
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2">V{r.currentVersion}</td>
-                        <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                        <td className="whitespace-nowrap px-3.5 py-3">
+                          <span className="inline-flex rounded-md border border-sky-200/90 bg-sky-50/90 px-2 py-0.5 font-mono text-xs font-semibold text-sky-800">
+                            V{r.currentVersion}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums text-muted-foreground">
                           {formatBytes(r.fileSize)}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">
+                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums text-muted-foreground">
                           {formatDate(r.updatedAt, lang)}
                         </td>
-                        <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex justify-end gap-1">{renderRowActions(r)}</div>
+                        <td className="px-3.5 py-3" onClick={(e) => e.stopPropagation()}>
+                          <div className="row-actions-reveal flex justify-end gap-1">
+                            {renderRowActions(r)}
+                          </div>
                         </td>
                       </tr>
                     ))}

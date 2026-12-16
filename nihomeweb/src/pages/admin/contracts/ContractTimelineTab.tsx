@@ -2,6 +2,7 @@ import { History } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { type ContractTimelineEvent } from "@/services/adminApi";
 import { formatDateTime } from "@/lib/displaySettings";
+import { PersonChip } from "@/components/admin/PersonChip";
 
 export const TimelineTab = ({ events }: { events: ContractTimelineEvent[] }) => {
   const { t } = useI18n();
@@ -24,7 +25,7 @@ export const TimelineTab = ({ events }: { events: ContractTimelineEvent[] }) => 
   };
   if (events.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-input p-6 text-center text-sm text-muted-foreground">
+      <div className="bg-blueprint-grid rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
         {t("contracts.timeline.empty")}
       </div>
     );
@@ -32,8 +33,11 @@ export const TimelineTab = ({ events }: { events: ContractTimelineEvent[] }) => 
   return (
     <ol className="space-y-3">
       {events.map((ev) => (
-        <li key={ev.id} className="flex gap-3 rounded-lg border border-border bg-card p-3">
-          <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+        <li
+          key={ev.id}
+          className="erp-surface flex gap-3 rounded-xl border border-border bg-card p-3.5"
+        >
+          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700 ring-1 ring-blue-200/80">
             <History className="h-4 w-4" />
           </div>
           <div className="min-w-0">
@@ -41,15 +45,18 @@ export const TimelineTab = ({ events }: { events: ContractTimelineEvent[] }) => 
               <span className="font-semibold text-foreground">
                 {actionKeys[ev.action] ? t(actionKeys[ev.action]) : ev.action}
               </span>
-              <span className="text-xs text-muted-foreground">{formatDateTime(ev.occurredAt)}</span>
+              <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                {formatDateTime(ev.occurredAt)}
+              </span>
             </div>
             {!actionKeys[ev.action] && ev.message ? (
               <p className="mt-0.5 text-sm text-foreground">{ev.message}</p>
             ) : null}
             {ev.userName ? (
-              <p className="mt-1 text-xs text-muted-foreground">
-                {t("contracts.timeline.by")}: {ev.userName}
-              </p>
+              <div className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span>{t("contracts.timeline.by")}:</span>
+                <PersonChip name={ev.userName} size="xs" />
+              </div>
             ) : null}
           </div>
         </li>
