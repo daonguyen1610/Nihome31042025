@@ -420,8 +420,14 @@ portals and tabs come below it. Tabs never make the page scroll sideways.
 Primary working surfaces sit as crisp elevated white paper on the sky-porcelain
 desk:
 
-- **Elevated card:** `rounded-xl border border-border/80 bg-card` with a soft
-  ambient shadow `shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]`.
+- **Elevated card (`.erp-surface`):** `rounded-xl border border-border/80 bg-card`
+  with dual-layer depth (`--erp-shadow-card`: crisp `0 1px 2px` contact edge plus
+  soft `0 4px 16px -4px` ambient lift). Interactive tiles and cards add
+  `.erp-surface-interactive` for a `200ms` border sharpening and `--erp-shadow-hover`
+  elevation.
+- **Tactile row hover:** clickable table rows transition over `150ms` to a soft
+  sky tint with an inset `2.5px` crimson left hairline, giving clear row focus
+  with zero layout shift.
 - **Accent rules:** a 3px top rule (`border-t-[3px]`) marks hero cards, status
   cards (such as QS batches and payment vouchers) and KPI scorecards. A 3px left
   rule (`border-l-[3px]`) marks project bars, workflow guidance toolbars (VO, EOT,
@@ -431,9 +437,10 @@ desk:
   leaving nested shadowed cards out.
 - **Empty states:** use the `.bg-blueprint-grid` subtle dot-grid surface inside a
   dashed border to mark an empty panel clearly.
-- **Floating layers:** dialogs, drawers, popovers, dropdown menus, select lists
-  and toasts carry stronger elevation over a dimmed backdrop. The sticky top bar
-  is opaque so scrolled colour never smears through it.
+- **Floating layers:** dialogs, drawers (`Sheet`), popovers, dropdown menus,
+  select lists and toasts carry `--erp-shadow-float` over a soft dimmed backdrop
+  (`bg-slate-950/45 backdrop-blur-[2px]`). The sticky top bar stays opaque so
+  scrolled colour never smears through it.
 
 ## Shapes
 
@@ -550,17 +557,20 @@ sidebar item carries a filled Nicon crimson-coral pill, a written label and
 
 Motion answers an action. It never decorates and never delays work.
 
-| Moment                                | Duration | Properties         |
-| ------------------------------------- | -------- | ------------------ |
-| Hover, focus, pressed, colour change  | 150ms    | colour, background |
-| Menu, popover, select, tooltip        | 150ms    | opacity, transform |
-| Dialog and toast enter or leave       | 200ms    | opacity, transform |
-| Drawer (sheet) open; close is shorter | 250ms    | transform, opacity |
-| Accordion and disclosure              | 200ms    | height             |
-| Skeleton while loading                | looping  | opacity            |
+| Moment                                      | Duration | Properties                                  |
+| ------------------------------------------- | -------- | ------------------------------------------- |
+| Hover, focus, pressed, colour, row hairline | 150ms    | colour, background, border, box-shadow      |
+| Filter bar and tab panel reveal             | 160ms    | opacity, transform (`translateY(3px -> 0)`) |
+| Sidebar group expand and collapse           | 200ms    | grid-template-rows, opacity                 |
+| Menu, popover, select, tooltip              | 150ms    | opacity, transform                          |
+| Dialog and toast enter or leave             | 200ms    | opacity, transform                          |
+| Drawer (sheet) open; close is shorter       | 250ms    | transform, opacity                          |
+| Accordion and disclosure                    | 200ms    | height                                      |
+| Skeleton while loading                      | looping  | opacity                                     |
 
-Ease out when entering, ease in when leaving. Name the properties you animate;
-avoid `transition-all` on layout containers. Apart from disclosure height, do not
+Use `cubic-bezier(0.22, 1, 0.36, 1)` for smooth ease-out deceleration without
+spring bounce. Name the properties you animate and avoid `transition-all` on
+layout containers. Apart from sidebar and accordion disclosure height, do not
 animate layout.
 
 **The Reduced Motion Rule.** Under `prefers-reduced-motion: reduce`, movement,
