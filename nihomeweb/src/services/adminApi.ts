@@ -10,6 +10,7 @@ import { configurationApi } from "./admin/configurationApi";
 import { operationalProjectsApi } from "./admin/operationalProjectsApi";
 import { contractsApi } from "./admin/contractsApi";
 import { approvalEmailsApi } from "./admin/approvalEmailsApi";
+import { emailTemplateTranslationsApi } from "./admin/emailTemplateTranslationsApi";
 export type { ApprovalEmailQueueItem, ApprovalEmailTemplate } from "./admin/approvalEmailsApi";
 import { usersAuditApi } from "./admin/usersAuditApi";
 export * from "./admin/types/content";
@@ -53,6 +54,7 @@ export const adminApi = {
   ...operationalProjectsApi,
   ...contractsApi,
   ...approvalEmailsApi,
+  ...emailTemplateTranslationsApi,
   ...usersAuditApi,
 };
 

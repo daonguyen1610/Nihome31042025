@@ -6,18 +6,12 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { adminApi, type ApprovalEmailTemplate } from "@/services/adminApi";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import EmailTemplateEditor, { EmailTemplateActions } from "./EmailTemplateEditor";
-
-/** Vietnamese is the source text; the other languages are written by ADMIN and fall back to it when empty. */
-const LANGUAGES = [
-  { code: "vi", label: "Tiếng Việt" },
-  { code: "en", label: "English" },
-  { code: "zh", label: "中文" },
-  { code: "ja", label: "日本語" },
-] as const;
-const TRANSLATED_LANGUAGES = LANGUAGES.filter((item) => item.code !== "vi");
-const EMPTY_TEXT = { subject: "", body: "" };
+import { EmailLanguageTabs } from "./EmailLanguageTabs";
+import {
+  EMPTY_EMAIL_TEXT as EMPTY_TEXT,
+  TRANSLATED_EMAIL_LANGUAGES as TRANSLATED_LANGUAGES,
+} from "@/lib/emailLanguages";
 
 /**
  * Templates of the shared approval email queue, limited to the codes of one entry of
@@ -221,25 +215,13 @@ export default function ApprovalEmailTemplateConfig({
                 <p className="text-sm text-muted-foreground">{t("approvalQueue.enabledHint")}</p>
               </div>
             </div>
-            <div className="space-y-1.5">
-              <p id={`${id}-language`} className="text-sm font-medium leading-none">
-                {t("approvalQueue.language")}
-              </p>
-              <Tabs value={language} onValueChange={setLanguage}>
-                <TabsList aria-labelledby={`${id}-language`}>
-                  {LANGUAGES.map((item) => (
-                    <TabsTrigger key={item.code} value={item.code} lang={item.code}>
-                      {item.label}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </Tabs>
-              {untranslated && (
-                <p role="status" className="text-sm text-muted-foreground">
-                  {t("approvalQueue.untranslated")}
-                </p>
-              )}
-            </div>
+            <EmailLanguageTabs
+              id={id}
+              language={language}
+              onChange={setLanguage}
+              untranslated={untranslated}
+              onCopyVietnamese={() => setText({ subject: draft.subject, body: draft.body })}
+            />
             <EmailTemplateEditor
               id={language === "vi" ? `${id}-email` : `${id}-email-${language}`}
               previewTitle={t("approvalEmail.templatePreview")}

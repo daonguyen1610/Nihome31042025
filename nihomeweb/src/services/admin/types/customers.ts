@@ -18,6 +18,8 @@ export interface CustomerContactResponse {
   email?: string;
   isPrimary: boolean;
   isLegalRepresentative: boolean;
+  /** The language emails to this person are written in (vi, en, zh or ja). */
+  emailLanguage: string;
   legalRepresentativeSince?: string | null;
   createdAt: string;
   updatedAt: string;
@@ -107,6 +109,8 @@ export interface UpsertCustomerContactRequest {
   email?: string;
   isPrimary?: boolean;
   isLegalRepresentative?: boolean;
+  /** Left out, a new contact reads Vietnamese and an existing one keeps its language. */
+  emailLanguage?: string;
 }
 
 export interface CreateCustomerRequest {

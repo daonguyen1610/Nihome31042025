@@ -17,6 +17,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import EmailTemplateEditor from "@/components/admin/EmailTemplateEditor";
+import { EmailLanguageTabs } from "@/components/admin/EmailLanguageTabs";
+import { useSiteEmailTranslations } from "@/hooks/useSiteEmailTranslations";
+import { SiteEmailTemplateCodes } from "@/lib/siteEmailTemplateCodes";
 
 type TabType =
   | "cmSchedule"
@@ -158,6 +161,17 @@ const EmailTemplateConfig = () => {
   const [quoteBody, setQuoteBody] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // The OTP and quote emails also have English, Chinese and Japanese texts; the others stay Vietnamese.
+  const siteTranslations = useSiteEmailTranslations();
+  const [language, setLanguage] = useState("vi");
+  useEffect(() => setLanguage("vi"), [activeTab]);
+  const translatableCode =
+    activeTab === "otp"
+      ? SiteEmailTemplateCodes.otp
+      : activeTab === "quote"
+        ? SiteEmailTemplateCodes.quote
+        : null;
+  const foreign = translatableCode !== null && language !== "vi";
 
   const loadTemplates = useCallback(async () => {
     setLoading(true);
@@ -188,6 +202,24 @@ const EmailTemplateConfig = () => {
   const activeBody = activeTab === "application" ? body : activeTab === "otp" ? otpBody : quoteBody;
   const activeSubject =
     activeTab === "application" ? subject : activeTab === "otp" ? otpSubject : quoteSubject;
+  const viewText =
+    foreign && translatableCode
+      ? siteTranslations.textOf(translatableCode, language)
+      : { subject: activeSubject, body: activeBody };
+  const changeText = (part: { subject?: string; body?: string }) => {
+    if (foreign && translatableCode) siteTranslations.change(translatableCode, language, part);
+    else if (part.subject !== undefined)
+      (activeTab === "application"
+        ? setSubject
+        : activeTab === "otp"
+          ? setOtpSubject
+          : setQuoteSubject)(part.subject);
+    else if (part.body !== undefined)
+      (activeTab === "application" ? setBody : activeTab === "otp" ? setOtpBody : setQuoteBody)(
+        part.body,
+      );
+  };
+
   const handleSave = async () => {
     const normalizedQuoteBody = quoteBody.toLowerCase();
     if (
@@ -236,6 +268,7 @@ const EmailTemplateConfig = () => {
         quoteEmailSubjectTemplate: quoteSubject,
         quoteEmailBodyTemplate: quoteBody,
       });
+      await siteTranslations.save([SiteEmailTemplateCodes.otp, SiteEmailTemplateCodes.quote]);
       toast({ title: t("form.saved"), description: t("a11yUi.templatesUpdated") });
     } catch (error) {
       toast({
@@ -249,7 +282,7 @@ const EmailTemplateConfig = () => {
   };
 
   const handleReset = async () => {
-    await loadTemplates();
+    await Promise.all([loadTemplates(), siteTranslations.reload()]);
     toast({ title: t("a11yUi.restored"), description: t("a11yUi.templatesReloaded") });
   };
 
@@ -394,26 +427,33 @@ const EmailTemplateConfig = () => {
                 />
               </div>
             ))}
+            {translatableCode && (
+              <EmailLanguageTabs
+                id="email"
+                language={language}
+                onChange={setLanguage}
+                untranslated={foreign && !viewText.subject && !viewText.body}
+                onCopyVietnamese={() =>
+                  siteTranslations.change(translatableCode, language, {
+                    subject: activeSubject,
+                    body: activeBody,
+                  })
+                }
+              />
+            )}
+            {siteTranslations.error && translatableCode && (
+              <p role="alert" className="text-sm text-destructive">
+                {siteTranslations.error}
+              </p>
+            )}
             {!usesCustomEditor(activeTab) && (
               <EmailTemplateEditor
-                key={activeTab}
+                key={`${activeTab}-${language}`}
                 id="email"
-                subject={activeSubject}
-                body={activeBody}
-                onSubjectChange={
-                  activeTab === "application"
-                    ? setSubject
-                    : activeTab === "otp"
-                      ? setOtpSubject
-                      : setQuoteSubject
-                }
-                onBodyChange={
-                  activeTab === "application"
-                    ? setBody
-                    : activeTab === "otp"
-                      ? setOtpBody
-                      : setQuoteBody
-                }
+                subject={viewText.subject}
+                body={viewText.body}
+                onSubjectChange={(value) => changeText({ subject: value })}
+                onBodyChange={(value) => changeText({ body: value })}
                 subjectMaxLength={activeTab === "quote" ? 200 : 255}
                 bodyMaxLength={activeTab === "quote" ? 8000 : undefined}
                 hint={activeTab === "quote" ? t("emailTemplate.quote.hint") : undefined}

@@ -7,6 +7,9 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { extractApiError } from "@/lib/apiError";
 import { Button } from "@/components/ui/button";
 import EmailTemplateEditor, { EmailTemplateActions } from "./EmailTemplateEditor";
+import { EmailLanguageTabs } from "./EmailLanguageTabs";
+import { useSiteEmailTranslations } from "@/hooks/useSiteEmailTranslations";
+import { SiteEmailTemplateCodes } from "@/lib/siteEmailTemplateCodes";
 
 export default function ContractReminderTemplateConfig({
   active,
@@ -25,6 +28,13 @@ export default function ContractReminderTemplateConfig({
   const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(true);
   const [kind, setKind] = useState<"renewal" | "end">("renewal");
+  // Each reminder also has English, Chinese and Japanese texts, used for contacts who read that language.
+  const siteTranslations = useSiteEmailTranslations();
+  const [language, setLanguage] = useState("vi");
+  const code =
+    kind === "renewal"
+      ? SiteEmailTemplateCodes.contractRenewal
+      : SiteEmailTemplateCodes.contractEnd;
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -66,6 +76,10 @@ export default function ContractReminderTemplateConfig({
     setSaved(false);
     try {
       const result = await adminApi.updateContractReminderTemplates(data);
+      await siteTranslations.save([
+        SiteEmailTemplateCodes.contractRenewal,
+        SiteEmailTemplateCodes.contractEnd,
+      ]);
       setData(result.data);
       setSaved(true);
     } catch (reason) {
@@ -83,7 +97,10 @@ export default function ContractReminderTemplateConfig({
           busy={busy || loading}
           saving={busy}
           canSave={!!data && has("system.settings.manage")}
-          onReset={() => setReload((value) => value + 1)}
+          onReset={() => {
+            setReload((value) => value + 1);
+            void siteTranslations.reload();
+          }}
           onSave={save}
         />
       )}
@@ -119,20 +136,44 @@ export default function ContractReminderTemplateConfig({
               </Button>
             ))}
           </div>
+          <EmailLanguageTabs
+            id={`reminder-${kind}`}
+            language={language}
+            onChange={setLanguage}
+            untranslated={
+              language !== "vi" &&
+              !siteTranslations.textOf(code, language).subject &&
+              !siteTranslations.textOf(code, language).body
+            }
+            onCopyVietnamese={() =>
+              siteTranslations.change(code, language, {
+                subject: data[`${kind}Subject`],
+                body: data[`${kind}Body`],
+              })
+            }
+          />
           <EmailTemplateEditor
-            key={kind}
+            key={`${kind}-${language}`}
             id={kind}
             previewTitle={`${t("contractReminder.preview")} ${t(`contractReminder.${kind === "renewal" ? "Renewal" : "End"}`)}`}
-            subject={data[`${kind}Subject`]}
-            body={data[`${kind}Body`]}
+            subject={
+              language === "vi"
+                ? data[`${kind}Subject`]
+                : siteTranslations.textOf(code, language).subject
+            }
+            body={
+              language === "vi" ? data[`${kind}Body`] : siteTranslations.textOf(code, language).body
+            }
             bodyMaxLength={8000}
             disabled={busy || !has("system.settings.manage")}
             onSubjectChange={(value) => {
-              setData({ ...data, [`${kind}Subject`]: value });
+              if (language === "vi") setData({ ...data, [`${kind}Subject`]: value });
+              else siteTranslations.change(code, language, { subject: value });
               setSaved(false);
             }}
             onBodyChange={(value) => {
-              setData({ ...data, [`${kind}Body`]: value });
+              if (language === "vi") setData({ ...data, [`${kind}Body`]: value });
+              else siteTranslations.change(code, language, { body: value });
               setSaved(false);
             }}
             tokens={["customerName", "contractNumber", "endDate"].map((name) => ({

@@ -1350,5 +1350,29 @@
     "en": "Your original message:",
     "zh": "您的原始留言：",
     "ja": "元のメッセージ："
+  },
+  {
+    "key": "approvalQueue.copyVietnamese",
+    "category": "emailTemplates",
+    "vi": "Chép từ tiếng Việt để bắt đầu dịch",
+    "en": "Copy the Vietnamese text to start translating",
+    "zh": "复制越南语文本开始翻译",
+    "ja": "ベトナム語の文面をコピーして翻訳を始める"
+  },
+  {
+    "key": "customers.contact.emailLanguage",
+    "category": "emailTemplates",
+    "vi": "Ngôn ngữ nhận email",
+    "en": "Email language",
+    "zh": "邮件语言",
+    "ja": "メールの言語"
+  },
+  {
+    "key": "customers.contact.emailLanguage.hint",
+    "category": "emailTemplates",
+    "vi": "Báo giá và nhắc hợp đồng gửi người này bằng ngôn ngữ đã chọn. Ngôn ngữ nào chưa có bản dịch thì gửi tiếng Việt.",
+    "en": "Quotes and contract reminders go to this person in the chosen language. A language with no translation sends Vietnamese.",
+    "zh": "报价和合同提醒将以所选语言发送给此人。没有翻译的语言将发送越南语。",
+    "ja": "見積と契約リマインドはこの方に選んだ言語で送ります。翻訳がない言語はベトナム語で送ります。"
   }
 ]
