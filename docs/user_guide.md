@@ -475,7 +475,16 @@ Khi đã bàn giao và quyết toán xong, quản lý dự án mở **Dự án**
 4. Người được chọn (hoặc người được ủy quyền) nhận thông báo, thấy đề nghị trong **Chờ tôi duyệt** và bấm **Duyệt cổng 6** hoặc **Trả lại** kèm lý do. Quản lý dự án thấy lý do trả lại và trình lại được.
 5. Sau khi duyệt, màn hình hiện **Hạn bảo hành**: ngày duyệt cộng số tháng lớn nhất trong các hợp đồng bán ra có thi công.
 
-Cổng 7 (đóng dự án), nhắc trước khi hết bảo hành và mở lại dự án chưa có (xem [issue #529](https://github.com/daonguyen1610/Nihome31042025/issues/529)).
+#### Đóng dự án (cổng 7)
+
+Sau khi cổng 6 được duyệt và hết hạn bảo hành, quản lý dự án mở **Dự án**, chọn dự án và tìm phần **Cổng 7: đóng dự án** (ngay dưới cổng 6).
+
+1. Nếu còn thiếu điều kiện, phần này liệt kê từng mục kèm nút **Mở**: cổng 6 chưa duyệt, chưa hết hạn bảo hành, đợt thu chưa thu đủ, đề nghị thanh toán chưa chi, phiếu khiếu nại còn mở.
+2. Khi đủ, bấm **Trình duyệt cổng 7**, ghi **Bài học kinh nghiệm** (bắt buộc), chọn một người duyệt trong danh sách người giữ quyền **Duyệt cổng bàn giao và quyết toán** và gửi.
+3. Người được chọn bấm **Duyệt đóng dự án** hoặc **Trả lại** kèm lý do. Duyệt xong, dự án chuyển **Hoàn thành**. Không đổi trạng thái sang Hoàn thành bằng cách sửa dự án.
+4. Muốn làm tiếp sau khi đóng: người giữ quyền duyệt cổng bấm **Mở lại dự án** trên trang dự án, ghi lý do. Dự án về **Đang thực hiện** và cổng 7 trình lại được.
+
+Trước hạn bảo hành, quản lý dự án và người sở hữu hợp đồng bán ra nhận một thông báo. Quản trị viên chỉnh số ngày nhắc (mặc định 30) ở **Cài đặt**, thẻ **Hạn mức**, mục **Nhắc trước khi hết bảo hành**.
 
 #### Phiếu khiếu nại và bảo hành (PH-12)
 
