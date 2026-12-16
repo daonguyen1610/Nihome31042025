@@ -89,6 +89,7 @@ CHECKS: tuple[CheckDef, ...] = (
     CheckDef("be-masterdata", "master data label keys", "master data label"),
     CheckDef("be-rbac", "rbac permission keys", "rbac permission"),
     CheckDef("seed-language", "seed language completeness", "seed language"),
+    CheckDef("seed-duplicate", "seed duplicate keys", "seed duplicate"),
 )
 CHECK_BY_ID = {check.id: check for check in CHECKS}
 
@@ -353,6 +354,18 @@ def collect_seed_language_gaps(repo_root: Path) -> CheckResult:
                 if not (isinstance(value, str) and value.strip()):
                     result.findings.append((f"{key} [{language}]", relative(repo_root, path)))
 
+    return result
+
+
+def collect_duplicate_keys(seeds: SeedIndex) -> CheckResult:
+    """A key may be defined once. The seeder keeps the first definition and drops the rest.
+
+    A file name repeats in the finding when the key is duplicated inside a single file.
+    """
+    result = CheckResult(CHECK_BY_ID["seed-duplicate"], checked=len(seeds.keys))
+    for key, files in sorted(seeds.defining_files.items()):
+        if len(files) > 1:
+            result.findings.append((key, ", ".join(sorted(files))))
     return result
 
 
@@ -680,7 +693,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--format", choices=("text", "markdown", "json"), default="text")
     parser.add_argument("--output", type=Path, help="Also write the rendered report to this file")
-    parser.add_argument("--no-warnings", action="store_true", help="Hide duplicate-key and orphan warnings")
+    parser.add_argument("--no-warnings", action="store_true", help="Hide conflict and orphan warnings")
     args = parser.parse_args(argv)
 
     if hasattr(sys.stdout, "reconfigure"):
@@ -694,6 +707,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         references = collect_frontend(repo_root) + collect_backend(repo_root) + collect_derived(repo_root)
         results = build_results(seeds, references)
         results["seed-language"] = collect_seed_language_gaps(repo_root)
+        results["seed-duplicate"] = collect_duplicate_keys(seeds)
         conflicts = find_conflicts(seeds)
         orphans = find_orphans(seeds, references)
         unresolvable = count_unresolvable(references)
