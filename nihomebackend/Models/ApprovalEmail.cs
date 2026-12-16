@@ -16,6 +16,20 @@ public sealed class ApprovalEmailTemplate
     public int? UpdatedByUserId { get; set; }
 }
 
+/// <summary>
+/// The English, Chinese or Japanese text of an approval email template, written by ADMIN. A language with no row, or a row the
+/// recipient's language does not match, sends the Vietnamese source text (issue #680).
+/// </summary>
+public sealed class ApprovalEmailTemplateTranslation
+{
+    public int Id { get; set; }
+    [MaxLength(80)] public string TemplateCode { get; set; } = "";
+    /// <summary>en, zh or ja; Vietnamese stays on <see cref="ApprovalEmailTemplate"/>.</summary>
+    [MaxLength(5)] public string LanguageCode { get; set; } = "";
+    [MaxLength(200)] public string Subject { get; set; } = "";
+    [MaxLength(8000)] public string Body { get; set; } = "";
+}
+
 /// <summary>One queued approval email for one recipient, written in the same save as the approval step.</summary>
 public sealed class ApprovalEmail
 {

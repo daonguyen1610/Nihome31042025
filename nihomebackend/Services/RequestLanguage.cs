@@ -13,14 +13,14 @@ public interface IRequestLanguage
 public sealed class RequestLanguage(IHttpContextAccessor http) : IRequestLanguage
 {
     public const string Header = "X-Nihome-Lang";
-    private static readonly string[] Supported = ["vi", "en", "zh", "ja"];
+    public static readonly string[] Supported = ["vi", "en", "zh", "ja"];
 
-    public string Lang
+    public string Lang => ReadOrNull(http.HttpContext?.Request) ?? "vi";
+
+    /// <summary>The language the client sent, or null when it sent none or one the app does not support.</summary>
+    public static string? ReadOrNull(HttpRequest? request)
     {
-        get
-        {
-            var value = http.HttpContext?.Request.Headers[Header].ToString().Trim().ToLowerInvariant();
-            return value is not null && Supported.Contains(value) ? value : "vi";
-        }
+        var value = request?.Headers[Header].ToString().Trim().ToLowerInvariant();
+        return value is not null && Supported.Contains(value) ? value : null;
     }
 }

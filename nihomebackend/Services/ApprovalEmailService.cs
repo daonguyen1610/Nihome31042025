@@ -172,7 +172,15 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
             ApprovalEmailKinds.Result, refType, refId, values, link)[0];
     }
 
-    private async Task<(ApprovalEmailDefinition Definition, ApprovalEmailText Text)?> LoadAsync(string code, CancellationToken ct)
+    /// <summary>An enabled template: its definition, the Vietnamese source text and the ADMIN-written texts by language.</summary>
+    private sealed record LoadedTemplate(ApprovalEmailDefinition Definition, ApprovalEmailText Text,
+        IReadOnlyDictionary<string, ApprovalEmailText> Translations)
+    {
+        /// <summary>The text in the recipient's language; a language ADMIN has not translated reads the Vietnamese source.</summary>
+        public ApprovalEmailText In(string language) => Translations.GetValueOrDefault(language) ?? Text;
+    }
+
+    private async Task<LoadedTemplate?> LoadAsync(string code, CancellationToken ct)
     {
         var definition = ApprovalEmailCatalog.Find(code);
         var template = definition is null ? null
@@ -182,22 +190,25 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
             logger.LogWarning("Approval email skipped: operation=enqueue outcome=no-template templateCode={Code}", code);
             return null;
         }
-        return template.Enabled ? (definition, new ApprovalEmailText(template.SubjectVi, template.BodyVi)) : null;
+        if (!template.Enabled) return null;
+        var translations = await db.ApprovalEmailTemplateTranslations.AsNoTracking().Where(t => t.TemplateCode == code)
+            .ToDictionaryAsync(t => t.LanguageCode, t => new ApprovalEmailText(t.Subject, t.Body), ct);
+        return new LoadedTemplate(definition, new ApprovalEmailText(template.SubjectVi, template.BodyVi), translations);
     }
 
     private async Task<Dictionary<int, ApprovalEmailPerson>> PeopleAsync(IEnumerable<int> ids, CancellationToken ct)
     {
         var wanted = ids.Distinct().ToList();
         return (await db.Users.AsNoTracking().Where(u => wanted.Contains(u.Id))
-                .Select(u => new { u.Id, u.FullName, u.Email, u.IsActive }).ToListAsync(ct))
-            .ToDictionary(u => u.Id, u => new ApprovalEmailPerson(u.Id, u.FullName ?? u.Email, u.Email, u.IsActive));
+                .Select(u => new { u.Id, u.FullName, u.Email, u.IsActive, u.EmailLanguage }).ToListAsync(ct))
+            .ToDictionary(u => u.Id, u => new ApprovalEmailPerson(u.Id, u.FullName ?? u.Email, u.Email, u.IsActive, u.EmailLanguage));
     }
 
-    private static List<ApprovalEmail> Rows((ApprovalEmailDefinition Definition, ApprovalEmailText Text) loaded,
+    private static List<ApprovalEmail> Rows(LoadedTemplate loaded,
         IEnumerable<ApprovalEmailRecipient> recipients, string kind, string refType, int refId,
         Dictionary<string, string> values, string link) => recipients.Select(recipient =>
         {
-            var message = ApprovalEmailTemplates.Render(loaded.Text,
+            var message = ApprovalEmailTemplates.Render(loaded.In(recipient.To.Language),
                 new Dictionary<string, string>(values) { ["recipientName"] = recipient.To.Name, ["link"] = link });
             var hasEmail = ApprovalEmailRecipients.HasEmail(recipient.To.Email);
             return new ApprovalEmail

@@ -81,6 +81,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<QuoteChainApprover> QuoteChainApprovers => Set<QuoteChainApprover>();
     public DbSet<ApprovalEmail> ApprovalEmails => Set<ApprovalEmail>();
     public DbSet<ApprovalEmailTemplate> ApprovalEmailTemplates => Set<ApprovalEmailTemplate>();
+    public DbSet<ApprovalEmailTemplateTranslation> ApprovalEmailTemplateTranslations => Set<ApprovalEmailTemplateTranslation>();
     public DbSet<QuoteVersionSnapshot> QuoteVersionSnapshots => Set<QuoteVersionSnapshot>();
     public DbSet<QuoteDocument> QuoteDocuments => Set<QuoteDocument>();
     public DbSet<MaterialRateCatalog> MaterialRateCatalogs => Set<MaterialRateCatalog>();
@@ -1133,6 +1134,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(t => t.Code).IsUnique();
             b.Property(t => t.RowVersion).IsRowVersion();
             b.HasOne<ApplicationUser>().WithMany().HasForeignKey(t => t.UpdatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<ApprovalEmailTemplateTranslation>(b =>
+        {
+            b.ToTable("approval_email_template_translations");
+            b.HasIndex(t => new { t.TemplateCode, t.LanguageCode }).IsUnique();
         });
         modelBuilder.Entity<ApprovalEmail>(b =>
         {

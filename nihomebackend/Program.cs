@@ -131,6 +131,7 @@ app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseCors(FrontendCorsExtensions.PolicyName);
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<UserLanguageMiddleware>();
 
 // In integration tests the WebApplicationFactory provisions and seeds the database itself,
 // so we skip the production migrate/seed path that targets SQL Server.

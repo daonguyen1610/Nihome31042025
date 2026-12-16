@@ -39,6 +39,13 @@ public class ApplicationUser
     [MaxLength(500)]
     public string? AvatarUrl { get; set; }
 
+    /// <summary>
+    /// The language the person last read the app in (vi, en, zh or ja), saved from the language the client sends. Emails to
+    /// this person are written in it; a person who never changed it reads Vietnamese (issue #680).
+    /// </summary>
+    [MaxLength(5)]
+    public string EmailLanguage { get; set; } = "vi";
+
     public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
     public ICollection<Notification> Notifications { get; set; } = new List<Notification>();
     public ICollection<UserDocument> Documents { get; set; } = new List<UserDocument>();

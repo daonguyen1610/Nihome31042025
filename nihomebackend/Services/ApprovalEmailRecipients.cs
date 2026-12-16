@@ -1,6 +1,6 @@
 namespace NihomeBackend.Services;
 
-public sealed record ApprovalEmailPerson(int Id, string Name, string? Email, bool IsActive);
+public sealed record ApprovalEmailPerson(int Id, string Name, string? Email, bool IsActive, string Language = "vi");
 
 public sealed record ApprovalEmailRecipient(ApprovalEmailPerson To, int? DelegationId,
     IReadOnlyList<ApprovalEmailPerson> Cc, IReadOnlyList<ApprovalEmailPerson> SkippedCc);
