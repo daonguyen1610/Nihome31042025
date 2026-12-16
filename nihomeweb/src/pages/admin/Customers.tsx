@@ -2169,29 +2169,33 @@ const AdminCustomers = () => {
                             }
                           />
                         </FieldScope>
-                        <FieldScope>
-                          <Label className="text-xs">{t("customers.contact.emailLanguage")}</Label>
-                          <Select
-                            value={contactForm.emailLanguage ?? "vi"}
-                            onValueChange={(value) =>
-                              setContactForm({ ...contactForm, emailLanguage: value })
-                            }
-                          >
-                            <SelectTrigger>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {EMAIL_LANGUAGES.map((item) => (
-                                <SelectItem key={item.code} value={item.code} lang={item.code}>
-                                  {item.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <p className="text-xs text-muted-foreground">
-                            {t("customers.contact.emailLanguage.hint")}
-                          </p>
-                        </FieldScope>
+                        <div className="col-span-2">
+                          <FieldScope>
+                            <Label className="text-xs">
+                              {t("customers.contact.emailLanguage")}
+                            </Label>
+                            <Select
+                              value={contactForm.emailLanguage ?? "vi"}
+                              onValueChange={(value) =>
+                                setContactForm({ ...contactForm, emailLanguage: value })
+                              }
+                            >
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {EMAIL_LANGUAGES.map((item) => (
+                                  <SelectItem key={item.code} value={item.code} lang={item.code}>
+                                    {item.label}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <p className="text-xs text-muted-foreground">
+                              {t("customers.contact.emailLanguage.hint")}
+                            </p>
+                          </FieldScope>
+                        </div>
                       </div>
                       <label className="flex items-center gap-2 text-xs">
                         <Checkbox
