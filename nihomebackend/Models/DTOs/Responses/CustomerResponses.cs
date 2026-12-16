@@ -9,6 +9,7 @@ public class CustomerContactResponse
     public string? Email { get; set; }
     public bool IsPrimary { get; set; }
     public bool IsLegalRepresentative { get; set; }
+    public string EmailLanguage { get; set; } = "vi";
     public DateTime? LegalRepresentativeSince { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

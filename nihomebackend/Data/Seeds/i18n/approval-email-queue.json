@@ -1334,5 +1334,21 @@
     "en": "Not translated: people who use this language get the Vietnamese email. Enter both the subject and the body to start sending in this language, or leave both empty to go back to Vietnamese.",
     "zh": "尚未翻译：使用此语言的用户收到越南语邮件。同时填写主题和正文即可开始用此语言发送，两者都留空则恢复为越南语。",
     "ja": "未翻訳：この言語を使う人にはベトナム語のメールが届きます。件名と本文の両方を入力するとこの言語で送信を開始し、両方を空にするとベトナム語に戻ります。"
+  },
+  {
+    "key": "contactReply.title",
+    "category": "emailTemplates",
+    "vi": "Phản hồi từ {siteName}",
+    "en": "Reply from {siteName}",
+    "zh": "来自 {siteName} 的回复",
+    "ja": "{siteName} からの返信"
+  },
+  {
+    "key": "contactReply.original",
+    "category": "emailTemplates",
+    "vi": "Tin nhắn gốc của bạn:",
+    "en": "Your original message:",
+    "zh": "您的原始留言：",
+    "ja": "元のメッセージ："
   }
 ]

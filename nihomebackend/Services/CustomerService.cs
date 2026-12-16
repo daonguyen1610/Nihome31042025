@@ -209,6 +209,7 @@ public class CustomerService(
                     Position = TrimOrNull(request.PrimaryContact.Position),
                     Phone = TrimOrNull(request.PrimaryContact.Phone),
                     Email = TrimOrNull(request.PrimaryContact.Email),
+                    EmailLanguage = request.PrimaryContact.EmailLanguage ?? EmailLanguages.Default,
                     IsPrimary = true, // forced true — Create requires one primary contact
                     IsLegalRepresentative = contactIsRepresentative,
                     LegalRepresentativeSince = contactIsRepresentative ? now : null,
@@ -477,6 +478,7 @@ public class CustomerService(
             contact.Position = TrimOrNull(request.Position);
             contact.Phone = TrimOrNull(request.Phone);
             contact.Email = TrimOrNull(request.Email);
+            contact.EmailLanguage = request.EmailLanguage ?? contact.EmailLanguage;
             contact.UpdatedAt = now;
         }
         else
@@ -488,6 +490,7 @@ public class CustomerService(
                 Position = TrimOrNull(request.Position),
                 Phone = TrimOrNull(request.Phone),
                 Email = TrimOrNull(request.Email),
+                EmailLanguage = request.EmailLanguage ?? EmailLanguages.Default,
                 CreatedAt = now,
                 UpdatedAt = now,
             };
@@ -888,6 +891,7 @@ public class CustomerService(
         Email = contact.Email,
         IsPrimary = contact.IsPrimary,
         IsLegalRepresentative = contact.IsLegalRepresentative,
+        EmailLanguage = contact.EmailLanguage,
         LegalRepresentativeSince = contact.LegalRepresentativeSince,
         CreatedAt = contact.CreatedAt,
         UpdatedAt = contact.UpdatedAt,

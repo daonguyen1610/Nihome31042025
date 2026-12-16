@@ -860,7 +860,7 @@ public class QuoteService(
             .FirstOrDefaultAsync(q => q.Id == id, ct);
         if (quote is null || (!canSeeAll && quote.OwnerUserId != caller)) return null;
         var settings = await db.SiteSettings.AsNoTracking().FirstOrDefaultAsync(ct);
-        return BuildEmailPreview(quote, canEdit, settings);
+        return BuildEmailPreview(quote, canEdit, await QuoteEmailTemplateAsync(quote, settings, ct));
     }
 
     public async Task<QuoteResponse?> SendToCustomerAsync(
@@ -901,7 +901,7 @@ public class QuoteService(
         if (!ContactValidation.IsValidEmail(toEmail) || string.IsNullOrWhiteSpace(toEmail))
             throw new QuoteOperationException("Email khách hàng không hợp lệ. Ví dụ: khachhang@example.com.");
         var settings = await db.SiteSettings.AsNoTracking().FirstOrDefaultAsync(ct);
-        var preview = BuildEmailPreview(quote, canEdit, settings);
+        var preview = BuildEmailPreview(quote, canEdit, await QuoteEmailTemplateAsync(quote, settings, ct));
         var subject = req.Subject.Trim();
         var body = req.Body.Trim();
         if (subject.Length is < 1 or > 200 || body.Length is < 1 or > 8000)
@@ -937,12 +937,21 @@ public class QuoteService(
     // Names reach 500 chars and HTML-encoding can grow Vietnamese text up to 6x; the workbook keeps the full name.
     private const int EmailQuoteNameLimit = 150;
 
-    private static QuoteEmailPreviewResponse BuildEmailPreview(Quote quote, bool canEdit, SiteSettings? settings)
+    /// <summary>The contact the quote email is addressed to: the primary one with an email.</summary>
+    private static CustomerContact? QuoteRecipient(Quote quote) => quote.Opportunity.Customer.Contacts
+        .OrderByDescending(contact => contact.IsPrimary)
+        .FirstOrDefault(contact => !string.IsNullOrWhiteSpace(contact.Email));
+
+    /// <summary>The quote email template in the language of the recipient contact; a language ADMIN has not written sends Vietnamese (issue #680).</summary>
+    private async Task<(string Subject, string Body)> QuoteEmailTemplateAsync(Quote quote, SiteSettings? settings, CancellationToken ct) =>
+        await EmailTemplateTranslations.PickAsync(db, SiteEmailTemplateCodes.Quote, QuoteRecipient(quote)?.EmailLanguage,
+            string.IsNullOrWhiteSpace(settings?.QuoteEmailSubjectTemplate) ? EmailTemplateFormatter.DefaultQuoteSubject : settings.QuoteEmailSubjectTemplate,
+            string.IsNullOrWhiteSpace(settings?.QuoteEmailBodyTemplate) ? EmailTemplateFormatter.DefaultQuoteBody : settings.QuoteEmailBodyTemplate, ct);
+
+    private static QuoteEmailPreviewResponse BuildEmailPreview(Quote quote, bool canEdit, (string Subject, string Body) template)
     {
         var customer = quote.Opportunity.Customer;
-        var recipient = customer.Contacts
-            .OrderByDescending(contact => contact.IsPrimary)
-            .FirstOrDefault(contact => !string.IsNullOrWhiteSpace(contact.Email));
+        var recipient = QuoteRecipient(quote);
         var culture = System.Globalization.CultureInfo.InvariantCulture;
         var amount = quote.GrandTotal.ToString("N0", culture);
         var currency = quote.Currency;
@@ -969,7 +978,7 @@ public class QuoteService(
             ["validUntil"] = quote.ValidUntil.ToString("dd/MM/yyyy", culture),
         };
         var (subject, body) = EmailTemplateFormatter.BuildQuoteEmail(
-            settings?.QuoteEmailSubjectTemplate, settings?.QuoteEmailBodyTemplate, tokens);
+            template.Subject, template.Body, tokens);
         return new QuoteEmailPreviewResponse
         {
             ToEmail = recipient?.Email?.Trim() ?? string.Empty,

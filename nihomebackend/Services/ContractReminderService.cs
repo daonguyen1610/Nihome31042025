@@ -42,6 +42,17 @@ public sealed class ContractReminderService(AppDbContext db, IDataProtectionProv
             throw new ArgumentException("An active Upstream contract with an end date is required.");
     }
 
+    /// <summary>The reminder templates in the language of the contact the email goes to; a language ADMIN has not written sends Vietnamese (issue #680).</summary>
+    private async Task<ContractReminderTemplatesResponse> TemplatesForAsync(CustomerContact contact, CancellationToken ct)
+    {
+        var vietnamese = ContractReminderTemplates.Get(await db.SiteSettings.AsNoTracking().FirstOrDefaultAsync(ct));
+        var (renewalSubject, renewalBody) = await EmailTemplateTranslations.PickAsync(db, SiteEmailTemplateCodes.ContractRenewal,
+            contact.EmailLanguage, vietnamese.RenewalSubject, vietnamese.RenewalBody, ct);
+        var (endSubject, endBody) = await EmailTemplateTranslations.PickAsync(db, SiteEmailTemplateCodes.ContractEnd,
+            contact.EmailLanguage, vietnamese.EndSubject, vietnamese.EndBody, ct);
+        return new(renewalSubject, renewalBody, endSubject, endBody);
+    }
+
     public async Task<ContractReminderPreviewResponse?> PreviewAsync(int id, ContractReminderPreviewRequest request,
         int userId, bool canSeeAll, CancellationToken ct)
     {
@@ -55,7 +66,7 @@ public sealed class ContractReminderService(AppDbContext db, IDataProtectionProv
             .OrderByDescending(item => item.IsPrimary).ThenBy(item => item.Id).ToList();
         var contact = request.ContactId.HasValue ? contacts.FirstOrDefault(item => item.Id == request.ContactId) : contacts.FirstOrDefault();
         if (contact is null) throw new ArgumentException("Add a valid email to the customer's contact before scheduling.");
-        var templates = ContractReminderTemplates.Get(await db.SiteSettings.AsNoTracking().FirstOrDefaultAsync(ct));
+        var templates = await TemplatesForAsync(contact, ct);
         var rendered = ContractReminderTemplates.Render(templates, request.Kind, contract);
         var contentHash = Hash(JsonSerializer.Serialize(new[] { Context(contract, contact), rendered.Subject, rendered.Body }));
         var token = protector.Protect(JsonSerializer.Serialize(new Preview(id, request.Kind,
@@ -87,7 +98,7 @@ public sealed class ContractReminderService(AppDbContext db, IDataProtectionProv
         var contact = contract.Customer.Contacts.SingleOrDefault(item => item.Id == preview.ContactId);
         if (contact is null || contact.Email?.Trim().Length > 254 || !ContactValidation.IsValidEmail(contact.Email))
             throw new ArgumentException("Customer contact changed. Preview the email again.");
-        var templates = ContractReminderTemplates.Get(await db.SiteSettings.AsNoTracking().FirstOrDefaultAsync(ct));
+        var templates = await TemplatesForAsync(contact, ct);
         var rendered = ContractReminderTemplates.Render(templates, preview.Kind, contract);
         if (preview.ContentHash != Hash(JsonSerializer.Serialize(new[] { Context(contract, contact), rendered.Subject, rendered.Body })))
             throw new ArgumentException("Contract, contact or template changed. Preview the email again.");

@@ -22,7 +22,7 @@ public class OtpService
         _emailService = emailService;
     }
 
-    public async Task<string> GenerateOtp(string phoneNumber, string? fullName, string? email)
+    public async Task<string> GenerateOtp(string phoneNumber, string? fullName, string? email, string? language = null)
     {
         if (await CountOtpLastHour(phoneNumber) >= MaxCodesPerHour)
         {
@@ -51,11 +51,11 @@ public class OtpService
                 var settings = await _db.SiteSettings.AsNoTracking().FirstOrDefaultAsync();
                 var siteName = settings?.SiteName ?? "Nihome";
 
-                var (subject, body) = EmailTemplateFormatter.BuildOtpEmail(
-                    settings?.OtpEmailSubjectTemplate,
-                    settings?.OtpEmailBodyTemplate,
-                    siteName,
-                    otp);
+                // The person is not signed in, so the language is the one of the page they asked from (issue #680).
+                var (subjectTemplate, bodyTemplate) = await EmailTemplateTranslations.PickAsync(_db, SiteEmailTemplateCodes.Otp, language,
+                    string.IsNullOrWhiteSpace(settings?.OtpEmailSubjectTemplate) ? EmailTemplateFormatter.DefaultOtpSubject : settings.OtpEmailSubjectTemplate,
+                    string.IsNullOrWhiteSpace(settings?.OtpEmailBodyTemplate) ? EmailTemplateFormatter.DefaultOtpBody : settings.OtpEmailBodyTemplate);
+                var (subject, body) = EmailTemplateFormatter.BuildOtpEmail(subjectTemplate, bodyTemplate, siteName, otp);
 
                 await _emailService.SendEmailAsync(
                     email,
@@ -112,7 +112,7 @@ public class OtpService
             .OrderByDescending(o => o.Id)
             .FirstOrDefaultAsync();
 
-    public async Task<string?> ResendOtp(string phoneNumber)
+    public async Task<string?> ResendOtp(string phoneNumber, string? language = null)
     {
         if (!await CanRequestOtp(phoneNumber))
         {
@@ -120,7 +120,7 @@ public class OtpService
         }
 
         var latest = await GetLatestOtp(phoneNumber);
-        return await GenerateOtp(phoneNumber, latest?.FullName ?? string.Empty, latest?.Email);
+        return await GenerateOtp(phoneNumber, latest?.FullName ?? string.Empty, latest?.Email, language);
     }
 
     public async Task<bool> CanRequestOtp(string phoneNumber)

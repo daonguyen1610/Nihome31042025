@@ -189,7 +189,7 @@ public class AuthController : ControllerBase
 
         try
         {
-            await _otpService.GenerateOtp(user.PhoneNumber, user.FullName, user.Email);
+            await _otpService.GenerateOtp(user.PhoneNumber, user.FullName, user.Email, RequestLanguage.ReadOrNull(Request));
         }
         catch (InvalidOperationException)
         {
@@ -293,7 +293,7 @@ public class AuthController : ControllerBase
         string? otp;
         try
         {
-            otp = await _otpService.ResendOtp(user.PhoneNumber);
+            otp = await _otpService.ResendOtp(user.PhoneNumber, RequestLanguage.ReadOrNull(Request));
         }
         catch (InvalidOperationException)
         {

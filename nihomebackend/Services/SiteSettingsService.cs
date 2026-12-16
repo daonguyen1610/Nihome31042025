@@ -249,21 +249,26 @@ public class SiteSettingsService(AppDbContext db)
         settings.OtpEmailSubjectTemplate = otpEmailSubject?.Trim();
         settings.OtpEmailBodyTemplate = otpEmailBody?.Trim();
         if (quoteEmailSubject is not null)
-            settings.QuoteEmailSubjectTemplate = ValidateQuoteTemplate(quoteEmailSubject, 200, "Tiêu đề mẫu email báo giá");
+            settings.QuoteEmailSubjectTemplate = ValidateQuoteSubject(quoteEmailSubject);
         if (quoteEmailBody is not null)
-        {
-            var quoteBody = ValidateQuoteTemplate(quoteEmailBody, 8000, "Nội dung mẫu email báo giá");
-            if (!quoteBody.Contains("{{quoteLines}}", StringComparison.OrdinalIgnoreCase) ||
-                !quoteBody.Contains("{{grandTotal}}", StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException("Nội dung mẫu email báo giá phải có {{quoteLines}} và {{grandTotal}} để khách thấy hạng mục và tổng giá trị.");
-            if (!EmailTemplateFormatter.IsSafeQuoteHtml(quoteBody))
-                throw new ArgumentException("Nội dung mẫu email báo giá chỉ hỗ trợ HTML cơ bản, CSS nội tuyến an toàn; không cho phép script, liên kết hoặc thuộc tính sự kiện.");
-            settings.QuoteEmailBodyTemplate = quoteBody;
-        }
+            settings.QuoteEmailBodyTemplate = ValidateQuoteBody(quoteEmailBody);
         settings.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync();
         return settings;
+    }
+
+    public static string ValidateQuoteSubject(string value) => ValidateQuoteTemplate(value, 200, "Tiêu đề mẫu email báo giá");
+
+    public static string ValidateQuoteBody(string value)
+    {
+        var quoteBody = ValidateQuoteTemplate(value, 8000, "Nội dung mẫu email báo giá");
+        if (!quoteBody.Contains("{{quoteLines}}", StringComparison.OrdinalIgnoreCase) ||
+            !quoteBody.Contains("{{grandTotal}}", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Nội dung mẫu email báo giá phải có {{quoteLines}} và {{grandTotal}} để khách thấy hạng mục và tổng giá trị.");
+        if (!EmailTemplateFormatter.IsSafeQuoteHtml(quoteBody))
+            throw new ArgumentException("Nội dung mẫu email báo giá chỉ hỗ trợ HTML cơ bản, CSS nội tuyến an toàn; không cho phép script, liên kết hoặc thuộc tính sự kiện.");
+        return quoteBody;
     }
 
     private static string ValidateQuoteTemplate(string value, int maxLength, string field)

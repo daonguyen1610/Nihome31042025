@@ -72,6 +72,27 @@ public sealed class ContractReminderServiceTests : IDisposable
         Assert.Equal(ContractStatus.Signed, contract.Status);
     }
 
+    [Theory]
+    [InlineData("en", "EN reminder HD-ANPHU-2026")]
+    [InlineData("ja", "NICON – Nhắc gia hạn hợp đồng HD-ANPHU-2026")]
+    public async Task Reminder_IsWrittenInTheContactsLanguage_AndAnUntranslatedOneSendsVietnamese(string language, string subject)
+    {
+        var contract = await SeedAsync();
+        db.CustomerContacts.Single().EmailLanguage = language;
+        db.ApprovalEmailTemplateTranslations.Add(new ApprovalEmailTemplateTranslation
+        {
+            TemplateCode = SiteEmailTemplateCodes.ContractRenewal,
+            LanguageCode = "en",
+            Subject = "EN reminder {{contractNumber}}",
+            Body = "<div><p>Dear {{customerName}}, contract {{contractNumber}} ends on {{endDate}}.</p></div>",
+        });
+        await db.SaveChangesAsync();
+
+        var reminder = await ScheduleAsync(contract);
+
+        Assert.Equal(subject, reminder.Subject);
+    }
+
     [Fact]
     public async Task FutureAndCancelledSchedules_DoNotSend()
     {

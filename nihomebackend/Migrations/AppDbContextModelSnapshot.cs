@@ -2563,6 +2563,11 @@ namespace nihomebackend.Migrations
                     b.Property<bool>("IsReplied")
                         .HasColumnType("bit");
 
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("nvarchar(5)");
+
                     b.Property<int?>("LeadId")
                         .HasColumnType("int");
 
@@ -3425,6 +3430,11 @@ namespace nihomebackend.Migrations
                     b.Property<string>("Email")
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("EmailLanguage")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("nvarchar(5)");
 
                     b.Property<string>("FullName")
                         .IsRequired()
