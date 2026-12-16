@@ -560,9 +560,10 @@
   background-image: linear-gradient(135deg, hsl(202 80% 45%), hsl(218 82% 61%));
 }
 
-/* The open tab reads in Nicon crimson on every admin page. */
+/* The open tab carries a crisp Nicon crimson underline on every admin page. */
 .admin-scope main [role="tab"][data-state="active"] {
-  color: hsl(var(--brand));
+  color: hsl(var(--foreground));
+  border-bottom-color: hsl(var(--brand));
 }
 
 /* Blueprint dot-grid surface for empty architectural panels. */

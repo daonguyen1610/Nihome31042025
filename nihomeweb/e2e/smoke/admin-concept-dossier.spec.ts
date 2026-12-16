@@ -290,8 +290,11 @@ test("Concept dossier preserves context and supports accessible responsive forms
   await expect(dossier.getByLabel(/Phản hồi xử lý|^Response$/i)).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 900 });
   await expect
-    .poll(async () => (await page.locator("aside").boundingBox())?.x ?? 0)
-    .toBeLessThan(-280);
+    .poll(async () => {
+      const box = await page.locator("aside").boundingBox();
+      return box ? box.x + box.width : 1;
+    })
+    .toBeLessThanOrEqual(0);
   await page.screenshot({
     path: testInfo.outputPath("concept-feedback-390.png"),
     fullPage: true,
