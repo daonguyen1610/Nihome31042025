@@ -281,21 +281,50 @@ export default function UserList() {
     setPage(1);
   };
 
-  const avatar = (user: UserListItemResponse) => (
-    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-      {user.avatarUrl ? (
-        <img
-          loading="lazy"
-          decoding="async"
-          src={user.avatarUrl}
-          alt=""
-          className="h-full w-full rounded-full object-cover"
-        />
-      ) : (
-        (user.fullName?.[0]?.toUpperCase() ?? <UserRound className="h-4 w-4" />)
-      )}
-    </div>
-  );
+  const avatarPalette = [
+    "bg-blue-100 text-blue-700 ring-blue-200/80",
+    "bg-emerald-100 text-emerald-700 ring-emerald-200/80",
+    "bg-violet-100 text-violet-700 ring-violet-200/80",
+    "bg-amber-100 text-amber-800 ring-amber-200/80",
+    "bg-cyan-100 text-cyan-800 ring-cyan-200/80",
+    "bg-rose-100 text-rose-700 ring-rose-200/80",
+    "bg-indigo-100 text-indigo-700 ring-indigo-200/80",
+  ];
+
+  const userInitials = (fullName?: string | null) => {
+    const parts = (fullName ?? "").trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return null;
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  };
+
+  const avatar = (user: UserListItemResponse) => {
+    const key = user.fullName || String(user.id);
+    let hash = 0;
+    for (let i = 0; i < key.length; i += 1) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+    const tone = avatarPalette[hash % avatarPalette.length];
+    const initials = userInitials(user.fullName);
+    return (
+      <div
+        className={cn(
+          "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold ring-1 ring-inset",
+          tone,
+        )}
+      >
+        {user.avatarUrl ? (
+          <img
+            loading="lazy"
+            decoding="async"
+            src={user.avatarUrl}
+            alt=""
+            className="h-full w-full rounded-full object-cover"
+          />
+        ) : (
+          (initials ?? <UserRound className="h-4 w-4" />)
+        )}
+      </div>
+    );
+  };
 
   const roleCell = (user: UserListItemResponse) => (
     <>

@@ -364,52 +364,76 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
             }
           />
         ) : (
-          <div className="grid gap-3 lg:grid-cols-2">
+          <div className="grid gap-3.5 lg:grid-cols-2">
             {visibleRows.map((row) => (
               <article
                 ref={scrollToSource}
                 id={`qs-${row.id}`}
                 key={row.id}
-                className="space-y-3 rounded-xl border bg-card p-4"
+                className={`space-y-3 rounded-xl border border-border/80 border-t-[3px] bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] transition-shadow hover:shadow-[0_6px_18px_-4px_rgba(15,23,42,0.1)] ${
+                  row.status === "CmApproved"
+                    ? "border-t-emerald-500"
+                    : row.status === "CmRejected"
+                      ? "border-t-rose-500"
+                      : row.status === "PendingCmReview"
+                        ? "border-t-amber-500"
+                        : "border-t-slate-300"
+                }`}
                 data-testid={`qs-row-${row.id}`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="font-semibold">{row.code}</p>
-                    <p className="text-sm text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-mono text-sm font-semibold text-foreground">{row.code}</p>
+                    <span
+                      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                        row.direction === "Upstream"
+                          ? "border-blue-200/80 bg-blue-50/75 text-blue-700"
+                          : "border-amber-200/80 bg-amber-50/75 text-amber-800"
+                      }`}
+                    >
                       {t(`construction.qs.direction.${row.direction}`)}
-                    </p>
+                    </span>
                   </div>
                   <ConstructionStatusBadge tone={REVIEW_STATUS_TONE[row.status]}>
                     {t(`construction.status.${row.status}`)}
                   </ConstructionStatusBadge>
                 </div>
-                <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
-                  <div>
-                    <dt className="text-muted-foreground">{t("construction.qs.contract")}</dt>
-                    <dd>
+                <dl className="grid grid-cols-2 gap-2.5 text-sm sm:grid-cols-3">
+                  <div className="rounded-lg border border-border/60 bg-muted/15 px-2.5 py-2">
+                    <dt className="text-[11px] font-medium text-muted-foreground">
+                      {t("construction.qs.contract")}
+                    </dt>
+                    <dd className="mt-0.5 font-mono text-xs font-medium text-foreground">
                       {referenceData.contracts.find((contract) => contract.id === row.contractId)
                         ?.contractNumber ?? `#${row.contractId}`}
                     </dd>
                   </div>
-                  <div>
-                    <dt className="text-muted-foreground">{t("construction.common.wbs")}</dt>
-                    <dd>{row.wbsCode}</dd>
+                  <div className="rounded-lg border border-border/60 bg-muted/15 px-2.5 py-2">
+                    <dt className="text-[11px] font-medium text-muted-foreground">
+                      {t("construction.common.wbs")}
+                    </dt>
+                    <dd className="mt-0.5 font-mono text-xs font-medium text-foreground">
+                      {row.wbsCode}
+                    </dd>
                   </div>
-                  <div>
-                    <dt className="text-muted-foreground">{t("construction.qs.amount")}</dt>
-                    <dd className="font-medium tabular-nums">
+                  <div className="rounded-lg border border-blue-200/60 bg-blue-50/35 px-2.5 py-2">
+                    <dt className="text-[11px] font-medium text-blue-700/80">
+                      {t("construction.qs.amount")}
+                    </dt>
+                    <dd className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-blue-700">
                       {formatNumber(row.certifiedAmount)}
                     </dd>
                   </div>
                   <div className="col-span-2 sm:col-span-3">
-                    <dt className="text-muted-foreground">{t("construction.qs.period")}</dt>
-                    <dd>
+                    <dt className="text-[11px] font-medium text-muted-foreground">
+                      {t("construction.qs.period")}
+                    </dt>
+                    <dd className="mt-0.5 font-mono text-xs text-foreground/85">
                       {formatDate(row.periodFrom, lang)} – {formatDate(row.periodTo, lang)}
                     </dd>
                   </div>
                 </dl>
-                <p className="text-sm">{row.description}</p>
+                <p className="text-sm text-foreground/90">{row.description}</p>
                 {row.status === "Draft" && canManage && (
                   <div className="flex flex-wrap items-center gap-2">
                     <Button

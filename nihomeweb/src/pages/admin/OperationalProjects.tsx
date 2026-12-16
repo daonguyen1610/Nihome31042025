@@ -631,7 +631,7 @@ const OperationalProjects = () => {
       ) : projectId != null && detail ? (
         <div className="space-y-4">
           {/* Unified Procore-style Project Record Header Sheet */}
-          <section className="overflow-hidden rounded-lg border border-border bg-card">
+          <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-blue-600 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
             <div className="p-4 sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -646,9 +646,12 @@ const OperationalProjects = () => {
                       {t("operationalProjects.back")}
                     </Link>
                   </Button>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-[22px]">
-                      {detail.code} · {detail.name}
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h1 className="flex flex-wrap items-center gap-2.5 text-xl font-semibold tracking-tight text-foreground sm:text-[22px]">
+                      <span className="rounded-md border border-blue-200/80 bg-blue-50/75 px-2 py-0.5 font-mono text-[12px] font-medium tracking-normal text-blue-700">
+                        {detail.code}
+                      </span>
+                      <span>{detail.name}</span>
                     </h1>
                     <Badge
                       variant="outline"
@@ -657,9 +660,9 @@ const OperationalProjects = () => {
                       {t(`operationalProjects.status.${detail.status}`)}
                     </Badge>
                   </div>
-                  <p className="mt-1 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                  <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
                     <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                    <span>{detail.customerName}</span>
+                    <span className="font-medium text-foreground/85">{detail.customerName}</span>
                   </p>
                 </div>
                 {(canManage || canManageWorkPackages || canRename) && (

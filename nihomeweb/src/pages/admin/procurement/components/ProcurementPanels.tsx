@@ -3,6 +3,7 @@ import { Eye, PackageCheck, PackageMinus, Plus, Star } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { boqTotalText } from "@/lib/boqWorkbook";
 import {
   type MaterialRequestResponse,
@@ -78,18 +79,22 @@ export const BoqPanel = ({
           >
             <>
               {rows.map((row) => (
-                <tr className="border-b" key={row.id}>
-                  <td className="px-3 py-3 font-medium">
-                    R{row.revisionNumber}
+                <tr className="transition-colors hover:bg-blue-50/35" key={row.id}>
+                  <td className="px-3.5 py-3 font-medium">
+                    <span className="inline-flex items-center rounded-md border border-amber-200/80 bg-amber-50/75 px-2 py-0.5 font-mono text-xs font-semibold text-amber-800">
+                      R{row.revisionNumber}
+                    </span>
                     {row.isFinal && (
                       <Badge className="ml-2" variant="secondary">
                         {t("procurement.boq.final")}
                       </Badge>
                     )}
                   </td>
-                  <td className="px-3 py-3">{status(row.status)}</td>
-                  <td className="px-3 py-3">{groupNumber(row.lineCount)}</td>
-                  <td className="px-3 py-3">
+                  <td className="px-3.5 py-3">{status(row.status)}</td>
+                  <td className="px-3.5 py-3 font-mono tabular-nums">
+                    {groupNumber(row.lineCount)}
+                  </td>
+                  <td className="px-3.5 py-3 font-mono font-semibold tabular-nums text-blue-700">
                     {boqTotalText(
                       row.lineCount,
                       row.costTotal,
@@ -97,8 +102,14 @@ export const BoqPanel = ({
                       (total) => formatMoney(total, row.currency),
                     )}
                   </td>
-                  <td className="px-3 py-3">{row.preparedByName ?? `#${row.preparedByUserId}`}</td>
-                  <td className="px-3 py-3">
+                  <td className="px-3.5 py-3">
+                    {row.preparedByName ? (
+                      <PersonChip name={row.preparedByName} size="xs" />
+                    ) : (
+                      `#${row.preparedByUserId}`
+                    )}
+                  </td>
+                  <td className="px-3.5 py-3">
                     <div className="flex flex-wrap gap-2">
                       <Button asChild variant="outline" size="sm">
                         <Link

@@ -661,18 +661,18 @@ export default function RoleList() {
 
                 {selectedRole && selectedSetInfo && (
                   <section className="min-w-0 space-y-4">
-                    <div className="rounded-lg border bg-card p-4 sm:p-5">
+                    <div className="rounded-xl border border-border/80 border-t-[3px] border-t-indigo-600 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
                       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-lg bg-primary/10 p-2 text-primary">
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <span className="rounded-lg bg-indigo-50 p-2 text-indigo-700 ring-1 ring-inset ring-indigo-200/80">
                               <ShieldCheck className="h-5 w-5" />
                             </span>
                             <div>
-                              <h2 className="text-lg font-semibold [overflow-wrap:anywhere]">
+                              <h2 className="text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">
                                 {setName(selectedSetInfo)}
                               </h2>
-                              <p className="text-xs text-muted-foreground">
+                              <p className="font-mono text-xs text-muted-foreground">
                                 {setCode(selectedSetInfo)}
                               </p>
                             </div>
@@ -695,18 +695,18 @@ export default function RoleList() {
                                   )
                                 : t("adminRbac.editorHelp")}
                           </p>
-                          <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+                          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                             {selectedSetInfo.group && (
-                              <span className="rounded-full bg-muted px-2.5 py-1">
+                              <span className="rounded-full border border-border/70 bg-muted/40 px-2.5 py-1 font-medium text-foreground/85">
                                 {t("adminRbac.export.department")}:{" "}
                                 {groupName(selectedSetInfo.group)}
                               </span>
                             )}
-                            <span className="rounded-full bg-muted px-2.5 py-1">
+                            <span className="rounded-full border border-border/70 bg-muted/40 px-2.5 py-1 font-medium">
                               {groupNumber(setUserCount(selectedSetInfo))}{" "}
                               {t("adminRbac.usersAbbrev")}
                             </span>
-                            <span className="rounded-full bg-muted px-2.5 py-1">
+                            <span className="rounded-full border border-indigo-200/80 bg-indigo-50/75 px-2.5 py-1 font-mono font-medium text-indigo-700">
                               {groupNumber(selectedSet.size)}/{groupNumber(allPerms.length)}{" "}
                               {t("adminRbac.permissionsShort")}
                             </span>
@@ -718,7 +718,7 @@ export default function RoleList() {
                               </Label>
                               <select
                                 id="rbac-role-group"
-                                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                className="h-9 w-full rounded-md border border-input bg-card px-3 text-[13px] shadow-[0_1px_2px_rgba(15,23,42,0.03)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                                 value={selectedRole.roleGroupId ?? ""}
                                 disabled={!canManage || setGroupMutation.isPending}
                                 onChange={(event) =>
@@ -743,7 +743,7 @@ export default function RoleList() {
                         </div>
                         {!selectedRole.isSystem && (
                           <Can permission={PERM_MANAGE}>
-                            <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
+                            <div className="flex w-full shrink-0 flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap sm:justify-end">
                               <Button
                                 variant="outline"
                                 onClick={() => openEditRole(selectedRole)}
@@ -811,7 +811,7 @@ export default function RoleList() {
                       />
                     )}
 
-                    <div className="grid gap-3 rounded-xl border bg-card p-3 sm:grid-cols-[minmax(0,2fr)_minmax(180px,1fr)]">
+                    <div className="grid gap-3 rounded-xl border border-border/80 bg-card p-3.5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:grid-cols-[minmax(0,2fr)_minmax(180px,1fr)]">
                       <div className="space-y-1.5">
                         <Label className="text-xs" htmlFor="rbac-search">
                           {t("adminRbac.filter.search")}
@@ -833,7 +833,7 @@ export default function RoleList() {
                         </Label>
                         <select
                           id="rbac-module"
-                          className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                          className="h-9 w-full rounded-md border border-input bg-card px-3 text-[13px] shadow-[0_1px_2px_rgba(15,23,42,0.03)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                           value={moduleFilter}
                           onChange={(event) => setModuleFilter(event.target.value)}
                         >

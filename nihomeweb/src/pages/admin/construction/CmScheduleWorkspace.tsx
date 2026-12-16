@@ -254,58 +254,98 @@ export function CmScheduleWorkspace({
       {data && (
         <>
           {!selected && (
-            <div className="space-y-5" data-testid="cm-schedule-setup">
+            <div
+              className="space-y-5 rounded-xl border border-border/80 border-t-[3px] border-t-rose-500 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:p-6"
+              data-testid="cm-schedule-setup"
+            >
               <p className="max-w-3xl text-sm text-muted-foreground">
                 {t("scheduleUx.setupDescription")}
               </p>
-              <ol className="list-decimal space-y-5 pl-5 marker:font-semibold">
-                <li className="space-y-2 pl-1">
-                  <p className="font-medium">{t("scheduleUx.crmStep")}</p>
-                  <p className="max-w-3xl text-sm text-muted-foreground">
-                    {t(data.crmRevisionId ? "scheduleUx.crmReady" : "scheduleUx.crmMissing")}
-                  </p>
-                  {has(ADMIN_PERMS.operationalProjects) && (
-                    <Button asChild variant={data.crmRevisionId ? "outline" : "default"}>
-                      <Link
-                        to={`/admin/operational-projects/${projectId}?tab=schedule#project-master-schedule`}
+              <ol className="space-y-3.5">
+                <li className="flex gap-3 rounded-xl border border-border/70 bg-muted/15 p-4">
+                  <span
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold ${
+                      data.crmRevisionId
+                        ? "bg-emerald-600 text-white"
+                        : "bg-primary text-primary-foreground"
+                    }`}
+                  >
+                    1
+                  </span>
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <p className="font-semibold text-foreground">{t("scheduleUx.crmStep")}</p>
+                    <p className="max-w-3xl text-sm text-muted-foreground">
+                      {t(data.crmRevisionId ? "scheduleUx.crmReady" : "scheduleUx.crmMissing")}
+                    </p>
+                    {has(ADMIN_PERMS.operationalProjects) && (
+                      <Button
+                        asChild
+                        size="sm"
+                        variant={data.crmRevisionId ? "outline" : "default"}
                       >
-                        {t("cmSchedule.openCrm")}
-                      </Link>
-                    </Button>
-                  )}
-                </li>
-                <li className="space-y-2 pl-1">
-                  <p className="font-medium">{t("scheduleUx.taskStep")}</p>
-                  <p className="max-w-3xl text-sm text-muted-foreground">
-                    {t("scheduleUx.taskStepHint")}
-                  </p>
-                  {unlinkedTasks}
-                  {data.crmRevisionId &&
-                    data.proposed.length === 0 &&
-                    data.unlinked.length === 0 && (
-                      <p className="text-sm">{t("cmSchedule.noTasks")}</p>
-                    )}
-                  {has(ADMIN_PERMS.constructionTasks) &&
-                    data.unlinked.length === 0 &&
-                    !data.proposed.length && (
-                      <Button asChild variant="outline">
-                        <Link to="/admin/construction/cm/schedule?tab=tasks">
-                          {t("cmSchedule.openTasks")}
+                        <Link
+                          to={`/admin/operational-projects/${projectId}?tab=schedule#project-master-schedule`}
+                        >
+                          {t("cmSchedule.openCrm")}
                         </Link>
                       </Button>
                     )}
+                  </div>
                 </li>
-                <li className="space-y-2 pl-1">
-                  <p className="font-medium">{t("scheduleUx.planStep")}</p>
-                  <p className="max-w-3xl text-sm text-muted-foreground">
-                    {t(
-                      !data.hasSignedContract
-                        ? "cmSchedule.error.signedContractRequired"
-                        : planReady
-                          ? "scheduleUx.planReady"
-                          : "scheduleUx.planBlocked",
-                    )}
-                  </p>
+                <li className="flex gap-3 rounded-xl border border-border/70 bg-muted/15 p-4">
+                  <span
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold ${
+                      data.crmRevisionId && data.proposed.length > 0 && data.unlinked.length === 0
+                        ? "bg-emerald-600 text-white"
+                        : "border border-border bg-card text-muted-foreground"
+                    }`}
+                  >
+                    2
+                  </span>
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <p className="font-semibold text-foreground">{t("scheduleUx.taskStep")}</p>
+                    <p className="max-w-3xl text-sm text-muted-foreground">
+                      {t("scheduleUx.taskStepHint")}
+                    </p>
+                    {unlinkedTasks}
+                    {data.crmRevisionId &&
+                      data.proposed.length === 0 &&
+                      data.unlinked.length === 0 && (
+                        <p className="text-sm">{t("cmSchedule.noTasks")}</p>
+                      )}
+                    {has(ADMIN_PERMS.constructionTasks) &&
+                      data.unlinked.length === 0 &&
+                      !data.proposed.length && (
+                        <Button asChild size="sm" variant="outline">
+                          <Link to="/admin/construction/cm/schedule?tab=tasks">
+                            {t("cmSchedule.openTasks")}
+                          </Link>
+                        </Button>
+                      )}
+                  </div>
+                </li>
+                <li className="flex gap-3 rounded-xl border border-border/70 bg-muted/15 p-4">
+                  <span
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold ${
+                      planReady
+                        ? "bg-emerald-600 text-white"
+                        : "border border-border bg-card text-muted-foreground"
+                    }`}
+                  >
+                    3
+                  </span>
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <p className="font-semibold text-foreground">{t("scheduleUx.planStep")}</p>
+                    <p className="max-w-3xl text-sm text-muted-foreground">
+                      {t(
+                        !data.hasSignedContract
+                          ? "cmSchedule.error.signedContractRequired"
+                          : planReady
+                            ? "scheduleUx.planReady"
+                            : "scheduleUx.planBlocked",
+                      )}
+                    </p>
+                  </div>
                 </li>
               </ol>
             </div>

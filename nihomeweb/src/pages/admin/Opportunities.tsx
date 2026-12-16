@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { ListPanel, ListTabs, PageHeader, statusTabs } from "@/components/admin/ListLayout";
+import { PersonChip } from "@/components/admin/PersonChip";
 import BlockedNote from "@/components/admin/BlockedNote";
 import { useI18n } from "@/lib/i18n";
 import { useListExport } from "@/hooks/useListExport";
@@ -1184,35 +1185,35 @@ const AdminOpportunities = () => {
                   })}
                 </ul>
 
-                {/* Desktop table view (lg+) */}
+                {/* Desktop table view (xl+) */}
                 <div className="hidden overflow-x-auto xl:block">
-                  <table className="min-w-[840px] w-full divide-y text-sm">
+                  <table className="w-full divide-y text-sm">
                     <thead className="bg-muted/40 text-xs text-muted-foreground">
                       <tr>
-                        <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
+                        <th className="whitespace-nowrap py-2.5 pl-3 pr-2 text-left font-medium">
                           {t("opportunities.field.name")}
                         </th>
-                        <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
+                        <th className="whitespace-nowrap px-2 py-2.5 text-left font-medium">
                           {t("opportunities.field.customer")}
                         </th>
-                        <th className="whitespace-nowrap px-2.5 py-2.5 text-right font-medium">
+                        <th className="whitespace-nowrap px-2 py-2.5 text-right font-medium">
                           {t("opportunities.field.estimatedValue")}
                         </th>
-                        <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
+                        <th className="whitespace-nowrap px-2 py-2.5 text-left font-medium">
                           {t("opportunities.field.winProbability")}
                         </th>
-                        <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
+                        <th className="whitespace-nowrap px-2 py-2.5 text-left font-medium">
                           {t("opportunities.field.expectedCloseDate")}
                         </th>
-                        <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
+                        <th className="whitespace-nowrap px-2 py-2.5 text-left font-medium">
                           {t("opportunities.field.stage")}
                         </th>
                         {canSeeAll && (
-                          <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
+                          <th className="whitespace-nowrap px-2 py-2.5 text-left font-medium">
                             {t("opportunities.field.owner")}
                           </th>
                         )}
-                        {canManage && <th className="px-2 py-2.5" />}
+                        {canManage && <th className="py-2.5 pl-1 pr-2" />}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/80">
@@ -1223,13 +1224,13 @@ const AdminOpportunities = () => {
                           {...rowAction(() => void openDetail(o.id))}
                         >
                           <td
-                            className="max-w-[205px] truncate px-2.5 py-2.5 text-[13px] font-medium text-foreground"
+                            className="max-w-[175px] truncate py-2.5 pl-3 pr-2 text-[13px] font-medium text-foreground"
                             title={o.name}
                           >
                             {o.name}
                           </td>
                           <td
-                            className="max-w-[170px] truncate px-2.5 py-2.5 text-[13px] text-muted-foreground"
+                            className="max-w-[145px] truncate px-2 py-2.5 text-[13px] text-muted-foreground"
                             title={
                               o.customerName ??
                               customerLabel.get(o.customerId) ??
@@ -1240,13 +1241,32 @@ const AdminOpportunities = () => {
                               customerLabel.get(o.customerId) ??
                               `#${o.customerId}`}
                           </td>
-                          <td className="whitespace-nowrap px-2.5 py-2.5 text-right text-[13px] font-medium tabular-nums">
+                          <td className="whitespace-nowrap px-2 py-2.5 text-right font-mono text-[13px] font-semibold tabular-nums text-blue-700">
                             {formatMoney(o.estimatedValue, o.currency)}
                           </td>
-                          <td className="whitespace-nowrap px-2.5 py-2.5 text-xs tabular-nums">
-                            {groupNumber(o.winProbability)}%
+                          <td className="whitespace-nowrap px-2 py-2.5 text-xs tabular-nums">
+                            <span className="inline-flex items-center gap-1.5">
+                              <span className="h-1.5 w-8 overflow-hidden rounded-full bg-slate-200/80">
+                                <span
+                                  className={cn(
+                                    "block h-full rounded-full",
+                                    o.winProbability >= 70
+                                      ? "bg-emerald-500"
+                                      : o.winProbability >= 40
+                                        ? "bg-blue-500"
+                                        : "bg-amber-500",
+                                  )}
+                                  style={{
+                                    width: `${Math.min(100, Math.max(0, o.winProbability))}%`,
+                                  }}
+                                />
+                              </span>
+                              <span className="font-mono font-medium text-foreground/85">
+                                {groupNumber(o.winProbability)}%
+                              </span>
+                            </span>
                           </td>
-                          <td className="whitespace-nowrap px-2.5 py-2.5 text-xs tabular-nums">
+                          <td className="whitespace-nowrap px-2 py-2.5 text-xs tabular-nums">
                             {o.expectedCloseDate ? (
                               <span
                                 className={
@@ -1267,7 +1287,7 @@ const AdminOpportunities = () => {
                               <span className="text-muted-foreground">—</span>
                             )}
                           </td>
-                          <td className="whitespace-nowrap px-2.5 py-2.5">
+                          <td className="whitespace-nowrap px-2 py-2.5">
                             <Badge
                               variant="outline"
                               className={cn(
@@ -1285,14 +1305,14 @@ const AdminOpportunities = () => {
                             </Badge>
                           </td>
                           {canSeeAll && (
-                            <td className="whitespace-nowrap px-2.5 py-2.5 text-xs text-muted-foreground">
-                              {o.ownerName || "—"}
+                            <td className="max-w-[140px] whitespace-nowrap px-2 py-2.5 text-xs">
+                              <PersonChip name={o.ownerName} size="xs" className="max-w-[132px]" />
                             </td>
                           )}
                           {canManage && (
-                            <td className="whitespace-nowrap px-2 py-2 text-right">
+                            <td className="whitespace-nowrap py-2 pl-1 pr-2 text-right">
                               <div
-                                className="flex justify-end gap-1"
+                                className="flex justify-end gap-0.5"
                                 title={
                                   reaches(o.ownerUserId) ? undefined : t("common.blocked.notOwner")
                                 }
@@ -1301,6 +1321,7 @@ const AdminOpportunities = () => {
                                   <Button
                                     variant="ghost"
                                     size="icon"
+                                    className="h-8 w-8"
                                     disabled={!reaches(o.ownerUserId)}
                                     onClick={(e) => {
                                       e.stopPropagation();
@@ -1322,7 +1343,7 @@ const AdminOpportunities = () => {
                                   }}
                                   title={t("common.delete")}
                                   aria-label={t("common.delete")}
-                                  className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                  className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                                 >
                                   <Trash2 className="h-4 w-4" />
                                 </Button>
@@ -1341,13 +1362,13 @@ const AdminOpportunities = () => {
           ) : (
             // Horizontal-scroll Kanban track so all 6 stage columns keep readable 264px width
             // without clipping Vietnamese stage labels or wrapping currency symbols.
-            <div className="flex gap-3 overflow-x-auto p-4">
+            <div className="flex gap-3.5 overflow-x-auto p-4">
               {pipelineColumns.map((col) => (
                 <div
                   key={col.stage}
-                  className="flex w-[264px] shrink-0 flex-col rounded-lg border border-border bg-workspace/75"
+                  className="flex w-[272px] shrink-0 flex-col rounded-xl border border-border/80 bg-slate-50/75 shadow-[0_1px_4px_rgba(15,23,42,0.04)]"
                 >
-                  <div className="rounded-t-lg border-b border-border bg-card px-3.5 py-2.5">
+                  <div className="rounded-t-xl border-b border-border/75 bg-card px-3.5 py-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
                         <span
@@ -1356,15 +1377,15 @@ const AdminOpportunities = () => {
                             OPPORTUNITY_STAGE_DOT[col.stage],
                           )}
                         />
-                        <span className="text-sm font-semibold leading-snug text-foreground">
+                        <span className="text-[13.5px] font-semibold leading-snug text-foreground">
                           {t(`opportunities.stage.${col.stage}`)}
                         </span>
                       </div>
-                      <span className="inline-flex shrink-0 items-center rounded-full bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground">
+                      <span className="inline-flex shrink-0 items-center rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-slate-700">
                         {groupNumber(col.count)}
                       </span>
                     </div>
-                    <div className="mt-1 whitespace-nowrap text-xs font-medium text-muted-foreground tabular-nums">
+                    <div className="mt-1 whitespace-nowrap font-mono text-xs font-semibold text-blue-700 tabular-nums">
                       {t("opportunities.pipeline.total")
                         .replace("{count}", groupNumber(col.count))
                         .replace("{value}", formatVnd(col.totalValue))}
@@ -1372,7 +1393,7 @@ const AdminOpportunities = () => {
                   </div>
                   <div className="flex-1 space-y-2.5 p-2.5 min-h-[140px]">
                     {col.items.length === 0 ? (
-                      <div className="rounded-md border border-dashed border-border/80 py-8 text-center text-xs text-muted-foreground">
+                      <div className="rounded-lg border border-dashed border-border/80 bg-card/60 py-8 text-center text-xs text-muted-foreground">
                         {t("opportunities.pipeline.empty")}
                       </div>
                     ) : (
@@ -1383,8 +1404,8 @@ const AdminOpportunities = () => {
                             key={o.id}
                             type="button"
                             className={cn(
-                              "group w-full rounded-lg border bg-card p-3 text-left text-xs transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                              overdue ? "border-danger/50 bg-danger-soft/20" : "border-border",
+                              "group w-full rounded-xl border bg-card p-3.5 text-left text-xs shadow-[0_1px_4px_rgba(15,23,42,0.05)] transition-all hover:border-blue-300 hover:shadow-[0_4px_12px_-2px_rgba(37,99,235,0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              overdue ? "border-rose-300 bg-rose-50/25" : "border-border/80",
                             )}
                             onClick={() => void openDetail(o.id)}
                           >

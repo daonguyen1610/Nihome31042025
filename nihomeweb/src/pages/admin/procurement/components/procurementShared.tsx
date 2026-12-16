@@ -43,7 +43,7 @@ export const PanelHeader = ({
 );
 
 export const Empty = ({ children }: { children: ReactNode }) => (
-  <div className="border border-dashed p-8 text-center text-sm text-muted-foreground">
+  <div className="rounded-xl border border-dashed border-border/80 bg-card/70 p-8 text-center text-sm text-muted-foreground">
     {children}
   </div>
 );
@@ -60,7 +60,9 @@ export const ActionButton = ({
 );
 
 export const TableShell = ({ children }: { children: ReactNode }) => (
-  <div className="hidden overflow-x-auto border-y md:block">{children}</div>
+  <div className="hidden overflow-x-auto rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] md:block">
+    {children}
+  </div>
 );
 
 export const MobileList = ({ children }: { children: ReactNode }) => (
@@ -78,13 +80,15 @@ export const MobileCard = ({
   children: ReactNode;
   actions?: ReactNode;
 }) => (
-  <article className="rounded-md border p-4">
+  <article className="rounded-xl border border-border/80 bg-card p-4 shadow-[0_2px_8px_-3px_rgba(15,23,42,0.06)]">
     <div className="flex items-start justify-between gap-3">
       <h3 className="min-w-0 break-words font-semibold">{title}</h3>
       {badge}
     </div>
     <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">{children}</dl>
-    {actions && <div className="mt-4 flex flex-wrap gap-2 border-t pt-3">{actions}</div>}
+    {actions && (
+      <div className="mt-4 flex flex-wrap gap-2 border-t border-border/75 pt-3">{actions}</div>
+    )}
   </article>
 );
 
@@ -105,16 +109,16 @@ export const Table = ({
   minWidth?: string;
 }) => (
   <table className={`w-full ${minWidth} text-sm`}>
-    <thead>
-      <tr className="border-b text-left text-xs text-muted-foreground">
+    <thead className="bg-slate-50/90">
+      <tr className="border-b border-border/80 text-left text-xs text-slate-600">
         {headers.map((header) => (
-          <th className="px-3 py-3 font-medium" key={header}>
+          <th className="px-3.5 py-2.5 font-semibold" key={header}>
             {header}
           </th>
         ))}
       </tr>
     </thead>
-    <tbody>{children}</tbody>
+    <tbody className="divide-y divide-border/75">{children}</tbody>
   </table>
 );
 

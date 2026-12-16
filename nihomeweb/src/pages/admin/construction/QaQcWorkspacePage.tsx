@@ -386,7 +386,7 @@ export function QaQcDossiersPanel({
   return (
     <>
       <section className="space-y-4">
-        <div className="flex flex-col gap-2 rounded-lg border bg-muted/20 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 rounded-xl border border-border/80 bg-card p-3.5 text-sm shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
             <span>
               {t("construction.qaQc.templateSummary", { count: publishedTemplates.length })}
@@ -440,16 +440,18 @@ export function QaQcDossiersPanel({
                 >
                   <div className="grid gap-2.5 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-3">
                     <div className="min-w-0">
-                      <p className="font-mono text-xs font-semibold text-foreground">{row.code}</p>
-                      <p className="mt-0.5 text-[13px] font-medium text-foreground/90">
-                        {row.title}
-                      </p>
+                      <span className="inline-block rounded-md border border-orange-200/80 bg-orange-50/75 px-1.5 py-0.5 font-mono text-[11.5px] font-semibold text-orange-800">
+                        {row.code}
+                      </span>
+                      <p className="mt-1 text-[13px] font-semibold text-foreground">{row.title}</p>
                     </div>
                     <div className="min-w-0 text-xs">
                       <span className="text-muted-foreground lg:hidden">
                         {t("construction.common.wbs")}:{" "}
                       </span>
-                      <span className="font-mono text-foreground">{row.wbsCode}</span>
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11.5px] font-medium text-slate-700">
+                        {row.wbsCode}
+                      </span>
                     </div>
                     <div className="min-w-0 text-xs text-muted-foreground">
                       <span className="lg:hidden">{t("construction.qaQc.template")}: </span>

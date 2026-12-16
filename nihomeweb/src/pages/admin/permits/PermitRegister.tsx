@@ -11,6 +11,7 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { personOption, type PersonIdentity } from "@/lib/people";
 import { ListPanel, ListTabs } from "@/components/admin/ListLayout";
 import { ListPagination } from "@/components/admin/ListPagination";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { ListSkeleton, PageEmpty, PageError, PageNoMatches } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -462,19 +463,27 @@ export default function PermitRegister({
                       ) : null}
                     </td>
                     <td className="break-words px-3 py-3">
-                      <p>{row.operationalProjectName ?? "—"}</p>
-                      <p className="text-xs text-muted-foreground">{row.operationalProjectCode}</p>
+                      <p className="font-medium text-foreground">
+                        {row.operationalProjectName ?? "—"}
+                      </p>
+                      {row.operationalProjectCode ? (
+                        <span className="mt-1 inline-block rounded border border-cyan-200/80 bg-cyan-50/75 px-1.5 py-0.5 font-mono text-[11px] font-medium text-cyan-800">
+                          {row.operationalProjectCode}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="px-3 py-3">{statusBlock(row)}</td>
                     <td className="px-3 py-3">{dateBlock(row)}</td>
                     <td className="break-words px-3 py-3">
-                      <p>{row.ownerName ?? "—"}</p>
-                      {approverLine(row)}
-                      <p className="text-xs text-muted-foreground">
-                        {row.workTaskId
-                          ? `${taskStatusLabel(t, row.workTaskStatus)} · ${row.progressPercent}%`
-                          : null}
-                      </p>
+                      <PersonChip name={row.ownerName} size="xs" />
+                      <div className="mt-1 space-y-0.5">
+                        {approverLine(row)}
+                        {row.workTaskId ? (
+                          <p className="font-mono text-[11px] text-muted-foreground">
+                            {taskStatusLabel(t, row.workTaskStatus)} · {row.progressPercent}%
+                          </p>
+                        ) : null}
+                      </div>
                     </td>
                     <td className="px-3 py-3 text-right">{updateButton(row)}</td>
                   </tr>
