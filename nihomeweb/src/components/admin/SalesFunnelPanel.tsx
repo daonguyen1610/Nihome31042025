@@ -28,13 +28,13 @@ const rangeFor = (key: RangeKey) => {
 };
 
 /** Sales funnel on the dashboard: how leads turn into opportunities, wins and signed contracts. */
-// Architectural slate progression culminating in Nicon crimson for won deals & signed contracts.
+// Architectural stone-to-ink progression culminating in Nicon crimson for won deals & signed contracts.
 const FUNNEL_SHADES = [
-  "hsl(220 20% 58%)",
-  "hsl(220 26% 46%)",
-  "hsl(220 38% 34%)",
+  "hsl(30 8% 58%)",
+  "hsl(220 14% 44%)",
+  "hsl(224 20% 22%)",
   "hsl(354 68% 48%)",
-  "hsl(354 84% 43%)",
+  "hsl(354 78% 43%)",
 ];
 
 export function SalesFunnelPanel() {
@@ -72,10 +72,10 @@ export function SalesFunnelPanel() {
 
   return (
     <section
-      className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card"
+      className="flex h-full flex-col overflow-hidden rounded-xl border border-border/90 bg-card shadow-[0_1px_2px_rgba(22,25,32,0.03)]"
       aria-labelledby="sales-funnel-title"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border bg-muted/25 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border/80 bg-workspace/60 px-4 py-3">
         <div className="min-w-0">
           <h2 id="sales-funnel-title" className="text-sm font-semibold tracking-tight">
             {t("dash.funnel.title")}
@@ -147,7 +147,7 @@ export function SalesFunnelPanel() {
                     <span className="min-w-0 truncate text-xs font-medium text-foreground/80 group-hover:text-primary transition-colors">
                       {t(`dash.funnel.step.${step.key}`)}
                     </span>
-                    <span className="h-2.5 overflow-hidden rounded-sm bg-muted" aria-hidden>
+                    <span className="h-2.5 overflow-hidden rounded-sm bg-workspace" aria-hidden>
                       <span
                         className="block h-full rounded-sm transition-[width] group-hover:opacity-85"
                         style={{
@@ -156,7 +156,7 @@ export function SalesFunnelPanel() {
                         }}
                       />
                     </span>
-                    <span className="min-w-[3ch] text-right text-xs font-semibold tabular-nums text-foreground">
+                    <span className="min-w-[3ch] text-right font-mono text-xs font-semibold tabular-nums text-foreground">
                       {formatNumber(step.value)}
                     </span>
                   </Link>

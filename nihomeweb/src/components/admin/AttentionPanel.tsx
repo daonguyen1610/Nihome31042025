@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { ArrowRight, ChevronRight } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronRight } from "lucide-react";
 import { ListSkeleton, PageError } from "@/components/PageState";
 import { StatusPill } from "@/components/admin/StatusPill";
 import { useI18n } from "@/lib/i18n";
@@ -42,23 +42,23 @@ export function AttentionPanel() {
 
   return (
     <section
-      className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card"
+      className="flex h-full flex-col overflow-hidden rounded-xl border border-border/90 bg-card shadow-[0_1px_2px_rgba(22,25,32,0.03)]"
       aria-labelledby="dash-attention-title"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/25 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 bg-workspace/60 px-4 py-3">
         <div className="flex items-center gap-2">
           <h2 id="dash-attention-title" className="text-sm font-semibold tracking-tight">
             {t("dash.attention.title")}
           </h2>
           {!query.isLoading && !query.isError && open.length > 0 && (
-            <span className="inline-flex items-center rounded-sm bg-primary/10 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-primary">
+            <span className="inline-flex items-center rounded-md bg-brand-soft px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-brand">
               {groupNumber(open.length)}
             </span>
           )}
         </div>
         <Link
           to="/admin/my-work"
-          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline pointer-coarse:min-h-11"
+          className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline pointer-coarse:min-h-11"
         >
           {t("dash.attention.all")} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </Link>
@@ -98,8 +98,13 @@ export function AttentionPanel() {
             ))}
           </dl>
           {urgent.length === 0 ? (
-            <div className="flex flex-1 items-center px-4 py-6 text-sm text-muted-foreground">
-              {t("dash.attention.none")}
+            <div className="bg-blueprint-grid flex flex-1 flex-col items-center justify-center gap-2.5 px-6 py-8 text-center">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-success-strong shadow-[0_1px_2px_rgba(22,25,32,0.05)]">
+                <CheckCircle2 className="h-4.5 w-4.5" strokeWidth={1.85} aria-hidden />
+              </span>
+              <p className="max-w-sm text-[13px] font-medium text-foreground/75">
+                {t("dash.attention.none")}
+              </p>
             </div>
           ) : (
             <ul className="divide-y divide-border/80">
