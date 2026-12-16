@@ -194,7 +194,6 @@ export default function ApprovalEmailTemplateConfig({
                 token: `{{${name}}}`,
                 desc: t(`approvalQueue.token.${name}`),
               }))}
-              hint={t("approvalQueue.onlyVi")}
               renderedPreview={preview}
               previewError={previewError}
             />
