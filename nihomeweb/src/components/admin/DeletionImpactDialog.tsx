@@ -338,7 +338,7 @@ export const DeletionImpactDialog = ({
           </AlertDialogCancel>
           {!operation ? (
             <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              variant="destructive"
               disabled={!canSubmit}
               onClick={(event) => {
                 event.preventDefault();

@@ -309,7 +309,7 @@ const AdminSurveyDetail = () => {
           <>
             {/* Header */}
             <div className="rounded-xl border border-border/80 border-t-[3px] border-t-cyan-600 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
-              <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200/70">
@@ -330,7 +330,7 @@ const AdminSurveyDetail = () => {
                     </span>
                     {survey.surveyorName ? (
                       <>
-                        <span aria-hidden="true" className="text-border">
+                        <span aria-hidden="true" className="hidden text-border sm:inline">
                           ·
                         </span>
                         <PersonChip name={survey.surveyorName} size="xs" />
