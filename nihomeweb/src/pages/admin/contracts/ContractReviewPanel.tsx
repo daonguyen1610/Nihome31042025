@@ -28,6 +28,7 @@ import {
 } from "@/services/adminApi";
 import { formatDate } from "./contractDetailShared";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import { groupNumber } from "@/lib/numberFormat";
 
@@ -134,10 +135,12 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
   return (
     <section
       aria-label={t("contracts.review.flowTitle")}
-      className="rounded-xl border border-border bg-card p-4"
+      className="rounded-xl border border-border/80 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
       data-testid="contract-review-panel"
     >
-      <h2 className="text-sm font-semibold text-foreground">{t("contracts.review.flowTitle")}</h2>
+      <h2 className="text-[14px] font-semibold tracking-tight text-foreground">
+        {t("contracts.review.flowTitle")}
+      </h2>
       {flowIndex >= 0 && (
         <ol className="mt-3 flex flex-wrap gap-2">
           {FLOW.map((status, index) => {
@@ -148,17 +151,23 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                 key={status}
                 aria-current={isCurrent ? "step" : undefined}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs",
-                  isCurrent && "border-primary bg-primary/5 font-medium",
-                  done && "border-success-strong/30 bg-success-soft",
+                  "flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors",
+                  isCurrent
+                    ? "border-primary/50 bg-primary/[0.06] font-semibold text-foreground shadow-[0_2px_8px_-3px_rgba(217,30,54,0.16)]"
+                    : done
+                      ? "border-emerald-200/80 bg-emerald-50/60 font-medium text-emerald-900"
+                      : "border-border/70 bg-muted/20 text-muted-foreground",
                 )}
               >
                 <span
                   aria-hidden
                   className={cn(
-                    "flex h-5 w-5 items-center justify-center rounded-full border text-xs",
-                    isCurrent && "border-primary bg-primary text-primary-foreground",
-                    done && "border-success-strong bg-success-strong text-white",
+                    "flex h-5 w-5 items-center justify-center rounded-full border font-mono text-[11px] font-semibold",
+                    isCurrent
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : done
+                        ? "border-emerald-600 bg-emerald-600 text-white"
+                        : "border-border bg-card text-muted-foreground",
                   )}
                 >
                   {done ? <Check className="h-3 w-3" /> : index + 1}
@@ -171,14 +180,30 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
       )}
 
       {steps.length > 0 && (
-        <ol className="mt-3 space-y-1 text-sm" data-testid="contract-review-steps">
+        <ol
+          className="mt-3.5 space-y-2 rounded-lg border border-border/75 bg-muted/20 p-3 text-sm"
+          data-testid="contract-review-steps"
+        >
           {steps.map((step, index) => (
-            <li key={`${step.approverUserId}-${index}`} className="flex flex-wrap gap-x-2">
-              <span className="font-medium">
-                {groupNumber(index + 1)}. {stepLabel(step)}
+            <li
+              key={`${step.approverUserId}-${index}`}
+              className="flex flex-wrap items-center gap-x-2.5 gap-y-1"
+            >
+              <span className="font-mono text-xs font-semibold text-muted-foreground">
+                {groupNumber(index + 1)}.
               </span>
-              <span>{step.approverName}</span>
-              <span className="text-muted-foreground">
+              <span className="font-medium text-foreground">{stepLabel(step)}</span>
+              {step.approverName ? <PersonChip name={step.approverName} size="xs" /> : null}
+              <span
+                className={cn(
+                  "text-xs",
+                  step.state === "Approved"
+                    ? "font-medium text-emerald-700"
+                    : step.state === "Current" && contract.status === "UnderReview"
+                      ? "font-medium text-primary"
+                      : "text-muted-foreground",
+                )}
+              >
                 {step.state === "Approved"
                   ? t("contracts.review.state.approved", { date: formatDate(step.decidedAt) })
                   : step.state === "Current" && contract.status === "UnderReview"

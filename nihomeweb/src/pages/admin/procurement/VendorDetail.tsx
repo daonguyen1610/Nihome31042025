@@ -1,12 +1,24 @@
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, ExternalLink, Pencil, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Building2,
+  Clock,
+  ExternalLink,
+  FileText,
+  FolderOpen,
+  Pencil,
+  Phone,
+  Trash2,
+} from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
-import { PageError, PageLoading } from "@/components/PageState";
+import { PersonChip } from "@/components/admin/PersonChip";
+import { StatusPill } from "@/components/admin/StatusPill";
+import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -120,10 +132,14 @@ export default function VendorDetail() {
     navigate("/admin/vendors");
   };
 
-  const value = (label: string, content?: string | null) => (
+  const value = (label: string, content?: string | null, mono = false) => (
     <div>
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className="mt-1 break-words text-sm">{content || t("common.noData")}</dd>
+      <dd
+        className={`mt-1 break-words text-[13px] font-medium text-foreground ${mono ? "font-mono" : ""}`}
+      >
+        {content || t("common.noData")}
+      </dd>
     </div>
   );
   const capabilityUrl = vendor?.capabilityFileUrl
@@ -134,195 +150,272 @@ export default function VendorDetail() {
   return (
     <AdminLayout>
       <div className="space-y-5">
-        <Button variant="ghost" className="gap-2 px-0" onClick={() => navigate("/admin/vendors")}>
-          <ArrowLeft className="h-4 w-4" />
-          {t("proc.vendors.backToList")}
-        </Button>
         {loading ? (
           <PageLoading />
         ) : error || !vendor ? (
           <PageError message={error || t("proc.vendors.notFound")} onRetry={() => void load()} />
         ) : (
           <>
-            <div className="flex flex-col gap-3 border-b pb-5 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-semibold">{vendor.companyName}</h1>
-                  <Badge
-                    variant="outline"
-                    className={
-                      vendor.isActive
-                        ? "whitespace-nowrap border-success/30 bg-success-soft text-success-strong"
-                        : "whitespace-nowrap"
-                    }
-                  >
-                    {t(
-                      vendor.isActive
-                        ? "proc.vendors.status.active"
-                        : "proc.vendors.status.inactive",
-                    )}
-                  </Badge>
+            <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-amber-500 bg-card p-5 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.07)]">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="-ml-2 mb-2 gap-1.5 text-muted-foreground hover:text-foreground"
+                onClick={() => navigate("/admin/vendors")}
+              >
+                <ArrowLeft className="h-4 w-4" />
+                {t("proc.vendors.backToList")}
+              </Button>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                      {vendor.companyName}
+                    </h1>
+                    <StatusPill tone={vendor.isActive ? "success" : "neutral"}>
+                      {t(
+                        vendor.isActive
+                          ? "proc.vendors.status.active"
+                          : "proc.vendors.status.inactive",
+                      )}
+                    </StatusPill>
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 font-mono font-semibold text-amber-800">
+                      {vendor.vendorCode}
+                    </span>
+                    <span aria-hidden>·</span>
+                    <span className="font-medium text-foreground/80">
+                      {t(`proc.vendors.type.${vendor.vendorType}`)}
+                    </span>
+                  </div>
                 </div>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {vendor.vendorCode} · {t(`proc.vendors.type.${vendor.vendorType}`)}
-                </p>
+                {canManage && (
+                  <div className="flex shrink-0 gap-2">
+                    <Button onClick={() => setEditing(true)} className="gap-2">
+                      <Pencil className="h-4 w-4" />
+                      {t("common.edit")}
+                    </Button>
+                    <Button
+                      variant="destructiveOutline"
+                      onClick={() => void openDelete()}
+                      className="gap-2"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      {t("common.delete")}
+                    </Button>
+                  </div>
+                )}
               </div>
-              {canManage && (
-                <div className="flex gap-2">
-                  <Button onClick={() => setEditing(true)} className="gap-2">
-                    <Pencil className="h-4 w-4" />
-                    {t("common.edit")}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => void openDelete()}
-                    className="gap-2 text-destructive hover:text-destructive"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    {t("common.delete")}
-                  </Button>
-                </div>
-              )}
-            </div>
+            </section>
+
             {!vendor.isActive && (
-              <div className="rounded-md border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-warning-strong">
+              <div className="rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-warning-strong">
                 {t("proc.vendors.inactiveWarning")}
               </div>
             )}
-            <section className="space-y-3">
-              <h2 className="text-lg font-semibold">{t("proc.vendors.section.company")}</h2>
-              <dl className="grid gap-5 rounded-md border bg-card p-5 sm:grid-cols-2 lg:grid-cols-3">
-                {value(t("proc.vendors.field.taxCode"), vendor.taxCode)}
-                {value(t("proc.vendors.field.tradeCategory"), vendor.tradeCategory)}
-                {value(t("proc.vendors.field.licenseNo"), vendor.licenseNo)}
-                {value(t("proc.vendors.field.address"), vendor.address)}
-              </dl>
-            </section>
-            <section className="space-y-3">
-              <h2 className="text-lg font-semibold">{t("proc.vendors.section.contact")}</h2>
-              <dl className="grid gap-5 rounded-md border bg-card p-5 sm:grid-cols-2 lg:grid-cols-3">
-                {value(t("proc.vendors.field.contactPerson"), vendor.contactPerson)}
-                {value(t("proc.vendors.field.phone"), vendor.phone)}
-                {value(t("proc.vendors.field.email"), vendor.email)}
-              </dl>
-            </section>
-            <section className="space-y-3">
-              <h2 className="text-lg font-semibold">{t("proc.vendors.section.documents")}</h2>
-              <div className="flex flex-wrap gap-2 rounded-md border bg-card p-5">
-                {capabilityUrl ? (
-                  <AdminFilePreview
-                    url={vendor.capabilityFileUrl}
-                    showLabel
-                    label={t("proc.vendors.openCapability")}
-                    fetchFile={
-                      isManagedDocumentPath(
-                        vendor.capabilityFileUrl ?? "",
-                        "/files/business-documents/vendors",
-                      )
-                        ? async () => (await adminApi.getVendorDocumentContent(vendor.id)).data
-                        : undefined
-                    }
-                  />
+
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+                <div className="flex items-center gap-2.5 border-b border-border/80 bg-slate-50/85 px-5 py-3">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-100">
+                    <Building2 className="h-3.5 w-3.5" aria-hidden />
+                  </span>
+                  <h2 className="text-sm font-semibold">{t("proc.vendors.section.company")}</h2>
+                </div>
+                <dl className="grid gap-4 p-5 sm:grid-cols-2">
+                  {value(t("proc.vendors.field.taxCode"), vendor.taxCode, true)}
+                  {value(t("proc.vendors.field.tradeCategory"), vendor.tradeCategory)}
+                  {value(t("proc.vendors.field.licenseNo"), vendor.licenseNo, true)}
+                  {value(t("proc.vendors.field.address"), vendor.address)}
+                </dl>
+              </section>
+
+              <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+                <div className="flex items-center gap-2.5 border-b border-border/80 bg-slate-50/85 px-5 py-3">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
+                    <Phone className="h-3.5 w-3.5" aria-hidden />
+                  </span>
+                  <h2 className="text-sm font-semibold">{t("proc.vendors.section.contact")}</h2>
+                </div>
+                <dl className="grid gap-4 p-5 sm:grid-cols-2">
+                  <div className="sm:col-span-2">
+                    <dt className="text-xs font-medium text-muted-foreground">
+                      {t("proc.vendors.field.contactPerson")}
+                    </dt>
+                    <dd className="mt-1.5 text-[13px] font-medium text-foreground">
+                      <PersonChip
+                        name={vendor.contactPerson}
+                        fallback={t("common.noData")}
+                        size="xs"
+                      />
+                    </dd>
+                  </div>
+                  {value(t("proc.vendors.field.phone"), vendor.phone, true)}
+                  {value(t("proc.vendors.field.email"), vendor.email)}
+                </dl>
+              </section>
+            </div>
+
+            <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+              <div className="flex items-center gap-2.5 border-b border-border/80 bg-slate-50/85 px-5 py-3">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-50 text-violet-600 ring-1 ring-inset ring-violet-100">
+                  <FolderOpen className="h-3.5 w-3.5" aria-hidden />
+                </span>
+                <h2 className="text-sm font-semibold">{t("proc.vendors.section.documents")}</h2>
+              </div>
+              <div className="p-5">
+                {capabilityUrl || folderUrl ? (
+                  <div className="flex flex-wrap gap-2">
+                    {capabilityUrl && (
+                      <AdminFilePreview
+                        url={vendor.capabilityFileUrl}
+                        showLabel
+                        label={t("proc.vendors.openCapability")}
+                        fetchFile={
+                          isManagedDocumentPath(
+                            vendor.capabilityFileUrl ?? "",
+                            "/files/business-documents/vendors",
+                          )
+                            ? async () => (await adminApi.getVendorDocumentContent(vendor.id)).data
+                            : undefined
+                        }
+                      />
+                    )}
+                    {folderUrl && (
+                      <Button asChild variant="outline">
+                        <Link to={folderUrl} target="_blank" rel="noopener noreferrer">
+                          <ExternalLink className="mr-2 h-4 w-4" />
+                          {t("proc.vendors.openFolder")}
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
                 ) : (
-                  <p className="text-sm text-muted-foreground">{t("proc.vendors.noDocuments")}</p>
-                )}
-                {folderUrl && (
-                  <Button asChild variant="outline">
-                    <Link to={folderUrl} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="mr-2 h-4 w-4" />
-                      {t("proc.vendors.openFolder")}
-                    </Link>
-                  </Button>
+                  <PageEmpty message={t("proc.vendors.noDocuments")} />
                 )}
               </div>
             </section>
-            <section className="space-y-3">
-              <h2 className="text-lg font-semibold">{t("proc.vendors.section.related")}</h2>
-              <div className="overflow-hidden rounded-md border">
+
+            <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+              <div className="flex items-center gap-2.5 border-b border-border/80 bg-slate-50/85 px-5 py-3">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-100">
+                  <FileText className="h-3.5 w-3.5" aria-hidden />
+                </span>
+                <h2 className="text-sm font-semibold">{t("proc.vendors.section.related")}</h2>
+              </div>
+              <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead className="bg-muted/60 text-left">
+                  <thead className="border-b bg-slate-50/60 text-left text-xs text-muted-foreground">
                     <tr>
-                      <th className="px-4 py-3">{t("proc.vendors.related.contract")}</th>
-                      <th className="px-4 py-3">{t("proc.vendors.related.project")}</th>
-                      <th className="px-4 py-3">{t("proc.vendors.field.status")}</th>
+                      <th className="px-4 py-2.5 font-medium">
+                        {t("proc.vendors.related.contract")}
+                      </th>
+                      <th className="px-4 py-2.5 font-medium">
+                        {t("proc.vendors.related.project")}
+                      </th>
+                      <th className="px-4 py-2.5 font-medium">{t("proc.vendors.field.status")}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y">
+                  <tbody className="divide-y divide-border/80">
                     {vendor.contracts.map((contract) => (
-                      <tr key={contract.id}>
-                        <td className="px-4 py-3">
+                      <tr key={contract.id} className="transition-colors hover:bg-blue-50/35">
+                        <td className="px-4 py-2.5">
                           <Link
-                            className="font-medium text-primary hover:underline"
+                            className="font-mono text-xs font-semibold text-blue-600 hover:underline"
                             to={`/admin/contracts/${contract.id}`}
                           >
                             {contract.contractNumber}
                           </Link>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-2.5 text-[13px]">
                           {contract.operationalProjectId ? (
                             <Link
-                              className="text-primary hover:underline"
+                              className="text-foreground hover:text-blue-600 hover:underline"
                               to={`/admin/operational-projects/${contract.operationalProjectId}`}
                             >
-                              {contract.operationalProjectCode} · {contract.operationalProjectName}
+                              <span className="font-mono text-xs text-muted-foreground">
+                                {contract.operationalProjectCode}
+                              </span>{" "}
+                              · {contract.operationalProjectName}
                             </Link>
                           ) : (
                             t("common.noData")
                           )}
                         </td>
-                        <td className="px-4 py-3">{t(`contracts.status.${contract.status}`)}</td>
+                        <td className="px-4 py-2.5">
+                          <Badge variant="outline">
+                            {t(`contracts.status.${contract.status}`)}
+                          </Badge>
+                        </td>
                       </tr>
                     ))}
                     {vendor.contracts.length === 0 && (
                       <tr>
-                        <td colSpan={3} className="px-4 py-6 text-center text-muted-foreground">
-                          {t("proc.vendors.related.empty")}
+                        <td colSpan={3} className="p-4">
+                          <PageEmpty message={t("proc.vendors.related.empty")} />
                         </td>
                       </tr>
                     )}
                   </tbody>
                 </table>
               </div>
-              <div className="space-y-2">
-                {vendor.ratings.map((rating) => (
-                  <div
-                    key={rating.id}
-                    className="flex flex-wrap items-center justify-between gap-2 border-b py-2 text-sm"
-                  >
-                    <span>
-                      {rating.contractNumber} · {rating.operationalProjectCode}
-                    </span>
-                    <span>
-                      {t(`procurement.status.${rating.status}`)} · {rating.overallScore.toFixed(1)}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              {vendor.ratings.length > 0 && (
+                <div className="space-y-2 border-t px-5 py-3">
+                  {vendor.ratings.map((rating) => (
+                    <div
+                      key={rating.id}
+                      className="flex flex-wrap items-center justify-between gap-2 border-b py-2 text-sm last:border-b-0"
+                    >
+                      <span className="font-mono text-xs">
+                        {rating.contractNumber} · {rating.operationalProjectCode}
+                      </span>
+                      <span className="font-medium">
+                        {t(`procurement.status.${rating.status}`)} ·{" "}
+                        <span className="font-mono text-amber-700">
+                          {rating.overallScore.toFixed(1)}
+                        </span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
-            <section className="space-y-3">
-              <h2 className="text-lg font-semibold">{t("proc.vendors.section.history")}</h2>
-              <dl className="grid gap-5 rounded-md border bg-card p-5 sm:grid-cols-2 lg:grid-cols-4">
+
+            <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+              <div className="flex items-center gap-2.5 border-b border-border/80 bg-slate-50/85 px-5 py-3">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200">
+                  <Clock className="h-3.5 w-3.5" aria-hidden />
+                </span>
+                <h2 className="text-sm font-semibold">{t("proc.vendors.section.history")}</h2>
+              </div>
+              <dl className="grid gap-4 border-b border-border/80 bg-slate-50/40 p-5 sm:grid-cols-2 lg:grid-cols-4">
                 {value(t("proc.vendors.field.createdBy"), vendor.createdByName)}
-                {value(t("proc.vendors.field.createdAt"), formatDateTime(vendor.createdAt))}
+                {value(t("proc.vendors.field.createdAt"), formatDateTime(vendor.createdAt), true)}
                 {value(t("proc.vendors.field.updatedBy"), vendor.updatedByName)}
-                {value(t("proc.vendors.field.updatedAt"), formatDateTime(vendor.updatedAt))}
+                {value(t("proc.vendors.field.updatedAt"), formatDateTime(vendor.updatedAt), true)}
               </dl>
-              <div className="divide-y rounded-md border">
+              <div className="divide-y divide-border/80">
                 {vendor.history.map((item) => (
-                  <div key={item.id} className="p-3 text-sm">
-                    <div className="flex flex-wrap justify-between gap-2">
-                      <span className="font-medium">{item.actorName || t("common.noData")}</span>
-                      <time className="text-muted-foreground">
+                  <div key={item.id} className="px-5 py-3 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <PersonChip
+                        name={item.actorName}
+                        fallback={t("common.noData")}
+                        size="xs"
+                        className="font-medium"
+                      />
+                      <time className="font-mono text-xs text-muted-foreground">
                         {formatDateTime(item.createdAt)}
                       </time>
                     </div>
-                    <p className="mt-1 text-muted-foreground">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       {t(`proc.vendors.history.action.${item.action}`)}
                     </p>
                   </div>
                 ))}
                 {vendor.history.length === 0 && (
-                  <p className="p-4 text-sm text-muted-foreground">
+                  <p className="px-5 py-4 text-sm text-muted-foreground">
                     {t("proc.vendors.history.empty")}
                   </p>
                 )}

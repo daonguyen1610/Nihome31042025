@@ -975,11 +975,11 @@ const AdminQuoteDetail = () => {
     <AdminLayout>
       {/* ---------- Header ---------- */}
       <section
-        className="mb-4 flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-card p-5"
+        className="mb-4 flex min-w-0 flex-col gap-4 rounded-xl border border-border/80 border-t-[3px] border-t-blue-600 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
         data-testid="quote-detail-header"
       >
         <div className="min-w-0 w-full">
-          <div className="mb-1 flex items-center gap-2 text-sm text-muted-foreground">
+          <div className="mb-1.5 flex items-center gap-2 text-sm text-muted-foreground">
             <Button variant="ghost" size="sm" asChild className="h-7 px-2">
               <Link to="/admin/quotes">
                 <ArrowLeft className="h-4 w-4" />
@@ -989,20 +989,23 @@ const AdminQuoteDetail = () => {
               {t("quotes.field.opportunity")}: {quote.opportunityName ?? "—"}
             </span>
           </div>
-          <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight">
-            <span className="min-w-0 max-w-full break-all">{quote.code}</span>
+          <h1 className="flex flex-wrap items-center gap-2.5 text-xl font-semibold tracking-tight sm:text-2xl">
+            <span className="min-w-0 max-w-full break-all font-mono">{quote.code}</span>
             <Badge
               variant="outline"
               className={cn("max-w-full whitespace-normal text-xs", STATUS_STYLES[quote.status])}
             >
               {t(`quotes.status.${quote.status}`)}
             </Badge>
-            <span className="text-sm font-normal text-muted-foreground">V{quote.version}</span>
+            <span className="rounded-md border border-blue-200/80 bg-blue-50/75 px-2 py-0.5 font-mono text-xs font-medium text-blue-700">
+              V{quote.version}
+            </span>
           </h1>
           {quote.customerName && (
-            <p className="mt-1 truncate text-sm text-muted-foreground">
+            <p className="mt-1.5 truncate text-sm text-muted-foreground">
               <User className="mr-1 inline h-3.5 w-3.5" />
-              {t("quotes.field.customer")}: {quote.customerName}
+              {t("quotes.field.customer")}:{" "}
+              <span className="font-medium text-foreground/90">{quote.customerName}</span>
             </p>
           )}
         </div>
@@ -1161,8 +1164,7 @@ const AdminQuoteDetail = () => {
           )}
           {!editing && canDelete && (
             <Button
-              variant="outline"
-              className="text-destructive hover:text-destructive"
+              variant="destructiveOutline"
               disabled={!reachesQuote}
               onClick={() => void handleDelete()}
             >
@@ -1196,7 +1198,7 @@ const AdminQuoteDetail = () => {
           {
             label: t("quotes.field.grandTotal"),
             value: formatMoney(quote.grandTotal, quote.currency),
-            valueClassName: "text-xl font-bold",
+            valueClassName: "font-mono text-xl font-bold text-blue-700",
           },
           {
             label: t("quotes.field.method"),
@@ -1206,12 +1208,12 @@ const AdminQuoteDetail = () => {
           {
             label: t("quotes.field.validUntil"),
             value: quote.validUntil ? formatDate(quote.validUntil) : "—",
-            valueClassName: "text-base font-medium",
+            valueClassName: "font-mono text-base font-medium",
           },
           {
             label: t("quotes.field.version"),
             value: `V${quote.version}`,
-            valueClassName: "text-base font-medium",
+            valueClassName: "font-mono text-base font-medium",
           },
         ]}
       />
@@ -1233,7 +1235,7 @@ const AdminQuoteDetail = () => {
 
       {quote.approvalApproverUserId && (
         <section
-          className="mb-4 rounded-lg border bg-card p-4 text-sm"
+          className="mb-4 rounded-xl border border-border/80 bg-card p-4 text-sm shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
           data-testid="quote-approval-email-status"
         >
           {(quote.approvalSteps?.length ?? 0) <= 1 && (

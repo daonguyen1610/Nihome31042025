@@ -83,21 +83,25 @@ export function DesignNextStepPanel({
 
   return (
     <section
-      className="rounded-lg border border-border bg-card p-4"
+      className="rounded-xl border border-border/80 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
       aria-labelledby="design-next-step-title"
     >
-      <h2 id="design-next-step-title" className="text-lg font-semibold">
-        {t("designProjects.overview.nextStep.title")}
-      </h2>
-      <p className="mt-1 text-sm text-foreground">
-        {t(`designProjects.overview.nextStep.${project.currentStage}`)}
-      </p>
-      {project.currentStage !== "Completed" && (
-        <Button variant="outline" size="sm" className="mt-3" onClick={() => onOpenTab(nextTab)}>
-          {t(`designProjects.detail.tab.${nextTab}`)}
-          <ArrowRight className="ml-1 h-4 w-4" aria-hidden />
-        </Button>
-      )}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id="design-next-step-title" className="text-base font-semibold text-foreground">
+            {t("designProjects.overview.nextStep.title")}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t(`designProjects.overview.nextStep.${project.currentStage}`)}
+          </p>
+        </div>
+        {project.currentStage !== "Completed" && (
+          <Button variant="outline" size="sm" onClick={() => onOpenTab(nextTab)}>
+            {t(`designProjects.detail.tab.${nextTab}`)}
+            <ArrowRight className="ml-1 h-4 w-4" aria-hidden />
+          </Button>
+        )}
+      </div>
 
       {error && (
         <div className="mt-4">
@@ -106,26 +110,39 @@ export function DesignNextStepPanel({
       )}
       {waiting.length > 0 && (
         <dl className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-          {waiting.map(([key, tab]) => (
-            <div key={key}>
-              <dt className="text-xs text-muted-foreground">
-                {t(`designProjects.overview.count.${key}`)}
-              </dt>
-              <dd>
-                <button
-                  type="button"
-                  className={cn(
-                    "text-2xl font-semibold tabular-nums underline-offset-4 hover:underline",
-                    counts[key] ? "text-foreground" : "text-muted-foreground",
-                  )}
-                  onClick={() => onOpenTab(tab)}
-                  aria-label={`${t(`designProjects.overview.count.${key}`)}: ${formatNumber(counts[key]!)}`}
-                >
-                  {formatNumber(counts[key]!)}
-                </button>
-              </dd>
-            </div>
-          ))}
+          {waiting.map(([key, tab]) => {
+            const count = counts[key] ?? 0;
+            const alertTone =
+              count > 0 && key === "tasksOverdue"
+                ? "border-rose-200 bg-rose-50/60"
+                : count > 0
+                  ? "border-amber-200 bg-amber-50/50"
+                  : "border-border/80 bg-slate-50/70";
+            return (
+              <div key={key} className={cn("rounded-lg border px-3.5 py-2.5", alertTone)}>
+                <dt className="text-xs font-medium text-muted-foreground">
+                  {t(`designProjects.overview.count.${key}`)}
+                </dt>
+                <dd className="mt-1">
+                  <button
+                    type="button"
+                    className={cn(
+                      "text-2xl font-bold tabular-nums underline-offset-4 hover:underline",
+                      count > 0 && key === "tasksOverdue"
+                        ? "text-rose-700"
+                        : count > 0
+                          ? "text-amber-700"
+                          : "text-slate-700",
+                    )}
+                    onClick={() => onOpenTab(tab)}
+                    aria-label={`${t(`designProjects.overview.count.${key}`)}: ${formatNumber(count)}`}
+                  >
+                    {formatNumber(count)}
+                  </button>
+                </dd>
+              </div>
+            );
+          })}
         </dl>
       )}
     </section>

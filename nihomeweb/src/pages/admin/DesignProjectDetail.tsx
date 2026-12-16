@@ -13,6 +13,7 @@ import { InlineWarning, PageLoading, PageError } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/admin/ListLayout";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
 import {
@@ -242,7 +243,7 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
     <AdminLayout>
       <div className="space-y-4">
         {/* Unified Design Project Record Header & Stage Stepper */}
-        <section className="overflow-hidden rounded-lg border border-border bg-card">
+        <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-violet-500 bg-card shadow-[0_2px_12px_-4px_rgba(15,23,42,0.07)]">
           <div className="p-5">
             <Link
               to="/admin/design-projects"
@@ -259,7 +260,7 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
                 <Button
                   asChild
                   variant="outline"
-                  className="h-auto min-h-10 whitespace-normal bg-card py-2 text-left pointer-coarse:min-h-11"
+                  className="h-auto min-h-9 whitespace-normal bg-card py-2 text-left pointer-coarse:min-h-11"
                 >
                   <Link to={groupPath(idParam, otherGroup)}>
                     {group === "design" ? null : (
@@ -275,7 +276,7 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
             />
 
             <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <span className="rounded-sm border border-border bg-workspace px-2 py-0.5 font-mono text-xs font-medium text-foreground">
+              <span className="rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 font-mono text-xs font-semibold text-violet-700">
                 {project.projectCode}
               </span>
               {project.customerName && (
@@ -287,7 +288,7 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
               {project.designLeadName && (
                 <>
                   <span aria-hidden>·</span>
-                  <span>{project.designLeadName}</span>
+                  <PersonChip name={project.designLeadName} size="xs" />
                 </>
               )}
               <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
