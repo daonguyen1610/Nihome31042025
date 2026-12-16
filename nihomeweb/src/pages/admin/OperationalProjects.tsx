@@ -1766,53 +1766,71 @@ const OperationalProjects = () => {
             ) : (
               // One project per row, read top to bottom (NICON feedback row 34). On phones the
               // row keeps the name, customer, status and counts; wider screens add the columns.
-              <div className="overflow-x-auto">
+              <div
+                role="region"
+                tabIndex={0}
+                aria-label={t("operationalProjects.title")}
+                className="overflow-x-auto"
+              >
                 <table className="w-full text-sm">
                   <caption className="sr-only">{t("operationalProjects.title")}</caption>
-                  <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
+                  <thead className="border-b bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                     <tr>
-                      <th scope="col" className="px-4 py-2.5 font-medium md:min-w-[14rem]">
+                      <th scope="col" className="whitespace-nowrap px-4 py-2.5 md:min-w-[14rem]">
                         {t("operationalProjects.list.projectColumn")}
                       </th>
-                      <th scope="col" className="px-4 py-2.5 font-medium">
+                      <th scope="col" className="whitespace-nowrap px-4 py-2.5">
                         {t("operationalProjects.field.status")}
                       </th>
-                      <th scope="col" className="hidden px-4 py-2.5 font-medium xl:table-cell">
+                      <th
+                        scope="col"
+                        className="hidden whitespace-nowrap px-4 py-2.5 xl:table-cell"
+                      >
                         {t("operationalProjects.field.manager")}
                       </th>
-                      <th scope="col" className="hidden px-4 py-2.5 font-medium xl:table-cell">
+                      <th
+                        scope="col"
+                        className="hidden whitespace-nowrap px-4 py-2.5 xl:table-cell"
+                      >
                         {t("operationalProjects.field.period")}
                       </th>
                       <th
                         scope="col"
-                        className="hidden whitespace-nowrap px-4 py-2.5 text-right font-medium md:table-cell"
+                        className="hidden whitespace-nowrap px-4 py-2.5 text-right md:table-cell"
                       >
                         {t("operationalProjects.count.opportunities")}
                       </th>
                       <th
                         scope="col"
-                        className="hidden whitespace-nowrap px-4 py-2.5 text-right font-medium md:table-cell"
+                        className="hidden whitespace-nowrap px-4 py-2.5 text-right md:table-cell"
                       >
                         {t("operationalProjects.count.quotes")}
                       </th>
                       <th
                         scope="col"
-                        className="hidden whitespace-nowrap px-4 py-2.5 text-right font-medium md:table-cell"
+                        className="hidden whitespace-nowrap px-4 py-2.5 text-right md:table-cell"
                       >
                         {t("operationalProjects.count.contracts")}
                       </th>
-                      <th scope="col" className="hidden px-4 py-2.5 font-medium xl:table-cell">
+                      <th
+                        scope="col"
+                        className="hidden whitespace-nowrap px-4 py-2.5 xl:table-cell"
+                      >
                         {t("operationalProjects.field.updatedAt")}
                       </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
                     {rows.map((project) => (
-                      <tr key={project.id} data-testid="project-row" className="align-top">
+                      <tr
+                        key={project.id}
+                        data-testid="project-row"
+                        className="align-top transition-colors hover:bg-muted/35"
+                      >
                         <td className="px-4 py-3">
-                          <p className="break-all font-mono text-xs text-muted-foreground">
+                          <span className="inline-flex items-center break-all rounded border border-blue-500/20 bg-blue-500/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-blue-700">
                             {project.code}
-                          </p>
+                          </span>
                           {/* Name and customer form one full-width link: a tap target fit for phones. */}
                           <Link
                             to={`/admin/operational-projects/${project.id}`}

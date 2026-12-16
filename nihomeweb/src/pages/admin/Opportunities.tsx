@@ -1193,28 +1193,28 @@ const AdminOpportunities = () => {
                   className="hidden overflow-x-auto xl:block"
                 >
                   <table className="w-full divide-y text-sm">
-                    <thead className="border-b bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                    <thead className="border-b bg-slate-50/90 text-[10.5px] font-semibold uppercase tracking-[0.03em] text-muted-foreground">
                       <tr>
-                        <th scope="col" className="whitespace-nowrap py-2.5 pl-3.5 pr-2 text-left">
+                        <th scope="col" className="whitespace-nowrap py-2.5 pl-3 pr-1.5 text-left">
                           {t("opportunities.field.name")}
                         </th>
-                        <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-left">
+                        <th scope="col" className="whitespace-nowrap px-1.5 py-2.5 text-left">
                           {t("opportunities.field.customer")}
                         </th>
-                        <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-right">
+                        <th scope="col" className="whitespace-nowrap px-1.5 py-2.5 text-right">
                           {t("opportunities.field.estimatedValue")}
                         </th>
-                        <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-left">
+                        <th scope="col" className="whitespace-nowrap px-1.5 py-2.5 text-left">
                           {t("opportunities.field.winProbability")}
                         </th>
-                        <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-left">
+                        <th scope="col" className="whitespace-nowrap px-1.5 py-2.5 text-left">
                           {t("opportunities.field.expectedCloseDate")}
                         </th>
-                        <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-left">
+                        <th scope="col" className="whitespace-nowrap px-1.5 py-2.5 text-left">
                           {t("opportunities.field.stage")}
                         </th>
                         {canSeeAll && (
-                          <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-left">
+                          <th scope="col" className="whitespace-nowrap px-1.5 py-2.5 text-left">
                             {t("opportunities.field.owner")}
                           </th>
                         )}
@@ -1237,12 +1237,12 @@ const AdminOpportunities = () => {
                             {...rowAction(() => void openDetail(o.id))}
                           >
                             <td
-                              className="max-w-[180px] truncate py-2.5 pl-3.5 pr-2 text-[13px] font-medium text-foreground"
+                              className="max-w-[140px] truncate py-2.5 pl-3 pr-1.5 text-[13px] font-medium text-foreground"
                               title={o.name}
                             >
                               {o.name}
                             </td>
-                            <td className="max-w-[160px] px-2 py-2.5 text-[13px] text-muted-foreground">
+                            <td className="max-w-[124px] px-1.5 py-2.5 text-[13px] text-muted-foreground">
                               <span className="inline-flex max-w-full items-center gap-1.5">
                                 <span
                                   className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border/80 bg-slate-100 font-mono text-[10px] font-semibold uppercase text-slate-600"
@@ -1255,12 +1255,12 @@ const AdminOpportunities = () => {
                                 </span>
                               </span>
                             </td>
-                            <td className="whitespace-nowrap px-2 py-2.5 text-right font-mono text-[13px] font-semibold tabular-nums text-blue-700">
+                            <td className="whitespace-nowrap px-1.5 py-2.5 text-right font-mono text-[12.5px] font-semibold tabular-nums text-blue-700">
                               {formatMoney(o.estimatedValue, o.currency)}
                             </td>
-                            <td className="whitespace-nowrap px-2 py-2.5 text-xs tabular-nums">
+                            <td className="whitespace-nowrap px-1.5 py-2.5 text-xs tabular-nums">
                               <span className="inline-flex items-center gap-1.5">
-                                <span className="h-1.5 w-8 overflow-hidden rounded-full bg-slate-200/80">
+                                <span className="h-1.5 w-6 overflow-hidden rounded-full bg-slate-200/80">
                                   <span
                                     className={cn(
                                       "block h-full rounded-full",
@@ -1280,7 +1280,7 @@ const AdminOpportunities = () => {
                                 </span>
                               </span>
                             </td>
-                            <td className="whitespace-nowrap px-2 py-2.5 text-xs tabular-nums">
+                            <td className="whitespace-nowrap px-1.5 py-2.5 text-xs tabular-nums">
                               {o.expectedCloseDate ? (
                                 <span
                                   className={
@@ -1301,11 +1301,11 @@ const AdminOpportunities = () => {
                                 <span className="text-muted-foreground">—</span>
                               )}
                             </td>
-                            <td className="whitespace-nowrap px-2 py-2.5">
+                            <td className="whitespace-nowrap px-1.5 py-2.5">
                               <Badge
                                 variant="outline"
                                 className={cn(
-                                  "gap-1.5 whitespace-nowrap font-medium",
+                                  "gap-1.5 whitespace-nowrap px-2 py-0.5 text-[11px] font-medium",
                                   OPPORTUNITY_STAGE_STYLES[o.stage],
                                 )}
                               >
@@ -1319,11 +1319,11 @@ const AdminOpportunities = () => {
                               </Badge>
                             </td>
                             {canSeeAll && (
-                              <td className="max-w-[140px] whitespace-nowrap px-2 py-2.5 text-xs">
+                              <td className="max-w-[112px] whitespace-nowrap px-1.5 py-2.5 text-xs">
                                 <PersonChip
                                   name={o.ownerName}
                                   size="xs"
-                                  className="max-w-[132px]"
+                                  className="max-w-[106px]"
                                 />
                               </td>
                             )}
@@ -1341,7 +1341,7 @@ const AdminOpportunities = () => {
                                     <Button
                                       variant="ghost"
                                       size="icon"
-                                      className="h-8 w-8"
+                                      className="h-7 w-7"
                                       disabled={!reaches(o.ownerUserId)}
                                       onClick={(e) => {
                                         e.stopPropagation();
@@ -1350,7 +1350,7 @@ const AdminOpportunities = () => {
                                       title={t("common.edit")}
                                       aria-label={t("common.edit")}
                                     >
-                                      <Pencil className="h-4 w-4" />
+                                      <Pencil className="h-3.5 w-3.5" />
                                     </Button>
                                   )}
                                   <Button
@@ -1363,9 +1363,9 @@ const AdminOpportunities = () => {
                                     }}
                                     title={t("common.delete")}
                                     aria-label={t("common.delete")}
-                                    className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                    className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                                   >
-                                    <Trash2 className="h-4 w-4" />
+                                    <Trash2 className="h-3.5 w-3.5" />
                                   </Button>
                                 </div>
                               </td>

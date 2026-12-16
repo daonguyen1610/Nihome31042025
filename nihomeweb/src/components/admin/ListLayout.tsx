@@ -97,7 +97,7 @@ export function ListTabs<T extends string>({
     // The bottom rule is an inset shadow so the active underline can sit on it without
     // spilling out of the row, which would add a vertical scrollbar.
     <div
-      className="flex snap-x snap-proximity gap-1 overflow-x-auto shadow-[inset_0_-1px_0_hsl(var(--border))]"
+      className="no-scrollbar flex snap-x snap-proximity gap-1 overflow-x-auto shadow-[inset_0_-1px_0_hsl(var(--border))]"
       role="group"
       aria-label={label}
     >

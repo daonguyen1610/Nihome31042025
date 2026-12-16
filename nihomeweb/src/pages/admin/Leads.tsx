@@ -829,33 +829,33 @@ const AdminLeads = () => {
                 <table className="w-full divide-y text-sm">
                   <thead className="border-b bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                     <tr>
-                      <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">
+                      <th scope="col" className="whitespace-nowrap py-2.5 pl-3 pr-2 text-left">
                         {t("leads.field.name")}
                       </th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
+                      <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-left">
                         {t("leads.field.company")}
                       </th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
+                      <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-left">
                         {t("leads.field.phone")} / {t("leads.field.email")}
                       </th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
+                      <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-left">
                         {t("leads.field.source")}
                       </th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
+                      <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-left">
                         {t("leads.field.segment")}
                       </th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
+                      <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-left">
                         {t("leads.field.status")}
                       </th>
                       {canSeeAll && (
-                        <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
+                        <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-left">
                           {t("leads.field.owner")}
                         </th>
                       )}
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
+                      <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-left">
                         {t("leads.field.createdAt")}
                       </th>
-                      <th scope="col" className="px-2 py-2.5">
+                      <th scope="col" className="py-2.5 pl-1 pr-2">
                         <span className="sr-only">{t("common.actions")}</span>
                       </th>
                     </tr>
@@ -867,10 +867,13 @@ const AdminLeads = () => {
                         className="group cursor-pointer transition-colors hover:bg-muted/35"
                         {...rowAction(() => void openDetail(lead.id))}
                       >
-                        <td className="whitespace-nowrap px-3 py-2.5 text-[13px] font-medium text-foreground">
+                        <td
+                          className="max-w-[135px] truncate py-2.5 pl-3 pr-2 text-[13px] font-medium text-foreground"
+                          title={lead.name}
+                        >
                           {lead.name}
                         </td>
-                        <td className="max-w-[180px] px-2.5 py-2.5 text-[13px] text-muted-foreground">
+                        <td className="max-w-[140px] px-2 py-2.5 text-[13px] text-muted-foreground">
                           {lead.companyName ? (
                             <span className="inline-flex max-w-full items-center gap-1.5">
                               <span
@@ -887,24 +890,24 @@ const AdminLeads = () => {
                             "—"
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-xs tabular-nums">
+                        <td className="whitespace-nowrap px-2 py-2.5 font-mono text-xs tabular-nums">
                           <div className="text-foreground/90">{lead.phone || "—"}</div>
                           {lead.email && (
                             <div
-                              className="max-w-[165px] truncate text-[11px] text-muted-foreground"
+                              className="max-w-[140px] truncate text-[11px] text-muted-foreground"
                               title={lead.email}
                             >
                               {lead.email}
                             </div>
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-2.5 py-2.5 text-xs text-foreground/80">
+                        <td className="whitespace-nowrap px-2 py-2.5 text-xs text-foreground/80">
                           {sourceLabelByCode.get(lead.sourceCode) ?? lead.sourceCode}
                         </td>
-                        <td className="whitespace-nowrap px-2.5 py-2.5 text-xs text-foreground/80">
+                        <td className="whitespace-nowrap px-2 py-2.5 text-xs text-foreground/80">
                           {segmentLabelByCode.get(lead.segmentCode) ?? lead.segmentCode}
                         </td>
-                        <td className="whitespace-nowrap px-2.5 py-2.5">
+                        <td className="whitespace-nowrap px-2 py-2.5">
                           <Badge
                             variant="outline"
                             className={cn(
@@ -927,17 +930,17 @@ const AdminLeads = () => {
                           )}
                         </td>
                         {canSeeAll && (
-                          <td className="max-w-[160px] whitespace-nowrap px-2.5 py-2.5 text-xs text-foreground/85">
-                            <PersonChip name={lead.ownerName} size="xs" />
+                          <td className="max-w-[130px] whitespace-nowrap px-2 py-2.5 text-xs text-foreground/85">
+                            <PersonChip name={lead.ownerName} size="xs" className="max-w-[120px]" />
                           </td>
                         )}
                         <td
-                          className="whitespace-nowrap px-2.5 py-2.5 font-mono text-[11.5px] tabular-nums text-muted-foreground"
+                          className="whitespace-nowrap px-2 py-2.5 font-mono text-[11.5px] tabular-nums text-muted-foreground"
                           title={`${formatDate(lead.createdAt)} ${formatTime(lead.createdAt, lang, { hour: "2-digit", minute: "2-digit" })}`}
                         >
                           {formatDate(lead.createdAt)}
                         </td>
-                        <td className="whitespace-nowrap px-2 py-2 text-right">
+                        <td className="whitespace-nowrap py-2 pl-1 pr-2 text-right">
                           <div className="row-actions-reveal inline-flex justify-end">
                             <Button
                               variant="ghost"

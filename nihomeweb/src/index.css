@@ -235,6 +235,15 @@
     text-wrap: balance;
   }
 
+  /* Hide native scrollbar tracks on touch/snap horizontal tab strips while keeping scrollability. */
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
   /* Gradient utilities */
   .bg-gradient-primary {
     background: var(--gradient-primary);

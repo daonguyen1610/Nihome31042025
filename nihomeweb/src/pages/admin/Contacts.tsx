@@ -230,7 +230,7 @@ const AdminContacts = () => {
             <h1 className="text-2xl font-semibold">{t("contacts.title")}</h1>
             <p className="text-xs italic text-muted-foreground">
               {groupNumber(newCount)} {t("contacts.new")} · {groupNumber(list.length)}{" "}
-              {t("common.showing")}
+              <span className="lowercase">{t("common.showing")}</span>
             </p>
           </div>
           <AdminExportButton onClick={handleExport} disabled={list.length === 0} />
@@ -262,6 +262,7 @@ const AdminContacts = () => {
                     onClick={() => setStatusFilter(opt.id)}
                     className={cn(
                       "flex-1 rounded-md px-2 py-1 text-xs font-medium transition-colors",
+                      opt.id === "new" && "capitalize",
                       statusFilter === opt.id
                         ? "bg-background text-foreground shadow-xs"
                         : "text-muted-foreground hover:text-foreground",
@@ -394,7 +395,7 @@ const AdminContacts = () => {
                       ) : (
                         <Badge
                           variant="outline"
-                          className="gap-1.5 whitespace-nowrap border-info/30 bg-info-soft font-medium text-info-strong"
+                          className="gap-1.5 whitespace-nowrap border-info/30 bg-info-soft font-medium capitalize text-info-strong"
                         >
                           <span className="h-1.5 w-1.5 rounded-full bg-info" />
                           {t("contacts.new")}
