@@ -75,7 +75,19 @@ class TranslationKeyCheckerCliTests(unittest.TestCase):
         self.assertEqual(0, result.returncode)
         self.assertIn("all referenced keys are seeded", result.stdout)
         self.assertIn("| frontend t() literals      |       1 |       0 |", result.stdout)
-        self.assertIn("| TOTAL                      |       2 |       0 |", result.stdout)
+        self.assertIn("| TOTAL                      |       3 |       0 |", result.stdout)
+
+    def test_duplicate_key_fails_even_with_identical_text(self) -> None:
+        entry = {"key": "example.dup", "category": "test", "vi": "Ví dụ", "en": "Example", "zh": "示例", "ja": "例"}
+        repo_root = self.create_repo([entry, entry], 'const label = t("example.dup");')
+
+        result = self.run_checker(repo_root, "--format", "json")
+
+        self.assertEqual(1, result.returncode)
+        missing = json.loads(result.stdout)["missing"]
+        self.assertEqual(
+            [{"check": "seed-duplicate", "key": "example.dup", "where": "test.json, test.json"}], missing
+        )
 
 
 if __name__ == "__main__":
