@@ -113,9 +113,12 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
     <section
       aria-labelledby="tender-stage-title"
       data-testid="tender-stage-panel"
-      className="rounded-xl border border-border bg-card p-4 md:p-5"
+      className="rounded-xl border border-border/80 bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] md:p-5"
     >
-      <h2 id="tender-stage-title" className="text-base font-semibold text-foreground">
+      <h2
+        id="tender-stage-title"
+        className="text-[15px] font-semibold tracking-tight text-foreground"
+      >
         {t("tenders.stage.title")}
       </h2>
       <ol className="mt-3 grid gap-2 sm:grid-cols-3 xl:grid-cols-6">
@@ -127,21 +130,36 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
               key={stage}
               aria-current={state === "current" ? "step" : undefined}
               className={cn(
-                "flex items-start gap-2 rounded-lg border p-2 text-sm",
+                "flex items-start gap-2 rounded-lg border px-2.5 py-2 text-sm transition-colors",
                 state === "current"
-                  ? "border-primary bg-primary/5 font-semibold text-foreground"
-                  : "border-border text-muted-foreground",
+                  ? "border-primary/50 bg-primary/[0.06] font-semibold text-foreground shadow-[0_2px_8px_-3px_rgba(217,30,54,0.18)]"
+                  : state === "done"
+                    ? "border-emerald-200/80 bg-emerald-50/55 text-emerald-950"
+                    : "border-border/70 bg-muted/20 text-muted-foreground",
               )}
             >
               <Icon
                 aria-hidden
-                className={cn("mt-0.5 h-4 w-4 shrink-0", state === "done" && "text-success-strong")}
+                className={cn(
+                  "mt-0.5 h-4 w-4 shrink-0",
+                  state === "done" && "text-emerald-600",
+                  state === "current" && "text-primary",
+                )}
               />
               <span className="min-w-0">
-                <span className="block break-words">
-                  {groupNumber(index + 1)}. {stageLabel(stage)}
+                <span className="block break-words text-[13px] leading-snug">
+                  <span className="font-mono">{groupNumber(index + 1)}.</span> {stageLabel(stage)}
                 </span>
-                <span className="block text-xs font-normal">
+                <span
+                  className={cn(
+                    "mt-0.5 block text-[11.5px] font-normal",
+                    state === "done"
+                      ? "text-emerald-700"
+                      : state === "current"
+                        ? "text-primary/85"
+                        : "text-muted-foreground",
+                  )}
+                >
                   {t(`tenders.stage.state.${state}`)}
                 </span>
               </span>
@@ -151,7 +169,10 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
       </ol>
 
       {gateTwo ? (
-        <div className="mt-3 rounded-lg border border-border p-3" data-testid="tender-gate-two">
+        <div
+          className="mt-3 rounded-lg border border-border/80 bg-muted/20 p-3.5"
+          data-testid="tender-gate-two"
+        >
           <h3 className="text-sm font-semibold text-foreground">{t("tenders.stage.gate.title")}</h3>
           <ol className="mt-2 grid gap-2 sm:grid-cols-2">
             {(["GateTwoCheck", "GateTwoApprove"] as const).map((step) => {
@@ -165,15 +186,20 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
                   key={step}
                   aria-current={state === "current" ? "step" : undefined}
                   className={cn(
-                    "flex items-start gap-2 text-sm",
-                    state === "current" ? "font-semibold text-foreground" : "text-muted-foreground",
+                    "flex items-start gap-2 rounded-lg border px-3 py-2 text-sm",
+                    state === "current"
+                      ? "border-primary/45 bg-card font-semibold text-foreground"
+                      : state === "done"
+                        ? "border-emerald-200/80 bg-emerald-50/60 text-emerald-950"
+                        : "border-border/70 bg-card/60 text-muted-foreground",
                   )}
                 >
                   <Icon
                     aria-hidden
                     className={cn(
                       "mt-0.5 h-4 w-4 shrink-0",
-                      state === "done" && "text-success-strong",
+                      state === "done" && "text-emerald-600",
+                      state === "current" && "text-primary",
                     )}
                   />
                   <span className="min-w-0">

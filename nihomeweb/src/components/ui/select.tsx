@@ -21,7 +21,7 @@ const SelectTrigger = React.forwardRef<
       id={fieldId}
       ref={ref}
       className={cn(
-        "flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive [&>span]:line-clamp-1",
+        "flex h-9 w-full items-center justify-between rounded-md border border-input bg-card px-3 py-1.5 text-[13px] shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-offset-background transition-colors placeholder:text-muted-foreground hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-ring/60 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive [&>span]:line-clamp-1",
         className,
       )}
       {...props}

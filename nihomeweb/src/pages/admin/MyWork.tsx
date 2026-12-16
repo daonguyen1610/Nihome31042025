@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Link, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Inbox } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { InlineWarning, PageError, PageLoading } from "@/components/PageState";
+import { InlineWarning, PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { ListTabs, PageHeader } from "@/components/admin/ListLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -165,7 +165,16 @@ const ROW_LINK =
 
 /** One bordered surface for a list; rows are separated by rules, not cards. */
 function Panel({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("rounded-lg border bg-card", className)}>{children}</div>;
+  return (
+    <div
+      className={cn(
+        "overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
 }
 
 function ApprovalRow({ item }: { item: PendingApprovalItem }) {
@@ -211,7 +220,9 @@ function PendingApprovalsPanel({ items }: { items: PendingApprovalItem[] }) {
       <p className="max-w-[75ch] text-sm text-muted-foreground">{t("myWork.approvals.help")}</p>
       <Panel className="divide-y">
         {groups.length === 0 ? (
-          <p className="px-4 py-8 text-sm text-muted-foreground">{t("myWork.approvals.empty")}</p>
+          <div className="p-4">
+            <PageEmpty message={t("myWork.approvals.empty")} />
+          </div>
         ) : (
           groups.map((group) => (
             <section
@@ -410,7 +421,9 @@ function AttentionList({
           )}
         </Toolbar>
         {items.length === 0 ? (
-          <p className="px-4 py-8 text-sm text-muted-foreground">{emptyText}</p>
+          <div className="p-4">
+            <PageEmpty message={emptyText} />
+          </div>
         ) : (
           <>
             <ul className="divide-y">
@@ -725,9 +738,9 @@ export default function MyWork() {
                     </h2>
                   </div>
                   {planItems.length === 0 ? (
-                    <p className="px-4 py-6 text-sm text-muted-foreground">
-                      {t("myWork.sectionEmpty")}
-                    </p>
+                    <div className="p-4">
+                      <PageEmpty message={t("myWork.sectionEmpty")} />
+                    </div>
                   ) : (
                     <ul className="mt-2 divide-y">
                       {planItems.map((item) => (

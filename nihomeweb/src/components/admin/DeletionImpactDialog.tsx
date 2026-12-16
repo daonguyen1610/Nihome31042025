@@ -150,16 +150,25 @@ export const DeletionImpactDialog = ({
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("deletionImpact.title")}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {impact
-              ? t("deletionImpact.description", {
-                  name: impact.resourceLabel,
-                  count: impact.totalAffected,
-                })
-              : t("deletionImpact.loading")}
-          </AlertDialogDescription>
+        <AlertDialogHeader className="border-b border-border/75 pb-3.5 text-left">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-200">
+              <Trash2 className="h-4 w-4" aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1 space-y-1">
+              <AlertDialogTitle className="text-base font-semibold">
+                {t("deletionImpact.title")}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {impact
+                  ? t("deletionImpact.description", {
+                      name: impact.resourceLabel,
+                      count: impact.totalAffected,
+                    })
+                  : t("deletionImpact.loading")}
+              </AlertDialogDescription>
+            </div>
+          </div>
         </AlertDialogHeader>
 
         {loading ? (
@@ -299,14 +308,14 @@ export const DeletionImpactDialog = ({
             {!impact.canDelete ? (
               <div
                 role="alert"
-                className="flex gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+                className="flex gap-2.5 rounded-xl border border-rose-200 bg-rose-50/80 p-3.5 text-sm text-rose-700"
               >
-                <AlertTriangle className="h-4 w-4" />
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <p>{t("deletionImpact.blocked")}</p>
               </div>
             ) : (
-              <div className="space-y-2">
-                <Label htmlFor="deletion-confirmation">
+              <div className="space-y-2 rounded-xl border border-rose-200/80 bg-rose-50/40 p-3.5">
+                <Label htmlFor="deletion-confirmation" className="text-xs font-semibold">
                   {t("deletionImpact.confirmationLabel", { value: impact.requiredConfirmation })}
                 </Label>
                 <Input
@@ -323,13 +332,13 @@ export const DeletionImpactDialog = ({
           </div>
         ) : null}
 
-        <AlertDialogFooter>
+        <AlertDialogFooter className="border-t border-border/75 pt-3.5">
           <AlertDialogCancel disabled={deleting || operationActive}>
             {t("common.cancel")}
           </AlertDialogCancel>
           {!operation ? (
             <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              variant="destructive"
               disabled={!canSubmit}
               onClick={(event) => {
                 event.preventDefault();

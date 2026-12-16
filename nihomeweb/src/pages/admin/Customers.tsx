@@ -1658,105 +1658,130 @@ const AdminCustomers = () => {
                 >
                   {!editing ? (
                     <>
-                      <div className="grid grid-cols-2 gap-4 text-sm">
-                        <div>
-                          <div className="text-xs text-muted-foreground">
+                      <div className="grid grid-cols-1 gap-2.5 text-sm sm:grid-cols-2">
+                        <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
+                          <div className="text-[11.5px] font-medium text-muted-foreground">
                             {t("customers.field.type")}
                           </div>
-                          <div>{t(`customers.type.${detail.type}`)}</div>
+                          <div className="mt-0.5 font-medium text-foreground">
+                            {t(`customers.type.${detail.type}`)}
+                          </div>
                         </div>
-                        <div>
-                          <div className="text-xs text-muted-foreground">
+                        <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
+                          <div className="text-[11.5px] font-medium text-muted-foreground">
                             {t("customers.field.status")}
                           </div>
-                          <div>{t(`customers.status.${detail.relationshipStatus}`)}</div>
+                          <div className="mt-0.5 font-medium text-foreground">
+                            {t(`customers.status.${detail.relationshipStatus}`)}
+                          </div>
                         </div>
-                        <div>
-                          <div className="text-xs text-muted-foreground">
+                        <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
+                          <div className="text-[11.5px] font-medium text-muted-foreground">
                             {t("customers.field.source")}
                           </div>
-                          <div>{sourceLabelByCode.get(detail.sourceCode) ?? detail.sourceCode}</div>
+                          <div className="mt-0.5 font-medium text-foreground">
+                            {sourceLabelByCode.get(detail.sourceCode) ?? detail.sourceCode}
+                          </div>
                         </div>
-                        <div className="col-span-2">
-                          <div className="text-xs text-muted-foreground">
+                        <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
+                          <div className="text-[11.5px] font-medium text-muted-foreground">
+                            {t("customers.field.owner")}
+                          </div>
+                          <div className="mt-0.5">
+                            {detail.ownerName ? (
+                              <PersonChip name={detail.ownerName} size="xs" />
+                            ) : (
+                              <span className="font-medium text-foreground">
+                                {detail.ownerUserId ? `#${detail.ownerUserId}` : "—"}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2 sm:col-span-2">
+                          <div className="text-[11.5px] font-medium text-muted-foreground">
                             {t("customers.field.businessSector")}
                           </div>
-                          <div>
+                          <div className="mt-0.5 font-medium text-foreground">
                             {sectorLabel(detail.businessSectorCode) || "—"}
                             {detail.businessDetail ? ` · ${detail.businessDetail}` : ""}
                           </div>
                         </div>
-                        <div>
-                          <div className="text-xs text-muted-foreground">
-                            {t("customers.field.owner")}
-                          </div>
-                          <div>
-                            {detail.ownerName ??
-                              (detail.ownerUserId ? `#${detail.ownerUserId}` : "—")}
-                          </div>
-                        </div>
                         {detail.type === "Company" && (
                           <>
-                            <div>
-                              <div className="text-xs text-muted-foreground">
+                            <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
+                              <div className="text-[11.5px] font-medium text-muted-foreground">
                                 {t("customers.field.taxId")}
                               </div>
-                              <div>{detail.taxId || "—"}</div>
+                              <div className="mt-0.5 font-mono text-[13px] font-medium text-foreground">
+                                {detail.taxId || "—"}
+                              </div>
                             </div>
-                            <div>
-                              <div className="text-xs text-muted-foreground">
+                            <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
+                              <div className="text-[11.5px] font-medium text-muted-foreground">
                                 {t("customers.field.representativeName")}
                               </div>
-                              <div>{detail.representativeName || "—"}</div>
+                              <div className="mt-0.5 font-medium text-foreground">
+                                {detail.representativeName || "—"}
+                              </div>
                             </div>
-                            <div className="col-span-2">
-                              <div className="text-xs text-muted-foreground">
+                            <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2 sm:col-span-2">
+                              <div className="text-[11.5px] font-medium text-muted-foreground">
                                 {t("customers.field.address")}
                               </div>
-                              <div className="whitespace-pre-wrap">{detail.address || "—"}</div>
+                              <div className="mt-0.5 whitespace-pre-wrap font-medium text-foreground">
+                                {detail.address || "—"}
+                              </div>
                             </div>
-                            <div className="col-span-2">
-                              <div className="text-xs text-muted-foreground">
+                            <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2 sm:col-span-2">
+                              <div className="text-[11.5px] font-medium text-muted-foreground">
                                 {t("customers.field.englishName")}
                               </div>
-                              <div>{detail.englishName || "—"}</div>
+                              <div className="mt-0.5 font-medium text-foreground">
+                                {detail.englishName || "—"}
+                              </div>
                             </div>
-                            <div>
-                              <div className="text-xs text-muted-foreground">
+                            <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
+                              <div className="text-[11.5px] font-medium text-muted-foreground">
                                 {t("customers.field.representativeBirthYear")}
                               </div>
-                              <div className="tabular-nums">
+                              <div className="mt-0.5 font-mono tabular-nums font-medium text-foreground">
                                 {detail.representativeBirthYear ?? "—"}
                               </div>
                             </div>
-                            <div>
-                              <div className="text-xs text-muted-foreground">
+                            <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
+                              <div className="text-[11.5px] font-medium text-muted-foreground">
                                 {t("customers.field.representativeAddress")}
                               </div>
-                              <div className="whitespace-pre-wrap">
+                              <div className="mt-0.5 whitespace-pre-wrap font-medium text-foreground">
                                 {detail.representativeAddress || "—"}
                               </div>
                             </div>
                           </>
                         )}
-                        <div>
-                          <div className="text-xs text-muted-foreground">
+                        <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
+                          <div className="text-[11.5px] font-medium text-muted-foreground">
                             {t("customers.field.createdAt")}
                           </div>
-                          <div>{formatDateTime(detail.createdAt)}</div>
+                          <div className="mt-0.5 font-mono text-xs text-foreground">
+                            {formatDateTime(detail.createdAt)}
+                          </div>
                         </div>
-                        <div>
-                          <div className="text-xs text-muted-foreground">
+                        <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
+                          <div className="text-[11.5px] font-medium text-muted-foreground">
                             {t("customers.field.updatedAt")}
                           </div>
-                          <div>{formatDateTime(detail.updatedAt)}</div>
+                          <div className="mt-0.5 font-mono text-xs text-foreground">
+                            {formatDateTime(detail.updatedAt)}
+                          </div>
                         </div>
                         {detail.note && (
-                          <div className="col-span-2">
-                            <div className="text-xs text-muted-foreground">
+                          <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2 sm:col-span-2">
+                            <div className="text-[11.5px] font-medium text-muted-foreground">
                               {t("customers.field.note")}
                             </div>
-                            <div className="whitespace-pre-wrap">{detail.note}</div>
+                            <div className="mt-0.5 whitespace-pre-wrap text-foreground">
+                              {detail.note}
+                            </div>
                           </div>
                         )}
                       </div>
@@ -1765,22 +1790,24 @@ const AdminCustomers = () => {
                           detail.contacts.find((c) => c.isPrimary) ?? detail.contacts[0];
                         if (!primary) return null;
                         return (
-                          <div className="rounded-md border p-3 text-sm space-y-1">
-                            <div className="text-xs text-muted-foreground">
+                          <div className="space-y-1 rounded-xl border border-blue-200/70 bg-blue-50/35 p-3.5 text-sm">
+                            <div className="text-[11.5px] font-semibold text-blue-700">
                               {t("customers.field.primaryContact")}
                             </div>
-                            <div className="font-medium">
+                            <div className="font-semibold text-foreground">
                               {primary.fullName}
                               {primary.position && (
-                                <span className="text-muted-foreground font-normal">
+                                <span className="font-normal text-muted-foreground">
                                   {" "}
                                   · {primary.position}
                                 </span>
                               )}
                             </div>
-                            <div className="text-muted-foreground">
+                            <div className="font-mono text-xs text-muted-foreground">
                               {primary.phone || "—"}
-                              {primary.email && <span> · {primary.email}</span>}
+                              {primary.email && (
+                                <span className="font-sans"> · {primary.email}</span>
+                              )}
                             </div>
                           </div>
                         );

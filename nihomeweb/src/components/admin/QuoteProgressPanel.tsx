@@ -62,7 +62,7 @@ export function QuoteProgressPanel({
   return (
     <section
       aria-label={t("quotes.progress.title")}
-      className="mb-3 rounded-lg border bg-card p-3"
+      className="mb-4 rounded-xl border border-border/80 bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
       data-testid="quote-progress"
     >
       {progress.kind === "active" && (
@@ -85,16 +85,22 @@ export function QuoteProgressPanel({
                 key={step}
                 aria-current={current ? "step" : undefined}
                 className={cn(
-                  "flex min-w-[8.5rem] flex-1 items-start gap-2 rounded-md border px-2 py-1.5 text-xs",
-                  current && "border-primary bg-primary/5",
-                  done && "border-success/40 bg-success-soft",
+                  "flex min-w-[8.5rem] flex-1 items-start gap-2 rounded-lg border px-2.5 py-2 text-xs transition-colors",
+                  current
+                    ? "border-primary/50 bg-primary/[0.06] shadow-[0_2px_8px_-3px_rgba(217,30,54,0.16)]"
+                    : done
+                      ? "border-emerald-200/80 bg-emerald-50/55"
+                      : "border-border/70 bg-muted/20",
                 )}
               >
                 <span
                   className={cn(
-                    "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-xs font-semibold",
-                    current && "border-primary bg-primary text-primary-foreground",
-                    done && "border-success-strong bg-success-strong text-white",
+                    "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border font-mono text-[11px] font-semibold",
+                    current
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : done
+                        ? "border-emerald-600 bg-emerald-600 text-white"
+                        : "border-border bg-card text-muted-foreground",
                   )}
                   aria-hidden
                 >
@@ -111,7 +117,7 @@ export function QuoteProgressPanel({
           })}
         </ol>
       )}
-      <p className={cn("text-sm text-foreground", progress.kind !== "stopped" && "mt-2")}>
+      <p className={cn("text-sm text-foreground", progress.kind !== "stopped" && "mt-2.5")}>
         {nextText}
       </p>
     </section>

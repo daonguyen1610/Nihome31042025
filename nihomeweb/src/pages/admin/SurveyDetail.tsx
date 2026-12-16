@@ -15,13 +15,13 @@ import {
   Info,
   Loader2,
   Route,
-  UserRound,
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { PageError } from "@/components/PageState";
+import { PageEmpty, PageError } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -308,21 +308,35 @@ const AdminSurveyDetail = () => {
         ) : (
           <>
             {/* Header */}
-            <div className="rounded-lg border border-border bg-card p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <ClipboardList className="h-5 w-5 shrink-0 text-muted-foreground" />
-                    <h1 className="text-foreground text-2xl font-semibold">{survey.code}</h1>
+            <div className="rounded-xl border border-border/80 border-t-[3px] border-t-cyan-600 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200/70">
+                      <ClipboardList className="h-4.5 w-4.5" />
+                    </span>
+                    <h1 className="font-mono text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                      {survey.code}
+                    </h1>
                     <SurveyStatusBadge survey={survey} />
                     <DriveStatusBadge
                       status={survey.driveSyncStatus}
                       error={survey.driveSyncError}
                     />
                   </div>
-                  <p className="mt-1 break-words text-sm text-muted-foreground">
-                    {survey.location}
-                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-muted-foreground">
+                    <span className="break-words font-medium text-foreground/90">
+                      {survey.location}
+                    </span>
+                    {survey.surveyorName ? (
+                      <>
+                        <span aria-hidden="true" className="hidden text-border sm:inline">
+                          ·
+                        </span>
+                        <PersonChip name={survey.surveyorName} size="xs" />
+                      </>
+                    ) : null}
+                  </div>
                 </div>
                 {canManage ? (
                   survey.status === "Completed" ? (
@@ -389,17 +403,22 @@ const AdminSurveyDetail = () => {
               </ScrollableTabsList>
 
               <TabsContent value="info" className="mt-3">
-                <div className="rounded-lg border border-border bg-card p-4">
-                  <dl className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-border/80 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+                  <dl className="grid gap-3.5 sm:grid-cols-2">
                     {infoRows.map(([label, value]) => (
-                      <div key={label}>
-                        <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-                        <dd className="mt-0.5 break-words text-sm text-foreground">{value}</dd>
+                      <div
+                        key={label}
+                        className="rounded-lg border border-border/60 bg-muted/15 px-3.5 py-2.5"
+                      >
+                        <dt className="text-[11.5px] font-medium text-muted-foreground">{label}</dt>
+                        <dd className="mt-0.5 break-words text-sm font-medium text-foreground">
+                          {value}
+                        </dd>
                       </div>
                     ))}
                   </dl>
                   {survey.note ? (
-                    <div className="mt-4 border-t border-border pt-3">
+                    <div className="mt-4 border-t border-border/75 pt-3.5">
                       <div className="text-xs font-medium text-muted-foreground">
                         {t("surveys.field.note")}
                       </div>
@@ -430,33 +449,29 @@ const AdminSurveyDetail = () => {
               </TabsContent>
 
               <TabsContent value="timeline" className="mt-3">
-                <div className="rounded-lg border border-border bg-card p-4">
+                <div className="rounded-xl border border-border/80 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
                   {timelineLoading ? (
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <Loader2 className="h-4 w-4 animate-spin" />
                       {t("common.loading")}
                     </div>
                   ) : !timeline || timeline.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                      {t("surveys.detail.timelineEmpty")}
-                    </p>
+                    <PageEmpty message={t("surveys.detail.timelineEmpty")} />
                   ) : (
-                    <ol className="space-y-2">
+                    <ol className="space-y-3">
                       {timeline.map((ev) => (
-                        <li key={ev.id} className="flex items-start gap-2 text-sm">
-                          <div className="mt-1 h-2 w-2 rounded-full bg-border" />
+                        <li
+                          key={ev.id}
+                          className="flex items-start gap-2.5 border-b border-border/60 pb-3 text-sm last:border-b-0 last:pb-0"
+                        >
+                          <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-cyan-600" />
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                               <Calendar className="h-3 w-3" />
-                              <span>{formatDateTime(ev.occurredAt)}</span>
-                              {ev.userName ? (
-                                <span className="inline-flex items-center gap-1">
-                                  <UserRound className="h-3 w-3" />
-                                  {ev.userName}
-                                </span>
-                              ) : null}
+                              <span className="font-mono">{formatDateTime(ev.occurredAt)}</span>
+                              {ev.userName ? <PersonChip name={ev.userName} size="xs" /> : null}
                             </div>
-                            <div className="mt-0.5 break-words text-sm text-foreground">
+                            <div className="mt-1 break-words text-sm font-medium text-foreground">
                               {t(
                                 TIMELINE_ACTIONS.has(ev.action)
                                   ? `surveys.timeline.${ev.action}`

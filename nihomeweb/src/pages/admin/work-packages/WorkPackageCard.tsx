@@ -6,9 +6,9 @@ import {
   CalendarDays,
   ChevronRight,
   ListChecks,
-  UserRound,
   Users,
 } from "lucide-react";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { formatDate } from "@/lib/displaySettings";
@@ -41,13 +41,13 @@ export function WorkPackageCard({
       data-testid="work-package-card"
       to={`/admin/work-packages/${item.id}${location.search}`}
       state={{ workPackageListPath: location.pathname }}
-      className="group flex h-full min-w-0 flex-col rounded-xl border bg-card p-4 text-left transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      className="group flex h-full min-w-0 flex-col rounded-xl border border-border/80 bg-card p-4 text-left shadow-[0_1px_4px_rgba(15,23,42,0.05)] transition-all hover:border-blue-300 hover:shadow-[0_4px_12px_-2px_rgba(37,99,235,0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Badge
             variant="outline"
-            className="whitespace-nowrap tabular-nums"
+            className="whitespace-nowrap border-blue-200/80 bg-blue-50/70 font-mono text-[11.5px] font-medium tabular-nums text-blue-700"
             data-testid="work-package-code"
           >
             {item.code}
@@ -91,28 +91,27 @@ export function WorkPackageCard({
             : `${item.operationalProjectCode} · ${item.operationalProjectName}`}
         </span>
       </p>
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
         <span className="inline-flex min-w-0 items-center gap-1">
           <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span className="truncate">{t(item.departmentLabelKey)}</span>
         </span>
-        <span
-          className="inline-flex min-w-0 items-center gap-1"
-          title={t("workPackages.field.assigner")}
-        >
-          <UserRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span className="inline-flex min-w-0 items-center" title={t("workPackages.field.assigner")}>
           <span className="sr-only">{t("workPackages.field.assigner")}: </span>
-          <span className="truncate">{item.leadUserName}</span>
+          <PersonChip name={item.leadUserName} size="xs" />
         </span>
         {item.plannedEnd && (
-          <span className="inline-flex items-center gap-1" title={t("workPackages.field.end")}>
+          <span
+            className="inline-flex items-center gap-1 font-mono"
+            title={t("workPackages.field.end")}
+          >
             <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="sr-only">{t("workPackages.field.end")}: </span>
             <span>{formatDate(item.plannedEnd, lang, { timeZone: "UTC" })}</span>
           </span>
         )}
       </div>
-      <div className="mt-auto border-t pt-3">
+      <div className="mt-auto border-t border-border/70 pt-3">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1">
@@ -121,15 +120,17 @@ export function WorkPackageCard({
               {t(tasks.length === 1 ? "workPackages.card.task" : "workPackages.card.tasks")}
             </span>
             {overdueTasks > 0 && (
-              <span className="inline-flex items-center gap-1 text-destructive">
+              <span className="inline-flex items-center gap-1 font-medium text-destructive">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 {groupNumber(overdueTasks)} {t("workPackages.card.overdue")}
               </span>
             )}
           </div>
-          <strong className="text-sm tabular-nums">{item.progressPercent}%</strong>
+          <strong className="font-mono text-sm tabular-nums text-blue-700">
+            {item.progressPercent}%
+          </strong>
         </div>
-        <Progress value={item.progressPercent} className="mt-2" />
+        <Progress value={item.progressPercent} className="mt-2 h-1.5" />
       </div>
     </Link>
   );

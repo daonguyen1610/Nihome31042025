@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import BlockedNote from "@/components/admin/BlockedNote";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { type ContractResponse, type ContractStatus } from "@/services/adminApi";
 import {
   transitionsFor,
@@ -65,7 +66,7 @@ export const ContractHeader = ({
     {
       label: t("contracts.detail.header.currentValue"),
       value: formatMoney(contract.currentValue, contract.currency),
-      className: "text-xl",
+      className: "text-xl text-blue-700",
     },
     {
       label: t("contracts.detail.header.baseValue"),
@@ -85,85 +86,94 @@ export const ContractHeader = ({
 
   return (
     <div className="space-y-4">
-      <Link
-        to={returnTo}
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        {t("contracts.detail.back")}
-      </Link>
-      <header className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="break-words text-2xl font-semibold text-foreground">
-              {contract.contractNumber}
-            </h1>
-            <Badge className={cn("border", STATUS_STYLES[contract.status])}>
-              {t(`contracts.status.${contract.status}`)}
-            </Badge>
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">{contract.customerName ?? "—"}</span>
-            {contract.ownerName ? <span className="ml-2">• {contract.ownerName}</span> : null}
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
-          {showTransitions &&
-            [...transitions]
-              // Forward step first, cancelling last.
-              .sort((x, y) => rank(x) - rank(y))
-              .map((target) => (
-                <Button
-                  key={target}
-                  variant={
-                    target === forward
-                      ? "default"
-                      : target === "Cancelled"
-                        ? "destructiveOutline"
-                        : "outline"
-                  }
-                  disabled={blocked || transitionBusy !== null}
-                  onClick={() => onTransition(target)}
-                >
-                  {transitionBusy === target ? (
-                    <Loader2 className="animate-spin" />
-                  ) : (
-                    TRANSITION_ICON[target]
-                  )}
-                  {label(target)}
+      <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-blue-600 bg-card shadow-[0_2px_12px_-4px_rgba(15,23,42,0.07)]">
+        <div className="p-5">
+          <Link
+            to={returnTo}
+            className="mb-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            {t("contracts.detail.back")}
+          </Link>
+          <header className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="break-words font-mono text-2xl font-bold tracking-tight text-foreground">
+                  {contract.contractNumber}
+                </h1>
+                <Badge className={cn("border", STATUS_STYLES[contract.status])}>
+                  {t(`contracts.status.${contract.status}`)}
+                </Badge>
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <span className="font-medium text-foreground">{contract.customerName ?? "—"}</span>
+                {contract.ownerName ? (
+                  <>
+                    <span aria-hidden>·</span>
+                    <PersonChip name={contract.ownerName} size="xs" />
+                  </>
+                ) : null}
+              </div>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {showTransitions &&
+                [...transitions]
+                  // Forward step first, cancelling last.
+                  .sort((x, y) => rank(x) - rank(y))
+                  .map((target) => (
+                    <Button
+                      key={target}
+                      variant={
+                        target === forward
+                          ? "default"
+                          : target === "Cancelled"
+                            ? "destructiveOutline"
+                            : "outline"
+                      }
+                      disabled={blocked || transitionBusy !== null}
+                      onClick={() => onTransition(target)}
+                    >
+                      {transitionBusy === target ? (
+                        <Loader2 className="animate-spin" />
+                      ) : (
+                        TRANSITION_ICON[target]
+                      )}
+                      {label(target)}
+                    </Button>
+                  ))}
+              {canEdit && !editing ? (
+                <Button variant="outline" onClick={onEditInfo} disabled={blocked}>
+                  <Pencil />
+                  {t("common.edit")}
                 </Button>
-              ))}
-          {canEdit && !editing ? (
-            <Button variant="outline" onClick={onEditInfo} disabled={blocked}>
-              <Pencil />
-              {t("common.edit")}
-            </Button>
-          ) : null}
-          {editing ? (
-            <>
-              <Button variant="outline" onClick={onCancelEdit} disabled={saving}>
-                {t("common.cancel")}
-              </Button>
-              <Button onClick={onSave} disabled={saving}>
-                {saving ? <Loader2 className="animate-spin" /> : <Save />}
-                {t("common.save")}
-              </Button>
-            </>
-          ) : null}
-          {blocked && (showTransitions || canEdit) && <BlockedNote reason="notOwner" />}
+              ) : null}
+              {editing ? (
+                <>
+                  <Button variant="outline" onClick={onCancelEdit} disabled={saving}>
+                    {t("common.cancel")}
+                  </Button>
+                  <Button onClick={onSave} disabled={saving}>
+                    {saving ? <Loader2 className="animate-spin" /> : <Save />}
+                    {t("common.save")}
+                  </Button>
+                </>
+              ) : null}
+              {blocked && (showTransitions || canEdit) && <BlockedNote reason="notOwner" />}
+            </div>
+          </header>
         </div>
-      </header>
 
-      <dl className="grid divide-y rounded-lg border bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        {facts.map((fact) => (
-          <div key={fact.label} className="flex flex-col justify-between gap-1 p-4">
-            <dt className="text-xs text-muted-foreground">{fact.label}</dt>
-            <dd className={cn("text-lg font-semibold tabular-nums", fact.className)}>
-              {fact.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
+        <dl className="grid divide-y border-t border-border/80 bg-slate-50/60 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          {facts.map((fact) => (
+            <div key={fact.label} className="flex flex-col justify-between gap-1 px-5 py-3.5">
+              <dt className="text-xs font-medium text-muted-foreground">{fact.label}</dt>
+              <dd className={cn("font-mono text-lg font-bold tabular-nums", fact.className)}>
+                {fact.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
       {!editing && contract.type === "Unclassified" ? (
         <p className="rounded-md border border-warning/40 bg-warning-soft p-3 text-sm text-warning-strong">

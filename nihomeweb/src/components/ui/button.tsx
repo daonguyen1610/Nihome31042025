@@ -10,9 +10,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-gradient-to-r from-[#D91E36] to-[#EA434E] text-white shadow-[0_2px_8px_-1px_rgba(217,30,54,0.36),inset_0_1px_0_rgba(255,255,255,0.2)] hover:from-[#C2182F] hover:to-[#DC313D] hover:shadow-[0_4px_12px_-1px_rgba(217,30,54,0.44)] disabled:bg-muted disabled:bg-none disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100",
+          "enabled:bg-gradient-to-r enabled:from-[#D91E36] enabled:to-[#EA434E] text-white shadow-[0_2px_8px_-1px_rgba(217,30,54,0.36),inset_0_1px_0_rgba(255,255,255,0.2)] hover:from-[#C2182F] hover:to-[#DC313D] hover:shadow-[0_4px_12px_-1px_rgba(217,30,54,0.44)] disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-[0_1px_3px_rgba(185,28,28,0.22)] hover:bg-destructive/90 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100",
+          "bg-destructive text-white shadow-[0_1px_3px_rgba(185,28,28,0.22)] hover:bg-destructive/90 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100",
         // A delete or reject trigger; the filled variant is only for the final confirmation.
         destructiveOutline:
           "border border-danger/30 bg-card text-destructive shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-destructive/50 hover:bg-danger-soft/70 hover:text-destructive",

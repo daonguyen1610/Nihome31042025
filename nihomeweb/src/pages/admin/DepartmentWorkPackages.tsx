@@ -846,18 +846,24 @@ const DepartmentWorkPackages = () => {
         )}
         {detail ? (
           <>
-            <div className="min-w-0 space-y-4" data-testid="work-package-detail-header">
-              <Button variant="ghost" asChild className="-ml-3">
+            <div
+              className="min-w-0 space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-blue-600 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+              data-testid="work-package-detail-header"
+            >
+              <Button variant="ghost" size="sm" asChild className="-ml-2 h-8">
                 <Link data-testid="work-package-back" to={detailBackTarget}>
-                  <ArrowLeft className="mr-2 h-4 w-4" />
+                  <ArrowLeft className="mr-1.5 h-4 w-4" />
                   {t("workPackages.back")}
                 </Link>
               </Button>
               <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div className="min-w-0 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="min-w-0 max-w-full [overflow-wrap:anywhere] text-2xl font-semibold">
-                      {detail.code} · {detail.name}
+                    <h1 className="min-w-0 max-w-full [overflow-wrap:anywhere] text-xl font-semibold tracking-tight sm:text-2xl">
+                      <span className="mr-2 rounded-md border border-blue-200/80 bg-blue-50/75 px-2 py-0.5 font-mono text-sm font-medium text-blue-700 align-middle">
+                        {detail.code}
+                      </span>
+                      {detail.name}
                     </h1>
                     <Badge className={statusTone[detail.status]} variant="outline">
                       {PackageStatusIcon ? (
@@ -927,11 +933,7 @@ const DepartmentWorkPackages = () => {
                     </Button>
                   )}
                   {canManage && detail.canManagePackage && (
-                    <Button
-                      variant="outline"
-                      className="text-destructive hover:text-destructive"
-                      onClick={() => void previewDelete()}
-                    >
+                    <Button variant="destructiveOutline" onClick={() => void previewDelete()}>
                       <Trash2 className="mr-2 h-4 w-4" />
                       {t("common.delete")}
                     </Button>
@@ -974,7 +976,7 @@ const DepartmentWorkPackages = () => {
                 <section
                   data-testid="work-package-path"
                   aria-labelledby="work-package-path-title"
-                  className="rounded-xl border bg-card"
+                  className="rounded-xl border border-border/80 bg-muted/15"
                 >
                   <div className="border-b p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
