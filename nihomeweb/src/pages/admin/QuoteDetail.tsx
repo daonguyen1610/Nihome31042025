@@ -55,6 +55,7 @@ import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { isPendingApprover, quoteActionButtons, type QuoteAction } from "@/lib/quoteActions";
 import BlockedNote from "@/components/admin/BlockedNote";
+import { KeyFigureStrip } from "@/components/admin/KeyFigureStrip";
 import { useAppSelector } from "@/store";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { isConcurrencyConflict } from "@/lib/apiError";
@@ -973,7 +974,10 @@ const AdminQuoteDetail = () => {
   return (
     <AdminLayout>
       {/* ---------- Header ---------- */}
-      <div className="mb-3 flex min-w-0 flex-col gap-4" data-testid="quote-detail-header">
+      <section
+        className="mb-4 flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-card p-5"
+        data-testid="quote-detail-header"
+      >
         <div className="min-w-0 w-full">
           <div className="mb-1 flex items-center gap-2 text-sm text-muted-foreground">
             <Button variant="ghost" size="sm" asChild className="h-7 px-2">
@@ -1183,7 +1187,34 @@ const AdminQuoteDetail = () => {
               </p>
             )}
         </div>
-      </div>
+      </section>
+
+      <KeyFigureStrip
+        className="mb-4"
+        columns={4}
+        items={[
+          {
+            label: t("quotes.field.grandTotal"),
+            value: formatMoney(quote.grandTotal, quote.currency),
+            valueClassName: "text-xl font-bold",
+          },
+          {
+            label: t("quotes.field.method"),
+            value: t(`quotes.method.${quote.method}`),
+            valueClassName: "text-base font-medium",
+          },
+          {
+            label: t("quotes.field.validUntil"),
+            value: quote.validUntil ? formatDate(quote.validUntil) : "—",
+            valueClassName: "text-base font-medium",
+          },
+          {
+            label: t("quotes.field.version"),
+            value: `V${quote.version}`,
+            valueClassName: "text-base font-medium",
+          },
+        ]}
+      />
 
       <DelegatedDecisionHistory
         source="Quote"

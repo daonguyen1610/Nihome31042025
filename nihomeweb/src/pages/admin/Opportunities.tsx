@@ -885,10 +885,15 @@ const AdminOpportunities = () => {
           }
           actions={
             <>
-              <div className="flex rounded-md border overflow-hidden">
+              <div className="inline-flex rounded-md border border-border bg-card p-0.5">
                 <button
                   type="button"
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-sm pointer-coarse:min-h-11 ${view === "table" ? "bg-muted" : ""}`}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium transition-colors pointer-coarse:min-h-11",
+                    view === "table"
+                      ? "bg-workspace text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
                   onClick={() => setView("table")}
                   aria-pressed={view === "table"}
                 >
@@ -896,7 +901,12 @@ const AdminOpportunities = () => {
                 </button>
                 <button
                   type="button"
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-sm pointer-coarse:min-h-11 border-l ${view === "pipeline" ? "bg-muted" : ""}`}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium transition-colors pointer-coarse:min-h-11",
+                    view === "pipeline"
+                      ? "bg-workspace text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
                   onClick={() => setView("pipeline")}
                   aria-pressed={view === "pipeline"}
                 >
@@ -1318,30 +1328,38 @@ const AdminOpportunities = () => {
             <PageLoading />
           ) : (
             // Mobile: single-row horizontal scroll (spec NIH-91). Desktop grid at lg / xl.
-            <div className="flex gap-3 overflow-x-auto pb-2 lg:grid lg:grid-cols-3 lg:overflow-visible xl:grid-cols-6">
+            <div className="flex gap-3 overflow-x-auto p-4 lg:grid lg:grid-cols-3 lg:overflow-visible xl:grid-cols-6">
               {pipelineColumns.map((col) => (
                 <div
                   key={col.stage}
-                  className="rounded-lg border bg-muted/20 flex flex-col min-w-[260px] lg:min-w-0"
+                  className="flex min-w-[260px] flex-col rounded-lg border border-border bg-workspace/75 lg:min-w-0"
                 >
-                  <div className="flex items-center gap-2 px-3 py-2 border-b bg-muted/40 rounded-t-lg">
-                    <span
-                      className={cn("h-2 w-2 rounded-full", OPPORTUNITY_STAGE_DOT[col.stage])}
-                    />
-                    <div className="flex-1">
-                      <div className="text-sm font-medium">
-                        {t(`opportunities.stage.${col.stage}`)}
+                  <div className="rounded-t-lg border-b border-border bg-card px-3.5 py-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className={cn(
+                            "h-2.5 w-2.5 shrink-0 rounded-full",
+                            OPPORTUNITY_STAGE_DOT[col.stage],
+                          )}
+                        />
+                        <span className="truncate text-sm font-semibold text-foreground">
+                          {t(`opportunities.stage.${col.stage}`)}
+                        </span>
                       </div>
-                      <div className="text-xs text-muted-foreground tabular-nums">
-                        {t("opportunities.pipeline.total")
-                          .replace("{count}", groupNumber(col.count))
-                          .replace("{value}", formatVnd(col.totalValue))}
-                      </div>
+                      <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground">
+                        {groupNumber(col.count)}
+                      </span>
+                    </div>
+                    <div className="mt-1 text-xs font-medium text-muted-foreground tabular-nums">
+                      {t("opportunities.pipeline.total")
+                        .replace("{count}", groupNumber(col.count))
+                        .replace("{value}", formatVnd(col.totalValue))}
                     </div>
                   </div>
-                  <div className="p-2 space-y-2 min-h-[120px]">
+                  <div className="flex-1 space-y-2.5 p-2.5 min-h-[140px]">
                     {col.items.length === 0 ? (
-                      <div className="text-xs text-muted-foreground py-6 text-center">
+                      <div className="rounded-md border border-dashed border-border/80 py-8 text-center text-xs text-muted-foreground">
                         {t("opportunities.pipeline.empty")}
                       </div>
                     ) : (
@@ -1351,32 +1369,38 @@ const AdminOpportunities = () => {
                           <button
                             key={o.id}
                             type="button"
-                            className={`w-full text-left rounded-md border bg-background p-2 text-xs hover:border-primary transition ${overdue ? "border-destructive/60" : ""}`}
+                            className={cn(
+                              "group w-full rounded-lg border bg-card p-3 text-left text-xs transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              overdue ? "border-danger/50 bg-danger-soft/20" : "border-border",
+                            )}
                             onClick={() => void openDetail(o.id)}
                           >
-                            <div className="font-medium text-sm truncate">{o.name}</div>
-                            <div className="text-muted-foreground truncate">
+                            <div className="truncate text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
+                              {o.name}
+                            </div>
+                            <div className="mt-0.5 truncate text-xs text-muted-foreground">
                               {o.customerName ?? `#${o.customerId}`}
                             </div>
-                            <div className="mt-1 flex items-center justify-between">
-                              <span className="tabular-nums font-medium">
+                            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border/60 pt-2">
+                              <span className="text-xs font-semibold tabular-nums text-foreground">
                                 {formatMoney(o.estimatedValue, o.currency)}
                               </span>
-                              <span className="text-muted-foreground">
+                              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
                                 {groupNumber(o.winProbability)}%
                               </span>
                             </div>
                             {o.expectedCloseDate && (
                               <div
-                                className={`mt-1 text-xs flex items-center gap-1 ${overdue ? "text-destructive" : "text-muted-foreground"}`}
-                              >
-                                {overdue && <AlertTriangle className="h-3 w-3" />}
-                                {formatDate(o.expectedCloseDate)}
-                                {overdue && (
-                                  <span className="font-medium">
-                                    · {t("opportunities.overdue")}
-                                  </span>
+                                className={cn(
+                                  "mt-1.5 flex items-center gap-1 text-xs",
+                                  overdue
+                                    ? "font-medium text-danger-strong"
+                                    : "text-muted-foreground",
                                 )}
+                              >
+                                {overdue && <AlertTriangle className="h-3.5 w-3.5 shrink-0" />}
+                                <span>{formatDate(o.expectedCloseDate)}</span>
+                                {overdue && <span>· {t("opportunities.overdue")}</span>}
                               </div>
                             )}
                           </button>
