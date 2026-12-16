@@ -711,9 +711,9 @@ const AdminLeads = () => {
               />
             </div>
           ) : leads.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 p-10 text-center text-sm text-muted-foreground">
-              <div className="rounded-full bg-muted p-3">
-                <Search className="h-5 w-5" aria-hidden />
+            <div className="m-3 flex flex-col items-center gap-3 rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
+              <div className="rounded-full bg-card p-3 shadow-xs ring-1 ring-border/70">
+                <Search className="h-5 w-5 text-primary/70" aria-hidden />
               </div>
               <p>{t("leads.empty")}</p>
               {canManage && (
@@ -729,7 +729,7 @@ const AdminLeads = () => {
                 {leads.map((lead) => (
                   <article
                     key={lead.id}
-                    className="cursor-pointer rounded-lg border bg-card p-3 transition-colors hover:bg-muted/40"
+                    className="erp-surface erp-surface-interactive cursor-pointer rounded-xl border border-border/80 bg-card p-3.5"
                     onClick={() => void openDetail(lead.id)}
                   >
                     <header className="flex items-start gap-2">
@@ -820,60 +820,78 @@ const AdminLeads = () => {
               </div>
 
               {/* Desktop table (lg+) */}
-              <div className="hidden overflow-x-auto xl:block">
+              <div
+                role="region"
+                tabIndex={0}
+                aria-label={t("nav.leads")}
+                className="hidden overflow-x-auto xl:block"
+              >
                 <table className="w-full divide-y text-sm">
-                  <thead className="bg-muted/40 text-xs text-muted-foreground">
+                  <thead className="border-b bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                     <tr>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
+                      <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">
                         {t("leads.field.name")}
                       </th>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
                         {t("leads.field.company")}
                       </th>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
                         {t("leads.field.phone")} / {t("leads.field.email")}
                       </th>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
                         {t("leads.field.source")}
                       </th>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
                         {t("leads.field.segment")}
                       </th>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
                         {t("leads.field.status")}
                       </th>
                       {canSeeAll && (
-                        <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
+                        <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
                           {t("leads.field.owner")}
                         </th>
                       )}
-                      <th className="whitespace-nowrap px-2.5 py-2.5 text-left font-medium">
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
                         {t("leads.field.createdAt")}
                       </th>
-                      <th className="px-2 py-2.5" />
+                      <th scope="col" className="px-2 py-2.5">
+                        <span className="sr-only">{t("common.actions")}</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/80">
                     {leads.map((lead) => (
                       <tr
                         key={lead.id}
-                        className="cursor-pointer transition-colors hover:bg-muted/35"
+                        className="group cursor-pointer transition-colors hover:bg-muted/35"
                         {...rowAction(() => void openDetail(lead.id))}
                       >
-                        <td className="whitespace-nowrap px-2.5 py-2.5 text-[13px] font-medium text-foreground">
+                        <td className="whitespace-nowrap px-3 py-2.5 text-[13px] font-medium text-foreground">
                           {lead.name}
                         </td>
-                        <td
-                          className="max-w-[170px] truncate px-2.5 py-2.5 text-[13px] text-muted-foreground"
-                          title={lead.companyName || undefined}
-                        >
-                          {lead.companyName || "—"}
+                        <td className="max-w-[180px] px-2.5 py-2.5 text-[13px] text-muted-foreground">
+                          {lead.companyName ? (
+                            <span className="inline-flex max-w-full items-center gap-1.5">
+                              <span
+                                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border/80 bg-slate-100 font-mono text-[10px] font-semibold uppercase text-slate-600"
+                                aria-hidden
+                              >
+                                {lead.companyName.trim().slice(0, 1)}
+                              </span>
+                              <span className="truncate" title={lead.companyName}>
+                                {lead.companyName}
+                              </span>
+                            </span>
+                          ) : (
+                            "—"
+                          )}
                         </td>
-                        <td className="whitespace-nowrap px-2.5 py-2.5 text-xs tabular-nums">
-                          <div>{lead.phone || "—"}</div>
+                        <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-xs tabular-nums">
+                          <div className="text-foreground/90">{lead.phone || "—"}</div>
                           {lead.email && (
                             <div
-                              className="max-w-[160px] truncate text-muted-foreground"
+                              className="max-w-[165px] truncate text-[11px] text-muted-foreground"
                               title={lead.email}
                             >
                               {lead.email}

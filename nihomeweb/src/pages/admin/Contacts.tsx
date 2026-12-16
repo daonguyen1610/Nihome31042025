@@ -368,69 +368,81 @@ const AdminContacts = () => {
               </div>
             ) : (
               <>
-                <div className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b pb-6">
-                  <div className="flex gap-4">
-                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-lg font-semibold text-primary">
-                      {active.name[0]}
-                    </div>
-                    <div>
-                      <h2 className="text-xl font-semibold text-foreground">{active.name}</h2>
-                      <div className="mt-2 flex flex-wrap gap-3 font-mono text-xs text-muted-foreground">
-                        <span className="flex items-center gap-1">
-                          <Mail className="h-3 w-3" /> {active.email}
-                        </span>
-                        {active.phone && (
-                          <span className="flex items-center gap-1">
-                            <Phone className="h-3 w-3" /> {active.phone}
-                          </span>
-                        )}
+                <div className="mb-5 space-y-3 border-b border-border/80 pb-5">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3.5">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-base font-semibold text-primary">
+                        {active.name[0]}
+                      </div>
+                      <div className="min-w-0">
+                        <h2 className="truncate text-lg font-semibold text-foreground">
+                          {active.subject}
+                        </h2>
+                        <p className="mt-0.5 text-sm font-medium text-muted-foreground">
+                          {active.name}
+                        </p>
                       </div>
                     </div>
+                    <div className="flex items-center gap-2">
+                      {active.isReplied ? (
+                        <Badge
+                          variant="outline"
+                          className="gap-1.5 whitespace-nowrap border-success/40 bg-success-soft font-medium text-success-strong"
+                        >
+                          <CheckCircle2 className="h-3 w-3" /> {t("contacts.replied")}
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="gap-1.5 whitespace-nowrap border-info/30 bg-info-soft font-medium text-info-strong"
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full bg-info" />
+                          {t("contacts.new")}
+                        </Badge>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setPendingDelete(active)}
+                        title={t("common.delete")}
+                        aria-label={t("common.delete")}
+                        className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    {active.isReplied ? (
-                      <Badge
-                        variant="outline"
-                        className="gap-1.5 whitespace-nowrap border-success/40 bg-success-soft font-medium text-success-strong"
-                      >
-                        <CheckCircle2 className="h-3 w-3" /> {t("contacts.replied")}
-                      </Badge>
-                    ) : (
-                      <Badge
-                        variant="outline"
-                        className="gap-1.5 whitespace-nowrap border-info/30 bg-info-soft font-medium text-info-strong"
-                      >
-                        <span className="h-1.5 w-1.5 rounded-full bg-info" />
-                        {t("contacts.new")}
-                      </Badge>
+                  {/* Front / Lemni style metadata strip */}
+                  <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-muted-foreground">
+                    <span className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-slate-50/90 px-2 py-1">
+                      <Mail className="h-3 w-3 text-slate-400" /> {active.email}
+                    </span>
+                    {active.phone && (
+                      <span className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-slate-50/90 px-2 py-1">
+                        <Phone className="h-3 w-3 text-slate-400" /> {active.phone}
+                      </span>
                     )}
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setPendingDelete(active)}
-                      title={t("common.delete")}
-                      aria-label={t("common.delete")}
-                      className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    <span className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-slate-50/90 px-2 py-1 tabular-nums">
+                      <Clock className="h-3 w-3 text-slate-400" /> {formatDate(active.createdAt)}
+                    </span>
                   </div>
                 </div>
 
-                <h3 className="mb-3 text-lg font-semibold">{active.subject}</h3>
-                <p className="mb-2 text-xs font-medium text-muted-foreground">
-                  {t("contacts.content")}
-                </p>
-                <p className="mb-6 whitespace-pre-wrap rounded-md bg-muted p-4 leading-relaxed">
-                  {active.message}
-                </p>
+                <div className="mb-5 overflow-hidden rounded-xl border border-border/80 bg-slate-50/45">
+                  <div className="border-b border-border/70 bg-slate-50/90 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                    {t("contacts.content")}
+                  </div>
+                  <p className="whitespace-pre-wrap px-4 py-3.5 text-sm leading-relaxed text-foreground">
+                    {active.message}
+                  </p>
+                </div>
 
                 {active.replyContent && (
-                  <div className="mb-6">
-                    <p className="mb-2 text-xs font-medium text-success-strong">
+                  <div className="mb-5 overflow-hidden rounded-xl border border-success/35 bg-success-soft/50">
+                    <div className="border-b border-success/25 bg-success-soft px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.04em] text-success-strong">
                       {t("contacts.replyContent")}
-                    </p>
-                    <p className="whitespace-pre-wrap rounded-md border border-success/40 bg-success-soft p-4 leading-relaxed text-success-strong">
+                    </div>
+                    <p className="whitespace-pre-wrap px-4 py-3.5 text-sm leading-relaxed text-success-strong">
                       {active.replyContent}
                     </p>
                   </div>
