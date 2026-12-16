@@ -939,6 +939,37 @@ public class QuoteServiceTests : IDisposable
         Assert.Equal("Construction", versions.Versions.Single(v => v.Version == 1).Type);
     }
 
+    [Theory]
+    [InlineData("en", "EN quote ")]
+    [InlineData("zh", "Báo giá ")]
+    public async Task EmailPreview_FollowsTheRecipientContactsLanguage_AndFallsBackToVietnamese(string language, string subjectStart)
+    {
+        var (user, quote) = await CreateMarginQuoteAsync();
+        await _sut.SubmitAsync(quote.Id, new(), user.Id, true, true);
+        await _sut.ApproveAsync(quote.Id, new(), user.Id + 1, canApprove: true);
+        var customerId = _db.Quotes.Where(item => item.Id == quote.Id).Select(item => item.Opportunity.CustomerId).Single();
+        _db.CustomerContacts.Add(new CustomerContact
+        {
+            CustomerId = customerId,
+            FullName = "Mary Tran",
+            Email = "mary@example.test",
+            IsPrimary = true,
+            EmailLanguage = language,
+        });
+        _db.ApprovalEmailTemplateTranslations.Add(new ApprovalEmailTemplateTranslation
+        {
+            TemplateCode = SiteEmailTemplateCodes.Quote,
+            LanguageCode = "en",
+            Subject = "EN quote {{quoteCode}}",
+            Body = "<p>Dear {{customerName}}, quote {{quoteCode}}.</p><p>{{quoteLines}}</p><p>Total {{grandTotal}} {{currency}}</p>",
+        });
+        await _db.SaveChangesAsync();
+
+        var preview = (await _sut.GetEmailPreviewAsync(quote.Id, user.Id, true, true))!;
+
+        Assert.StartsWith(subjectStart, preview.Subject);
+    }
+
     [Fact]
     public async Task EmailPreview_DoesNotShowTheExpectedCostOrMargin()
     {
