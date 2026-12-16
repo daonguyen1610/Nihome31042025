@@ -76,6 +76,8 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS, COMPLAINT_PERMS } from "@/lib/adminPermissions";
 import LanguageToggle from "@/components/LanguageToggle";
 import { NotificationBell } from "@/components/layout/NotificationBell";
+import { CommandJumpDialog, type JumpNavEntry } from "@/components/layout/CommandJumpDialog";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -818,19 +820,45 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
 
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const [jumpOpen, setJumpOpen] = useState(false);
   useEffect(() => {
-    if (!open) return;
+    if (!open || isDesktop) return;
     const menuButton = menuButtonRef.current;
-    closeButtonRef.current?.focus();
+    const frame = requestAnimationFrame(() => closeButtonRef.current?.focus());
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        return;
+      }
+      if (event.key !== "Tab" || !sidebarRef.current) return;
+      const focusable = Array.from(
+        sidebarRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.getClientRects().length > 0);
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (!active || !sidebarRef.current.contains(active)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
+      cancelAnimationFrame(frame);
       window.removeEventListener("keydown", onKeyDown);
       menuButton?.focus();
     };
-  }, [open]);
+  }, [open, isDesktop]);
 
   const toggleGroup = (id: string) => setOpenGroups((s) => ({ ...s, [id]: !s[id] }));
 
@@ -841,18 +869,18 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
 
   // Breadcrumb: derive from current path against the flat item list.
   const flatItems = useMemo(() => {
-    const all: { to: string; label: string; groupLabel?: string }[] = [
-      { to: dashboardItem.to, label: dashboardItem.label },
-      { to: notificationsItem.to, label: notificationsItem.label },
-      { to: workPackagesItem.to, label: workPackagesItem.label },
-      { to: myWorkItem.to, label: myWorkItem.label },
-      { to: dailyReportItem.to, label: dailyReportItem.label },
-      { to: complaintsItem.to, label: complaintsItem.label },
+    const all: JumpNavEntry[] = [
+      { to: dashboardItem.to, label: dashboardItem.label, icon: dashboardItem.icon },
+      { to: notificationsItem.to, label: notificationsItem.label, icon: notificationsItem.icon },
+      { to: workPackagesItem.to, label: workPackagesItem.label, icon: workPackagesItem.icon },
+      { to: myWorkItem.to, label: myWorkItem.label, icon: myWorkItem.icon },
+      { to: dailyReportItem.to, label: dailyReportItem.label, icon: dailyReportItem.icon },
+      { to: complaintsItem.to, label: complaintsItem.label, icon: complaintsItem.icon },
     ];
     // Only visible items: a hidden shortcut must not name the breadcrumb's department.
     for (const g of groups) {
       for (const it of g.items) {
-        all.push({ to: it.to, label: it.label, groupLabel: g.label });
+        all.push({ to: it.to, label: it.label, groupLabel: g.label, icon: it.icon });
       }
     }
     return all;
@@ -876,24 +904,46 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     if (!current) return crumbs;
     if (current.to === "/admin") return crumbs;
     if (current.groupLabel) crumbs.push({ label: current.groupLabel });
-    crumbs.push({ label: current.label });
+    const [routePath] = current.to.split("?");
+    const isNestedDetail = location.pathname !== routePath;
+    crumbs.push({ label: current.label, to: isNestedDetail ? current.to : undefined });
     return crumbs;
   }, [flatItems, location.pathname, location.search, t]);
 
   const [pageQuery, setPageQuery] = useState("");
   // The top items are listed for the breadcrumb even when this account cannot open them.
-  const hiddenTopItems = [
-    ...(showDashboard ? [] : [dashboardItem.to]),
-    ...(showNotifications ? [] : [notificationsItem.to]),
-    ...(showWorkPackages ? [] : [myWorkItem.to, dailyReportItem.to, workPackagesItem.to]),
-    ...(showComplaints ? [] : [complaintsItem.to]),
-  ];
-  const pageResults = pageQuery.trim()
-    ? flatItems.filter(
+  const hiddenTopItems = useMemo(
+    () => [
+      ...(showDashboard ? [] : [dashboardItem.to]),
+      ...(showNotifications ? [] : [notificationsItem.to]),
+      ...(showWorkPackages ? [] : [myWorkItem.to, dailyReportItem.to, workPackagesItem.to]),
+      ...(showComplaints ? [] : [complaintsItem.to]),
+    ],
+    [
+      showDashboard,
+      showNotifications,
+      showWorkPackages,
+      showComplaints,
+      dashboardItem.to,
+      notificationsItem.to,
+      myWorkItem.to,
+      dailyReportItem.to,
+      workPackagesItem.to,
+      complaintsItem.to,
+    ],
+  );
+  const permittedJumpItems = useMemo(
+    () =>
+      flatItems.filter(
         (item, index) =>
           !hiddenTopItems.includes(item.to) &&
-          matchesAllTerms(`${item.label} ${item.groupLabel ?? ""}`, pageQuery) &&
           flatItems.findIndex((other) => other.to === item.to) === index,
+      ),
+    [flatItems, hiddenTopItems],
+  );
+  const pageResults = pageQuery.trim()
+    ? permittedJumpItems.filter((item) =>
+        matchesAllTerms(`${item.label} ${item.groupLabel ?? ""}`, pageQuery),
       )
     : null;
   const openResult = (to: string) => {
@@ -910,7 +960,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     };
   }, [pageName]);
 
-  const renderItem = (item: NavItem) => {
+  const renderItem = (item: NavItem, groupLabel?: string) => {
     const matches = matchesNavRoute(item.to, location.pathname, location.search, item.end);
     const active =
       matches &&
@@ -919,22 +969,34 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
           other.to.length > item.to.length &&
           matchesNavRoute(other.to, location.pathname, location.search),
       );
-    return (
+    const link = (
       <Link
         key={item.to}
         to={item.to}
         onClick={() => setOpen(false)}
-        title={effectiveCollapsed ? item.label : undefined}
+        aria-label={effectiveCollapsed ? item.label : undefined}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "flex items-center gap-3 rounded-xl text-sm font-semibold transition-all",
-          effectiveCollapsed ? "px-3 py-3 justify-center" : "px-4 py-2.5",
-          active ? "bg-primary/10 text-primary" : "text-foreground/70 hover:bg-muted",
+          "flex items-center gap-3 rounded-md text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
+          effectiveCollapsed ? "px-3 py-2.5 justify-center" : "px-3.5 py-2",
+          active
+            ? "bg-primary/10 font-semibold text-primary"
+            : "text-foreground/75 hover:bg-muted hover:text-foreground",
         )}
       >
-        <item.icon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+        <item.icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden />
         {!effectiveCollapsed && <span className="truncate">{item.label}</span>}
       </Link>
+    );
+    if (!effectiveCollapsed) return link;
+    return (
+      <Tooltip key={item.to} delayDuration={150}>
+        <TooltipTrigger asChild>{link}</TooltipTrigger>
+        <TooltipContent side="right" className="text-xs">
+          {groupLabel ? <span className="text-muted-foreground">{groupLabel} · </span> : null}
+          <span className="font-medium">{item.label}</span>
+        </TooltipContent>
+      </Tooltip>
     );
   };
 
@@ -948,6 +1010,10 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       </a>
       {/* Sidebar */}
       <aside
+        ref={sidebarRef}
+        role={!isDesktop && open ? "dialog" : undefined}
+        aria-modal={!isDesktop && open ? true : undefined}
+        aria-label={t("nav.dashboard")}
         className={cn(
           "fixed lg:sticky top-0 left-0 z-40 h-dvh transition-[transform,width,visibility] duration-200 ease-out bg-background border-r flex flex-col",
           effectiveCollapsed ? "lg:w-20" : "lg:w-72",
@@ -958,15 +1024,18 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         <div
           className={cn(
             "py-4 flex items-center justify-between",
-            effectiveCollapsed ? "px-4" : "px-7",
+            effectiveCollapsed ? "px-4" : "px-6",
           )}
         >
-          <Link to="/admin" className="flex items-center gap-2 min-w-0">
+          <Link
+            to="/admin"
+            className="flex items-center gap-2 min-w-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             <img
               src={logoNicon}
               alt="NICON"
               className={cn(
-                "w-auto object-contain transition-all",
+                "w-auto object-contain transition-[height] duration-150",
                 effectiveCollapsed ? "h-9" : "h-11",
               )}
             />
@@ -1053,17 +1122,17 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
                 );
                 const isOpen = openGroups[g.id] ?? false;
                 if (effectiveCollapsed) {
-                  // In collapsed mode: render items directly as icons
+                  // In collapsed mode: keep direct icon links separated by group with tooltips.
                   return (
-                    <div key={g.id} className="pt-1">
-                      {g.items.map(renderItem)}
+                    <div key={g.id} className="mt-2 space-y-0.5 border-t border-border/70 pt-2">
+                      {g.items.map((item) => renderItem(item, g.label))}
                     </div>
                   );
                 }
                 return (
                   <div key={g.id} className="pt-1">
                     {startsSection && (
-                      <p className="px-4 pb-1 pt-4 text-xs font-semibold text-muted-foreground">
+                      <p className="px-3.5 pb-1 pt-4 text-xs font-semibold text-muted-foreground">
                         {t(section.labelKey)}
                       </p>
                     )}
@@ -1072,10 +1141,10 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
                       aria-expanded={isOpen}
                       aria-controls={`admin-nav-group-${g.id}`}
                       className={cn(
-                        "w-full flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors",
+                        "w-full flex items-center gap-3 rounded-md px-3.5 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
                         groupActive
                           ? "bg-primary/10 text-primary"
-                          : "text-muted-foreground hover:bg-muted/60",
+                          : "text-foreground/75 hover:bg-muted/70 hover:text-foreground",
                       )}
                     >
                       <span
@@ -1088,20 +1157,21 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
                       >
                         <g.icon className="h-4 w-4" aria-hidden />
                       </span>
-                      <span className="flex-1 text-left">{g.label}</span>
+                      <span className="flex-1 text-left truncate">{g.label}</span>
                       <ChevronDown
                         className={cn(
-                          "w-3.5 h-3.5 transition-transform",
+                          "w-3.5 h-3.5 shrink-0 transition-transform duration-150",
                           isOpen ? "rotate-180" : "",
                         )}
+                        aria-hidden
                       />
                     </button>
                     {isOpen && (
                       <div
                         id={`admin-nav-group-${g.id}`}
-                        className="mt-1 space-y-1 rounded-xl bg-muted/40 py-1 pl-4"
+                        className="mt-1 space-y-0.5 rounded-md bg-muted/40 py-1 pl-3 pr-1"
                       >
-                        {g.items.map(renderItem)}
+                        {g.items.map((item) => renderItem(item, g.label))}
                       </div>
                     )}
                   </div>
@@ -1111,26 +1181,29 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
           )}
         </nav>
 
-        <div className="px-4 py-5 border-t space-y-1">
+        <div className="px-4 py-4 border-t space-y-1">
           <Link
             to="/"
             title={effectiveCollapsed ? t("nav.viewSite") : undefined}
             className={cn(
-              "flex items-center gap-3 rounded-xl text-sm font-semibold hover:bg-muted transition text-foreground/70",
-              effectiveCollapsed ? "px-3 py-2.5 justify-center" : "px-4 py-2.5",
+              "flex items-center gap-3 rounded-md text-sm font-medium hover:bg-muted transition-colors duration-150 text-foreground/75 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
+              effectiveCollapsed ? "px-3 py-2.5 justify-center" : "px-3.5 py-2",
             )}
           >
-            <ExternalLink className="w-4 h-4" /> {!effectiveCollapsed && t("nav.viewSite")}
+            <ExternalLink className="w-4 h-4 shrink-0" aria-hidden />{" "}
+            {!effectiveCollapsed && t("nav.viewSite")}
           </Link>
           <button
+            type="button"
             onClick={handleLogout}
             title={effectiveCollapsed ? t("nav.logout") : undefined}
             className={cn(
-              "w-full flex items-center gap-3 rounded-xl text-sm font-semibold hover:bg-destructive/10 transition text-destructive",
-              effectiveCollapsed ? "px-3 py-2.5 justify-center" : "px-4 py-2.5",
+              "w-full flex items-center gap-3 rounded-md text-sm font-medium hover:bg-destructive/10 transition-colors duration-150 text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
+              effectiveCollapsed ? "px-3 py-2.5 justify-center" : "px-3.5 py-2",
             )}
           >
-            <LogOut className="w-4 h-4" /> {!effectiveCollapsed && t("nav.logout")}
+            <LogOut className="w-4 h-4 shrink-0" aria-hidden />{" "}
+            {!effectiveCollapsed && t("nav.logout")}
           </button>
         </div>
       </aside>
@@ -1147,25 +1220,27 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       {/* Main */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Topbar */}
-        <header className="sticky top-0 z-20 h-16 bg-background border-b flex items-center px-5 lg:px-8 gap-3">
+        <header className="sticky top-0 z-20 h-16 bg-background border-b flex items-center px-4 sm:px-5 lg:px-8 gap-2 sm:gap-3">
           <button
             ref={menuButtonRef}
+            type="button"
             onClick={() => setOpen(true)}
-            className="lg:hidden w-9 h-9 pointer-coarse:h-11 pointer-coarse:w-11 rounded-full bg-muted flex items-center justify-center"
+            className="lg:hidden h-10 w-10 pointer-coarse:h-11 pointer-coarse:w-11 rounded-md bg-muted/70 hover:bg-muted flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t("nav.openSidebar")}
           >
-            <Menu className="w-4 h-4" />
+            <Menu className="w-4 h-4" aria-hidden />
           </button>
           <button
+            type="button"
             onClick={() => setCollapsed((c) => !c)}
-            className="hidden lg:flex w-9 h-9 rounded-full bg-muted hover:bg-muted/70 items-center justify-center transition"
+            className="hidden lg:flex h-9 w-9 rounded-md bg-muted/70 hover:bg-muted items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t("nav.toggleSidebar")}
             title={collapsed ? t("nav.expand") : t("nav.collapse")}
           >
             {collapsed ? (
-              <PanelLeftOpen className="w-4 h-4" />
+              <PanelLeftOpen className="w-4 h-4" aria-hidden />
             ) : (
-              <PanelLeftClose className="w-4 h-4" />
+              <PanelLeftClose className="w-4 h-4" aria-hidden />
             )}
           </button>
 
@@ -1178,9 +1253,17 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
               const isLast = i === breadcrumb.length - 1;
               return (
                 <span key={`${c.label}-${i}`} className="flex items-center gap-1.5 min-w-0">
-                  {i > 0 && <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-60" />}
-                  {c.to && !isLast ? (
-                    <Link to={c.to} className="truncate hover:text-foreground transition">
+                  {i > 0 && (
+                    <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-60" aria-hidden />
+                  )}
+                  {c.to ? (
+                    <Link
+                      to={c.to}
+                      className={cn(
+                        "truncate rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        isLast && "font-medium text-foreground underline-offset-4 hover:underline",
+                      )}
+                    >
                       {c.label}
                     </Link>
                   ) : (
@@ -1193,21 +1276,35 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             })}
           </nav>
 
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => setJumpOpen(true)}
+              aria-label={t("nav.findPage")}
+              className="inline-flex h-9 pointer-coarse:h-11 items-center gap-2 rounded-md border bg-card px-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Search className="h-4 w-4 shrink-0" aria-hidden />
+              <span className="hidden lg:inline max-w-36 truncate">{t("nav.findPage")}</span>
+              <kbd className="hidden xl:inline-flex items-center rounded border bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                Ctrl K
+              </kbd>
+            </button>
             <LanguageToggle />
             <NotificationBell />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="flex items-center gap-3 pl-3 md:border-l md:border-border rounded-full md:rounded-md p-1 hover:bg-muted transition"
+                  className="flex items-center gap-2.5 pl-2 md:border-l md:border-border rounded-full md:rounded-md p-1 hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
                   aria-label={t("nav.userMenu")}
                 >
-                  <div className="w-9 h-9 rounded-full text-primary-foreground flex items-center justify-center font-bold text-xs bg-primary">
+                  <div className="w-9 h-9 rounded-full text-primary-foreground flex items-center justify-center font-semibold text-xs bg-primary">
                     {user?.fullName?.[0]?.toUpperCase() ?? "A"}
                   </div>
                   <div className="hidden md:block text-xs text-left">
-                    <p className="font-bold leading-tight">{user?.fullName ?? "Admin"}</p>
+                    <p className="font-semibold leading-tight text-foreground">
+                      {user?.fullName ?? "Admin"}
+                    </p>
                     <p className="text-muted-foreground">{user?.email ?? "admin@nicon.vn"}</p>
                   </div>
                 </button>
@@ -1246,11 +1343,17 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         <main
           id="admin-content"
           tabIndex={-1}
-          className="flex-1 overflow-x-clip bg-muted/15 p-4 sm:p-5 lg:p-8"
+          className="flex-1 overflow-x-clip bg-workspace p-4 sm:p-5 lg:p-8"
         >
           {children}
         </main>
       </div>
+      <CommandJumpDialog
+        open={jumpOpen}
+        onOpenChange={setJumpOpen}
+        items={permittedJumpItems}
+        onSelect={openResult}
+      />
       <UploadTray />
     </div>
   );
