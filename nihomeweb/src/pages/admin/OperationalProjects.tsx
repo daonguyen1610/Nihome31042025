@@ -40,6 +40,8 @@ import {
   ProjectTeamHistory,
 } from "@/pages/admin/design/DesignProjectTeamTab";
 import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
+import { KeyFigureStrip } from "@/components/admin/KeyFigureStrip";
+import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
 import { PageEmpty, PageError, PageLoading, PageNoMatches } from "@/components/PageState";
 import {
   Accordion,
@@ -99,10 +101,10 @@ import { formatDate as formatDateInZone, formatMoney, formatNumber } from "@/lib
 import { formatVnd, groupNumber } from "@/lib/numberFormat";
 import { operationalProjectStatusClass } from "@/lib/operationalProjectStatus";
 
-const milestoneStatusClass: Record<PaymentMilestoneStatus, string> = {
-  Pending: "border-warning/40 bg-warning-soft text-warning-strong",
-  Requested: "border-info/30 bg-info-soft text-info-strong",
-  Paid: "border-success/30 bg-success-soft text-success-strong",
+const milestoneStatusTone: Record<PaymentMilestoneStatus, StatusTone> = {
+  Pending: "warning",
+  Requested: "info",
+  Paid: "success",
 };
 
 /** The page section a notification or link opens, by its tab name. */
@@ -728,38 +730,73 @@ const OperationalProjects = () => {
             )}
           </div>
 
-          <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Summary
-              label={t("operationalProjects.field.manager")}
-              value={detail.projectManagerName || "—"}
-            />
-            <Summary
-              label={t("operationalProjects.field.period")}
-              value={`${formatDate(detail.startDate)} – ${formatDate(detail.endDate)}`}
-            />
-            <div className="min-w-0 rounded-lg border bg-card p-3">
-              <p className="text-xs text-muted-foreground">
-                {t("operationalProjects.field.designProject")}
-              </p>
-              <ul className="mt-1 space-y-2 text-sm">
-                {(detail.designProjects ?? []).map((design) => (
-                  <li key={design.id}>
-                    <Link
-                      className="break-words text-primary underline underline-offset-4"
-                      to={`/admin/design-projects/${design.id}`}
-                    >
-                      {design.projectCode} · {design.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              {!detail.designProjects?.length && <p>—</p>}
-            </div>
-            <Summary
-              label={t("operationalProjects.field.updatedAt")}
-              value={formatDate(detail.updatedAt)}
-            />
-          </section>
+          <KeyFigureStrip
+            columns={4}
+            items={[
+              {
+                label: t("operationalProjects.field.manager"),
+                value: detail.projectManagerName || "—",
+                valueClassName: "text-base font-medium",
+              },
+              {
+                label: t("operationalProjects.field.period"),
+                value: `${formatDate(detail.startDate)} – ${formatDate(detail.endDate)}`,
+                valueClassName: "text-base font-medium",
+              },
+              {
+                label: t("operationalProjects.field.designProject"),
+                value: detail.designProjects?.length ? (
+                  <ul className="space-y-1 text-sm font-normal">
+                    {detail.designProjects.map((design) => (
+                      <li key={design.id}>
+                        <Link
+                          className="break-words text-primary underline underline-offset-4"
+                          to={`/admin/design-projects/${design.id}`}
+                        >
+                          {design.projectCode} · {design.name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  "—"
+                ),
+                valueClassName: "text-base font-medium",
+              },
+              {
+                label: t("operationalProjects.field.updatedAt"),
+                value: formatDate(detail.updatedAt),
+                valueClassName: "text-base font-medium",
+              },
+            ]}
+          />
+
+          <nav
+            aria-label={t("operationalProjects.title")}
+            className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_hsl(var(--border))]"
+          >
+            {[
+              { href: "#project-master-schedule", label: t("operationalProjects.field.period") },
+              { href: "#project-team", label: t("designProjects.detail.tab.team") },
+              { href: "#project-documents", label: t("operationalProjects.documents.title") },
+              {
+                href: "#project-timeline",
+                label: `${t("operationalProjects.timeline.title")} (${groupNumber(timeline.length)})`,
+              },
+              {
+                href: "#project-contracts",
+                label: `${t("operationalProjects.related.contracts")} (${groupNumber(detail.contracts.length)})`,
+              },
+            ].map((anchor) => (
+              <a
+                key={anchor.href}
+                href={anchor.href}
+                className="shrink-0 whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:border-border hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11"
+              >
+                {anchor.label}
+              </a>
+            ))}
+          </nav>
 
           <ProjectSiteDetails site={detail} />
 
@@ -839,7 +876,11 @@ const OperationalProjects = () => {
             onValueChange={setOpenSections}
             className="space-y-3"
           >
-            <AccordionItem value="team" className="rounded-lg border bg-card px-4">
+            <AccordionItem
+              id="project-team"
+              value="team"
+              className="scroll-mt-20 rounded-lg border bg-card px-4"
+            >
               <AccordionTrigger className="py-4 hover:no-underline">
                 <div className="flex items-center gap-3">
                   <Users className="h-4 w-4 text-muted-foreground" />
@@ -882,13 +923,17 @@ const OperationalProjects = () => {
               </AccordionContent>
             </AccordionItem>
 
-            <AccordionItem value="timeline" className="rounded-lg border bg-card px-4">
+            <AccordionItem
+              id="project-timeline"
+              value="timeline"
+              className="scroll-mt-20 rounded-lg border bg-card px-4"
+            >
               <AccordionTrigger className="py-4 hover:no-underline">
                 <div className="flex items-center gap-3">
                   <CalendarClock className="h-4 w-4 text-muted-foreground" />
                   <span className="font-semibold">{t("operationalProjects.timeline.title")}</span>
                   <InfoTip inTrigger>{t("operationalProjects.timeline.description")}</InfoTip>
-                  <Badge variant="secondary" className="ml-1">
+                  <Badge variant="secondary" className="ml-1 tabular-nums">
                     {groupNumber(timeline.length)}
                   </Badge>
                 </div>
@@ -899,19 +944,16 @@ const OperationalProjects = () => {
                     {t("operationalProjects.timeline.empty")}
                   </p>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="divide-y border-t">
                     {timeline.map((item) => (
-                      <article key={item.id} className="rounded-md border p-4">
+                      <article key={item.id} className="py-4 first:pt-3 last:pb-0">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <h3 className="break-words font-medium">{item.name}</h3>
-                              <Badge
-                                variant="outline"
-                                className={milestoneStatusClass[item.status]}
-                              >
+                              <StatusPill tone={milestoneStatusTone[item.status]}>
                                 {t(`contracts.milestoneStatus.${item.status}`)}
-                              </Badge>
+                              </StatusPill>
                             </div>
                             {canViewContracts ? (
                               <Link
@@ -992,9 +1034,9 @@ const OperationalProjects = () => {
                     {t("operationalProjects.related.empty")}
                   </p>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="divide-y border-t">
                     {detail.opportunities.map((item) => (
-                      <div key={item.id} className="rounded-md border p-4">
+                      <div key={item.id} className="py-4 first:pt-3 last:pb-0">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0 flex-1 space-y-2">
                             <div className="flex items-center gap-2">
@@ -1073,9 +1115,9 @@ const OperationalProjects = () => {
                     {t("operationalProjects.related.empty")}
                   </p>
                 ) : (
-                  <div className="space-y-4">
+                  <div className="divide-y border-t">
                     {detail.quotes.map((item) => (
-                      <div key={item.id} className="rounded-md border p-4">
+                      <div key={item.id} className="py-4 first:pt-3 last:pb-0">
                         <div className="flex items-start justify-between gap-3 mb-3">
                           <div className="flex items-center gap-2 flex-wrap">
                             <p className="font-medium font-mono">{item.code}</p>
@@ -1260,7 +1302,11 @@ const OperationalProjects = () => {
               </AccordionContent>
             </AccordionItem>
 
-            <AccordionItem value="contracts" className="rounded-lg border bg-card px-4">
+            <AccordionItem
+              id="project-contracts"
+              value="contracts"
+              className="scroll-mt-20 rounded-lg border bg-card px-4"
+            >
               <AccordionTrigger className="hover:no-underline py-4">
                 <div className="flex items-center gap-3">
                   <ShoppingCart className="h-4 w-4 text-muted-foreground" />
@@ -1319,121 +1365,125 @@ const OperationalProjects = () => {
                         </Button>
                       </div>
                     )}
-                    {detail.contracts.map((item) => (
-                      <div key={item.id} className="rounded-md border p-4">
-                        <div className="flex items-start justify-between gap-3 mb-3">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <p className="font-medium font-mono">{item.contractNumber}</p>
-                            <Badge variant="outline" className="text-xs">
-                              {t(`contracts.status.${item.status}`)}
-                            </Badge>
-                            <Badge variant="secondary" className="text-xs">
-                              {t(`contracts.type.${item.type}`)}
-                            </Badge>
+                    <div className="divide-y border-t">
+                      {detail.contracts.map((item) => (
+                        <div key={item.id} className="py-4 first:pt-3 last:pb-0">
+                          <div className="flex items-start justify-between gap-3 mb-3">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="font-medium font-mono">{item.contractNumber}</p>
+                              <Badge variant="outline" className="text-xs">
+                                {t(`contracts.status.${item.status}`)}
+                              </Badge>
+                              <Badge variant="secondary" className="text-xs">
+                                {t(`contracts.type.${item.type}`)}
+                              </Badge>
+                            </div>
+                            <Button variant="ghost" size="sm" asChild>
+                              <Link
+                                to={`/admin/contracts/${item.id}`}
+                                aria-label={`${t("common.view")} ${item.contractNumber}`}
+                              >
+                                <ExternalLink className="h-4 w-4" />
+                              </Link>
+                            </Button>
                           </div>
-                          <Button variant="ghost" size="sm" asChild>
-                            <Link
-                              to={`/admin/contracts/${item.id}`}
-                              aria-label={`${t("common.view")} ${item.contractNumber}`}
-                            >
-                              <ExternalLink className="h-4 w-4" />
-                            </Link>
-                          </Button>
-                        </div>
 
-                        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                          <div>
-                            <dt className="text-muted-foreground text-xs">
-                              {t("contracts.field.value")}
-                            </dt>
-                            <dd className="font-semibold text-primary">
-                              {formatMoney(item.currentValue, item.currency)}
-                            </dd>
-                          </div>
-                          {item.signedDate && (
+                          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                             <div>
                               <dt className="text-muted-foreground text-xs">
-                                {t("contracts.field.signedDate")}
+                                {t("contracts.field.value")}
                               </dt>
-                              <dd>{formatDate(item.signedDate)}</dd>
-                            </div>
-                          )}
-                          {(item.startDate || item.endDate) && (
-                            <div className="col-span-2">
-                              <dt className="text-muted-foreground text-xs">
-                                {t("contracts.field.duration")}
-                              </dt>
-                              <dd>
-                                {item.startDate && formatDate(item.startDate)}
-                                {item.startDate && item.endDate && " - "}
-                                {item.endDate && formatDate(item.endDate)}
+                              <dd className="font-semibold text-primary">
+                                {formatMoney(item.currentValue, item.currency)}
                               </dd>
                             </div>
-                          )}
-                          {item.ownerName && (
+                            {item.signedDate && (
+                              <div>
+                                <dt className="text-muted-foreground text-xs">
+                                  {t("contracts.field.signedDate")}
+                                </dt>
+                                <dd>{formatDate(item.signedDate)}</dd>
+                              </div>
+                            )}
+                            {(item.startDate || item.endDate) && (
+                              <div className="col-span-2">
+                                <dt className="text-muted-foreground text-xs">
+                                  {t("contracts.field.duration")}
+                                </dt>
+                                <dd>
+                                  {item.startDate && formatDate(item.startDate)}
+                                  {item.startDate && item.endDate && " - "}
+                                  {item.endDate && formatDate(item.endDate)}
+                                </dd>
+                              </div>
+                            )}
+                            {item.ownerName && (
+                              <div>
+                                <dt className="text-muted-foreground text-xs">
+                                  {t("contracts.field.owner")}
+                                </dt>
+                                <dd>{item.ownerName}</dd>
+                              </div>
+                            )}
+                            {item.customerName && (
+                              <div>
+                                <dt className="text-muted-foreground text-xs">
+                                  {t("contracts.field.customer")}
+                                </dt>
+                                <dd>{item.customerName}</dd>
+                              </div>
+                            )}
                             <div>
                               <dt className="text-muted-foreground text-xs">
-                                {t("contracts.field.owner")}
+                                {t("contracts.field.counterparty")}
                               </dt>
-                              <dd>{item.ownerName}</dd>
+                              <dd>{item.vendorName ?? item.customerName ?? "—"}</dd>
                             </div>
-                          )}
-                          {item.customerName && (
-                            <div>
-                              <dt className="text-muted-foreground text-xs">
-                                {t("contracts.field.customer")}
-                              </dt>
-                              <dd>{item.customerName}</dd>
-                            </div>
-                          )}
-                          <div>
-                            <dt className="text-muted-foreground text-xs">
-                              {t("contracts.field.counterparty")}
-                            </dt>
-                            <dd>{item.vendorName ?? item.customerName ?? "—"}</dd>
-                          </div>
-                        </dl>
+                          </dl>
 
-                        <div className="mt-3 border-t pt-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <span className="font-medium">
-                              {t("operationalProjects.contractSummary.paymentProgress")}
-                            </span>
-                            <span className="text-muted-foreground">
-                              {item.paymentProgressPercent}% ·{" "}
-                              {groupNumber(item.paidMilestoneCount)}/
-                              {groupNumber(item.paymentMilestoneCount)}
-                            </span>
+                          <div className="mt-3 border-t pt-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <span className="font-medium">
+                                {t("operationalProjects.contractSummary.paymentProgress")}
+                              </span>
+                              <span className="text-muted-foreground">
+                                {item.paymentProgressPercent}% ·{" "}
+                                {groupNumber(item.paidMilestoneCount)}/
+                                {groupNumber(item.paymentMilestoneCount)}
+                              </span>
+                            </div>
+                            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+                              <div
+                                className="h-full rounded-full bg-success"
+                                style={{
+                                  width: `${Math.min(Math.max(item.paymentProgressPercent, 0), 100)}%`,
+                                }}
+                              />
+                            </div>
                           </div>
-                          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
-                            <div
-                              className="h-full rounded-full bg-success"
-                              style={{
-                                width: `${Math.min(Math.max(item.paymentProgressPercent, 0), 100)}%`,
-                              }}
-                            />
-                          </div>
+
+                          {item.scopeOfWork && (
+                            <div className="mt-3 border-t pt-3 text-sm">
+                              <p className="text-muted-foreground text-xs mb-1">
+                                {t("contracts.field.scopeOfWork")}
+                              </p>
+                              <div className="whitespace-pre-wrap text-sm">{item.scopeOfWork}</div>
+                            </div>
+                          )}
+
+                          {item.note && (
+                            <div className="mt-3 border-t pt-3 text-sm">
+                              <p className="text-muted-foreground text-xs mb-1">
+                                {t("contracts.field.note")}
+                              </p>
+                              <p className="whitespace-pre-wrap text-muted-foreground">
+                                {item.note}
+                              </p>
+                            </div>
+                          )}
                         </div>
-
-                        {item.scopeOfWork && (
-                          <div className="mt-3 border-t pt-3 text-sm">
-                            <p className="text-muted-foreground text-xs mb-1">
-                              {t("contracts.field.scopeOfWork")}
-                            </p>
-                            <div className="whitespace-pre-wrap text-sm">{item.scopeOfWork}</div>
-                          </div>
-                        )}
-
-                        {item.note && (
-                          <div className="mt-3 border-t pt-3 text-sm">
-                            <p className="text-muted-foreground text-xs mb-1">
-                              {t("contracts.field.note")}
-                            </p>
-                            <p className="whitespace-pre-wrap text-muted-foreground">{item.note}</p>
-                          </div>
-                        )}
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
                 )}
               </AccordionContent>
