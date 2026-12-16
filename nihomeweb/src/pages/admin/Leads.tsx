@@ -978,7 +978,10 @@ const AdminLeads = () => {
         <DialogContent className="w-[95vw] max-w-lg max-h-[90vh] overflow-y-auto sm:w-full">
           <DialogHeader>
             <DialogTitle>{t("leads.new")}</DialogTitle>
-            <DialogDescription>{t("leads.field.contactRequired")}</DialogDescription>
+            {/* The same sentence is the error when it fails, so show it once. */}
+            <DialogDescription className={createError ? "sr-only" : undefined}>
+              {t("leads.field.contactRequired")}
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <FieldScope>

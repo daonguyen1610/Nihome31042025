@@ -1,6 +1,7 @@
 import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import api from "@/lib/api";
 import { setDisplayLanguage } from "@/lib/displaySettings";
+import { formatPlaceholders } from "@/lib/formatPlaceholders";
 import { groupNumber } from "@/lib/numberFormat";
 
 export type Lang = "vi" | "en" | "zh" | "ja";
@@ -147,17 +148,8 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const [t, tSource] = useMemo(() => {
-    // One pass, so a value that holds braces or `$&` is never read as a placeholder or a replacement pattern.
     const format = (text: string, params?: Record<string, string | number>) =>
-      params
-        ? text.replace(/\{([^{}]+)\}/g, (match, name: string) =>
-            !Object.hasOwn(params, name)
-              ? match
-              : typeof params[name] === "number"
-                ? groupNumber(params[name])
-                : String(params[name]),
-          )
-        : text;
+      formatPlaceholders(text, params, groupNumber);
     return [
       (key: string, params?: Record<string, string | number>) =>
         format(currentMap[key] ?? fallbackViMap[key] ?? key, params),
