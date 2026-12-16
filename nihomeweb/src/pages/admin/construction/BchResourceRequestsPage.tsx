@@ -297,20 +297,22 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
                   <div className="grid gap-2.5 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1fr)] lg:items-center lg:gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-mono text-xs font-semibold text-foreground">
+                        <p className="rounded-md border border-orange-200/80 bg-orange-50/75 px-1.5 py-0.5 font-mono text-[11.5px] font-semibold text-orange-800">
                           {row.code}
                         </p>
-                        <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                        <span className="rounded-md border border-border/70 bg-muted/50 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
                           {t(`construction.resource.type.${row.type}`)}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[13px] text-foreground/85">{row.reason}</p>
+                      <p className="mt-1 text-[13px] text-foreground/90">{row.reason}</p>
                     </div>
                     <div className="min-w-0 text-xs">
                       <span className="text-muted-foreground lg:hidden">
                         {t("construction.common.wbs")}:{" "}
                       </span>
-                      <span className="font-mono text-foreground">{row.wbsCode}</span>
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11.5px] font-medium text-slate-700">
+                        {row.wbsCode}
+                      </span>
                     </div>
                     <div className="whitespace-nowrap text-xs tabular-nums">
                       <span className="text-muted-foreground lg:hidden">
