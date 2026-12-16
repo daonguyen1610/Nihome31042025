@@ -48,14 +48,6 @@
     "ja": "オフにするとこのメールは送信されません。アプリ内通知は引き続き送信されます。"
   },
   {
-    "key": "approvalQueue.onlyVi",
-    "category": "emailTemplates",
-    "vi": "Hiện chỉ gửi bằng tiếng Việt. Bản tiếng Anh, Trung và Nhật chưa được dùng để gửi.",
-    "en": "Only Vietnamese is sent today. The English, Chinese and Japanese texts are not used for sending yet.",
-    "zh": "目前只发送越南语版本，英语、中文和日语文本暂未用于发送。",
-    "ja": "現在はベトナム語のみ送信します。英語・中国語・日本語の文面は送信にまだ使われません。"
-  },
-  {
     "key": "approvalQueue.empty",
     "category": "emailTemplates",
     "vi": "Chưa có mẫu email nào.",
@@ -1318,5 +1310,29 @@
     "en": "Project gate (6 and 7): returned, to the submitter",
     "zh": "项目关口（第 6、7 关）：已退回，发给提交人",
     "ja": "プロジェクトゲート（6・7）：差し戻し、申請者へ"
+  },
+  {
+    "key": "approvalQueue.langHint",
+    "category": "emailTemplates",
+    "vi": "Mỗi người nhận email bằng ngôn ngữ họ đang dùng trong ứng dụng. Ngôn ngữ nào chưa dịch thì email gửi bằng tiếng Việt.",
+    "en": "Each person gets the email in the language they use in the app. A language that is not translated sends the Vietnamese text.",
+    "zh": "每个人会收到其在应用中所用语言的邮件。尚未翻译的语言将发送越南语文本。",
+    "ja": "各自がアプリで使っている言語でメールを受け取ります。翻訳していない言語はベトナム語で送信します。"
+  },
+  {
+    "key": "approvalQueue.language",
+    "category": "emailTemplates",
+    "vi": "Ngôn ngữ của email",
+    "en": "Email language",
+    "zh": "邮件语言",
+    "ja": "メールの言語"
+  },
+  {
+    "key": "approvalQueue.untranslated",
+    "category": "emailTemplates",
+    "vi": "Chưa dịch: người dùng ngôn ngữ này nhận email tiếng Việt. Nhập cả tiêu đề và nội dung để bắt đầu gửi bằng ngôn ngữ này, hoặc để trống cả hai để quay về tiếng Việt.",
+    "en": "Not translated: people who use this language get the Vietnamese email. Enter both the subject and the body to start sending in this language, or leave both empty to go back to Vietnamese.",
+    "zh": "尚未翻译：使用此语言的用户收到越南语邮件。同时填写主题和正文即可开始用此语言发送，两者都留空则恢复为越南语。",
+    "ja": "未翻訳：この言語を使う人にはベトナム語のメールが届きます。件名と本文の両方を入力するとこの言語で送信を開始し、両方を空にするとベトナム語に戻ります。"
   }
 ]

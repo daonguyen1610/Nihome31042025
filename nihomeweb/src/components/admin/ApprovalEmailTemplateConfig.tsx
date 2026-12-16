@@ -6,7 +6,18 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { adminApi, type ApprovalEmailTemplate } from "@/services/adminApi";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import EmailTemplateEditor, { EmailTemplateActions } from "./EmailTemplateEditor";
+
+/** Vietnamese is the source text; the other languages are written by ADMIN and fall back to it when empty. */
+const LANGUAGES = [
+  { code: "vi", label: "Tiếng Việt" },
+  { code: "en", label: "English" },
+  { code: "zh", label: "中文" },
+  { code: "ja", label: "日本語" },
+] as const;
+const TRANSLATED_LANGUAGES = LANGUAGES.filter((item) => item.code !== "vi");
+const EMPTY_TEXT = { subject: "", body: "" };
 
 /**
  * Templates of the shared approval email queue, limited to the codes of one entry of
@@ -30,6 +41,7 @@ export default function ApprovalEmailTemplateConfig({
   const canManage = has("system.settings.manage");
   const [templates, setTemplates] = useState<ApprovalEmailTemplate[]>([]);
   const [code, setCode] = useState("");
+  const [language, setLanguage] = useState<string>("vi");
   const [draft, setDraft] = useState<ApprovalEmailTemplate | null>(null);
   const [preview, setPreview] = useState<{ subject: string; body: string } | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
@@ -81,11 +93,39 @@ export default function ApprovalEmailTemplateConfig({
   // A save updates the list too, so only picking another template hides "Đã lưu".
   useEffect(() => setSaved(false), [code]);
 
+  // The text of the language being edited; Vietnamese lives on the template, the others in its translations.
+  const text = draft
+    ? language === "vi"
+      ? { subject: draft.subject, body: draft.body }
+      : (draft.translations[language] ?? EMPTY_TEXT)
+    : undefined;
+  const untranslated = language !== "vi" && !text?.subject && !text?.body;
+  const setText = (change: Partial<typeof EMPTY_TEXT>) => {
+    if (!draft) return;
+    setDraft(
+      language === "vi"
+        ? { ...draft, ...change }
+        : {
+            ...draft,
+            translations: {
+              ...draft.translations,
+              [language]: { ...(draft.translations[language] ?? EMPTY_TEXT), ...change },
+            },
+          },
+    );
+    setSaved(false);
+  };
+
   // The server renders the preview with sample data, so it shows exactly what a recipient would see.
-  const subject = draft?.subject;
-  const body = draft?.body;
+  const subject = text?.subject;
+  const body = text?.body;
   useEffect(() => {
     if (!active || !code || subject === undefined || body === undefined) return;
+    if (!subject && !body) {
+      setPreview(null);
+      setPreviewError(null);
+      return;
+    }
     let current = true;
     const timer = window.setTimeout(() => {
       adminApi
@@ -109,6 +149,12 @@ export default function ApprovalEmailTemplateConfig({
         subject: draft.subject,
         body: draft.body,
         rowVersion: draft.rowVersion,
+        translations: Object.fromEntries(
+          TRANSLATED_LANGUAGES.map((item) => [
+            item.code,
+            draft.translations[item.code] ?? EMPTY_TEXT,
+          ]),
+        ),
       });
       setTemplates((all) => all.map((item) => (item.code === data.code ? data : item)));
       setSaved(true);
@@ -175,26 +221,37 @@ export default function ApprovalEmailTemplateConfig({
                 <p className="text-sm text-muted-foreground">{t("approvalQueue.enabledHint")}</p>
               </div>
             </div>
+            <div className="space-y-1.5">
+              <Label id={`${id}-language`}>{t("approvalQueue.language")}</Label>
+              <Tabs value={language} onValueChange={setLanguage}>
+                <TabsList aria-labelledby={`${id}-language`}>
+                  {LANGUAGES.map((item) => (
+                    <TabsTrigger key={item.code} value={item.code} lang={item.code}>
+                      {item.label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+              {untranslated && (
+                <p role="status" className="text-sm text-muted-foreground">
+                  {t("approvalQueue.untranslated")}
+                </p>
+              )}
+            </div>
             <EmailTemplateEditor
-              id={`${id}-email`}
+              id={`${id}-email-${language}`}
               previewTitle={t("approvalEmail.templatePreview")}
-              subject={draft.subject}
-              body={draft.body}
+              subject={text?.subject ?? ""}
+              body={text?.body ?? ""}
               bodyMaxLength={8000}
               disabled={busy || !canManage}
-              onSubjectChange={(value) => {
-                setDraft({ ...draft, subject: value });
-                setSaved(false);
-              }}
-              onBodyChange={(value) => {
-                setDraft({ ...draft, body: value });
-                setSaved(false);
-              }}
+              onSubjectChange={(value) => setText({ subject: value })}
+              onBodyChange={(value) => setText({ body: value })}
               tokens={draft.tokens.map((name) => ({
                 token: `{{${name}}}`,
                 desc: t(`approvalQueue.token.${name}`),
               }))}
-              hint={t("approvalQueue.onlyVi")}
+              hint={t("approvalQueue.langHint")}
               renderedPreview={preview}
               previewError={previewError}
             />

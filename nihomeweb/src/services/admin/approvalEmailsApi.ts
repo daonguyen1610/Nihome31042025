@@ -7,6 +7,8 @@ export interface ApprovalEmailTemplate {
   enabled: boolean;
   subject: string;
   body: string;
+  /** ADMIN-written texts by language (en, zh, ja); a language left out sends the Vietnamese text. */
+  translations: Record<string, { subject: string; body: string }>;
   tokens: string[];
   subjectTokens: string[];
   updatedAt: string;
@@ -35,7 +37,13 @@ export const approvalEmailsApi = {
   listApprovalEmailTemplates: () => api.get<ApprovalEmailTemplate[]>("/approval-emails/templates"),
   saveApprovalEmailTemplate: (
     code: string,
-    data: { enabled: boolean; subject: string; body: string; rowVersion: string },
+    data: {
+      enabled: boolean;
+      subject: string;
+      body: string;
+      rowVersion: string;
+      translations: Record<string, { subject: string; body: string }>;
+    },
   ) => api.put<ApprovalEmailTemplate>(`/approval-emails/templates/${code}`, data),
   previewApprovalEmailTemplate: (code: string, data: { subject: string; body: string }) =>
     api.post<{ subject: string; body: string }>(`/approval-emails/templates/${code}/preview`, data),
