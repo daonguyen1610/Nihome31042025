@@ -1327,12 +1327,13 @@ const AdminOpportunities = () => {
           ) : pipelineLoading ? (
             <PageLoading />
           ) : (
-            // Mobile: single-row horizontal scroll (spec NIH-91). Desktop grid at lg / xl.
-            <div className="flex gap-3 overflow-x-auto p-4 lg:grid lg:grid-cols-3 lg:overflow-visible xl:grid-cols-6">
+            // Horizontal-scroll Kanban track so all 6 stage columns keep readable 264px width
+            // without clipping Vietnamese stage labels or wrapping currency symbols.
+            <div className="flex gap-3 overflow-x-auto p-4">
               {pipelineColumns.map((col) => (
                 <div
                   key={col.stage}
-                  className="flex min-w-[260px] flex-col rounded-lg border border-border bg-workspace/75 lg:min-w-0"
+                  className="flex w-[264px] shrink-0 flex-col rounded-lg border border-border bg-workspace/75"
                 >
                   <div className="rounded-t-lg border-b border-border bg-card px-3.5 py-2.5">
                     <div className="flex items-center justify-between gap-2">
@@ -1343,15 +1344,15 @@ const AdminOpportunities = () => {
                             OPPORTUNITY_STAGE_DOT[col.stage],
                           )}
                         />
-                        <span className="truncate text-sm font-semibold text-foreground">
+                        <span className="text-sm font-semibold leading-snug text-foreground">
                           {t(`opportunities.stage.${col.stage}`)}
                         </span>
                       </div>
-                      <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground">
+                      <span className="inline-flex shrink-0 items-center rounded-full bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground">
                         {groupNumber(col.count)}
                       </span>
                     </div>
-                    <div className="mt-1 text-xs font-medium text-muted-foreground tabular-nums">
+                    <div className="mt-1 whitespace-nowrap text-xs font-medium text-muted-foreground tabular-nums">
                       {t("opportunities.pipeline.total")
                         .replace("{count}", groupNumber(col.count))
                         .replace("{value}", formatVnd(col.totalValue))}
@@ -1375,17 +1376,17 @@ const AdminOpportunities = () => {
                             )}
                             onClick={() => void openDetail(o.id)}
                           >
-                            <div className="truncate text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
+                            <div className="line-clamp-2 text-sm font-semibold leading-snug text-foreground group-hover:text-primary transition-colors">
                               {o.name}
                             </div>
-                            <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                            <div className="mt-1 truncate text-xs text-muted-foreground">
                               {o.customerName ?? `#${o.customerId}`}
                             </div>
                             <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border/60 pt-2">
-                              <span className="text-xs font-semibold tabular-nums text-foreground">
+                              <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-foreground">
                                 {formatMoney(o.estimatedValue, o.currency)}
                               </span>
-                              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+                              <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
                                 {groupNumber(o.winProbability)}%
                               </span>
                             </div>

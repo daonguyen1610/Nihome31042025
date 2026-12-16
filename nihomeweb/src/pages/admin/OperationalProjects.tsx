@@ -855,7 +855,7 @@ const OperationalProjects = () => {
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-workspace text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
                           <Icon className="h-4 w-4" aria-hidden />
                         </span>
-                        <span className="truncate">{tool.label}</span>
+                        <span className="min-w-0 leading-snug">{tool.label}</span>
                       </span>
                       <ArrowUpRight
                         className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary"
