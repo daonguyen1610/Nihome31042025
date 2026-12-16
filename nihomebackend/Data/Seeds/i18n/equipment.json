@@ -1374,5 +1374,13 @@
     "en": "The machine goes back to In use. A cancelled request cannot be reopened.",
     "zh": "设备将恢复为使用中。已取消的单据无法重新打开。",
     "ja": "機械は「使用中」に戻ります。取り消した依頼は再開できません。"
+  },
+  {
+    "key": "equipment.error.transferPlaceClosed",
+    "category": "equipment",
+    "vi": "Dự án nhận đã hoàn thành hoặc đã hủy. Hãy nhờ người lập phiếu hủy phiếu này và lập phiếu mới.",
+    "en": "The receiving project is completed or cancelled. Ask the sender to cancel this transfer and raise a new one.",
+    "zh": "接收项目已完成或已取消。请让制单人取消此调拨单并重新制单。",
+    "ja": "受入先のプロジェクトは完了または取消済みです。作成者にこの伝票を取り消して作り直すよう依頼してください。"
   }
 ]

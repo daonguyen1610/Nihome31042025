@@ -23,8 +23,8 @@ public static class EquipmentSampleSeeder
             .OrderBy(x => x.Id).Select(x => (int?)x.Id).FirstOrDefault();
         if (warehouse is not int keeper || siteCommander is not int commander || procurement is not int buyer || siteId is not int site) return;
 
-        var today = DisplaySettings.TodayIn(DisplaySettings.ResolveTimeZone(
-            db.SiteSettings.Select(x => x.DisplayTimeZoneId).FirstOrDefault()));
+        var today = DateOnly.FromDateTime(DisplaySettings.TodayIn(DisplaySettings.ResolveTimeZone(
+            db.SiteSettings.Select(x => x.DisplayTimeZoneId).FirstOrDefault())));
         var generator = Machine("MTC-001", "Máy phát điện 20kVA", EquipmentKind.Machinery, keeper, keeper, 6, today.AddDays(90));
         var mixer = Machine("MTC-002", "Máy trộn bê tông 350L", EquipmentKind.Machinery, commander, keeper, 6, today.AddDays(5));
         mixer.CurrentProjectId = site;

@@ -304,8 +304,33 @@ public sealed class EquipmentServiceTests : IDisposable
         var error = await Assert.ThrowsAsync<EquipmentException>(() => _transfers.ConfirmAsync(transfer.Id,
             new EquipmentTransferConfirmRequest { ConditionOnReceipt = "Tốt", RowVersion = transfer.RowVersion }, SiteCommander, default));
 
-        Assert.Equal("EQUIPMENT_PLACE_INVALID", error.Code);
+        Assert.Equal("EQUIPMENT_TRANSFER_PLACE_CLOSED", error.Code);
         Assert.Null(_db.Equipment.Single().CurrentProjectId);
+    }
+
+    [Fact]
+    public async Task A_machine_can_be_sent_back_to_the_company_warehouse()
+    {
+        var id = await Register("MTC-21", projectId: _siteId);
+        var transfer = (await _transfers.CreateAsync(id, new EquipmentTransferCreateRequest { ConfirmerUserId = SiteCommander }, Keeper, default))!.Transfers.Single();
+
+        await _transfers.ConfirmAsync(transfer.Id, new EquipmentTransferConfirmRequest { ConditionOnReceipt = "Tốt", RowVersion = transfer.RowVersion }, SiteCommander, default);
+
+        Assert.Null(_db.Equipment.Single().CurrentProjectId);
+        Assert.Equal(SiteCommander, _db.Equipment.Single().HolderUserId);
+    }
+
+    [Fact]
+    public async Task A_receiver_who_lost_the_confirm_right_cannot_confirm()
+    {
+        var id = await Register("MTC-22");
+        var transfer = (await _transfers.CreateAsync(id, new EquipmentTransferCreateRequest { ToProjectId = _siteId, ConfirmerUserId = SiteCommander }, Keeper, default))!.Transfers.Single();
+        _grants.Remove((SiteCommander, EquipmentRules.ConfirmPermission));
+
+        var error = await Assert.ThrowsAsync<EquipmentException>(() => _transfers.ConfirmAsync(transfer.Id,
+            new EquipmentTransferConfirmRequest { ConditionOnReceipt = "Tốt", RowVersion = transfer.RowVersion }, SiteCommander, default));
+
+        Assert.Equal("EQUIPMENT_NOT_CONFIRMER", error.Code);
     }
 
     [Fact]

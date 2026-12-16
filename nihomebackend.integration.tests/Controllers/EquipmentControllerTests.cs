@@ -114,6 +114,38 @@ public sealed class EquipmentControllerTests(NihomeWebApplicationFactory factory
     }
 
     [Fact]
+    public async Task AReceiverWithNoOtherApprovalRightCanBeStoodInFor_AndStaysTheHolder()
+    {
+        var projectId = await SeedProjectAsync();
+        await LoginAsync("WAREHOUSE");
+        var machine = await RegisterAsync(UniqueSlug("TB").ToUpperInvariant());
+        var receiver = await UserIdAsync("SITE_COMMANDER");
+        using var raised = await PostAsync($"/api/equipment/{machine}/transfers", new { toProjectId = projectId, confirmerUserId = receiver });
+        var transfer = (await ReadJsonAsync(raised)).GetProperty("transfers")[0];
+        var admin = await WithDbAsync(db => db.Users.Where(x => x.PhoneNumber == TestDataSeeder.AdminPhone).Select(x => x.Id).SingleAsync());
+
+        // The receiver cannot open the delegation page, so ADMIN records the absence for them.
+        await LoginAsync("ADMIN");
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).ToString("yyyy-MM-dd");
+        using (var delegated = await PostAsync("/api/approval-delegations", new
+        {
+            delegatorUserId = receiver,
+            delegateUserId = admin,
+            startDate = today,
+            endDate = today,
+            reason = "Nghỉ phép",
+            sources = new[] { "EquipmentTransfer" },
+        }))
+            delegated.IsSuccessStatusCode.Should().BeTrue(await delegated.Content.ReadAsStringAsync());
+
+        using var confirmed = await PostAsync($"/api/equipment/transfers/{transfer.GetProperty("id").GetInt32()}/confirm",
+            new { conditionOnReceipt = "Chạy tốt", rowVersion = Version(transfer) });
+
+        var item = (await ReadJsonAsync(confirmed)).GetProperty("item");
+        item.GetProperty("holderUserId").GetInt32().Should().Be(receiver);
+    }
+
+    [Fact]
     public async Task ARoleWithoutTheTransferRightCannotRaiseATransfer()
     {
         var projectId = await SeedProjectAsync();

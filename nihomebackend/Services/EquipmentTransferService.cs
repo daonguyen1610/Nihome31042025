@@ -65,8 +65,9 @@ public sealed class EquipmentTransferService(AppDbContext db, IPermissionService
             throw EquipmentRules.Error("EQUIPMENT_NOT_CONFIRMER", "Chỉ người được chọn xác nhận phiếu này mới xác nhận được.");
         if (transfer.Equipment.Status != EquipmentStatus.Active || await EquipmentRules.OpenRequests(db).AnyAsync(x => x.EquipmentId == transfer.EquipmentId, ct))
             throw EquipmentRules.Error("EQUIPMENT_REQUEST_OPEN", "Máy đang sửa, đã ngừng dùng hoặc còn phiếu sửa chữa chưa xong nên chưa xác nhận nhận máy được.");
-        // The place may have been completed or cancelled while the move waited.
-        await EquipmentRules.EnsureOpenPlaceAsync(db, transfer.ToProjectId, ct);
+        // The project may have closed while the move waited, and only a new transfer can change the place.
+        if (transfer.ToProjectId is int place && !await EquipmentRules.OpenProjects(db).AnyAsync(x => x.Id == place, ct))
+            throw EquipmentRules.Error("EQUIPMENT_TRANSFER_PLACE_CLOSED", "Dự án nhận đã hoàn thành hoặc đã hủy. Hãy nhờ người lập phiếu hủy phiếu này và lập phiếu mới.");
         CrmConcurrency.Apply(db, transfer, request.RowVersion);
 
         var item = transfer.Equipment;

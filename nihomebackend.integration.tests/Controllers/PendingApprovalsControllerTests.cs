@@ -235,9 +235,13 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             {
                 var use = uses.Should().ContainSingle().Subject;
                 use.Source.Should().Be(source);
-                use.Action.Should().Be(source is PendingApprovalSources.TenderStage or PendingApprovalSources.TaskConfirmation
-                    or PendingApprovalSources.OpportunityAssessment or PendingApprovalSources.IfcRelease
-                    ? ApprovalDelegationActions.Return : ApprovalDelegationActions.Reject);
+                use.Action.Should().Be(source switch
+                {
+                    PendingApprovalSources.EquipmentTransfer => ApprovalDelegationActions.Approve,
+                    PendingApprovalSources.TenderStage or PendingApprovalSources.TaskConfirmation
+                        or PendingApprovalSources.OpportunityAssessment or PendingApprovalSources.IfcRelease => ApprovalDelegationActions.Return,
+                    _ => ApprovalDelegationActions.Reject,
+                });
                 use.RecordCode.Should().NotBeNullOrEmpty();
                 use.LinkUrl.Should().StartWith("/admin/");
             }

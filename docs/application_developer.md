@@ -2437,7 +2437,7 @@ những người giữ cả `confirm` và `view`, không phải người lập (
   trả thêm `overdueCount` và `overdueCalibrationCount` của cả sổ. `GET /api/equipment/{id}` trả lý lịch, phiếu và lịch sử.
 - `GET /api/equipment/places` (`view`), `/holders` (`manage`), `/confirmers` (`transfer`): danh sách chọn.
 - `POST /api/equipment` và `PUT /api/equipment/{id}` (`manage`); `POST .../{id}/retire`, `.../reactivate`, `.../service-logs` (`manage`).
-- `POST .../{id}/transfers` (`transfer`); `POST .../transfers/{id}/confirm` (endpoint cần `view`; người được chọn, hoặc người được ủy quyền duyệt thay, nguồn `EquipmentTransfer`; service kiểm `confirm` của người được chọn); `.../cancel` (người lập hoặc `manage`).
+- `POST .../{id}/transfers` (`transfer`); `POST .../transfers/{id}/confirm` (endpoint cần `view`; người được chọn, hoặc người được ủy quyền duyệt thay, nguồn `EquipmentTransfer`; service kiểm `confirm` của người được chọn; `proc.equipment.confirm` tính là quyền duyệt khi xét người nhận ủy quyền); `.../cancel` (người lập hoặc `manage`).
 - `POST .../{id}/requests` (`request`); `.../requests/{id}/accept` (`handle`, không phải người lập); `.../complete` (người lập); `.../cancel` (người lập hoặc `manage`).
 - Mã lỗi `EQUIPMENT_*`: 403 `NOT_CONFIRMER`, `NOT_OWNER`, `NOT_REQUESTER`, `HANDLER_IS_REQUESTER`; 409 `CODE_DUPLICATE`,
   `STATE_INVALID`, `RETIRED`, `IN_SERVICE`, `TRANSFER_PENDING`, `REQUEST_OPEN`, `HAS_OPEN_DOCUMENT`; còn lại 400.
