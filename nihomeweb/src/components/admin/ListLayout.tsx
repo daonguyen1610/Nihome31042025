@@ -55,16 +55,18 @@ export function PageHeader({
 }) {
   const { t } = useI18n();
   return (
-    <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-        <h1 className="text-2xl font-semibold">{title}</h1>
+    <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
         {/* The count sits beside the heading, so the heading is still just the page's name. */}
         {count !== undefined && (
-          <span className="tabular-nums text-muted-foreground">({groupNumber(count)})</span>
+          <span className="inline-flex items-center rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground">
+            {groupNumber(count)}
+          </span>
         )}
         {description && <HelpButton>{description}</HelpButton>}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }
@@ -231,12 +233,13 @@ export function ListPanel({
 }) {
   const { t } = useI18n();
   return (
-    <section className="overflow-hidden rounded-lg border bg-card">
-      <div className="flex flex-wrap items-center gap-2 border-b p-3">
+    <section className="overflow-hidden rounded-lg border border-border bg-card">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/20 px-4 py-3">
         <div className="min-w-0 flex-1 basis-56 sm:max-w-md">{search}</div>
         <Button
           type="button"
           variant="outline"
+          className="bg-card"
           aria-expanded={filtersOpen}
           onClick={() => onFiltersOpenChange(!filtersOpen)}
         >
@@ -256,12 +259,12 @@ export function ListPanel({
         {tools && <div className="ml-auto flex items-center gap-2">{tools}</div>}
       </div>
       {filtersOpen && (
-        <div className="grid gap-3 border-b bg-muted/30 p-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 border-b border-border bg-workspace/70 px-4 py-3.5 sm:grid-cols-2 lg:grid-cols-4">
           {filters}
         </div>
       )}
       {children}
-      {footer && <div className="border-t p-3">{footer}</div>}
+      {footer && <div className="border-t border-border bg-muted/15 px-4 py-3">{footer}</div>}
     </section>
   );
 }

@@ -977,14 +977,14 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         aria-label={effectiveCollapsed ? item.label : undefined}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "flex items-center gap-3 rounded-md text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
-          effectiveCollapsed ? "px-3 py-2.5 justify-center" : "px-3.5 py-2",
+          "flex items-center gap-2.5 rounded-md text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
+          effectiveCollapsed ? "px-2.5 py-2.5 justify-center" : "px-3 py-2",
           active
             ? "bg-primary/10 font-semibold text-primary"
-            : "text-foreground/75 hover:bg-muted hover:text-foreground",
+            : "text-foreground/75 hover:bg-muted/70 hover:text-foreground",
         )}
       >
-        <item.icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden />
+        <item.icon className="h-4 w-4 shrink-0" strokeWidth={active ? 2 : 1.75} aria-hidden />
         {!effectiveCollapsed && <span className="truncate">{item.label}</span>}
       </Link>
     );
@@ -1023,20 +1023,20 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       >
         <div
           className={cn(
-            "py-4 flex items-center justify-between",
-            effectiveCollapsed ? "px-4" : "px-6",
+            "h-16 border-b border-border/80 flex items-center justify-between shrink-0",
+            effectiveCollapsed ? "px-3 justify-center" : "px-5",
           )}
         >
           <Link
             to="/admin"
-            className="flex items-center gap-2 min-w-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex items-center gap-2.5 min-w-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <img
               src={logoNicon}
               alt="NICON"
               className={cn(
                 "w-auto object-contain transition-[height] duration-150",
-                effectiveCollapsed ? "h-9" : "h-11",
+                effectiveCollapsed ? "h-8" : "h-9",
               )}
             />
           </Link>
@@ -1044,7 +1044,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             ref={closeButtonRef}
             type="button"
             onClick={() => setOpen(false)}
-            className="flex h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 items-center justify-center rounded-full bg-muted transition hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+            className="flex h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 items-center justify-center rounded-md bg-muted/70 transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
             aria-label={t("nav.closeSidebar")}
           >
             <X className="w-4 h-4" />
@@ -1054,14 +1054,14 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         {!effectiveCollapsed && (
           <form
             role="search"
-            className="relative px-4 pb-3"
+            className="relative px-3.5 pt-3 pb-2.5"
             onSubmit={(event) => {
               event.preventDefault();
               if (pageResults?.[0]) openResult(pageResults[0].to);
             }}
           >
             <Search
-              className="pointer-events-none absolute left-7 top-3 h-4 w-4 text-muted-foreground"
+              className="pointer-events-none absolute left-6.5 top-5.5 h-3.5 w-3.5 text-muted-foreground"
               aria-hidden
             />
             <Input
@@ -1070,12 +1070,12 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
               onChange={(event) => setPageQuery(event.target.value)}
               aria-label={t("nav.findPage")}
               placeholder={t("nav.findPage")}
-              className="pl-9"
+              className="h-9 bg-workspace/70 pl-8 text-sm border-border/80 focus-visible:bg-card"
             />
           </form>
         )}
 
-        <nav className="flex-1 overflow-y-auto px-4 pb-6 space-y-1">
+        <nav className="flex-1 overflow-y-auto px-3 pb-6 pt-1 space-y-0.5">
           {pageResults && !effectiveCollapsed ? (
             <ul className="space-y-1" aria-live="polite">
               {pageResults.length === 0 && (
@@ -1130,9 +1130,9 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
                   );
                 }
                 return (
-                  <div key={g.id} className="pt-1">
+                  <div key={g.id} className="pt-0.5">
                     {startsSection && (
-                      <p className="px-3.5 pb-1 pt-4 text-xs font-semibold text-muted-foreground">
+                      <p className="mt-3 border-t border-border/70 px-3 pb-1.5 pt-3 text-xs font-semibold text-muted-foreground">
                         {t(section.labelKey)}
                       </p>
                     )}
@@ -1141,26 +1141,26 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
                       aria-expanded={isOpen}
                       aria-controls={`admin-nav-group-${g.id}`}
                       className={cn(
-                        "w-full flex items-center gap-3 rounded-md px-3.5 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
+                        "w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
                         groupActive
-                          ? "bg-primary/10 text-primary"
-                          : "text-foreground/75 hover:bg-muted/70 hover:text-foreground",
+                          ? "bg-primary/10 text-primary font-semibold"
+                          : "text-foreground/80 hover:bg-muted/70 hover:text-foreground",
                       )}
                     >
                       <span
                         className={cn(
-                          "flex h-7 w-7 shrink-0 items-center justify-center rounded-sm",
+                          "flex h-6 w-6 shrink-0 items-center justify-center rounded-sm transition-colors",
                           groupActive
                             ? "bg-primary text-primary-foreground"
-                            : "bg-muted text-muted-foreground",
+                            : "bg-muted/80 text-muted-foreground",
                         )}
                       >
-                        <g.icon className="h-4 w-4" aria-hidden />
+                        <g.icon className="h-3.5 w-3.5" aria-hidden />
                       </span>
                       <span className="flex-1 text-left truncate">{g.label}</span>
                       <ChevronDown
                         className={cn(
-                          "w-3.5 h-3.5 shrink-0 transition-transform duration-150",
+                          "w-3.5 h-3.5 shrink-0 text-muted-foreground transition-transform duration-150",
                           isOpen ? "rotate-180" : "",
                         )}
                         aria-hidden
@@ -1169,7 +1169,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
                     {isOpen && (
                       <div
                         id={`admin-nav-group-${g.id}`}
-                        className="mt-1 space-y-0.5 rounded-md bg-muted/40 py-1 pl-3 pr-1"
+                        className="ml-5 mt-1 space-y-0.5 border-l border-border pl-2.5 py-0.5"
                       >
                         {g.items.map((item) => renderItem(item, g.label))}
                       </div>
@@ -1281,11 +1281,13 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
               type="button"
               onClick={() => setJumpOpen(true)}
               aria-label={t("nav.findPage")}
-              className="inline-flex h-9 pointer-coarse:h-11 items-center gap-2 rounded-md border bg-card px-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex h-9 pointer-coarse:h-11 items-center gap-2 rounded-md border border-border/90 bg-workspace/75 px-3 text-sm text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-60"
             >
               <Search className="h-4 w-4 shrink-0" aria-hidden />
-              <span className="hidden lg:inline max-w-36 truncate">{t("nav.findPage")}</span>
-              <kbd className="hidden xl:inline-flex items-center rounded border bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+              <span className="hidden lg:inline flex-1 text-left truncate">
+                {t("nav.findPage")}
+              </span>
+              <kbd className="hidden xl:inline-flex items-center rounded border border-border bg-card px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
                 Ctrl K
               </kbd>
             </button>
@@ -1345,7 +1347,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
           tabIndex={-1}
           className="flex-1 overflow-x-clip bg-workspace p-4 sm:p-5 lg:p-8"
         >
-          {children}
+          <div className="mx-auto w-full max-w-[1600px]">{children}</div>
         </main>
       </div>
       <CommandJumpDialog

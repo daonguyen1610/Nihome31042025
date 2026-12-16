@@ -195,6 +195,10 @@ const Dashboard = () => {
           ? "grid-cols-1 sm:grid-cols-3"
           : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4";
 
+  const showAttention = has(ADMIN_PERMS.workPackages);
+  const showFunnel = has(ADMIN_PERMS.opportunities);
+  const canOperationalProjects = has(ADMIN_PERMS.operationalProjects);
+
   return (
     <AdminLayout>
       <div className="space-y-5">
@@ -202,19 +206,45 @@ const Dashboard = () => {
           title={t("dash.overview")}
           description={`${t("dash.welcome")}, ${user?.name ?? "Admin"}`}
           actions={
-            has(ADMIN_PERMS.activitiesManage) && (
-              <Button asChild variant="outline">
-                <Link to="/admin/activities/new">
-                  <Plus /> {t("activities.create")}
-                </Link>
-              </Button>
-            )
+            <>
+              {canOperationalProjects && (
+                <Button asChild variant="outline" className="bg-card">
+                  <Link to="/admin/operational-projects">
+                    <Building2 /> {t("nav.operationalProjects")}
+                  </Link>
+                </Button>
+              )}
+              {has(ADMIN_PERMS.activitiesManage) && (
+                <Button asChild variant="default">
+                  <Link to="/admin/activities/new">
+                    <Plus /> {t("activities.create")}
+                  </Link>
+                </Button>
+              )}
+            </>
           }
         />
 
-        {has(ADMIN_PERMS.workPackages) && <AttentionPanel />}
-
-        {has(ADMIN_PERMS.opportunities) && <SalesFunnelPanel />}
+        {(showAttention || showFunnel) && (
+          <div
+            className={
+              showAttention && showFunnel
+                ? "grid grid-cols-1 items-start gap-5 xl:grid-cols-12"
+                : "grid grid-cols-1 gap-5"
+            }
+          >
+            {showAttention && (
+              <div className={showFunnel ? "xl:col-span-7" : undefined}>
+                <AttentionPanel />
+              </div>
+            )}
+            {showFunnel && (
+              <div className={showAttention ? "xl:col-span-5" : undefined}>
+                <SalesFunnelPanel />
+              </div>
+            )}
+          </div>
+        )}
 
         {stats.length > 0 && (
           <div className={`grid gap-4 ${statsGridClass}`}>

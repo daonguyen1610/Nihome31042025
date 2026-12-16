@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Building2, FolderKanban, UserRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -37,52 +38,68 @@ export function ProjectBar({
   const selectedProject = projects.find((project) => project.id === selectedProjectId);
 
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border bg-card p-4 lg:flex-nowrap lg:items-end">
-      <div className="w-full min-w-0 space-y-1.5 lg:w-[30rem] lg:shrink-0">
-        <div className="flex items-center justify-between gap-2">
-          <Label htmlFor={id}>{label}</Label>
-          {selectedProject?.status && (
-            <Badge
-              variant="outline"
-              className={operationalProjectStatusClass[selectedProject.status]}
-            >
-              {t(`operationalProjects.status.${selectedProject.status}`)}
-            </Badge>
-          )}
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border border-border bg-card px-4 py-3.5 lg:flex-nowrap lg:items-center">
+      <div className="flex w-full min-w-0 items-start gap-3 lg:w-[31rem] lg:shrink-0">
+        <div
+          className="mt-6 hidden h-10 w-10 shrink-0 items-center justify-center rounded-md border border-border bg-workspace text-muted-foreground sm:flex"
+          aria-hidden
+        >
+          <FolderKanban className="h-4 w-4" />
         </div>
-        <div className="flex items-start gap-2">
-          <SearchableSelect
-            id={id}
-            data-testid={testId}
-            ariaLabel={label}
-            value={selectedProjectId == null ? "" : String(selectedProjectId)}
-            onChange={onChange}
-            options={projects.map((project) => ({
-              value: String(project.id),
-              label: `${project.code} · ${project.name}`,
-            }))}
-            placeholder={placeholder}
-            searchPlaceholder={t("common.search")}
-            disabled={disabled}
-            className="h-auto min-h-11 min-w-0 flex-1 whitespace-normal py-2 text-left [&>span>span]:whitespace-normal [&>span>span]:break-words [&>span>span]:overflow-visible"
-          />
-          {actions}
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor={id} className="text-xs font-medium text-muted-foreground">
+              {label}
+            </Label>
+            {selectedProject?.status && (
+              <Badge
+                variant="outline"
+                className={operationalProjectStatusClass[selectedProject.status]}
+              >
+                {t(`operationalProjects.status.${selectedProject.status}`)}
+              </Badge>
+            )}
+          </div>
+          <div className="flex items-start gap-2">
+            <SearchableSelect
+              id={id}
+              data-testid={testId}
+              ariaLabel={label}
+              value={selectedProjectId == null ? "" : String(selectedProjectId)}
+              onChange={onChange}
+              options={projects.map((project) => ({
+                value: String(project.id),
+                label: `${project.code} · ${project.name}`,
+              }))}
+              placeholder={placeholder}
+              searchPlaceholder={t("common.search")}
+              disabled={disabled}
+              className="h-auto min-h-10 min-w-0 flex-1 whitespace-normal py-2 text-left font-medium [&>span>span]:whitespace-normal [&>span>span]:break-words [&>span>span]:overflow-visible"
+            />
+            {actions}
+          </div>
         </div>
       </div>
       {selectedProject?.customerName && (
-        <dl className="hidden min-w-0 basis-full grid-cols-2 gap-x-6 gap-y-3 sm:grid lg:flex-1 lg:basis-auto">
-          <div className="min-w-0">
-            <dt className="text-xs text-muted-foreground">
+        <dl className="hidden min-w-0 basis-full grid-cols-2 gap-x-6 gap-y-2 border-t border-border/70 pt-3 sm:grid lg:flex-1 lg:basis-auto lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+          <div className="min-w-0 space-y-0.5">
+            <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
               {t("operationalProjects.field.customer")}
             </dt>
-            <dd className="break-words text-sm">{selectedProject.customerName}</dd>
+            <dd className="break-words text-sm font-medium text-foreground">
+              {selectedProject.customerName}
+            </dd>
           </div>
           {selectedProject.projectManagerName && (
-            <div className="min-w-0">
-              <dt className="text-xs text-muted-foreground">
+            <div className="min-w-0 space-y-0.5">
+              <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <UserRound className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 {t("operationalProjects.field.manager")}
               </dt>
-              <dd className="break-words text-sm">{selectedProject.projectManagerName}</dd>
+              <dd className="break-words text-sm font-medium text-foreground">
+                {selectedProject.projectManagerName}
+              </dd>
             </div>
           )}
         </dl>

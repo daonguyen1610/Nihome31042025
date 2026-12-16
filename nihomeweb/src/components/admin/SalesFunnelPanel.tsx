@@ -4,7 +4,7 @@ import { adminApi, type SalesFunnelResponse } from "@/services/adminApi";
 import { useI18n } from "@/lib/i18n";
 import { useUiError } from "@/hooks/useUiError";
 import { formatDate, formatNumber, todayIsoDate } from "@/lib/displaySettings";
-import { InlineWarning } from "@/components/PageState";
+import { InlineWarning, ListSkeleton } from "@/components/PageState";
 import {
   Select,
   SelectContent,
@@ -71,21 +71,24 @@ export function SalesFunnelPanel() {
     value === null ? "—" : `${formatNumber(value, undefined, { maximumFractionDigits: 1 })}%`;
 
   return (
-    <section className="rounded-lg border bg-card p-6" aria-labelledby="sales-funnel-title">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="sales-funnel-title" className="text-lg font-semibold">
+    <section
+      className="overflow-hidden rounded-lg border border-border bg-card"
+      aria-labelledby="sales-funnel-title"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/20 px-5 py-3.5">
+        <div className="min-w-0">
+          <h2 id="sales-funnel-title" className="text-base font-semibold tracking-tight">
             {t("dash.funnel.title")}
           </h2>
           {data && (
-            <p className="text-sm text-muted-foreground">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               {formatDate(data.from)} – {formatDate(data.to)} ·{" "}
               {t(data.includesAllOwners ? "dash.funnel.scopeAll" : "dash.funnel.scopeOwn")}
             </p>
           )}
         </div>
         <Select value={range} onValueChange={(value) => setRange(value as RangeKey)}>
-          <SelectTrigger className="h-9 w-40" aria-label={t("dash.funnel.range")}>
+          <SelectTrigger className="h-8 w-36 bg-card text-xs" aria-label={t("dash.funnel.range")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -97,57 +100,67 @@ export function SalesFunnelPanel() {
       </div>
 
       {error ? (
-        <InlineWarning message={error} onRetry={() => void load()} />
+        <div className="p-4">
+          <InlineWarning message={error} onRetry={() => void load()} />
+        </div>
       ) : !data ? (
-        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+        <div className="p-4">
+          <ListSkeleton rows={4} />
+        </div>
       ) : (
         <>
-          <dl className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <div className="rounded-md border p-3">
+          <dl className="grid grid-cols-3 divide-x divide-border border-b border-border">
+            <div className="px-4 py-3 sm:px-5">
               <dt className="text-xs text-muted-foreground">{t("dash.funnel.conversionRate")}</dt>
-              <dd className="text-2xl font-semibold tabular-nums">
+              <dd className="mt-0.5 text-xl font-bold tracking-tight tabular-nums text-foreground">
                 {rate(data.leadConversionRate)}
               </dd>
             </div>
-            <div className="rounded-md border p-3">
+            <div className="px-4 py-3 sm:px-5">
               <dt className="text-xs text-muted-foreground">{t("dash.funnel.winRate")}</dt>
-              <dd className="text-2xl font-semibold tabular-nums">{rate(data.winRate)}</dd>
+              <dd className="mt-0.5 text-xl font-bold tracking-tight tabular-nums text-foreground">
+                {rate(data.winRate)}
+              </dd>
             </div>
-            <div className="rounded-md border p-3">
+            <div className="px-4 py-3 sm:px-5">
               <dt className="text-xs text-muted-foreground">{t("dash.funnel.open")}</dt>
-              <dd className="text-2xl font-semibold tabular-nums">
+              <dd className="mt-0.5 text-xl font-bold tracking-tight tabular-nums text-foreground">
                 {formatNumber(data.opportunitiesOpen)}
               </dd>
             </div>
           </dl>
-          <ol className="space-y-2" aria-label={t("dash.funnel.title")}>
-            {steps.map((step, index) => (
-              <li key={step.key}>
-                <Link
-                  to={step.to}
-                  className="group grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-3 rounded-md py-1 text-sm hover:bg-muted/50 sm:grid-cols-[minmax(0,12rem)_1fr_auto]"
-                  title={`${t(`dash.funnel.step.${step.key}`)}: ${formatNumber(step.value)}`}
-                >
-                  <span className="min-w-0 break-words leading-tight text-muted-foreground">
-                    {t(`dash.funnel.step.${step.key}`)}
-                  </span>
-                  <span className="h-4 overflow-hidden rounded-r bg-muted" aria-hidden>
-                    <span
-                      className="block h-full rounded-r transition-[width] group-hover:opacity-80"
-                      style={{
-                        width: `${(step.value / max) * 100}%`,
-                        backgroundColor: FUNNEL_SHADES[index % FUNNEL_SHADES.length],
-                      }}
-                    />
-                  </span>
-                  <span className="min-w-[3ch] text-right font-medium tabular-nums">
-                    {formatNumber(step.value)}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ol>
-          <p className="mt-3 text-xs text-muted-foreground">{t("dash.funnel.help")}</p>
+          <div className="px-5 py-4">
+            <ol className="space-y-2.5" aria-label={t("dash.funnel.title")}>
+              {steps.map((step, index) => (
+                <li key={step.key}>
+                  <Link
+                    to={step.to}
+                    className="group grid grid-cols-[minmax(0,8.5rem)_1fr_auto] items-center gap-3 rounded-md px-1.5 py-1 text-sm transition-colors hover:bg-workspace/80 sm:grid-cols-[minmax(0,10.5rem)_1fr_auto]"
+                    title={`${t(`dash.funnel.step.${step.key}`)}: ${formatNumber(step.value)}`}
+                  >
+                    <span className="min-w-0 break-words text-xs font-medium leading-tight text-foreground/80 group-hover:text-primary transition-colors">
+                      {t(`dash.funnel.step.${step.key}`)}
+                    </span>
+                    <span className="h-3.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+                      <span
+                        className="block h-full rounded-full transition-[width] group-hover:opacity-85"
+                        style={{
+                          width: `${(step.value / max) * 100}%`,
+                          backgroundColor: FUNNEL_SHADES[index % FUNNEL_SHADES.length],
+                        }}
+                      />
+                    </span>
+                    <span className="min-w-[3ch] text-right text-xs font-semibold tabular-nums text-foreground">
+                      {formatNumber(step.value)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-3.5 border-t border-border/60 pt-2.5 text-xs text-muted-foreground">
+              {t("dash.funnel.help")}
+            </p>
+          </div>
         </>
       )}
     </section>
