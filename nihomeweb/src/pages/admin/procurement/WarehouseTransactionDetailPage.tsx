@@ -335,18 +335,20 @@ const WarehouseTransactionDetailPage = () => {
           <span aria-hidden="true">/</span>
           <span className="font-medium text-foreground">{record.code}</span>
         </nav>
-        <header className="flex flex-col gap-4 border-b pb-5 lg:flex-row lg:items-end lg:justify-between">
+        <header className="flex flex-col gap-4 rounded-xl border border-border/80 border-t-[3px] border-t-amber-500 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <Button asChild variant="ghost" size="sm" className="mb-2 -ml-3">
+            <Button asChild variant="ghost" size="sm" className="mb-2 -ml-2 h-8">
               <Link
                 to={`/admin/procurement-control/execution?projectId=${projectId}&tab=warehouse`}
               >
-                <ArrowLeft className="mr-2 h-4 w-4" />
+                <ArrowLeft className="mr-1.5 h-4 w-4" />
                 {t("common.back")}
               </Link>
             </Button>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold">{record.code}</h1>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="font-mono text-xl font-semibold tracking-tight sm:text-2xl">
+                {record.code}
+              </h1>
               <Badge variant="outline" className={statusClass[record.status] ?? ""}>
                 {t(`procurement.status.${record.status}`)}
               </Badge>
@@ -394,7 +396,7 @@ const WarehouseTransactionDetailPage = () => {
 
         <section
           aria-labelledby="warehouse-overview-heading"
-          className="grid gap-5 border-b pb-6 sm:grid-cols-2 lg:grid-cols-4"
+          className="grid gap-4 rounded-xl border border-border/80 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:grid-cols-2 lg:grid-cols-4"
         >
           <h2 id="warehouse-overview-heading" className="sr-only">
             {t("procurement.warehouse.detail.overview")}

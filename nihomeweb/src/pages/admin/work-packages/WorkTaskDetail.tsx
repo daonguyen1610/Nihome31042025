@@ -109,9 +109,11 @@ export function WorkTaskDetail({
           {task.description || t("workPackages.taskDetail.noDescription")}
         </p>
       </section>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-y py-4 text-sm">
-        <div className="min-w-0">
-          <dt className="text-muted-foreground">{t("taskPriority.label")}</dt>
+      <dl className="grid grid-cols-1 gap-2.5 border-y border-border/75 py-4 text-sm sm:grid-cols-2">
+        <div className="min-w-0 rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
+          <dt className="text-[11.5px] font-medium text-muted-foreground">
+            {t("taskPriority.label")}
+          </dt>
           <dd className="mt-1">
             {task.canSetPriority ? (
               <TaskPrioritySelect
@@ -126,9 +128,12 @@ export function WorkTaskDetail({
           </dd>
         </div>
         {facts.map(([label, value]) => (
-          <div key={label} className="min-w-0">
-            <dt className="text-muted-foreground">{t(label)}</dt>
-            <dd className="break-words font-medium">{value}</dd>
+          <div
+            key={label}
+            className="min-w-0 rounded-lg border border-border/60 bg-muted/15 px-3 py-2"
+          >
+            <dt className="text-[11.5px] font-medium text-muted-foreground">{t(label)}</dt>
+            <dd className="mt-0.5 break-words font-medium text-foreground">{value}</dd>
           </div>
         ))}
       </dl>

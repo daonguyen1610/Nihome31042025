@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { FileText, Image as ImageIcon, Info } from "lucide-react";
+import { PersonChip } from "@/components/admin/PersonChip";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -138,9 +139,11 @@ function Detail({
 
   return (
     <div className="space-y-5" data-testid="complaint-detail">
-      <SheetHeader className="text-left">
-        <SheetTitle className="flex items-center gap-3 pr-7">
-          <span className="tabular-nums">{complaint.code}</span>
+      <SheetHeader className="border-b border-border/75 pb-3.5 text-left">
+        <SheetTitle className="flex flex-wrap items-center gap-2.5 pr-7">
+          <span className="rounded-md border border-blue-200/80 bg-blue-50/75 px-2 py-0.5 font-mono text-sm font-semibold tabular-nums text-blue-700">
+            {complaint.code}
+          </span>
           <ComplaintStatusPill status={complaint.status} />
         </SheetTitle>
         <SheetDescription>
@@ -185,14 +188,19 @@ function Detail({
 
       <p className="whitespace-pre-line rounded-lg bg-muted/40 p-4 text-sm">{complaint.content}</p>
 
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+      <dl className="grid grid-cols-1 gap-2.5 text-sm sm:grid-cols-2">
         <Fact label={t("complaints.field.project")} wide>
-          {complaint.projectCode} · {complaint.projectName}
+          <span className="font-mono text-xs text-blue-700">{complaint.projectCode}</span> ·{" "}
+          {complaint.projectName}
         </Fact>
         <Fact label={t("complaints.field.customer")}>{complaint.customerName}</Fact>
-        <Fact label={t("complaints.createdBy")}>{complaint.createdByName}</Fact>
+        <Fact label={t("complaints.createdBy")}>
+          {complaint.createdByName ? <PersonChip name={complaint.createdByName} size="xs" /> : "—"}
+        </Fact>
         <Fact label={t("complaints.assignee")}>
-          {complaint.assigneeName ?? (
+          {complaint.assigneeName ? (
+            <PersonChip name={complaint.assigneeName} size="xs" />
+          ) : (
             <span className="text-muted-foreground">{t("complaints.unassigned")}</span>
           )}
         </Fact>

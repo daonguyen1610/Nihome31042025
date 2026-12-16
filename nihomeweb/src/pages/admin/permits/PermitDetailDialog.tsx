@@ -49,9 +49,9 @@ const HISTORY_ACTIONS = [
 
 const Fact = ({ label, value }: { label: string; value?: string | null }) =>
   value && value !== "—" ? (
-    <div className="grid grid-cols-[9rem_minmax(0,1fr)] gap-3 py-1.5 text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="break-words font-medium">{value}</span>
+    <div className="grid grid-cols-1 gap-0.5 rounded-lg border border-border/60 bg-muted/15 px-3 py-2 text-sm sm:grid-cols-[9.5rem_minmax(0,1fr)] sm:gap-3">
+      <span className="text-[12px] font-medium text-muted-foreground">{label}</span>
+      <span className="break-words font-medium text-foreground">{value}</span>
     </div>
   ) : null;
 

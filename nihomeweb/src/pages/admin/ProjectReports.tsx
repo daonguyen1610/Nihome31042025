@@ -162,9 +162,9 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <section className="min-w-0 rounded-lg border bg-card">
-      <div className="border-b px-4 py-3">
-        <h3 className="font-semibold">{title}</h3>
+    <section className="min-w-0 rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+      <div className="border-b border-border/75 px-4 py-3">
+        <h3 className="text-[14px] font-semibold tracking-tight text-foreground">{title}</h3>
         {note && <p className="mt-1 max-w-[75ch] text-sm text-muted-foreground">{note}</p>}
       </div>
       <div className="space-y-5 p-4 text-sm">{children}</div>
@@ -177,7 +177,7 @@ function Figures({ children, className }: { children: React.ReactNode; className
   return (
     <dl
       className={cn(
-        "grid grid-cols-2 gap-px overflow-hidden bg-border sm:[grid-template-columns:repeat(auto-fit,minmax(10rem,1fr))] max-sm:[&>*:last-child:nth-child(odd)]:col-span-full",
+        "grid grid-cols-2 gap-px overflow-hidden bg-border/80 sm:[grid-template-columns:repeat(auto-fit,minmax(10rem,1fr))] max-sm:[&>*:last-child:nth-child(odd)]:col-span-full",
         className,
       )}
     >
@@ -195,16 +195,17 @@ function Figure({
   label: string;
   value: string | number;
   hint?: React.ReactNode;
-  tone?: "default" | "danger";
+  tone?: "default" | "danger" | "accent";
 }) {
+  const isDangerActive = tone === "danger" && value !== 0 && value !== "—";
   return (
-    <div className="min-w-0 bg-card p-3">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
+    <div className={cn("min-w-0 bg-card px-4 py-3.5", isDangerActive && "bg-rose-50/45")}>
+      <dt className="text-[11.5px] font-medium text-muted-foreground">{label}</dt>
       <dd
         className={cn(
-          "mt-1 break-words text-lg font-semibold tabular-nums sm:text-xl",
-          // Red only when something is actually late.
-          tone === "danger" && value !== 0 && value !== "—" && "text-danger-strong",
+          "mt-1 break-words font-mono text-lg font-semibold tabular-nums sm:text-xl",
+          isDangerActive && "text-rose-700",
+          tone === "accent" && "text-indigo-700",
         )}
       >
         {typeof value === "number" ? groupNumber(value) : value}
@@ -401,11 +402,13 @@ function ProjectSummary({ report }: { report: ProjectOperationalReportResponse }
   const projectLink = safeDrillDown(report.project.drillDown);
   const { design, construction, acceptance, permits, contractualFinance } = report;
   return (
-    <section className="overflow-hidden rounded-lg border bg-card">
-      <div className="flex flex-wrap items-start justify-between gap-3 p-4">
+    <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-indigo-600 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+      <div className="flex flex-wrap items-start justify-between gap-3 p-5">
         <div className="min-w-0 flex-1 basis-80">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="break-words text-lg font-semibold">{report.project.name}</h2>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="break-words text-lg font-semibold tracking-tight text-foreground sm:text-xl">
+              {report.project.name}
+            </h2>
             <Badge variant="outline" className={statusPillClass(report.project.status)}>
               {t(statusKey("project", report.project.status))}
             </Badge>
@@ -415,21 +418,33 @@ function ProjectSummary({ report }: { report: ProjectOperationalReportResponse }
               </span>
             )}
           </div>
-          <p className="mt-1 break-words text-sm text-muted-foreground">
-            <span className="font-mono text-xs">{report.project.code}</span> ·{" "}
-            {t("projectReports.customer")}: {report.project.customerName} ·{" "}
-            {t("projectReports.manager")}:{" "}
-            {report.project.projectManagerName || t("projectReports.notAssigned")}
+          <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-muted-foreground">
+            <span className="rounded-md border border-indigo-200/80 bg-indigo-50/75 px-2 py-0.5 font-mono text-[12px] font-medium text-indigo-700">
+              {report.project.code}
+            </span>
+            <span className="font-medium text-foreground/90">{report.project.customerName}</span>
+            <span aria-hidden="true" className="text-border">
+              ·
+            </span>
+            <PersonChip
+              name={report.project.projectManagerName}
+              fallback={t("projectReports.notAssigned")}
+              size="xs"
+            />
             {(report.project.startDate || report.project.endDate) && (
               <>
-                {" · "}
-                {t("projectReports.projectDates", {
-                  start: formatReportDate(report.project.startDate, lang),
-                  end: formatReportDate(report.project.endDate, lang),
-                })}
+                <span aria-hidden="true" className="text-border">
+                  ·
+                </span>
+                <span className="font-mono text-xs">
+                  {t("projectReports.projectDates", {
+                    start: formatReportDate(report.project.startDate, lang),
+                    end: formatReportDate(report.project.endDate, lang),
+                  })}
+                </span>
               </>
             )}
-          </p>
+          </div>
         </div>
         {projectLink && (
           <Button asChild variant="outline" size="sm" className="shrink-0">
@@ -440,7 +455,7 @@ function ProjectSummary({ report }: { report: ProjectOperationalReportResponse }
           </Button>
         )}
       </div>
-      <Figures className="border-t">
+      <Figures className="border-t border-border/80">
         <Figure
           label={t("projectReports.design.title")}
           value={
@@ -500,6 +515,7 @@ function ProjectSummary({ report }: { report: ProjectOperationalReportResponse }
           <Figure
             label={t("projectReports.finance.currentContract")}
             value={formatVndWithSymbol(contractualFinance.contractCurrentValue)}
+            tone="accent"
           />
         )}
       </Figures>
