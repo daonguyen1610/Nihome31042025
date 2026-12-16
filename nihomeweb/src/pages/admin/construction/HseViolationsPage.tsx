@@ -25,6 +25,7 @@ import { type ScopeProps } from "./constructionScope";
 import { ConstructionDeletionControl } from "./ConstructionDeletionControl";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { HSE_SEVERITY_TONE, HSE_STATUS_TONE, statusToneClass } from "./constructionStatus";
 import { Button } from "@/components/ui/button";
 import {
@@ -498,7 +499,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
           )}
         </div>
 
-        <section className="space-y-5 rounded-lg border border-border bg-card p-4">
+        <section className="erp-surface space-y-4 rounded-xl border border-t-[3px] border-t-rose-500 bg-card p-4">
           <div className="space-y-1.5">
             <Label htmlFor="hse-search">{t("hse.search")}</Label>
             <div className="relative">
@@ -569,18 +570,22 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                   key={row.id}
                   type="button"
                   onClick={() => setDetail(row)}
-                  className="w-full rounded-xl border border-border bg-card p-4 text-left"
+                  className="erp-surface erp-surface-interactive w-full rounded-xl border border-border bg-card p-4 text-left"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="font-bold text-foreground">{row.code}</p>
-                      <p className="mt-1 line-clamp-2 text-sm text-foreground">{row.description}</p>
+                      <span className="inline-flex rounded-md border border-rose-200/90 bg-rose-50/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-rose-800">
+                        {row.code}
+                      </span>
+                      <p className="mt-1.5 line-clamp-2 text-sm font-medium text-foreground">
+                        {row.description}
+                      </p>
                     </div>
                     <ConstructionStatusBadge tone={HSE_STATUS_TONE[row.status]}>
                       {t(`hse.status.${row.status}`)}
                     </ConstructionStatusBadge>
                   </div>
-                  <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <ConstructionStatusBadge tone={HSE_SEVERITY_TONE[row.severity]}>
                       {t(`hse.severity.${row.severity}`)}
                     </ConstructionStatusBadge>
@@ -588,7 +593,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                       <MapPin className="h-3.5 w-3.5" />
                       {row.location}
                     </span>
-                    <span>{dateTime(row.occurredAt, lang)}</span>
+                    <span className="font-mono tabular-nums">{dateTime(row.occurredAt, lang)}</span>
                   </div>
                 </button>
               ))}
@@ -596,9 +601,9 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
             <p className="hidden text-xs text-muted-foreground md:block lg:hidden">
               {t("construction.cm.scrollTableHint")}
             </p>
-            <div className="hidden overflow-x-auto rounded-xl border border-border bg-card md:block">
+            <div className="erp-surface hidden overflow-x-auto rounded-xl border border-border bg-card md:block">
               <table className="w-full min-w-[900px] text-left text-sm">
-                <thead className="bg-muted text-xs font-semibold text-muted-foreground">
+                <thead className="bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">{t("hse.field.description")}</th>
                     <th className="min-w-[140px] px-4 py-3">{t("hse.field.location")}</th>
@@ -607,20 +612,25 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                     <th className="w-[110px] px-4 py-3">{t("hse.field.status")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody className="divide-y divide-border/70">
                   {rows.map((row) => (
                     <tr
                       key={row.id}
                       {...rowAction(() => setDetail(row))}
-                      className="cursor-pointer bg-card hover:bg-muted/50"
+                      className="cursor-pointer bg-card transition-colors hover:bg-sky-50/50"
                     >
                       <td className="max-w-md px-4 py-3">
-                        <p className="font-semibold text-foreground">{row.code}</p>
-                        <p className="truncate text-muted-foreground">{row.description}</p>
+                        <span className="inline-flex rounded-md border border-rose-200/90 bg-rose-50/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-rose-800">
+                          {row.code}
+                        </span>
+                        <p className="mt-1 truncate text-sm text-foreground">{row.description}</p>
                       </td>
                       <td className="px-4 py-3 text-foreground">{row.location}</td>
                       <td className="px-4 py-3 text-foreground">
-                        {row.responsibleSiteUserName ?? `#${row.responsibleSiteUserId}`}
+                        <PersonChip
+                          name={row.responsibleSiteUserName ?? `#${row.responsibleSiteUserId}`}
+                          size="xs"
+                        />
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
                         <ConstructionStatusBadge tone={HSE_SEVERITY_TONE[row.severity]}>
@@ -665,34 +675,53 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                   </ConstructionStatusBadge>
                 </SheetTitle>
               </SheetHeader>
-              <div className="rounded-lg bg-muted/40 p-4">
+              <div className="rounded-xl border border-border/70 bg-workspace/40 p-4">
                 <p className="text-sm font-semibold text-foreground">{detail.description}</p>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {detail.category} - {detail.location}
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  {detail.category} — {detail.location}
                 </p>
               </div>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-4 text-sm">
-                <div>
-                  <dt className="text-muted-foreground">{t("hse.field.occurredAt")}</dt>
-                  <dd className="mt-1 font-medium">{dateTime(detail.occurredAt, lang)}</dd>
+              <dl className="grid grid-cols-2 gap-2.5 text-sm">
+                <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
+                  <dt className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                    {t("hse.field.occurredAt")}
+                  </dt>
+                  <dd className="mt-1 font-mono text-xs font-medium tabular-nums">
+                    {dateTime(detail.occurredAt, lang)}
+                  </dd>
                 </div>
-                <div>
-                  <dt className="text-muted-foreground">{t("hse.field.severity")}</dt>
+                <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
+                  <dt className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                    {t("hse.field.severity")}
+                  </dt>
                   <dd className="mt-1">
                     <ConstructionStatusBadge tone={HSE_SEVERITY_TONE[detail.severity]}>
                       {t(`hse.severity.${detail.severity}`)}
                     </ConstructionStatusBadge>
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-muted-foreground">{t("hse.field.responsible")}</dt>
-                  <dd className="mt-1 font-medium">
-                    {detail.responsibleSiteUserName ?? `#${detail.responsibleSiteUserId}`}
+                <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
+                  <dt className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                    {t("hse.field.responsible")}
+                  </dt>
+                  <dd className="mt-1">
+                    <PersonChip
+                      name={detail.responsibleSiteUserName ?? `#${detail.responsibleSiteUserId}`}
+                      size="xs"
+                    />
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-muted-foreground">{t("hse.field.remediationOwner")}</dt>
-                  <dd className="mt-1 font-medium">{detail.remediationOwnerUserName ?? "-"}</dd>
+                <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
+                  <dt className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                    {t("hse.field.remediationOwner")}
+                  </dt>
+                  <dd className="mt-1">
+                    {detail.remediationOwnerUserName ? (
+                      <PersonChip name={detail.remediationOwnerUserName} size="xs" />
+                    ) : (
+                      "—"
+                    )}
+                  </dd>
                 </div>
               </dl>
               {detail.remediationNote && (

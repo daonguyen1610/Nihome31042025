@@ -62,22 +62,22 @@ export function CmContractsPanel({ projectId }: { projectId: number }) {
         </h3>
       </div>
       <dl className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-lg border bg-card p-4">
-          <dt className="text-sm text-muted-foreground">
+        <div className="erp-surface erp-surface-interactive rounded-xl border border-t-[3px] border-t-blue-600 bg-card p-4">
+          <dt className="text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
             {t("construction.cm.contracts.soldSummary")}
           </dt>
-          <dd className="mt-1 font-semibold">
+          <dd className="mt-1.5 font-mono text-lg font-bold tabular-nums text-blue-700">
             {t("construction.cm.contracts.countAndTotal", {
               count: upstreamRows.length,
               total: formatVnd(totalValue(upstreamRows)),
             })}
           </dd>
         </div>
-        <div className="rounded-lg border bg-card p-4">
-          <dt className="text-sm text-muted-foreground">
+        <div className="erp-surface erp-surface-interactive rounded-xl border border-t-[3px] border-t-amber-500 bg-card p-4">
+          <dt className="text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
             {t("construction.cm.contracts.boughtSummary")}
           </dt>
-          <dd className="mt-1 font-semibold">
+          <dd className="mt-1.5 font-mono text-lg font-bold tabular-nums text-amber-800">
             {t("construction.cm.contracts.countAndTotal", {
               count: downstreamRows.length,
               total: formatVnd(totalValue(downstreamRows)),
@@ -108,33 +108,48 @@ export function CmContractsPanel({ projectId }: { projectId: number }) {
           <p className="text-xs text-muted-foreground lg:hidden">
             {t("construction.cm.scrollTableHint")}
           </p>
-          <div className="overflow-x-auto rounded-xl border bg-card">
+          <div className="erp-surface overflow-x-auto rounded-xl border bg-card">
             <table className="w-full min-w-[720px] text-sm">
               <thead>
-                <tr className="border-b bg-muted/40 text-left">
-                  <th className="p-3 font-medium">{t("contracts.field.number")}</th>
-                  <th className="p-3 font-medium">{t("contracts.field.counterparty")}</th>
-                  <th className="p-3 font-medium">{t("contracts.field.direction")}</th>
-                  <th className="p-3 font-medium">{t("contracts.field.status")}</th>
-                  <th className="p-3 font-medium">{t("contracts.field.signedDate")}</th>
-                  <th className="p-3 text-right font-medium">{t("contracts.field.value")}</th>
+                <tr className="border-b bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                  <th className="px-4 py-3">{t("contracts.field.number")}</th>
+                  <th className="px-4 py-3">{t("contracts.field.counterparty")}</th>
+                  <th className="px-4 py-3">{t("contracts.field.direction")}</th>
+                  <th className="px-4 py-3">{t("contracts.field.status")}</th>
+                  <th className="px-4 py-3">{t("contracts.field.signedDate")}</th>
+                  <th className="px-4 py-3 text-right">{t("contracts.field.value")}</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-border/70">
                 {rows.map((row) => (
-                  <tr key={`${row.direction}-${row.id}`} className="border-b last:border-b-0">
-                    <td className="p-3 font-medium">{row.contractNumber}</td>
-                    <td className="p-3">
+                  <tr
+                    key={`${row.direction}-${row.id}`}
+                    className="transition-colors hover:bg-sky-50/50"
+                  >
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-flex rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                          row.direction === "Downstream"
+                            ? "border-amber-200/90 bg-amber-50/90 text-amber-800"
+                            : "border-blue-200/90 bg-blue-50/90 text-blue-700"
+                        }`}
+                      >
+                        {row.contractNumber}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 font-medium text-foreground">
                       {row.direction === "Upstream"
                         ? (row.customerName ?? "—")
                         : (row.vendorName ?? "—")}
                     </td>
-                    <td className="p-3">{t(`contracts.direction.${row.direction}`)}</td>
-                    <td className="p-3">{t(`contracts.status.${row.status}`)}</td>
-                    <td className="p-3 tabular-nums">
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {t(`contracts.direction.${row.direction}`)}
+                    </td>
+                    <td className="px-4 py-3">{t(`contracts.status.${row.status}`)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-muted-foreground">
                       {row.signedDate ? formatDate(row.signedDate, lang, { timeZone: "UTC" }) : "—"}
                     </td>
-                    <td className="p-3 text-right tabular-nums">
+                    <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-bold tabular-nums text-blue-700">
                       {formatMoney(row.currentValue, row.currency)}
                     </td>
                   </tr>

@@ -591,7 +591,7 @@ export const SiteDiaryPanel = ({
         </div>
 
         {/* filters */}
-        <div className="rounded-lg border border-border bg-card p-4">
+        <div className="erp-surface rounded-xl border border-border bg-card p-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 [&>div]:min-w-0">
             <FieldScope>
               <Label className="text-xs text-muted-foreground">{t("siteDiary.field.status")}</Label>
@@ -732,14 +732,14 @@ export const SiteDiaryPanel = ({
               {rows.map((row) => (
                 <article
                   key={`m-${row.id}`}
-                  className="rounded-xl border border-border bg-card p-4"
+                  className="erp-surface erp-surface-interactive rounded-xl border border-border bg-card p-4"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs text-muted-foreground">
+                      <span className="inline-flex rounded border border-blue-200/80 bg-blue-50/80 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-blue-700">
                         {row.operationalProjectCode}
-                      </div>
-                      <div className="text-base font-semibold text-foreground">
+                      </span>
+                      <div className="mt-1 font-mono text-base font-bold tabular-nums text-foreground">
                         {formatDate(row.diaryDate, lang)}
                       </div>
                     </div>
@@ -818,13 +818,13 @@ export const SiteDiaryPanel = ({
             </div>
 
             {/* Desktop table (md+) */}
-            <div className="hidden overflow-hidden rounded-lg border border-border bg-card md:block">
+            <div className="erp-surface hidden overflow-hidden rounded-xl border border-border bg-card md:block">
               <div className="max-h-[70vh] overflow-auto">
                 <table className="min-w-full divide-y divide-border text-sm">
-                  <thead className="sticky top-0 z-10 bg-muted/30 text-left text-xs text-muted-foreground">
+                  <thead className="sticky top-0 z-10 bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                     <tr>
                       {canManage && (
-                        <th className="w-8 px-3 py-2">
+                        <th className="w-8 px-3 py-3">
                           <Checkbox
                             aria-label={t("siteDiary.action.selectAll")}
                             checked={rows.length > 0 && selected.size === rows.length}
@@ -833,24 +833,24 @@ export const SiteDiaryPanel = ({
                           />
                         </th>
                       )}
-                      <th className="px-3 py-2">{t("siteDiary.field.date")}</th>
-                      <th className="px-3 py-2">{t("siteDiary.field.project")}</th>
-                      <th className="px-3 py-2">{t("siteDiary.field.weather")}</th>
-                      <th className="px-3 py-2">{t("siteDiary.field.headcountTotal")}</th>
-                      <th className="px-3 py-2">{t("siteDiary.field.workPerformed")}</th>
-                      <th className="px-3 py-2">{t("siteDiary.field.status")}</th>
-                      <th className="px-3 py-2 text-right">{t("common.actions")}</th>
+                      <th className="px-3 py-3">{t("siteDiary.field.date")}</th>
+                      <th className="px-3 py-3">{t("siteDiary.field.project")}</th>
+                      <th className="px-3 py-3">{t("siteDiary.field.weather")}</th>
+                      <th className="px-3 py-3">{t("siteDiary.field.headcountTotal")}</th>
+                      <th className="px-3 py-3">{t("siteDiary.field.workPerformed")}</th>
+                      <th className="px-3 py-3">{t("siteDiary.field.status")}</th>
+                      <th className="px-3 py-3 text-right">{t("common.actions")}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                  <tbody className="divide-y divide-border/70">
                     {rows.map((row) => (
                       <tr
                         key={row.id}
-                        className="hover:bg-muted/30"
+                        className="group transition-colors hover:bg-sky-50/50"
                         data-testid={`diary-row-${row.id}`}
                       >
                         {canManage && (
-                          <td className="px-3 py-2">
+                          <td className="px-3 py-3">
                             <Checkbox
                               checked={selected.has(row.id)}
                               onCheckedChange={(v) => toggleSelect(row.id, !!v)}
@@ -858,28 +858,33 @@ export const SiteDiaryPanel = ({
                             />
                           </td>
                         )}
-                        <td className="px-3 py-2 whitespace-nowrap font-medium text-foreground">
+                        <td className="whitespace-nowrap px-3 py-3 font-mono text-xs font-semibold tabular-nums text-foreground">
                           {formatDate(row.diaryDate, lang)}
                         </td>
-                        <td className="px-3 py-2 text-xs text-muted-foreground">
-                          <div className="font-mono">{row.operationalProjectCode}</div>
-                          <div className="truncate max-w-[220px] text-muted-foreground">
+                        <td className="px-3 py-3 text-xs text-muted-foreground">
+                          <span className="inline-flex rounded border border-blue-200/80 bg-blue-50/80 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-blue-700">
+                            {row.operationalProjectCode}
+                          </span>
+                          <div className="mt-1 max-w-[220px] truncate text-muted-foreground">
                             {row.operationalProjectName}
                           </div>
                         </td>
-                        <td className="px-3 py-2 text-xs text-foreground">
-                          <div className="inline-flex items-center gap-1">
-                            <CloudSun className="h-3.5 w-3.5 text-info-strong" />
+                        <td className="px-3 py-3 text-xs text-foreground">
+                          <div className="inline-flex items-center gap-1 font-medium">
+                            <CloudSun className="h-3.5 w-3.5 text-sky-600" />
                             {row.weatherLabel ?? row.weatherCode}
                           </div>
                           {row.weatherNote && (
                             <div className="text-xs text-muted-foreground">{row.weatherNote}</div>
                           )}
                         </td>
-                        <td className="px-3 py-2 text-sm tabular-nums text-foreground">
-                          {groupNumber(row.headcountTotal)}
+                        <td className="px-3 py-3">
+                          <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-slate-800">
+                            <Users className="h-3 w-3 text-slate-500" />
+                            {groupNumber(row.headcountTotal)}
+                          </span>
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="px-3 py-3">
                           <div className="line-clamp-2 max-w-[420px] text-sm text-foreground">
                             {row.workPerformed}
                           </div>
@@ -890,9 +895,9 @@ export const SiteDiaryPanel = ({
                             </div>
                           )}
                         </td>
-                        <td className="px-3 py-2">{renderStatusBadge(row)}</td>
-                        <td className="px-3 py-2">
-                          <div className="flex justify-end gap-1">
+                        <td className="px-3 py-3">{renderStatusBadge(row)}</td>
+                        <td className="px-3 py-3">
+                          <div className="row-actions-reveal flex justify-end gap-1">
                             <Button
                               variant="ghost"
                               size="icon"

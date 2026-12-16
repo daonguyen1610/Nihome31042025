@@ -45,6 +45,7 @@ import { extractApiError } from "@/lib/apiError";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { PageEmpty, PageLoading, PageError } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { OVERDUE_TONE, STATUS_SURFACE_CLASS, TASK_STATUS_TONE } from "./constructionStatus";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -879,7 +880,7 @@ export function ConstructionTasksPanel({
         </div>
 
         {/* filters */}
-        <div className="rounded-lg border border-border bg-card p-4">
+        <div className="erp-surface rounded-xl border border-border bg-card p-4">
           {/* `min-w-0` on every grid item so long option labels (project
               codes + names) truncate via SearchableSelect's own `truncate`
               instead of blowing past the viewport on narrow screens. */}
@@ -1131,13 +1132,13 @@ export function ConstructionTasksPanel({
 
             {/* Desktop table (md+) — table has too many columns to fit
                 on a phone; hidden below `md` in favour of the cards. */}
-            <div className="hidden overflow-hidden rounded-lg border border-border bg-card md:block">
+            <div className="erp-surface hidden overflow-hidden rounded-xl border border-border bg-card md:block">
               <div className="max-h-[70vh] overflow-auto">
                 <table className="min-w-full divide-y divide-border text-sm">
-                  <thead className="sticky top-0 z-10 bg-muted/30 text-left text-xs text-muted-foreground">
+                  <thead className="sticky top-0 z-10 bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                     <tr>
                       {canManage && (
-                        <th className="w-8 px-3 py-2">
+                        <th className="w-8 px-3 py-3">
                           <Checkbox
                             aria-label={t("constructionTasks.action.selectAll")}
                             checked={rows.length > 0 && selected.size === rows.length}
@@ -1146,29 +1147,29 @@ export function ConstructionTasksPanel({
                           />
                         </th>
                       )}
-                      <th className="px-3 py-2">{t("constructionTasks.field.taskCode")}</th>
-                      <th className="px-3 py-2">{t("constructionTasks.field.name")}</th>
-                      <th className="px-3 py-2">{t("constructionTasks.field.status")}</th>
-                      <th className="px-3 py-2">{t("constructionTasks.field.progress")}</th>
-                      <th className="px-3 py-2">{t("constructionTasks.field.plannedStart")}</th>
-                      <th className="px-3 py-2">{t("constructionTasks.field.plannedEnd")}</th>
-                      <th className="px-3 py-2">{t("constructionTasks.field.owner")}</th>
-                      <th className="px-3 py-2" />
+                      <th className="px-3 py-3">{t("constructionTasks.field.taskCode")}</th>
+                      <th className="px-3 py-3">{t("constructionTasks.field.name")}</th>
+                      <th className="px-3 py-3">{t("constructionTasks.field.status")}</th>
+                      <th className="px-3 py-3">{t("constructionTasks.field.progress")}</th>
+                      <th className="px-3 py-3">{t("constructionTasks.field.plannedStart")}</th>
+                      <th className="px-3 py-3">{t("constructionTasks.field.plannedEnd")}</th>
+                      <th className="px-3 py-3">{t("constructionTasks.field.owner")}</th>
+                      <th className="px-3 py-3" />
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                  <tbody className="divide-y divide-border/70">
                     {rows.map((row) => (
                       <tr
                         key={row.id}
                         className={cn(
-                          "cursor-pointer hover:bg-muted/30",
-                          row.isOverdue && "bg-warning-soft/50",
+                          "group cursor-pointer transition-colors hover:bg-sky-50/50",
+                          row.isOverdue && "bg-amber-50/35",
                         )}
                         {...rowAction(() => void openDetail(row))}
                         data-testid={`construction-row-${row.id}`}
                       >
                         {canManage && (
-                          <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                          <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
                             <Checkbox
                               checked={selected.has(row.id)}
                               onCheckedChange={(v) => toggleSelect(row.id, !!v)}
@@ -1176,55 +1177,61 @@ export function ConstructionTasksPanel({
                             />
                           </td>
                         )}
-                        <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
-                          {row.taskCode}
+                        <td className="whitespace-nowrap px-3 py-3">
+                          <span className="inline-flex rounded-md border border-orange-200/90 bg-orange-50/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-orange-800">
+                            {row.taskCode}
+                          </span>
                           {row.wbs && (
-                            <div className="text-xs text-muted-foreground">WBS {row.wbs}</div>
+                            <div className="mt-1 font-mono text-[11px] text-muted-foreground">
+                              WBS {row.wbs}
+                            </div>
                           )}
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="px-3 py-3">
                           <span
-                            className="font-medium text-foreground"
+                            className="font-semibold text-foreground"
                             data-testid={`construction-detail-${row.id}`}
                           >
                             {row.name}
                           </span>
                           {row.predecessors.length > 0 && (
-                            <div className="mt-0.5 text-xs text-muted-foreground">
+                            <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
                               ← {row.predecessors.map((p) => p.predecessorTaskCode).join(", ")}
                             </div>
                           )}
                         </td>
-                        <td className="px-3 py-2">{renderStatusBadge(row)}</td>
-                        <td className="px-3 py-2">
+                        <td className="px-3 py-3">{renderStatusBadge(row)}</td>
+                        <td className="px-3 py-3">
                           <div className="flex items-center gap-2">
                             <Progress value={row.progressPercent} className="h-2 w-20" />
-                            <span className="text-xs tabular-nums text-muted-foreground">
+                            <span className="font-mono text-xs font-semibold tabular-nums text-foreground">
                               {row.progressPercent}%
                             </span>
                           </div>
                         </td>
-                        <td className="px-3 py-2 text-xs text-muted-foreground">
+                        <td className="whitespace-nowrap px-3 py-3 font-mono text-xs tabular-nums text-muted-foreground">
                           {formatDate(row.plannedStart, lang)}
                         </td>
-                        <td className="px-3 py-2 text-xs text-muted-foreground">
+                        <td className="whitespace-nowrap px-3 py-3 font-mono text-xs tabular-nums text-muted-foreground">
                           {formatDate(row.plannedEnd, lang)}
                         </td>
-                        <td className="px-3 py-2 text-xs text-muted-foreground">
-                          {row.ownerName ?? "—"}
+                        <td className="px-3 py-3 text-xs text-muted-foreground">
+                          {row.ownerName ? <PersonChip name={row.ownerName} size="xs" /> : "—"}
                         </td>
-                        <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
+                        <td className="px-3 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                           {canManage && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="text-destructive hover:text-destructive/80"
-                              onClick={() => setDeleting(row)}
-                              data-testid={`construction-delete-${row.id}`}
-                              aria-label={`delete-${row.taskCode}`}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                            <div className="row-actions-reveal inline-flex">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="text-destructive hover:text-destructive/80"
+                                onClick={() => setDeleting(row)}
+                                data-testid={`construction-delete-${row.id}`}
+                                aria-label={`delete-${row.taskCode}`}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
                           )}
                         </td>
                       </tr>

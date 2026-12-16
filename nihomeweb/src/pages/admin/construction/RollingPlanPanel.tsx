@@ -31,6 +31,7 @@ import {
   type RollingPlanSummary,
 } from "@/services/rollingPlansApi";
 import { ConstructionStatusBadge } from "./constructionUi";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { groupNumber } from "@/lib/numberFormat";
 
 const MAX_PERCENT = 100;
@@ -452,7 +453,7 @@ function PlanView({
           </Button>
         ) : null}
       </div>
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-4">
+      <dl className="erp-surface grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border/80 sm:grid-cols-4">
         <Figure label={t("rollingPlans.summary.tasks")} value={lines.length} />
         <Figure label={t("rollingPlans.late")} value={late} attention={late > 0} />
         <Figure label={t("rollingPlans.onTrack")} value={onTrack} />
@@ -492,9 +493,16 @@ function Figure({
   attention?: boolean;
 }) {
   return (
-    <div className="bg-card px-4 py-3">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className={cn("text-xl font-semibold tabular-nums", attention && "text-danger-strong")}>
+    <div className="bg-card px-4 py-3.5">
+      <dt className="text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+        {label}
+      </dt>
+      <dd
+        className={cn(
+          "mt-1 font-mono text-2xl font-bold tabular-nums text-foreground",
+          attention && "text-destructive",
+        )}
+      >
         {groupNumber(value)}
       </dd>
     </div>
@@ -583,7 +591,7 @@ function Reading({
         />
       ) : null}
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-semibold tabular-nums">{value}</dd>
+      <dd className="font-mono font-semibold tabular-nums text-foreground">{value}</dd>
     </div>
   );
 }
@@ -606,14 +614,30 @@ function PlanLineCard({
   const { t } = useI18n();
   const changed = cause.trim() !== "" && cause.trim() !== (line.lateCause ?? "");
   return (
-    <li className="space-y-3 rounded-lg border bg-card p-4" data-testid="rolling-plan-line">
+    <li
+      className={cn(
+        "erp-surface erp-surface-interactive space-y-3 rounded-xl border bg-card p-4",
+        line.isLate && "border-l-[3px] border-l-destructive",
+      )}
+      data-testid="rolling-plan-line"
+    >
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div className="min-w-0">
-          <p className="font-medium">
-            {line.wbs ? <span className="mr-2 text-muted-foreground">{line.wbs}</span> : null}
-            {line.taskName}
+          <p className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
+            {line.wbs ? (
+              <span className="rounded border border-orange-200/80 bg-orange-50/90 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-orange-800">
+                {line.wbs}
+              </span>
+            ) : null}
+            <span>{line.taskName}</span>
           </p>
-          <p className="text-sm text-muted-foreground">{line.responsibleName ?? "—"}</p>
+          <div className="mt-1.5">
+            {line.responsibleName ? (
+              <PersonChip name={line.responsibleName} size="xs" />
+            ) : (
+              <span className="text-xs text-muted-foreground">—</span>
+            )}
+          </div>
         </div>
         <LineStatus line={line} />
       </div>
@@ -751,7 +775,7 @@ function PlanEditor({
       {editor.lines.length === 0 ? <PageEmpty message={t("rollingPlans.noLines")} /> : null}
       <ul className="space-y-3">
         {editor.lines.map((line) => (
-          <li key={line.taskId} className="space-y-3 rounded-lg border bg-card p-4">
+          <li key={line.taskId} className="erp-surface space-y-3 rounded-xl border bg-card p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="font-medium">
