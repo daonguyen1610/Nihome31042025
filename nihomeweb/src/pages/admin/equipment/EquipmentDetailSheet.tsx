@@ -115,50 +115,55 @@ function Detail({
       empty={t("equipment.transfers.empty")}
       count={detail.transfers.length}
     >
-      {detail.transfers.map((transfer) => (
-        <li key={transfer.id} className="space-y-2 py-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-medium">
-              {placeLabel(transfer.from)} → {placeLabel(transfer.to)}
-            </span>
-            <TransferStatusPill status={transfer.status} />
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {t("equipment.transfers.by", {
-              name: transfer.createdByName,
-              date: formatDateTime(transfer.createdAt, lang),
-            })}
-            {" · "}
-            {t("equipment.transfers.confirmer", { name: transfer.confirmerName })}
-          </p>
-          {transfer.note ? <p className="text-sm">{transfer.note}</p> : null}
-          {transfer.conditionOnReceipt ? (
-            <p className="text-sm">
-              {t("equipment.transfers.condition", { text: transfer.conditionOnReceipt })}
+      {detail.transfers.map((transfer) => {
+        // The delegation list is read once, so a decided transfer must not keep offering the decision.
+        const decidesFor =
+          transfer.status === "Pending" ? onBehalfOf("EquipmentTransfer", transfer.id) : null;
+        return (
+          <li key={transfer.id} className="space-y-2 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium">
+                {placeLabel(transfer.from)} → {placeLabel(transfer.to)}
+              </span>
+              <TransferStatusPill status={transfer.status} />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {t("equipment.transfers.by", {
+                name: transfer.createdByName,
+                date: formatDateTime(transfer.createdAt, lang),
+              })}
+              {" · "}
+              {t("equipment.transfers.confirmer", { name: transfer.confirmerName })}
             </p>
-          ) : null}
-          <OnBehalfBadge name={onBehalfOf("EquipmentTransfer", transfer.id)} />
-          <div className="flex flex-wrap gap-2">
-            {transfer.canConfirm || onBehalfOf("EquipmentTransfer", transfer.id) ? (
-              <Button
-                disabled={busy}
-                onClick={() => onOpenDialog({ kind: "confirmTransfer", transfer })}
-              >
-                {t("equipment.action.confirmReceipt")}
-              </Button>
+            {transfer.note ? <p className="text-sm">{transfer.note}</p> : null}
+            {transfer.conditionOnReceipt ? (
+              <p className="text-sm">
+                {t("equipment.transfers.condition", { text: transfer.conditionOnReceipt })}
+              </p>
             ) : null}
-            {transfer.canCancel ? (
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => onOpenDialog({ kind: "cancelTransfer", transfer })}
-              >
-                {t("equipment.action.cancelTransfer")}
-              </Button>
-            ) : null}
-          </div>
-        </li>
-      ))}
+            <OnBehalfBadge name={decidesFor} />
+            <div className="flex flex-wrap gap-2">
+              {transfer.canConfirm || decidesFor ? (
+                <Button
+                  disabled={busy}
+                  onClick={() => onOpenDialog({ kind: "confirmTransfer", transfer })}
+                >
+                  {t("equipment.action.confirmReceipt")}
+                </Button>
+              ) : null}
+              {transfer.canCancel ? (
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => onOpenDialog({ kind: "cancelTransfer", transfer })}
+                >
+                  {t("equipment.action.cancelTransfer")}
+                </Button>
+              ) : null}
+            </div>
+          </li>
+        );
+      })}
     </Section>
   );
   const requestsSection = (
