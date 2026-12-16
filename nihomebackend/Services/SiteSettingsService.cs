@@ -124,7 +124,7 @@ public class SiteSettingsService(AppDbContext db)
     }
 
     public static async Task<int> GetWarrantyReminderDaysAsync(AppDbContext db, CancellationToken ct) =>
-        await db.SiteSettings.AsNoTracking().Select(settings => settings.WarrantyReminderDays).FirstAsync(ct);
+        await db.SiteSettings.AsNoTracking().Select(settings => (int?)settings.WarrantyReminderDays).FirstOrDefaultAsync(ct) ?? SiteSettings.DefaultWarrantyReminderDays;
 
     public async Task<int> GetWarrantyReminderDaysAsync(CancellationToken ct) => await GetWarrantyReminderDaysAsync(db, ct);
 

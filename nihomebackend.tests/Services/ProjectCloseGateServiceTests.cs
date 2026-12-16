@@ -38,6 +38,7 @@ public sealed class ProjectCloseGateServiceTests : IDisposable
         _projects.Setup(x => x.CompleteAsync(It.IsAny<OperationalProject>(), It.IsAny<CancellationToken>()))
             .Callback((OperationalProject project, CancellationToken _) => project.Status = OperationalProjectStatus.Completed)
             .Returns(Task.CompletedTask);
+        _projects.Setup(x => x.CompletionBlockersAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _sut = new ProjectClosureService(_db, _permissions.Object, access.Object, _projects.Object);
         Seed();
     }
@@ -103,18 +104,21 @@ public sealed class ProjectCloseGateServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Open_work_that_stops_the_project_from_completing_blocks_the_submit()
+    public async Task Every_open_item_that_stops_the_project_from_completing_is_listed_with_its_link_and_blocks_the_submit()
     {
-        _projects.Setup(x => x.ValidateCompletionAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new OperationalProjectOperationException("Dự án còn yêu cầu vật tư chưa hoàn tất."));
+        _projects.Setup(x => x.CompletionBlockersAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([
+                new CompletionBlocker("completionMaterialRequestsOpen", "Dự án còn yêu cầu vật tư chưa hoàn tất.", "/admin/procurement-control"),
+                new CompletionBlocker("completionHandoverOpen", "Hồ sơ bàn giao của Dự án chưa hoàn tất.", "/admin/construction/handover"),
+            ]);
 
         var missing = (await _sut.GetAsync(_project.Id, Close, Pm, default))!.Missing;
         var error = await Assert.ThrowsAsync<ProjectClosureException>(() => SubmitAsync());
 
         Assert.Equal("CLOSURE_CONDITIONS_NOT_MET", error.Code);
-        var item = Assert.Single(missing);
-        Assert.Equal(ProjectClosureConditions.CompletionBlocked, item.Code);
-        Assert.Contains("yêu cầu vật tư", item.Reference);
+        Assert.Equal(["completionMaterialRequestsOpen", "completionHandoverOpen"], missing.Select(x => x.Code));
+        Assert.Equal("/admin/procurement-control", missing[0].LinkUrl);
+        Assert.Null(missing[0].Reference);
         Assert.DoesNotContain(_db.ProjectClosureGates, x => x.Gate == Close);
     }
 

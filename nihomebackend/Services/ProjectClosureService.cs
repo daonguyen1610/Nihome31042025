@@ -81,7 +81,7 @@ public sealed class ProjectClosureService(
         }
         var eligible = await EligibleApproverIdsAsync(project, userId, ct);
         if (eligible.Count == 0)
-            throw Error("CLOSURE_NO_APPROVER", "Chưa có ai giữ quyền duyệt cổng bàn giao. ADMIN cần cấp quyền \"Duyệt cổng bàn giao và quyết toán\" cho một vai trò.");
+            throw Error("CLOSURE_NO_APPROVER", "Chưa có ai giữ quyền duyệt cổng. ADMIN cần cấp quyền \"Duyệt cổng dự án (bàn giao, đóng dự án, mở lại)\" cho một vai trò.");
         if (!eligible.Contains(request.ApproverUserId))
             throw Error("CLOSURE_APPROVER_INVALID", "Người duyệt đã chọn không nằm trong danh sách người giữ quyền duyệt.");
 
@@ -110,7 +110,7 @@ public sealed class ProjectClosureService(
             .SingleOrDefaultAsync(x => x.Id == gateId && x.OperationalProjectId == projectId, ct);
         if (row is null) return null;
         if (row.Status != ProjectClosureGateStatus.Pending) throw Error("CLOSURE_STATE_INVALID", "Đề nghị này đã được quyết định.");
-        if (row.ApproverUserId != actor || row.SubmittedByUserId == actor || !await permissions.HasAsync(actor, ApprovePermission, ct))
+        if (!await IsChosenApproverAsync(row, actor, ct))
             throw Error("CLOSURE_NOT_APPROVER", "Chỉ người được chọn duyệt (hoặc người được ủy quyền) mới quyết định đề nghị này.");
         var note = request.Note?.Trim();
         if (!request.Approve && (note?.Length ?? 0) < MinNoteLength)
@@ -121,7 +121,7 @@ public sealed class ProjectClosureService(
             var missing = await MissingAsync(row.OperationalProject, row.Gate, ct);
             if (missing.Count > 0) throw Error("CLOSURE_CONDITIONS_NOT_MET", "Điều kiện qua cổng đã thay đổi từ lúc trình. Xem danh sách các mục còn thiếu.");
             if (row.Gate == ProjectClosureGateKind.ProjectClose) await CompleteProjectAsync(row.OperationalProject, actor, ct);
-            else row.WarrantyEndsOn = ProjectClosureConditions.WarrantyEndsOn(await DisplaySettings.TodayAsync(db, ct), await ContractFactsAsync(projectId, ct));
+            else SetWarranty(row, await DisplaySettings.TodayAsync(db, ct), await ContractFactsAsync(projectId, ct));
         }
         row.Status = request.Approve ? ProjectClosureGateStatus.Approved : ProjectClosureGateStatus.Rejected;
         row.DecidedByUserId = actor;
@@ -134,16 +134,26 @@ public sealed class ProjectClosureService(
         return await GetAsync(projectId, row.Gate, actor, ct);
     }
 
+    private static void SetWarranty(ProjectClosureGate row, DateOnly approvedOn, IEnumerable<ClosureContractFact> contracts)
+    {
+        row.WarrantyEndsOn = ProjectClosureConditions.WarrantyEndsOn(approvedOn, contracts);
+        // A warranty of 0 months ends the day it starts, so there is nothing left to remind about.
+        if (row.WarrantyEndsOn <= approvedOn) row.WarrantyReminderSentAt = DateTime.UtcNow;
+    }
+
     private async Task<bool> CanReadAsync(int projectId, int userId, CancellationToken ct) =>
         await access.CanViewOperationalProjectAsync(userId, projectId, ct) ||
         await access.ReachesDelegatedRecordAsync(userId, entry =>
             entry.Item.Source == PendingApprovalSources.ProjectClosure && entry.ProjectId == projectId, ct);
 
     private async Task<bool> CanDecideAsync(ProjectClosureGate pending, int userId, CancellationToken ct) =>
-        pending.SubmittedByUserId != userId &&
-        ((pending.ApproverUserId == userId && await permissions.HasAsync(userId, ApprovePermission, ct)) ||
-         await access.ReachesDelegatedRecordAsync(userId, entry =>
-             entry.Item.Source == PendingApprovalSources.ProjectClosure && entry.Key == pending.Id, ct));
+        await IsChosenApproverAsync(pending, userId, ct) ||
+        (pending.SubmittedByUserId != userId && await access.ReachesDelegatedRecordAsync(userId, entry =>
+            entry.Item.Source == PendingApprovalSources.ProjectClosure && entry.Key == pending.Id, ct));
+
+    /// <summary>The person the submitter picked, still holding the approve permission and never the submitter.</summary>
+    private async Task<bool> IsChosenApproverAsync(ProjectClosureGate row, int userId, CancellationToken ct) =>
+        row.ApproverUserId == userId && row.SubmittedByUserId != userId && await permissions.HasAsync(userId, ApprovePermission, ct);
 
     /// <summary>Holders of the approve permission, minus the submitter and the author of the project (Principle X).</summary>
     private async Task<IReadOnlySet<int>> EligibleApproverIdsAsync(OperationalProject project, int submitterId, CancellationToken ct)
@@ -175,7 +185,7 @@ public sealed class ProjectClosureService(
         if (project.Status != OperationalProjectStatus.Active)
             missing.Insert(0, new ClosureMissingItem(ProjectClosureConditions.ProjectNotActive));
         else
-            await AddCompletionBlockerAsync(project.Id, missing, ct);
+            await AddCompletionBlockersAsync(project.Id, missing, ct);
         return missing;
     }
 
@@ -201,13 +211,10 @@ public sealed class ProjectClosureService(
             .Select(x => new { x.Id, x.Number, x.Status }).ToListAsync(ct))
         .Select(x => new ClosureComplaintFact(x.Id, ProjectComplaintService.Code(x.Number), x.Status)).ToList();
 
-    /// <summary>Open work that would stop the project from closing is named when the gate is sent, so the approver never meets it.</summary>
-    /// <summary>The project's own completion rules (work, material, design) also block gate 7; say why before the user submits.</summary>
-    private async Task AddCompletionBlockerAsync(int projectId, List<ClosureMissingItem> missing, CancellationToken ct)
-    {
-        try { await projects.ValidateCompletionAsync(projectId, ct); }
-        catch (OperationalProjectOperationException ex) { missing.Add(new ClosureMissingItem(ProjectClosureConditions.CompletionBlocked, ex.Message)); }
-    }
+    /// <summary>The project's own completion rules (contracts, work, material, design) also block gate 7; list each one before the user submits.</summary>
+    private async Task AddCompletionBlockersAsync(int projectId, List<ClosureMissingItem> missing, CancellationToken ct) =>
+        missing.AddRange((await projects.CompletionBlockersAsync(projectId, ct))
+            .Select(x => new ClosureMissingItem(x.Code, null, x.LinkUrl)));
 
     private async Task CompleteProjectAsync(OperationalProject project, int actor, CancellationToken ct)
     {

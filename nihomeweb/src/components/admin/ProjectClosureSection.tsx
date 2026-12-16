@@ -26,7 +26,8 @@ import {
 
 type Dialogue = "submit" | "approve" | "return" | null;
 
-const MIN_LESSONS_LENGTH = 3;
+const MIN_TEXT_LENGTH = 3;
+const NO_ACCESS_STATUSES = [403, 404];
 
 /**
  * Cổng 6 (handover, settlement, warranty) or cổng 7 (close the project) of a project (#529).
@@ -49,6 +50,7 @@ export function ProjectClosureSection({
   const uiError = useUiError();
   const [state, setState] = useState<ProjectClosureResponse | null>(null);
   const [hidden, setHidden] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [dialogue, setDialogue] = useState<Dialogue>(null);
   const [approvers, setApprovers] = useState<ClosureApproverResponse[] | null>(null);
   const [approverId, setApproverId] = useState("");
@@ -60,11 +62,14 @@ export function ProjectClosureSection({
   const load = useCallback(async () => {
     try {
       setState((await adminApi.getProjectClosure(projectId, gate)).data);
-    } catch {
-      // A person without the project view right never sees this section.
-      setHidden(true);
+      setLoadError(null);
+    } catch (reason) {
+      // A person without the project view right never sees this section; any other failure is shown.
+      const status = (reason as { response?: { status?: number } }).response?.status;
+      if (status !== undefined && NO_ACCESS_STATUSES.includes(status)) setHidden(true);
+      else setLoadError(uiError(reason));
     }
-  }, [projectId, gate]);
+  }, [projectId, gate, uiError]);
 
   useEffect(() => {
     void load();
@@ -118,8 +123,24 @@ export function ProjectClosureSection({
     }
   };
 
-  if (hidden || !state) return null;
+  if (hidden) return null;
+  if (!state) {
+    return loadError ? (
+      <section className="rounded-lg border bg-card p-4" data-testid="project-closure-error">
+        <h2 className="font-medium">{text("title")}</h2>
+        <p className="mt-2 text-sm text-destructive" role="alert">
+          {loadError}
+        </p>
+        <Button className="mt-2" size="sm" variant="outline" onClick={() => void load()}>
+          {t("common.retry")}
+        </Button>
+      </section>
+    ) : null;
+  }
   const { pending, missing } = state;
+  // Projects closed before gate 7 existed have no gate row: they are closed, not waiting for a gate.
+  const closedBeforeGate7 =
+    closing && state.projectStatus === "Completed" && state.history.length === 0;
   // A reopened project keeps its old gate 7 approval in the history, but the gate is open again.
   const approvedOn =
     closing && state.projectStatus !== "Completed"
@@ -130,8 +151,8 @@ export function ProjectClosureSection({
   const canConfirm =
     !saving &&
     (dialogue === "submit"
-      ? approverId !== "" && (!closing || lessons.trim().length >= MIN_LESSONS_LENGTH)
-      : !needsReason || note.trim().length >= 3);
+      ? approverId !== "" && (!closing || lessons.trim().length >= MIN_TEXT_LENGTH)
+      : !needsReason || note.trim().length >= MIN_TEXT_LENGTH);
 
   return (
     <section className="rounded-lg border bg-card p-4" data-testid="project-closure">
@@ -156,6 +177,10 @@ export function ProjectClosureSection({
               </p>
             )}
           </div>
+        ) : closedBeforeGate7 ? (
+          <p data-testid="project-closure-closed-earlier">
+            {t("projectClosure.close.closedEarlier")}
+          </p>
         ) : pending ? (
           <div data-testid="project-closure-pending">
             <p className="font-medium">{text("waiting", { name: pending.approverName })}</p>
@@ -247,9 +272,7 @@ export function ProjectClosureSection({
               <div className="space-y-1.5">
                 <Label htmlFor="closure-approver">{t("projectClosure.approver")} *</Label>
                 {approvers && approvers.length === 0 ? (
-                  <p className="text-sm text-warning-strong dark:text-amber-400">
-                    {t("projectClosure.noApprover")}
-                  </p>
+                  <p className="text-sm text-warning-strong">{t("projectClosure.noApprover")}</p>
                 ) : (
                   <SearchableSelect
                     id="closure-approver"

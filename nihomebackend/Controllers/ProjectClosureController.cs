@@ -38,6 +38,13 @@ public sealed class ProjectClosureController(IProjectClosureService service, IAp
             actor => service.DecideAsync(projectId, gateId, request, actor, ct), ct));
     }
 
+    private static readonly Dictionary<string, int> StatusByCode = new()
+    {
+        ["CLOSURE_NOT_APPROVER"] = StatusCodes.Status403Forbidden,
+        ["CLOSURE_STATE_INVALID"] = StatusCodes.Status409Conflict,
+        ["CLOSURE_GATE_ALREADY_OPEN"] = StatusCodes.Status409Conflict,
+    };
+
     private async Task<IActionResult> Run<T>(Func<int, Task<T>> action)
     {
         if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub"), out var userId)) return Unauthorized();
@@ -46,6 +53,6 @@ public sealed class ProjectClosureController(IProjectClosureService service, IAp
             var value = await action(userId);
             return value is null ? NotFound() : Ok(value);
         }
-        catch (ProjectClosureException ex) { return BadRequest(new { code = ex.Code, message = ex.Message }); }
+        catch (ProjectClosureException ex) { return StatusCode(StatusByCode.GetValueOrDefault(ex.Code, StatusCodes.Status400BadRequest), new { code = ex.Code, message = ex.Message }); }
     }
 }

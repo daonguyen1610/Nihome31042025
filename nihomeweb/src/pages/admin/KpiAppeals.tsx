@@ -350,12 +350,10 @@ export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
 
       <section className="space-y-3 rounded-lg border bg-card p-4">
         <div>
-          <h2 className="text-base font-semibold flex items-center gap-2">
-            {t("kpi.complaint.title")}
-            <InfoTip>
-              {t("kpi.complaint.help", { date: formatDate(dashboard.complaintDeadline, lang) })}
-            </InfoTip>
-          </h2>
+          <h2 className="text-base font-semibold">{t("kpi.complaint.title")}</h2>
+          <p className="text-sm text-muted-foreground">
+            {t("kpi.complaint.help", { date: formatDate(dashboard.complaintDeadline, lang) })}
+          </p>
         </div>
         {dashboard.complaints.length > 0 && (
           <ul className="space-y-3 text-sm">

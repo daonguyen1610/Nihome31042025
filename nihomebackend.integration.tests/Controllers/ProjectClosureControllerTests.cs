@@ -31,7 +31,7 @@ public sealed class ProjectClosureControllerTests(NihomeWebApplicationFactory fa
         gate.GetProperty("approverUserId").GetInt32().Should().Be(bgdUserId);
         using (var twice = await PostAsync($"{path}/submit", new { approverUserId = bgdUserId }))
         {
-            twice.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            twice.StatusCode.Should().Be(HttpStatusCode.Conflict);
             (await twice.Content.ReadAsStringAsync()).Should().Contain("CLOSURE_GATE_ALREADY_OPEN");
         }
 

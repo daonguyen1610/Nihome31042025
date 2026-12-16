@@ -19,7 +19,6 @@ public sealed record ClosureComplaintFact(int Id, string Code, ComplaintStatus S
 /// <summary>The rules of gates 6 and 7 (bàn giao và quyết toán; đóng dự án), with no database so each rule is easy to test.</summary>
 public static class ProjectClosureConditions
 {
-    public const string CompletionBlocked = "completionBlocked";
     public const string ProjectNotActive = "projectNotActive";
     public const string HandoverMissing = "handoverMissing";
     public const string HandoverOpen = "handoverOpen";

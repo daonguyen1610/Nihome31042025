@@ -164,6 +164,12 @@ const CODED_ERRORS: Record<string, string> = {
   WORKFLOW_IFC_EVERYONE_NOT_ALLOWED: "workflow.error.ifcEveryoneNotAllowed",
 };
 
+/** Error-code prefixes whose texts live in a translation namespace; a code without its own text keeps the server message. */
+const OPTIONAL_ERROR_NAMESPACES: readonly (readonly [prefix: string, namespace: string])[] = [
+  ["COMPLAINT_", "complaints.error."],
+  ["CLOSURE_", "projectClosure.error."],
+];
+
 /** The localized message for a coded business error, or null when the code is not one of them. */
 export function codedErrorMessage(data: unknown, t: Translate): string | null {
   if (!data || typeof data !== "object" || !("code" in data) || typeof data.code !== "string")
@@ -256,24 +262,20 @@ export function extractApiError(err: unknown, fallback?: string, translate?: Tra
             .replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`,
         );
       }
-      if (typeof data.code === "string" && data.code.startsWith("COMPLAINT_")) {
+      const errorCode = typeof data.code === "string" ? data.code : "";
+      const optionalNamespace = OPTIONAL_ERROR_NAMESPACES.find(([prefix]) =>
+        errorCode.startsWith(prefix),
+      );
+      if (optionalNamespace) {
+        const [prefix, namespace] = optionalNamespace;
         const text = translate(
-          `complaints.error.${data.code
-            .slice("COMPLAINT_".length)
+          `${namespace}${errorCode
+            .slice(prefix.length)
             .toLowerCase()
             .replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`,
         );
         // A code without its own text keeps the server's message below.
-        if (!text.startsWith("complaints.error.")) return text;
-      }
-      if (typeof data.code === "string" && data.code.startsWith("CLOSURE_")) {
-        const text = translate(
-          `projectClosure.error.${data.code
-            .slice("CLOSURE_".length)
-            .toLowerCase()
-            .replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`,
-        );
-        if (!text.startsWith("projectClosure.error.")) return text;
+        if (!text.startsWith(namespace)) return text;
       }
       if (typeof data.code === "string" && data.code.startsWith("KPI_")) {
         return translate(kpiCodeKey(data.code));

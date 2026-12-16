@@ -23,15 +23,18 @@ public sealed class WarrantyReminderService(AppDbContext db)
                 && x.OperationalProject.Status != OperationalProjectStatus.Cancelled)
             .ToListAsync(ct);
 
+        var projectIds = due.Select(x => x.OperationalProjectId).Distinct().ToList();
+        var ownersByProject = (await db.Contracts.AsNoTracking()
+                .Where(x => x.OperationalProjectId != null && projectIds.Contains(x.OperationalProjectId.Value)
+                    && x.Direction == ContractDirection.Upstream && x.Status != ContractStatus.Cancelled && x.OwnerUserId != null)
+                .Select(x => new { ProjectId = x.OperationalProjectId!.Value, x.Type, OwnerUserId = x.OwnerUserId!.Value }).ToListAsync(ct))
+            .Where(x => ContractTypes.WithConstructionScope.Contains(x.Type))
+            .ToLookup(x => x.ProjectId, x => x.OwnerUserId);
+
         foreach (var gate in due)
         {
             var project = gate.OperationalProject;
-            var owners = (await db.Contracts.AsNoTracking()
-                    .Where(x => x.OperationalProjectId == project.Id && x.Direction == ContractDirection.Upstream
-                        && x.Status != ContractStatus.Cancelled && x.OwnerUserId != null)
-                    .Select(x => new { x.Type, OwnerUserId = x.OwnerUserId!.Value }).ToListAsync(ct))
-                .Where(x => ContractTypes.WithConstructionScope.Contains(x.Type)).Select(x => x.OwnerUserId);
-            foreach (var recipient in owners.Select(id => (int?)id).Append(project.ProjectManagerUserId).OfType<int>().Distinct())
+            foreach (var recipient in ownersByProject[project.Id].Select(id => (int?)id).Append(project.ProjectManagerUserId).OfType<int>().Distinct())
                 db.Notifications.Add(new Notification
                 {
                     UserId = recipient,

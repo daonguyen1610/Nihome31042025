@@ -46,6 +46,58 @@ public class OperationalProjectServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CompletionBlockersAsync_ListsEveryOpenItemWithItsCodeAndLink()
+    {
+        var created = await _service.CreateAsync(ValidCreate(), _managerId, false);
+        _db.Contracts.Add(new Contract
+        {
+            ContractNumber = "HD-01",
+            Direction = ContractDirection.Upstream,
+            Type = ContractType.Construction,
+            Status = ContractStatus.InProgress,
+            OperationalProjectId = created.Id,
+            CustomerId = _customerId,
+        });
+        _db.HandoverRecords.Add(new HandoverRecord
+        {
+            OperationalProjectId = created.Id,
+            HandoverCode = "HO-001",
+            Title = "Bàn giao nhà xưởng",
+            PlannedHandoverDate = new DateOnly(2026, 12, 20),
+            ResponsibleUserId = _managerId,
+            CreatedByUserId = _managerId,
+        });
+        await _db.SaveChangesAsync();
+
+        var blockers = await _service.CompletionBlockersAsync(created.Id);
+
+        Assert.Equal(["completionContractsOpen", "completionHandoverOpen"], blockers.Select(x => x.Code));
+        Assert.Equal("/admin/contracts", blockers[0].LinkUrl);
+        Assert.Equal("/admin/construction/handover", blockers[1].LinkUrl);
+        var error = await Assert.ThrowsAsync<OperationalProjectOperationException>(() =>
+            _service.CompleteAsync(_db.OperationalProjects.Single()));
+        Assert.Equal(blockers[0].Message, error.Message);
+    }
+
+    [Fact]
+    public async Task CompletionBlockersAsync_IsEmptyWhenTheContractIsSettledAndNothingIsOpen()
+    {
+        var created = await _service.CreateAsync(ValidCreate(), _managerId, false);
+        _db.Contracts.Add(new Contract
+        {
+            ContractNumber = "HD-01",
+            Direction = ContractDirection.Upstream,
+            Type = ContractType.Construction,
+            Status = ContractStatus.Settled,
+            OperationalProjectId = created.Id,
+            CustomerId = _customerId,
+        });
+        await _db.SaveChangesAsync();
+
+        Assert.Empty(await _service.CompletionBlockersAsync(created.Id));
+    }
+
+    [Fact]
     public async Task CreateAsync_AllocatesCodeAndDefaultsManager()
     {
         var result = await _service.CreateAsync(ValidCreate(), _managerId, false);

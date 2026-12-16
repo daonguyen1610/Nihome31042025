@@ -676,7 +676,8 @@ public class OperationalProjectService(
 
     public async Task CompleteAsync(OperationalProject project, CancellationToken ct = default)
     {
-        await ValidateCompletionAsync(project.Id, ct);
+        var blockers = await CompletionBlockersAsync(project.Id, ct);
+        if (blockers.Count > 0) throw new OperationalProjectOperationException(blockers[0].Message);
         project.FinalProjectBoqRevisionId = await db.ProjectBoqRevisions
             .Where(item => item.OperationalProjectId == project.Id &&
                 item.Status == ProjectBoqRevisionStatus.Approved)
@@ -688,8 +689,9 @@ public class OperationalProjectService(
         project.CompletedAt = DateTime.UtcNow;
     }
 
-    public async Task ValidateCompletionAsync(int projectId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<CompletionBlocker>> CompletionBlockersAsync(int projectId, CancellationToken ct = default)
     {
+        var blockers = new List<CompletionBlocker>();
         var contracts = await db.Contracts.AsNoTracking()
             .Where(item => item.OperationalProjectId == projectId)
             .Select(item => item.Status)
@@ -697,8 +699,9 @@ public class OperationalProjectService(
         if (contracts.Count == 0 || !contracts.Any(ContractStatuses.Closed.Contains) ||
             contracts.Any(status => status != ContractStatus.Cancelled && !ContractStatuses.Closed.Contains(status)))
         {
-            throw new OperationalProjectOperationException(
-                "Dự án cần ít nhất một Hợp đồng đã quyết toán hoặc thanh lý và không còn Hợp đồng đang xử lý.");
+            blockers.Add(new("completionContractsOpen",
+                "Dự án cần ít nhất một Hợp đồng đã quyết toán hoặc thanh lý và không còn Hợp đồng đang xử lý.",
+                "/admin/contracts"));
         }
 
         if (await db.OperationalProjectAssignments.AsNoTracking().AnyAsync(item =>
@@ -707,16 +710,16 @@ public class OperationalProjectService(
             item.Status != ProjectAssignmentStatus.Cancelled &&
             item.Status != ProjectAssignmentStatus.Reassigned, ct))
         {
-            throw new OperationalProjectOperationException(
-                "Dự án còn công việc phân công chưa hoàn tất.");
+            blockers.Add(new("completionAssignmentsOpen", "Dự án còn công việc phân công chưa hoàn tất.",
+                $"/admin/work-packages?kind=Project&projectId={projectId}"));
         }
         if (await db.ProjectBoqRevisions.AsNoTracking().AnyAsync(item =>
                 item.OperationalProjectId == projectId, ct) &&
             !await db.ProjectBoqRevisions.AsNoTracking().AnyAsync(item =>
                 item.OperationalProjectId == projectId && item.Status == ProjectBoqRevisionStatus.Approved, ct))
         {
-            throw new OperationalProjectOperationException(
-                "Dự án có BOQ thi công nhưng chưa có phiên bản được duyệt.");
+            blockers.Add(new("completionBoqNotApproved", "Dự án có BOQ thi công nhưng chưa có phiên bản được duyệt.",
+                $"/admin/operational-projects/{projectId}"));
         }
         if (await db.MaterialRequests.AsNoTracking().AnyAsync(item =>
             item.OperationalProjectId == projectId &&
@@ -725,16 +728,16 @@ public class OperationalProjectService(
              item.Status == MaterialRequestStatus.Approved ||
              item.Status == MaterialRequestStatus.PartiallyFulfilled), ct))
         {
-            throw new OperationalProjectOperationException(
-                "Dự án còn yêu cầu vật tư chưa hoàn tất hoặc chưa hủy.");
+            blockers.Add(new("completionMaterialRequestsOpen", "Dự án còn yêu cầu vật tư chưa hoàn tất hoặc chưa hủy.",
+                "/admin/procurement-control"));
         }
         if (await db.WarehouseReceipts.AsNoTracking().AnyAsync(item =>
                 item.OperationalProjectId == projectId && item.Status == WarehouseLedgerStatus.Draft, ct) ||
             await db.WarehouseIssues.AsNoTracking().AnyAsync(item =>
                 item.OperationalProjectId == projectId && item.Status == WarehouseLedgerStatus.Draft, ct))
         {
-            throw new OperationalProjectOperationException(
-                "Dự án còn phiếu nhập hoặc xuất kho chưa ghi sổ.");
+            blockers.Add(new("completionWarehouseDraft", "Dự án còn phiếu nhập hoặc xuất kho chưa ghi sổ.",
+                "/admin/procurement-control"));
         }
         if (await db.DesignSchedulePhases.AsNoTracking().AnyAsync(item =>
             item.OperationalProjectId == projectId &&
@@ -743,8 +746,8 @@ public class OperationalProjectService(
                 item.OperationalProjectId == projectId &&
                 item.Status != DesignScheduleStatus.Completed, ct))
         {
-            throw new OperationalProjectOperationException(
-                "Tiến độ thiết kế của Dự án chưa hoàn tất.");
+            blockers.Add(new("completionDesignScheduleOpen", "Tiến độ thiết kế của Dự án chưa hoàn tất.",
+                "/admin/design-projects"));
         }
 
         // Q-16: construction tasks belong to the Project, with or without a source dossier.
@@ -753,8 +756,8 @@ public class OperationalProjectService(
             item.Status != ConstructionTaskStatus.Completed &&
             item.Status != ConstructionTaskStatus.Cancelled, ct))
         {
-            throw new OperationalProjectOperationException(
-                "Dự án còn công việc thi công chưa hoàn tất.");
+            blockers.Add(new("completionConstructionTasksOpen", "Dự án còn công việc thi công chưa hoàn tất.",
+                "/admin/construction/tasks"));
         }
 
         // Q-16: the handover belongs to the Project, so it is checked even without a design dossier.
@@ -763,20 +766,18 @@ public class OperationalProjectService(
             item.Status != HandoverStatus.HandedOver &&
             item.Status != HandoverStatus.Cancelled, ct))
         {
-            throw new OperationalProjectOperationException(
-                "Hồ sơ bàn giao của Dự án chưa hoàn tất.");
+            blockers.Add(new("completionHandoverOpen", "Hồ sơ bàn giao của Dự án chưa hoàn tất.",
+                "/admin/construction/handover"));
         }
 
-        var designProjects = await db.DesignProjects.AsNoTracking()
-            .Where(item => item.OperationalProjectId == projectId)
-            .Select(item => new { item.Id, item.Status })
-            .ToListAsync(ct);
-        if (designProjects.Count == 0) return;
-        if (designProjects.Any(item => item.Status is not (DesignProjectStatus.Completed or DesignProjectStatus.Cancelled)))
+        if (await db.DesignProjects.AsNoTracking().AnyAsync(item =>
+                item.OperationalProjectId == projectId &&
+                item.Status != DesignProjectStatus.Completed && item.Status != DesignProjectStatus.Cancelled, ct))
         {
-            throw new OperationalProjectOperationException(
-                "Dự án thiết kế chưa ở trạng thái hoàn tất.");
+            blockers.Add(new("completionDesignProjectOpen", "Dự án thiết kế chưa ở trạng thái hoàn tất.",
+                "/admin/design-projects"));
         }
+        return blockers;
     }
 
     private async Task<string?> ValidateSectorAsync(string? code, string? current, CancellationToken ct)

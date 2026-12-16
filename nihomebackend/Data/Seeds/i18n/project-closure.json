@@ -2,34 +2,34 @@
   {
     "key": "rbac.perm.operations.closure.submit.label",
     "category": "rbac",
-    "vi": "Trình cổng bàn giao và quyết toán",
-    "en": "Submit the handover and settlement gate",
-    "zh": "提交交接与结算关口",
-    "ja": "引渡し・精算ゲートを申請"
+    "vi": "Trình cổng dự án (bàn giao, đóng dự án)",
+    "en": "Submit a project gate (handover, project close)",
+    "zh": "提交项目关口（交接、关闭项目）",
+    "ja": "プロジェクトゲートを申請（引渡し・完了）"
   },
   {
     "key": "rbac.perm.operations.closure.submit.description",
     "category": "rbac",
-    "vi": "Quản lý dự án trình cổng 6 khi đã bàn giao và quyết toán xong, và chọn người duyệt.",
-    "en": "The project manager submits gate 6 once handover and settlement are done, and picks the approver.",
-    "zh": "项目经理在交接与结算完成后提交第 6 关，并选择审批人。",
-    "ja": "引渡しと精算が完了したらプロジェクトマネージャーがゲート6を申請し、承認者を選びます。"
+    "vi": "Quản lý dự án trình cổng 6 (bàn giao, quyết toán, bảo hành) và cổng 7 (đóng dự án), rồi chọn người duyệt.",
+    "en": "The project manager submits gate 6 (handover, settlement, warranty) and gate 7 (close the project), and picks the approver.",
+    "zh": "项目经理提交第 6 关（交接、结算、保修）和第 7 关（关闭项目），并选择审批人。",
+    "ja": "プロジェクトマネージャーがゲート6（引渡し・精算・保証）とゲート7（プロジェクト完了）を申請し、承認者を選びます。"
   },
   {
     "key": "rbac.perm.operations.closure.approve.label",
     "category": "rbac",
-    "vi": "Duyệt cổng bàn giao và quyết toán",
-    "en": "Approve the handover and settlement gate",
-    "zh": "审批交接与结算关口",
-    "ja": "引渡し・精算ゲートを承認"
+    "vi": "Duyệt cổng dự án (bàn giao, đóng dự án, mở lại)",
+    "en": "Approve a project gate (handover, project close, reopen)",
+    "zh": "审批项目关口（交接、关闭、重开项目）",
+    "ja": "プロジェクトゲートを承認（引渡し・完了・再開）"
   },
   {
     "key": "rbac.perm.operations.closure.approve.description",
     "category": "rbac",
-    "vi": "Được chọn làm người duyệt cổng 6, duyệt hoặc trả lại kèm lý do. Hạn bảo hành tính từ ngày duyệt.",
-    "en": "Can be picked as approver of gate 6, and approves or returns it with a reason. The warranty counts from the approval day.",
-    "zh": "可被选为第 6 关的审批人，批准或附理由退回。保修期自批准日起算。",
-    "ja": "ゲート6の承認者に選ばれ、承認または理由付きで差し戻します。保証期間は承認日から数えます。"
+    "vi": "Được chọn làm người duyệt cổng 6 và cổng 7, duyệt hoặc trả lại kèm lý do, và mở lại dự án đã đóng. Hạn bảo hành tính từ ngày duyệt cổng 6.",
+    "en": "Can be picked as approver of gate 6 and gate 7, approves or returns them with a reason, and reopens a closed project. The warranty counts from the gate 6 approval day.",
+    "zh": "可被选为第 6 关和第 7 关的审批人，批准或附理由退回，并可重新打开已关闭的项目。保修期自第 6 关批准日起算。",
+    "ja": "ゲート6とゲート7の承認者に選ばれ、承認または理由付きで差し戻し、完了したプロジェクトを再開できます。保証期間はゲート6の承認日から数えます。"
   },
   {
     "key": "myWork.approvals.source.ProjectClosure",
@@ -314,10 +314,10 @@
   {
     "key": "projectClosure.noApprover",
     "category": "projectClosure",
-    "vi": "Chưa có ai giữ quyền “Duyệt cổng bàn giao và quyết toán”. ADMIN cần cấp quyền này trong Phân quyền.",
-    "en": "Nobody holds the “Approve the handover and settlement gate” permission. ADMIN must grant it in Permissions.",
-    "zh": "目前没有人拥有“审批交接与结算关口”权限。ADMIN 需要在权限管理中授予。",
-    "ja": "「引渡し・精算ゲートを承認」の権限を持つ人がいません。ADMIN が権限設定で付与してください。"
+    "vi": "Chưa có ai giữ quyền “Duyệt cổng dự án (bàn giao, đóng dự án, mở lại)”. ADMIN cần cấp quyền này trong Phân quyền.",
+    "en": "Nobody holds the “Approve a project gate (handover, project close, reopen)” permission. ADMIN must grant it in Permissions.",
+    "zh": "目前没有人拥有“审批项目关口（交接、关闭、重开项目）”权限。ADMIN 需要在权限管理中授予。",
+    "ja": "「プロジェクトゲートを承認（引渡し・完了・再開）」の権限を持つ人がいません。ADMIN が権限設定で付与してください。"
   },
   {
     "key": "projectClosure.note",
@@ -378,10 +378,10 @@
   {
     "key": "projectClosure.error.noApprover",
     "category": "projectClosure",
-    "vi": "Chưa có ai giữ quyền duyệt cổng bàn giao. ADMIN cần cấp quyền “Duyệt cổng bàn giao và quyết toán”.",
-    "en": "Nobody can approve the gate. ADMIN must grant the “Approve the handover and settlement gate” permission.",
-    "zh": "没有人可以审批该关口。ADMIN 需要授予“审批交接与结算关口”权限。",
-    "ja": "承認できる人がいません。ADMIN が「引渡し・精算ゲートを承認」の権限を付与してください。"
+    "vi": "Chưa có ai giữ quyền duyệt cổng. ADMIN cần cấp quyền “Duyệt cổng dự án (bàn giao, đóng dự án, mở lại)”.",
+    "en": "Nobody can approve the gate. ADMIN must grant the “Approve a project gate (handover, project close, reopen)” permission.",
+    "zh": "没有人可以审批该关口。ADMIN 需要授予“审批项目关口（交接、关闭、重开项目）”权限。",
+    "ja": "承認できる人がいません。ADMIN が「プロジェクトゲートを承認（引渡し・完了・再開）」の権限を付与してください。"
   },
   {
     "key": "projectClosure.error.approverInvalid",
@@ -664,11 +664,91 @@
     "ja": "プロジェクトはゲート7でのみ完了できます。「ゲート7：プロジェクトの完了」を開いて承認に出してください。"
   },
   {
-    "key": "projectClosure.missing.completionBlocked",
+    "key": "projectClosure.missing.completionContractsOpen",
     "category": "projectClosure",
-    "vi": "Dự án chưa hoàn tất được: {ref}",
-    "en": "The project cannot be completed yet: {ref}",
-    "zh": "项目暂时无法完成：{ref}",
-    "ja": "プロジェクトはまだ完了できません：{ref}"
+    "vi": "Cần ít nhất một hợp đồng đã quyết toán hoặc thanh lý, và không còn hợp đồng đang xử lý.",
+    "en": "At least one contract must be settled or closed, and none may still be in progress.",
+    "zh": "至少需要一份已结算或已清算的合同，且不能再有进行中的合同。",
+    "ja": "精算済みまたは解約済みの契約が1件以上必要で、処理中の契約が残っていてはいけません。"
+  },
+  {
+    "key": "projectClosure.missing.completionAssignmentsOpen",
+    "category": "projectClosure",
+    "vi": "Còn công việc phân công chưa hoàn tất.",
+    "en": "Some assigned work is not finished.",
+    "zh": "仍有未完成的分配工作。",
+    "ja": "未完了の割り当て業務があります。"
+  },
+  {
+    "key": "projectClosure.missing.completionBoqNotApproved",
+    "category": "projectClosure",
+    "vi": "Dự án có BOQ thi công nhưng chưa có phiên bản được duyệt.",
+    "en": "The project has a construction BOQ but no approved version.",
+    "zh": "项目有施工 BOQ，但还没有已批准的版本。",
+    "ja": "施工BOQはありますが、承認済みの版がありません。"
+  },
+  {
+    "key": "projectClosure.missing.completionMaterialRequestsOpen",
+    "category": "projectClosure",
+    "vi": "Còn yêu cầu vật tư chưa hoàn tất hoặc chưa hủy.",
+    "en": "Some material requests are not finished or cancelled.",
+    "zh": "仍有未完成或未取消的物料申请。",
+    "ja": "未完了または未取消の資材依頼があります。"
+  },
+  {
+    "key": "projectClosure.missing.completionWarehouseDraft",
+    "category": "projectClosure",
+    "vi": "Còn phiếu nhập hoặc xuất kho chưa ghi sổ.",
+    "en": "Some warehouse receipts or issues are not posted.",
+    "zh": "仍有未过账的入库或出库单。",
+    "ja": "未記帳の入庫票または出庫票があります。"
+  },
+  {
+    "key": "projectClosure.missing.completionDesignScheduleOpen",
+    "category": "projectClosure",
+    "vi": "Tiến độ thiết kế chưa hoàn tất.",
+    "en": "The design schedule is not finished.",
+    "zh": "设计进度尚未完成。",
+    "ja": "設計の工程が完了していません。"
+  },
+  {
+    "key": "projectClosure.missing.completionConstructionTasksOpen",
+    "category": "projectClosure",
+    "vi": "Còn công việc thi công chưa hoàn tất.",
+    "en": "Some construction tasks are not finished.",
+    "zh": "仍有未完成的施工任务。",
+    "ja": "未完了の施工タスクがあります。"
+  },
+  {
+    "key": "projectClosure.missing.completionHandoverOpen",
+    "category": "projectClosure",
+    "vi": "Hồ sơ bàn giao chưa hoàn tất.",
+    "en": "The handover record is not finished.",
+    "zh": "交接记录尚未完成。",
+    "ja": "引渡し記録が完了していません。"
+  },
+  {
+    "key": "projectClosure.missing.completionDesignProjectOpen",
+    "category": "projectClosure",
+    "vi": "Dự án thiết kế chưa hoàn tất.",
+    "en": "The design project is not finished.",
+    "zh": "设计项目尚未完成。",
+    "ja": "設計プロジェクトが完了していません。"
+  },
+  {
+    "key": "projectClosure.error.completionBlocked",
+    "category": "projectClosure",
+    "vi": "Dự án chưa hoàn tất được vì còn mục chưa xong. Xem danh sách các mục còn thiếu của cổng 7.",
+    "en": "The project cannot be completed yet because some items are not finished. See the missing items of gate 7.",
+    "zh": "项目暂时无法完成，仍有未完成的事项。请查看第 7 关的缺项列表。",
+    "ja": "未完了の項目があるため、プロジェクトはまだ完了できません。ゲート7の不足項目を確認してください。"
+  },
+  {
+    "key": "projectClosure.close.closedEarlier",
+    "category": "projectClosure",
+    "vi": "Dự án này đã được đóng trước khi có cổng 7 nên không cần trình duyệt. BGĐ vẫn có thể mở lại dự án khi cần.",
+    "en": "This project was closed before gate 7 existed, so it needs no approval. The director can still reopen it if needed.",
+    "zh": "该项目在第 7 关上线前已关闭，无需审批。如有需要，总经理仍可重新打开项目。",
+    "ja": "このプロジェクトはゲート7の導入前に完了しているため、承認は不要です。必要な場合は取締役が再開できます。"
   }
 ]

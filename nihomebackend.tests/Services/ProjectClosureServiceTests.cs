@@ -104,7 +104,7 @@ public sealed class ProjectClosureServiceTests : IDisposable
         var error = await Assert.ThrowsAsync<ProjectClosureException>(() => SubmitAsync(Bgd));
 
         Assert.Equal("CLOSURE_NO_APPROVER", error.Code);
-        Assert.Contains("Duyệt cổng bàn giao và quyết toán", error.Message);
+        Assert.Contains("Duyệt cổng dự án (bàn giao, đóng dự án, mở lại)", error.Message);
     }
 
     [Fact]
@@ -142,6 +142,20 @@ public sealed class ProjectClosureServiceTests : IDisposable
         Assert.Equal(today.AddMonths(24), response!.WarrantyEndsOn);
         Assert.False(response.CanSubmit);
         Assert.Contains(_db.Notifications, x => x.UserId == Pm && x.Title == "projectClosure.notice.approved");
+    }
+
+    [Fact]
+    public async Task A_warranty_of_zero_months_ends_on_the_approval_day_and_is_never_reminded()
+    {
+        foreach (var contract in _db.Contracts) contract.WarrantyMonths = 0;
+        await _db.SaveChangesAsync();
+        var pending = (await SubmitAsync(Bgd))!.Pending!;
+
+        await DecideAsync(pending, Bgd, approve: true);
+
+        var gate = _db.ProjectClosureGates.Single();
+        Assert.Equal(await DisplaySettings.TodayAsync(_db, default), gate.WarrantyEndsOn);
+        Assert.NotNull(gate.WarrantyReminderSentAt);
     }
 
     [Fact]

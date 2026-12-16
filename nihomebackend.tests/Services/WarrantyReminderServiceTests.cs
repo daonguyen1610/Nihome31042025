@@ -75,6 +75,61 @@ public sealed class WarrantyReminderServiceTests : IDisposable
         Assert.Equal(0, await _sut.NotifyDueAsync(default));
     }
 
+    [Fact]
+    public async Task Each_project_notifies_only_its_own_contract_owner()
+    {
+        const int OtherPm = 7, OtherOwner = 8;
+        SetEnd(_today.AddDays(5));
+        var customer = _db.Customers.Single();
+        var other = new OperationalProject
+        {
+            Code = "PJ-BH2",
+            Name = "Kho lạnh",
+            Customer = customer,
+            ProjectManagerUserId = OtherPm,
+            Status = OperationalProjectStatus.Active,
+        };
+        _db.OperationalProjects.Add(other);
+        await _db.SaveChangesAsync();
+        _db.Contracts.Add(new Contract
+        {
+            ContractNumber = "HD-02",
+            Direction = ContractDirection.Upstream,
+            Type = ContractType.Construction,
+            Status = ContractStatus.Settled,
+            OwnerUserId = OtherOwner,
+            OperationalProjectId = other.Id,
+            CustomerId = customer.Id,
+        });
+        _db.ProjectClosureGates.Add(new ProjectClosureGate
+        {
+            OperationalProjectId = other.Id,
+            Gate = ProjectClosureGateKind.HandoverSettlement,
+            Status = ProjectClosureGateStatus.Approved,
+            SubmittedByUserId = OtherPm,
+            ApproverUserId = 2,
+            WarrantyEndsOn = _today.AddDays(9),
+        });
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(2, await _sut.NotifyDueAsync(default));
+
+        var notified = _db.Notifications.Where(x => x.Title == WarrantyReminderService.NoticeTitleKey)
+            .Select(x => new { x.UserId, x.Body }).ToList();
+        Assert.Equal(4, notified.Count);
+        Assert.All(notified.Where(x => x.UserId is Pm or Owner), x => Assert.StartsWith("PJ-BH ", x.Body));
+        Assert.All(notified.Where(x => x.UserId is OtherPm or OtherOwner), x => Assert.StartsWith("PJ-BH2 ", x.Body));
+    }
+
+    [Fact]
+    public async Task Without_a_settings_row_the_default_days_apply()
+    {
+        _db.SiteSettings.RemoveRange(_db.SiteSettings);
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(SiteSettings.DefaultWarrantyReminderDays, await new SiteSettingsService(_db).GetWarrantyReminderDaysAsync(default));
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(366)]
