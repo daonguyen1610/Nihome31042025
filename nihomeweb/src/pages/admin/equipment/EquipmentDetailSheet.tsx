@@ -28,6 +28,15 @@ import {
 } from "./equipmentUi";
 import { usePlaceLabel } from "./usePlaceLabel";
 
+// Staff read when a paper was raised, not to the second.
+const TO_THE_MINUTE: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+};
+
 /** The dialogs a machine can open; the page owns them so a failed save keeps what was typed. */
 export type EquipmentDialogKind =
   // The version when the form opened: a save after someone else's change stays refused.
@@ -131,7 +140,7 @@ function Detail({
             <p className="text-xs text-muted-foreground">
               {t("equipment.transfers.by", {
                 name: transfer.createdByName,
-                date: formatDateTime(transfer.createdAt, lang),
+                date: formatDateTime(transfer.createdAt, lang, TO_THE_MINUTE),
               })}
               {" · "}
               {t("equipment.transfers.confirmer", { name: transfer.confirmerName })}
@@ -183,7 +192,7 @@ function Detail({
           <p className="text-xs text-muted-foreground">
             {t("equipment.requests.by", {
               name: request.requestedByName,
-              date: formatDateTime(request.requestedAt, lang),
+              date: formatDateTime(request.requestedAt, lang, TO_THE_MINUTE),
             })}
             {request.handlerName
               ? ` · ${t("equipment.requests.handler", { name: request.handlerName })}`
@@ -316,34 +325,41 @@ function Detail({
             {t(`equipment.action.recordService.${item.serviceKind}`)}
           </Button>
         ) : null}
-        {canManage && !retired ? (
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() => onOpenDialog({ kind: "edit", rowVersion: item.rowVersion })}
-          >
-            {t("common.edit")}
-          </Button>
-        ) : null}
-        {canManage && retired ? (
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() =>
-              void onRun(
-                () => equipmentApi.reactivate(item.id, item.rowVersion),
-                t("equipment.reactivated"),
-              )
-            }
-          >
-            {t("equipment.action.reactivate")}
-          </Button>
-        ) : null}
-        {canManage && !retired ? (
-          <Button variant="ghost" disabled={busy} onClick={() => onOpenDialog({ kind: "retire" })}>
-            {t("equipment.action.retire")}
-          </Button>
-        ) : null}
+        {/* Changing the card sits apart from the daily actions, and its buttons wrap together. */}
+        <div className="flex gap-2">
+          {canManage && !retired ? (
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => onOpenDialog({ kind: "edit", rowVersion: item.rowVersion })}
+            >
+              {t("common.edit")}
+            </Button>
+          ) : null}
+          {canManage && retired ? (
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() =>
+                void onRun(
+                  () => equipmentApi.reactivate(item.id, item.rowVersion),
+                  t("equipment.reactivated"),
+                )
+              }
+            >
+              {t("equipment.action.reactivate")}
+            </Button>
+          ) : null}
+          {canManage && !retired ? (
+            <Button
+              variant="ghost"
+              disabled={busy}
+              onClick={() => onOpenDialog({ kind: "retire" })}
+            >
+              {t("equipment.action.retire")}
+            </Button>
+          ) : null}
+        </div>
       </div>
       {blockedReason && (canTransfer || canRequest) ? (
         <p className="text-sm text-muted-foreground">{t(`equipment.blocked.${blockedReason}`)}</p>

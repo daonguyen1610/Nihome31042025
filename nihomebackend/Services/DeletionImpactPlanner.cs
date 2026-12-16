@@ -861,7 +861,7 @@ internal static class DeletionImpactPlanner
         var ids = await query.AsNoTracking().Select(idSelector).OrderBy(id => id).ToListAsync(ct);
         if (ids.Count == 0) return;
         var labels = (await query.AsNoTracking().Select(labelSelector).ToListAsync(ct))
-            .OrderBy(label => label, StringComparer.Ordinal).Take(3).ToList();
+            .Distinct(StringComparer.Ordinal).OrderBy(label => label, StringComparer.Ordinal).Take(3).ToList();
         var existing = items.FirstOrDefault(item => item.Key == key && item.Action == action);
         if (existing is null)
         {

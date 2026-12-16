@@ -1023,7 +1023,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
           strokeWidth={active ? 2.1 : 1.75}
           aria-hidden
         />
-        {!effectiveCollapsed && <span className="truncate">{item.label}</span>}
+        {!effectiveCollapsed && <span className="min-w-0 leading-snug">{item.label}</span>}
       </Link>
     );
     if (!effectiveCollapsed) return link;
@@ -1146,7 +1146,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
                       strokeWidth={groupActive ? 2.1 : 1.8}
                       aria-hidden
                     />
-                    <span className="flex-1 text-left truncate">{g.label}</span>
+                    <span className="min-w-0 flex-1 text-left leading-snug">{g.label}</span>
                     <ChevronDown
                       className={cn(
                         "w-3.5 h-3.5 shrink-0 text-slate-400 transition-transform duration-200 ease-out",

@@ -69,7 +69,8 @@ function DialogShell({
     <Dialog open onOpenChange={(open) => (open || busy ? null : onClose())}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <form onSubmit={submit} className="space-y-4">
-          <DialogHeader>
+          {/* A question with no fields has nothing between header and footer, so one divider is enough. */}
+          <DialogHeader className={children ? undefined : "border-b-0 pb-0"}>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription className={description ? undefined : "sr-only"}>
               {description ?? title}
