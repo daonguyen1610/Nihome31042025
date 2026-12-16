@@ -18,7 +18,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         id={fieldId}
         type={type}
         className={cn(
-          "flex h-9 w-full rounded-md border border-input bg-card px-3 py-1.5 text-base shadow-[0_1px_2px_rgba(22,25,32,0.03)] ring-offset-background transition-colors file:cursor-pointer file:rounded-md file:border-0 file:bg-transparent file:px-2 file:py-1 file:text-sm file:font-medium file:text-foreground file:transition-colors hover:file:bg-accent active:file:bg-accent/80 placeholder:text-muted-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive md:text-[13px]",
+          "flex h-9 w-full rounded-md border border-input bg-card px-3 py-1.5 text-base shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-offset-background transition-[border-color,box-shadow,background-color] duration-150 hover:border-slate-300 file:cursor-pointer file:rounded-md file:border-0 file:bg-transparent file:px-2 file:py-1 file:text-sm file:font-medium file:text-foreground file:transition-colors hover:file:bg-accent active:file:bg-accent/80 placeholder:text-muted-foreground/80 focus-visible:border-brand/60 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive md:text-[13px]",
           className,
         )}
         ref={ref}

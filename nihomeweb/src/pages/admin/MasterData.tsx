@@ -377,9 +377,9 @@ const MasterData = () => {
           />
         )}
 
-        <section className="overflow-hidden rounded-lg border bg-card">
+        <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
           {/* The category decides which list is shown, so it leads the toolbar. */}
-          <div className="flex flex-wrap items-center gap-2 border-b p-3">
+          <div className="flex flex-wrap items-center gap-2.5 border-b border-border/80 bg-workspace/40 p-3.5">
             <Label htmlFor="md-category" className="text-sm">
               {t("masterData.category")}
             </Label>
@@ -466,7 +466,7 @@ const MasterData = () => {
 
               <div className="hidden overflow-x-auto xl:block">
                 <table className="w-full text-sm">
-                  <thead className="border-b bg-muted/40 text-left text-muted-foreground">
+                  <thead className="border-b border-border/80 bg-slate-50/90 text-left text-xs font-medium text-muted-foreground">
                     <tr>
                       {canManage && (
                         <th className="w-10 px-4 py-2.5">
@@ -502,11 +502,13 @@ const MasterData = () => {
                   </thead>
                   <tbody className="divide-y">
                     {filtered.map((o) => (
-                      <tr key={o.id} className="hover:bg-muted/40">
+                      <tr key={o.id} className="transition-colors hover:bg-slate-50/70">
                         {canManage && <td className="px-4 py-3">{selectBox(o)}</td>}
                         <td className="max-w-md px-4 py-3">
-                          <p className="font-medium">{o.name}</p>
-                          <p className="break-all text-xs text-muted-foreground">{o.code}</p>
+                          <p className="font-medium text-foreground">{o.name}</p>
+                          <span className="mt-1 inline-flex break-all rounded bg-slate-100/90 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-600 ring-1 ring-inset ring-slate-200/80">
+                            {o.code}
+                          </span>
                         </td>
                         <td className="max-w-md px-4 py-3 text-muted-foreground">
                           {o.description ?? "—"}

@@ -744,31 +744,31 @@ const AdminDesignProjects = () => {
 
               {/* Desktop table */}
               <div className="hidden overflow-x-auto xl:block">
-                <table className="min-w-full divide-y text-sm">
+                <table className="w-full divide-y text-sm">
                   <thead className="bg-workspace/65 text-left text-xs text-muted-foreground">
                     <tr>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 font-medium">
+                      <th className="whitespace-nowrap py-2.5 pl-3 pr-2 font-medium">
                         {t("designProjects.field.code")}
                       </th>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 font-medium">
+                      <th className="whitespace-nowrap px-2 py-2.5 font-medium">
                         {t("designProjects.field.name")}
                       </th>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 font-medium">
+                      <th className="whitespace-nowrap px-2 py-2.5 font-medium">
                         {t("designProjects.field.customer")}
                       </th>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 font-medium">
+                      <th className="whitespace-nowrap px-2 py-2.5 font-medium">
                         {t("designProjects.field.pm")}
                       </th>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 font-medium">
+                      <th className="whitespace-nowrap px-2 py-2.5 font-medium">
                         {t("designProjects.field.stage")}
                       </th>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 font-medium">
+                      <th className="whitespace-nowrap px-2 py-2.5 font-medium">
                         {t("designProjects.field.status")}
                       </th>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 font-medium">
+                      <th className="whitespace-nowrap px-2 py-2.5 font-medium">
                         {t("designProjects.field.deadline")}
                       </th>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 text-right font-medium">
+                      <th className="whitespace-nowrap py-2.5 pl-1 pr-2 text-right font-medium">
                         {t("common.actions")}
                       </th>
                     </tr>
@@ -783,27 +783,33 @@ const AdminDesignProjects = () => {
                           className="cursor-pointer transition-colors hover:bg-workspace/50"
                           {...rowAction(() => openDetail(r.id))}
                         >
-                          <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-[11.5px] font-medium text-muted-foreground">
-                            {r.projectCode}
+                          <td className="whitespace-nowrap py-2.5 pl-3 pr-2">
+                            <span className="inline-flex rounded-md border border-violet-200/80 bg-violet-50/75 px-2 py-0.5 font-mono text-[11.5px] font-medium text-violet-700">
+                              {r.projectCode}
+                            </span>
                           </td>
-                          <td className="max-w-[200px] px-2.5 py-2.5 text-[13px] font-medium text-foreground">
+                          <td className="max-w-[165px] px-2 py-2.5 text-[13px] font-medium text-foreground">
                             <div className="flex items-center gap-1.5">
-                              <PenTool className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                              <PenTool className="h-3.5 w-3.5 shrink-0 text-violet-600/80" />
                               <span className="truncate" title={r.name}>
                                 {r.name}
                               </span>
                             </div>
                           </td>
                           <td
-                            className="max-w-[160px] truncate px-2.5 py-2.5 text-[13px] text-muted-foreground"
+                            className="max-w-[130px] truncate px-2 py-2.5 text-[13px] text-muted-foreground"
                             title={r.customerName ?? undefined}
                           >
                             {r.customerName ?? "—"}
                           </td>
-                          <td className="max-w-[140px] whitespace-nowrap px-2.5 py-2.5 text-xs text-foreground/85">
-                            <PersonChip name={r.projectManagerName} size="xs" />
+                          <td className="max-w-[125px] whitespace-nowrap px-2 py-2.5 text-xs text-foreground/85">
+                            <PersonChip
+                              name={r.projectManagerName}
+                              size="xs"
+                              className="max-w-[120px]"
+                            />
                           </td>
-                          <td className="whitespace-nowrap px-2.5 py-2.5">
+                          <td className="whitespace-nowrap px-2 py-2.5">
                             <Badge
                               variant="outline"
                               className={cn("whitespace-nowrap", STAGE_BADGE[r.currentStage])}
@@ -811,7 +817,7 @@ const AdminDesignProjects = () => {
                               {t(`designProjects.stage.${r.currentStage}`)}
                             </Badge>
                           </td>
-                          <td className="whitespace-nowrap px-2.5 py-2.5">
+                          <td className="whitespace-nowrap px-2 py-2.5">
                             <Badge
                               variant="outline"
                               className={cn("whitespace-nowrap", STATUS_BADGE[r.status])}
@@ -819,17 +825,21 @@ const AdminDesignProjects = () => {
                               {t(`designProjects.status.${r.status}`)}
                             </Badge>
                           </td>
-                          <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-[11.5px] tabular-nums text-foreground">
+                          <td className="whitespace-nowrap px-2 py-2.5 font-mono text-[11.5px] tabular-nums text-foreground">
                             {formatDate(r.deadline, lang)}
                           </td>
-                          <td className="px-2 py-2" onClick={(e) => e.stopPropagation()}>
+                          <td
+                            className="whitespace-nowrap py-2 pl-1 pr-2"
+                            onClick={(e) => e.stopPropagation()}
+                          >
                             <div className="row-actions-reveal flex justify-end gap-0.5">
                               {canManage && open ? (
                                 <Button
                                   aria-label={t("common.edit")}
                                   title={t("common.edit")}
                                   variant="ghost"
-                                  size="sm"
+                                  size="icon"
+                                  className="h-8 w-8"
                                   onClick={() => void openEdit(r.id)}
                                 >
                                   <Pencil className="h-4 w-4" />
@@ -840,7 +850,8 @@ const AdminDesignProjects = () => {
                                   aria-label={t("designProjects.close.action")}
                                   title={t("designProjects.close.action")}
                                   variant="ghost"
-                                  size="sm"
+                                  size="icon"
+                                  className="h-8 w-8"
                                   onClick={() => openClose(r)}
                                 >
                                   <Archive className="h-4 w-4" />

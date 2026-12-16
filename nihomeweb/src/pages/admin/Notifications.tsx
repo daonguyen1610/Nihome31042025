@@ -118,7 +118,7 @@ const Notifications = () => {
           }
         />
 
-        <section className="overflow-hidden rounded-lg border bg-card">
+        <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
           {loading && items.length === 0 ? (
             <div className="p-4">
               <ListSkeleton rows={6} />
@@ -160,7 +160,10 @@ const Notifications = () => {
                       tabIndex={0}
                       onClick={() => handleItemClick(notification)}
                       onKeyDown={(event) => handleItemKeyDown(event, notification)}
-                      className="group grid cursor-pointer grid-cols-[2rem_2.25rem_minmax(0,1fr)_auto] gap-3 px-4 py-4 text-left outline-none transition hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring md:px-5"
+                      className={cn(
+                        "group grid cursor-pointer grid-cols-[2rem_2.25rem_minmax(0,1fr)_auto] gap-3 px-4 py-4 text-left outline-none transition hover:bg-slate-50/90 focus-visible:bg-slate-50/90 focus-visible:ring-2 focus-visible:ring-ring md:px-5",
+                        !notification.isRead && "border-l-[3px] border-l-blue-500 bg-blue-50/35",
+                      )}
                     >
                       <span onClick={(e) => e.stopPropagation()} className="mt-1">
                         <Checkbox
@@ -169,7 +172,14 @@ const Notifications = () => {
                           aria-label={`${t("common.selectItem")} · ${t(notification.title)}`}
                         />
                       </span>
-                      <span className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-full bg-muted text-primary">
+                      <span
+                        className={cn(
+                          "mt-0.5 flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-inset",
+                          notification.isRead
+                            ? "bg-slate-100 text-slate-500 ring-slate-200/80"
+                            : "bg-blue-100/80 text-blue-700 ring-blue-200/80",
+                        )}
+                      >
                         <Icon className="h-4 w-4" />
                       </span>
                       <span className="min-w-0">

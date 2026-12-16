@@ -140,14 +140,23 @@ function TodayReport() {
     );
 
   return (
-    <section className="space-y-4 rounded-lg border bg-card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">
+    <section className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-blue-600 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3.5">
+        <h2 className="text-lg font-semibold tracking-tight">
           {t("dailyReport.todayTitle", {
             date: formatDate(report.reportDate, lang, { timeZone: "UTC" }),
           })}
         </h2>
-        <Badge variant={report.id ? "secondary" : "outline"}>
+        <Badge
+          variant="outline"
+          className={
+            report.reviewedAt
+              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+              : report.id
+                ? "border-blue-200 bg-blue-50 text-blue-700"
+                : "border-amber-200 bg-amber-50 text-amber-800"
+          }
+        >
           {report.reviewedAt
             ? t("dailyReport.status.reviewed")
             : report.id
@@ -371,10 +380,12 @@ function DepartmentReports({ canViewAll }: { canViewAll: boolean }) {
   useEffect(load, [load]);
 
   return (
-    <section className="space-y-4 rounded-lg border bg-card p-4">
-      <h2 className="text-lg font-semibold">
+    <section className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-slate-400 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+      <h2 className="text-lg font-semibold tracking-tight">
         {t("dailyReport.departmentTitle")}
-        {data && ` · ${t(data.departmentLabelKey)}`}
+        {data && (
+          <span className="font-normal text-muted-foreground"> · {t(data.departmentLabelKey)}</span>
+        )}
       </h2>
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1">
@@ -458,7 +469,7 @@ function MyHistory() {
   }, []);
   if (!reports || reports.length === 0) return null;
   return (
-    <section className="space-y-3 rounded-lg border bg-card p-4">
+    <section className="space-y-3 rounded-xl border border-border/80 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
       <h2 className="text-lg font-semibold">{t("dailyReport.historyTitle")}</h2>
       {reports.map((report) => (
         <details key={report.id} className="rounded-md border p-3">

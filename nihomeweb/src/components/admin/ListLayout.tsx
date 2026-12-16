@@ -110,10 +110,10 @@ export function ListTabs<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(tab.value)}
             className={cn(
-              "flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
+              "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-[13px] font-medium transition-[color,background-color,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
               active
                 ? "border-brand font-semibold text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground",
+                : "border-transparent text-muted-foreground hover:bg-slate-200/45 hover:text-foreground",
             )}
           >
             {tab.label}
@@ -169,7 +169,7 @@ export function PageTabs<T extends string>({
             data-testid={tab.testId}
             // The page renders the panel itself, so there is no tab panel to point at.
             aria-controls={undefined}
-            className="min-h-9 pointer-coarse:min-h-11 shrink-0 rounded-none border-b-2 border-transparent px-3 py-2 text-[13px] text-muted-foreground ring-offset-0 hover:text-foreground focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=active]:border-brand data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-none"
+            className="min-h-9 pointer-coarse:min-h-11 shrink-0 rounded-none rounded-t-md border-b-2 border-transparent px-3 py-2 text-[13px] text-muted-foreground ring-offset-0 transition-[color,background-color,border-color] duration-150 hover:bg-slate-200/45 hover:text-foreground focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=active]:border-brand data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-none"
           >
             {tab.label}
           </TabsTrigger>
@@ -235,7 +235,7 @@ export function ListPanel({
 }) {
   const { t } = useI18n();
   return (
-    <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_12px_-4px_rgba(15,23,42,0.07)]">
+    <section className="erp-surface overflow-hidden rounded-xl border border-border/80 bg-card">
       <div className="flex flex-wrap items-center gap-2 border-b border-border/80 bg-slate-50/85 px-3.5 py-2.5">
         <div className="min-w-0 flex-1 basis-56 sm:max-w-md">{search}</div>
         <Button
@@ -261,7 +261,7 @@ export function ListPanel({
         {tools && <div className="ml-auto flex items-center gap-2">{tools}</div>}
       </div>
       {filtersOpen && (
-        <div className="grid gap-3 border-b border-border/80 bg-workspace/45 px-4 py-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="animate-erp-reveal grid gap-3 border-b border-border/80 bg-workspace/45 px-4 py-3.5 sm:grid-cols-2 lg:grid-cols-4">
           {filters}
         </div>
       )}

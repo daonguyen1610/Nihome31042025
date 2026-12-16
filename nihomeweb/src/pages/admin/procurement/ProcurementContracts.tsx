@@ -1,11 +1,22 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { HelpButton } from "@/components/admin/ListLayout";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { useI18n } from "@/lib/i18n";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { formatMoney } from "@/lib/displaySettings";
 import type { ContractResponse } from "@/services/adminApi";
+
+const CONTRACT_STATUS_CLASS: Record<string, string> = {
+  Draft: STATUS_TONE_CLASSES.neutral,
+  UnderReview: STATUS_TONE_CLASSES.warning,
+  Signed: STATUS_TONE_CLASSES.success,
+  InProgress: STATUS_TONE_CLASSES.info,
+  Completed: STATUS_TONE_CLASSES.success,
+  Cancelled: STATUS_TONE_CLASSES.danger,
+};
 
 export default function ProcurementContracts({
   projectId,
@@ -25,90 +36,140 @@ export default function ProcurementContracts({
   const downstream = rows.filter((row) => row.direction === "Downstream");
   const registry = `/admin/contracts?direction=Downstream&operationalProjectId=${projectId}`;
   return (
-    <section className="mb-6 space-y-3" data-testid="procurement-contract-registry">
-      <div className="flex items-center gap-x-2">
-        <h2 className="text-lg font-semibold">{t("procurement.contractRegistry.title")}</h2>
-        <HelpButton>
-          <p>{t("cmAreas.supplierContractGuide")}</p>
-          {has(ADMIN_PERMS.contractsManage) && (
-            <p>{t("procurement.contractRegistry.createHint")}</p>
+    <section
+      className="mb-6 rounded-xl border border-border/80 border-t-[3px] border-t-amber-500 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] space-y-4"
+      data-testid="procurement-contract-registry"
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-1">
+          <div className="flex items-center gap-x-2">
+            <h2 className="text-base font-semibold tracking-tight">
+              {t("procurement.contractRegistry.title")}
+            </h2>
+            <HelpButton>
+              <p>{t("cmAreas.supplierContractGuide")}</p>
+              {has(ADMIN_PERMS.contractsManage) && (
+                <p>{t("procurement.contractRegistry.createHint")}</p>
+              )}
+            </HelpButton>
+          </div>
+          <p className="text-sm text-muted-foreground">{t("procurement.contractRegistry.hint")}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {has(ADMIN_PERMS.procurementRfqs) && (
+            <Button asChild variant="outline" size="sm">
+              <Link to={`/admin/procurement-control/rfqs?projectId=${projectId}`}>
+                {t("cmAreas.openRfq")}
+              </Link>
+            </Button>
           )}
-        </HelpButton>
+          {canRead && (
+            <Button asChild variant="outline" size="sm">
+              <Link to={registry}>{t("nav.contracts")}</Link>
+            </Button>
+          )}
+        </div>
       </div>
-      <p className="text-sm text-muted-foreground">{t("procurement.contractRegistry.hint")}</p>
-      {has(ADMIN_PERMS.procurementRfqs) && (
-        <Button asChild variant="outline">
-          <Link to={`/admin/procurement-control/rfqs?projectId=${projectId}`}>
-            {t("cmAreas.openRfq")}
-          </Link>
-        </Button>
-      )}
+
       {!canRead ? (
-        <p>{t("procurement.contractRegistry.permission")}</p>
+        <p className="rounded-lg border border-dashed bg-muted/20 p-4 text-sm text-muted-foreground">
+          {t("procurement.contractRegistry.permission")}
+        </p>
+      ) : !available ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm"
+        >
+          <p className="text-destructive">{t("procurement.contractRegistry.loadError")}</p>
+          <Button variant="outline" size="sm" onClick={onRetry}>
+            {t("common.retry")}
+          </Button>
+        </div>
+      ) : downstream.length === 0 ? (
+        <p className="rounded-lg border border-dashed bg-muted/20 p-6 text-center text-sm text-muted-foreground">
+          {t("procurement.contractRegistry.empty")}
+        </p>
       ) : (
         <>
-          <Button asChild variant="outline">
-            <Link to={registry}>{t("nav.contracts")}</Link>
-          </Button>
-          {!available ? (
-            <div role="alert">
-              <p>{t("procurement.contractRegistry.loadError")}</p>
-              <Button variant="outline" onClick={onRetry}>
-                {t("common.retry")}
-              </Button>
-            </div>
-          ) : downstream.length === 0 ? (
-            <p>{t("procurement.contractRegistry.empty")}</p>
-          ) : (
-            <>
-              <ul className="space-y-2 sm:hidden">
-                {downstream.map((row) => (
-                  <li key={row.id} className="space-y-1 rounded-lg border p-3 text-sm">
-                    <Link
-                      className="inline-flex min-h-11 items-center break-all font-medium text-primary underline"
-                      to={`/admin/contracts/${row.id}`}
-                    >
-                      {row.contractNumber}
-                    </Link>
-                    <p>{row.vendorName ?? row.vendorCode}</p>
-                    <p className="text-muted-foreground">{t(`contracts.status.${row.status}`)}</p>
-                    <p className="tabular-nums">{formatMoney(row.currentValue, row.currency)}</p>
-                  </li>
-                ))}
-              </ul>
-              <div className="hidden overflow-x-auto sm:block">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr>
-                      <th className="p-2 text-left">{t("contracts.field.number")}</th>
-                      <th className="p-2 text-left">{t("contracts.field.vendor")}</th>
-                      <th className="p-2 text-left">{t("contracts.field.status")}</th>
-                      <th className="p-2 text-right">{t("contracts.field.value")}</th>
+          <ul className="space-y-2.5 sm:hidden">
+            {downstream.map((row) => (
+              <li
+                key={row.id}
+                className="space-y-2 rounded-lg border border-border/80 bg-workspace/40 p-3.5 text-sm"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <Link
+                    className="inline-flex min-h-8 items-center rounded-md border border-amber-200/80 bg-amber-50/75 px-2 py-0.5 font-mono text-xs font-medium text-amber-800 hover:bg-amber-100/80"
+                    to={`/admin/contracts/${row.id}`}
+                  >
+                    {row.contractNumber}
+                  </Link>
+                  <Badge
+                    variant="outline"
+                    className={CONTRACT_STATUS_CLASS[row.status] ?? STATUS_TONE_CLASSES.neutral}
+                  >
+                    {t(`contracts.status.${row.status}`)}
+                  </Badge>
+                </div>
+                <p className="font-medium text-foreground">{row.vendorName ?? row.vendorCode}</p>
+                <p className="font-mono text-sm font-semibold tabular-nums text-blue-700">
+                  {formatMoney(row.currentValue, row.currency)}
+                </p>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-hidden rounded-lg border border-border/80 sm:block">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="border-b border-border/80 bg-slate-50/90 text-xs font-medium text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-2.5 text-left font-medium">
+                      {t("contracts.field.number")}
+                    </th>
+                    <th className="px-4 py-2.5 text-left font-medium">
+                      {t("contracts.field.vendor")}
+                    </th>
+                    <th className="px-4 py-2.5 text-left font-medium">
+                      {t("contracts.field.status")}
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      {t("contracts.field.value")}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/70">
+                  {downstream.map((row) => (
+                    <tr key={row.id} className="transition-colors hover:bg-slate-50/60">
+                      <td className="px-4 py-3">
+                        <Link
+                          className="inline-flex rounded-md border border-amber-200/80 bg-amber-50/75 px-2 py-0.5 font-mono text-xs font-medium text-amber-800 transition-colors hover:bg-amber-100/80"
+                          to={`/admin/contracts/${row.id}`}
+                        >
+                          {row.contractNumber}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3 font-medium text-foreground">
+                        {row.vendorName ?? row.vendorCode}
+                      </td>
+                      <td className="px-4 py-3">
+                        <Badge
+                          variant="outline"
+                          className={
+                            CONTRACT_STATUS_CLASS[row.status] ?? STATUS_TONE_CLASSES.neutral
+                          }
+                        >
+                          {t(`contracts.status.${row.status}`)}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums text-blue-700">
+                        {formatMoney(row.currentValue, row.currency)}
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {downstream.map((row) => (
-                      <tr key={row.id} className="border-t">
-                        <td className="p-2">
-                          <Link
-                            className="text-primary underline"
-                            to={`/admin/contracts/${row.id}`}
-                          >
-                            {row.contractNumber}
-                          </Link>
-                        </td>
-                        <td className="p-2">{row.vendorName ?? row.vendorCode}</td>
-                        <td className="p-2">{t(`contracts.status.${row.status}`)}</td>
-                        <td className="p-2 text-right tabular-nums">
-                          {formatMoney(row.currentValue, row.currency)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </>
       )}
     </section>

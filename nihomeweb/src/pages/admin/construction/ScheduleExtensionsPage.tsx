@@ -158,20 +158,28 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
 
   return (
     <div className="space-y-4" data-testid="schedule-extensions">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-1 text-sm text-muted-foreground">
-          <p>{t("scheduleExtension.flow")}</p>
-          {references?.approverName ? (
-            <p>{t("scheduleExtension.approver", { name: references.approverName })}</p>
-          ) : (
-            <p className="text-warning-strong">{t("scheduleExtension.noApprover")}</p>
-          )}
-          {references?.approverName && !references.approverCanApprove ? (
-            <p className="text-warning-strong">{t("scheduleExtension.approverNoRight")}</p>
-          ) : null}
+      <div className="flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-orange-500 bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-1.5 text-sm text-muted-foreground">
+          <p className="text-foreground/85">{t("scheduleExtension.flow")}</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            {references?.approverName ? (
+              <span className="font-medium text-foreground/80">
+                {t("scheduleExtension.approver", { name: references.approverName })}
+              </span>
+            ) : (
+              <span className="inline-flex rounded-md border border-amber-200/80 bg-amber-50/80 px-2 py-0.5 font-medium text-warning-strong">
+                {t("scheduleExtension.noApprover")}
+              </span>
+            )}
+            {references?.approverName && !references.approverCanApprove ? (
+              <span className="inline-flex rounded-md border border-amber-200/80 bg-amber-50/80 px-2 py-0.5 font-medium text-warning-strong">
+                {t("scheduleExtension.approverNoRight")}
+              </span>
+            ) : null}
+          </div>
         </div>
         {canCreate ? (
-          <Button onClick={() => setEditing("new")} disabled={busy}>
+          <Button onClick={() => setEditing("new")} disabled={busy} className="shrink-0">
             <Plus className="mr-2 h-4 w-4" />
             {t("scheduleExtension.new")}
           </Button>
@@ -185,33 +193,48 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
       {items.length === 0 ? (
         <PageEmpty message={t("scheduleExtension.empty")} />
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
           <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+            <thead className="border-b border-border/80 bg-slate-50/90 text-left text-xs font-medium text-muted-foreground">
               <tr>
-                <th className="p-3">{t("scheduleExtension.code")}</th>
-                <th className="p-3">{t("scheduleExtension.field.task")}</th>
-                <th className="p-3 text-right">{t("scheduleExtension.field.extraDays")}</th>
-                <th className="p-3">{t("scheduleExtension.newEnd")}</th>
-                <th className="p-3">{t("scheduleExtension.field.cause")}</th>
-                <th className="p-3">{t("scheduleExtension.statusLabel")}</th>
+                <th className="px-4 py-3 font-medium">{t("scheduleExtension.code")}</th>
+                <th className="px-4 py-3 font-medium">{t("scheduleExtension.field.task")}</th>
+                <th className="px-4 py-3 text-right font-medium">
+                  {t("scheduleExtension.field.extraDays")}
+                </th>
+                <th className="px-4 py-3 font-medium">{t("scheduleExtension.newEnd")}</th>
+                <th className="px-4 py-3 font-medium">{t("scheduleExtension.field.cause")}</th>
+                <th className="px-4 py-3 font-medium">{t("scheduleExtension.statusLabel")}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border/70">
               {items.map((item) => (
                 <tr
                   key={item.id}
-                  className={`cursor-pointer border-t hover:bg-muted/30 ${item.id === selectedId ? "bg-muted/40" : ""}`}
+                  className={`cursor-pointer transition-colors hover:bg-slate-50/70 ${item.id === selectedId ? "bg-orange-50/45" : ""}`}
                   {...rowAction(() => setSelectedId(item.id))}
                 >
-                  <td className="whitespace-nowrap p-3 font-medium">{item.code}</td>
-                  <td className="p-3">
-                    {item.taskCode} · {item.taskName}
+                  <td className="whitespace-nowrap px-4 py-3">
+                    <span className="inline-flex rounded-md border border-orange-200/80 bg-orange-50/75 px-2 py-0.5 font-mono text-xs font-medium text-orange-800">
+                      {item.code}
+                    </span>
                   </td>
-                  <td className="p-3 text-right tabular-nums">{groupNumber(item.extraDays)}</td>
-                  <td className="p-3">{formatDate(item.newEnd, lang)}</td>
-                  <td className="p-3">{t(`scheduleExtension.cause.${item.cause}`)}</td>
-                  <td className="p-3">
+                  <td className="px-4 py-3">
+                    <span className="mr-1.5 inline-flex rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700">
+                      {item.taskCode}
+                    </span>
+                    <span className="font-medium text-foreground">{item.taskName}</span>
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-semibold tabular-nums text-orange-700">
+                    +{groupNumber(item.extraDays)}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums">
+                    {formatDate(item.newEnd, lang)}
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground">
+                    {t(`scheduleExtension.cause.${item.cause}`)}
+                  </td>
+                  <td className="px-4 py-3">
                     <Badge variant="outline" className={STATUS_TONE[item.status]}>
                       {t(`scheduleExtension.status.${item.status}`)}
                     </Badge>
@@ -225,21 +248,27 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
 
       {selected ? (
         <section
-          className="space-y-3 rounded-lg border p-4"
+          className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-orange-500 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
           data-testid="schedule-extension-detail"
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-base font-semibold">
-                {selected.code} · {selected.taskCode} · {selected.taskName}
+              <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold">
+                <span className="rounded-md border border-orange-200/80 bg-orange-50/75 px-2 py-0.5 font-mono text-xs font-medium text-orange-800">
+                  {selected.code}
+                </span>
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs font-medium text-slate-700">
+                  {selected.taskCode}
+                </span>
+                <span>{selected.taskName}</span>
               </h2>
-              <p className="text-sm text-muted-foreground">{selected.explanation}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{selected.explanation}</p>
             </div>
             <Badge variant="outline" className={STATUS_TONE[selected.status]}>
               {t(`scheduleExtension.status.${selected.status}`)}
             </Badge>
           </div>
-          <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="grid gap-3 rounded-lg border border-border/60 bg-workspace/40 p-3.5 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <dt className="text-muted-foreground">{t("scheduleExtension.requestedBy")}</dt>
               <dd>{selected.requestedByName}</dd>
