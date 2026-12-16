@@ -141,6 +141,24 @@ public class SiteSettingsService(AppDbContext db)
         return days;
     }
 
+    public static async Task<int> GetEquipmentReminderDaysAsync(AppDbContext db, CancellationToken ct) =>
+        await db.SiteSettings.AsNoTracking().Select(settings => (int?)settings.EquipmentReminderDays).FirstOrDefaultAsync(ct) ?? SiteSettings.DefaultEquipmentReminderDays;
+
+    public async Task<int> GetEquipmentReminderDaysAsync(CancellationToken ct) => await GetEquipmentReminderDaysAsync(db, ct);
+
+    public async Task<int> UpdateEquipmentReminderDaysAsync(int days, CancellationToken ct)
+    {
+        if (days < 1 || days > SiteSettings.MaxEquipmentReminderDays)
+            throw new SiteSettingsValidationException("EQUIPMENT_REMINDER_DAYS_INVALID", "days",
+                $"Số ngày nhắc phải là số nguyên từ 1 đến {SiteSettings.MaxEquipmentReminderDays}, ví dụ 7.",
+                new { max = SiteSettings.MaxEquipmentReminderDays });
+        var settings = await db.SiteSettings.FirstAsync(ct);
+        settings.EquipmentReminderDays = days;
+        settings.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return days;
+    }
+
     /// <summary>Lowest expected margin (percent) a quote may have to be sent for approval, or null when none is set.</summary>
     public static async Task<decimal?> GetQuoteMinMarginPercentAsync(AppDbContext db, CancellationToken ct) =>
         await db.SiteSettings.AsNoTracking().Select(settings => settings.QuoteMinMarginPercent).FirstOrDefaultAsync(ct);

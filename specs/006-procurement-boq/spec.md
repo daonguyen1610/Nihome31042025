@@ -2,7 +2,7 @@
 
 **Module**: 006-procurement-boq (module spec sống, không phải feature spec)
 
-**Cập nhật**: 2026-12-15
+**Cập nhật**: 2026-12-16
 
 **Nguồn**: `docs/user_guide.md` mục 2.5.3, 3.0.2, 3.5; `docs/application_developer.md` mục 10, 11
 
@@ -10,7 +10,7 @@
 
 ## Phạm vi
 
-Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), giá đầu vào của báo giá, RFQ và so sánh giá, trao thầu, yêu cầu vật tư (MR), kho, cảnh báo vật tư, nhận IFC phía Cung ứng. Màn hình theo dự án nằm ở **Cung ứng, Kiểm soát cung ứng**. Báo giá đầu ra ở `002-crm-sales`. Thanh toán ở `007-finance`. Yêu cầu máy và nhân công ở `005-construction`.
+Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), giá đầu vào của báo giá, RFQ và so sánh giá, trao thầu, yêu cầu vật tư (MR), kho, cảnh báo vật tư, máy móc và thiết bị (lý lịch máy, điều chuyển, sửa chữa, bảo trì), nhận IFC phía Cung ứng. Màn hình theo dự án nằm ở **Cung ứng, Kiểm soát cung ứng**. Báo giá đầu ra ở `002-crm-sales`. Thanh toán ở `007-finance`. Yêu cầu máy và nhân công ở `005-construction`.
 
 ## Trạng thái giao hàng
 
@@ -29,6 +29,7 @@ Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), gi�
 | Kho: phiếu nhập, xuất, ghi sổ, đảo | Implemented | |
 | Cảnh báo vật tư: xuất vượt BOQ, thiếu vật tư | Implemented | |
 | Nhận IFC và xác nhận | Implemented | |
+| Máy móc, thiết bị: lý lịch máy, điều chuyển BB-09, sửa chữa và hiệu chuẩn PH-13, nhắc hạn bảo trì (#524, M-12) | Implemented | FR-021 đến FR-028. Chưa giao: tài liệu đính kèm lý lịch máy (không nằm trong tiêu chí nghiệm thu của issue) |
 | BOQ bố cục tuỳ ý (không thuộc sáu mẫu cố định) | Implemented | FR-017: lưu file theo Mẫu BOQ khác, nhập tay tổng giá trị; chủ sở hữu chọn cách đơn giản ngày 07/12/2026 |
 | BOQ kế hoạch (CM), BOQ thực tế (BCH), so sánh ba bản | Target | Quyết định họp 31/10/2026 |
 | Ngưỡng BOQ 85/95/trên 100% trên yêu cầu vật tư | Partial | Chặn vượt hạn mức đã giao; mức Vàng, Cam hiện ở yêu cầu BCH, chưa ở MR của Cung ứng |
@@ -36,7 +37,34 @@ Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), gi�
 
 ## Sơ đồ luồng
 
-Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 8 và FR-001 đến FR-020. Khi hành vi đổi, sửa sơ đồ cùng PR.
+Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 9 và FR-001 đến FR-028. Khi hành vi đổi, sửa sơ đồ cùng PR.
+
+### Máy móc và thiết bị
+
+```mermaid
+stateDiagram-v2
+    state "Đang dùng" as Active
+    state "Đang sửa hoặc hiệu chuẩn" as InService
+    state "Ngừng dùng" as Retired
+    [*] --> Active: Đăng ký máy
+    Active --> InService: Cung ứng nhận xử lý phiếu
+    InService --> Active: Người lập phiếu xác nhận xong, hoặc hủy phiếu
+    Active --> Retired: Ngừng dùng (hết phiếu mở)
+    Retired --> Active: Dùng lại
+```
+
+```mermaid
+flowchart TD
+    A["Thủ kho lập phiếu điều chuyển, chọn người xác nhận"] --> B["Chờ xác nhận: máy vẫn ở nơi cũ"]
+    B -->|"Người được chọn xác nhận và ghi tình trạng"| C["Máy sang nơi mới, người xác nhận là người giữ"]
+    B -->|"Người lập hoặc người quản lý hủy"| D["Phiếu hủy, máy ở nơi cũ"]
+    E["Công trường lập phiếu sửa chữa hoặc hiệu chuẩn: Mới"] --> F["Cung ứng nhận xử lý: Đang xử lý"]
+    E -->|"Người lập hoặc người quản lý hủy"| X["Phiếu hủy"]
+    F -->|"Người lập hoặc người quản lý hủy"| X
+    F --> G["Người lập xác nhận xong, ghi tình trạng"]
+    G --> H["Hiệu chuẩn: ghi lần làm, tính hạn kế tiếp"]
+    M["Người quản lý ghi bảo trì hoặc hiệu chuẩn xong"] --> N["Hạn kế tiếp bằng ngày xong cộng chu kỳ"]
+```
 
 ### Từ giá đầu vào đến hạn mức vật tư
 
@@ -303,6 +331,29 @@ Cung ứng hoặc QS có file BOQ của khách không theo mẫu cố định n�
 5. **Given** BOQ Mẫu khác đã duyệt thành BOQ hợp đồng, **When** lập yêu cầu vật tư, RFQ hoặc xem cảnh báo vượt BOQ, **Then** không có dòng BOQ nào để chọn hoặc đối chiếu (chủ sở hữu chấp nhận ngày 08/12/2026).
 6. **Given** BOQ Mẫu khác là BOQ dự án đã duyệt mới nhất, **When** Sales lập báo giá BOQ, **Then** báo giá không bị chặn; Sales nhập tổng giá trị theo file BOQ và chiết khấu, VAT tính trên số đó (quyết định ngày 09/12/2026, spec 002 FR-009a).
 
+### User Story 9 - Máy móc và thiết bị (Priority: P2)
+
+Công ty biết máy nào đang ở công trường nào, ai đang giữ và khi nào đến hạn bảo trì hoặc hiệu chuẩn. Thủ kho đăng ký máy và lập phiếu điều chuyển (BB-09); vị trí chỉ đổi khi người nhận xác nhận. Công trường lập phiếu sửa chữa hoặc hiệu chuẩn (PH-13), Cung ứng nhận xử lý, người lập xác nhận xong (issue #524, việc M-12).
+
+**Why this priority**: kho hiện chỉ quản lý vật tư theo dự án, nên không ai biết máy ở đâu và hạn bảo trì dễ bị bỏ sót.
+
+**Independent Test**: bằng tài khoản Thủ kho đăng ký một máy thi công và một thiết bị trắc đạc, điều chuyển sang công trường, ghi bảo trì xong; bằng tài khoản Chỉ huy trưởng xác nhận nhận máy và lập phiếu sửa chữa; bằng tài khoản Cung ứng nhận xử lý.
+
+**Acceptance Scenarios**:
+
+1. **Given** người có quyền quản lý máy, **When** đăng ký máy với mã, tên, loại, nơi giữ và người giữ, **Then** máy hiện trong danh sách; mã trùng (không phân biệt hoa thường) bị từ chối với lỗi nêu ô mã.
+2. **Given** máy đang dùng ở công trường A, **When** Thủ kho lập phiếu điều chuyển sang công trường B hoặc kho công ty và chọn người xác nhận, **Then** máy vẫn ở A, phiếu ở trạng thái Chờ xác nhận, người được chọn nhận thông báo, và máy không lập thêm được phiếu điều chuyển thứ hai.
+3. **Given** phiếu Chờ xác nhận, **When** người được chọn xác nhận và ghi tình trạng máy, **Then** máy chuyển sang nơi mới, người xác nhận thành người giữ máy, tình trạng được cập nhật và người lập phiếu nhận thông báo.
+4. **Given** phiếu Chờ xác nhận, **When** người lập hủy phiếu, **Then** máy vẫn ở nơi cũ và có thể lập phiếu mới.
+5. **Given** máy đang sửa hoặc hiệu chuẩn, hoặc đã ngừng dùng, **When** lập phiếu điều chuyển, **Then** server từ chối và nêu lý do.
+6. **Given** công trường lập phiếu sửa chữa, **When** người có quyền xử lý bấm Nhận xử lý, **Then** phiếu chuyển sang Đang xử lý và máy chuyển sang Đang sửa hoặc hiệu chuẩn; **When** người lập xác nhận xong và ghi tình trạng, **Then** máy về Đang dùng.
+7. **Given** phiếu hiệu chuẩn của thiết bị trắc đạc có chu kỳ, **When** người lập xác nhận xong, **Then** hạn hiệu chuẩn kế tiếp bằng ngày xong cộng chu kỳ.
+8. **Given** máy có hạn bảo trì hoặc hiệu chuẩn trong số ngày báo trước (cài đặt của ADMIN) hoặc đã quá hạn, **Then** người giữ máy và những người có quyền xử lý nhận một thông báo sắp đến hạn và một thông báo quá hạn cho mỗi hạn, danh sách lọc được máy quá hạn, và thiết bị trắc đạc quá hạn hiệu chuẩn hiện cảnh báo.
+9. **Given** máy có chu kỳ, **When** người có quyền quản lý ghi bảo trì xong vào ngày D, **Then** hạn kế tiếp bằng D cộng chu kỳ và lịch sử giữ dòng ghi nhận.
+10. **Given** máy không còn dùng, **When** người có quyền quản lý chuyển sang Ngừng dùng, **Then** máy vẫn xem được cùng lịch sử, không bị xóa, không nhận nhắc hạn và không lập được phiếu mới.
+
+---
+
 ### Edge Cases
 
 - Mẫu BOQ khác: tổng giá trị nhập tay phải lớn hơn 0 khi có nhập; bỏ trống nghĩa là chưa nhập. Tổng sai định dạng hoặc âm bị từ chối với lỗi nêu rõ ô tổng giá trị.
@@ -327,6 +378,11 @@ Cung ứng hoặc QS có file BOQ của khách không theo mẫu cố định n�
 - Trao thầu dưới 3 báo giá mà người trao thầu không có tài liệu nào để chọn: màn hình nói cần tài liệu nhóm Cung ứng của dự án, đã tải lên và chưa gắn vào RFQ khác, và nói ai có thể tải lên.
 - RFQ mời đúng 3 nhà cung cấp, một nhà cung cấp rút báo giá trước khi trao thầu: còn 2, cần lý do.
 - Hai người trao thầu cùng lúc: kiểm soát đồng thời của RFQ giữ nguyên, một lần trao thầu thắng.
+- Máy: hai người cùng điều chuyển một máy, hoặc cùng xác nhận một phiếu, cùng lúc: kiểm soát đồng thời giữ lại một lần, lần kia nhận lỗi xung đột và tải lại.
+- Người được chọn xác nhận mất quyền xác nhận hoặc ngừng hoạt động trước khi xác nhận: server từ chối lúc xác nhận; người lập hủy phiếu và chọn người khác.
+- Nơi nhận là dự án đã hoàn thành hoặc đã hủy: không chọn được. Máy đang ở dự án sau đó hoàn thành vẫn ở đó cho tới khi có phiếu điều chuyển.
+- Phiếu hiệu chuẩn chỉ lập được cho thiết bị trắc đạc. Máy không có chu kỳ không có hạn và không nhận nhắc.
+- Đổi hạn của máy sang ngày chưa nhắc mở lại nhắc cho hạn mới; ngày đã nhắc không nhắc lại. Đổi riêng chu kỳ có hiệu lực từ lần ghi xong kế tiếp.
 
 ## Clarifications
 
@@ -346,6 +402,13 @@ Cung ứng hoặc QS có file BOQ của khách không theo mẫu cố định n�
 - Q: Không nhập tổng thì có gửi duyệt và duyệt được không? → A: Được; tổng hiện "Chưa nhập" thay vì 0.
 - Q: BOQ dự án mới nhất là Mẫu BOQ khác thì báo giá BOQ đầu ra làm sao? → A: Không chặn; hướng dẫn Sales nhập tay tổng giá trị cho báo giá đầu ra.
 - Q: BOQ Mẫu khác chưa nhập tổng rồi có VO được duyệt thì tổng hiện gì? → A: Hiện giá trị phát sinh; không hiện "Chưa nhập".
+
+### Session 2026-12-16 (#524)
+
+- Yêu cầu trắc đạc của PH-13 chạy cùng luồng với sửa chữa: một loại phiếu có hai kiểu, Sửa chữa và Hiệu chuẩn (chỉ cho thiết bị trắc đạc). Chủ sản phẩm quyết định 16/12/2026.
+- Người giữ máy là một người dùng trong hệ thống. Khi điều chuyển xong, người xác nhận ở nơi nhận thành người giữ máy. Chủ sản phẩm quyết định 16/12/2026.
+- Làm cả issue trong một PR. Chủ sản phẩm quyết định 16/12/2026.
+- Số ngày báo trước hạn bảo trì là 7, đề xuất trong issue và NICON không quy định. Nên là cài đặt ADMIN, mặc định 7 (hiến pháp Principle III).
 
 ### Session 2026-12-15 (#658 B8)
 
@@ -407,6 +470,15 @@ Cung ứng hoặc QS có file BOQ của khách không theo mẫu cố định n�
   - Khoảng trống: Đỏ đặt từ 100% thay vì trên 100%, và chỉ khối lượng vượt phần còn lại mới bị chặn. Kiểm tra chặn ở MR của Cung ứng (`ProcurementService`) chỉ cộng MR đã duyệt, đã nhận một phần, đã nhận đủ, không cộng MR đang chờ duyệt. Chưa hiện mức trên MR của Cung ứng và trên dòng BOQ. Chưa có thông báo theo mức và bước QS ghi dự báo ở mức Cam.
 - **FR-020** (Open decision): Ngưỡng 85% và 95% đang là hằng số trong `BoqLimitRules`. Hiến pháp Principle III yêu cầu giá trị ADMIN cấu hình được không viết cứng; câu 9 không nói ngưỡng có cấu hình được hay không. Cần quyết định giữ hằng số hay đưa vào cài đặt. Chủ sở hữu quyết định: chủ sản phẩm.
 
+- **FR-021** (Implemented): Máy MUST có mã duy nhất không phân biệt hoa thường (2 đến 30 ký tự sau khi bỏ khoảng trắng hai đầu), tên (đến 200 ký tự), loại (Máy thi công, Thiết bị trắc đạc, Công cụ dụng cụ), số máy (tùy chọn, đến 100 ký tự), ngày mua (tùy chọn, không ở tương lai), tình trạng (ghi chú, đến 500 ký tự), nơi đang giữ (Kho công ty hoặc một dự án chưa hoàn thành, chưa hủy), người giữ (nhân viên đang hoạt động, không gồm tài khoản website), chu kỳ bảo trì hoặc hiệu chuẩn (số tháng nguyên 1 đến 120, tùy chọn) và hạn kế tiếp. Chu kỳ và hạn MUST có cùng lúc hoặc cùng không có. Thiết bị trắc đạc dùng hiệu chuẩn, hai loại kia dùng bảo trì. Sửa lý lịch MUST NOT đổi nơi giữ (chỉ phiếu điều chuyển đổi), được đổi người giữ, MUST NOT đổi loại khi máy còn phiếu sửa chữa hoặc hiệu chuẩn chưa xong, và MUST NOT áp dụng cho máy đã ngừng dùng. Chưa giao: tài liệu đính kèm lý lịch máy.
+- **FR-022** (Implemented): Máy MUST có trạng thái Đang dùng, Đang sửa hoặc hiệu chuẩn, Ngừng dùng. Máy ngừng dùng MUST NOT bị xóa, MUST giữ lịch sử, MUST NOT nhận phiếu mới hay nhắc hạn, và MUST được chuyển sang Ngừng dùng chỉ khi không còn phiếu điều chuyển hay phiếu sửa chữa đang mở. Người có quyền quản lý MUST dùng lại được máy đã ngừng.
+- **FR-023** (Implemented): Danh sách máy MUST lọc được theo nơi giữ (Kho công ty hoặc dự án), loại, trạng thái, máy quá hạn bảo trì hoặc hiệu chuẩn, và tìm theo mã, tên, số máy. Danh sách MUST hiện nơi giữ, người giữ, hạn kế tiếp và phiếu đang mở. Thiết bị trắc đạc quá hạn hiệu chuẩn MUST hiện cảnh báo nhìn thấy ngay, không chỉ bằng màu.
+- **FR-024** (Implemented): Phiếu điều chuyển (BB-09) MUST do người có quyền điều chuyển lập, đi từ nơi máy đang ở sang một nơi khác, kèm người xác nhận chọn từ những người đang hoạt động có quyền xác nhận, không phải người lập (hiến pháp Principle X). Mỗi máy MUST chỉ có một phiếu Chờ xác nhận. Máy đang sửa hoặc hiệu chuẩn, đã ngừng dùng, hoặc còn phiếu sửa chữa hay hiệu chuẩn chưa xong MUST NOT điều chuyển được.
+- **FR-025** (Implemented): Vị trí máy MUST chỉ đổi khi người được chọn xác nhận phiếu và ghi tình trạng (bắt buộc, đến 500 ký tự). Khi đó server MUST đổi nơi giữ, đặt người xác nhận làm người giữ, cập nhật tình trạng và báo người lập. Lúc xác nhận server MUST kiểm lại người xác nhận còn hoạt động và còn quyền xác nhận, và nơi nhận còn là kho công ty hoặc dự án chưa hoàn thành, chưa hủy. Người lập hoặc người có quyền quản lý MUST hủy được phiếu Chờ xác nhận, và máy ở nguyên chỗ cũ. Thông báo: người được chọn nhận thông báo khi phiếu được lập hoặc bị hủy; người lập nhận thông báo khi phiếu được xác nhận. Hai người cùng lập phiếu cho một máy cùng lúc: chỉ mục duy nhất của phiếu chờ giữ lại một phiếu.
+- **FR-026** (Implemented): Phiếu sửa chữa hoặc hiệu chuẩn (PH-13) MUST do người có quyền lập phiếu tạo, có lý do hoặc mô tả (bắt buộc, đến 1,000 ký tự) và trạng thái Mới, Đang xử lý, Đã xong, Đã hủy. Phiếu MUST chỉ lập được cho máy đang dùng, không có phiếu điều chuyển đang chờ và không có phiếu khác chưa xong. Người có quyền xử lý, không phải người lập, MUST nhận xử lý được phiếu Mới; khi đó máy MUST chuyển sang Đang sửa hoặc hiệu chuẩn. Người lập MUST xác nhận xong và ghi tình trạng, khi đó máy về Đang dùng; phiếu hiệu chuẩn xong MUST ghi lần hiệu chuẩn và tính hạn kế tiếp. Người lập hoặc người có quyền quản lý MUST hủy được phiếu chưa xong; hủy phiếu đang xử lý đưa máy về Đang dùng. Phiếu hiệu chuẩn MUST chỉ lập được cho thiết bị trắc đạc. Thông báo: mọi người có quyền xử lý, trừ người lập, nhận thông báo khi phiếu được lập; người lập nhận thông báo khi phiếu có người nhận xử lý; người xử lý nhận thông báo khi phiếu xong hoặc bị hủy khi đã nhận xử lý. Phiếu sửa chữa xong không ghi lần bảo trì và không đổi hạn; phiếu hiệu chuẩn xong ghi lần hiệu chuẩn vào ngày hôm nay theo giờ hiển thị của hệ thống.
+- **FR-027** (Implemented): Người có quyền quản lý MUST ghi được lần bảo trì hoặc hiệu chuẩn xong (ngày không ở tương lai, ghi chú tùy chọn). Với máy có chu kỳ, hạn kế tiếp MUST bằng ngày xong cộng chu kỳ (cộng tháng theo lịch; tháng đích ngắn hơn thì lấy ngày cuối tháng đích, ví dụ 31/01 cộng 1 tháng là 28/02); lần ghi có ngày sớm hơn một lần đã ghi MUST được lưu vào lịch sử nhưng MUST NOT kéo hạn kế tiếp lùi lại. Hệ thống MUST giữ mọi lần ghi và mọi phiếu, không sửa lại lịch sử.
+- **FR-028** (Implemented): Hệ thống MUST báo người giữ máy và mọi người có quyền xử lý khi máy còn không quá số ngày báo trước tới hạn và khi quá hạn, mỗi loại một thông báo cho mỗi hạn. Quá hạn nghĩa là sau ngày hạn; đúng ngày hạn máy còn là sắp đến hạn. Việc nhắc chạy trong tiến trình nền mỗi 5 phút. Đổi hạn sang ngày chưa nhắc mở lại nhắc; đổi riêng chu kỳ có hiệu lực từ lần ghi xong kế tiếp. Số ngày báo trước MUST là cài đặt ADMIN ở **Cài đặt**, mặc định 7, số nguyên từ 1 đến 365, không viết cứng (hiến pháp Principle III). Mọi chức năng MUST đi qua quyền `proc.equipment.view`, `.manage`, `.transfer`, `.confirm`, `.request`, `.handle`; không kiểm tra vai trò hay phòng ban. Mặc định: Thủ kho có đủ sáu quyền trừ `.handle`; Cung ứng có `.view`, `.manage`, `.handle`; Chỉ huy trưởng có `.view`, `.confirm`, `.request`; PM có `.view`; Trưởng bộ phận Cung ứng có `.view`, `.manage`, `.handle`. Quản trị viên và Super Admin giữ mọi quyền theo cấu hình mặc định của hệ thống, nên cũng nhận thông báo của người xử lý.
+
 ### Key Entities
 
 - **Vendor**: nhà cung cấp hoặc thầu phụ, loại, liên hệ, hồ sơ năng lực, đánh giá.
@@ -417,6 +489,8 @@ Cung ứng hoặc QS có file BOQ của khách không theo mẫu cố định n�
 - **Warehouse transaction, stock**: phiếu nhập, xuất, tồn kho.
 - **MaterialAlert**: cảnh báo vật tư với người được giao, hành động, thời hạn.
 - **IFC receipt**: nhận và xác nhận IFC phía Cung ứng.
+- **Equipment**: máy hoặc thiết bị với lý lịch, nơi giữ, người giữ, chu kỳ và hạn bảo trì hoặc hiệu chuẩn.
+- **EquipmentTransfer, EquipmentServiceRequest, EquipmentServiceLog**: phiếu điều chuyển, phiếu sửa chữa hoặc hiệu chuẩn, và dòng ghi bảo trì xong của máy.
 
 ## Success Criteria
 
@@ -430,6 +504,7 @@ Cung ứng hoặc QS có file BOQ của khách không theo mẫu cố định n�
 - **SC-006**: Với cả sáu mẫu cố định, file bị xoá một cột không bắt buộc, một sheet hạng mục hoặc dòng tổng đều upload được, và số hạng mục, tổng tiền khớp với phần còn lại của file.
 - **SC-007**: 0 số âm, chữ trong ô số hoặc kết quả công thức lỗi trở thành khối lượng, đơn giá hoặc thành tiền được lưu.
 - **SC-008**: 0 RFQ trao thầu được với dưới 3 nhà cung cấp mà thiếu loại lý do, giải trình hoặc tài liệu, kể cả qua API. 100% RFQ có từ 3 nhà cung cấp vẫn trao thầu như trước. 0 tài liệu giải trình hiện trên cổng nhà cung cấp. Người phát hành thấy cảnh báo trước khi phát hành trong 100% RFQ mời dưới 3 nhà cung cấp.
+- **SC-009**: 0 máy đổi nơi giữ trước khi người nhận xác nhận, 0 máy có hai phiếu điều chuyển cùng chờ, 0 máy đang sửa điều chuyển được, kể cả qua API. 100% máy có chu kỳ có hạn kế tiếp bằng ngày xong cộng chu kỳ sau khi ghi bảo trì.
 
 ## Assumptions
 
@@ -445,7 +520,7 @@ Nguồn: PRD v2 và `Gop_y_lap_trinh_v2` trong `docs/Nicon/MoMs/2026-11-19/`, h�
 - **Target**: Hỏi giá ít nhất 3 nhà cung cấp trong danh sách được duyệt (M-11, QT-09). Phần đếm báo giá, loại lý do và tài liệu khi dưới 3 đã giao (FR-008). Danh sách nhà cung cấp được duyệt chưa có.
 - **Target**: MR nộp trước ít nhất 1 tuần (QT-05 bước 6).
 - **Target**: Đánh giá nhà cung cấp mỗi quý và sau mỗi dự án theo 5 nhóm tiêu chí, thang 1 đến 10 (BB-10). Mỗi nhóm hàng chính có ít nhất 3 nhà cung cấp.
-- **Target**: Quản lý máy móc, công cụ, điều chuyển giữa công trường, lý lịch máy, lịch bảo trì và hiệu chuẩn trắc đạc (M-12).
+- **Target**: Tài liệu đính kèm lý lịch máy (giấy kiểm định, hướng dẫn). Phần còn lại của M-12 đã giao: User Story 9 và FR-021 đến FR-028 (issue #524).
 - **Target**: Tab Hợp đồng ở Cung ứng cho hợp đồng với nhà cung cấp, từ báo giá đến quản lý hợp đồng (họp 31/10/2026).
 - Quy tắc BOQ từ họp 31/10/2026: mỗi dự án một BOQ gốc; dự thầu thì là BOQ dự thầu, trúng thì thành BOQ hợp đồng, không tạo file mới. Phải hiện đủ mọi sheet. Khối lượng và đơn giá phải liên kết được với module khác. Cách nhập (web hay upload) chưa chốt (**Open decision**).
 - Hạn mức A do Ban giám đốc chưa chốt (việc N-06); hiện là tham số cấu hình.

@@ -52,6 +52,7 @@ const AdminContacts = lazyWithReload(() => import("./pages/admin/Contacts.tsx"))
 const AdminLeads = lazyWithReload(() => import("./pages/admin/Leads.tsx"));
 const AdminCustomers = lazyWithReload(() => import("./pages/admin/Customers.tsx"));
 const VendorPage = lazyWithReload(() => import("./pages/admin/procurement/VendorPage.tsx"));
+const EquipmentPage = lazyWithReload(() => import("./pages/admin/equipment/EquipmentPage.tsx"));
 const VendorDetail = lazyWithReload(() => import("./pages/admin/procurement/VendorDetail.tsx"));
 const RfqPage = lazyWithReload(() => import("./pages/admin/procurement/RfqPage.tsx"));
 const ProcurementControlPage = lazyWithReload(
@@ -320,6 +321,9 @@ const App = () => (
                       <Route element={<RequirePermission code={ADMIN_PERMS.vendors} />}>
                         <Route path="/admin/vendors" element={<VendorPage />} />
                         <Route path="/admin/vendors/:id" element={<VendorDetail />} />
+                      </Route>
+                      <Route element={<RequirePermission code={ADMIN_PERMS.equipment} />}>
+                        <Route path="/admin/equipment" element={<EquipmentPage />} />
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.procurementRfqs} />}>
                         <Route path="/admin/procurement-control/rfqs" element={<RfqPage />} />

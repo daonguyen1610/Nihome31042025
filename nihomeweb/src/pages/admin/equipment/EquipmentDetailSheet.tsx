@@ -1,0 +1,387 @@
+import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { usePermissions } from "@/hooks/usePermissions";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
+import { formatDate, formatDateTime } from "@/lib/displaySettings";
+import { useI18n } from "@/lib/i18n";
+import {
+  equipmentApi,
+  type EquipmentDetail,
+  type EquipmentRequest,
+  type EquipmentTransfer,
+} from "@/services/equipmentApi";
+import {
+  EquipmentStatusPill,
+  OverdueBadge,
+  RequestStatusPill,
+  TransferStatusPill,
+} from "./equipmentUi";
+import { usePlaceLabel } from "./usePlaceLabel";
+
+/** The dialogs a machine can open; the page owns them so a failed save keeps what was typed. */
+export type EquipmentDialogKind =
+  | { kind: "edit" }
+  | { kind: "transfer" }
+  | { kind: "request" }
+  | { kind: "serviceLog" }
+  | { kind: "retire" }
+  | { kind: "confirmTransfer"; transfer: EquipmentTransfer }
+  | { kind: "completeRequest"; request: EquipmentRequest };
+
+export type RunEquipmentAction = (
+  action: () => Promise<{ data: EquipmentDetail }>,
+  message: string,
+) => Promise<boolean>;
+
+interface SheetProps {
+  detail: EquipmentDetail | null;
+  loading: boolean;
+  busy: boolean;
+  error: string | null;
+  onOpenDialog: (dialog: EquipmentDialogKind) => void;
+  onRun: RunEquipmentAction;
+  onClose: () => void;
+}
+
+export function EquipmentDetailSheet({
+  detail,
+  loading,
+  busy,
+  error,
+  onClose,
+  ...rest
+}: SheetProps) {
+  const { t } = useI18n();
+  const open = detail !== null || loading;
+  return (
+    // While a save is running the panel stays open, so a second tap or Esc cannot hide the result.
+    <Sheet open={open} onOpenChange={(next) => (next || busy ? null : onClose())}>
+      <SheetContent className="w-full overflow-y-auto sm:max-w-xl" data-testid="equipment-detail">
+        {detail ? (
+          <Detail detail={detail} busy={busy} error={error} {...rest} />
+        ) : (
+          <SheetHeader className="text-left">
+            <SheetTitle>{t("common.loading")}</SheetTitle>
+            <SheetDescription className="sr-only">{t("common.loading")}</SheetDescription>
+          </SheetHeader>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function Detail({
+  detail,
+  busy,
+  error,
+  onOpenDialog,
+  onRun,
+}: Omit<SheetProps, "loading" | "onClose"> & { detail: EquipmentDetail }) {
+  const { t, lang } = useI18n();
+  const { has } = usePermissions();
+  const placeLabel = usePlaceLabel();
+  const { item } = detail;
+  const retired = item.status === "Retired";
+  // Why the machine cannot move or take a new request right now; a missing button always has its reason beside it.
+  const blockedReason = retired
+    ? "retired"
+    : item.status === "InService"
+      ? "inService"
+      : item.hasPendingTransfer
+        ? "pendingTransfer"
+        : item.openRequestKind
+          ? "openRequest"
+          : null;
+  const canTransfer = has(ADMIN_PERMS.equipmentTransfer);
+  const canRequest = has(ADMIN_PERMS.equipmentRequest);
+  const canManage = has(ADMIN_PERMS.equipmentManage);
+
+  const transfersSection = (
+    <Section
+      title={t("equipment.transfers.title")}
+      empty={t("equipment.transfers.empty")}
+      count={detail.transfers.length}
+    >
+      {detail.transfers.map((transfer) => (
+        <li key={transfer.id} className="space-y-2 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-medium">
+              {placeLabel(transfer.from)} → {placeLabel(transfer.to)}
+            </span>
+            <TransferStatusPill status={transfer.status} />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {t("equipment.transfers.by", {
+              name: transfer.createdByName,
+              date: formatDateTime(transfer.createdAt, lang),
+            })}
+            {" · "}
+            {t("equipment.transfers.confirmer", { name: transfer.confirmerName })}
+          </p>
+          {transfer.note ? <p className="text-sm">{transfer.note}</p> : null}
+          {transfer.conditionOnReceipt ? (
+            <p className="text-sm">
+              {t("equipment.transfers.condition", { text: transfer.conditionOnReceipt })}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {transfer.canConfirm ? (
+              <Button
+                disabled={busy}
+                onClick={() => onOpenDialog({ kind: "confirmTransfer", transfer })}
+              >
+                {t("equipment.action.confirmReceipt")}
+              </Button>
+            ) : null}
+            {transfer.canCancel ? (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  void onRun(
+                    () => equipmentApi.cancelTransfer(transfer.id, transfer.rowVersion),
+                    t("equipment.transfers.cancelled"),
+                  )
+                }
+              >
+                {t("equipment.action.cancelTransfer")}
+              </Button>
+            ) : null}
+          </div>
+        </li>
+      ))}
+    </Section>
+  );
+  const requestsSection = (
+    <Section
+      title={t("equipment.requests.title")}
+      empty={t("equipment.requests.empty")}
+      count={detail.requests.length}
+    >
+      {detail.requests.map((request) => (
+        <li key={request.id} className="space-y-2 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-medium">{t(`equipment.requestKind.${request.kind}`)}</span>
+            <RequestStatusPill status={request.status} />
+          </div>
+          <p className="text-sm">{request.description}</p>
+          <p className="text-xs text-muted-foreground">
+            {t("equipment.requests.by", {
+              name: request.requestedByName,
+              date: formatDateTime(request.requestedAt, lang),
+            })}
+            {request.handlerName
+              ? ` · ${t("equipment.requests.handler", { name: request.handlerName })}`
+              : ""}
+          </p>
+          {request.conditionAfter ? (
+            <p className="text-sm">
+              {t("equipment.requests.conditionAfter", { text: request.conditionAfter })}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {request.canAccept ? (
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  void onRun(
+                    () => equipmentApi.acceptRequest(request.id, request.rowVersion),
+                    t("equipment.requests.accepted"),
+                  )
+                }
+              >
+                {t("equipment.action.accept")}
+              </Button>
+            ) : null}
+            {request.canComplete ? (
+              <Button
+                disabled={busy}
+                onClick={() => onOpenDialog({ kind: "completeRequest", request })}
+              >
+                {t("equipment.action.complete")}
+              </Button>
+            ) : null}
+            {request.canCancel ? (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  void onRun(
+                    () => equipmentApi.cancelRequest(request.id, request.rowVersion),
+                    t("equipment.requests.cancelled"),
+                  )
+                }
+              >
+                {t("equipment.action.cancelRequest")}
+              </Button>
+            ) : null}
+          </div>
+        </li>
+      ))}
+    </Section>
+  );
+  // The paper that waits for someone comes first, so the next step is not buried under old history.
+  const requestsFirst = detail.requests.some(
+    (x) => x.status === "Open" || x.status === "InProgress",
+  );
+
+  return (
+    <div className="space-y-5">
+      <SheetHeader className="text-left">
+        <SheetTitle className="flex flex-wrap items-center gap-x-3 gap-y-1 pr-7">
+          <span className="tabular-nums">{item.code}</span>
+          <EquipmentStatusPill status={item.status} />
+          <OverdueBadge item={item} />
+        </SheetTitle>
+        <SheetDescription>
+          {item.name} · {t(`equipment.kind.${item.kind}`)}
+        </SheetDescription>
+      </SheetHeader>
+
+      {error ? (
+        <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger-strong">
+          {error}
+        </p>
+      ) : null}
+
+      <dl className="grid gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
+        <Fact label={t("equipment.field.place")}>{placeLabel(item.place)}</Fact>
+        <Fact label={t("equipment.field.holder")}>{item.holderName}</Fact>
+        <Fact label={t("equipment.field.serial")}>{item.serialNumber ?? "—"}</Fact>
+        <Fact label={t("equipment.field.purchasedOn")}>
+          {detail.purchasedOn ? formatDate(detail.purchasedOn, lang) : "—"}
+        </Fact>
+        <Fact label={t("equipment.field.cycle")}>
+          {detail.serviceCycleMonths
+            ? t("equipment.cycleMonths", { months: detail.serviceCycleMonths })
+            : t("equipment.noSchedule")}
+        </Fact>
+        <Fact label={t(`equipment.nextDue.${item.serviceKind}`)}>
+          {item.nextServiceDueOn ? formatDate(item.nextServiceDueOn, lang) : "—"}
+        </Fact>
+        <Fact label={t("equipment.field.condition")} wide>
+          {detail.condition ?? "—"}
+        </Fact>
+      </dl>
+
+      <div className="flex flex-wrap gap-2">
+        {canTransfer && !blockedReason ? (
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => onOpenDialog({ kind: "transfer" })}
+          >
+            {t("equipment.action.transfer")}
+          </Button>
+        ) : null}
+        {canRequest && !retired && !item.hasPendingTransfer && !item.openRequestKind ? (
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => onOpenDialog({ kind: "request" })}
+          >
+            {t("equipment.action.request")}
+          </Button>
+        ) : null}
+        {canManage && !retired ? (
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => onOpenDialog({ kind: "serviceLog" })}
+          >
+            {t(`equipment.action.recordService.${item.serviceKind}`)}
+          </Button>
+        ) : null}
+        {canManage && !retired ? (
+          <Button variant="outline" disabled={busy} onClick={() => onOpenDialog({ kind: "edit" })}>
+            {t("common.edit")}
+          </Button>
+        ) : null}
+        {canManage && retired ? (
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              void onRun(
+                () => equipmentApi.reactivate(item.id, item.rowVersion),
+                t("equipment.reactivated"),
+              )
+            }
+          >
+            {t("equipment.action.reactivate")}
+          </Button>
+        ) : null}
+        {canManage && !retired ? (
+          <Button variant="ghost" disabled={busy} onClick={() => onOpenDialog({ kind: "retire" })}>
+            {t("equipment.action.retire")}
+          </Button>
+        ) : null}
+      </div>
+      {blockedReason && (canTransfer || canRequest) ? (
+        <p className="text-sm text-muted-foreground">{t(`equipment.blocked.${blockedReason}`)}</p>
+      ) : null}
+
+      {requestsFirst ? requestsSection : transfersSection}
+
+      {requestsFirst ? transfersSection : requestsSection}
+
+      <Section
+        title={t("equipment.logs.title")}
+        empty={t("equipment.logs.empty")}
+        count={detail.serviceLogs.length}
+      >
+        {detail.serviceLogs.map((log) => (
+          <li key={log.id} className="space-y-1 py-3 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium">{t(`equipment.serviceKind.${log.kind}`)}</span>
+              <span className="tabular-nums text-muted-foreground">
+                {formatDate(log.doneOn, lang)}
+              </span>
+            </div>
+            {log.note ? <p>{log.note}</p> : null}
+            <p className="text-xs text-muted-foreground">{log.recordedByName}</p>
+          </li>
+        ))}
+      </Section>
+    </div>
+  );
+}
+
+function Fact({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <div className={wide ? "sm:col-span-2" : undefined}>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 break-words">{children}</dd>
+    </div>
+  );
+}
+
+function Section({
+  title,
+  empty,
+  count,
+  children,
+}: {
+  title: string;
+  empty: string;
+  count: number;
+  children: ReactNode;
+}) {
+  return (
+    <section className="space-y-1">
+      <h3 className="text-sm font-semibold">{title}</h3>
+      {count === 0 ? (
+        <p className="text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <ul className="divide-y rounded-lg border px-3">{children}</ul>
+      )}
+    </section>
+  );
+}

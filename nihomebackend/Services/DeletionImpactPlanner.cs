@@ -689,6 +689,11 @@ internal static class DeletionImpactPlanner
         // Gate requests are the evidence of a signed-off handover, so a project with one cannot be deleted.
         await AddAsync(items, "operations.projectClosureGates", DeletionImpactActions.Block,
             db.ProjectClosureGates.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => ((int)x.Gate).ToString(), ct);
+        // Equipment history cards and their moves are kept, so a project that holds equipment or appears in a move cannot be deleted.
+        await AddAsync(items, "operations.equipment", DeletionImpactActions.Block,
+            db.Equipment.Where(x => x.CurrentProjectId == projectId), x => x.Id, x => x.Code, ct);
+        await AddAsync(items, "operations.equipmentTransfers", DeletionImpactActions.Block,
+            db.EquipmentTransfers.Where(x => x.FromProjectId == projectId || x.ToProjectId == projectId), x => x.Id, x => x.Id.ToString(), ct);
         await AddAsync(items, "operations.cmProgressSnapshots", DeletionImpactActions.Delete,
             db.CmProgressSnapshots.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.AsOfDate.ToString(), ct);
         await AddAsync(items, "operations.constructionResources", DeletionImpactActions.Block,
