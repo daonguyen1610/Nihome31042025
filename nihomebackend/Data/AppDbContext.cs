@@ -3130,7 +3130,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(item => item.ScoreFloor).HasColumnType("decimal(8,4)");
             b.Property(item => item.ScoreCap).HasColumnType("decimal(8,4)");
             b.Property(item => item.InternalRevisionReasonCodes).HasMaxLength(500).IsRequired();
-            b.Property(item => item.PaymentRunCutoffHour).HasDefaultValue(KpiSettings.DefaultPaymentRunCutoffHour);
+            b.Property(item => item.PaymentRunCutoffHour).HasDefaultValue(Models.KpiSettings.DefaultPaymentRunCutoffHour);
             b.Property(item => item.RowVersion).IsRowVersion();
         });
 
