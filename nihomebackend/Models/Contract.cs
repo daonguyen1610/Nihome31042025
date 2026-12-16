@@ -96,6 +96,9 @@ public class Contract : IConcurrencyTracked
 
     public string? Note { get; set; }
 
+    /// <summary>Warranty in months counted from the day gate 6 is approved. Upstream contracts only; null until entered (#529).</summary>
+    public int? WarrantyMonths { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public int? CreatedByUserId { get; set; }
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
@@ -144,6 +147,12 @@ public enum ContractDirection
 {
     Upstream = 0,
     Downstream = 1,
+}
+
+public static class ContractWarranty
+{
+    public const int MinMonths = 0;
+    public const int MaxMonths = 120;
 }
 
 public static class ContractTypes

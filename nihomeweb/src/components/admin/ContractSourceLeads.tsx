@@ -12,6 +12,7 @@ import {
   type ContractSourceLeadResponse,
 } from "@/services/adminApi";
 import { formatDate } from "@/lib/displaySettings";
+import { InfoTip } from "@/components/ui/info-tip";
 
 export default function ContractSourceLeads({ contract }: { contract: ContractResponse }) {
   const uiError = useUiError();
@@ -52,12 +53,13 @@ export default function ContractSourceLeads({ contract }: { contract: ContractRe
       aria-labelledby="contract-source-leads-title"
       data-testid="contract-source-leads"
     >
-      <h3 id="contract-source-leads-title" className="text-sm font-semibold">
+      <h3
+        id="contract-source-leads-title"
+        className="text-sm font-semibold flex items-center gap-2"
+      >
         {t("contracts.sourceLeads.title")}
+        <InfoTip>{t("contracts.sourceLeads.description")}</InfoTip>
       </h3>
-      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-        {t("contracts.sourceLeads.description")}
-      </p>
       <div className="mt-3" aria-live="polite" aria-busy={loading}>
         {contract.opportunityId == null ? (
           <p className="text-sm text-muted-foreground">

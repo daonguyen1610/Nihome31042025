@@ -1,5 +1,5 @@
 import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
-import { reachableWhen } from "@/lib/people";
+import { personOption, reachableWhen } from "@/lib/people";
 import { Link } from "react-router-dom";
 import { useUiError } from "@/hooks/useUiError";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -7,6 +7,7 @@ import { useAppSelector } from "@/store";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -1035,11 +1036,7 @@ export const ProjectMasterSchedule = ({
       : `scheduleUx.masterState.${selected?.status ?? "Draft"}`,
     isSuperseded ? { version: currentPublished?.version ?? "" } : undefined,
   );
-  const approverSelectOptions = approverOptions.map((user) => ({
-    value: String(user.userId),
-    label: user.name || user.email || String(user.userId),
-    hint: user.name && user.email ? user.email : undefined,
-  }));
+  const approverSelectOptions = approverOptions.map((user) => personOption(user, t));
   const importInputRef = useRef<HTMLInputElement>(null);
   const excelInputRef = useRef<HTMLInputElement>(null);
   const downloadExcelTemplate = async () => {
@@ -1099,16 +1096,19 @@ export const ProjectMasterSchedule = ({
       <section aria-labelledby="schedule-editor-heading" className="space-y-3 border-t pt-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="max-w-3xl space-y-1">
-            <h3 id="schedule-editor-heading" className="text-sm font-semibold">
+            <h3
+              id="schedule-editor-heading"
+              className="text-sm font-semibold flex items-center gap-2"
+            >
               {t("scheduleUx.editSchedule")}
+              <InfoTip>
+                <p>{t("scheduleUx.masterFormGuide")}</p>
+                <p>{t("scheduleUx.constructionOrderHint")}</p>
+                <p>{t("scheduleUx.wbsCodeHelp")}</p>
+              </InfoTip>
             </h3>
-            <p className="text-sm text-muted-foreground">{t("scheduleUx.masterFormGuide")}</p>
-            <p className="text-xs text-muted-foreground">{t("scheduleUx.constructionOrderHint")}</p>
-            <p id="schedule-wbs-help" className="text-xs text-muted-foreground">
-              {t("scheduleUx.wbsCodeHelp")}
-            </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <input
               ref={importInputRef}
               type="file"
@@ -1126,7 +1126,6 @@ export const ProjectMasterSchedule = ({
               variant="outline"
               size="sm"
               disabled={busy}
-              aria-describedby="schedule-import-help"
               onClick={() => importInputRef.current?.click()}
             >
               <FileUp className="mr-1.5 h-4 w-4" aria-hidden />
@@ -1149,7 +1148,6 @@ export const ProjectMasterSchedule = ({
               variant="outline"
               size="sm"
               disabled={busy}
-              aria-describedby="schedule-import-excel-help"
               onClick={() => excelInputRef.current?.click()}
             >
               <FileUp className="mr-1.5 h-4 w-4" aria-hidden />
@@ -1158,32 +1156,29 @@ export const ProjectMasterSchedule = ({
             <Button variant="link" size="sm" onClick={() => void downloadExcelTemplate()}>
               {t("scheduleUx.import.excelTemplate")}
             </Button>
+            <InfoTip>
+              <p>{t("scheduleUx.import.help")}</p>
+              <p>{t("scheduleUx.import.excelHelp")}</p>
+            </InfoTip>
             <Button variant="ghost" size="sm" onClick={() => setEditorOpen(false)}>
               {t("scheduleUx.hideEditor")}
             </Button>
           </div>
         </div>
-        <p id="schedule-import-help" className="text-xs text-muted-foreground">
-          {t("scheduleUx.import.help")}
-        </p>
-        <p id="schedule-import-excel-help" className="text-xs text-muted-foreground">
-          {t("scheduleUx.import.excelHelp")}
-        </p>
         <div className="space-y-1.5">
-          <Label htmlFor="schedule-change-reason">
-            {t("operationalProjects.schedule.changeReason")}
-          </Label>
+          <div className="flex items-center gap-2">
+            <Label htmlFor="schedule-change-reason">
+              {t("operationalProjects.schedule.changeReason")}
+            </Label>
+            <InfoTip>{t("scheduleUx.changeReasonHint")}</InfoTip>
+          </div>
           <Textarea
             id="schedule-change-reason"
             value={changeReason}
             onChange={(event) => setChangeReason(event.target.value)}
             maxLength={2000}
             rows={3}
-            aria-describedby="schedule-change-reason-hint"
           />
-          <p id="schedule-change-reason-hint" className="text-xs text-muted-foreground">
-            {t("scheduleUx.changeReasonHint")}
-          </p>
         </div>
         <div className="-mx-4 overflow-x-auto border-y [contain:layout] sm:mx-0">
           <table className="w-full min-w-[900px] text-sm">
@@ -1251,7 +1246,6 @@ export const ProjectMasterSchedule = ({
                               candidate.wbsCode.trim().toLocaleLowerCase() ===
                                 item.wbsCode.trim().toLocaleLowerCase(),
                           )}
-                          aria-describedby="schedule-wbs-help"
                         />
                       </div>
                     </td>
@@ -1594,10 +1588,10 @@ export const ProjectMasterSchedule = ({
 
       <header className="flex flex-col gap-4 border-b pb-4 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start lg:gap-6">
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold">{t("operationalProjects.schedule.title")}</h2>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            {t("scheduleUx.masterSubtitle")}
-          </p>
+          <h2 className="flex items-center gap-2 text-lg font-semibold">
+            {t("operationalProjects.schedule.title")}
+            <InfoTip>{t("scheduleUx.masterSubtitle")}</InfoTip>
+          </h2>
           {selected && (
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               <ConstructionStatusBadge tone={SCHEDULE_STATUS_TONE[selected.status]}>
@@ -1618,17 +1612,15 @@ export const ProjectMasterSchedule = ({
                   })}
                 </span>
               )}
+              <InfoTip>
+                <p>{stateText}</p>
+                {currentPublished && selected.id !== currentPublished.id && (
+                  <p>
+                    {t("scheduleUx.effectiveMasterSchedule", { version: currentPublished.version })}
+                  </p>
+                )}
+              </InfoTip>
             </div>
-          )}
-          {currentPublished && selected?.id !== currentPublished.id && (
-            <p
-              role="status"
-              className="mt-3 rounded-md border border-info/40 bg-info/10 p-3 text-sm text-foreground"
-            >
-              {t("scheduleUx.effectiveMasterSchedule", {
-                version: currentPublished.version,
-              })}
-            </p>
           )}
           {!selected && canManage && (schedule?.revisions.length ?? 0) > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
@@ -1636,6 +1628,7 @@ export const ProjectMasterSchedule = ({
                 {t("operationalProjects.schedule.status.Draft")}
               </ConstructionStatusBadge>
               <span className="text-muted-foreground">v{nextVersion}</span>
+              <InfoTip>{stateText}</InfoTip>
             </div>
           )}
         </div>
@@ -1790,16 +1783,14 @@ export const ProjectMasterSchedule = ({
 
             {editableDraft && (schedule.revisions.length > 0 || revisionId != null) && (
               <div className="rounded-lg bg-muted/50 p-3 sm:p-4">
-                {schedule.revisions.length > 0 && (
-                  <p className="text-sm text-muted-foreground" role="status">
-                    {stateText}
-                  </p>
-                )}
-                <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+                <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
                   <div className="space-y-1.5">
-                    <Label htmlFor="schedule-approver">
-                      {t("operationalProjects.schedule.approver")}
-                    </Label>
+                    <div className="flex items-center gap-2">
+                      <Label htmlFor="schedule-approver">
+                        {t("operationalProjects.schedule.approver")}
+                      </Label>
+                      <InfoTip>{t("scheduleUx.approverHint")}</InfoTip>
+                    </div>
                     {approverOptions.length === 0 ? (
                       <p className="text-sm text-destructive">
                         {t("operationalProjects.schedule.noApprovers")}
@@ -1815,13 +1806,9 @@ export const ProjectMasterSchedule = ({
                         searchPlaceholder={t("common.search")}
                         emptyText={t("operationalProjects.schedule.noApprovers")}
                         ariaLabel={t("operationalProjects.schedule.approver")}
-                        aria-describedby="schedule-approver-hint"
                         data-testid="schedule-approver"
                       />
                     )}
-                    <p id="schedule-approver-hint" className="text-xs text-muted-foreground">
-                      {t("scheduleUx.approverHint")}
-                    </p>
                     {noEmailNote}
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -1860,20 +1847,19 @@ export const ProjectMasterSchedule = ({
                 </p>
                 <OnBehalfBadge name={decideOnBehalfOf} />
                 <div className="mt-3 max-w-lg space-y-1.5">
-                  <Label htmlFor="schedule-review-comment">
-                    {t("operationalProjects.schedule.reviewComment")}
-                  </Label>
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="schedule-review-comment">
+                      {t("operationalProjects.schedule.reviewComment")}
+                    </Label>
+                    <InfoTip>{t("scheduleUx.reviewCommentHint")}</InfoTip>
+                  </div>
                   <Textarea
                     id="schedule-review-comment"
                     value={reviewComment}
                     onChange={(event) => setReviewComment(event.target.value)}
                     maxLength={2000}
                     rows={3}
-                    aria-describedby="schedule-review-comment-hint"
                   />
-                  <p id="schedule-review-comment-hint" className="text-xs text-muted-foreground">
-                    {t("scheduleUx.reviewCommentHint")}
-                  </p>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button
@@ -1897,14 +1883,6 @@ export const ProjectMasterSchedule = ({
 
             {selected?.status === "PendingApproval" && !isApprover && (
               <div className="space-y-2">
-                <p className="text-sm text-muted-foreground" role="status">
-                  {t("scheduleUx.masterState.PendingApproval")}
-                  {selected.approverName
-                    ? ` ${t("operationalProjects.schedule.assignedApprover", {
-                        name: selected.approverName,
-                      })}`
-                    : ""}
-                </p>
                 {canManage && (
                   <details className="text-sm">
                     <summary className="w-fit cursor-pointer text-muted-foreground underline-offset-4 hover:underline">
@@ -1946,12 +1924,6 @@ export const ProjectMasterSchedule = ({
                     </div>
                   </details>
                 )}
-              </div>
-            )}
-
-            {isSuperseded && (
-              <div className="rounded-lg bg-muted/50 p-3" role="status">
-                <p className="text-sm text-muted-foreground">{stateText}</p>
               </div>
             )}
 

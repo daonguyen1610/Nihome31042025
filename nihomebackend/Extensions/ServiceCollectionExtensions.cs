@@ -218,6 +218,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IScheduleExtensionService, ScheduleExtensionService>();
         services.AddScoped<IComplaintWorkTaskService, ComplaintWorkTaskService>();
         services.AddScoped<IProjectComplaintService, ProjectComplaintService>();
+        services.AddScoped<IProjectClosureService, ProjectClosureService>();
         services.AddScoped<IRfiService, RfiService>();
         services.AddScoped<ISiteSubmittalService, SiteSubmittalService>();
         services.AddScoped<ISiteSubmittalRegisterExportService, SiteSubmittalRegisterExportService>();

@@ -1,3 +1,5 @@
+import { WarrantyMonthsField } from "@/pages/admin/contracts/WarrantyMonthsField";
+import { warrantyMonthsPayload } from "@/pages/admin/contracts/contractDetailShared";
 import { useConfirm } from "@/components/ui/confirmation";
 import { ProjectSiteDetails } from "@/components/admin/ProjectSiteDetails";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -148,6 +150,7 @@ type FormData = {
   value: number;
   scopeOfWork: string;
   note: string;
+  warrantyMonths: string;
   milestones: MilestoneDraft[];
 };
 
@@ -175,6 +178,7 @@ const emptyForm: FormData = {
   value: 0,
   scopeOfWork: "",
   note: "",
+  warrantyMonths: "",
   milestones: [],
 };
 
@@ -1066,6 +1070,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
       value: Number.isFinite(form.value) ? Math.max(0, form.value) : 0,
       scopeOfWork: form.scopeOfWork.trim() || null,
       note: form.note.trim() || null,
+      warrantyMonths: warrantyMonthsPayload(effectiveDirection, form.warrantyMonths),
       // Always send the current milestone list — the server treats null as
       // "leave alone" and array as replace-in-full. An empty array wipes
       // the schedule, which is what the user sees on-screen.
@@ -2505,6 +2510,15 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
               />
               <p className="text-xs text-muted-foreground">{formatVndWithSymbol(form.value)}</p>
             </div>
+
+            {form.direction === "Upstream" && (
+              <WarrantyMonthsField
+                id="c-warranty"
+                value={form.warrantyMonths}
+                onChange={(warrantyMonths) => setForm({ ...form, warrantyMonths })}
+                className="h-9"
+              />
+            )}
 
             <div className="space-y-1.5">
               <Label htmlFor="c-scope" className="text-xs">

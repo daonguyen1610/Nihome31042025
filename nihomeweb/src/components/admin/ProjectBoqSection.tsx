@@ -6,6 +6,7 @@ import { BoqWorkbookUploadDialog } from "@/components/admin/BoqWorkbookUploadDia
 import { boqTotalText } from "@/lib/boqWorkbook";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { InfoTip } from "@/components/ui/info-tip";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
@@ -94,10 +95,10 @@ export function ProjectBoqSection({ projectId }: { projectId: number }) {
     >
       <header className="flex flex-row flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-[1_1_18rem]">
-          <h2 className="text-lg font-semibold">{t("boqWorkbook.projectSection.title")}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("boqWorkbook.projectSection.hint")}
-          </p>
+          <h2 className="flex items-center gap-2 text-lg font-semibold">
+            {t("boqWorkbook.projectSection.title")}
+            <InfoTip>{t("boqWorkbook.projectSection.hint")}</InfoTip>
+          </h2>
         </div>
         {canUpload && contracts.length > 0 && (
           <Button

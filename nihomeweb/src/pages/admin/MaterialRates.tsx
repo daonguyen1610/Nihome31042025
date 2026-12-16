@@ -63,6 +63,7 @@ import {
   type UpsertInvestmentRateLineRequest,
   type UpsertMaterialRateCatalogRequest,
 } from "@/services/adminApi";
+import { InfoTip } from "@/components/ui/info-tip";
 
 const STATUS_STYLES: Record<MaterialRateRevisionStatus, string> = {
   Draft: "border-border bg-muted/30 text-foreground",
@@ -1146,12 +1147,10 @@ const AdminMaterialRates = () => {
                               data-testid="material-rates-manual-entry"
                             >
                               <div>
-                                <h4 className="text-sm font-semibold">
+                                <h4 className="text-sm font-semibold flex items-center gap-2">
                                   {t("materialRates.investmentLine.manageTitle")}
+                                  <InfoTip>{t("materialRates.line.manageHint")}</InfoTip>
                                 </h4>
-                                <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">
-                                  {t("materialRates.line.manageHint")}
-                                </p>
                               </div>
                               <Button
                                 size="sm"
@@ -1173,10 +1172,8 @@ const AdminMaterialRates = () => {
                                   <h4 className="flex items-center gap-2 text-sm font-semibold">
                                     <FileSpreadsheet className="h-4 w-4 text-muted-foreground" />
                                     {t("materialRates.import.title")}
+                                    <InfoTip>{t("materialRates.import.packageHint")}</InfoTip>
                                   </h4>
-                                  <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">
-                                    {t("materialRates.import.packageHint")}
-                                  </p>
                                 </div>
                                 <Button
                                   size="sm"

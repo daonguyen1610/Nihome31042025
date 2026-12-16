@@ -104,3 +104,14 @@ test("stored recipient-name fallbacks retain eligible candidate role and departm
   assert.equal(person.roleName, "Architect");
   assert.equal(person.departmentId, 3);
 });
+
+test("an approver's hint shows the translated role, then the role name, then says the role is unknown", () => {
+  const hint = (person) => personOption({ id: 5, name: "An", departmentId: 1, ...person }, t).hint;
+
+  assert.match(hint({ roleLabelKey: "role.architect" }), /^Architect/);
+  assert.match(
+    hint({ roleLabelKey: "role.missing", roleName: "Kế toán trưởng" }),
+    /^Kế toán trưởng/,
+  );
+  assert.match(hint({}), /^people\.roleUnassigned/);
+});

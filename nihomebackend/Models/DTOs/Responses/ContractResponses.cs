@@ -121,6 +121,7 @@ public class ContractResponse
 
     public string? ScopeOfWork { get; set; }
     public string? Note { get; set; }
+    public int? WarrantyMonths { get; set; }
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

@@ -97,6 +97,23 @@ test("authorized manager changes the project code and retries Drive rename", asy
     (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
   );
   await page.route(
+    new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/closure(?:\\?.*)?$`),
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          projectId,
+          projectStatus: "Active",
+          missing: [],
+          canSubmit: false,
+          canDecide: false,
+          pending: null,
+          history: [],
+        }),
+      }),
+  );
+  await page.route(
     new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/master-schedule$`),
     (route) =>
       route.fulfill({

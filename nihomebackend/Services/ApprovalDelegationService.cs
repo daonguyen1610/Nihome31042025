@@ -1,5 +1,6 @@
 using System.Data;
 using System.Globalization;
+using System.Linq.Expressions;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -51,6 +52,16 @@ public sealed class ApprovalDelegationService(
     IAuditLogger audit,
     ILogger<ApprovalDelegationService> logger) : IApprovalDelegationService
 {
+    private static readonly Expression<Func<ApplicationUser, ApprovalDelegationPersonResponse>> PersonOf = user => new()
+    {
+        Id = user.Id,
+        Name = user.FullName ?? user.Email,
+        RoleLabelKey = user.RoleEntity == null ? null : user.RoleEntity.LabelKey,
+        RoleName = user.RoleEntity == null ? null : user.RoleEntity.Name,
+        DepartmentId = user.DepartmentRoleGroupId,
+        DepartmentLabelKey = user.Department == null ? null : user.Department.LabelKey,
+    };
+
     public const string ManageAllPermission = "approval.delegations.manage-all";
     public const string CreatedTemplate = "approval-delegation.created";
     public const string RevokedTemplate = "approval-delegation.revoked";
@@ -212,7 +223,7 @@ public sealed class ApprovalDelegationService(
         return await db.Users.AsNoTracking()
             .Where(user => holders.Contains(user.Id))
             .OrderBy(user => user.FullName ?? user.Email)
-            .Select(user => new ApprovalDelegationPersonResponse { Id = user.Id, Name = user.FullName ?? user.Email })
+            .Select(PersonOf)
             .ToListAsync(ct);
     }
 
@@ -233,7 +244,7 @@ public sealed class ApprovalDelegationService(
         return await db.Users.AsNoTracking()
             .Where(user => user.IsActive && user.RoleEntityId != null && !user.RoleEntity!.IsSystem)
             .OrderBy(user => user.FullName ?? user.Email)
-            .Select(user => new ApprovalDelegationPersonResponse { Id = user.Id, Name = user.FullName ?? user.Email })
+            .Select(PersonOf)
             .ToListAsync(ct);
     }
 

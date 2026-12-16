@@ -265,6 +265,15 @@ export function extractApiError(err: unknown, fallback?: string, translate?: Tra
         // A code without its own text keeps the server's message below.
         if (!text.startsWith("complaints.error.")) return text;
       }
+      if (typeof data.code === "string" && data.code.startsWith("CLOSURE_")) {
+        const text = translate(
+          `projectClosure.error.${data.code
+            .slice("CLOSURE_".length)
+            .toLowerCase()
+            .replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`,
+        );
+        if (!text.startsWith("projectClosure.error.")) return text;
+      }
       if (typeof data.code === "string" && data.code.startsWith("KPI_")) {
         return translate(kpiCodeKey(data.code));
       }

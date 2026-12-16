@@ -33,6 +33,7 @@ import { ListSkeleton, PageEmpty, PageError, PageNoMatches } from "@/components/
 import { statusToneClass, type StatusTone } from "@/pages/admin/construction/constructionStatus";
 import { formatDateTime as formatDateTimeInZone } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
+import { InfoTip } from "@/components/ui/info-tip";
 
 type RetentionUnit = "minutes" | "hours" | "days";
 
@@ -751,12 +752,13 @@ const ActivityLog = () => {
             className="space-y-5 rounded-lg border bg-card p-5"
           >
             <div>
-              <h2 id="audit-log-retention-title" className="text-lg font-semibold">
+              <h2
+                id="audit-log-retention-title"
+                className="text-lg font-semibold flex items-center gap-2"
+              >
                 {t("log.retentionConfig")}
+                <InfoTip>{t("log.retentionHint")}</InfoTip>
               </h2>
-              <p className="mt-1 max-w-[75ch] text-sm text-muted-foreground">
-                {t("log.retentionHint")}
-              </p>
             </div>
             <div className="flex flex-wrap items-end gap-3">
               <FilterField label={t("log.retentionAmount")}>

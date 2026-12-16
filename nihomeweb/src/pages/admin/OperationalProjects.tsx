@@ -33,6 +33,8 @@ import { cn } from "@/lib/utils";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import ProjectDocumentsPanel from "@/pages/admin/ProjectDocumentsPanel";
 import { ProjectMasterSchedule } from "@/pages/admin/ProjectMasterSchedule";
+import { ProjectClosureSection } from "@/components/admin/ProjectClosureSection";
+import { InfoTip } from "@/components/ui/info-tip";
 import {
   OperationalProjectTeamPanel,
   ProjectTeamHistory,
@@ -101,6 +103,12 @@ const milestoneStatusClass: Record<PaymentMilestoneStatus, string> = {
   Pending: "border-warning/40 bg-warning-soft text-warning-strong",
   Requested: "border-info/30 bg-info-soft text-info-strong",
   Paid: "border-success/30 bg-success-soft text-success-strong",
+};
+
+/** The page section a notification or link opens, by its tab name. */
+const SECTION_BY_TAB: Record<string, string> = {
+  schedule: "project-master-schedule",
+  closure: "project-closure",
 };
 
 type OperationalProjectForm = UpdateOperationalProjectRequest & {
@@ -361,11 +369,10 @@ const OperationalProjects = () => {
 
   useEffect(() => {
     if (!detail) return;
-    if (new URLSearchParams(window.location.search).get("tab") !== "schedule") return;
+    const sectionId = SECTION_BY_TAB[new URLSearchParams(window.location.search).get("tab") ?? ""];
+    if (!sectionId) return;
     const frame = window.requestAnimationFrame(() => {
-      document
-        .getElementById("project-master-schedule")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [detail]);
@@ -756,6 +763,10 @@ const OperationalProjects = () => {
             projectEnd={detail.endDate}
           />
 
+          <div id="project-closure">
+            <ProjectClosureSection projectId={detail.id} />
+          </div>
+
           {has(ADMIN_PERMS.procurement) && <ProjectBoqSection projectId={detail.id} />}
 
           {detail.latestCodeChange && detail.latestCodeChange.status !== "NotRequired" && (
@@ -846,10 +857,12 @@ const OperationalProjects = () => {
                 <div className="flex items-center gap-3">
                   <FileText className="h-4 w-4 text-muted-foreground" />
                   <span className="font-semibold">{t("operationalProjects.documents.title")}</span>
+                  <InfoTip inTrigger>{t("operationalProjects.documents.description")}</InfoTip>
                 </div>
               </AccordionTrigger>
               <AccordionContent className="pb-4">
                 <ProjectDocumentsPanel
+                  showDescription={false}
                   projectId={detail.id}
                   canManage={canManageDetail}
                   canVerify={canManage}
@@ -862,15 +875,13 @@ const OperationalProjects = () => {
                 <div className="flex items-center gap-3">
                   <CalendarClock className="h-4 w-4 text-muted-foreground" />
                   <span className="font-semibold">{t("operationalProjects.timeline.title")}</span>
+                  <InfoTip inTrigger>{t("operationalProjects.timeline.description")}</InfoTip>
                   <Badge variant="secondary" className="ml-1">
                     {groupNumber(timeline.length)}
                   </Badge>
                 </div>
               </AccordionTrigger>
               <AccordionContent className="pb-4">
-                <p className="mb-4 text-sm text-muted-foreground">
-                  {t("operationalProjects.timeline.description")}
-                </p>
                 {timeline.length === 0 ? (
                   <p className="rounded-md border border-dashed p-5 text-center text-sm text-muted-foreground">
                     {t("operationalProjects.timeline.empty")}

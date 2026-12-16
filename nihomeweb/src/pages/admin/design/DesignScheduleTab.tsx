@@ -70,6 +70,7 @@ import { DesignSchedulePhaseDialog } from "./DesignSchedulePhaseDialog";
 import { DesignScheduleTaskDialog } from "./DesignScheduleTaskDialog";
 import { DesignScheduleTimeline } from "./DesignScheduleTimeline";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
+import { InfoTip } from "@/components/ui/info-tip";
 
 interface Props {
   project: DesignProjectResponse;
@@ -452,10 +453,8 @@ export const DesignScheduleTab = ({ project }: Props) => {
             <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
               <CalendarClock className="h-5 w-5 text-muted-foreground" />
               {t("designProjects.schedule.title")}
+              <InfoTip>{t("designProjects.schedule.description")}</InfoTip>
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t("designProjects.schedule.description")}
-            </p>
           </div>
           {schedule.canManage ? (
             <Button className="min-h-11" onClick={() => openCreateTask()}>

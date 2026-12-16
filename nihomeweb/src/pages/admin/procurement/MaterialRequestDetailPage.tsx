@@ -47,6 +47,7 @@ import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import { formatDateTime, formatMoney, numberFormatter } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
+import { InfoTip } from "@/components/ui/info-tip";
 
 type UserOption = PersonIdentity & { userId: number; userName: string };
 type RequestLineDraft = MaterialRequestUpsertRequest["lines"][number] & { draftId: string };
@@ -505,12 +506,13 @@ const MaterialRequestDetailPage = () => {
 
         <section aria-labelledby="request-lines-heading" className="space-y-3">
           <div>
-            <h2 id="request-lines-heading" className="text-lg font-semibold">
+            <h2
+              id="request-lines-heading"
+              className="text-lg font-semibold flex items-center gap-2"
+            >
               {t("procurement.request.detail.linesTitle")}
+              <InfoTip>{t("procurement.request.detail.linesDescription")}</InfoTip>
             </h2>
-            <p className="text-sm text-muted-foreground">
-              {t("procurement.request.detail.linesDescription")}
-            </p>
           </div>
           <MaterialSampleWarnings
             projectId={request.operationalProjectId}

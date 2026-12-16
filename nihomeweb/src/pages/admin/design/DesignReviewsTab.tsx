@@ -60,6 +60,7 @@ import {
   type ProjectDocumentResponse,
 } from "@/services/adminApi";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/displaySettings";
+import { InfoTip } from "@/components/ui/info-tip";
 
 type Props = (
   | { project: DesignProjectResponse; recipientProjectId?: never }
@@ -462,10 +463,10 @@ export const DesignReviewsTab = ({
       <div className="rounded-lg border bg-card p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="font-semibold text-foreground">{t("designProjects.reviews.title")}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t("designProjects.reviews.descriptionTeam")}
-            </p>
+            <h2 className="font-semibold text-foreground flex items-center gap-2">
+              {t("designProjects.reviews.title")}
+              <InfoTip>{t("designProjects.reviews.descriptionTeam")}</InfoTip>
+            </h2>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button

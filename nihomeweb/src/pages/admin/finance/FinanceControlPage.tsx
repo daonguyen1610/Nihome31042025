@@ -72,6 +72,7 @@ import {
   formatNumber,
 } from "@/lib/displaySettings";
 import { getActiveCurrency, groupNumber } from "@/lib/numberFormat";
+import { InfoTip } from "@/components/ui/info-tip";
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 type CreateDialog = "payment" | "period" | "correction" | null;
@@ -778,8 +779,10 @@ const PanelHeader = ({
 }) => (
   <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
     <div>
-      <h2 className="text-lg font-semibold">{title}</h2>
-      <p className="text-sm text-muted-foreground">{description}</p>
+      <h2 className="flex items-center gap-2 text-lg font-semibold">
+        {title}
+        <InfoTip>{description}</InfoTip>
+      </h2>
     </div>
     {action}
   </div>

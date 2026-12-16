@@ -36,9 +36,7 @@ test("settings groups its panels into tabs with no menu inside a tab", async ({
 
   await page.getByRole("tab", { name: "Google Drive", exact: true }).click();
   await expect(page).toHaveURL(/\?tab=drive$/);
-  await expect(
-    page.getByRole("heading", { name: "Google Drive connection", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Google Drive connection" })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/admin/settings");

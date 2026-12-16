@@ -622,6 +622,7 @@ public class ContractService(
             Currency = await SystemCurrency.ResolveAsync(db, ct),
             ScopeOfWork = string.IsNullOrWhiteSpace(req.ScopeOfWork) ? null : req.ScopeOfWork,
             Note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim(),
+            WarrantyMonths = req.WarrantyMonths,
             CreatedByUserId = callerUserId,
             UpdatedByUserId = callerUserId,
         };
@@ -868,6 +869,7 @@ public class ContractService(
         entity.Value = req.Value;
         entity.ScopeOfWork = string.IsNullOrWhiteSpace(req.ScopeOfWork) ? null : req.ScopeOfWork;
         entity.Note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim();
+        entity.WarrantyMonths = req.WarrantyMonths;
         entity.UpdatedAt = DateTime.UtcNow;
         entity.UpdatedByUserId = callerUserId;
 
@@ -1794,6 +1796,11 @@ public class ContractService(
         {
             throw new ContractValidationException("Loại Hợp đồng là bắt buộc.");
         }
+        if (request.WarrantyMonths.HasValue && request.Direction != ContractDirection.Upstream)
+        {
+            throw new ContractValidationException(
+                "Số tháng bảo hành chỉ áp dụng cho Hợp đồng đầu ra. Hãy để trống ô này.");
+        }
 
         if (request.Direction == ContractDirection.Upstream)
         {
@@ -2330,6 +2337,7 @@ public class ContractService(
             AppendixCount = appendixCount,
             ScopeOfWork = entity.ScopeOfWork,
             Note = entity.Note,
+            WarrantyMonths = entity.WarrantyMonths,
             CreatedAt = entity.CreatedAt,
             UpdatedAt = entity.UpdatedAt,
             RowVersion = CrmConcurrency.Encode(entity.RowVersion),

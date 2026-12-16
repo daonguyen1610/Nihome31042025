@@ -37,6 +37,7 @@ import MyWorkBoard from "./MyWorkBoard";
 import { workPlace } from "./myWorkPlace";
 import { groupNumber } from "@/lib/numberFormat";
 import { taskStatusKey } from "@/pages/admin/work-packages/workPackageFormatting";
+import { InfoTip } from "@/components/ui/info-tip";
 
 type Period = "day" | "week" | "month" | "year";
 type Relation = "all" | "Assigned" | "Created" | "Related";
@@ -155,6 +156,7 @@ const APPROVAL_SOURCE_ORDER = [
   "DesignTask",
   "DesignReview",
   "IfcRelease",
+  "ProjectClosure",
 ];
 
 const ROW_LINK =
@@ -713,13 +715,13 @@ export default function MyWork() {
               ) : (
                 <>
                   <div className="px-4 pt-3">
-                    <h2 className="text-base font-semibold">
+                    <h2 className="text-base font-semibold flex items-center gap-2">
                       {t("myWork.plan.title")}{" "}
                       <span className="font-normal tabular-nums text-muted-foreground">
                         ({groupNumber(planItems.length)})
                       </span>
+                      <InfoTip>{t("myWork.plan.help")}</InfoTip>
                     </h2>
-                    <p className="text-sm text-muted-foreground">{t("myWork.plan.help")}</p>
                   </div>
                   {planItems.length === 0 ? (
                     <p className="px-4 py-6 text-sm text-muted-foreground">

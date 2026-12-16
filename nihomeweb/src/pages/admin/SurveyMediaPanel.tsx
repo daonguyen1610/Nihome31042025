@@ -59,6 +59,7 @@ import {
 } from "@/services/adminApi";
 import { formatDateTime, numberFormatter } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
+import { InfoTip } from "@/components/ui/info-tip";
 
 const MAX_FILE_SIZE = 100 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = new Set([
@@ -877,8 +878,10 @@ export default function SurveyMediaPanel({
       >
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="font-semibold text-foreground">{t("surveys.checklist.title")}</h2>
-            <p className="mt-1 text-xs text-muted-foreground">{t("surveys.checklist.hint")}</p>
+            <h2 className="font-semibold text-foreground flex items-center gap-2">
+              {t("surveys.checklist.title")}
+              <InfoTip>{t("surveys.checklist.hint")}</InfoTip>
+            </h2>
           </div>
           <ClipboardStatus checklist={survey.checklistResults} />
         </div>
@@ -949,8 +952,10 @@ export default function SurveyMediaPanel({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="font-semibold text-foreground">{t("surveys.syncLog.title")}</h2>
-            <p className="mt-1 text-xs text-muted-foreground">{t("surveys.syncLog.hint")}</p>
+            <h2 className="font-semibold text-foreground flex items-center gap-2">
+              {t("surveys.syncLog.title")}
+              <InfoTip>{t("surveys.syncLog.hint")}</InfoTip>
+            </h2>
           </div>
           <Button
             size="sm"

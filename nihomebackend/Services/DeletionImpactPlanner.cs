@@ -686,6 +686,9 @@ internal static class DeletionImpactPlanner
         // Customer complaints keep their history and files, so a project with tickets cannot be deleted.
         await AddAsync(items, "operations.projectComplaints", DeletionImpactActions.Block,
             db.ProjectComplaints.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.Number.ToString(), ct);
+        // Gate requests are the evidence of a signed-off handover, so a project with one cannot be deleted.
+        await AddAsync(items, "operations.projectClosureGates", DeletionImpactActions.Block,
+            db.ProjectClosureGates.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => ((int)x.Gate).ToString(), ct);
         await AddAsync(items, "operations.cmProgressSnapshots", DeletionImpactActions.Delete,
             db.CmProgressSnapshots.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.AsOfDate.ToString(), ct);
         await AddAsync(items, "operations.constructionResources", DeletionImpactActions.Block,

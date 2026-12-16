@@ -25,10 +25,9 @@ for (const width of [390, 768, 1440]) {
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(`/admin/contracts/${contract.id}`);
     const panel = page.getByTestId("contract-execution-progress");
-    await expect(
-      panel.getByRole("heading", { name: "Contract execution progress", exact: true }),
-    ).toBeVisible();
-    await expect(panel).toContainText("No combined completion percentage.");
+    await expect(panel.getByRole("heading", { name: "Contract execution progress" })).toBeVisible();
+    await panel.getByRole("button", { name: "Show explanation" }).first().hover();
+    await expect(page.getByText("No combined completion percentage.")).toBeVisible();
     await expect(
       panel.getByText("Payment milestones", { exact: true }).locator(".."),
     ).toContainText(String(report.payment.milestoneCount));
@@ -236,7 +235,7 @@ test("execution panel handles restricted, empty, retry and translated source pre
   ]) {
     await page.evaluate((value) => localStorage.setItem("nicon_lang", value), lang);
     await page.reload();
-    await expect(panel.getByRole("heading", { name: title, exact: true })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: title })).toBeVisible();
     await expect(panel).not.toContainText("contracts.progress.");
   }
 });

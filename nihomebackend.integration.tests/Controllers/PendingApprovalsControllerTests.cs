@@ -67,6 +67,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.DesignReview => DesignReviewAsync(),
         PendingApprovalSources.CmSchedule => CmScheduleAsync(),
         PendingApprovalSources.ProjectSchedule => ProjectScheduleAsync(),
+        PendingApprovalSources.ProjectClosure => ProjectClosureAsync(),
         PendingApprovalSources.IfcRelease => IfcReleaseAsync(),
         PendingApprovalSources.ScheduleExtension => ScheduleExtensionAsync(),
         _ => throw new ArgumentOutOfRangeException(nameof(source), source, null),
@@ -113,6 +114,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.DesignReview,
         PendingApprovalSources.CmSchedule,
         PendingApprovalSources.ProjectSchedule,
+        PendingApprovalSources.ProjectClosure,
         PendingApprovalSources.IfcRelease,
         PendingApprovalSources.ScheduleExtension
     };
@@ -157,6 +159,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             case PendingApprovalSources.DesignReview: (await db.DesignReviews.SingleAsync(x => x.Id == id)).DesignManagerUserId = approver; break;
             case PendingApprovalSources.CmSchedule: (await db.CmScheduleBaselines.SingleAsync(x => x.Id == id)).CreatedByUserId = approver; break;
             case PendingApprovalSources.ProjectSchedule: (await db.ProjectScheduleRevisions.SingleAsync(x => x.Id == id)).SubmittedByUserId = approver; break;
+            case PendingApprovalSources.ProjectClosure: (await db.ProjectClosureGates.SingleAsync(x => x.Id == id)).SubmittedByUserId = approver; break;
             case PendingApprovalSources.IfcRelease:
                 var release = await db.IfcReleases.SingleAsync(x => x.Id == id);
                 release.CreatedByUserId = approver;
@@ -284,7 +287,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         foreach (var pattern in new[]
         {
             @"^/api/work-packages/\d+",
-            @"^/api/operational-projects/\d+/(construction/schedule|master-schedule|design-schedule)",
+            @"^/api/operational-projects/\d+/(construction/schedule|master-schedule|design-schedule|closure)",
             @"^/api/operational-projects/\d+/(procurement/boq-revisions|procurement/material-requests|construction/variation-orders|construction/schedule-extensions)/\d+",
             @"^/api/(quotes|contracts|tenders|opportunities|ifc-releases)/\d+",
         })
@@ -1019,6 +1022,26 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         });
         return new(PendingApprovalSources.ProjectSchedule, revisionId, "DEPT_HEAD:CRM", "SALE", $"/api/operational-projects/{projectId}/master-schedule/revisions/{revisionId}/review",
             new { decision = "Reject", comment = "Mốc bàn giao mặt bằng chưa khớp hợp đồng.", rowVersion = version });
+    }
+
+    private async Task<Waiting> ProjectClosureAsync()
+    {
+        var (projectId, gateId, version) = await WithDbAsync(async db =>
+        {
+            var project = await PendingApprovalFixture.ProjectAsync(db, "PM");
+            var gate = new ProjectClosureGate
+            {
+                OperationalProjectId = project.Id,
+                Gate = ProjectClosureGateKind.HandoverSettlement,
+                SubmittedByUserId = await PendingApprovalFixture.UserIdAsync(db, "PM"),
+                ApproverUserId = await PendingApprovalFixture.UserIdAsync(db, "BGD"),
+            };
+            db.ProjectClosureGates.Add(gate);
+            await db.SaveChangesAsync();
+            return (project.Id, gate.Id, Convert.ToBase64String(gate.RowVersion));
+        });
+        return new(PendingApprovalSources.ProjectClosure, gateId, "BGD", "PM", $"/api/operational-projects/{projectId}/closure/{gateId}/decision",
+            new { approve = false, note = "Thiếu biên bản nghiệm thu.", rowVersion = version });
     }
 
     // ---- Design: the approver of a submitted design task, and the people an internal review was sent to ----

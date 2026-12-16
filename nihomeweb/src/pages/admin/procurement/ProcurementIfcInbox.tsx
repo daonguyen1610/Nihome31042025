@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { formatDateTime } from "@/lib/displaySettings";
+import { InfoTip } from "@/components/ui/info-tip";
 
 export function ProcurementIfcInbox({ projectId }: { projectId: number }) {
   const { t, lang } = useI18n();
@@ -67,8 +68,10 @@ export function ProcurementIfcInbox({ projectId }: { projectId: number }) {
     <section className="space-y-4" data-testid="procurement-ifc-inbox">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">{t("procurement.ifc.title")}</h2>
-          <p className="text-sm text-muted-foreground">{t("procurement.ifc.description")}</p>
+          <h2 className="text-lg font-semibold flex items-center gap-2">
+            {t("procurement.ifc.title")}
+            <InfoTip>{t("procurement.ifc.description")}</InfoTip>
+          </h2>
         </div>
         <Button variant="outline" onClick={refresh} disabled={loading || busy != null}>
           {t("common.refresh")}

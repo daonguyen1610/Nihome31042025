@@ -27,6 +27,7 @@ import {
   type ConstructionPreparationResponse,
   type ProjectDocumentResponse,
 } from "@/services/adminApi";
+import { InfoTip } from "@/components/ui/info-tip";
 
 // Matches the server rule: preparation evidence may sit in any of these Drive folders.
 const EVIDENCE_CATEGORIES = ["ConstructionPreparation", "ConstructionAcceptance", "Handover"];
@@ -622,12 +623,10 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
               ))}
             </fieldset>
             <section className="space-y-3" aria-labelledby="cm-verified-status">
-              <h3 id="cm-verified-status" className="font-semibold">
+              <h3 id="cm-verified-status" className="font-semibold flex items-center gap-2">
                 {t("construction.cm.verifiedStatus")}
+                <InfoTip>{t("construction.cm.verifiedGuide")}</InfoTip>
               </h3>
-              <p className="max-w-3xl text-sm text-muted-foreground">
-                {t("construction.cm.verifiedGuide")}
-              </p>
               <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
                 {(
                   [

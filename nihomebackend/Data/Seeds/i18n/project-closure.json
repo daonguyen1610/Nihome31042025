@@ -1,0 +1,450 @@
+[
+  {
+    "key": "rbac.perm.operations.closure.submit.label",
+    "category": "rbac",
+    "vi": "Trình cổng bàn giao và quyết toán",
+    "en": "Submit the handover and settlement gate",
+    "zh": "提交交接与结算关口",
+    "ja": "引渡し・精算ゲートを申請"
+  },
+  {
+    "key": "rbac.perm.operations.closure.submit.description",
+    "category": "rbac",
+    "vi": "Quản lý dự án trình cổng 6 khi đã bàn giao và quyết toán xong, và chọn người duyệt.",
+    "en": "The project manager submits gate 6 once handover and settlement are done, and picks the approver.",
+    "zh": "项目经理在交接与结算完成后提交第 6 关，并选择审批人。",
+    "ja": "引渡しと精算が完了したらプロジェクトマネージャーがゲート6を申請し、承認者を選びます。"
+  },
+  {
+    "key": "rbac.perm.operations.closure.approve.label",
+    "category": "rbac",
+    "vi": "Duyệt cổng bàn giao và quyết toán",
+    "en": "Approve the handover and settlement gate",
+    "zh": "审批交接与结算关口",
+    "ja": "引渡し・精算ゲートを承認"
+  },
+  {
+    "key": "rbac.perm.operations.closure.approve.description",
+    "category": "rbac",
+    "vi": "Được chọn làm người duyệt cổng 6, duyệt hoặc trả lại kèm lý do. Hạn bảo hành tính từ ngày duyệt.",
+    "en": "Can be picked as approver of gate 6, and approves or returns it with a reason. The warranty counts from the approval day.",
+    "zh": "可被选为第 6 关的审批人，批准或附理由退回。保修期自批准日起算。",
+    "ja": "ゲート6の承認者に選ばれ、承認または理由付きで差し戻します。保証期間は承認日から数えます。"
+  },
+  {
+    "key": "myWork.approvals.source.ProjectClosure",
+    "category": "my-work",
+    "vi": "Cổng bàn giao và quyết toán",
+    "en": "Handover and settlement gate",
+    "zh": "交接与结算关口",
+    "ja": "引渡し・精算ゲート"
+  },
+  {
+    "key": "projectClosure.gate.HandoverSettlement",
+    "category": "projectClosure",
+    "vi": "Cổng 6: bàn giao và quyết toán",
+    "en": "Gate 6: handover and settlement",
+    "zh": "第 6 关：交接与结算",
+    "ja": "ゲート6：引渡しと精算"
+  },
+  {
+    "key": "projectClosure.notice.approval",
+    "category": "projectClosure",
+    "vi": "Có đề nghị qua cổng bàn giao và quyết toán chờ bạn duyệt",
+    "en": "A handover and settlement gate request waits for your approval",
+    "zh": "有一个交接与结算关口申请等待您审批",
+    "ja": "引渡し・精算ゲートの申請が承認待ちです"
+  },
+  {
+    "key": "projectClosure.notice.approved",
+    "category": "projectClosure",
+    "vi": "Cổng bàn giao và quyết toán đã được duyệt",
+    "en": "The handover and settlement gate was approved",
+    "zh": "交接与结算关口已批准",
+    "ja": "引渡し・精算ゲートが承認されました"
+  },
+  {
+    "key": "projectClosure.notice.returned",
+    "category": "projectClosure",
+    "vi": "Cổng bàn giao và quyết toán bị trả lại",
+    "en": "The handover and settlement gate was returned",
+    "zh": "交接与结算关口被退回",
+    "ja": "引渡し・精算ゲートが差し戻されました"
+  },
+  {
+    "key": "deletionImpact.item.operations.projectClosureGates",
+    "category": "projectClosure",
+    "vi": "Đề nghị qua cổng bàn giao và quyết toán",
+    "en": "Handover and settlement gate requests",
+    "zh": "交接与结算关口申请",
+    "ja": "引渡し・精算ゲートの申請"
+  },
+  {
+    "key": "projectClosure.title",
+    "category": "projectClosure",
+    "vi": "Cổng 6: bàn giao, quyết toán và bảo hành",
+    "en": "Gate 6: handover, settlement and warranty",
+    "zh": "第 6 关：交接、结算与保修",
+    "ja": "ゲート6：引渡し・精算・保証"
+  },
+  {
+    "key": "projectClosure.intro",
+    "category": "projectClosure",
+    "vi": "Cổng 6 là bước kiểm tra cuối của công trình (QT-06, bước 6). Quản lý dự án trình khi công trình đã bàn giao và mọi hợp đồng bán ra có thi công đã quyết toán. Người trình chọn một người duyệt. Khi người đó duyệt, hạn bảo hành bắt đầu tính từ ngày duyệt.",
+    "en": "Gate 6 is the final check of the works (QT-06, step 6). The project manager submits it once the works are handed over and every sale contract with construction is settled. The submitter picks one approver. When that person approves, the warranty starts counting from the approval day.",
+    "zh": "第 6 关是工程的最终检查（QT-06，第 6 步）。工程交接完毕且所有含施工的销售合同结算后，由项目经理提交，并选择一位审批人。审批人批准后，保修期自批准日起算。",
+    "ja": "ゲート6は工事の最終確認です（QT-06、ステップ6）。引渡しが済み、施工を含むすべての販売契約が精算されたらプロジェクトマネージャーが申請し、承認者を1人選びます。承認された日から保証期間が始まります。"
+  },
+  {
+    "key": "projectClosure.missing.title",
+    "category": "projectClosure",
+    "vi": "Còn thiếu trước khi trình cổng 6:",
+    "en": "Still missing before gate 6 can be submitted:",
+    "zh": "提交第 6 关之前仍缺少：",
+    "ja": "ゲート6を申請する前に不足しているもの："
+  },
+  {
+    "key": "projectClosure.missing.projectNotActive",
+    "category": "projectClosure",
+    "vi": "Dự án phải ở trạng thái Đang thực hiện.",
+    "en": "The project must be In progress.",
+    "zh": "项目必须处于进行中状态。",
+    "ja": "プロジェクトは「実施中」である必要があります。"
+  },
+  {
+    "key": "projectClosure.missing.handoverMissing",
+    "category": "projectClosure",
+    "vi": "Chưa có biên bản bàn giao nào ở trạng thái Đã bàn giao.",
+    "en": "No handover record is at Handed over yet.",
+    "zh": "还没有处于“已交接”状态的交接记录。",
+    "ja": "「引渡し済み」の引渡し記録がまだありません。"
+  },
+  {
+    "key": "projectClosure.missing.handoverOpen",
+    "category": "projectClosure",
+    "vi": "Biên bản bàn giao {ref} chưa hoàn tất.",
+    "en": "Handover record {ref} is not finished.",
+    "zh": "交接记录 {ref} 尚未完成。",
+    "ja": "引渡し記録 {ref} が完了していません。"
+  },
+  {
+    "key": "projectClosure.missing.constructionContractMissing",
+    "category": "projectClosure",
+    "vi": "Dự án chưa có hợp đồng bán ra có thi công.",
+    "en": "The project has no sale contract with construction.",
+    "zh": "项目还没有包含施工的销售合同。",
+    "ja": "施工を含む販売契約がありません。"
+  },
+  {
+    "key": "projectClosure.missing.contractNotSettled",
+    "category": "projectClosure",
+    "vi": "Hợp đồng {ref} chưa quyết toán.",
+    "en": "Contract {ref} is not settled yet.",
+    "zh": "合同 {ref} 尚未结算。",
+    "ja": "契約 {ref} がまだ精算されていません。"
+  },
+  {
+    "key": "projectClosure.missing.warrantyMonthsMissing",
+    "category": "projectClosure",
+    "vi": "Hợp đồng {ref} chưa nhập số tháng bảo hành.",
+    "en": "Contract {ref} has no warranty months.",
+    "zh": "合同 {ref} 尚未填写保修月数。",
+    "ja": "契約 {ref} に保証月数が入力されていません。"
+  },
+  {
+    "key": "projectClosure.open",
+    "category": "projectClosure",
+    "vi": "Mở",
+    "en": "Open",
+    "zh": "打开",
+    "ja": "開く"
+  },
+  {
+    "key": "projectClosure.ready",
+    "category": "projectClosure",
+    "vi": "Đã đủ điều kiện để trình cổng 6.",
+    "en": "All conditions for gate 6 are met.",
+    "zh": "已满足提交第 6 关的条件。",
+    "ja": "ゲート6の申請条件を満たしています。"
+  },
+  {
+    "key": "projectClosure.submit",
+    "category": "projectClosure",
+    "vi": "Trình duyệt cổng 6",
+    "en": "Submit gate 6 for approval",
+    "zh": "提交第 6 关审批",
+    "ja": "ゲート6を承認申請"
+  },
+  {
+    "key": "projectClosure.waiting",
+    "category": "projectClosure",
+    "vi": "Đang chờ {name} duyệt cổng 6",
+    "en": "Waiting for {name} to approve gate 6",
+    "zh": "等待 {name} 审批第 6 关",
+    "ja": "{name} のゲート6承認待ち"
+  },
+  {
+    "key": "projectClosure.submittedBy",
+    "category": "projectClosure",
+    "vi": "{name} trình ngày {date}",
+    "en": "Submitted by {name} on {date}",
+    "zh": "{name} 于 {date} 提交",
+    "ja": "{name} が {date} に申請"
+  },
+  {
+    "key": "projectClosure.approve",
+    "category": "projectClosure",
+    "vi": "Duyệt cổng 6",
+    "en": "Approve gate 6",
+    "zh": "批准第 6 关",
+    "ja": "ゲート6を承認"
+  },
+  {
+    "key": "projectClosure.return",
+    "category": "projectClosure",
+    "vi": "Trả lại",
+    "en": "Return",
+    "zh": "退回",
+    "ja": "差し戻し"
+  },
+  {
+    "key": "projectClosure.approved",
+    "category": "projectClosure",
+    "vi": "Cổng 6 đã được duyệt",
+    "en": "Gate 6 is approved",
+    "zh": "第 6 关已批准",
+    "ja": "ゲート6は承認済み"
+  },
+  {
+    "key": "projectClosure.approvedBy",
+    "category": "projectClosure",
+    "vi": "{name} duyệt ngày {date}",
+    "en": "Approved by {name} on {date}",
+    "zh": "{name} 于 {date} 批准",
+    "ja": "{name} が {date} に承認"
+  },
+  {
+    "key": "projectClosure.warrantyEndsOn",
+    "category": "projectClosure",
+    "vi": "Hạn bảo hành: {date}",
+    "en": "Warranty ends on {date}",
+    "zh": "保修截止日：{date}",
+    "ja": "保証期限：{date}"
+  },
+  {
+    "key": "projectClosure.returnedTitle",
+    "category": "projectClosure",
+    "vi": "Lần trả lại trước",
+    "en": "Earlier returns",
+    "zh": "之前的退回",
+    "ja": "過去の差し戻し"
+  },
+  {
+    "key": "projectClosure.returnedBy",
+    "category": "projectClosure",
+    "vi": "{name} trả lại ngày {date}",
+    "en": "Returned by {name} on {date}",
+    "zh": "{name} 于 {date} 退回",
+    "ja": "{name} が {date} に差し戻し"
+  },
+  {
+    "key": "projectClosure.dialog.submit",
+    "category": "projectClosure",
+    "vi": "Trình duyệt cổng 6",
+    "en": "Submit gate 6",
+    "zh": "提交第 6 关",
+    "ja": "ゲート6を申請"
+  },
+  {
+    "key": "projectClosure.dialog.approve",
+    "category": "projectClosure",
+    "vi": "Duyệt cổng 6",
+    "en": "Approve gate 6",
+    "zh": "批准第 6 关",
+    "ja": "ゲート6を承認"
+  },
+  {
+    "key": "projectClosure.dialog.return",
+    "category": "projectClosure",
+    "vi": "Trả lại cổng 6",
+    "en": "Return gate 6",
+    "zh": "退回第 6 关",
+    "ja": "ゲート6を差し戻し"
+  },
+  {
+    "key": "projectClosure.confirm.submit",
+    "category": "projectClosure",
+    "vi": "Gửi đề nghị",
+    "en": "Send request",
+    "zh": "发送申请",
+    "ja": "申請を送る"
+  },
+  {
+    "key": "projectClosure.confirm.approve",
+    "category": "projectClosure",
+    "vi": "Duyệt",
+    "en": "Approve",
+    "zh": "批准",
+    "ja": "承認"
+  },
+  {
+    "key": "projectClosure.confirm.return",
+    "category": "projectClosure",
+    "vi": "Trả lại",
+    "en": "Return",
+    "zh": "退回",
+    "ja": "差し戻し"
+  },
+  {
+    "key": "projectClosure.approver",
+    "category": "projectClosure",
+    "vi": "Người duyệt",
+    "en": "Approver",
+    "zh": "审批人",
+    "ja": "承認者"
+  },
+  {
+    "key": "projectClosure.approver.choose",
+    "category": "projectClosure",
+    "vi": "Chọn người duyệt",
+    "en": "Choose an approver",
+    "zh": "选择审批人",
+    "ja": "承認者を選択"
+  },
+  {
+    "key": "projectClosure.noApprover",
+    "category": "projectClosure",
+    "vi": "Chưa có ai giữ quyền “Duyệt cổng bàn giao và quyết toán”. ADMIN cần cấp quyền này trong Phân quyền.",
+    "en": "Nobody holds the “Approve the handover and settlement gate” permission. ADMIN must grant it in Permissions.",
+    "zh": "目前没有人拥有“审批交接与结算关口”权限。ADMIN 需要在权限管理中授予。",
+    "ja": "「引渡し・精算ゲートを承認」の権限を持つ人がいません。ADMIN が権限設定で付与してください。"
+  },
+  {
+    "key": "projectClosure.note",
+    "category": "projectClosure",
+    "vi": "Ghi chú (không bắt buộc)",
+    "en": "Note (optional)",
+    "zh": "备注（可选）",
+    "ja": "メモ（任意）"
+  },
+  {
+    "key": "projectClosure.reason",
+    "category": "projectClosure",
+    "vi": "Lý do trả lại",
+    "en": "Reason for returning",
+    "zh": "退回理由",
+    "ja": "差し戻し理由"
+  },
+  {
+    "key": "projectClosure.done.submit",
+    "category": "projectClosure",
+    "vi": "Đã gửi đề nghị cho người duyệt",
+    "en": "The request was sent to the approver",
+    "zh": "已发送给审批人",
+    "ja": "承認者に申請を送りました"
+  },
+  {
+    "key": "projectClosure.done.approve",
+    "category": "projectClosure",
+    "vi": "Đã duyệt cổng 6",
+    "en": "Gate 6 is approved",
+    "zh": "已批准第 6 关",
+    "ja": "ゲート6を承認しました"
+  },
+  {
+    "key": "projectClosure.done.return",
+    "category": "projectClosure",
+    "vi": "Đã trả lại đề nghị",
+    "en": "The request was returned",
+    "zh": "已退回申请",
+    "ja": "申請を差し戻しました"
+  },
+  {
+    "key": "projectClosure.error.gateAlreadyOpen",
+    "category": "projectClosure",
+    "vi": "Cổng này đã có đề nghị đang chờ hoặc đã được duyệt.",
+    "en": "This gate already has a waiting or approved request.",
+    "zh": "该关口已有待审批或已批准的申请。",
+    "ja": "このゲートには申請中または承認済みの申請があります。"
+  },
+  {
+    "key": "projectClosure.error.conditionsNotMet",
+    "category": "projectClosure",
+    "vi": "Dự án chưa đủ điều kiện qua cổng. Xem các mục còn thiếu trong phần Bàn giao, quyết toán và bảo hành.",
+    "en": "The project does not meet the gate conditions. See the missing items in Handover, settlement and warranty.",
+    "zh": "项目尚未满足关口条件。请查看“交接、结算与保修”中缺少的项目。",
+    "ja": "ゲートの条件を満たしていません。「引渡し・精算・保証」の不足項目を確認してください。"
+  },
+  {
+    "key": "projectClosure.error.noApprover",
+    "category": "projectClosure",
+    "vi": "Chưa có ai giữ quyền duyệt cổng bàn giao. ADMIN cần cấp quyền “Duyệt cổng bàn giao và quyết toán”.",
+    "en": "Nobody can approve the gate. ADMIN must grant the “Approve the handover and settlement gate” permission.",
+    "zh": "没有人可以审批该关口。ADMIN 需要授予“审批交接与结算关口”权限。",
+    "ja": "承認できる人がいません。ADMIN が「引渡し・精算ゲートを承認」の権限を付与してください。"
+  },
+  {
+    "key": "projectClosure.error.approverInvalid",
+    "category": "projectClosure",
+    "vi": "Người duyệt đã chọn không nằm trong danh sách người giữ quyền duyệt. Hãy chọn lại.",
+    "en": "The chosen approver is not in the list of approvers. Choose again.",
+    "zh": "所选审批人不在审批人名单中，请重新选择。",
+    "ja": "選んだ承認者は承認者リストにいません。選び直してください。"
+  },
+  {
+    "key": "projectClosure.error.stateInvalid",
+    "category": "projectClosure",
+    "vi": "Đề nghị này đã được quyết định. Tải lại trang để xem kết quả.",
+    "en": "This request was already decided. Reload the page to see the result.",
+    "zh": "该申请已被处理。请刷新页面查看结果。",
+    "ja": "この申請はすでに決定されています。ページを再読み込みして結果を確認してください。"
+  },
+  {
+    "key": "projectClosure.error.notApprover",
+    "category": "projectClosure",
+    "vi": "Chỉ người được chọn duyệt, hoặc người được họ ủy quyền, mới quyết định được đề nghị này.",
+    "en": "Only the chosen approver, or their delegate, can decide this request.",
+    "zh": "只有被选中的审批人或其代理人可以处理此申请。",
+    "ja": "選ばれた承認者またはその代理人のみがこの申請を決定できます。"
+  },
+  {
+    "key": "projectClosure.error.reasonRequired",
+    "category": "projectClosure",
+    "vi": "Hãy ghi lý do trả lại, ít nhất 3 ký tự. Ví dụ: Thiếu biên bản nghiệm thu khu B.",
+    "en": "Write the reason for returning, at least 3 characters. Example: Acceptance record for area B is missing.",
+    "zh": "请填写退回理由，至少 3 个字符。例如：缺少 B 区验收记录。",
+    "ja": "差し戻し理由を3文字以上で入力してください。例：B区の検収記録が不足。"
+  },
+  {
+    "key": "contracts.field.warrantyMonths",
+    "category": "contracts",
+    "vi": "Số tháng bảo hành",
+    "en": "Warranty months",
+    "zh": "保修月数",
+    "ja": "保証月数"
+  },
+  {
+    "key": "contracts.field.warrantyMonths.hint",
+    "category": "contracts",
+    "vi": "Từ 0 đến 120. Hạn bảo hành tính từ ngày duyệt cổng 6.",
+    "en": "From 0 to 120. The warranty counts from the day gate 6 is approved.",
+    "zh": "0 至 120。保修期自第 6 关批准日起算。",
+    "ja": "0〜120。保証期間はゲート6の承認日から数えます。"
+  },
+  {
+    "key": "contracts.field.warrantyMonths.invalid",
+    "category": "contracts",
+    "vi": "Nhập số nguyên từ 0 đến 120. Ví dụ: 12.",
+    "en": "Enter a whole number from 0 to 120. Example: 12.",
+    "zh": "请输入 0 至 120 的整数，例如：12。",
+    "ja": "0〜120の整数を入力してください。例：12。"
+  },
+  {
+    "key": "contracts.field.warrantyMonths.value",
+    "category": "contracts",
+    "vi": "{months} tháng",
+    "en": "{months} months",
+    "zh": "{months} 个月",
+    "ja": "{months} か月"
+  }
+]

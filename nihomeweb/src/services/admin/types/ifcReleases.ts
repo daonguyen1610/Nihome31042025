@@ -75,7 +75,14 @@ export interface IfcReleaseChainStep {
   slaHours: number;
   approverUserId?: number | null;
   approverName?: string | null;
-  candidates: { userId: number; name: string }[];
+  candidates: {
+    userId: number;
+    name: string;
+    roleLabelKey?: string | null;
+    roleName?: string | null;
+    departmentId?: number | null;
+    departmentLabelKey?: string | null;
+  }[];
 }
 
 export interface IfcReleaseApprovalChain {

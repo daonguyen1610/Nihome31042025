@@ -26,6 +26,7 @@ import {
 } from "@/services/adminApi";
 import { formatDate } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
+import { InfoTip } from "@/components/ui/info-tip";
 
 type UserOption = PersonIdentity & { userId: number; userName: string };
 type Translate = (key: string, params?: Record<string, string | number>) => string;
@@ -205,10 +206,8 @@ const MaterialAlertsWorkspace = ({
           >
             <TriangleAlert className="h-5 w-5 text-warning-strong" />
             {t("procurement.alerts.title")}
+            <InfoTip>{t("procurement.alerts.description")}</InfoTip>
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("procurement.alerts.description")}
-          </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
           {canManage && (

@@ -20,6 +20,7 @@ import { type PersonIdentity } from "@/lib/people";
 import { type ReactNode } from "react";
 import { Check, Plus, Send, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { InfoTip } from "@/components/ui/info-tip";
 
 export const PanelHeader = ({
   title,
@@ -32,8 +33,10 @@ export const PanelHeader = ({
 }) => (
   <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
     <div>
-      <h2 className="text-lg font-semibold">{title}</h2>
-      <p className="text-sm text-muted-foreground">{description}</p>
+      <h2 className="flex items-center gap-2 text-lg font-semibold">
+        {title}
+        <InfoTip>{description}</InfoTip>
+      </h2>
     </div>
     {action}
   </div>

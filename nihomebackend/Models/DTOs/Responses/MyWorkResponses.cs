@@ -111,6 +111,7 @@ public static class PendingApprovalSources
     public const string CmSchedule = "CmSchedule";
     public const string ProjectSchedule = "ProjectSchedule";
     public const string IfcRelease = "IfcRelease";
+    public const string ProjectClosure = "ProjectClosure";
 }
 
 /// <summary>One record that waits for the caller to decide it now.</summary>

@@ -1,0 +1,221 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Services;
+
+namespace NihomeBackend.IntegrationTests.Controllers;
+
+/// <summary>Gate 6 of a project (#529) through the API, with the default role grants.</summary>
+public sealed class ProjectClosureControllerTests(NihomeWebApplicationFactory factory) : IntegrationTestBase(factory)
+{
+    [Fact]
+    public async Task PmSubmitsAndPicksTheDirector_DirectorApproves_WarrantyDeadlineIsSet()
+    {
+        var (projectId, bgdUserId) = await SeedAsync(handedOver: true);
+        var path = $"/api/operational-projects/{projectId}/closure";
+
+        // A role without the submit right cannot send the gate.
+        await LoginAsync("SALE");
+        using (var denied = await PostAsync($"{path}/submit", new { approverUserId = bgdUserId })) denied.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await LoginAsync("PM");
+        var state = await ReadJsonAsync(await Client.GetAsync(path));
+        state.GetProperty("missing").GetArrayLength().Should().Be(0);
+        state.GetProperty("canSubmit").GetBoolean().Should().BeTrue();
+        var approvers = await ReadJsonAsync(await Client.GetAsync($"{path}/approvers"));
+        approvers.EnumerateArray().Select(x => x.GetProperty("userId").GetInt32()).Should().Contain(bgdUserId);
+
+        var submitted = await ReadJsonAsync(await PostAsync($"{path}/submit", new { approverUserId = bgdUserId, note = "Đã bàn giao đủ." }));
+        var gate = submitted.GetProperty("pending");
+        gate.GetProperty("approverUserId").GetInt32().Should().Be(bgdUserId);
+        using (var twice = await PostAsync($"{path}/submit", new { approverUserId = bgdUserId }))
+        {
+            twice.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await twice.Content.ReadAsStringAsync()).Should().Contain("CLOSURE_GATE_ALREADY_OPEN");
+        }
+
+        // The submitter does not decide their own request.
+        var id = gate.GetProperty("id").GetInt32();
+        using (var self = await PostAsync($"{path}/{id}/decision", new { approve = true, rowVersion = Version(gate) }))
+            self.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.BadRequest);
+
+        await LoginAsync("BGD");
+        var approved = await ReadJsonAsync(await PostAsync($"{path}/{id}/decision", new { approve = true, rowVersion = Version(gate) }));
+        approved.GetProperty("pending").ValueKind.Should().Be(JsonValueKind.Null);
+        var expected = DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(12);
+        DateOnly.Parse(approved.GetProperty("warrantyEndsOn").GetString()!).Should().BeOnOrAfter(expected.AddDays(-1)).And.BeOnOrBefore(expected.AddDays(1));
+    }
+
+    [Fact]
+    public async Task SubmitWithMissingHandover_IsRefusedAndNamesNothingPending()
+    {
+        var (projectId, bgdUserId) = await SeedAsync(handedOver: false);
+        var path = $"/api/operational-projects/{projectId}/closure";
+
+        await LoginAsync("PM");
+        var state = await ReadJsonAsync(await Client.GetAsync(path));
+        state.GetProperty("missing").EnumerateArray().Select(x => x.GetProperty("code").GetString()).Should().Contain("handoverMissing");
+        using var refused = await PostAsync($"{path}/submit", new { approverUserId = bgdUserId });
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("CLOSURE_CONDITIONS_NOT_MET");
+        (await WithDbAsync(db => db.ProjectClosureGates.CountAsync(x => x.OperationalProjectId == projectId))).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Submit_RefusesAnApproverWhoDoesNotHoldTheApprovePermission()
+    {
+        var (projectId, _) = await SeedAsync(handedOver: true);
+        var salePhone = TestDataSeeder.BusinessRolePhonesByCode["SALE"];
+        var saleUserId = await WithDbAsync(db => db.Users.Where(x => x.PhoneNumber == salePhone).Select(x => x.Id).SingleAsync());
+
+        await LoginAsync("PM");
+        using var refused = await PostAsync($"/api/operational-projects/{projectId}/closure/submit", new { approverUserId = saleUserId });
+
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("CLOSURE_APPROVER_INVALID");
+        (await WithDbAsync(db => db.ProjectClosureGates.CountAsync(x => x.OperationalProjectId == projectId))).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Return_NeedsAReason_ThenThePmSubmitsAgain_AndAStaleVersionConflicts()
+    {
+        var (projectId, bgdUserId) = await SeedAsync(handedOver: true);
+        var path = $"/api/operational-projects/{projectId}/closure";
+        await LoginAsync("PM");
+        var gate = (await ReadJsonAsync(await PostAsync($"{path}/submit", new { approverUserId = bgdUserId }))).GetProperty("pending");
+        var id = gate.GetProperty("id").GetInt32();
+
+        await LoginAsync("BGD");
+        using (var stale = await PostAsync($"{path}/{id}/decision", new { approve = true, rowVersion = Convert.ToBase64String(new byte[8]) }))
+            stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        using (var noReason = await PostAsync($"{path}/{id}/decision", new { approve = false, rowVersion = Version(gate) }))
+        {
+            noReason.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await noReason.Content.ReadAsStringAsync()).Should().Contain("CLOSURE_REASON_REQUIRED");
+        }
+        var returned = await ReadJsonAsync(await PostAsync($"{path}/{id}/decision",
+            new { approve = false, note = "Thiếu biên bản nghiệm thu.", rowVersion = Version(gate) }));
+        returned.GetProperty("pending").ValueKind.Should().Be(JsonValueKind.Null);
+
+        await LoginAsync("PM");
+        var again = await ReadJsonAsync(await Client.GetAsync(path));
+        again.GetProperty("canSubmit").GetBoolean().Should().BeTrue();
+        var resubmitted = await ReadJsonAsync(await PostAsync($"{path}/submit", new { approverUserId = bgdUserId }));
+        resubmitted.GetProperty("pending").GetProperty("id").GetInt32().Should().NotBe(id);
+    }
+
+    [Fact]
+    public async Task ARoleWithoutTheApprovePermission_CannotDecide()
+    {
+        var (projectId, bgdUserId) = await SeedAsync(handedOver: true);
+        var path = $"/api/operational-projects/{projectId}/closure";
+        await LoginAsync("PM");
+        var gate = (await ReadJsonAsync(await PostAsync($"{path}/submit", new { approverUserId = bgdUserId }))).GetProperty("pending");
+
+        await LoginAsync("SALE");
+        using var denied = await PostAsync($"{path}/{gate.GetProperty("id").GetInt32()}/decision", new { approve = true, rowVersion = Version(gate) });
+
+        denied.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.BadRequest);
+        (await WithDbAsync(db => db.ProjectClosureGates.SingleAsync(x => x.OperationalProjectId == projectId))).Status
+            .Should().Be(ProjectClosureGateStatus.Pending);
+    }
+
+    [Fact]
+    public async Task TheDirectorsDelegate_ApprovesForThem_AndTheDecisionIsRecordedForTheDirector()
+    {
+        var (projectId, bgdUserId) = await SeedAsync(handedOver: true);
+        var path = $"/api/operational-projects/{projectId}/closure";
+        var delegateId = await WithDbAsync(db => db.Users.Where(x => x.RoleEntity!.Code == "ADMIN").Select(x => x.Id).FirstAsync());
+        var today = await WithDbAsync(db => DisplaySettings.TodayAsync(db, CancellationToken.None));
+
+        await LoginAsync("BGD");
+        using (var created = await Client.PostAsJsonAsync("/api/approval-delegations", new
+        {
+            delegateUserId = delegateId,
+            startDate = today,
+            endDate = today.AddDays(2),
+            sources = new[] { PendingApprovalSources.ProjectClosure },
+            reason = "Đi công tác",
+        }))
+            created.StatusCode.Should().Be(HttpStatusCode.OK, await created.Content.ReadAsStringAsync());
+
+        await LoginAsync("PM");
+        var gate = (await ReadJsonAsync(await PostAsync($"{path}/submit", new { approverUserId = bgdUserId }))).GetProperty("pending");
+        var id = gate.GetProperty("id").GetInt32();
+
+        await LoginAsync("ADMIN");
+        var approved = await ReadJsonAsync(await PostAsync($"{path}/{id}/decision", new { approve = true, rowVersion = Version(gate) }));
+        approved.GetProperty("pending").ValueKind.Should().Be(JsonValueKind.Null);
+        var row = await WithDbAsync(db => db.ProjectClosureGates.SingleAsync(x => x.Id == id));
+        row.DecidedByUserId.Should().Be(bgdUserId, "the decision is recorded for the director the delegate stood in for");
+    }
+
+    [Fact]
+    public async Task WarrantyMonthsOutsideTheRange_AreRejectedByTheContractApi()
+    {
+        await LoginAsync("SALE");
+        using var response = await Client.PostAsJsonAsync("/api/contracts", new { warrantyMonths = 130 });
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("từ 0 đến 120");
+    }
+
+    private async Task<HttpResponseMessage> PostAsync(string url, object body)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        return await Client.SendAsync(request);
+    }
+
+    private async Task LoginAsync(string role)
+    {
+        Client.DefaultRequestHeaders.Authorization = null;
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, role));
+    }
+
+    private static string Version(JsonElement json) => json.GetProperty("rowVersion").GetString()!;
+
+    private Task<(int ProjectId, int BgdUserId)> SeedAsync(bool handedOver) => WithDbAsync(async db =>
+    {
+        var pmPhone = TestDataSeeder.BusinessRolePhonesByCode["PM"];
+        var bgdPhone = TestDataSeeder.BusinessRolePhonesByCode["BGD"];
+        var pm = await db.Users.SingleAsync(x => x.PhoneNumber == pmPhone);
+        var bgd = await db.Users.SingleAsync(x => x.PhoneNumber == bgdPhone);
+        var customer = new Customer
+        {
+            Name = "Closure customer",
+            Type = CustomerType.Company,
+            SourceCode = "referral",
+            Contacts = [new() { FullName = "Closure contact", Phone = "0912345678", IsPrimary = true }],
+        };
+        var project = new OperationalProject
+        {
+            Code = UniqueSlug("PJ-BG").ToUpperInvariant(),
+            Name = "Nhà xưởng bàn giao",
+            Customer = customer,
+            ProjectManagerUserId = pm.Id,
+            Status = OperationalProjectStatus.Active,
+        };
+        db.OperationalProjects.Add(project);
+        await db.SaveChangesAsync();
+        db.Contracts.Add(new Contract
+        {
+            ContractNumber = UniqueSlug("HD-BG").ToUpperInvariant(),
+            CustomerId = customer.Id,
+            OperationalProjectId = project.Id,
+            Direction = ContractDirection.Upstream,
+            Type = ContractType.Construction,
+            Status = ContractStatus.Settled,
+            WarrantyMonths = 12,
+        });
+        if (handedOver)
+            db.HandoverRecords.Add(new HandoverRecord
+            {
+                OperationalProjectId = project.Id,
+                HandoverCode = UniqueSlug("BG").ToUpperInvariant(),
+                Status = HandoverStatus.HandedOver,
+            });
+        await db.SaveChangesAsync();
+        return (project.Id, bgd.Id);
+    });
+}

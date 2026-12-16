@@ -285,7 +285,7 @@ test.describe.serial("NIH-101 — Survey Media browser flow", () => {
         new URL(response.url()).pathname === `/api/surveys/${survey.id}/sync-log` &&
         response.request().method() === "GET",
     );
-    await syncLog.getByRole("button").click();
+    await syncLog.getByRole("button").last().click();
     expect((await syncLogResponsePromise).status()).toBe(200);
     await expect(syncLog).toContainText(fileName);
 

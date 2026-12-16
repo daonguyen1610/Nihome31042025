@@ -13,6 +13,7 @@ import {
   type ContractProgressSource,
 } from "@/services/adminApi";
 import { formatDateTime, formatMoney, formatNumber } from "@/lib/displaySettings";
+import { InfoTip } from "@/components/ui/info-tip";
 
 export default function ContractExecutionProgress({
   contract,
@@ -90,10 +91,10 @@ export default function ContractExecutionProgress({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="contract-progress-heading" className="font-semibold">
+          <h2 id="contract-progress-heading" className="flex items-center gap-2 font-semibold">
             {key("title")}
+            <InfoTip>{key("description")}</InfoTip>
           </h2>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{key("description")}</p>
         </div>
         <Button
           variant="outline"
@@ -126,10 +127,10 @@ export default function ContractExecutionProgress({
             <>
               <div className="grid items-start gap-4 lg:grid-cols-3">
                 <article className="min-w-0 rounded-lg border p-4">
-                  <h3 className="font-medium">{key("work")}</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                    {key("workHint")}
-                  </p>
+                  <h3 className="flex items-center gap-2 font-medium">
+                    {key("work")}
+                    <InfoTip>{key("workHint")}</InfoTip>
+                  </h3>
                   {data.work == null ? (
                     <p className="mt-3 text-sm text-muted-foreground">{key("restricted")}</p>
                   ) : (
@@ -151,10 +152,10 @@ export default function ContractExecutionProgress({
                   )}
                 </article>
                 <article className="min-w-0 rounded-lg border p-4">
-                  <h3 className="font-medium">{key("qs")}</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                    {key("qsHint")}
-                  </p>
+                  <h3 className="flex items-center gap-2 font-medium">
+                    {key("qs")}
+                    <InfoTip>{key("qsHint")}</InfoTip>
+                  </h3>
                   {data.qs == null ? (
                     <p className="mt-3 text-sm text-muted-foreground">{key("restricted")}</p>
                   ) : (
@@ -173,10 +174,10 @@ export default function ContractExecutionProgress({
                   )}
                 </article>
                 <article className="min-w-0 rounded-lg border p-4">
-                  <h3 className="font-medium">{key("payment")}</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                    {key("paymentHint")}
-                  </p>
+                  <h3 className="flex items-center gap-2 font-medium">
+                    {key("payment")}
+                    <InfoTip>{key("paymentHint")}</InfoTip>
+                  </h3>
                   <dl className="mt-3 divide-y">
                     {metric("milestones", data.payment.milestoneCount)}
                     {metric("paid", data.payment.paidCount)}

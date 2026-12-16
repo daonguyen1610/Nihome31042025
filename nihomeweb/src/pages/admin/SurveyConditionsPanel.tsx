@@ -29,6 +29,7 @@ import {
   type SurveySiteConditionRequest,
 } from "@/services/adminApi";
 import { groupNumber } from "@/lib/numberFormat";
+import { InfoTip } from "@/components/ui/info-tip";
 
 type Props = {
   survey: SurveyResponse;
@@ -240,8 +241,10 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
       <section className="rounded-lg border bg-card p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="font-semibold">{t("surveys.conditions.title")}</h2>
-            <p className="text-sm text-muted-foreground">{t("surveys.conditions.hintExcel")}</p>
+            <h2 className="font-semibold flex items-center gap-2">
+              {t("surveys.conditions.title")}
+              <InfoTip>{t("surveys.conditions.hintExcel")}</InfoTip>
+            </h2>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" disabled={busy} onClick={() => void download()}>

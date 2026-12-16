@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useBulkSelection } from "@/hooks/useBulkSelection";
 import { groupNumber } from "@/lib/numberFormat";
+import { InfoTip } from "@/components/ui/info-tip";
 
 type MediaKind = "image" | "video";
 
@@ -365,10 +366,10 @@ const SlideshowSettings = () => {
           </div>
 
           <div ref={editorRef} className="min-w-0 scroll-mt-24 border-t pt-6">
-            <h3 className="text-sm font-medium">{titleHint}</h3>
-            <p className="mb-4 mt-1 text-sm text-muted-foreground">
-              {t("set.slideshow.editorDesc")}
-            </p>
+            <h3 className="text-sm font-medium flex items-center gap-2">
+              {titleHint}
+              <InfoTip>{t("set.slideshow.editorDesc")}</InfoTip>
+            </h3>
 
             <div className="max-w-2xl space-y-4">
               <FieldRow label={`${t("set.slideshow.fieldTitle")} *`}>

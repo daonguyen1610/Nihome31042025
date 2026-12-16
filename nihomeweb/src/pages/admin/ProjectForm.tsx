@@ -17,6 +17,7 @@ import ContentBlockEditor from "@/components/admin/ContentBlockEditor";
 import type { ContentItem } from "@/services/contentApi";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { InfoTip } from "@/components/ui/info-tip";
 
 interface FormData {
   id: number;
@@ -389,8 +390,10 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
           </div>
 
           <div className="rounded-lg border bg-card p-6">
-            <h2 className="mb-1 text-base font-semibold">{t("media.gallery.title")}</h2>
-            <p className="mb-4 text-xs text-muted-foreground">{t("media.gallery.descProject")}</p>
+            <h2 className="mb-1 text-base font-semibold flex items-center gap-2">
+              {t("media.gallery.title")}
+              <InfoTip>{t("media.gallery.descProject")}</InfoTip>
+            </h2>
             <GalleryEditor
               items={data.gallery}
               onChange={(items) => update("gallery", items)}

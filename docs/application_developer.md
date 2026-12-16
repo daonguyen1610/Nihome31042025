@@ -3307,6 +3307,14 @@ Tệp đang gắn vào phiếu không xóa hay thay được. Khi phiếu đang 
 Người duyệt thay không thuộc dự án mở trang từ hàng chờ: khung trang thi công lấy mã dự án từ
 `GET /api/my-work/approvals` và không đọc chi tiết dự án.
 
+**Cổng 6 của dự án: bàn giao và quyết toán (#529).** Route `/api/operational-projects/{projectId}/closure` (và `/api/v1`), dịch vụ `IProjectClosureService`,
+bảng `project_closure_gates` (mỗi lần trình là một dòng, giữ lịch sử và bản chụp bằng chứng `EvidenceJson`; chỉ mục duy nhất có điều kiện cho một dòng `Pending` mỗi dự án và cổng),
+cột `contracts.WarrantyMonths` (0 đến 120, chỉ hợp đồng đầu ra). `GET` trả điều kiện còn thiếu (`missing[]` gồm `code`, `reference`, `linkUrl`), người trình được chưa, người quyết định được chưa, đề nghị đang chờ và lịch sử.
+`GET approvers` liệt kê người giữ quyền duyệt trừ người trình và người lập dự án; mỗi người có `roleLabelKey`, `roleName`, `departmentId`, `departmentLabelKey` để màn hình chọn người hiện vai trò và phòng (cùng bốn trường có ở danh sách người duyệt của tiến độ tổng thể, của hồ sơ IFC và của Ủy quyền duyệt). `POST submit` nhận `approverUserId` và `note`. `POST {gateId}/decision` nhận `approve`, `note` (bắt buộc khi trả lại) và `rowVersion`;
+người ủy quyền quyết định qua `[DelegableDecision(ProjectClosure)]`. Mã lỗi `CLOSURE_*`: `GATE_ALREADY_OPEN`, `CONDITIONS_NOT_MET`, `NO_APPROVER`, `APPROVER_INVALID`, `STATE_INVALID`, `NOT_APPROVER`, `REASON_REQUIRED`.
+Quyền `operations.closure.submit` (mặc định PM) và `operations.closure.approve` (mặc định Ban giám đốc). Hạn bảo hành: ngày duyệt cộng số tháng lớn nhất của hợp đồng đầu ra có thi công, theo tháng lịch.
+Đề nghị chờ hiện trong Chờ tôi duyệt (nguồn `ProjectClosure`) và trong Ủy quyền duyệt; chưa có email duyệt cho nguồn này. Dự án có đề nghị cổng thì không xóa được (`operations.projectClosureGates` chặn).
+
 **Phiếu khiếu nại và bảo hành (PH-12 / Q-06).** Route `/api/complaints` (và `/api/v1`), dịch vụ `IProjectComplaintService`,
 bảng `project_complaints`, `project_complaint_files`, `project_complaint_events`, `project_complaint_improvements`.
 Không nằm dưới dự án vì người lập có thể ngoài đội dự án. Quyền (`operations.complaints.*`): `create` (mọi vai trò nghiệp vụ),

@@ -47,6 +47,7 @@ import {
   type OpportunityResponse,
 } from "@/services/adminApi";
 import { groupNumber } from "@/lib/numberFormat";
+import { InfoTip } from "@/components/ui/info-tip";
 
 interface Props {
   opportunity: OpportunityResponse;
@@ -225,12 +226,17 @@ export function OpportunityAssessmentPanel({
   return (
     <div className="space-y-4" data-testid="opportunity-assessment-panel">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-semibold">{t("opportunities.assessment.title")}</h3>
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          {t("opportunities.assessment.title")}
+          <InfoTip>
+            <p>{t("opportunities.assessment.intro")}</p>
+            <p className="font-medium text-foreground">{nextText}</p>
+          </InfoTip>
+        </h3>
         <Badge variant="outline" data-testid="opportunity-assessment-status">
           {t(`opportunities.assessment.status.${data.status}`)}
         </Badge>
       </div>
-      <p className="text-sm text-muted-foreground">{nextText}</p>
 
       {data.status === "Draft" && data.returnReason && (
         <InlineWarning

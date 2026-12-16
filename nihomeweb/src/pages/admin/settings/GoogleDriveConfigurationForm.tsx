@@ -22,6 +22,7 @@ import {
   type GoogleDriveFolderConfiguration,
   type UpdateGoogleDriveConfigurationRequest,
 } from "@/services/adminApi";
+import { InfoTip } from "@/components/ui/info-tip";
 
 // Listed in the order of the PRD v2 folder tree.
 const FOLDER_FIELDS: Array<keyof GoogleDriveFolderConfiguration> = [
@@ -314,10 +315,10 @@ export default function GoogleDriveConfigurationForm({
     <section className="space-y-6 rounded-lg border bg-card p-4 sm:p-6">
       <div className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold">{t("settings.drive.configuration.title")}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("settings.drive.configuration.description")}
-          </p>
+          <h2 className="text-lg font-semibold flex items-center gap-2">
+            {t("settings.drive.configuration.title")}
+            <InfoTip>{t("settings.drive.configuration.description")}</InfoTip>
+          </h2>
         </div>
         <div className="flex max-w-sm items-start gap-3">
           <Switch
@@ -471,10 +472,10 @@ export default function GoogleDriveConfigurationForm({
       </div>
 
       <div>
-        <h3 className="text-sm font-semibold">{t("settings.drive.configuration.folders")}</h3>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {t("settings.drive.configuration.help.folders")}
-        </p>
+        <h3 className="text-sm font-semibold flex items-center gap-2">
+          {t("settings.drive.configuration.folders")}
+          <InfoTip>{t("settings.drive.configuration.help.folders")}</InfoTip>
+        </h3>
         <div className="mt-3 grid gap-4 md:grid-cols-2">
           {FOLDER_FIELDS.map((field) => (
             <Field
@@ -493,10 +494,10 @@ export default function GoogleDriveConfigurationForm({
       <div className="rounded-lg border bg-muted/20 p-4" data-testid="drive-connection-test">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h3 className="text-sm font-semibold">{t("settings.drive.test.title")}</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {t("settings.drive.test.description")}
-            </p>
+            <h3 className="text-sm font-semibold flex items-center gap-2">
+              {t("settings.drive.test.title")}
+              <InfoTip>{t("settings.drive.test.description")}</InfoTip>
+            </h3>
           </div>
           {canManage && (
             <Button
@@ -575,10 +576,10 @@ export default function GoogleDriveConfigurationForm({
             <Trash2 className="h-4 w-4" aria-hidden="true" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold">{t("settings.drive.deletionPolicy.title")}</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {t("settings.drive.deletionPolicy.description")}
-            </p>
+            <h3 className="text-sm font-semibold flex items-center gap-2">
+              {t("settings.drive.deletionPolicy.title")}
+              <InfoTip>{t("settings.drive.deletionPolicy.description")}</InfoTip>
+            </h3>
           </div>
         </div>
 

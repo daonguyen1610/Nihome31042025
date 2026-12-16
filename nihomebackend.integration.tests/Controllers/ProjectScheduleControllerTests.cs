@@ -113,6 +113,9 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
         var approverOptions = created.GetProperty("approverOptions").EnumerateArray()
             .Select(option => option.GetProperty("userId").GetInt32()).ToList();
         approverOptions.Should().Contain(approverId);
+        created.GetProperty("approverOptions").EnumerateArray()
+            .Single(option => option.GetProperty("userId").GetInt32() == approverId)
+            .GetProperty("roleName").GetString().Should().NotBeNullOrWhiteSpace("the picker shows each approver's role");
 
         using var previewResponse = await Client.GetAsync(
             $"/api/operational-projects/{projectId}/master-schedule/revisions/{revisionId}/email-preview?action=Submit&recipientUserId={approverId}");

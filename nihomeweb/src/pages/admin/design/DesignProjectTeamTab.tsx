@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { InfoTip } from "@/components/ui/info-tip";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -1310,10 +1311,8 @@ export const OperationalProjectTeamPanel = ({
             <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
               <Users className="h-4 w-4 text-muted-foreground" />
               {t("designProjects.team.title")}
+              <InfoTip>{t("designProjects.team.description")}</InfoTip>
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t("designProjects.team.description")}
-            </p>
           </div>
           <div className="flex items-center gap-2">
             <Badge variant="outline">
@@ -1625,10 +1624,8 @@ export const OperationalProjectTeamPanel = ({
             <h2 className="flex items-center gap-2 font-semibold text-foreground">
               <ClipboardList className="h-4 w-4 text-muted-foreground" />
               {t("designProjects.team.assignments.title")}
+              <InfoTip>{t("designProjects.team.assignments.overview")}</InfoTip>
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t("designProjects.team.assignments.overview")}
-            </p>
           </div>
           {team.canManage ? (
             <Button size="sm" disabled={!activeMembers.length} onClick={openAddAssignment}>

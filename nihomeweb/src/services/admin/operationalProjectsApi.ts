@@ -7,6 +7,8 @@ import type { ProjectReportFilters } from "@/types/projectReports";
 import type { ProjectReportResponse } from "@/types/projectReports";
 import type { ProjectReportExportParams } from "@/types/projectReports";
 import type {
+  ClosureApproverResponse,
+  ProjectClosureResponse,
   DepartmentWorkPackageQuery,
   DepartmentWorkPackageListResponse,
   DeletionImpactResponse,
@@ -1089,6 +1091,26 @@ export const operationalProjectsApi = {
     api.post<ProjectDocumentResponse>(
       `/operational-projects/${projectId}/documents/${documentId}/classify`,
       { category },
+    ),
+  getProjectClosure: (projectId: number) =>
+    api.get<ProjectClosureResponse>(`/operational-projects/${projectId}/closure`),
+  listProjectClosureApprovers: (projectId: number) =>
+    api.get<ClosureApproverResponse[]>(`/operational-projects/${projectId}/closure/approvers`),
+  submitProjectClosure: (projectId: number, body: { approverUserId: number; note?: string }) =>
+    api.post<ProjectClosureResponse>(
+      `/operational-projects/${projectId}/closure/submit`,
+      body,
+      withIdempotencyKey(randomId()),
+    ),
+  decideProjectClosure: (
+    projectId: number,
+    gateId: number,
+    body: { approve: boolean; note?: string; rowVersion: string },
+  ) =>
+    api.post<ProjectClosureResponse>(
+      `/operational-projects/${projectId}/closure/${gateId}/decision`,
+      body,
+      withIdempotencyKey(randomId()),
     ),
   resolveProjectDocumentKeepBoth: (projectId: number, documentId: number) =>
     api.post<ProjectDocumentResponse>(

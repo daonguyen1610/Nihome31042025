@@ -67,6 +67,10 @@ export interface ApprovalDelegationList {
 export interface DelegationPerson {
   id: number;
   name: string;
+  roleLabelKey?: string | null;
+  roleName?: string | null;
+  departmentId?: number | null;
+  departmentLabelKey?: string | null;
 }
 
 export interface CreateApprovalDelegation {

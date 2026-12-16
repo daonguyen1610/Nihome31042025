@@ -169,6 +169,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<VariationOrder> VariationOrders => Set<VariationOrder>();
     public DbSet<ScheduleExtensionRequest> ScheduleExtensionRequests => Set<ScheduleExtensionRequest>();
     public DbSet<ProjectComplaint> ProjectComplaints => Set<ProjectComplaint>();
+    public DbSet<ProjectClosureGate> ProjectClosureGates => Set<ProjectClosureGate>();
     public DbSet<ProjectComplaintFile> ProjectComplaintFiles => Set<ProjectComplaintFile>();
     public DbSet<ProjectComplaintEvent> ProjectComplaintEvents => Set<ProjectComplaintEvent>();
     public DbSet<ProjectComplaintImprovement> ProjectComplaintImprovements => Set<ProjectComplaintImprovement>();
@@ -1829,6 +1830,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         VariationOrderModelConfiguration.Configure(modelBuilder);
         ScheduleExtensionModelConfiguration.Configure(modelBuilder);
         ProjectComplaintModelConfiguration.Configure(modelBuilder);
+        ProjectClosureModelConfiguration.Configure(modelBuilder);
         RfiModelConfiguration.Configure(modelBuilder);
         SiteSubmittalModelConfiguration.Configure(modelBuilder);
         MaterialSampleModelConfiguration.Configure(modelBuilder);

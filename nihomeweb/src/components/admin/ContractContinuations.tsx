@@ -12,6 +12,7 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { InfoTip } from "@/components/ui/info-tip";
 
 export function ContinuationFields({
   context,
@@ -108,8 +109,10 @@ export default function ContractContinuations({
   const eligible = !!contract.signedDate && !["Draft", "Cancelled"].includes(contract.status);
   return (
     <section className="space-y-3 rounded border p-4" aria-label={t("continuation.title")}>
-      <h2 className="font-semibold">{t("continuation.title")}</h2>
-      <p className="text-sm text-muted-foreground">{t("continuation.help")}</p>
+      <h2 className="font-semibold flex items-center gap-2">
+        {t("continuation.title")}
+        <InfoTip>{t("continuation.help")}</InfoTip>
+      </h2>
       {!mayList ? (
         <p>{t("continuation.ownerOnly")}</p>
       ) : error ? (

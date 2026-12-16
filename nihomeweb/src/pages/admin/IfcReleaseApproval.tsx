@@ -16,6 +16,7 @@ import {
   type IfcReleaseResponse,
 } from "@/services/adminApi";
 import { IfcApprovalPanel } from "./design/IfcApprovalPanel";
+import { InfoTip } from "@/components/ui/info-tip";
 
 /** The file name the server gave the drawing, or the drawing code when it sent none. */
 const downloadName = (disposition: unknown, fallback: string): string => {
@@ -128,8 +129,10 @@ export default function IfcReleaseApproval() {
                   <span className="text-sm text-muted-foreground">{release.designProjectCode}</span>
                 ) : null}
               </p>
-              <h1 className="text-xl font-semibold text-foreground">{release.title}</h1>
-              <p className="text-sm text-muted-foreground">{t("ifcRelease.page.hint")}</p>
+              <h1 className="text-xl font-semibold text-foreground flex items-center gap-2">
+                {release.title}
+                <InfoTip>{t("ifcRelease.page.hint")}</InfoTip>
+              </h1>
             </header>
 
             <section className="space-y-1.5">

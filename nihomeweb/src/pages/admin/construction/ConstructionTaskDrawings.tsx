@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useI18n } from "@/lib/i18n";
 import { extractApiError } from "@/lib/apiError";
 import { adminApi, type ConstructionTaskDrawingsResponse } from "@/services/adminApi";
+import { InfoTip } from "@/components/ui/info-tip";
 
 export default function ConstructionTaskDrawings({
   taskId,
@@ -73,8 +74,10 @@ export default function ConstructionTaskDrawings({
 
   return (
     <section className="space-y-3 rounded-lg border p-3" data-testid="construction-task-drawings">
-      <h3 className="font-medium">{t("constructionTasks.drawings.title")}</h3>
-      <p className="text-sm text-muted-foreground">{t("constructionTasks.drawings.help")}</p>
+      <h3 className="font-medium flex items-center gap-2">
+        {t("constructionTasks.drawings.title")}
+        <InfoTip>{t("constructionTasks.drawings.help")}</InfoTip>
+      </h3>
       {loading && <p role="status">{t("common.loading")}</p>}
       {error && (
         <div role="alert" className="space-y-2 text-sm text-destructive">
