@@ -781,7 +781,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(c => c.Position).HasMaxLength(150);
             b.Property(c => c.Phone).HasMaxLength(30);
             b.Property(c => c.Email).HasMaxLength(150);
-            b.Property(c => c.EmailLanguage).HasMaxLength(5).IsRequired();
             b.HasOne(c => c.Customer)
                 .WithMany(cu => cu.Contacts)
                 .HasForeignKey(c => c.CustomerId)
@@ -3989,7 +3988,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         });
 
         modelBuilder.Entity<ContactMessage>().ToTable("contact_messages");
-        modelBuilder.Entity<ContactMessage>().Property(c => c.Language).HasMaxLength(5).IsRequired();
         modelBuilder.Entity<ContactMessage>().HasKey(c => c.Id);
         modelBuilder.Entity<ContactMessage>()
             .HasOne<Lead>().WithMany().HasForeignKey(c => c.LeadId).OnDelete(DeleteBehavior.SetNull);

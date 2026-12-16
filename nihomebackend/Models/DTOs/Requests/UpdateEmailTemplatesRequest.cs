@@ -15,4 +15,7 @@ public class UpdateEmailTemplatesRequest
 
     [StringLength(8000, MinimumLength = 1)]
     public string? QuoteEmailBodyTemplate { get; set; }
+
+    /// <summary>The language of the OTP, quote and contract reminder emails; left out, it is unchanged.</summary>
+    public string? DefaultEmailLanguage { get; set; }
 }

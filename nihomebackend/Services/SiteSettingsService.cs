@@ -238,11 +238,16 @@ public class SiteSettingsService(AppDbContext db)
         string? otpEmailSubject = null,
         string? otpEmailBody = null,
         string? quoteEmailSubject = null,
-        string? quoteEmailBody = null)
+        string? quoteEmailBody = null,
+        string? defaultEmailLanguage = null)
     {
         var settings = await db.SiteSettings.FirstOrDefaultAsync()
             ?? throw new InvalidOperationException("SiteSettings chưa được khởi tạo.");
 
+        if (defaultEmailLanguage is not null)
+            settings.DefaultEmailLanguage = defaultEmailLanguage is "vi" || EmailLanguages.Translated.Contains(defaultEmailLanguage)
+                ? defaultEmailLanguage
+                : throw new ArgumentException("Ngôn ngữ email mặc định chỉ là vi, en, zh hoặc ja. Ví dụ: en.");
         settings.NewApplicationEmailSubjectTemplate = newApplicationSubject?.Trim();
         settings.NewApplicationEmailBodyTemplate = newApplicationBody?.Trim();
         settings.NotificationEmail = notificationEmail?.Trim();

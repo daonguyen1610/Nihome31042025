@@ -305,6 +305,7 @@ export interface EmailTemplatesResponse {
   otpEmailBodyTemplate: string | null;
   quoteEmailSubjectTemplate: string | null;
   quoteEmailBodyTemplate: string | null;
+  defaultEmailLanguage: string;
 }
 
 export interface ProjectScheduleEmailPreview {
@@ -388,6 +389,7 @@ export interface UpdateEmailTemplatesRequest {
   otpEmailBodyTemplate?: string | null;
   quoteEmailSubjectTemplate?: string | null;
   quoteEmailBodyTemplate?: string | null;
+  defaultEmailLanguage?: string;
 }
 
 export interface OtpSettingsResponse {

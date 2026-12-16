@@ -113,6 +113,13 @@ public class SiteSettings
     public string? ContractEndEmailSubjectTemplate { get; set; }
     public string? ContractEndEmailBodyTemplate { get; set; }
 
+    /// <summary>
+    /// The language ADMIN picks for the site emails that go to people the app has no language for: the sign-up OTP, the quote
+    /// and the contract reminders (vi, en, zh or ja). A language with no written text sends Vietnamese (issue #680).
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.MaxLength(5)]
+    public string DefaultEmailLanguage { get; set; } = "vi";
+
     public string? NotificationEmail { get; set; }
 
     public int AuditLogRetentionMinutes { get; set; } = 43200;

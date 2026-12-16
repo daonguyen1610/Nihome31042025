@@ -16,7 +16,7 @@ public class ContactsController(ContactMessageService svc, ContactLeadService co
     [HttpPost]
     public async Task<IActionResult> Submit([FromBody] SubmitContactRequest req)
     {
-        var created = await svc.SubmitAsync(req, RequestLanguage.ReadOrNull(Request));
+        var created = await svc.SubmitAsync(req);
         return StatusCode(201, created);
     }
 

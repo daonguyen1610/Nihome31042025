@@ -942,20 +942,12 @@ public class QuoteServiceTests : IDisposable
     [Theory]
     [InlineData("en", "EN quote ")]
     [InlineData("zh", "Báo giá ")]
-    public async Task EmailPreview_FollowsTheRecipientContactsLanguage_AndFallsBackToVietnamese(string language, string subjectStart)
+    public async Task EmailPreview_FollowsTheLanguageAdminPicked_AndFallsBackToVietnamese(string language, string subjectStart)
     {
         var (user, quote) = await CreateMarginQuoteAsync();
         await _sut.SubmitAsync(quote.Id, new(), user.Id, true, true);
         await _sut.ApproveAsync(quote.Id, new(), user.Id + 1, canApprove: true);
-        var customerId = _db.Quotes.Where(item => item.Id == quote.Id).Select(item => item.Opportunity.CustomerId).Single();
-        _db.CustomerContacts.Add(new CustomerContact
-        {
-            CustomerId = customerId,
-            FullName = "Mary Tran",
-            Email = "mary@example.test",
-            IsPrimary = true,
-            EmailLanguage = language,
-        });
+        _db.SiteSettings.Add(new SiteSettings { DefaultEmailLanguage = language });
         _db.ApprovalEmailTemplateTranslations.Add(new ApprovalEmailTemplateTranslation
         {
             TemplateCode = SiteEmailTemplateCodes.Quote,

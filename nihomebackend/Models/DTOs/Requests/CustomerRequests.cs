@@ -24,10 +24,6 @@ public class UpsertCustomerContactRequest
     public bool IsPrimary { get; set; }
 
     public bool IsLegalRepresentative { get; set; }
-
-    /// <summary>The language emails to this person are written in; left out, a new contact gets Vietnamese and an existing one keeps its language.</summary>
-    [RegularExpression("^(vi|en|zh|ja)$", ErrorMessage = "Ngôn ngữ nhận email chỉ là vi, en, zh hoặc ja. Ví dụ: en.")]
-    public string? EmailLanguage { get; set; }
 }
 
 public class CreateCustomerRequest

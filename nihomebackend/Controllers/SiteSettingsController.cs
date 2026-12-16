@@ -197,6 +197,7 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
                 settings.NewApplicationEmailBodyTemplate ?? EmailTemplateFormatter.DefaultNewApplicationBody,
                 "ĐƠN ỨNG TUYỂN MỚI", "Email tự động · vui lòng không trả lời"),
             settings.NotificationEmail,
+            settings.DefaultEmailLanguage,
             settings.OtpEmailSubjectTemplate,
             OtpEmailBodyTemplate = EmailTemplateBaseline.Apply(
                 settings.OtpEmailBodyTemplate ?? EmailTemplateFormatter.DefaultOtpBody,
@@ -224,7 +225,8 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
                 req.OtpEmailSubjectTemplate,
                 req.OtpEmailBodyTemplate,
                 req.QuoteEmailSubjectTemplate,
-                req.QuoteEmailBodyTemplate);
+                req.QuoteEmailBodyTemplate,
+                req.DefaultEmailLanguage);
         }
         catch (ArgumentException ex)
         {
@@ -238,6 +240,7 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
                 settings.NewApplicationEmailBodyTemplate ?? EmailTemplateFormatter.DefaultNewApplicationBody,
                 "ĐƠN ỨNG TUYỂN MỚI", "Email tự động · vui lòng không trả lời"),
             settings.NotificationEmail,
+            settings.DefaultEmailLanguage,
             settings.OtpEmailSubjectTemplate,
             OtpEmailBodyTemplate = EmailTemplateBaseline.Apply(
                 settings.OtpEmailBodyTemplate ?? EmailTemplateFormatter.DefaultOtpBody,

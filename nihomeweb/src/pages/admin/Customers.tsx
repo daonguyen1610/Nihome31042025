@@ -40,7 +40,6 @@ import { PageLoading, PageError, PageNoMatches, ListSkeleton } from "@/component
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { EMAIL_LANGUAGES } from "@/lib/emailLanguages";
 import { useResponsibleOptions } from "@/hooks/useResponsibleOptions";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -123,7 +122,6 @@ const emptyContact: UpsertCustomerContactRequest = {
   email: "",
   isPrimary: true,
   isLegalRepresentative: false,
-  emailLanguage: "vi",
 };
 
 /** NICON's business sector (from Danh mục) and what the customer does in it; both optional. */
@@ -697,7 +695,6 @@ const AdminCustomers = () => {
         email: contactForm.email?.trim() || undefined,
         isPrimary: contactForm.isPrimary,
         isLegalRepresentative: contactForm.isLegalRepresentative,
-        emailLanguage: contactForm.emailLanguage,
       });
       const { data } = await adminApi.getCustomer(detail.id);
       setDetail(data);
@@ -2169,33 +2166,6 @@ const AdminCustomers = () => {
                             }
                           />
                         </FieldScope>
-                        <div className="col-span-2">
-                          <FieldScope>
-                            <Label className="text-xs">
-                              {t("customers.contact.emailLanguage")}
-                            </Label>
-                            <Select
-                              value={contactForm.emailLanguage ?? "vi"}
-                              onValueChange={(value) =>
-                                setContactForm({ ...contactForm, emailLanguage: value })
-                              }
-                            >
-                              <SelectTrigger>
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {EMAIL_LANGUAGES.map((item) => (
-                                  <SelectItem key={item.code} value={item.code} lang={item.code}>
-                                    {item.label}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <p className="text-xs text-muted-foreground">
-                              {t("customers.contact.emailLanguage.hint")}
-                            </p>
-                          </FieldScope>
-                        </div>
                       </div>
                       <label className="flex items-center gap-2 text-xs">
                         <Checkbox

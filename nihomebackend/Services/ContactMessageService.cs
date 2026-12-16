@@ -12,9 +12,6 @@ public class ContactMessageService(
     INotificationService notificationService,
     ILogger<ContactMessageService> logger)
 {
-    private const string ReplyTitleKey = "contactReply.title";
-    private const string ReplyOriginalKey = "contactReply.original";
-
     public async Task<List<ContactMessageResponse>> GetAllAsync(bool? replied = null)
     {
         var query = db.ContactMessages.AsNoTracking().AsQueryable();
@@ -32,7 +29,7 @@ public class ContactMessageService(
         return entity == null ? null : MapToResponse(entity);
     }
 
-    public async Task<ContactMessageResponse> SubmitAsync(SubmitContactRequest req, string? language = null)
+    public async Task<ContactMessageResponse> SubmitAsync(SubmitContactRequest req)
     {
         var entity = new ContactMessage
         {
@@ -41,7 +38,6 @@ public class ContactMessageService(
             Phone = req.Phone?.Trim(),
             Subject = req.Subject.Trim(),
             Message = req.Message.Trim(),
-            Language = EmailLanguages.Normalize(language),
         };
 
         db.ContactMessages.Add(entity);
@@ -112,20 +108,14 @@ public class ContactMessageService(
             var settings = await db.SiteSettings.AsNoTracking().FirstOrDefaultAsync();
             var siteName = settings?.SiteName ?? "Nihome";
             var subject = $"Re: {entity.Subject} – {siteName}";
-            // The reply is written by hand; only the frame around it follows the language of the page the sender used (issue #680).
-            var texts = await db.Translations.AsNoTracking()
-                .Where(t => t.LanguageCode == entity.Language && (t.Key == ReplyTitleKey || t.Key == ReplyOriginalKey))
-                .ToDictionaryAsync(t => t.Key, t => t.Value);
-            var title = (texts.GetValueOrDefault(ReplyTitleKey) ?? "Phản hồi từ {siteName}").Replace("{siteName}", System.Net.WebUtility.HtmlEncode(siteName));
-            var original = System.Net.WebUtility.HtmlEncode(texts.GetValueOrDefault(ReplyOriginalKey) ?? "Tin nhắn gốc của bạn:");
             var body = $"""
                 <div style='font-family:Segoe UI,Arial,sans-serif;max-width:600px;margin:0 auto;'>
-                  <h2>{title}</h2>
+                  <h2>Phản hồi từ {System.Net.WebUtility.HtmlEncode(siteName)}</h2>
                   <div style='margin:14px 0;padding:12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;'>
                     <p style='margin:0;white-space:pre-wrap;'>{System.Net.WebUtility.HtmlEncode(entity.ReplyContent)}</p>
                   </div>
                   <hr style='border:none;border-top:1px solid #e5e7eb;margin:16px 0;'/>
-                  <p style='font-size:12px;color:#6b7280;'>{original}</p>
+                  <p style='font-size:12px;color:#6b7280;'>Tin nhắn gốc của bạn:</p>
                   <div style='padding:12px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:6px;'>
                     <p style='margin:0;white-space:pre-wrap;font-size:13px;'>{System.Net.WebUtility.HtmlEncode(entity.Message)}</p>
                   </div>

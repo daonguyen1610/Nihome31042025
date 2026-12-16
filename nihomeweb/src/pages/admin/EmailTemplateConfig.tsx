@@ -20,6 +20,7 @@ import EmailTemplateEditor from "@/components/admin/EmailTemplateEditor";
 import { EmailLanguageTabs } from "@/components/admin/EmailLanguageTabs";
 import { useSiteEmailTranslations } from "@/hooks/useSiteEmailTranslations";
 import { SiteEmailTemplateCodes } from "@/lib/siteEmailTemplateCodes";
+import { EMAIL_LANGUAGES } from "@/lib/emailLanguages";
 
 type TabType =
   | "cmSchedule"
@@ -159,6 +160,7 @@ const EmailTemplateConfig = () => {
   const [otpBody, setOtpBody] = useState("");
   const [quoteSubject, setQuoteSubject] = useState("");
   const [quoteBody, setQuoteBody] = useState("");
+  const [defaultEmailLanguage, setDefaultEmailLanguage] = useState("vi");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   // The OTP and quote emails also have English, Chinese and Japanese texts; the others stay Vietnamese.
@@ -184,6 +186,7 @@ const EmailTemplateConfig = () => {
       setOtpBody(res.data.otpEmailBodyTemplate ?? "");
       setQuoteSubject(res.data.quoteEmailSubjectTemplate ?? "");
       setQuoteBody(res.data.quoteEmailBodyTemplate ?? "");
+      setDefaultEmailLanguage(res.data.defaultEmailLanguage ?? "vi");
     } catch {
       toast({
         title: t("common.error"),
@@ -267,6 +270,7 @@ const EmailTemplateConfig = () => {
         otpEmailBodyTemplate: otpBody || null,
         quoteEmailSubjectTemplate: quoteSubject,
         quoteEmailBodyTemplate: quoteBody,
+        defaultEmailLanguage,
       });
       await siteTranslations.save([SiteEmailTemplateCodes.otp, SiteEmailTemplateCodes.quote]);
       toast({ title: t("form.saved"), description: t("a11yUi.templatesUpdated") });
@@ -427,6 +431,26 @@ const EmailTemplateConfig = () => {
                 />
               </div>
             ))}
+            {translatableCode && (
+              <div className="max-w-xl space-y-1.5">
+                <Label htmlFor="default-email-language">{t("emailTemplate.defaultLanguage")}</Label>
+                <select
+                  id="default-email-language"
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  value={defaultEmailLanguage}
+                  onChange={(event) => setDefaultEmailLanguage(event.target.value)}
+                >
+                  {EMAIL_LANGUAGES.map((item) => (
+                    <option key={item.code} value={item.code} lang={item.code}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-muted-foreground">
+                  {t("emailTemplate.defaultLanguage.hint")}
+                </p>
+              </div>
+            )}
             {translatableCode && (
               <EmailLanguageTabs
                 id="email"

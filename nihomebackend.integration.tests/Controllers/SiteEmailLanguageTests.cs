@@ -69,66 +69,25 @@ public sealed class SiteEmailLanguageTests(NihomeWebApplicationFactory factory) 
     }
 
     [Fact]
-    public async Task ACustomerContactKeepsItsEmailLanguage_DefaultsToVietnamese_AndRefusesAnUnknownOne()
+    public async Task AdminPicksTheDefaultEmailLanguage_AndAnUnknownOneIsRefused()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
-        var created = await Client.PostAsJsonAsync("/api/customers", new
-        {
-            ownerUserId = UserIdOf(Client),
-            type = "Individual",
-            name = "Ms. Language " + Guid.NewGuid().ToString("N")[..6],
-            sourceCode = "marketing",
-            primaryContact = new { fullName = "Ms. Language", phone = "0911" + Random.Shared.Next(100000, 999999) },
-        });
-        created.EnsureSuccessStatusCode();
-        var customer = await ReadJsonAsync(created);
-        var id = customer.GetProperty("id").GetInt32();
-        customer.GetProperty("contacts")[0].GetProperty("emailLanguage").GetString().Should().Be("vi");
-        var contactId = customer.GetProperty("contacts")[0].GetProperty("id").GetInt32();
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
 
-        var english = await Client.PostAsJsonAsync($"/api/customers/{id}/contacts", new
-        {
-            id = contactId,
-            fullName = "Ms. Language",
-            phone = "0911" + Random.Shared.Next(100000, 999999),
-            emailLanguage = "en",
-        });
-        english.IsSuccessStatusCode.Should().BeTrue(await english.Content.ReadAsStringAsync());
-        (await ReadJsonAsync(english)).GetProperty("emailLanguage").GetString().Should().Be("en");
+        var saved = await Client.PutAsJsonAsync("/api/site-settings/email-templates", new { defaultEmailLanguage = "ja" });
+        saved.IsSuccessStatusCode.Should().BeTrue(await saved.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(await Client.GetAsync("/api/site-settings/email-templates")))
+            .GetProperty("defaultEmailLanguage").GetString().Should().Be("ja");
 
-        var kept = await Client.PostAsJsonAsync($"/api/customers/{id}/contacts", new
-        {
-            id = contactId,
-            fullName = "Ms. Language Renamed",
-            phone = "0911" + Random.Shared.Next(100000, 999999),
-        });
-        (await ReadJsonAsync(kept)).GetProperty("emailLanguage").GetString().Should().Be("en");
-
-        var unknown = await Client.PostAsJsonAsync($"/api/customers/{id}/contacts", new
-        {
-            id = contactId,
-            fullName = "Ms. Language",
-            phone = "0911" + Random.Shared.Next(100000, 999999),
-            emailLanguage = "fr",
-        });
+        var unknown = await Client.PutAsJsonAsync("/api/site-settings/email-templates", new { defaultEmailLanguage = "fr" });
         unknown.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await WithDbAsync(db => db.CustomerContacts.Where(c => c.Id == contactId).Select(c => c.EmailLanguage).SingleAsync()))
-            .Should().Be("en");
-    }
+        (await ReadJsonAsync(await Client.GetAsync("/api/site-settings/email-templates")))
+            .GetProperty("defaultEmailLanguage").GetString().Should().Be("ja");
 
-    [Fact]
-    public async Task AContactFormKeepsThePageLanguage()
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/contacts")
-        {
-            Content = JsonContent.Create(new { name = "Mary Tran", email = "mary@example.test", subject = "Factory design", message = "Please call me" }),
-        };
-        request.Headers.Add(RequestLanguage.Header, "ja");
+        var kept = await Client.PutAsJsonAsync("/api/site-settings/email-templates", new { notificationEmail = "hr@nihome.test" });
+        kept.IsSuccessStatusCode.Should().BeTrue();
+        (await ReadJsonAsync(await Client.GetAsync("/api/site-settings/email-templates")))
+            .GetProperty("defaultEmailLanguage").GetString().Should().Be("ja");
 
-        var response = await Client.SendAsync(request);
-
-        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
-        (await WithDbAsync(db => db.ContactMessages.Where(m => m.Email == "mary@example.test").OrderByDescending(m => m.Id)
-            .Select(m => m.Language).FirstAsync())).Should().Be("ja");
+        await Client.PutAsJsonAsync("/api/site-settings/email-templates", new { defaultEmailLanguage = "vi" });
     }
 }

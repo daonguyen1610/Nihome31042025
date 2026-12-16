@@ -2,7 +2,6 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
-using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Services;
 using nihomebackend.tests.Helpers;
 
@@ -31,12 +30,14 @@ public sealed class SiteEmailLanguageTests : IDisposable
     [Theory]
     [InlineData("en", "Nihome code")]
     [InlineData("zh", "[Nihome]")]
-    [InlineData(null, "[Nihome]")]
-    public async Task Otp_UsesThePageLanguage_AndFallsBackToVietnamese(string? language, string subjectStart)
+    [InlineData("vi", "[Nihome]")]
+    public async Task Otp_UsesTheLanguageAdminPicked_AndFallsBackToVietnamese(string language, string subjectStart)
     {
+        _db.SiteSettings.Add(new SiteSettings { DefaultEmailLanguage = language });
+        await _db.SaveChangesAsync();
         var sut = new OtpService(_db, Mock.Of<ILogger<OtpService>>(), _mail.Object);
 
-        var otp = await sut.GenerateOtp("0123456789", "User", "user@test.com", language);
+        var otp = await sut.GenerateOtp("0123456789", "User", "user@test.com");
 
         _mail.Verify(mail => mail.SendEmailAsync("user@test.com",
             It.Is<string>(subject => subject.StartsWith(subjectStart) && (language == "en") == subject.Contains($"code {otp}")),
@@ -52,41 +53,6 @@ public sealed class SiteEmailLanguageTests : IDisposable
         Assert.Equal(("V", "V"), await EmailTemplateTranslations.PickAsync(_db, SiteEmailTemplateCodes.Otp, "vi", "V", "V"));
         Assert.Equal(("V", "V"), await EmailTemplateTranslations.PickAsync(_db, SiteEmailTemplateCodes.Quote, "en", "V", "V"));
         Assert.Equal(("V", "V"), await EmailTemplateTranslations.PickAsync(_db, SiteEmailTemplateCodes.Otp, "fr", "V", "V"));
-    }
-
-    [Fact]
-    public async Task ContactMessage_KeepsThePageLanguage_AndTheReplyFrameFollowsIt()
-    {
-        _db.Translations.AddRange(
-            new Translation { Key = "contactReply.title", LanguageCode = "en", Value = "Reply from {siteName}" },
-            new Translation { Key = "contactReply.original", LanguageCode = "en", Value = "Your original message:" });
-        _db.SiteSettings.Add(new SiteSettings { SiteName = "Nicon" });
-        await _db.SaveChangesAsync();
-        var sut = new ContactMessageService(_db, _mail.Object, Mock.Of<INotificationService>(), Mock.Of<ILogger<ContactMessageService>>());
-        var created = await sut.SubmitAsync(new SubmitContactRequest
-        {
-            Name = "Mary Tran",
-            Email = "mary@example.test",
-            Subject = "Factory design",
-            Message = "Please call me",
-        }, "en");
-
-        await sut.ReplyAsync(created.Id, new ReplyContactRequest { ReplyContent = "We will call tomorrow." });
-
-        Assert.Equal("en", _db.ContactMessages.Single().Language);
-        _mail.Verify(mail => mail.SendEmailAsync("mary@example.test", It.IsAny<string>(),
-            It.Is<string>(body => body.Contains("Reply from Nicon") && body.Contains("Your original message:") &&
-                body.Contains("We will call tomorrow."))), Times.Once);
-    }
-
-    [Fact]
-    public async Task ContactMessage_FromAnUnsupportedLanguageIsStoredAsVietnamese()
-    {
-        var sut = new ContactMessageService(_db, _mail.Object, Mock.Of<INotificationService>(), Mock.Of<ILogger<ContactMessageService>>());
-
-        await sut.SubmitAsync(new SubmitContactRequest { Name = "An", Email = "an@example.test", Subject = "Hi", Message = "Hello" }, "fr");
-
-        Assert.Equal("vi", _db.ContactMessages.Single().Language);
     }
 
     [Theory]

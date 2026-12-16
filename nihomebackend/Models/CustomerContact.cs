@@ -20,9 +20,6 @@ public class CustomerContact
 
     public bool IsPrimary { get; set; }
 
-    /// <summary>The language emails to this person are written in (vi, en, zh or ja); Sales picks it, Vietnamese by default (issue #680).</summary>
-    public string EmailLanguage { get; set; } = "vi";
-
     /// <summary>True for the one contact currently authorized to represent a Company customer.</summary>
     public bool IsLegalRepresentative { get; set; }
     public DateTime? LegalRepresentativeSince { get; set; }

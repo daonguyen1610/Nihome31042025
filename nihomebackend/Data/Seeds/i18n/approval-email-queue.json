@@ -1336,22 +1336,6 @@
     "ja": "未翻訳：この言語を使う人にはベトナム語のメールが届きます。件名と本文の両方を入力するとこの言語で送信を開始し、両方を空にするとベトナム語に戻ります。"
   },
   {
-    "key": "contactReply.title",
-    "category": "emailTemplates",
-    "vi": "Phản hồi từ {siteName}",
-    "en": "Reply from {siteName}",
-    "zh": "来自 {siteName} 的回复",
-    "ja": "{siteName} からの返信"
-  },
-  {
-    "key": "contactReply.original",
-    "category": "emailTemplates",
-    "vi": "Tin nhắn gốc của bạn:",
-    "en": "Your original message:",
-    "zh": "您的原始留言：",
-    "ja": "元のメッセージ："
-  },
-  {
     "key": "approvalQueue.copyVietnamese",
     "category": "emailTemplates",
     "vi": "Chép từ tiếng Việt để bắt đầu dịch",
@@ -1360,19 +1344,19 @@
     "ja": "ベトナム語の文面をコピーして翻訳を始める"
   },
   {
-    "key": "customers.contact.emailLanguage",
+    "key": "emailTemplate.defaultLanguage",
     "category": "emailTemplates",
-    "vi": "Ngôn ngữ nhận email",
-    "en": "Email language",
-    "zh": "邮件语言",
-    "ja": "メールの言語"
+    "vi": "Ngôn ngữ email mặc định",
+    "en": "Default email language",
+    "zh": "默认邮件语言",
+    "ja": "メールの既定の言語"
   },
   {
-    "key": "customers.contact.emailLanguage.hint",
+    "key": "emailTemplate.defaultLanguage.hint",
     "category": "emailTemplates",
-    "vi": "Báo giá và nhắc hợp đồng gửi người này bằng ngôn ngữ đã chọn. Ngôn ngữ nào chưa có bản dịch thì gửi tiếng Việt.",
-    "en": "Quotes and contract reminders go to this person in the chosen language. A language with no translation sends Vietnamese.",
-    "zh": "报价和合同提醒将以所选语言发送给此人。没有翻译的语言将发送越南语。",
-    "ja": "見積と契約リマインドはこの方に選んだ言語で送ります。翻訳がない言語はベトナム語で送ります。"
+    "vi": "Email OTP, email báo giá và email nhắc hợp đồng gửi bằng ngôn ngữ này. Ngôn ngữ nào chưa có bản dịch thì gửi tiếng Việt. Email duyệt đi theo ngôn ngữ từng người dùng.",
+    "en": "The OTP, quote and contract reminder emails are sent in this language. A language with no translation sends Vietnamese. Approval emails follow each user's language.",
+    "zh": "OTP、报价和合同提醒邮件将以此语言发送。没有翻译的语言将发送越南语。审批邮件使用各用户自己的语言。",
+    "ja": "OTP・見積・契約リマインドのメールはこの言語で送信します。翻訳がない言語はベトナム語で送ります。承認メールは各ユーザーの言語で届きます。"
   }
 ]

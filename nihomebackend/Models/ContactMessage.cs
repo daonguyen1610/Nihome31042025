@@ -11,9 +11,6 @@ public class ContactMessage
     public bool IsReplied { get; set; }
     public string? ReplyContent { get; set; }
     public DateTime? RepliedAt { get; set; }
-
-    /// <summary>The language of the website page when the person sent the form; the reply email follows it (issue #680).</summary>
-    public string Language { get; set; } = "vi";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
