@@ -523,16 +523,16 @@
 }
 .admin-scope .admin-input {
   width: 100%;
-  background: hsl(var(--admin-bg));
-  border: 1px solid hsl(var(--admin-border));
-  border-radius: 0.75rem;
-  padding: 0.625rem 0.875rem;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--input));
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
   font-size: 0.875rem;
-  color: hsl(var(--admin-sidebar-text));
+  color: hsl(var(--foreground));
   outline: none;
   transition:
-    border-color 0.2s,
-    box-shadow 0.2s;
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 .admin-scope .admin-input:focus {
   border-color: hsl(var(--admin-primary));
