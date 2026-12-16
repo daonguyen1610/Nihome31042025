@@ -9,22 +9,22 @@ const TONE_STYLE: Record<StatTileTone, { borderTop: string; iconBg: string; bar:
   indigo: {
     borderTop: "border-t-indigo-500",
     iconBg: "bg-indigo-50 text-indigo-600 ring-indigo-100",
-    bar: "bg-gradient-to-r from-indigo-500 to-violet-500",
+    bar: "bg-indigo-500",
   },
   coral: {
     borderTop: "border-t-[#D91E36]",
     iconBg: "bg-rose-50 text-[#D91E36] ring-rose-100",
-    bar: "bg-gradient-to-r from-[#D91E36] to-[#F97316]",
+    bar: "bg-[#D91E36]",
   },
   green: {
     borderTop: "border-t-emerald-500",
     iconBg: "bg-emerald-50 text-emerald-600 ring-emerald-100",
-    bar: "bg-gradient-to-r from-emerald-500 to-teal-500",
+    bar: "bg-emerald-500",
   },
   sky: {
     borderTop: "border-t-blue-500",
     iconBg: "bg-blue-50 text-blue-600 ring-blue-100",
-    bar: "bg-gradient-to-r from-blue-500 to-cyan-500",
+    bar: "bg-blue-500",
   },
 };
 
