@@ -91,7 +91,9 @@ test("RFQ matrix keeps active partial zero-price ties but removes inactive vendo
   );
   const matrix = page.getByRole("region", { name: "Bid comparison matrix", exact: true });
   await expect(matrix).toBeVisible();
-  await expect(page.getByText("Received / invited: 2/2", { exact: true })).toBeVisible();
+  // The detail header shows the label and the count as two elements.
+  await expect(page.getByText("Received / invited", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("2/2", { exact: true }).first()).toBeVisible();
   const firstRow = matrix.locator("tbody tr").nth(0);
   const secondRow = matrix.locator("tbody tr").nth(1);
   await expect(firstRow.locator("td").nth(0)).toHaveClass(/bg-success-soft/);
@@ -112,7 +114,9 @@ test("RFQ matrix keeps active partial zero-price ties but removes inactive vendo
   await expect(firstRow.locator("td").nth(1)).toHaveClass(/bg-success-soft/);
   await expect(secondRow.locator("td").nth(0)).not.toHaveClass(/bg-success-soft/);
   await expect(secondRow.locator("td").nth(1)).toHaveText("Not quoted");
-  await expect(page.getByText("Received / invited: 2/2", { exact: true })).toBeVisible();
+  // The detail header shows the label and the count as two elements.
+  await expect(page.getByText("Received / invited", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("2/2", { exact: true }).first()).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath("inactive-vendor-not-highlighted.png"),
     fullPage: true,

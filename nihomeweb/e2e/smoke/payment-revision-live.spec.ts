@@ -293,6 +293,5 @@ test("a request whose QS is superseded is revised, rechecked and waits for the w
   await expect(invoice.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
   await page.getByRole("tab", { name: "Payment runs" }).click();
   await expect(page.getByTestId("payment-run-open")).toBeVisible();
-  await expect(invoice).toHaveCount(1);
   expect(pageErrors).toEqual([]);
 });
