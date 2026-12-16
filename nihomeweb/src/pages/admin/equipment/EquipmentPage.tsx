@@ -4,6 +4,7 @@ import { Plus, Search } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { ListPanel, ListTabs, PageHeader } from "@/components/admin/ListLayout";
+import { PersonChip } from "@/components/admin/PersonChip";
 import {
   InlineWarning,
   PageEmpty,
@@ -54,7 +55,7 @@ import { usePlaceLabel } from "./usePlaceLabel";
 
 const PAGE_SIZE = 25;
 const selectClass =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11";
+  "flex h-9 w-full rounded-md border border-input bg-card px-3 py-1.5 text-[13px] shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-offset-background transition-[border-color,box-shadow] duration-150 hover:border-slate-300 focus-visible:border-brand/60 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/15 pointer-coarse:h-11";
 /** The filter value for the company warehouse; a project is its id. */
 const COMPANY = "company";
 
@@ -606,20 +607,24 @@ function EquipmentRow({
         aria-current={current ? "true" : undefined}
         onClick={onSelect}
         className={cn(
-          "flex w-full items-start justify-between gap-4 p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
-          current && "bg-muted/50",
+          "flex w-full items-start justify-between gap-4 p-4 text-left transition-[background-color,box-shadow] duration-150 hover:bg-blue-50/40 hover:shadow-[inset_2.5px_0_0_hsl(var(--brand)/0.7)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
+          current && "bg-blue-50/55 shadow-[inset_3px_0_0_hsl(var(--brand))]",
         )}
       >
-        <span className="min-w-0 space-y-1">
-          <span className="flex flex-wrap items-baseline gap-x-2">
-            <span className="font-medium tabular-nums">{item.code}</span>
+        <span className="min-w-0 space-y-1.5">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="rounded-md border border-orange-200/80 bg-orange-50/80 px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-orange-800">
+              {item.code}
+            </span>
             <span className="text-xs text-muted-foreground">
               {t(`equipment.kind.${item.kind}`)}
             </span>
           </span>
-          <span className="line-clamp-1 text-sm">{item.name}</span>
-          <span className="line-clamp-1 text-xs text-muted-foreground">
-            {place} · {item.holderName}
+          <span className="line-clamp-1 text-sm font-medium text-foreground">{item.name}</span>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            <span>{place}</span>
+            <span>·</span>
+            <PersonChip name={item.holderName} size="xs" />
           </span>
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1 text-right">
@@ -634,7 +639,7 @@ function EquipmentRow({
             </span>
           ) : null}
           {item.nextServiceDueOn ? (
-            <span className="text-xs tabular-nums text-muted-foreground">
+            <span className="font-mono text-xs tabular-nums text-muted-foreground">
               {t(`equipment.nextDue.${item.serviceKind}`)}:{" "}
               {formatDate(item.nextServiceDueOn, lang)}
             </span>

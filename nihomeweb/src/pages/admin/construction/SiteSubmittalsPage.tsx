@@ -218,10 +218,10 @@ function SiteSubmittalsPanel({ projectId }: { projectId: number }) {
 
   return (
     <div className="space-y-4" data-testid="site-submittals">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <p className="text-sm text-muted-foreground">{t("siteSubmittals.flow")}</p>
+      <div className="erp-surface flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-violet-500 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-foreground/85">{t("siteSubmittals.flow")}</p>
         {canManage ? (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 shrink-0">
             <Button variant="outline" onClick={() => void exportRegister()} disabled={busy}>
               <Download className="mr-2 h-4 w-4" />
               {t("siteSubmittals.export")}
@@ -244,42 +244,60 @@ function SiteSubmittalsPanel({ projectId }: { projectId: number }) {
       {items.length === 0 ? (
         <PageEmpty message={t(canManage ? "siteSubmittals.emptyManage" : "siteSubmittals.empty")} />
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="erp-surface overflow-x-auto rounded-xl border border-border/80 bg-card">
           <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+            <thead className="border-b border-border/80 bg-slate-50/90 text-left text-xs font-medium text-muted-foreground">
               <tr>
-                <th className="p-3">{t("siteSubmittals.col.number")}</th>
-                <th className="p-3">{t("siteSubmittals.col.workItem")}</th>
-                <th className="p-3">{t("siteSubmittals.col.contractStart")}</th>
-                <th className="p-3">{t("siteSubmittals.col.plannedSubmit")}</th>
-                <th className="p-3">{t("siteSubmittals.col.actualSubmit")}</th>
-                <th className="p-3">{t("siteSubmittals.col.approvalRequired")}</th>
-                <th className="p-3">{t("siteSubmittals.col.actualApproval")}</th>
-                <th className="p-3">{t("siteSubmittals.col.responsible")}</th>
-                <th className="p-3">{t("siteSubmittals.col.status")}</th>
+                <th className="px-3.5 py-3 font-medium">{t("siteSubmittals.col.number")}</th>
+                <th className="px-3.5 py-3 font-medium">{t("siteSubmittals.col.workItem")}</th>
+                <th className="px-3.5 py-3 font-medium">{t("siteSubmittals.col.contractStart")}</th>
+                <th className="px-3.5 py-3 font-medium">{t("siteSubmittals.col.plannedSubmit")}</th>
+                <th className="px-3.5 py-3 font-medium">{t("siteSubmittals.col.actualSubmit")}</th>
+                <th className="px-3.5 py-3 font-medium">
+                  {t("siteSubmittals.col.approvalRequired")}
+                </th>
+                <th className="px-3.5 py-3 font-medium">
+                  {t("siteSubmittals.col.actualApproval")}
+                </th>
+                <th className="px-3.5 py-3 font-medium">{t("siteSubmittals.col.responsible")}</th>
+                <th className="px-3.5 py-3 font-medium">{t("siteSubmittals.col.status")}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border/70">
               {items.map((item) => (
                 <tr
                   key={item.id}
-                  className={`cursor-pointer border-t hover:bg-muted/30 ${item.id === selectedId ? "bg-muted/40" : ""}`}
+                  className={`cursor-pointer ${item.id === selectedId ? "bg-violet-50/45" : ""}`}
                   {...rowAction(() => setSelectedId(item.id))}
                 >
-                  <td className="p-3 font-medium">{item.number}</td>
-                  <td className="min-w-[14rem] p-3">
-                    <span className="block">{item.workItem}</span>
+                  <td className="px-3.5 py-3">
+                    <span className="inline-flex rounded-md border border-violet-200/80 bg-violet-50/75 px-2 py-0.5 font-mono text-xs font-medium text-violet-800">
+                      #{item.number}
+                    </span>
+                  </td>
+                  <td className="min-w-[14rem] px-3.5 py-3">
+                    <span className="block font-medium text-foreground">{item.workItem}</span>
                     <span className="block text-xs text-muted-foreground">
                       {sourceLabel(item.source)}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap p-3">{date(item.contractStartDate)}</td>
-                  <td className="whitespace-nowrap p-3">{date(item.plannedSubmitDate)}</td>
-                  <td className="whitespace-nowrap p-3">{date(item.actualSubmitDate)}</td>
-                  <td className="whitespace-nowrap p-3">{date(item.approvalRequiredDate)}</td>
-                  <td className="whitespace-nowrap p-3">{date(item.actualApprovalDate)}</td>
-                  <td className="p-3">{item.responsibleName}</td>
-                  <td className="p-3">
+                  <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums">
+                    {date(item.contractStartDate)}
+                  </td>
+                  <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums">
+                    {date(item.plannedSubmitDate)}
+                  </td>
+                  <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums">
+                    {date(item.actualSubmitDate)}
+                  </td>
+                  <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums">
+                    {date(item.approvalRequiredDate)}
+                  </td>
+                  <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums">
+                    {date(item.actualApprovalDate)}
+                  </td>
+                  <td className="px-3.5 py-3 text-muted-foreground">{item.responsibleName}</td>
+                  <td className="px-3.5 py-3">
                     {statusBadge(item)}
                     {statusDetail(item)}
                     {item.lateDays > 0 ? (
@@ -296,7 +314,10 @@ function SiteSubmittalsPanel({ projectId }: { projectId: number }) {
       )}
 
       {selected ? (
-        <section className="space-y-3 rounded-lg border p-4" aria-live="polite">
+        <section
+          className="erp-surface animate-erp-reveal space-y-3 rounded-xl border border-border/80 border-t-[3px] border-t-violet-500 bg-card p-5"
+          aria-live="polite"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="space-y-1">
               <h2 className="font-semibold">
