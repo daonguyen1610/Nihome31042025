@@ -19,6 +19,7 @@ Theo dõi phải thu (hợp đồng đầu ra), phải trả (hợp đồng đ�
 | Theo dõi phải thu (lọc hợp đồng đầu ra) | Implemented | |
 | Theo dõi phải trả (lọc hợp đồng đầu vào) | Implemented | |
 | Đề nghị thanh toán đầu vào, revision khi QS bị thay thế | Implemented | |
+| Đợt chi tuần: khóa đợt, duyệt từng khoản, ghi chi từ ngày chi, xuất Excel (HD-03) | Implemented | FR-026 đến FR-034. Chưa đối soát 3 bên |
 | VO ở hợp đồng (phụ lục thương mại) | Implemented | |
 | VO từ công trường PH-05, hạn mức B, phiên bản BOQ mới | Implemented | Chính sách VO chính thức còn mở |
 | Rà soát thương mại của báo giá và hồ sơ thầu | Implemented | Mô tả ở `002-crm-sales` |
@@ -66,8 +67,8 @@ stateDiagram-v2
   [*] --> Nhap
   Nhap --> DangKiemTra: Kế toán phụ trách kiểm tra, cần ít nhất một chứng từ
   DangKiemTra --> SanSang
-  SanSang --> DaPheDuyet: Người duyệt khác người lập, sửa, gửi và kiểm tra
-  SanSang --> DaTuChoi
+  SanSang --> DaPheDuyet: Người được chọn duyệt khoản này trong đợt chi
+  SanSang --> DaTuChoi: Trả lại trong đợt chi, hoặc từ chối khi chưa vào đợt
   DaPheDuyet --> DaThanhToan
   DaPheDuyet --> DaHuy: Ban giám đốc huỷ, kèm lý do
   DaThanhToan --> [*]
@@ -81,7 +82,24 @@ stateDiagram-v2
   state "Đã hủy" as DaHuy
 ```
 
-Thứ tự các trạng thái theo danh sách ở FR-003; spec chỉ ghi rõ điều kiện Nháp sang Đang kiểm tra, quy tắc duyệt độc lập và quyền huỷ của Ban giám đốc. QS đã gắn bị thay thế thì kiểm tra, duyệt và chi dừng lại. Hệ thống tạo revision của cùng đề nghị kèm lý do, giữ số hóa đơn và tài liệu, rồi duyệt lại. Đề nghị Đã gửi, Đã duyệt hoặc bị từ chối đều revision được.
+Thứ tự các trạng thái theo danh sách ở FR-003; spec chỉ ghi rõ điều kiện Nháp sang Đang kiểm tra, quy tắc duyệt độc lập và quyền huỷ của Ban giám đốc. Đề nghị chỉ được duyệt trong đợt chi tuần (sơ đồ dưới). QS đã gắn bị thay thế thì kiểm tra, duyệt và chi dừng lại. Hệ thống tạo revision của cùng đề nghị kèm lý do, giữ số hóa đơn và tài liệu, rồi duyệt lại. Đề nghị Đã gửi, Đã duyệt hoặc bị từ chối đều revision được.
+
+### Đợt chi tuần
+
+```mermaid
+flowchart TD
+  A["Kế toán kiểm tra đề nghị"] --> B{"Trước giờ chốt thứ 6?"}
+  B -->|Có| C["Đợt của tuần này"]
+  B -->|Không| D["Đợt tuần sau"]
+  C --> E["Sau giờ chốt: Kế toán khóa đợt, chọn người duyệt"]
+  D --> E
+  E --> F{"Người được chọn quyết từng khoản"}
+  F -->|Duyệt| G["Kế toán ghi đã chi từ ngày chi"]
+  F -->|"Trả lại, kèm lý do"| H["Kế toán tạo revision, kiểm tra lại"]
+  H --> A
+```
+
+Giờ chốt, ngày chốt và ngày chi đọc từ Cấu hình KPI, mặc định 17:00 thứ 6 và thứ 3. Chỉ tiêu KPI chi đúng đợt dùng cùng giờ chốt.
 
 ### Phát sinh (VO) từ công trường
 
@@ -142,7 +160,7 @@ Kế toán và Tài chính lọc hợp đồng đầu ra và đầu vào, thấy
 
 ### User Story 2 - Đề nghị thanh toán đầu vào (Priority: P1)
 
-Kế toán lập đề nghị thanh toán cho hợp đồng đầu vào, kiểm tra, rồi người khác duyệt độc lập.
+Kế toán lập đề nghị thanh toán cho hợp đồng đầu vào và kiểm tra. Đề nghị đã kiểm tra được gom vào đợt chi tuần, người được chọn (khác người chuẩn bị) duyệt hoặc trả lại từng khoản.
 
 **Why this priority**: là điểm chi tiền, cần tách nhiệm vụ.
 
@@ -156,6 +174,9 @@ Kế toán lập đề nghị thanh toán cho hợp đồng đầu vào, kiểm 
 4. **Given** đề nghị Đã gửi hoặc Đã duyệt, **When** QS không còn hợp lệ, **Then** revision được. Đề nghị bị từ chối cũng revision được.
 5. **Given** liên kết QS, **Then** chỉ ghi nguồn gốc, không thay kiểm tra hóa đơn, chứng từ, hợp đồng.
 6. **Given** đợt thanh toán đã có đề nghị, **Then** không xóa được đợt đó.
+7. **Given** đề nghị được kiểm tra lúc 16:00 thứ 6, **Then** vào đợt tuần đó; kiểm tra lúc 18:00 thì vào đợt sau.
+8. **Given** đợt có 5 khoản, **When** người được chọn duyệt 4 và trả lại 1 kèm lý do, **Then** chỉ 4 khoản ghi chi được, từ ngày chi.
+9. **Given** đề nghị chưa kiểm tra, **Then** không vào được đợt; không có đường duyệt đề nghị ngoài đợt.
 
 ---
 
@@ -212,6 +233,9 @@ Kế toán phụ trách nhận thông báo khi đợt thu của hợp đồng đ
 
 - VO chỉ làm đổi giá trị hiện tại khi ở Đã duyệt. Xóa VO Đã duyệt trừ khoản điều chỉnh khỏi giá trị hợp đồng.
 - Một dự án có nhiều hợp đồng đầu vào. Nhà cung cấp chọn đúng loại (Nhà cung cấp hoặc Cả hai cho cung cấp, Thầu phụ hoặc Cả hai cho thầu phụ).
+- Đề nghị đang chờ duyệt trong đợt mà được tạo revision thì dòng đó chuyển "Rút để lập lại"; bản mới kiểm tra xong vào đợt kế tiếp.
+- QS của một đề nghị không còn hợp lệ lúc khóa đợt: đề nghị không vào đợt, màn hình nêu mã đề nghị.
+- Người được chọn không duyệt được nữa (nghỉ, mất quyền): người khóa đợt đổi người duyệt cho các khoản còn chờ.
 - QS bị thay thế sau khi trình đề nghị thanh toán: revision của cùng đề nghị, giữ số hóa đơn, duyệt lại. Bị thay thế sau khi duyệt: không chi tiền đến khi revision mới được duyệt (NICON 20/10/2026).
 - Con số 5% trong mẫu thanh toán ISO là khoản giữ lại bảo hành, không phải ngưỡng chậm tiến độ.
 - Đợt thu quyết toán vẫn theo dõi tiếp sau khi hợp đồng Đã quyết toán.
@@ -224,8 +248,8 @@ Kế toán phụ trách nhận thông báo khi đợt thu của hợp đồng đ
 
 - **FR-001** (Implemented): Theo dõi phải thu MUST chỉ hiển thị hợp đồng đầu ra, theo dõi phải trả MUST chỉ hiển thị hợp đồng đầu vào. Hệ thống MUST NOT suy chiều từ dấu của số tiền.
 - **FR-002** (Implemented): Hai màn hình MUST lọc, tổng hợp (giá trị hiện tại sau VO đã duyệt, khoản kế tiếp, rủi ro thu, đợt quá hạn, đợt đến hạn trong 30 ngày) và xuất CSV toàn bộ kết quả lọc. Bấm một dòng MUST mở đúng hợp đồng và cho quay lại danh sách đã lọc.
-- **FR-003** (Implemented): Đề nghị thanh toán đầu vào MUST có trạng thái Nháp, Đang kiểm tra, Sẵn sàng phê duyệt, Đã phê duyệt, Đã từ chối, Đã thanh toán, Đã hủy. Chỉ kế toán phụ trách được kiểm tra, và cần ít nhất một chứng từ. Ban giám đốc chỉ huỷ được đề nghị Đã phê duyệt, kèm lý do.
-- **FR-004** (Implemented): Người lập, người tạo revision, người gửi, người kiểm tra và kế toán phụ trách MUST NOT duyệt đề nghị đó. Server MUST thực thi.
+- **FR-003** (Implemented): Đề nghị thanh toán đầu vào MUST có trạng thái Nháp, Đang kiểm tra, Sẵn sàng phê duyệt, Đã phê duyệt, Đã từ chối, Đã thanh toán, Đã hủy. Chỉ kế toán phụ trách được kiểm tra, và cần ít nhất một chứng từ. Người có quyền duyệt thanh toán từ chối được đề nghị chưa vào đợt chi (kèm lý do) và huỷ được đề nghị Đã phê duyệt (kèm lý do).
+- **FR-004** (Implemented): Người lập, người tạo revision, người gửi, người kiểm tra và kế toán phụ trách MUST NOT duyệt đề nghị đó, kể cả qua người được ủy quyền. Người khóa đợt MUST NOT duyệt đợt đó. Server MUST thực thi.
 - **FR-005** (Implemented): Khi QS đã gắn bị thay thế, hệ thống MUST dừng kiểm tra, duyệt và chi. Revision MUST giữ bản trước, tài liệu và số hóa đơn, và MUST cần lý do.
 - **FR-006** (Implemented): VO MUST thuộc đúng một hợp đồng. VO công trường MUST có Nháp, Chờ Phòng CM, Đã kiểm tra, Đã duyệt, Bị trả lại; phụ lục hợp đồng có Nháp, Đã gửi duyệt, Đã duyệt, Từ chối. Chỉ VO và phụ lục Đã duyệt MUST làm đổi giá trị hiện tại.
 - **FR-007** (Implemented): VO từ công trường MUST theo ma trận: CHT hoặc QS lập, Phòng CM kiểm tra, PM của dự án (trong hạn mức B) hoặc BGĐ (mọi VO) phê duyệt. Hạn mức B MUST đọc từ **Cài đặt, Hạn mức duyệt phát sinh (B)** (VND, trước VAT), do ADMIN nhập (hiến pháp, Principle III). Giá trị so với B là trị tuyệt đối của tổng ròng (tăng trừ giảm) theo đơn giá trước VAT; bằng B thì PM duyệt.
@@ -248,6 +272,15 @@ Kế toán phụ trách nhận thông báo khi đợt thu của hợp đồng đ
 - **FR-023** (Implemented): Người có quyền `finance.payment-demands.view` (mặc định Kế toán, PM, BGĐ, Sales; PRD v2 mục thư mục `07_TaiChinh`) và xem được hợp đồng MUST tải được văn bản. Chỉ người có quyền quản lý thanh toán (`finance.payments.manage`) ghi được ngày gửi; ngày gửi không trước ngày tạo và không sau hôm nay.
 - **FR-024** (Implemented): Đợt thu quá hạn còn "Chưa yêu cầu" MUST được đánh dấu đỏ kèm chữ, không chỉ bằng màu.
 - **FR-025** (Implemented): ADMIN MUST thay được tệp mẫu Word của từng loại văn bản và trở về mẫu NICON mặc định. Văn bản đã tạo không đổi khi mẫu đổi.
+- **FR-026** (Implemented): Đề nghị Sẵn sàng phê duyệt MUST vào đợt chi theo lúc kiểm tra: trước giờ chốt thì vào đợt đó, từ giờ chốt trở đi vào đợt sau (giờ công ty). Ngày chốt, giờ chốt (1 đến 23) và ngày chi MUST đọc từ Cấu hình KPI do ADMIN đặt; mặc định thứ 6, 17:00, thứ 3. Đề nghị lỡ một đợt MUST vào đợt khóa kế tiếp.
+- **FR-027** (Implemented): Người có quyền `finance.payments.submit-batch` MUST chỉ khóa được đợt sau giờ chốt, và MUST chọn một người duyệt trong danh sách người có quyền `finance.payments.approve` không tham gia chuẩn bị khoản nào trong đợt. Mỗi giờ chốt có tối đa một đợt. Người khóa đợt đổi được người duyệt khi còn khoản chờ.
+- **FR-028** (Implemented): Đợt đã khóa MUST giữ bản chụp của từng khoản (nhà cung cấp, dự án, hợp đồng, số hóa đơn, số tiền, revision) và hiện tổng đợt, tổng theo dự án, theo từng loại tiền.
+- **FR-029** (Implemented): Người được chọn (hoặc người được ủy quyền) MUST duyệt hoặc trả lại từng khoản; trả lại cần lý do ít nhất 3 ký tự và đề nghị chuyển Đã từ chối. Khoản trả lại MUST NOT chặn khoản khác.
+- **FR-030** (Implemented): Hệ thống MUST NOT có đường duyệt đề nghị thanh toán ngoài đợt chi.
+- **FR-031** (Implemented): Khoản đã duyệt trong đợt MUST chỉ ghi đã chi được từ ngày chi của đợt. Đề nghị đã duyệt trước khi có đợt chi ghi chi như cũ.
+- **FR-032** (Implemented): Người xem được đợt MUST xuất được bảng tổng hợp đợt ra Excel: từng khoản, tổng theo dự án và tổng đợt.
+- **FR-033** (Implemented): Khi khóa đợt hoặc đổi người duyệt, người duyệt MUST nhận thông báo và email; đợt hiện ở Chờ tôi duyệt. Khi mọi khoản đã quyết, người khóa đợt MUST nhận một thông báo và một email kết quả, kèm lý do các khoản trả lại. Hai mẫu email sửa được ở `/admin/email-templates`.
+- **FR-034** (Implemented): Người khóa đợt và người duyệt đợt thấy mọi khoản của đợt; người khác có quyền xem thanh toán chỉ thấy khoản của dự án họ được xem.
 
 ### Key Entities
 
@@ -262,7 +295,7 @@ Kế toán phụ trách nhận thông báo khi đợt thu của hợp đồng đ
 
 ### Measurable Outcomes
 
-- **SC-001**: 0 đề nghị thanh toán được duyệt bởi người đã lập, sửa, gửi hoặc kiểm tra nó.
+- **SC-001**: 0 đề nghị thanh toán được duyệt bởi người đã lập, sửa, gửi hoặc kiểm tra nó, và 0 đề nghị được duyệt ngoài đợt chi.
 - **SC-002**: 0 VO Đã duyệt thiếu phiên bản BOQ mới tương ứng.
 - **SC-003**: 0 khoản chi cho đề nghị có QS đã bị thay thế mà revision chưa được duyệt.
 - **SC-004**: Giá trị hiện tại của hợp đồng luôn bằng giá trị gốc cộng VO và phụ lục Đã duyệt, tính lại cho cùng kết quả.
@@ -280,14 +313,14 @@ Kế toán phụ trách nhận thông báo khi đợt thu của hợp đồng đ
 
 Nguồn: `Gop_y_lap_trinh_v2`, `Bo_quy_trinh_quan_ly_cong_viec_NICON` và PRD v2 trong `docs/Nicon/MoMs/2026-11-19/`. Đây là yêu cầu của khách, không phải hành vi đã giao.
 
-- **Target**: Đợt chi tuần: bộ phận nộp trước chiều thứ 6, Ban giám đốc duyệt sáng thứ 7, chi sáng thứ 3 (QT-10, M-13).
+- **Target**: Lịch ISO có bước Ban giám đốc duyệt sáng thứ 7 (QT-10, M-13). Hệ thống chưa nhắc hay chặn theo ngày duyệt.
 - **Target**: Đối soát 3 bên (hợp đồng, phiếu nhập kho hoặc nghiệm thu khối lượng, hóa đơn). Đề nghị không khớp bị trả lại kèm lý do và không vào đợt chi.
 - **Target**: Bộ chứng từ theo loại gói (vật tư, nhân công, thuê máy, hỗn hợp, quyết toán). Bảng trong câu 13 là bản nháp, chờ Kế toán xác nhận (**Open decision**).
 - **Target**: Tạm ứng chỉ khi hợp đồng có điều khoản; Kế toán trưởng duyệt nếu không quá hạn mức C, Ban giám đốc nếu quá C; tạm ứng trên một mức riêng cần bảo lãnh; hệ thống tự tính số còn phải thu hồi qua các đợt; nhân viên hoàn ứng trước khi ứng lần mới. Các con số ở FR-016.
 - **Target**: Giữ bảo lưu mỗi đợt và giải tỏa khi hết bảo hành (HD-05). Phạt thầu phụ do PM duyệt và tự vào khoản khấu trừ của đề nghị thanh toán kế tiếp.
 - **Target**: Chặn thanh toán phần vượt hợp đồng mua vào khi chưa có phụ lục; chặn đưa khối lượng vượt BOQ vào đợt gửi chủ đầu tư khi VO chưa được chủ đầu tư xác nhận.
 - **Target**: P&L và dòng tiền dự án, xuất dữ liệu theo định dạng phần mềm kế toán (Q-04, Q-05).
-- **Target**: Đề nghị thanh toán do Mua hàng hoặc QS lập, Kế toán kiểm tra (đối soát 3 bên), Ban giám đốc duyệt trong đợt chi; quyết toán do QS lập, Kế toán kiểm tra, Ban giám đốc duyệt (Bộ quy trình lần 2, mục 6). Hiện chỉ Kế toán và Trưởng bộ phận Tài chính lập đề nghị (`finance.payments.manage`).
+- **Target**: Đề nghị thanh toán do Mua hàng hoặc QS lập, Kế toán kiểm tra (đối soát 3 bên); quyết toán do QS lập, Kế toán kiểm tra, Ban giám đốc duyệt (Bộ quy trình lần 2, mục 6). Hiện chỉ Kế toán và Trưởng bộ phận Tài chính lập đề nghị (`finance.payments.manage`).
 
 ## Liên kết
 

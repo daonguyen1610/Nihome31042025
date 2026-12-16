@@ -63,6 +63,7 @@ internal static class KpiTestRequests
         requireQuantitativeData = requireData ?? settings.GetProperty("requireQuantitativeData").GetBoolean(),
         internalRevisionReasonCodes = settings.GetProperty("internalRevisionReasonCodes"),
         paymentRunCutoffDay = settings.GetProperty("paymentRunCutoffDay").GetInt32(),
+        paymentRunCutoffHour = settings.GetProperty("paymentRunCutoffHour").GetInt32(),
         paymentRunPayDay = settings.GetProperty("paymentRunPayDay").GetInt32(),
         complaintDays = settings.GetProperty("complaintDays").GetInt32(),
         rowVersion = settings.GetProperty("rowVersion").GetString(),

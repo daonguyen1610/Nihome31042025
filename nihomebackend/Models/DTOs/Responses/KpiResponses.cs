@@ -33,6 +33,7 @@ public class KpiSettingsResponse
     public List<string> InternalRevisionReasonCodes { get; set; } = new();
     public int PaymentRunCutoffDay { get; set; }
     public int PaymentRunPayDay { get; set; }
+    public int PaymentRunCutoffHour { get; set; }
     public int ComplaintDays { get; set; }
     public string RowVersion { get; set; } = string.Empty;
 }

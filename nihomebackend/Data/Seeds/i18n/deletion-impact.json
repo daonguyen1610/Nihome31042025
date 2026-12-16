@@ -192,7 +192,7 @@
   {"key":"deletionImpact.item.construction.recordState","category":"deletionImpact","vi":"Trạng thái hiện tại không cho phép xoá","en":"The current status does not allow deletion","zh":"当前状态不允许删除","ja":"現在の状態では削除できません"},
   {"key":"deletionImpact.item.construction.resourceHandoffEvents","category":"deletionImpact","vi":"Lịch sử chuyển giao yêu cầu nguồn lực","en":"Resource request handoff history","zh":"资源申请交接记录","ja":"資源請求の引継ぎ履歴"},
   {"key":"deletionImpact.item.contract.boqRevisions","category":"deletionImpact","vi":"Phiên bản BOQ gắn với hợp đồng","en":"BOQ revisions linked to the contract","zh":"关联该合同的BOQ版本","ja":"契約に紐づくBOQ版"},
-  {"key":"deletionImpact.item.contract.financeCommittedPayments","category":"deletionImpact","vi":"Đề nghị thanh toán đã duyệt hoặc đã trả","en":"Approved or paid payment requests","zh":"已审批或已支付的付款申请","ja":"承認済みまたは支払済みの支払申請"},
+  {"key":"deletionImpact.item.contract.financeCommittedPayments","category":"deletionImpact","vi":"Đề nghị thanh toán đã duyệt, đã trả hoặc nằm trong lượt chi tuần","en":"Payment requests that are approved, paid or in a weekly run","zh":"已审批、已支付或已列入每周付款批次的付款申请","ja":"承認済み・支払済み、または週次支払バッチに含まれる支払申請"},
   {"key":"deletionImpact.item.contract.financeOpenPayments","category":"deletionImpact","vi":"Đề nghị thanh toán chưa duyệt","en":"Unapproved payment requests","zh":"未审批的付款申请","ja":"未承認の支払申請"},
   {"key":"deletionImpact.item.contract.legalActivations","category":"deletionImpact","vi":"Hồ sơ kích hoạt pháp lý hợp đồng","en":"Contract legal activation records","zh":"合同法律启动记录","ja":"契約法務の開始記録"},
   {"key":"deletionImpact.item.contract.procurementLines","category":"deletionImpact","vi":"Dòng hợp đồng gắn với BOQ","en":"Contract lines linked to the BOQ","zh":"关联BOQ的合同明细","ja":"BOQに紐づく契約明細"},

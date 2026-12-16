@@ -8,6 +8,7 @@
     "autoCalculationEnabled": false,
     "internalRevisionReasonCodes": ["internal-error", "technical-fix"],
     "paymentRunCutoffDay": 5,
+    "paymentRunCutoffHour": 17,
     "paymentRunPayDay": 2
   },
   "positions": [

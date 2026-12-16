@@ -27,4 +27,9 @@ public interface IFinanceService
     Task<AccountingCorrectionResponse?> ReverseCorrectionAsync(int id, AccountingCorrectionReversalRequest request, int userId, CancellationToken ct = default);
 }
 
-public sealed class FinanceOperationException(string message) : Exception(message);
+/// <summary>A business-rule refusal; <see cref="Code"/> lets the client say it in the user's language.</summary>
+public sealed class FinanceOperationException(string message, string? code = null, int status = 400) : Exception(message)
+{
+    public string? Code { get; } = code;
+    public int Status { get; } = status;
+}

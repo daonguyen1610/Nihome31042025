@@ -6876,6 +6876,11 @@ namespace nihomebackend.Migrations
                     b.Property<int>("PaymentRunCutoffDay")
                         .HasColumnType("int");
 
+                    b.Property<int>("PaymentRunCutoffHour")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(17);
+
                     b.Property<int>("PaymentRunPayDay")
                         .HasColumnType("int");
 
@@ -8942,6 +8947,132 @@ namespace nihomebackend.Migrations
                         .IsUnique();
 
                     b.ToTable("opportunity_assessments", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.PaymentBatch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ApproverUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<DateOnly>("CutoffDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("PayDate")
+                        .HasColumnType("date");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("SubmittedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApproverUserId");
+
+                    b.HasIndex("CutoffDate")
+                        .IsUnique();
+
+                    b.HasIndex("SubmittedByUserId");
+
+                    b.ToTable("payment_batches", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.PaymentBatchItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("ContractNumber")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DecidedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Decision")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("OperationalProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PaymentBatchId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PaymentRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ProjectCode")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("ProjectName")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("RevisionNumber")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SupplierInvoiceNumber")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("VendorName")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DecidedByUserId");
+
+                    b.HasIndex("PaymentBatchId");
+
+                    b.HasIndex("PaymentRequestId", "RevisionNumber")
+                        .IsUnique();
+
+                    b.ToTable("payment_batch_items", (string)null);
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.PaymentDemandDocument", b =>
@@ -18048,6 +18179,51 @@ namespace nihomebackend.Migrations
                     b.Navigation("Opportunity");
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.PaymentBatch", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "Approver")
+                        .WithMany()
+                        .HasForeignKey("ApproverUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "SubmittedBy")
+                        .WithMany()
+                        .HasForeignKey("SubmittedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Approver");
+
+                    b.Navigation("SubmittedBy");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.PaymentBatchItem", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "DecidedBy")
+                        .WithMany()
+                        .HasForeignKey("DecidedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("NihomeBackend.Models.PaymentBatch", "PaymentBatch")
+                        .WithMany("Items")
+                        .HasForeignKey("PaymentBatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.PaymentRequest", "PaymentRequest")
+                        .WithMany()
+                        .HasForeignKey("PaymentRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("DecidedBy");
+
+                    b.Navigation("PaymentBatch");
+
+                    b.Navigation("PaymentRequest");
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.PaymentDemandDocument", b =>
                 {
                     b.HasOne("NihomeBackend.Models.ContractPaymentMilestone", "Milestone")
@@ -20385,6 +20561,11 @@ namespace nihomebackend.Migrations
             modelBuilder.Entity("NihomeBackend.Models.Opportunity", b =>
                 {
                     b.Navigation("Activities");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.PaymentBatch", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.PaymentRequest", b =>

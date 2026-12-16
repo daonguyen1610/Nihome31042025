@@ -1042,6 +1042,7 @@ export interface KpiSettingsResponse {
   internalRevisionReasonCodes: string[];
   paymentRunCutoffDay: number;
   paymentRunPayDay: number;
+  paymentRunCutoffHour: number;
   complaintDays: number;
   rowVersion: string;
 }

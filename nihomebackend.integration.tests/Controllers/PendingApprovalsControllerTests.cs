@@ -70,6 +70,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.ProjectClosure => ProjectClosureAsync(),
         PendingApprovalSources.IfcRelease => IfcReleaseAsync(),
         PendingApprovalSources.ScheduleExtension => ScheduleExtensionAsync(),
+        PendingApprovalSources.PaymentBatch => PaymentBatchAsync(),
         PendingApprovalSources.EquipmentTransfer => EquipmentTransferAsync(),
         _ => throw new ArgumentOutOfRangeException(nameof(source), source, null),
     };
@@ -118,6 +119,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.ProjectClosure,
         PendingApprovalSources.IfcRelease,
         PendingApprovalSources.ScheduleExtension,
+        PendingApprovalSources.PaymentBatch,
         PendingApprovalSources.EquipmentTransfer
     };
 
@@ -153,6 +155,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             case PendingApprovalSources.MaterialRequest: (await db.MaterialRequests.SingleAsync(x => x.Id == id)).SiteRequesterUserId = approver; break;
             case PendingApprovalSources.VariationOrderCheck:
             case PendingApprovalSources.VariationOrder: (await db.VariationOrders.SingleAsync(x => x.Id == id)).PreparedByUserId = approver; break;
+            case PendingApprovalSources.PaymentBatch: (await db.PaymentBatches.SingleAsync(x => x.Id == id)).SubmittedByUserId = approver; break;
             case PendingApprovalSources.ScheduleExtension: (await db.ScheduleExtensionRequests.SingleAsync(x => x.Id == id)).RequestedByUserId = approver; break;
             case PendingApprovalSources.DesignTask:
                 var task = await db.DesignScheduleTasks.SingleAsync(x => x.Id == id);
@@ -297,6 +300,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             @"^/api/operational-projects/\d+/(construction/schedule|master-schedule|design-schedule|closure)",
             @"^/api/operational-projects/\d+/(procurement/boq-revisions|procurement/material-requests|construction/variation-orders|construction/schedule-extensions)/\d+",
             @"^/api/(quotes|contracts|tenders|opportunities|ifc-releases)/\d+",
+            @"^/api/finance/payment-batches/\d+",
             @"^/api/equipment",
         })
         {
@@ -1077,6 +1081,57 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         });
         return new(PendingApprovalSources.ProjectClosure, gateId, "BGD", "PM", $"/api/operational-projects/{projectId}/closure/{gateId}/decision",
             new { approve = false, note = "Thiếu biên bản nghiệm thu.", rowVersion = version });
+    }
+
+    private async Task<Waiting> PaymentBatchAsync()
+    {
+        var (batchId, itemId, version) = await WithDbAsync(async db =>
+        {
+            var project = await PendingApprovalFixture.ProjectAsync(db, "PM");
+            var accountant = await PendingApprovalFixture.UserIdAsync(db, "ACCOUNTANT");
+            var customer = new Customer { Type = CustomerType.Company, Name = "Run Customer", SourceCode = "referral" };
+            var vendor = new Vendor
+            {
+                VendorCode = $"V-{Guid.NewGuid():N}"[..16],
+                CompanyName = "Run Vendor",
+                VendorType = VendorType.Supplier,
+            };
+            db.AddRange(customer, vendor);
+            await db.SaveChangesAsync();
+            var request = new PaymentRequest
+            {
+                Code = $"PAY-{Guid.NewGuid():N}"[..20],
+                Contract = new Contract
+                {
+                    ContractNumber = $"HD-RUN-{Guid.NewGuid():N}"[..30],
+                    CustomerId = customer.Id,
+                    VendorId = vendor.Id,
+                    OperationalProjectId = project.Id,
+                    Direction = ContractDirection.Downstream,
+                    Type = ContractType.Supply,
+                    Status = ContractStatus.InProgress,
+                    Value = 100_000m,
+                },
+                VendorId = vendor.Id,
+                SupplierInvoiceNumber = $"INV-{Guid.NewGuid():N}"[..25],
+                InvoiceDate = new DateOnly(2026, 8, 1),
+                InvoiceAmount = 1000m,
+                Status = PaymentRequestStatus.ReadyForApproval,
+                ReceivedAt = DateTime.UtcNow,
+                ValidatedAt = DateTime.UtcNow,
+                ValidatedByUserId = accountant,
+                AssignedAccountantUserId = accountant,
+                CreatedByUserId = accountant,
+            };
+            db.PaymentRequests.Add(request);
+            await db.SaveChangesAsync();
+            var line = await PaymentRunFixture.LockAsync(db, request.Id,
+                await PendingApprovalFixture.UserIdAsync(db, "BGD"));
+            return (line.BatchId, line.ItemId, Convert.ToBase64String(request.RowVersion));
+        });
+        return new(PendingApprovalSources.PaymentBatch, batchId, "BGD", "ACCOUNTANT",
+            $"/api/finance/payment-batches/{batchId}/items/{itemId}/decision",
+            new { approved = false, reason = "Sai số tiền hóa đơn.", rowVersion = version });
     }
 
     // ---- Design: the approver of a submitted design task, and the people an internal review was sent to ----

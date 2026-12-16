@@ -2,6 +2,10 @@ namespace NihomeBackend.Models.DTOs.Responses;
 
 public sealed class PaymentRequestResponse
 {
+    /// <summary>The weekly run that took the current revision; null before any run (or for older approvals).</summary>
+    public int? BatchId { get; set; }
+    public string? BatchCode { get; set; }
+    public DateOnly? BatchPayDate { get; set; }
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public int ContractId { get; set; }
@@ -145,3 +149,40 @@ public sealed record PaymentVendorOption(int Id, string VendorCode, string Compa
 public sealed record PaymentAccountantOption(int Id, string? FullName,
     string RoleCode = "", string RoleName = "", string? RoleLabelKey = null,
     int? DepartmentId = null, string? DepartmentLabelKey = null);
+
+public static class PaymentBatchStatuses
+{
+    public const string AwaitingApproval = "AwaitingApproval";
+    public const string AwaitingPayment = "AwaitingPayment";
+    public const string Completed = "Completed";
+}
+
+public sealed record PaymentBatchBoardResponse(PaymentBatchOpenRunResponse OpenRun,
+    IReadOnlyList<PaymentBatchSummaryResponse> Batches);
+
+/// <summary>The run not yet locked: what would go into it now.</summary>
+public sealed record PaymentBatchOpenRunResponse(DateOnly CutoffDate, DateTime CutoffAt, DateOnly PayDate, bool CutoffPassed,
+    bool CanSubmit, int LaterCount, IReadOnlyList<PaymentBatchItemResponse> Items,
+    IReadOnlyList<PaymentBatchTotalResponse> Totals, IReadOnlyList<PaymentBatchProjectTotalResponse> ProjectTotals,
+    IReadOnlyList<string> BlockedByQs);
+
+public sealed record PaymentBatchSummaryResponse(int Id, string Code, DateOnly CutoffDate, DateOnly PayDate, string Status,
+    string ApproverName, int ItemCount, IReadOnlyList<PaymentBatchTotalResponse> Totals);
+
+public sealed record PaymentBatchResponse(int Id, string Code, DateOnly CutoffDate, DateOnly PayDate, string Status,
+    string SubmittedByName, DateTime SubmittedAt, int ApproverUserId, string ApproverName, bool CanReassign, string RowVersion,
+    IReadOnlyList<PaymentBatchItemResponse> Items, IReadOnlyList<PaymentBatchTotalResponse> Totals,
+    IReadOnlyList<PaymentBatchProjectTotalResponse> ProjectTotals);
+
+/// <summary>Decision is Pending, Approved, Returned or Withdrawn (revised before anyone decided it).</summary>
+public sealed record PaymentBatchItemResponse(int Id, int PaymentRequestId, string Code, string VendorName, string ProjectCode,
+    string ProjectName, string ContractNumber, string SupplierInvoiceNumber, decimal Amount, string Currency, string Decision,
+    string? DecisionReason, string? DecidedByName, string PaymentStatus, string PaymentRowVersion, bool CanDecide, bool CanPay);
+
+public sealed record PaymentBatchTotalResponse(string Currency, decimal Amount, decimal ApprovedAmount);
+
+public sealed record PaymentBatchProjectTotalResponse(string ProjectCode, string ProjectName, string Currency, decimal Amount,
+    decimal ApprovedAmount);
+
+public sealed record PaymentBatchApproverResponse(int Id, string Name, string? RoleLabelKey, string? RoleName,
+    int? DepartmentId, string? DepartmentLabelKey, string? Email);

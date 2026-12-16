@@ -60,9 +60,11 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
     public async Task<IReadOnlyList<PaymentRequestResponse>> ListPaymentRequestsAsync(int userId, CancellationToken ct = default)
     {
         var accessibleProjectIds = (await projectAccess.GetAccessibleOperationalProjectIdsAsync(userId, ct)).ToArray();
-        return (await PaymentQuery().Where(item => item.Contract.OperationalProjectId.HasValue &&
+        var rows = (await PaymentQuery().Where(item => item.Contract.OperationalProjectId.HasValue &&
                 accessibleProjectIds.Contains(item.Contract.OperationalProjectId.Value))
             .OrderByDescending(item => item.CreatedAt).ToListAsync(ct)).Select(MapPayment).ToList();
+        await AttachBatchesAsync(rows, ct);
+        return rows;
     }
 
     public async Task<IReadOnlyList<AccountingPeriodResponse>> ListPeriodsAsync(CancellationToken ct = default) =>
@@ -194,43 +196,34 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         int id, FinanceTransitionRequest request, int userId, CancellationToken ct = default) =>
         TransitionPaymentAsync(id, request, userId, PaymentRequestStatus.ReadyForApproval, ct);
 
+    /// <summary>Rejects a request outside a run. Approval happens only line by line in the weekly run (#526).</summary>
     public async Task<PaymentRequestResponse?> DecidePaymentRequestAsync(
         int id, FinanceDecisionRequest request, int userId, CancellationToken ct = default)
     {
+        await using var transaction = await BeginSerializableAsync(ct);
         var entity = await ScopedPaymentRequestAsync(id, userId, ct);
         if (entity is null) return null;
-        var target = request.Approved ? PaymentRequestStatus.Approved : PaymentRequestStatus.Rejected;
-        if (entity.Status == target) return await GetPaymentAsync(id, ct);
         if (request.Approved)
-        {
-            if (entity.Status != PaymentRequestStatus.ReadyForApproval)
-                throw new FinanceOperationException("Chỉ đề nghị đã sẵn sàng mới được phê duyệt.");
-            if (entity.CreatedByUserId == userId || entity.SubmittedByUserId == userId ||
-                entity.RevisionCreatedByUserId == userId ||
-                entity.ValidatedByUserId == userId || entity.AssignedAccountantUserId == userId)
-                throw new FinanceOperationException("Người lập, tạo revision, gửi hoặc kiểm tra hồ sơ không được tự phê duyệt đề nghị thanh toán.");
-            if (entity.ConstructionQsBatchId.HasValue && !await ValidPaymentQsAsync(
-                    entity.ConstructionQsBatchId.Value, entity.ContractId, ct))
-                throw new FinanceOperationException("QS phải trả đã liên kết không còn được CM duyệt hoặc không thuộc hợp đồng.");
-        }
-        else if (entity.Status is not (PaymentRequestStatus.UnderValidation or PaymentRequestStatus.ReadyForApproval))
-        {
+            throw new FinanceOperationException("Đề nghị thanh toán chỉ được duyệt trong đợt chi tuần.", "PAYMENT_APPROVE_IN_BATCH_ONLY");
+        if (entity.Status == PaymentRequestStatus.Rejected) return await GetPaymentAsync(id, ct);
+        if (entity.Status is not (PaymentRequestStatus.UnderValidation or PaymentRequestStatus.ReadyForApproval))
             throw new FinanceOperationException("Chỉ đề nghị đang kiểm tra hoặc sẵn sàng phê duyệt mới được từ chối.");
-        }
-        if (!request.Approved && string.IsNullOrWhiteSpace(request.Reason))
+        if (await db.PaymentBatchItems.AnyAsync(item => item.PaymentRequestId == id &&
+                item.RevisionNumber == entity.RevisionNumber && item.Decision == null, ct))
+            throw new FinanceOperationException("Đề nghị đang chờ duyệt trong đợt chi. Người được chọn duyệt trả lại ngay trong đợt.", "PAYMENT_IN_BATCH");
+        if (string.IsNullOrWhiteSpace(request.Reason))
             throw new FinanceOperationException("Lý do từ chối là bắt buộc.");
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         var now = DateTime.UtcNow;
         var from = entity.Status;
-        entity.Status = target;
-        entity.ApprovedAt = request.Approved ? now : null;
-        entity.ApprovedByUserId = request.Approved ? userId : null;
-        entity.RejectedAt = request.Approved ? null : now;
-        entity.RejectedByUserId = request.Approved ? null : userId;
+        entity.Status = PaymentRequestStatus.Rejected;
+        entity.RejectedAt = now;
+        entity.RejectedByUserId = userId;
         entity.DecisionReason = TrimOrNull(request.Reason);
         entity.UpdatedAt = now;
-        entity.Events.Add(NewPaymentEvent(from, target, userId, request.Reason, now));
+        entity.Events.Add(NewPaymentEvent(from, PaymentRequestStatus.Rejected, userId, request.Reason, now));
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetPaymentAsync(id, ct);
     }
 
@@ -243,6 +236,13 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         if (entity.Status == PaymentRequestStatus.Paid) return await GetPaymentAsync(id, ct);
         if (entity.Status != PaymentRequestStatus.Approved)
             throw new FinanceOperationException("Chỉ đề nghị đã phê duyệt mới được xác nhận thanh toán.");
+        // A request approved before the weekly run existed has no line and is paid as before.
+        var payDate = await db.PaymentBatchItems.Where(item => item.PaymentRequestId == id &&
+                item.RevisionNumber == entity.RevisionNumber && item.Decision == PaymentBatchDecision.Approved)
+            .Select(item => (DateOnly?)item.PaymentBatch.PayDate).FirstOrDefaultAsync(ct);
+        if (payDate > await DisplaySettings.TodayAsync(db, ct))
+            throw new FinanceOperationException(
+                $"Khoản này thuộc đợt chi ngày {payDate:dd/MM/yyyy}; chỉ ghi đã chi từ ngày đó.", "PAYMENT_BEFORE_PAY_DAY");
         if (entity.ConstructionQsBatchId.HasValue && !await ValidPaymentQsAsync(
                 entity.ConstructionQsBatchId.Value, entity.ContractId, ct))
             throw new FinanceOperationException("QS phải trả đã thay thế hoặc không còn hiệu lực; cần tạo và duyệt revision mới trước khi chi.");
@@ -536,6 +536,10 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
     }
 
     private Task<bool> ValidPaymentQsAsync(int qsBatchId, int contractId, CancellationToken ct) =>
+        IsPaymentQsValidAsync(db, qsBatchId, contractId, ct);
+
+    /// <summary>The linked downstream QS is still CM approved, active and of the same contract and project.</summary>
+    public static Task<bool> IsPaymentQsValidAsync(AppDbContext db, int qsBatchId, int contractId, CancellationToken ct) =>
         db.ConstructionQsBatches.AsNoTracking().AnyAsync(item => item.Id == qsBatchId &&
             item.ContractId == contractId && db.Contracts.Any(contract => contract.Id == contractId &&
                 contract.OperationalProjectId == item.OperationalProjectId) &&
@@ -647,7 +651,26 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
     private async Task<PaymentRequestResponse?> GetPaymentAsync(int id, CancellationToken ct)
     {
         var entity = await PaymentQuery().SingleOrDefaultAsync(item => item.Id == id, ct);
-        return entity is null ? null : MapPayment(entity);
+        if (entity is null) return null;
+        var response = MapPayment(entity);
+        await AttachBatchesAsync([response], ct);
+        return response;
+    }
+
+    private async Task AttachBatchesAsync(IReadOnlyCollection<PaymentRequestResponse> payments, CancellationToken ct)
+    {
+        var ids = payments.Select(x => x.Id).ToList();
+        var lines = (await db.PaymentBatchItems.AsNoTracking().Where(x => ids.Contains(x.PaymentRequestId))
+                .Select(x => new { x.PaymentRequestId, x.RevisionNumber, x.PaymentBatchId, x.PaymentBatch.Code, x.PaymentBatch.PayDate })
+                .ToListAsync(ct))
+            .ToDictionary(x => (x.PaymentRequestId, x.RevisionNumber));
+        foreach (var payment in payments)
+            if (lines.TryGetValue((payment.Id, payment.RevisionNumber), out var line))
+            {
+                payment.BatchId = line.PaymentBatchId;
+                payment.BatchCode = line.Code;
+                payment.BatchPayDate = line.PayDate;
+            }
     }
 
     private async Task<PaymentRequest?> ScopedPaymentRequestAsync(int id, int userId, CancellationToken ct)

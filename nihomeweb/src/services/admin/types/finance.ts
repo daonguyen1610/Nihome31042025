@@ -39,6 +39,9 @@ export interface PaymentReferencesResponse {
 }
 
 export interface PaymentRequestResponse {
+  batchId?: number | null;
+  batchCode?: string | null;
+  batchPayDate?: string | null;
   id: number;
   code: string;
   contractId: number;
@@ -258,4 +261,89 @@ export interface BulkDeleteAcceptanceRecordsRequest {
 export interface AcceptanceRecordBulkDeleteResponse {
   deletedIds: number[];
   skippedIds: number[];
+}
+
+export type PaymentBatchStatus = "AwaitingApproval" | "AwaitingPayment" | "Completed";
+
+export interface PaymentBatchItemResponse {
+  id: number;
+  paymentRequestId: number;
+  code: string;
+  vendorName: string;
+  projectCode: string;
+  projectName: string;
+  contractNumber: string;
+  supplierInvoiceNumber: string;
+  amount: number;
+  currency: string;
+  decision: "Pending" | "Approved" | "Returned" | "Withdrawn";
+  decisionReason?: string | null;
+  decidedByName?: string | null;
+  paymentStatus: string;
+  paymentRowVersion: string;
+  canDecide: boolean;
+  canPay: boolean;
+}
+
+export interface PaymentBatchTotalResponse {
+  currency: string;
+  amount: number;
+  approvedAmount: number;
+}
+
+export interface PaymentBatchProjectTotalResponse extends PaymentBatchTotalResponse {
+  projectCode: string;
+  projectName: string;
+}
+
+export interface PaymentBatchBoardResponse {
+  openRun: {
+    cutoffDate: string;
+    cutoffAt: string;
+    payDate: string;
+    cutoffPassed: boolean;
+    canSubmit: boolean;
+    laterCount: number;
+    items: PaymentBatchItemResponse[];
+    totals: PaymentBatchTotalResponse[];
+    projectTotals: PaymentBatchProjectTotalResponse[];
+    blockedByQs: string[];
+  };
+  batches: Array<{
+    id: number;
+    code: string;
+    cutoffDate: string;
+    payDate: string;
+    status: PaymentBatchStatus;
+    approverName: string;
+    itemCount: number;
+    totals: PaymentBatchTotalResponse[];
+  }>;
+}
+
+export interface PaymentBatchResponse {
+  id: number;
+  code: string;
+  cutoffDate: string;
+  payDate: string;
+  status: PaymentBatchStatus;
+  submittedByName: string;
+  submittedAt: string;
+  approverUserId: number;
+  approverName: string;
+  canReassign: boolean;
+  rowVersion: string;
+  items: PaymentBatchItemResponse[];
+  totals: PaymentBatchTotalResponse[];
+  projectTotals: PaymentBatchProjectTotalResponse[];
+}
+
+export interface PaymentBatchApproverResponse {
+  id: number;
+  name: string;
+  roleLabelKey?: string | null;
+  roleName?: string | null;
+  departmentId?: number | null;
+  departmentLabelKey?: string | null;
+  email?: string | null;
 }

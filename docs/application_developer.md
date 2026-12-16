@@ -776,7 +776,7 @@ Các module bên dưới chỉ ghi phần khác biệt; mặc định áp dụng
 
 ### 6.3 Email ứng dụng
 
-**Hàng đợi email duyệt chung (issue #571, `specs/002-crm-sales` FR-036 đến FR-043; cả 19 luồng: `ProjectClosure` (cổng 6 và 7, issue #529) và 18 luồng: `ContractReview`, `ContractAppendix`, `OpportunityAssessment`, `TenderStage`, `DesignTask`, `DesignReview`, `IfcRelease` (kể cả email nhắc quá hạn), `TaskConfirmation`, `BoqRevision`, `MaterialRequest`, `VariationOrderCheck`, `VariationOrder`, `Quote`, `InputPriceOffer`, `FinanceReview`, `WorkPackageBoq`, `CmSchedule` và `ProjectSchedule`).**
+**Hàng đợi email duyệt chung (issue #571, `specs/002-crm-sales` FR-036 đến FR-043; cả 20 luồng: `PaymentBatch` (đợt chi tuần, issue #526), `ProjectClosure` (cổng 6 và 7, issue #529) và 18 luồng: `ContractReview`, `ContractAppendix`, `OpportunityAssessment`, `TenderStage`, `DesignTask`, `DesignReview`, `IfcRelease` (kể cả email nhắc quá hạn), `TaskConfirmation`, `BoqRevision`, `MaterialRequest`, `VariationOrderCheck`, `VariationOrder`, `Quote`, `InputPriceOffer`, `FinanceReview`, `WorkPackageBoq`, `CmSchedule` và `ProjectSchedule`).**
 Mỗi luồng có một lớp thông báo riêng (`ContractAppendixEmails`, `OpportunityAssessmentEmails`, `TenderStageEmails`, `DesignTaskEmails`, `IfcReleaseEmails`, `DesignReviewEmails`, `WorkTaskEmails`, `ProcurementEmails` cho BOQ và yêu cầu vật tư, `VariationOrderEmails`, `QuoteApprovalEmailService`, `WorkPackageApprovalEmailService`, `CmScheduleNotifier`, `ProjectScheduleNotifier`) kế thừa `ApprovalEmailNotifier` (liên kết tuyệt đối, email kết quả CC người quyết định và người ủy quyền); luồng gọi `ApprovalEmailService.EnsureReachableAsync` trước khi đổi trạng thái để chặn người thiếu email (`400 APPROVAL_EMAIL_MISSING`). Xóa cứng hợp đồng, cơ hội và gói thầu liệt kê email đã xếp, chặn khi còn email đang chờ gửi và xóa phần còn lại. Xóa dự án thiết kế (`AggregateDeletionService`) xóa luôn email đã xếp của đầu việc, hồ sơ trình và gói IFC thuộc dự án, vì bảng email chỉ trỏ tới bản ghi bằng loại và id, không có khóa ngoại. Bản xem trước xóa (`DeletionImpactPlanner`, dùng chung cho dự án thiết kế và dự án vận hành) liệt kê nhóm `design.approvalEmails` (xóa) và `design.approvalEmailsPending` (chặn khi còn `Pending` hoặc `Sending`). Giai đoạn 3: BOQ, yêu cầu vật tư và VO có tập người duyệt tính từ quyền (`proc.boq.approve`, `proc.material-requests.approve`, `construction.variation-orders.cm-review`, `construction.variation-orders.approve`) lọc bằng cùng quy tắc server dùng khi duyệt (`ApprovalDecisionRules`); tập tính lúc bước mở. `ApprovalEmailService.EnsureDecidersAsync` chặn tập rỗng bằng `400 APPROVAL_NO_DECIDER` (`params.roleLabelKey` là khóa dịch của vai trò cần phân quyền, client dịch qua `approvalEmail.error.noDecider`), rồi kiểm tra email như `EnsureReachableAsync`. `ApprovalEmailErrors.BodyOf` dựng thân lỗi chung cho hai mã, dùng ở `ProcurementController`, `VariationOrdersController` và `DepartmentWorkPackagesController`. Bước duyệt thay truyền `actedByUserId` (người bấm nút) vào `DecideBoqRevisionAsync`, `DecideMaterialRequestAsync`, `CheckAsync`/`DecideAsync` của VO và `VerifyTaskAsync`. Duyệt VO đổi giá xếp email yêu cầu của phụ lục sinh ra (`ContractAppendixEmails`) sau lần lưu VO, trong cùng giao dịch. Xóa cứng đầu việc, nhóm công việc và dự án vận hành liệt kê email của đầu việc (`workTasks.approvalEmails`, `workPackages.taskApprovalEmails`) và của BOQ chưa duyệt, yêu cầu vật tư Nháp, bị từ chối hoặc đã hủy (`operations.approvalEmails`); nhóm có hậu tố `Pending` chặn khi còn `Pending` hoặc `Sending`. Worker xóa đầu việc hết hạn 30 ngày bỏ qua cây còn email đang chờ gửi và thử lại lần sau. `ApprovalEmailService.EnqueueRequestAsync` và `EnqueueResultAsync` nhận thêm `flowCcIds`, danh sách CC riêng của luồng (thành viên CC của đầu việc thiết kế, người tạo gói IFC). `IfcReleaseService` và `DesignReviewService` nhận notifier là tham số tùy chọn, nên test dựng service không cần nó. `IfcApprovalReminderService` nhận `IfcReleaseEmails` bắt buộc. Mã lỗi `APPROVAL_EMAIL_MISSING` có thêm `people` và client dịch qua `approvalEmail.error.missing`. Email nhắc quá hạn IFC (`ifc-release.approval-overdue`) do `IfcApprovalReminderService` xếp trong cùng lần `SaveChanges` với bản ghi `CrmDueReminder` giữ chỗ nhắc, nên worker thua lượt giữ chỗ không để lại email. Worker nền không có yêu cầu HTTP nên `PublicOrigin` không dựng được liên kết: mỗi lần một bước mở, `IfcReleaseService` lưu `ApprovalEmailNotifier.RequestOrigin` vào cột `ifc_releases.LinkOrigin` (kể cả khi email yêu cầu bị tắt), và worker truyền giá trị này cho `IfcReleaseEmails.EnqueueOverdueAsync`. Cột rỗng (bước mở trước migration `AddIfcReleaseLinkOrigin`) thì chỉ gửi thông báo trong ứng dụng và ghi log `outcome=no-origin`. Nếu lưu email lỗi mà không phải do lượt chạy khác đã giữ chỗ, worker lưu riêng bản ghi giữ chỗ để thông báo trong ứng dụng vẫn đi một lần.
 Luồng gọi `ApprovalEmailService.EnqueueRequestAsync` hoặc `EnqueueResultAsync` ngay trước
 `SaveChanges` của bước duyệt; hai hàm chỉ `Add` vào context nên bước duyệt và email lưu cùng một lần.
@@ -1535,7 +1535,36 @@ finance có scope cần là thành viên dự án (hoặc PM/người tạo);
   lịch sử revision.
 - Người tạo, trình, kiểm tra hoặc được giao làm kế toán của request không được
   duyệt, kể cả có `finance.payments.approve` (theo ISO `TQT` 5.1 và các vị trí ký
-  riêng trên MH-M04). Chưa chốt ma trận chứng từ bốn loại gói và uỷ quyền duyệt.
+  riêng trên MH-M04). Chưa chốt ma trận chứng từ bốn loại gói.
+- `POST /finance/payment-requests/{id}/decision` chỉ còn từ chối request chưa nằm
+  chờ trong đợt chi. `approved: true` trả `PAYMENT_APPROVE_IN_BATCH_ONLY`; request
+  đang chờ trong đợt trả `PAYMENT_IN_BATCH`. `pay` trước ngày chi của đợt trả
+  `PAYMENT_BEFORE_PAY_DAY`; request đã duyệt không có dòng đợt chi trả như cũ.
+  Lỗi finance trả `{ code, message }`.
+
+#### Đợt chi tuần (HD-03, issue #526)
+
+`PaymentRunSchedule` tính giờ chốt và ngày chi từ `KpiSettings`
+(`PaymentRunCutoffDay`, `PaymentRunCutoffHour` 1 đến 23, `PaymentRunPayDay`) theo
+múi giờ công ty; chỉ tiêu KPI chi đúng đợt dùng cùng lớp này. Request
+`ReadyForApproval` có `ValidatedAt` trước giờ chốt vào đợt; kiểm tra đúng giờ chốt
+vào đợt sau. `payment_batches` có một dòng cho mỗi `CutoffDate`,
+`payment_batch_items` chụp khoản theo `(PaymentRequestId, RevisionNumber)`. Khóa
+đợt, đổi người duyệt và quyết từng khoản chạy trong transaction serializable.
+
+| Endpoint | Quyền |
+|---|---|
+| `GET /api/finance/payment-batches` (đợt đang gom và các đợt đã trình), `GET .../{id}`, `GET .../{id}/export` | `finance.payments.view` |
+| `GET .../approvers?batchId=`, `POST /api/finance/payment-batches` `{ cutoffDate, approverUserId }`, `POST .../{id}/approver` `{ approverUserId, rowVersion }` | `finance.payments.submit-batch` |
+| `POST .../{id}/items/{itemId}/decision` `{ approved, reason, rowVersion }` | người được chọn (có `finance.payments.approve`) hoặc người được ủy quyền; `rowVersion` là của payment request |
+
+Mã lỗi: `PAYMENT_BATCH_RUN_CHANGED`, `PAYMENT_BATCH_CUTOFF_NOT_PASSED`,
+`PAYMENT_BATCH_EMPTY`, `PAYMENT_BATCH_NO_APPROVER`,
+`PAYMENT_BATCH_APPROVER_INVALID`, `PAYMENT_BATCH_NOT_APPROVER`,
+`PAYMENT_BATCH_SELF_APPROVAL`, `PAYMENT_BATCH_ITEM_DECIDED`,
+`PAYMENT_BATCH_REASON_REQUIRED`, `PAYMENT_BATCH_QS_INVALID`,
+`PAYMENT_BATCH_DECIDED`. Mẫu email: `payment-batch.approval-requested`,
+`payment-batch.decided`.
 
 #### Thông báo và công văn thanh toán đợt quá hạn (HD-06)
 
@@ -3739,7 +3768,7 @@ của dự án có bản ghi, trừ người đề nghị và người được 
 | Pháp lý | Giấy phép đúng hạn; nộp lần đầu đạt; bản gốc đã scan | Checklist giấy phép theo người phụ trách |
 | HCNS | Khoá KPI đúng hạn | Kỳ KPI tháng trước khoá trước ngày khoá |
 | Cung ứng | Tối ưu chi phí mua (40%); thời gian giao (30%); đánh giá chất lượng NCC (30%) | Đơn giá BOQ cuối so dòng hợp đồng Downstream, MR duyệt → phiếu nhập cuối, Vendor Rating PM duyệt |
-| Kế toán dự án | Thu đúng hạn; chi trong đợt chi tuần; độ chính xác số liệu | Mốc Upstream theo kế toán phụ trách, Payment Request kiểm trước ngày chốt và chi vào ngày chi (cài đặt KPI), điều chỉnh sau khoá sổ |
+| Kế toán dự án | Thu đúng hạn; chi trong đợt chi tuần; độ chính xác số liệu | Mốc Upstream theo kế toán phụ trách, Payment Request kiểm trước giờ chốt và chi vào ngày chi (cài đặt KPI), điều chỉnh sau khoá sổ |
 
 Bốn chỉ số là `SourceUnavailable` vì chưa có dữ liệu nguồn: chi phí thực tế so ngân sách
 (PM), giá trị VO được chủ đầu tư duyệt (QS công trường), tuyển dụng đúng hạn và thời gian xử

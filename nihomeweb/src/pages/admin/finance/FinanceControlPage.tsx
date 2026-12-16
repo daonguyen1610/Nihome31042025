@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/admin/ListLayout";
 import { KeyFigureStrip } from "@/components/admin/KeyFigureStrip";
 import { PersonChip } from "@/components/admin/PersonChip";
 import { SearchableSelect, type SearchableSelectOption } from "@/components/ui/searchable-select";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Banknote,
   CalendarClock,
@@ -53,6 +54,7 @@ import { useToast } from "@/hooks/use-toast";
 import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
+import { PaymentBatchPanel } from "@/pages/admin/finance/PaymentBatchPanel";
 import {
   adminApi,
   type AccountingCorrectionResponse,
@@ -82,7 +84,6 @@ type Translate = (key: string, params?: Record<string, string | number>) => stri
 type CreateDialog = "payment" | "period" | "correction" | null;
 type ActionKind =
   | "paymentRevise"
-  | "paymentApprove"
   | "paymentReject"
   | "paymentPay"
   | "paymentCancel"
@@ -91,6 +92,11 @@ type ActionKind =
   | "correctionReject"
   | "correctionReverse";
 type ActionTarget = { kind: ActionKind; id: number; rowVersion: string };
+
+/** The server refuses to record a run line as paid before the run's pay day. */
+const waitsForPayDay = (row: PaymentRequestResponse) =>
+  row.status === "Approved" && Boolean(row.batchPayDate) && row.batchPayDate! > todayIsoDate();
+
 type UserOption = Pick<UserDirectoryItemResponse, "id" | "fullName" | "email">;
 
 const currentLocalDateTime = () => toDateTimeLocalValue(new Date());
@@ -206,32 +212,43 @@ const FinanceControlPage = () => {
   });
   const [correctionForm, setCorrectionForm] = useState(emptyCorrection);
 
-  const defaultTab = canViewPayments ? "payments" : canViewPeriods ? "periods" : "corrections";
+  // The tab lives in the URL so a payment, a notification or the approval inbox can open the run.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabs = [
+    ...(canViewPayments ? ["payments", "batches"] : []),
+    ...(canViewPeriods ? ["periods"] : []),
+    ...(canViewCorrections ? ["corrections"] : []),
+  ];
+  const requestedTab = searchParams.get("tab") ?? "";
+  const activeTab = tabs.includes(requestedTab) ? requestedTab : tabs[0];
 
-  const loadFinance = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [paymentResult, periodResult, correctionResult] = await Promise.all([
-        canViewPayments
-          ? adminApi.listPaymentRequests()
-          : Promise.resolve({ data: [] as PaymentRequestResponse[] }),
-        canViewPeriods
-          ? adminApi.listAccountingPeriods()
-          : Promise.resolve({ data: [] as AccountingPeriodResponse[] }),
-        canViewCorrections
-          ? adminApi.listAccountingCorrections()
-          : Promise.resolve({ data: [] as AccountingCorrectionResponse[] }),
-      ]);
-      setPayments(paymentResult.data);
-      setPeriods(periodResult.data);
-      setCorrections(correctionResult.data);
-    } catch (reasonValue) {
-      setError(uiError(reasonValue));
-    } finally {
-      setLoading(false);
-    }
-  }, [canViewCorrections, canViewPayments, canViewPeriods, uiError]);
+  const loadFinance = useCallback(
+    async (quiet = false) => {
+      if (!quiet) setLoading(true);
+      setError(null);
+      try {
+        const [paymentResult, periodResult, correctionResult] = await Promise.all([
+          canViewPayments
+            ? adminApi.listPaymentRequests()
+            : Promise.resolve({ data: [] as PaymentRequestResponse[] }),
+          canViewPeriods
+            ? adminApi.listAccountingPeriods()
+            : Promise.resolve({ data: [] as AccountingPeriodResponse[] }),
+          canViewCorrections
+            ? adminApi.listAccountingCorrections()
+            : Promise.resolve({ data: [] as AccountingCorrectionResponse[] }),
+        ]);
+        setPayments(paymentResult.data);
+        setPeriods(periodResult.data);
+        setCorrections(correctionResult.data);
+      } catch (reasonValue) {
+        setError(uiError(reasonValue));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [canViewCorrections, canViewPayments, canViewPeriods, uiError],
+  );
 
   useEffect(() => {
     void loadFinance();
@@ -473,8 +490,6 @@ const FinanceControlPage = () => {
     const operations: Record<ActionKind, () => Promise<unknown>> = {
       paymentRevise: () =>
         adminApi.revisePaymentRequest(action.id, action.rowVersion, reasonValue ?? ""),
-      paymentApprove: () =>
-        adminApi.decidePaymentRequest(action.id, true, action.rowVersion, reasonValue),
       paymentReject: () =>
         adminApi.decidePaymentRequest(action.id, false, action.rowVersion, reasonValue),
       paymentPay: () => adminApi.payPaymentRequest(action.id, action.rowVersion, reasonValue),
@@ -576,12 +591,22 @@ const FinanceControlPage = () => {
                 />
               ) : null;
             })()}
-            <Tabs defaultValue={defaultTab} className="space-y-4">
+            <Tabs
+              value={activeTab}
+              onValueChange={(tab) => setSearchParams({ tab }, { replace: true })}
+              className="space-y-4"
+            >
               <ScrollableTabsList previousLabel={t("common.prev")} nextLabel={t("common.next")}>
                 {canViewPayments && (
                   <TabsTrigger value="payments">
                     <CircleDollarSign className="mr-2 h-4 w-4" />
                     {t("finance.tabs.payments")} ({groupNumber(payments.length)})
+                  </TabsTrigger>
+                )}
+                {canViewPayments && (
+                  <TabsTrigger value="batches">
+                    <Banknote className="mr-2 h-4 w-4" />
+                    {t("finance.tabs.batches")}
                   </TabsTrigger>
                 )}
                 {canViewPeriods && (
@@ -628,6 +653,11 @@ const FinanceControlPage = () => {
                     }
                     onAction={openAction}
                   />
+                </TabsContent>
+              )}
+              {canViewPayments && (
+                <TabsContent value="batches">
+                  <PaymentBatchPanel onChanged={() => void loadFinance(true)} />
                 </TabsContent>
               )}
               {canViewPeriods && (
@@ -1114,6 +1144,22 @@ const PaymentsPanel = ({
                           <p className="mt-0.5 text-sm">{row.decisionReason}</p>
                         </div>
                       )}
+                      {row.batchId && row.batchPayDate && (
+                        <p className="text-sm text-muted-foreground">
+                          {t(
+                            waitsForPayDay(row)
+                              ? "finance.payments.inBatchPayLater"
+                              : "finance.payments.inBatch",
+                            { code: row.batchCode ?? "", date: formatDay(row.batchPayDate) },
+                          )}{" "}
+                          <Link
+                            className="font-medium text-primary underline underline-offset-4"
+                            to={`/admin/finance-control?tab=batches&batch=${row.batchId}`}
+                          >
+                            {t("finance.payments.openBatch")}
+                          </Link>
+                        </p>
+                      )}
                       <div className="flex flex-wrap justify-end gap-2 border-t pt-3 empty:hidden">
                         {canManage && row.status === "Draft" && (
                           <ActionButton
@@ -1167,24 +1213,8 @@ const PaymentsPanel = ({
                             </ActionButton>
                           )}
                         {canApprove &&
-                          row.status === "ReadyForApproval" &&
-                          row.assignedAccountantUserId !== currentUserId && (
-                            <ActionButton
-                              disabled={busy}
-                              onClick={() =>
-                                onAction({
-                                  kind: "paymentApprove",
-                                  id: row.id,
-                                  rowVersion: row.rowVersion,
-                                })
-                              }
-                              icon={<Check className="mr-2 h-4 w-4" />}
-                            >
-                              {t("finance.action.approve")}
-                            </ActionButton>
-                          )}
-                        {canApprove &&
-                          ["UnderValidation", "ReadyForApproval"].includes(row.status) && (
+                          ["UnderValidation", "ReadyForApproval"].includes(row.status) &&
+                          !row.batchId && (
                             <ActionButton
                               variant="outline"
                               className="text-destructive hover:text-destructive"
@@ -1201,7 +1231,7 @@ const PaymentsPanel = ({
                               {t("finance.action.reject")}
                             </ActionButton>
                           )}
-                        {canPay && row.status === "Approved" && (
+                        {canPay && row.status === "Approved" && !waitsForPayDay(row) && (
                           <ActionButton
                             disabled={busy}
                             onClick={() =>

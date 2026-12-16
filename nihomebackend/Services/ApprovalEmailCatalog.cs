@@ -29,6 +29,7 @@ public static class ApprovalEmailCatalog
     private static readonly string[] WorkPackageTokens = ["recipientName", "senderName", "workPackageCode", "workPackageName", "recordType", "recordReference", "link"];
     private static readonly string[] ClosureTokens = ["recipientName", "senderName", "gateName", "projectCode", "projectName", "detail", "link"];
     private static readonly string[] ScheduleTokens = ["recipientName", "senderName", "eventName", "projectCode", "projectName", "version", "changeReason", "changeSummary", "link"];
+    private static readonly string[] PaymentBatchTokens = ["recipientName", "senderName", "batchCode", "payDate", "detail", "link"];
 
     private const string ContractFooter = "NICON · Thông báo xem xét hợp đồng";
     private const string AppendixFooter = "NICON · Thông báo duyệt phụ lục hợp đồng";
@@ -46,6 +47,7 @@ public static class ApprovalEmailCatalog
     private const string CmScheduleFooter = "NICON · Thông báo kế hoạch CM";
     private const string ProjectScheduleFooter = "NICON · Thông báo tiến độ tổng thể";
     private const string ProjectClosureFooter = "NICON · Thông báo duyệt cổng dự án";
+    private const string PaymentBatchFooter = "NICON · Thông báo đợt chi tuần";
 
     private static string Body(string heading, string intro, string action, string footer = ContractFooter) => EmailTemplateBaseline.Wrap(heading,
         """
@@ -151,6 +153,13 @@ public static class ApprovalEmailCatalog
         ["changeSummary"] = "1.1 · Móng và hạ tầng: 01/03/2026 – 15/04/2026\n1.2 · Kết cấu thép: 16/04/2026 – 30/06/2026",
         ["link"] = "https://nihome.example/admin/operational-projects/7?tab=schedule",
     };
+    private static readonly Dictionary<string, string> PaymentBatchSample = new()
+    {
+        ["batchCode"] = "DC-20261218",
+        ["payDate"] = "22/12/2026",
+        ["detail"] = "Tổng: 1,250,000,000 VND.",
+    };
+
     private static readonly Dictionary<string, string> ClosureSample = new()
     {
         ["gateName"] = "Cổng 7: đóng dự án",
@@ -569,6 +578,19 @@ public static class ApprovalEmailCatalog
             Body("CỔNG DỰ ÁN BỊ TRẢ LẠI · {{projectCode}}",
                 "<strong>{{senderName}}</strong> trả lại <strong>{{gateName}}</strong> của dự án <strong>{{projectCode}} · {{projectName}}</strong>. Lý do: {{reason}}",
                 "Mở dự án để sửa", ProjectClosureFooter)),
+        new("payment-batch.approval-requested", ApprovalEmailKinds.Request, PendingApprovalSources.PaymentBatch,
+            "approvalEmail.paymentBatch.requested", PaymentBatchTokens, Sample(extra: PaymentBatchSample),
+            "NICON – Đề nghị duyệt đợt chi {{batchCode}}",
+            Body("ĐỀ NGHỊ DUYỆT ĐỢT CHI · {{batchCode}}",
+                "<strong>{{senderName}}</strong> đề nghị anh/chị duyệt từng khoản của đợt chi <strong>{{batchCode}}</strong>, chi từ ngày {{payDate}}. {{detail}}",
+                "Mở đợt chi để duyệt", PaymentBatchFooter)),
+        new("payment-batch.decided", ApprovalEmailKinds.Result, PendingApprovalSources.PaymentBatch,
+            "approvalEmail.paymentBatch.decided", PaymentBatchTokens,
+            Sample(extra: new(PaymentBatchSample) { ["detail"] = "Đã duyệt 4 khoản, trả lại 1 khoản." }),
+            "NICON – Đợt chi {{batchCode}} đã được duyệt xong",
+            Body("ĐỢT CHI ĐÃ DUYỆT XONG · {{batchCode}}",
+                "<strong>{{senderName}}</strong> đã quyết định mọi khoản của đợt chi <strong>{{batchCode}}</strong>, chi từ ngày {{payDate}}. {{detail}}",
+                "Mở đợt chi", PaymentBatchFooter)),
     ];
 
     public static ApprovalEmailDefinition? Find(string code) => All.FirstOrDefault(d => d.Code == code);

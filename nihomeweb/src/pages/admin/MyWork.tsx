@@ -158,6 +158,7 @@ const APPROVAL_SOURCE_ORDER = [
   "DesignReview",
   "IfcRelease",
   "ProjectClosure",
+  "PaymentBatch",
   "EquipmentTransfer",
 ];
 

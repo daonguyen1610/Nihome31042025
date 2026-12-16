@@ -239,12 +239,7 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         (await WithDbAsync(db => db.PaymentRequests.AsNoTracking().SingleAsync(item => item.Id == ready.GetProperty("id").GetInt32())))
             .Status.Should().Be(PaymentRequestStatus.ReadyForApproval);
 
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "BGD"));
-        var approved = await TransitionAsync("payment-requests", ready, "decision", new
-        {
-            approved = true,
-            rowVersion = ready.GetProperty("rowVersion").GetString(),
-        });
+        var approved = await ApproveInRunAsync(ready);
         approved.GetProperty("status").GetString().Should().Be("Approved");
 
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ACCOUNTANT"));
@@ -278,23 +273,18 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         var submitted = await TransitionAsync("payment-requests", draft, "submit");
         var ready = await TransitionAsync("payment-requests", submitted, "validate");
 
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ADMIN"));
-        using var response = await SendAsync(HttpMethod.Post,
-            $"/api/finance/payment-requests/{ready.GetProperty("id").GetInt32()}/decision",
-            new { approved = true, rowVersion = ready.GetProperty("rowVersion").GetString() });
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var line = await LockRunAsync(ready, "ADMIN");
+        using var response = await DecideLineAsync(line, ready, "ADMIN");
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await WithDbAsync(db => db.PaymentRequests.Include(item => item.Events)
             .SingleAsync(item => item.Id == ready.GetProperty("id").GetInt32())))
             .Should().Match<PaymentRequest>(item => item.Status == PaymentRequestStatus.ReadyForApproval &&
                 item.ApprovedByUserId == null && item.Events.Count == 3);
 
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "BGD"));
-        var approved = await TransitionAsync("payment-requests", ready, "decision", new
-        {
-            approved = true,
-            rowVersion = ready.GetProperty("rowVersion").GetString(),
-        });
-        approved.GetProperty("status").GetString().Should().Be("Approved");
+        await ChooseApproverAsync(line.BatchId, "BGD");
+        using var approval = await DecideLineAsync(line, ready, "BGD");
+        approval.StatusCode.Should().Be(HttpStatusCode.OK, await approval.Content.ReadAsStringAsync());
+        (await ReadPaymentAsync(ready)).GetProperty("status").GetString().Should().Be("Approved");
     }
 
     [Fact]
@@ -370,10 +360,7 @@ public sealed class FinanceControllerTests : IntegrationTestBase
             qs.RecordState = ConstructionQsRecordState.Superseded;
             await db.SaveChangesAsync();
         });
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "BGD"));
-        using var blockedApproval = await SendAsync(HttpMethod.Post,
-            $"/api/finance/payment-requests/{created.GetProperty("id").GetInt32()}/decision",
-            new { approved = true, rowVersion = ready.GetProperty("rowVersion").GetString() });
+        using var blockedApproval = await DecideLineAsync(await LockRunAsync(ready, "BGD"), ready, "BGD");
         blockedApproval.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await WithDbAsync(db => db.PaymentRequests.SingleAsync(item => item.Id == created.GetProperty("id").GetInt32())))
             .Status.Should().Be(PaymentRequestStatus.ReadyForApproval);
@@ -500,12 +487,7 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         var draft = await ReadJsonAsync(createResponse);
         var submitted = await TransitionAsync("payment-requests", draft, "submit");
         var ready = await TransitionAsync("payment-requests", submitted, "validate");
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "BGD"));
-        var approved = await TransitionAsync("payment-requests", ready, "decision", new
-        {
-            approved = true,
-            rowVersion = ready.GetProperty("rowVersion").GetString(),
-        });
+        var approved = await ApproveInRunAsync(ready);
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ACCOUNTANT"));
         using var prematureRevision = await SendAsync(HttpMethod.Post,
             $"/api/finance/payment-requests/{draft.GetProperty("id").GetInt32()}/revise",
@@ -563,17 +545,13 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         var updated = await ReadJsonAsync(updateResponse);
         var resubmitted = await TransitionAsync("payment-requests", updated, "submit");
         var revalidated = await TransitionAsync("payment-requests", resubmitted, "validate");
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ADMIN"));
-        using var selfApproval = await SendAsync(HttpMethod.Post,
-            $"/api/finance/payment-requests/{draft.GetProperty("id").GetInt32()}/decision",
-            new { approved = true, rowVersion = revalidated.GetProperty("rowVersion").GetString() });
-        selfApproval.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "BGD"));
-        var reapproved = await TransitionAsync("payment-requests", revalidated, "decision", new
-        {
-            approved = true,
-            rowVersion = revalidated.GetProperty("rowVersion").GetString(),
-        });
+        var secondLine = await LockRunAsync(revalidated, "ADMIN");
+        using var selfApproval = await DecideLineAsync(secondLine, revalidated, "ADMIN");
+        selfApproval.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        await ChooseApproverAsync(secondLine.BatchId, "BGD");
+        using var reapproval = await DecideLineAsync(secondLine, revalidated, "BGD");
+        reapproval.StatusCode.Should().Be(HttpStatusCode.OK, await reapproval.Content.ReadAsStringAsync());
+        var reapproved = await ReadPaymentAsync(revalidated);
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ACCOUNTANT"));
         var paid = await TransitionAsync("payment-requests", reapproved, "pay");
         paid.GetProperty("status").GetString().Should().Be("Paid");
@@ -935,6 +913,43 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         return period.Id;
     });
 
+    /// <summary>Approval happens line by line in a locked run; BGD is the chosen approver here.</summary>
+    private async Task<JsonElement> ApproveInRunAsync(JsonElement ready)
+    {
+        using var response = await DecideLineAsync(await LockRunAsync(ready, "BGD"), ready, "BGD");
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        return await ReadPaymentAsync(ready);
+    }
+
+    private Task<(int BatchId, int ItemId)> LockRunAsync(JsonElement ready, string approverRole) => WithDbAsync(
+        async db => await PaymentRunFixture.LockAsync(db, ready.GetProperty("id").GetInt32(),
+            await UserIdAsync(db, approverRole)));
+
+    private Task ChooseApproverAsync(int batchId, string approverRole) => WithDbAsync(async db =>
+    {
+        (await db.PaymentBatches.SingleAsync(batch => batch.Id == batchId)).ApproverUserId =
+            await UserIdAsync(db, approverRole);
+        await db.SaveChangesAsync();
+    });
+
+    private async Task<HttpResponseMessage> DecideLineAsync((int BatchId, int ItemId) line, JsonElement ready,
+        string role)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, role));
+        return await SendAsync(HttpMethod.Post,
+            $"/api/finance/payment-batches/{line.BatchId}/items/{line.ItemId}/decision",
+            new { approved = true, rowVersion = ready.GetProperty("rowVersion").GetString() });
+    }
+
+    private async Task<JsonElement> ReadPaymentAsync(JsonElement current)
+    {
+        using var response = await Client.GetAsync("/api/finance/payment-requests");
+        response.EnsureSuccessStatusCode();
+        var id = current.GetProperty("id").GetInt32();
+        return (await ReadJsonAsync(response)).EnumerateArray()
+            .Single(item => item.GetProperty("id").GetInt32() == id);
+    }
+
     private async Task<JsonElement> TransitionAsync(string root, JsonElement current, string action, object? payload = null)
     {
         payload ??= new { rowVersion = current.GetProperty("rowVersion").GetString() };
@@ -952,7 +967,8 @@ public sealed class FinanceControllerTests : IntegrationTestBase
     }
 
     private static Task<int> UserIdAsync(NihomeBackend.Data.AppDbContext db, string roleCode) => db.Users
-        .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode[roleCode])
+        .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode.GetValueOrDefault(
+            roleCode, TestDataSeeder.AdminPhone))
         .Select(user => user.Id).SingleAsync();
 
     private Task<int> CreateApprovedDownstreamQsAsync(FinanceFixture fixture, int? supersedesId = null) =>
