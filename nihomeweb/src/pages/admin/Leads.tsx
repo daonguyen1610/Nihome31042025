@@ -979,7 +979,9 @@ const AdminLeads = () => {
           <DialogHeader>
             <DialogTitle>{t("leads.new")}</DialogTitle>
             {/* The same sentence is the error when it fails, so show it once. */}
-            <DialogDescription className={createError ? "sr-only" : undefined}>
+            <DialogDescription
+              className={createError === t("leads.field.contactRequired") ? "sr-only" : undefined}
+            >
               {t("leads.field.contactRequired")}
             </DialogDescription>
           </DialogHeader>
