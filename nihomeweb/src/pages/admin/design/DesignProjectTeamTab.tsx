@@ -239,28 +239,6 @@ const PermissionHistoryDetails = ({ snapshotJson }: { snapshotJson: string }) =>
   }
 };
 
-const HISTORY_ENTITY_FALLBACK: Record<string, string> = {
-  Project: "designProjects.field.operationalProject",
-};
-
-const HISTORY_ACTION_FALLBACK: Record<string, string> = {
-  Reopened: "handover.status.reopened",
-};
-
-const translateHistoryField = (
-  t: (key: string) => string,
-  primaryKey: string,
-  fallbackKey?: string,
-) => {
-  const translated = t(primaryKey);
-  if (translated !== primaryKey) return translated;
-  if (fallbackKey) {
-    const fallback = t(fallbackKey);
-    if (fallback !== fallbackKey) return fallback;
-  }
-  return primaryKey;
-};
-
 export const ProjectTeamHistory = ({
   history,
 }: {
@@ -287,17 +265,8 @@ export const ProjectTeamHistory = ({
             >
               <div className="min-w-0 break-words">
                 <strong>{item.changedByName}</strong> ·{" "}
-                {translateHistoryField(
-                  t,
-                  `designProjects.team.history.entity.${item.entityType}`,
-                  HISTORY_ENTITY_FALLBACK[item.entityType],
-                )}{" "}
-                ·{" "}
-                {translateHistoryField(
-                  t,
-                  `designProjects.team.history.action.${item.action}`,
-                  HISTORY_ACTION_FALLBACK[item.action],
-                )}
+                {t(`designProjects.team.history.entity.${item.entityType}`)} ·{" "}
+                {t(`designProjects.team.history.action.${item.action}`)}
                 {item.entityType === "MemberPermissions" && (
                   <PermissionHistoryDetails snapshotJson={item.snapshotJson} />
                 )}
