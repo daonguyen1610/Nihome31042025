@@ -28,6 +28,7 @@ import type {
 import { formatDate } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 import { InfoTip } from "@/components/ui/info-tip";
+import { statusClass } from "./components/procurementValues";
 
 type UserOption = PersonIdentity & { userId: number; userName: string };
 type Translate = (key: string, params?: Record<string, string | number>) => string;
@@ -69,12 +70,6 @@ interface WarehouseWorkspaceProps {
   onCreateReceipt: () => void;
   onCreateIssue: () => void;
 }
-
-const statusClass: Record<string, string> = {
-  Draft: "border-border bg-muted/30 text-foreground",
-  Posted: "border-success/30 bg-success-soft text-success-strong",
-  Reversed: "border-destructive/20 bg-destructive/10 text-destructive",
-};
 
 const WarehouseWorkspace = ({
   projectId,

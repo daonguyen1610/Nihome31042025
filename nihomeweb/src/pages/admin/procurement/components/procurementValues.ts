@@ -1,3 +1,5 @@
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
+import type { MaterialAlertSeverity, MaterialAlertStatus } from "@/services/adminApi";
 import { type PersonIdentity } from "@/lib/people";
 import { type ReactNode } from "react";
 import { Check, Plus, Send, Trash2, X } from "lucide-react";
@@ -79,17 +81,28 @@ export const localDateTime = (daysFromNow = 0) => {
 export const apiDateTime = (value: string) => new Date(value).toISOString();
 
 export const statusClass: Record<string, string> = {
-  Draft: "border-border bg-muted/30 text-foreground",
-  Submitted: "border-info/40 bg-info-soft text-info-strong",
-  Approved: "border-success/40 bg-success-soft text-success-strong",
-  TenderApproved: "border-success/40 bg-success-soft text-success-strong",
-  Rejected: "border-danger/40 bg-danger-soft text-danger-strong",
-  PartiallyFulfilled: "border-warning/40 bg-warning-soft text-warning-strong",
-  Fulfilled: "border-success/40 bg-success-soft text-success-strong",
-  Cancelled: "border-border bg-muted/30 text-muted-foreground",
-  Posted: "border-success/40 bg-success-soft text-success-strong",
-  Reversed: "border-danger/40 bg-danger-soft text-danger-strong",
-  Superseded: "border-border bg-muted/30 text-muted-foreground",
+  Draft: STATUS_TONE_CLASSES.neutral,
+  Submitted: STATUS_TONE_CLASSES.info,
+  Approved: STATUS_TONE_CLASSES.success,
+  TenderApproved: STATUS_TONE_CLASSES.success,
+  Rejected: STATUS_TONE_CLASSES.danger,
+  PartiallyFulfilled: STATUS_TONE_CLASSES.warning,
+  Fulfilled: STATUS_TONE_CLASSES.success,
+  Cancelled: STATUS_TONE_CLASSES.muted,
+  Posted: STATUS_TONE_CLASSES.success,
+  Reversed: STATUS_TONE_CLASSES.danger,
+  Superseded: STATUS_TONE_CLASSES.muted,
+};
+
+export const alertStatusClass: Record<MaterialAlertStatus, string> = {
+  Open: STATUS_TONE_CLASSES.danger,
+  Acknowledged: STATUS_TONE_CLASSES.warning,
+  Resolved: STATUS_TONE_CLASSES.success,
+};
+
+export const alertSeverityClass: Record<MaterialAlertSeverity, string> = {
+  Critical: STATUS_TONE_CLASSES.danger,
+  Warning: STATUS_TONE_CLASSES.warning,
 };
 
 export type Translate = (key: string, params?: Record<string, string | number>) => string;

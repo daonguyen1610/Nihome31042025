@@ -44,18 +44,13 @@ import {
 import { useAppSelector } from "@/store";
 import { formatDateTime, numberFormatter } from "@/lib/displaySettings";
 import { InfoTip } from "@/components/ui/info-tip";
+import { statusClass } from "./components/procurementValues";
 
 type WarehouseKind = "receipt" | "issue";
 type WarehouseDetail = WarehouseReceiptDetailResponse | WarehouseIssueDetailResponse;
 type UserOption = PersonIdentity & { userId: number; userName: string };
 type ReceiptLineDraft = WarehouseReceiptUpsertRequest["lines"][number];
 type IssueLineDraft = WarehouseIssueUpsertRequest["lines"][number];
-
-const statusClass: Record<string, string> = {
-  Draft: "border-border bg-muted/30 text-foreground",
-  Posted: "border-success/30 bg-success-soft text-success-strong",
-  Reversed: "border-destructive/20 bg-destructive/10 text-destructive",
-};
 
 const toLocalDateTime = (value: string) => {
   const date = new Date(value);

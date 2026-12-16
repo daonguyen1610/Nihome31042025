@@ -56,6 +56,7 @@ import { formatDateTime, formatMoney, formatNumber } from "@/lib/displaySettings
 import { getActiveCurrency, groupNumber } from "@/lib/numberFormat";
 import { randomId } from "@/lib/randomId";
 import { InfoTip } from "@/components/ui/info-tip";
+import { statusClass } from "./components/procurementValues";
 
 type BoqLineDraft = ProjectBoqRevisionRequest["lines"][number] & { draftId: string };
 
@@ -67,14 +68,6 @@ const emptyLine = (): BoqLineDraft => ({
   approvedQuantity: 1,
   budgetUnitPrice: 0,
 });
-
-const statusClass: Record<string, string> = {
-  Draft: "border-border bg-muted/30 text-foreground",
-  Submitted: "border-info/30 bg-info-soft text-info-strong",
-  Approved: "border-success/30 bg-success-soft text-success-strong",
-  TenderApproved: "border-success/40 bg-success-soft text-success-strong",
-  Rejected: "border-destructive/20 bg-destructive/10 text-destructive",
-};
 
 const BoqRevisionDetailPage = () => {
   const uiError = useUiError();

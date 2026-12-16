@@ -22,7 +22,9 @@ import {
   X,
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { ListSkeleton, PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
+import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,7 +44,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useToast } from "@/hooks/use-toast";
@@ -121,18 +123,18 @@ const emptyCorrection = () => ({
 });
 
 const statusClass: Record<string, string> = {
-  Draft: "border-border bg-muted/30 text-foreground",
-  UnderValidation: "border-info/30 bg-info-soft text-info-strong",
-  ReadyForApproval: "border-warning/40 bg-warning-soft text-warning-strong",
-  Approved: "border-success/30 bg-success-soft text-success-strong",
-  Paid: "border-success/40 bg-success-soft text-success-strong",
-  Rejected: "border-destructive/20 bg-destructive/10 text-destructive",
-  Cancelled: "border-border bg-muted/30 text-muted-foreground",
-  Open: "border-info/30 bg-info-soft text-info-strong",
-  Closing: "border-warning/40 bg-warning-soft text-warning-strong",
-  Closed: "border-input bg-muted text-foreground",
-  Submitted: "border-info/30 bg-info-soft text-info-strong",
-  Reversed: "border-destructive/20 bg-destructive/10 text-destructive",
+  Draft: STATUS_TONE_CLASSES.neutral,
+  UnderValidation: STATUS_TONE_CLASSES.info,
+  ReadyForApproval: STATUS_TONE_CLASSES.warning,
+  Approved: STATUS_TONE_CLASSES.success,
+  Paid: STATUS_TONE_CLASSES.success,
+  Rejected: STATUS_TONE_CLASSES.danger,
+  Cancelled: STATUS_TONE_CLASSES.muted,
+  Open: STATUS_TONE_CLASSES.info,
+  Closing: STATUS_TONE_CLASSES.warning,
+  Closed: STATUS_TONE_CLASSES.neutral,
+  Submitted: STATUS_TONE_CLASSES.info,
+  Reversed: STATUS_TONE_CLASSES.danger,
 };
 
 const ALL_STATUSES = "all";
@@ -489,7 +491,7 @@ const FinanceControlPage = () => {
   if (loading)
     return (
       <AdminLayout>
-        <PageLoading />
+        <ListSkeleton rows={6} />
       </AdminLayout>
     );
 
@@ -517,28 +519,26 @@ const FinanceControlPage = () => {
           <PageError message={error} onRetry={() => void loadFinance()} />
         ) : (
           <Tabs defaultValue={defaultTab} className="space-y-4">
-            <div className="overflow-x-auto pb-1">
-              <TabsList className="h-auto w-max min-w-full justify-start">
-                {canViewPayments && (
-                  <TabsTrigger value="payments">
-                    <CircleDollarSign className="mr-2 h-4 w-4" />
-                    {t("finance.tabs.payments")} ({groupNumber(payments.length)})
-                  </TabsTrigger>
-                )}
-                {canViewPeriods && (
-                  <TabsTrigger value="periods">
-                    <CalendarClock className="mr-2 h-4 w-4" />
-                    {t("finance.tabs.periods")} ({groupNumber(periods.length)})
-                  </TabsTrigger>
-                )}
-                {canViewCorrections && (
-                  <TabsTrigger value="corrections">
-                    <FileClock className="mr-2 h-4 w-4" />
-                    {t("finance.tabs.corrections")} ({groupNumber(corrections.length)})
-                  </TabsTrigger>
-                )}
-              </TabsList>
-            </div>
+            <ScrollableTabsList>
+              {canViewPayments && (
+                <TabsTrigger value="payments">
+                  <CircleDollarSign className="mr-2 h-4 w-4" />
+                  {t("finance.tabs.payments")} ({groupNumber(payments.length)})
+                </TabsTrigger>
+              )}
+              {canViewPeriods && (
+                <TabsTrigger value="periods">
+                  <CalendarClock className="mr-2 h-4 w-4" />
+                  {t("finance.tabs.periods")} ({groupNumber(periods.length)})
+                </TabsTrigger>
+              )}
+              {canViewCorrections && (
+                <TabsTrigger value="corrections">
+                  <FileClock className="mr-2 h-4 w-4" />
+                  {t("finance.tabs.corrections")} ({groupNumber(corrections.length)})
+                </TabsTrigger>
+              )}
+            </ScrollableTabsList>
             {canViewPayments && (
               <TabsContent value="payments">
                 <PaymentsPanel
