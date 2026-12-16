@@ -48,14 +48,6 @@
     "ja": "オフにするとこのメールは送信されません。アプリ内通知は引き続き送信されます。"
   },
   {
-    "key": "approvalQueue.onlyVi",
-    "category": "emailTemplates",
-    "vi": "Hiện chỉ gửi bằng tiếng Việt. Bản tiếng Anh, Trung và Nhật chưa được dùng để gửi.",
-    "en": "Only Vietnamese is sent today. The English, Chinese and Japanese texts are not used for sending yet.",
-    "zh": "目前只发送越南语版本，英语、中文和日语文本暂未用于发送。",
-    "ja": "現在はベトナム語のみ送信します。英語・中国語・日本語の文面は送信にまだ使われません。"
-  },
-  {
     "key": "approvalQueue.empty",
     "category": "emailTemplates",
     "vi": "Chưa có mẫu email nào.",
