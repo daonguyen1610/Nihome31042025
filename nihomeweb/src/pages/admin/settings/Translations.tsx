@@ -797,9 +797,11 @@ const TranslationsPage = () => {
                     <li key={p.key} className="space-y-2 p-4">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <code className="break-all text-sm font-medium">{p.key}</code>
+                          <code className="inline-block break-all rounded border border-indigo-500/20 bg-indigo-500/8 px-1.5 py-0.5 text-xs font-semibold text-indigo-700">
+                            {p.key}
+                          </code>
                           {p.category && (
-                            <p className="text-xs text-muted-foreground">{p.category}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">{p.category}</p>
                           )}
                         </div>
                         {rowActions(p)}
@@ -818,18 +820,25 @@ const TranslationsPage = () => {
                   ))}
                 </ul>
 
-                <div className="hidden overflow-x-auto xl:block">
+                <div
+                  role="region"
+                  tabIndex={0}
+                  aria-label={t("nav.translations")}
+                  className="hidden overflow-x-auto xl:block"
+                >
                   <table className="w-full text-sm">
-                    <thead className="border-b bg-muted/40 text-left text-muted-foreground">
+                    <thead className="border-b bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                       <tr>
-                        <th className="px-4 py-2.5 font-medium">{t("translations.field.key")}</th>
+                        <th scope="col" className="px-4 py-2.5">
+                          {t("translations.field.key")}
+                        </th>
                         {ALL_LANGS.map((lang) => (
-                          <th key={lang} className="px-4 py-2.5 font-medium">
+                          <th scope="col" key={lang} className="px-4 py-2.5">
                             {LANG_LABELS[lang]}
                           </th>
                         ))}
                         {canManageTranslations && (
-                          <th className="w-24 px-4 py-2.5">
+                          <th scope="col" className="w-24 px-4 py-2.5">
                             <span className="sr-only">{t("common.actions")}</span>
                           </th>
                         )}
@@ -837,11 +846,16 @@ const TranslationsPage = () => {
                     </thead>
                     <tbody className="divide-y">
                       {paged.map((p) => (
-                        <tr key={p.key} className="align-top hover:bg-muted/40">
+                        <tr
+                          key={p.key}
+                          className="group align-top transition-colors hover:bg-muted/40"
+                        >
                           <td className="px-4 py-3">
-                            <code className="break-all font-medium">{p.key}</code>
+                            <code className="inline-block break-all rounded border border-indigo-500/20 bg-indigo-500/8 px-1.5 py-0.5 text-xs font-semibold text-indigo-700">
+                              {p.key}
+                            </code>
                             {p.category && (
-                              <p className="text-xs text-muted-foreground">{p.category}</p>
+                              <p className="mt-1 text-xs text-muted-foreground">{p.category}</p>
                             )}
                           </td>
                           {ALL_LANGS.map((lang) => {
@@ -860,7 +874,11 @@ const TranslationsPage = () => {
                               </td>
                             );
                           })}
-                          {canManageTranslations && <td className="px-4 py-2">{rowActions(p)}</td>}
+                          {canManageTranslations && (
+                            <td className="px-4 py-2">
+                              <div className="row-actions-reveal">{rowActions(p)}</div>
+                            </td>
+                          )}
                         </tr>
                       ))}
                     </tbody>
@@ -873,8 +891,8 @@ const TranslationsPage = () => {
 
         {/* ════════ TAB 2: Entity (Content) Translations ════════ */}
         {tab === "entity" && (
-          <section className="overflow-hidden rounded-lg border bg-card">
-            <div className="flex flex-wrap items-center gap-2 border-b p-3">
+          <section className="erp-surface overflow-hidden rounded-xl">
+            <div className="flex flex-wrap items-center gap-2 border-b bg-muted/20 p-3.5">
               <Label htmlFor="content-translation-type" className="text-sm">
                 {t("translations.contentType")}
               </Label>
@@ -943,12 +961,12 @@ const TranslationsPage = () => {
                 {filteredEntityItems.map((item) => (
                   <li
                     key={item.id}
-                    className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-3 p-4 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-baseline gap-x-2">
-                        <h3 className="font-medium">{item.title}</h3>
-                        <span className="text-xs tabular-nums text-muted-foreground">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-medium text-foreground">{item.title}</h3>
+                        <span className="rounded border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
                           #{item.id}
                         </span>
                       </div>

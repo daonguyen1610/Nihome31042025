@@ -747,7 +747,7 @@ export function AcceptanceRecordsPanel({
           })}
         </div>
 
-        <div className="rounded-lg border bg-card p-3 md:p-4">
+        <div className="erp-surface rounded-xl border bg-card p-3.5 md:p-4">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-4 [&>div]:min-w-0">
             <FieldScope>
               <Label>{t("acceptance.field.task")}</Label>
@@ -966,12 +966,12 @@ export function AcceptanceRecordsPanel({
         ) : (
           <>
             {/* Desktop table */}
-            <div className="hidden overflow-hidden rounded-lg border bg-card md:block">
+            <div className="erp-surface hidden overflow-hidden rounded-xl border bg-card md:block">
               <table className="w-full text-sm">
-                <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+                <thead className="bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                   <tr>
                     {canManage && (
-                      <th className="w-10 px-3 py-2">
+                      <th className="w-10 px-3 py-3">
                         <Checkbox
                           checked={
                             selected.size === deletableRows.length && deletableRows.length > 0
@@ -984,24 +984,24 @@ export function AcceptanceRecordsPanel({
                         />
                       </th>
                     )}
-                    <th className="px-3 py-2">{t("acceptance.field.code")}</th>
-                    <th className="px-3 py-2">{t("acceptance.field.title")}</th>
-                    <th className="px-3 py-2">{t("construction.common.designProject")}</th>
-                    <th className="px-3 py-2">{t("acceptance.field.date")}</th>
-                    <th className="px-3 py-2">{t("acceptance.field.status")}</th>
-                    <th className="px-3 py-2 text-right">{t("common.actions")}</th>
+                    <th className="px-3 py-3">{t("acceptance.field.code")}</th>
+                    <th className="px-3 py-3">{t("acceptance.field.title")}</th>
+                    <th className="px-3 py-3">{t("construction.common.designProject")}</th>
+                    <th className="px-3 py-3">{t("acceptance.field.date")}</th>
+                    <th className="px-3 py-3">{t("acceptance.field.status")}</th>
+                    <th className="px-3 py-3 text-right">{t("common.actions")}</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-border/70">
                   {rows.map((r) => (
                     <tr
                       key={r.id}
-                      className="cursor-pointer border-t hover:bg-muted/40"
+                      className="group cursor-pointer transition-colors hover:bg-sky-50/50"
                       data-testid={`acceptance-row-${r.id}`}
                       {...rowClickable(r)}
                     >
                       {canManage && (
-                        <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                        <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
                           <Checkbox
                             // Selection only feeds bulk delete, so locked rows keep an empty slot.
                             className={DELETABLE_STATUSES.has(r.status) ? undefined : "invisible"}
@@ -1016,20 +1016,24 @@ export function AcceptanceRecordsPanel({
                           />
                         </td>
                       )}
-                      <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">
-                        {r.acceptanceCode}
+                      <td className="whitespace-nowrap px-3 py-3">
+                        <span className="inline-flex rounded-md border border-orange-200/90 bg-orange-50/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-orange-800">
+                          {r.acceptanceCode}
+                        </span>
                       </td>
-                      <td className="px-3 py-2">
-                        <div className="font-medium">{r.title}</div>
+                      <td className="px-3 py-3">
+                        <div className="font-semibold text-foreground">{r.title}</div>
                         {r.location && (
-                          <div className="text-xs text-muted-foreground">{r.location}</div>
+                          <div className="mt-0.5 text-xs text-muted-foreground">{r.location}</div>
                         )}
                       </td>
-                      <td className="px-3 py-2 text-xs text-muted-foreground">
+                      <td className="px-3 py-3 text-xs text-muted-foreground">
                         {r.designProjectName || t("construction.common.noSourceDossier")}
                       </td>
-                      <td className="px-3 py-2 text-xs">{formatDate(r.acceptanceDate)}</td>
-                      <td className="px-3 py-2">
+                      <td className="whitespace-nowrap px-3 py-3 font-mono text-xs tabular-nums">
+                        {formatDate(r.acceptanceDate)}
+                      </td>
+                      <td className="px-3 py-3">
                         <div className="flex flex-wrap items-center gap-1">
                           <ConstructionStatusBadge tone={ACCEPTANCE_STATUS_TONE[r.status]}>
                             {t(`acceptance.status.${r.status.toLowerCase()}`)}
@@ -1041,8 +1045,8 @@ export function AcceptanceRecordsPanel({
                           )}
                         </div>
                       </td>
-                      <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex justify-end gap-1">
+                      <td className="px-3 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                        <div className="row-actions-reveal flex justify-end gap-1">
                           <Button
                             variant="ghost"
                             size="icon"

@@ -100,13 +100,13 @@ const BoqTemplateLibrary = () => {
       <div className="space-y-4" data-testid="boq-library">
         <PageHeader title={t("boqLibrary.title")} description={t("boqLibrary.subtitle")} />
         <MaterialRatesNav active="boq" />
-        <ol className="grid gap-2 rounded-lg border bg-primary/5 p-3 text-sm sm:grid-cols-3">
+        <ol className="erp-surface grid gap-3 rounded-xl border border-t-[3px] border-t-amber-500 bg-card p-4 text-sm sm:grid-cols-3">
           {["download", "fill", "upload"].map((step, index) => (
-            <li key={step} className="flex gap-2">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+            <li key={step} className="flex items-start gap-2.5">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-500 font-mono text-xs font-bold text-white shadow-xs">
                 {groupNumber(index + 1)}
               </span>
-              <span>{t(`boqLibrary.step.${step}`)}</span>
+              <span className="leading-snug text-foreground">{t(`boqLibrary.step.${step}`)}</span>
             </li>
           ))}
         </ol>
@@ -118,7 +118,7 @@ const BoqTemplateLibrary = () => {
         ) : (
           <div className="grid gap-4 lg:grid-cols-[minmax(260px,340px)_minmax(0,1fr)]">
             <nav
-              className="rounded-lg border bg-card p-2"
+              className="erp-surface self-start rounded-xl border bg-card p-2.5"
               aria-label={t("boqLibrary.tree")}
               data-testid="boq-library-tree"
             >
@@ -129,13 +129,15 @@ const BoqTemplateLibrary = () => {
                     <li key={template.code} role="treeitem" aria-expanded={open}>
                       <div
                         className={cn(
-                          "flex items-center gap-1 rounded-md",
-                          selection?.code === template.code && !selection.sheet && "bg-primary/10",
+                          "flex items-center gap-1 rounded-lg transition-colors hover:bg-sky-50/60",
+                          selection?.code === template.code &&
+                            !selection.sheet &&
+                            "bg-amber-50/80 text-amber-900 ring-1 ring-amber-200/80",
                         )}
                       >
                         <button
                           type="button"
-                          className="rounded p-1 text-muted-foreground hover:bg-muted"
+                          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted"
                           aria-label={t(open ? "boqLibrary.collapse" : "boqLibrary.expand")}
                           onClick={() => toggle(template.code)}
                         >
@@ -147,37 +149,40 @@ const BoqTemplateLibrary = () => {
                         </button>
                         <button
                           type="button"
-                          className="flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-2 text-left text-sm font-medium"
+                          className="flex min-w-0 flex-1 items-center gap-2 py-2 pr-2 text-left text-sm font-semibold"
                           data-testid={`boq-library-template-${template.code}`}
                           onClick={() => {
                             setSelection({ code: template.code });
                             setExpanded((current) => new Set(current).add(template.code));
                           }}
                         >
-                          <FolderOpen className="h-4 w-4 shrink-0 text-primary" />
+                          <FolderOpen className="h-4 w-4 shrink-0 text-amber-600" />
                           <span className="break-words">{t(template.nameKey)}</span>
                         </button>
                       </div>
                       {open && (
-                        <ul role="group" className="ml-7 mt-1 space-y-0.5 border-l pl-2">
+                        <ul
+                          role="group"
+                          className="ml-6 mt-1 space-y-0.5 border-l border-border/80 pl-2.5"
+                        >
                           {template.sheets.map((sheet) => (
                             <li key={sheet.name} role="treeitem">
                               <button
                                 type="button"
                                 className={cn(
-                                  "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted",
+                                  "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-sky-50/60",
                                   selection?.code === template.code &&
                                     selection.sheet === sheet.name &&
-                                    "bg-primary/10 font-medium",
+                                    "bg-amber-50/80 font-semibold text-amber-900 ring-1 ring-amber-200/80",
                                 )}
                                 data-testid={`boq-library-sheet-${template.code}-${sheet.name}`}
                                 onClick={() =>
                                   setSelection({ code: template.code, sheet: sheet.name })
                                 }
                               >
-                                <FileSpreadsheet className="h-4 w-4 shrink-0 text-success-strong" />
+                                <FileSpreadsheet className="h-4 w-4 shrink-0 text-emerald-600" />
                                 <span className="min-w-0 flex-1 break-words">{sheet.name}</span>
-                                <span className="shrink-0 text-xs text-muted-foreground">
+                                <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
                                   {sheet.isData
                                     ? t("boqLibrary.itemCount", { count: sheet.itemCount })
                                     : t("boqLibrary.summarySheet")}
@@ -197,15 +202,15 @@ const BoqTemplateLibrary = () => {
             </nav>
 
             {selected && (
-              <section className="min-w-0 space-y-4 rounded-lg border bg-card p-4">
+              <section className="erp-surface min-w-0 space-y-4 rounded-xl border bg-card p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs text-muted-foreground">
+                    <span className="inline-flex items-center rounded-md border border-emerald-200/80 bg-emerald-50/80 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-800">
                       {selection?.sheet
                         ? `${t(selected.nameKey)} / ${selection.sheet}`
                         : selected.file}
-                    </p>
-                    <h2 className="break-words text-lg font-semibold">
+                    </span>
+                    <h2 className="mt-1.5 break-words text-lg font-bold tracking-tight text-foreground">
                       {selection?.sheet ?? t(selected.nameKey)}
                     </h2>
                   </div>
@@ -224,19 +229,24 @@ const BoqTemplateLibrary = () => {
                 </div>
 
                 {!selection?.sheet ? (
-                  <ul className="divide-y rounded-md border text-sm">
+                  <ul className="divide-y divide-border/70 overflow-hidden rounded-xl border text-sm">
                     {selected.sheets.map((sheet) => (
                       <li key={sheet.name}>
                         <button
                           type="button"
-                          className="flex w-full items-center justify-between gap-3 p-3 text-left hover:bg-muted/50"
+                          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-sky-50/50"
                           onClick={() => setSelection({ code: selected.code, sheet: sheet.name })}
                         >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <FileSpreadsheet className="h-4 w-4 shrink-0 text-success-strong" />
-                            <span className="break-words font-medium">{sheet.name}</span>
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <FileSpreadsheet className="h-4 w-4 shrink-0 text-emerald-600" />
+                            <span className="break-words font-semibold text-foreground">
+                              {sheet.name}
+                            </span>
                           </span>
-                          <Badge variant="outline" className="shrink-0">
+                          <Badge
+                            variant="outline"
+                            className="shrink-0 border-amber-200/80 bg-amber-50/80 font-mono text-xs text-amber-800"
+                          >
                             {sheet.isData
                               ? t("boqLibrary.itemCount", { count: sheet.itemCount })
                               : t("boqLibrary.summarySheet")}
@@ -252,29 +262,33 @@ const BoqTemplateLibrary = () => {
                 ) : !outline ? (
                   <PageLoading />
                 ) : !outline.isData ? (
-                  <p className="rounded-md bg-muted/40 p-3 text-sm text-muted-foreground">
+                  <p className="rounded-lg border border-border/60 bg-workspace/50 p-3.5 text-sm text-muted-foreground">
                     {t("boqLibrary.summaryHint")}
                   </p>
                 ) : (
                   <div className="space-y-2">
                     <p className="text-xs text-muted-foreground">{t("boqLibrary.outlineHint")}</p>
                     <ol
-                      className="divide-y rounded-md border text-sm"
+                      className="divide-y divide-border/70 overflow-hidden rounded-xl border text-sm"
                       data-testid="boq-library-outline"
                     >
                       {outline.rows.map((row) => (
                         <li
                           key={row.row}
                           className={cn(
-                            "grid grid-cols-[3rem_minmax(0,1fr)_auto] gap-2 px-3 py-1.5",
-                            row.kind === "group" && "bg-muted/40 font-semibold",
+                            "grid grid-cols-[3rem_minmax(0,1fr)_auto] gap-2 px-3.5 py-2 transition-colors hover:bg-sky-50/40",
+                            row.kind === "group" && "bg-slate-50/90 font-semibold text-foreground",
                             row.kind === "subtotal" && "italic text-muted-foreground",
-                            row.kind === "total" && "bg-primary/5 font-semibold",
+                            row.kind === "total" && "bg-blue-50/60 font-semibold text-blue-900",
                           )}
                         >
-                          <span className="text-muted-foreground">{row.stt}</span>
+                          <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                            {row.stt}
+                          </span>
                           <span className="break-words">{row.description}</span>
-                          <span className="text-muted-foreground">{row.unit}</span>
+                          <span className="font-mono text-xs text-muted-foreground">
+                            {row.unit}
+                          </span>
                         </li>
                       ))}
                     </ol>

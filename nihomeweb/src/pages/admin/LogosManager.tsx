@@ -149,11 +149,11 @@ const LogosManager = ({ kind, titleKey }: { kind: Kind; titleKey: string }) => {
     ? "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"
     : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 lg:gap-4";
   const cardClassName = isAwards
-    ? "rounded-lg border bg-card p-4 transition"
-    : "rounded-lg border bg-card p-3 transition ";
+    ? "erp-surface erp-surface-interactive rounded-xl p-4"
+    : "erp-surface erp-surface-interactive rounded-xl p-3.5";
   const imageFrameClassName = isAwards
-    ? "aspect-[4/3] rounded-md border bg-card flex items-center justify-center overflow-hidden mb-3"
-    : "aspect-[16/10] rounded-md border bg-card flex items-center justify-center overflow-hidden mb-2.5";
+    ? "aspect-[4/3] rounded-lg border border-border/70 bg-slate-50/70 flex items-center justify-center overflow-hidden mb-3"
+    : "aspect-[16/10] rounded-lg border border-border/70 bg-slate-50/70 flex items-center justify-center overflow-hidden mb-2.5";
 
   const updateForm = <K extends keyof LogoFormData>(key: K, value: LogoFormData[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -350,12 +350,12 @@ const LogosManager = ({ kind, titleKey }: { kind: Kind; titleKey: string }) => {
           }
         />
 
-        <section className="rounded-lg border bg-card p-3">
+        <section className="erp-surface rounded-xl p-3.5">
           <div className="w-full sm:max-w-sm">
             <Label className="text-xs" htmlFor="logo-search">
               {t("common.search")}
             </Label>
-            <div className="relative">
+            <div className="relative mt-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="logo-search"
@@ -369,12 +369,12 @@ const LogosManager = ({ kind, titleKey }: { kind: Kind; titleKey: string }) => {
         </section>
 
         {items.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-            <div className="rounded-full bg-muted p-3">
+          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
+            <div className="rounded-full bg-card p-3 shadow-xs ring-1 ring-border/70">
               {isAwards ? (
-                <Trophy className="h-5 w-5" aria-hidden />
+                <Trophy className="h-5 w-5 text-amber-600" aria-hidden />
               ) : (
-                <ImageIcon className="h-5 w-5" aria-hidden />
+                <ImageIcon className="h-5 w-5 text-primary/70" aria-hidden />
               )}
             </div>
             <p>{t("common.noData")}</p>

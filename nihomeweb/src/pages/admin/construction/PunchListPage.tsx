@@ -34,6 +34,7 @@ import { ListPagination } from "@/components/admin/ListPagination";
 import { BulkActionBar } from "@/components/admin/BulkActionBar";
 import { PageEmpty, PageLoading, PageError } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { OVERDUE_TONE, PUNCH_SEVERITY_TONE, PUNCH_STATUS_TONE } from "./constructionStatus";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -693,7 +694,7 @@ export const PunchListPanel = ({
         </div>
 
         {/* filters */}
-        <div className="rounded-lg border border-border bg-card p-4">
+        <div className="erp-surface rounded-xl border border-border bg-card p-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 [&>div]:min-w-0">
             <FieldScope>
               <Label className="text-xs text-muted-foreground">{t("punch.field.status")}</Label>
@@ -838,14 +839,17 @@ export const PunchListPanel = ({
                 <article
                   key={`m-${row.id}`}
                   className={cn(
-                    "relative rounded-xl border border-border bg-card p-4 text-left ",
-                    row.isOverdue && "border-warning/50 bg-warning-soft/50",
+                    "erp-surface erp-surface-interactive relative rounded-xl border border-border bg-card p-4 text-left",
+                    row.isOverdue &&
+                      "border-warning/60 border-l-[3px] border-l-amber-500 bg-amber-50/30",
                   )}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <div className="font-mono text-xs text-muted-foreground">{row.punchCode}</div>
-                      <div className="mt-1 line-clamp-2 text-base font-semibold text-foreground">
+                      <span className="inline-flex rounded-md border border-orange-200/90 bg-orange-50/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-orange-800">
+                        {row.punchCode}
+                      </span>
+                      <div className="mt-1.5 line-clamp-2 text-base font-semibold text-foreground">
                         {row.title}
                       </div>
                     </div>
@@ -866,18 +870,22 @@ export const PunchListPanel = ({
                       <MapPin className="h-3 w-3" /> {row.location}
                     </div>
                   )}
-                  <div className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                  <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-lg border border-border/60 bg-workspace/40 px-3 py-2 text-xs text-muted-foreground">
                     <div>
-                      <div className="text-xs text-muted-foreground">
+                      <div className="text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
                         {t("punch.field.assignee")}
                       </div>
-                      <div>{row.assigneeName ?? "—"}</div>
+                      <div className="mt-1">
+                        {row.assigneeName ? <PersonChip name={row.assigneeName} size="xs" /> : "—"}
+                      </div>
                     </div>
                     <div>
-                      <div className="text-xs text-muted-foreground">
+                      <div className="text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
                         {t("punch.field.deadline")}
                       </div>
-                      <div>{formatDate(row.deadline, lang)}</div>
+                      <div className="mt-1 font-mono font-medium tabular-nums text-foreground">
+                        {formatDate(row.deadline, lang)}
+                      </div>
                     </div>
                   </div>
                   <div className="mt-3 flex flex-wrap justify-end gap-1 border-t pt-2">
@@ -920,13 +928,13 @@ export const PunchListPanel = ({
             </div>
 
             {/* Desktop table (md+) */}
-            <div className="hidden overflow-hidden rounded-lg border border-border bg-card md:block">
+            <div className="erp-surface hidden overflow-hidden rounded-xl border border-border bg-card md:block">
               <div className="max-h-[70vh] overflow-auto">
                 <table className="min-w-full divide-y divide-border text-sm">
-                  <thead className="sticky top-0 z-10 bg-muted/30 text-left text-xs text-muted-foreground">
+                  <thead className="sticky top-0 z-10 bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                     <tr>
                       {canManage && (
-                        <th className="w-8 px-3 py-2">
+                        <th className="w-8 px-3 py-3">
                           <Checkbox
                             aria-label={t("punch.action.selectAll")}
                             checked={rows.length > 0 && selected.size === rows.length}
@@ -935,28 +943,28 @@ export const PunchListPanel = ({
                           />
                         </th>
                       )}
-                      <th className="px-3 py-2">{t("punch.field.code")}</th>
-                      <th className="px-3 py-2">{t("punch.field.title")}</th>
-                      <th className="px-3 py-2">{t("punch.field.severity")}</th>
-                      <th className="px-3 py-2">{t("punch.field.status")}</th>
-                      <th className="px-3 py-2">{t("punch.field.assignee")}</th>
-                      <th className="px-3 py-2">{t("punch.field.deadline")}</th>
-                      <th className="px-3 py-2 text-right">{t("common.actions")}</th>
+                      <th className="px-3 py-3">{t("punch.field.code")}</th>
+                      <th className="px-3 py-3">{t("punch.field.title")}</th>
+                      <th className="px-3 py-3">{t("punch.field.severity")}</th>
+                      <th className="px-3 py-3">{t("punch.field.status")}</th>
+                      <th className="px-3 py-3">{t("punch.field.assignee")}</th>
+                      <th className="px-3 py-3">{t("punch.field.deadline")}</th>
+                      <th className="px-3 py-3 text-right">{t("common.actions")}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                  <tbody className="divide-y divide-border/70">
                     {rows.map((row) => (
                       <tr
                         key={row.id}
                         className={cn(
-                          "cursor-pointer hover:bg-muted/30",
-                          row.isOverdue && "bg-warning-soft/50",
+                          "group cursor-pointer transition-colors hover:bg-sky-50/50",
+                          row.isOverdue && "bg-amber-50/35",
                         )}
                         {...rowAction(() => openDetail(row))}
                         data-testid={`punch-row-${row.id}`}
                       >
                         {canManage && (
-                          <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                          <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
                             <Checkbox
                               checked={selected.has(row.id)}
                               onCheckedChange={(v) => toggleSelect(row.id, !!v)}
@@ -964,23 +972,25 @@ export const PunchListPanel = ({
                             />
                           </td>
                         )}
-                        <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
-                          {row.punchCode}
+                        <td className="whitespace-nowrap px-3 py-3">
+                          <span className="inline-flex rounded-md border border-orange-200/90 bg-orange-50/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-orange-800">
+                            {row.punchCode}
+                          </span>
                         </td>
-                        <td className="px-3 py-2">
-                          <div className="font-medium text-foreground">{row.title}</div>
+                        <td className="px-3 py-3">
+                          <div className="font-semibold text-foreground">{row.title}</div>
                           {row.location && (
                             <div className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground">
                               <MapPin className="h-3 w-3" /> {row.location}
                             </div>
                           )}
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="px-3 py-3">
                           <ConstructionStatusBadge tone={PUNCH_SEVERITY_TONE[row.severity]}>
                             {t(`punch.severity.${row.severity}`)}
                           </ConstructionStatusBadge>
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="px-3 py-3">
                           <div className="flex flex-wrap items-center gap-1">
                             <ConstructionStatusBadge tone={PUNCH_STATUS_TONE[row.status]}>
                               {t(`punch.status.${row.status}`)}
@@ -992,14 +1002,18 @@ export const PunchListPanel = ({
                             )}
                           </div>
                         </td>
-                        <td className="px-3 py-2 text-xs text-muted-foreground">
-                          {row.assigneeName ?? "—"}
+                        <td className="px-3 py-3 text-xs text-muted-foreground">
+                          {row.assigneeName ? (
+                            <PersonChip name={row.assigneeName} size="xs" />
+                          ) : (
+                            "—"
+                          )}
                         </td>
-                        <td className="px-3 py-2 text-xs text-muted-foreground">
+                        <td className="whitespace-nowrap px-3 py-3 font-mono text-xs tabular-nums text-muted-foreground">
                           {formatDate(row.deadline, lang)}
                         </td>
-                        <td className="px-3 py-2" onClick={(event) => event.stopPropagation()}>
-                          <div className="flex justify-end gap-1">
+                        <td className="px-3 py-3" onClick={(event) => event.stopPropagation()}>
+                          <div className="row-actions-reveal flex justify-end gap-1">
                             <Button
                               variant="ghost"
                               size="icon"

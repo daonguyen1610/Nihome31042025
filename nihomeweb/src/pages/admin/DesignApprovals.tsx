@@ -412,21 +412,28 @@ function InboxRow({
   const { t } = useI18n();
   const waited = submittedAt ? daysWaiting(submittedAt) : null;
   return (
-    <li className="px-4 py-3">
+    <li className="px-4 py-4 transition-colors hover:bg-sky-50/40">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="break-words text-sm font-semibold">{title}</h2>
-          <p className="break-words text-sm text-muted-foreground">{dossier}</p>
+          <h2 className="break-words text-sm font-semibold text-foreground">{title}</h2>
+          <p className="mt-1 inline-flex flex-wrap items-center gap-1.5 break-words text-xs text-muted-foreground">
+            <span className="rounded border border-violet-200/90 bg-violet-50/90 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-violet-700">
+              {dossier.split(" · ")[0]}
+            </span>
+            {dossier.includes(" · ") ? (
+              <span>{dossier.split(" · ").slice(1).join(" · ")}</span>
+            ) : null}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {status}
           {waited != null && (
             <span
               className={cn(
-                "whitespace-nowrap text-sm",
+                "whitespace-nowrap rounded-md border px-2 py-0.5 font-mono text-xs tabular-nums",
                 waited >= LONG_WAIT_DAYS
-                  ? "font-medium text-warning-strong"
-                  : "text-muted-foreground",
+                  ? "border-amber-200/90 bg-amber-50/90 font-semibold text-amber-800"
+                  : "border-border/70 bg-workspace/60 text-muted-foreground",
               )}
             >
               {waited === 0
@@ -436,14 +443,16 @@ function InboxRow({
           )}
         </div>
       </div>
-      <dl className="mt-3 grid gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
         {details.map(([label, value]) => (
           <div
             key={label}
-            className="min-w-0 lg:border-l lg:px-4 lg:first:border-l-0 lg:first:pl-0"
+            className="min-w-0 rounded-lg border border-border/60 bg-workspace/40 px-3 py-2"
           >
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="break-words">{value}</dd>
+            <dt className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+              {label}
+            </dt>
+            <dd className="mt-0.5 break-words text-xs font-medium text-foreground">{value}</dd>
           </div>
         ))}
       </dl>

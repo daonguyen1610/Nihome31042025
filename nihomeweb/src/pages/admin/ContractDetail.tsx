@@ -669,7 +669,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
     <AdminLayout>
       <div className="space-y-4">
         {isFinanceWorkspace && (
-          <div className="flex flex-col gap-2 rounded-lg border border-info/40 bg-info-soft px-4 py-3 text-sm text-info-strong sm:flex-row sm:items-center sm:justify-between">
+          <div className="erp-surface flex flex-col gap-2 rounded-xl border border-info/40 bg-info-soft/80 px-4 py-3 text-sm text-info-strong sm:flex-row sm:items-center sm:justify-between">
             <p>{t("contracts.finance.masterManagedElsewhere")}</p>
             {has(ADMIN_PERMS.contracts) && (
               <Button asChild variant="outline" size="sm" className="shrink-0 bg-card">
@@ -702,7 +702,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
         {contract.direction === "Upstream" &&
           LEGAL_ATTACH_STATUSES.includes(contract.status) &&
           classification?.legalActivationTypes.includes(contract.type) && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm">
+            <div className="erp-surface flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3.5 text-sm">
               <div className="min-w-0">
                 <div className="font-medium text-foreground">
                   {t(

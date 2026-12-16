@@ -340,12 +340,12 @@ const Categories = () => {
           })}
         </div>
 
-        <section className="rounded-lg border bg-card p-3">
+        <section className="erp-surface rounded-xl p-3.5">
           <div className="w-full sm:max-w-sm">
             <Label className="text-xs" htmlFor="category-search">
               {t("common.search")}
             </Label>
-            <div className="relative">
+            <div className="relative mt-1">
               <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="category-search"
@@ -448,16 +448,16 @@ const Categories = () => {
               per item is friendlier than a horizontally-scrolling table. */}
           <ul className="grid gap-3 lg:hidden">
             {loading ? (
-              <li className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
+              <li className="rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
                 {t("common.loading")}
               </li>
             ) : filtered.length === 0 ? (
-              <li className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
+              <li className="rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
                 {t("cat.empty")}
               </li>
             ) : (
               filtered.map((item) => (
-                <li key={item.id} className="rounded-lg border bg-card p-3">
+                <li key={item.id} className="erp-surface rounded-xl p-3.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-start gap-2">
                       <Checkbox
@@ -505,11 +505,16 @@ const Categories = () => {
           </ul>
 
           {/* Desktop table (lg+) */}
-          <div className="hidden overflow-x-auto rounded-lg border lg:block">
+          <div
+            role="region"
+            tabIndex={0}
+            aria-label={t("cat.title")}
+            className="erp-surface hidden overflow-x-auto rounded-xl lg:block"
+          >
             <table className="min-w-[700px] w-full divide-y text-sm">
-              <thead className="bg-muted/50 text-xs text-muted-foreground">
+              <thead className="border-b bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                 <tr>
-                  <th className="w-10 px-3 py-3 text-left">
+                  <th scope="col" className="w-10 px-3 py-2.5 text-left">
                     <Checkbox
                       checked={
                         allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false
@@ -518,14 +523,16 @@ const Categories = () => {
                       aria-label={t("common.selectAll")}
                     />
                   </th>
-                  <th className="px-3 py-3 text-left font-medium">{t("cat.name")}</th>
-                  <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-left">
+                    {t("cat.name")}
+                  </th>
+                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">
                     {t("cat.published")}
                   </th>
-                  <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">
                     {t("cat.order")}
                   </th>
-                  <th className="whitespace-nowrap px-3 py-3 text-right font-medium">
+                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">
                     {t("common.actions")}
                   </th>
                 </tr>
@@ -545,7 +552,7 @@ const Categories = () => {
                   </tr>
                 ) : (
                   filtered.map((item) => (
-                    <tr key={item.id} className="hover:bg-muted/40 transition">
+                    <tr key={item.id} className="group transition-colors hover:bg-muted/40">
                       <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
                         <Checkbox
                           checked={selectedIds.has(item.id)}
@@ -553,7 +560,9 @@ const Categories = () => {
                           aria-label={`${t("common.selectItem")} · ${localizedName(item, lang)}`}
                         />
                       </td>
-                      <td className="px-3 py-3 font-medium">{localizedName(item, lang)}</td>
+                      <td className="px-3 py-3 font-medium text-foreground">
+                        {localizedName(item, lang)}
+                      </td>
                       <td className="px-3 py-3">
                         {item.isActive ? (
                           <Check className="h-4 w-4 text-success-strong" />
@@ -561,9 +570,11 @@ const Categories = () => {
                           <X className="h-4 w-4 text-muted-foreground" />
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3">{groupNumber(item.sortOrder)}</td>
+                      <td className="whitespace-nowrap px-3 py-3 font-mono text-xs tabular-nums text-muted-foreground">
+                        #{groupNumber(item.sortOrder)}
+                      </td>
                       <td className="whitespace-nowrap px-3 py-3 text-right">
-                        <div className="inline-flex items-center gap-1">
+                        <div className="row-actions-reveal inline-flex items-center gap-1">
                           <Button variant="ghost" size="sm" onClick={() => startEdit(item)}>
                             <Pencil className="mr-1 h-3.5 w-3.5" /> {t("common.edit")}
                           </Button>

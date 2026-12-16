@@ -379,7 +379,7 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
         disabled={loading}
       />
       {rows.length === 0 && !error ? (
-        <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
+        <div className="bg-blueprint-grid rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
           {t("concepts.empty")}
         </div>
       ) : null}
@@ -389,15 +389,18 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
             <article
               key={row.id}
               className={cn(
-                "min-w-0 rounded-lg border bg-card p-4 ",
-                row.status === "Finalized" && "border-success/40 ring-1 ring-success/30",
-                row.status === "Discarded" && "border-border bg-muted/40",
-                expandedId === row.id && "border-primary ring-1 ring-primary",
+                "erp-surface erp-surface-interactive min-w-0 rounded-xl border border-t-[3px] border-t-violet-500 bg-card p-4",
+                row.status === "Finalized" &&
+                  "border-success/40 border-t-emerald-500 ring-1 ring-success/25",
+                row.status === "Discarded" && "border-border border-t-slate-400 bg-muted/35",
+                expandedId === row.id && "border-violet-400 ring-1 ring-violet-300",
               )}
             >
               <header className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <h3 className="break-words text-sm font-semibold leading-tight">{row.name}</h3>
+                  <h3 className="break-words text-sm font-semibold leading-tight text-foreground">
+                    {row.name}
+                  </h3>
                   {row.ownerName ? (
                     <p className="mt-0.5 text-xs text-muted-foreground">{row.ownerName}</p>
                   ) : null}
@@ -410,18 +413,26 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
                 </Badge>
               </header>
               {row.description ? (
-                <p className="mt-2 whitespace-pre-wrap break-words text-xs text-foreground">
+                <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed text-foreground">
                   {row.description}
                 </p>
               ) : null}
-              <dl className="mt-2 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+              <dl className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-border/60 bg-workspace/40 px-3 py-2 text-xs text-muted-foreground">
                 <div>
-                  <dt className="text-muted-foreground">{t("concepts.field.presentedAt")}</dt>
-                  <dd className="font-medium">{formatDate(row.presentedAt, lang)}</dd>
+                  <dt className="text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+                    {t("concepts.field.presentedAt")}
+                  </dt>
+                  <dd className="mt-0.5 font-mono font-medium tabular-nums text-foreground">
+                    {formatDate(row.presentedAt, lang)}
+                  </dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">{t("concepts.field.updatedAt")}</dt>
-                  <dd className="font-medium">{formatDate(row.updatedAt, lang)}</dd>
+                  <dt className="text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+                    {t("concepts.field.updatedAt")}
+                  </dt>
+                  <dd className="mt-0.5 font-mono font-medium tabular-nums text-foreground">
+                    {formatDate(row.updatedAt, lang)}
+                  </dd>
                 </div>
               </dl>
               {canManage && !isLocked ? (
@@ -486,7 +497,7 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
           tabIndex={-1}
           role="region"
           aria-labelledby="concept-dossier-title"
-          className="min-h-[75vh] min-w-0 scroll-mt-20 rounded-lg border bg-card p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-6"
+          className="erp-surface min-h-[75vh] min-w-0 scroll-mt-20 rounded-xl border border-t-[3px] border-t-violet-500 bg-card p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-6"
         >
           <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
             <div>

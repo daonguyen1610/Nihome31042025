@@ -460,7 +460,7 @@ export const DesignReviewsTab = ({
     );
   return (
     <section className="space-y-4" data-testid="design-reviews-tab">
-      <div className="rounded-lg border bg-card p-4">
+      <div className="erp-surface rounded-xl border border-t-[3px] border-t-violet-500 bg-card p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="font-semibold text-foreground flex items-center gap-2">
@@ -505,7 +505,7 @@ export const DesignReviewsTab = ({
         <div
           id="design-review-role-guide"
           data-testid="design-review-role-guide"
-          className="mt-4 rounded-lg bg-muted/30 p-3 text-sm text-foreground"
+          className="mt-4 rounded-xl border border-border/60 bg-workspace/50 p-3.5 text-sm text-foreground"
         >
           <p className="font-medium text-foreground">{t("designProjects.reviews.guide.title")}</p>
           <ol className="mt-2 grid gap-3 md:grid-cols-3">
@@ -546,8 +546,8 @@ export const DesignReviewsTab = ({
         ) : null}
       </div>
       {reviews.length === 0 ? (
-        <div className="rounded-lg border border-dashed bg-card p-10 text-center text-sm text-muted-foreground">
-          <p className="font-medium text-foreground">{t("designProjects.reviews.emptyTitle")}</p>
+        <div className="bg-blueprint-grid rounded-xl border border-dashed border-border bg-card p-10 text-center text-sm text-muted-foreground">
+          <p className="font-semibold text-foreground">{t("designProjects.reviews.emptyTitle")}</p>
           <p className="mx-auto mt-1 max-w-xl">
             {t(
               canSubmitReviews
@@ -562,14 +562,20 @@ export const DesignReviewsTab = ({
             key={review.id}
             id={`design-review-${review.id}`}
             tabIndex={-1}
-            className="overflow-hidden rounded-lg border bg-card p-4"
+            className="erp-surface erp-surface-interactive overflow-hidden rounded-xl border bg-card p-5"
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
-                <h3 className="break-words font-semibold">{review.title}</h3>
-                <p className="text-xs text-muted-foreground">
-                  {t(`designProjects.stage.${review.stage}`)} · {t("concepts.dossier.reviewRound")}{" "}
-                  {formatNumber(review.revisionNumber)}
+                <h3 className="break-words text-base font-semibold text-foreground">
+                  {review.title}
+                </h3>
+                <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <span className="rounded border border-violet-200/80 bg-violet-50/90 px-1.5 py-0.5 font-medium text-violet-700">
+                    {t(`designProjects.stage.${review.stage}`)}
+                  </span>
+                  <span className="font-mono tabular-nums">
+                    {t("concepts.dossier.reviewRound")} {formatNumber(review.revisionNumber)}
+                  </span>
                 </p>
                 {review.conceptRevisionId &&
                 conceptRevisions.some((item) => item.id === review.conceptRevisionId) ? (

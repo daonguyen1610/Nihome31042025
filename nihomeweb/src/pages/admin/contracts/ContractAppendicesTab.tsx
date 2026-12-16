@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PersonChip } from "@/components/admin/PersonChip";
 import BlockedNote from "@/components/admin/BlockedNote";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -214,7 +215,7 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-info/30 bg-info-soft p-3 text-sm text-info-strong">
+      <div className="erp-surface rounded-xl border border-info/35 bg-info-soft/80 p-4 text-sm text-info-strong">
         <div className="flex items-start gap-2">
           <FileText className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
@@ -257,7 +258,7 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
       />
 
       {rows.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-input p-6 text-center text-sm text-muted-foreground">
+        <div className="bg-blueprint-grid rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
           {t("contracts.appendix.empty")}
         </div>
       ) : (
@@ -270,7 +271,10 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
             const ownSubmission = vo.submittedByUserId === currentUserId;
             const canDelete = canManage;
             return (
-              <div key={vo.id} className="rounded-lg border border-border bg-card p-4">
+              <div
+                key={vo.id}
+                className="erp-surface erp-surface-interactive rounded-xl border border-border bg-card p-4"
+              >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex min-w-0 gap-3">
                     {canDelete ? (
@@ -284,7 +288,7 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
                     ) : null}
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-muted-foreground">
+                        <span className="rounded-md border border-blue-200/90 bg-blue-50/90 px-2 py-0.5 font-mono text-xs font-semibold text-blue-700">
                           {t("contracts.appendix.number")} #{vo.voNumber}
                         </span>
                         <span className="truncate text-base font-semibold text-foreground">
@@ -294,14 +298,16 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
                           {t(`contracts.appendix.status.${vo.status}`)}
                         </Badge>
                       </div>
-                      <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">
+                      <p className="mt-1.5 whitespace-pre-wrap text-sm text-muted-foreground">
                         {vo.reason}
                       </p>
-                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                      <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
                         <span
                           className={cn(
-                            "font-semibold",
-                            vo.valueDelta > 0 ? "text-success-strong" : "text-destructive",
+                            "rounded-md border px-2 py-0.5 font-mono font-bold tabular-nums",
+                            vo.valueDelta > 0
+                              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                              : "border-rose-200 bg-rose-50 text-rose-700",
                           )}
                         >
                           {vo.valueDelta > 0 ? "+" : ""}
@@ -314,15 +320,21 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
                           )
                         </span>
                         {vo.submittedByName ? (
-                          <span>
-                            {t("contracts.appendix.submittedBy")}: {vo.submittedByName} •{" "}
-                            {formatDate(vo.submittedAt)}
+                          <span className="inline-flex items-center gap-1.5">
+                            <span>{t("contracts.appendix.submittedBy")}:</span>
+                            <PersonChip name={vo.submittedByName} size="xs" />
+                            <span className="font-mono tabular-nums">
+                              • {formatDate(vo.submittedAt)}
+                            </span>
                           </span>
                         ) : null}
                         {vo.decidedByName ? (
-                          <span>
-                            {t("contracts.appendix.decidedBy")}: {vo.decidedByName} •{" "}
-                            {formatDate(vo.decidedAt)}
+                          <span className="inline-flex items-center gap-1.5">
+                            <span>{t("contracts.appendix.decidedBy")}:</span>
+                            <PersonChip name={vo.decidedByName} size="xs" />
+                            <span className="font-mono tabular-nums">
+                              • {formatDate(vo.decidedAt)}
+                            </span>
                           </span>
                         ) : null}
                       </div>

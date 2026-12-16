@@ -804,7 +804,7 @@ const AdminMaterialRates = () => {
         <MaterialRatesNav active={"investment"} />
 
         <section
-          className="rounded-lg border bg-card px-4 py-3"
+          className="erp-surface rounded-xl border border-t-[3px] border-t-amber-500 bg-card px-4 py-3.5"
           aria-label={t("materialRates.workflow.title")}
         >
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -879,7 +879,7 @@ const AdminMaterialRates = () => {
                 </ul>
               </div>
             )}
-            <div className="self-start overflow-hidden rounded-lg border bg-card">
+            <div className="erp-surface self-start overflow-hidden rounded-xl border bg-card">
               <div className="border-b p-3">
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -920,21 +920,26 @@ const AdminMaterialRates = () => {
               ) : error ? (
                 <PageError message={error} onRetry={() => void loadCatalogs()} />
               ) : catalogs.length === 0 ? (
-                <div className="px-4 py-10 text-center">
-                  <FileSpreadsheet className="mx-auto h-9 w-9 text-muted-foreground/60" />
-                  <p className="mt-3 text-sm font-medium">{t("materialRates.catalog.empty")}</p>
+                <div className="bg-blueprint-grid px-4 py-10 text-center">
+                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-border/80 bg-card shadow-sm">
+                    <FileSpreadsheet className="h-5 w-5 text-amber-600" />
+                  </div>
+                  <p className="mt-3 text-sm font-semibold text-foreground">
+                    {t("materialRates.catalog.empty")}
+                  </p>
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                     {t("materialRates.catalog.emptyHint")}
                   </p>
                 </div>
               ) : (
-                <div className="divide-y">
+                <div className="divide-y divide-border/70">
                   {catalogs.map((catalog) => (
                     <div
                       key={catalog.id}
                       className={cn(
-                        "flex items-start gap-3 px-3 py-3 transition-colors hover:bg-muted/50",
-                        selectedCatalogId === catalog.id && "bg-primary/5",
+                        "flex items-start gap-3 px-3 py-3 transition-colors hover:bg-sky-50/50",
+                        selectedCatalogId === catalog.id &&
+                          "border-l-[3px] border-l-amber-500 bg-amber-50/45",
                       )}
                     >
                       {canManage && (
@@ -953,16 +958,19 @@ const AdminMaterialRates = () => {
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="truncate font-semibold">{catalog.name}</p>
-                            <p className="text-xs text-muted-foreground">
-                              {catalog.code} · {catalog.currency}
+                            <p className="truncate font-semibold text-foreground">{catalog.name}</p>
+                            <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                              <span className="rounded border border-amber-200/80 bg-amber-50/90 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-amber-800">
+                                {catalog.code}
+                              </span>
+                              <span className="font-mono text-[11px]">{catalog.currency}</span>
                             </p>
                           </div>
                           {!catalog.isActive && (
                             <Badge variant="secondary">{t("materialRates.catalog.inactive")}</Badge>
                           )}
                         </div>
-                        <p className="mt-2 text-xs text-muted-foreground">
+                        <p className="mt-2 font-mono text-xs tabular-nums text-muted-foreground">
                           {t("materialRates.catalog.revisionCount", {
                             count: catalog.revisionCount,
                           })}
@@ -978,14 +986,23 @@ const AdminMaterialRates = () => {
           <section className="min-w-0 space-y-3">
             {selectedCatalog ? (
               <>
-                <div className="flex flex-col gap-2 rounded-lg border bg-card p-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="erp-surface flex flex-col gap-2 rounded-xl border border-t-[3px] border-t-amber-500 bg-card p-5 sm:flex-row sm:items-start sm:justify-between">
                   <div>
-                    <h2 className="text-lg font-semibold">{selectedCatalog.name}</h2>
-                    <p className="text-sm text-muted-foreground">
-                      {selectedCatalog.code} · {selectedCatalog.currency}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-md border border-amber-200/90 bg-amber-50/90 px-2 py-0.5 font-mono text-xs font-semibold text-amber-800">
+                        {selectedCatalog.code}
+                      </span>
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {selectedCatalog.currency}
+                      </span>
+                    </div>
+                    <h2 className="mt-1.5 text-lg font-bold tracking-tight text-foreground">
+                      {selectedCatalog.name}
+                    </h2>
                     {selectedCatalog.description && (
-                      <p className="mt-2 text-sm">{selectedCatalog.description}</p>
+                      <p className="mt-1.5 text-sm text-muted-foreground">
+                        {selectedCatalog.description}
+                      </p>
                     )}
                   </div>
                   {canManage && (
@@ -1033,9 +1050,13 @@ const AdminMaterialRates = () => {
                 {revisionLoading ? (
                   <PageLoading />
                 ) : revisions.length === 0 ? (
-                  <div className="rounded-lg border bg-card px-4 py-10 text-center">
-                    <RefreshCw className="mx-auto h-9 w-9 text-muted-foreground/60" />
-                    <p className="mt-3 text-sm font-medium">{t("materialRates.revision.empty")}</p>
+                  <div className="erp-surface bg-blueprint-grid rounded-xl border bg-card px-4 py-10 text-center">
+                    <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-border/80 bg-card shadow-sm">
+                      <RefreshCw className="h-5 w-5 text-amber-600" />
+                    </div>
+                    <p className="mt-3 text-sm font-semibold">
+                      {t("materialRates.revision.empty")}
+                    </p>
                     <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                       {t("materialRates.revision.emptyHint")}
                     </p>
@@ -1058,7 +1079,7 @@ const AdminMaterialRates = () => {
                   </div>
                 ) : (
                   <div className="grid items-start gap-3 2xl:grid-cols-[260px_minmax(0,1fr)]">
-                    <div className="self-start divide-y overflow-hidden rounded-lg border bg-card">
+                    <div className="erp-surface self-start divide-y divide-border/70 overflow-hidden rounded-xl border bg-card">
                       {revisions.map((revision) => (
                         <button
                           key={revision.id}
@@ -1070,20 +1091,23 @@ const AdminMaterialRates = () => {
                             setImportedCount(null);
                           }}
                           className={cn(
-                            "w-full px-3 py-3 text-left transition-colors hover:bg-muted/50",
-                            selectedRevision?.id === revision.id && "bg-primary/5",
+                            "w-full px-3.5 py-3 text-left transition-colors hover:bg-sky-50/50",
+                            selectedRevision?.id === revision.id &&
+                              "border-l-[3px] border-l-amber-500 bg-amber-50/45",
                           )}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-medium">V{revision.version}</span>
+                            <span className="rounded border border-sky-200/80 bg-sky-50/90 px-1.5 py-0.5 font-mono text-xs font-semibold text-sky-800">
+                              V{revision.version}
+                            </span>
                             <Badge variant="outline" className={STATUS_STYLES[revision.status]}>
                               {t(`materialRates.status.${revision.status}`)}
                             </Badge>
                           </div>
-                          <p className="mt-2 text-xs text-muted-foreground">
+                          <p className="mt-2 font-mono text-xs tabular-nums text-muted-foreground">
                             {revision.effectiveFrom} → {revision.effectiveTo || "∞"}
                           </p>
-                          <p className="mt-1 text-sm font-semibold">
+                          <p className="mt-1 font-mono text-sm font-bold tabular-nums text-blue-700">
                             {formatMoney(revision.totalRatePerSqm, revision.currency)}
                             /m²
                           </p>
@@ -1091,23 +1115,26 @@ const AdminMaterialRates = () => {
                       ))}
                     </div>
                     {selectedRevision && selectedRevision.catalogId === selectedCatalog.id && (
-                      <div className="min-w-0 divide-y overflow-hidden rounded-lg border bg-card">
-                        <div className="space-y-2 px-4 py-3">
+                      <div className="erp-surface min-w-0 divide-y divide-border/70 overflow-hidden rounded-xl border bg-card">
+                        <div className="space-y-2 px-5 py-4">
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div>
-                              <h3 className="font-semibold">
-                                {t("materialRates.revision.version")} V{selectedRevision.version}
+                              <h3 className="flex items-center gap-2 font-semibold text-foreground">
+                                <span>{t("materialRates.revision.version")}</span>
+                                <span className="rounded border border-sky-200/80 bg-sky-50/90 px-1.5 py-0.5 font-mono text-xs font-semibold text-sky-800">
+                                  V{selectedRevision.version}
+                                </span>
                               </h3>
-                              <p className="text-sm text-muted-foreground">
+                              <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
                                 {selectedRevision.effectiveFrom} →{" "}
                                 {selectedRevision.effectiveTo || "∞"}
                               </p>
                             </div>
-                            <div className="text-right">
-                              <p className="text-xs text-muted-foreground">
+                            <div className="rounded-lg border border-blue-200/70 bg-blue-50/50 px-3 py-1.5 text-right">
+                              <p className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
                                 {t("materialRates.revision.totalRate")}
                               </p>
-                              <p className="text-lg font-semibold tabular-nums">
+                              <p className="font-mono text-lg font-bold tabular-nums text-blue-700">
                                 {formatMoney(
                                   selectedRevision.totalRatePerSqm,
                                   selectedRevision.currency,
@@ -1180,7 +1207,7 @@ const AdminMaterialRates = () => {
                                 </Button>
                               </div>
                               <Label
-                                className="relative mt-3 flex min-h-20 cursor-pointer flex-col items-center justify-center rounded-md border border-dashed px-4 py-4 text-center transition-colors hover:border-foreground/40 hover:bg-muted/30"
+                                className="bg-blueprint-grid relative mt-3 flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border px-4 py-5 text-center transition-colors hover:border-amber-400/80 hover:bg-amber-50/30"
                                 onDragOver={(event) => event.preventDefault()}
                                 onDrop={(event) => {
                                   event.preventDefault();
@@ -1347,7 +1374,7 @@ const AdminMaterialRates = () => {
                               </div>
                               <div className="hidden overflow-x-auto md:block">
                                 <table className="w-full min-w-[540px] divide-y text-sm [&_td:not(:first-child)]:border-l [&_th:not(:first-child)]:border-l">
-                                  <thead className="bg-muted/30 text-xs text-muted-foreground">
+                                  <thead className="bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                                     <tr>
                                       <th className="px-4 py-2 text-left">
                                         {t("materialRates.field.materialCode")}
@@ -1385,24 +1412,26 @@ const AdminMaterialRates = () => {
                                         key={line.id}
                                         data-testid={`material-rates-line-${line.id}`}
                                       >
-                                        <td className="whitespace-nowrap px-4 py-2">
+                                        <td className="whitespace-nowrap px-4 py-2 font-mono text-xs font-medium text-amber-800">
                                           {line.materialCode}
                                         </td>
-                                        <td className="px-4 py-2 font-medium">
+                                        <td className="px-4 py-2 font-medium text-foreground">
                                           {line.materialName}
                                         </td>
-                                        <td className="px-4 py-2">{line.unit}</td>
+                                        <td className="px-4 py-2 text-muted-foreground">
+                                          {line.unit}
+                                        </td>
                                         <>
-                                          <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
+                                          <td className="whitespace-nowrap px-4 py-2 text-right font-mono text-xs tabular-nums">
                                             {groupNumber(line.normPerSqm)}
                                           </td>
-                                          <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
+                                          <td className="whitespace-nowrap px-4 py-2 text-right font-mono text-xs tabular-nums">
                                             {formatMoney(line.unitRate, selectedRevision.currency)}
                                           </td>
-                                          <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
+                                          <td className="whitespace-nowrap px-4 py-2 text-right font-mono text-xs tabular-nums">
                                             {line.wastePercent}%
                                           </td>
-                                          <td className="whitespace-nowrap px-4 py-2 text-right font-medium tabular-nums">
+                                          <td className="whitespace-nowrap px-4 py-2 text-right font-mono font-semibold tabular-nums text-blue-700">
                                             {formatMoney(
                                               line.amountPerSqm,
                                               selectedRevision.currency,
@@ -1497,9 +1526,14 @@ const AdminMaterialRates = () => {
               !loading && (
                 <div
                   data-testid="material-rates-empty-detail"
-                  className="flex min-h-60 items-center justify-center rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"
+                  className="erp-surface bg-blueprint-grid flex min-h-72 flex-col items-center justify-center gap-3 rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground"
                 >
-                  {t("materialRates.catalog.select")}
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-border/80 bg-card shadow-sm">
+                    <FileSpreadsheet className="h-5 w-5 text-amber-600" />
+                  </div>
+                  <p className="max-w-xs font-medium text-foreground">
+                    {t("materialRates.catalog.select")}
+                  </p>
                 </div>
               )
             )}

@@ -301,7 +301,7 @@ const EmailTemplateConfig = () => {
           }
         />
 
-        <div className="lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+        <div className="lg:grid lg:grid-cols-[17.5rem_minmax(0,1fr)] lg:items-start lg:gap-7">
           {/* Phones: one picker naming the template being edited. */}
           <button
             type="button"
@@ -309,13 +309,15 @@ const EmailTemplateConfig = () => {
             aria-expanded={pickerOpen}
             aria-controls="email-template-list"
             onClick={() => setPickerOpen((open) => !open)}
-            className="mb-4 flex w-full items-center justify-between gap-3 rounded-md border bg-card px-4 py-3 text-left lg:hidden"
+            className="erp-surface mb-4 flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left lg:hidden"
           >
             <span className="min-w-0">
-              <span className="block text-xs text-muted-foreground">
+              <span className="block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                 {t("emailTemplate.picker.editing")}
               </span>
-              <span className="block font-medium text-foreground">{t(activeTemplate.nameKey)}</span>
+              <span className="block font-semibold text-foreground">
+                {t(activeTemplate.nameKey)}
+              </span>
             </span>
             <ChevronDown
               className={cn(
@@ -329,13 +331,13 @@ const EmailTemplateConfig = () => {
             id="email-template-list"
             aria-label={t("emailTemplate.picker.listLabel")}
             className={cn(
-              "mb-5 space-y-4 rounded-md border bg-card p-3 lg:sticky lg:top-20 lg:mb-0 lg:block",
+              "erp-surface mb-5 space-y-4 rounded-xl p-3 lg:sticky lg:top-20 lg:mb-0 lg:block",
               pickerOpen ? "block" : "hidden",
             )}
           >
             {TEMPLATE_GROUPS.map((group) => (
               <div key={group.labelKey} className="space-y-1">
-                <h2 className="px-3 text-xs font-medium text-muted-foreground">
+                <h2 className="px-3 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
                   {t(group.labelKey)}
                 </h2>
                 <ul className="space-y-0.5">
@@ -349,9 +351,9 @@ const EmailTemplateConfig = () => {
                           aria-current={active ? "true" : undefined}
                           aria-describedby={`email-template-when-${tab}`}
                           className={cn(
-                            "w-full rounded-md px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            "w-full rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                             active
-                              ? "bg-muted font-medium text-foreground"
+                              ? "bg-primary/10 font-semibold text-primary shadow-[inset_2px_0_0_hsl(var(--primary))]"
                               : "text-foreground/80 hover:bg-muted/60 hover:text-foreground",
                           )}
                         >
@@ -369,7 +371,7 @@ const EmailTemplateConfig = () => {
           </nav>
 
           <section aria-labelledby="email-template-current" className="min-w-0 space-y-4">
-            <div>
+            <div className="erp-surface rounded-xl border-l-[3px] border-l-primary/70 px-4 py-3">
               {/* On phones the picker above already names the template. */}
               <h2 id="email-template-current" className="hidden text-lg font-semibold lg:block">
                 {t(activeTemplate.nameKey)}

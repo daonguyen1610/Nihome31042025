@@ -48,6 +48,7 @@ import { useResponsibleOptions } from "@/hooks/useResponsibleOptions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { Badge } from "@/components/ui/badge";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -1708,9 +1709,9 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
         >
           {/* List */}
           {contracts.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 p-10 text-center text-sm text-muted-foreground">
-              <div className="rounded-full bg-muted p-3">
-                <SearchIcon className="h-5 w-5" aria-hidden />
+            <div className="bg-blueprint-grid flex flex-col items-center gap-3 p-10 text-center text-sm text-muted-foreground">
+              <div className="rounded-xl border border-border/80 bg-card p-3 shadow-sm">
+                <SearchIcon className="h-5 w-5 text-muted-foreground" aria-hidden />
               </div>
               {filtersActive ? (
                 <>
@@ -1736,31 +1737,36 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
               <ul className="grid gap-3 p-3 xl:hidden">
                 {contracts.map((row) => {
                   const deadlineState = getDeadlineState(row);
+                  const isDownstream = row.direction === "Downstream";
                   return (
                     <li
                       key={row.id}
                       data-testid={`contract-card-${row.id}`}
-                      className="relative rounded-lg border bg-card p-3"
+                      className="erp-surface erp-surface-interactive relative rounded-xl border bg-card p-3.5"
                     >
                       <Link
                         to={detailUrl(row.id)}
-                        className="absolute inset-0 z-0 rounded-lg transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                        className="absolute inset-0 z-0 rounded-xl transition-colors hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                         aria-label={`${t("common.view")} ${row.contractNumber}`}
                       />
                       <div className="pointer-events-none relative z-10">
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex min-w-0 items-start gap-2">
                             <div className="min-w-0">
-                              <h3 className="break-words text-sm font-semibold leading-tight">
-                                {row.customerName ?? "—"}
-                              </h3>
                               <Link
                                 to={detailUrl(row.id)}
-                                className="pointer-events-auto mt-0.5 inline-flex items-center gap-1 break-words [overflow-wrap:anywhere] font-mono text-xs text-primary hover:underline"
+                                className={`pointer-events-auto inline-flex items-center gap-1 break-words rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold [overflow-wrap:anywhere] transition-colors ${
+                                  isDownstream
+                                    ? "border-amber-200/90 bg-amber-50/90 text-amber-800 hover:bg-amber-100/80"
+                                    : "border-blue-200/90 bg-blue-50/90 text-blue-700 hover:bg-blue-100/80"
+                                }`}
                               >
                                 {row.contractNumber}
-                                <ExternalLink className="h-3 w-3 opacity-70" />
+                                <ExternalLink className="h-3 w-3 opacity-75" />
                               </Link>
+                              <h3 className="mt-1.5 break-words text-sm font-semibold leading-tight text-foreground">
+                                {row.customerName ?? "—"}
+                              </h3>
                             </div>
                           </div>
                           <div className="flex flex-col items-end gap-1">
@@ -1791,16 +1797,25 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                             )}
                           </div>
                         </div>
-                        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                        <dl className="mt-2.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-lg border border-border/60 bg-workspace/40 px-2.5 py-2 text-xs">
                           <dt className="text-muted-foreground">{t("contracts.field.type")}</dt>
                           <dd>{t(`contracts.type.${row.type}`)}</dd>
                           <dt className="text-muted-foreground">
                             {t("contracts.field.operationalProject")}
                           </dt>
-                          <dd>
-                            {row.operationalProjectCode
-                              ? `${row.operationalProjectCode} · ${row.operationalProjectName ?? ""}`
-                              : "—"}
+                          <dd className="min-w-0 break-words">
+                            {row.operationalProjectCode ? (
+                              <>
+                                <span className="font-mono font-medium text-blue-700">
+                                  {row.operationalProjectCode}
+                                </span>
+                                {row.operationalProjectName
+                                  ? ` · ${row.operationalProjectName}`
+                                  : ""}
+                              </>
+                            ) : (
+                              "—"
+                            )}
                           </dd>
                           {mode !== "upstream" && (
                             <>
@@ -1813,10 +1828,10 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                           <dt className="text-muted-foreground">
                             {t("contracts.field.currentValue")}
                           </dt>
-                          <dd className="font-semibold">
+                          <dd className="font-mono font-bold tabular-nums text-blue-700">
                             {formatMoney(row.currentValue, row.currency)}
                             {row.approvedVoTotal !== 0 && (
-                              <span className="ml-1 font-normal text-muted-foreground">
+                              <span className="ml-1 font-mono font-normal text-emerald-700">
                                 ({t("contracts.field.voShort")}{" "}
                                 {formatMoney(row.approvedVoTotal, row.currency)})
                               </span>
@@ -1825,9 +1840,13 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                           <dt className="text-muted-foreground">
                             {t("contracts.field.signedDate")}
                           </dt>
-                          <dd>{formatDate(row.signedDate, lang)}</dd>
+                          <dd className="font-mono tabular-nums">
+                            {formatDate(row.signedDate, lang)}
+                          </dd>
                           <dt className="text-muted-foreground">{t("contracts.field.endDate")}</dt>
-                          <dd>{formatDate(row.endDate, lang)}</dd>
+                          <dd className="font-mono tabular-nums">
+                            {formatDate(row.endDate, lang)}
+                          </dd>
                           {mode !== "all" && (
                             <>
                               <dt className="text-muted-foreground">
@@ -1837,12 +1856,12 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                     : "contracts.field.nextCollection",
                                 )}
                               </dt>
-                              <dd>
+                              <dd className="font-mono tabular-nums">
                                 {row.nextPaymentDueDate
                                   ? `${formatDate(row.nextPaymentDueDate, lang)} · ${formatMoney(row.nextPaymentAmount ?? 0, row.currency)}`
                                   : "—"}
                                 {row.overdueUnrequestedCount > 0 ? (
-                                  <div className="font-semibold text-destructive">
+                                  <div className="font-sans font-semibold text-destructive">
                                     {t("contracts.demand.overdueUnrequestedCount").replace(
                                       "{count}",
                                       groupNumber(row.overdueUnrequestedCount),
@@ -1857,7 +1876,9 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                     : "contracts.field.outstandingScheduledAmount",
                                 )}
                               </dt>
-                              <dd>{formatMoney(row.outstandingScheduledAmount, row.currency)}</dd>
+                              <dd className="font-mono tabular-nums">
+                                {formatMoney(row.outstandingScheduledAmount, row.currency)}
+                              </dd>
                             </>
                           )}
                           {row.ownerName && (
@@ -1865,7 +1886,9 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                               <dt className="text-muted-foreground">
                                 {t("contracts.field.owner")}
                               </dt>
-                              <dd>{row.ownerName}</dd>
+                              <dd>
+                                <PersonChip name={row.ownerName} size="xs" />
+                              </dd>
                             </>
                           )}
                         </dl>
@@ -1897,23 +1920,21 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
               {/* Desktop table: reference facts sit under the contract number so status stays visible. */}
               <div className="hidden overflow-x-auto xl:block">
                 <table className="w-full divide-y text-sm">
-                  <thead className="bg-muted/40 text-xs text-muted-foreground">
+                  <thead className="bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                     <tr>
-                      <th className="px-3 py-3 text-left font-medium">
-                        {t("contracts.field.number")}
-                      </th>
+                      <th className="px-3 py-3 text-left">{t("contracts.field.number")}</th>
                       {columns.isShown("dates") && (
-                        <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                        <th className="whitespace-nowrap px-3 py-3 text-left">
                           {t("contracts.field.signedDate")} / {t("contracts.field.endDate")}
                         </th>
                       )}
                       {columns.isShown("value") && (
-                        <th className="whitespace-nowrap px-3 py-3 text-right font-medium">
+                        <th className="whitespace-nowrap px-3 py-3 text-right">
                           {t("contracts.field.currentValue")}
                         </th>
                       )}
                       {mode !== "all" && columns.isShown("payment") && (
-                        <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                        <th className="whitespace-nowrap px-3 py-3 text-left">
                           {t(
                             mode === "downstream"
                               ? "contracts.input.nextPayment"
@@ -1921,39 +1942,46 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                           )}
                         </th>
                       )}
-                      <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                      <th className="whitespace-nowrap px-3 py-3 text-left">
                         {t("contracts.field.status")} / {t("contracts.field.owner")}
                       </th>
                       {canManageMaster && (
-                        <th className="whitespace-nowrap px-3 py-3 text-right font-medium">
+                        <th className="whitespace-nowrap px-3 py-3 text-right">
                           {t("common.actions")}
                         </th>
                       )}
                     </tr>
                   </thead>
-                  <tbody className="divide-y">
+                  <tbody className="divide-y divide-border/70">
                     {contracts.map((row) => {
                       const deadlineState = getDeadlineState(row);
+                      const isDownstream = row.direction === "Downstream";
                       return (
                         <tr
                           key={row.id}
                           data-testid={`contract-row-${row.id}`}
                           data-navigation-active={hoveredContractId === row.id ? "true" : "false"}
-                          className={`cursor-pointer transition ${hoveredContractId === row.id ? "bg-muted/40" : ""}`}
+                          className={`group cursor-pointer transition-colors ${hoveredContractId === row.id ? "bg-sky-50/50" : ""}`}
                           {...rowAction(() => navigate(detailUrl(row.id)))}
                           onMouseEnter={() => setHoveredContractId(row.id)}
                           onMouseLeave={() => setHoveredContractId(null)}
                         >
-                          <td className="min-w-64 px-3 py-3 align-top">
+                          <td className="min-w-56 px-3 py-3 align-top">
                             <Link
                               to={detailUrl(row.id)}
-                              className="inline-flex items-start gap-1 break-words font-mono text-xs text-primary [overflow-wrap:anywhere] hover:underline"
+                              className={`inline-flex items-center gap-1 break-words rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold [overflow-wrap:anywhere] transition-colors ${
+                                isDownstream
+                                  ? "border-amber-200/90 bg-amber-50/90 text-amber-800 hover:bg-amber-100/80"
+                                  : "border-blue-200/90 bg-blue-50/90 text-blue-700 hover:bg-blue-100/80"
+                              }`}
                               onClick={(event) => event.stopPropagation()}
                             >
                               {row.contractNumber}
-                              <ExternalLink className="h-3 w-3 shrink-0 opacity-70" />
+                              <ExternalLink className="h-3 w-3 shrink-0 opacity-75" />
                             </Link>
-                            <div className="mt-1 font-medium">{row.customerName ?? "—"}</div>
+                            <div className="mt-1.5 font-semibold text-foreground">
+                              {row.customerName ?? "—"}
+                            </div>
                             <div className="mt-0.5 text-xs text-muted-foreground">
                               {t(`contracts.type.${row.type}`)}
                               {row.operationalProjectId ? (
@@ -1961,7 +1989,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                   {" · "}
                                   <Link
                                     to={`/admin/operational-projects/${row.operationalProjectId}`}
-                                    className="text-primary hover:underline"
+                                    className="font-mono font-medium text-blue-700 hover:underline"
                                     onClick={(event) => event.stopPropagation()}
                                   >
                                     {row.operationalProjectCode ?? `#${row.operationalProjectId}`}
@@ -1974,17 +2002,19 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                             </div>
                           </td>
                           {columns.isShown("dates") && (
-                            <td className="whitespace-nowrap px-3 py-3">
-                              <div>{formatDate(row.signedDate, lang)}</div>
-                              <div className="mt-1 flex items-center gap-2">
+                            <td className="whitespace-nowrap px-3 py-3 align-top">
+                              <div className="font-mono text-xs tabular-nums text-foreground">
+                                {formatDate(row.signedDate, lang)}
+                              </div>
+                              <div className="mt-1 flex items-center gap-2 font-mono text-xs tabular-nums text-muted-foreground">
                                 {formatDate(row.endDate, lang)}
                                 {deadlineState && (
                                   <Badge
                                     variant="outline"
                                     className={
                                       deadlineState === "overdue"
-                                        ? "border-danger/40 bg-destructive/10 text-destructive"
-                                        : "border-warning/40 bg-warning-soft text-warning-strong"
+                                        ? "border-danger/40 bg-destructive/10 font-sans text-destructive"
+                                        : "border-warning/40 bg-warning-soft font-sans text-warning-strong"
                                     }
                                     title={t(
                                       deadlineState === "overdue"
@@ -2004,10 +2034,12 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                             </td>
                           )}
                           {columns.isShown("value") && (
-                            <td className="whitespace-nowrap px-3 py-3 text-right font-semibold">
-                              <div>{formatMoney(row.currentValue, row.currency)}</div>
+                            <td className="whitespace-nowrap px-3 py-3 text-right align-top">
+                              <div className="font-mono text-sm font-bold tabular-nums text-blue-700">
+                                {formatMoney(row.currentValue, row.currency)}
+                              </div>
                               {row.approvedVoTotal !== 0 && (
-                                <div className="text-xs font-normal text-muted-foreground">
+                                <div className="mt-0.5 font-mono text-xs font-medium tabular-nums text-emerald-700">
                                   {t("contracts.field.voShort")}{" "}
                                   {formatMoney(row.approvedVoTotal, row.currency)}
                                 </div>
@@ -2015,15 +2047,17 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                             </td>
                           )}
                           {mode !== "all" && columns.isShown("payment") && (
-                            <td className="whitespace-nowrap px-3 py-3 text-xs">
+                            <td className="whitespace-nowrap px-3 py-3 align-top text-xs">
                               {row.nextPaymentDueDate ? (
                                 <>
-                                  <div>{formatDate(row.nextPaymentDueDate, lang)}</div>
+                                  <div className="font-mono tabular-nums text-foreground">
+                                    {formatDate(row.nextPaymentDueDate, lang)}
+                                  </div>
                                   <div
                                     className={
                                       row.overduePaymentMilestoneCount > 0
-                                        ? "font-semibold text-destructive"
-                                        : "text-muted-foreground"
+                                        ? "font-mono font-semibold tabular-nums text-destructive"
+                                        : "font-mono tabular-nums text-muted-foreground"
                                     }
                                   >
                                     {formatMoney(row.nextPaymentAmount ?? 0, row.currency)}
@@ -2042,23 +2076,27 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                               )}
                             </td>
                           )}
-                          <td className="whitespace-nowrap px-3 py-3">
+                          <td className="whitespace-nowrap px-3 py-3 align-top">
                             <Badge variant="outline" className={STATUS_VARIANT[row.status]}>
                               {t(`contracts.status.${row.status}`)}
                             </Badge>
-                            <div className="mt-1 max-w-36 whitespace-normal text-xs text-muted-foreground">
-                              {row.ownerName ?? "—"}
+                            <div className="mt-1.5 max-w-44 whitespace-normal">
+                              {row.ownerName ? (
+                                <PersonChip name={row.ownerName} size="xs" />
+                              ) : (
+                                <span className="text-xs text-muted-foreground">—</span>
+                              )}
                             </div>
                           </td>
                           {canManageMaster && (
                             <td
                               data-contract-actions
-                              className="whitespace-nowrap px-3 py-3 text-right"
+                              className="whitespace-nowrap px-3 py-3 text-right align-top"
                               onClick={(event) => event.stopPropagation()}
                               onMouseEnter={() => setHoveredContractId(null)}
                               onMouseLeave={() => setHoveredContractId(row.id)}
                             >
-                              <div className="inline-flex items-center gap-1">
+                              <div className="row-actions-reveal inline-flex items-center gap-1">
                                 <Button
                                   variant="ghost"
                                   size="icon"

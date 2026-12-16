@@ -32,6 +32,7 @@ import { type DesignProjectScopeProps } from "./constructionScope";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { HANDOVER_STATUS_TONE } from "./constructionStatus";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -749,7 +750,7 @@ export function HandoverRecordsPanel({
           ))}
         </section>
 
-        <section className="space-y-4 rounded-xl border bg-card p-4">
+        <section className="erp-surface space-y-4 rounded-xl border bg-card p-4">
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
             {operationalProjectId == null && (
               <FieldScope className="space-y-1.5">
@@ -889,9 +890,9 @@ export function HandoverRecordsPanel({
           />
         ) : (
           <>
-            <div className="hidden overflow-x-auto rounded-xl border bg-card md:block">
+            <div className="erp-surface hidden overflow-x-auto rounded-xl border bg-card md:block">
               <table className="w-full text-sm">
-                <thead className="bg-muted/50 text-left">
+                <thead className="bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">{t("handover.field.code")}</th>
                     <th className="px-4 py-3">{t("construction.common.designProject")}</th>
@@ -902,11 +903,11 @@ export function HandoverRecordsPanel({
                     <th className="px-4 py-3 text-right">{t("common.actions")}</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-border/70">
                   {rows.map((record) => (
                     <tr
                       key={record.id}
-                      className="cursor-pointer border-t hover:bg-muted/30"
+                      className="group cursor-pointer transition-colors hover:bg-sky-50/50"
                       tabIndex={0}
                       role="button"
                       onClick={() => openDetail(record.id)}
@@ -916,18 +917,26 @@ export function HandoverRecordsPanel({
                       data-testid={`handover-row-${record.id}`}
                     >
                       <td className="px-4 py-3">
-                        <p className="font-semibold">{record.handoverCode}</p>
-                        <p className="max-w-52 truncate text-xs text-muted-foreground">
+                        <span className="inline-flex rounded-md border border-teal-200/90 bg-teal-50/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-teal-800">
+                          {record.handoverCode}
+                        </span>
+                        <p className="mt-1 max-w-56 truncate text-xs font-medium text-foreground">
                           {record.title}
                         </p>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 text-xs text-muted-foreground">
                         {record.designProjectName || t("construction.common.noSourceDossier")}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3">
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums">
                         {formatDate(record.plannedHandoverDate, emptyValue)}
                       </td>
-                      <td className="px-4 py-3">{record.responsibleUserName}</td>
+                      <td className="px-4 py-3">
+                        {record.responsibleUserName ? (
+                          <PersonChip name={record.responsibleUserName} size="xs" />
+                        ) : (
+                          "—"
+                        )}
+                      </td>
                       <td className="px-4 py-3">
                         <ConstructionStatusBadge
                           tone={record.readiness.isReady ? "success" : "warning"}
@@ -943,7 +952,7 @@ export function HandoverRecordsPanel({
                         </ConstructionStatusBadge>
                       </td>
                       <td className="px-4 py-3" onClick={(event) => event.stopPropagation()}>
-                        <div className="flex justify-end gap-1">
+                        <div className="row-actions-reveal flex justify-end gap-1">
                           <Button
                             variant="ghost"
                             size="icon"
@@ -992,13 +1001,15 @@ export function HandoverRecordsPanel({
               {rows.map((record) => (
                 <article
                   key={record.id}
-                  className="rounded-xl border bg-card p-4 text-left"
+                  className="erp-surface erp-surface-interactive rounded-xl border bg-card p-4 text-left"
                   data-testid={`handover-card-${record.id}`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="font-semibold">{record.handoverCode}</p>
-                      <p className="text-sm">{record.title}</p>
+                      <span className="inline-flex rounded-md border border-teal-200/90 bg-teal-50/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-teal-800">
+                        {record.handoverCode}
+                      </span>
+                      <p className="mt-1 text-sm font-semibold">{record.title}</p>
                     </div>
                     <ConstructionStatusBadge tone={HANDOVER_STATUS_TONE[record.status]}>
                       {t(`handover.status.${record.status.toLowerCase()}`)}

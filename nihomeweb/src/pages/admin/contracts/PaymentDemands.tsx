@@ -58,14 +58,17 @@ export default function MilestonePaymentDemands({
     });
 
   return (
-    <ul className="mt-3 divide-y divide-border border-t border-border text-sm">
+    <ul className="mt-3 space-y-1.5 border-t border-border/70 pt-3 text-sm">
       {demands.map((demand) => {
         const name = t(`contracts.demand.${demand.kind.toLowerCase()}`);
         return (
-          <li key={demand.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+          <li
+            key={demand.id}
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-workspace/40 px-3 py-2"
+          >
             <div className="min-w-0">
-              <span className="font-medium text-foreground">{name}</span>
-              <span className="ml-2 text-xs text-muted-foreground">
+              <span className="font-semibold text-foreground">{name}</span>
+              <span className="ml-2 font-mono text-xs tabular-nums text-muted-foreground">
                 {formatDate(demand.createdAt)} •{" "}
                 {demand.sentDate
                   ? t("contracts.demand.sentOn").replace("{date}", formatDate(demand.sentDate))

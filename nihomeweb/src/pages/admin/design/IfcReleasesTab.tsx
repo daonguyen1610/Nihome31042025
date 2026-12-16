@@ -419,33 +419,35 @@ export const IfcReleasesTab = ({ project }: Props) => {
       />
       {rows.length === 0 ? (
         <div
-          className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground"
+          className="bg-blueprint-grid rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground"
           data-testid="ifc-empty"
         >
           {t("ifcRelease.empty")}
         </div>
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-2.5">
           {rows.map((row) => (
             <li key={row.id}>
               <button
                 type="button"
                 className={cn(
-                  "w-full rounded-md border p-3 text-left transition-colors",
+                  "erp-surface erp-surface-interactive w-full rounded-xl border p-3.5 text-left transition-colors",
                   selected?.id === row.id
-                    ? "border-input bg-muted/60"
-                    : "border-border bg-card hover:bg-muted/50",
+                    ? "border-violet-400 border-l-[3px] border-l-violet-600 bg-violet-50/40"
+                    : "border-border bg-card hover:bg-sky-50/40",
                 )}
                 onClick={() => setSelected(row)}
                 data-testid={`ifc-row-${row.id}`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-mono text-xs text-muted-foreground">{row.releaseNumber}</p>
-                    <p className="mt-0.5 break-words text-sm font-medium text-foreground">
+                    <span className="inline-flex rounded-md border border-violet-200/90 bg-violet-50/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-violet-700">
+                      {row.releaseNumber}
+                    </span>
+                    <p className="mt-1 break-words text-sm font-semibold text-foreground">
                       {row.title}
                     </p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
+                    <p className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">
                       {groupNumber(row.items.length)} × {t("ifcRelease.field.items")} ·{" "}
                       {groupNumber(row.recipients.length)} × {t("ifcRelease.field.recipients")}
                     </p>

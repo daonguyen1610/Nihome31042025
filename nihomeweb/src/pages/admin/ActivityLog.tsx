@@ -595,17 +595,22 @@ const ActivityLog = () => {
                           )}
                           <div className="min-w-0 flex-1 space-y-1 text-sm">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="break-all font-medium">{l.action}</span>
+                              <span className="inline-flex items-center break-all rounded border border-indigo-500/20 bg-indigo-500/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo-700">
+                                {l.action}
+                              </span>
                               <StatusPill status={l.status} />
                             </div>
-                            <p className="text-muted-foreground">
+                            <p className="font-mono text-xs tabular-nums text-muted-foreground">
                               {formatDate(l.createdAt)} · {l.resourceType}
                               {l.resourceId ? ` #${l.resourceId}` : ""}
                             </p>
                             <p>
                               {actorCell(l)}
                               {l.ipAddress && (
-                                <span className="text-muted-foreground"> · {l.ipAddress}</span>
+                                <span className="font-mono text-xs text-muted-foreground">
+                                  {" "}
+                                  · {l.ipAddress}
+                                </span>
                               )}
                             </p>
                             {l.message && (
@@ -641,12 +646,17 @@ const ActivityLog = () => {
                   )}
                 </div>
 
-                <div className="hidden overflow-x-auto xl:block">
+                <div
+                  role="region"
+                  tabIndex={0}
+                  aria-label={t("log.title")}
+                  className="hidden overflow-x-auto xl:block"
+                >
                   <table data-testid="audit-log-table" className="w-full text-sm">
-                    <thead className="border-b bg-muted/40 text-left text-muted-foreground">
+                    <thead className="border-b bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                       <tr>
                         {canManageAudit && (
-                          <th className="w-10 px-4 py-2.5">
+                          <th scope="col" className="w-10 px-4 py-2.5">
                             <Checkbox
                               checked={
                                 allVisibleSelected
@@ -660,16 +670,22 @@ const ActivityLog = () => {
                             />
                           </th>
                         )}
-                        <th className="px-4 py-2.5 font-medium">{t("log.createdOn")}</th>
-                        <th className="px-4 py-2.5 font-medium">{t("log.detail.status")}</th>
-                        <th className="min-w-48 px-4 py-2.5 font-medium">
+                        <th scope="col" className="px-4 py-2.5">
+                          {t("log.createdOn")}
+                        </th>
+                        <th scope="col" className="px-4 py-2.5">
+                          {t("log.detail.status")}
+                        </th>
+                        <th scope="col" className="min-w-48 px-4 py-2.5">
                           {t("log.action")} / {t("log.detail.resource")}
                         </th>
-                        <th className="px-4 py-2.5 font-medium">
+                        <th scope="col" className="px-4 py-2.5">
                           {t("log.actor")} / {t("log.ip")}
                         </th>
-                        <th className="px-4 py-2.5 font-medium">{t("log.message")}</th>
-                        <th className="w-24 px-4 py-2.5">
+                        <th scope="col" className="px-4 py-2.5">
+                          {t("log.message")}
+                        </th>
+                        <th scope="col" className="w-24 px-4 py-2.5">
                           <span className="sr-only">{t("common.actions")}</span>
                         </th>
                       </tr>
@@ -689,7 +705,10 @@ const ActivityLog = () => {
                         </tr>
                       )}
                       {items.map((l) => (
-                        <tr key={l.id} className="align-top hover:bg-muted/40">
+                        <tr
+                          key={l.id}
+                          className="group align-top transition-colors hover:bg-muted/40"
+                        >
                           {canManageAudit && (
                             <td className="px-4 py-3">
                               <Checkbox
@@ -699,22 +718,24 @@ const ActivityLog = () => {
                               />
                             </td>
                           )}
-                          <td className="whitespace-nowrap px-4 py-3 tabular-nums text-muted-foreground">
+                          <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-muted-foreground">
                             {formatDate(l.createdAt)}
                           </td>
                           <td className="px-4 py-3">
                             <StatusPill status={l.status} />
                           </td>
                           <td className="px-4 py-3">
-                            <div className="break-words font-medium">{l.action}</div>
-                            <div className="text-xs text-muted-foreground">
+                            <div className="inline-flex items-center break-words rounded border border-indigo-500/20 bg-indigo-500/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo-700">
+                              {l.action}
+                            </div>
+                            <div className="mt-1 font-mono text-xs text-muted-foreground">
                               {l.resourceType}
                               {l.resourceId ? ` #${l.resourceId}` : ""}
                             </div>
                           </td>
                           <td className="px-4 py-3">
                             <div>{actorCell(l)}</div>
-                            <div className="text-xs text-muted-foreground">
+                            <div className="font-mono text-xs text-muted-foreground">
                               {l.ipAddress ?? "—"}
                             </div>
                           </td>
@@ -724,27 +745,29 @@ const ActivityLog = () => {
                             </span>
                           </td>
                           <td className="whitespace-nowrap px-4 py-2 text-right">
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              onClick={() => setSelected(l)}
-                              aria-label={`${t("common.view")} · ${l.action}`}
-                              title={t("common.view")}
-                            >
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            {canManageAudit && (
+                            <div className="row-actions-reveal inline-flex items-center justify-end gap-0.5">
                               <Button
                                 size="icon"
                                 variant="ghost"
-                                className="text-destructive hover:text-destructive"
-                                onClick={() => onDeleteOne(l.id)}
-                                aria-label={`${t("common.delete")} · ${l.action}`}
-                                title={t("common.delete")}
+                                onClick={() => setSelected(l)}
+                                aria-label={`${t("common.view")} · ${l.action}`}
+                                title={t("common.view")}
                               >
-                                <Trash2 className="h-4 w-4" />
+                                <Eye className="h-4 w-4" />
                               </Button>
-                            )}
+                              {canManageAudit && (
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="text-destructive hover:text-destructive"
+                                  onClick={() => onDeleteOne(l.id)}
+                                  aria-label={`${t("common.delete")} · ${l.action}`}
+                                  title={t("common.delete")}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -761,7 +784,7 @@ const ActivityLog = () => {
           <section
             data-testid="audit-log-retention-card"
             aria-labelledby="audit-log-retention-title"
-            className="space-y-5 rounded-lg border bg-card p-5"
+            className="erp-surface space-y-5 rounded-xl border-t-2 border-t-indigo-500/60 p-5"
           >
             <div>
               <h2
