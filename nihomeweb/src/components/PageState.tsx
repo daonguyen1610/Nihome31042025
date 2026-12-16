@@ -129,11 +129,11 @@ export function InlineWarning({
 
 export function PageEmpty({ message, action }: { message: string; action?: ReactNode }) {
   return (
-    <div className="flex min-h-40 flex-col items-center justify-center gap-3 rounded-lg border border-dashed bg-muted/20 px-4 py-10 text-center text-sm text-muted-foreground">
-      <span className="rounded-full bg-muted p-2.5">
-        <Inbox className="h-5 w-5" aria-hidden />
+    <div className="bg-blueprint-grid flex min-h-44 flex-col items-center justify-center gap-3 rounded-xl border border-border/90 px-6 py-12 text-center text-sm text-muted-foreground">
+      <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-foreground/70 shadow-[0_1px_2px_rgba(22,25,32,0.06)]">
+        <Inbox className="h-4.5 w-4.5" strokeWidth={1.75} aria-hidden />
       </span>
-      <p>{message}</p>
+      <p className="max-w-sm text-[13px] font-medium text-foreground/75">{message}</p>
       {action}
     </div>
   );

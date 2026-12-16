@@ -27,10 +27,10 @@ const LanguageToggle = ({ variant = "light" }: Props) => {
         <button
           aria-label="Change language"
           className={cn(
-            "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all select-none",
+            "inline-flex items-center gap-1.5 rounded-md px-2.5 h-8 text-xs font-semibold uppercase tracking-wider transition-all select-none",
             variant === "dark"
               ? "bg-card/10 border border-white/15 text-white hover:bg-card/15"
-              : "bg-secondary border border-border text-foreground/80 hover:text-foreground",
+              : "bg-card border border-border/90 text-foreground/80 shadow-[0_1px_2px_rgba(22,25,32,0.04)] hover:border-foreground/20 hover:text-foreground",
           )}
         >
           <Globe
@@ -42,18 +42,18 @@ const LanguageToggle = ({ variant = "light" }: Props) => {
           <span className="leading-none">{current.label}</span>
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44 rounded-2xl p-1.5">
+      <DropdownMenuContent align="end" className="w-40 rounded-lg p-1">
         {langs.map((l) => (
           <DropdownMenuItem
             key={l.code}
             onClick={() => setLang(l.code)}
             className={cn(
-              "flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm font-semibold cursor-pointer",
-              lang === l.code && "bg-secondary",
+              "flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-medium cursor-pointer",
+              lang === l.code && "bg-accent font-semibold",
             )}
           >
             <span>{l.native}</span>
-            {lang === l.code && <Check className="w-3.5 h-3.5 text-primary" />}
+            {lang === l.code && <Check className="w-3.5 h-3.5 text-brand" />}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Building2, FolderKanban, UserRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useI18n } from "@/lib/i18n";
@@ -38,7 +39,7 @@ export function ProjectBar({
   const selectedProject = projects.find((project) => project.id === selectedProjectId);
 
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 rounded-lg border border-border bg-card px-3.5 py-2.5 lg:flex-nowrap lg:items-center">
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 rounded-xl border border-border/90 bg-workspace/65 px-4 py-3 lg:flex-nowrap lg:items-center">
       <div className="flex w-full min-w-0 items-center gap-2.5 lg:w-[29rem] lg:shrink-0">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex items-center justify-between gap-2">
@@ -95,8 +96,8 @@ export function ProjectBar({
                 <UserRound className="h-3 w-3 shrink-0" aria-hidden />
                 {t("operationalProjects.field.manager")}
               </dt>
-              <dd className="mt-0.5 truncate text-[13px] font-medium text-foreground">
-                {selectedProject.projectManagerName}
+              <dd className="mt-1 truncate text-[13px] font-medium text-foreground">
+                <PersonChip name={selectedProject.projectManagerName} size="xs" />
               </dd>
             </div>
           )}

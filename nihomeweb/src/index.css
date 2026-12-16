@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap");
 @import "tailwindcss";
 @config "../tailwind.config.ts";
 
@@ -24,6 +24,8 @@
     --primary: 354 84% 43%;
     --primary-foreground: 0 0% 100%;
     --primary-glow: 8 92% 62%;
+    --brand: 354 78% 43%;
+    --brand-soft: 354 72% 96%;
 
     /* Warm orange accent */
     --accent-orange: 22 95% 58%;
@@ -436,30 +438,52 @@
    ============================================ */
 /* Status tokens live on :root so dialogs portaled outside .admin-scope still resolve them. */
 :root {
-  --admin-success: 150 62% 46%;
-  --admin-success-soft: 150 62% 94%;
-  --admin-warning: 38 92% 55%;
-  --admin-warning-soft: 38 92% 94%;
-  --admin-danger: 354 84% 60%;
-  --admin-danger-soft: 354 78% 95%;
-  --admin-info: 195 85% 50%;
-  --admin-info-soft: 195 85% 94%;
+  --admin-success: 158 52% 36%;
+  --admin-success-soft: 154 38% 94%;
+  --admin-warning: 34 80% 48%;
+  --admin-warning-soft: 38 68% 94%;
+  --admin-danger: 354 76% 48%;
+  --admin-danger-soft: 354 62% 95%;
+  --admin-info: 210 62% 46%;
+  --admin-info-soft: 210 52% 95%;
 }
 .admin-scope {
+  /* Warm Architectural Paper: stone outer frame + crisp white paper sheet + Obsidian Ink primary */
   --radius: 0.625rem;
-  --border: 220 14% 89%;
-  --input: 220 14% 89%;
-  --admin-bg: 220 20% 97%;
+  --background: 40 16% 95%;
+  --foreground: 224 20% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 224 20% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 224 20% 11%;
+  --primary: 224 20% 11%;
+  --primary-foreground: 40 20% 98%;
+  --brand: 354 78% 43%;
+  --brand-soft: 354 72% 96%;
+  --secondary: 38 14% 93%;
+  --secondary-foreground: 224 20% 11%;
+  --muted: 38 14% 93%;
+  --muted-foreground: 30 6% 42%;
+  --accent: 38 16% 92%;
+  --accent-foreground: 224 20% 11%;
+  --border: 36 12% 88%;
+  --input: 36 12% 84%;
+  --ring: 354 78% 43%;
+  --admin-bg: 40 16% 95%;
   --admin-surface: 0 0% 100%;
-  --admin-text: 222 25% 12%;
-  --admin-muted: 220 10% 43%;
-  --admin-border: 220 14% 89%;
-  --admin-primary: 354 84% 43%;
+  --admin-text: 224 20% 11%;
+  --admin-muted: 30 6% 42%;
+  --admin-border: 36 12% 88%;
+  --admin-primary: 354 78% 43%;
   --admin-primary-foreground: 0 0% 100%;
-  --admin-primary-soft: 354 84% 96%;
-  --admin-sidebar: 0 0% 100%;
-  --admin-sidebar-text: 222 20% 35%;
-  --admin-shadow: 222 30% 15%;
+  --admin-primary-soft: 354 72% 96%;
+  --admin-sidebar: 40 16% 95%;
+  --admin-sidebar-text: 30 8% 34%;
+  --admin-shadow: 224 24% 12%;
+  --admin-success-strong: 158 56% 24%;
+  --admin-warning-strong: 30 78% 28%;
+  --admin-danger-strong: 354 72% 36%;
+  --admin-info-strong: 214 66% 30%;
 
   background: hsl(var(--admin-bg));
   color: hsl(var(--admin-text));
@@ -536,9 +560,33 @@
   background-image: linear-gradient(135deg, hsl(202 80% 45%), hsl(218 82% 61%));
 }
 
-/* The open tab reads in brand red on every admin page. */
+/* The open tab reads in Nicon crimson on every admin page. */
 .admin-scope main [role="tab"][data-state="active"] {
-  color: hsl(var(--primary));
+  color: hsl(var(--brand));
+}
+
+/* Blueprint dot-grid surface for empty architectural panels. */
+.admin-scope .bg-blueprint-grid {
+  background-color: hsl(40 20% 98%);
+  background-image: radial-gradient(hsl(36 14% 83%) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+/* Hover-reveal table row actions on desktop while staying fully visible on touch / keyboard focus. */
+.admin-scope .row-actions-reveal {
+  opacity: 0.42;
+  transition: opacity 150ms ease;
+}
+.admin-scope tr:hover .row-actions-reveal,
+.admin-scope tr:focus-within .row-actions-reveal,
+.admin-scope article:hover .row-actions-reveal,
+.admin-scope article:focus-within .row-actions-reveal {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .admin-scope .row-actions-reveal {
+    opacity: 1;
+  }
 }
 
 /* Sticky first column for wide ERP registers scrolling horizontally inside their panel. */

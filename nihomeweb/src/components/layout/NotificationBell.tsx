@@ -96,13 +96,13 @@ export function NotificationBell() {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
-          className="relative h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 rounded-md flex items-center justify-center text-foreground/75 hover:bg-muted hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="relative h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11 rounded-md flex items-center justify-center text-foreground/70 hover:bg-foreground/[0.05] hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={t("notify.open")}
           type="button"
         >
           <Bell className="w-4 h-4" aria-hidden />
           {unreadCount > 0 ? (
-            <Badge className="absolute -right-1 -top-1 min-w-5 h-5 px-1.5 justify-center border-background bg-primary text-primary-foreground text-[10px] leading-none tabular-nums">
+            <Badge className="absolute -right-1 -top-1 min-w-[18px] h-[18px] px-1 justify-center border-workspace bg-brand text-white text-[10px] leading-none tabular-nums shadow-sm">
               {unreadLabel}
             </Badge>
           ) : null}

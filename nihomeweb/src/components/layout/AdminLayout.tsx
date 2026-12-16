@@ -951,6 +951,14 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     };
   }, [pageName]);
 
+  // Keep body scoped so portaled dialogs, popovers and select menus inherit admin tokens.
+  useEffect(() => {
+    document.body.classList.add("admin-scope");
+    return () => {
+      document.body.classList.remove("admin-scope");
+    };
+  }, []);
+
   const renderItem = (item: NavItem, groupLabel?: string) => {
     const matches = matchesNavRoute(item.to, location.pathname, location.search, item.end);
     const active =
@@ -968,14 +976,18 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         aria-label={effectiveCollapsed ? item.label : undefined}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "relative flex items-center gap-2.5 rounded-md text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
+          "relative flex items-center gap-2.5 rounded-md text-[13px] font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
           effectiveCollapsed ? "px-2.5 py-2 justify-center" : "px-2.5 py-1.5",
           active
-            ? "bg-primary/[0.08] font-semibold text-primary before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
-            : "text-foreground/75 hover:bg-muted/70 hover:text-foreground",
+            ? "bg-card font-semibold text-foreground shadow-[0_1px_2px_rgba(22,25,32,0.06)] ring-1 ring-border/90 before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-brand"
+            : "text-foreground/70 hover:bg-foreground/[0.045] hover:text-foreground",
         )}
       >
-        <item.icon className="h-4 w-4 shrink-0" strokeWidth={active ? 2 : 1.75} aria-hidden />
+        <item.icon
+          className={cn("h-4 w-4 shrink-0", active ? "text-brand" : "text-muted-foreground")}
+          strokeWidth={active ? 2 : 1.75}
+          aria-hidden
+        />
         {!effectiveCollapsed && <span className="truncate">{item.label}</span>}
       </Link>
     );
@@ -992,21 +1004,21 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <div className="admin-scope min-h-dvh flex">
+    <div className="admin-scope min-h-dvh flex bg-workspace">
       <a
         href="#admin-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:border focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:border focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-medium"
       >
         {t("nav.skipToContent")}
       </a>
-      {/* Sidebar */}
+      {/* Sidebar — Warm stone L-frame melts seamlessly into the topbar */}
       <aside
         ref={sidebarRef}
         role={!isDesktop && open ? "dialog" : undefined}
         aria-modal={!isDesktop && open ? true : undefined}
         aria-label={t("nav.dashboard")}
         className={cn(
-          "fixed lg:sticky top-0 left-0 z-40 h-dvh transition-[transform,width,visibility] duration-200 ease-out bg-background border-r border-border flex flex-col",
+          "fixed lg:sticky top-0 left-0 z-40 h-dvh transition-[transform,width,visibility] duration-200 ease-out bg-workspace border-r border-border lg:border-r-0 flex flex-col",
           effectiveCollapsed ? "lg:w-16" : "lg:w-64",
           "w-64",
           open ? "translate-x-0" : "-translate-x-full max-lg:invisible lg:translate-x-0",
@@ -1014,7 +1026,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       >
         <div
           className={cn(
-            "h-14 border-b border-border flex items-center justify-between shrink-0",
+            "h-[52px] border-b border-border/70 lg:border-b-0 flex items-center justify-between shrink-0",
             effectiveCollapsed ? "px-2 justify-center" : "px-4",
           )}
         >
@@ -1096,7 +1108,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
                     <g.icon
                       className={cn(
                         "h-4 w-4 shrink-0 transition-colors",
-                        groupActive ? "text-primary" : "text-muted-foreground",
+                        groupActive ? "text-brand" : "text-muted-foreground",
                       )}
                       strokeWidth={groupActive ? 2 : 1.75}
                       aria-hidden
@@ -1160,15 +1172,15 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         />
       )}
 
-      {/* Main */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      {/* Main — Inset pure-white architectural sheet inside the warm stone L-frame */}
+      <div className="flex-1 min-w-0 flex flex-col bg-workspace">
         {/* Topbar */}
-        <header className="sticky top-0 z-20 h-14 bg-background border-b border-border flex items-center px-4 sm:px-5 lg:px-6 gap-2 sm:gap-3">
+        <header className="sticky top-0 z-20 h-[52px] bg-workspace/95 backdrop-blur-sm border-b border-border/70 lg:border-b-0 flex items-center px-4 sm:px-5 lg:px-5 gap-2 sm:gap-3">
           <button
             ref={menuButtonRef}
             type="button"
             onClick={() => setOpen(true)}
-            className="lg:hidden h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 rounded-md bg-muted/70 hover:bg-muted flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="lg:hidden h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 rounded-md bg-card/80 border border-border/80 hover:bg-card flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t("nav.openSidebar")}
           >
             <Menu className="w-4 h-4" aria-hidden />
@@ -1176,7 +1188,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
           <button
             type="button"
             onClick={() => setCollapsed((c) => !c)}
-            className="hidden lg:flex h-8 w-8 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="hidden lg:flex h-8 w-8 rounded-md text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t("nav.toggleSidebar")}
             title={collapsed ? t("nav.expand") : t("nav.collapse")}
           >
@@ -1197,7 +1209,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
               return (
                 <span key={`${c.label}-${i}`} className="flex items-center gap-1.5 min-w-0">
                   {i > 0 && (
-                    <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-50" aria-hidden />
+                    <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-45" aria-hidden />
                   )}
                   {c.to ? (
                     <Link
@@ -1224,13 +1236,13 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
               type="button"
               onClick={() => setJumpOpen(true)}
               aria-label={t("nav.findPage")}
-              className="inline-flex h-8.5 pointer-coarse:h-11 items-center gap-2 rounded-md border border-border bg-workspace/80 px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-56"
+              className="inline-flex h-8 pointer-coarse:h-11 items-center gap-2 rounded-md border border-border/90 bg-card px-2.5 text-[13px] text-muted-foreground shadow-[0_1px_2px_rgba(22,25,32,0.04)] transition-colors hover:border-foreground/20 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-56"
             >
               <Search className="h-3.5 w-3.5 shrink-0" aria-hidden />
               <span className="hidden lg:inline flex-1 text-left truncate">
                 {t("nav.findPage")}
               </span>
-              <kbd className="hidden xl:inline-flex items-center rounded-sm border border-border bg-card px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+              <kbd className="hidden xl:inline-flex items-center rounded-sm border border-border bg-workspace px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
                 Ctrl K
               </kbd>
             </button>
@@ -1240,10 +1252,10 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="flex items-center gap-2 pl-2 md:border-l md:border-border rounded-full md:rounded-md p-1 hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
+                  className="flex items-center gap-2 pl-2 md:border-l md:border-border/80 rounded-full md:rounded-md p-1 hover:bg-foreground/[0.045] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
                   aria-label={t("nav.userMenu")}
                 >
-                  <div className="w-8 h-8 rounded-full text-primary-foreground flex items-center justify-center font-semibold text-xs bg-primary">
+                  <div className="w-7 h-7 rounded-full bg-foreground/[0.08] text-foreground ring-1 ring-border flex items-center justify-center font-semibold text-xs">
                     {user?.fullName?.[0]?.toUpperCase() ?? "A"}
                   </div>
                   <div className="hidden md:block text-xs text-left">
@@ -1290,9 +1302,9 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         <main
           id="admin-content"
           tabIndex={-1}
-          className="flex-1 overflow-x-clip bg-workspace p-4 sm:p-5 lg:px-6 lg:py-5"
+          className="flex-1 overflow-x-clip bg-card p-4 sm:p-5 lg:mb-2.5 lg:mr-2.5 lg:rounded-xl lg:border lg:border-border/90 lg:px-7 lg:py-6 lg:shadow-[0_1px_3px_rgba(22,25,32,0.04)]"
         >
-          <div className="mx-auto w-full max-w-[1600px]">{children}</div>
+          <div className="mx-auto w-full max-w-[1560px]">{children}</div>
         </main>
       </div>
       <CommandJumpDialog
