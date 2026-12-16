@@ -415,9 +415,9 @@ export function QaQcDossiersPanel({
         ) : rows.length === 0 ? (
           <PageEmpty message={t("construction.qaQc.empty")} />
         ) : (
-          <div className="overflow-hidden rounded-lg border border-border bg-card">
+          <div className="overflow-hidden rounded-xl border border-border/90 bg-card shadow-[0_1px_2px_rgba(22,25,32,0.03)]">
             <div
-              className="hidden border-b border-border bg-muted/40 px-4 py-2.5 text-xs font-medium text-muted-foreground lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] lg:gap-3"
+              className="hidden border-b border-border/80 bg-workspace/65 px-4 py-2.5 text-xs font-medium text-muted-foreground lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] lg:gap-3"
               aria-hidden
             >
               <span>{t("construction.qaQc.dossierTitle")}</span>
@@ -435,7 +435,7 @@ export function QaQcDossiersPanel({
                     if (element && window.location.hash === `#qa-qc-${row.id}`)
                       element.scrollIntoView({ block: "center" });
                   }}
-                  className="space-y-2.5 px-4 py-3 transition-colors hover:bg-muted/25"
+                  className="space-y-2.5 px-4 py-3 transition-colors hover:bg-workspace/45"
                   data-testid={`qa-qc-row-${row.id}`}
                 >
                   <div className="grid gap-2.5 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-3">

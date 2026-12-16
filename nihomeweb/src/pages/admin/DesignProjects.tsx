@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Archive, Pencil, PenTool, Plus, RefreshCcw, Search } from "lucide-react";
 import { ListPanel, ListTabs, PageHeader } from "@/components/admin/ListLayout";
+import { PersonChip } from "@/components/admin/PersonChip";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { useI18n } from "@/lib/i18n";
 import { customerSelectOptions } from "@/lib/customerOptions";
@@ -744,7 +745,7 @@ const AdminDesignProjects = () => {
               {/* Desktop table */}
               <div className="hidden overflow-x-auto xl:block">
                 <table className="min-w-full divide-y text-sm">
-                  <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+                  <thead className="bg-workspace/65 text-left text-xs text-muted-foreground">
                     <tr>
                       <th className="whitespace-nowrap px-2.5 py-2.5 font-medium">
                         {t("designProjects.field.code")}
@@ -779,10 +780,10 @@ const AdminDesignProjects = () => {
                       return (
                         <tr
                           key={r.id}
-                          className="cursor-pointer transition-colors hover:bg-muted/35"
+                          className="cursor-pointer transition-colors hover:bg-workspace/50"
                           {...rowAction(() => openDetail(r.id))}
                         >
-                          <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-xs text-muted-foreground">
+                          <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-[11.5px] font-medium text-muted-foreground">
                             {r.projectCode}
                           </td>
                           <td className="max-w-[200px] px-2.5 py-2.5 text-[13px] font-medium text-foreground">
@@ -799,8 +800,8 @@ const AdminDesignProjects = () => {
                           >
                             {r.customerName ?? "—"}
                           </td>
-                          <td className="max-w-[130px] truncate whitespace-nowrap px-2.5 py-2.5 text-xs text-foreground/85">
-                            {r.projectManagerName ?? "—"}
+                          <td className="max-w-[140px] whitespace-nowrap px-2.5 py-2.5 text-xs text-foreground/85">
+                            <PersonChip name={r.projectManagerName} size="xs" />
                           </td>
                           <td className="whitespace-nowrap px-2.5 py-2.5">
                             <Badge
@@ -818,11 +819,11 @@ const AdminDesignProjects = () => {
                               {t(`designProjects.status.${r.status}`)}
                             </Badge>
                           </td>
-                          <td className="whitespace-nowrap px-2.5 py-2.5 text-xs tabular-nums text-foreground">
+                          <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-[11.5px] tabular-nums text-foreground">
                             {formatDate(r.deadline, lang)}
                           </td>
                           <td className="px-2 py-2" onClick={(e) => e.stopPropagation()}>
-                            <div className="flex justify-end gap-0.5">
+                            <div className="row-actions-reveal flex justify-end gap-0.5">
                               {canManage && open ? (
                                 <Button
                                   aria-label={t("common.edit")}

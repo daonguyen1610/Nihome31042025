@@ -367,7 +367,7 @@ export default function VendorPage() {
             <>
               <div className="hidden overflow-x-auto xl:block">
                 <table className="w-full min-w-[820px] divide-y text-sm">
-                  <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+                  <thead className="bg-workspace/65 text-left text-xs text-muted-foreground">
                     <tr>
                       <th className="whitespace-nowrap px-3.5 py-2.5 font-medium">
                         {t("proc.vendors.field.code")}
@@ -397,32 +397,34 @@ export default function VendorPage() {
                         role="link"
                         tabIndex={0}
                         aria-label={`${t("common.view")}: ${vendor.companyName}`}
-                        className="group cursor-pointer transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                        className="group cursor-pointer transition-colors hover:bg-workspace/55 focus-visible:bg-workspace/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                         onClick={() => navigate(`/admin/vendors/${vendor.id}`)}
                         onKeyDown={(event) => {
                           if (event.currentTarget === event.target && event.key === "Enter")
                             navigate(`/admin/vendors/${vendor.id}`);
                         }}
                       >
-                        <td className="px-4 py-3 font-semibold group-hover:text-primary group-focus-visible:text-primary">
+                        <td className="px-3.5 py-2.5 font-mono text-xs font-medium text-foreground/90 group-hover:text-brand group-focus-visible:text-brand">
                           {vendor.vendorCode}
                         </td>
-                        <td className="px-4 py-3">
-                          <p className="font-semibold group-hover:text-primary group-focus-visible:text-primary">
+                        <td className="px-3.5 py-2.5">
+                          <p className="text-[13px] font-semibold group-hover:text-brand group-focus-visible:text-brand">
                             {vendor.companyName}
                           </p>
                           <p className="mt-0.5 text-xs text-muted-foreground">
                             {vendor.tradeCategory || t("common.noData")}
                           </p>
                         </td>
-                        <td className="px-4 py-3">{t(`proc.vendors.type.${vendor.vendorType}`)}</td>
-                        <td className="px-4 py-3">
+                        <td className="px-3.5 py-2.5 text-[13px] text-foreground/85">
+                          {t(`proc.vendors.type.${vendor.vendorType}`)}
+                        </td>
+                        <td className="px-3.5 py-2.5 text-[13px]">
                           <p>{vendor.contactPerson || t("common.noData")}</p>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
+                          <p className="mt-0.5 font-mono text-[11.5px] text-muted-foreground">
                             {vendor.phone || vendor.email || t("common.noData")}
                           </p>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-3.5 py-2.5">
                           <Badge
                             variant="outline"
                             className={
@@ -438,8 +440,8 @@ export default function VendorPage() {
                             )}
                           </Badge>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="flex justify-end gap-1">
+                        <td className="px-3.5 py-2.5">
+                          <div className="row-actions-reveal flex justify-end gap-0.5">
                             <Button
                               className="h-11 w-11 hover:bg-background"
                               variant="ghost"
