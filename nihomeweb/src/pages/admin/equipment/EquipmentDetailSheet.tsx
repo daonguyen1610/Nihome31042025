@@ -445,12 +445,11 @@ function Detail({
         ) : null}
         {canManage && !retired ? (
           <div className="space-y-1.5 pt-1">
+            {/* The visible button opens it, so the bare input stays out of the page and the tab order. */}
             <input
               ref={fileInput}
               type="file"
-              className="sr-only"
-              tabIndex={-1}
-              aria-label={t("equipment.documents.add")}
+              className="hidden"
               accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"
               onChange={(event) => {
                 const file = event.target.files?.[0];

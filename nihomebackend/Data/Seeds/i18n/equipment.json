@@ -1410,7 +1410,7 @@
   {
     "key": "equipment.documents.hint",
     "category": "equipment",
-    "vi": "Giấy kiểm định, hướng dẫn sử dụng hoặc ảnh máy. Nhận PDF, Word, Excel và ảnh PNG, JPG, tối đa 20 MB mỗi tệp.",
+    "vi": "Giấy kiểm định, hướng dẫn dùng máy hoặc ảnh máy. Nhận PDF, Word, Excel và ảnh PNG, JPG, tối đa 20 MB mỗi tệp.",
     "en": "Inspection papers, manuals or photos. PDF, Word, Excel and PNG or JPG images, up to 20 MB each.",
     "zh": "检定证书、使用说明或设备照片。支持 PDF、Word、Excel 和 PNG、JPG 图片，每个文件最大 20 MB。",
     "ja": "検査証、取扱説明書、機械の写真。PDF、Word、Excel、PNG・JPG 画像に対応、1ファイル最大 20 MB。"
