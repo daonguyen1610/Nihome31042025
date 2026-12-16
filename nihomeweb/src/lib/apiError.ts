@@ -54,6 +54,7 @@ const CODED_ERRORS: Record<string, string> = {
   OPERATIONAL_PROJECT_CUSTOMER_IN_USE: "operationalProjects.error.customerInUse",
   OPERATIONAL_PROJECT_CODE_LOCKED: "operationalProjects.error.codeLocked",
   PROJECT_COMPLETE_VIA_GATE_7: "operationalProjects.error.completeViaGate7",
+  PROJECT_CLOSED_READ_ONLY: "operationalProjects.error.closedReadOnly",
   SITE_DIARY_HANDOVER_REQUIRED: "siteDiary.error.handoverRequired",
   SITE_DIARY_DATE_TAKEN: "siteDiary.error.dateTaken",
   DESIGN_PROJECT_WITHOUT_PROJECT: "designProjects.error.withoutProject",

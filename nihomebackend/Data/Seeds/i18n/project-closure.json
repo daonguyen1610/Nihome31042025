@@ -750,5 +750,21 @@
     "en": "This project was closed before gate 7 existed, so it needs no approval. The director can still reopen it if needed.",
     "zh": "该项目在第 7 关上线前已关闭，无需审批。如有需要，总经理仍可重新打开项目。",
     "ja": "このプロジェクトはゲート7の導入前に完了しているため、承認は不要です。必要な場合は取締役が再開できます。"
+  },
+  {
+    "key": "operationalProjects.error.closedReadOnly",
+    "category": "operationalProjects",
+    "vi": "Dự án đã đóng nên chỉ xem, không sửa được. Người giữ quyền duyệt cổng dự án có thể mở lại dự án kèm lý do nếu cần sửa.",
+    "en": "A closed project is view-only and cannot be edited. A holder of the project gate approve permission can reopen it with a reason if it needs a change.",
+    "zh": "已关闭的项目只能查看，不能修改。如需修改，持有项目关口审批权限的人可以附理由重新打开项目。",
+    "ja": "完了したプロジェクトは閲覧のみで、編集できません。変更が必要な場合は、プロジェクトゲートの承認権限を持つ人が理由を付けて再開できます。"
+  },
+  {
+    "key": "projectClosure.close.closedReadOnly",
+    "category": "projectClosure",
+    "vi": "Dự án đã đóng nên chỉ xem. Muốn sửa, người giữ quyền duyệt cổng dự án mở lại dự án kèm lý do.",
+    "en": "A closed project is view-only. To change it, a holder of the project gate approve permission reopens it with a reason.",
+    "zh": "已关闭的项目只能查看。如需修改，持有项目关口审批权限的人需附理由重新打开项目。",
+    "ja": "完了したプロジェクトは閲覧のみです。変更するには、プロジェクトゲートの承認権限を持つ人が理由を付けて再開します。"
   }
 ]

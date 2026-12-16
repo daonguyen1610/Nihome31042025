@@ -380,6 +380,25 @@ public class OperationalProjectServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task UpdateAsync_ACompletedProjectIsViewOnly_AnyFieldIsRefusedWithAStableCode()
+    {
+        var created = await _service.CreateAsync(ValidCreate(), _managerId, false);
+        await _service.UpdateAsync(created.Id, ValidUpdate(created, OperationalProjectStatus.Active), _managerId, false);
+        var persisted = await _db.OperationalProjects.SingleAsync(item => item.Id == created.Id);
+        persisted.Status = OperationalProjectStatus.Completed;
+        await _db.SaveChangesAsync();
+        var completed = (await _service.GetAsync(created.Id, _managerId, false))!;
+        var request = ValidUpdate(completed, OperationalProjectStatus.Completed);
+        request.Name = "Tên mới sau khi đóng";
+
+        var error = await Assert.ThrowsAsync<OperationalProjectOperationException>(() =>
+            _service.UpdateAsync(created.Id, request, _managerId, false));
+
+        Assert.Equal("PROJECT_CLOSED_READ_ONLY", error.Code);
+        Assert.NotEqual(request.Name, (await _db.OperationalProjects.SingleAsync(item => item.Id == created.Id)).Name);
+    }
+
+    [Fact]
     public async Task UpdateAsync_InvalidTerminalTransition_IsRejected()
     {
         var created = await _service.CreateAsync(ValidCreate(), _managerId, false);

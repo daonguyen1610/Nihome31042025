@@ -351,6 +351,10 @@ public class OperationalProjectService(
             : null;
         var project = await db.OperationalProjects.FirstOrDefaultAsync(item => item.Id == id, ct);
         if (project is null || !CanManage(project, callerUserId, canSeeAll)) return null;
+        if (project.Status == OperationalProjectStatus.Completed)
+            throw new OperationalProjectOperationException(
+                "Dự án đã đóng nên chỉ xem, không sửa được. Người giữ quyền duyệt cổng dự án có thể mở lại dự án kèm lý do nếu cần sửa.",
+                "PROJECT_CLOSED_READ_ONLY");
 
         // An unchanged manager stays allowed: the creator may keep editing a project handed to someone else.
         await ValidateAsync(request, callerUserId, canSeeAll, ct, keptManagerUserId: project.ProjectManagerUserId);
