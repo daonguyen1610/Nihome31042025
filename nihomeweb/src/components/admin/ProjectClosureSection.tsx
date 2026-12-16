@@ -159,7 +159,10 @@ export function ProjectClosureSection({ projectId }: { projectId: number }) {
                     <li key={`${item.code}-${item.reference ?? ""}`}>
                       {t(`projectClosure.missing.${item.code}`, { ref: item.reference ?? "" })}{" "}
                       {item.linkUrl && (
-                        <Link className="underline underline-offset-4" to={item.linkUrl}>
+                        <Link
+                          className="font-medium text-primary underline underline-offset-4 hover:text-primary/80"
+                          to={item.linkUrl}
+                        >
                           {t("projectClosure.open")}
                         </Link>
                       )}
