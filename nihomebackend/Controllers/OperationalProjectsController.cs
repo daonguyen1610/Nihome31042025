@@ -173,8 +173,9 @@ public class OperationalProjectsController(
         }
     }
 
+    // Closing is gate 7, so the holder of its approve permission reopens, for a project of any department.
     [HttpPost("{id:int}/reopen")]
-    [RequirePermission("operations.projects", "manage")]
+    [RequirePermission(ProjectClosureService.Module, "approve")]
     [Idempotency("operations.projects.reopen")]
     public async Task<ActionResult<OperationalProjectResponse>> Reopen(
         int id,
@@ -183,11 +184,10 @@ public class OperationalProjectsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        var canSeeAll = await permissions.HasAsync(userId.Value, "operations.projects.view.all", ct);
         request.RowVersion = CrmConcurrency.ResolveRequestToken(Request, request.RowVersion);
         try
         {
-            var result = await service.ReopenAsync(id, request, userId.Value, canSeeAll, ct);
+            var result = await service.ReopenAsync(id, request, userId.Value, canSeeAll: true, ct);
             if (result is null) return NotFound();
             audit.Log(new AuditEvent
             {

@@ -368,15 +368,9 @@ public class OperationalProjectService(
         if (project.Status != OperationalProjectStatus.Completed &&
             request.Status == OperationalProjectStatus.Completed)
         {
-            await ValidateCompletionAsync(project.Id, ct);
-            project.FinalProjectBoqRevisionId = await db.ProjectBoqRevisions
-                .Where(item => item.OperationalProjectId == project.Id &&
-                    item.Status == ProjectBoqRevisionStatus.Approved)
-                .OrderByDescending(item => item.ApprovedAt)
-                .ThenByDescending(item => item.RevisionNumber)
-                .Select(item => (int?)item.Id)
-                .FirstOrDefaultAsync(ct);
-            project.CompletedAt = DateTime.UtcNow;
+            throw new OperationalProjectOperationException(
+                "Dự án chỉ chuyển sang Hoàn thành khi cổng 7 (đóng dự án) được duyệt. Mở thẻ Bàn giao và bảo hành của dự án để trình cổng 7.",
+                "PROJECT_COMPLETE_VIA_GATE_7");
         }
         CrmConcurrency.Apply(db, project, request.RowVersion);
 
@@ -680,7 +674,21 @@ public class OperationalProjectService(
             });
     }
 
-    private async Task ValidateCompletionAsync(int projectId, CancellationToken ct)
+    public async Task CompleteAsync(OperationalProject project, CancellationToken ct = default)
+    {
+        await ValidateCompletionAsync(project.Id, ct);
+        project.FinalProjectBoqRevisionId = await db.ProjectBoqRevisions
+            .Where(item => item.OperationalProjectId == project.Id &&
+                item.Status == ProjectBoqRevisionStatus.Approved)
+            .OrderByDescending(item => item.ApprovedAt)
+            .ThenByDescending(item => item.RevisionNumber)
+            .Select(item => (int?)item.Id)
+            .FirstOrDefaultAsync(ct);
+        project.Status = OperationalProjectStatus.Completed;
+        project.CompletedAt = DateTime.UtcNow;
+    }
+
+    public async Task ValidateCompletionAsync(int projectId, CancellationToken ct = default)
     {
         var contracts = await db.Contracts.AsNoTracking()
             .Where(item => item.OperationalProjectId == projectId)

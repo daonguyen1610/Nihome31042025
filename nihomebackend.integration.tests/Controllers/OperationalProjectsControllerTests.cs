@@ -611,7 +611,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
             });
             await db.SaveChangesAsync();
         });
-        var completedResponse = await Client.PutAsJsonAsync($"/api/operational-projects/{projectId}", new
+        var viaForm = await Client.PutAsJsonAsync($"/api/operational-projects/{projectId}", new
         {
             name = active.GetProperty("name").GetString(),
             customerId,
@@ -619,8 +619,16 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
             status = "Completed",
             rowVersion = active.GetProperty("rowVersion").GetString(),
         });
-        completedResponse.EnsureSuccessStatusCode();
-        var completed = await ReadJsonAsync(completedResponse);
+        viaForm.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(viaForm)).GetProperty("code").GetString().Should().Be("PROJECT_COMPLETE_VIA_GATE_7");
+
+        await WithDbAsync(async db =>
+        {
+            (await db.OperationalProjects.SingleAsync(item => item.Id == projectId)).Status =
+                OperationalProjectStatus.Completed;
+            await db.SaveChangesAsync();
+        });
+        var completed = await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{projectId}"));
 
         (await Client.PostAsJsonAsync($"/api/operational-projects/{projectId}/reopen", new
         {
@@ -644,7 +652,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Reopen_WithoutManagePermission_IsForbiddenWithoutMutation()
+    public async Task Reopen_WithoutApprovePermission_IsForbiddenWithoutMutation()
     {
         var seeded = await WithDbAsync(async db =>
         {

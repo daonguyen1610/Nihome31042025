@@ -22,6 +22,7 @@ public sealed class ProjectClosureServiceTests : IDisposable
         (Creator, ProjectClosureService.ApprovePermission), (Bgd, ProjectClosureService.ApprovePermission),
         (OtherBgd, ProjectClosureService.ApprovePermission), (Pm, ProjectClosureService.ApprovePermission),
     ];
+    private readonly Mock<IOperationalProjectService> _projects = new();
     private readonly ProjectClosureService _sut;
     private int _projectId;
 
@@ -35,7 +36,7 @@ public sealed class ProjectClosureServiceTests : IDisposable
                 (IReadOnlySet<int>)ids.Where(id => _grants.Contains((id, code))).ToHashSet());
         _access.Setup(x => x.CanViewOperationalProjectAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
-        _sut = new ProjectClosureService(_db, _permissions.Object, _access.Object);
+        _sut = new ProjectClosureService(_db, _permissions.Object, _access.Object, _projects.Object);
         Seed();
     }
 
@@ -153,7 +154,7 @@ public sealed class ProjectClosureServiceTests : IDisposable
         var returned = await DecideAsync(pending, Bgd, approve: false, note: "Thiếu biên bản khu B");
 
         Assert.Null(returned!.Pending);
-        Assert.True((await _sut.GetAsync(_projectId, Pm, default))!.CanSubmit);
+        Assert.True((await _sut.GetAsync(_projectId, ProjectClosureGateKind.HandoverSettlement, Pm, default))!.CanSubmit);
         Assert.Single(returned.History, x => x.Status == "Rejected" && x.DecisionNote == "Thiếu biên bản khu B");
         Assert.NotNull(await SubmitAsync(OtherBgd));
         Assert.Equal(2, _db.ProjectClosureGates.Count());

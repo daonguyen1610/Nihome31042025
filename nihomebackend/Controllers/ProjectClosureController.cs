@@ -2,13 +2,14 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NihomeBackend.Authorization;
+using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 
 namespace NihomeBackend.Controllers;
 
-/// <summary>Cổng 6 của dự án: bàn giao và quyết toán (QT-06 bước 6, Q-06).</summary>
+/// <summary>Cổng 6 (bàn giao và quyết toán) và cổng 7 (đóng dự án) của dự án (QT-06 bước 6, QT-07 bước 6, Q-06).</summary>
 [ApiController, Authorize]
 [Route("api/operational-projects/{projectId:int}/closure")]
 [Route("api/v1/operational-projects/{projectId:int}/closure")]
@@ -17,7 +18,8 @@ public sealed class ProjectClosureController(IProjectClosureService service, IAp
     private const string Module = ProjectClosureService.Module;
 
     [HttpGet, RequirePermission("operations.projects", "view")]
-    public Task<IActionResult> Get(int projectId, CancellationToken ct) => Run(uid => service.GetAsync(projectId, uid, ct));
+    public Task<IActionResult> Get(int projectId, CancellationToken ct, [FromQuery] ProjectClosureGateKind gate = ProjectClosureGateKind.HandoverSettlement) =>
+        Run(uid => service.GetAsync(projectId, gate, uid, ct));
 
     [HttpGet("approvers"), RequirePermission(Module, "submit")]
     public Task<IActionResult> Approvers(int projectId, CancellationToken ct) => Run(uid => service.ListApproversAsync(projectId, uid, ct));

@@ -16,40 +16,39 @@ public sealed class ProjectClosureException(string code, string message) : Excep
 
 public interface IProjectClosureService
 {
-    Task<ProjectClosureResponse?> GetAsync(int projectId, int userId, CancellationToken ct);
+    Task<ProjectClosureResponse?> GetAsync(int projectId, ProjectClosureGateKind gate, int userId, CancellationToken ct);
     Task<IReadOnlyList<ClosureApproverResponse>?> ListApproversAsync(int projectId, int userId, CancellationToken ct);
     Task<ProjectClosureResponse?> SubmitAsync(int projectId, ClosureSubmitRequest request, int userId, CancellationToken ct);
     Task<ProjectClosureResponse?> DecideAsync(int projectId, int gateId, ClosureDecisionRequest request, int actor, CancellationToken ct);
 }
 
-/// <summary>Gate 6 (bàn giao và quyết toán): the project manager submits, one chosen approver decides (#529).</summary>
-public sealed class ProjectClosureService(AppDbContext db, IPermissionService permissions, IProjectAccessService access)
+/// <summary>Gates 6 (bàn giao và quyết toán) and 7 (đóng dự án): the project manager submits, one chosen approver decides (#529).</summary>
+public sealed class ProjectClosureService(
+    AppDbContext db, IPermissionService permissions, IProjectAccessService access, IOperationalProjectService projects)
     : IProjectClosureService
 {
     public const string Module = "operations.closure";
     public const string SubmitPermission = Module + ".submit";
     public const string ApprovePermission = Module + ".approve";
-    private const ProjectClosureGateKind Gate = ProjectClosureGateKind.HandoverSettlement;
     private const int MinNoteLength = 3;
 
     public static string GateNameKey(ProjectClosureGateKind gate) => $"projectClosure.gate.{gate}";
 
-    public async Task<ProjectClosureResponse?> GetAsync(int projectId, int userId, CancellationToken ct)
+    public async Task<ProjectClosureResponse?> GetAsync(int projectId, ProjectClosureGateKind gate, int userId, CancellationToken ct)
     {
         var project = await db.OperationalProjects.AsNoTracking().SingleOrDefaultAsync(x => x.Id == projectId, ct);
         if (project is null || !await CanReadAsync(projectId, userId, ct)) return null;
 
         var rows = await db.ProjectClosureGates.AsNoTracking()
             .Include(x => x.SubmittedBy).Include(x => x.Approver).Include(x => x.DecidedBy)
-            .Where(x => x.OperationalProjectId == projectId && x.Gate == Gate)
+            .Where(x => x.OperationalProjectId == projectId && x.Gate == gate)
             .OrderByDescending(x => x.SubmittedAt).ThenByDescending(x => x.Id).ToListAsync(ct);
         var pending = rows.FirstOrDefault(x => x.Status == ProjectClosureGateStatus.Pending);
-        var approved = rows.FirstOrDefault(x => x.Status == ProjectClosureGateStatus.Approved);
-        var missing = await MissingAsync(project, ct);
-        var canSubmit = pending is null && approved is null && await permissions.HasAsync(userId, SubmitPermission, ct);
+        var missing = await MissingAsync(project, gate, ct);
+        var canSubmit = pending is null && !IsPassed(project, gate, rows) && await permissions.HasAsync(userId, SubmitPermission, ct);
         var canDecide = pending is not null && await CanDecideAsync(pending, userId, ct);
         return new ProjectClosureResponse(projectId, project.Status.ToString(), missing, canSubmit, canDecide,
-            pending is null ? null : Map(pending), approved?.WarrantyEndsOn, rows.Select(Map).ToList());
+            pending is null ? null : Map(pending), await WarrantyEndsOnAsync(projectId, ct), rows.Select(Map).ToList());
     }
 
     public async Task<IReadOnlyList<ClosureApproverResponse>?> ListApproversAsync(int projectId, int userId, CancellationToken ct)
@@ -68,11 +67,19 @@ public sealed class ProjectClosureService(AppDbContext db, IPermissionService pe
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         var project = await db.OperationalProjects.SingleOrDefaultAsync(x => x.Id == projectId, ct);
         if (project is null || !await access.CanViewOperationalProjectAsync(userId, projectId, ct)) return null;
-        if (await db.ProjectClosureGates.AnyAsync(x => x.OperationalProjectId == projectId && x.Gate == Gate
-            && x.Status != ProjectClosureGateStatus.Rejected, ct))
+        var gate = request.Gate;
+        var existing = await db.ProjectClosureGates.Where(x => x.OperationalProjectId == projectId && x.Gate == gate).ToListAsync(ct);
+        if (existing.Any(x => x.Status == ProjectClosureGateStatus.Pending) || IsPassed(project, gate, existing))
             throw Error("CLOSURE_GATE_ALREADY_OPEN", "Cổng này đã có đề nghị đang chờ hoặc đã được duyệt.");
-        var missing = await MissingAsync(project, ct);
+        var missing = await MissingAsync(project, gate, ct);
         if (missing.Count > 0) throw Error("CLOSURE_CONDITIONS_NOT_MET", "Dự án chưa đủ điều kiện qua cổng. Xem danh sách các mục còn thiếu.");
+        var lessons = request.LessonsLearned?.Trim();
+        if (gate == ProjectClosureGateKind.ProjectClose)
+        {
+            if ((lessons?.Length ?? 0) < MinNoteLength)
+                throw Error("CLOSURE_LESSONS_REQUIRED", "Hãy ghi bài học kinh nghiệm của dự án (ít nhất 3 ký tự) trước khi trình cổng 7.");
+            await EnsureCompletableAsync(projectId, ct);
+        }
         var eligible = await EligibleApproverIdsAsync(project, userId, ct);
         if (eligible.Count == 0)
             throw Error("CLOSURE_NO_APPROVER", "Chưa có ai giữ quyền duyệt cổng bàn giao. ADMIN cần cấp quyền \"Duyệt cổng bàn giao và quyết toán\" cho một vai trò.");
@@ -82,18 +89,19 @@ public sealed class ProjectClosureService(AppDbContext db, IPermissionService pe
         var row = new ProjectClosureGate
         {
             OperationalProjectId = projectId,
-            Gate = Gate,
+            Gate = gate,
             SubmittedByUserId = userId,
+            LessonsLearned = gate == ProjectClosureGateKind.ProjectClose ? lessons : null,
             SubmitNote = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(),
             ApproverUserId = request.ApproverUserId,
-            EvidenceJson = JsonSerializer.Serialize(await EvidenceAsync(projectId, ct)),
+            EvidenceJson = JsonSerializer.Serialize(await EvidenceAsync(projectId, gate, ct)),
         };
         db.ProjectClosureGates.Add(row);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         Notify(row, project, row.ApproverUserId, "projectClosure.notice.approval");
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
-        return await GetAsync(projectId, userId, ct);
+        return await GetAsync(projectId, gate, userId, ct);
     }
 
     public async Task<ProjectClosureResponse?> DecideAsync(int projectId, int gateId, ClosureDecisionRequest request, int actor, CancellationToken ct)
@@ -111,9 +119,10 @@ public sealed class ProjectClosureService(AppDbContext db, IPermissionService pe
         CrmConcurrency.Apply(db, row, request.RowVersion);
         if (request.Approve)
         {
-            var missing = await MissingAsync(row.OperationalProject, ct);
+            var missing = await MissingAsync(row.OperationalProject, row.Gate, ct);
             if (missing.Count > 0) throw Error("CLOSURE_CONDITIONS_NOT_MET", "Điều kiện qua cổng đã thay đổi từ lúc trình. Xem danh sách các mục còn thiếu.");
-            row.WarrantyEndsOn = ProjectClosureConditions.WarrantyEndsOn(await DisplaySettings.TodayAsync(db, ct), await ContractFactsAsync(projectId, ct));
+            if (row.Gate == ProjectClosureGateKind.ProjectClose) await CompleteProjectAsync(row.OperationalProject, actor, ct);
+            else row.WarrantyEndsOn = ProjectClosureConditions.WarrantyEndsOn(await DisplaySettings.TodayAsync(db, ct), await ContractFactsAsync(projectId, ct));
         }
         row.Status = request.Approve ? ProjectClosureGateStatus.Approved : ProjectClosureGateStatus.Rejected;
         row.DecidedByUserId = actor;
@@ -123,7 +132,7 @@ public sealed class ProjectClosureService(AppDbContext db, IPermissionService pe
             request.Approve ? "projectClosure.notice.approved" : "projectClosure.notice.returned");
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
-        return await GetAsync(projectId, actor, ct);
+        return await GetAsync(projectId, row.Gate, actor, ct);
     }
 
     private async Task<bool> CanReadAsync(int projectId, int userId, CancellationToken ct) =>
@@ -144,11 +153,66 @@ public sealed class ProjectClosureService(AppDbContext db, IPermissionService pe
         return holders.Where(id => id != submitterId && id != project.CreatedByUserId).ToHashSet();
     }
 
-    private async Task<List<ClosureMissingItem>> MissingAsync(OperationalProject project, CancellationToken ct)
+    /// <summary>Gate 6 passes once approved. Gate 7 passes only while the project is Completed, so a reopened project can close again.</summary>
+    private static bool IsPassed(OperationalProject project, ProjectClosureGateKind gate, IEnumerable<ProjectClosureGate> rows) =>
+        rows.Any(x => x.Status == ProjectClosureGateStatus.Approved)
+        && (gate == ProjectClosureGateKind.HandoverSettlement || project.Status == OperationalProjectStatus.Completed);
+
+    private async Task<List<ClosureMissingItem>> MissingAsync(OperationalProject project, ProjectClosureGateKind gate, CancellationToken ct) =>
+        gate == ProjectClosureGateKind.ProjectClose ? await CloseMissingAsync(project, ct) : await HandoverMissingAsync(project, ct);
+
+    private async Task<List<ClosureMissingItem>> HandoverMissingAsync(OperationalProject project, CancellationToken ct)
     {
         var handovers = await db.HandoverRecords.AsNoTracking().Where(x => x.OperationalProjectId == project.Id)
             .Select(x => new ClosureHandoverFact(x.Id, x.HandoverCode, x.Status)).ToListAsync(ct);
         return ProjectClosureConditions.HandoverSettlement(project.Status, handovers, await ContractFactsAsync(project.Id, ct));
+    }
+
+    private async Task<List<ClosureMissingItem>> CloseMissingAsync(OperationalProject project, CancellationToken ct)
+    {
+        var missing = ProjectClosureConditions.ProjectClose(
+            await DisplaySettings.TodayAsync(db, ct), await WarrantyEndsOnAsync(project.Id, ct),
+            await ReceivableFactsAsync(project.Id, ct), await PaymentFactsAsync(project.Id, ct), await ComplaintFactsAsync(project.Id, ct));
+        if (project.Status != OperationalProjectStatus.Active)
+            missing.Insert(0, new ClosureMissingItem(ProjectClosureConditions.ProjectNotActive));
+        return missing;
+    }
+
+    private async Task<DateOnly?> WarrantyEndsOnAsync(int projectId, CancellationToken ct) =>
+        await db.ProjectClosureGates.AsNoTracking()
+            .Where(x => x.OperationalProjectId == projectId && x.Gate == ProjectClosureGateKind.HandoverSettlement
+                && x.Status == ProjectClosureGateStatus.Approved)
+            .OrderByDescending(x => x.DecidedAt).Select(x => x.WarrantyEndsOn).FirstOrDefaultAsync(ct);
+
+    private async Task<List<ClosureReceivableFact>> ReceivableFactsAsync(int projectId, CancellationToken ct) =>
+        await db.ContractPaymentMilestones.AsNoTracking()
+            .Where(x => x.Contract.OperationalProjectId == projectId && x.Contract.Direction == ContractDirection.Upstream
+                && x.Contract.Status != ContractStatus.Cancelled)
+            .OrderBy(x => x.ContractId).ThenBy(x => x.Order)
+            .Select(x => new ClosureReceivableFact(x.ContractId, x.Contract.ContractNumber, x.Name, x.Status)).ToListAsync(ct);
+
+    private async Task<List<ClosurePaymentFact>> PaymentFactsAsync(int projectId, CancellationToken ct) =>
+        await db.PaymentRequests.AsNoTracking().Where(x => x.Contract.OperationalProjectId == projectId)
+            .OrderBy(x => x.Id).Select(x => new ClosurePaymentFact(x.Id, x.Code, x.ContractId, x.Status)).ToListAsync(ct);
+
+    private async Task<List<ClosureComplaintFact>> ComplaintFactsAsync(int projectId, CancellationToken ct) =>
+        (await db.ProjectComplaints.AsNoTracking().Where(x => x.OperationalProjectId == projectId).OrderBy(x => x.Number)
+            .Select(x => new { x.Id, x.Number, x.Status }).ToListAsync(ct))
+        .Select(x => new ClosureComplaintFact(x.Id, ProjectComplaintService.Code(x.Number), x.Status)).ToList();
+
+    /// <summary>Open work that would stop the project from closing is named when the gate is sent, so the approver never meets it.</summary>
+    private async Task EnsureCompletableAsync(int projectId, CancellationToken ct)
+    {
+        try { await projects.ValidateCompletionAsync(projectId, ct); }
+        catch (OperationalProjectOperationException ex) { throw Error("CLOSURE_COMPLETION_BLOCKED", ex.Message); }
+    }
+
+    private async Task CompleteProjectAsync(OperationalProject project, int actor, CancellationToken ct)
+    {
+        try { await projects.CompleteAsync(project, ct); }
+        catch (OperationalProjectOperationException ex) { throw Error("CLOSURE_COMPLETION_BLOCKED", ex.Message); }
+        project.UpdatedAt = DateTime.UtcNow;
+        project.UpdatedByUserId = actor;
     }
 
     private async Task<List<ClosureContractFact>> ContractFactsAsync(int projectId, CancellationToken ct) =>
@@ -156,7 +220,17 @@ public sealed class ProjectClosureService(AppDbContext db, IPermissionService pe
             .Where(x => x.OperationalProjectId == projectId && x.Direction == ContractDirection.Upstream)
             .Select(x => new ClosureContractFact(x.Id, x.ContractNumber, x.Type, x.Direction, x.Status, x.WarrantyMonths)).ToListAsync(ct);
 
-    private async Task<object> EvidenceAsync(int projectId, CancellationToken ct) => new
+    private async Task<object> EvidenceAsync(int projectId, ProjectClosureGateKind gate, CancellationToken ct) => gate == ProjectClosureGateKind.ProjectClose
+        ? new
+        {
+            warrantyEndsOn = await WarrantyEndsOnAsync(projectId, ct),
+            receivables = (await ReceivableFactsAsync(projectId, ct)).Select(x => new { x.ContractNumber, x.Name, status = x.Status.ToString() }),
+            payments = (await PaymentFactsAsync(projectId, ct)).Select(x => new { x.Code, status = x.Status.ToString() }),
+            complaints = (await ComplaintFactsAsync(projectId, ct)).Select(x => new { x.Code, status = x.Status.ToString() }),
+        }
+        : await HandoverEvidenceAsync(projectId, ct);
+
+    private async Task<object> HandoverEvidenceAsync(int projectId, CancellationToken ct) => new
     {
         handovers = await db.HandoverRecords.AsNoTracking().Where(x => x.OperationalProjectId == projectId)
             .Select(x => new { x.Id, x.HandoverCode, status = x.Status.ToString() }).ToListAsync(ct),
@@ -179,7 +253,7 @@ public sealed class ProjectClosureService(AppDbContext db, IPermissionService pe
         x.Id, x.Gate.ToString(), x.Status.ToString(), x.SubmittedByUserId, Name(x.SubmittedBy),
         DateTime.SpecifyKind(x.SubmittedAt, DateTimeKind.Utc), x.SubmitNote, x.ApproverUserId, Name(x.Approver),
         x.DecidedBy is null ? null : Name(x.DecidedBy), x.DecidedAt is { } at ? DateTime.SpecifyKind(at, DateTimeKind.Utc) : null,
-        x.DecisionNote, x.WarrantyEndsOn, CrmConcurrency.Encode(x.RowVersion));
+        x.DecisionNote, x.WarrantyEndsOn, x.LessonsLearned, CrmConcurrency.Encode(x.RowVersion));
 
     private static string Name(ApplicationUser user) => user.FullName ?? user.PhoneNumber ?? "";
     private static ProjectClosureException Error(string code, string message) => new(code, message);

@@ -9695,6 +9695,10 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<string>("LessonsLearned")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
                     b.Property<int>("OperationalProjectId")
                         .HasColumnType("int");
 
@@ -9721,6 +9725,9 @@ namespace nihomebackend.Migrations
 
                     b.Property<DateOnly?>("WarrantyEndsOn")
                         .HasColumnType("date");
+
+                    b.Property<DateTime?>("WarrantyReminderSentAt")
+                        .HasColumnType("datetime2");
 
                     b.HasKey("Id");
 
@@ -12900,6 +12907,9 @@ namespace nihomebackend.Migrations
                     b.Property<decimal?>("VariationOrderApprovalLimit")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("WarrantyReminderDays")
+                        .HasColumnType("int");
 
                     b.Property<int>("WorkTaskMaxFileSizeMb")
                         .ValueGeneratedOnAdd()

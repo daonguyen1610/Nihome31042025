@@ -1,3 +1,4 @@
+using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services.HardDelete;
@@ -18,6 +19,12 @@ public sealed class OperationalProjectOperationException(string message, string?
 public interface IOperationalProjectService
 {
     Task<string> SuggestCodeAsync(CancellationToken ct = default);
+
+    /// <summary>Throws <see cref="OperationalProjectOperationException"/> when the project still has open work.</summary>
+    Task ValidateCompletionAsync(int projectId, CancellationToken ct = default);
+
+    /// <summary>Marks the project Completed and records its final BOQ. The caller saves; only gate 7 calls it.</summary>
+    Task CompleteAsync(OperationalProject project, CancellationToken ct = default);
 
     Task<OperationalProjectListResponse> ListAsync(
         OperationalProjectListParams parameters,
