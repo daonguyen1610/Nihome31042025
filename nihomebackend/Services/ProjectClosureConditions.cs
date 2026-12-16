@@ -10,7 +10,13 @@ public sealed record ClosureHandoverFact(int Id, string Code, HandoverStatus Sta
 public sealed record ClosureContractFact(
     int Id, string Number, ContractType Type, ContractDirection Direction, ContractStatus Status, int? WarrantyMonths);
 
-/// <summary>The rules of gate 6 (bàn giao và quyết toán), with no database so each rule is easy to test.</summary>
+public sealed record ClosureReceivableFact(int ContractId, string ContractNumber, string Name, PaymentMilestoneStatus Status);
+
+public sealed record ClosurePaymentFact(int Id, string Code, int ContractId, PaymentRequestStatus Status);
+
+public sealed record ClosureComplaintFact(int Id, string Code, ComplaintStatus Status);
+
+/// <summary>The rules of gates 6 and 7 (bàn giao và quyết toán; đóng dự án), with no database so each rule is easy to test.</summary>
 public static class ProjectClosureConditions
 {
     public const string ProjectNotActive = "projectNotActive";
@@ -19,6 +25,15 @@ public static class ProjectClosureConditions
     public const string ContractMissing = "constructionContractMissing";
     public const string ContractNotSettled = "contractNotSettled";
     public const string WarrantyMonthsMissing = "warrantyMonthsMissing";
+    public const string GateSixNotApproved = "gateSixNotApproved";
+    public const string WarrantyNotOver = "warrantyNotOver";
+    public const string ReceivableOpen = "receivableOpen";
+    public const string PaymentRequestOpen = "paymentRequestOpen";
+    public const string ComplaintOpen = "complaintOpen";
+
+    /// <summary>A payment request that no longer waits for money: paid, or stopped for good.</summary>
+    private static readonly PaymentRequestStatus[] SettledPaymentStatuses =
+        [PaymentRequestStatus.Paid, PaymentRequestStatus.Rejected, PaymentRequestStatus.Cancelled];
 
     private static readonly HandoverStatus[] OpenHandoverStatuses =
         [HandoverStatus.Draft, HandoverStatus.ReadyForHandover, HandoverStatus.Reopened];
@@ -54,6 +69,29 @@ public static class ProjectClosureConditions
             if (contract.WarrantyMonths is null)
                 missing.Add(new ClosureMissingItem(WarrantyMonthsMissing, contract.Number, link));
         }
+        return missing;
+    }
+
+    /// <summary>Gate 7: the warranty is over, all money is in and out, no complaint is open.</summary>
+    public static List<ClosureMissingItem> ProjectClose(
+        DateOnly today,
+        DateOnly? warrantyEndsOn,
+        IReadOnlyCollection<ClosureReceivableFact> receivables,
+        IReadOnlyCollection<ClosurePaymentFact> payments,
+        IReadOnlyCollection<ClosureComplaintFact> complaints)
+    {
+        var missing = new List<ClosureMissingItem>();
+        if (warrantyEndsOn is not { } endsOn)
+            missing.Add(new ClosureMissingItem(GateSixNotApproved));
+        else if (today <= endsOn)
+            missing.Add(new ClosureMissingItem(WarrantyNotOver, endsOn.ToString("yyyy-MM-dd")));
+
+        missing.AddRange(receivables.Where(item => item.Status != PaymentMilestoneStatus.Paid).Select(item =>
+            new ClosureMissingItem(ReceivableOpen, $"{item.ContractNumber} · {item.Name}", $"/admin/contracts/{item.ContractId}")));
+        missing.AddRange(payments.Where(item => !SettledPaymentStatuses.Contains(item.Status)).Select(item =>
+            new ClosureMissingItem(PaymentRequestOpen, item.Code, $"/admin/finance/input-contracts/{item.ContractId}")));
+        missing.AddRange(complaints.Where(item => item.Status != ComplaintStatus.Closed).Select(item =>
+            new ClosureMissingItem(ComplaintOpen, item.Code, "/admin/complaints")));
         return missing;
     }
 
