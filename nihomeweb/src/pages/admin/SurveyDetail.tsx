@@ -268,7 +268,7 @@ const AdminSurveyDetail = () => {
         ],
         // The legacy website project is shown only when set; the project below is the real one.
         ...(survey.linkedProjectName
-          ? [[t("surveys.field.linkedProject"), survey.linkedProjectName]]
+          ? [[t("surveys.field.linkedProject"), survey.linkedProjectName] as [string, string]]
           : []),
         [t("surveys.field.linkedOpportunity"), survey.linkedOpportunityName ?? "—"],
         [t("surveys.field.operationalProject"), survey.operationalProjectName ?? "—"],
