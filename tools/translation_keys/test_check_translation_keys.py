@@ -89,6 +89,60 @@ class TranslationKeyCheckerCliTests(unittest.TestCase):
             [{"check": "seed-duplicate", "key": "example.dup", "where": "test.json, test.json"}], missing
         )
 
+    def create_backend_type(self, repo_root: Path, source: str) -> None:
+        (repo_root / "nihomebackend" / "Models").mkdir(parents=True)
+        (repo_root / "nihomebackend" / "Models" / "Kinds.cs").write_text(source, encoding="utf-8")
+
+    def test_declared_values_must_each_be_seeded(self) -> None:
+        full = {"category": "test", "vi": "Ví dụ", "en": "Example", "zh": "示例", "ja": "例"}
+        repo_root = self.create_repo([{"key": "history.kind.Created", **full}], "")
+        self.create_backend_type(
+            repo_root,
+            "// translation-keys: history.kind.\n"
+            "public static class Kinds\n{\n"
+            '    public const string Created = "Created";\n'
+            '    public const string Reopened = "Reopened";\n}\n',
+        )
+
+        result = self.run_checker(repo_root, "--format", "json")
+
+        self.assertEqual(1, result.returncode)
+        missing = json.loads(result.stdout)["missing"]
+        self.assertEqual(
+            [{"check": "be-declared", "key": "history.kind.Reopened", "where": "nihomebackend/Models/Kinds.cs:1"}],
+            missing,
+        )
+
+    def test_declared_enum_members_are_checked_and_comments_are_ignored(self) -> None:
+        full = {"category": "test", "vi": "Ví dụ", "en": "Example", "zh": "示例", "ja": "例"}
+        repo_root = self.create_repo(
+            [{"key": "status.Open", **full}, {"key": "status.Closed", **full}], ""
+        )
+        self.create_backend_type(
+            repo_root,
+            "// translation-keys: status.\n"
+            "public enum Status\n{\n"
+            "    // Waiting for work.\n"
+            "    Open = 0,\n"
+            "    Closed = 1, // done\n}\n",
+        )
+
+        result = self.run_checker(repo_root, "--no-warnings")
+
+        self.assertEqual(0, result.returncode, result.stdout)
+        self.assertIn("| declared dynamic values", result.stdout)
+        self.assertRegex(result.stdout, r"\| declared dynamic values\s+\|\s+2 \|\s+0 \|")
+
+    def test_a_type_without_the_marker_is_not_checked(self) -> None:
+        repo_root = self.create_repo([], "")
+        self.create_backend_type(
+            repo_root, 'public static class Kinds\n{\n    public const string Created = "Created";\n}\n'
+        )
+
+        result = self.run_checker(repo_root, "--no-warnings")
+
+        self.assertEqual(0, result.returncode, result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

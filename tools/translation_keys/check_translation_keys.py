@@ -9,6 +9,10 @@ collects every key the code can ask for and compares it against
 ``nihomebackend/Data/Seeds/i18n/*.json``, which is the source of truth for the
 ``TranslationSeeder``.
 
+Keys built from a value the server stored cannot be seen in the source. Put
+``// translation-keys: some.prefix.`` above the C# enum, or the static class of ``const string``
+values, that the server writes from; every ``prefix + value`` is then checked in all four languages.
+
 Usage:
     python tools/translation_keys/check_translation_keys.py [--repo-root PATH]
         [--format text|markdown|json] [--output FILE] [--no-warnings]
@@ -66,6 +70,18 @@ BE_KEY_ASSIGN = re.compile(
 )
 
 
+# `// translation-keys: some.prefix.` above a C# enum or a static class of `const string` values.
+# The screen builds `t(`some.prefix.${value}`)` from a value the server stored, so only the
+# declaring type knows every value; each `prefix + value` must be seeded in all four languages.
+BE_DECLARED_FAMILY = re.compile(
+    r"//\s*translation-keys:\s*([A-Za-z][\w.]*\.)[ \t]*\n"
+    r"(?:\s*\[[^\]\n]*\][ \t]*\n)*"
+    r"\s*(?:public\s+|internal\s+)?(?:static\s+)?(enum|class)\s+\w+[^{;]*\{"
+)
+BE_CONST_STRING = re.compile(r'\bconst\s+string\s+\w+\s*=\s*"([^"\n]+)"')
+BE_ENUM_MEMBER = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:=[^,\n]*)?,?\s*(?://.*)?$")
+
+
 class ToolError(Exception):
     """Raised when the repository layout cannot be read."""
 
@@ -85,6 +101,7 @@ CHECKS: tuple[CheckDef, ...] = (
     CheckDef("fe-keyconst", "frontend *Key constants", "frontend constant"),
     CheckDef("be-literal", "backend literal keys", "backend literal"),
     CheckDef("be-family", "backend dynamic families", "backend family"),
+    CheckDef("be-declared", "declared dynamic values", "declared dynamic value"),
     CheckDef("be-notification", "notification template keys", "notification template"),
     CheckDef("be-masterdata", "master data label keys", "master data label"),
     CheckDef("be-rbac", "rbac permission keys", "rbac permission"),
@@ -271,6 +288,37 @@ def collect_backend(repo_root: Path) -> list[Reference]:
             else:
                 references.append(Reference("be-literal", value, locate(repo_root, path, source, offset)))
 
+    return references
+
+
+def type_body(source: str, open_brace: int) -> str:
+    """The text between a type's braces, found by counting braces."""
+    depth = 0
+    for position in range(open_brace, len(source)):
+        if source[position] == "{":
+            depth += 1
+        elif source[position] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[open_brace + 1 : position]
+    return source[open_brace + 1 :]
+
+
+def collect_declared_values(repo_root: Path) -> list[Reference]:
+    """Every `prefix + value` of a type marked with `// translation-keys: prefix`."""
+    references: list[Reference] = []
+    for path in iter_source_files(repo_root / BACKEND_SRC, (".cs",), BACKEND_SKIP_DIRS):
+        source = read_text(path)
+        for match in BE_DECLARED_FAMILY.finditer(source):
+            prefix, kind = match.group(1), match.group(2)
+            body = type_body(source, match.end() - 1)
+            if kind == "class":
+                values = BE_CONST_STRING.findall(body)
+            else:
+                lines = (re.sub(r"/\*.*?\*/", "", line) for line in body.splitlines())
+                values = [m.group(1) for line in lines if (m := BE_ENUM_MEMBER.match(line.strip()))]
+            where = locate(repo_root, path, source, match.start())
+            references.extend(Reference("be-declared", f"{prefix}{value}", where) for value in values)
     return references
 
 
@@ -704,7 +752,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     repo_root = args.repo_root.resolve()
     try:
         seeds = load_seeds(repo_root)
-        references = collect_frontend(repo_root) + collect_backend(repo_root) + collect_derived(repo_root)
+        references = (
+            collect_frontend(repo_root)
+            + collect_backend(repo_root)
+            + collect_declared_values(repo_root)
+            + collect_derived(repo_root)
+        )
         results = build_results(seeds, references)
         results["seed-language"] = collect_seed_language_gaps(repo_root)
         results["seed-duplicate"] = collect_duplicate_keys(seeds)

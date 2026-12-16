@@ -259,6 +259,8 @@
   {"key":"designProjects.team.history.action.Renamed","category":"designProjects","vi":"Đã đổi mã","en":"Code changed","zh":"编号已更改","ja":"コード変更"},
   {"key":"designProjects.team.history.codeChange","category":"designProjects","vi":"{oldCode} → {newCode}","en":"{oldCode} → {newCode}","zh":"{oldCode} → {newCode}","ja":"{oldCode} → {newCode}"},
   {"key":"designProjects.team.history.codeChangeReason","category":"designProjects","vi":"Lý do: {reason}","en":"Reason: {reason}","zh":"原因：{reason}","ja":"理由：{reason}"},
+  {"key":"designProjects.team.history.entity.Project","category":"designProjects","vi":"Dự án","en":"Project","zh":"项目","ja":"プロジェクト"},
+  {"key":"designProjects.team.history.action.Reopened","category":"designProjects","vi":"Đã mở lại","en":"Reopened","zh":"已重新打开","ja":"再開済み"},
   {"key":"designProjects.team.history.entity.Member","category":"designProjects","vi":"Thành viên","en":"Member","zh":"成员","ja":"メンバー"},
   {"key":"designProjects.team.history.entity.Assignment","category":"designProjects","vi":"Phân công","en":"Assignment","zh":"任务分配","ja":"割り当て"},
   {"key":"designProjects.team.history.entity.LegacyTeamSync","category":"designProjects","vi":"Đồng bộ đội ngũ cũ","en":"Legacy team sync","zh":"历史团队同步","ja":"既存チーム同期"},
