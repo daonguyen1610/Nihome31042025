@@ -39,6 +39,7 @@ import {
 import { isTenderChecklistEvidenceReady } from "./tenderChecklist";
 import { randomId } from "@/lib/randomId";
 import { groupNumber } from "@/lib/numberFormat";
+import { InfoTip } from "@/components/ui/info-tip";
 
 type Props = {
   tender: TenderResponse;
@@ -412,8 +413,10 @@ export default function TenderEstimatePanel({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="font-semibold">{t("tenders.estimate.title")}</h2>
-            <p className="text-sm text-muted-foreground">{t("tenders.estimate.hint")}</p>
+            <h2 className="font-semibold flex items-center gap-2">
+              {t("tenders.estimate.title")}
+              <InfoTip>{t("tenders.estimate.hint")}</InfoTip>
+            </h2>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button

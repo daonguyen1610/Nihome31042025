@@ -31,6 +31,7 @@ import {
 import { useAppSelector } from "@/store";
 import { formatDateTime, numberFormatter } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
+import { InfoTip } from "@/components/ui/info-tip";
 
 const statusClass: Record<MaterialAlertStatus, string> = {
   Open: "border-destructive/20 bg-destructive/10 text-danger-strong",
@@ -256,12 +257,13 @@ const MaterialAlertDetailPage = () => {
         <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.7fr)]">
           <section aria-labelledby="alert-accountability-heading" className="space-y-4">
             <div>
-              <h2 id="alert-accountability-heading" className="text-lg font-semibold">
+              <h2
+                id="alert-accountability-heading"
+                className="text-lg font-semibold flex items-center gap-2"
+              >
                 {t("procurement.alerts.accountability")}
+                <InfoTip>{t("procurement.alerts.accountabilityHint")}</InfoTip>
               </h2>
-              <p className="text-sm text-muted-foreground">
-                {t("procurement.alerts.accountabilityHint")}
-              </p>
             </div>
             <dl className="grid grid-cols-1 gap-4 border-y py-4 sm:grid-cols-2">
               <Datum
@@ -297,10 +299,10 @@ const MaterialAlertDetailPage = () => {
             </dl>
 
             <div>
-              <h2 className="text-lg font-semibold">{t("procurement.alerts.contracts")}</h2>
-              <p className="text-sm text-muted-foreground">
-                {t("procurement.alerts.contractsHint")}
-              </p>
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                {t("procurement.alerts.contracts")}
+                <InfoTip>{t("procurement.alerts.contractsHint")}</InfoTip>
+              </h2>
             </div>
             {alert.contracts.length === 0 ? (
               <p className="border-y py-4 text-sm text-muted-foreground">
@@ -339,8 +341,8 @@ const MaterialAlertDetailPage = () => {
               >
                 <History className="h-5 w-5" />
                 {t("procurement.alerts.history")}
+                <InfoTip>{t("procurement.alerts.historyHint")}</InfoTip>
               </h2>
-              <p className="text-sm text-muted-foreground">{t("procurement.alerts.historyHint")}</p>
             </div>
             <ol className="border-y">
               {alert.events.length === 0 ? (

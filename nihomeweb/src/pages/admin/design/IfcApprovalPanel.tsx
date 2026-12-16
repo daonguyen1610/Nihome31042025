@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { personOption } from "@/lib/people";
 import {
   CheckCircle2,
   CircleDashed,
@@ -460,6 +461,10 @@ export const IfcApprovalPanel = ({ release, canSend: mayManage, onChanged }: Pro
                             {step.candidates.map((c) => (
                               <SelectItem key={c.userId} value={String(c.userId)}>
                                 {c.name}
+                                <span className="text-muted-foreground">
+                                  {" · "}
+                                  {personOption(c, t).hint}
+                                </span>
                               </SelectItem>
                             ))}
                           </SelectContent>

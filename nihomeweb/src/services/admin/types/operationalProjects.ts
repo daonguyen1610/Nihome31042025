@@ -575,7 +575,15 @@ export interface ProjectScheduleResponse {
   contractStart?: string | null;
   contractEnd?: string | null;
   publishedRevisionId?: number | null;
-  approverOptions: Array<{ userId: number; name: string; email?: string | null }>;
+  approverOptions: Array<{
+    userId: number;
+    name: string;
+    email?: string | null;
+    roleLabelKey?: string | null;
+    roleName?: string | null;
+    departmentId?: number | null;
+    departmentLabelKey?: string | null;
+  }>;
   revisions: ProjectScheduleRevisionResponse[];
 }
 
@@ -1780,6 +1788,10 @@ export interface ClosureGateRequestResponse {
 export interface ClosureApproverResponse {
   userId: number;
   name: string;
+  roleLabelKey: string | null;
+  roleName: string | null;
+  departmentId: number | null;
+  departmentLabelKey: string | null;
 }
 
 export interface ProjectClosureResponse {

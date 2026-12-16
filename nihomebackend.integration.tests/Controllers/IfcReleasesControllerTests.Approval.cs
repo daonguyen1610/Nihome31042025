@@ -79,6 +79,8 @@ public partial class IfcReleasesControllerTests
         chain.GetProperty("steps")[0].GetProperty("candidates").GetArrayLength().Should().BeGreaterThan(0);
         chain.GetProperty("steps")[1].GetProperty("candidates").GetArrayLength().Should().BeGreaterThan(0);
         chain.GetProperty("blockers").GetArrayLength().Should().Be(0);
+        chain.GetProperty("steps")[0].GetProperty("candidates")[0].GetProperty("roleName").GetString()
+            .Should().NotBeNullOrWhiteSpace("the picker shows each candidate's role");
     }
 
     [Fact]

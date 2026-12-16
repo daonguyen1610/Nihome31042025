@@ -7,7 +7,8 @@ public sealed record ClosureGateRequestResponse(
     int ApproverUserId, string ApproverName, string? DecidedByName, DateTime? DecidedAt, string? DecisionNote,
     DateOnly? WarrantyEndsOn, string RowVersion);
 
-public sealed record ClosureApproverResponse(int UserId, string Name);
+public sealed record ClosureApproverResponse(
+    int UserId, string Name, string? RoleLabelKey, string? RoleName, int? DepartmentId, string? DepartmentLabelKey);
 
 public sealed record ProjectClosureResponse(
     int ProjectId, string ProjectStatus, IReadOnlyList<ClosureMissingItem> Missing, bool CanSubmit, bool CanDecide,

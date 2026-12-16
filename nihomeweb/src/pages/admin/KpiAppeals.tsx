@@ -22,6 +22,7 @@ import {
   type KpiExclusionDecisionResponse,
   type KpiExclusionResponse,
 } from "@/services/adminApi";
+import { InfoTip } from "@/components/ui/info-tip";
 
 const appealStyle: Record<KpiAppealStatus, string> = {
   Open: "border-warning/40 bg-warning-soft text-warning-strong",
@@ -247,8 +248,10 @@ export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
     <>
       <section className="space-y-3 rounded-lg border bg-card p-4">
         <div>
-          <h2 className="text-base font-semibold">{t("kpi.exclusion.title")}</h2>
-          <p className="text-sm text-muted-foreground">{t("kpi.exclusion.help")}</p>
+          <h2 className="text-base font-semibold flex items-center gap-2">
+            {t("kpi.exclusion.title")}
+            <InfoTip>{t("kpi.exclusion.help")}</InfoTip>
+          </h2>
         </div>
         {dashboard.exclusions.length > 0 && (
           <ul className="space-y-3 text-sm">
@@ -347,10 +350,12 @@ export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
 
       <section className="space-y-3 rounded-lg border bg-card p-4">
         <div>
-          <h2 className="text-base font-semibold">{t("kpi.complaint.title")}</h2>
-          <p className="text-sm text-muted-foreground">
-            {t("kpi.complaint.help", { date: formatDate(dashboard.complaintDeadline, lang) })}
-          </p>
+          <h2 className="text-base font-semibold flex items-center gap-2">
+            {t("kpi.complaint.title")}
+            <InfoTip>
+              {t("kpi.complaint.help", { date: formatDate(dashboard.complaintDeadline, lang) })}
+            </InfoTip>
+          </h2>
         </div>
         {dashboard.complaints.length > 0 && (
           <ul className="space-y-3 text-sm">

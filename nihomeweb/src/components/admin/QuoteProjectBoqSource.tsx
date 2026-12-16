@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { AlertTriangle, FileSpreadsheet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { InfoTip } from "@/components/ui/info-tip";
 import { useI18n } from "@/lib/i18n";
 import { boqTotalText } from "@/lib/boqWorkbook";
 import { formatVnd } from "@/lib/numberFormat";
@@ -43,8 +44,8 @@ export function QuoteProjectBoqSource({
       <div className="flex items-center gap-2 font-medium">
         <FileSpreadsheet className="h-4 w-4 text-primary" />
         {t("quotes.projectBoq.title")}
+        <InfoTip>{t("quotes.projectBoq.hint")}</InfoTip>
       </div>
-      <p className="text-xs text-muted-foreground">{t("quotes.projectBoq.hint")}</p>
       {savedRevisionId != null && (
         <p>{t("quotes.projectBoq.using", { revision: `R${currentRevisionNumber ?? "?"}` })}</p>
       )}

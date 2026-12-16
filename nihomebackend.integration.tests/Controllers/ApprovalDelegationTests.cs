@@ -230,6 +230,23 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
     }
 
     [Fact]
+    public async Task CandidatesAndDelegators_NameTheRoleOfEachPerson()
+    {
+        var away = await NewPmAsync("Phan Quốc Hùng");
+        var standIn = await NewPmAsync("Lê Thu Trang");
+
+        await LoginAsync(away);
+        var candidates = await ReadJsonAsync(await Client.GetAsync($"{Url}/candidates"));
+        candidates.EnumerateArray().Single(item => item.GetProperty("id").GetInt32() == standIn.Id)
+            .GetProperty("roleName").GetString().Should().NotBeNullOrWhiteSpace();
+
+        await LoginAsRoleAsync("ADMIN");
+        var delegators = await ReadJsonAsync(await Client.GetAsync($"{Url}/delegators"));
+        delegators.EnumerateArray().Should().NotBeEmpty()
+            .And.OnlyContain(item => !string.IsNullOrWhiteSpace(item.GetProperty("roleName").GetString()));
+    }
+
+    [Fact]
     public async Task TheDelegateWhoSentTheRequest_CannotDecideIt_ForTheAwayPm()
     {
         var away = await NewPmAsync("Tạ Minh Khoa");

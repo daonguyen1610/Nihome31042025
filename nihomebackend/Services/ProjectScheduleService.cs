@@ -1,4 +1,5 @@
 using System.Data;
+using System.Linq.Expressions;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -48,6 +49,15 @@ public sealed class ProjectScheduleService(
     ILogger<ProjectScheduleService> logger,
     ProjectScheduleNotifier mail) : IProjectScheduleService
 {
+    private static readonly Expression<Func<ApplicationUser, ProjectScheduleApproverResponse>> ApproverOf = user => new()
+    {
+        UserId = user.Id, Name = user.FullName ?? user.PhoneNumber, Email = user.Email,
+        RoleLabelKey = user.RoleEntity == null ? null : user.RoleEntity.LabelKey,
+        RoleName = user.RoleEntity == null ? null : user.RoleEntity.Name,
+        DepartmentId = user.DepartmentRoleGroupId,
+        DepartmentLabelKey = user.Department == null ? null : user.Department.LabelKey,
+    };
+
     /// <summary>Approves a master schedule revision before the project has a signed contract.</summary>
     public const string ApproverPermission = "approval.schedule.approve";
     private const int NotificationChangeSummaryMaxLength = 900;
@@ -660,11 +670,9 @@ public sealed class ProjectScheduleService(
             : await permissions.ActiveHoldersAsync(db, ApproverPermission, ct);
         var approverOptions = hasContract
             ? await db.Users.AsNoTracking().Where(user => user.Id == projectManagerUserId && user.IsActive)
-                .Select(user => new ProjectScheduleApproverResponse { UserId = user.Id, Name = user.FullName ?? user.PhoneNumber, Email = user.Email })
-                .ToListAsync(ct)
+                .Select(ApproverOf).ToListAsync(ct)
             : await db.Users.AsNoTracking().Where(user => scheduleApproverIds.Contains(user.Id))
-                .OrderBy(user => user.FullName).Select(user => new ProjectScheduleApproverResponse
-                { UserId = user.Id, Name = user.FullName ?? user.PhoneNumber, Email = user.Email }).ToListAsync(ct);
+                .OrderBy(user => user.FullName).Select(ApproverOf).ToListAsync(ct);
         return new ProjectScheduleResponse
         {
             OperationalProjectId = projectId,

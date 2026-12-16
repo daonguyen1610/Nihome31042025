@@ -27,6 +27,7 @@ import {
 } from "@/services/adminApi";
 import { formatDateTime, formatNumber } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
+import { InfoTip } from "@/components/ui/info-tip";
 
 type ContractOption = { id: number; contractNumber: string; status: string };
 type SupplyDocument = { id: number; originalFileName: string };
@@ -93,8 +94,10 @@ function DraftContract({ projectId, onCreated }: { projectId: number; onCreated:
   }
   return (
     <section className="space-y-3 rounded-lg border p-4" data-testid="construction-contract-draft">
-      <h3 className="font-semibold">{t("construction.handoff.createDraft")}</h3>
-      <p className="text-sm text-muted-foreground">{t("construction.handoff.draftBoundary")}</p>
+      <h3 className="font-semibold flex items-center gap-2">
+        {t("construction.handoff.createDraft")}
+        <InfoTip>{t("construction.handoff.draftBoundary")}</InfoTip>
+      </h3>
       {!options && !error && <PageLoading />}
       {options && (
         <div className="grid gap-3 sm:grid-cols-2">

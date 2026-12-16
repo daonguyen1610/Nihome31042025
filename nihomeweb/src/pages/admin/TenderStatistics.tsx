@@ -17,6 +17,7 @@ import {
   type TenderStatisticsResponse,
 } from "@/services/adminApi";
 import { formatDate, formatDateTime, formatNumber, numberFormatter } from "@/lib/displaySettings";
+import { InfoTip } from "@/components/ui/info-tip";
 
 const currentYear = () => formatDate(new Date(), "en", { year: "numeric" });
 
@@ -118,12 +119,13 @@ export default function TenderStatistics({ onInspect, refreshToken }: Props) {
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="tender-statistics-title" className="text-lg font-semibold">
+          <h2
+            id="tender-statistics-title"
+            className="text-lg font-semibold flex items-center gap-2"
+          >
             {t("tenders.stats.title")}
+            <InfoTip>{t("tenders.stats.explanation")}</InfoTip>
           </h2>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-            {t("tenders.stats.explanation")}
-          </p>
         </div>
         <Button
           variant="ghost"

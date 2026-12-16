@@ -23,6 +23,8 @@ import {
   type ApprovalDelegationStatus,
   type DelegationPerson,
 } from "@/services/admin/approvalDelegationsApi";
+import { InfoTip } from "@/components/ui/info-tip";
+import { personOption } from "@/lib/people";
 
 const STATUS_TONE: Record<ApprovalDelegationStatus, string> = {
   Active: "border-transparent bg-success-soft text-success-strong",
@@ -115,12 +117,10 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
       aria-labelledby="delegation-create-title"
     >
       <div>
-        <h2 id="delegation-create-title" className="text-lg font-semibold">
+        <h2 id="delegation-create-title" className="text-lg font-semibold flex items-center gap-2">
           {t("delegation.create.title")}
+          <InfoTip>{t("delegation.create.rightsHelp")}</InfoTip>
         </h2>
-        <p className="max-w-[75ch] text-sm text-muted-foreground">
-          {t("delegation.create.rightsHelp")}
-        </p>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         {list.canManageAll && (
@@ -130,10 +130,7 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
               id="delegation-delegator"
               value={delegatorId ? String(delegatorId) : ""}
               onChange={(value) => setDelegatorId(value ? Number(value) : null)}
-              options={delegators.map((person) => ({
-                value: String(person.id),
-                label: person.name,
-              }))}
+              options={delegators.map((person) => personOption(person, t))}
               placeholder={t("delegation.field.delegatorSelf")}
             />
             <p className="text-sm text-muted-foreground">{t("delegation.field.delegatorHelp")}</p>
@@ -148,10 +145,7 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
             data-testid="delegation-delegate"
             value={delegateId ? String(delegateId) : ""}
             onChange={(value) => setDelegateId(value ? Number(value) : null)}
-            options={(candidates ?? []).map((person) => ({
-              value: String(person.id),
-              label: person.name,
-            }))}
+            options={(candidates ?? []).map((person) => personOption(person, t))}
             loading={candidates === null}
             emptyText={t("delegation.field.noEligibleDelegate")}
             placeholder={t("delegation.field.delegatePick")}

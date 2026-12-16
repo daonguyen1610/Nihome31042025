@@ -78,4 +78,8 @@ public sealed class ApprovalDelegationPersonResponse
 {
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
+    public string? RoleLabelKey { get; set; }
+    public string? RoleName { get; set; }
+    public int? DepartmentId { get; set; }
+    public string? DepartmentLabelKey { get; set; }
 }

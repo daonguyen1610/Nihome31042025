@@ -9,6 +9,7 @@ import { contractsApi } from "@/services/admin/contractsApi";
 import type { ContractResponse } from "@/services/adminApi";
 import { convertToDisplayCurrency, formatDate, formatMoney } from "@/lib/displaySettings";
 import { formatVnd } from "@/lib/numberFormat";
+import { InfoTip } from "@/components/ui/info-tip";
 
 export function CmContractsPanel({ projectId }: { projectId: number }) {
   const { t, lang } = useI18n();
@@ -55,10 +56,10 @@ export function CmContractsPanel({ projectId }: { projectId: number }) {
   return (
     <section className="space-y-4" data-testid="cm-contracts-panel">
       <div className="space-y-1">
-        <h3 className="font-semibold">{t("construction.cm.contracts.singleLedgerTitle")}</h3>
-        <p className="max-w-4xl text-sm text-muted-foreground">
-          {t("construction.cm.contracts.singleLedgerGuide")}
-        </p>
+        <h3 className="font-semibold flex items-center gap-2">
+          {t("construction.cm.contracts.singleLedgerTitle")}
+          <InfoTip>{t("construction.cm.contracts.singleLedgerGuide")}</InfoTip>
+        </h3>
       </div>
       <dl className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-lg border bg-card p-4">

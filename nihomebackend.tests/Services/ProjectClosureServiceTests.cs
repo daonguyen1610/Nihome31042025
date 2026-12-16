@@ -50,6 +50,22 @@ public sealed class ProjectClosureServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Approvers_carry_role_and_department_so_the_submitter_can_tell_people_apart()
+    {
+        var role = new Role { Code = "BGD", Name = "Ban Giám đốc", LabelKey = "rbac.role.bgd" };
+        _db.Users.Single(x => x.Id == Bgd).RoleEntity = role;
+        await _db.SaveChangesAsync();
+
+        var approvers = (await _sut.ListApproversAsync(_projectId, Pm, default))!.ToDictionary(x => x.UserId);
+
+        Assert.Equal("rbac.role.bgd", approvers[Bgd].RoleLabelKey);
+        Assert.Equal("Ban Giám đốc", approvers[Bgd].RoleName);
+        Assert.Equal("rbac.group.test", approvers[Bgd].DepartmentLabelKey);
+        Assert.NotNull(approvers[Bgd].DepartmentId);
+        Assert.Null(approvers[OtherBgd].RoleName);
+    }
+
+    [Fact]
     public async Task Submit_is_refused_while_conditions_are_missing()
     {
         _db.HandoverRecords.RemoveRange(_db.HandoverRecords);

@@ -22,6 +22,7 @@ import {
 } from "@/services/adminApi";
 import { randomId } from "@/lib/randomId";
 import { formatNumber } from "@/lib/displaySettings";
+import { InfoTip } from "@/components/ui/info-tip";
 
 const types: ContractCareActivityType[] = ["Call", "Email", "Meeting", "Note"];
 
@@ -102,8 +103,10 @@ export default function ContractCareActivities({
 
   return (
     <section className="space-y-4" data-testid="contract-care">
-      <h2 className="text-lg font-semibold">{t("contracts.care.title")}</h2>
-      <p className="text-sm text-muted-foreground">{t("contracts.care.hint")}</p>
+      <h2 className="text-lg font-semibold flex items-center gap-2">
+        {t("contracts.care.title")}
+        <InfoTip>{t("contracts.care.hint")}</InfoTip>
+      </h2>
       {loading ? (
         <p role="status">{t("common.loading")}</p>
       ) : error ? (

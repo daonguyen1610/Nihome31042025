@@ -53,6 +53,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { PageHeader, PageTabs } from "@/components/admin/ListLayout";
 import { cn } from "@/lib/utils";
+import { InfoTip } from "@/components/ui/info-tip";
 
 // Every setting here persists through a real backend endpoint. Company info,
 // feature-flag toggles and generic social/SEO toggles used to live here but
@@ -595,10 +596,10 @@ const DriveTab = () => {
           <div className="flex items-start gap-3">
             <HardDrive className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
             <div>
-              <h2 className="text-lg font-semibold">{t("settings.drive.title")}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {t("settings.drive.description")}
-              </p>
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                {t("settings.drive.title")}
+                <InfoTip>{t("settings.drive.description")}</InfoTip>
+              </h2>
             </div>
           </div>
           <Button type="button" variant="outline" size="sm" onClick={loadStatus} disabled={loading}>

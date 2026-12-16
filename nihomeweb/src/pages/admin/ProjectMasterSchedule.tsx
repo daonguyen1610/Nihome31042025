@@ -1,5 +1,5 @@
 import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
-import { reachableWhen } from "@/lib/people";
+import { personOption, reachableWhen } from "@/lib/people";
 import { Link } from "react-router-dom";
 import { useUiError } from "@/hooks/useUiError";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1036,11 +1036,7 @@ export const ProjectMasterSchedule = ({
       : `scheduleUx.masterState.${selected?.status ?? "Draft"}`,
     isSuperseded ? { version: currentPublished?.version ?? "" } : undefined,
   );
-  const approverSelectOptions = approverOptions.map((user) => ({
-    value: String(user.userId),
-    label: user.name || user.email || String(user.userId),
-    hint: user.name && user.email ? user.email : undefined,
-  }));
+  const approverSelectOptions = approverOptions.map((user) => personOption(user, t));
   const importInputRef = useRef<HTMLInputElement>(null);
   const excelInputRef = useRef<HTMLInputElement>(null);
   const downloadExcelTemplate = async () => {
@@ -1100,10 +1096,13 @@ export const ProjectMasterSchedule = ({
       <section aria-labelledby="schedule-editor-heading" className="space-y-3 border-t pt-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="max-w-3xl space-y-1">
-            <h3 id="schedule-editor-heading" className="text-sm font-semibold">
+            <h3
+              id="schedule-editor-heading"
+              className="text-sm font-semibold flex items-center gap-2"
+            >
               {t("scheduleUx.editSchedule")}
+              <InfoTip>{t("scheduleUx.masterFormGuide")}</InfoTip>
             </h3>
-            <p className="text-sm text-muted-foreground">{t("scheduleUx.masterFormGuide")}</p>
             <p className="text-xs text-muted-foreground">{t("scheduleUx.constructionOrderHint")}</p>
             <p id="schedule-wbs-help" className="text-xs text-muted-foreground">
               {t("scheduleUx.wbsCodeHelp")}

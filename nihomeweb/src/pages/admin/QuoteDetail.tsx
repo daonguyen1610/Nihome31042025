@@ -114,6 +114,7 @@ import {
   normalizeCurrency,
   useDisplaySettings,
 } from "@/lib/displaySettings";
+import { InfoTip } from "@/components/ui/info-tip";
 
 // Matches the server-side body limit in QuoteService.SendToCustomerAsync.
 const QUOTE_EMAIL_BODY_MAX = 8000;
@@ -1341,8 +1342,10 @@ const AdminQuoteDetail = () => {
           data-testid="quote-input-requests"
         >
           <div className="border-b p-4">
-            <h2 className="font-semibold">{t("quotes.inputPrice.requests")}</h2>
-            <p className="text-sm text-muted-foreground">{t("quotes.inputPrice.requestHelp")}</p>
+            <h2 className="font-semibold flex items-center gap-2">
+              {t("quotes.inputPrice.requests")}
+              <InfoTip>{t("quotes.inputPrice.requestHelp")}</InfoTip>
+            </h2>
           </div>
           <div className="divide-y">
             {inputPricePackages.map((item) => (

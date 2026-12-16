@@ -55,6 +55,7 @@ import {
 import { formatDateTime, formatMoney, formatNumber } from "@/lib/displaySettings";
 import { getActiveCurrency, groupNumber } from "@/lib/numberFormat";
 import { randomId } from "@/lib/randomId";
+import { InfoTip } from "@/components/ui/info-tip";
 
 type BoqLineDraft = ProjectBoqRevisionRequest["lines"][number] & { draftId: string };
 
@@ -485,10 +486,13 @@ const BoqRevisionDetailPage = () => {
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 id="boq-sheets-heading" className="text-lg font-semibold">
+                <h2
+                  id="boq-sheets-heading"
+                  className="text-lg font-semibold flex items-center gap-2"
+                >
                   {t("boqWorkbook.sheetsTitle")}
+                  <InfoTip>{t("boqWorkbook.sheetsHint")}</InfoTip>
                 </h2>
-                <p className="text-sm text-muted-foreground">{t("boqWorkbook.sheetsHint")}</p>
                 {boq.sourceFileName && (
                   <p className="mt-1 break-all text-xs text-muted-foreground">
                     {t("boqWorkbook.sourceFile", { file: boq.sourceFileName })}

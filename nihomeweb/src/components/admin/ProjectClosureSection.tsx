@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { InfoTip } from "@/components/ui/info-tip";
+import { personOption } from "@/lib/people";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -219,10 +220,7 @@ export function ProjectClosureSection({ projectId }: { projectId: number }) {
                     value={approverId}
                     onChange={setApproverId}
                     loading={approvers === null}
-                    options={(approvers ?? []).map((item) => ({
-                      value: String(item.userId),
-                      label: item.name,
-                    }))}
+                    options={(approvers ?? []).map((item) => personOption(item, t))}
                     placeholder={t("projectClosure.approver.choose")}
                     searchPlaceholder={t("common.search")}
                     emptyText={t("projectClosure.noApprover")}

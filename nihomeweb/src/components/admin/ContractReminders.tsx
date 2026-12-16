@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatDate } from "@/lib/displaySettings";
+import { InfoTip } from "@/components/ui/info-tip";
 
 export default function ContractReminders({
   contractId,
@@ -69,8 +70,10 @@ export default function ContractReminders({
   };
   return (
     <section className="space-y-4 rounded-lg border p-4" aria-label={t("contractReminder.title")}>
-      <h2 className="font-semibold">{t("contractReminder.title")}</h2>
-      <p className="text-sm text-muted-foreground">{t("contractReminder.help")}</p>
+      <h2 className="font-semibold flex items-center gap-2">
+        {t("contractReminder.title")}
+        <InfoTip>{t("contractReminder.help")}</InfoTip>
+      </h2>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

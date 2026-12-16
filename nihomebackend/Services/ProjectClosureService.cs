@@ -58,7 +58,9 @@ public sealed class ProjectClosureService(AppDbContext db, IPermissionService pe
         if (project is null || !await access.CanViewOperationalProjectAsync(userId, projectId, ct)) return null;
         var ids = await EligibleApproverIdsAsync(project, userId, ct);
         return await db.Users.AsNoTracking().Where(x => ids.Contains(x.Id)).OrderBy(x => x.FullName)
-            .Select(x => new ClosureApproverResponse(x.Id, x.FullName ?? x.PhoneNumber)).ToListAsync(ct);
+            .Select(x => new ClosureApproverResponse(x.Id, x.FullName ?? x.PhoneNumber,
+                x.RoleEntity == null ? null : x.RoleEntity.LabelKey, x.RoleEntity == null ? null : x.RoleEntity.Name,
+                x.DepartmentRoleGroupId, x.Department == null ? null : x.Department.LabelKey)).ToListAsync(ct);
     }
 
     public async Task<ProjectClosureResponse?> SubmitAsync(int projectId, ClosureSubmitRequest request, int userId, CancellationToken ct)

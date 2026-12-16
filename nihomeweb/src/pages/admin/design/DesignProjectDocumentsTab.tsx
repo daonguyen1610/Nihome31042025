@@ -29,6 +29,7 @@ import {
   type ShopDrawingResponse,
 } from "@/services/adminApi";
 import { groupNumber } from "@/lib/numberFormat";
+import { InfoTip } from "@/components/ui/info-tip";
 
 interface Props {
   project: DesignProjectResponse;
@@ -223,10 +224,8 @@ export const DesignProjectDocumentsTab = ({ project }: Props) => {
             <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
               <FileText className="h-4 w-4 text-muted-foreground" />
               {t("designProjects.documents.title")}
+              <InfoTip>{t("designProjects.documents.description")}</InfoTip>
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t("designProjects.documents.description")}
-            </p>
           </div>
           {!loading && !error ? (
             <Badge variant="outline" className="border-border bg-muted/30 text-foreground">

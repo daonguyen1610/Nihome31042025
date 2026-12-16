@@ -125,6 +125,7 @@ import {
   type WorkPackagePurpose,
 } from "@/services/adminApi";
 import { WorkPackageList } from "./work-packages/WorkPackageList";
+import { InfoTip } from "@/components/ui/info-tip";
 
 const WORK_TASK_STATUS_ICON: Record<string, LucideIcon> = {
   Planned: Circle,
@@ -1120,10 +1121,10 @@ const DepartmentWorkPackages = () => {
                 data-testid="work-package-input-pricing"
               >
                 <div className="border-b p-4">
-                  <h2 className="font-semibold">{t("workPackages.inputPricing.title")}</h2>
-                  <p className="text-sm text-muted-foreground">
-                    {t("workPackages.inputPrice.help")}
-                  </p>
+                  <h2 className="font-semibold flex items-center gap-2">
+                    {t("workPackages.inputPricing.title")}
+                    <InfoTip>{t("workPackages.inputPrice.help")}</InfoTip>
+                  </h2>
                 </div>
                 <WorkPackageBoqSection
                   packageId={detail.id}
@@ -1268,10 +1269,10 @@ const DepartmentWorkPackages = () => {
               <section className="rounded-xl border bg-card p-4">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="font-semibold">
+                    <h2 className="font-semibold flex items-center gap-2">
                       {t(`workPackages.review.title.${detail.purpose}`)}
+                      <InfoTip>{t("workPackages.review.help")}</InfoTip>
                     </h2>
-                    <p className="text-sm text-muted-foreground">{t("workPackages.review.help")}</p>
                   </div>
                   <Badge variant="outline">
                     {t(`workPackages.businessStatus.${detail.financeReview?.status ?? "Draft"}`)}
@@ -1395,10 +1396,10 @@ const DepartmentWorkPackages = () => {
             <section className="rounded-xl border bg-card">
               <div className="flex items-center justify-between border-b p-4">
                 <div>
-                  <h2 className="font-semibold">{t("workPackages.tasks.title")}</h2>
-                  <p className="text-sm text-muted-foreground">
-                    {t("workPackages.tasks.helpCollaborators")}
-                  </p>
+                  <h2 className="font-semibold flex items-center gap-2">
+                    {t("workPackages.tasks.title")}
+                    <InfoTip>{t("workPackages.tasks.helpCollaborators")}</InfoTip>
+                  </h2>
                 </div>
                 <span className="text-sm font-medium">{detail.progressPercent}%</span>
               </div>
@@ -1903,12 +1904,7 @@ const DepartmentWorkPackages = () => {
                   options={approvers.map((option) => ({
                     value: String(option.userId),
                     label: option.name,
-                    hint: [
-                      option.departmentLabelKey ? t(option.departmentLabelKey) : option.roleName,
-                      option.email,
-                    ]
-                      .filter(Boolean)
-                      .join(" · "),
+                    hint: [personOption(option, t).hint, option.email].filter(Boolean).join(" · "),
                     keywords: `${option.email} ${option.roleName ?? ""}`,
                   }))}
                   placeholder={t("approvalEmail.approverPlaceholder")}

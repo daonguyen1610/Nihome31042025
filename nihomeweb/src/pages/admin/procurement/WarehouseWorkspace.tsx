@@ -27,6 +27,7 @@ import type {
 } from "@/services/adminApi";
 import { formatDate } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
+import { InfoTip } from "@/components/ui/info-tip";
 
 type UserOption = PersonIdentity & { userId: number; userName: string };
 type Translate = (key: string, params?: Record<string, string | number>) => string;
@@ -120,10 +121,10 @@ const WarehouseWorkspace = ({
     <section className="space-y-6">
       <div className="flex flex-col gap-3 border-b pb-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h2 className="text-lg font-semibold">{t("procurement.warehouse.title")}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("procurement.warehouse.description")}
-          </p>
+          <h2 className="text-lg font-semibold flex items-center gap-2">
+            {t("procurement.warehouse.title")}
+            <InfoTip>{t("procurement.warehouse.description")}</InfoTip>
+          </h2>
         </div>
         {canPost && (
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -151,12 +152,10 @@ const WarehouseWorkspace = ({
       <section aria-labelledby="warehouse-stock-heading" className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h3 id="warehouse-stock-heading" className="font-semibold">
+            <h3 id="warehouse-stock-heading" className="font-semibold flex items-center gap-2">
               {t("procurement.warehouse.stockTitle")}
+              <InfoTip>{t("procurement.warehouse.stockDescription")}</InfoTip>
             </h3>
-            <p className="text-sm text-muted-foreground">
-              {t("procurement.warehouse.stockDescription")}
-            </p>
           </div>
           <span className="text-sm text-muted-foreground">
             {t("procurement.warehouse.stockItems", { count: stock.length })}

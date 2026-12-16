@@ -70,6 +70,7 @@ import {
   type RoleResponse,
 } from "@/services/rbacApi";
 import { groupNumber } from "@/lib/numberFormat";
+import { InfoTip } from "@/components/ui/info-tip";
 
 const PERM_MANAGE = "rbac.roles.manage";
 // Mirror of backend CreateRoleRequest regex.
@@ -1054,10 +1055,10 @@ export default function RoleList() {
 
                     {selectedGroupDeptSet && (
                       <div className="rounded-xl border bg-card p-4">
-                        <h3 className="text-sm font-semibold">{t("adminRbac.groups.deptHead")}</h3>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {t("adminRbac.groups.deptHeadHelp")}
-                        </p>
+                        <h3 className="text-sm font-semibold flex items-center gap-2">
+                          {t("adminRbac.groups.deptHead")}
+                          <InfoTip>{t("adminRbac.groups.deptHeadHelp")}</InfoTip>
+                        </h3>
                         <button
                           type="button"
                           className="mt-3 w-full rounded-lg border p-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/5 sm:w-auto sm:min-w-64"
@@ -1088,12 +1089,10 @@ export default function RoleList() {
                     <div className="rounded-xl border bg-card p-4" data-testid="rbac-group-members">
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <div>
-                          <h3 className="text-sm font-semibold">
+                          <h3 className="text-sm font-semibold flex items-center gap-2">
                             {t("adminRbac.groups.membersTitle")}
+                            <InfoTip>{t("adminRbac.groups.membersHelp")}</InfoTip>
                           </h3>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            {t("adminRbac.groups.membersHelp")}
-                          </p>
                         </div>
                         <Badge variant="secondary">{groupNumber(selectedGroupRoles.length)}</Badge>
                       </div>

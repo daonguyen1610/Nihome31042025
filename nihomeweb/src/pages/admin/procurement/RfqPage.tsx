@@ -49,6 +49,7 @@ import {
 } from "./RfqForms";
 import { formatDateTime, formatMoney, numberFormatter } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
+import { InfoTip } from "@/components/ui/info-tip";
 
 const statuses: RfqStatus[] = [
   "Draft",
@@ -802,8 +803,10 @@ function RfqWorkspace({
               )}
             </div>
             <section className="space-y-3">
-              <h2 className="text-lg font-semibold">{t("rfq.matrix")}</h2>
-              <p className="text-sm text-muted-foreground">{t("rfq.matrixHelp")}</p>
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                {t("rfq.matrix")}
+                <InfoTip>{t("rfq.matrixHelp")}</InfoTip>
+              </h2>
               <p className="flex items-center gap-2 text-xs text-muted-foreground md:hidden">
                 <MoveHorizontal className="h-4 w-4" />
                 {t("rfq.matrixScrollHint")}

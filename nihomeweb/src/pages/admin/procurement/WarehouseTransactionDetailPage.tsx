@@ -43,6 +43,7 @@ import {
 } from "@/services/adminApi";
 import { useAppSelector } from "@/store";
 import { formatDateTime, numberFormatter } from "@/lib/displaySettings";
+import { InfoTip } from "@/components/ui/info-tip";
 
 type WarehouseKind = "receipt" | "issue";
 type WarehouseDetail = WarehouseReceiptDetailResponse | WarehouseIssueDetailResponse;
@@ -414,12 +415,13 @@ const WarehouseTransactionDetailPage = () => {
 
         <section aria-labelledby="warehouse-lines-heading" className="space-y-3">
           <div>
-            <h2 id="warehouse-lines-heading" className="text-lg font-semibold">
+            <h2
+              id="warehouse-lines-heading"
+              className="text-lg font-semibold flex items-center gap-2"
+            >
               {t("procurement.warehouse.detail.lines")}
+              <InfoTip>{t("procurement.warehouse.detail.linesDescription")}</InfoTip>
             </h2>
-            <p className="text-sm text-muted-foreground">
-              {t("procurement.warehouse.detail.linesDescription")}
-            </p>
           </div>
           <div className="grid gap-3 xl:hidden">
             {record.lines.map((line) => (

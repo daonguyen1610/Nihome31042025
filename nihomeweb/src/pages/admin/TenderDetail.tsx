@@ -89,6 +89,7 @@ import {
 import { todayIsoDate } from "@/lib/displaySettings";
 import { rfqApi, type RfqHeader } from "@/services/rfqApi";
 import { groupNumber } from "@/lib/numberFormat";
+import { InfoTip } from "@/components/ui/info-tip";
 
 // ---------------------------- shared helpers ----------------------------
 
@@ -326,10 +327,10 @@ const InfoTab = ({
       <div className="rounded-lg border border-border bg-card p-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="text-sm font-semibold text-foreground">
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
               {t("tenders.invitationDocuments.title")}
+              <InfoTip>{t("tenders.invitationDocuments.hint")}</InfoTip>
             </h3>
-            <p className="text-xs text-muted-foreground">{t("tenders.invitationDocuments.hint")}</p>
           </div>
           {canManage ? (
             <>
@@ -1036,10 +1037,10 @@ const ChecklistTab = ({
           data-testid="tender-submission-snapshots"
         >
           <div>
-            <h3 className="text-sm font-semibold text-info-strong">
+            <h3 className="text-sm font-semibold text-info-strong flex items-center gap-2">
               {t("tenders.detail.checklist.snapshotTitle")}
+              <InfoTip>{t("tenders.detail.checklist.snapshotHint")}</InfoTip>
             </h3>
-            <p className="text-xs text-info-strong">{t("tenders.detail.checklist.snapshotHint")}</p>
           </div>
           {tender.submissions.map((submission) => (
             <div key={submission.id} className="rounded-md border border-info/40 bg-card p-3">
@@ -1355,8 +1356,10 @@ const TenderPlanTab = ({
       <TenderReadinessList steps={readiness} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-foreground">{t("tenders.plan.title")}</h2>
-          <p className="text-sm text-muted-foreground">{t("tenders.plan.help")}</p>
+          <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
+            {t("tenders.plan.title")}
+            <InfoTip>{t("tenders.plan.help")}</InfoTip>
+          </h2>
         </div>
         {canManage && tender.status === "Preparing" && tender.operationalProjectId ? (
           <Button asChild className="w-full shrink-0 sm:w-auto">
@@ -1466,8 +1469,10 @@ const TenderRfqSection = ({ tender }: { tender: TenderResponse }) => {
     <section className="space-y-2" data-testid="tender-rfqs">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-foreground">{t("tenders.rfqs.title")}</h2>
-          <p className="text-sm text-muted-foreground">{t("tenders.rfqs.help")}</p>
+          <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
+            {t("tenders.rfqs.title")}
+            <InfoTip>{t("tenders.rfqs.help")}</InfoTip>
+          </h2>
         </div>
         <Button asChild variant="outline" className="w-full shrink-0 sm:w-auto">
           <Link to={scoped}>

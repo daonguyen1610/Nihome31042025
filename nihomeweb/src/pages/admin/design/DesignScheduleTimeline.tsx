@@ -6,6 +6,7 @@ import type {
   OperationalProjectMemberResponse,
 } from "@/services/adminApi";
 import { formatDate } from "@/lib/displaySettings";
+import { InfoTip } from "@/components/ui/info-tip";
 
 interface Props {
   tasks: DesignScheduleTaskResponse[];
@@ -39,12 +40,13 @@ export const DesignScheduleTimeline = ({ tasks, members }: Props) => {
     >
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h3 id="design-schedule-timeline-title" className="font-semibold text-foreground">
+          <h3
+            id="design-schedule-timeline-title"
+            className="font-semibold text-foreground flex items-center gap-2"
+          >
             {t("designProjects.schedule.timeline.title")}
+            <InfoTip>{t("designProjects.schedule.timeline.description")}</InfoTip>
           </h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("designProjects.schedule.timeline.description")}
-          </p>
         </div>
         <span className="text-xs text-muted-foreground">
           {format(start)} – {format(end)}

@@ -47,7 +47,11 @@ public partial class IfcReleaseService
                 ApproverName = NameOf(prepared.People, s.ApproverUserId),
                 Candidates = prepared.Candidates.GetValueOrDefault(s.Configured.Order, [])
                     .Where(c => !authors.Contains(c.Id))
-                    .Select(c => new IfcReleaseChainCandidateResponse { UserId = c.Id, Name = c.Name }).ToList(),
+                    .Select(c => new IfcReleaseChainCandidateResponse
+                    {
+                        UserId = c.Id, Name = c.Name, RoleLabelKey = c.RoleLabelKey, RoleName = c.RoleName,
+                        DepartmentId = c.DepartmentId, DepartmentLabelKey = c.DepartmentLabelKey,
+                    }).ToList(),
             }).ToList(),
             Blockers = blockers,
         };

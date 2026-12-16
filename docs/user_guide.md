@@ -467,11 +467,11 @@ Khi gửi duyệt giá đầu vào hoặc rà soát Tài chính, xem kỹ email 
 
 #### Bàn giao, quyết toán và bảo hành (cổng 6)
 
-Khi đã bàn giao và quyết toán xong, quản lý dự án mở **Dự án**, chọn dự án và tìm phần **Bàn giao, quyết toán và bảo hành**.
+Khi đã bàn giao và quyết toán xong, quản lý dự án mở **Dự án**, chọn dự án và tìm phần **Bàn giao, quyết toán và bảo hành**. Cổng 6 là bước kiểm tra cuối của công trình; rê chuột (hoặc chạm) vào dấu **(i)** cạnh tiêu đề để đọc giải thích. Các phần khác của trang dự án cũng giữ phần giải thích sau dấu **(i)** để trang gọn.
 
 1. Trước hết, mở hợp đồng bán ra có thi công, bấm **Sửa** và nhập **Số tháng bảo hành** (từ 0 đến 120).
 2. Nếu còn thiếu điều kiện, phần này liệt kê từng mục kèm nút **Mở**: dự án phải Đang thực hiện, có biên bản bàn giao **Đã bàn giao** và không còn biên bản chưa hoàn tất, mọi hợp đồng bán ra có thi công đã quyết toán hoặc thanh lý và đã có số tháng bảo hành.
-3. Khi đủ, bấm **Trình duyệt cổng 6**, chọn một người duyệt trong danh sách người giữ quyền **Duyệt cổng bàn giao và quyết toán** (không có chính bạn và người lập dự án) và gửi. Nếu danh sách trống, nhờ quản trị viên cấp quyền đó cho một vai trò.
+3. Khi đủ, bấm **Trình duyệt cổng 6**, chọn một người duyệt (mỗi người hiện kèm vai trò và phòng) trong danh sách người giữ quyền **Duyệt cổng bàn giao và quyết toán** (không có chính bạn và người lập dự án) và gửi. Nếu danh sách trống, nhờ quản trị viên cấp quyền đó cho một vai trò.
 4. Người được chọn (hoặc người được ủy quyền) nhận thông báo, thấy đề nghị trong **Chờ tôi duyệt** và bấm **Duyệt cổng 6** hoặc **Trả lại** kèm lý do. Quản lý dự án thấy lý do trả lại và trình lại được.
 5. Sau khi duyệt, màn hình hiện **Hạn bảo hành**: ngày duyệt cộng số tháng lớn nhất trong các hợp đồng bán ra có thi công.
 

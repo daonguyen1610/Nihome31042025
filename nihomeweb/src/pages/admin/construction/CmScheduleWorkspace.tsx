@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/select";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/displaySettings";
+import { InfoTip } from "@/components/ui/info-tip";
 
 const NO_EXTENSION = "none";
 
@@ -488,10 +489,10 @@ export function CmScheduleWorkspace({
                   ))}
               {selected.reviewNote && <p>{selected.reviewNote}</p>}
               <div className="space-y-2">
-                <h3 className="font-semibold">{t("scheduleUx.curveTitle")}</h3>
-                <p className="max-w-3xl text-sm text-muted-foreground">
-                  {t("scheduleUx.curveHint")}
-                </p>
+                <h3 className="font-semibold flex items-center gap-2">
+                  {t("scheduleUx.curveTitle")}
+                  <InfoTip>{t("scheduleUx.curveHint")}</InfoTip>
+                </h3>
                 <p className="max-w-3xl text-sm text-muted-foreground">
                   {t("scheduleUx.curveMissingHint")}
                 </p>
@@ -646,10 +647,10 @@ export function CmScheduleWorkspace({
                 </p>
               )}
               <div className="space-y-2 pt-3">
-                <h3 className="font-semibold">{t("scheduleUx.taskProgress")}</h3>
-                <p className="max-w-3xl text-sm text-muted-foreground">
-                  {t("scheduleUx.actualGuidance")}
-                </p>
+                <h3 className="font-semibold flex items-center gap-2">
+                  {t("scheduleUx.taskProgress")}
+                  <InfoTip>{t("scheduleUx.actualGuidance")}</InfoTip>
+                </h3>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[720px] text-sm">
