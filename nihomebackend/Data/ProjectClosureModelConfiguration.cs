@@ -14,6 +14,7 @@ internal static class ProjectClosureModelConfiguration
             b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             b.Property(x => x.SubmitNote).HasMaxLength(2000);
             b.Property(x => x.DecisionNote).HasMaxLength(2000);
+            b.Property(x => x.LessonsLearned).HasMaxLength(4000);
             b.Property(x => x.EvidenceJson).HasColumnType("nvarchar(max)");
             b.Property(x => x.RowVersion).IsRowVersion();
             b.HasIndex(x => new { x.OperationalProjectId, x.Gate, x.SubmittedAt });

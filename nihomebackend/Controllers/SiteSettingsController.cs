@@ -55,6 +55,21 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
         public decimal? Percent { get; set; }
     }
 
+    [HttpGet("warranty-reminder"), Authorize, RequirePermission("system.settings", "view")]
+    public async Task<IActionResult> WarrantyReminder(CancellationToken ct) =>
+        Ok(new { days = await svc.GetWarrantyReminderDaysAsync(ct), max = SiteSettings.MaxWarrantyReminderDays });
+
+    [HttpPut("warranty-reminder"), Authorize, RequirePermission("system.settings", "manage")]
+    public async Task<IActionResult> UpdateWarrantyReminder([FromBody] WarrantyReminderRequest request, CancellationToken ct)
+    {
+        try { return Ok(new { days = await svc.UpdateWarrantyReminderDaysAsync(request.Days, ct), max = SiteSettings.MaxWarrantyReminderDays }); }
+        catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
+    }
+    public sealed class WarrantyReminderRequest
+    {
+        public int Days { get; set; }
+    }
+
     [HttpGet("cm-schedule"), Authorize, RequirePermission("system.settings", "view")]
     public async Task<IActionResult> CmSchedulePolicy() => Ok(new { thresholdPercent = (await svc.GetAsync())?.CmScheduleDelayThresholdPercent });
     [HttpPut("cm-schedule"), Authorize, RequirePermission("system.settings", "manage")]

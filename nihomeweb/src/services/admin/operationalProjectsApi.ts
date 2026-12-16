@@ -8,6 +8,7 @@ import type { ProjectReportResponse } from "@/types/projectReports";
 import type { ProjectReportExportParams } from "@/types/projectReports";
 import type {
   ClosureApproverResponse,
+  ProjectClosureGate,
   ProjectClosureResponse,
   DepartmentWorkPackageQuery,
   DepartmentWorkPackageListResponse,
@@ -1092,11 +1093,21 @@ export const operationalProjectsApi = {
       `/operational-projects/${projectId}/documents/${documentId}/classify`,
       { category },
     ),
-  getProjectClosure: (projectId: number) =>
-    api.get<ProjectClosureResponse>(`/operational-projects/${projectId}/closure`),
+  getProjectClosure: (projectId: number, gate: ProjectClosureGate) =>
+    api.get<ProjectClosureResponse>(`/operational-projects/${projectId}/closure`, {
+      params: { gate },
+    }),
   listProjectClosureApprovers: (projectId: number) =>
     api.get<ClosureApproverResponse[]>(`/operational-projects/${projectId}/closure/approvers`),
-  submitProjectClosure: (projectId: number, body: { approverUserId: number; note?: string }) =>
+  submitProjectClosure: (
+    projectId: number,
+    body: {
+      gate: ProjectClosureGate;
+      approverUserId: number;
+      note?: string;
+      lessonsLearned?: string;
+    },
+  ) =>
     api.post<ProjectClosureResponse>(
       `/operational-projects/${projectId}/closure/submit`,
       body,
@@ -1112,6 +1123,10 @@ export const operationalProjectsApi = {
       body,
       withIdempotencyKey(randomId()),
     ),
+  warrantyReminderDays: () =>
+    api.get<{ days: number; max: number }>("/site-settings/warranty-reminder"),
+  setWarrantyReminderDays: (days: number) =>
+    api.put<{ days: number; max: number }>("/site-settings/warranty-reminder", { days }),
   resolveProjectDocumentKeepBoth: (projectId: number, documentId: number) =>
     api.post<ProjectDocumentResponse>(
       `/operational-projects/${projectId}/documents/${documentId}/resolve-conflict`,

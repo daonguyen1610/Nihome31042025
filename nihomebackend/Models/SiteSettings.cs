@@ -14,6 +14,8 @@ public class SiteSettings
     public const int DefaultPaymentNoticeOverdueDays = 1;
     public const int DefaultPaymentLetterOverdueDays = 15;
     public const int MaxPaymentDemandOverdueDays = 365;
+    public const int DefaultWarrantyReminderDays = 30;
+    public const int MaxWarrantyReminderDays = 365;
     public const string DefaultTimeZoneId = "Asia/Ho_Chi_Minh";
     public const string DefaultCurrencyCode = "VND";
     public const decimal DefaultUsdVndRate = 25_000m;
@@ -34,6 +36,9 @@ public class SiteSettings
     /// <summary>Days past due before a payment notice, and later an official letter, is created.</summary>
     public int PaymentNoticeOverdueDays { get; set; } = DefaultPaymentNoticeOverdueDays;
     public int PaymentLetterOverdueDays { get; set; } = DefaultPaymentLetterOverdueDays;
+
+    /// <summary>Days before a project's warranty ends when its manager and contract owners are reminded.</summary>
+    public int WarrantyReminderDays { get; set; } = DefaultWarrantyReminderDays;
 
     /// <summary>
     /// Limit B of the NICON approval matrix (VND before VAT): a VO up to this value is approved by

@@ -6,7 +6,7 @@ using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
-/// <summary>Gate 6 of a project (#529) through the API, with the default role grants.</summary>
+/// <summary>Gates 6 and 7 of a project (#529) through the API, with the default role grants.</summary>
 public sealed class ProjectClosureControllerTests(NihomeWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
     [Fact]
@@ -31,7 +31,7 @@ public sealed class ProjectClosureControllerTests(NihomeWebApplicationFactory fa
         gate.GetProperty("approverUserId").GetInt32().Should().Be(bgdUserId);
         using (var twice = await PostAsync($"{path}/submit", new { approverUserId = bgdUserId }))
         {
-            twice.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            twice.StatusCode.Should().Be(HttpStatusCode.Conflict);
             (await twice.Content.ReadAsStringAsync()).Should().Contain("CLOSURE_GATE_ALREADY_OPEN");
         }
 
@@ -160,6 +160,86 @@ public sealed class ProjectClosureControllerTests(NihomeWebApplicationFactory fa
         (await response.Content.ReadAsStringAsync()).Should().Contain("từ 0 đến 120");
     }
 
+    [Fact]
+    public async Task Gate7_PmSubmitsWithLessons_DirectorApproves_ProjectCompletes_ThenOnlyAnApproverReopens()
+    {
+        var (projectId, bgdUserId) = await SeedClosableAsync(warrantyEnded: true);
+        var path = $"/api/operational-projects/{projectId}/closure";
+
+        await LoginAsync("PM");
+        var state = await ReadJsonAsync(await Client.GetAsync($"{path}?gate=ProjectClose"));
+        state.GetProperty("missing").GetArrayLength().Should().Be(0);
+        state.GetProperty("canSubmit").GetBoolean().Should().BeTrue();
+
+        using (var noLessons = await PostAsync($"{path}/submit", new { gate = "ProjectClose", approverUserId = bgdUserId }))
+        {
+            noLessons.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await noLessons.Content.ReadAsStringAsync()).Should().Contain("CLOSURE_LESSONS_REQUIRED");
+        }
+        var gate = (await ReadJsonAsync(await PostAsync($"{path}/submit",
+            new { gate = "ProjectClose", approverUserId = bgdUserId, lessonsLearned = "Bê tông móng cần thử mẫu sớm." }))).GetProperty("pending");
+        (await WithDbAsync(db => db.OperationalProjects.SingleAsync(x => x.Id == projectId))).Status
+            .Should().Be(OperationalProjectStatus.Active, "the project closes only when the director approves");
+
+        await LoginAsync("BGD");
+        var approved = await ReadJsonAsync(await PostAsync($"{path}/{gate.GetProperty("id").GetInt32()}/decision",
+            new { approve = true, rowVersion = Version(gate) }));
+        approved.GetProperty("projectStatus").GetString().Should().Be("Completed");
+        var closed = await WithDbAsync(db => db.OperationalProjects.SingleAsync(x => x.Id == projectId));
+        closed.Status.Should().Be(OperationalProjectStatus.Completed);
+        closed.CompletedAt.Should().NotBeNull();
+
+        var rowVersion = (await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{projectId}"))).GetProperty("rowVersion").GetString();
+        await LoginAsync("SALE");
+        using (var denied = await PostAsync($"/api/operational-projects/{projectId}/reopen", new { reason = "Muốn sửa lại", rowVersion }))
+            denied.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await LoginAsync("BGD");
+        var reopened = await ReadJsonAsync(await PostAsync($"/api/operational-projects/{projectId}/reopen",
+            new { reason = "Chủ đầu tư giao thêm hạng mục", rowVersion }));
+        reopened.GetProperty("status").GetString().Should().Be("Active");
+        await LoginAsync("PM");
+        (await ReadJsonAsync(await Client.GetAsync($"{path}?gate=ProjectClose"))).GetProperty("canSubmit").GetBoolean()
+            .Should().BeTrue("a reopened project can be closed again");
+    }
+
+    [Fact]
+    public async Task Gate7_WhileTheWarrantyRuns_IsRefusedAndNothingIsStored()
+    {
+        var (projectId, bgdUserId) = await SeedClosableAsync(warrantyEnded: false);
+        var path = $"/api/operational-projects/{projectId}/closure";
+
+        await LoginAsync("PM");
+        var state = await ReadJsonAsync(await Client.GetAsync($"{path}?gate=ProjectClose"));
+        state.GetProperty("missing").EnumerateArray().Select(x => x.GetProperty("code").GetString()).Should().Contain("warrantyNotOver");
+        using var refused = await PostAsync($"{path}/submit",
+            new { gate = "ProjectClose", approverUserId = bgdUserId, lessonsLearned = "Bài học." });
+
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("CLOSURE_CONDITIONS_NOT_MET");
+        (await WithDbAsync(db => db.ProjectClosureGates.CountAsync(x => x.OperationalProjectId == projectId && x.Gate == ProjectClosureGateKind.ProjectClose))).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task WarrantyReminderDays_AreSavedByAdmin_RangeIsEnforced_AndOthersCannotChangeThem()
+    {
+        await LoginAsync("ADMIN");
+        (await ReadJsonAsync(await Client.GetAsync("/api/site-settings/warranty-reminder"))).GetProperty("days").GetInt32().Should().Be(30);
+        (await ReadJsonAsync(await Client.PutAsJsonAsync("/api/site-settings/warranty-reminder", new { days = 45 })))
+            .GetProperty("days").GetInt32().Should().Be(45);
+        foreach (var days in new[] { 0, 366 })
+        {
+            using var refused = await Client.PutAsJsonAsync("/api/site-settings/warranty-reminder", new { days });
+            refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await refused.Content.ReadAsStringAsync()).Should().Contain("WARRANTY_REMINDER_DAYS_INVALID");
+        }
+        (await ReadJsonAsync(await Client.GetAsync("/api/site-settings/warranty-reminder"))).GetProperty("days").GetInt32().Should().Be(45);
+
+        await LoginAsync("PM");
+        using var forbidden = await Client.PutAsJsonAsync("/api/site-settings/warranty-reminder", new { days = 10 });
+        forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
     private async Task<HttpResponseMessage> PostAsync(string url, object body)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
@@ -174,6 +254,30 @@ public sealed class ProjectClosureControllerTests(NihomeWebApplicationFactory fa
     }
 
     private static string Version(JsonElement json) => json.GetProperty("rowVersion").GetString()!;
+
+    /// <summary>A project whose gate 6 is approved, so only gate 7 is left.</summary>
+    private async Task<(int ProjectId, int BgdUserId)> SeedClosableAsync(bool warrantyEnded)
+    {
+        var (projectId, bgdUserId) = await SeedAsync(handedOver: true);
+        var today = await WithDbAsync(db => DisplaySettings.TodayAsync(db, CancellationToken.None));
+        await WithDbAsync(async db =>
+        {
+            var pmId = (await db.OperationalProjects.SingleAsync(x => x.Id == projectId)).ProjectManagerUserId!.Value;
+            db.ProjectClosureGates.Add(new ProjectClosureGate
+            {
+                OperationalProjectId = projectId,
+                Gate = ProjectClosureGateKind.HandoverSettlement,
+                Status = ProjectClosureGateStatus.Approved,
+                SubmittedByUserId = pmId,
+                ApproverUserId = bgdUserId,
+                DecidedByUserId = bgdUserId,
+                DecidedAt = DateTime.UtcNow,
+                WarrantyEndsOn = warrantyEnded ? today.AddDays(-1) : today.AddDays(30),
+            });
+            await db.SaveChangesAsync();
+        });
+        return (projectId, bgdUserId);
+    }
 
     private Task<(int ProjectId, int BgdUserId)> SeedAsync(bool handedOver) => WithDbAsync(async db =>
     {

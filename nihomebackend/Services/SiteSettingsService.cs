@@ -123,6 +123,24 @@ public class SiteSettingsService(AppDbContext db)
         await db.SaveChangesAsync(ct);
     }
 
+    public static async Task<int> GetWarrantyReminderDaysAsync(AppDbContext db, CancellationToken ct) =>
+        await db.SiteSettings.AsNoTracking().Select(settings => (int?)settings.WarrantyReminderDays).FirstOrDefaultAsync(ct) ?? SiteSettings.DefaultWarrantyReminderDays;
+
+    public async Task<int> GetWarrantyReminderDaysAsync(CancellationToken ct) => await GetWarrantyReminderDaysAsync(db, ct);
+
+    public async Task<int> UpdateWarrantyReminderDaysAsync(int days, CancellationToken ct)
+    {
+        if (days < 1 || days > SiteSettings.MaxWarrantyReminderDays)
+            throw new SiteSettingsValidationException("WARRANTY_REMINDER_DAYS_INVALID", "days",
+                $"Số ngày nhắc phải là số nguyên từ 1 đến {SiteSettings.MaxWarrantyReminderDays}, ví dụ 30.",
+                new { max = SiteSettings.MaxWarrantyReminderDays });
+        var settings = await db.SiteSettings.FirstAsync(ct);
+        settings.WarrantyReminderDays = days;
+        settings.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return days;
+    }
+
     /// <summary>Lowest expected margin (percent) a quote may have to be sent for approval, or null when none is set.</summary>
     public static async Task<decimal?> GetQuoteMinMarginPercentAsync(AppDbContext db, CancellationToken ct) =>
         await db.SiteSettings.AsNoTracking().Select(settings => settings.QuoteMinMarginPercent).FirstOrDefaultAsync(ct);

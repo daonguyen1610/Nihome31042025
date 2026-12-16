@@ -4,6 +4,7 @@ namespace NihomeBackend.Models;
 public enum ProjectClosureGateKind
 {
     HandoverSettlement = 6,
+    ProjectClose = 7,
 }
 
 public enum ProjectClosureGateStatus
@@ -39,5 +40,9 @@ public sealed class ProjectClosureGate : IConcurrencyTracked
     public string EvidenceJson { get; set; } = "{}";
     /// <summary>Gate 6 only: the day the warranty ends, set when the gate is approved.</summary>
     public DateOnly? WarrantyEndsOn { get; set; }
+    /// <summary>Gate 7 only: what the team learned on the project, written when the gate is sent.</summary>
+    public string? LessonsLearned { get; set; }
+    /// <summary>Gate 6 only: when the reminder before the warranty ends was sent. It is sent once.</summary>
+    public DateTime? WarrantyReminderSentAt { get; set; }
     public byte[] RowVersion { get; set; } = [];
 }

@@ -20,33 +20,56 @@ import { formatDate } from "@/lib/displaySettings";
 import {
   adminApi,
   type ClosureApproverResponse,
+  type ProjectClosureGate,
   type ProjectClosureResponse,
 } from "@/services/adminApi";
 
 type Dialogue = "submit" | "approve" | "return" | null;
 
-/** Cổng 6 of a project: handover and settlement, with the warranty deadline it sets (#529). */
-export function ProjectClosureSection({ projectId }: { projectId: number }) {
+const MIN_TEXT_LENGTH = 3;
+const NO_ACCESS_STATUSES = [403, 404];
+
+/**
+ * Cổng 6 (handover, settlement, warranty) or cổng 7 (close the project) of a project (#529).
+ * Gate 7 texts live under `projectClosure.close.*`; the rest are shared.
+ */
+export function ProjectClosureSection({
+  projectId,
+  gate = "HandoverSettlement",
+  onChanged,
+}: {
+  projectId: number;
+  gate?: ProjectClosureGate;
+  onChanged?: () => void;
+}) {
   const { t } = useI18n();
+  const closing = gate === "ProjectClose";
+  const text = (key: string, values?: Record<string, string>) =>
+    t(closing ? `projectClosure.close.${key}` : `projectClosure.${key}`, values);
   const { toast } = useToast();
   const uiError = useUiError();
   const [state, setState] = useState<ProjectClosureResponse | null>(null);
   const [hidden, setHidden] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [dialogue, setDialogue] = useState<Dialogue>(null);
   const [approvers, setApprovers] = useState<ClosureApproverResponse[] | null>(null);
   const [approverId, setApproverId] = useState("");
   const [note, setNote] = useState("");
+  const [lessons, setLessons] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      setState((await adminApi.getProjectClosure(projectId)).data);
-    } catch {
-      // A person without the project view right never sees this section.
-      setHidden(true);
+      setState((await adminApi.getProjectClosure(projectId, gate)).data);
+      setLoadError(null);
+    } catch (reason) {
+      // A person without the project view right never sees this section; any other failure is shown.
+      const status = (reason as { response?: { status?: number } }).response?.status;
+      if (status !== undefined && NO_ACCESS_STATUSES.includes(status)) setHidden(true);
+      else setLoadError(uiError(reason));
     }
-  }, [projectId]);
+  }, [projectId, gate, uiError]);
 
   useEffect(() => {
     void load();
@@ -54,6 +77,7 @@ export function ProjectClosureSection({ projectId }: { projectId: number }) {
 
   const open = async (kind: Exclude<Dialogue, null>) => {
     setNote("");
+    setLessons("");
     setApproverId("");
     setError(null);
     setDialogue(kind);
@@ -75,8 +99,10 @@ export function ProjectClosureSection({ projectId }: { projectId: number }) {
       const { data } =
         dialogue === "submit"
           ? await adminApi.submitProjectClosure(projectId, {
+              gate,
               approverUserId: Number(approverId),
               note: note.trim() || undefined,
+              lessonsLearned: closing ? lessons.trim() : undefined,
             })
           : await adminApi.decideProjectClosure(projectId, state.pending!.id, {
               approve: dialogue === "approve",
@@ -85,7 +111,10 @@ export function ProjectClosureSection({ projectId }: { projectId: number }) {
             });
       setState(data);
       setDialogue(null);
-      toast({ title: t(`projectClosure.done.${dialogue}`) });
+      toast({
+        title: dialogue === "approve" ? text("done.approve") : t(`projectClosure.done.${dialogue}`),
+      });
+      onChanged?.();
     } catch (reason) {
       setError(uiError(reason));
       void load();
@@ -94,54 +123,83 @@ export function ProjectClosureSection({ projectId }: { projectId: number }) {
     }
   };
 
-  if (hidden || !state) return null;
+  if (hidden) return null;
+  if (!state) {
+    return loadError ? (
+      <section className="rounded-lg border bg-card p-4" data-testid="project-closure-error">
+        <h2 className="font-medium">{text("title")}</h2>
+        <p className="mt-2 text-sm text-destructive" role="alert">
+          {loadError}
+        </p>
+        <Button className="mt-2" size="sm" variant="outline" onClick={() => void load()}>
+          {t("common.retry")}
+        </Button>
+      </section>
+    ) : null;
+  }
   const { pending, missing } = state;
-  const approvedOn = state.history.find((item) => item.status === "Approved");
+  // Projects closed before gate 7 existed have no gate row: they are closed, not waiting for a gate.
+  const closedBeforeGate7 =
+    closing && state.projectStatus === "Completed" && state.history.length === 0;
+  // A reopened project keeps its old gate 7 approval in the history, but the gate is open again.
+  const approvedOn =
+    closing && state.projectStatus !== "Completed"
+      ? undefined
+      : state.history.find((item) => item.status === "Approved");
   const returned = state.history.filter((item) => item.status === "Rejected");
   const needsReason = dialogue === "return";
   const canConfirm =
     !saving &&
-    (dialogue === "submit" ? approverId !== "" : !needsReason || note.trim().length >= 3);
+    (dialogue === "submit"
+      ? approverId !== "" && (!closing || lessons.trim().length >= MIN_TEXT_LENGTH)
+      : !needsReason || note.trim().length >= MIN_TEXT_LENGTH);
 
   return (
     <section className="rounded-lg border bg-card p-4" data-testid="project-closure">
       <h2 className="flex items-center gap-2 font-medium">
-        {t("projectClosure.title")}
-        <InfoTip>{t("projectClosure.intro")}</InfoTip>
+        {text("title")}
+        <InfoTip>{text("intro")}</InfoTip>
       </h2>
 
       <div className="mt-3 space-y-3 text-sm">
         {approvedOn ? (
           <div data-testid="project-closure-approved">
-            <p className="font-medium">{t("projectClosure.approved")}</p>
+            <p className="font-medium">{text("approved")}</p>
             <p className="text-muted-foreground">
               {t("projectClosure.approvedBy", {
                 name: approvedOn.decidedByName ?? "",
                 date: formatDate(approvedOn.decidedAt),
               })}
             </p>
-            {state.warrantyEndsOn && (
+            {!closing && state.warrantyEndsOn && (
               <p>
                 {t("projectClosure.warrantyEndsOn", { date: formatDate(state.warrantyEndsOn) })}
               </p>
             )}
           </div>
+        ) : closedBeforeGate7 ? (
+          <p data-testid="project-closure-closed-earlier">
+            {t("projectClosure.close.closedEarlier")}
+          </p>
         ) : pending ? (
           <div data-testid="project-closure-pending">
-            <p className="font-medium">
-              {t("projectClosure.waiting", { name: pending.approverName })}
-            </p>
+            <p className="font-medium">{text("waiting", { name: pending.approverName })}</p>
             <p className="text-muted-foreground">
               {t("projectClosure.submittedBy", {
                 name: pending.submittedByName,
                 date: formatDate(pending.submittedAt),
               })}
             </p>
+            {pending.lessonsLearned && (
+              <p className="whitespace-pre-wrap">
+                {t("projectClosure.close.lessons")}: {pending.lessonsLearned}
+              </p>
+            )}
             {pending.submitNote && <p className="whitespace-pre-wrap">{pending.submitNote}</p>}
             {state.canDecide && (
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button size="sm" onClick={() => void open("approve")}>
-                  {t("projectClosure.approve")}
+                  {text("approve")}
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => void open("return")}>
                   {t("projectClosure.return")}
@@ -153,7 +211,7 @@ export function ProjectClosureSection({ projectId }: { projectId: number }) {
           <div>
             {missing.length > 0 ? (
               <div data-testid="project-closure-missing">
-                <p className="font-medium">{t("projectClosure.missing.title")}</p>
+                <p className="font-medium">{text("missing.title")}</p>
                 <ul className="mt-1 list-disc space-y-1 pl-5">
                   {missing.map((item) => (
                     <li key={`${item.code}-${item.reference ?? ""}`}>
@@ -171,7 +229,7 @@ export function ProjectClosureSection({ projectId }: { projectId: number }) {
                 </ul>
               </div>
             ) : (
-              <p>{t("projectClosure.ready")}</p>
+              <p>{text("ready")}</p>
             )}
             {state.canSubmit && (
               <Button
@@ -180,7 +238,7 @@ export function ProjectClosureSection({ projectId }: { projectId: number }) {
                 disabled={missing.length > 0}
                 onClick={() => void open("submit")}
               >
-                {t("projectClosure.submit")}
+                {text("submit")}
               </Button>
             )}
           </div>
@@ -207,16 +265,14 @@ export function ProjectClosureSection({ projectId }: { projectId: number }) {
       <Dialog open={dialogue !== null} onOpenChange={(next) => !next && setDialogue(null)}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>{dialogue ? t(`projectClosure.dialog.${dialogue}`) : ""}</DialogTitle>
+            <DialogTitle>{dialogue ? text(`dialog.${dialogue}`) : ""}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             {dialogue === "submit" && (
               <div className="space-y-1.5">
                 <Label htmlFor="closure-approver">{t("projectClosure.approver")} *</Label>
                 {approvers && approvers.length === 0 ? (
-                  <p className="text-sm text-warning-strong dark:text-amber-400">
-                    {t("projectClosure.noApprover")}
-                  </p>
+                  <p className="text-sm text-warning-strong">{t("projectClosure.noApprover")}</p>
                 ) : (
                   <SearchableSelect
                     id="closure-approver"
@@ -230,6 +286,21 @@ export function ProjectClosureSection({ projectId }: { projectId: number }) {
                     data-testid="closure-approver"
                   />
                 )}
+              </div>
+            )}
+            {dialogue === "submit" && closing && (
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="closure-lessons">{t("projectClosure.close.lessons")} *</Label>
+                  <InfoTip>{t("projectClosure.close.lessons.hint")}</InfoTip>
+                </div>
+                <Textarea
+                  id="closure-lessons"
+                  rows={4}
+                  maxLength={4000}
+                  value={lessons}
+                  onChange={(event) => setLessons(event.target.value)}
+                />
               </div>
             )}
             <div className="space-y-1.5">

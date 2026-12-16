@@ -22,6 +22,7 @@ public sealed class ProjectClosureServiceTests : IDisposable
         (Creator, ProjectClosureService.ApprovePermission), (Bgd, ProjectClosureService.ApprovePermission),
         (OtherBgd, ProjectClosureService.ApprovePermission), (Pm, ProjectClosureService.ApprovePermission),
     ];
+    private readonly Mock<IOperationalProjectService> _projects = new();
     private readonly ProjectClosureService _sut;
     private int _projectId;
 
@@ -35,7 +36,7 @@ public sealed class ProjectClosureServiceTests : IDisposable
                 (IReadOnlySet<int>)ids.Where(id => _grants.Contains((id, code))).ToHashSet());
         _access.Setup(x => x.CanViewOperationalProjectAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
-        _sut = new ProjectClosureService(_db, _permissions.Object, _access.Object);
+        _sut = new ProjectClosureService(_db, _permissions.Object, _access.Object, _projects.Object);
         Seed();
     }
 
@@ -103,7 +104,7 @@ public sealed class ProjectClosureServiceTests : IDisposable
         var error = await Assert.ThrowsAsync<ProjectClosureException>(() => SubmitAsync(Bgd));
 
         Assert.Equal("CLOSURE_NO_APPROVER", error.Code);
-        Assert.Contains("Duyệt cổng bàn giao và quyết toán", error.Message);
+        Assert.Contains("Duyệt cổng dự án (bàn giao, đóng dự án, mở lại)", error.Message);
     }
 
     [Fact]
@@ -144,6 +145,20 @@ public sealed class ProjectClosureServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_warranty_of_zero_months_ends_on_the_approval_day_and_is_never_reminded()
+    {
+        foreach (var contract in _db.Contracts) contract.WarrantyMonths = 0;
+        await _db.SaveChangesAsync();
+        var pending = (await SubmitAsync(Bgd))!.Pending!;
+
+        await DecideAsync(pending, Bgd, approve: true);
+
+        var gate = _db.ProjectClosureGates.Single();
+        Assert.Equal(await DisplaySettings.TodayAsync(_db, default), gate.WarrantyEndsOn);
+        Assert.NotNull(gate.WarrantyReminderSentAt);
+    }
+
+    [Fact]
     public async Task Return_needs_a_reason_then_the_manager_submits_again()
     {
         var pending = (await SubmitAsync(Bgd))!.Pending!;
@@ -153,7 +168,7 @@ public sealed class ProjectClosureServiceTests : IDisposable
         var returned = await DecideAsync(pending, Bgd, approve: false, note: "Thiếu biên bản khu B");
 
         Assert.Null(returned!.Pending);
-        Assert.True((await _sut.GetAsync(_projectId, Pm, default))!.CanSubmit);
+        Assert.True((await _sut.GetAsync(_projectId, ProjectClosureGateKind.HandoverSettlement, Pm, default))!.CanSubmit);
         Assert.Single(returned.History, x => x.Status == "Rejected" && x.DecisionNote == "Thiếu biên bản khu B");
         Assert.NotNull(await SubmitAsync(OtherBgd));
         Assert.Equal(2, _db.ProjectClosureGates.Count());

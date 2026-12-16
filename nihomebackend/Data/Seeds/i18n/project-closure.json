@@ -2,34 +2,34 @@
   {
     "key": "rbac.perm.operations.closure.submit.label",
     "category": "rbac",
-    "vi": "Trình cổng bàn giao và quyết toán",
-    "en": "Submit the handover and settlement gate",
-    "zh": "提交交接与结算关口",
-    "ja": "引渡し・精算ゲートを申請"
+    "vi": "Trình cổng dự án (bàn giao, đóng dự án)",
+    "en": "Submit a project gate (handover, project close)",
+    "zh": "提交项目关口（交接、关闭项目）",
+    "ja": "プロジェクトゲートを申請（引渡し・完了）"
   },
   {
     "key": "rbac.perm.operations.closure.submit.description",
     "category": "rbac",
-    "vi": "Quản lý dự án trình cổng 6 khi đã bàn giao và quyết toán xong, và chọn người duyệt.",
-    "en": "The project manager submits gate 6 once handover and settlement are done, and picks the approver.",
-    "zh": "项目经理在交接与结算完成后提交第 6 关，并选择审批人。",
-    "ja": "引渡しと精算が完了したらプロジェクトマネージャーがゲート6を申請し、承認者を選びます。"
+    "vi": "Quản lý dự án trình cổng 6 (bàn giao, quyết toán, bảo hành) và cổng 7 (đóng dự án), rồi chọn người duyệt.",
+    "en": "The project manager submits gate 6 (handover, settlement, warranty) and gate 7 (close the project), and picks the approver.",
+    "zh": "项目经理提交第 6 关（交接、结算、保修）和第 7 关（关闭项目），并选择审批人。",
+    "ja": "プロジェクトマネージャーがゲート6（引渡し・精算・保証）とゲート7（プロジェクト完了）を申請し、承認者を選びます。"
   },
   {
     "key": "rbac.perm.operations.closure.approve.label",
     "category": "rbac",
-    "vi": "Duyệt cổng bàn giao và quyết toán",
-    "en": "Approve the handover and settlement gate",
-    "zh": "审批交接与结算关口",
-    "ja": "引渡し・精算ゲートを承認"
+    "vi": "Duyệt cổng dự án (bàn giao, đóng dự án, mở lại)",
+    "en": "Approve a project gate (handover, project close, reopen)",
+    "zh": "审批项目关口（交接、关闭、重开项目）",
+    "ja": "プロジェクトゲートを承認（引渡し・完了・再開）"
   },
   {
     "key": "rbac.perm.operations.closure.approve.description",
     "category": "rbac",
-    "vi": "Được chọn làm người duyệt cổng 6, duyệt hoặc trả lại kèm lý do. Hạn bảo hành tính từ ngày duyệt.",
-    "en": "Can be picked as approver of gate 6, and approves or returns it with a reason. The warranty counts from the approval day.",
-    "zh": "可被选为第 6 关的审批人，批准或附理由退回。保修期自批准日起算。",
-    "ja": "ゲート6の承認者に選ばれ、承認または理由付きで差し戻します。保証期間は承認日から数えます。"
+    "vi": "Được chọn làm người duyệt cổng 6 và cổng 7, duyệt hoặc trả lại kèm lý do, và mở lại dự án đã đóng. Hạn bảo hành tính từ ngày duyệt cổng 6.",
+    "en": "Can be picked as approver of gate 6 and gate 7, approves or returns them with a reason, and reopens a closed project. The warranty counts from the gate 6 approval day.",
+    "zh": "可被选为第 6 关和第 7 关的审批人，批准或附理由退回，并可重新打开已关闭的项目。保修期自第 6 关批准日起算。",
+    "ja": "ゲート6とゲート7の承認者に選ばれ、承認または理由付きで差し戻し、完了したプロジェクトを再開できます。保証期間はゲート6の承認日から数えます。"
   },
   {
     "key": "myWork.approvals.source.ProjectClosure",
@@ -314,10 +314,10 @@
   {
     "key": "projectClosure.noApprover",
     "category": "projectClosure",
-    "vi": "Chưa có ai giữ quyền “Duyệt cổng bàn giao và quyết toán”. ADMIN cần cấp quyền này trong Phân quyền.",
-    "en": "Nobody holds the “Approve the handover and settlement gate” permission. ADMIN must grant it in Permissions.",
-    "zh": "目前没有人拥有“审批交接与结算关口”权限。ADMIN 需要在权限管理中授予。",
-    "ja": "「引渡し・精算ゲートを承認」の権限を持つ人がいません。ADMIN が権限設定で付与してください。"
+    "vi": "Chưa có ai giữ quyền “Duyệt cổng dự án (bàn giao, đóng dự án, mở lại)”. ADMIN cần cấp quyền này trong Phân quyền.",
+    "en": "Nobody holds the “Approve a project gate (handover, project close, reopen)” permission. ADMIN must grant it in Permissions.",
+    "zh": "目前没有人拥有“审批项目关口（交接、关闭、重开项目）”权限。ADMIN 需要在权限管理中授予。",
+    "ja": "「プロジェクトゲートを承認（引渡し・完了・再開）」の権限を持つ人がいません。ADMIN が権限設定で付与してください。"
   },
   {
     "key": "projectClosure.note",
@@ -378,10 +378,10 @@
   {
     "key": "projectClosure.error.noApprover",
     "category": "projectClosure",
-    "vi": "Chưa có ai giữ quyền duyệt cổng bàn giao. ADMIN cần cấp quyền “Duyệt cổng bàn giao và quyết toán”.",
-    "en": "Nobody can approve the gate. ADMIN must grant the “Approve the handover and settlement gate” permission.",
-    "zh": "没有人可以审批该关口。ADMIN 需要授予“审批交接与结算关口”权限。",
-    "ja": "承認できる人がいません。ADMIN が「引渡し・精算ゲートを承認」の権限を付与してください。"
+    "vi": "Chưa có ai giữ quyền duyệt cổng. ADMIN cần cấp quyền “Duyệt cổng dự án (bàn giao, đóng dự án, mở lại)”.",
+    "en": "Nobody can approve the gate. ADMIN must grant the “Approve a project gate (handover, project close, reopen)” permission.",
+    "zh": "没有人可以审批该关口。ADMIN 需要授予“审批项目关口（交接、关闭、重开项目）”权限。",
+    "ja": "承認できる人がいません。ADMIN が「プロジェクトゲートを承認（引渡し・完了・再開）」の権限を付与してください。"
   },
   {
     "key": "projectClosure.error.approverInvalid",
@@ -446,5 +446,309 @@
     "en": "{months} months",
     "zh": "{months} 个月",
     "ja": "{months} か月"
+  },
+  {
+    "key": "projectClosure.gate.ProjectClose",
+    "category": "projectClosure",
+    "vi": "Cổng 7: đóng dự án",
+    "en": "Gate 7: close the project",
+    "zh": "第 7 关：关闭项目",
+    "ja": "ゲート7：プロジェクトの完了"
+  },
+  {
+    "key": "projectClosure.notice.warrantyEnding",
+    "category": "projectClosure",
+    "vi": "Sắp hết hạn bảo hành của dự án",
+    "en": "The warranty of a project ends soon",
+    "zh": "项目的保修期即将结束",
+    "ja": "プロジェクトの保証期間がまもなく終わります"
+  },
+  {
+    "key": "projectClosure.close.title",
+    "category": "projectClosure",
+    "vi": "Cổng 7: đóng dự án",
+    "en": "Gate 7: close the project",
+    "zh": "第 7 关：关闭项目",
+    "ja": "ゲート7：プロジェクトの完了"
+  },
+  {
+    "key": "projectClosure.close.intro",
+    "category": "projectClosure",
+    "vi": "Cổng 7 đóng dự án (QT-07, bước 6). Quản lý dự án trình khi đã hết hạn bảo hành, mọi khoản thu và chi đã xong, không còn khiếu nại mở và đã ghi bài học kinh nghiệm. Người được chọn duyệt thì dự án chuyển sang Hoàn thành và chỉ xem được. Người giữ quyền duyệt cổng có thể mở lại dự án kèm lý do.",
+    "en": "Gate 7 closes the project (QT-07, step 6). The project manager sends it when the warranty has ended, all money is collected and paid, no complaint is open and the lessons learned are written. When the chosen person approves, the project becomes Completed and read-only. A holder of the approve right can reopen it with a reason.",
+    "zh": "第 7 关用于关闭项目（QT-07，第 6 步）。项目经理在保修期结束、所有收款和付款已完成、没有未结投诉并已记录经验教训后提交。被选中的审批人通过后，项目变为“已完成”且只读。拥有审批权限的人可以填写原因重新开启项目。",
+    "ja": "ゲート7はプロジェクトを完了する関門です（QT-07、ステップ6）。保証期間が終わり、すべての入金と支払いが済み、未解決のクレームがなく、教訓が記録された時点でプロジェクトマネージャーが申請します。選ばれた承認者が承認すると、プロジェクトは「完了」になり閲覧のみとなります。承認権限を持つ人は理由を添えて再開できます。"
+  },
+  {
+    "key": "projectClosure.close.missing.title",
+    "category": "projectClosure",
+    "vi": "Còn thiếu trước khi trình cổng 7:",
+    "en": "Still missing before gate 7 can be sent:",
+    "zh": "提交第 7 关前还缺：",
+    "ja": "ゲート7を申請する前に不足しているもの："
+  },
+  {
+    "key": "projectClosure.close.ready",
+    "category": "projectClosure",
+    "vi": "Đã đủ điều kiện để trình cổng 7.",
+    "en": "Ready to send gate 7.",
+    "zh": "已满足提交第 7 关的条件。",
+    "ja": "ゲート7を申請できる状態です。"
+  },
+  {
+    "key": "projectClosure.close.submit",
+    "category": "projectClosure",
+    "vi": "Trình duyệt cổng 7",
+    "en": "Send gate 7 for approval",
+    "zh": "提交第 7 关审批",
+    "ja": "ゲート7を承認に出す"
+  },
+  {
+    "key": "projectClosure.close.waiting",
+    "category": "projectClosure",
+    "vi": "Đang chờ {name} duyệt cổng 7",
+    "en": "Waiting for {name} to approve gate 7",
+    "zh": "等待 {name} 审批第 7 关",
+    "ja": "{name} さんのゲート7承認待ち"
+  },
+  {
+    "key": "projectClosure.close.approve",
+    "category": "projectClosure",
+    "vi": "Duyệt đóng dự án",
+    "en": "Approve closing the project",
+    "zh": "批准关闭项目",
+    "ja": "プロジェクトの完了を承認"
+  },
+  {
+    "key": "projectClosure.close.approved",
+    "category": "projectClosure",
+    "vi": "Dự án đã đóng",
+    "en": "The project is closed",
+    "zh": "项目已关闭",
+    "ja": "プロジェクトは完了しています"
+  },
+  {
+    "key": "projectClosure.close.dialog.submit",
+    "category": "projectClosure",
+    "vi": "Trình duyệt cổng 7",
+    "en": "Send gate 7 for approval",
+    "zh": "提交第 7 关审批",
+    "ja": "ゲート7を承認に出す"
+  },
+  {
+    "key": "projectClosure.close.dialog.approve",
+    "category": "projectClosure",
+    "vi": "Duyệt đóng dự án",
+    "en": "Approve closing the project",
+    "zh": "批准关闭项目",
+    "ja": "プロジェクトの完了を承認"
+  },
+  {
+    "key": "projectClosure.close.dialog.return",
+    "category": "projectClosure",
+    "vi": "Trả lại cổng 7",
+    "en": "Return gate 7",
+    "zh": "退回第 7 关",
+    "ja": "ゲート7を差し戻す"
+  },
+  {
+    "key": "projectClosure.close.done.approve",
+    "category": "projectClosure",
+    "vi": "Đã đóng dự án",
+    "en": "The project is closed",
+    "zh": "项目已关闭",
+    "ja": "プロジェクトを完了しました"
+  },
+  {
+    "key": "projectClosure.close.lessons",
+    "category": "projectClosure",
+    "vi": "Bài học kinh nghiệm",
+    "en": "Lessons learned",
+    "zh": "经验教训",
+    "ja": "教訓"
+  },
+  {
+    "key": "projectClosure.close.lessons.hint",
+    "category": "projectClosure",
+    "vi": "Ghi điều nhóm rút ra từ dự án này, ít nhất 3 ký tự. Ví dụ: Bê tông móng cần thử mẫu sớm hơn.",
+    "en": "Write what the team learned from this project, at least 3 characters. Example: Foundation concrete needs earlier sample tests.",
+    "zh": "写下团队从本项目中学到的内容，至少 3 个字符。例如：基础混凝土需要更早取样检测。",
+    "ja": "このプロジェクトでチームが学んだことを3文字以上で書いてください。例：基礎コンクリートは早めの試験が必要。"
+  },
+  {
+    "key": "projectClosure.missing.gateSixNotApproved",
+    "category": "projectClosure",
+    "vi": "Cổng 6 (bàn giao, quyết toán và bảo hành) chưa được duyệt.",
+    "en": "Gate 6 (handover, settlement and warranty) is not approved yet.",
+    "zh": "第 6 关（交接、结算与保修）尚未通过。",
+    "ja": "ゲート6（引渡し・精算・保証）がまだ承認されていません。"
+  },
+  {
+    "key": "projectClosure.missing.warrantyNotOver",
+    "category": "projectClosure",
+    "vi": "Chưa hết hạn bảo hành, hạn đến hết ngày {ref}.",
+    "en": "The warranty has not ended; it runs until the end of {ref}.",
+    "zh": "保修期尚未结束，至 {ref} 当天结束。",
+    "ja": "保証期間がまだ終わっていません。{ref} の終わりまでです。"
+  },
+  {
+    "key": "projectClosure.missing.receivableOpen",
+    "category": "projectClosure",
+    "vi": "Đợt thu {ref} chưa thu đủ.",
+    "en": "Receivable {ref} is not fully collected.",
+    "zh": "收款节点 {ref} 尚未收齐。",
+    "ja": "入金予定 {ref} がまだ全額入金されていません。"
+  },
+  {
+    "key": "projectClosure.missing.paymentRequestOpen",
+    "category": "projectClosure",
+    "vi": "Đề nghị thanh toán {ref} chưa chi.",
+    "en": "Payment request {ref} is not paid yet.",
+    "zh": "付款申请 {ref} 尚未支付。",
+    "ja": "支払依頼 {ref} がまだ支払われていません。"
+  },
+  {
+    "key": "projectClosure.missing.complaintOpen",
+    "category": "projectClosure",
+    "vi": "Phiếu khiếu nại {ref} còn mở.",
+    "en": "Complaint {ref} is still open.",
+    "zh": "投诉单 {ref} 仍未关闭。",
+    "ja": "クレーム票 {ref} がまだ未解決です。"
+  },
+  {
+    "key": "projectClosure.error.lessonsRequired",
+    "category": "projectClosure",
+    "vi": "Hãy ghi bài học kinh nghiệm của dự án, ít nhất 3 ký tự. Ví dụ: Bê tông móng cần thử mẫu sớm hơn.",
+    "en": "Write the lessons learned from the project, at least 3 characters. Example: Foundation concrete needs earlier sample tests.",
+    "zh": "请填写项目的经验教训，至少 3 个字符。例如：基础混凝土需要更早取样检测。",
+    "ja": "プロジェクトの教訓を3文字以上で書いてください。例：基礎コンクリートは早めの試験が必要。"
+  },
+  {
+    "key": "projectClosure.settings.warrantyReminder.title",
+    "category": "projectClosure",
+    "vi": "Nhắc trước khi hết bảo hành",
+    "en": "Reminder before the warranty ends",
+    "zh": "保修期结束前提醒",
+    "ja": "保証期間終了前のリマインド"
+  },
+  {
+    "key": "projectClosure.settings.warrantyReminder.description",
+    "category": "projectClosure",
+    "vi": "Số ngày trước hạn bảo hành để nhắc quản lý dự án và người sở hữu hợp đồng bán ra. Mỗi dự án nhắc một lần. Từ 1 đến 365 ngày, ví dụ 30.",
+    "en": "How many days before the warranty ends the project manager and the sale contract owners are reminded. Each project is reminded once. From 1 to 365 days, for example 30.",
+    "zh": "在保修期结束前多少天提醒项目经理和销售合同负责人。每个项目只提醒一次。范围 1 到 365 天，例如 30。",
+    "ja": "保証期間の何日前にプロジェクトマネージャーと販売契約の担当者へ知らせるかを指定します。1プロジェクトにつき1回です。1〜365日、例：30。"
+  },
+  {
+    "key": "projectClosure.settings.warrantyReminder.days",
+    "category": "projectClosure",
+    "vi": "Số ngày nhắc",
+    "en": "Days before",
+    "zh": "提前天数",
+    "ja": "事前の日数"
+  },
+  {
+    "key": "projectClosure.settings.warrantyReminder.saved",
+    "category": "projectClosure",
+    "vi": "Đã lưu số ngày nhắc bảo hành",
+    "en": "Warranty reminder days saved",
+    "zh": "已保存保修提醒天数",
+    "ja": "保証リマインドの日数を保存しました"
+  },
+  {
+    "key": "operationalProjects.error.completeViaGate7",
+    "category": "projectClosure",
+    "vi": "Dự án chỉ đóng được qua cổng 7. Mở phần “Cổng 7: đóng dự án” và trình duyệt.",
+    "en": "A project can only be closed through gate 7. Open the “Gate 7: close the project” section and send it for approval.",
+    "zh": "项目只能通过第 7 关关闭。请打开“第 7 关：关闭项目”部分并提交审批。",
+    "ja": "プロジェクトはゲート7でのみ完了できます。「ゲート7：プロジェクトの完了」を開いて承認に出してください。"
+  },
+  {
+    "key": "projectClosure.missing.completionContractsOpen",
+    "category": "projectClosure",
+    "vi": "Cần ít nhất một hợp đồng đã quyết toán hoặc thanh lý, và không còn hợp đồng đang xử lý.",
+    "en": "At least one contract must be settled or closed, and none may still be in progress.",
+    "zh": "至少需要一份已结算或已清算的合同，且不能再有进行中的合同。",
+    "ja": "精算済みまたは解約済みの契約が1件以上必要で、処理中の契約が残っていてはいけません。"
+  },
+  {
+    "key": "projectClosure.missing.completionAssignmentsOpen",
+    "category": "projectClosure",
+    "vi": "Còn công việc phân công chưa hoàn tất.",
+    "en": "Some assigned work is not finished.",
+    "zh": "仍有未完成的分配工作。",
+    "ja": "未完了の割り当て業務があります。"
+  },
+  {
+    "key": "projectClosure.missing.completionBoqNotApproved",
+    "category": "projectClosure",
+    "vi": "Dự án có BOQ thi công nhưng chưa có phiên bản được duyệt.",
+    "en": "The project has a construction BOQ but no approved version.",
+    "zh": "项目有施工 BOQ，但还没有已批准的版本。",
+    "ja": "施工BOQはありますが、承認済みの版がありません。"
+  },
+  {
+    "key": "projectClosure.missing.completionMaterialRequestsOpen",
+    "category": "projectClosure",
+    "vi": "Còn yêu cầu vật tư chưa hoàn tất hoặc chưa hủy.",
+    "en": "Some material requests are not finished or cancelled.",
+    "zh": "仍有未完成或未取消的物料申请。",
+    "ja": "未完了または未取消の資材依頼があります。"
+  },
+  {
+    "key": "projectClosure.missing.completionWarehouseDraft",
+    "category": "projectClosure",
+    "vi": "Còn phiếu nhập hoặc xuất kho chưa ghi sổ.",
+    "en": "Some warehouse receipts or issues are not posted.",
+    "zh": "仍有未过账的入库或出库单。",
+    "ja": "未記帳の入庫票または出庫票があります。"
+  },
+  {
+    "key": "projectClosure.missing.completionDesignScheduleOpen",
+    "category": "projectClosure",
+    "vi": "Tiến độ thiết kế chưa hoàn tất.",
+    "en": "The design schedule is not finished.",
+    "zh": "设计进度尚未完成。",
+    "ja": "設計の工程が完了していません。"
+  },
+  {
+    "key": "projectClosure.missing.completionConstructionTasksOpen",
+    "category": "projectClosure",
+    "vi": "Còn công việc thi công chưa hoàn tất.",
+    "en": "Some construction tasks are not finished.",
+    "zh": "仍有未完成的施工任务。",
+    "ja": "未完了の施工タスクがあります。"
+  },
+  {
+    "key": "projectClosure.missing.completionHandoverOpen",
+    "category": "projectClosure",
+    "vi": "Hồ sơ bàn giao chưa hoàn tất.",
+    "en": "The handover record is not finished.",
+    "zh": "交接记录尚未完成。",
+    "ja": "引渡し記録が完了していません。"
+  },
+  {
+    "key": "projectClosure.missing.completionDesignProjectOpen",
+    "category": "projectClosure",
+    "vi": "Dự án thiết kế chưa hoàn tất.",
+    "en": "The design project is not finished.",
+    "zh": "设计项目尚未完成。",
+    "ja": "設計プロジェクトが完了していません。"
+  },
+  {
+    "key": "projectClosure.error.completionBlocked",
+    "category": "projectClosure",
+    "vi": "Dự án chưa hoàn tất được vì còn mục chưa xong. Xem danh sách các mục còn thiếu của cổng 7.",
+    "en": "The project cannot be completed yet because some items are not finished. See the missing items of gate 7.",
+    "zh": "项目暂时无法完成，仍有未完成的事项。请查看第 7 关的缺项列表。",
+    "ja": "未完了の項目があるため、プロジェクトはまだ完了できません。ゲート7の不足項目を確認してください。"
+  },
+  {
+    "key": "projectClosure.close.closedEarlier",
+    "category": "projectClosure",
+    "vi": "Dự án này đã được đóng trước khi có cổng 7 nên không cần trình duyệt. BGĐ vẫn có thể mở lại dự án khi cần.",
+    "en": "This project was closed before gate 7 existed, so it needs no approval. The director can still reopen it if needed.",
+    "zh": "该项目在第 7 关上线前已关闭，无需审批。如有需要，总经理仍可重新打开项目。",
+    "ja": "このプロジェクトはゲート7の導入前に完了しているため、承認は不要です。必要な場合は取締役が再開できます。"
   }
 ]

@@ -13,6 +13,8 @@ public sealed class ContractMilestoneDueWorker(
                 .NotifyDueAsync(stoppingToken), stoppingToken);
             await RunAsync(services => services.GetRequiredService<IPaymentDemandService>()
                 .GenerateDueAsync(stoppingToken), stoppingToken);
+            await RunAsync(services => services.GetRequiredService<WarrantyReminderService>()
+                .NotifyDueAsync(stoppingToken), stoppingToken);
         }
     }
 

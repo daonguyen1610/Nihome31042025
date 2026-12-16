@@ -89,4 +89,74 @@ public sealed class ProjectClosureConditionsTests
     [Fact]
     public void Warranty_end_in_a_short_month_takes_the_last_day() =>
         Assert.Equal(new DateOnly(2028, 2, 29), ProjectClosureConditions.WarrantyEndsOn(new DateOnly(2027, 8, 31), [Contract(months: 6)]));
+
+    private static readonly DateOnly Today = new(2027, 6, 1);
+    private static readonly DateOnly WarrantyEnd = new(2027, 5, 31);
+
+    private static List<ClosureMissingItem> Close(
+        DateOnly? warrantyEndsOn = null,
+        IReadOnlyCollection<ClosureReceivableFact>? receivables = null,
+        IReadOnlyCollection<ClosurePaymentFact>? payments = null,
+        IReadOnlyCollection<ClosureComplaintFact>? complaints = null) =>
+        ProjectClosureConditions.ProjectClose(Today, warrantyEndsOn ?? WarrantyEnd, receivables ?? [], payments ?? [], complaints ?? []);
+
+    [Fact]
+    public void Close_has_nothing_missing_when_warranty_is_over_and_all_is_settled() => Assert.Empty(Close());
+
+    [Fact]
+    public void Close_needs_gate_6_approved() =>
+        Assert.Equal([ProjectClosureConditions.GateSixNotApproved],
+            ProjectClosureConditions.ProjectClose(Today, null, [], [], []).Select(x => x.Code));
+
+    [Fact]
+    public void Close_is_blocked_until_the_day_after_the_warranty_ends()
+    {
+        var onTheLastDay = ProjectClosureConditions.ProjectClose(WarrantyEnd, WarrantyEnd, [], [], []);
+
+        var item = Assert.Single(onTheLastDay);
+        Assert.Equal(ProjectClosureConditions.WarrantyNotOver, item.Code);
+        Assert.Equal("2027-05-31", item.Reference);
+        Assert.Empty(Close());
+    }
+
+    [Theory]
+    [InlineData(PaymentMilestoneStatus.Pending)]
+    [InlineData(PaymentMilestoneStatus.Requested)]
+    public void Close_lists_each_receivable_not_collected(PaymentMilestoneStatus status)
+    {
+        var item = Assert.Single(Close(receivables: [new(7, "HD-01", "Đợt 2", status), new(7, "HD-01", "Đợt 1", PaymentMilestoneStatus.Paid)]));
+
+        Assert.Equal(ProjectClosureConditions.ReceivableOpen, item.Code);
+        Assert.Equal("HD-01 · Đợt 2", item.Reference);
+        Assert.Equal("/admin/contracts/7", item.LinkUrl);
+    }
+
+    [Theory]
+    [InlineData(PaymentRequestStatus.Draft, true)]
+    [InlineData(PaymentRequestStatus.UnderValidation, true)]
+    [InlineData(PaymentRequestStatus.ReadyForApproval, true)]
+    [InlineData(PaymentRequestStatus.Approved, true)]
+    [InlineData(PaymentRequestStatus.Paid, false)]
+    [InlineData(PaymentRequestStatus.Rejected, false)]
+    [InlineData(PaymentRequestStatus.Cancelled, false)]
+    public void Close_counts_payment_requests_not_paid_except_rejected_and_cancelled(PaymentRequestStatus status, bool blocks)
+    {
+        var missing = Close(payments: [new(3, "DNTT-01", 9, status)]);
+
+        Assert.Equal(blocks, missing.Count == 1);
+        if (blocks) Assert.Equal(ProjectClosureConditions.PaymentRequestOpen, missing[0].Code);
+    }
+
+    [Theory]
+    [InlineData(ComplaintStatus.New, true)]
+    [InlineData(ComplaintStatus.Assigned, true)]
+    [InlineData(ComplaintStatus.InProgress, true)]
+    [InlineData(ComplaintStatus.Closed, false)]
+    public void Close_counts_open_complaints(ComplaintStatus status, bool blocks)
+    {
+        var missing = Close(complaints: [new(5, "KN-01", status)]);
+
+        Assert.Equal(blocks, missing.Count == 1);
+        if (blocks) Assert.Equal("KN-01", missing[0].Reference);
+    }
 }
