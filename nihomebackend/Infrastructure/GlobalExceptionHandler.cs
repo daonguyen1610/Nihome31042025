@@ -253,7 +253,7 @@ public sealed class GlobalExceptionHandler(
         return false;
     }
 
-    private static bool IsUniqueConstraintViolation(DbUpdateException ex)
+    internal static bool IsUniqueConstraintViolation(DbUpdateException ex)
     {
         // SQL Server unique index = 2601, primary key = 2627.
         var inner = ex.InnerException;

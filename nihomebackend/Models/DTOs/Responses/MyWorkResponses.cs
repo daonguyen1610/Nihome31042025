@@ -113,6 +113,7 @@ public static class PendingApprovalSources
     public const string IfcRelease = "IfcRelease";
     public const string ProjectClosure = "ProjectClosure";
     public const string PaymentBatch = "PaymentBatch";
+    public const string EquipmentTransfer = "EquipmentTransfer";
 }
 
 /// <summary>One record that waits for the caller to decide it now.</summary>

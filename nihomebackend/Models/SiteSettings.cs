@@ -16,6 +16,8 @@ public class SiteSettings
     public const int MaxPaymentDemandOverdueDays = 365;
     public const int DefaultWarrantyReminderDays = 30;
     public const int MaxWarrantyReminderDays = 365;
+    public const int DefaultEquipmentReminderDays = 7;
+    public const int MaxEquipmentReminderDays = 365;
     public const string DefaultTimeZoneId = "Asia/Ho_Chi_Minh";
     public const string DefaultCurrencyCode = "VND";
     public const decimal DefaultUsdVndRate = 25_000m;
@@ -39,6 +41,8 @@ public class SiteSettings
 
     /// <summary>Days before a project's warranty ends when its manager and contract owners are reminded.</summary>
     public int WarrantyReminderDays { get; set; } = DefaultWarrantyReminderDays;
+    /// <summary>How many days before a service due day the holder and procurement are reminded (#524).</summary>
+    public int EquipmentReminderDays { get; set; } = DefaultEquipmentReminderDays;
 
     /// <summary>
     /// Limit B of the NICON approval matrix (VND before VAT): a VO up to this value is approved by

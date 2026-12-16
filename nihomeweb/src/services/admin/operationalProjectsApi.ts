@@ -1127,6 +1127,10 @@ export const operationalProjectsApi = {
     api.get<{ days: number; max: number }>("/site-settings/warranty-reminder"),
   setWarrantyReminderDays: (days: number) =>
     api.put<{ days: number; max: number }>("/site-settings/warranty-reminder", { days }),
+  equipmentReminderDays: () =>
+    api.get<{ days: number; max: number }>("/site-settings/equipment-reminder"),
+  setEquipmentReminderDays: (days: number) =>
+    api.put<{ days: number; max: number }>("/site-settings/equipment-reminder", { days }),
   resolveProjectDocumentKeepBoth: (projectId: number, documentId: number) =>
     api.post<ProjectDocumentResponse>(
       `/operational-projects/${projectId}/documents/${documentId}/resolve-conflict`,

@@ -70,6 +70,21 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
         public int Days { get; set; }
     }
 
+    [HttpGet("equipment-reminder"), Authorize, RequirePermission("system.settings", "view")]
+    public async Task<IActionResult> EquipmentReminder(CancellationToken ct) =>
+        Ok(new { days = await svc.GetEquipmentReminderDaysAsync(ct), max = SiteSettings.MaxEquipmentReminderDays });
+
+    [HttpPut("equipment-reminder"), Authorize, RequirePermission("system.settings", "manage")]
+    public async Task<IActionResult> UpdateEquipmentReminder([FromBody] EquipmentReminderRequest request, CancellationToken ct)
+    {
+        try { return Ok(new { days = await svc.UpdateEquipmentReminderDaysAsync(request.Days, ct), max = SiteSettings.MaxEquipmentReminderDays }); }
+        catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
+    }
+    public sealed class EquipmentReminderRequest
+    {
+        public int Days { get; set; }
+    }
+
     [HttpGet("cm-schedule"), Authorize, RequirePermission("system.settings", "view")]
     public async Task<IActionResult> CmSchedulePolicy() => Ok(new { thresholdPercent = (await svc.GetAsync())?.CmScheduleDelayThresholdPercent });
     [HttpPut("cm-schedule"), Authorize, RequirePermission("system.settings", "manage")]

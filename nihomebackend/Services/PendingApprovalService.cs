@@ -132,6 +132,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         if (Wants(PendingApprovalSources.ProjectSchedule)) entries.AddRange(await ProjectSchedulesAsync(userId, ct));
         if (Wants(PendingApprovalSources.ProjectClosure)) entries.AddRange(await ProjectClosuresAsync(userId, ct));
         if (Wants(PendingApprovalSources.PaymentBatch)) entries.AddRange(await PaymentBatchesAsync(userId, ct));
+        if (Wants(PendingApprovalSources.EquipmentTransfer)) entries.AddRange(await EquipmentTransfersAsync(userId, ct));
         if (Wants(PendingApprovalSources.IfcRelease)) entries.AddRange(await IfcReleasesAsync(userId, ct));
         return entries;
     }
@@ -966,6 +967,35 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             SubmittedAt = batch.SubmittedAt,
             LinkUrl = PaymentBatchService.LinkOf(batch.Id),
         }, batch.SubmittedByUserId)).ToList();
+    }
+
+    private async Task<List<Entry>> EquipmentTransfersAsync(int userId, CancellationToken ct)
+    {
+        if (!await permissions.HasAsync(userId, EquipmentRules.ConfirmPermission, ct)) return [];
+        var waiting = await db.EquipmentTransfers.AsNoTracking()
+            .Where(transfer => transfer.Status == EquipmentTransferStatus.Pending
+                && transfer.ConfirmerUserId == userId && transfer.CreatedByUserId != userId)
+            .Select(transfer => new
+            {
+                transfer.Id,
+                transfer.EquipmentId,
+                transfer.Equipment.Code,
+                transfer.Equipment.Name,
+                ProjectCode = transfer.ToProject == null ? null : transfer.ToProject.Code,
+                transfer.CreatedAt,
+                transfer.CreatedByUserId,
+            }).ToListAsync(ct);
+        return waiting.Select(transfer => new Entry(new PendingApprovalItemResponse
+        {
+            Source = PendingApprovalSources.EquipmentTransfer,
+            Id = transfer.Id,
+            Code = transfer.Code,
+            Title = transfer.Name,
+            ProjectCode = transfer.ProjectCode,
+            SubmittedAt = transfer.CreatedAt,
+            StepNameKey = "equipment.action.confirmReceipt",
+            LinkUrl = $"/admin/equipment?id={transfer.EquipmentId}",
+        }, transfer.CreatedByUserId)).ToList();
     }
 
     private static string? CurrentStepName(string? stepsJson, int? stepIndex)

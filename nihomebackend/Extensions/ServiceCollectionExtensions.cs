@@ -169,6 +169,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ContinuationCreateIdempotencyGuard>();
         services.AddScoped<ContractMilestoneNotificationService>();
         services.AddScoped<WarrantyReminderService>();
+        services.AddScoped<EquipmentReminderService>();
         services.AddScoped<IPaymentDemandTemplateService, PaymentDemandTemplateService>();
         services.AddScoped<IPaymentDemandService, PaymentDemandService>();
         services.AddHostedService<ContractMilestoneDueWorker>();
@@ -221,6 +222,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IComplaintWorkTaskService, ComplaintWorkTaskService>();
         services.AddScoped<IProjectComplaintService, ProjectComplaintService>();
         services.AddScoped<IProjectClosureService, ProjectClosureService>();
+        services.AddScoped<IEquipmentService, EquipmentService>();
+        services.AddScoped<IEquipmentTransferService, EquipmentTransferService>();
+        services.AddScoped<IEquipmentRequestService, EquipmentRequestService>();
         services.AddScoped<IRfiService, RfiService>();
         services.AddScoped<ISiteSubmittalService, SiteSubmittalService>();
         services.AddScoped<ISiteSubmittalRegisterExportService, SiteSubmittalRegisterExportService>();

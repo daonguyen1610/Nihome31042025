@@ -170,6 +170,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ScheduleExtensionRequest> ScheduleExtensionRequests => Set<ScheduleExtensionRequest>();
     public DbSet<ProjectComplaint> ProjectComplaints => Set<ProjectComplaint>();
     public DbSet<ProjectClosureGate> ProjectClosureGates => Set<ProjectClosureGate>();
+    public DbSet<Equipment> Equipment => Set<Equipment>();
+    public DbSet<EquipmentTransfer> EquipmentTransfers => Set<EquipmentTransfer>();
+    public DbSet<EquipmentServiceRequest> EquipmentServiceRequests => Set<EquipmentServiceRequest>();
+    public DbSet<EquipmentServiceLog> EquipmentServiceLogs => Set<EquipmentServiceLog>();
+    public DbSet<EquipmentReminder> EquipmentReminders => Set<EquipmentReminder>();
     public DbSet<ProjectComplaintFile> ProjectComplaintFiles => Set<ProjectComplaintFile>();
     public DbSet<ProjectComplaintEvent> ProjectComplaintEvents => Set<ProjectComplaintEvent>();
     public DbSet<ProjectComplaintImprovement> ProjectComplaintImprovements => Set<ProjectComplaintImprovement>();
@@ -1833,6 +1838,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         ScheduleExtensionModelConfiguration.Configure(modelBuilder);
         ProjectComplaintModelConfiguration.Configure(modelBuilder);
         ProjectClosureModelConfiguration.Configure(modelBuilder);
+        EquipmentModelConfiguration.Configure(modelBuilder);
         RfiModelConfiguration.Configure(modelBuilder);
         SiteSubmittalModelConfiguration.Configure(modelBuilder);
         MaterialSampleModelConfiguration.Configure(modelBuilder);

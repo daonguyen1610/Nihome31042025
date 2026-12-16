@@ -183,6 +183,7 @@ const CODED_ERRORS: Record<string, string> = {
 const OPTIONAL_ERROR_NAMESPACES: readonly (readonly [prefix: string, namespace: string])[] = [
   ["COMPLAINT_", "complaints.error."],
   ["CLOSURE_", "projectClosure.error."],
+  ["EQUIPMENT_", "equipment.error."],
 ];
 
 /** The localized message for a coded business error, or null when the code is not one of them. */

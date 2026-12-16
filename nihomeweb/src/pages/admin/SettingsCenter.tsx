@@ -39,6 +39,7 @@ import ProcurementApprovalLimit from "./settings/ProcurementApprovalLimit";
 import PaymentDemandSettings from "./settings/PaymentDemandSettings";
 import QuoteMarginThreshold from "./settings/QuoteMarginThreshold";
 import WarrantyReminderDays from "./settings/WarrantyReminderDays";
+import EquipmentReminderDays from "./settings/EquipmentReminderDays";
 import MyWorkDueSoon from "./settings/MyWorkDueSoon";
 import WorkTaskOverdueReminder from "./settings/WorkTaskOverdueReminder";
 import DisplaySettingsTab from "./settings/DisplaySettingsTab";
@@ -71,6 +72,7 @@ type SectionKey =
   | "payment-demands"
   | "quote-margin-threshold"
   | "warranty-reminder"
+  | "equipment-reminder"
   | "security"
   | "contracts"
   | "design-files"
@@ -105,6 +107,7 @@ const sectionTab: Record<SectionKey, Tab> = {
   "payment-demands": "limits",
   "quote-margin-threshold": "limits",
   "warranty-reminder": "limits",
+  "equipment-reminder": "limits",
   contracts: "files",
   "design-files": "files",
   "tender-files": "files",
@@ -953,6 +956,7 @@ const SettingsCenter = () => {
             <PaymentDemandSettings />
             <QuoteMarginThreshold />
             <WarrantyReminderDays />
+            <EquipmentReminderDays />
           </div>
         ) : activeTab === "files" ? (
           <div className="space-y-6">
