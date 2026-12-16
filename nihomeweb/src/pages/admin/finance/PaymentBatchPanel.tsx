@@ -34,6 +34,15 @@ import {
   type PaymentBatchTotalResponse,
 } from "@/services/adminApi";
 
+// Staff read the cut-off to the minute, not to the second.
+const TO_THE_MINUTE: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+};
+
 const MIN_REASON_LENGTH = 3;
 const REQUEST_EMAIL = "payment-batch.approval-requested";
 
@@ -99,7 +108,7 @@ export function PaymentBatchPanel({ onChanged }: { onChanged: () => void }) {
             </h2>
             <p className="text-sm text-muted-foreground">
               {t("finance.batch.open.schedule", {
-                cutoff: formatDateTime(run.cutoffAt, lang),
+                cutoff: formatDateTime(run.cutoffAt, lang, TO_THE_MINUTE),
                 pay: formatDate(run.payDate, lang),
               })}
             </p>
