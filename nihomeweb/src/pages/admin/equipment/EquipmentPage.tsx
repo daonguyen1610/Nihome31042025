@@ -607,7 +607,7 @@ function EquipmentRow({
         aria-current={current ? "true" : undefined}
         onClick={onSelect}
         className={cn(
-          "flex w-full items-start justify-between gap-4 p-4 text-left transition-[background-color,box-shadow] duration-150 hover:bg-blue-50/40 hover:shadow-[inset_2.5px_0_0_hsl(var(--brand)/0.7)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
+          "flex w-full flex-col gap-2.5 p-4 text-left transition-[background-color,box-shadow] duration-150 hover:bg-blue-50/40 hover:shadow-[inset_2.5px_0_0_hsl(var(--brand)/0.7)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11 sm:flex-row sm:items-start sm:justify-between sm:gap-4",
           current && "bg-blue-50/55 shadow-[inset_3px_0_0_hsl(var(--brand))]",
         )}
       >
@@ -620,14 +620,16 @@ function EquipmentRow({
               {t(`equipment.kind.${item.kind}`)}
             </span>
           </span>
-          <span className="line-clamp-1 text-sm font-medium text-foreground">{item.name}</span>
+          <span className="line-clamp-2 text-sm font-medium text-foreground sm:line-clamp-1">
+            {item.name}
+          </span>
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <span>{place}</span>
             <span>·</span>
             <PersonChip name={item.holderName} size="xs" />
           </span>
         </span>
-        <span className="flex shrink-0 flex-col items-end gap-1 text-right">
+        <span className="flex shrink-0 flex-col items-start gap-1 text-left sm:items-end sm:text-right">
           <span className="flex flex-wrap justify-end gap-1">
             <EquipmentStatusPill status={item.status} />
             <OverdueBadge item={item} />
