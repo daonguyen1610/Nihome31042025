@@ -842,45 +842,56 @@ const AdminTenders = () => {
                     className="hidden max-w-full overflow-x-auto xl:block"
                     data-testid="tender-list-table"
                   >
-                    <table className="w-full min-w-[960px] text-sm">
-                      <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
+                    <table className="w-full min-w-[840px] divide-y text-sm">
+                      <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
                         <tr>
-                          <th className="min-w-[220px] px-3 py-2">{t("tenders.field.name")}</th>
-                          <th className="min-w-[160px] px-3 py-2">{t("tenders.field.customer")}</th>
-                          <th className="whitespace-nowrap px-3 py-2">
+                          <th className="min-w-[200px] px-3 py-2.5 font-medium">
+                            {t("tenders.field.name")}
+                          </th>
+                          <th className="min-w-[150px] px-3 py-2.5 font-medium">
+                            {t("tenders.field.customer")}
+                          </th>
+                          <th className="whitespace-nowrap px-3 py-2.5 font-medium">
                             {t("tenders.field.deadline")}
                           </th>
-                          <th className="whitespace-nowrap px-3 py-2">
+                          <th className="whitespace-nowrap px-3 py-2.5 font-medium">
                             {t("tenders.field.status")}
                           </th>
-                          <th className="whitespace-nowrap px-3 py-2">
+                          <th className="whitespace-nowrap px-3 py-2.5 font-medium">
                             {t("tenders.field.checklist")}
                           </th>
-                          <th className="whitespace-nowrap px-3 py-2">
+                          <th className="whitespace-nowrap px-3 py-2.5 font-medium">
                             {t("tenders.field.preparer")}
                           </th>
-                          <th className="whitespace-nowrap px-3 py-2">
+                          <th className="whitespace-nowrap px-3 py-2.5 font-medium">
                             {t("tenders.field.updatedAt")}
                           </th>
-                          <th className="w-24 px-3 py-2 text-right"> </th>
+                          <th className="w-24 px-2.5 py-2.5 text-right"> </th>
                         </tr>
                       </thead>
-                      <tbody>
+                      <tbody className="divide-y divide-border/80">
                         {rows.map((r) => {
                           return (
                             <tr
                               key={r.id}
-                              className="cursor-pointer border-t align-top hover:bg-muted/50"
+                              className="cursor-pointer align-middle transition-colors hover:bg-muted/35"
                               {...rowAction(() => openDetail(r.id))}
                             >
-                              <td className="min-w-[220px] px-3 py-2">
-                                <div className="font-medium">{r.name}</div>
-                                <div className="whitespace-nowrap text-xs text-muted-foreground">
+                              <td className="max-w-[260px] px-3 py-2.5">
+                                <div
+                                  className="truncate text-[13px] font-medium text-foreground"
+                                  title={r.name}
+                                >
+                                  {r.name}
+                                </div>
+                                <div className="whitespace-nowrap font-mono text-[11px] text-muted-foreground">
                                   {r.code}
                                 </div>
                               </td>
-                              <td className="min-w-[160px] px-3 py-2">{r.customerName}</td>
-                              <td className="whitespace-nowrap px-3 py-2">
+                              <td className="max-w-[180px] truncate px-3 py-2.5 text-[13px] text-muted-foreground">
+                                {r.customerName}
+                              </td>
+                              <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums">
                                 <div
                                   className={cn(
                                     r.isDeadlineImminent && "font-semibold text-destructive",
@@ -897,26 +908,26 @@ const AdminTenders = () => {
                                   </Badge>
                                 )}
                               </td>
-                              <td className="whitespace-nowrap px-3 py-2">
+                              <td className="whitespace-nowrap px-3 py-2.5">
                                 <Badge className={STATUS_BADGE_STYLES[r.status]} variant="outline">
                                   {statusLabel(r.status)}
                                 </Badge>
                               </td>
-                              <td className="whitespace-nowrap px-3 py-2">
+                              <td className="whitespace-nowrap px-3 py-2.5">
                                 <div className="flex items-center gap-2">
                                   <Progress
                                     value={r.checklistCompletionPercent}
                                     className="h-1.5 w-20"
                                   />
-                                  <span className="text-xs tabular-nums text-muted-foreground">
+                                  <span className="text-xs font-medium tabular-nums text-muted-foreground">
                                     {r.checklistCompletionPercent}%
                                   </span>
                                 </div>
                               </td>
-                              <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                              <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted-foreground">
                                 {r.preparerName ?? "—"}
                               </td>
-                              <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">
+                              <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-muted-foreground">
                                 {formatDate(r.updatedAt, lang)}
                               </td>
                               <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>

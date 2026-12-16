@@ -415,124 +415,146 @@ export function QaQcDossiersPanel({
         ) : rows.length === 0 ? (
           <PageEmpty message={t("construction.qaQc.empty")} />
         ) : (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {rows.map((row) => (
-              <article
-                key={row.id}
-                id={`qa-qc-${row.id}`}
-                ref={(element) => {
-                  if (element && window.location.hash === `#qa-qc-${row.id}`)
-                    element.scrollIntoView({ block: "center" });
-                }}
-                className="space-y-3 rounded-xl border bg-card p-4"
-                data-testid={`qa-qc-row-${row.id}`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="font-semibold">{row.code}</p>
-                    <p className="text-sm text-muted-foreground">{row.title}</p>
+          <div className="overflow-hidden rounded-lg border border-border bg-card">
+            <div
+              className="hidden border-b border-border bg-muted/40 px-4 py-2.5 text-xs font-medium text-muted-foreground lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] lg:gap-3"
+              aria-hidden
+            >
+              <span>{t("construction.qaQc.dossierTitle")}</span>
+              <span>{t("construction.common.wbs")}</span>
+              <span>{t("construction.qaQc.template")}</span>
+              <span>{t("construction.qaQc.ifcRelease")}</span>
+              <span className="text-right">{t("common.status")}</span>
+            </div>
+            <div className="divide-y divide-border/80">
+              {rows.map((row) => (
+                <article
+                  key={row.id}
+                  id={`qa-qc-${row.id}`}
+                  ref={(element) => {
+                    if (element && window.location.hash === `#qa-qc-${row.id}`)
+                      element.scrollIntoView({ block: "center" });
+                  }}
+                  className="space-y-2.5 px-4 py-3 transition-colors hover:bg-muted/25"
+                  data-testid={`qa-qc-row-${row.id}`}
+                >
+                  <div className="grid gap-2.5 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-3">
+                    <div className="min-w-0">
+                      <p className="font-mono text-xs font-semibold text-foreground">{row.code}</p>
+                      <p className="mt-0.5 text-[13px] font-medium text-foreground/90">
+                        {row.title}
+                      </p>
+                    </div>
+                    <div className="min-w-0 text-xs">
+                      <span className="text-muted-foreground lg:hidden">
+                        {t("construction.common.wbs")}:{" "}
+                      </span>
+                      <span className="font-mono text-foreground">{row.wbsCode}</span>
+                    </div>
+                    <div className="min-w-0 text-xs text-muted-foreground">
+                      <span className="lg:hidden">{t("construction.qaQc.template")}: </span>
+                      <span className="font-mono text-foreground/85">
+                        {templates.find((template) => template.id === row.templateId)?.code ??
+                          `#${row.templateId}`}{" "}
+                        · v{row.templateVersion}
+                      </span>
+                    </div>
+                    <div className="min-w-0 text-xs text-muted-foreground">
+                      <span className="lg:hidden">{t("construction.qaQc.ifcRelease")}: </span>
+                      <span className="font-mono text-foreground/85">
+                        {row.ifcReleaseId ? ifcLabel(row.ifcReleaseId) : "—"}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1 lg:justify-end">
+                      <ConstructionStatusBadge tone={QA_QC_STATUS_TONE[row.status]}>
+                        {t(`construction.qaQc.status.${row.status}`)}
+                      </ConstructionStatusBadge>
+                    </div>
                   </div>
-                  <ConstructionStatusBadge tone={QA_QC_STATUS_TONE[row.status]}>
-                    {t(`construction.qaQc.status.${row.status}`)}
-                  </ConstructionStatusBadge>
-                </div>
-                <dl className="grid grid-cols-2 gap-2 text-sm">
-                  <div>
-                    <dt className="text-muted-foreground">{t("construction.common.wbs")}</dt>
-                    <dd>{row.wbsCode}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">{t("construction.qaQc.template")}</dt>
-                    <dd>
-                      {templates.find((template) => template.id === row.templateId)?.code ??
-                        `#${row.templateId}`}{" "}
-                      · v{row.templateVersion}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">{t("construction.qaQc.ifcRelease")}</dt>
-                    <dd>{row.ifcReleaseId ? ifcLabel(row.ifcReleaseId) : "—"}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">{t("construction.qaQc.evidence")}</dt>
-                    <dd>{formatNumber(row.evidenceDocumentIds.length)}</dd>
-                  </div>
-                </dl>
-                {row.evidence.length > 0 && (
-                  <div className="space-y-1 text-sm" data-testid={`qa-qc-evidence-${row.id}`}>
-                    <p className="text-muted-foreground">{t("construction.qaQc.evidence")}</p>
-                    <ul className="space-y-1">
-                      {row.evidence.map((item) => (
-                        <li key={item.projectDocumentId} className="break-words">
-                          {documents.find((document) => document.id === item.projectDocumentId)
-                            ?.originalFileName ?? `#${item.projectDocumentId}`}{" "}
-                          · {t(`construction.qaQc.evidenceType.${item.evidenceType}`)}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {row.status === "Draft" && canManage && (
+                  {row.evidence.length > 0 && (
+                    <div
+                      className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted-foreground"
+                      data-testid={`qa-qc-evidence-${row.id}`}
+                    >
+                      <span className="font-medium text-foreground/75">
+                        {t("construction.qaQc.evidence")} (
+                        {formatNumber(row.evidenceDocumentIds.length)}):
+                      </span>
+                      <ul className="flex flex-wrap gap-x-3 gap-y-1">
+                        {row.evidence.map((item) => (
+                          <li key={item.projectDocumentId} className="break-words">
+                            {documents.find((document) => document.id === item.projectDocumentId)
+                              ?.originalFileName ?? `#${item.projectDocumentId}`}{" "}
+                            · {t(`construction.qaQc.evidenceType.${item.evidenceType}`)}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                   <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      size="sm"
-                      disabled={!canEditRow(row.createdByUserId)}
-                      onClick={() => void submit(row)}
-                      data-testid={`qa-qc-submit-${row.id}`}
-                    >
-                      <Send className="mr-2 h-4 w-4" />
-                      {t("construction.qaQc.submitForCheck")}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={!canEditRow(row.createdByUserId)}
-                      onClick={() => openEdit(row)}
-                    >
-                      <Pencil className="mr-2 h-4 w-4" />
-                      {t("common.edit")}
-                    </Button>
-                    {!canEditRow(row.createdByUserId) && <BlockedNote reason="notCreator" />}
+                    {row.status === "Draft" && canManage && (
+                      <>
+                        <Button
+                          size="sm"
+                          disabled={!canEditRow(row.createdByUserId)}
+                          onClick={() => void submit(row)}
+                          data-testid={`qa-qc-submit-${row.id}`}
+                        >
+                          <Send className="mr-2 h-3.5 w-3.5" />
+                          {t("construction.qaQc.submitForCheck")}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={!canEditRow(row.createdByUserId)}
+                          onClick={() => openEdit(row)}
+                        >
+                          <Pencil className="mr-2 h-3.5 w-3.5" />
+                          {t("common.edit")}
+                        </Button>
+                        {!canEditRow(row.createdByUserId) && <BlockedNote reason="notCreator" />}
+                      </>
+                    )}
+                    {row.status === "Draft" && canDeleteRow(row.createdByUserId) && (
+                      <ConstructionDeletionControl
+                        rowVersion={row.rowVersion}
+                        getImpact={() => adminApi.getQaQcDossierDeletionImpact(projectId, row.id)}
+                        deleteRecord={(request) =>
+                          adminApi.deleteQaQcDossier(projectId, row.id, request)
+                        }
+                        onDeleted={() => setReload((value) => value + 1)}
+                      />
+                    )}
+                    <ConstructionReviewActions
+                      allowed={canSiteCheck && scope === "execute"}
+                      status={row.status}
+                      pendingStatus="PendingSiteCheck"
+                      step="site"
+                      createdByUserId={row.createdByUserId}
+                      lastEditedByUserId={row.lastEditedByUserId}
+                      onDecide={(approved, reason) => siteCheck(row, approved, reason)}
+                    />
+                    <ConstructionReviewActions
+                      allowed={canApprove}
+                      status={row.status}
+                      pendingStatus="PendingCm"
+                      step="cm"
+                      createdByUserId={row.createdByUserId}
+                      lastEditedByUserId={row.lastEditedByUserId}
+                      onDecide={(approved, reason) => decide(row, approved, reason)}
+                    />
+                    <QaQcOwnerActions
+                      row={row}
+                      canAct={canSiteCheck && scope === "execute"}
+                      documents={documents}
+                      onInvite={(invitedDate) => invite(row, invitedDate)}
+                      onResult={(body) => ownerResult(row, body)}
+                    />
                   </div>
-                )}
-                {row.status === "Draft" && canDeleteRow(row.createdByUserId) && (
-                  <ConstructionDeletionControl
-                    rowVersion={row.rowVersion}
-                    getImpact={() => adminApi.getQaQcDossierDeletionImpact(projectId, row.id)}
-                    deleteRecord={(request) =>
-                      adminApi.deleteQaQcDossier(projectId, row.id, request)
-                    }
-                    onDeleted={() => setReload((value) => value + 1)}
-                  />
-                )}
-                <ConstructionReviewActions
-                  allowed={canSiteCheck && scope === "execute"}
-                  status={row.status}
-                  pendingStatus="PendingSiteCheck"
-                  step="site"
-                  createdByUserId={row.createdByUserId}
-                  lastEditedByUserId={row.lastEditedByUserId}
-                  onDecide={(approved, reason) => siteCheck(row, approved, reason)}
-                />
-                <ConstructionReviewActions
-                  allowed={canApprove}
-                  status={row.status}
-                  pendingStatus="PendingCm"
-                  step="cm"
-                  createdByUserId={row.createdByUserId}
-                  lastEditedByUserId={row.lastEditedByUserId}
-                  onDecide={(approved, reason) => decide(row, approved, reason)}
-                />
-                <QaQcOwnerActions
-                  row={row}
-                  canAct={canSiteCheck && scope === "execute"}
-                  documents={documents}
-                  onInvite={(invitedDate) => invite(row, invitedDate)}
-                  onResult={(body) => ownerResult(row, body)}
-                />
-                <QaQcReviewHistory row={row} documents={documents} />
-              </article>
-            ))}
+                  <QaQcReviewHistory row={row} documents={documents} />
+                </article>
+              ))}
+            </div>
           </div>
         )}
       </section>

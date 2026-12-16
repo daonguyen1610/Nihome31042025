@@ -366,20 +366,30 @@ export default function VendorPage() {
           ) : (
             <>
               <div className="hidden overflow-x-auto xl:block">
-                <table className="w-full min-w-[820px] text-sm [&_td:not(:first-child)]:border-l [&_th:not(:first-child)]:border-l">
-                  <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
+                <table className="w-full min-w-[820px] divide-y text-sm">
+                  <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
                     <tr>
-                      <th className="px-4 py-2 font-medium">{t("proc.vendors.field.code")}</th>
-                      <th className="px-4 py-2 font-medium">
+                      <th className="whitespace-nowrap px-3.5 py-2.5 font-medium">
+                        {t("proc.vendors.field.code")}
+                      </th>
+                      <th className="whitespace-nowrap px-3.5 py-2.5 font-medium">
                         {t("proc.vendors.field.companyName")}
                       </th>
-                      <th className="px-4 py-2 font-medium">{t("proc.vendors.field.type")}</th>
-                      <th className="px-4 py-2 font-medium">{t("proc.vendors.field.contact")}</th>
-                      <th className="px-4 py-2 font-medium">{t("proc.vendors.field.status")}</th>
-                      <th className="px-4 py-3 text-right">{t("common.actions")}</th>
+                      <th className="whitespace-nowrap px-3.5 py-2.5 font-medium">
+                        {t("proc.vendors.field.type")}
+                      </th>
+                      <th className="whitespace-nowrap px-3.5 py-2.5 font-medium">
+                        {t("proc.vendors.field.contact")}
+                      </th>
+                      <th className="whitespace-nowrap px-3.5 py-2.5 font-medium">
+                        {t("proc.vendors.field.status")}
+                      </th>
+                      <th className="whitespace-nowrap px-3.5 py-2.5 text-right font-medium">
+                        {t("common.actions")}
+                      </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y">
+                  <tbody className="divide-y divide-border/80">
                     {rows.map((vendor) => (
                       <tr
                         key={vendor.id}
