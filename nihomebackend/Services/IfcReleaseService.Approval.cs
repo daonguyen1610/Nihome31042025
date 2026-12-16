@@ -49,8 +49,12 @@ public partial class IfcReleaseService
                     .Where(c => !authors.Contains(c.Id))
                     .Select(c => new IfcReleaseChainCandidateResponse
                     {
-                        UserId = c.Id, Name = c.Name, RoleLabelKey = c.RoleLabelKey, RoleName = c.RoleName,
-                        DepartmentId = c.DepartmentId, DepartmentLabelKey = c.DepartmentLabelKey,
+                        UserId = c.Id,
+                        Name = c.Name,
+                        RoleLabelKey = c.RoleLabelKey,
+                        RoleName = c.RoleName,
+                        DepartmentId = c.DepartmentId,
+                        DepartmentLabelKey = c.DepartmentLabelKey,
                     }).ToList(),
             }).ToList(),
             Blockers = blockers,

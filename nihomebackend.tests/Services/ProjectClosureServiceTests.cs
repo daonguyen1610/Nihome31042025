@@ -55,7 +55,10 @@ public sealed class ProjectClosureServiceTests : IDisposable
         // A user's department follows the group of the role, so the role carries the group.
         var role = new Role
         {
-            Code = "BGD", Name = "Ban Giám đốc", LabelKey = "rbac.role.bgd", RoleGroup = _db.RoleGroups.Single(),
+            Code = "BGD",
+            Name = "Ban Giám đốc",
+            LabelKey = "rbac.role.bgd",
+            RoleGroup = _db.RoleGroups.Single(),
         };
         _db.Users.Single(x => x.Id == Bgd).RoleEntity = role;
         await _db.SaveChangesAsync();
@@ -195,13 +198,21 @@ public sealed class ProjectClosureServiceTests : IDisposable
         foreach (var id in new[] { Creator, Bgd, Pm, OtherBgd })
             _db.Users.Add(new ApplicationUser
             {
-                Id = id, PhoneNumber = $"090000000{id}", FullName = $"User {id}", IsActive = true, DepartmentRoleGroupId = group.Id,
+                Id = id,
+                PhoneNumber = $"090000000{id}",
+                FullName = $"User {id}",
+                IsActive = true,
+                DepartmentRoleGroupId = group.Id,
             });
         var customer = new Customer { Name = "Cơ khí Hòa Bình", Type = CustomerType.Company, SourceCode = "referral" };
         var project = new OperationalProject
         {
-            Code = "PJ-KN", Name = "Nhà xưởng", Customer = customer, ProjectManagerUserId = Pm,
-            CreatedByUserId = Creator, Status = OperationalProjectStatus.Active,
+            Code = "PJ-KN",
+            Name = "Nhà xưởng",
+            Customer = customer,
+            ProjectManagerUserId = Pm,
+            CreatedByUserId = Creator,
+            Status = OperationalProjectStatus.Active,
         };
         _db.OperationalProjects.Add(project);
         _db.SaveChanges();
@@ -209,7 +220,9 @@ public sealed class ProjectClosureServiceTests : IDisposable
         _db.Contracts.Add(NewContract("HD-01", months: 12));
         _db.HandoverRecords.Add(new HandoverRecord
         {
-            OperationalProjectId = project.Id, HandoverCode = "BG-01", Status = HandoverStatus.HandedOver,
+            OperationalProjectId = project.Id,
+            HandoverCode = "BG-01",
+            Status = HandoverStatus.HandedOver,
         });
         _db.SaveChanges();
     }

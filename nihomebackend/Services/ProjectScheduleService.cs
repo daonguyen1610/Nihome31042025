@@ -51,7 +51,9 @@ public sealed class ProjectScheduleService(
 {
     private static readonly Expression<Func<ApplicationUser, ProjectScheduleApproverResponse>> ApproverOf = user => new()
     {
-        UserId = user.Id, Name = user.FullName ?? user.PhoneNumber, Email = user.Email,
+        UserId = user.Id,
+        Name = user.FullName ?? user.PhoneNumber,
+        Email = user.Email,
         RoleLabelKey = user.RoleEntity == null ? null : user.RoleEntity.LabelKey,
         RoleName = user.RoleEntity == null ? null : user.RoleEntity.Name,
         DepartmentId = user.DepartmentRoleGroupId,

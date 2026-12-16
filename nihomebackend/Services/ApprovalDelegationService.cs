@@ -54,7 +54,8 @@ public sealed class ApprovalDelegationService(
 {
     private static readonly Expression<Func<ApplicationUser, ApprovalDelegationPersonResponse>> PersonOf = user => new()
     {
-        Id = user.Id, Name = user.FullName ?? user.Email,
+        Id = user.Id,
+        Name = user.FullName ?? user.Email,
         RoleLabelKey = user.RoleEntity == null ? null : user.RoleEntity.LabelKey,
         RoleName = user.RoleEntity == null ? null : user.RoleEntity.Name,
         DepartmentId = user.DepartmentRoleGroupId,
