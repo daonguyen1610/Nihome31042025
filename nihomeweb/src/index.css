@@ -139,6 +139,8 @@
 
   html {
     scroll-behavior: smooth;
+    /* WCAG 2.4.11 Focus Not Obscured: keep keyboard-focused controls clear of the sticky 56px admin topbar. */
+    scroll-padding-top: calc(4.5rem + env(safe-area-inset-top, 0px));
   }
 
   /* Dialog grids must shrink to the dialog: implicit columns and fieldsets otherwise grow to
@@ -185,6 +187,7 @@
     @apply bg-background text-foreground antialiased;
     font-family: "Be Vietnam Pro", "Inter", system-ui, sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    overflow-wrap: break-word;
   }
 
   h1,
@@ -196,6 +199,20 @@
     font-family: "Be Vietnam Pro", "Inter", system-ui, sans-serif;
     @apply tracking-tight;
     letter-spacing: -0.02em;
+  }
+
+  .admin-scope h1,
+  .admin-scope h2,
+  .admin-scope h3 {
+    text-wrap: balance;
+  }
+
+  .admin-scope p {
+    text-wrap: pretty;
+  }
+
+  .admin-scope :where(code) {
+    overflow-wrap: anywhere;
   }
 
   .font-display {
@@ -602,7 +619,7 @@
   z-index: 1;
 }
 
-/* Restrained, crisp panel/tab/filter reveal (160ms, no bounce; neutralized by reduced-motion). */
+/* Restrained, crisp panel/tab/filter reveal (160ms, no bounce; opt-in via prefers-reduced-motion: no-preference). */
 @keyframes erpReveal {
   from {
     opacity: 0;
@@ -613,8 +630,10 @@
     transform: translateY(0);
   }
 }
-.admin-scope .animate-erp-reveal {
-  animation: erpReveal 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+@media (prefers-reduced-motion: no-preference) {
+  .admin-scope .animate-erp-reveal {
+    animation: erpReveal 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
 }
 
 /* Tactile clickable table rows: subtle sky wash + 2.5px crimson left hairline without layout shift. */
@@ -628,6 +647,24 @@
 .admin-scope tbody tr.cursor-pointer:hover {
   background-color: hsl(214 60% 97% / 0.9);
   box-shadow: inset 2.5px 0 0 hsl(var(--brand) / 0.72);
+}
+
+/* High Contrast / Forced Colors fallback so focus rings and active states remain visible. */
+@media (forced-colors: active) {
+  .admin-scope :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  .admin-scope tbody tr[tabindex]:hover,
+  .admin-scope tbody tr.cursor-pointer:hover {
+    outline: 1px solid Highlight;
+  }
+}
+
+/* Keyboard-scrollable table regions get a crisp focus outline when navigated via Tab. */
+.admin-scope [role="region"][tabindex="0"]:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
 }
 
 /* Smooth dual-layer depth helper for elevated ERP surfaces. */

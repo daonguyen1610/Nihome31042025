@@ -20,7 +20,7 @@ export const DesignScheduleTimeline = ({ tasks, members }: Props) => {
   const { t, lang } = useI18n();
   if (!tasks.length)
     return (
-      <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">
+      <div className="bg-blueprint-grid rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
         {t("designProjects.schedule.timeline.empty")}
       </div>
     );
@@ -35,24 +35,29 @@ export const DesignScheduleTimeline = ({ tasks, members }: Props) => {
 
   return (
     <section
-      className="rounded-lg border border-border bg-card p-4"
+      className="erp-surface rounded-xl border border-border border-t-[3px] border-t-violet-500 bg-card p-5"
       aria-labelledby="design-schedule-timeline-title"
     >
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h3
             id="design-schedule-timeline-title"
-            className="font-semibold text-foreground flex items-center gap-2"
+            className="flex items-center gap-2 font-semibold text-foreground"
           >
             {t("designProjects.schedule.timeline.title")}
             <InfoTip>{t("designProjects.schedule.timeline.description")}</InfoTip>
           </h3>
         </div>
-        <span className="text-xs text-muted-foreground">
+        <span className="rounded-md border border-border/70 bg-workspace/60 px-2 py-0.5 font-mono text-xs tabular-nums text-muted-foreground">
           {format(start)} – {format(end)}
         </span>
       </div>
-      <div className="mt-4 overflow-x-auto pb-2">
+      <div
+        className="mt-4 overflow-x-auto pb-2"
+        role="region"
+        aria-labelledby="design-schedule-timeline-title"
+        tabIndex={0}
+      >
         <div className="min-w-[720px] space-y-2">
           {tasks.map((task) => {
             const left = ((timestamp(task.plannedStart) - start) / day / totalDays) * 100;
@@ -62,7 +67,7 @@ export const DesignScheduleTimeline = ({ tasks, members }: Props) => {
             return (
               <article
                 key={task.id}
-                className="grid grid-cols-[220px_1fr] items-center gap-3 rounded-md border border-border p-2"
+                className="grid grid-cols-[240px_1fr] items-center gap-3 rounded-lg border border-border/70 bg-workspace/30 p-2.5 transition-colors hover:bg-sky-50/40"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
@@ -71,8 +76,8 @@ export const DesignScheduleTimeline = ({ tasks, members }: Props) => {
                     ) : null}
                     <strong className="truncate text-sm text-foreground">{task.name}</strong>
                   </div>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {task.code} ·{" "}
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                    <span className="font-mono font-medium text-violet-700">{task.code}</span> ·{" "}
                     {memberById.get(task.assigneeMemberId)?.userName ??
                       t("designProjects.schedule.value.unknown")}
                   </p>

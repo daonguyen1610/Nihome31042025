@@ -93,7 +93,10 @@ function DraftContract({ projectId, onCreated }: { projectId: number; onCreated:
     }
   }
   return (
-    <section className="space-y-3 rounded-lg border p-4" data-testid="construction-contract-draft">
+    <section
+      className="erp-surface space-y-3 rounded-xl border border-t-[3px] border-t-amber-500 bg-card p-5"
+      data-testid="construction-contract-draft"
+    >
       <h3 className="font-semibold flex items-center gap-2">
         {t("construction.handoff.createDraft")}
         <InfoTip>{t("construction.handoff.draftBoundary")}</InfoTip>
@@ -349,26 +352,41 @@ function ResourceCard({
     formatDateTime(value, lang, { dateStyle: "short", timeStyle: "short" });
   return (
     <article
-      className="space-y-3 rounded-lg border p-4"
+      className="erp-surface erp-surface-interactive space-y-3 rounded-xl border border-t-[3px] border-t-amber-500 bg-card p-5"
       data-testid={`construction-procurement-${row.id}`}
     >
-      <div className="flex flex-wrap justify-between gap-2">
-        <h3 className="font-semibold">
-          {row.code} · {row.wbsCode}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex flex-wrap items-center gap-2 font-semibold">
+          <span className="rounded-md border border-amber-200/90 bg-amber-50/90 px-2 py-0.5 font-mono text-xs font-semibold text-amber-800">
+            {row.code}
+          </span>
+          <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-xs font-medium text-slate-700">
+            {row.wbsCode}
+          </span>
         </h3>
-        <span>
+        <span
+          className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+            row.suppliedAt
+              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+              : row.contractId
+                ? "border-blue-200 bg-blue-50 text-blue-700"
+                : "border-amber-200 bg-amber-50 text-amber-800"
+          }`}
+        >
           {t(
             `construction.handoff.${row.suppliedAt ? "Supplied" : row.contractId ? "ContractLinked" : "AwaitingContract"}`,
           )}
         </span>
       </div>
-      <p>
+      <p className="text-sm font-medium text-foreground">
         {t(
           row.type === "Equipment"
             ? "construction.resourceRequests.equipment"
             : "construction.resourceRequests.labour",
         )}{" "}
-        · {formatNumber(row.quantity, lang)} {row.unit}
+        ·{" "}
+        <span className="font-mono font-bold tabular-nums">{formatNumber(row.quantity, lang)}</span>{" "}
+        {row.unit}
       </p>
       <p className="break-words text-sm">{row.reason}</p>
       {row.contractNumber && (

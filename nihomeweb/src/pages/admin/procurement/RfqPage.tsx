@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { MultiFilePicker } from "@/components/ui/multi-file-picker";
 import {
@@ -619,67 +620,94 @@ function RfqWorkspace({
             <PageEmpty message={t("rfq.empty")} />
           ) : (
             <>
-              <div className="hidden overflow-x-auto md:block">
+              <div
+                className="hidden overflow-x-auto md:block"
+                role="region"
+                aria-label={t("rfq.title")}
+                tabIndex={0}
+              >
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-muted">
+                  <thead className="bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                     <tr>
                       {["title", "boq", "status", "owner", "bids", "issued", "due", "updated"].map(
                         (key) => (
-                          <th key={key} className="p-3">
+                          <th key={key} scope="col" className="px-3.5 py-3">
                             {t(`rfq.field.${key}`)}
                           </th>
                         ),
                       )}
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-border/70">
                     {rows.map((row) => (
-                      <tr key={row.id} className="border-t">
-                        <td className="max-w-64 p-3">
-                          <button
-                            className="text-left font-medium text-primary underline"
-                            onClick={() => onSelect(row.id)}
-                          >
-                            {row.title}
-                          </button>
-                          <div className="mt-1 break-all text-xs text-muted-foreground">
+                      <tr key={row.id} className="transition-colors hover:bg-sky-50/50">
+                        <td className="max-w-64 px-3.5 py-3">
+                          <span className="inline-flex rounded-md border border-amber-200/90 bg-amber-50/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-800">
                             {row.code}
+                          </span>
+                          <div className="mt-1">
+                            <button
+                              type="button"
+                              className="text-left font-semibold text-foreground hover:text-blue-700 hover:underline"
+                              onClick={() => onSelect(row.id)}
+                            >
+                              {row.title}
+                            </button>
                           </div>
                         </td>
-                        <td className="p-3">#{row.boqRevision}</td>
-                        <td className="p-3">{statusBadge(row)}</td>
-                        <td className="p-3">{row.ownerName}</td>
-                        <td className="p-3">
+                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs font-semibold text-muted-foreground">
+                          #{row.boqRevision}
+                        </td>
+                        <td className="px-3.5 py-3">{statusBadge(row)}</td>
+                        <td className="px-3.5 py-3">
+                          {row.ownerName ? <PersonChip name={row.ownerName} size="xs" /> : "—"}
+                        </td>
+                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs font-semibold tabular-nums">
                           {groupNumber(row.receivedCount)}/{groupNumber(row.invitedCount)}
                         </td>
-                        <td className="p-3">{date(row.issuedAt)}</td>
-                        <td className="p-3">{date(row.dueAt)}</td>
-                        <td className="p-3">{date(row.updatedAt)}</td>
+                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums text-muted-foreground">
+                          {date(row.issuedAt)}
+                        </td>
+                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums text-muted-foreground">
+                          {date(row.dueAt)}
+                        </td>
+                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums text-muted-foreground">
+                          {date(row.updatedAt)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              <div className="divide-y md:hidden">
+              <div className="grid gap-3 p-3 md:hidden">
                 {rows.map((row) => (
-                  <article className="space-y-3 p-4" key={row.id}>
+                  <article
+                    className="erp-surface erp-surface-interactive space-y-2.5 rounded-xl border bg-card p-4"
+                    key={row.id}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="inline-flex rounded-md border border-amber-200/90 bg-amber-50/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-800">
+                        {row.code}
+                      </span>
+                      {statusBadge(row)}
+                    </div>
                     <button
-                      className="text-left font-semibold text-primary underline"
+                      type="button"
+                      className="block text-left font-semibold text-foreground hover:text-blue-700 hover:underline"
                       onClick={() => onSelect(row.id)}
                     >
                       {row.title}
                     </button>
-                    <p className="break-all text-xs text-muted-foreground">{row.code}</p>
-                    {statusBadge(row)}
-                    <p className="text-sm">
-                      {row.ownerName} · BOQ #{row.boqRevision}
-                    </p>
-                    <p className="text-sm">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      {row.ownerName ? <PersonChip name={row.ownerName} size="xs" /> : null}
+                      <span className="font-mono">BOQ #{row.boqRevision}</span>
+                      <span className="font-mono tabular-nums">
+                        {t("rfq.field.bids")}: {groupNumber(row.receivedCount)}/
+                        {groupNumber(row.invitedCount)}
+                      </span>
+                    </div>
+                    <p className="font-mono text-xs tabular-nums text-muted-foreground">
                       {t("rfq.field.due")}: {date(row.dueAt)}
-                    </p>
-                    <p className="text-sm">
-                      {t("rfq.field.bids")}: {groupNumber(row.receivedCount)}/
-                      {groupNumber(row.invitedCount)}
                     </p>
                   </article>
                 ))}
@@ -694,26 +722,62 @@ function RfqWorkspace({
       ) : (
         detail && (
           <>
-            <div className="space-y-3 rounded-lg border p-5">
-              <h2 className="text-xl font-semibold">{detail.header.title}</h2>
-              {statusBadge(detail.header)}
-              <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-                <span>
-                  {t("rfq.field.owner")}: {detail.header.ownerName}
+            <div className="erp-surface space-y-3.5 rounded-xl border border-t-[3px] border-t-amber-500 bg-card p-5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="rounded-md border border-amber-200/90 bg-amber-50/90 px-2 py-0.5 font-mono text-xs font-semibold text-amber-800">
+                  {detail.header.code}
                 </span>
-                <span>
-                  BOQ #{detail.header.boqRevision} · {detail.currency}
-                </span>
-                <span>
-                  {t("rfq.field.issued")}: {date(detail.header.issuedAt)}
-                </span>
-                <span>
-                  {t("rfq.field.due")}: {date(detail.header.dueAt)}
-                </span>
-                <span>
-                  {t("rfq.field.bids")}: {groupNumber(detail.header.receivedCount)}/
-                  {groupNumber(detail.header.invitedCount)}
-                </span>
+                {statusBadge(detail.header)}
+              </div>
+              <h2 className="text-xl font-bold tracking-tight text-foreground">
+                {detail.header.title}
+              </h2>
+              <div className="grid gap-2.5 text-sm sm:grid-cols-2 lg:grid-cols-5">
+                <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
+                  <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                    {t("rfq.field.owner")}
+                  </div>
+                  <div className="mt-1">
+                    {detail.header.ownerName ? (
+                      <PersonChip name={detail.header.ownerName} size="xs" />
+                    ) : (
+                      "—"
+                    )}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
+                  <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                    BOQ
+                  </div>
+                  <div className="mt-1 font-mono text-xs font-semibold">
+                    #{detail.header.boqRevision} · {detail.currency}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
+                  <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                    {t("rfq.field.issued")}
+                  </div>
+                  <div className="mt-1 font-mono text-xs tabular-nums">
+                    {date(detail.header.issuedAt)}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
+                  <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                    {t("rfq.field.due")}
+                  </div>
+                  <div className="mt-1 font-mono text-xs tabular-nums">
+                    {date(detail.header.dueAt)}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
+                  <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                    {t("rfq.field.bids")}
+                  </div>
+                  <div className="mt-1 font-mono text-xs font-bold tabular-nums text-blue-700">
+                    {groupNumber(detail.header.receivedCount)}/
+                    {groupNumber(detail.header.invitedCount)}
+                  </div>
+                </div>
               </div>
               {detail.note && <p className="whitespace-pre-wrap text-sm">{detail.note}</p>}
               {detail.header.status === "Draft" &&
@@ -812,19 +876,23 @@ function RfqWorkspace({
                 {t("rfq.matrixScrollHint")}
               </p>
               <div
-                className="max-w-full overflow-x-auto rounded-lg border"
+                className="erp-surface max-w-full overflow-x-auto rounded-xl border bg-card"
                 role="region"
                 aria-label={t("rfq.matrix")}
                 tabIndex={0}
               >
                 <table className="w-full min-w-[640px] text-left text-sm">
-                  <thead className="bg-muted">
+                  <thead className="bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                     <tr>
-                      <th className="min-w-52 p-3">{t("rfq.field.boq")}</th>
+                      <th scope="col" className="min-w-52 px-3.5 py-3">
+                        {t("rfq.field.boq")}
+                      </th>
                       {detail.vendors.map((v) => (
-                        <th key={v.id} className="min-w-52 p-3">
-                          {v.name}
-                          <small className="mt-1 block font-normal text-muted-foreground">
+                        <th key={v.id} scope="col" className="min-w-52 px-3.5 py-3">
+                          <span className="text-xs font-semibold normal-case text-foreground">
+                            {v.name}
+                          </span>
+                          <small className="mt-0.5 block font-normal normal-case text-muted-foreground">
                             {v.invitationDeliveryError
                               ? t("rfq.portal.deliveryFailed")
                               : v.invitationSentAt
@@ -835,15 +903,18 @@ function RfqWorkspace({
                       ))}
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-border/70">
                     {detail.lines.map((line) => (
-                      <tr key={line.id} className="border-t">
-                        <th className="p-3 font-medium">
-                          {line.itemCode}
-                          <div className="text-xs font-normal">
+                      <tr key={line.id} className="transition-colors hover:bg-sky-50/40">
+                        <th scope="row" className="px-3.5 py-3 font-medium">
+                          <span className="font-mono text-xs font-semibold text-amber-800">
+                            {line.itemCode}
+                          </span>
+                          <div className="mt-0.5 text-xs font-normal text-foreground">
                             {line.description}
-                            <br />
-                            {quantity.format(line.quantity)} {line.unit}
+                            <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                              {quantity.format(line.quantity)} {line.unit}
+                            </div>
                           </div>
                         </th>
                         {detail.vendors.map((v) => {
@@ -854,26 +925,32 @@ function RfqWorkspace({
                           return (
                             <td
                               key={v.id}
-                              className={`p-3 ${v.isActive && cell && Date.parse(bid!.validUntil) >= Date.now() && cell.unitPrice === line.lowestUnitPrice ? "bg-success-soft text-success-strong" : ""}`}
+                              className={`px-3.5 py-3 ${v.isActive && cell && Date.parse(bid!.validUntil) >= Date.now() && cell.unitPrice === line.lowestUnitPrice ? "bg-emerald-50/80 text-emerald-800" : ""}`}
                             >
                               {cell ? (
                                 <>
-                                  <div>{formatMoney(cell.unitPrice, bid!.currency)}</div>
-                                  <div className="text-xs">
+                                  <div className="font-mono text-xs font-semibold tabular-nums">
+                                    {formatMoney(cell.unitPrice, bid!.currency)}
+                                  </div>
+                                  <div className="mt-0.5 font-mono text-[11px] tabular-nums opacity-85">
                                     {t("rfq.field.total")}:{" "}
                                     {formatMoney(cell.amountVnd, bid!.currency)}
                                   </div>
                                 </>
                               ) : (
-                                t("rfq.missing")
+                                <span className="text-xs text-muted-foreground">
+                                  {t("rfq.missing")}
+                                </span>
                               )}
                             </td>
                           );
                         })}
                       </tr>
                     ))}
-                    <tr className="border-t bg-muted/30">
-                      <th className="p-3">{t("rfq.field.total")}</th>
+                    <tr className="border-t-2 border-border bg-slate-50/80">
+                      <th scope="row" className="px-3.5 py-3 text-xs font-semibold uppercase">
+                        {t("rfq.field.total")}
+                      </th>
                       {detail.vendors.map((v) => {
                         const bid = detail.bids.find(
                           (b) => b.vendorId === v.id && b.isCurrent && !b.withdrawnAt,
@@ -881,11 +958,13 @@ function RfqWorkspace({
                         return (
                           <td
                             key={v.id}
-                            className={`p-3 ${bid?.isLowest ? "bg-success-soft" : ""}`}
+                            className={`px-3.5 py-3 ${bid?.isLowest ? "bg-emerald-50/80" : ""}`}
                           >
                             {bid ? (
                               <>
-                                <strong>{formatMoney(bid.totalOriginal, bid.currency)}</strong>
+                                <strong className="font-mono text-sm font-bold tabular-nums text-blue-700">
+                                  {formatMoney(bid.totalOriginal, bid.currency)}
+                                </strong>
                                 <p>{!bid.isComplete && t("rfq.partial")}</p>
                                 <p>{!bid.isEligible && t("rfq.ineligible")}</p>
                                 <p className="mt-2">

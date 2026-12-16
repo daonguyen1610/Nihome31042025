@@ -110,14 +110,14 @@ export function ScrollableTabsList({
         onScroll={updateScrollState}
         onWheel={() => cancelAnimationFrame(revealFrameRef.current)}
         onPointerDown={() => cancelAnimationFrame(revealFrameRef.current)}
-        className="min-w-0 flex-1 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="min-w-0 flex-1 snap-x snap-proximity overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <TabsList
           {...props}
           className={cn(
             "inline-flex h-auto w-max min-w-full justify-start",
             variant === "underlined" &&
-              "gap-x-1 rounded-none bg-transparent p-0 shadow-[inset_0_-1px_0_hsl(var(--border))] pointer-coarse:min-h-0 [&>[role=tab]]:min-h-10 [&>[role=tab]]:shrink-0 [&>[role=tab]]:rounded-none [&>[role=tab]]:border-b-2 [&>[role=tab]]:border-transparent [&>[role=tab]]:bg-transparent [&>[role=tab]]:px-3 [&>[role=tab]]:py-2.5 [&>[role=tab]]:text-muted-foreground [&>[role=tab]]:shadow-none [&>[role=tab]]:ring-offset-0 hover:[&>[role=tab]]:text-foreground focus-visible:[&>[role=tab]]:ring-inset focus-visible:[&>[role=tab]]:ring-offset-0 [&>[role=tab][data-state=active]]:border-primary [&>[role=tab][data-state=active]]:bg-transparent [&>[role=tab][data-state=active]]:text-primary [&>[role=tab][data-state=active]]:shadow-none",
+              "gap-x-1 rounded-none bg-transparent p-0 shadow-[inset_0_-1px_0_hsl(var(--border))] pointer-coarse:min-h-0 [&>[role=tab]]:min-h-10 [&>[role=tab]]:shrink-0 [&>[role=tab]]:snap-start [&>[role=tab]]:rounded-none [&>[role=tab]]:border-b-2 [&>[role=tab]]:border-transparent [&>[role=tab]]:bg-transparent [&>[role=tab]]:px-3 [&>[role=tab]]:py-2.5 [&>[role=tab]]:text-muted-foreground [&>[role=tab]]:shadow-none [&>[role=tab]]:ring-offset-0 hover:[&>[role=tab]]:text-foreground focus-visible:[&>[role=tab]]:ring-inset focus-visible:[&>[role=tab]]:ring-offset-0 [&>[role=tab][data-state=active]]:border-primary [&>[role=tab][data-state=active]]:bg-transparent [&>[role=tab][data-state=active]]:text-primary [&>[role=tab][data-state=active]]:shadow-none",
             className,
           )}
         >

@@ -87,33 +87,49 @@ export function ProcurementIfcInbox({ projectId }: { projectId: number }) {
           {rows.map((row) => (
             <li
               key={row.recipientId}
-              className="space-y-3 rounded-lg bg-card p-4"
+              className="erp-surface erp-surface-interactive space-y-3 rounded-xl border border-t-[3px] border-t-amber-500 bg-card p-5"
               data-testid={`procurement-ifc-${row.recipientId}`}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h3 className="break-words font-semibold">
-                    {row.releaseNumber} · {row.title}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-md border border-amber-200/90 bg-amber-50/90 px-2 py-0.5 font-mono text-xs font-semibold text-amber-800">
+                      {row.releaseNumber}
+                    </span>
+                    <span className="rounded border border-violet-200/80 bg-violet-50/80 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-violet-700">
+                      {row.dossierCode}
+                    </span>
+                  </div>
+                  <h3 className="mt-1.5 break-words text-base font-semibold text-foreground">
+                    {row.title}
                   </h3>
-                  <p className="text-sm text-muted-foreground">
-                    {row.dossierCode} ·{" "}
+                  <p className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">
                     {row.releaseDate ? formatDateTime(row.releaseDate, lang) : "—"}
                   </p>
                 </div>
-                <p className="text-sm">
+                <span
+                  className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                    row.acknowledgedAt
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      : "border-amber-200 bg-amber-50 text-amber-800"
+                  }`}
+                >
                   {row.acknowledgedAt
                     ? t("procurement.ifc.received")
                     : t("procurement.ifc.pending")}
-                </p>
+                </span>
               </div>
-              <ul className="space-y-2">
+              <ul className="space-y-2 rounded-lg border border-border/60 bg-workspace/40 p-3">
                 {row.drawings.map((drawing) => (
                   <li
                     key={drawing.itemId}
-                    className="flex flex-wrap items-center justify-between gap-2"
+                    className="flex flex-wrap items-center justify-between gap-2 text-sm"
                   >
                     <span className="min-w-0 break-words">
-                      {drawing.code} · {drawing.title}
+                      <span className="font-mono text-xs font-semibold text-blue-700">
+                        {drawing.code}
+                      </span>{" "}
+                      · {drawing.title}
                     </span>
                     {drawing.hasFile && (
                       <AdminFilePreview
