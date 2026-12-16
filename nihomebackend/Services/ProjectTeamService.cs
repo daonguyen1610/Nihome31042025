@@ -65,7 +65,7 @@ public sealed class ProjectTeamService(
             .Where(item => item.OperationalProjectId == projectId &&
                 (item.EntityType == "Member" && db.OperationalProjectMembers.Any(member =>
                     member.Id == item.EntityId && member.DesignProjectId == designProjectId) ||
-                 item.EntityType == "MemberPermissions" && db.OperationalProjectMembers.Any(member =>
+                 item.EntityType == ProjectHistoryEntity.MemberPermissions && db.OperationalProjectMembers.Any(member =>
                     member.Id == item.EntityId && member.DesignProjectId == designProjectId) ||
                  item.EntityType == "Assignment" && db.OperationalProjectAssignments.Any(assignment =>
                     assignment.Id == item.EntityId && assignment.AssigneeMember.DesignProjectId == designProjectId) ||
@@ -92,9 +92,9 @@ public sealed class ProjectTeamService(
             select new OperationalProjectTeamHistoryResponse
             {
                 Id = change.Id,
-                EntityType = "ProjectCode",
+                EntityType = ProjectHistoryEntity.ProjectCode,
                 EntityId = projectId,
-                Action = "Renamed",
+                Action = ProjectHistoryAction.Renamed,
                 ChangedAt = change.ChangedAt,
                 ChangedByUserId = change.ChangedByUserId,
                 ChangedByName = actor == null ? change.ChangedByUserId.ToString() : actor.FullName ?? actor.Email,
@@ -190,7 +190,7 @@ public sealed class ProjectTeamService(
                 "Người dùng đã có phân công đang hiệu lực trong Dự án. Hãy cập nhật phân công hiện có.");
         }
         var response = MapMember(await MemberQuery(projectId).SingleAsync(item => item.Id == member.Id, ct));
-        await AddHistoryAsync(projectId, "Member", member.Id, "Created", response, callerUserId, ct);
+        await AddHistoryAsync(projectId, ProjectHistoryEntity.Member, member.Id, ProjectHistoryAction.Created, response, callerUserId, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         return response;
     }
@@ -243,8 +243,8 @@ public sealed class ProjectTeamService(
         await SyncDesignLeadershipAsync(member, callerUserId, wasManager, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         var response = MapMember(await MemberQuery(projectId).SingleAsync(item => item.Id == member.Id, ct));
-        await AddHistoryAsync(projectId, "Member", member.Id,
-            member.EndedAt.HasValue ? "Ended" : "Updated", response, callerUserId, ct);
+        await AddHistoryAsync(projectId, ProjectHistoryEntity.Member, member.Id,
+            member.EndedAt.HasValue ? ProjectHistoryAction.Ended : ProjectHistoryAction.Updated, response, callerUserId, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         return response;
     }
@@ -299,7 +299,7 @@ public sealed class ProjectTeamService(
         await db.SaveChangesAsync(ct);
 
         var response = MapMember(await MemberQuery(projectId).SingleAsync(item => item.Id == member.Id, ct));
-        await AddHistoryAsync(projectId, "MemberPermissions", member.Id, "Updated", response, callerUserId, ct);
+        await AddHistoryAsync(projectId, ProjectHistoryEntity.MemberPermissions, member.Id, ProjectHistoryAction.Updated, response, callerUserId, ct);
         return response;
     }
 
@@ -349,7 +349,7 @@ public sealed class ProjectTeamService(
         }
         var response = MapAssignment(await AssignmentQuery(projectId)
             .SingleAsync(item => item.Id == assignment.Id, ct));
-        await AddHistoryAsync(projectId, "Assignment", assignment.Id, "Created", response, callerUserId, ct);
+        await AddHistoryAsync(projectId, ProjectHistoryEntity.Assignment, assignment.Id, ProjectHistoryAction.Created, response, callerUserId, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         return response;
     }
@@ -392,7 +392,7 @@ public sealed class ProjectTeamService(
             assignment.UpdatedByUserId = callerUserId;
             await CrmConcurrency.SaveChangesAsync(db, ct);
             var oldResponse = MapAssignment(await AssignmentQuery(projectId).SingleAsync(item => item.Id == assignment.Id, ct));
-            await AddHistoryAsync(projectId, "Assignment", assignment.Id, "Reassigned", oldResponse, callerUserId, ct);
+            await AddHistoryAsync(projectId, ProjectHistoryEntity.Assignment, assignment.Id, ProjectHistoryAction.Reassigned, oldResponse, callerUserId, ct);
             var replacement = new OperationalProjectAssignment
             {
                 PreviousAssignmentId = assignment.Id,
@@ -427,7 +427,7 @@ public sealed class ProjectTeamService(
                 await db.SaveChangesAsync(ct);
             }
             var replacementResponse = MapAssignment(await AssignmentQuery(projectId).SingleAsync(item => item.Id == replacement.Id, ct));
-            await AddHistoryAsync(projectId, "Assignment", replacement.Id, "Created", replacementResponse, callerUserId, ct);
+            await AddHistoryAsync(projectId, ProjectHistoryEntity.Assignment, replacement.Id, ProjectHistoryAction.Created, replacementResponse, callerUserId, ct);
             if (transferTransaction is not null) await transferTransaction.CommitAsync(ct);
             return replacementResponse;
         }
@@ -452,7 +452,7 @@ public sealed class ProjectTeamService(
         await CrmConcurrency.SaveChangesAsync(db, ct);
         var response = MapAssignment(await AssignmentQuery(projectId)
             .SingleAsync(item => item.Id == assignment.Id, ct));
-        await AddHistoryAsync(projectId, "Assignment", assignment.Id, "Updated", response, callerUserId, ct);
+        await AddHistoryAsync(projectId, ProjectHistoryEntity.Assignment, assignment.Id, ProjectHistoryAction.Updated, response, callerUserId, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         return response;
     }

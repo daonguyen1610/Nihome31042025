@@ -586,9 +586,9 @@ public class OperationalProjectService(
         db.OperationalProjectTeamHistory.Add(new OperationalProjectTeamHistory
         {
             OperationalProjectId = project.Id,
-            EntityType = "Project",
+            EntityType = ProjectHistoryEntity.Project,
             EntityId = project.Id,
-            Action = "Reopened",
+            Action = ProjectHistoryAction.Reopened,
             SnapshotJson = JsonSerializer.Serialize(new
             {
                 FromStatus = OperationalProjectStatus.Completed.ToString(),

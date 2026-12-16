@@ -107,6 +107,31 @@ public class OperationalProjectTeamHistory
     public ApplicationUser ChangedByUser { get; set; } = null!;
 }
 
+/// <summary>The kinds of row in a project's change history. The history screen translates each one, so a new kind needs its texts.</summary>
+// translation-keys: designProjects.team.history.entity.
+public static class ProjectHistoryEntity
+{
+    public const string Project = "Project";
+    public const string ProjectCode = "ProjectCode";
+    public const string Member = "Member";
+    public const string MemberPermissions = "MemberPermissions";
+    public const string Assignment = "Assignment";
+    public const string LegacyTeamSync = "LegacyTeamSync";
+}
+
+/// <summary>What happened to a history row's record; see <see cref="ProjectHistoryEntity"/>.</summary>
+// translation-keys: designProjects.team.history.action.
+public static class ProjectHistoryAction
+{
+    public const string Created = "Created";
+    public const string Updated = "Updated";
+    public const string Reassigned = "Reassigned";
+    public const string Ended = "Ended";
+    public const string Synchronized = "Synchronized";
+    public const string Renamed = "Renamed";
+    public const string Reopened = "Reopened";
+}
+
 public enum ProjectTeamRoleCode
 {
     ProjectManager = 0,
