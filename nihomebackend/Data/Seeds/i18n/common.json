@@ -1686,5 +1686,13 @@
     "en": "The record was not found, or you are not one of the people who may see it.",
     "zh": "未找到该记录，或您不在可查看人员之列。",
     "ja": "記録が見つからないか、閲覧できる担当者に含まれていません。"
+  },
+  {
+    "key": "common.infoTip",
+    "category": "common",
+    "vi": "Xem giải thích",
+    "en": "Show explanation",
+    "zh": "查看说明",
+    "ja": "説明を見る"
   }
 ]

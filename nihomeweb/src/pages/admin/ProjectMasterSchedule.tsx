@@ -7,6 +7,7 @@ import { useAppSelector } from "@/store";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -1594,10 +1595,10 @@ export const ProjectMasterSchedule = ({
 
       <header className="flex flex-col gap-4 border-b pb-4 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start lg:gap-6">
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold">{t("operationalProjects.schedule.title")}</h2>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            {t("scheduleUx.masterSubtitle")}
-          </p>
+          <h2 className="flex items-center gap-2 text-lg font-semibold">
+            {t("operationalProjects.schedule.title")}
+            <InfoTip>{t("scheduleUx.masterSubtitle")}</InfoTip>
+          </h2>
           {selected && (
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               <ConstructionStatusBadge tone={SCHEDULE_STATUS_TONE[selected.status]}>

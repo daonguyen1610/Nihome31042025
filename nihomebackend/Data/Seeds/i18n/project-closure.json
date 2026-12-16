@@ -82,18 +82,18 @@
   {
     "key": "projectClosure.title",
     "category": "projectClosure",
-    "vi": "Bàn giao, quyết toán và bảo hành",
-    "en": "Handover, settlement and warranty",
-    "zh": "交接、结算与保修",
-    "ja": "引渡し・精算・保証"
+    "vi": "Cổng 6: bàn giao, quyết toán và bảo hành",
+    "en": "Gate 6: handover, settlement and warranty",
+    "zh": "第 6 关：交接、结算与保修",
+    "ja": "ゲート6：引渡し・精算・保証"
   },
   {
     "key": "projectClosure.intro",
     "category": "projectClosure",
-    "vi": "Cổng 6: quản lý dự án trình khi đã bàn giao và quyết toán xong. Sau khi duyệt, hạn bảo hành được tính.",
-    "en": "Gate 6: the project manager submits it once handover and settlement are done. After approval the warranty deadline is set.",
-    "zh": "第 6 关：交接与结算完成后由项目经理提交。批准后计算保修截止日。",
-    "ja": "ゲート6：引渡しと精算の完了後にプロジェクトマネージャーが申請します。承認後に保証期限が決まります。"
+    "vi": "Cổng 6 là bước kiểm tra cuối của công trình (QT-06, bước 6). Quản lý dự án trình khi công trình đã bàn giao và mọi hợp đồng bán ra có thi công đã quyết toán. Người trình chọn một người duyệt. Khi người đó duyệt, hạn bảo hành bắt đầu tính từ ngày duyệt.",
+    "en": "Gate 6 is the final check of the works (QT-06, step 6). The project manager submits it once the works are handed over and every sale contract with construction is settled. The submitter picks one approver. When that person approves, the warranty starts counting from the approval day.",
+    "zh": "第 6 关是工程的最终检查（QT-06，第 6 步）。工程交接完毕且所有含施工的销售合同结算后，由项目经理提交，并选择一位审批人。审批人批准后，保修期自批准日起算。",
+    "ja": "ゲート6は工事の最終確認です（QT-06、ステップ6）。引渡しが済み、施工を含むすべての販売契約が精算されたらプロジェクトマネージャーが申請し、承認者を1人選びます。承認された日から保証期間が始まります。"
   },
   {
     "key": "projectClosure.missing.title",

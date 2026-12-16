@@ -75,6 +75,8 @@ type Props = {
   canManage: boolean;
   /** Checking a lost file only needs the manage permission, not managing the project. */
   canVerify?: boolean;
+  /** A page that shows the description beside its own heading passes false. */
+  showDescription?: boolean;
   onCountChange?: (count: number) => void;
   sourceOptions?: Array<{ entityType: string; recordId: number; label: string; category: string }>;
 };
@@ -86,6 +88,7 @@ export default function ProjectDocumentsPanel({
   designProjectId,
   canManage,
   canVerify = canManage,
+  showDescription = true,
   onCountChange,
   sourceOptions,
 }: Props) {
@@ -514,9 +517,11 @@ export default function ProjectDocumentsPanel({
 
   return (
     <div className="min-w-0 space-y-4" data-testid="project-documents-section">
-      <p className="text-sm text-muted-foreground">
-        {t("operationalProjects.documents.description")}
-      </p>
+      {showDescription && (
+        <p className="text-sm text-muted-foreground">
+          {t("operationalProjects.documents.description")}
+        </p>
+      )}
       {canManage && (
         <div
           className="grid min-w-0 grid-cols-1 gap-3 rounded-md border bg-muted/30 p-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)_minmax(0,0.65fr)_auto] xl:items-end [&>div]:min-w-0"

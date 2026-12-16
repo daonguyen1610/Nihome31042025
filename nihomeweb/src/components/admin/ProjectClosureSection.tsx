@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -103,8 +104,10 @@ export function ProjectClosureSection({ projectId }: { projectId: number }) {
 
   return (
     <section className="rounded-lg border bg-card p-4" data-testid="project-closure">
-      <h2 className="font-medium">{t("projectClosure.title")}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">{t("projectClosure.intro")}</p>
+      <h2 className="flex items-center gap-2 font-medium">
+        {t("projectClosure.title")}
+        <InfoTip>{t("projectClosure.intro")}</InfoTip>
+      </h2>
 
       <div className="mt-3 space-y-3 text-sm">
         {approvedOn ? (

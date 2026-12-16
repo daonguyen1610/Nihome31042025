@@ -34,6 +34,7 @@ import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import ProjectDocumentsPanel from "@/pages/admin/ProjectDocumentsPanel";
 import { ProjectMasterSchedule } from "@/pages/admin/ProjectMasterSchedule";
 import { ProjectClosureSection } from "@/components/admin/ProjectClosureSection";
+import { InfoTip } from "@/components/ui/info-tip";
 import {
   OperationalProjectTeamPanel,
   ProjectTeamHistory,
@@ -856,10 +857,12 @@ const OperationalProjects = () => {
                 <div className="flex items-center gap-3">
                   <FileText className="h-4 w-4 text-muted-foreground" />
                   <span className="font-semibold">{t("operationalProjects.documents.title")}</span>
+                  <InfoTip inTrigger>{t("operationalProjects.documents.description")}</InfoTip>
                 </div>
               </AccordionTrigger>
               <AccordionContent className="pb-4">
                 <ProjectDocumentsPanel
+                  showDescription={false}
                   projectId={detail.id}
                   canManage={canManageDetail}
                   canVerify={canManage}
@@ -872,15 +875,13 @@ const OperationalProjects = () => {
                 <div className="flex items-center gap-3">
                   <CalendarClock className="h-4 w-4 text-muted-foreground" />
                   <span className="font-semibold">{t("operationalProjects.timeline.title")}</span>
+                  <InfoTip inTrigger>{t("operationalProjects.timeline.description")}</InfoTip>
                   <Badge variant="secondary" className="ml-1">
                     {groupNumber(timeline.length)}
                   </Badge>
                 </div>
               </AccordionTrigger>
               <AccordionContent className="pb-4">
-                <p className="mb-4 text-sm text-muted-foreground">
-                  {t("operationalProjects.timeline.description")}
-                </p>
                 {timeline.length === 0 ? (
                   <p className="rounded-md border border-dashed p-5 text-center text-sm text-muted-foreground">
                     {t("operationalProjects.timeline.empty")}
