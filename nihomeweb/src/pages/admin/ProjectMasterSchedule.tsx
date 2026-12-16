@@ -1166,10 +1166,12 @@ export const ProjectMasterSchedule = ({
           </div>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="schedule-change-reason" className="flex items-center gap-2">
-            {t("operationalProjects.schedule.changeReason")}
+          <div className="flex items-center gap-2">
+            <Label htmlFor="schedule-change-reason">
+              {t("operationalProjects.schedule.changeReason")}
+            </Label>
             <InfoTip>{t("scheduleUx.changeReasonHint")}</InfoTip>
-          </Label>
+          </div>
           <Textarea
             id="schedule-change-reason"
             value={changeReason}
@@ -1783,10 +1785,12 @@ export const ProjectMasterSchedule = ({
               <div className="rounded-lg bg-muted/50 p-3 sm:p-4">
                 <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
                   <div className="space-y-1.5">
-                    <Label htmlFor="schedule-approver" className="flex items-center gap-2">
-                      {t("operationalProjects.schedule.approver")}
+                    <div className="flex items-center gap-2">
+                      <Label htmlFor="schedule-approver">
+                        {t("operationalProjects.schedule.approver")}
+                      </Label>
                       <InfoTip>{t("scheduleUx.approverHint")}</InfoTip>
-                    </Label>
+                    </div>
                     {approverOptions.length === 0 ? (
                       <p className="text-sm text-destructive">
                         {t("operationalProjects.schedule.noApprovers")}
@@ -1843,10 +1847,12 @@ export const ProjectMasterSchedule = ({
                 </p>
                 <OnBehalfBadge name={decideOnBehalfOf} />
                 <div className="mt-3 max-w-lg space-y-1.5">
-                  <Label htmlFor="schedule-review-comment" className="flex items-center gap-2">
-                    {t("operationalProjects.schedule.reviewComment")}
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="schedule-review-comment">
+                      {t("operationalProjects.schedule.reviewComment")}
+                    </Label>
                     <InfoTip>{t("scheduleUx.reviewCommentHint")}</InfoTip>
-                  </Label>
+                  </div>
                   <Textarea
                     id="schedule-review-comment"
                     value={reviewComment}

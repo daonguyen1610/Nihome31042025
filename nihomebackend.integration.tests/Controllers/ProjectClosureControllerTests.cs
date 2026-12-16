@@ -61,6 +61,65 @@ public sealed class ProjectClosureControllerTests(NihomeWebApplicationFactory fa
     }
 
     [Fact]
+    public async Task Submit_RefusesAnApproverWhoDoesNotHoldTheApprovePermission()
+    {
+        var (projectId, _) = await SeedAsync(handedOver: true);
+        var salePhone = TestDataSeeder.BusinessRolePhonesByCode["SALE"];
+        var saleUserId = await WithDbAsync(db => db.Users.Where(x => x.PhoneNumber == salePhone).Select(x => x.Id).SingleAsync());
+
+        await LoginAsync("PM");
+        using var refused = await PostAsync($"/api/operational-projects/{projectId}/closure/submit", new { approverUserId = saleUserId });
+
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("CLOSURE_APPROVER_INVALID");
+        (await WithDbAsync(db => db.ProjectClosureGates.CountAsync(x => x.OperationalProjectId == projectId))).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Return_NeedsAReason_ThenThePmSubmitsAgain_AndAStaleVersionConflicts()
+    {
+        var (projectId, bgdUserId) = await SeedAsync(handedOver: true);
+        var path = $"/api/operational-projects/{projectId}/closure";
+        await LoginAsync("PM");
+        var gate = (await ReadJsonAsync(await PostAsync($"{path}/submit", new { approverUserId = bgdUserId }))).GetProperty("pending");
+        var id = gate.GetProperty("id").GetInt32();
+
+        await LoginAsync("BGD");
+        using (var stale = await PostAsync($"{path}/{id}/decision", new { approve = true, rowVersion = Convert.ToBase64String(new byte[8]) }))
+            stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        using (var noReason = await PostAsync($"{path}/{id}/decision", new { approve = false, rowVersion = Version(gate) }))
+        {
+            noReason.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await noReason.Content.ReadAsStringAsync()).Should().Contain("CLOSURE_REASON_REQUIRED");
+        }
+        var returned = await ReadJsonAsync(await PostAsync($"{path}/{id}/decision",
+            new { approve = false, note = "Thiếu biên bản nghiệm thu.", rowVersion = Version(gate) }));
+        returned.GetProperty("pending").ValueKind.Should().Be(JsonValueKind.Null);
+
+        await LoginAsync("PM");
+        var again = await ReadJsonAsync(await Client.GetAsync(path));
+        again.GetProperty("canSubmit").GetBoolean().Should().BeTrue();
+        var resubmitted = await ReadJsonAsync(await PostAsync($"{path}/submit", new { approverUserId = bgdUserId }));
+        resubmitted.GetProperty("pending").GetProperty("id").GetInt32().Should().NotBe(id);
+    }
+
+    [Fact]
+    public async Task ARoleWithoutTheApprovePermission_CannotDecide()
+    {
+        var (projectId, bgdUserId) = await SeedAsync(handedOver: true);
+        var path = $"/api/operational-projects/{projectId}/closure";
+        await LoginAsync("PM");
+        var gate = (await ReadJsonAsync(await PostAsync($"{path}/submit", new { approverUserId = bgdUserId }))).GetProperty("pending");
+
+        await LoginAsync("SALE");
+        using var denied = await PostAsync($"{path}/{gate.GetProperty("id").GetInt32()}/decision", new { approve = true, rowVersion = Version(gate) });
+
+        denied.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.BadRequest);
+        (await WithDbAsync(db => db.ProjectClosureGates.SingleAsync(x => x.OperationalProjectId == projectId))).Status
+            .Should().Be(ProjectClosureGateStatus.Pending);
+    }
+
+    [Fact]
     public async Task WarrantyMonthsOutsideTheRange_AreRejectedByTheContractApi()
     {
         await LoginAsync("SALE");
