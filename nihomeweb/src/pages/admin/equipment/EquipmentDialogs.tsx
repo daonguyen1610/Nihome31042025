@@ -44,6 +44,8 @@ function DialogShell({
   busy,
   submitLabel,
   canSubmit = true,
+  destructive,
+  closeLabel,
   onClose,
   onSubmit,
   children,
@@ -52,6 +54,8 @@ function DialogShell({
   description?: string;
   submitLabel: string;
   canSubmit?: boolean;
+  destructive?: boolean;
+  closeLabel?: string;
   onSubmit: () => void;
   children?: ReactNode;
 }) {
@@ -79,9 +83,13 @@ function DialogShell({
           ) : null}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-              {t("common.cancel")}
+              {closeLabel ?? t("common.cancel")}
             </Button>
-            <Button type="submit" disabled={busy || !canSubmit}>
+            <Button
+              type="submit"
+              variant={destructive ? "destructive" : "default"}
+              disabled={busy || !canSubmit}
+            >
               {submitLabel}
             </Button>
           </DialogFooter>
@@ -547,6 +555,32 @@ export function ServiceLogDialog({
         />
       </Field>
     </DialogShell>
+  );
+}
+
+/** A cancelled paper cannot be reopened, so one tap asks before it cancels. */
+export function CancelPaperDialog({
+  detail,
+  paper,
+  onSubmit,
+  ...state
+}: DialogState & {
+  detail: EquipmentDetail;
+  paper: "cancelTransfer" | "cancelRequest";
+  onSubmit: () => Promise<boolean>;
+}) {
+  const { t } = useI18n();
+  return (
+    <DialogShell
+      {...state}
+      title={t(`equipment.${paper}.title`, { code: detail.item.code })}
+      description={t(`equipment.${paper}.description`)}
+      submitLabel={t(`equipment.action.${paper}`)}
+      // "Hủy" would read as cancelling the paper, so the way out says "close".
+      closeLabel={t("common.close")}
+      destructive
+      onSubmit={() => void onSubmit()}
+    />
   );
 }
 

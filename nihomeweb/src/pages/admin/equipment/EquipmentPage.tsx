@@ -35,6 +35,7 @@ import {
   type EquipmentStatus,
 } from "@/services/equipmentApi";
 import {
+  CancelPaperDialog,
   CompleteRequestDialog,
   ConfirmTransferDialog,
   EquipmentFormDialog,
@@ -477,6 +478,36 @@ export default function EquipmentPage() {
                   rowVersion: dialog.transfer.rowVersion,
                 }),
               t("equipment.transfers.confirmed"),
+            )
+          }
+        />
+      ) : null}
+      {dialog?.kind === "cancelTransfer" && detail ? (
+        <CancelPaperDialog
+          detail={detail}
+          paper="cancelTransfer"
+          busy={busy}
+          error={actionError}
+          onClose={closeDialog}
+          onSubmit={() =>
+            run(
+              () => equipmentApi.cancelTransfer(dialog.transfer.id, dialog.transfer.rowVersion),
+              t("equipment.transfers.cancelled"),
+            )
+          }
+        />
+      ) : null}
+      {dialog?.kind === "cancelRequest" && detail ? (
+        <CancelPaperDialog
+          detail={detail}
+          paper="cancelRequest"
+          busy={busy}
+          error={actionError}
+          onClose={closeDialog}
+          onSubmit={() =>
+            run(
+              () => equipmentApi.cancelRequest(dialog.request.id, dialog.request.rowVersion),
+              t("equipment.requests.cancelled"),
             )
           }
         />

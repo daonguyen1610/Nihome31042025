@@ -1326,5 +1326,53 @@
     "en": "The code must be 2 to 30 characters, for example MTC-014.",
     "zh": "设备编号必须为 2 到 30 个字符，例如 MTC-014。",
     "ja": "コードは2〜30文字で入力してください。例：MTC-014"
+  },
+  {
+    "key": "equipment.error.reminderDaysInvalid",
+    "category": "equipment",
+    "vi": "Số ngày nhắc phải là số nguyên từ 1 đến 365, ví dụ 7.",
+    "en": "Reminder days must be a whole number from 1 to 365, for example 7.",
+    "zh": "提醒天数必须是1到365之间的整数，例如7。",
+    "ja": "通知日数は1から365の整数にしてください（例：7）。"
+  },
+  {
+    "key": "myWork.approvals.source.EquipmentTransfer",
+    "category": "my-work",
+    "vi": "Xác nhận nhận máy",
+    "en": "Equipment receipt",
+    "zh": "设备接收确认",
+    "ja": "機械の受領確認"
+  },
+  {
+    "key": "equipment.cancelTransfer.title",
+    "category": "equipment",
+    "vi": "Hủy phiếu điều chuyển máy {code}?",
+    "en": "Cancel the transfer of {code}?",
+    "zh": "取消设备 {code} 的调拨单？",
+    "ja": "{code} の移動伝票を取り消しますか？"
+  },
+  {
+    "key": "equipment.cancelTransfer.description",
+    "category": "equipment",
+    "vi": "Máy ở nguyên nơi cũ. Phiếu đã hủy không mở lại được.",
+    "en": "The machine stays where it is. A cancelled transfer cannot be reopened.",
+    "zh": "设备仍在原处。已取消的调拨单无法重新打开。",
+    "ja": "機械は元の場所のままです。取り消した伝票は再開できません。"
+  },
+  {
+    "key": "equipment.cancelRequest.title",
+    "category": "equipment",
+    "vi": "Hủy phiếu sửa chữa, hiệu chuẩn của máy {code}?",
+    "en": "Cancel the repair or calibration request of {code}?",
+    "zh": "取消设备 {code} 的维修或校准单？",
+    "ja": "{code} の修理・校正依頼を取り消しますか？"
+  },
+  {
+    "key": "equipment.cancelRequest.description",
+    "category": "equipment",
+    "vi": "Máy trở lại trạng thái Đang dùng. Phiếu đã hủy không mở lại được.",
+    "en": "The machine goes back to In use. A cancelled request cannot be reopened.",
+    "zh": "设备将恢复为使用中。已取消的单据无法重新打开。",
+    "ja": "機械は「使用中」に戻ります。取り消した依頼は再開できません。"
   }
 ]

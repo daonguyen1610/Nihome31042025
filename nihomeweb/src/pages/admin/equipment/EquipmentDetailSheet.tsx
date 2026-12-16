@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -7,6 +8,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { formatDate, formatDateTime } from "@/lib/displaySettings";
@@ -34,6 +36,8 @@ export type EquipmentDialogKind =
   | { kind: "serviceLog" }
   | { kind: "retire" }
   | { kind: "confirmTransfer"; transfer: EquipmentTransfer }
+  | { kind: "cancelTransfer"; transfer: EquipmentTransfer }
+  | { kind: "cancelRequest"; request: EquipmentRequest }
   | { kind: "completeRequest"; request: EquipmentRequest };
 
 export type RunEquipmentAction = (
@@ -88,6 +92,7 @@ function Detail({
   const { t, lang } = useI18n();
   const { has } = usePermissions();
   const placeLabel = usePlaceLabel();
+  const onBehalfOf = useOnBehalfDecisions();
   const { item } = detail;
   const retired = item.status === "Retired";
   // Why the machine cannot move or take a new request right now; a missing button always has its reason beside it.
@@ -132,8 +137,9 @@ function Detail({
               {t("equipment.transfers.condition", { text: transfer.conditionOnReceipt })}
             </p>
           ) : null}
+          <OnBehalfBadge name={onBehalfOf("EquipmentTransfer", transfer.id)} />
           <div className="flex flex-wrap gap-2">
-            {transfer.canConfirm ? (
+            {transfer.canConfirm || onBehalfOf("EquipmentTransfer", transfer.id) ? (
               <Button
                 disabled={busy}
                 onClick={() => onOpenDialog({ kind: "confirmTransfer", transfer })}
@@ -145,12 +151,7 @@ function Detail({
               <Button
                 variant="outline"
                 disabled={busy}
-                onClick={() =>
-                  void onRun(
-                    () => equipmentApi.cancelTransfer(transfer.id, transfer.rowVersion),
-                    t("equipment.transfers.cancelled"),
-                  )
-                }
+                onClick={() => onOpenDialog({ kind: "cancelTransfer", transfer })}
               >
                 {t("equipment.action.cancelTransfer")}
               </Button>
@@ -213,12 +214,7 @@ function Detail({
               <Button
                 variant="outline"
                 disabled={busy}
-                onClick={() =>
-                  void onRun(
-                    () => equipmentApi.cancelRequest(request.id, request.rowVersion),
-                    t("equipment.requests.cancelled"),
-                  )
-                }
+                onClick={() => onOpenDialog({ kind: "cancelRequest", request })}
               >
                 {t("equipment.action.cancelRequest")}
               </Button>

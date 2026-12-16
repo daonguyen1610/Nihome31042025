@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NihomeBackend.Authorization;
 using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 
 namespace NihomeBackend.Controllers;
@@ -12,7 +13,8 @@ namespace NihomeBackend.Controllers;
 [Route("api/equipment")]
 [Route("api/v1/equipment")]
 public sealed class EquipmentController(
-    IEquipmentService equipment, IEquipmentTransferService transfers, IEquipmentRequestService requests) : ControllerBase
+    IEquipmentService equipment, IEquipmentTransferService transfers, IEquipmentRequestService requests,
+    IApprovalDelegationService delegations) : ControllerBase
 {
     private const string Module = EquipmentRules.Module;
 
@@ -42,12 +44,12 @@ public sealed class EquipmentController(
 
     /// <summary>Every active user, for the holder field of the register form.</summary>
     [HttpGet("holders"), RequirePermission(Module, "manage")]
-    public async Task<IActionResult> Holders(CancellationToken ct) => Ok(await equipment.ListPeopleAsync(null, null, ct));
+    public async Task<IActionResult> Holders(CancellationToken ct) => Ok(await equipment.ListHoldersAsync(ct));
 
     /// <summary>People who may confirm a receipt, never the sender (Principle X).</summary>
     [HttpGet("confirmers"), RequirePermission(Module, "transfer")]
     public Task<IActionResult> Confirmers(CancellationToken ct) =>
-        Run(async uid => await equipment.ListPeopleAsync(EquipmentRules.ConfirmPermission, uid, ct));
+        Run(async uid => await equipment.ListConfirmersAsync(uid, ct));
 
     [HttpPost, RequirePermission(Module, "manage"), Idempotency("proc.equipment.create", requireKey: true)]
     public Task<IActionResult> Create(EquipmentCreateRequest request, CancellationToken ct) =>
@@ -79,11 +81,14 @@ public sealed class EquipmentController(
     public Task<IActionResult> CreateTransfer(int id, EquipmentTransferCreateRequest request, CancellationToken ct) =>
         Run(uid => transfers.CreateAsync(id, request, uid, ct));
 
-    [HttpPost("transfers/{transferId:int}/confirm"), RequirePermission(Module, "confirm"), Idempotency("proc.equipment.transfer.confirm", requireKey: true)]
+    // A delegate confirms for the picked person, so the service checks the confirm right of the person decided for.
+    [HttpPost("transfers/{transferId:int}/confirm"), RequirePermission(Module, "view"), Idempotency("proc.equipment.transfer.confirm", requireKey: true)]
+    [DelegableDecision(PendingApprovalSources.EquipmentTransfer)]
     public Task<IActionResult> ConfirmTransfer(int transferId, EquipmentTransferConfirmRequest request, CancellationToken ct)
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
-        return Run(uid => transfers.ConfirmAsync(transferId, request, uid, ct));
+        return Run(caller => delegations.DecideAsync(caller, PendingApprovalSources.EquipmentTransfer, transferId,
+            ApprovalDelegationActions.Approve, actor => transfers.ConfirmAsync(transferId, request, actor, ct, caller), ct));
     }
 
     // The service allows the sender and people who manage equipment, so the permission here is only the right to see it.

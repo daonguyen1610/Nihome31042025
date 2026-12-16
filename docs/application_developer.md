@@ -2431,13 +2431,13 @@ hạng mục tuỳ chọn. Phiếu posted bất biến; sửa bằng phiếu ho�
 `EquipmentTransfer` (BB-09), `EquipmentServiceRequest` (PH-13) và `EquipmentServiceLog` giữ lịch sử, không xóa.
 Mỗi máy có tối đa một phiếu điều chuyển `Pending` và một phiếu sửa chữa `Open` hoặc `InProgress` (chỉ mục duy nhất có lọc).
 Quyền `proc.equipment.{view, manage, transfer, confirm, request, handle}`; người xác nhận điều chuyển do người lập chọn từ
-những người giữ `confirm`, không phải người lập (Principle X). Mọi lệnh ghi dùng `Idempotency-Key`; lệnh sửa một phiếu hoặc một máy có sẵn dùng thêm `rowVersion`. Người giữ máy chỉ là nhân viên đang hoạt động (không gồm tài khoản website).
+những người giữ cả `confirm` và `view`, không phải người lập (Principle X). Phiếu chờ hiện trong Chờ tôi duyệt. Mọi lệnh ghi dùng `Idempotency-Key`; lệnh sửa một phiếu hoặc một máy có sẵn dùng thêm `rowVersion`. Người giữ máy chỉ là nhân viên đang hoạt động (không gồm tài khoản website).
 
 - `GET /api/equipment` (`view`): `search`, `projectId`, `atCompany`, `kind`, `status`, `overdue`, `page`, `pageSize`;
   trả thêm `overdueCount` và `overdueCalibrationCount` của cả sổ. `GET /api/equipment/{id}` trả lý lịch, phiếu và lịch sử.
 - `GET /api/equipment/places` (`view`), `/holders` (`manage`), `/confirmers` (`transfer`): danh sách chọn.
 - `POST /api/equipment` và `PUT /api/equipment/{id}` (`manage`); `POST .../{id}/retire`, `.../reactivate`, `.../service-logs` (`manage`).
-- `POST .../{id}/transfers` (`transfer`); `POST .../transfers/{id}/confirm` (`confirm`, người được chọn); `.../cancel` (người lập hoặc `manage`).
+- `POST .../{id}/transfers` (`transfer`); `POST .../transfers/{id}/confirm` (endpoint cần `view`; người được chọn, hoặc người được ủy quyền duyệt thay, nguồn `EquipmentTransfer`; service kiểm `confirm` của người được chọn); `.../cancel` (người lập hoặc `manage`).
 - `POST .../{id}/requests` (`request`); `.../requests/{id}/accept` (`handle`, không phải người lập); `.../complete` (người lập); `.../cancel` (người lập hoặc `manage`).
 - Mã lỗi `EQUIPMENT_*`: 403 `NOT_CONFIRMER`, `NOT_OWNER`, `NOT_REQUESTER`, `HANDLER_IS_REQUESTER`; 409 `CODE_DUPLICATE`,
   `STATE_INVALID`, `RETIRED`, `IN_SERVICE`, `TRANSFER_PENDING`, `REQUEST_OPEN`, `HAS_OPEN_DOCUMENT`; còn lại 400.

@@ -36,17 +36,21 @@ public sealed class EquipmentReminderService(AppDbContext db, IPermissionService
         var holderIds = due.Select(x => x.Item.HolderUserId).Distinct().ToList();
         var activeHolders = (await db.Users.AsNoTracking().Where(x => x.IsActive && holderIds.Contains(x.Id))
             .Select(x => x.Id).ToListAsync(ct)).ToHashSet();
+        var reminded = 0;
         foreach (var (item, kind) in due)
         {
             var dueOn = item.NextServiceDueOn!.Value;
             var titleKey = kind == EquipmentReminderKind.Overdue ? OverdueTitleKey : DueSoonTitleKey;
             var recipients = handlers.ToHashSet();
             if (activeHolders.Contains(item.HolderUserId)) recipients.Add(item.HolderUserId);
+            // Nobody to tell yet: leave it unrecorded, so it goes out once someone holds the right.
+            if (recipients.Count == 0) continue;
+            reminded++;
             foreach (var recipient in recipients)
                 EquipmentRules.AddNotice(db, recipient, titleKey, item, nameof(Equipment), item.Id, $" · {dueOn:yyyy-MM-dd}");
             db.EquipmentReminders.Add(new EquipmentReminder { EquipmentId = item.Id, DueOn = dueOn, Kind = kind });
         }
         await db.SaveChangesAsync(ct);
-        return due.Count;
+        return reminded;
     }
 }

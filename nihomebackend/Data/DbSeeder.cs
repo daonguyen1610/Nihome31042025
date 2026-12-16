@@ -214,6 +214,7 @@ public static class DbSeeder
             SampleCrmDataSeeder.FillSampleProjectSites(db);
             ConstructionSampleSeeder.Seed(db, webRootPath);
             KpiSampleSeeder.Seed(db);
+            EquipmentSampleSeeder.Seed(db);
         }
     }
 

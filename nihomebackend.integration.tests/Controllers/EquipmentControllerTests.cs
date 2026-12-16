@@ -79,6 +79,41 @@ public sealed class EquipmentControllerTests(NihomeWebApplicationFactory factory
     }
 
     [Fact]
+    public async Task ChangingAHistoryCardNeedsTheManageRight_AndASaveOnAnOldVersionIsRefused()
+    {
+        await LoginAsync("WAREHOUSE");
+        var holder = await UserIdAsync("WAREHOUSE");
+        var code = UniqueSlug("TB").ToUpperInvariant();
+        var machine = await RegisterAsync(code);
+        var opened = Version((await ReadJsonAsync(await Client.GetAsync($"/api/equipment/{machine}"))).GetProperty("item"));
+        object Card(string rowVersion) => new { code, name = "Máy phát điện 30kVA", kind = "Machinery", holderUserId = holder, rowVersion };
+        var doneOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1).ToString("yyyy-MM-dd");
+
+        await LoginAsync("SITE_COMMANDER");
+        foreach (var (method, url, body) in new (HttpMethod, string, object)[]
+        {
+            (HttpMethod.Put, $"/api/equipment/{machine}", Card(opened)),
+            (HttpMethod.Post, $"/api/equipment/{machine}/retire", new { rowVersion = opened }),
+            (HttpMethod.Post, $"/api/equipment/{machine}/reactivate", new { rowVersion = opened }),
+            (HttpMethod.Post, $"/api/equipment/{machine}/service-logs", new { doneOn, rowVersion = opened }),
+        })
+        {
+            using var denied = await SendAsync(method, url, body);
+            denied.StatusCode.Should().Be(HttpStatusCode.Forbidden, url);
+        }
+
+        await LoginAsync("WAREHOUSE");
+        var saved = (await ReadJsonAsync(await SendAsync(HttpMethod.Put, $"/api/equipment/{machine}", Card(opened)))).GetProperty("item");
+        using (var stale = await SendAsync(HttpMethod.Put, $"/api/equipment/{machine}", Card(opened)))
+            stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var logged = (await ReadJsonAsync(await PostAsync($"/api/equipment/{machine}/service-logs", new { doneOn, rowVersion = Version(saved) }))).GetProperty("item");
+        var retired = (await ReadJsonAsync(await PostAsync($"/api/equipment/{machine}/retire", new { rowVersion = Version(logged) }))).GetProperty("item");
+        retired.GetProperty("status").GetString().Should().Be("Retired");
+        var back = (await ReadJsonAsync(await PostAsync($"/api/equipment/{machine}/reactivate", new { rowVersion = Version(retired) }))).GetProperty("item");
+        back.GetProperty("status").GetString().Should().Be("Active");
+    }
+
+    [Fact]
     public async Task ARoleWithoutTheTransferRightCannotRaiseATransfer()
     {
         var projectId = await SeedProjectAsync();
@@ -193,9 +228,11 @@ public sealed class EquipmentControllerTests(NihomeWebApplicationFactory factory
         return project.Id;
     });
 
-    private async Task<HttpResponseMessage> PostAsync(string url, object body)
+    private Task<HttpResponseMessage> PostAsync(string url, object body) => SendAsync(HttpMethod.Post, url, body);
+
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object body)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
+        using var request = new HttpRequestMessage(method, url) { Content = JsonContent.Create(body) };
         request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
         return await Client.SendAsync(request);
     }

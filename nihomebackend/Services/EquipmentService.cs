@@ -15,7 +15,8 @@ public interface IEquipmentService
     Task<EquipmentDetailResponse?> RetireAsync(int id, EquipmentVersionRequest request, int userId, CancellationToken ct);
     Task<EquipmentDetailResponse?> ReactivateAsync(int id, EquipmentVersionRequest request, int userId, CancellationToken ct);
     Task<EquipmentDetailResponse?> RecordServiceAsync(int id, EquipmentServiceLogRequest request, int userId, CancellationToken ct);
-    Task<IReadOnlyList<EquipmentPersonResponse>> ListPeopleAsync(string? permissionCode, int? exceptUserId, CancellationToken ct);
+    Task<IReadOnlyList<EquipmentPersonResponse>> ListHoldersAsync(CancellationToken ct);
+    Task<IReadOnlyList<EquipmentPersonResponse>> ListConfirmersAsync(int senderUserId, CancellationToken ct);
     Task<IReadOnlyList<EquipmentProjectOptionResponse>> ListPlacesAsync(CancellationToken ct);
 }
 
@@ -140,24 +141,26 @@ public sealed class EquipmentService(AppDbContext db, IPermissionService permiss
             Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(),
             RecordedByUserId = userId,
         });
+        if (latestDone is null)
+        {
+            // The due day was typed at registration: filling in an old entry must not bring it forward.
+            var typed = equipment.NextServiceDueOn;
+            ScheduleNext(equipment, request.DoneOn);
+            if (typed > equipment.NextServiceDueOn) equipment.NextServiceDueOn = typed;
+        }
         // A back-dated entry goes to the history but must not pull the due day back before a later entry.
-        if (latestDone is null || request.DoneOn >= latestDone) ScheduleNext(equipment, request.DoneOn);
+        else if (request.DoneOn >= latestDone) ScheduleNext(equipment, request.DoneOn);
         equipment.UpdatedAt = DateTime.UtcNow;
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return await GetAsync(id, userId, ct);
     }
 
-    /// <summary>
-    /// For the person pickers: active users who hold the permission, or every active user when none is given (anyone may carry
-    /// a tool). The person who is acting is left out when given.
-    /// </summary>
-    public async Task<IReadOnlyList<EquipmentPersonResponse>> ListPeopleAsync(string? permissionCode, int? exceptUserId, CancellationToken ct)
-    {
-        var ids = permissionCode is null
-            ? await EquipmentRules.ActiveStaff(db).Select(x => x.Id).ToListAsync(ct)
-            : (await permissions.ActiveHoldersAsync(db, permissionCode, ct)).ToList();
-        return await PeopleAsync(ids.Where(id => id != exceptUserId).ToList(), ct);
-    }
+    /// <summary>Every active staff member: anyone may carry a tool.</summary>
+    public async Task<IReadOnlyList<EquipmentPersonResponse>> ListHoldersAsync(CancellationToken ct) =>
+        await PeopleAsync(await EquipmentRules.ActiveStaff(db).Select(x => x.Id).ToListAsync(ct), ct);
+
+    public async Task<IReadOnlyList<EquipmentPersonResponse>> ListConfirmersAsync(int senderUserId, CancellationToken ct) =>
+        await PeopleAsync((await EquipmentRules.ConfirmersAsync(db, permissions, ct)).Where(id => id != senderUserId).ToList(), ct);
 
     public async Task<IReadOnlyList<EquipmentProjectOptionResponse>> ListPlacesAsync(CancellationToken ct) =>
         await EquipmentRules.OpenProjects(db).OrderBy(x => x.Code)

@@ -68,6 +68,24 @@ public sealed class EquipmentReminderServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_reminder_nobody_can_receive_is_not_recorded_as_sent()
+    {
+        SetDue(_today.AddDays(1));
+        var nobody = new Mock<IPermissionService>();
+        nobody.Setup(x => x.FilterByRolePermissionAsync(
+                It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlySet<int>)new HashSet<int>());
+        _db.Users.Single(x => x.Id == Holder).IsActive = false;
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(0, await new EquipmentReminderService(_db, nobody.Object).NotifyDueAsync(default));
+        Assert.Empty(_db.EquipmentReminders);
+
+        // Once someone holds the right, the same due day is still reminded.
+        Assert.Equal(1, await _sut.NotifyDueAsync(default));
+    }
+
+    [Fact]
     public async Task A_retired_machine_and_a_machine_without_a_schedule_get_nothing()
     {
         SetDue(_today.AddDays(1));

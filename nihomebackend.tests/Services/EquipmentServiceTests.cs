@@ -17,6 +17,7 @@ public sealed class EquipmentServiceTests : IDisposable
     [
         (Keeper, EquipmentRules.ManagePermission), (Keeper, EquipmentRules.TransferPermission),
         (Keeper, EquipmentRules.ConfirmPermission), (Keeper, EquipmentRules.RequestPermission),
+        (Keeper, EquipmentRules.ViewPermission), (SiteCommander, EquipmentRules.ViewPermission),
         (SiteCommander, EquipmentRules.ConfirmPermission), (SiteCommander, EquipmentRules.RequestPermission),
         (Buyer, EquipmentRules.ManagePermission), (Buyer, EquipmentRules.HandlePermission),
     ];
@@ -81,7 +82,7 @@ public sealed class EquipmentServiceTests : IDisposable
         var error = await Assert.ThrowsAsync<EquipmentException>(() => Register("MTC-19", holder: Website));
         Assert.Equal("EQUIPMENT_HOLDER_INVALID", error.Code);
 
-        var people = await _equipment.ListPeopleAsync(null, null, default);
+        var people = await _equipment.ListHoldersAsync(default);
         Assert.DoesNotContain(people, x => x.UserId is Website or Gone);
         Assert.Contains(people, x => x.UserId == Keeper);
     }
@@ -317,6 +318,30 @@ public sealed class EquipmentServiceTests : IDisposable
 
         Assert.Equal(_today.AddMonths(6), second.Item.NextServiceDueOn);
         Assert.Equal(2, second.ServiceLogs.Count);
+    }
+
+    [Fact]
+    public async Task With_no_earlier_entry_an_old_service_does_not_bring_the_typed_due_day_forward()
+    {
+        var typed = _today.AddMonths(6);
+        var id = await Register("MTC-19", months: 12, due: typed);
+
+        var detail = (await _equipment.RecordServiceAsync(id, new EquipmentServiceLogRequest { DoneOn = _today.AddMonths(-20), RowVersion = CrmConcurrency.Encode(_db.Equipment.Single().RowVersion) }, Keeper, default))!;
+
+        Assert.Equal(typed, detail.Item.NextServiceDueOn);
+        Assert.Single(detail.ServiceLogs);
+    }
+
+    [Fact]
+    public async Task A_person_who_cannot_open_the_page_cannot_be_picked_to_confirm()
+    {
+        _grants.Remove((SiteCommander, EquipmentRules.ViewPermission));
+        var id = await Register("MTC-20");
+
+        Assert.DoesNotContain(await _equipment.ListConfirmersAsync(Buyer, default), x => x.UserId == SiteCommander);
+        var error = await Assert.ThrowsAsync<EquipmentException>(() =>
+            _transfers.CreateAsync(id, new EquipmentTransferCreateRequest { ToProjectId = _siteId, ConfirmerUserId = SiteCommander }, Keeper, default));
+        Assert.Equal("EQUIPMENT_CONFIRMER_INVALID", error.Code);
     }
 
     [Fact]

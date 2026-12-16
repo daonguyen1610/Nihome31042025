@@ -9,7 +9,9 @@ namespace NihomeBackend.Services;
 public interface IEquipmentTransferService
 {
     Task<EquipmentDetailResponse?> CreateAsync(int equipmentId, EquipmentTransferCreateRequest request, int userId, CancellationToken ct);
-    Task<EquipmentDetailResponse?> ConfirmAsync(int transferId, EquipmentTransferConfirmRequest request, int userId, CancellationToken ct);
+    /// <param name="userId">Whose decision this is: the picked person, also when a delegate acts for them.</param>
+    /// <param name="callerId">Who is signed in, when a delegate acts; the answer is shown with that person's rights.</param>
+    Task<EquipmentDetailResponse?> ConfirmAsync(int transferId, EquipmentTransferConfirmRequest request, int userId, CancellationToken ct, int? callerId = null);
     Task<EquipmentDetailResponse?> CancelAsync(int transferId, EquipmentVersionRequest request, int userId, CancellationToken ct);
 }
 
@@ -27,7 +29,7 @@ public sealed class EquipmentTransferService(AppDbContext db, IPermissionService
         if (request.ToProjectId == item.CurrentProjectId)
             throw EquipmentRules.Error("EQUIPMENT_SAME_PLACE", "Máy đang ở nơi này. Hãy chọn nơi nhận khác.");
         await EquipmentRules.EnsureOpenPlaceAsync(db, request.ToProjectId, ct);
-        var confirmers = await permissions.ActiveHoldersAsync(db, EquipmentRules.ConfirmPermission, ct);
+        var confirmers = await EquipmentRules.ConfirmersAsync(db, permissions, ct);
         if (request.ConfirmerUserId == userId || !confirmers.Contains(request.ConfirmerUserId))
             throw EquipmentRules.Error("EQUIPMENT_CONFIRMER_INVALID",
                 "Người xác nhận phải đang hoạt động, giữ quyền xác nhận nhận máy và không phải người lập phiếu. ADMIN cần cấp quyền \"Xác nhận nhận máy\" cho một vai trò nếu danh sách trống.");
@@ -51,7 +53,7 @@ public sealed class EquipmentTransferService(AppDbContext db, IPermissionService
         return await equipment.GetAsync(equipmentId, userId, ct);
     }
 
-    public async Task<EquipmentDetailResponse?> ConfirmAsync(int transferId, EquipmentTransferConfirmRequest request, int userId, CancellationToken ct)
+    public async Task<EquipmentDetailResponse?> ConfirmAsync(int transferId, EquipmentTransferConfirmRequest request, int userId, CancellationToken ct, int? callerId = null)
     {
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
         var transfer = await db.EquipmentTransfers.Include(x => x.Equipment).SingleOrDefaultAsync(x => x.Id == transferId, ct);
@@ -78,7 +80,7 @@ public sealed class EquipmentTransferService(AppDbContext db, IPermissionService
         EquipmentRules.AddNotice(db, transfer.CreatedByUserId, "equipment.notice.transferConfirmed", item, RefType, transfer.Id);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
-        return await equipment.GetAsync(item.Id, userId, ct);
+        return await equipment.GetAsync(item.Id, callerId ?? userId, ct);
     }
 
     public async Task<EquipmentDetailResponse?> CancelAsync(int transferId, EquipmentVersionRequest request, int userId, CancellationToken ct)

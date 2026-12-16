@@ -16,6 +16,7 @@ public sealed class EquipmentException(string code, string message) : Exception(
 public static class EquipmentRules
 {
     public const string Module = "proc.equipment";
+    public const string ViewPermission = Module + ".view";
     public const string ManagePermission = Module + ".manage";
     public const string TransferPermission = Module + ".transfer";
     public const string ConfirmPermission = Module + ".confirm";
@@ -39,6 +40,14 @@ public static class EquipmentRules
         status != EquipmentStatus.Retired && dueOn is { } due && due < today;
 
     public static string PersonName(ApplicationUser user) => user.FullName ?? user.PhoneNumber;
+
+    /// <summary>Who can be picked to confirm a receipt: they hold the right and can open the equipment page.</summary>
+    public static async Task<IReadOnlySet<int>> ConfirmersAsync(AppDbContext db, IPermissionService permissions, CancellationToken ct)
+    {
+        var confirmers = (await permissions.ActiveHoldersAsync(db, ConfirmPermission, ct)).ToHashSet();
+        confirmers.IntersectWith(await permissions.ActiveHoldersAsync(db, ViewPermission, ct));
+        return confirmers;
+    }
 
     private static readonly OperationalProjectStatus[] OpenProjectStatuses =
         [OperationalProjectStatus.Planning, OperationalProjectStatus.Active, OperationalProjectStatus.OnHold];
