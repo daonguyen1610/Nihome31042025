@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -117,6 +119,36 @@ public sealed class ProjectClosureControllerTests(NihomeWebApplicationFactory fa
         denied.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.BadRequest);
         (await WithDbAsync(db => db.ProjectClosureGates.SingleAsync(x => x.OperationalProjectId == projectId))).Status
             .Should().Be(ProjectClosureGateStatus.Pending);
+    }
+
+    [Fact]
+    public async Task TheDirectorsDelegate_ApprovesForThem_AndTheDecisionIsRecordedForTheDirector()
+    {
+        var (projectId, bgdUserId) = await SeedAsync(handedOver: true);
+        var path = $"/api/operational-projects/{projectId}/closure";
+        var delegateId = await WithDbAsync(db => db.Users.Where(x => x.RoleEntity!.Code == "ADMIN").Select(x => x.Id).FirstAsync());
+        var today = await WithDbAsync(db => DisplaySettings.TodayAsync(db, CancellationToken.None));
+
+        await LoginAsync("BGD");
+        using (var created = await Client.PostAsJsonAsync("/api/approval-delegations", new
+        {
+            delegateUserId = delegateId,
+            startDate = today,
+            endDate = today.AddDays(2),
+            sources = new[] { PendingApprovalSources.ProjectClosure },
+            reason = "Đi công tác",
+        }))
+            created.StatusCode.Should().Be(HttpStatusCode.OK, await created.Content.ReadAsStringAsync());
+
+        await LoginAsync("PM");
+        var gate = (await ReadJsonAsync(await PostAsync($"{path}/submit", new { approverUserId = bgdUserId }))).GetProperty("pending");
+        var id = gate.GetProperty("id").GetInt32();
+
+        await LoginAsync("ADMIN");
+        var approved = await ReadJsonAsync(await PostAsync($"{path}/{id}/decision", new { approve = true, rowVersion = Version(gate) }));
+        approved.GetProperty("pending").ValueKind.Should().Be(JsonValueKind.Null);
+        var row = await WithDbAsync(db => db.ProjectClosureGates.SingleAsync(x => x.Id == id));
+        row.DecidedByUserId.Should().Be(bgdUserId, "the decision is recorded for the director the delegate stood in for");
     }
 
     [Fact]
