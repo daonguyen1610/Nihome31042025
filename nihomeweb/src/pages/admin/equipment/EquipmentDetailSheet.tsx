@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -246,13 +247,19 @@ function Detail({
   return (
     <div className="space-y-5">
       <SheetHeader className="text-left">
-        <SheetTitle className="flex flex-wrap items-center gap-x-3 gap-y-1 pr-7">
-          <span className="tabular-nums">{item.code}</span>
+        <SheetTitle className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pr-7">
+          <span className="rounded-md border border-orange-200/80 bg-orange-50/80 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-orange-800">
+            {item.code}
+          </span>
           <EquipmentStatusPill status={item.status} />
           <OverdueBadge item={item} />
         </SheetTitle>
-        <SheetDescription>
-          {item.name} · {t(`equipment.kind.${item.kind}`)}
+        <SheetDescription className="pt-0.5 text-sm font-medium text-foreground">
+          {item.name}
+          <span className="font-normal text-muted-foreground">
+            {" "}
+            · {t(`equipment.kind.${item.kind}`)}
+          </span>
         </SheetDescription>
       </SheetHeader>
 
@@ -262,12 +269,18 @@ function Detail({
         </p>
       ) : null}
 
-      <dl className="grid gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
+      <dl className="grid gap-x-4 gap-y-3 rounded-xl border border-border/70 bg-workspace/45 p-3.5 text-sm sm:grid-cols-2">
         <Fact label={t("equipment.field.place")}>{placeLabel(item.place)}</Fact>
-        <Fact label={t("equipment.field.holder")}>{item.holderName}</Fact>
-        <Fact label={t("equipment.field.serial")}>{item.serialNumber ?? "—"}</Fact>
+        <Fact label={t("equipment.field.holder")}>
+          <PersonChip name={item.holderName} size="xs" />
+        </Fact>
+        <Fact label={t("equipment.field.serial")}>
+          <span className="font-mono text-xs">{item.serialNumber ?? "—"}</span>
+        </Fact>
         <Fact label={t("equipment.field.purchasedOn")}>
-          {detail.purchasedOn ? formatDate(detail.purchasedOn, lang) : "—"}
+          <span className="font-mono text-xs">
+            {detail.purchasedOn ? formatDate(detail.purchasedOn, lang) : "—"}
+          </span>
         </Fact>
         <Fact label={t("equipment.field.cycle")}>
           {detail.serviceCycleMonths
@@ -275,7 +288,9 @@ function Detail({
             : t("equipment.noSchedule")}
         </Fact>
         <Fact label={t(`equipment.nextDue.${item.serviceKind}`)}>
-          {item.nextServiceDueOn ? formatDate(item.nextServiceDueOn, lang) : "—"}
+          <span className="font-mono text-xs">
+            {item.nextServiceDueOn ? formatDate(item.nextServiceDueOn, lang) : "—"}
+          </span>
         </Fact>
         <Fact label={t("equipment.field.condition")} wide>
           {detail.condition ?? "—"}

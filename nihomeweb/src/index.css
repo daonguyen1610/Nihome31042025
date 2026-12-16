@@ -484,6 +484,11 @@
   --admin-warning-strong: 28 88% 32%;
   --admin-danger-strong: 350 82% 40%;
   --admin-info-strong: 221 83% 40%;
+  --erp-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px -4px rgba(15, 23, 42, 0.07);
+  --erp-shadow-hover:
+    0 2px 6px -1px rgba(15, 23, 42, 0.06), 0 12px 26px -8px rgba(15, 23, 42, 0.12);
+  --erp-shadow-float:
+    0 4px 12px -2px rgba(15, 23, 42, 0.08), 0 18px 42px -10px rgba(15, 23, 42, 0.18);
 
   background: hsl(var(--admin-bg));
   color: hsl(var(--admin-text));
@@ -595,4 +600,45 @@
   position: sticky;
   left: 0;
   z-index: 1;
+}
+
+/* Restrained, crisp panel/tab/filter reveal (160ms, no bounce; neutralized by reduced-motion). */
+@keyframes erpReveal {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.admin-scope .animate-erp-reveal {
+  animation: erpReveal 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Tactile clickable table rows: subtle sky wash + 2.5px crimson left hairline without layout shift. */
+.admin-scope tbody tr[tabindex],
+.admin-scope tbody tr.cursor-pointer {
+  transition:
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.admin-scope tbody tr[tabindex]:hover,
+.admin-scope tbody tr.cursor-pointer:hover {
+  background-color: hsl(214 60% 97% / 0.9);
+  box-shadow: inset 2.5px 0 0 hsl(var(--brand) / 0.72);
+}
+
+/* Smooth dual-layer depth helper for elevated ERP surfaces. */
+.admin-scope .erp-surface {
+  box-shadow: var(--erp-shadow-card);
+  transition:
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.admin-scope .erp-surface-interactive:hover {
+  border-color: hsl(215 22% 80%);
+  box-shadow: var(--erp-shadow-hover);
 }

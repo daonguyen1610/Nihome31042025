@@ -34,7 +34,7 @@ export function KeyFigureStrip({
   return (
     <dl
       className={cn(
-        "grid divide-y divide-border/80 rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:divide-x sm:divide-y-0",
+        "erp-surface grid divide-y divide-border/80 rounded-xl border border-border/80 bg-card sm:divide-x sm:divide-y-0",
         gridClass,
         className,
       )}

@@ -15,6 +15,7 @@ import { useSearchParams } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { PageHeader } from "@/components/admin/ListLayout";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -360,7 +361,7 @@ const KpiDashboard = () => {
           }
         />
 
-        <section className="grid gap-3 rounded-lg border border-border bg-card p-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="grid gap-3 rounded-xl border border-border/80 bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:grid-cols-2 lg:grid-cols-4">
           <FieldScope>
             <Label>{t("kpi.period.year")}</Label>
             <Input
@@ -426,28 +427,40 @@ const KpiDashboard = () => {
           />
         ) : (
           <>
-            <h2 className="pt-2 text-lg font-semibold">
-              {dashboard.userName}
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <PersonChip name={dashboard.userName} size="sm" />
+              <h2 className="sr-only">
+                {dashboard.userName}
+                {dashboard.positionNameKey ? ` · ${t(dashboard.positionNameKey)}` : ""}
+              </h2>
               {dashboard.positionNameKey && (
-                <span className="font-normal text-muted-foreground">
-                  {" "}
-                  · {t(dashboard.positionNameKey)}
+                <span className="rounded-full border border-indigo-200/80 bg-indigo-50/75 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
+                  {t(dashboard.positionNameKey)}
                 </span>
               )}
-            </h2>
-            <section className="grid gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-2 lg:grid-cols-4">
-              <Metric label={t("kpi.totalScore")} value={score(dashboard.totalScore)} />
+            </div>
+            <section className="grid gap-px overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-indigo-600 bg-border shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:grid-cols-2 lg:grid-cols-4">
+              <Metric
+                label={t("kpi.totalScore")}
+                value={score(dashboard.totalScore)}
+                numeric={dashboard.totalScore != null}
+                accent="indigo"
+              />
               <Metric
                 label={t("kpi.quantitativeScore", { share: dashboard.quantitativeSharePercent })}
                 value={score(dashboard.quantitativeScore)}
+                numeric={dashboard.quantitativeScore != null}
               />
               <Metric
                 label={t("kpi.managerScore", { share: 100 - dashboard.quantitativeSharePercent })}
                 value={score(dashboard.managerScore)}
+                numeric={dashboard.managerScore != null}
+                accent="blue"
               />
               <Metric
                 label={t("kpi.period.status")}
                 value={t(`kpi.periodStatus.${dashboard.periodStatus}`)}
+                accent={dashboard.periodStatus === "Locked" ? "slate" : "emerald"}
               />
             </section>
 
@@ -480,49 +493,61 @@ const KpiDashboard = () => {
               </section>
             )}
 
-            <section className="overflow-x-auto rounded-lg border bg-card">
+            <section className="overflow-x-auto rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
               <table className="w-full min-w-[720px] text-sm">
-                <thead>
-                  <tr className="border-b text-left text-xs font-medium text-muted-foreground">
-                    <th className="px-3 py-3">{t("kpi.metric")}</th>
-                    <th className="px-3 py-3">{t("kpi.target")}</th>
-                    <th className="px-3 py-3">{t("kpi.raw")}</th>
-                    <th className="px-3 py-3">{t("kpi.score")}</th>
-                    <th className="px-3 py-3">{t("kpi.status")}</th>
+                <thead className="bg-slate-50/90">
+                  <tr className="border-b border-border/80 text-left text-xs font-medium text-muted-foreground">
+                    <th className="px-4 py-3 font-medium">{t("kpi.metric")}</th>
+                    <th className="px-4 py-3 font-medium">{t("kpi.target")}</th>
+                    <th className="px-4 py-3 font-medium">{t("kpi.raw")}</th>
+                    <th className="px-4 py-3 font-medium">{t("kpi.score")}</th>
+                    <th className="px-4 py-3 font-medium">{t("kpi.status")}</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-border/70">
                   {dashboard.scores.map((item) => {
                     const reason = reasonOf(item.evidenceJson);
                     return (
-                      <tr key={item.id} className="border-b last:border-b-0">
-                        <td className="px-3 py-3 font-medium">
+                      <tr key={item.id} className="transition-colors hover:bg-slate-50/60">
+                        <td className="px-4 py-3.5 font-medium text-foreground">
                           {item.names?.[lang] ?? t(item.nameKey)}
-                          <div className="mt-0.5 text-xs font-normal text-muted-foreground">
-                            {item.sourceModule} · {t("kpi.weight")}{" "}
-                            {number.format(item.weight * 100)}%
-                            {item.effectiveWeight != null &&
-                            Math.abs(item.effectiveWeight - item.weight) > 0.0001
-                              ? ` (${t("kpi.effectiveWeight", { value: number.format(item.effectiveWeight * 100) })})`
-                              : ""}{" "}
-                            · {t("kpi.version")} v{item.definitionVersion}
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-normal text-muted-foreground">
+                            <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-indigo-700 ring-1 ring-inset ring-indigo-200/70">
+                              {item.sourceModule}
+                            </span>
+                            <span>
+                              {t("kpi.weight")} {number.format(item.weight * 100)}%
+                              {item.effectiveWeight != null &&
+                              Math.abs(item.effectiveWeight - item.weight) > 0.0001
+                                ? ` (${t("kpi.effectiveWeight", { value: number.format(item.effectiveWeight * 100) })})`
+                                : ""}
+                            </span>
+                            <span className="font-mono text-[11px]">
+                              · {t("kpi.version")} v{item.definitionVersion}
+                            </span>
                           </div>
-                          <details className="mt-1 text-xs font-normal text-muted-foreground">
-                            <summary className="cursor-pointer">{t("kpi.evidence")}</summary>
+                          <details className="mt-1.5 text-xs font-normal text-muted-foreground">
+                            <summary className="cursor-pointer hover:text-foreground">
+                              {t("kpi.evidence")}
+                            </summary>
                             <KpiEvidence item={item} />
                           </details>
                         </td>
-                        <td className="px-3 py-3">
-                          {formatValue(item.targetValue, item.unit)}
+                        <td className="px-4 py-3.5">
+                          <span className="font-mono font-semibold tabular-nums text-foreground">
+                            {formatValue(item.targetValue, item.unit)}
+                          </span>
                           <div className="text-xs text-muted-foreground">
                             {t(`kpi.direction.${item.targetDirection}`)}
                           </div>
                         </td>
-                        <td className="px-3 py-3">{formatValue(item.rawValue, item.unit)}</td>
-                        <td className="px-3 py-3">
+                        <td className="px-4 py-3.5 font-mono tabular-nums text-foreground">
+                          {formatValue(item.rawValue, item.unit)}
+                        </td>
+                        <td className="px-4 py-3.5 font-mono font-semibold tabular-nums text-indigo-700">
                           {item.score == null ? "—" : number.format(item.score)}
                         </td>
-                        <td className="px-3 py-3">
+                        <td className="px-4 py-3.5">
                           <Badge
                             variant="outline"
                             className={`whitespace-nowrap ${statusStyle[item.status]}`}
@@ -542,7 +567,7 @@ const KpiDashboard = () => {
               </table>
             </section>
 
-            <section className="space-y-3 rounded-lg border bg-card p-4">
+            <section className="space-y-3 rounded-xl border border-border/80 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
               <div className="flex items-start gap-3">
                 <UserRoundCheck className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
                 <div>
@@ -749,7 +774,7 @@ const KpiLockAllPanel = ({
 
   return (
     <section
-      className="space-y-3 rounded-lg border bg-card p-4"
+      className="space-y-3 rounded-xl border border-border/80 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
       aria-labelledby="kpi-lock-all-title"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -841,10 +866,36 @@ const KpiLockAllPanel = ({
   );
 };
 
-const Metric = ({ label, value }: { label: string; value: string }) => (
-  <div className="bg-card px-4 py-3">
-    <p className="text-sm text-muted-foreground">{label}</p>
-    <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
+const Metric = ({
+  label,
+  value,
+  numeric,
+  accent,
+}: {
+  label: string;
+  value: string;
+  numeric?: boolean;
+  accent?: "indigo" | "blue" | "emerald" | "slate";
+}) => (
+  <div className="bg-card px-4 py-3.5">
+    <p className="text-xs font-medium text-muted-foreground">{label}</p>
+    <p
+      className={`mt-1 text-xl font-semibold tabular-nums tracking-tight ${
+        numeric ? "font-mono" : ""
+      } ${
+        accent === "indigo" && numeric
+          ? "text-indigo-700"
+          : accent === "blue" && numeric
+            ? "text-blue-700"
+            : accent === "emerald"
+              ? "text-emerald-700"
+              : accent === "slate"
+                ? "text-slate-600"
+                : "text-foreground"
+      }`}
+    >
+      {value}
+    </p>
   </div>
 );
 

@@ -147,17 +147,20 @@ function RfisPanel({ projectId }: { projectId: number }) {
     item.awaitingAssignment ? t("rfis.status.AwaitingAssignment") : t(`rfis.status.${item.status}`);
   return (
     <div className="space-y-4" data-testid="rfis">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-sky-600 bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <p className="text-sm text-muted-foreground">{t("rfis.flow")}</p>
+          <p className="text-sm text-foreground/85">{t("rfis.flow")}</p>
           {responders.designHead?.userId === userId ? (
-            <Link className="text-sm underline" to="/admin/construction/rfis/queue">
+            <Link
+              className="inline-flex text-xs font-medium text-sky-700 underline-offset-4 hover:underline"
+              to="/admin/construction/rfis/queue"
+            >
               {t("rfis.queue.link")}
             </Link>
           ) : null}
         </div>
         {canCreate ? (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2 shrink-0">
             <Button variant="outline" onClick={() => void exportRegister()} disabled={busy}>
               <Download className="mr-2 h-4 w-4" />
               {t("rfis.export")}
@@ -177,52 +180,60 @@ function RfisPanel({ projectId }: { projectId: number }) {
       {items.length === 0 ? (
         <PageEmpty message={t("rfis.empty")} />
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
           <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+            <thead className="border-b border-border/80 bg-slate-50/90 text-left text-xs font-medium text-muted-foreground">
               <tr>
-                <th className="p-3">{t("rfis.code")}</th>
-                <th className="p-3">{t("rfis.field.issuingUnit")}</th>
-                <th className="p-3">{t("rfis.field.workItem")}</th>
-                <th className="p-3">{t("rfis.field.assignedTo")}</th>
-                <th className="p-3">{t("rfis.issuedOn")}</th>
-                <th className="p-3">{t("rfis.field.requiredBy")}</th>
-                <th className="p-3">{t("rfis.answeredOn")}</th>
-                <th className="p-3">{t("rfis.statusLabel")}</th>
+                <th className="px-4 py-3 font-medium">{t("rfis.code")}</th>
+                <th className="px-4 py-3 font-medium">{t("rfis.field.issuingUnit")}</th>
+                <th className="px-4 py-3 font-medium">{t("rfis.field.workItem")}</th>
+                <th className="px-4 py-3 font-medium">{t("rfis.field.assignedTo")}</th>
+                <th className="px-4 py-3 font-medium">{t("rfis.issuedOn")}</th>
+                <th className="px-4 py-3 font-medium">{t("rfis.field.requiredBy")}</th>
+                <th className="px-4 py-3 font-medium">{t("rfis.answeredOn")}</th>
+                <th className="px-4 py-3 font-medium">{t("rfis.statusLabel")}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border/70">
               {items.map((item) => (
                 <tr
                   key={item.id}
-                  className={`cursor-pointer border-t hover:bg-muted/30 ${item.id === selectedId ? "bg-muted/40" : ""}`}
+                  className={`cursor-pointer transition-colors hover:bg-slate-50/70 ${item.id === selectedId ? "bg-sky-50/45" : ""}`}
                   {...rowAction(() => setSelectedId(item.id))}
                 >
-                  <td className="p-3 font-medium">{item.code}</td>
-                  <td className="p-3">
-                    {item.issuingUnit}
+                  <td className="whitespace-nowrap px-4 py-3">
+                    <span className="inline-flex rounded-md border border-sky-200/80 bg-sky-50/75 px-2 py-0.5 font-mono text-xs font-medium text-sky-800">
+                      {item.code}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className="font-medium text-foreground">{item.issuingUnit}</span>
                     {item.issuerReference ? (
-                      <span className="block text-xs text-muted-foreground">
+                      <span className="block font-mono text-xs text-muted-foreground">
                         {item.issuerReference}
                       </span>
                     ) : null}
                   </td>
-                  <td className="p-3">
-                    <span className="block">{item.workItem}</span>
+                  <td className="px-4 py-3">
+                    <span className="block font-medium text-foreground">{item.workItem}</span>
                     <span className="block text-xs text-muted-foreground">{item.subject}</span>
                   </td>
-                  <td className="p-3">{responderLabel(item)}</td>
-                  <td className="p-3">{formatDate(item.createdAt, lang)}</td>
-                  <td className={`p-3 ${item.overdue ? "font-semibold text-danger-strong" : ""}`}>
+                  <td className="px-4 py-3 text-muted-foreground">{responderLabel(item)}</td>
+                  <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-muted-foreground">
+                    {formatDate(item.createdAt, lang)}
+                  </td>
+                  <td
+                    className={`whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums ${item.overdue ? "font-semibold text-danger-strong" : "text-foreground"}`}
+                  >
                     {formatDate(item.requiredBy, lang, { timeZone: "UTC" })}
                     {item.overdue ? (
-                      <span className="block text-xs">{t("rfis.overdue")}</span>
+                      <span className="block font-sans text-xs">{t("rfis.overdue")}</span>
                     ) : null}
                   </td>
-                  <td className="p-3">
+                  <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-muted-foreground">
                     {item.answeredAt ? formatDate(item.answeredAt, lang) : "—"}
                   </td>
-                  <td className="p-3">
+                  <td className="px-4 py-3">
                     <Badge variant="outline" className={STATUS_TONE[item.status]}>
                       {statusLabel(item)}
                     </Badge>
@@ -235,13 +246,19 @@ function RfisPanel({ projectId }: { projectId: number }) {
       )}
 
       {selected ? (
-        <section className="space-y-3 rounded-lg border p-4" data-testid="rfi-detail">
+        <section
+          className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-sky-600 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+          data-testid="rfi-detail"
+        >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-base font-semibold">
-                {selected.code} · {selected.subject}
+              <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold">
+                <span className="rounded-md border border-sky-200/80 bg-sky-50/75 px-2 py-0.5 font-mono text-xs font-medium text-sky-800">
+                  {selected.code}
+                </span>
+                <span>{selected.subject}</span>
               </h2>
-              <p className="text-sm text-muted-foreground">
+              <p className="mt-1 text-sm text-muted-foreground">
                 {t("rfis.detailMeta", {
                   requester: selected.requestedByName,
                   responder: responderLabel(selected),

@@ -152,22 +152,28 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
   const limit = references?.approvalLimit;
   return (
     <div className="space-y-4" data-testid="variation-orders">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-1 text-sm text-muted-foreground">
-          <p>{t("variationOrders.flow")}</p>
-          <p>
-            {limit == null
-              ? t("variationOrders.limitUnset")
-              : t("variationOrders.limit", { limit: formatMoney(limit) })}
-          </p>
-          {references?.boqRevisionNumber ? (
-            <p>{t("variationOrders.currentBoq", { revision: references.boqRevisionNumber })}</p>
-          ) : (
-            <p className="text-warning-strong">{t("variationOrders.noBoq")}</p>
-          )}
+      <div className="flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-amber-500 bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-1.5 text-sm text-muted-foreground">
+          <p className="text-foreground/85">{t("variationOrders.flow")}</p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+            <span>
+              {limit == null
+                ? t("variationOrders.limitUnset")
+                : t("variationOrders.limit", { limit: formatMoney(limit) })}
+            </span>
+            {references?.boqRevisionNumber ? (
+              <span className="inline-flex rounded-md border border-amber-200/80 bg-amber-50/75 px-2 py-0.5 font-mono font-medium text-amber-800">
+                {t("variationOrders.currentBoq", { revision: references.boqRevisionNumber })}
+              </span>
+            ) : (
+              <span className="inline-flex rounded-md border border-amber-200/80 bg-amber-50/80 px-2 py-0.5 font-medium text-warning-strong">
+                {t("variationOrders.noBoq")}
+              </span>
+            )}
+          </div>
         </div>
         {canCreate && references?.boqRevisionId ? (
-          <Button onClick={() => setEditing("new")} disabled={busy}>
+          <Button onClick={() => setEditing("new")} disabled={busy} className="shrink-0">
             <Plus className="mr-2 h-4 w-4" />
             {t("variationOrders.new")}
           </Button>
@@ -181,30 +187,38 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
       {items.length === 0 ? (
         <PageEmpty message={t("variationOrders.empty")} />
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
           <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+            <thead className="border-b border-border/80 bg-slate-50/90 text-left text-xs font-medium text-muted-foreground">
               <tr>
-                <th className="p-3">{t("variationOrders.code")}</th>
-                <th className="p-3">{t("variationOrders.field.title")}</th>
-                <th className="p-3">{t("variationOrders.field.contract")}</th>
-                <th className="p-3 text-right">{t("variationOrders.total")}</th>
-                <th className="p-3">{t("variationOrders.approver")}</th>
-                <th className="p-3">{t("variationOrders.statusLabel")}</th>
+                <th className="px-4 py-3 font-medium">{t("variationOrders.code")}</th>
+                <th className="px-4 py-3 font-medium">{t("variationOrders.field.title")}</th>
+                <th className="px-4 py-3 font-medium">{t("variationOrders.field.contract")}</th>
+                <th className="px-4 py-3 text-right font-medium">{t("variationOrders.total")}</th>
+                <th className="px-4 py-3 font-medium">{t("variationOrders.approver")}</th>
+                <th className="px-4 py-3 font-medium">{t("variationOrders.statusLabel")}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border/70">
               {items.map((item) => (
                 <tr
                   key={item.id}
-                  className={`cursor-pointer border-t hover:bg-muted/30 ${item.id === selectedId ? "bg-muted/40" : ""}`}
+                  className={`cursor-pointer transition-colors hover:bg-slate-50/70 ${item.id === selectedId ? "bg-amber-50/45" : ""}`}
                   {...rowAction(() => setSelectedId(item.id))}
                 >
-                  <td className="p-3 font-medium">{item.code}</td>
-                  <td className="p-3">{item.title}</td>
-                  <td className="p-3">{item.contractNumber}</td>
-                  <td className="p-3 text-right tabular-nums">{formatMoney(item.totalAmount)}</td>
-                  <td className="p-3">
+                  <td className="whitespace-nowrap px-4 py-3">
+                    <span className="inline-flex rounded-md border border-amber-200/80 bg-amber-50/75 px-2 py-0.5 font-mono text-xs font-medium text-amber-800">
+                      {item.code}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 font-medium text-foreground">{item.title}</td>
+                  <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
+                    {item.contractNumber}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-semibold tabular-nums text-blue-700">
+                    {formatMoney(item.totalAmount)}
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground">
                     {item.status === "Checked" || item.status === "Approved"
                       ? t(
                           item.requiresBoardApproval
@@ -213,7 +227,7 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
                         )
                       : "—"}
                   </td>
-                  <td className="p-3">
+                  <td className="px-4 py-3">
                     <Badge variant="outline" className={STATUS_TONE[item.status]}>
                       {t(`variationOrders.status.${item.status}`)}
                     </Badge>
@@ -226,19 +240,25 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
       )}
 
       {selected ? (
-        <section className="space-y-3 rounded-lg border p-4" data-testid="variation-order-detail">
+        <section
+          className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-amber-500 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+          data-testid="variation-order-detail"
+        >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-base font-semibold">
-                {selected.code} · {selected.title}
+              <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold">
+                <span className="rounded-md border border-amber-200/80 bg-amber-50/75 px-2 py-0.5 font-mono text-xs font-medium text-amber-800">
+                  {selected.code}
+                </span>
+                <span>{selected.title}</span>
               </h2>
-              <p className="text-sm text-muted-foreground">{selected.reason}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{selected.reason}</p>
             </div>
             <Badge variant="outline" className={STATUS_TONE[selected.status]}>
               {t(`variationOrders.status.${selected.status}`)}
             </Badge>
           </div>
-          <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="grid gap-3 rounded-lg border border-border/60 bg-workspace/40 p-3.5 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <dt className="text-muted-foreground">{t("variationOrders.preparedBy")}</dt>
               <dd>{selected.preparedByName}</dd>

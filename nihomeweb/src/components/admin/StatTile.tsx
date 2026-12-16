@@ -58,7 +58,7 @@ export function StatTile({
     <Link
       to={to}
       className={cn(
-        "group flex flex-col justify-between rounded-xl border border-border/80 border-t-[3px] bg-card px-4 py-3.5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.07)] transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_-6px_rgba(15,23,42,0.12)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        "erp-surface erp-surface-interactive group flex flex-col justify-between rounded-xl border border-border/80 border-t-[3px] bg-card px-4 py-3.5 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         style.borderTop,
       )}
     >
@@ -66,7 +66,7 @@ export function StatTile({
         <span className="flex min-w-0 items-center gap-2.5">
           <span
             className={cn(
-              "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset",
+              "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset transition-transform duration-150 ease-out group-hover:scale-[1.06]",
               style.iconBg,
             )}
           >
