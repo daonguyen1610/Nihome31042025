@@ -716,7 +716,7 @@ const OperationalProjects = () => {
                     {t("projectClosure.close.closedReadOnly")}
                   </p>
                 )}
-                {canRenameDetail && detail.codeLocked && (
+                {canRenameDetail && detail.codeLocked && detail.status !== "Completed" && (
                   <p id="project-code-locked" className="basis-full text-xs text-muted-foreground">
                     {t("operationalProjects.rename.locked")}
                   </p>
