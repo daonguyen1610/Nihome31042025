@@ -35,19 +35,10 @@ import {
   formatDateTime as formatDateTimeInZone,
 } from "@/lib/displaySettings";
 
-const STAGE_BADGE: Record<DesignProjectStage, string> = {
-  Concept: "border-info/30 bg-info-soft text-info-strong",
-  BasicDesign: "border-info/40 bg-info-soft text-info-strong",
-  ShopDrawing: "border-info/40 bg-info-soft text-info-strong",
-  Completed: "border-success/30 bg-success-soft text-success-strong",
-};
-
-const STATUS_BADGE: Record<DesignProjectStatus, string> = {
-  Active: "border-success/30 bg-success-soft text-success-strong",
-  OnHold: "border-warning/40 bg-warning-soft text-warning-strong",
-  Completed: "border-border bg-muted/30 text-foreground",
-  Cancelled: "border-destructive/20 bg-destructive/10 text-destructive",
-};
+import {
+  DESIGN_STAGE_BADGE as STAGE_BADGE,
+  DESIGN_STATUS_BADGE as STATUS_BADGE,
+} from "@/lib/designStatusStyles";
 
 const STAGE_ORDER: DesignProjectStage[] = ["Concept", "BasicDesign", "ShopDrawing", "Completed"];
 

@@ -221,9 +221,7 @@ export const IfcApprovalPanel = ({ release, canSend: mayManage, onChanged }: Pro
 
   return (
     <section className="space-y-3" data-testid="ifc-approval-panel">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {t("ifcRelease.approval.title")}
-      </p>
+      <p className="text-sm font-semibold text-foreground">{t("ifcRelease.approval.title")}</p>
 
       {lastReturn ? (
         <p
@@ -289,7 +287,7 @@ export const IfcApprovalPanel = ({ release, canSend: mayManage, onChanged }: Pro
                 {approval.isOverdue ? (
                   <Badge
                     variant="outline"
-                    className="border-destructive/30 bg-destructive/10 text-destructive"
+                    className="border-danger/30 bg-danger-soft text-danger-strong"
                     data-testid="ifc-overdue"
                   >
                     {t("ifcRelease.approval.overdue")}

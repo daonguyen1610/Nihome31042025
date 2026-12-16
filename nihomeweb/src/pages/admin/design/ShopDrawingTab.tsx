@@ -73,15 +73,7 @@ import { groupNumber } from "@/lib/numberFormat";
 /** Only a draft nobody submitted internally; the server applies the same rule (N-03). */
 const CANCELLABLE_STATUSES: ShopDrawingStatus[] = ["Drafting"];
 
-const STATUS_BADGE: Record<ShopDrawingStatus, string> = {
-  Drafting: "border-info/30 bg-info-soft text-info-strong",
-  InReview: "border-warning/40 bg-warning-soft text-warning-strong",
-  Approved: "border-success/30 bg-success-soft text-success-strong",
-  PendingIfc: "border-warning/40 bg-warning-soft text-warning-strong",
-  Released: "border-success/40 bg-success-soft text-success-strong",
-  Rejected: "border-destructive/20 bg-destructive/10 text-destructive",
-  Cancelled: "border-border bg-muted text-muted-foreground",
-};
+import { SHOP_DRAWING_STATUS_BADGE as STATUS_BADGE } from "@/lib/designStatusStyles";
 
 const STATUS_STAT_KEY: Record<ShopDrawingStatus, string> = {
   Drafting: "shopDrawing.stats.drafting",
@@ -1115,10 +1107,7 @@ const RowActions = ({
         </Badge>
       )}
       {s === "Rejected" && (
-        <Badge
-          variant="outline"
-          className="border-destructive/20 bg-destructive/10 text-destructive"
-        >
+        <Badge variant="outline" className="border-danger/30 bg-danger-soft text-danger-strong">
           <XCircle className="mr-1 h-3.5 w-3.5" />
           {t("shopDrawing.status.Rejected")}
         </Badge>

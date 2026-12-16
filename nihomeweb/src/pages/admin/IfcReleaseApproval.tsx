@@ -136,7 +136,7 @@ export default function IfcReleaseApproval() {
             </header>
 
             <section className="space-y-1.5">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <h2 className="text-sm font-semibold text-foreground">
                 {t("ifcRelease.field.items")}
               </h2>
               <ul className="divide-y divide-border rounded-md border border-border">
@@ -173,7 +173,7 @@ export default function IfcReleaseApproval() {
             </section>
 
             <section className="space-y-1.5">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <h2 className="text-sm font-semibold text-foreground">
                 {t("ifcRelease.field.recipients")}
               </h2>
               <ul className="divide-y divide-border rounded-md border border-border">

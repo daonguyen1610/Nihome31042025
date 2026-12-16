@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { BASIC_DESIGN_STATUS_BADGE as STATUS_BADGE } from "@/lib/designStatusStyles";
 import { DesignFileUploadButton } from "./DesignFileUploadButton";
 import { getUiError } from "@/lib/apiError";
 import { findRecordPage } from "@/lib/pagination";
@@ -70,16 +71,6 @@ import { groupNumber } from "@/lib/numberFormat";
 
 /** Only a draft nobody submitted internally; the server applies the same rule (N-03). */
 const CANCELLABLE_STATUSES: BasicDesignDocStatus[] = ["InProgress"];
-
-const STATUS_BADGE: Record<BasicDesignDocStatus, string> = {
-  InProgress: "border-info/30 bg-info-soft text-info-strong",
-  SubmittedForReview: "border-warning/40 bg-warning-soft text-warning-strong",
-  InternallyApproved: "border-success/30 bg-success-soft text-success-strong",
-  SubmittedForPermit: "border-info/40 bg-info-soft text-info-strong",
-  PermitApproved: "border-success/40 bg-success-soft text-success-strong",
-  Rejected: "border-destructive/20 bg-destructive/10 text-destructive",
-  Cancelled: "border-border bg-muted text-muted-foreground",
-};
 
 const formatDate = (iso?: string | null, lang: string = "vi"): string => {
   if (!iso) return "—";
@@ -882,10 +873,7 @@ const RowActions = ({
         </Badge>
       )}
       {s === "Rejected" && (
-        <Badge
-          variant="outline"
-          className="border-destructive/20 bg-destructive/10 text-destructive"
-        >
+        <Badge variant="outline" className="border-danger/30 bg-danger-soft text-danger-strong">
           <XCircle className="mr-1 h-3.5 w-3.5" />
           {t("basicDesign.status.Rejected")}
         </Badge>

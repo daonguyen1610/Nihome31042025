@@ -138,7 +138,7 @@ const assignmentBadge: Record<ProjectAssignmentStatus, string> = {
   Planned: "border-border bg-muted/30 text-foreground",
   InProgress: "border-info/30 bg-info-soft text-info-strong",
   Completed: "border-success/30 bg-success-soft text-success-strong",
-  Cancelled: "border-destructive/20 bg-destructive/10 text-destructive",
+  Cancelled: "border-danger/30 bg-danger-soft text-danger-strong",
   Reassigned: "border-border bg-muted/30 text-foreground",
 };
 
