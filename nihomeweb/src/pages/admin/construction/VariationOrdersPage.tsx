@@ -14,6 +14,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { useToast } from "@/hooks/use-toast";
@@ -34,15 +41,12 @@ import {
 } from "@/services/variationOrdersApi";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
 
-const selectClass =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
 const STATUS_TONE: Record<VariationOrder["status"], string> = {
   Draft: "border-border text-muted-foreground",
   Submitted: "border-info/40 text-info-strong",
   Checked: "border-warning/40 text-warning-strong",
   Approved: "border-success/40 text-success-strong",
-  Returned: "border-destructive/40 text-danger-strong",
+  Returned: "border-danger/40 text-danger-strong",
 };
 
 /** Phát sinh (VO, NICON PH-05 / M-10): CHT/QS lập → Phòng CM kiểm tra → PM ≤ B / BGĐ > B. */
@@ -621,19 +625,21 @@ function VariationOrderForm({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="vo-contract">{t("variationOrders.field.contract")}</Label>
-              <select
-                id="vo-contract"
-                className={selectClass}
-                value={contractId || ""}
-                onChange={(e) => setContractId(Number(e.target.value))}
+              <Select
+                value={contractId ? String(contractId) : undefined}
+                onValueChange={(value) => setContractId(Number(value))}
               >
-                <option value="">{t("variationOrders.choose")}</option>
-                {references.contracts.map((contract) => (
-                  <option key={contract.id} value={contract.id}>
-                    {contract.contractNumber} · {contract.customerName}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id="vo-contract">
+                  <SelectValue placeholder={t("variationOrders.choose")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {references.contracts.map((contract) => (
+                    <SelectItem key={contract.id} value={String(contract.id)}>
+                      {contract.contractNumber} · {contract.customerName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="vo-title">{t("variationOrders.field.title")}</Label>
@@ -725,26 +731,27 @@ function VariationOrderForm({
                       <Label className="text-xs" htmlFor={`vo-line-${line.key}-item`}>
                         {t("variationOrders.line.item")}
                       </Label>
-                      <select
-                        id={`vo-line-${line.key}-item`}
-                        className={selectClass}
-                        value={line.projectBoqLineId}
-                        onChange={(e) => {
-                          const next = references.boqLines.find(
-                            (x) => x.id === Number(e.target.value),
-                          );
+                      <Select
+                        value={String(line.projectBoqLineId)}
+                        onValueChange={(value) => {
+                          const next = references.boqLines.find((x) => x.id === Number(value));
                           update(line.key, {
-                            projectBoqLineId: Number(e.target.value),
+                            projectBoqLineId: Number(value),
                             unitPrice: String(next?.budgetUnitPrice ?? ""),
                           });
                         }}
                       >
-                        {references.boqLines.map((x) => (
-                          <option key={x.id} value={x.id}>
-                            {x.itemCode} · {x.description} ({x.unit})
-                          </option>
-                        ))}
-                      </select>
+                        <SelectTrigger id={`vo-line-${line.key}-item`}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {references.boqLines.map((x) => (
+                            <SelectItem key={x.id} value={String(x.id)}>
+                              {x.itemCode} · {x.description} ({x.unit})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       {boq ? (
                         <p className="text-xs text-muted-foreground">
                           {t("variationOrders.line.usage", {

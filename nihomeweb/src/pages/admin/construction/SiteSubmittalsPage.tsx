@@ -12,6 +12,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { useToast } from "@/hooks/use-toast";
@@ -32,9 +39,6 @@ import {
   type SiteSubmittalStatus,
 } from "@/services/siteSubmittalsApi";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
-
-const selectClass =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const STATUS_TONE: Record<SiteSubmittalStatus, string> = {
   Planned: "border-border text-muted-foreground",
@@ -671,38 +675,41 @@ function StepDialog({
   const responsible = field(
     "ss-responsible",
     t("siteSubmittals.field.responsible"),
-    <select
-      id="ss-responsible"
-      aria-label={t("siteSubmittals.field.responsible")}
-      className={selectClass}
-      value={v.responsibleUserId || ""}
-      onChange={(e) => set({ responsibleUserId: Number(e.target.value) })}
+    <Select
+      value={v.responsibleUserId ? String(v.responsibleUserId) : undefined}
+      onValueChange={(value) => set({ responsibleUserId: Number(value) })}
     >
-      <option value="">{t("siteSubmittals.choose")}</option>
-      {members.map((m) => (
-        <option key={m.userId} value={m.userId}>
-          {person(m)}
-        </option>
-      ))}
-    </select>,
+      <SelectTrigger id="ss-responsible" aria-label={t("siteSubmittals.field.responsible")}>
+        <SelectValue placeholder={t("siteSubmittals.choose")} />
+      </SelectTrigger>
+      <SelectContent>
+        {members.map((m) => (
+          <SelectItem key={m.userId} value={String(m.userId)}>
+            {person(m)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>,
   );
   const sources = step === "issued" ? ISSUED_SOURCES : PLAN_SOURCES;
   const sourceSelect = field(
     "ss-source",
     t("siteSubmittals.field.source"),
-    <select
-      id="ss-source"
-      aria-label={t("siteSubmittals.field.source")}
-      className={selectClass}
+    <Select
       value={v.source}
-      onChange={(e) => set({ source: e.target.value as SiteSubmittalSource })}
+      onValueChange={(value) => set({ source: value as SiteSubmittalSource })}
     >
-      {sources.map((s) => (
-        <option key={s} value={s}>
-          {t(`siteSubmittals.source.${s}`)}
-        </option>
-      ))}
-    </select>,
+      <SelectTrigger id="ss-source" aria-label={t("siteSubmittals.field.source")}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {sources.map((s) => (
+          <SelectItem key={s} value={s}>
+            {t(`siteSubmittals.source.${s}`)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>,
   );
   const noteInput = field(
     "ss-note",
