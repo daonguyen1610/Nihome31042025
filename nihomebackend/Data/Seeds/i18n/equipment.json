@@ -1170,10 +1170,10 @@
   {
     "key": "equipment.error.dateInvalid",
     "category": "equipment",
-    "vi": "Ngày không được ở tương lai.",
-    "en": "The date cannot be in the future.",
-    "zh": "日期不能是未来。",
-    "ja": "日付は未来にできません。"
+    "vi": "Ngày mua và ngày làm xong không được ở tương lai. Mọi ngày phải từ năm 2000 trở đi.",
+    "en": "Purchase and done dates cannot be in the future. Every date must be 2000 or later.",
+    "zh": "购买日期和完成日期不能晚于今天。所有日期必须为2000年或以后。",
+    "ja": "購入日と完了日は未来の日付にできません。すべての日付は2000年以降にしてください。"
   },
   {
     "key": "equipment.error.cycleIncomplete",

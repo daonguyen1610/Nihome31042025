@@ -47,7 +47,8 @@ public sealed class EquipmentControllerTests(NihomeWebApplicationFactory factory
         var projectId = await SeedProjectAsync();
         var siteCommander = await UserIdAsync("SITE_COMMANDER");
         await LoginAsync("WAREHOUSE");
-        var machine = await RegisterAsync(UniqueSlug("TB").ToUpperInvariant());
+        var code = UniqueSlug("TB").ToUpperInvariant();
+        var machine = await RegisterAsync(code);
 
         // The picker lists people with the confirm right and never the sender.
         var confirmers = (await ReadJsonAsync(await Client.GetAsync("/api/equipment/confirmers"))).EnumerateArray().Select(x => x.GetProperty("userId").GetInt32()).ToList();
@@ -67,6 +68,14 @@ public sealed class EquipmentControllerTests(NihomeWebApplicationFactory factory
         item.GetProperty("place").GetProperty("projectId").GetInt32().Should().Be(projectId);
         item.GetProperty("holderUserId").GetInt32().Should().Be(siteCommander);
         confirmed.GetProperty("condition").GetString().Should().Be("Chạy tốt");
+
+        // The move blocks deleting the project, and is named by the machine code, never a database id.
+        Client.DefaultRequestHeaders.Authorization = null;
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        var impact = await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{projectId}/deletion-impact"));
+        impact.GetProperty("items").EnumerateArray()
+            .Single(x => x.GetProperty("key").GetString() == "operations.equipmentTransfers")
+            .GetProperty("examples")[0].GetString().Should().Be(code);
     }
 
     [Fact]

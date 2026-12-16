@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Plus, Search } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -104,7 +104,12 @@ export default function EquipmentPage() {
     return () => window.clearTimeout(timer);
   }, [typed]);
 
+  // Only the newest answer counts: a slow, older one must not replace it.
+  const listRequest = useRef(0);
+  const wantedId = useRef<number | null>(null);
+
   const load = useCallback(async () => {
+    const request = ++listRequest.current;
     setLoading(true);
     setError(null);
     try {
@@ -118,11 +123,11 @@ export default function EquipmentPage() {
         page,
         pageSize: PAGE_SIZE,
       });
-      setList(data);
+      if (request === listRequest.current) setList(data);
     } catch (cause) {
-      setError(uiError(cause));
+      if (request === listRequest.current) setError(uiError(cause));
     } finally {
-      setLoading(false);
+      if (request === listRequest.current) setLoading(false);
     }
   }, [search, place, kind, status, view, page, uiError]);
   useEffect(() => {
@@ -133,15 +138,16 @@ export default function EquipmentPage() {
     equipmentApi
       .places()
       .then((response) => setPlaces(response.data))
-      .catch(() => setPlaces([]));
-  }, []);
+      .catch((cause) => toast({ variant: "destructive", title: uiError(cause) }));
+  }, [toast, uiError]);
 
   const loadDetail = useCallback(
     async (id: number) => {
       try {
         const { data } = await equipmentApi.get(id);
-        setDetail(data);
+        if (wantedId.current === id) setDetail(data);
       } catch (cause) {
+        if (wantedId.current !== id) return;
         setSelectedId(null);
         toast({ variant: "destructive", title: uiError(cause) });
       }
@@ -149,6 +155,7 @@ export default function EquipmentPage() {
     [toast, uiError],
   );
   useEffect(() => {
+    wantedId.current = selectedId;
     setDetail(null);
     if (selectedId !== null) void loadDetail(selectedId);
   }, [selectedId, loadDetail]);
@@ -246,9 +253,10 @@ export default function EquipmentPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => {
+                  // The count covers the whole company, so no earlier filter may hide a machine.
+                  reset();
                   setView("overdue");
                   setKind("Surveying");
-                  setPage(1);
                 }}
               >
                 {t("equipment.showThem")}
@@ -431,7 +439,7 @@ export default function EquipmentPage() {
               () =>
                 equipmentApi.update(detail.item.id, {
                   ...fields,
-                  rowVersion: detail.item.rowVersion,
+                  rowVersion: dialog.rowVersion,
                 }),
               t("equipment.saved"),
             )

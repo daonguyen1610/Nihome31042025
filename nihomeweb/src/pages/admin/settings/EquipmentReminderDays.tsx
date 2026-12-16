@@ -69,7 +69,7 @@ export default function EquipmentReminderDays() {
     >
       {error ? (
         <PageError message={error} onRetry={() => setRevision((x) => x + 1)} />
-      ) : days === "" ? (
+      ) : max === 0 ? (
         <PageLoading />
       ) : (
         <div className="max-w-2xl space-y-4">

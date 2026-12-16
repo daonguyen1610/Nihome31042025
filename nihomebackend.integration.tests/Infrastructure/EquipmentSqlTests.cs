@@ -65,6 +65,29 @@ public sealed class EquipmentSqlTests
         results.Single(x => x is not null).Should().BeOfType<EquipmentException>().Which.Code.Should().Be("EQUIPMENT_CODE_DUPLICATE");
     }
 
+    [SqlEvidenceFact]
+    public async Task TwoMachinesRenamedToTheSameCodeAtOnce_GiveOneAndTheDuplicateCode()
+    {
+        await using var fixture = await EquipmentDatabase.CreateAsync();
+        await using var setup = fixture.Context();
+        var register = fixture.Services(setup).Equipment;
+        var first = (await register.CreateAsync(NewMachine("MTC-SQL-4", fixture.SiteUser), fixture.SiteUser, default)).Item;
+        var second = (await register.CreateAsync(NewMachine("MTC-SQL-5", fixture.SiteUser), fixture.SiteUser, default)).Item;
+        var barrier = new BothArrive();
+        await using var left = fixture.Context(barrier);
+        await using var right = fixture.Context(barrier);
+
+        var results = await Task.WhenAll(
+            Attempt(() => fixture.Services(left).Equipment.UpdateAsync(first.Id, Renamed("MTC-SQL-6", fixture.SiteUser, first.RowVersion), fixture.SiteUser, default)),
+            Attempt(() => fixture.Services(right).Equipment.UpdateAsync(second.Id, Renamed("MTC-SQL-6", fixture.SiteUser, second.RowVersion), fixture.SiteUser, default)));
+
+        results.Count(x => x is null).Should().Be(1);
+        results.Single(x => x is not null).Should().BeOfType<EquipmentException>().Which.Code.Should().Be("EQUIPMENT_CODE_DUPLICATE");
+    }
+
+    private static EquipmentUpdateRequest Renamed(string code, int holder, string rowVersion) =>
+        new() { Code = code, Name = "Máy đổi mã", HolderUserId = holder, RowVersion = rowVersion };
+
     private static EquipmentCreateRequest NewMachine(string code, int holder, EquipmentKind kind = EquipmentKind.Machinery) =>
         new() { Code = code, Name = $"Thiết bị {code}", Kind = kind, HolderUserId = holder, ServiceCycleMonths = 12, NextServiceDueOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(30) };
 
@@ -84,7 +107,7 @@ public sealed class EquipmentSqlTests
         public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
             InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
-            if (eventData.Context!.ChangeTracker.Entries().Any(x => x.State == EntityState.Added
+            if (eventData.Context!.ChangeTracker.Entries().Any(x => x.State is EntityState.Added or EntityState.Modified
                 && x.Entity is EquipmentTransfer or EquipmentServiceRequest or Equipment))
             {
                 if (Interlocked.Increment(ref arrivals) >= 2) bothReady.TrySetResult();

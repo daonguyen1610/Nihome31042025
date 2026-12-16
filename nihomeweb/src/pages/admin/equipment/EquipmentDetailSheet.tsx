@@ -27,7 +27,8 @@ import { usePlaceLabel } from "./usePlaceLabel";
 
 /** The dialogs a machine can open; the page owns them so a failed save keeps what was typed. */
 export type EquipmentDialogKind =
-  | { kind: "edit" }
+  // The version when the form opened: a save after someone else's change stays refused.
+  | { kind: "edit"; rowVersion: string }
   | { kind: "transfer" }
   | { kind: "request" }
   | { kind: "serviceLog" }
@@ -300,7 +301,11 @@ function Detail({
           </Button>
         ) : null}
         {canManage && !retired ? (
-          <Button variant="outline" disabled={busy} onClick={() => onOpenDialog({ kind: "edit" })}>
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => onOpenDialog({ kind: "edit", rowVersion: item.rowVersion })}
+          >
             {t("common.edit")}
           </Button>
         ) : null}

@@ -112,7 +112,7 @@ public sealed class EquipmentService(AppDbContext db, IPermissionService permiss
             throw EquipmentRules.Error("EQUIPMENT_REQUEST_OPEN", "Máy còn phiếu sửa chữa hoặc hiệu chuẩn chưa xong nên chưa đổi loại được.");
         CrmConcurrency.Apply(db, equipment, request.RowVersion);
         Apply(equipment, fields);
-        await CrmConcurrency.SaveChangesAsync(db, ct);
+        await EquipmentRules.SaveAsync(db, "EQUIPMENT_CODE_DUPLICATE", $"Mã máy \"{fields.Code}\" đã có. Hãy dùng mã khác.", ct);
         return await GetAsync(id, userId, ct);
     }
 
