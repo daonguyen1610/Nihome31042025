@@ -153,12 +153,12 @@ const AdminNews = () => {
           <PageError message={error} onRetry={refetch} />
         ) : (
           <>
-            <section className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
+            <section className="erp-surface flex flex-wrap items-end gap-3 rounded-xl p-3.5">
               <div className="min-w-[220px] flex-1">
                 <Label className="text-xs" htmlFor="news-search">
                   {t("common.search")}
                 </Label>
-                <div className="relative">
+                <div className="relative mt-1">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     id="news-search"
@@ -177,7 +177,7 @@ const AdminNews = () => {
                   value={catId === "all" ? "all" : String(catId)}
                   onValueChange={(v) => setCatId(v === "all" ? "all" : Number(v))}
                 >
-                  <SelectTrigger id="news-category" className="h-9">
+                  <SelectTrigger id="news-category" className="mt-1 h-9">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -193,9 +193,9 @@ const AdminNews = () => {
             </section>
 
             {filtered.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-                <div className="rounded-full bg-muted p-3">
-                  <Search className="h-5 w-5" aria-hidden />
+              <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
+                <div className="rounded-full bg-card p-3 shadow-xs ring-1 ring-border/70">
+                  <Search className="h-5 w-5 text-primary/70" aria-hidden />
                 </div>
                 <p>{t("adminNews.empty")}</p>
                 <Button asChild size="sm">
@@ -205,7 +205,7 @@ const AdminNews = () => {
                 </Button>
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <BulkActionBar
                   selectedCount={selectedIds.size}
                   bulkDeleting={bulkDeleting}
@@ -223,7 +223,7 @@ const AdminNews = () => {
                       lang,
                     );
                     return (
-                      <li key={a.id} className="rounded-lg border bg-card p-3">
+                      <li key={a.id} className="erp-surface rounded-xl p-3.5">
                         <div className="flex items-start gap-2">
                           <span onClick={(e) => e.stopPropagation()} className="pt-0.5">
                             <Checkbox
@@ -302,11 +302,16 @@ const AdminNews = () => {
                 </ul>
 
                 {/* Desktop table (lg+) */}
-                <div className="hidden overflow-x-auto rounded-lg border lg:block">
+                <div
+                  role="region"
+                  tabIndex={0}
+                  aria-label={t("nav.news")}
+                  className="erp-surface hidden overflow-x-auto rounded-xl lg:block"
+                >
                   <table className="min-w-[720px] w-full divide-y text-sm">
-                    <thead className="bg-muted/50 text-xs text-muted-foreground">
+                    <thead className="border-b bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                       <tr>
-                        <th className="w-10 px-3 py-3 text-left">
+                        <th scope="col" className="w-10 px-3 py-2.5 text-left">
                           <Checkbox
                             checked={
                               allVisibleSelected
@@ -319,23 +324,23 @@ const AdminNews = () => {
                             aria-label={t("common.selectAll")}
                           />
                         </th>
-                        <th className="px-3 py-3 text-left font-medium">
+                        <th scope="col" className="px-3 py-2.5 text-left">
                           {t("adminNews.col.post")}
                         </th>
-                        <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                        <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">
                           {t("adminNews.col.category")}
                         </th>
-                        <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                        <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">
                           {t("common.date")}
                         </th>
-                        <th className="whitespace-nowrap px-3 py-3 text-right font-medium">
+                        <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">
                           {t("common.actions")}
                         </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y">
                       {filtered.map((a) => (
-                        <tr key={a.id} className="hover:bg-muted/40 transition">
+                        <tr key={a.id} className="group transition-colors hover:bg-muted/40">
                           <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
                             <Checkbox
                               checked={selectedIds.has(a.id)}
@@ -346,16 +351,16 @@ const AdminNews = () => {
                           <td className="px-3 py-3">
                             <Link
                               to={`/admin/news/${a.slug}`}
-                              className="flex items-center gap-3 hover:opacity-80 transition"
+                              className="flex items-center gap-3 transition hover:text-primary"
                             >
                               <img
                                 loading="lazy"
                                 decoding="async"
                                 src={a.imageUrl}
                                 alt=""
-                                className="h-12 w-12 rounded-lg object-cover"
+                                className="h-12 w-12 shrink-0 rounded-lg border border-border/60 object-cover"
                               />
-                              <p className="font-medium line-clamp-2 max-w-md">{a.title}</p>
+                              <p className="max-w-md line-clamp-2 font-medium">{a.title}</p>
                             </Link>
                           </td>
                           <td className="whitespace-nowrap px-3 py-3">
@@ -369,9 +374,7 @@ const AdminNews = () => {
                               return label ? (
                                 <Badge
                                   variant="outline"
-                                  className={cn(
-                                    "whitespace-nowrap font-medium border-border bg-muted text-foreground",
-                                  )}
+                                  className="whitespace-nowrap border-sky-500/25 bg-sky-500/8 font-medium text-sky-700"
                                 >
                                   {label}
                                 </Badge>
@@ -380,11 +383,11 @@ const AdminNews = () => {
                               );
                             })()}
                           </td>
-                          <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">
+                          <td className="whitespace-nowrap px-3 py-3 font-mono text-xs tabular-nums text-muted-foreground">
                             {a.date}
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 text-right">
-                            <div className="inline-flex items-center gap-1">
+                            <div className="row-actions-reveal inline-flex items-center gap-0.5">
                               <Button
                                 asChild
                                 variant="ghost"
@@ -413,6 +416,7 @@ const AdminNews = () => {
                                 onClick={() => handleDelete(a)}
                                 title={t("common.delete")}
                                 aria-label={t("common.delete")}
+                                className="text-destructive hover:text-destructive"
                               >
                                 <Trash2 className="h-4 w-4" />
                               </Button>

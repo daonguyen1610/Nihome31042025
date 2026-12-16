@@ -316,7 +316,7 @@ function ProcessCard({
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <div className="rounded-lg border bg-card px-5 py-4 transition">
+    <div className="erp-surface erp-surface-interactive group rounded-xl px-5 py-4">
       <div className="flex items-center gap-4">
         <div onClick={(e) => e.stopPropagation()}>
           <Checkbox
@@ -325,15 +325,20 @@ function ProcessCard({
             aria-label={`${t("common.selectItem")} · ${p.title}`}
           />
         </div>
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-          <Pencil className="h-5 w-5" />
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-500/20 bg-blue-500/10 text-blue-700">
+          <FileText className="h-4.5 w-4.5" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold text-primary">
-            {p.code ? `${p.code} — ${p.title}` : p.title}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {p.code && (
+              <span className="inline-flex shrink-0 items-center rounded border border-blue-500/20 bg-blue-500/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-blue-700">
+                {p.code}
+              </span>
+            )}
+            <p className="truncate font-semibold text-foreground">{p.title}</p>
+          </div>
           {hasAssets && (
-            <p className="mt-0.5 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs tabular-nums text-muted-foreground">
               {p.images.length > 0 && `${groupNumber(p.images.length)} ${t("proc.images")}`}
               {p.images.length > 0 && p.files.length > 0 && " · "}
               {p.files.length > 0 && `${groupNumber(p.files.length)} ${t("proc.files")}`}
@@ -342,7 +347,7 @@ function ProcessCard({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {hasAssets && (
-            <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => !v)}>
+            <Button variant="outline" size="sm" onClick={() => setExpanded((v) => !v)}>
               {expanded ? (
                 <ChevronUp className="mr-1 h-3.5 w-3.5" />
               ) : (
@@ -351,25 +356,27 @@ function ProcessCard({
               {expanded ? t("proc.hide") : t("common.view")}
             </Button>
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => onEdit(p)}
-            title={t("proc.editTitle")}
-            aria-label={t("proc.editTitle")}
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => onDelete(p)}
-            title={t("proc.delete")}
-            aria-label={t("proc.delete")}
-            className="text-destructive hover:text-destructive"
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
+          <div className="row-actions-reveal inline-flex items-center gap-0.5">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => onEdit(p)}
+              title={t("proc.editTitle")}
+              aria-label={t("proc.editTitle")}
+            >
+              <Pencil className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => onDelete(p)}
+              title={t("proc.delete")}
+              aria-label={t("proc.delete")}
+              className="text-destructive hover:text-destructive"
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -572,12 +579,12 @@ const ProcessList = ({ groupKey, titleKey }: Props) => {
           </Button>
         </header>
 
-        <section className="rounded-lg border bg-card p-3">
+        <section className="erp-surface rounded-xl p-3.5">
           <div className="w-full sm:max-w-sm">
             <Label className="text-xs" htmlFor="process-search">
               {t("common.search")}
             </Label>
-            <div className="relative">
+            <div className="relative mt-1">
               <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="process-search"
@@ -591,11 +598,11 @@ const ProcessList = ({ groupKey, titleKey }: Props) => {
         </section>
 
         {loading ? (
-          <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
+          <div className="rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
             {t("common.loading")}
           </div>
         ) : error ? (
-          <div className="rounded-lg border border-dashed p-10 text-center text-sm text-destructive">
+          <div className="rounded-xl border border-dashed border-destructive/40 bg-destructive/5 p-10 text-center text-sm text-destructive">
             {error}
           </div>
         ) : (
@@ -607,7 +614,7 @@ const ProcessList = ({ groupKey, titleKey }: Props) => {
               onBulkDelete={() => void handleBulkDelete()}
             />
             {filtered.length === 0 ? (
-              <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
+              <div className="rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
                 {t("proc.empty")}
               </div>
             ) : (

@@ -17,10 +17,30 @@ import {
   type ApprovalEmailTemplate,
 } from "@/services/adminApi";
 import { groupNumber } from "@/lib/numberFormat";
+import { cn } from "@/lib/utils";
 
 const STATUSES = ["Pending", "Sending", "Sent", "NeedsAction"] as const;
 const PAGE_SIZE = 20;
 const SELECT_CLASS = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
+
+const QUEUE_STATUS_STYLES: Record<string, { badge: string; dot: string }> = {
+  Sent: {
+    badge: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700",
+    dot: "bg-emerald-500",
+  },
+  Sending: {
+    badge: "border-sky-500/30 bg-sky-500/10 text-sky-700",
+    dot: "bg-sky-500",
+  },
+  Pending: {
+    badge: "border-amber-500/30 bg-amber-500/10 text-amber-700",
+    dot: "bg-amber-500",
+  },
+  NeedsAction: {
+    badge: "border-rose-500/30 bg-rose-500/10 text-rose-700",
+    dot: "bg-rose-500",
+  },
+};
 
 function skippedCcNames(item: ApprovalEmailQueueItem): string[] {
   try {
@@ -107,10 +127,12 @@ export default function ApprovalEmailQueue() {
             </Button>
           }
         />
-        <section className="overflow-hidden rounded-lg border bg-card">
-          <div className="grid gap-3 border-b p-3 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="erp-surface overflow-hidden rounded-xl">
+          <div className="grid gap-3 border-b bg-muted/20 p-3.5 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1.5">
-              <Label htmlFor="approval-queue-status">{t("approvalQueue.queue.filter")}</Label>
+              <Label htmlFor="approval-queue-status" className="text-xs">
+                {t("approvalQueue.queue.filter")}
+              </Label>
               <select
                 id="approval-queue-status"
                 className={SELECT_CLASS}
@@ -129,7 +151,7 @@ export default function ApprovalEmailQueue() {
               </select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="approval-queue-template-filter">
+              <Label htmlFor="approval-queue-template-filter" className="text-xs">
                 {t("approvalQueue.queue.templateFilter")}
               </Label>
               <select
@@ -155,79 +177,128 @@ export default function ApprovalEmailQueue() {
           ) : error ? (
             <PageError message={error} onRetry={load} />
           ) : items.length === 0 ? (
-            <PageEmpty message={t("approvalQueue.queue.empty")} />
+            <div className="p-4">
+              <PageEmpty message={t("approvalQueue.queue.empty")} />
+            </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div
+              role="region"
+              tabIndex={0}
+              aria-label={t("approvalQueue.page.title")}
+              className="overflow-x-auto"
+            >
               <table className="w-full min-w-[56rem] text-left text-sm">
-                <thead className="text-muted-foreground">
+                <thead className="border-b bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                   <tr>
-                    <th className="px-3 py-2 font-medium">{t("approvalQueue.queue.time")}</th>
-                    <th className="px-3 py-2 font-medium">{t("approvalQueue.queue.recipient")}</th>
-                    <th className="px-3 py-2 font-medium">{t("approvalQueue.queue.template")}</th>
-                    <th className="px-3 py-2 font-medium">{t("approvalQueue.queue.record")}</th>
-                    <th className="px-3 py-2 font-medium">{t("approvalQueue.queue.status")}</th>
-                    <th className="px-3 py-2 font-medium">{t("approvalQueue.queue.attempts")}</th>
-                    <th className="px-3 py-2 font-medium" />
+                    <th scope="col" className="px-4 py-2.5">
+                      {t("approvalQueue.queue.time")}
+                    </th>
+                    <th scope="col" className="px-4 py-2.5">
+                      {t("approvalQueue.queue.recipient")}
+                    </th>
+                    <th scope="col" className="px-4 py-2.5">
+                      {t("approvalQueue.queue.template")}
+                    </th>
+                    <th scope="col" className="px-4 py-2.5">
+                      {t("approvalQueue.queue.record")}
+                    </th>
+                    <th scope="col" className="px-4 py-2.5">
+                      {t("approvalQueue.queue.status")}
+                    </th>
+                    <th scope="col" className="px-4 py-2.5">
+                      {t("approvalQueue.queue.attempts")}
+                    </th>
+                    <th scope="col" className="px-4 py-2.5">
+                      <span className="sr-only">{t("common.actions")}</span>
+                    </th>
                   </tr>
                 </thead>
-                <tbody>
-                  {items.map((item) => (
-                    <tr key={item.id} className="border-t align-top">
-                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">
-                        {item.sentAt ? (
-                          <>
-                            <div>{formatDateTime(item.sentAt)}</div>
-                            <div className="text-xs text-muted-foreground">
-                              {t("approvalQueue.queue.sentAt")}
-                            </div>
-                          </>
-                        ) : (
-                          <>
-                            <div>{formatDateTime(item.createdAt)}</div>
-                            <div className="text-xs text-muted-foreground">
-                              {t("approvalQueue.queue.queuedAt")}
-                            </div>
-                          </>
-                        )}
-                      </td>
-                      <td className="px-3 py-2">
-                        <div>{item.recipientName ?? "—"}</div>
-                        <div className="text-xs text-muted-foreground">{item.toEmail || "—"}</div>
-                        {skippedCcNames(item).length > 0 && (
-                          <div className="text-xs text-destructive">
-                            {t("approvalQueue.queue.skippedCc", {
-                              names: skippedCcNames(item).join(", "),
-                            })}
+                <tbody className="divide-y">
+                  {items.map((item) => {
+                    const statusTone = QUEUE_STATUS_STYLES[item.status] ?? {
+                      badge: "border-border bg-muted text-muted-foreground",
+                      dot: "bg-muted-foreground",
+                    };
+                    return (
+                      <tr key={item.id} className="align-top transition-colors hover:bg-muted/35">
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums">
+                          {item.sentAt ? (
+                            <>
+                              <div className="text-foreground">{formatDateTime(item.sentAt)}</div>
+                              <div className="font-sans text-xs text-muted-foreground">
+                                {t("approvalQueue.queue.sentAt")}
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div className="text-foreground">
+                                {formatDateTime(item.createdAt)}
+                              </div>
+                              <div className="font-sans text-xs text-muted-foreground">
+                                {t("approvalQueue.queue.queuedAt")}
+                              </div>
+                            </>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="font-medium text-foreground">
+                            {item.recipientName ?? "—"}
                           </div>
-                        )}
-                      </td>
-                      <td className="min-w-48 px-3 py-2">{templateName(item.templateCode)}</td>
-                      <td className="whitespace-nowrap px-3 py-2">
-                        {item.refEntityType} #{item.refEntityId}
-                      </td>
-                      <td className="px-3 py-2">
-                        <div className="font-medium">
-                          {t(`approvalQueue.status.${item.status}`)}
-                        </div>
-                        {item.lastErrorCode && (
-                          <div className="max-w-xs text-xs text-muted-foreground">
-                            {item.lastErrorCode}
-                            {t(`approvalQueue.error.${item.lastErrorCode}`) !==
-                              `approvalQueue.error.${item.lastErrorCode}` &&
-                              `: ${t(`approvalQueue.error.${item.lastErrorCode}`)}`}
+                          <div className="font-mono text-xs text-muted-foreground">
+                            {item.toEmail || "—"}
                           </div>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 tabular-nums">{groupNumber(item.attemptCount)}</td>
-                      <td className="px-3 py-2">
-                        {item.status === "NeedsAction" && canManage && (
-                          <Button size="sm" variant="outline" onClick={() => void resend(item.id)}>
-                            {t("approvalQueue.queue.resend")}
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                          {skippedCcNames(item).length > 0 && (
+                            <div className="mt-0.5 text-xs text-destructive">
+                              {t("approvalQueue.queue.skippedCc", {
+                                names: skippedCcNames(item).join(", "),
+                              })}
+                            </div>
+                          )}
+                        </td>
+                        <td className="min-w-48 px-4 py-3 font-medium">
+                          {templateName(item.templateCode)}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <span className="inline-flex items-center rounded border border-sky-500/20 bg-sky-500/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-sky-700">
+                            {item.refEntityType} #{item.refEntityId}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium",
+                              statusTone.badge,
+                            )}
+                          >
+                            <span className={cn("h-1.5 w-1.5 rounded-full", statusTone.dot)} />
+                            {t(`approvalQueue.status.${item.status}`)}
+                          </span>
+                          {item.lastErrorCode && (
+                            <div className="mt-1 max-w-xs text-xs text-muted-foreground">
+                              {item.lastErrorCode}
+                              {t(`approvalQueue.error.${item.lastErrorCode}`) !==
+                                `approvalQueue.error.${item.lastErrorCode}` &&
+                                `: ${t(`approvalQueue.error.${item.lastErrorCode}`)}`}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs tabular-nums text-muted-foreground">
+                          {groupNumber(item.attemptCount)}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right">
+                          {item.status === "NeedsAction" && canManage && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => void resend(item.id)}
+                            >
+                              {t("approvalQueue.queue.resend")}
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

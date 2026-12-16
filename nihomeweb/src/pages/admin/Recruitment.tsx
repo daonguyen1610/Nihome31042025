@@ -343,10 +343,10 @@ const AdminRecruitment = () => {
 
         {/* ---------- Positions section ---------- */}
         <section className="space-y-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between rounded-lg border bg-card p-3">
+          <div className="erp-surface flex flex-col gap-3 rounded-xl p-3.5 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h2 className="text-lg font-semibold">{t("recruit.positions")}</h2>
-              <p className="text-xs text-muted-foreground">
+              <p className="font-mono text-xs tabular-nums text-muted-foreground">
                 {groupNumber(filteredPositions.length)} / {groupNumber(positions.length)}
               </p>
             </div>
@@ -354,7 +354,7 @@ const AdminRecruitment = () => {
               <Label className="text-xs" htmlFor="position-search">
                 {t("common.search")}
               </Label>
-              <div className="relative">
+              <div className="relative mt-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="position-search"
@@ -372,9 +372,9 @@ const AdminRecruitment = () => {
               <div className="h-7 w-7 animate-spin rounded-full border-4 border-primary border-t-transparent" />
             </div>
           ) : filteredPositions.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-              <div className="rounded-full bg-muted p-3">
-                <Briefcase className="h-5 w-5" aria-hidden />
+            <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
+              <div className="rounded-full bg-card p-3 shadow-xs ring-1 ring-border/70">
+                <Briefcase className="h-5 w-5 text-primary/70" aria-hidden />
               </div>
               <p>{positions.length === 0 ? t("recruit.noPositions") : t("common.noData")}</p>
               <Button asChild size="sm">
@@ -403,10 +403,10 @@ const AdminRecruitment = () => {
                 {filteredPositions.map((p) => (
                   <div
                     key={p.id}
-                    className="relative flex flex-col rounded-lg border bg-card p-5 transition"
+                    className="erp-surface erp-surface-interactive relative flex flex-col rounded-xl p-5"
                   >
                     <div
-                      className="absolute top-3 right-3 z-10 rounded bg-card/90 p-1 shadow"
+                      className="absolute top-3 right-3 z-10 rounded-md bg-card/90 p-1 shadow-xs"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <Checkbox
@@ -415,8 +415,8 @@ const AdminRecruitment = () => {
                         aria-label={`${t("common.selectItem")} · ${p.title}`}
                       />
                     </div>
-                    <div className="mb-3 flex items-start justify-between gap-2">
-                      <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <div className="mb-3 flex items-start justify-between gap-2 pr-8">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
                         <Briefcase className="h-5 w-5" strokeWidth={1.75} />
                       </div>
                       <Badge
@@ -481,10 +481,10 @@ const AdminRecruitment = () => {
 
         {/* ---------- Applications section ---------- */}
         <section className="space-y-3">
-          <div className="flex flex-col gap-3 rounded-lg border bg-card p-3 sm:flex-row sm:flex-wrap sm:items-end">
+          <div className="erp-surface flex flex-col gap-3 rounded-xl p-3.5 sm:flex-row sm:flex-wrap sm:items-end">
             <div className="flex-1">
               <h2 className="text-lg font-semibold">{t("recruit.applications")}</h2>
-              <p className="text-xs text-muted-foreground">
+              <p className="font-mono text-xs tabular-nums text-muted-foreground">
                 {groupNumber(filteredApplications.length)} / {groupNumber(applications.length)}
               </p>
             </div>
@@ -564,9 +564,9 @@ const AdminRecruitment = () => {
                 <div className="h-7 w-7 animate-spin rounded-full border-4 border-primary border-t-transparent" />
               </div>
             ) : filteredApplications.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-                <div className="rounded-full bg-muted p-3">
-                  <Users className="h-5 w-5" aria-hidden />
+              <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
+                <div className="rounded-full bg-card p-3 shadow-xs ring-1 ring-border/70">
+                  <Users className="h-5 w-5 text-primary/70" aria-hidden />
                 </div>
                 <p>
                   {applications.length === 0 ? t("recruit.noApplications") : t("common.noData")}
@@ -577,7 +577,7 @@ const AdminRecruitment = () => {
                 {/* Mobile / tablet card view (<lg) */}
                 <ul className="grid gap-3 xl:hidden">
                   {filteredApplications.map((a) => (
-                    <li key={a.id} className="rounded-lg border bg-card p-3">
+                    <li key={a.id} className="erp-surface rounded-xl p-3.5">
                       <div className="flex items-start gap-2">
                         <span onClick={(e) => e.stopPropagation()} className="pt-0.5">
                           <Checkbox
@@ -679,11 +679,16 @@ const AdminRecruitment = () => {
                 </ul>
 
                 {/* Desktop table (lg+) */}
-                <div className="hidden overflow-x-auto rounded-lg border xl:block">
+                <div
+                  role="region"
+                  tabIndex={0}
+                  aria-label={t("recruit.applications")}
+                  className="erp-surface hidden overflow-x-auto rounded-xl xl:block"
+                >
                   <table className="min-w-[900px] w-full divide-y text-sm">
-                    <thead className="bg-muted/50 text-xs text-muted-foreground">
+                    <thead className="border-b bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                       <tr>
-                        <th className="w-10 px-3 py-3 text-left">
+                        <th scope="col" className="w-10 px-3 py-2.5 text-left">
                           <Checkbox
                             checked={
                               appAllSelected ? true : appSomeSelected ? "indeterminate" : false
@@ -692,29 +697,29 @@ const AdminRecruitment = () => {
                             aria-label={t("common.selectAll")}
                           />
                         </th>
-                        <th className="px-3 py-3 text-left font-medium">
+                        <th scope="col" className="px-3 py-2.5 text-left">
                           {t("recruit.candidate")}
                         </th>
-                        <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                        <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">
                           {t("recruit.position")}
                         </th>
-                        <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                        <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">
                           {t("recruit.experience")}
                         </th>
-                        <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                        <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">
                           {t("recruit.appliedOn")}
                         </th>
-                        <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                        <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">
                           {t("common.status")}
                         </th>
-                        <th className="whitespace-nowrap px-3 py-3 text-right font-medium">
+                        <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">
                           {t("common.actions")}
                         </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y">
                       {filteredApplications.map((a) => (
-                        <tr key={a.id} className="hover:bg-muted/40 transition">
+                        <tr key={a.id} className="group transition-colors hover:bg-muted/40">
                           <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
                             <Checkbox
                               checked={appSelectedIds.has(a.id)}
@@ -724,25 +729,27 @@ const AdminRecruitment = () => {
                           </td>
                           <td className="px-3 py-3">
                             <div className="flex items-center gap-3">
-                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-sm font-semibold text-primary">
                                 {a.candidateName[0]?.toUpperCase()}
                               </div>
                               <div>
-                                <p className="font-medium">{a.candidateName}</p>
-                                <p className="text-xs text-muted-foreground">{a.email}</p>
+                                <p className="font-medium text-foreground">{a.candidateName}</p>
+                                <p className="font-mono text-xs text-muted-foreground">{a.email}</p>
                                 {a.phone && (
-                                  <p className="text-xs text-muted-foreground">{a.phone}</p>
+                                  <p className="font-mono text-xs text-muted-foreground">
+                                    {a.phone}
+                                  </p>
                                 )}
                               </div>
                             </div>
                           </td>
                           <td className="px-3 py-3 font-medium">{a.positionTitle}</td>
-                          <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">
+                          <td className="whitespace-nowrap px-3 py-3 text-xs tabular-nums text-muted-foreground">
                             {a.experienceYears != null
                               ? `${a.experienceYears} ${t("recruit.expYears")}`
                               : "—"}
                           </td>
-                          <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">
+                          <td className="whitespace-nowrap px-3 py-3 font-mono text-xs tabular-nums text-muted-foreground">
                             {formatDate(a.appliedAt, "vi-VN")}
                           </td>
                           <td className="whitespace-nowrap px-3 py-3">
@@ -778,7 +785,7 @@ const AdminRecruitment = () => {
                             </Select>
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 text-right">
-                            <div className="inline-flex items-center gap-1">
+                            <div className="row-actions-reveal inline-flex items-center gap-0.5">
                               {a.coverLetter && (
                                 <Button
                                   variant="ghost"

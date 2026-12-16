@@ -238,8 +238,8 @@ const AdminContacts = () => {
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           {/* ---------- Inbox list ---------- */}
-          <aside className="flex flex-col rounded-lg border bg-card lg:col-span-5 lg:max-h-[calc(100vh-200px)] xl:col-span-4">
-            <div className="sticky top-16 z-10 space-y-3 rounded-t-lg border-b bg-card p-3">
+          <aside className="erp-surface flex flex-col overflow-hidden rounded-xl lg:col-span-5 lg:max-h-[calc(100vh-200px)] xl:col-span-4">
+            <div className="shrink-0 space-y-3 border-b bg-card p-3.5">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -250,7 +250,7 @@ const AdminContacts = () => {
                   aria-label={t("common.search")}
                 />
               </div>
-              <div className="flex gap-1 rounded-md bg-muted p-1">
+              <div className="flex gap-1 rounded-lg bg-muted/70 p-1">
                 {[
                   { id: "all" as const, label: t("common.all") },
                   { id: "new" as const, label: t("contacts.new") },
@@ -261,9 +261,9 @@ const AdminContacts = () => {
                     type="button"
                     onClick={() => setStatusFilter(opt.id)}
                     className={cn(
-                      "flex-1 rounded px-2 py-1 text-xs font-medium transition",
+                      "flex-1 rounded-md px-2 py-1 text-xs font-medium transition-colors",
                       statusFilter === opt.id
-                        ? "bg-background text-foreground"
+                        ? "bg-background text-foreground shadow-xs"
                         : "text-muted-foreground hover:text-foreground",
                     )}
                   >
@@ -295,9 +295,9 @@ const AdminContacts = () => {
             </div>
             <div className="flex-1 overflow-y-auto p-2">
               {filteredList.length === 0 ? (
-                <div className="flex flex-col items-center gap-2 px-3 py-10 text-center text-sm text-muted-foreground">
-                  <div className="rounded-full bg-muted p-3">
-                    <Mail className="h-5 w-5" aria-hidden />
+                <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed bg-blueprint-grid px-3 py-10 text-center text-sm text-muted-foreground">
+                  <div className="rounded-full bg-card p-3 shadow-xs ring-1 ring-border/70">
+                    <Mail className="h-5 w-5 text-primary/70" aria-hidden />
                   </div>
                   <p>{t("contacts.empty")}</p>
                 </div>
@@ -318,23 +318,24 @@ const AdminContacts = () => {
                         setReplyText("");
                       }}
                       className={cn(
-                        "flex flex-1 gap-3 rounded-md p-3 text-left transition hover:bg-muted/60",
-                        active?.id === c.id && "bg-primary/5 hover:bg-primary/10",
+                        "flex flex-1 gap-3 rounded-lg p-3 text-left transition-colors hover:bg-muted/60",
+                        active?.id === c.id &&
+                          "bg-primary/8 shadow-[inset_2px_0_0_hsl(var(--primary))] hover:bg-primary/10",
                       )}
                     >
                       <div
                         className={cn(
-                          "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
+                          "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-sm font-semibold",
                           c.isReplied
-                            ? "bg-muted text-muted-foreground"
-                            : "bg-primary/10 text-primary",
+                            ? "border-border bg-muted text-muted-foreground"
+                            : "border-primary/20 bg-primary/10 text-primary",
                         )}
                       >
                         {c.name[0]}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="truncate text-sm font-semibold">{c.name}</p>
+                          <p className="truncate text-sm font-semibold text-foreground">{c.name}</p>
                           {!c.isReplied && (
                             <span
                               className="h-2 w-2 shrink-0 rounded-full bg-info"
@@ -342,8 +343,10 @@ const AdminContacts = () => {
                             />
                           )}
                         </div>
-                        <p className="mt-0.5 truncate text-xs font-medium">{c.subject}</p>
-                        <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                        <p className="mt-0.5 truncate text-xs font-medium text-foreground/85">
+                          {c.subject}
+                        </p>
+                        <p className="mt-1 flex items-center gap-1 font-mono text-[11px] tabular-nums text-muted-foreground">
                           <Clock className="h-3 w-3" /> {formatDate(c.createdAt)}
                         </p>
                       </div>
@@ -355,11 +358,11 @@ const AdminContacts = () => {
           </aside>
 
           {/* ---------- Detail pane ---------- */}
-          <section className="rounded-lg border bg-card p-6 lg:col-span-7 xl:col-span-8">
+          <section className="erp-surface rounded-xl p-6 lg:col-span-7 xl:col-span-8">
             {!active ? (
-              <div className="flex flex-col items-center gap-3 py-20 text-center text-sm text-muted-foreground">
-                <div className="rounded-full bg-muted p-3">
-                  <Mail className="h-5 w-5" aria-hidden />
+              <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-blueprint-grid py-20 text-center text-sm text-muted-foreground">
+                <div className="rounded-full bg-card p-3 shadow-xs ring-1 ring-border/70">
+                  <Mail className="h-5 w-5 text-primary/70" aria-hidden />
                 </div>
                 <p>{t("contacts.selectOne")}</p>
               </div>
@@ -367,12 +370,12 @@ const AdminContacts = () => {
               <>
                 <div className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b pb-6">
                   <div className="flex gap-4">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary">
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-lg font-semibold text-primary">
                       {active.name[0]}
                     </div>
                     <div>
-                      <h2 className="text-xl font-semibold">{active.name}</h2>
-                      <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
+                      <h2 className="text-xl font-semibold text-foreground">{active.name}</h2>
+                      <div className="mt-2 flex flex-wrap gap-3 font-mono text-xs text-muted-foreground">
                         <span className="flex items-center gap-1">
                           <Mail className="h-3 w-3" /> {active.email}
                         </span>

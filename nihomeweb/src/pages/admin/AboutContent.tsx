@@ -435,7 +435,7 @@ const EditorSection = ({
 );
 
 const RowCard = ({ children }: { children: ReactNode }) => (
-  <div className="rounded-2xl border border-border p-4 bg-muted/20 space-y-3">{children}</div>
+  <div className="erp-surface space-y-3 rounded-xl bg-muted/15 p-4">{children}</div>
 );
 
 const Field = ({ label, children }: { label: string; children: ReactNode }) => (
@@ -1805,7 +1805,7 @@ const AboutContent = () => {
       <div className="space-y-5">
         <PageHeader title={t("aboutAdmin.title")} description={t("aboutAdmin.pageDesc")} />
 
-        <div className="flex gap-1 overflow-x-auto border-b border-border">
+        <div className="flex snap-x snap-proximity gap-1 overflow-x-auto border-b border-border">
           {localizedTabs.map((tab) => {
             const active = activeSlug === tab.slug;
             return (
@@ -1814,7 +1814,7 @@ const AboutContent = () => {
                 key={tab.slug}
                 onClick={() => setActiveSlug(tab.slug)}
                 className={cn(
-                  "shrink-0 whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
+                  "shrink-0 snap-start whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
                   active
                     ? "border-primary text-primary"
                     : "border-transparent text-muted-foreground hover:text-foreground",
@@ -1827,23 +1827,20 @@ const AboutContent = () => {
           })}
         </div>
 
-        <div
-          ref={editorRef}
-          className="rounded-lg border border-border bg-card p-5 lg:p-6 space-y-6"
-        >
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div ref={editorRef} className="erp-surface space-y-6 rounded-xl p-5 lg:p-6">
+          <div className="flex flex-col gap-4 border-b border-border/70 pb-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <h2 className="text-xl font-extrabold">{activeTab.label}</h2>
-              <p className="text-sm mt-1" style={{ color: "hsl(var(--muted-foreground))" }}>
-                {activeTab.description}
-              </p>
+              <h2 className="text-xl font-bold tracking-tight text-foreground">
+                {activeTab.label}
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">{activeTab.description}</p>
             </div>
             <button
               onClick={() => void saveSection()}
               disabled={saving || loading}
-              className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50 px-4 py-2 text-sm inline-flex items-center gap-2 disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
             >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               {t("common.save")}
             </button>
           </div>

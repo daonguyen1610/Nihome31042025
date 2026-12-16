@@ -168,13 +168,13 @@ const AdminProjects = () => {
           </div>
         </header>
 
-        <section className="space-y-3 rounded-lg border bg-card p-3">
+        <section className="erp-surface space-y-3 rounded-xl p-3.5">
           <div className="flex flex-wrap items-end gap-3">
             <div className="min-w-[220px] flex-1">
               <Label className="text-xs" htmlFor="projects-search">
                 {t("common.search")}
               </Label>
-              <div className="relative">
+              <div className="relative mt-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="projects-search"
@@ -193,7 +193,7 @@ const AdminProjects = () => {
                 value={catId === "all" ? "all" : String(catId)}
                 onValueChange={(v) => setCatId(v === "all" ? "all" : Number(v))}
               >
-                <SelectTrigger id="projects-category" className="h-9">
+                <SelectTrigger id="projects-category" className="mt-1 h-9">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -232,9 +232,9 @@ const AdminProjects = () => {
         ) : error ? (
           <PageError message={error} onRetry={refetch} />
         ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-            <div className="rounded-full bg-muted p-3">
-              <Search className="h-5 w-5" aria-hidden />
+          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
+            <div className="rounded-full bg-card p-3 shadow-xs ring-1 ring-border/70">
+              <Search className="h-5 w-5 text-primary/70" aria-hidden />
             </div>
             <p>{t("common.noData")}</p>
             <Button asChild size="sm">
@@ -259,14 +259,14 @@ const AdminProjects = () => {
               />
               <span>{t("common.selectAll")}</span>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {filtered.map((p) => (
                 <div
                   key={p.id}
-                  className="group relative overflow-hidden rounded-lg border bg-card transition"
+                  className="erp-surface erp-surface-interactive group relative overflow-hidden rounded-xl"
                 >
                   <div
-                    className="absolute top-3 right-3 z-10 rounded bg-card/90 p-1 shadow"
+                    className="absolute top-3 right-3 z-10 rounded-md bg-card/90 p-1 shadow-xs backdrop-blur-xs"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <Checkbox
@@ -277,19 +277,19 @@ const AdminProjects = () => {
                   </div>
                   <Link
                     to={`/admin/projects/${p.slug}`}
-                    className="block aspect-[16/10] overflow-hidden bg-muted relative"
+                    className="relative block aspect-[16/10] overflow-hidden bg-muted"
                   >
                     <img
                       loading="lazy"
                       decoding="async"
                       src={p.imageUrl}
                       alt={p.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition duration-700"
+                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                     />
                     <Badge
                       variant="outline"
                       className={cn(
-                        "absolute top-3 left-3 gap-1.5 whitespace-nowrap bg-card/95 font-medium shadow-sm",
+                        "absolute top-3 left-3 gap-1.5 whitespace-nowrap bg-card/95 font-medium shadow-xs",
                         PROJECT_STATUS_STYLES[p.status],
                       )}
                     >
@@ -308,19 +308,27 @@ const AdminProjects = () => {
                         lang,
                       );
                       return label ? (
-                        <p className="text-xs font-medium mb-1 text-primary">{label}</p>
+                        <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.04em] text-primary">
+                          {label}
+                        </p>
                       ) : null;
                     })()}
-                    <h3 className="text-base font-semibold mb-2 line-clamp-1">{p.name}</h3>
-                    <div className="space-y-1 text-xs mb-3 text-muted-foreground">
+                    <h3 className="mb-2 line-clamp-1 text-base font-semibold text-foreground">
+                      {p.name}
+                    </h3>
+                    <div className="mb-3 space-y-1 text-xs text-muted-foreground">
                       <p className="flex items-center gap-1.5">
-                        <MapPin className="h-3 w-3" /> {p.location}
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-primary/70" />
+                        <span className="truncate">{p.location}</span>
                       </p>
                       <p className="flex items-center gap-1.5">
-                        <Maximize2 className="h-3 w-3" /> {t("proj.scale")}: {p.scale}
+                        <Maximize2 className="h-3.5 w-3.5 shrink-0 text-primary/70" />
+                        <span className="truncate">
+                          {t("proj.scale")}: {p.scale}
+                        </span>
                       </p>
                     </div>
-                    <div className="flex items-center gap-1 pt-3 border-t">
+                    <div className="flex items-center gap-1 border-t pt-3">
                       <Button asChild variant="ghost" size="sm" className="flex-1">
                         <Link to={`/admin/projects/${p.slug}`}>
                           <Eye className="mr-1 h-3.5 w-3.5" /> {t("common.view")}

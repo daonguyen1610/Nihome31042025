@@ -583,12 +583,12 @@ const AdminServices = () => {
         </header>
 
         {/* Search bar */}
-        <section className="rounded-lg border bg-card p-3">
+        <section className="erp-surface rounded-xl p-3.5">
           <div className="w-full sm:max-w-sm">
             <Label className="text-xs" htmlFor="service-search">
               {t("common.search")}
             </Label>
-            <div className="relative">
+            <div className="relative mt-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="service-search"
@@ -603,17 +603,17 @@ const AdminServices = () => {
 
         {/* Content */}
         {loading ? (
-          <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
+          <div className="rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
             {t("common.loading")}
           </div>
         ) : error ? (
-          <div className="rounded-lg border border-dashed p-10 text-center text-sm text-destructive">
+          <div className="rounded-xl border border-dashed border-destructive/40 bg-destructive/5 p-10 text-center text-sm text-destructive">
             {error}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-            <div className="rounded-full bg-muted p-3">
-              <Search className="h-5 w-5" aria-hidden />
+          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
+            <div className="rounded-full bg-card p-3 shadow-xs ring-1 ring-border/70">
+              <Search className="h-5 w-5 text-primary/70" aria-hidden />
             </div>
             <p>{t("svc.admin.empty")}</p>
             <Button size="sm" onClick={startCreate}>
@@ -621,7 +621,7 @@ const AdminServices = () => {
             </Button>
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <BulkActionBar
               selectedCount={selectedIds.size}
               bulkDeleting={bulkDeleting}
@@ -636,7 +636,7 @@ const AdminServices = () => {
               {filtered.map((s) => (
                 <li
                   key={s.id}
-                  className="cursor-pointer rounded-lg border bg-card p-3 hover:bg-muted/40"
+                  className="erp-surface erp-surface-interactive cursor-pointer rounded-xl p-3.5"
                   {...rowAction(() => setPreviewRow(s))}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -707,11 +707,16 @@ const AdminServices = () => {
             </ul>
 
             {/* Desktop table (lg+) */}
-            <div className="hidden overflow-x-auto rounded-lg border xl:block">
+            <div
+              role="region"
+              tabIndex={0}
+              aria-label={t("svc.admin.title")}
+              className="erp-surface hidden overflow-x-auto rounded-xl xl:block"
+            >
               <table className="min-w-[800px] w-full divide-y text-sm">
-                <thead className="bg-muted/50 text-xs text-muted-foreground">
+                <thead className="border-b bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                   <tr>
-                    <th className="w-10 px-3 py-3 text-left">
+                    <th scope="col" className="w-10 px-3 py-2.5 text-left">
                       <Checkbox
                         checked={
                           allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false
@@ -720,17 +725,19 @@ const AdminServices = () => {
                         aria-label={t("common.selectAll")}
                       />
                     </th>
-                    <th className="whitespace-nowrap px-3 py-3 text-left font-medium">#</th>
-                    <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
+                    <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">
+                      #
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">
                       {t("svc.admin.shortTitle")}
                     </th>
-                    <th className="min-w-[220px] px-3 py-3 text-left font-medium">
+                    <th scope="col" className="min-w-[220px] px-3 py-2.5 text-left">
                       {t("form.title")}
                     </th>
-                    <th className="hidden px-3 py-3 text-left font-medium md:table-cell">
+                    <th scope="col" className="hidden px-3 py-2.5 text-left md:table-cell">
                       {t("svc.admin.tagline")}
                     </th>
-                    <th className="whitespace-nowrap px-3 py-3 text-right font-medium">
+                    <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">
                       {t("common.actions")}
                     </th>
                   </tr>
@@ -739,7 +746,7 @@ const AdminServices = () => {
                   {filtered.map((s) => (
                     <tr
                       key={s.id}
-                      className="cursor-pointer hover:bg-muted/40 transition"
+                      className="group cursor-pointer transition-colors hover:bg-muted/40"
                       {...rowAction(() => setPreviewRow(s))}
                     >
                       <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
@@ -750,18 +757,20 @@ const AdminServices = () => {
                         />
                       </td>
                       <td className="whitespace-nowrap px-3 py-3">
-                        <span className="font-mono text-xs text-muted-foreground">{s.id}</span>
+                        <span className="rounded border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+                          #{s.id}
+                        </span>
                       </td>
                       <td className="whitespace-nowrap px-3 py-3">
                         <Badge
                           variant="outline"
-                          className="whitespace-nowrap border-border bg-muted font-medium text-foreground"
+                          className="whitespace-nowrap border-blue-500/25 bg-blue-500/8 font-medium text-blue-700"
                         >
                           {s.shortTitle}
                         </Badge>
                       </td>
                       <td className="min-w-[220px] px-3 py-3">
-                        <div className="font-medium">{s.title}</div>
+                        <div className="font-medium text-foreground">{s.title}</div>
                         <div className="mt-0.5 font-mono text-xs text-muted-foreground">
                           /{s.slug}
                         </div>
@@ -775,7 +784,7 @@ const AdminServices = () => {
                         className="whitespace-nowrap px-3 py-3 text-right"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <div className="inline-flex items-center gap-1">
+                        <div className="row-actions-reveal inline-flex items-center gap-0.5">
                           <Button
                             asChild
                             variant="ghost"
