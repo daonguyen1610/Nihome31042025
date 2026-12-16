@@ -36,14 +36,16 @@ const SettingsSection = ({
         className,
       )}
     >
-      <header className="flex items-start gap-3">
-        <Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+      <header className="flex items-start gap-3.5 border-b border-border/60 pb-4">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-50/85 text-brand ring-1 ring-inset ring-rose-200/75">
+          <Icon className="h-4 w-4" aria-hidden="true" />
+        </span>
         <div className="min-w-0">
-          <h2 id={titleId} className="text-base font-semibold">
+          <h2 id={titleId} className="text-base font-semibold tracking-tight text-foreground">
             {title}
           </h2>
           {description ? (
-            <p id={descriptionId} className="mt-1 max-w-xl text-sm text-muted-foreground">
+            <p id={descriptionId} className="mt-1 max-w-2xl text-sm text-muted-foreground">
               {description}
             </p>
           ) : null}
