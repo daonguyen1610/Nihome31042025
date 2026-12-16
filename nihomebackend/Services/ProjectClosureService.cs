@@ -78,7 +78,6 @@ public sealed class ProjectClosureService(
         {
             if ((lessons?.Length ?? 0) < MinNoteLength)
                 throw Error("CLOSURE_LESSONS_REQUIRED", "Hãy ghi bài học kinh nghiệm của dự án (ít nhất 3 ký tự) trước khi trình cổng 7.");
-            await EnsureCompletableAsync(projectId, ct);
         }
         var eligible = await EligibleApproverIdsAsync(project, userId, ct);
         if (eligible.Count == 0)
@@ -175,6 +174,8 @@ public sealed class ProjectClosureService(
             await ReceivableFactsAsync(project.Id, ct), await PaymentFactsAsync(project.Id, ct), await ComplaintFactsAsync(project.Id, ct));
         if (project.Status != OperationalProjectStatus.Active)
             missing.Insert(0, new ClosureMissingItem(ProjectClosureConditions.ProjectNotActive));
+        else
+            await AddCompletionBlockerAsync(project.Id, missing, ct);
         return missing;
     }
 
@@ -201,10 +202,11 @@ public sealed class ProjectClosureService(
         .Select(x => new ClosureComplaintFact(x.Id, ProjectComplaintService.Code(x.Number), x.Status)).ToList();
 
     /// <summary>Open work that would stop the project from closing is named when the gate is sent, so the approver never meets it.</summary>
-    private async Task EnsureCompletableAsync(int projectId, CancellationToken ct)
+    /// <summary>The project's own completion rules (work, material, design) also block gate 7; say why before the user submits.</summary>
+    private async Task AddCompletionBlockerAsync(int projectId, List<ClosureMissingItem> missing, CancellationToken ct)
     {
         try { await projects.ValidateCompletionAsync(projectId, ct); }
-        catch (OperationalProjectOperationException ex) { throw Error("CLOSURE_COMPLETION_BLOCKED", ex.Message); }
+        catch (OperationalProjectOperationException ex) { missing.Add(new ClosureMissingItem(ProjectClosureConditions.CompletionBlocked, ex.Message)); }
     }
 
     private async Task CompleteProjectAsync(OperationalProject project, int actor, CancellationToken ct)

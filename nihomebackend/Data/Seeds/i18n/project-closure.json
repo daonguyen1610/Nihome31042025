@@ -662,5 +662,13 @@
     "en": "A project can only be closed through gate 7. Open the “Gate 7: close the project” section and send it for approval.",
     "zh": "项目只能通过第 7 关关闭。请打开“第 7 关：关闭项目”部分并提交审批。",
     "ja": "プロジェクトはゲート7でのみ完了できます。「ゲート7：プロジェクトの完了」を開いて承認に出してください。"
+  },
+  {
+    "key": "projectClosure.missing.completionBlocked",
+    "category": "projectClosure",
+    "vi": "Dự án chưa hoàn tất được: {ref}",
+    "en": "The project cannot be completed yet: {ref}",
+    "zh": "项目暂时无法完成：{ref}",
+    "ja": "プロジェクトはまだ完了できません：{ref}"
   }
 ]

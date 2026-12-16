@@ -108,10 +108,13 @@ public sealed class ProjectCloseGateServiceTests : IDisposable
         _projects.Setup(x => x.ValidateCompletionAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new OperationalProjectOperationException("Dự án còn yêu cầu vật tư chưa hoàn tất."));
 
+        var missing = (await _sut.GetAsync(_project.Id, Close, Pm, default))!.Missing;
         var error = await Assert.ThrowsAsync<ProjectClosureException>(() => SubmitAsync());
 
-        Assert.Equal("CLOSURE_COMPLETION_BLOCKED", error.Code);
-        Assert.Contains("yêu cầu vật tư", error.Message);
+        Assert.Equal("CLOSURE_CONDITIONS_NOT_MET", error.Code);
+        var item = Assert.Single(missing);
+        Assert.Equal(ProjectClosureConditions.CompletionBlocked, item.Code);
+        Assert.Contains("yêu cầu vật tư", item.Reference);
         Assert.DoesNotContain(_db.ProjectClosureGates, x => x.Gate == Close);
     }
 
