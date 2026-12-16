@@ -90,16 +90,9 @@ import { todayIsoDate } from "@/lib/displaySettings";
 import { rfqApi, type RfqHeader } from "@/services/rfqApi";
 import { groupNumber } from "@/lib/numberFormat";
 import { InfoTip } from "@/components/ui/info-tip";
+import { TENDER_STATUS_STYLES as STATUS_BADGE_STYLES } from "@/lib/crmStatusStyles";
 
 // ---------------------------- shared helpers ----------------------------
-
-const STATUS_BADGE_STYLES: Record<TenderStatus, string> = {
-  Preparing: "border-border bg-muted/30 text-foreground",
-  Submitted: "border-info/30 bg-info-soft text-info-strong",
-  Won: "border-success/30 bg-success-soft text-success-strong",
-  Lost: "border-destructive/20 bg-destructive/10 text-destructive",
-  Cancelled: "border-border bg-muted text-muted-foreground",
-};
 
 const CHECKLIST_STATUS_STYLES: Record<TenderChecklistItemStatus, string> = {
   NotStarted: "border-border bg-muted/30 text-foreground",
@@ -2042,7 +2035,7 @@ const ResultTab = ({
             ) : null}
           </div>
         ) : tender.status === "Lost" ? (
-          <div className="mt-3 rounded-md border border-destructive/20 bg-destructive/10 p-3">
+          <div className="mt-3 rounded-md border border-danger/30 bg-danger-soft p-3">
             <div className="inline-flex items-center gap-2 text-sm font-semibold text-danger-strong">
               <XCircle className="h-4 w-4" />
               {t("tenders.detail.result.lostBadge")}

@@ -67,17 +67,10 @@ import {
   type TenderStatisticsParams,
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
+import { TENDER_STATUS_STYLES as STATUS_BADGE_STYLES } from "@/lib/crmStatusStyles";
 
 const ALL_VALUE = "__all__";
 type TenderView = "list" | "statistics";
-
-const STATUS_BADGE_STYLES: Record<TenderStatus, string> = {
-  Preparing: "border-border bg-muted/30 text-foreground",
-  Submitted: "border-info/30 bg-info-soft text-info-strong",
-  Won: "border-success/30 bg-success-soft text-success-strong",
-  Lost: "border-destructive/20 bg-destructive/10 text-destructive",
-  Cancelled: "border-border bg-muted text-muted-foreground",
-};
 
 /** Fields the tender form requires, in the order they appear. */
 const TENDER_FIELDS = [

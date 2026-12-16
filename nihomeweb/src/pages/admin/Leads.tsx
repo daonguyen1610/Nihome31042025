@@ -72,27 +72,9 @@ const STATUSES: LeadStatus[] = [
   "Converted",
   "Junk",
 ];
+import { LEAD_STATUS_DOT, LEAD_STATUS_STYLES } from "@/lib/crmStatusStyles";
+
 const ACTIVITY_TYPES: LeadActivityType[] = ["Call", "Email", "Meeting", "Note"];
-
-// Soft-colored pills so every status looks equally weighted in the table.
-// Kept as tailwind class strings so we don't need extra Badge variants.
-const LEAD_STATUS_STYLES: Record<LeadStatus, string> = {
-  New: "border-info/30 bg-info-soft text-info-strong",
-  Contacted: "border-warning/40 bg-warning-soft text-warning-strong",
-  Interested: "border-success/30 bg-success-soft text-success-strong",
-  NotInterested: "border-border bg-muted text-muted-foreground",
-  Converted: "border-success/40 bg-success-soft text-success-strong",
-  Junk: "border-destructive/20 bg-destructive/10 text-destructive",
-};
-
-const LEAD_STATUS_DOT: Record<LeadStatus, string> = {
-  New: "bg-info",
-  Contacted: "bg-warning",
-  Interested: "bg-success",
-  NotInterested: "bg-muted-foreground",
-  Converted: "bg-success",
-  Junk: "bg-destructive",
-};
 
 const emptyCreate: CreateLeadRequest = {
   name: "",

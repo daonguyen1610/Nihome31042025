@@ -100,10 +100,10 @@ export default function TenderStatistics({ onInspect, refreshToken }: Props) {
     draft.preparerUserId !== String(filters.preparerUserId ?? "");
   const segments = data
     ? [
-        { key: "Won", value: data.wonCount, color: "#059669" },
-        { key: "Lost", value: data.lostCount, color: "#e11d48" },
-        { key: "Submitted", value: data.pendingCount, color: "#0284c7" },
-        { key: "Cancelled", value: data.cancelledCount, color: "#71717a" },
+        { key: "Won", value: data.wonCount, color: "hsl(var(--chart-3))" },
+        { key: "Lost", value: data.lostCount, color: "hsl(var(--chart-5))" },
+        { key: "Submitted", value: data.pendingCount, color: "hsl(var(--chart-4))" },
+        { key: "Cancelled", value: data.cancelledCount, color: "hsl(var(--muted-foreground))" },
       ]
     : [];
   const rate =
@@ -113,7 +113,7 @@ export default function TenderStatistics({ onInspect, refreshToken }: Props) {
 
   return (
     <section
-      className="rounded-xl border bg-card p-4 sm:p-6"
+      className="rounded-lg border bg-card p-4 sm:p-6"
       aria-labelledby="tender-statistics-title"
       data-testid="tender-statistics"
     >

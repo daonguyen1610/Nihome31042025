@@ -14,29 +14,31 @@ import {
 import { todayIsoDate } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
+
 export const STATUS_STYLES: Record<ContractStatus, string> = {
-  Draft: "border-border bg-muted/30 text-foreground",
-  UnderReview: "border-info-strong/30 bg-info-soft text-info-strong",
-  Approved: "border-success-strong/30 bg-success-soft text-success-strong",
-  Signed: "border-info/30 bg-info-soft text-info-strong",
-  InProgress: "border-warning/40 bg-warning-soft text-warning-strong",
-  OnHold: "border-warning/40 bg-warning-soft text-warning-strong",
-  Settled: "border-success/30 bg-success-soft text-success-strong",
-  Liquidated: "border-border bg-muted text-foreground",
-  Cancelled: "border-border bg-muted text-muted-foreground",
+  Draft: STATUS_TONE_CLASSES.neutral,
+  UnderReview: STATUS_TONE_CLASSES.info,
+  Approved: STATUS_TONE_CLASSES.success,
+  Signed: STATUS_TONE_CLASSES.info,
+  InProgress: STATUS_TONE_CLASSES.warning,
+  OnHold: STATUS_TONE_CLASSES.warning,
+  Settled: STATUS_TONE_CLASSES.success,
+  Liquidated: STATUS_TONE_CLASSES.neutral,
+  Cancelled: STATUS_TONE_CLASSES.neutral,
 };
 
 export const VO_STATUS_STYLES: Record<ContractAppendixStatus, string> = {
-  Draft: "border-border bg-muted/30 text-foreground",
-  Submitted: "border-warning/40 bg-warning-soft text-warning-strong",
-  Approved: "border-success/30 bg-success-soft text-success-strong",
-  Rejected: "border-destructive/20 bg-destructive/10 text-destructive",
+  Draft: STATUS_TONE_CLASSES.neutral,
+  Submitted: STATUS_TONE_CLASSES.warning,
+  Approved: STATUS_TONE_CLASSES.success,
+  Rejected: STATUS_TONE_CLASSES.danger,
 };
 
 export const MILESTONE_STATUS_STYLES: Record<PaymentMilestoneStatus, string> = {
-  Pending: "border-border bg-muted/30 text-foreground",
-  Requested: "border-warning/40 bg-warning-soft text-warning-strong",
-  Paid: "border-success/30 bg-success-soft text-success-strong",
+  Pending: STATUS_TONE_CLASSES.warning,
+  Requested: STATUS_TONE_CLASSES.info,
+  Paid: STATUS_TONE_CLASSES.success,
 };
 
 export const formatDate = (value?: string | null): string => {

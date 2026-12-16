@@ -60,7 +60,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
+import { CUSTOMER_STATUS_STYLES } from "@/lib/crmStatusStyles";
 import {
   adminApi,
   type CreateCustomerRequest,
@@ -93,14 +95,6 @@ const EARLIEST_CARE_DATE = "2000-01-01";
 const currentYear = () => Number(todayIsoDate().slice(0, 4));
 const STATUSES: CustomerRelationshipStatus[] = ["Prospect", "InProgress", "Signed", "Suspended"];
 const ACTIVITY_TYPES: CustomerActivityType[] = ["Call", "Email", "Meeting", "Note"];
-
-// Soft-colored pills so every relationship status looks equally weighted in the table.
-const CUSTOMER_STATUS_STYLES: Record<CustomerRelationshipStatus, string> = {
-  Prospect: "border-info/30 bg-info-soft text-info-strong",
-  InProgress: "border-info/40 bg-info-soft text-info-strong",
-  Signed: "border-success/40 bg-success-soft text-success-strong",
-  Suspended: "border-border bg-muted text-muted-foreground",
-};
 
 const CUSTOMER_STATUS_DOT: Record<CustomerRelationshipStatus, string> = {
   Prospect: "bg-info",
@@ -1630,8 +1624,10 @@ const AdminCustomers = () => {
               </DialogHeader>
 
               <Tabs defaultValue="general" className="flex min-h-0 flex-col">
-                <TabsList
-                  className="h-auto w-full shrink-0 justify-start overflow-x-auto"
+                <ScrollableTabsList
+                  previousLabel={t("common.prev")}
+                  nextLabel={t("common.next")}
+                  className="shrink-0"
                   data-testid="customer-detail-tabs"
                 >
                   <TabsTrigger className="h-12 shrink-0" value="general">
@@ -1646,7 +1642,7 @@ const AdminCustomers = () => {
                   <TabsTrigger className="h-12 shrink-0" value="documents">
                     {t("customers.tab.documents")} ({groupNumber(documents.length)})
                   </TabsTrigger>
-                </TabsList>
+                </ScrollableTabsList>
 
                 <TabsContent
                   value="general"

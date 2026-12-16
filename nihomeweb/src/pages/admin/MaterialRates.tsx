@@ -64,13 +64,7 @@ import {
   type UpsertMaterialRateCatalogRequest,
 } from "@/services/adminApi";
 import { InfoTip } from "@/components/ui/info-tip";
-
-const STATUS_STYLES: Record<MaterialRateRevisionStatus, string> = {
-  Draft: "border-border bg-muted/30 text-foreground",
-  Approved: "border-success/30 bg-success-soft text-success-strong",
-  Rejected: "border-destructive/20 bg-destructive/10 text-destructive",
-  Retired: "border-border bg-muted text-muted-foreground",
-};
+import { MATERIAL_RATE_STATUS_STYLES as STATUS_STYLES } from "@/lib/crmStatusStyles";
 
 const catalogType = "InvestmentRate";
 

@@ -44,14 +44,9 @@ import {
   todayIsoDate,
 } from "@/lib/displaySettings";
 
-// ---------------------------- shared ----------------------------
+import { SURVEY_DRIVE_STATUS_STYLES as DRIVE_STATUS_BADGE } from "@/lib/crmStatusStyles";
 
-const DRIVE_STATUS_BADGE: Record<SurveyDriveSyncStatus, string> = {
-  NotSynced: "border-border bg-muted/30 text-foreground",
-  Syncing: "border-warning/40 bg-warning-soft text-warning-strong",
-  Synced: "border-success/30 bg-success-soft text-success-strong",
-  Failed: "border-destructive/20 bg-destructive/10 text-destructive",
-};
+// ---------------------------- shared ----------------------------
 
 /** Same look as the list's badge — kept local because SurveyDetail is a
  * placeholder page that will be replaced once NIH-101 gets its full media

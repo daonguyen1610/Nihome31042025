@@ -68,7 +68,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
+import { OPPORTUNITY_STAGE_DOT, OPPORTUNITY_STAGE_STYLES } from "@/lib/crmStatusStyles";
 import {
   adminApi,
   OPPORTUNITY_STAGES,
@@ -104,24 +106,6 @@ const SIGNED_CONTRACT_REQUIRED_CODE = "OPPORTUNITY_SIGNED_CONTRACT_REQUIRED";
 // otherwise sail through.
 const DATE_MIN = "2000-01-01";
 const DATE_MAX = "2099-12-31";
-
-const OPPORTUNITY_STAGE_STYLES: Record<OpportunityStage, string> = {
-  Prospecting: "border-info/30 bg-info-soft text-info-strong",
-  Qualification: "border-info/40 bg-info-soft text-info-strong",
-  Proposal: "border-info/40 bg-info-soft text-info-strong",
-  Negotiation: "border-warning/40 bg-warning-soft text-warning-strong",
-  Won: "border-success/40 bg-success-soft text-success-strong",
-  Lost: "border-destructive/20 bg-destructive/10 text-destructive",
-};
-
-const OPPORTUNITY_STAGE_DOT: Record<OpportunityStage, string> = {
-  Prospecting: "bg-info",
-  Qualification: "bg-info",
-  Proposal: "bg-info",
-  Negotiation: "bg-warning",
-  Won: "bg-success",
-  Lost: "bg-destructive",
-};
 
 const NEXT_PIPELINE_STAGE: Partial<Record<OpportunityStage, OpportunityStage>> = {
   Prospecting: "Qualification",
@@ -1867,7 +1851,11 @@ const AdminOpportunities = () => {
                   onValueChange={setDetailTab}
                   className="flex min-h-0 min-w-0 flex-col"
                 >
-                  <TabsList className="h-auto w-full shrink-0 justify-start overflow-x-auto">
+                  <ScrollableTabsList
+                    previousLabel={t("common.prev")}
+                    nextLabel={t("common.next")}
+                    className="shrink-0"
+                  >
                     <TabsTrigger className="h-12 shrink-0" value="general">
                       {t("opportunities.tab.general")}
                     </TabsTrigger>
@@ -1893,7 +1881,7 @@ const AdminOpportunities = () => {
                     <TabsTrigger className="h-12 shrink-0" value="audit">
                       {t("opportunities.tab.history")} ({groupNumber(auditItems.length)})
                     </TabsTrigger>
-                  </TabsList>
+                  </ScrollableTabsList>
 
                   <TabsContent
                     value="general"

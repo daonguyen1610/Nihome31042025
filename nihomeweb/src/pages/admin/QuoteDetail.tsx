@@ -117,20 +117,11 @@ import {
 import { InfoTip } from "@/components/ui/info-tip";
 
 // Matches the server-side body limit in QuoteService.SendToCustomerAsync.
+import { QUOTE_STATUS_STYLES as STATUS_STYLES } from "@/lib/crmStatusStyles";
+
 const QUOTE_EMAIL_BODY_MAX = 8000;
 // A BOQ preview shows this many lines until the user expands it.
 const BOQ_PREVIEW_ROWS = 8;
-
-const STATUS_STYLES: Record<QuoteStatus, string> = {
-  Draft: "border-border bg-muted/30 text-foreground",
-  PendingApproval: "border-warning/40 bg-warning-soft text-warning-strong",
-  Approved: "border-success/30 bg-success-soft text-success-strong",
-  SentToCustomer: "border-info/30 bg-info-soft text-info-strong",
-  CustomerApproved: "border-success/40 bg-success-soft text-success-strong",
-  Rejected: "border-destructive/20 bg-destructive/10 text-destructive",
-  Expired: "border-warning/40 bg-warning-soft text-warning-strong",
-  Cancelled: "border-border bg-muted text-muted-foreground",
-};
 
 type WorkflowKind = QuoteAction;
 

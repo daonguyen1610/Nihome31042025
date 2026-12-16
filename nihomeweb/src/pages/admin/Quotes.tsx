@@ -66,19 +66,9 @@ import {
 } from "@/services/adminApi";
 import { formatDate, formatMoney } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
+import { QUOTE_STATUS_STYLES as STATUS_STYLES } from "@/lib/crmStatusStyles";
 
 // -------- Static styling --------
-
-const STATUS_STYLES: Record<QuoteStatus, string> = {
-  Draft: "border-border bg-muted/30 text-foreground",
-  PendingApproval: "border-warning/40 bg-warning-soft text-warning-strong",
-  Approved: "border-success/30 bg-success-soft text-success-strong",
-  SentToCustomer: "border-info/30 bg-info-soft text-info-strong",
-  CustomerApproved: "border-success/40 bg-success-soft text-success-strong",
-  Rejected: "border-destructive/20 bg-destructive/10 text-destructive",
-  Expired: "border-warning/40 bg-warning-soft text-warning-strong",
-  Cancelled: "border-border bg-muted text-muted-foreground",
-};
 
 // Which workflow buttons make sense given the current status.
 const ACTIONS_BY_STATUS: Record<QuoteStatus, Array<"submit" | "approve" | "send" | "cancel">> = {
