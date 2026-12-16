@@ -1795,6 +1795,7 @@ export interface ClosureApproverResponse {
   roleName: string | null;
   departmentId: number | null;
   departmentLabelKey: string | null;
+  email: string | null;
 }
 
 export interface ProjectClosureResponse {

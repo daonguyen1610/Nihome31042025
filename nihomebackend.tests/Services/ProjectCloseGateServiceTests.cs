@@ -39,7 +39,8 @@ public sealed class ProjectCloseGateServiceTests : IDisposable
             .Callback((OperationalProject project, CancellationToken _) => project.Status = OperationalProjectStatus.Completed)
             .Returns(Task.CompletedTask);
         _projects.Setup(x => x.CompletionBlockersAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
-        _sut = new ProjectClosureService(_db, _permissions.Object, access.Object, _projects.Object);
+        _sut = new ProjectClosureService(_db, _permissions.Object, access.Object, _projects.Object,
+            ProjectClosureEmailsFactory.Create(_db));
         Seed();
     }
 

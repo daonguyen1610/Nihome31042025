@@ -19,12 +19,14 @@ public interface IProjectClosureService
     Task<ProjectClosureResponse?> GetAsync(int projectId, ProjectClosureGateKind gate, int userId, CancellationToken ct);
     Task<IReadOnlyList<ClosureApproverResponse>?> ListApproversAsync(int projectId, int userId, CancellationToken ct);
     Task<ProjectClosureResponse?> SubmitAsync(int projectId, ClosureSubmitRequest request, int userId, CancellationToken ct);
-    Task<ProjectClosureResponse?> DecideAsync(int projectId, int gateId, ClosureDecisionRequest request, int actor, CancellationToken ct);
+    Task<ProjectClosureResponse?> DecideAsync(int projectId, int gateId, ClosureDecisionRequest request, int actor, CancellationToken ct,
+        int? actedByUserId = null);
 }
 
 /// <summary>Gates 6 (bàn giao và quyết toán) and 7 (đóng dự án): the project manager submits, one chosen approver decides (#529).</summary>
 public sealed class ProjectClosureService(
-    AppDbContext db, IPermissionService permissions, IProjectAccessService access, IOperationalProjectService projects)
+    AppDbContext db, IPermissionService permissions, IProjectAccessService access, IOperationalProjectService projects,
+    ProjectClosureEmails approvalEmails)
     : IProjectClosureService
 {
     public const string Module = "operations.closure";
@@ -59,7 +61,7 @@ public sealed class ProjectClosureService(
         return await db.Users.AsNoTracking().Where(x => ids.Contains(x.Id)).OrderBy(x => x.FullName)
             .Select(x => new ClosureApproverResponse(x.Id, x.FullName ?? x.PhoneNumber,
                 x.RoleEntity == null ? null : x.RoleEntity.LabelKey, x.RoleEntity == null ? null : x.RoleEntity.Name,
-                x.DepartmentRoleGroupId, x.Department == null ? null : x.Department.LabelKey)).ToListAsync(ct);
+                x.DepartmentRoleGroupId, x.Department == null ? null : x.Department.LabelKey, x.Email)).ToListAsync(ct);
     }
 
     public async Task<ProjectClosureResponse?> SubmitAsync(int projectId, ClosureSubmitRequest request, int userId, CancellationToken ct)
@@ -84,6 +86,7 @@ public sealed class ProjectClosureService(
             throw Error("CLOSURE_NO_APPROVER", "Chưa có ai giữ quyền duyệt cổng. ADMIN cần cấp quyền \"Duyệt cổng dự án (bàn giao, đóng dự án, mở lại)\" cho một vai trò.");
         if (!eligible.Contains(request.ApproverUserId))
             throw Error("CLOSURE_APPROVER_INVALID", "Người duyệt đã chọn không nằm trong danh sách người giữ quyền duyệt.");
+        await approvalEmails.EnsureReachableAsync(request.ApproverUserId, ct);
 
         var row = new ProjectClosureGate
         {
@@ -98,12 +101,14 @@ public sealed class ProjectClosureService(
         db.ProjectClosureGates.Add(row);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         Notify(row, project, row.ApproverUserId, "projectClosure.notice.approval");
+        await approvalEmails.EnqueueRequestAsync(row, project, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetAsync(projectId, gate, userId, ct);
     }
 
-    public async Task<ProjectClosureResponse?> DecideAsync(int projectId, int gateId, ClosureDecisionRequest request, int actor, CancellationToken ct)
+    public async Task<ProjectClosureResponse?> DecideAsync(int projectId, int gateId, ClosureDecisionRequest request, int actor, CancellationToken ct,
+        int? actedByUserId = null)
     {
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         var row = await db.ProjectClosureGates.Include(x => x.OperationalProject)
@@ -129,6 +134,7 @@ public sealed class ProjectClosureService(
         row.DecisionNote = note;
         Notify(row, row.OperationalProject, row.SubmittedByUserId,
             request.Approve ? "projectClosure.notice.approved" : "projectClosure.notice.returned");
+        await approvalEmails.EnqueueResultAsync(row, row.OperationalProject, actor, actedByUserId, request.Approve, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetAsync(projectId, row.Gate, actor, ct);

@@ -27,6 +27,7 @@ public static class ApprovalEmailCatalog
     private static readonly string[] QuoteTokens = ["recipientName", "senderName", "quoteCode", "quoteVersion", "grandTotal", "currency", "validUntil", "link"];
     private static readonly string[] QuoteResultTokens = [.. QuoteTokens, "approverName", "decisionLabel", "decisionNote"];
     private static readonly string[] WorkPackageTokens = ["recipientName", "senderName", "workPackageCode", "workPackageName", "recordType", "recordReference", "link"];
+    private static readonly string[] ClosureTokens = ["recipientName", "senderName", "gateName", "projectCode", "projectName", "detail", "link"];
     private static readonly string[] ScheduleTokens = ["recipientName", "senderName", "eventName", "projectCode", "projectName", "version", "changeReason", "changeSummary", "link"];
 
     private const string ContractFooter = "NICON · Thông báo xem xét hợp đồng";
@@ -44,6 +45,7 @@ public static class ApprovalEmailCatalog
     private const string WorkPackageFooter = "NICON · Thông báo duyệt nhóm công việc";
     private const string CmScheduleFooter = "NICON · Thông báo kế hoạch CM";
     private const string ProjectScheduleFooter = "NICON · Thông báo tiến độ tổng thể";
+    private const string ProjectClosureFooter = "NICON · Thông báo duyệt cổng dự án";
 
     private static string Body(string heading, string intro, string action, string footer = ContractFooter) => EmailTemplateBaseline.Wrap(heading,
         """
@@ -148,6 +150,14 @@ public static class ApprovalEmailCatalog
         ["changeReason"] = "Điều chỉnh tiến độ thi công theo mốc bàn giao mặt bằng.",
         ["changeSummary"] = "1.1 · Móng và hạ tầng: 01/03/2026 – 15/04/2026\n1.2 · Kết cấu thép: 16/04/2026 – 30/06/2026",
         ["link"] = "https://nihome.example/admin/operational-projects/7?tab=schedule",
+    };
+    private static readonly Dictionary<string, string> ClosureSample = new()
+    {
+        ["gateName"] = "Cổng 7: đóng dự án",
+        ["projectCode"] = "PJ-2026-0007",
+        ["projectName"] = "Nhà xưởng Tân Uyên giai đoạn 2",
+        ["detail"] = "Bài học kinh nghiệm: Bê tông móng cần thử mẫu sớm hơn.",
+        ["link"] = "https://nihome.example/admin/operational-projects/7?tab=closure",
     };
     private static readonly Dictionary<string, string> OpportunitySample = new()
     {
@@ -540,6 +550,25 @@ public static class ApprovalEmailCatalog
             ScheduleBody("TIẾN ĐỘ TỔNG THỂ · {{eventName}}",
                 "Tiến độ tổng thể của dự án dưới đây đã được <strong>{{senderName}}</strong> phát hành. Các hạng mục liên quan đến anh/chị được liệt kê bên dưới.",
                 "Mở tiến độ", ProjectScheduleFooter)),
+        new("project-closure.approval-requested", ApprovalEmailKinds.Request, PendingApprovalSources.ProjectClosure,
+            "approvalEmail.projectClosure.requested", ClosureTokens, Sample(extra: ClosureSample),
+            "NICON – Đề nghị duyệt {{gateName}} · {{projectCode}}",
+            Body("ĐỀ NGHỊ DUYỆT CỔNG DỰ ÁN · {{projectCode}}",
+                "<strong>{{senderName}}</strong> đề nghị anh/chị duyệt <strong>{{gateName}}</strong> của dự án <strong>{{projectCode}} · {{projectName}}</strong>. {{detail}}",
+                "Mở dự án để duyệt", ProjectClosureFooter)),
+        new("project-closure.approved", ApprovalEmailKinds.Result, PendingApprovalSources.ProjectClosure,
+            "approvalEmail.projectClosure.approved", ClosureTokens, Sample(extra: ClosureSample),
+            "NICON – {{gateName}} của {{projectCode}} đã được duyệt",
+            Body("CỔNG DỰ ÁN ĐÃ ĐƯỢC DUYỆT · {{projectCode}}",
+                "<strong>{{senderName}}</strong> đã duyệt <strong>{{gateName}}</strong> của dự án <strong>{{projectCode}} · {{projectName}}</strong>. {{detail}}",
+                "Mở dự án", ProjectClosureFooter)),
+        new("project-closure.returned", ApprovalEmailKinds.Result, PendingApprovalSources.ProjectClosure,
+            "approvalEmail.projectClosure.returned", [.. ClosureTokens, "reason"],
+            Sample(reason: "Còn một biên bản bàn giao chưa ký", extra: ClosureSample),
+            "NICON – {{gateName}} của {{projectCode}} bị trả lại",
+            Body("CỔNG DỰ ÁN BỊ TRẢ LẠI · {{projectCode}}",
+                "<strong>{{senderName}}</strong> trả lại <strong>{{gateName}}</strong> của dự án <strong>{{projectCode}} · {{projectName}}</strong>. Lý do: {{reason}}",
+                "Mở dự án để sửa", ProjectClosureFooter)),
     ];
 
     public static ApprovalEmailDefinition? Find(string code) => All.FirstOrDefault(d => d.Code == code);

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { InfoTip } from "@/components/ui/info-tip";
-import { personOption } from "@/lib/people";
+import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
+import { personOption, reachableWhen } from "@/lib/people";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -58,6 +59,9 @@ export function ProjectClosureSection({
   const [lessons, setLessons] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Pickers hide people without a valid email only while the request email is on (FR-042).
+  const emailRequired = useApprovalEmailSwitches()("project-closure.approval-requested");
+  const reachable = useMemo(() => reachableWhen(emailRequired), [emailRequired]);
 
   const load = useCallback(async () => {
     try {
@@ -147,6 +151,7 @@ export function ProjectClosureSection({
       ? undefined
       : state.history.find((item) => item.status === "Approved");
   const returned = state.history.filter((item) => item.status === "Rejected");
+  const noEmail = (approvers ?? []).filter((item) => !reachable(item));
   const needsReason = dialogue === "return";
   const canConfirm =
     !saving &&
@@ -174,6 +179,11 @@ export function ProjectClosureSection({
             {!closing && state.warrantyEndsOn && (
               <p>
                 {t("projectClosure.warrantyEndsOn", { date: formatDate(state.warrantyEndsOn) })}
+              </p>
+            )}
+            {approvedOn.lessonsLearned && (
+              <p className="whitespace-pre-wrap">
+                {t("projectClosure.close.lessons")}: {approvedOn.lessonsLearned}
               </p>
             )}
           </div>
@@ -279,12 +289,21 @@ export function ProjectClosureSection({
                     value={approverId}
                     onChange={setApproverId}
                     loading={approvers === null}
-                    options={(approvers ?? []).map((item) => personOption(item, t))}
+                    options={(approvers ?? [])
+                      .filter(reachable)
+                      .map((item) => personOption(item, t))}
                     placeholder={t("projectClosure.approver.choose")}
                     searchPlaceholder={t("common.search")}
                     emptyText={t("projectClosure.noApprover")}
                     data-testid="closure-approver"
                   />
+                )}
+                {noEmail.length > 0 && (
+                  <p className="text-xs text-destructive" role="alert">
+                    {t("contracts.review.noEmailHidden", {
+                      names: noEmail.map((item) => item.name).join(", "),
+                    })}
+                  </p>
                 )}
               </div>
             )}

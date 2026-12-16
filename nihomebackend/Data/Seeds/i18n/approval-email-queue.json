@@ -1294,5 +1294,29 @@
     "en": "Change summary",
     "zh": "变更摘要",
     "ja": "変更の概要"
+  },
+  {
+    "key": "approvalEmail.projectClosure.requested",
+    "category": "emailTemplates",
+    "vi": "Cổng dự án (6 và 7): gửi người duyệt",
+    "en": "Project gate (6 and 7): request to the approver",
+    "zh": "项目关口（第 6、7 关）：发给审批人",
+    "ja": "プロジェクトゲート（6・7）：承認者への依頼"
+  },
+  {
+    "key": "approvalEmail.projectClosure.approved",
+    "category": "emailTemplates",
+    "vi": "Cổng dự án (6 và 7): đã duyệt, gửi người trình",
+    "en": "Project gate (6 and 7): approved, to the submitter",
+    "zh": "项目关口（第 6、7 关）：已批准，发给提交人",
+    "ja": "プロジェクトゲート（6・7）：承認済み、申請者へ"
+  },
+  {
+    "key": "approvalEmail.projectClosure.returned",
+    "category": "emailTemplates",
+    "vi": "Cổng dự án (6 và 7): trả lại, gửi người trình",
+    "en": "Project gate (6 and 7): returned, to the submitter",
+    "zh": "项目关口（第 6、7 关）：已退回，发给提交人",
+    "ja": "プロジェクトゲート（6・7）：差し戻し、申請者へ"
   }
 ]

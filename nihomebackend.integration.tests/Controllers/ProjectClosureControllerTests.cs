@@ -48,6 +48,63 @@ public sealed class ProjectClosureControllerTests(NihomeWebApplicationFactory fa
     }
 
     [Fact]
+    public async Task TheEmailsFollowTheSteps_RequestToTheDirector_ThenTheResultToThePm()
+    {
+        var (projectId, bgdUserId) = await SeedAsync(handedOver: true);
+        var path = $"/api/operational-projects/{projectId}/closure";
+        var pmUserId = await WithDbAsync(async db => (await db.OperationalProjects.SingleAsync(x => x.Id == projectId)).ProjectManagerUserId!.Value);
+
+        await LoginAsync("PM");
+        var gate = (await ReadJsonAsync(await PostAsync($"{path}/submit", new { approverUserId = bgdUserId }))).GetProperty("pending");
+        var id = gate.GetProperty("id").GetInt32();
+        var request = await WithDbAsync(db => db.ApprovalEmails.AsNoTracking()
+            .SingleAsync(x => x.RefEntityType == ProjectClosureEmails.RefType && x.RefEntityId == id && x.ToUserId == bgdUserId));
+        request.TemplateCode.Should().Be(ProjectClosureEmails.Requested);
+        request.ToUserId.Should().Be(bgdUserId);
+
+        await LoginAsync("BGD");
+        (await PostAsync($"{path}/{id}/decision", new { approve = true, rowVersion = Version(gate) })).EnsureSuccessStatusCode();
+        var result = await WithDbAsync(db => db.ApprovalEmails.AsNoTracking()
+            .SingleAsync(x => x.RefEntityType == ProjectClosureEmails.RefType && x.RefEntityId == id && x.Kind == ApprovalEmail.KindResult && x.ToUserId == pmUserId));
+        result.TemplateCode.Should().Be(ProjectClosureEmails.Approved);
+        result.ToUserId.Should().Be(pmUserId);
+    }
+
+    [Fact]
+    public async Task SubmitToAnApproverWithoutAnEmail_IsRefusedNamingThemAndStoresNothing()
+    {
+        var (projectId, bgdUserId) = await SeedAsync(handedOver: true);
+        var path = $"/api/operational-projects/{projectId}/closure";
+        var email = await WithDbAsync(async db =>
+        {
+            var user = await db.Users.SingleAsync(x => x.Id == bgdUserId);
+            var old = user.Email;
+            user.Email = "";
+            await db.SaveChangesAsync();
+            return old;
+        });
+        try
+        {
+            await LoginAsync("PM");
+            using var refused = await PostAsync($"{path}/submit", new { approverUserId = bgdUserId });
+
+            refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var body = await ReadJsonAsync(refused);
+            body.GetProperty("code").GetString().Should().Be("APPROVAL_EMAIL_MISSING");
+            body.GetProperty("people").EnumerateArray().Select(x => x.GetProperty("userId").GetInt32()).Should().Equal(bgdUserId);
+            (await WithDbAsync(db => db.ProjectClosureGates.CountAsync(x => x.OperationalProjectId == projectId))).Should().Be(0);
+        }
+        finally
+        {
+            await WithDbAsync(async db =>
+            {
+                (await db.Users.SingleAsync(x => x.Id == bgdUserId)).Email = email;
+                await db.SaveChangesAsync();
+            });
+        }
+    }
+
+    [Fact]
     public async Task SubmitWithMissingHandover_IsRefusedAndNamesNothingPending()
     {
         var (projectId, bgdUserId) = await SeedAsync(handedOver: false);
