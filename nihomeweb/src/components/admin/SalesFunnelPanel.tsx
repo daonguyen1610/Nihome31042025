@@ -66,10 +66,10 @@ export function SalesFunnelPanel() {
 
   return (
     <section
-      className="flex h-full flex-col overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+      className="erp-surface flex h-full flex-col overflow-hidden rounded-xl border border-border/85 bg-card"
       aria-labelledby="sales-funnel-title"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border/80 bg-slate-50/80 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border/80 bg-slate-50/70 px-4 py-3">
         <div className="min-w-0">
           <h2 id="sales-funnel-title" className="text-sm font-semibold tracking-tight">
             {t("dash.funnel.title")}
@@ -103,28 +103,28 @@ export function SalesFunnelPanel() {
         </div>
       ) : (
         <div className="flex flex-1 flex-col">
-          <dl className="grid grid-cols-3 divide-x divide-border border-b border-border">
-            <div className="flex flex-col justify-between px-4 py-3">
-              <dt className="text-[11px] leading-snug text-muted-foreground">
+          <dl className="grid grid-cols-3 divide-x divide-border/80 border-b border-border/80">
+            <div className="flex flex-col justify-between border-t-[3px] border-t-blue-500 px-4 py-3">
+              <dt className="text-[11px] font-medium leading-snug text-muted-foreground">
                 {t("dash.funnel.conversionRate")}
               </dt>
-              <dd className="mt-1 text-xl font-bold leading-none tracking-tight tabular-nums text-blue-600">
+              <dd className="mt-1.5 text-xl font-bold leading-none tracking-tight tabular-nums text-blue-600">
                 {rate(data.leadConversionRate)}
               </dd>
             </div>
-            <div className="flex flex-col justify-between px-4 py-3">
-              <dt className="text-[11px] leading-snug text-muted-foreground">
+            <div className="flex flex-col justify-between border-t-[3px] border-t-emerald-500 px-4 py-3">
+              <dt className="text-[11px] font-medium leading-snug text-muted-foreground">
                 {t("dash.funnel.winRate")}
               </dt>
-              <dd className="mt-1 text-xl font-bold leading-none tracking-tight tabular-nums text-emerald-600">
+              <dd className="mt-1.5 text-xl font-bold leading-none tracking-tight tabular-nums text-emerald-600">
                 {rate(data.winRate)}
               </dd>
             </div>
-            <div className="flex flex-col justify-between px-4 py-3">
-              <dt className="text-[11px] leading-snug text-muted-foreground">
+            <div className="flex flex-col justify-between border-t-[3px] border-t-indigo-500 px-4 py-3">
+              <dt className="text-[11px] font-medium leading-snug text-muted-foreground">
                 {t("dash.funnel.open")}
               </dt>
-              <dd className="mt-1 text-xl font-bold leading-none tracking-tight tabular-nums text-indigo-600">
+              <dd className="mt-1.5 text-xl font-bold leading-none tracking-tight tabular-nums text-indigo-600">
                 {formatNumber(data.opportunitiesOpen)}
               </dd>
             </div>
@@ -135,15 +135,15 @@ export function SalesFunnelPanel() {
                 <li key={step.key}>
                   <Link
                     to={step.to}
-                    className="group grid grid-cols-[minmax(0,8.5rem)_1fr_auto] items-center gap-3 rounded-sm px-1.5 py-1 text-sm transition-colors hover:bg-workspace/80 sm:grid-cols-[minmax(0,10rem)_1fr_auto]"
+                    className="group grid grid-cols-[minmax(0,8.5rem)_1fr_auto] items-center gap-3 rounded-md px-1.5 py-1 text-sm transition-colors hover:bg-slate-50/90 sm:grid-cols-[minmax(0,10rem)_1fr_auto]"
                     title={`${t(`dash.funnel.step.${step.key}`)}: ${formatNumber(step.value)}`}
                   >
-                    <span className="min-w-0 truncate text-xs font-medium text-foreground/80 group-hover:text-primary transition-colors">
+                    <span className="min-w-0 truncate text-xs font-medium text-foreground/85 transition-colors group-hover:text-primary">
                       {t(`dash.funnel.step.${step.key}`)}
                     </span>
-                    <span className="h-2.5 overflow-hidden rounded-sm bg-workspace" aria-hidden>
+                    <span className="h-2 overflow-hidden rounded-full bg-slate-100" aria-hidden>
                       <span
-                        className="block h-full rounded-sm transition-[width] group-hover:opacity-85"
+                        className="block h-full rounded-full transition-[width] duration-300 group-hover:opacity-85"
                         style={{
                           width: `${(step.value / max) * 100}%`,
                           backgroundColor: FUNNEL_SHADES[index % FUNNEL_SHADES.length],

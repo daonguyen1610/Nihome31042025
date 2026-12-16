@@ -30,22 +30,30 @@ export function AttentionPanel() {
       value: open.filter((item) => item.isOverdue).length,
       tone: "text-danger-strong",
       surface: "border-danger/30 bg-danger-soft",
+      topBar: "border-t-rose-500",
     },
     {
       label: t("dash.attention.dueSoon"),
       value: open.filter((item) => item.isDueSoon && !item.isOverdue).length,
       tone: "text-warning-strong",
       surface: "border-warning/40 bg-warning-soft",
+      topBar: "border-t-amber-500",
     },
-    { label: t("dash.attention.open"), value: open.length, tone: "text-foreground", surface: "" },
+    {
+      label: t("dash.attention.open"),
+      value: open.length,
+      tone: "text-foreground",
+      surface: "",
+      topBar: "border-t-blue-500",
+    },
   ];
 
   return (
     <section
-      className="flex h-full flex-col overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+      className="erp-surface flex h-full flex-col overflow-hidden rounded-xl border border-border/85 bg-card"
       aria-labelledby="dash-attention-title"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 bg-slate-50/80 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 bg-slate-50/70 px-4 py-3">
         <div className="flex items-center gap-2">
           <h2 id="dash-attention-title" className="text-sm font-semibold tracking-tight">
             {t("dash.attention.title")}
@@ -73,16 +81,16 @@ export function AttentionPanel() {
         </div>
       ) : (
         <div className="flex flex-1 flex-col">
-          <dl className="grid grid-cols-3 divide-x divide-border border-b border-border">
+          <dl className="grid grid-cols-3 divide-x divide-border/80 border-b border-border/80">
             {counts.map((count) => (
-              // Colour only when something waits, so a quiet day stays quiet.
+              // Jobber-style 3px semantic top accent appears only when items need attention.
               <div
                 key={count.label}
                 className={cn(
-                  "flex flex-col-reverse justify-end px-4 py-3",
-                  count.value > 0 && count.surface && "bg-opacity-60",
-                  count.value > 0 && count.tone === "text-danger-strong" && "bg-danger-soft/65",
-                  count.value > 0 && count.tone === "text-warning-strong" && "bg-warning-soft/65",
+                  "flex flex-col-reverse justify-end border-t-[3px] px-4 py-3 transition-colors",
+                  count.value > 0 ? count.topBar : "border-t-transparent",
+                  count.value > 0 && count.tone === "text-danger-strong" && "bg-danger-soft/55",
+                  count.value > 0 && count.tone === "text-warning-strong" && "bg-warning-soft/55",
                 )}
               >
                 <dt className="mt-0.5 text-xs font-medium text-muted-foreground">{count.label}</dt>
@@ -129,10 +137,15 @@ export function AttentionPanel() {
                       <span className="block text-sm font-medium text-foreground group-hover:text-primary transition-colors">
                         {item.title}
                       </span>
-                      <span className="mt-0.5 block text-xs text-muted-foreground">
-                        {[item.code, item.containerCode, item.containerName]
-                          .filter(Boolean)
-                          .join(" · ")}
+                      <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                        {item.code && (
+                          <span className="inline-flex items-center rounded border border-border bg-muted/60 px-1 py-0.2 font-mono text-[10.5px] font-medium text-foreground/80">
+                            {item.code}
+                          </span>
+                        )}
+                        <span className="truncate">
+                          {[item.containerCode, item.containerName].filter(Boolean).join(" · ")}
+                        </span>
                       </span>
                       {item.relation === "Created" && item.assigneeName && (
                         <span className="mt-0.5 block text-xs font-medium text-foreground/80">
