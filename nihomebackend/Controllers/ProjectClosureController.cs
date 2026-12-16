@@ -35,7 +35,7 @@ public sealed class ProjectClosureController(IProjectClosureService service, IAp
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
         return Run(uid => delegations.DecideAsync(uid, PendingApprovalSources.ProjectClosure, gateId, ApprovalDelegationActions.Of(request.Approve),
-            actor => service.DecideAsync(projectId, gateId, request, actor, ct), ct));
+            actor => service.DecideAsync(projectId, gateId, request, actor, ct, uid), ct));
     }
 
     private static readonly Dictionary<string, int> StatusByCode = new()
@@ -53,6 +53,7 @@ public sealed class ProjectClosureController(IProjectClosureService service, IAp
             var value = await action(userId);
             return value is null ? NotFound() : Ok(value);
         }
+        catch (ContractValidationException ex) when (ApprovalEmailErrors.BodyOf(ex) is { } body) { return BadRequest(body); }
         catch (ProjectClosureException ex) { return StatusCode(StatusByCode.GetValueOrDefault(ex.Code, StatusCodes.Status400BadRequest), new { code = ex.Code, message = ex.Message }); }
     }
 }

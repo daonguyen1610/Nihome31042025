@@ -678,7 +678,7 @@ const OperationalProjects = () => {
                   <>
                     <Button
                       variant="outline"
-                      disabled={!canManageDetail}
+                      disabled={!canManageDetail || detail.status === "Completed"}
                       onClick={() => openEdit(detail)}
                     >
                       <Pencil className="mr-2 h-4 w-4" />
@@ -697,7 +697,9 @@ const OperationalProjects = () => {
                 {canRename && (
                   <Button
                     variant="outline"
-                    disabled={detail.codeLocked || !canRenameDetail}
+                    disabled={
+                      detail.codeLocked || !canRenameDetail || detail.status === "Completed"
+                    }
                     aria-describedby={detail.codeLocked ? "project-code-locked" : undefined}
                     onClick={() => {
                       setRenameCode(detail.code);
@@ -709,7 +711,12 @@ const OperationalProjects = () => {
                     {t("operationalProjects.rename.action")}
                   </Button>
                 )}
-                {canRenameDetail && detail.codeLocked && (
+                {detail.status === "Completed" && (
+                  <p className="basis-full text-xs text-muted-foreground">
+                    {t("projectClosure.close.closedReadOnly")}
+                  </p>
+                )}
+                {canRenameDetail && detail.codeLocked && detail.status !== "Completed" && (
                   <p id="project-code-locked" className="basis-full text-xs text-muted-foreground">
                     {t("operationalProjects.rename.locked")}
                   </p>

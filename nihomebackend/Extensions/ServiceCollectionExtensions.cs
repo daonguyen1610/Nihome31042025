@@ -164,6 +164,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<ContractReminderWorker>();
         services.AddScoped<WorkPackageApprovalEmailService>();
         services.AddScoped<ProjectScheduleNotifier>();
+        services.AddScoped<ProjectClosureEmails>();
         services.AddScoped<ContractCareIdempotencyGuard>();
         services.AddScoped<ContinuationCreateIdempotencyGuard>();
         services.AddScoped<ContractMilestoneNotificationService>();

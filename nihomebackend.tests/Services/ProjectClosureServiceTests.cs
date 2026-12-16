@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using NihomeBackend.Data;
@@ -36,7 +37,8 @@ public sealed class ProjectClosureServiceTests : IDisposable
                 (IReadOnlySet<int>)ids.Where(id => _grants.Contains((id, code))).ToHashSet());
         _access.Setup(x => x.CanViewOperationalProjectAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
-        _sut = new ProjectClosureService(_db, _permissions.Object, _access.Object, _projects.Object);
+        _sut = new ProjectClosureService(_db, _permissions.Object, _access.Object, _projects.Object,
+            ProjectClosureEmailsFactory.Create(_db));
         Seed();
     }
 
@@ -159,6 +161,97 @@ public sealed class ProjectClosureServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Submit_queues_one_request_email_to_the_approver_with_the_submitter_in_cc()
+    {
+        EnableEmails();
+
+        await SubmitAsync(Bgd);
+
+        var row = Assert.Single(_db.ApprovalEmails);
+        Assert.Equal(ProjectClosureEmails.Requested, row.TemplateCode);
+        Assert.Equal(Bgd, row.ToUserId);
+        Assert.Contains($"user{Pm}@nicon.vn", row.CcEmailsJson);
+        Assert.Contains("PJ-KN", row.Subject);
+        Assert.Contains("Cổng 6", row.Body);
+        Assert.Contains($"https://nihome.test/admin/operational-projects/{_projectId}?tab=closure", row.Body);
+        Assert.Equal(ApprovalEmail.Pending, row.Status);
+    }
+
+    [Fact]
+    public async Task Submit_is_refused_when_the_chosen_approver_has_no_email_and_stores_nothing()
+    {
+        EnableEmails();
+        _db.Users.Single(x => x.Id == Bgd).Email = null!;
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ApprovalEmailMissingException>(() => SubmitAsync(Bgd));
+
+        Assert.Equal("APPROVAL_EMAIL_MISSING", error.Code);
+        Assert.Equal([Bgd], error.People.Select(x => x.UserId));
+        Assert.Empty(_db.ProjectClosureGates);
+        Assert.Empty(_db.ApprovalEmails);
+    }
+
+    [Fact]
+    public async Task A_switched_off_request_email_neither_blocks_nor_queues()
+    {
+        EnableEmails();
+        _db.ApprovalEmailTemplates.Single(x => x.Code == ProjectClosureEmails.Requested).Enabled = false;
+        _db.Users.Single(x => x.Id == Bgd).Email = null!;
+        await _db.SaveChangesAsync();
+
+        Assert.NotNull(await SubmitAsync(Bgd));
+
+        Assert.Empty(_db.ApprovalEmails);
+    }
+
+    [Fact]
+    public async Task Approving_emails_the_submitter_with_the_approver_and_the_delegate_who_pressed_in_cc()
+    {
+        EnableEmails();
+        var pending = (await SubmitAsync(Bgd))!.Pending!;
+        _db.ApprovalEmails.RemoveRange(_db.ApprovalEmails);
+        await _db.SaveChangesAsync();
+
+        await _sut.DecideAsync(_projectId, pending.Id,
+            new ClosureDecisionRequest { Approve = true, RowVersion = pending.RowVersion }, Bgd, default, actedByUserId: OtherBgd);
+
+        var row = Assert.Single(_db.ApprovalEmails);
+        Assert.Equal(ProjectClosureEmails.Approved, row.TemplateCode);
+        Assert.Equal(Pm, row.ToUserId);
+        Assert.Contains($"user{Bgd}@nicon.vn", row.CcEmailsJson);
+        Assert.Contains($"user{OtherBgd}@nicon.vn", row.CcEmailsJson);
+        Assert.Contains("Hạn bảo hành đến", WebUtility.HtmlDecode(row.Body));
+    }
+
+    [Fact]
+    public async Task Returning_emails_the_submitter_the_reason()
+    {
+        EnableEmails();
+        var pending = (await SubmitAsync(Bgd))!.Pending!;
+        _db.ApprovalEmails.RemoveRange(_db.ApprovalEmails);
+        await _db.SaveChangesAsync();
+
+        await DecideAsync(pending, Bgd, approve: false, note: "Còn một biên bản chưa ký");
+
+        var row = Assert.Single(_db.ApprovalEmails);
+        Assert.Equal(ProjectClosureEmails.Returned, row.TemplateCode);
+        Assert.Equal(Pm, row.ToUserId);
+        Assert.Contains("Còn một biên bản chưa ký", WebUtility.HtmlDecode(row.Body));
+    }
+
+    private void EnableEmails()
+    {
+        _db.ApprovalEmailTemplates.AddRange(ApprovalEmailCatalog.All.Select(d => new ApprovalEmailTemplate
+        {
+            Code = d.Code,
+            SubjectVi = d.DefaultSubject,
+            BodyVi = d.DefaultBody,
+        }));
+        _db.SaveChanges();
+    }
+
+    [Fact]
     public async Task Return_needs_a_reason_then_the_manager_submits_again()
     {
         var pending = (await SubmitAsync(Bgd))!.Pending!;
@@ -218,6 +311,7 @@ public sealed class ProjectClosureServiceTests : IDisposable
                 FullName = $"User {id}",
                 IsActive = true,
                 DepartmentRoleGroupId = group.Id,
+                Email = $"user{id}@nicon.vn",
             });
         var customer = new Customer { Name = "Cơ khí Hòa Bình", Type = CustomerType.Company, SourceCode = "referral" };
         var project = new OperationalProject

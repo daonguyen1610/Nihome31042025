@@ -630,6 +630,20 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         });
         var completed = await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{projectId}"));
 
+        // A closed project is view-only: any field is refused, not only the status.
+        var editClosed = await Client.PutAsJsonAsync($"/api/operational-projects/{projectId}", new
+        {
+            name = "Tên mới sau khi đóng",
+            customerId,
+            projectManagerUserId = completed.GetProperty("projectManagerUserId").GetInt32(),
+            status = "Completed",
+            rowVersion = completed.GetProperty("rowVersion").GetString(),
+        });
+        editClosed.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(editClosed)).GetProperty("code").GetString().Should().Be("PROJECT_CLOSED_READ_ONLY");
+        (await WithDbAsync(db => db.OperationalProjects.SingleAsync(item => item.Id == projectId)))
+            .Name.Should().Be(completed.GetProperty("name").GetString());
+
         (await Client.PostAsJsonAsync($"/api/operational-projects/{projectId}/reopen", new
         {
             reason = " ",
