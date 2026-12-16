@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { ListSkeleton, PageError } from "@/components/PageState";
+import { StatusPill } from "@/components/admin/StatusPill";
 import { useI18n } from "@/lib/i18n";
 import { formatDate } from "@/lib/displaySettings";
 import { cn } from "@/lib/utils";
@@ -74,7 +75,10 @@ export function AttentionPanel() {
               >
                 <dt className="text-sm text-foreground/75">{count.label}</dt>
                 <dd
-                  className={cn("text-3xl font-bold tabular-nums", count.value > 0 && count.tone)}
+                  className={cn(
+                    "text-2xl font-bold tabular-nums sm:text-3xl",
+                    count.value > 0 && count.tone,
+                  )}
                 >
                   {groupNumber(count.value)}
                 </dd>
@@ -105,20 +109,15 @@ export function AttentionPanel() {
                       )}
                     </span>
                     {item.isOverdue ? (
-                      <span className="status-pill chip-danger">
+                      <StatusPill tone="danger">
                         {t("myWork.overdueDays", { days: item.overdueDays ?? 0 })}
-                      </span>
+                      </StatusPill>
                     ) : item.plannedEnd ? (
-                      <span
-                        className={cn(
-                          "status-pill",
-                          item.isDueSoon ? "chip-warning" : "chip-muted",
-                        )}
-                      >
+                      <StatusPill tone={item.isDueSoon ? "warning" : "neutral"}>
                         {t("myWork.due", {
                           date: formatDate(item.plannedEnd, lang, { timeZone: "UTC" }),
                         })}
-                      </span>
+                      </StatusPill>
                     ) : null}
                   </Link>
                 </li>
