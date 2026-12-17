@@ -3,6 +3,7 @@ import { BUSINESS_FILE_MAX_MB } from "@/lib/businessFileRules";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
+import type { StatusTone } from "@/components/admin/StatusPill";
 import { newPriceLine } from "./workPackageFormatting";
 import { money, verifyTaskTextKeys } from "./workPackageFormatting";
 import { Field, ChoiceGrid, ReviewCheck, PriceOfferDialog, Summary } from "./WorkPackageControls";
@@ -18,14 +19,11 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import {
   ArrowLeft,
   BriefcaseBusiness,
-  Circle,
-  CheckCircle2,
   ChevronDown,
   ClipboardList,
   Download,
   Loader2,
   Paperclip,
-  PlayCircle,
   Plus,
   Search,
   SlidersHorizontal,
@@ -33,8 +31,6 @@ import {
   Trash2,
   Upload,
   Users,
-  XCircle,
-  type LucideIcon,
 } from "lucide-react";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { getActiveCurrency } from "@/lib/numberFormat";
@@ -120,20 +116,14 @@ const emptyOptions: DepartmentWorkPackageOptionsResponse = {
   vendors: [],
 };
 const TASK_FILE_EXTENSIONS = [".pdf", ".doc", ".docx", ".xls", ".xlsx", ".png", ".jpg", ".jpeg"];
-export const PACKAGE_STATUS_ICON: Record<WorkPackageStatus, LucideIcon> = {
-  Planned: Circle,
-  Active: PlayCircle,
-  Completed: CheckCircle2,
-  Cancelled: XCircle,
-};
 export type WorkPackageListView = "board" | "cards";
 const CARD_PAGE_SIZE = 20;
 const BOARD_PAGE_SIZE = 100;
-export const statusTone: Record<WorkPackageStatus, string> = {
-  Planned: "border-border bg-muted text-foreground",
-  Active: "border-info/40 bg-info-soft text-info-strong",
-  Completed: "border-success/40 bg-success-soft text-success-strong",
-  Cancelled: "border-border bg-muted text-muted-foreground",
+export const statusTone: Record<WorkPackageStatus, StatusTone> = {
+  Planned: "neutral",
+  Active: "info",
+  Completed: "success",
+  Cancelled: "neutral",
 };
 
 export function useDepartmentWorkPackages() {

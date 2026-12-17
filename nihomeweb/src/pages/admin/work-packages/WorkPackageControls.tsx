@@ -1,7 +1,7 @@
 import { newPriceLine } from "./workPackageFormatting";
 import { FieldScope } from "@/components/ui/field-scope";
 import { Link } from "react-router-dom";
-import { Plus, Trash2 } from "lucide-react";
+import { ArrowUpRight, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -437,8 +437,15 @@ export const Summary = ({
       {label}
     </div>
     {href ? (
-      <Link className="font-medium text-primary hover:underline" to={href}>
+      <Link
+        className="inline-flex items-start gap-1 font-medium underline decoration-border underline-offset-4 hover:decoration-foreground"
+        to={href}
+      >
         {value}
+        <ArrowUpRight
+          className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
       </Link>
     ) : (
       <p className="font-medium">{value}</p>

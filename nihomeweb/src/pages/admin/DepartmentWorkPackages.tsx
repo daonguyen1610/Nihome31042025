@@ -1,7 +1,4 @@
-import {
-  PACKAGE_STATUS_ICON,
-  useDepartmentWorkPackages,
-} from "./work-packages/useDepartmentWorkPackages";
+import { useDepartmentWorkPackages } from "./work-packages/useDepartmentWorkPackages";
 import { newPriceLine } from "./work-packages/workPackageFormatting";
 import { money, taskStatusKey, verifyTaskTextKeys } from "./work-packages/workPackageFormatting";
 import {
@@ -22,18 +19,12 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import {
   AlertTriangle,
   ArrowLeft,
-  BadgeCheck,
-  Ban,
+  ArrowRight,
+  Check,
   BriefcaseBusiness,
   CalendarDays,
-  CheckCircle2,
-  ChevronRight,
-  Circle,
-  CircleDot,
-  Clock3,
   Download,
   FileCheck2,
-  FileClock,
   Loader2,
   MoreHorizontal,
   Paperclip,
@@ -42,10 +33,9 @@ import {
   Trash2,
   Upload,
   Users,
-  XCircle,
-  type LucideIcon,
 } from "lucide-react";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
+import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { WorkPackageBoqSection } from "@/components/admin/WorkPackageBoqSection";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
@@ -127,13 +117,14 @@ import {
 import { WorkPackageList } from "./work-packages/WorkPackageList";
 import { InfoTip } from "@/components/ui/info-tip";
 
-const WORK_TASK_STATUS_ICON: Record<string, LucideIcon> = {
-  Planned: Circle,
-  InProgress: CircleDot,
-  Completed: Clock3,
-  Verified: BadgeCheck,
-  Cancelled: XCircle,
-  Disabled: Ban,
+// Completed waits for the independent confirmation, so it reads as waiting (DESIGN.md status tones).
+const WORK_TASK_STATUS_TONE: Record<string, StatusTone> = {
+  Planned: "neutral",
+  InProgress: "info",
+  Completed: "warning",
+  Verified: "success",
+  Cancelled: "neutral",
+  Disabled: "neutral",
 };
 
 type CompletionStepState = "done" | "current" | "blocked" | "pending";
@@ -288,33 +279,21 @@ function buildCompletionPath(
   return { summary, steps, next, disabledNote, readyToClose };
 }
 
-const completionStepIcon = (state: CompletionStepState) => {
-  const icon =
-    state === "done" ? (
-      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-    ) : state === "current" ? (
-      <CircleDot className="h-3.5 w-3.5" aria-hidden="true" />
-    ) : state === "blocked" ? (
-      <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-    ) : (
-      <Circle className="h-3.5 w-3.5" aria-hidden="true" />
-    );
-  const tone =
-    state === "done"
-      ? "border-success/30 bg-success-soft text-success-strong"
-      : state === "current"
-        ? "border-primary/30 bg-primary/5 text-primary"
-        : state === "blocked"
-          ? "border-warning/40 bg-warning-soft text-warning-strong"
-          : "border-border bg-muted text-muted-foreground";
-  return (
-    <span
-      className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-full border", tone)}
-    >
-      {icon}
-    </span>
-  );
-};
+// Steps are numbered and neutral: a check for what is done, an ink ring for where the work is now,
+// a grey ring for what is still ahead. The words and the notice below say what blocks the path.
+const completionStepMarker = (state: CompletionStepState, position: number) => (
+  <span
+    className={cn(
+      "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
+      state === "done" && "border-foreground bg-foreground text-background",
+      state === "current" && "border-foreground text-foreground",
+      state === "blocked" && "border-warning-strong text-warning-strong",
+      state === "pending" && "border-border text-muted-foreground",
+    )}
+  >
+    {state === "done" ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : position}
+  </span>
+);
 
 const DepartmentWorkPackages = () => {
   const location = useLocation();
@@ -486,7 +465,6 @@ const DepartmentWorkPackages = () => {
       .map((id) => detail?.tasks.find((item) => item.id === id)?.wbsCode ?? `#${id}`)
       .join(", ");
   const completionPath = detail ? buildCompletionPath(detail, taskPermits, permitsLoaded, t) : null;
-  const PackageStatusIcon = detail ? PACKAGE_STATUS_ICON[detail.status] : null;
   const permitHref = (permitId?: number) => {
     const query = new URLSearchParams();
     if (detail?.operationalProjectId)
@@ -557,7 +535,6 @@ const DepartmentWorkPackages = () => {
       detail.status === "Active" &&
       task.canComplete &&
       ["Planned", "InProgress"].includes(task.status);
-    const TaskStatusIcon = WORK_TASK_STATUS_ICON[task.status] ?? Circle;
     const hasMoreActions =
       canAddSubtask ||
       canEditTask ||
@@ -609,10 +586,9 @@ const DepartmentWorkPackages = () => {
               )}
               {!inDialog && <TaskPriorityBadge priority={task.priority} />}
               <span className="inline-flex items-center gap-2">
-                <Badge variant="secondary" className="gap-1">
-                  <TaskStatusIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                <StatusPill tone={WORK_TASK_STATUS_TONE[task.status] ?? "neutral"}>
                   {t(taskStatusKey(task.status))}
-                </Badge>
+                </StatusPill>
                 <span className="text-sm font-medium tabular-nums text-muted-foreground">
                   {task.progressPercent}%
                 </span>
@@ -623,33 +599,24 @@ const DepartmentWorkPackages = () => {
                 (permitsLoaded ? (
                   <Link
                     to={permitHref(permit?.id)}
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
-                      permitReadyForTask
-                        ? "border-success/30 bg-success-soft text-success-strong"
-                        : "border-warning/40 bg-warning-soft text-warning-strong",
-                    )}
+                    className="rounded-md hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    {permitReadyForTask ? (
-                      <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    ) : (
-                      <FileClock className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                    {permitReadyForTask
-                      ? t("workPackages.path.permitIssued")
-                      : permit
-                        ? t("workPackages.path.permitStatus", {
-                            status: t(`permits.status.${permit.status}`),
-                          })
-                        : t("workPackages.path.permitMissingChip")}
+                    <StatusPill tone={permitReadyForTask ? "success" : "warning"}>
+                      {permitReadyForTask
+                        ? t("workPackages.path.permitIssued")
+                        : permit
+                          ? t("workPackages.path.permitStatus", {
+                              status: t(`permits.status.${permit.status}`),
+                            })
+                          : t("workPackages.path.permitMissingChip")}
+                    </StatusPill>
                   </Link>
                 ) : (
                   <Link
                     to={permitHref()}
-                    className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground"
+                    className="rounded-md hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <FileClock className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t("workPackages.path.openPermit")}
+                    <StatusPill tone="neutral">{t("workPackages.path.openPermit")}</StatusPill>
                   </Link>
                 ))}
               {task.hasSubtasks && (
@@ -738,7 +705,7 @@ const DepartmentWorkPackages = () => {
                     {t("workPackages.action.returnTask")}
                   </Button>
                   <Button size="sm" onClick={() => void verifyTask(task)}>
-                    <CheckCircle2 className="mr-2 h-4 w-4" />
+                    <Check className="mr-2 h-4 w-4" />
                     {t(verifyTaskTextKeys(task).action)}
                   </Button>
                 </>
@@ -865,12 +832,9 @@ const DepartmentWorkPackages = () => {
                       </span>
                       {detail.name}
                     </h1>
-                    <Badge className={statusTone[detail.status]} variant="outline">
-                      {PackageStatusIcon ? (
-                        <PackageStatusIcon className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                      ) : null}
+                    <StatusPill tone={statusTone[detail.status]}>
                       {t(`workPackages.status.${detail.status}`)}
-                    </Badge>
+                    </StatusPill>
                     <Badge variant="secondary">{t(`workPackages.purpose.${detail.purpose}`)}</Badge>
                     {detail.isOverdue && (
                       <Badge
@@ -992,22 +956,27 @@ const DepartmentWorkPackages = () => {
                       aria-label={t("workPackages.path.aria")}
                     >
                       {completionPath.steps.map((step, index) => (
-                        <li key={step.key} className="inline-flex items-center gap-1.5 text-xs">
-                          {completionStepIcon(step.state)}
+                        <li
+                          key={step.key}
+                          aria-current={
+                            step.state === "current" || step.state === "blocked"
+                              ? "step"
+                              : undefined
+                          }
+                          className="inline-flex items-center gap-2 text-sm"
+                        >
+                          {completionStepMarker(step.state, index + 1)}
                           <span
                             className={cn(
                               step.state === "current" && "font-medium text-foreground",
-                              step.state === "blocked" && "text-warning-strong",
+                              step.state === "blocked" && "font-medium text-warning-strong",
                               step.state === "pending" && "text-muted-foreground",
                             )}
                           >
                             {step.label}
                           </span>
                           {index < completionPath.steps.length - 1 && (
-                            <ChevronRight
-                              className="h-3.5 w-3.5 text-muted-foreground/60"
-                              aria-hidden="true"
-                            />
+                            <span className="mx-1 h-px w-6 bg-border" aria-hidden="true" />
                           )}
                         </li>
                       ))}
@@ -1015,22 +984,13 @@ const DepartmentWorkPackages = () => {
                   </div>
                   <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex min-w-0 gap-3">
-                      <span
-                        className={cn(
-                          "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border",
-                          completionPath.next.kind === "close"
-                            ? "border-success/30 bg-success-soft text-success-strong"
-                            : completionPath.next.kind === "permit"
-                              ? "border-warning/40 bg-warning-soft text-warning-strong"
-                              : "border-border bg-muted text-muted-foreground",
-                        )}
-                      >
+                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                         {completionPath.next.kind === "permit" ? (
-                          <FileClock className="h-4 w-4" aria-hidden="true" />
+                          <FileCheck2 className="h-4 w-4" aria-hidden="true" />
                         ) : completionPath.next.kind === "close" ? (
-                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                          <Check className="h-4 w-4" aria-hidden="true" />
                         ) : (
-                          <CircleDot className="h-4 w-4" aria-hidden="true" />
+                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
                         )}
                       </span>
                       <div className="min-w-0">
