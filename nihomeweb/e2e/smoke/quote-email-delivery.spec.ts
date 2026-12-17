@@ -470,7 +470,7 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
     const createLink = page.getByTestId("contract-finance-review-link");
     await expect(createLink).toHaveAttribute(
       "href",
-      `/admin/work-packages?create=1&purpose=FinanceCommercialReview&projectId=${projectId}&opportunityId=${opportunityId}&quoteId=${quoteId}`,
+      `/admin/work-packages?create=1&purpose=FinanceCommercialReview&projectId=${projectId}&opportunityId=${opportunityId}&quoteId=${quoteId}&quoteCode=${encodeURIComponent(quote.code)}`,
     );
     await createLink.click();
     await expect(page).toHaveURL(/purpose=FinanceCommercialReview/);
