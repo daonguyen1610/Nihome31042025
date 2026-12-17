@@ -196,24 +196,24 @@ internal static class DeletionImpactPlanner
         AddRaw(items, "workPackages.dependencies", DeletionImpactActions.Delete, dependencies.Select(item => $"{item.WorkTaskId}:{item.PredecessorTaskId}"), []);
         var groups = await db.DepartmentWorkPackageParticipantGroups.AsNoTracking().Where(item => item.WorkPackageId == id).Select(item => item.RoleGroupId).ToListAsync(ct);
         AddRaw(items, "workPackages.groups", DeletionImpactActions.Delete, groups.Select(item => item.ToString()), []);
-        await AddAsync(items, "workPackages.history", DeletionImpactActions.Delete, db.DepartmentWorkPackageHistory.Where(item => item.WorkPackageId == id), item => item.Id, item => item.Action, ct);
+        await AddAsync(items, "workPackages.history", DeletionImpactActions.Delete, db.DepartmentWorkPackageHistory.Where(item => item.WorkPackageId == id), item => item.Id, item => NoExample, ct);
         await AddApprovalEmailsAsync(items, "workPackages.approvalEmails", WorkPackageApprovalEmailService.EmailsOf(db, id), ct,
             "workPackages.sendingEmails");
         await AddApprovalEmailsAsync(items, "workPackages.taskApprovalEmails", WorkTaskApprovalEmails(db, taskIds), ct);
         await AddAsync(items, "workPackages.offers", DeletionImpactActions.Delete, offers, item => item.Id, item => item.SupplierReference, ct);
         await AddAsync(items, "workPackages.offerLines", DeletionImpactActions.Delete, db.ProcurementInputPriceLines.Where(item => offerIds.Contains(item.OfferId)), item => item.Id, item => item.Description, ct);
-        await AddAsync(items, "workPackages.financeReview", DeletionImpactActions.Delete, db.DepartmentFinanceReviews.Where(item => item.WorkPackageId == id), item => item.Id, item => item.Status.ToString(), ct);
-        await AddAsync(items, "workPackages.permits", DeletionImpactActions.Unlink, db.PermitChecklistItems.Where(item => item.WorkTaskId.HasValue && taskIds.Contains(item.WorkTaskId.Value)), item => item.Id, item => item.PermitTypeCode, ct);
+        await AddAsync(items, "workPackages.financeReview", DeletionImpactActions.Delete, db.DepartmentFinanceReviews.Where(item => item.WorkPackageId == id), item => item.Id, item => NoExample, ct);
+        await AddAsync(items, "workPackages.permits", DeletionImpactActions.Unlink, db.PermitChecklistItems.Where(item => item.WorkTaskId.HasValue && taskIds.Contains(item.WorkTaskId.Value)), item => item.Id, item => NoExample, ct);
         await AddAsync(items, "workPackages.tenderChecklist", DeletionImpactActions.Unlink, db.TenderChecklistItems.Where(item => item.WorkTaskId.HasValue && taskIds.Contains(item.WorkTaskId.Value)), item => item.Id, item => item.Title, ct);
         await AddWorkPackageReferencesAsync(items, db,
             db.DepartmentWorkPackages.Where(item => item.Id == id).Select(item => item.Id), ct);
-        await AddAsync(items, "workPackages.legalActivations", DeletionImpactActions.Block, db.ContractLegalActivations.Where(item => item.WorkPackageId == id), item => item.Id, item => item.Id.ToString(), ct);
+        await AddAsync(items, "workPackages.legalActivations", DeletionImpactActions.Block, db.ContractLegalActivations.Where(item => item.WorkPackageId == id), item => item.Id, item => NoExample, ct);
         if (package.SourceQuoteId.HasValue && package.Purpose == WorkPackagePurpose.FinanceCommercialReview)
             await AddAsync(items, "workPackages.sentQuotes", DeletionImpactActions.Block, db.Quotes.Where(item => item.Id == package.SourceQuoteId &&
                 (item.Status == QuoteStatus.SentToCustomer || item.Status == QuoteStatus.CustomerApproved ||
                  db.QuoteApprovalLogs.Any(log => log.QuoteId == item.Id && log.Action == QuoteWorkflowAction.Send))), item => item.Id, item => item.Code, ct);
         if (package.SourceTenderId.HasValue && package.Purpose is WorkPackagePurpose.TenderPlanning or WorkPackagePurpose.General)
-            await AddAsync(items, "workPackages.submittedPlanning", DeletionImpactActions.Block, db.TenderSubmissions.Where(item => item.TenderId == package.SourceTenderId), item => item.Id, item => item.Id.ToString(), ct);
+            await AddAsync(items, "workPackages.submittedPlanning", DeletionImpactActions.Block, db.TenderSubmissions.Where(item => item.TenderId == package.SourceTenderId), item => item.Id, item => NoExample, ct);
         var documents = WorkPackageDocuments(db, id);
         await AddAsync(items, "workPackages.files", DeletionImpactActions.Block, documents.Where(item => item.SyncStatus != ProjectDocumentSyncStatus.Deleted || item.LocalPath != "" || item.DesiredOperation != ProjectDocumentDesiredOperation.None), item => item.Id, item => item.OriginalFileName, ct);
         await AddAsync(items, "workPackages.documentLinks", DeletionImpactActions.Unlink, documents, item => item.Id, item => item.OriginalFileName, ct);
@@ -433,10 +433,10 @@ internal static class DeletionImpactPlanner
             email.RefEntityType == DesignReviewEmails.RefType && reviewIds.Contains(email.RefEntityId));
         await AddAsync(items, "design.approvalEmails", DeletionImpactActions.Delete,
             approvalEmails.Where(email => email.Status != ApprovalEmail.Pending && email.Status != ApprovalEmail.Sending),
-            email => email.Id, email => email.Status, ct);
+            email => email.Id, email => NoExample, ct);
         await AddAsync(items, "design.approvalEmailsPending", DeletionImpactActions.Block,
             approvalEmails.Where(email => email.Status == ApprovalEmail.Pending || email.Status == ApprovalEmail.Sending),
-            email => email.Id, email => email.Status, ct);
+            email => email.Id, email => NoExample, ct);
 
         await AddTranslationsAsync(items, db, EntityTypes.DesignProject,
             db.DesignProjects.Where(item => projectIds.Contains(item.Id)).Select(item => item.Id), ct);
@@ -836,15 +836,18 @@ internal static class DeletionImpactPlanner
     }
 
     /// <summary>Sent or failed emails go with the record; one still waiting or sending blocks until it is sent.</summary>
+    // A record with no name worth showing (a status such as Sent says nothing to the person) lists no example.
+    private const string NoExample = "";
+
     private static async Task AddApprovalEmailsAsync(List<PlanItem> items, string group, IQueryable<ApprovalEmail> emails,
         CancellationToken ct, string? blockGroup = null)
     {
         await AddAsync(items, group, DeletionImpactActions.Delete,
             emails.Where(email => email.Status != ApprovalEmail.Pending && email.Status != ApprovalEmail.Sending),
-            email => email.Id, email => email.Status, ct);
+            email => email.Id, email => NoExample, ct);
         await AddAsync(items, blockGroup ?? group + "Pending", DeletionImpactActions.Block,
             emails.Where(email => email.Status == ApprovalEmail.Pending || email.Status == ApprovalEmail.Sending),
-            email => email.Id, email => email.Status, ct);
+            email => email.Id, email => NoExample, ct);
     }
 
     private static async Task AddAsync<TEntity, TKey>(
@@ -861,6 +864,7 @@ internal static class DeletionImpactPlanner
         var ids = await query.AsNoTracking().Select(idSelector).OrderBy(id => id).ToListAsync(ct);
         if (ids.Count == 0) return;
         var labels = (await query.AsNoTracking().Select(labelSelector).ToListAsync(ct))
+            .Where(label => !string.IsNullOrWhiteSpace(label))
             .Distinct(StringComparer.Ordinal).OrderBy(label => label, StringComparer.Ordinal).Take(3).ToList();
         var existing = items.FirstOrDefault(item => item.Key == key && item.Action == action);
         if (existing is null)

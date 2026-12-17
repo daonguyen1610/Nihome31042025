@@ -926,5 +926,13 @@
     "en": "The BOQ total must be a number above 0, for example 1,250,000,000. Leave it blank if you do not have it yet.",
     "zh": "BOQ 总金额必须是大于 0 的数字，例如 1,250,000,000。如暂无请留空。",
     "ja": "BOQ合計金額は0より大きい数値にしてください（例：1,250,000,000）。まだ無い場合は空欄にしてください。"
+  },
+  {
+    "key": "boqWorkbook.confirmNeedsAccept",
+    "category": "procurement",
+    "vi": "Tích ô xác nhận ở trên để lưu bản Nháp.",
+    "en": "Tick the confirmation box above to save the Draft.",
+    "zh": "请勾选上方的确认框后再保存草稿。",
+    "ja": "上の確認チェックを入れると下書きを保存できます。"
   }
 ]

@@ -91,6 +91,12 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             (await ListAsync(waiting.ApproverRole)).Single(item => item.Source == source && item.Id == waiting.RecordId)
                 .LinkUrl.Should().Be($"/admin/design-reviews/{dossierId}?reviewId={waiting.RecordId}");
         }
+        if (source == PendingApprovalSources.OpportunityAssessment)
+        {
+            // The Duyệt button is on the Cổng 1 tab, so the link opens that tab.
+            (await ListAsync(waiting.ApproverRole)).Single(item => item.Source == source && item.Id == waiting.RecordId)
+                .LinkUrl.Should().Be($"/admin/opportunities/{waiting.RecordId}?tab=assessment");
+        }
 
         await DecideAsync(waiting.DecideRole ?? waiting.ApproverRole, waiting.DecideUrl, waiting.DecideBody);
 

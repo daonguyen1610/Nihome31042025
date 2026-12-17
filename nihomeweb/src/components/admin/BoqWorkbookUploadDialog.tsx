@@ -100,6 +100,8 @@ export function BoqWorkbookUploadDialog({
   const [manualTotal, setManualTotal] = useState(0);
   const confirm = useConfirm();
   const other = templateCode === OTHER_BOQ_TEMPLATE;
+  // The confirm button stays off until the person has read the warnings, and says so beside it.
+  const needsAcceptance = Boolean(preview && preview.warningCount > 0 && !accepted);
 
   useEffect(() => {
     if (!open) return;
@@ -386,7 +388,12 @@ export function BoqWorkbookUploadDialog({
             </section>
           )}
         </div>
-        <DialogFooter>
+        <DialogFooter className="sm:items-center">
+          {needsAcceptance && (
+            <p role="status" className="text-sm text-muted-foreground sm:mr-auto">
+              {t("boqWorkbook.confirmNeedsAccept")}
+            </p>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -401,7 +408,7 @@ export function BoqWorkbookUploadDialog({
               busy ||
               !preview ||
               !file ||
-              (preview.warningCount > 0 && !accepted) ||
+              needsAcceptance ||
               (target.kind === "project" && !contractId)
             }
             data-testid="boq-workbook-confirm"
