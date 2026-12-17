@@ -18,7 +18,7 @@ import { ScheduleTab, EditScheduleTab } from "./contracts/ContractScheduleTabs";
 import { VoTab } from "./contracts/ContractAppendicesTab";
 import { DocumentsTab } from "./contracts/ContractDocumentsTab";
 import { TimelineTab } from "./contracts/ContractTimelineTab";
-import { ContractCancelSignedDialog } from "./contracts/ContractCancelSignedDialog";
+import { ContractCancelDialog } from "./contracts/ContractCancelDialog";
 import { ContractCloseDialog, type ContractCloseMode } from "./contracts/ContractCloseDialog";
 import { collectLookupPages } from "@/lib/pagination";
 import { getUiError } from "@/lib/apiError";
@@ -191,7 +191,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
     contract.status !== "Settled" &&
     contract.status !== "Liquidated";
   const [closeMode, setCloseMode] = useState<ContractCloseMode | null>(null);
-  const [cancelSignedOpen, setCancelSignedOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [appendices, setAppendices] = useState<ContractAppendixResponse[]>([]);
   const [attachments, setAttachments] = useState<ContractAttachmentResponse[]>([]);
   const [attachmentsError, setAttachmentsError] = useState<string | null>(null);
@@ -341,17 +341,9 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
         setCloseMode(next);
         return;
       }
-      // A signed contract is cancelled with a reason by whoever holds the cancel-signed permission.
-      if (next === "Cancelled" && contract.signedDate && canCancelSigned) {
-        setCancelSignedOpen(true);
-        return;
-      }
-      if (
-        next === "Cancelled" &&
-        !(await confirmAction(t("contracts.detail.transition.markCancelled") + "?", {
-          destructive: false,
-        }))
-      ) {
+      // Cancelling asks for a reason in a dialog: required for a signed contract, optional otherwise.
+      if (next === "Cancelled") {
+        setCancelOpen(true);
         return;
       }
       if (
@@ -374,7 +366,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
         setTransitionBusy(null);
       }
     },
-    [canCancelSigned, confirmAction, contract, refreshContract, t, toast, uiError],
+    [confirmAction, contract, refreshContract, t, toast, uiError],
   );
 
   const handleMilestoneStatus = useCallback(
@@ -953,10 +945,11 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
           </div>
         </div>
 
-        <ContractCancelSignedDialog
+        <ContractCancelDialog
           contract={contract}
-          open={cancelSignedOpen}
-          onClose={() => setCancelSignedOpen(false)}
+          open={cancelOpen}
+          signed={Boolean(contract.signedDate) && canCancelSigned}
+          onClose={() => setCancelOpen(false)}
           onDone={refreshContract}
         />
         <ContractCloseDialog

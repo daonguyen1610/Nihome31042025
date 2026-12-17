@@ -85,8 +85,12 @@ export const contractsApi = {
     api.post<DesignProjectResponse>(`/contracts/${contractId}/design-project`, {}),
   linkContractQuote: (id: number, quoteId: number, rowVersion: string) =>
     postIdempotent<ContractResponse>(`/contracts/${id}/link-quote`, { quoteId, rowVersion }),
-  transitionContract: (id: number, newStatus: ContractStatus, rowVersion?: string) =>
-    api.post<ContractResponse>(`/contracts/${id}/transition`, { newStatus, rowVersion }),
+  transitionContract: (
+    id: number,
+    newStatus: ContractStatus,
+    rowVersion?: string,
+    reason?: string,
+  ) => api.post<ContractResponse>(`/contracts/${id}/transition`, { newStatus, rowVersion, reason }),
   /** Quyết toán: needs the HD-04 minutes uploaded first. */
   settleContract: (
     id: number,

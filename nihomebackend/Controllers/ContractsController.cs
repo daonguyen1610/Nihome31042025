@@ -414,7 +414,7 @@ public partial class ContractsController(
         req.RowVersion = CrmConcurrency.ResolveRequestToken(Request, req.RowVersion);
         try
         {
-            var updated = await svc.TransitionStatusAsync(id, req.NewStatus, userId.Value, canSeeAll, ct, req.RowVersion);
+            var updated = await svc.TransitionStatusAsync(id, req.NewStatus, userId.Value, canSeeAll, ct, req.RowVersion, req.Reason);
             if (updated == null) return NotFound();
 
             audit.Log(new AuditEvent

@@ -3014,7 +3014,7 @@
   {"key": "settingsCenter.paymentDemands.saved", "category": "settings", "vi": "Đã lưu", "en": "Saved", "zh": "已保存", "ja": "保存しました"},
   {"key": "deletionImpact.item.contract.sentPaymentDemands", "category": "deletionImpact", "vi": "Thông báo, công văn đã gửi khách (phải lưu)", "en": "Payment documents sent to the customer (must be kept)", "zh": "已发送给客户的催款文件（须保存）", "ja": "顧客に送付した支払書類（保存必須）"},
   {
-    "key": "contracts.cancelSigned.title",
+    "key": "contracts.cancel.title",
     "category": "contracts",
     "vi": "Huỷ hợp đồng {number}",
     "en": "Cancel contract {number}",
@@ -3022,15 +3022,15 @@
     "ja": "契約 {number} を取り消す"
   },
   {
-    "key": "contracts.cancelSigned.description",
+    "key": "contracts.cancel.description",
     "category": "contracts",
-    "vi": "Dùng khi hợp đồng có sai sót. Việc huỷ được ghi lại cùng lý do và không hoàn tác được trên màn hình này.",
-    "en": "Use this when the contract has errors. The cancellation is recorded with the reason and cannot be undone on this screen.",
-    "zh": "适用于存在错误的合同。取消会连同原因一并记录，且无法在此界面撤销。",
-    "ja": "契約に誤りがある場合に使います。取消は理由とともに記録され、この画面では元に戻せません。"
+    "vi": "Dùng khi hợp đồng có sai sót. Việc huỷ được ghi lại và không hoàn tác được trên màn hình này.",
+    "en": "Use this when the contract has errors. The cancellation is recorded and cannot be undone on this screen.",
+    "zh": "适用于存在错误的合同。取消会被记录，且无法在此界面撤销。",
+    "ja": "契約に誤りがある場合に使います。取消は記録され、この画面では元に戻せません。"
   },
   {
-    "key": "contracts.cancelSigned.effectStatus",
+    "key": "contracts.cancel.effectStatus",
     "category": "contracts",
     "vi": "Hợp đồng chuyển sang trạng thái Đã huỷ.",
     "en": "The contract moves to Cancelled.",
@@ -3038,7 +3038,7 @@
     "ja": "契約は「取消済み」になります。"
   },
   {
-    "key": "contracts.cancelSigned.effectOpportunity",
+    "key": "contracts.cancel.effectOpportunity",
     "category": "contracts",
     "vi": "Cơ hội đã thắng chỉ dựa vào hợp đồng này quay về giai đoạn Đàm phán. Nếu còn hợp đồng đã ký khác, cơ hội giữ nguyên.",
     "en": "A won opportunity that rests only on this contract goes back to Negotiation. If another signed contract remains, the opportunity stays as it is.",
@@ -3046,7 +3046,7 @@
     "ja": "この契約だけに基づく受注済みの案件は「交渉」に戻ります。他に署名済みの契約が残っていれば、案件は変わりません。"
   },
   {
-    "key": "contracts.cancelSigned.effectKept",
+    "key": "contracts.cancel.effectKept",
     "category": "contracts",
     "vi": "Báo giá, khách hàng và lịch sử của hợp đồng được giữ nguyên; lý do được ghi vào ghi chú hợp đồng.",
     "en": "The quote, the customer and the contract history stay as they are; the reason is added to the contract note.",
@@ -3054,7 +3054,7 @@
     "ja": "見積、顧客、契約の履歴は変わりません。理由は契約のメモに追記されます。"
   },
   {
-    "key": "contracts.cancelSigned.reason",
+    "key": "contracts.cancel.reason",
     "category": "contracts",
     "vi": "Lý do huỷ",
     "en": "Reason for cancelling",
@@ -3062,7 +3062,7 @@
     "ja": "取消の理由"
   },
   {
-    "key": "contracts.cancelSigned.reasonHint",
+    "key": "contracts.cancel.reasonHint",
     "category": "contracts",
     "vi": "Ít nhất {min} ký tự, ví dụ: Hợp đồng có sai sót, sẽ lập hợp đồng mới.",
     "en": "At least {min} characters, for example: The contract has errors, a new one will be drawn up.",
@@ -3070,7 +3070,7 @@
     "ja": "{min} 文字以上。例：契約に誤りがあるため、作り直す。"
   },
   {
-    "key": "contracts.cancelSigned.keep",
+    "key": "contracts.cancel.keep",
     "category": "contracts",
     "vi": "Giữ hợp đồng",
     "en": "Keep the contract",
@@ -3078,7 +3078,7 @@
     "ja": "契約を残す"
   },
   {
-    "key": "contracts.cancelSigned.submit",
+    "key": "contracts.cancel.submit",
     "category": "contracts",
     "vi": "Huỷ hợp đồng",
     "en": "Cancel contract",
@@ -3086,7 +3086,7 @@
     "ja": "契約を取り消す"
   },
   {
-    "key": "contracts.cancelSigned.error.notSigned",
+    "key": "contracts.cancel.error.notSigned",
     "category": "contracts",
     "vi": "Chỉ huỷ theo cách này với hợp đồng đã ký, đang thực hiện hoặc tạm dừng. Hãy tải lại trang để xem trạng thái mới.",
     "en": "This cancellation only applies to a contract that is signed, in progress or on hold. Reload the page to see its current status.",
@@ -3094,7 +3094,7 @@
     "ja": "この取消は、署名済み・実施中・一時停止の契約にのみ使えます。ページを再読み込みして最新の状態を確認してください。"
   },
   {
-    "key": "contracts.cancelSigned.error.noteTooLong",
+    "key": "contracts.cancel.error.noteTooLong",
     "category": "contracts",
     "vi": "Ghi chú hợp đồng đã gần đầy nên chưa thể thêm lý do huỷ. Hãy rút gọn ghi chú hoặc lý do rồi thử lại.",
     "en": "The contract note is almost full, so the reason cannot be added. Shorten the note or the reason and try again.",
@@ -3102,11 +3102,35 @@
     "ja": "契約のメモがほぼ満杯のため、取消の理由を追加できません。メモか理由を短くして、もう一度お試しください。"
   },
   {
-    "key": "contracts.cancelSigned.error.reasonInvalid",
+    "key": "contracts.cancel.error.reasonInvalid",
     "category": "contracts",
     "vi": "Hãy ghi lý do huỷ từ 10 đến 1.000 ký tự.",
     "en": "Enter a reason of 10 to 1,000 characters.",
     "zh": "请填写 10 到 1,000 个字符的取消原因。",
     "ja": "取消の理由を 10〜1,000 文字で入力してください。"
+  },
+  {
+    "key": "contracts.cancel.effectBoq",
+    "category": "contracts",
+    "vi": "BOQ hợp đồng (nếu có) quay về BOQ thầu đã duyệt, để hợp đồng đúng ký sau này dùng lại.",
+    "en": "The contract BOQ, if any, goes back to the approved tender BOQ so a corrected contract can use it.",
+    "zh": "合同 BOQ（如有）退回已批准的投标 BOQ，供修正后的合同再次使用。",
+    "ja": "契約 BOQ（ある場合）は承認済みの入札 BOQ に戻り、修正後の契約で再利用できます。"
+  },
+  {
+    "key": "contracts.cancel.reasonOptional",
+    "category": "contracts",
+    "vi": "Lý do huỷ (không bắt buộc)",
+    "en": "Reason for cancelling (optional)",
+    "zh": "取消原因（选填）",
+    "ja": "取消の理由（任意）"
+  },
+  {
+    "key": "contracts.cancel.reasonHintOptional",
+    "category": "contracts",
+    "vi": "Ví dụ: Hợp đồng có sai sót, sẽ lập hợp đồng mới.",
+    "en": "For example: The contract has errors, a new one will be drawn up.",
+    "zh": "例如：合同存在错误，将重新拟定合同。",
+    "ja": "例：契約に誤りがあるため、作り直す。"
   }
 ]

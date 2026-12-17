@@ -2359,6 +2359,58 @@ public class ContractServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Transition_CancellingASignedSaleContract_ReturnsItsContractBoqToTheTenderBoq()
+    {
+        await SeedBoqRevisionsAsync(_projectA, (1, ProjectBoqRevisionStatus.TenderApproved));
+        var contract = await _sut.CreateAsync(Req(signed: DateTime.UtcNow.Date), 1, canReassignOwner: true);
+        await SignSaleAsync(contract);
+        // The plain cancel keeps the last-contract rule, so the opportunity must not rest on this contract.
+        _db.Opportunities.Single(item => item.Id == contract.OpportunityId).Stage = OpportunityStage.Negotiation;
+        await _db.SaveChangesAsync();
+
+        await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Cancelled, 1, canSeeAll: true, reason: "Hợp đồng có sai sót");
+
+        _db.ChangeTracker.Clear();
+        var revision = _db.ProjectBoqRevisions.Single();
+        Assert.Equal(ProjectBoqRevisionStatus.TenderApproved, revision.Status);
+        Assert.Null(revision.UpstreamContractId);
+        Assert.Contains("Hợp đồng có sai sót", _db.Contracts.Single(item => item.Id == contract.Id).Note);
+    }
+
+    [Fact]
+    public async Task CancelSigned_ReturnsItsContractBoqToTheTenderBoq_SoACorrectedContractCanTakeIt()
+    {
+        await SeedBoqRevisionsAsync(_projectA, (1, ProjectBoqRevisionStatus.TenderApproved));
+        var contract = await _sut.CreateAsync(Req(signed: DateTime.UtcNow.Date), 1, canReassignOwner: true);
+        await SignSaleAsync(contract);
+
+        await _sut.CancelSignedAsync(contract.Id, "Hợp đồng có sai sót, sẽ lập hợp đồng mới.", 1, rowVersion: null);
+
+        _db.ChangeTracker.Clear();
+        Assert.Equal(ProjectBoqRevisionStatus.TenderApproved, _db.ProjectBoqRevisions.Single().Status);
+        var corrected = await _sut.CreateAsync(Req(signed: DateTime.UtcNow.Date), 1, canReassignOwner: true);
+        await SignSaleAsync(corrected);
+        _db.ChangeTracker.Clear();
+        var rebound = _db.ProjectBoqRevisions.Single();
+        Assert.Equal(ProjectBoqRevisionStatus.Approved, rebound.Status);
+        Assert.Equal(corrected.Id, rebound.UpstreamContractId);
+    }
+
+    [Fact]
+    public async Task Transition_Cancelling_WithoutAReasonLeavesTheNoteAlone()
+    {
+        var request = Req();
+        request.Note = "Ghi chú cũ";
+        var contract = await _sut.CreateAsync(request, 1, canReassignOwner: true);
+
+        await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Cancelled, 1, canSeeAll: true);
+
+        _db.ChangeTracker.Clear();
+        Assert.Equal("Ghi chú cũ", _db.Contracts.Single(item => item.Id == contract.Id).Note);
+        Assert.Equal(ContractStatus.Cancelled, _db.Contracts.Single(item => item.Id == contract.Id).Status);
+    }
+
+    [Fact]
     public async Task Transition_SigningASaleContract_WithoutATenderBoqStillSigns()
     {
         var contract = await _sut.CreateAsync(Req(signed: DateTime.UtcNow.Date), 1, canReassignOwner: true);

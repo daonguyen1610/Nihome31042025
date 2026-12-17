@@ -1162,7 +1162,8 @@ public class ContractService(
     }
 
     public async Task<ContractResponse?> TransitionStatusAsync(
-        int id, ContractStatus newStatus, int callerUserId, bool canSeeAll, CancellationToken ct = default, string? rowVersion = null)
+        int id, ContractStatus newStatus, int callerUserId, bool canSeeAll, CancellationToken ct = default, string? rowVersion = null,
+        string? reason = null)
     {
         await using var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
@@ -1229,6 +1230,12 @@ public class ContractService(
             : null;
 
         if (newStatus == ContractStatus.Draft) ContractReviewService.ClearReview(entity);
+        var releasedBoqs = new List<ProjectBoqRevision>();
+        if (newStatus == ContractStatus.Cancelled)
+        {
+            AddCancellationNote(entity, CleanCancelReason(reason, required: false), DateTime.UtcNow);
+            releasedBoqs = await ReleaseContractBoqAsync(entity, ct);
+        }
         entity.Status = newStatus;
         entity.UpdatedAt = DateTime.UtcNow;
         entity.UpdatedByUserId = callerUserId;
@@ -1240,6 +1247,7 @@ public class ContractService(
         if (transaction is not null) await transaction.CommitAsync(ct);
         logger.LogInformation("Transitioned contract {Id} to {Status}", entity.Id, newStatus);
         if (wonOpportunity is not null) await AnnounceWonOpportunityAsync(wonOpportunity, ct);
+        LogReleasedBoqs(entity, releasedBoqs);
         if (contractBoq is not null)
         {
             audit?.Log(new AuditEvent
@@ -1265,10 +1273,7 @@ public class ContractService(
     public async Task<ContractResponse?> CancelSignedAsync(
         int id, string reason, int callerUserId, string? rowVersion, CancellationToken ct = default)
     {
-        var cleanReason = (reason ?? string.Empty).Trim();
-        if (cleanReason.Length is < MinCancelReasonLength or > MaxCancelReasonLength)
-            throw new ContractValidationException(
-                $"Hãy ghi lý do huỷ từ {MinCancelReasonLength} đến {MaxCancelReasonLength} ký tự.", "CONTRACT_CANCEL_REASON_INVALID");
+        var cleanReason = CleanCancelReason(reason, required: true);
         await using var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null;
@@ -1282,13 +1287,8 @@ public class ContractService(
                 "CONTRACT_NOT_SIGNED");
         var now = DateTime.UtcNow;
         var reopened = await ReopenWonOpportunityAsync(entity, cleanReason, callerUserId, now, ct);
-        var line = $"[Huỷ sau khi ký {now:dd/MM/yyyy}] {cleanReason}";
-        var note = string.IsNullOrWhiteSpace(entity.Note) ? line : $"{entity.Note}\n{line}";
-        if (note.Length > MaxNoteLength)
-            throw new ContractValidationException(
-                "Ghi chú hợp đồng đã gần đầy nên chưa thể thêm lý do huỷ. Hãy rút gọn ghi chú hoặc lý do rồi thử lại.",
-                "CONTRACT_NOTE_TOO_LONG");
-        entity.Note = note;
+        AddCancellationNote(entity, cleanReason, now);
+        var releasedBoqs = await ReleaseContractBoqAsync(entity, ct);
         entity.Status = ContractStatus.Cancelled;
         entity.UpdatedAt = now;
         entity.UpdatedByUserId = callerUserId;
@@ -1298,7 +1298,71 @@ public class ContractService(
             await OperationalProjectService.ApplyContractFrameAsync(db, entity.OperationalProjectId, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         logger.LogInformation("Cancelled signed contract {Id}; reopened opportunity: {Reopened}", entity.Id, reopened);
+        LogReleasedBoqs(entity, releasedBoqs);
         return await GetAsync(entity.Id, callerUserId, canSeeAll: true, ct);
+    }
+
+    /// <summary>Trims the reason; a required one must be long enough to explain, any one must fit the note.</summary>
+    private static string CleanCancelReason(string? reason, bool required)
+    {
+        var clean = (reason ?? string.Empty).Trim();
+        if (required && clean.Length < MinCancelReasonLength)
+            throw new ContractValidationException(
+                $"Hãy ghi lý do huỷ từ {MinCancelReasonLength} đến {MaxCancelReasonLength} ký tự.", "CONTRACT_CANCEL_REASON_INVALID");
+        if (clean.Length > MaxCancelReasonLength)
+            throw new ContractValidationException(
+                $"Lý do huỷ tối đa {MaxCancelReasonLength} ký tự.", "CONTRACT_CANCEL_REASON_INVALID");
+        return clean;
+    }
+
+    /// <summary>Adds the cancellation line to the contract note; nothing is added without a reason.</summary>
+    private static void AddCancellationNote(Contract entity, string reason, DateTime now)
+    {
+        if (reason.Length == 0) return;
+        var line = $"[Huỷ hợp đồng {now:dd/MM/yyyy}] {reason}";
+        var note = string.IsNullOrWhiteSpace(entity.Note) ? line : $"{entity.Note}\n{line}";
+        if (note.Length > MaxNoteLength)
+            throw new ContractValidationException(
+                "Ghi chú hợp đồng đã gần đầy nên chưa thể thêm lý do huỷ. Hãy rút gọn ghi chú hoặc lý do rồi thử lại.",
+                "CONTRACT_NOTE_TOO_LONG");
+        entity.Note = note;
+    }
+
+    /// <summary>
+    /// A cancelled sale contract no longer constrains MR and warehouse, so its contract BOQ goes back to
+    /// an approved tender BOQ that a corrected contract can take again. A VO BOQ is left as it is.
+    /// </summary>
+    private async Task<List<ProjectBoqRevision>> ReleaseContractBoqAsync(Contract cancelled, CancellationToken ct)
+    {
+        if (cancelled.Direction != ContractDirection.Upstream) return [];
+        var revisions = await db.ProjectBoqRevisions
+            .Where(item => item.UpstreamContractId == cancelled.Id &&
+                item.Status == ProjectBoqRevisionStatus.Approved && item.SourceContractAppendixId == null)
+            .ToListAsync(ct);
+        var now = DateTime.UtcNow;
+        foreach (var revision in revisions)
+        {
+            revision.Status = ProjectBoqRevisionStatus.TenderApproved;
+            revision.UpstreamContractId = null;
+            revision.UpdatedAt = now;
+        }
+        return revisions;
+    }
+
+    private void LogReleasedBoqs(Contract cancelled, List<ProjectBoqRevision> released)
+    {
+        foreach (var revision in released)
+        {
+            audit?.Log(new AuditEvent
+            {
+                Action = "proc.boq.contract-released",
+                ResourceType = EntityTypes.ProjectBoqRevision,
+                ResourceId = revision.Id.ToString(),
+                Message = $"BOQ R{revision.RevisionNumber} went back to the approved tender BOQ (contract {cancelled.ContractNumber} cancelled).",
+                OldValue = new { Status = ProjectBoqRevisionStatus.Approved, UpstreamContractId = cancelled.Id },
+                NewValue = new { Status = ProjectBoqRevisionStatus.TenderApproved },
+            });
+        }
     }
 
     /// <summary>

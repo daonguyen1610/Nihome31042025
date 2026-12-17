@@ -20,6 +20,9 @@ public class ContractStatusTransitionRequest : IConcurrencyRequest
 
     [Required]
     public ContractStatus NewStatus { get; set; }
+
+    /// <summary>Optional reason, kept in the contract note only when the new status is Cancelled.</summary>
+    public string? Reason { get; set; }
 }
 
 /// <summary>Cancel a signed contract with the reason; the service checks the length.</summary>

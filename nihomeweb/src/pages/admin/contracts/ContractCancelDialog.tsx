@@ -23,15 +23,17 @@ const MAX_REASON_LENGTH = 1000;
 interface Props {
   contract: ContractResponse;
   open: boolean;
+  /** Holder of the cancel-signed permission cancelling a signed contract: the reason is required. */
+  signed: boolean;
   onClose: () => void;
   onDone: () => Promise<void>;
 }
 
 /**
- * Cancels a signed contract with a reason, for a contract that has errors. The
- * dialog says what changes next to the contract, so the person knows before confirming.
+ * Cancels a contract. A signed contract is cancelled by whoever holds the cancel-signed permission,
+ * with a required reason and the changes listed first; any other cancel takes an optional reason.
  */
-export const ContractCancelSignedDialog = ({ contract, open, onClose, onDone }: Props) => {
+export const ContractCancelDialog = ({ contract, open, signed, onClose, onDone }: Props) => {
   const { t } = useI18n();
   const uiError = useUiError();
   const [reason, setReason] = useState("");
@@ -45,16 +47,26 @@ export const ContractCancelSignedDialog = ({ contract, open, onClose, onDone }: 
   }, [open]);
 
   const length = reason.trim().length;
-  const ready = length >= MIN_REASON_LENGTH && length <= MAX_REASON_LENGTH;
+  const ready = signed ? length >= MIN_REASON_LENGTH : true;
+  const hasBoq = contract.direction === "Upstream" && Boolean(contract.signedDate);
 
   const submit = async () => {
     setBusy(true);
     setError(null);
     try {
-      await adminApi.cancelSignedContract(contract.id, {
-        reason: reason.trim(),
-        rowVersion: contract.rowVersion,
-      });
+      if (signed) {
+        await adminApi.cancelSignedContract(contract.id, {
+          reason: reason.trim(),
+          rowVersion: contract.rowVersion,
+        });
+      } else {
+        await adminApi.transitionContract(
+          contract.id,
+          "Cancelled",
+          contract.rowVersion,
+          reason.trim() || undefined,
+        );
+      }
       await onDone();
       onClose();
     } catch (err) {
@@ -67,33 +79,36 @@ export const ContractCancelSignedDialog = ({ contract, open, onClose, onDone }: 
 
   return (
     <Dialog open={open} onOpenChange={(next) => (!next && !busy ? onClose() : null)}>
-      <DialogContent className="w-[95vw] max-w-md" data-testid="contract-cancel-signed-dialog">
+      <DialogContent className="w-[95vw] max-w-md" data-testid="contract-cancel-dialog">
         <DialogHeader>
           <DialogTitle>
-            {t("contracts.cancelSigned.title", { number: contract.contractNumber })}
+            {t("contracts.cancel.title", { number: contract.contractNumber })}
           </DialogTitle>
-          <DialogDescription>{t("contracts.cancelSigned.description")}</DialogDescription>
+          <DialogDescription>{t("contracts.cancel.description")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <ul className="list-disc space-y-1 rounded-lg border border-border bg-muted/30 py-3 pl-8 pr-3 text-sm">
-            <li>{t("contracts.cancelSigned.effectStatus")}</li>
-            <li>{t("contracts.cancelSigned.effectOpportunity")}</li>
-            <li>{t("contracts.cancelSigned.effectKept")}</li>
+            <li>{t("contracts.cancel.effectStatus")}</li>
+            {signed && <li>{t("contracts.cancel.effectOpportunity")}</li>}
+            {hasBoq && <li>{t("contracts.cancel.effectBoq")}</li>}
+            {signed && <li>{t("contracts.cancel.effectKept")}</li>}
           </ul>
           <div className="space-y-1.5">
-            <Label htmlFor="contract-cancel-signed-reason">
-              {t("contracts.cancelSigned.reason")} *
+            <Label htmlFor="contract-cancel-reason">
+              {signed ? `${t("contracts.cancel.reason")} *` : t("contracts.cancel.reasonOptional")}
             </Label>
             <Textarea
-              id="contract-cancel-signed-reason"
+              id="contract-cancel-reason"
               value={reason}
               rows={3}
               maxLength={MAX_REASON_LENGTH}
               onChange={(event) => setReason(event.target.value)}
-              aria-describedby="contract-cancel-signed-reason-hint"
+              aria-describedby="contract-cancel-reason-hint"
             />
-            <p id="contract-cancel-signed-reason-hint" className="text-xs text-muted-foreground">
-              {t("contracts.cancelSigned.reasonHint", { min: MIN_REASON_LENGTH })}
+            <p id="contract-cancel-reason-hint" className="text-xs text-muted-foreground">
+              {signed
+                ? t("contracts.cancel.reasonHint", { min: MIN_REASON_LENGTH })
+                : t("contracts.cancel.reasonHintOptional")}
             </p>
           </div>
           {error && (
@@ -104,7 +119,7 @@ export const ContractCancelSignedDialog = ({ contract, open, onClose, onDone }: 
         </div>
         <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-            {t("contracts.cancelSigned.keep")}
+            {t("contracts.cancel.keep")}
           </Button>
           <Button
             type="button"
@@ -113,7 +128,7 @@ export const ContractCancelSignedDialog = ({ contract, open, onClose, onDone }: 
             disabled={!ready || busy}
           >
             {busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
-            {t("contracts.cancelSigned.submit")}
+            {t("contracts.cancel.submit")}
           </Button>
         </DialogFooter>
       </DialogContent>

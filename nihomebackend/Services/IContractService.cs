@@ -68,7 +68,8 @@ public interface IContractService
         int id, int quoteId, int callerUserId, bool canSeeAll, string? rowVersion, CancellationToken ct = default);
 
     Task<ContractResponse?> TransitionStatusAsync(
-        int id, ContractStatus newStatus, int callerUserId, bool canSeeAll, CancellationToken ct = default, string? rowVersion = null);
+        int id, ContractStatus newStatus, int callerUserId, bool canSeeAll, CancellationToken ct = default, string? rowVersion = null,
+        string? reason = null);
 
     /// <summary>Cancel a signed sale or purchase contract with a reason; a won opportunity that rests only on it goes back to Negotiation.</summary>
     Task<ContractResponse?> CancelSignedAsync(
