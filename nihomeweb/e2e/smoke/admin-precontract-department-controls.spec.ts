@@ -729,7 +729,7 @@ test.describe("MoM §5 pre-contract department controls", () => {
       .fill(`Rà soát thương mại Vina ${suffix}`);
     await reviewPackageDialog.getByRole("combobox").last().click();
     await page.getByRole("option", { name: accountant.name }).click();
-    await reviewPackageDialog.getByRole("button", { name: "Lưu thay đổi" }).click();
+    await reviewPackageDialog.getByRole("button", { name: "Tạo nhóm công việc" }).click();
     await expect(page).toHaveURL(/\/admin\/work-packages\/\d+$/);
     const reviewPackageId = Number(page.url().split("/").pop());
 
