@@ -132,15 +132,22 @@ export default function MyWorkBoard({
   const columnName = (column: Column) => t(`myWork.board.column.${column}`);
   const locked = busy || frozen;
 
-  const perform = async (item: MyWorkItem, target: Column, send: () => Promise<unknown>) => {
+  /** Returns whether the server accepted the move. */
+  const perform = async (
+    item: MyWorkItem,
+    target: Column,
+    send: () => Promise<unknown>,
+  ): Promise<boolean> => {
     setBusy(true);
     setError(null);
     setMoved(null);
     try {
       await send();
       setMoved(t("myWork.board.moved", { code: item.code, column: columnName(target) }));
+      return true;
     } catch (err) {
       setError(`${item.code}: ${extractApiError(err, t("myWork.board.moveError"), t)}`);
+      return false;
     } finally {
       setBusy(false);
       onChanged();
@@ -167,9 +174,11 @@ export default function MyWorkBoard({
 
   const submitReturn = async () => {
     if (!returning || !returnReason.trim()) return;
-    const item = returning;
-    setReturning(null);
-    await perform(item, "doing", () =>
+    // The list reloads after a refused try, so a retry carries the current version.
+    const item =
+      items.find((card) => card.source === returning.source && card.id === returning.id) ??
+      returning;
+    const returned = await perform(item, "doing", () =>
       operationalProjectsApi.rejectWorkTask(
         item.containerId!,
         item.id,
@@ -178,6 +187,8 @@ export default function MyWorkBoard({
         newIdempotencyKey(),
       ),
     );
+    // On a refusal the dialog stays open with the reason the person typed.
+    if (returned) setReturning(null);
   };
 
   return (
@@ -351,13 +362,14 @@ export default function MyWorkBoard({
               onChange={(event) => setReturnReason(event.target.value)}
             />
           </div>
+          {error && <InlineWarning message={error} />}
           <DialogFooter>
             <Button variant="outline" onClick={() => setReturning(null)}>
               {t("common.cancel")}
             </Button>
             <Button
               variant="destructive"
-              disabled={!returnReason.trim()}
+              disabled={busy || !returnReason.trim()}
               onClick={() => void submitReturn()}
             >
               {t("workPackages.action.returnTask")}

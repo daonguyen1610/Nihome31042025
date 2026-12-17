@@ -45,6 +45,7 @@ test("Opportunity offers a direct contract and optionally prefills an approved q
   let projectId = 0;
   let opportunityId = 0;
   let quoteId = 0;
+  let quoteCode = "";
 
   try {
     const customerResponse = await api.post("/api/customers", {
@@ -131,8 +132,9 @@ test("Opportunity offers a direct contract and optionally prefills an approved q
       },
     });
     expect(quoteResponse.status(), await quoteResponse.text()).toBe(201);
-    let quote = (await quoteResponse.json()) as { id: number; rowVersion: string };
+    let quote = (await quoteResponse.json()) as { id: number; code: string; rowVersion: string };
     quoteId = quote.id;
+    quoteCode = quote.code;
     quote = await submitAndApproveQuote(
       api,
       headers,
@@ -189,7 +191,7 @@ test("Opportunity offers a direct contract and optionally prefills an approved q
     await page.reload({ waitUntil: "networkidle" });
     await page.getByTestId("opportunity-create-contract").click();
     await expect(page).toHaveURL(new RegExp(`fromQuote=${quoteId}`));
-    await expect(page.getByRole("dialog").getByText(`#${quoteId}`, { exact: true })).toBeVisible();
+    await expect(page.getByRole("dialog").getByText(quoteCode, { exact: true })).toBeVisible();
   } finally {
     if (quoteId) await hardDeleteBusinessRoot(api, headers, `/api/quotes/${quoteId}`);
     if (opportunityId)

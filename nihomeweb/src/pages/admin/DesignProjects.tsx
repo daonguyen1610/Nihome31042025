@@ -774,7 +774,7 @@ const AdminDesignProjects = () => {
                           <dd className="font-medium">{formatDate(r.deadline, lang)}</dd>
                         </div>
                       </dl>
-                      {(canManage && open) || closable || canHardDelete ? (
+                      {(canManage && open) || closable || (canHardDelete && open) ? (
                         <div
                           className="mt-2 flex justify-end gap-1.5"
                           onClick={(e) => e.stopPropagation()}
@@ -791,7 +791,7 @@ const AdminDesignProjects = () => {
                               {t("designProjects.close.action")}
                             </Button>
                           ) : null}
-                          {canHardDelete ? (
+                          {canHardDelete && open ? (
                             <Button variant="ghost" size="sm" onClick={() => void openDelete(r)}>
                               <Trash2 className="mr-1 h-3.5 w-3.5" />
                               {t("designProjects.delete.action")}
@@ -919,7 +919,7 @@ const AdminDesignProjects = () => {
                                   <Archive className="h-4 w-4" />
                                 </Button>
                               ) : null}
-                              {canHardDelete ? (
+                              {canHardDelete && open ? (
                                 <Button
                                   aria-label={t("designProjects.delete.action")}
                                   title={t("designProjects.delete.action")}

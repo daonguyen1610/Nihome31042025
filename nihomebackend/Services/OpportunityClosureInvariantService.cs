@@ -67,7 +67,9 @@ public sealed class OpportunityClosureInvariantService(AppDbContext db) : IOppor
     public async Task<bool> ReopenWonWithoutContractAsync(
         Contract lost, string historyNote, int callerUserId, DateTime now, CancellationToken ct = default)
     {
-        if (!lost.OpportunityId.HasValue) return false;
+        // A draft or unsigned contract never held the win, so losing it changes nothing.
+        if (!lost.OpportunityId.HasValue || !lost.SignedDate.HasValue ||
+            lost.Status is ContractStatus.Draft or ContractStatus.Cancelled) return false;
         var opportunity = await db.Opportunities.FirstOrDefaultAsync(o => o.Id == lost.OpportunityId.Value, ct);
         if (opportunity is null || opportunity.Stage != OpportunityStage.Won ||
             opportunity.CustomerId != lost.CustomerId) return false;

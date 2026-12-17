@@ -131,9 +131,11 @@ test("assignee moves a card to Chờ xác nhận, only the assigner moves it to 
     await expect(card("Đang làm")).toHaveCount(1);
     await move("Đang làm", "Chờ xác nhận");
     await expect(card("Chờ xác nhận")).toHaveCount(1);
-    await move("Chờ xác nhận", "Xong");
-    await expect(page.getByRole("alert")).toBeVisible();
-    await expect(card("Chờ xác nhận")).toHaveCount(1);
+    // Only the approver may close work in Chờ xác nhận, so the card offers no Xong here.
+    await openMenu("Chờ xác nhận");
+    await expect(page.getByRole("menuitem", { name: "Chuyển sang Đang làm" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Chuyển sang Xong" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
     await expect(card("Xong")).toHaveCount(0);
 
     // Internal work given to the KTS also waits for the assigner. By drag and drop.
@@ -149,10 +151,21 @@ test("assignee moves a card to Chờ xác nhận, only the assigner moves it to 
     await loginInBrowserAs(page, TEST_USERS.designLead);
     await openBoard();
     await expect(card("Chờ xác nhận")).toHaveCount(1);
-    await move("Chờ xác nhận", "Xong");
-    await expect(card("Xong")).toHaveCount(1);
+    const confirmDone = async (from: string, title = taskTitle) => {
+      await move(from, "Xong", title);
+      await page.getByRole("alertdialog").getByRole("button", { name: "Xác nhận" }).click();
+    };
+    // Return needs a reason; the card goes back to Đang làm.
+    await openMenu("Chờ xác nhận");
+    await page.getByRole("menuitem", { name: "Trả lại" }).click();
+    const returnDialog = page.getByRole("dialog", { name: "Trả lại đầu việc" });
+    await expect(returnDialog.getByRole("button", { name: "Trả lại" })).toBeDisabled();
+    await returnDialog.getByLabel("Lý do trả lại").fill("Bản vẽ thiếu chú thích.");
+    await returnDialog.getByRole("button", { name: "Trả lại" }).click();
+    await expect(card("Đang làm")).toHaveCount(1);
     await expect(card("Chờ xác nhận")).toHaveCount(0);
-    await move("Chờ xác nhận", "Xong", trainingTitle);
+    // Confirming ends the work, so it asks first.
+    await confirmDone("Chờ xác nhận", trainingTitle);
     await expect(card("Xong", trainingTitle)).toHaveCount(1);
 
     // Their own task skips Chờ xác nhận: completing it is the end.

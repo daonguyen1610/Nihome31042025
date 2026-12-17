@@ -1393,6 +1393,9 @@ public class ContractsControllerTests : IntegrationTestBase
         impact.GetProperty("resourceType").GetString().Should().Be("Contract");
         impact.GetProperty("requiredConfirmation").GetString()
             .Should().Be(body.GetProperty("contractNumber").GetString());
+        // The Sales manager cannot cancel a signed contract, so cannot reopen the win by deleting it either.
+        (await ConfirmDeleteAsync(id, impact)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
         (await ConfirmDeleteAsync(id, impact)).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await DeleteContractAsync(id, new string('a', 64), impact.GetProperty("requiredConfirmation").GetString()))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -3167,6 +3170,14 @@ public class ContractsControllerTests : IntegrationTestBase
         impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
             item.GetProperty("key").GetString() == "contract.wonOpportunityLosesContract" &&
             item.GetProperty("action").GetString() == "Unlink");
+
+        // Deleting a signed contract reopens the win, so it needs the right to cancel a signed contract.
+        using var refused = await ConfirmDeleteAsync(ids.ContractId, impact);
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(refused)).GetProperty("message").GetString().Should().Contain("crm.contracts.cancel-signed");
+        (await WithDbAsync(db => db.Contracts.AnyAsync(item => item.Id == ids.ContractId))).Should().BeTrue();
+
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
         (await ConfirmDeleteAsync(ids.ContractId, impact)).StatusCode.Should().Be(HttpStatusCode.NoContent);
         var after = await WithDbAsync(async db => new
         {

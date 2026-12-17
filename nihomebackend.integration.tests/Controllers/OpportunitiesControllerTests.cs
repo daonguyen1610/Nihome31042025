@@ -95,6 +95,13 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         (await WithDbAsync(db => db.DesignProjects.CountAsync(item =>
             item.OperationalProjectId == projectId))).Should().Be(1);
 
+        // The head of Design holds design.projects.receive-new, so the new dossier reaches them once.
+        var designHeadId = await WithDbAsync(db => db.Users
+            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:DESIGN"])
+            .Select(user => user.Id).SingleAsync());
+        (await WithDbAsync(db => db.Notifications.CountAsync(item => item.UserId == designHeadId &&
+            item.TemplateCode == "design-project.created" && item.RefEntityId == designProjectId))).Should().Be(1);
+
         var detail = await ReadJsonAsync(await Client.GetAsync($"/api/opportunities/{opportunityId}"));
         detail.GetProperty("designProjectId").GetInt32().Should().Be(designProjectId);
     }

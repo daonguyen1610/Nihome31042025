@@ -537,7 +537,7 @@ Theo dõi giá trị dự kiến (VND), xác suất và giai đoạn. Có màn h
 - Cơ hội mới luôn bắt đầu ở **Tiếp cận** và đi lần lượt; không nhảy cóc, không lùi.
 - **Thua** chọn được từ bất kỳ giai đoạn đang mở, bắt buộc lý do và ghi chú.
 - **Ký hợp đồng** cần một hợp đồng liên kết có ngày ký và không ở trạng thái Nháp hoặc Đã hủy. Nếu bị chặn, kiểm tra hợp đồng, nhờ người phụ trách hợp đồng xem lại rồi thử lại.
-- Hợp đồng đủ điều kiện cuối cùng của một Cơ hội đã ký không được hủy hay gỡ liên kết, trừ khi còn hợp đồng đủ điều kiện khác. Xóa vĩnh viễn thì được: bảng ảnh hưởng báo Cơ hội đã thắng sẽ không còn hợp đồng hợp lệ, và sau khi xóa Cơ hội trở về **Đàm phán** (bỏ báo giá thắng, có dòng lịch sử). Quy tắc hủy và gỡ liên kết có hiệu lực ngay khi hợp đồng bán ra được đánh dấu Đã ký, vì lúc đó Cơ hội tự sang Ký hợp đồng (xem [3.1.7](#317-hợp-đồng)).
+- Hợp đồng đủ điều kiện cuối cùng của một Cơ hội đã ký không được hủy hay gỡ liên kết, trừ khi còn hợp đồng đủ điều kiện khác. Xóa vĩnh viễn thì được, nhưng chỉ người có quyền “Huỷ hợp đồng đã ký” mới xóa được hợp đồng này: bảng ảnh hưởng báo Cơ hội đã thắng sẽ không còn hợp đồng hợp lệ, và sau khi xóa Cơ hội trở về **Đàm phán** (bỏ báo giá thắng, có dòng lịch sử). Quy tắc hủy và gỡ liên kết có hiệu lực ngay khi hợp đồng bán ra được đánh dấu Đã ký, vì lúc đó Cơ hội tự sang Ký hợp đồng (xem [3.1.7](#317-hợp-đồng)).
 - Cơ hội đang Thua không đổi khi hợp đồng liên kết được ký. Trang hợp đồng hiện cảnh báo để người phụ trách kiểm tra.
 - Dữ liệu cũ đã được chuyển một lần khi triển khai: Won có hợp đồng giữ Ký hợp đồng, Won không có hợp đồng thành Thương thảo, Lost được bổ sung lý do.
 
@@ -578,7 +578,7 @@ Luồng tạo và duyệt xem [3.0.2](#302-công-việc-phòng-ban-trước-hợ
 
 **Loại báo giá, chi phí dự kiến và biên lợi nhuận.** Báo giá có thêm ba thông tin cho người duyệt:
 
-- **Loại báo giá:** Thiết kế, Thi công hoặc Thiết kế và Thi công. Khi tạo hợp đồng từ báo giá, form hợp đồng điền sẵn loại này; người lập vẫn đổi được.
+- **Loại báo giá:** Thiết kế, Thi công hoặc Thiết kế và Thi công. Chọn ngay khi bấm **Tạo báo giá**, nên đến bước Gửi duyệt không phải chọn lại; ô này nằm ở khối **Điều kiện báo giá** đầu tab Nội dung, đổi được khi sửa. Khi tạo hợp đồng từ báo giá, form hợp đồng điền sẵn loại này; người lập vẫn đổi được.
 - **Chi phí dự kiến** (trước VAT, cùng loại tiền với báo giá). Khi chọn báo giá đầu vào đã duyệt, hệ thống điền sẵn tổng khối lượng nhân đơn giá của báo giá đó. Người lập sửa được, vì báo giá đầu vào có thể chỉ gồm một phần công việc.
 - **Biên lợi nhuận dự kiến** = (giá trước VAT sau chiết khấu − chi phí dự kiến) / giá trước VAT sau chiết khấu × 100, làm tròn một chữ số thập phân. Ví dụ: giá 1,000,000,000, chiết khấu 10%, chi phí 720,000,000 cho biên 20,0%. Giá bằng 0 thì hiện "Chưa có". Số này hiện ở cột tóm tắt bên phải và ở tab **Phiên bản**.
 

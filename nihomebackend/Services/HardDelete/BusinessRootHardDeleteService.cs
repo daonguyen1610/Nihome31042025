@@ -44,10 +44,27 @@ public interface IBusinessRootHardDeletePlanService
     Task<bool> CanAccessSurveyAsync(int id, int callerUserId, bool canManageAll, CancellationToken ct = default);
 }
 
+/// <summary>
+/// Removing the contract that keeps an opportunity Won reopens that win, so it takes the same right as cancelling it.
+/// </summary>
+internal static class WonContractDeletion
+{
+    public const string RequiredPermission = "crm.contracts.cancel-signed";
+    private const string ImpactKey = "contract.wonOpportunityLosesContract";
+
+    public static async Task<bool> IsAllowedAsync(
+        IBusinessRootHardDeletePlanService plans, IPermissionService permissions, int contractId, int userId, CancellationToken ct)
+    {
+        var plan = await plans.ForContractAsync(contractId, ct);
+        return plan is null || !plan.Impact.Items.Any(item => item.Key == ImpactKey) ||
+            await permissions.HasAsync(userId, RequiredPermission, ct);
+    }
+}
 public sealed class BusinessRootHardDeleteService(
     AppDbContext db,
     IBusinessRootHardDeletePlanService plans,
-    IHardDeleteOperationService operations) : IBusinessRootHardDeleteService
+    IHardDeleteOperationService operations,
+    IPermissionService permissions) : IBusinessRootHardDeleteService
 {
     public async Task<DeletionImpactResponse?> GetOpportunityImpactAsync(
         int id, int callerUserId, bool canSeeAll, CancellationToken ct = default)
@@ -79,6 +96,10 @@ public sealed class BusinessRootHardDeleteService(
         int id, ConfirmDeletionRequest request, int callerUserId, bool canSeeAll, CancellationToken ct = default)
     {
         if (!await plans.CanAccessContractAsync(id, callerUserId, canSeeAll, ct)) return null;
+        if (!await WonContractDeletion.IsAllowedAsync(plans, permissions, id, callerUserId, ct))
+            throw new BusinessRootDeleteException(
+                "Hợp đồng này giữ cơ hội ở trạng thái Đã thắng, nên chỉ người có quyền “Huỷ hợp đồng đã ký” mới xoá vĩnh viễn được. " +
+                $"Nhờ quản trị viên cấp quyền {WonContractDeletion.RequiredPermission}, hoặc nhờ người đã có quyền này.");
         return await StartAsync(() => plans.ForContractAsync(id, ct), EntityTypes.Contract, id,
             request, callerUserId, requireConcurrency: true, ct);
     }
@@ -943,8 +964,9 @@ public sealed class ContractHardDeleteHandler(
     protected override string PermissionResource => "crm.contracts";
     protected override Task<BusinessRootHardDeletePlan?> CurrentPlanAsync(int id, CancellationToken ct) => Plans.ForContractAsync(id, ct);
     protected override async Task<bool> HasScopeAsync(int id, int requestedBy, CancellationToken ct) =>
-        await Permissions.HasAsync(requestedBy, "crm.contracts.view.all", ct) ||
-        await Db.Contracts.AnyAsync(item => item.Id == id && item.OwnerUserId == requestedBy, ct);
+        await WonContractDeletion.IsAllowedAsync(Plans, Permissions, id, requestedBy, ct) &&
+        (await Permissions.HasAsync(requestedBy, "crm.contracts.view.all", ct) ||
+         await Db.Contracts.AnyAsync(item => item.Id == id && item.OwnerUserId == requestedBy, ct));
 
     protected override async Task FinalizeRootAsync(int id, int requestedBy, CancellationToken ct)
     {

@@ -373,7 +373,7 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
     await page.getByTestId("opportunity-create-contract").click();
     await expect(page).toHaveURL(new RegExp(`fromQuote=${quoteId}`));
     const contractDialog = page.getByRole("dialog");
-    await expect(contractDialog.getByText(`#${quoteId}`, { exact: true })).toBeVisible();
+    await expect(contractDialog.getByText(quote.code, { exact: true })).toBeVisible();
     // The contract dialog prefills the project the quote already belongs to.
     // Contract, Opportunity and quote must share one project, so this step links
     // that project instead of creating a second one for the same customer.
@@ -475,7 +475,7 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
     await createLink.click();
     await expect(page).toHaveURL(/purpose=FinanceCommercialReview/);
     const createDialog = page.getByRole("dialog");
-    await expect(createDialog).toContainText(`#${quoteId}`);
+    await expect(createDialog).toContainText(quote.code);
     await createDialog
       .getByTestId("work-package-name")
       .fill(`Rà soát lại thương mại ${quote.code}`);
@@ -486,7 +486,7 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
         /\/api\/work-packages(?:\?.*)?$/.test(response.url()) &&
         response.request().method() === "POST",
     );
-    await createDialog.getByRole("button", { name: /Lưu/ }).click();
+    await createDialog.getByRole("button", { name: "Tạo nhóm công việc" }).click();
     const createdPackage = await createdPackageResponse;
     expect(createdPackage.status(), await createdPackage.text()).toBe(201);
     const createdPackageBody = (await createdPackage.json()) as {

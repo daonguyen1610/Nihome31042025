@@ -88,6 +88,22 @@ public sealed class MyWorkServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task MyWork_OnlyTheChosenApproverCanVerify_NotThePackageLead()
+    {
+        // The package lead does the work; the engineer who gave it is the chosen approver.
+        var task = AddTask("08", _designHead, -1, 1, WorkTaskStatus.InProgress);
+        task.CreatedByUserId = _engineer.Id;
+        task.ApproverUserId = _engineer.Id;
+        _db.SaveChanges();
+
+        var approver = await _myWork.GetAsync(_engineer.Id, null, null);
+        var lead = await _myWork.GetAsync(_designHead.Id, null, null);
+
+        Assert.True(approver.Items.Single(item => item.Id == task.Id).CanVerify);
+        Assert.False(lead.Items.Single(item => item.Id == task.Id).CanVerify);
+    }
+
+    [Fact]
     public async Task MyWorkPlan_ListsFinishedWorkInTheRangeAndRejectsAHalfRange()
     {
         var done = AddTask("01", _architect, -3, -2, WorkTaskStatus.Completed);
