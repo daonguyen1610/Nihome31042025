@@ -20,6 +20,16 @@ public class ContractStatusTransitionRequest : IConcurrencyRequest
 
     [Required]
     public ContractStatus NewStatus { get; set; }
+
+    /// <summary>Optional reason, kept in the contract note only when the new status is Cancelled.</summary>
+    public string? Reason { get; set; }
+}
+
+/// <summary>Cancel a signed contract with the reason; the service checks the length.</summary>
+public class ContractCancelSignedRequest : IConcurrencyRequest
+{
+    public string? RowVersion { get; set; }
+    public string Reason { get; set; } = string.Empty;
 }
 
 /// <summary>Quyết toán: the approved final account. Value and date are checked by the service.</summary>

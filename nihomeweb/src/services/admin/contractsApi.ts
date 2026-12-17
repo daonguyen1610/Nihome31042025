@@ -85,14 +85,20 @@ export const contractsApi = {
     api.post<DesignProjectResponse>(`/contracts/${contractId}/design-project`, {}),
   linkContractQuote: (id: number, quoteId: number, rowVersion: string) =>
     postIdempotent<ContractResponse>(`/contracts/${id}/link-quote`, { quoteId, rowVersion }),
-  transitionContract: (id: number, newStatus: ContractStatus, rowVersion?: string) =>
-    api.post<ContractResponse>(`/contracts/${id}/transition`, { newStatus, rowVersion }),
+  transitionContract: (
+    id: number,
+    newStatus: ContractStatus,
+    rowVersion?: string,
+    reason?: string,
+  ) => api.post<ContractResponse>(`/contracts/${id}/transition`, { newStatus, rowVersion, reason }),
   /** Quyết toán: needs the HD-04 minutes uploaded first. */
   settleContract: (
     id: number,
     body: { settledDate: string; settlementValue: number; rowVersion: string },
   ) => postIdempotent<ContractResponse>(`/contracts/${id}/settlement`, body),
   /** Thanh lý: needs the HD-05 minutes uploaded and every payment milestone paid. */
+  cancelSignedContract: (id: number, body: { reason: string; rowVersion: string }) =>
+    postIdempotent<ContractResponse>(`/contracts/${id}/cancel-signed`, body),
   liquidateContract: (id: number, body: { liquidatedDate: string; rowVersion: string }) =>
     postIdempotent<ContractResponse>(`/contracts/${id}/liquidation`, body),
   getContractReviewChain: (id: number) =>

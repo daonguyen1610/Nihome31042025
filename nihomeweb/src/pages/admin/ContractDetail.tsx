@@ -18,6 +18,7 @@ import { ScheduleTab, EditScheduleTab } from "./contracts/ContractScheduleTabs";
 import { VoTab } from "./contracts/ContractAppendicesTab";
 import { DocumentsTab } from "./contracts/ContractDocumentsTab";
 import { TimelineTab } from "./contracts/ContractTimelineTab";
+import { ContractCancelDialog } from "./contracts/ContractCancelDialog";
 import { ContractCloseDialog, type ContractCloseMode } from "./contracts/ContractCloseDialog";
 import { collectLookupPages } from "@/lib/pagination";
 import { getUiError } from "@/lib/apiError";
@@ -172,6 +173,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
   // The header draws these greyed, with the reason, for a holder the record shuts out.
   const offersMaster = has(ADMIN_PERMS.contractsManage) && !isFinanceWorkspace;
   const canManageMaster = offersMaster && reachesContract;
+  const canCancelSigned = has(ADMIN_PERMS.contractsCancelSigned);
   // Milestones also open to people on the project (server rule), so the owner check stays out.
   const canManageMilestones =
     (has(ADMIN_PERMS.contractsManage) && !isFinanceWorkspace) ||
@@ -189,6 +191,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
     contract.status !== "Settled" &&
     contract.status !== "Liquidated";
   const [closeMode, setCloseMode] = useState<ContractCloseMode | null>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [appendices, setAppendices] = useState<ContractAppendixResponse[]>([]);
   const [attachments, setAttachments] = useState<ContractAttachmentResponse[]>([]);
   const [attachmentsError, setAttachmentsError] = useState<string | null>(null);
@@ -338,12 +341,9 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
         setCloseMode(next);
         return;
       }
-      if (
-        next === "Cancelled" &&
-        !(await confirmAction(t("contracts.detail.transition.markCancelled") + "?", {
-          destructive: false,
-        }))
-      ) {
+      // Cancelling asks for a reason in a dialog: required for a signed contract, optional otherwise.
+      if (next === "Cancelled") {
+        setCancelOpen(true);
         return;
       }
       if (
@@ -945,6 +945,13 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
           </div>
         </div>
 
+        <ContractCancelDialog
+          contract={contract}
+          open={cancelOpen}
+          signed={Boolean(contract.signedDate) && canCancelSigned}
+          onClose={() => setCancelOpen(false)}
+          onDone={refreshContract}
+        />
         <ContractCloseDialog
           contract={contract}
           mode={closeMode}

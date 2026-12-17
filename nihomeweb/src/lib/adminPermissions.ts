@@ -52,6 +52,7 @@ export const ADMIN_PERMS = {
   surveysManage: "crm.surveys.manage",
   contracts: "crm.contracts.view",
   contractsManage: "crm.contracts.manage",
+  contractsCancelSigned: "crm.contracts.cancel-signed",
   contractsViewAll: "crm.contracts.view.all",
   contractsViewUpstreamAll: "crm.contracts.view.upstream.all",
   contractsViewDownstreamAll: "crm.contracts.view.downstream.all",

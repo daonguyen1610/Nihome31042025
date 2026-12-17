@@ -414,7 +414,7 @@ public partial class ContractsController(
         req.RowVersion = CrmConcurrency.ResolveRequestToken(Request, req.RowVersion);
         try
         {
-            var updated = await svc.TransitionStatusAsync(id, req.NewStatus, userId.Value, canSeeAll, ct, req.RowVersion);
+            var updated = await svc.TransitionStatusAsync(id, req.NewStatus, userId.Value, canSeeAll, ct, req.RowVersion, req.Reason);
             if (updated == null) return NotFound();
 
             audit.Log(new AuditEvent
@@ -423,6 +423,36 @@ public partial class ContractsController(
                 ResourceType = EntityTypes.Contract,
                 ResourceId = id.ToString(),
                 Message = $"Contract #{id} → {req.NewStatus}.",
+            });
+            CrmConcurrency.SetResponseEntityTag(Response, updated.RowVersion);
+            return Ok(updated);
+        }
+        catch (ContractValidationException ex)
+        {
+            return BadRequest(new { code = ex.Code, message = ex.Message });
+        }
+    }
+
+    /// <summary>Cancel a signed contract with a reason, for a contract that has errors.</summary>
+    [HttpPost("{id:int}/cancel-signed")]
+    [RequirePermission("crm.contracts", "cancel-signed")]
+    [Idempotency("crm.contracts.cancel-signed", requireKey: true)]
+    public async Task<ActionResult<ContractResponse>> CancelSigned(
+        int id, [FromBody] ContractCancelSignedRequest req, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        req.RowVersion = CrmConcurrency.ResolveRequestToken(Request, req.RowVersion);
+        try
+        {
+            var updated = await svc.CancelSignedAsync(id, req.Reason, userId.Value, req.RowVersion, ct);
+            if (updated == null) return NotFound();
+            audit.Log(new AuditEvent
+            {
+                Action = "contract.cancel-signed",
+                ResourceType = EntityTypes.Contract,
+                ResourceId = id.ToString(),
+                Message = $"Signed contract #{id} cancelled: {req.Reason.Trim()}",
             });
             CrmConcurrency.SetResponseEntityTag(Response, updated.RowVersion);
             return Ok(updated);

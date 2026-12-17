@@ -132,6 +132,7 @@
     { "module": "crm.contracts", "action": "view.downstream.all" },
     { "module": "crm.contracts", "action": "manage" },
     { "module": "crm.contracts", "action": "activate" },
+    { "module": "crm.contracts", "action": "cancel-signed" },
     { "module": "crm.contracts", "action": "appendix-manage" },
 
     { "module": "proc", "action": "view" },
@@ -715,7 +716,7 @@
       "departments": {
         "CRM": {
           "patterns": ["operations.complaints.view.all", "approval.quotes.sales-check", "approval.contracts.sales", "approval.opportunities.sales-check", "approval.tenders.sales-check", "approval.schedule.approve", "finance.payment-demands.view", "work.daily-reports.review", "operations.projects.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "work.packages.receive-overdue", "work.packages.lead-department", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "operations.complaints.create", "design.reviews.receive", "contacts.*", "recruitment.applications.view", "crm.**", "operations.projects.**", "analytics.kpi.view.all", "analytics.kpi.export"],
-          "deny": ["operations.projects.rename"]
+          "deny": ["operations.projects.rename", "crm.contracts.cancel-signed"]
         },
         "DESIGN": {
           "patterns": ["construction.rfis.assign", "construction.rfis.answer", "work.daily-reports.review", "operations.projects.view", "operations.complaints.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "work.packages.receive-overdue", "work.packages.lead-department", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "operations.complaints.create", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "content.**", "processes.view", "design.**", "construction.tasks.**", "construction.diary.**", "construction.punch.**", "construction.hse.view", "construction.acceptance.*", "construction.asbuilt.**", "construction.asbuilt-categories.view", "construction.handover.*"],
