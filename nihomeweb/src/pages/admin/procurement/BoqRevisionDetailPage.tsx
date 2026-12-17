@@ -488,7 +488,7 @@ const BoqRevisionDetailPage = () => {
                   className={tabbed ? "sr-only" : "flex items-center gap-2 text-lg font-semibold"}
                 >
                   {t("boqWorkbook.sheetsTitle")}
-                  <InfoTip>{t("boqWorkbook.sheetsHint")}</InfoTip>
+                  {!tabbed && <InfoTip>{t("boqWorkbook.sheetsHint")}</InfoTip>}
                 </h2>
                 {boq.sourceFileName && (
                   <p className="mt-1 break-all text-xs text-muted-foreground">

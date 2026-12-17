@@ -1,5 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ChevronDown, ChevronUp, ExternalLink, FileUp } from "lucide-react";
 import { BoqLinesView } from "@/components/admin/BoqLinesView";
@@ -39,19 +39,20 @@ export function ProjectBoqSection({ projectId }: { projectId: number }) {
   const [openId, setOpenId] = useState<number | null>(null);
   const [opened, setOpened] = useState<ProjectBoqRevisionResponse | null>(null);
   const [openError, setOpenError] = useState<string | null>(null);
+  const openIdRef = useRef<number | null>(null);
   const toggleLines = async (id: number) => {
-    if (openId === id) {
-      setOpenId(null);
-      return;
-    }
-    setOpenId(id);
+    const next = openIdRef.current === id ? null : id;
+    openIdRef.current = next;
+    setOpenId(next);
     setOpened(null);
     setOpenError(null);
+    if (next === null) return;
     try {
       const { data } = await adminApi.getProjectBoqRevision(projectId, id);
-      setOpened(data);
+      // A slower answer for a row that is no longer open must not replace the open row's lines.
+      if (openIdRef.current === id) setOpened(data);
     } catch (reason) {
-      setOpenError(uiError(reason));
+      if (openIdRef.current === id) setOpenError(uiError(reason));
     }
   };
 
@@ -160,21 +161,22 @@ export function ProjectBoqSection({ projectId }: { projectId: number }) {
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="tabular-nums">{money(row)}</span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-expanded={openId === row.id}
-                    onClick={() => void toggleLines(row.id)}
-                    data-testid={`project-boq-lines-toggle-${row.id}`}
-                    disabled={row.lineCount === 0}
-                  >
-                    {t("procurement.field.lines")}
-                    {openId === row.id ? (
-                      <ChevronUp className="ml-1.5 h-4 w-4" />
-                    ) : (
-                      <ChevronDown className="ml-1.5 h-4 w-4" />
-                    )}
-                  </Button>
+                  {row.lineCount > 0 && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-expanded={openId === row.id}
+                      onClick={() => void toggleLines(row.id)}
+                      data-testid={`project-boq-lines-toggle-${row.id}`}
+                    >
+                      {t("procurement.field.lines")}
+                      {openId === row.id ? (
+                        <ChevronUp className="ml-1.5 h-4 w-4" />
+                      ) : (
+                        <ChevronDown className="ml-1.5 h-4 w-4" />
+                      )}
+                    </Button>
+                  )}
                   <Button variant="ghost" size="sm" asChild>
                     <Link to={detailPath(row.id)} aria-label={t("common.view")}>
                       <ExternalLink className="h-4 w-4" />

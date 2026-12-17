@@ -21,7 +21,9 @@ export function groupBoqLinesBySheet<T extends BoqSheetLine>(
   const byName = new Map<string | null, T[]>();
   for (const line of lines) {
     const name = line.sheetName || null;
-    byName.set(name, [...(byName.get(name) ?? []), line]);
+    const group = byName.get(name);
+    if (group) group.push(line);
+    else byName.set(name, [line]);
   }
   const named = [...byName.keys()].filter((name): name is string => name !== null);
   const rank = (name: string) => {
@@ -41,4 +43,8 @@ export function groupBoqLinesBySheet<T extends BoqSheetLine>(
   });
 }
 
-export const hasSheetTabs = (lines: BoqSheetLine[]) => groupBoqLinesBySheet(lines).length >= 2;
+// Tabs appear only when the lines come from at least this many sheets.
+export const MIN_SHEET_TABS = 2;
+
+export const hasSheetTabs = (lines: BoqSheetLine[]) =>
+  groupBoqLinesBySheet(lines).length >= MIN_SHEET_TABS;

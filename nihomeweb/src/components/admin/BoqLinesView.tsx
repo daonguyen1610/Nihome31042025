@@ -3,7 +3,7 @@ import { Search } from "lucide-react";
 import { BoqSheetTabs } from "@/components/admin/BoqSheetTabs";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { groupBoqLinesBySheet } from "@/lib/boqSheets";
+import { groupBoqLinesBySheet, MIN_SHEET_TABS } from "@/lib/boqSheets";
 import { formatMoney } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
@@ -137,6 +137,8 @@ export function BoqLinesView({ lines, sheetOrder = [], currency }: Props) {
     );
   };
 
+  if (lines.length === 0)
+    return <p className="text-sm text-muted-foreground">{t("boqWorkbook.noLines")}</p>;
   return (
     <div className="space-y-3">
       <div className="relative max-w-sm">
@@ -154,7 +156,7 @@ export function BoqLinesView({ lines, sheetOrder = [], currency }: Props) {
         />
       </div>
       <div className="overflow-hidden rounded-xl border border-border/80 bg-card">
-        {groups.length >= 2 ? (
+        {groups.length >= MIN_SHEET_TABS ? (
           <BoqSheetTabs groups={groups} lines={lines} formatTotal={money}>
             {renderLines}
           </BoqSheetTabs>

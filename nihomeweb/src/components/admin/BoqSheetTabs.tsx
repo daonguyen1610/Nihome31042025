@@ -18,17 +18,18 @@ interface Props {
 }
 
 // One tab per Excel sheet so a long BOQ is read one sheet at a time. The caller shows it only when
-// there are at least two groups, and gives it key={revision id} so a new revision starts on its
-// first sheet.
+// there are at least MIN_SHEET_TABS groups, and remounts it per revision (key on the revision id)
+// so a new revision starts on its first sheet.
 export function BoqSheetTabs({ groups, lines, formatTotal, children }: Props) {
   const { t } = useI18n();
   const firstTab = sheetTab(groups[0].name);
   const [picked, setPicked] = useState(firstTab);
   const current = groups.find((group) => sheetTab(group.name) === picked);
   const value = current || picked === ALL_TAB ? picked : firstTab;
+  const allMissingPriceCount = groups.reduce((sum, group) => sum + group.missingPriceCount, 0);
   const summary = current ?? {
     lines,
-    missingPriceCount: groups.reduce((sum, group) => sum + group.missingPriceCount, 0),
+    missingPriceCount: allMissingPriceCount,
     total: groups.reduce((sum, group) => sum + group.total, 0),
   };
   return (
@@ -50,7 +51,11 @@ export function BoqSheetTabs({ groups, lines, formatTotal, children }: Props) {
           <TabsTrigger value={ALL_TAB}>
             {t("common.all")}
             <span className="ml-1 text-xs text-muted-foreground">
-              ({groupNumber(lines.length)})
+              ({groupNumber(lines.length)}
+              {allMissingPriceCount > 0
+                ? ` · ${t("boqWorkbook.tab.missing", { count: groupNumber(allMissingPriceCount) })}`
+                : ""}
+              )
             </span>
           </TabsTrigger>
         </ScrollableTabsList>
