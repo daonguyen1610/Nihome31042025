@@ -265,7 +265,10 @@ test.describe("MoM §5 pre-contract department controls", () => {
     const approvalDialog = page.getByRole("dialog");
     // Nobody is preselected: the sender picks the approver, then the email is shown.
     await approvalDialog.getByRole("combobox", { name: "Người duyệt" }).click();
-    await page.getByRole("option", { name: new RegExp(departmentLead.name) }).click();
+    // Type the name and press Enter: the option list re-renders while the preview loads, so a click can miss it.
+    await page.keyboard.type(departmentLead.name);
+    await expect(page.getByRole("option", { name: new RegExp(departmentLead.name) })).toBeVisible();
+    await page.keyboard.press("Enter");
     // CC is picked from NICON users; its search field needs room for the focus ring.
     const ccSearch = approvalDialog.getByTestId("people-checklist").getByRole("searchbox");
     await ccSearch.focus();
@@ -753,7 +756,10 @@ test.describe("MoM §5 pre-contract department controls", () => {
     await page.getByRole("alertdialog").getByRole("button", { name: "Tiếp tục" }).click();
     // The sender picks the finance lead chosen above as the approver.
     await page.getByRole("dialog").getByRole("combobox", { name: "Người duyệt" }).click();
-    await page.getByRole("option", { name: new RegExp(accountant.name) }).click();
+    // Type the name and press Enter: the option list re-renders while the preview loads, so a click can miss it.
+    await page.keyboard.type(accountant.name);
+    await expect(page.getByRole("option", { name: new RegExp(accountant.name) })).toBeVisible();
+    await page.keyboard.press("Enter");
     await page
       .getByRole("dialog")
       .getByRole("button", { name: "Gửi duyệt và thông báo", exact: true })
