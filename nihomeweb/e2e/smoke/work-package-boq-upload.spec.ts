@@ -138,7 +138,10 @@ test("procurement uploads the filled BOQ in its work package and the lead approv
   await page.getByRole("alertdialog").getByRole("button", { name: "Continue" }).click();
   // Nobody is preselected: the uploader picks the assigner, the Procurement manager.
   await page.getByRole("combobox", { name: /Approver/ }).click();
-  await page.getByRole("option", { name: new RegExp(lead.fullName) }).click();
+  // Type the name and press Enter: the option list re-renders while the preview loads, so a click can miss it.
+  await page.keyboard.type(lead.fullName);
+  await expect(page.getByRole("option", { name: new RegExp(lead.fullName) })).toBeVisible();
+  await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Submit and notify" }).click();
   await expect(section).toContainText("Submitted");
   await expect(section.getByTestId("work-package-boq-approve")).toHaveCount(0);

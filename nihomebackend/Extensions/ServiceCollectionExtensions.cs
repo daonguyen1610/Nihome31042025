@@ -223,6 +223,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectComplaintService, ProjectComplaintService>();
         services.AddScoped<IProjectClosureService, ProjectClosureService>();
         services.AddScoped<IEquipmentService, EquipmentService>();
+        services.AddScoped<IEquipmentAttachmentService, EquipmentAttachmentService>();
         services.AddScoped<IEquipmentTransferService, EquipmentTransferService>();
         services.AddScoped<IEquipmentRequestService, EquipmentRequestService>();
         services.AddScoped<IRfiService, RfiService>();

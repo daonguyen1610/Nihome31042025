@@ -9,7 +9,9 @@ test.describe.configure({ mode: "serial" });
 // Real stack and seeded business roles. APIs establish only the project, team
 // and signed upstream-contract foundation an execution BOQ must attach to;
 // every procurement, RFQ, award, warehouse and payment state below comes from UI.
-for (const outcome of ["Paid", "Rejected", "Cancelled"] as const) {
+// A payment request is approved only in the weekly run, after the Friday cut-off, so a live run reaches
+// "ready for approval" or a rejection but never the approval; PaymentBatchesControllerTests covers the run.
+for (const outcome of ["Checked", "Rejected"] as const) {
   test(`business roles carry an approved BOQ through RFQ, warehouse and invoice ${outcome}`, async ({
     page,
     api,
@@ -265,7 +267,7 @@ for (const outcome of ["Paid", "Rejected", "Cancelled"] as const) {
       await page.goto(contractUrl);
       await expect(page.getByRole("heading", { name: contractNumber, exact: true })).toBeVisible();
       await expect(page.getByRole("main")).toContainText(/3[.,]600[.,]000/);
-      if (outcome === "Paid") {
+      if (outcome === "Checked") {
         await page.getByRole("button", { name: "Edit", exact: true }).click();
         await page.locator("#contract-detail-value").fill("3500000");
         await page.getByRole("button", { name: "Save changes", exact: true }).click();
@@ -363,7 +365,7 @@ for (const outcome of ["Paid", "Rejected", "Cancelled"] as const) {
       await expect(dialog).not.toBeVisible();
     });
     const invoice = () => page.locator("article").filter({ hasText: `INV-PIPE-${suffix}` });
-    await test.step("Accountant validates, BGD approves and Accountant records payment", async () => {
+    await test.step("Accountant validates and BGD sees the request waiting for the weekly run", async () => {
       await invoice().getByRole("button", { name: "Submit", exact: true }).click();
       await invoice().getByRole("button", { name: "Validate", exact: true }).click();
       await expect(invoice()).toContainText("Ready for approval");
@@ -382,55 +384,26 @@ for (const outcome of ["Paid", "Rejected", "Cancelled"] as const) {
         await expect(decision).not.toBeVisible();
         await expect(invoice()).toContainText("Rejected");
       } else {
-        await invoice().getByRole("button", { name: "Approve", exact: true }).click();
-        await page
-          .getByRole("dialog")
-          .getByRole("button", { name: "Approve", exact: true })
-          .click();
-        await expect(invoice()).toContainText("Approved");
-        if (outcome === "Cancelled") {
-          await invoice().getByRole("button", { name: "Cancel request", exact: true }).click();
-          const decision = page.getByRole("dialog");
-          await decision.getByRole("button", { name: "Cancel request", exact: true }).click();
-          await expect(decision.getByRole("alert")).toBeVisible();
-          await expect(invoice()).toContainText("Approved");
-          await decision
-            .getByLabel("Reason / note", { exact: true })
-            .fill("Supplier invoice replaced before payment");
-          await decision.getByRole("button", { name: "Cancel request", exact: true }).click();
-          await expect(decision).not.toBeVisible();
-          await expect(invoice()).toContainText("Cancelled");
-        }
+        await expect(invoice().getByRole("button", { name: "Approve", exact: true })).toHaveCount(
+          0,
+        );
       }
       await loginInBrowserAs(page, TEST_USERS.accountant);
       await page.goto("/admin/finance-control");
-      if (outcome !== "Paid") {
-        await expect(invoice()).toContainText(outcome);
-        await expect(invoice().getByRole("button", { name: "Mark paid", exact: true })).toHaveCount(
-          0,
-        );
-        await expect(invoice().getByRole("button", { name: "Submit", exact: true })).toHaveCount(0);
-        await page.reload();
-        await expect(invoice()).toContainText(outcome);
-        await expect(invoice()).toContainText(contractNumber);
-        await expect(invoice()).toContainText("3,600,000 ₫");
-        await page.screenshot({
-          path: testInfo.outputPath(`04-invoice-${outcome}.png`),
-          fullPage: true,
-        });
-        return;
-      }
-      await invoice().getByRole("button", { name: "Mark paid", exact: true }).click();
-      await page
-        .getByRole("dialog")
-        .getByRole("button", { name: "Confirm paid", exact: true })
-        .click();
-      await expect(invoice()).toContainText("Paid");
+      const shown = outcome === "Checked" ? "Ready for approval" : outcome;
+      await expect(invoice()).toContainText(shown);
+      await expect(invoice().getByRole("button", { name: "Mark paid", exact: true })).toHaveCount(
+        0,
+      );
+      await expect(invoice().getByRole("button", { name: "Submit", exact: true })).toHaveCount(0);
+      await page.reload();
+      await expect(invoice()).toContainText(shown);
       await expect(invoice()).toContainText(contractNumber);
       await expect(invoice()).toContainText("3,600,000 ₫");
-      await page.reload();
-      await expect(invoice()).toContainText("Paid");
-      await page.screenshot({ path: testInfo.outputPath("03-paid-invoice.png"), fullPage: true });
+      await page.screenshot({
+        path: testInfo.outputPath(`04-invoice-${outcome}.png`),
+        fullPage: true,
+      });
     });
     expect(errors).toEqual([]);
   });

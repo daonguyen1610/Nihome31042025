@@ -1383,7 +1383,9 @@ const AdminCustomers = () => {
                 <Label>{t("customers.field.type")} *</Label>
                 <Select
                   value={createForm.type}
-                  onValueChange={(v) => setCreateForm({ ...createForm, type: v as CustomerType })}
+                  onValueChange={(v) =>
+                    setCreateForm((current) => ({ ...current, type: v as CustomerType }))
+                  }
                 >
                   <SelectTrigger>
                     <SelectValue />
@@ -1401,7 +1403,7 @@ const AdminCustomers = () => {
                 <Label>{t("customers.field.source")} *</Label>
                 <Select
                   value={createForm.sourceCode || undefined}
-                  onValueChange={(v) => setCreateForm({ ...createForm, sourceCode: v })}
+                  onValueChange={(v) => setCreateForm((current) => ({ ...current, sourceCode: v }))}
                 >
                   <SelectTrigger>
                     <SelectValue />
@@ -1420,7 +1422,7 @@ const AdminCustomers = () => {
               <Label>{t("customers.field.name")} *</Label>
               <Input
                 value={createForm.name}
-                onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
+                onChange={(e) => setCreateForm((current) => ({ ...current, name: e.target.value }))}
                 autoFocus
               />
             </FieldScope>
@@ -1428,7 +1430,7 @@ const AdminCustomers = () => {
               sectorCode={createForm.businessSectorCode}
               detail={createForm.businessDetail}
               sectors={sectors}
-              onChange={(next) => setCreateForm({ ...createForm, ...next })}
+              onChange={(next) => setCreateForm((current) => ({ ...current, ...next }))}
               t={t}
             />
             {createForm.type === "Company" && (
@@ -1438,7 +1440,9 @@ const AdminCustomers = () => {
                     <Label>{t("customers.field.taxId")}</Label>
                     <Input
                       value={createForm.taxId ?? ""}
-                      onChange={(e) => setCreateForm({ ...createForm, taxId: e.target.value })}
+                      onChange={(e) =>
+                        setCreateForm((current) => ({ ...current, taxId: e.target.value }))
+                      }
                     />
                   </FieldScope>
                   <FieldScope>
@@ -1446,7 +1450,10 @@ const AdminCustomers = () => {
                     <Input
                       value={createForm.representativeName ?? ""}
                       onChange={(e) =>
-                        setCreateForm({ ...createForm, representativeName: e.target.value })
+                        setCreateForm((current) => ({
+                          ...current,
+                          representativeName: e.target.value,
+                        }))
                       }
                     />
                   </FieldScope>
@@ -1456,13 +1463,15 @@ const AdminCustomers = () => {
                   <Textarea
                     rows={2}
                     value={createForm.address ?? ""}
-                    onChange={(e) => setCreateForm({ ...createForm, address: e.target.value })}
+                    onChange={(e) =>
+                      setCreateForm((current) => ({ ...current, address: e.target.value }))
+                    }
                   />
                 </FieldScope>
                 <CompanyOptionalFields
                   idPrefix="create"
                   value={createForm}
-                  onChange={(next) => setCreateForm({ ...createForm, ...next })}
+                  onChange={(next) => setCreateForm((current) => ({ ...current, ...next }))}
                   t={t}
                 />
                 <p className="text-xs text-muted-foreground">
@@ -1485,10 +1494,10 @@ const AdminCustomers = () => {
                   <Input
                     value={createForm.primaryContact.fullName ?? ""}
                     onChange={(e) =>
-                      setCreateForm({
-                        ...createForm,
-                        primaryContact: { ...createForm.primaryContact, fullName: e.target.value },
-                      })
+                      setCreateForm((current) => ({
+                        ...current,
+                        primaryContact: { ...current.primaryContact, fullName: e.target.value },
+                      }))
                     }
                   />
                 </FieldScope>
@@ -1499,10 +1508,10 @@ const AdminCustomers = () => {
                   <Input
                     value={createForm.primaryContact.phone ?? ""}
                     onChange={(e) =>
-                      setCreateForm({
-                        ...createForm,
-                        primaryContact: { ...createForm.primaryContact, phone: e.target.value },
-                      })
+                      setCreateForm((current) => ({
+                        ...current,
+                        primaryContact: { ...current.primaryContact, phone: e.target.value },
+                      }))
                     }
                   />
                 </FieldScope>
@@ -1512,10 +1521,10 @@ const AdminCustomers = () => {
                     type="email"
                     value={createForm.primaryContact.email ?? ""}
                     onChange={(e) =>
-                      setCreateForm({
-                        ...createForm,
-                        primaryContact: { ...createForm.primaryContact, email: e.target.value },
-                      })
+                      setCreateForm((current) => ({
+                        ...current,
+                        primaryContact: { ...current.primaryContact, email: e.target.value },
+                      }))
                     }
                   />
                 </FieldScope>
@@ -1525,7 +1534,9 @@ const AdminCustomers = () => {
               <Label>{t("customers.field.owner")} *</Label>
               <SearchableSelect
                 value={createForm.ownerUserId ? String(createForm.ownerUserId) : ""}
-                onChange={(v) => setCreateForm({ ...createForm, ownerUserId: Number(v) })}
+                onChange={(v) =>
+                  setCreateForm((current) => ({ ...current, ownerUserId: Number(v) }))
+                }
                 ariaLabel={t("customers.field.owner")}
                 placeholder={t("people.select")}
                 options={ownerOptions}
@@ -1536,7 +1547,7 @@ const AdminCustomers = () => {
               <Textarea
                 rows={2}
                 value={createForm.note ?? ""}
-                onChange={(e) => setCreateForm({ ...createForm, note: e.target.value })}
+                onChange={(e) => setCreateForm((current) => ({ ...current, note: e.target.value }))}
               />
             </FieldScope>
             {createError && (

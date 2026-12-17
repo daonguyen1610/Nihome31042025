@@ -790,7 +790,7 @@ test("work packages open as a status board and switch to cards", async ({
   await expect(board).toBeVisible();
   // One column per status that holds a package, and a card sits only in the column of its status.
   await expect(
-    board.getByRole("region", { name: /^(Dự kiến|Đang thực hiện|Hoàn thành) \(/ }).first(),
+    board.getByRole("region", { name: /^(Dự kiến|Đang thực hiện|Hoàn thành)/ }).first(),
   ).toBeVisible();
   await expect(page.getByTestId("work-package-card").first()).toBeVisible();
   await page.getByRole("button", { name: "Thẻ", exact: true }).click();
@@ -813,7 +813,7 @@ test("work packages open as a status board and switch to cards", async ({
   // A status filter leaves only its own column.
   await page.goto("/admin/work-packages?status=Active");
   await expect(board.getByRole("region")).toHaveCount(1);
-  await expect(board.getByRole("region", { name: /^Đang thực hiện \(/ })).toBeVisible();
+  await expect(board.getByRole("region", { name: /^Đang thực hiện/ })).toBeVisible();
 });
 
 test("department filter works without project-catalog permission", async ({

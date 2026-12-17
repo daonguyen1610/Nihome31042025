@@ -14,9 +14,11 @@ namespace NihomeBackend.Controllers;
 [Route("api/v1/equipment")]
 public sealed class EquipmentController(
     IEquipmentService equipment, IEquipmentTransferService transfers, IEquipmentRequestService requests,
-    IApprovalDelegationService delegations) : ControllerBase
+    IEquipmentAttachmentService attachments, IApprovalDelegationService delegations) : ControllerBase
 {
     private const string Module = EquipmentRules.Module;
+    // The file limit of the storage service plus room for the form fields.
+    private const long UploadBodyLimit = BusinessDocumentStorageService.MaxFileSize + 1024 * 1024;
 
     private static readonly Dictionary<string, int> StatusByCode = new()
     {
@@ -31,6 +33,7 @@ public sealed class EquipmentController(
         ["EQUIPMENT_TRANSFER_PENDING"] = StatusCodes.Status409Conflict,
         ["EQUIPMENT_REQUEST_OPEN"] = StatusCodes.Status409Conflict,
         ["EQUIPMENT_HAS_OPEN_DOCUMENT"] = StatusCodes.Status409Conflict,
+        ["EQUIPMENT_ATTACHMENT_CLEANUP_FAILED"] = StatusCodes.Status409Conflict,
     };
 
     [HttpGet, RequirePermission(Module, "view")]
@@ -76,6 +79,22 @@ public sealed class EquipmentController(
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
         return Run(uid => equipment.RecordServiceAsync(id, request, uid, ct));
     }
+
+    [HttpPost("{id:int}/documents"), RequirePermission(Module, "manage"), Idempotency("proc.equipment.document.upload", requireKey: true)]
+    [Consumes("multipart/form-data"), RequestSizeLimit(UploadBodyLimit), RequestFormLimits(MultipartBodyLengthLimit = UploadBodyLimit)]
+    public Task<IActionResult> UploadDocument(int id, IFormFile? file, CancellationToken ct) =>
+        Run(uid => attachments.UploadAsync(id, file, uid, ct), created: true);
+
+    [HttpGet("{id:int}/documents/{attachmentId:long}/content"), RequirePermission(Module, "view")]
+    public async Task<IActionResult> DownloadDocument(int id, long attachmentId, CancellationToken ct)
+    {
+        var content = await attachments.DownloadAsync(id, attachmentId, ct);
+        return content is null ? NotFound() : PhysicalFile(content.FullPath, content.ContentType, content.OriginalFileName, enableRangeProcessing: true);
+    }
+
+    [HttpDelete("{id:int}/documents/{attachmentId:long}"), RequirePermission(Module, "manage")]
+    public Task<IActionResult> DeleteDocument(int id, long attachmentId, CancellationToken ct) =>
+        Run(uid => attachments.DeleteAsync(id, attachmentId, uid, ct));
 
     [HttpPost("{id:int}/transfers"), RequirePermission(Module, "transfer"), Idempotency("proc.equipment.transfer.create", requireKey: true)]
     public Task<IActionResult> CreateTransfer(int id, EquipmentTransferCreateRequest request, CancellationToken ct) =>

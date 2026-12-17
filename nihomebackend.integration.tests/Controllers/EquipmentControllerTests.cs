@@ -223,6 +223,76 @@ public sealed class EquipmentControllerTests(NihomeWebApplicationFactory factory
         refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
+    [Fact]
+    public async Task PapersOnTheCard_AreAddedByTheManager_ReadByViewers_AndStayWhenTheMachineStopsService()
+    {
+        await LoginAsync("WAREHOUSE");
+        var machine = await RegisterAsync(UniqueSlug("TB").ToUpperInvariant());
+
+        using var uploaded = await UploadPaperAsync(machine, "giay-kiem-dinh.pdf", "NICON inspection paper");
+        uploaded.StatusCode.Should().Be(HttpStatusCode.Created, await uploaded.Content.ReadAsStringAsync());
+        var card = await ReadJsonAsync(uploaded);
+        var paper = card.GetProperty("documents").EnumerateArray().Single();
+        paper.GetProperty("fileName").GetString().Should().Be("giay-kiem-dinh.pdf");
+        var paperUrl = $"/api/equipment/{machine}/documents/{paper.GetProperty("id").GetInt64()}";
+        var contentUrl = paperUrl + "/content";
+
+        // A site commander may read the paper, not add or remove one.
+        await LoginAsync("SITE_COMMANDER");
+        using (var download = await Client.GetAsync(contentUrl))
+        {
+            download.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await download.Content.ReadAsStringAsync()).Should().Be("NICON inspection paper");
+        }
+        using (var refusedUpload = await UploadPaperAsync(machine, "khac.pdf", "x")) refusedUpload.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        using (var refusedDelete = await Client.DeleteAsync(paperUrl)) refusedDelete.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        await LoginAsync("SALE");
+        using (var noRight = await Client.GetAsync(contentUrl)) noRight.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        // A machine out of service keeps its papers readable and takes no change.
+        await LoginAsync("WAREHOUSE");
+        var item = (await ReadJsonAsync(await Client.GetAsync($"/api/equipment/{machine}"))).GetProperty("item");
+        using (var retired = await PostAsync($"/api/equipment/{machine}/retire", new { rowVersion = Version(item) }))
+            retired.StatusCode.Should().Be(HttpStatusCode.OK, await retired.Content.ReadAsStringAsync());
+        using (var late = await UploadPaperAsync(machine, "muon.pdf", "x"))
+        {
+            late.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await ReadJsonAsync(late)).GetProperty("code").GetString().Should().Be("EQUIPMENT_RETIRED");
+        }
+        using (var keptPaper = await Client.DeleteAsync(paperUrl)) keptPaper.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        using (var stillReadable = await Client.GetAsync(contentUrl)) stillReadable.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // Back in service, the paper goes: the card forgets it and the file is gone.
+        item = (await ReadJsonAsync(await Client.GetAsync($"/api/equipment/{machine}"))).GetProperty("item");
+        using (var reactivated = await PostAsync($"/api/equipment/{machine}/reactivate", new { rowVersion = Version(item) }))
+            reactivated.StatusCode.Should().Be(HttpStatusCode.OK, await reactivated.Content.ReadAsStringAsync());
+        using var removed = await Client.DeleteAsync(paperUrl);
+        removed.StatusCode.Should().Be(HttpStatusCode.OK, await removed.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(removed)).GetProperty("documents").GetArrayLength().Should().Be(0);
+        using (var gone = await Client.GetAsync(contentUrl)) gone.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task APaperWithAnUnknownType_IsRefusedWithAReadableMessage()
+    {
+        await LoginAsync("WAREHOUSE");
+        var machine = await RegisterAsync(UniqueSlug("TB").ToUpperInvariant());
+
+        using var refused = await UploadPaperAsync(machine, "chay.exe", "MZ");
+
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("EQUIPMENT_ATTACHMENT_INVALID");
+    }
+
+    private async Task<HttpResponseMessage> UploadPaperAsync(int machine, string fileName, string text)
+    {
+        using var form = new MultipartFormDataContent();
+        form.Add(new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(text)), "file", fileName);
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/equipment/{machine}/documents") { Content = form };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        return await Client.SendAsync(request);
+    }
+
     private async Task<int> RegisterAsync(string code)
     {
         using var created = await PostAsync("/api/equipment", NewMachine(code, await UserIdAsync("WAREHOUSE")));

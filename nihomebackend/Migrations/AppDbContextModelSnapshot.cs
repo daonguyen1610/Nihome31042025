@@ -5001,6 +5001,59 @@ namespace nihomebackend.Migrations
                     b.ToTable("equipment_items", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.EquipmentAttachment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EquipmentId")
+                        .HasColumnType("int");
+
+                    b.Property<long>("FileSize")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("StorageDeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("EquipmentId", "DeletedAt");
+
+                    b.ToTable("equipment_attachments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_equipment_attachments_size", "[FileSize] > 0");
+                        });
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.EquipmentReminder", b =>
                 {
                     b.Property<int>("Id")
@@ -17184,6 +17237,25 @@ namespace nihomebackend.Migrations
                     b.Navigation("CurrentProject");
 
                     b.Navigation("Holder");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.EquipmentAttachment", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.Equipment", "Equipment")
+                        .WithMany()
+                        .HasForeignKey("EquipmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Equipment");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.EquipmentReminder", b =>

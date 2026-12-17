@@ -35,7 +35,10 @@ public sealed record EquipmentServiceLogResponse(
 public sealed record EquipmentDetailResponse(
     EquipmentListItemResponse Item, DateOnly? PurchasedOn, string? Condition, int? ServiceCycleMonths,
     IReadOnlyList<EquipmentTransferResponse> Transfers, IReadOnlyList<EquipmentRequestResponse> Requests,
-    IReadOnlyList<EquipmentServiceLogResponse> ServiceLogs);
+    IReadOnlyList<EquipmentServiceLogResponse> ServiceLogs, IReadOnlyList<EquipmentAttachmentResponse> Documents);
+
+public sealed record EquipmentAttachmentResponse(
+    long Id, string FileName, long FileSize, string AddedByName, DateTime CreatedAt);
 
 public sealed record EquipmentPersonResponse(int UserId, string Name, string? RoleLabelKey, string? RoleName);
 

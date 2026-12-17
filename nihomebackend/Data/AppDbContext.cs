@@ -174,6 +174,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<EquipmentTransfer> EquipmentTransfers => Set<EquipmentTransfer>();
     public DbSet<EquipmentServiceRequest> EquipmentServiceRequests => Set<EquipmentServiceRequest>();
     public DbSet<EquipmentServiceLog> EquipmentServiceLogs => Set<EquipmentServiceLog>();
+    public DbSet<EquipmentAttachment> EquipmentAttachments => Set<EquipmentAttachment>();
     public DbSet<EquipmentReminder> EquipmentReminders => Set<EquipmentReminder>();
     public DbSet<ProjectComplaintFile> ProjectComplaintFiles => Set<ProjectComplaintFile>();
     public DbSet<ProjectComplaintEvent> ProjectComplaintEvents => Set<ProjectComplaintEvent>();

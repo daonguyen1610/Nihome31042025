@@ -80,12 +80,16 @@ public sealed class EquipmentService(AppDbContext db, IPermissionService permiss
         var logs = await db.EquipmentServiceLogs.AsNoTracking().Include(x => x.RecordedBy)
             .Where(x => x.EquipmentId == id).OrderByDescending(x => x.DoneOn).ThenByDescending(x => x.Id).ToListAsync(ct);
 
+        var documents = await db.EquipmentAttachments.AsNoTracking().Include(x => x.CreatedBy)
+            .Where(x => x.EquipmentId == id && x.DeletedAt == null).OrderBy(x => x.CreatedAt).ThenBy(x => x.Id).ToListAsync(ct);
         return new EquipmentDetailResponse(
             await ItemAsync(equipment, today, ct), equipment.PurchasedOn, equipment.Condition, equipment.ServiceCycleMonths,
             transfers.Select(x => MapTransfer(x, userId, canConfirm, canManage)).ToList(),
             requests.Select(x => MapRequest(x, userId, canHandle, canManage)).ToList(),
             logs.Select(x => new EquipmentServiceLogResponse(x.Id, x.Kind.ToString(), x.DoneOn, x.Note, EquipmentRules.PersonName(x.RecordedBy),
-                DateTime.SpecifyKind(x.RecordedAt, DateTimeKind.Utc), x.RequestId)).ToList());
+                DateTime.SpecifyKind(x.RecordedAt, DateTimeKind.Utc), x.RequestId)).ToList(),
+            documents.Select(x => new EquipmentAttachmentResponse(x.Id, x.OriginalFileName, x.FileSize, EquipmentRules.PersonName(x.CreatedBy),
+                DateTime.SpecifyKind(x.CreatedAt, DateTimeKind.Utc))).ToList());
     }
 
     public async Task<EquipmentDetailResponse> CreateAsync(EquipmentCreateRequest request, int userId, CancellationToken ct)

@@ -80,5 +80,17 @@ internal static class EquipmentModelConfiguration
             b.HasOne(x => x.RecordedBy).WithMany().HasForeignKey(x => x.RecordedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.HasOne<EquipmentServiceRequest>().WithMany().HasForeignKey(x => x.RequestId).OnDelete(DeleteBehavior.Restrict);
         });
+
+        model.Entity<EquipmentAttachment>(b =>
+        {
+            b.ToTable("equipment_attachments");
+            b.Property(x => x.Path).HasMaxLength(500).IsRequired();
+            b.Property(x => x.OriginalFileName).HasMaxLength(255).IsRequired();
+            b.Property(x => x.ContentType).HasMaxLength(150).IsRequired();
+            b.HasIndex(x => new { x.EquipmentId, x.DeletedAt });
+            b.HasOne(x => x.Equipment).WithMany().HasForeignKey(x => x.EquipmentId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(x => x.CreatedBy).WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.ToTable(table => table.HasCheckConstraint("CK_equipment_attachments_size", "[FileSize] > 0"));
+        });
     }
 }
