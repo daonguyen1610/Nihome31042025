@@ -116,7 +116,7 @@ const WarehouseWorkspace = ({
     <section className="space-y-6">
       <div className="flex flex-col gap-3 border-b pb-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h2 className="text-lg font-semibold flex items-center gap-2">
+          <h2 className="text-base font-semibold flex items-center gap-2">
             {t("procurement.warehouse.title")}
             <InfoTip>{t("procurement.warehouse.description")}</InfoTip>
           </h2>

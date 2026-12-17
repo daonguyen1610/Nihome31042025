@@ -66,7 +66,7 @@ export function CmContractsPanel({ projectId }: { projectId: number }) {
           <dt className="text-[11px] font-semibold text-muted-foreground">
             {t("construction.cm.contracts.soldSummary")}
           </dt>
-          <dd className="mt-1.5 font-mono text-lg font-bold tabular-nums text-foreground">
+          <dd className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-foreground">
             {t("construction.cm.contracts.countAndTotal", {
               count: upstreamRows.length,
               total: formatVnd(totalValue(upstreamRows)),
@@ -77,7 +77,7 @@ export function CmContractsPanel({ projectId }: { projectId: number }) {
           <dt className="text-[11px] font-semibold text-muted-foreground">
             {t("construction.cm.contracts.boughtSummary")}
           </dt>
-          <dd className="mt-1.5 font-mono text-lg font-bold tabular-nums text-warning-strong">
+          <dd className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-warning-strong">
             {t("construction.cm.contracts.countAndTotal", {
               count: downstreamRows.length,
               total: formatVnd(totalValue(downstreamRows)),
@@ -149,7 +149,7 @@ export function CmContractsPanel({ projectId }: { projectId: number }) {
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-muted-foreground">
                       {row.signedDate ? formatDate(row.signedDate, lang, { timeZone: "UTC" }) : "—"}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-bold tabular-nums text-foreground">
+                    <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-semibold tabular-nums text-foreground">
                       {formatMoney(row.currentValue, row.currency)}
                     </td>
                   </tr>

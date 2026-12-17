@@ -879,7 +879,7 @@ const RowActions = ({
             <Button
               variant="ghost"
               size="sm"
-              className="h-8 px-2 text-muted-foreground hover:text-foreground"
+              className="px-2 text-muted-foreground hover:text-foreground"
               aria-label={label}
               onClick={() => run[action](row.id)}
               disabled={pending || !!blocked}
@@ -895,7 +895,7 @@ const RowActions = ({
         asChild
         variant="ghost"
         size="sm"
-        className="h-8 px-2 text-muted-foreground hover:text-foreground"
+        className="px-2 text-muted-foreground hover:text-foreground"
         title={t(canManage && reaches ? "common.edit" : "common.view")}
         disabled={pending}
       >
@@ -913,7 +913,7 @@ const RowActions = ({
           <Button
             variant="ghost"
             size="sm"
-            className="h-8 px-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            className="px-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
             aria-label={t("quotes.action.delete")}
             onClick={() => void onDelete(row.id)}
             disabled={pending || !reaches}

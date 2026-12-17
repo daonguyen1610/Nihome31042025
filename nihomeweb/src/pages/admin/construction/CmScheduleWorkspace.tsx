@@ -226,7 +226,7 @@ export function CmScheduleWorkspace({
   return (
     <section className="space-y-5" data-testid="cm-schedule-workspace">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h2 className="min-w-0 flex-1 text-lg font-semibold">
+        <h2 className="min-w-0 flex-1 text-base font-semibold">
           {t(
             standalone
               ? selected

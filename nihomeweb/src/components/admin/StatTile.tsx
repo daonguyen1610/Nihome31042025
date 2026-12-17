@@ -90,7 +90,7 @@ export function StatTile({
         </span>
         <div className="mt-3">
           <div className="flex flex-wrap items-baseline gap-2">
-            <span className="break-words text-2xl font-bold leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[1.7rem]">
+            <span className="break-words text-2xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[1.7rem]">
               {typeof value === "number" ? groupNumber(value) : value}
             </span>
             {clamped !== null && (
@@ -143,7 +143,7 @@ export function StatTile({
         />
       </span>
       <div className="mt-3">
-        <span className="block break-words text-2xl font-bold leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[1.75rem]">
+        <span className="block break-words text-2xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[1.75rem]">
           {typeof value === "number" ? groupNumber(value) : value}
         </span>
         {clamped !== null && (

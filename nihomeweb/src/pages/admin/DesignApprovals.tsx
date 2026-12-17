@@ -417,7 +417,7 @@ function InboxRow({
         <div className="min-w-0 flex-1">
           <h2 className="break-words text-sm font-semibold text-foreground">{title}</h2>
           <p className="mt-1 inline-flex flex-wrap items-center gap-1.5 break-words text-xs text-muted-foreground">
-            <span className="rounded border border-indigo/30 bg-indigo/10/90 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo">
+            <span className="rounded border border-indigo/30 bg-indigo/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo">
               {dossier.split(" · ")[0]}
             </span>
             {dossier.includes(" · ") ? (

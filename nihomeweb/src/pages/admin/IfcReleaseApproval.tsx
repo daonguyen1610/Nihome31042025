@@ -128,7 +128,7 @@ export default function IfcReleaseApproval() {
                   <span className="text-sm text-muted-foreground">{release.designProjectCode}</span>
                 ) : null}
               </p>
-              <h1 className="text-xl font-semibold text-foreground flex items-center gap-2">
+              <h1 className="text-xl font-semibold tracking-tight sm:text-2xl text-foreground flex items-center gap-2">
                 {release.title}
                 <InfoTip>{t("ifcRelease.page.hint")}</InfoTip>
               </h1>

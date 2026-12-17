@@ -169,7 +169,7 @@ export default function VendorDetail() {
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                    <h1 className="text-xl font-semibold tracking-tight sm:text-2xl text-foreground">
                       {vendor.companyName}
                     </h1>
                     <StatusPill tone={vendor.isActive ? "success" : "neutral"}>

@@ -158,7 +158,7 @@ function SectionsEditor({
 
   return (
     <section className="bg-card rounded-2xl border border-border p-5">
-      <h3 className="text-xs font-bold text-muted-foreground mb-4 flex items-center gap-2">
+      <h3 className="text-xs font-semibold text-muted-foreground mb-4 flex items-center gap-2">
         <span className="w-1 h-4 rounded-full bg-destructive" />
         {t("svc.admin.sections")}
         <span className="ml-auto text-muted-foreground font-normal normal-case tracking-normal text-xs">
@@ -171,7 +171,7 @@ function SectionsEditor({
           <div key={si} className="rounded-xl border border-border bg-muted/30 p-4">
             {/* Section header row */}
             <div className="flex items-center gap-2 mb-3">
-              <span className="w-6 h-6 rounded-full bg-danger-soft text-destructive text-xs font-bold flex items-center justify-center shrink-0">
+              <span className="w-6 h-6 rounded-full bg-danger-soft text-destructive text-xs font-semibold flex items-center justify-center shrink-0">
                 {groupNumber(si + 1)}
               </span>
               <input
@@ -181,14 +181,16 @@ function SectionsEditor({
                 placeholder={t("svc.admin.sectionHeadingPh")}
                 className="flex-1 px-3 py-2 rounded-lg border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-primary/15 transition"
               />
-              <button
+              <Button
                 type="button"
                 onClick={() => removeSection(si)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition shrink-0"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                 aria-label={t("common.delete")}
               >
                 <Trash2 className="w-4 h-4" />
-              </button>
+              </Button>
             </div>
 
             {/* Bullets */}
@@ -203,35 +205,40 @@ function SectionsEditor({
                     placeholder={t("svc.admin.bulletPh")}
                     className="flex-1 px-3 py-1.5 rounded-lg border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-primary/15 transition"
                   />
-                  <button
+                  <Button
                     type="button"
                     onClick={() => removeBullet(si, bi)}
-                    className="w-7 h-7 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition shrink-0"
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                     aria-label={t("common.delete")}
                   >
                     <X className="w-3.5 h-3.5" />
-                  </button>
+                  </Button>
                 </div>
               ))}
 
-              <button
+              <Button
                 type="button"
                 onClick={() => addBullet(si)}
-                className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-dashed border-input text-xs font-semibold text-muted-foreground hover:border-danger/40 hover:text-destructive hover:bg-danger-soft/40 transition"
+                variant="outline"
+                size="sm"
+                className="w-full border-dashed text-muted-foreground"
               >
                 {t("svc.admin.addBullet")}
-              </button>
+              </Button>
             </div>
           </div>
         ))}
 
-        <button
+        <Button
           type="button"
           onClick={addSection}
-          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed border-border text-sm font-semibold text-muted-foreground hover:border-danger/40 hover:text-destructive hover:bg-danger-soft/40 transition"
+          variant="outline"
+          className="w-full border-dashed text-muted-foreground"
         >
           {t("svc.admin.addSection")}
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -299,7 +306,7 @@ function IntroBlocksEditor({
 
   return (
     <section className="bg-card rounded-2xl border border-border p-5">
-      <h3 className="text-xs font-bold text-muted-foreground mb-4 flex items-center gap-2">
+      <h3 className="text-xs font-semibold text-muted-foreground mb-4 flex items-center gap-2">
         <span className="w-1 h-4 rounded-full bg-destructive" />
         {t("svc.admin.introBlocks")}
         <span className="ml-auto text-muted-foreground font-normal normal-case tracking-normal text-xs">
@@ -311,20 +318,22 @@ function IntroBlocksEditor({
         {form.introBlocks.map((block, i) => (
           <div key={i} className="rounded-xl border border-border bg-muted/30 p-4 space-y-3">
             <div className="flex items-center gap-2">
-              <span className="w-6 h-6 rounded-full bg-danger-soft text-destructive text-xs font-bold flex items-center justify-center shrink-0">
+              <span className="w-6 h-6 rounded-full bg-danger-soft text-destructive text-xs font-semibold flex items-center justify-center shrink-0">
                 {groupNumber(i + 1)}
               </span>
               <span className="text-xs font-semibold text-muted-foreground flex-1">
                 {t("svc.admin.introBlock")} {groupNumber(i + 1)}
               </span>
-              <button
+              <Button
                 type="button"
                 onClick={() => removeBlock(i)}
-                className="w-7 h-7 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition"
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                 aria-label={t("common.delete")}
               >
                 <X className="w-4 h-4" />
-              </button>
+              </Button>
             </div>
 
             {/* Text */}
@@ -360,11 +369,13 @@ function IntroBlocksEditor({
                     <X className="w-4 h-4" />
                   </button>
                 </div>
-                <button
+                <Button
                   type="button"
                   disabled={block.uploading}
                   onClick={() => fileInputRefs.current[i]?.click()}
-                  className="w-full flex items-center justify-center gap-2 py-2 rounded-xl border border-dashed border-input text-xs font-semibold text-muted-foreground hover:border-danger/40 hover:text-destructive hover:bg-danger-soft/40 disabled:opacity-50 transition"
+                  variant="outline"
+                  size="sm"
+                  className="w-full border-dashed text-muted-foreground"
                 >
                   {block.uploading ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -372,14 +383,15 @@ function IntroBlocksEditor({
                     <ImagePlus className="w-3.5 h-3.5" />
                   )}
                   {block.uploading ? t("common.loading") : t("svc.admin.introBlockReplace")}
-                </button>
+                </Button>
               </div>
             ) : (
-              <button
+              <Button
                 type="button"
                 disabled={block.uploading}
                 onClick={() => fileInputRefs.current[i]?.click()}
-                className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed border-border text-xs font-semibold text-muted-foreground hover:border-danger/40 hover:text-destructive hover:bg-danger-soft/40 disabled:opacity-50 transition"
+                variant="outline"
+                className="w-full border-dashed text-muted-foreground"
               >
                 {block.uploading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -387,7 +399,7 @@ function IntroBlocksEditor({
                   <ImagePlus className="w-4 h-4" />
                 )}
                 {block.uploading ? t("common.loading") : t("svc.admin.introBlockImage")}
-              </button>
+              </Button>
             )}
 
             <input
@@ -405,13 +417,14 @@ function IntroBlocksEditor({
           </div>
         ))}
 
-        <button
+        <Button
           type="button"
           onClick={addBlock}
-          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed border-border text-sm font-semibold text-muted-foreground hover:border-danger/40 hover:text-destructive hover:bg-danger-soft/40 transition"
+          variant="outline"
+          className="w-full border-dashed text-muted-foreground"
         >
           {t("svc.admin.addIntroBlock")}
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -845,7 +858,7 @@ const AdminServices = () => {
                   {isEditing ? <Pencil className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
                 </div>
                 <div className="min-w-0">
-                  <DialogTitle className="text-lg sm:text-xl font-extrabold tracking-tight">
+                  <DialogTitle className="text-lg sm:text-xl font-semibold tracking-tight">
                     {isEditing ? t("svc.admin.editTitle") : t("svc.admin.createTitle")}
                   </DialogTitle>
                   <DialogDescription className="text-muted-foreground text-xs sm:text-sm mt-0.5">
@@ -859,7 +872,7 @@ const AdminServices = () => {
               <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
                 {/* Basic info */}
                 <section className="bg-card rounded-2xl border border-border p-5">
-                  <h3 className="text-xs font-bold text-muted-foreground mb-4 flex items-center gap-2">
+                  <h3 className="text-xs font-semibold text-muted-foreground mb-4 flex items-center gap-2">
                     <span className="w-1 h-4 rounded-full bg-destructive" />
                     {t("svc.admin.basicInfo")}
                   </h3>
@@ -948,7 +961,7 @@ const AdminServices = () => {
 
                 {/* Intro */}
                 <section className="bg-card rounded-2xl border border-border p-5">
-                  <h3 className="text-xs font-bold text-muted-foreground mb-4 flex items-center gap-2">
+                  <h3 className="text-xs font-semibold text-muted-foreground mb-4 flex items-center gap-2">
                     <span className="w-1 h-4 rounded-full bg-destructive" />
                     {t("svc.admin.intro")}
                   </h3>
@@ -964,7 +977,7 @@ const AdminServices = () => {
 
                 {/* Highlights */}
                 <section className="bg-card rounded-2xl border border-border p-5">
-                  <h3 className="text-xs font-bold text-muted-foreground mb-4 flex items-center gap-2">
+                  <h3 className="text-xs font-semibold text-muted-foreground mb-4 flex items-center gap-2">
                     <span className="w-1 h-4 rounded-full bg-destructive" />
                     {t("svc.admin.highlights")}
                     <span className="ml-auto text-muted-foreground font-normal normal-case tracking-normal text-xs">
@@ -987,7 +1000,7 @@ const AdminServices = () => {
                           placeholder={t("svc.admin.highlightPh")}
                           className="flex-1 px-3.5 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-primary/15 transition"
                         />
-                        <button
+                        <Button
                           type="button"
                           onClick={() =>
                             setForm((f) => ({
@@ -995,20 +1008,23 @@ const AdminServices = () => {
                               highlights: f.highlights.filter((_, j) => j !== i),
                             }))
                           }
-                          className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition shrink-0"
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                           aria-label={t("common.delete")}
                         >
                           <X className="w-4 h-4" />
-                        </button>
+                        </Button>
                       </div>
                     ))}
-                    <button
+                    <Button
                       type="button"
                       onClick={() => setForm((f) => ({ ...f, highlights: [...f.highlights, ""] }))}
-                      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border-2 border-dashed border-border text-sm font-semibold text-muted-foreground hover:border-danger/40 hover:text-destructive hover:bg-danger-soft/40 transition"
+                      variant="outline"
+                      className="w-full border-dashed text-muted-foreground"
                     >
                       {t("svc.admin.addHighlight")}
-                    </button>
+                    </Button>
                   </div>
                 </section>
 
@@ -1021,27 +1037,23 @@ const AdminServices = () => {
 
               {/* Footer */}
               <div className="px-6 py-4 border-t border-border bg-card flex items-center justify-end gap-2">
-                <button
+                <Button
                   type="button"
                   onClick={() => setOpenModal(false)}
                   disabled={submitting}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl font-semibold text-sm border border-border bg-card text-foreground hover:bg-muted/30 disabled:opacity-50 transition"
+                  variant="outline"
                 >
                   <X className="w-4 h-4" />
                   {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md font-medium text-sm bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
-                >
+                </Button>
+                <Button type="submit" disabled={submitting}>
                   {submitting ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
                     <Save className="w-4 h-4" />
                   )}
                   {submitting ? t("common.loading") : t("common.save")}
-                </button>
+                </Button>
               </div>
             </form>
           </DialogContent>

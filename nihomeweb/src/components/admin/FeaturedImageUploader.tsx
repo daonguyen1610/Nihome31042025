@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { Button } from "@/components/ui/button";
 import { Upload, Image as ImageIcon, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { Input } from "@/components/ui/input";
@@ -63,25 +64,29 @@ const FeaturedImageUploader = ({
             </span>
           )}
           <div className="absolute inset-x-0 bottom-0 p-2 flex gap-2 bg-gradient-to-t from-black/60 to-transparent">
-            <button
+            <Button
               type="button"
               onClick={handleClick}
               disabled={disabled}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-md bg-card text-black hover:bg-card/90 disabled:opacity-50"
+              variant="secondary"
+              size="sm"
+              className="flex-1"
             >
               <Upload className="w-3.5 h-3.5" />
               {pendingPreview ? t("media.featured.changeAnother") : t("media.featured.change")}
-            </button>
+            </Button>
             {pendingPreview && onClearPending && (
-              <button
+              <Button
                 type="button"
                 onClick={onClearPending}
                 disabled={disabled}
-                className="inline-flex items-center justify-center px-2 py-1.5 text-xs font-bold rounded-md bg-card/90 text-danger-strong hover:bg-card"
+                variant="secondary"
+                size="sm"
+                className="text-danger-strong"
                 aria-label={t("media.featured.cancelPending")}
               >
                 <X className="w-3.5 h-3.5" />
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -93,7 +98,7 @@ const FeaturedImageUploader = ({
           className="flex aspect-[16/10] w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed transition hover:bg-muted/50 disabled:opacity-50"
         >
           <ImageIcon className="w-8 h-8 text-muted-foreground" />
-          <span className="text-sm font-bold">{t("media.featured.empty.title")}</span>
+          <span className="text-sm font-semibold">{t("media.featured.empty.title")}</span>
           <span className="text-xs text-muted-foreground">{t("media.featured.empty.hint")}</span>
         </button>
       )}

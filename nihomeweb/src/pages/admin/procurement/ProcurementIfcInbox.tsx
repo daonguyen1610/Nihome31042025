@@ -68,7 +68,7 @@ export function ProcurementIfcInbox({ projectId }: { projectId: number }) {
     <section className="space-y-4" data-testid="procurement-ifc-inbox">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold flex items-center gap-2">
+          <h2 className="text-base font-semibold flex items-center gap-2">
             {t("procurement.ifc.title")}
             <InfoTip>{t("procurement.ifc.description")}</InfoTip>
           </h2>
@@ -96,7 +96,7 @@ export function ProcurementIfcInbox({ projectId }: { projectId: number }) {
                     <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-semibold text-warning-strong">
                       {row.releaseNumber}
                     </span>
-                    <span className="rounded border border-indigo/30 bg-indigo/10/80 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo">
+                    <span className="rounded border border-indigo/30 bg-indigo/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo">
                       {row.dossierCode}
                     </span>
                   </div>

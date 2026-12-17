@@ -96,7 +96,7 @@ export function AttentionPanel() {
                 <dt className="mt-0.5 text-xs font-medium text-muted-foreground">{count.label}</dt>
                 <dd
                   className={cn(
-                    "text-2xl font-bold tracking-tight tabular-nums leading-none",
+                    "text-2xl font-semibold tracking-tight tabular-nums leading-none",
                     count.value > 0 ? count.tone : "text-foreground",
                   )}
                 >

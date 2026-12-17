@@ -111,7 +111,7 @@ export function RfiQueuePage() {
         ) : (
           <>
             <section className="space-y-3">
-              <h2 className="text-lg font-semibold">{t("rfis.queue.title")}</h2>
+              <h2 className="text-base font-semibold">{t("rfis.queue.title")}</h2>
               <p className="text-sm text-muted-foreground">{t("rfis.queue.description")}</p>
               {items.length === 0 ? (
                 <PageEmpty message={t("rfis.queue.empty")} />
@@ -170,7 +170,7 @@ export function RfiQueuePage() {
               )}
             </section>
             <section className="space-y-3">
-              <h2 className="text-lg font-semibold">{t("rfis.queue.taskTitle")}</h2>
+              <h2 className="text-base font-semibold">{t("rfis.queue.taskTitle")}</h2>
               <p className="text-sm text-muted-foreground">{t("rfis.queue.taskDescription")}</p>
               {tasks.length === 0 ? (
                 <PageEmpty message={t("rfis.queue.taskEmpty")} />

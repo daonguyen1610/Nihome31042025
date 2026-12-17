@@ -638,7 +638,7 @@ const OperationalProjects = () => {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="mb-1.5 -ml-2.5 h-7 text-xs text-muted-foreground"
+                    className="mb-1.5 -ml-2.5 h-7 text-muted-foreground"
                     asChild
                   >
                     <Link to="/admin/operational-projects">
@@ -647,8 +647,8 @@ const OperationalProjects = () => {
                     </Link>
                   </Button>
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h1 className="flex flex-wrap items-center gap-2.5 text-xl font-semibold tracking-tight text-foreground sm:text-[22px]">
-                      <span className="rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-[12px] font-medium tracking-normal text-foreground">
+                    <h1 className="text-xl font-semibold tracking-tight sm:text-2xl flex flex-wrap items-center gap-2.5 text-foreground">
+                      <span className="rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-xs font-medium tracking-normal text-foreground">
                         {detail.code}
                       </span>
                       <span>{detail.name}</span>

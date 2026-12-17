@@ -45,10 +45,10 @@ export function KeyFigureStrip({
           className="flex min-w-0 flex-col justify-between gap-1 px-4 py-3"
           data-testid={item.testId}
         >
-          <dt className="text-[11.5px] font-medium text-muted-foreground">{item.label}</dt>
+          <dt className="text-[11px] font-medium text-muted-foreground">{item.label}</dt>
           <dd
             className={cn(
-              "break-words text-[19px] font-semibold leading-snug tracking-[-0.02em] tabular-nums text-foreground",
+              "break-words text-lg font-semibold leading-snug tracking-[-0.02em] tabular-nums text-foreground",
               item.valueClassName,
             )}
           >

@@ -2298,7 +2298,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                     type="button"
                     variant="link"
                     size="sm"
-                    className="h-auto px-0 text-xs"
+                    className="h-auto px-0"
                     data-testid="contract-quick-project-open"
                     onClick={() => {
                       const customerName =

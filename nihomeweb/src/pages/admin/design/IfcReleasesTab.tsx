@@ -433,7 +433,7 @@ export const IfcReleasesTab = ({ project }: Props) => {
                 className={cn(
                   "erp-surface erp-surface-interactive w-full rounded-xl border p-3.5 text-left transition-colors",
                   selected?.id === row.id
-                    ? "border-indigo/50 border-l-[3px] border-l-indigo bg-indigo/10/40"
+                    ? "border-indigo/50 border-l-[3px] border-l-indigo bg-indigo/10"
                     : "border-border bg-card hover:bg-info-soft",
                 )}
                 onClick={() => setSelected(row)}
@@ -441,7 +441,7 @@ export const IfcReleasesTab = ({ project }: Props) => {
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="inline-flex rounded-md border border-indigo/30 bg-indigo/10/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo">
+                    <span className="inline-flex rounded-md border border-indigo/30 bg-indigo/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo">
                       {row.releaseNumber}
                     </span>
                     <p className="mt-1 break-words text-sm font-semibold text-foreground">
@@ -631,7 +631,7 @@ export const IfcReleasesTab = ({ project }: Props) => {
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="h-7 text-xs"
+                                className="h-7"
                                 onClick={() => void acknowledge(r.id)}
                                 data-testid={`ifc-recipient-ack-${r.id}`}
                               >

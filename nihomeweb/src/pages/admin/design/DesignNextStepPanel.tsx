@@ -127,7 +127,7 @@ export function DesignNextStepPanel({
                   <button
                     type="button"
                     className={cn(
-                      "text-2xl font-bold tabular-nums underline-offset-4 hover:underline",
+                      "text-2xl font-semibold tabular-nums underline-offset-4 hover:underline",
                       count > 0 && key === "tasksOverdue"
                         ? "text-danger-strong"
                         : count > 0

@@ -33,7 +33,7 @@ export const PanelHeader = ({
 }) => (
   <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
     <div>
-      <h2 className="flex items-center gap-2 text-lg font-semibold">
+      <h2 className="flex items-center gap-2 text-base font-semibold">
         {title}
         <InfoTip>{description}</InfoTip>
       </h2>

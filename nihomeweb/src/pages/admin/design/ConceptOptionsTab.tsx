@@ -772,7 +772,7 @@ const CancelButton = ({
   <Button
     size="sm"
     variant="ghost"
-    className="min-h-11 text-sm text-destructive hover:bg-destructive/10 hover:text-danger-strong"
+    className="min-h-11 text-destructive hover:bg-destructive/10 hover:text-danger-strong"
     disabled={busy}
     onClick={onCancel}
     data-testid={`concept-cancel-${row.id}`}

@@ -103,7 +103,7 @@ const BoqTemplateLibrary = () => {
         <ol className="erp-surface grid gap-3 rounded-xl border border-t-[3px] border-t-warning/50 bg-card p-4 text-sm sm:grid-cols-3">
           {["download", "fill", "upload"].map((step, index) => (
             <li key={step} className="flex items-start gap-2.5">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-warning font-mono text-xs font-bold text-white shadow-xs">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-warning font-mono text-xs font-semibold text-white shadow-xs">
                 {groupNumber(index + 1)}
               </span>
               <span className="leading-snug text-foreground">{t(`boqLibrary.step.${step}`)}</span>
@@ -210,7 +210,7 @@ const BoqTemplateLibrary = () => {
                         ? `${t(selected.nameKey)} / ${selection.sheet}`
                         : selected.file}
                     </span>
-                    <h2 className="mt-1.5 break-words text-lg font-bold tracking-tight text-foreground">
+                    <h2 className="mt-1.5 break-words text-base font-semibold tracking-tight text-foreground">
                       {selection?.sheet ?? t(selected.nameKey)}
                     </h2>
                   </div>

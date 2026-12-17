@@ -998,7 +998,7 @@ const AdminQuoteDetail = () => {
               {t("quotes.field.opportunity")}: {quote.opportunityName ?? "—"}
             </span>
           </div>
-          <h1 className="flex flex-wrap items-center gap-2.5 text-xl font-semibold tracking-tight sm:text-2xl">
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl flex flex-wrap items-center gap-2.5">
             <span className="min-w-0 max-w-full break-all font-mono">{quote.code}</span>
             <Badge
               variant="outline"
@@ -1187,6 +1187,7 @@ const AdminQuoteDetail = () => {
                     disabled={workflowBusy || !!cancelAction.blocked}
                     onSelect={() => handleWorkflowClick("cancel")}
                   >
+                    <Ban className="h-4 w-4" aria-hidden="true" />
                     {t("quotes.action.cancel")}
                   </DropdownMenuItem>
                 )}
@@ -1197,6 +1198,7 @@ const AdminQuoteDetail = () => {
                     disabled={!reachesQuote}
                     onSelect={() => void handleDelete()}
                   >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
                     {t("quotes.action.delete")}
                   </DropdownMenuItem>
                 )}
@@ -1229,7 +1231,7 @@ const AdminQuoteDetail = () => {
           {
             label: t("quotes.field.grandTotal"),
             value: formatMoney(quote.grandTotal, quote.currency),
-            valueClassName: "font-mono text-xl font-bold text-info-strong",
+            valueClassName: "font-mono text-xl font-semibold text-info-strong",
           },
           {
             label: t("quotes.field.method"),
@@ -1794,7 +1796,7 @@ const AdminQuoteDetail = () => {
               <div className="my-2 border-t" />
               <div className="flex items-center justify-between">
                 <span className="font-semibold">{t("quotes.field.grandTotal")}</span>
-                <span className="text-lg font-bold text-primary">
+                <span className="text-lg font-semibold text-primary">
                   {formatMoney(preview?.grandTotal ?? quote.grandTotal, previewCurrency)}
                 </span>
               </div>
@@ -2550,7 +2552,7 @@ const QuoteVersionDetails = ({
 
     <div className="flex items-center justify-between rounded-lg border border-primary/20 bg-primary/5 p-4">
       <span className="font-semibold">{t("quotes.field.grandTotal")}</span>
-      <span className="text-xl font-bold text-primary">
+      <span className="text-xl font-semibold text-primary">
         {formatMoney(version.grandTotal, version.currency)}
       </span>
     </div>

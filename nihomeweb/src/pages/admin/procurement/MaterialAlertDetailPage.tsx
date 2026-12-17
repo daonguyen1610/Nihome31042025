@@ -179,7 +179,7 @@ const MaterialAlertDetailPage = () => {
             </Button>
             <div className="flex flex-wrap items-center gap-2">
               <TriangleAlert className="h-6 w-6 text-warning-strong" aria-hidden="true" />
-              <h1 className="text-2xl font-semibold">
+              <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
                 {alert.code} · {alert.itemCode}
               </h1>
               <Badge variant="outline" className={severityClass[alert.severity]}>
@@ -285,7 +285,7 @@ const MaterialAlertDetailPage = () => {
             </dl>
 
             <div>
-              <h2 className="text-lg font-semibold flex items-center gap-2">
+              <h2 className="text-base font-semibold flex items-center gap-2">
                 {t("procurement.alerts.contracts")}
                 <InfoTip>{t("procurement.alerts.contractsHint")}</InfoTip>
               </h2>

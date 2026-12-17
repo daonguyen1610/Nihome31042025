@@ -38,7 +38,7 @@ export function DesignFileUploadButton({
         type="button"
         variant="outline"
         size="sm"
-        className="gap-1 text-xs"
+        className="gap-1"
         disabled={busy}
         title={rule}
         onClick={() => inputRef.current?.click()}

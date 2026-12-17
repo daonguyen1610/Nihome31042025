@@ -384,7 +384,9 @@ function ResourceCard({
             : "construction.resourceRequests.labour",
         )}{" "}
         ·{" "}
-        <span className="font-mono font-bold tabular-nums">{formatNumber(row.quantity, lang)}</span>{" "}
+        <span className="font-mono font-semibold tabular-nums">
+          {formatNumber(row.quantity, lang)}
+        </span>{" "}
         {row.unit}
       </p>
       <p className="break-words text-sm">{row.reason}</p>

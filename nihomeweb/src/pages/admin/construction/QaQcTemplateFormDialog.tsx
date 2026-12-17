@@ -151,7 +151,7 @@ function TemplateForm({
             />
             <p className="text-xs text-muted-foreground">{t("construction.qaQc.nameSourceHint")}</p>
             {canViewTranslations && (
-              <Button asChild type="button" variant="link" className="h-auto p-0 text-sm">
+              <Button asChild type="button" variant="link" className="h-auto p-0">
                 <Link to="/admin/translations?tab=entity&type=QaQcTemplate">
                   {t("cat.openTranslations")}
                 </Link>

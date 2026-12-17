@@ -344,7 +344,7 @@ const AdminRecruitment = () => {
         <section className="space-y-3">
           <div className="erp-surface flex flex-col gap-3 rounded-xl p-3.5 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h2 className="text-lg font-semibold">{t("recruit.positions")}</h2>
+              <h2 className="text-base font-semibold">{t("recruit.positions")}</h2>
               <p className="font-mono text-xs tabular-nums text-muted-foreground">
                 {groupNumber(filteredPositions.length)} / {groupNumber(positions.length)}
               </p>
@@ -480,7 +480,7 @@ const AdminRecruitment = () => {
         <section className="space-y-3">
           <div className="erp-surface flex flex-col gap-3 rounded-xl p-3.5 sm:flex-row sm:flex-wrap sm:items-end">
             <div className="flex-1">
-              <h2 className="text-lg font-semibold">{t("recruit.applications")}</h2>
+              <h2 className="text-base font-semibold">{t("recruit.applications")}</h2>
               <p className="font-mono text-xs tabular-nums text-muted-foreground">
                 {groupNumber(filteredApplications.length)} / {groupNumber(applications.length)}
               </p>

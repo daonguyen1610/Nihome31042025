@@ -434,7 +434,7 @@ const KpiDashboard = () => {
                 {dashboard.positionNameKey ? ` · ${t(dashboard.positionNameKey)}` : ""}
               </h2>
               {dashboard.positionNameKey && (
-                <span className="rounded-full border border-indigo/30 bg-indigo/10/75 px-2.5 py-0.5 text-xs font-medium text-indigo">
+                <span className="rounded-full border border-indigo/30 bg-indigo/10 px-2.5 py-0.5 text-xs font-medium text-indigo">
                   {t(dashboard.positionNameKey)}
                 </span>
               )}

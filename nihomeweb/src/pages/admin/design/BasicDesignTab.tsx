@@ -598,7 +598,7 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-6 gap-1 px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                            className="h-6 gap-1 px-1.5 text-muted-foreground hover:text-foreground"
                             onClick={() => setRevisionsFor(row)}
                             data-testid={`basic-design-revisions-${row.id}`}
                           >

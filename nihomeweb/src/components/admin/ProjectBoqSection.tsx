@@ -95,7 +95,7 @@ export function ProjectBoqSection({ projectId }: { projectId: number }) {
     >
       <header className="flex flex-row flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-[1_1_18rem]">
-          <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <h2 className="flex items-center gap-2 text-base font-semibold">
             {t("boqWorkbook.projectSection.title")}
             <InfoTip>{t("boqWorkbook.projectSection.hint")}</InfoTip>
           </h2>

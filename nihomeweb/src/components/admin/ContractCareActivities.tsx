@@ -103,7 +103,7 @@ export default function ContractCareActivities({
 
   return (
     <section className="space-y-4" data-testid="contract-care">
-      <h2 className="text-lg font-semibold flex items-center gap-2">
+      <h2 className="text-base font-semibold flex items-center gap-2">
         {t("contracts.care.title")}
         <InfoTip>{t("contracts.care.hint")}</InfoTip>
       </h2>

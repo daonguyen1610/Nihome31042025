@@ -136,7 +136,6 @@ export function UploadTray() {
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8"
             onClick={() => uploadTracker.clearFinished()}
           >
             {t("upload.tray.clear")}

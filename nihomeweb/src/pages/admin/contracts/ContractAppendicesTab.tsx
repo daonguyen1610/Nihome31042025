@@ -304,7 +304,7 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
                       <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
                         <span
                           className={cn(
-                            "rounded-md border px-2 py-0.5 font-mono font-bold tabular-nums",
+                            "rounded-md border px-2 py-0.5 font-mono font-semibold tabular-nums",
                             vo.valueDelta > 0
                               ? "border-success/30 bg-success-soft text-success-strong"
                               : "border-danger/30 bg-danger-soft text-danger-strong",

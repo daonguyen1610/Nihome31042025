@@ -209,7 +209,7 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
         <div className="lg:col-span-2 space-y-5">
           {/* ── Thông tin cơ bản ── */}
           <div className="rounded-lg border bg-card p-6">
-            <h2 className="font-bold mb-4">{t("form.basicInfo")}</h2>
+            <h2 className="font-semibold mb-4">{t("form.basicInfo")}</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Field label={t("proj.field.name") + " *"} className="md:col-span-2">
                 <FieldControl>
@@ -316,7 +316,7 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
 
           {/* ── Mô tả ── */}
           <div className="rounded-lg border bg-card p-6">
-            <h2 className="font-bold mb-4">{t("form.content")}</h2>
+            <h2 className="font-semibold mb-4">{t("form.content")}</h2>
             <Field label={t("proj.field.description")}>
               <FieldControl>
                 <textarea
@@ -331,7 +331,7 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
 
           {/* ── Rich content blocks ── */}
           <div className="rounded-lg border bg-card p-6">
-            <h2 className="font-bold mb-4">{t("form.content")}</h2>
+            <h2 className="font-semibold mb-4">{t("form.content")}</h2>
             <ContentBlockEditor
               value={data.content}
               onChange={(items) => update("content", items)}
@@ -341,7 +341,7 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
 
           {/* ── Thách thức & Giải pháp ── */}
           <div className="rounded-lg border bg-card p-6">
-            <h2 className="font-bold mb-4">
+            <h2 className="font-semibold mb-4">
               {t("proj.field.challenges")} & {t("proj.field.solutions")}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -361,7 +361,7 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
           </div>
 
           <div className="rounded-lg border bg-card p-6">
-            <h2 className="font-bold mb-4">{t("projDetail.highlights")}</h2>
+            <h2 className="font-semibold mb-4">{t("projDetail.highlights")}</h2>
             <HighlightsEditor
               items={data.highlights}
               onChange={(items) => update("highlights", items)}
@@ -372,7 +372,7 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
         {/* ── Sidebar ── */}
         <div className="space-y-5">
           <div className="rounded-lg border bg-card p-6">
-            <h2 className="font-bold mb-4">{t("form.media")}</h2>
+            <h2 className="font-semibold mb-4">{t("form.media")}</h2>
             <Field label={t("proj.field.image") + " *"}>
               <FeaturedImageUploader
                 imageUrl={data.imageUrl}
@@ -459,24 +459,27 @@ const ListEditor = ({
               onChange={(e) => updateItem(i, e.target.value)}
               placeholder={placeholder}
             />
-            <button
+            <Button
               aria-label={t("common.delete")}
               type="button"
               onClick={() => removeItem(i)}
-              className="flex h-9 w-9 items-center justify-center rounded-md border text-destructive transition hover:bg-destructive/10"
+              variant="outline"
+              size="icon"
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
             >
               <Trash2 className="h-3.5 w-3.5" />
-            </button>
+            </Button>
           </div>
         ))}
-        <button
+        <Button
           type="button"
           onClick={addItem}
-          className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed py-2 text-sm text-muted-foreground transition hover:bg-muted"
+          variant="outline"
+          className="w-full border-dashed text-muted-foreground"
         >
           <Plus className="h-3.5 w-3.5" />
           {placeholder ? `+ ${placeholder}` : t("a11yUi.addItem")}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -519,24 +522,27 @@ const HighlightsEditor = ({
             onChange={(e) => updateItem(index, "value", e.target.value)}
             placeholder={t("a11yUi.highlightValueHint")}
           />
-          <button
+          <Button
             aria-label={t("common.delete")}
             type="button"
             onClick={() => removeItem(index)}
-            className="flex h-9 w-9 items-center justify-center rounded-md border text-destructive transition hover:bg-destructive/10"
+            variant="outline"
+            size="icon"
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
           >
             <Trash2 className="h-3.5 w-3.5" />
-          </button>
+          </Button>
         </div>
       ))}
-      <button
+      <Button
         type="button"
         onClick={addItem}
-        className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed py-2 text-sm text-muted-foreground transition hover:bg-muted"
+        variant="outline"
+        className="w-full border-dashed text-muted-foreground"
       >
         <Plus className="h-3.5 w-3.5" />
         {t("a11yUi.addHighlight")}
-      </button>
+      </Button>
     </div>
   );
 };

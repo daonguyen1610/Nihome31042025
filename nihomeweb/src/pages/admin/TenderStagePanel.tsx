@@ -115,10 +115,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
       data-testid="tender-stage-panel"
       className="rounded-xl border border-border/80 bg-card p-4 md:p-5 erp-surface"
     >
-      <h2
-        id="tender-stage-title"
-        className="text-[15px] font-semibold tracking-tight text-foreground"
-      >
+      <h2 id="tender-stage-title" className="text-sm font-semibold tracking-tight text-foreground">
         {t("tenders.stage.title")}
       </h2>
       <ol className="mt-3 grid gap-2 sm:grid-cols-3 xl:grid-cols-6">
@@ -152,7 +149,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
                 </span>
                 <span
                   className={cn(
-                    "mt-0.5 block text-[11.5px] font-normal",
+                    "mt-0.5 block text-[11px] font-normal",
                     state === "done"
                       ? "text-success-strong"
                       : state === "current"
