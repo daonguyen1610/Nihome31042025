@@ -88,7 +88,8 @@ test("a lump-sum BOQ stores material, labour and machines as one unit price", as
   await page.waitForURL(/\/boq\/\d+$/);
   const sheets = page.getByTestId("boq-workbook-sheets");
   await expect(sheets).toContainText("Source file: boq-tron-goi.xlsx");
-  await expect(sheets).toContainText("10 THOÁT NƯỚC MƯA");
+  // Several sheets show as tabs, one sheet as a card, so look for the name on the page.
+  await expect(page.locator("main")).toContainText("10 THOÁT NƯỚC MƯA");
   await expect(page.locator("body")).not.toContainText("boqWorkbook.");
 
   const boqs = await api.get(`/api/operational-projects/${projectId}/procurement/boq-revisions`, {

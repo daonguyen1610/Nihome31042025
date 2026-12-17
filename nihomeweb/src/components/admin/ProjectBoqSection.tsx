@@ -1,7 +1,8 @@
 import { useUiError } from "@/hooks/useUiError";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ExternalLink, FileUp } from "lucide-react";
+import { ChevronDown, ChevronUp, ExternalLink, FileUp } from "lucide-react";
+import { BoqLinesView } from "@/components/admin/BoqLinesView";
 import { BoqWorkbookUploadDialog } from "@/components/admin/BoqWorkbookUploadDialog";
 import { boqTotalText } from "@/lib/boqWorkbook";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +16,7 @@ import {
   adminApi,
   type ContractResponse,
   type ProjectBoqRevisionListItemResponse,
+  type ProjectBoqRevisionResponse,
 } from "@/services/adminApi";
 import { numberFormatter } from "@/lib/displaySettings";
 
@@ -33,6 +35,26 @@ export function ProjectBoqSection({ projectId }: { projectId: number }) {
   const [error, setError] = useState<string | null>(null);
   const [contracts, setContracts] = useState<ContractResponse[]>([]);
   const [uploadOpen, setUploadOpen] = useState(false);
+  // The lines of one revision open on demand, so the project page stays short.
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [opened, setOpened] = useState<ProjectBoqRevisionResponse | null>(null);
+  const [openError, setOpenError] = useState<string | null>(null);
+  const openIdRef = useRef<number | null>(null);
+  const toggleLines = async (id: number) => {
+    const next = openIdRef.current === id ? null : id;
+    openIdRef.current = next;
+    setOpenId(next);
+    setOpened(null);
+    setOpenError(null);
+    if (next === null) return;
+    try {
+      const { data } = await adminApi.getProjectBoqRevision(projectId, id);
+      // A slower answer for a row that is no longer open must not replace the open row's lines.
+      if (openIdRef.current === id) setOpened(data);
+    } catch (reason) {
+      if (openIdRef.current === id) setOpenError(uiError(reason));
+    }
+  };
 
   const load = useCallback(async () => {
     setError(null);
@@ -128,25 +150,58 @@ export function ProjectBoqSection({ projectId }: { projectId: number }) {
       ) : (
         <ul className="divide-y rounded-md border">
           {rows.map((row) => (
-            <li
-              key={row.id}
-              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3 text-sm"
-            >
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="font-medium">R{row.revisionNumber}</span>
-                <Badge variant="outline">{t(`procurement.status.${row.status}`)}</Badge>
-                <span className="text-muted-foreground">
-                  {row.upstreamContractNumber ?? t("boqWorkbook.tenderStage")}
-                </span>
+            <li key={row.id} className="text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="font-medium">R{row.revisionNumber}</span>
+                  <Badge variant="outline">{t(`procurement.status.${row.status}`)}</Badge>
+                  <span className="text-muted-foreground">
+                    {row.upstreamContractNumber ?? t("boqWorkbook.tenderStage")}
+                  </span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="tabular-nums">{money(row)}</span>
+                  {row.lineCount > 0 && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-expanded={openId === row.id}
+                      onClick={() => void toggleLines(row.id)}
+                      data-testid={`project-boq-lines-toggle-${row.id}`}
+                    >
+                      {t("procurement.field.lines")}
+                      {openId === row.id ? (
+                        <ChevronUp className="ml-1.5 h-4 w-4" />
+                      ) : (
+                        <ChevronDown className="ml-1.5 h-4 w-4" />
+                      )}
+                    </Button>
+                  )}
+                  <Button variant="ghost" size="sm" asChild>
+                    <Link to={detailPath(row.id)} aria-label={t("common.view")}>
+                      <ExternalLink className="h-4 w-4" />
+                    </Link>
+                  </Button>
+                </div>
               </div>
-              <div className="flex items-center gap-3">
-                <span className="tabular-nums">{money(row)}</span>
-                <Button variant="ghost" size="sm" asChild>
-                  <Link to={detailPath(row.id)} aria-label={t("common.view")}>
-                    <ExternalLink className="h-4 w-4" />
-                  </Link>
-                </Button>
-              </div>
+              {openId === row.id && (
+                <div className="border-t bg-muted/20 p-3" data-testid="project-boq-lines">
+                  {openError ? (
+                    <p role="alert" className="text-sm text-destructive">
+                      {openError}
+                    </p>
+                  ) : !opened ? (
+                    <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+                  ) : (
+                    <BoqLinesView
+                      key={opened.id}
+                      lines={opened.lines}
+                      sheetOrder={(opened.sheets ?? []).map((sheet) => sheet.name)}
+                      currency={opened.currency}
+                    />
+                  )}
+                </div>
+              )}
             </li>
           ))}
         </ul>

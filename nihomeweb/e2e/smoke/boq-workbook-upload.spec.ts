@@ -38,6 +38,12 @@ test("project BOQ is read-only on the project page and a tender BOQ never become
   await expect(projectBoq.getByRole("listitem").first()).toContainText("Approved (tender)");
   await expect(projectBoq.getByRole("button", { name: "Upload BOQ from Excel" })).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("boqWorkbook.");
+  // The lines open on demand on the project page, with the search box and the tabs of the view.
+  await projectBoq
+    .getByTestId(/project-boq-lines-toggle-/)
+    .first()
+    .click();
+  await expect(page.getByTestId("project-boq-lines").getByTestId("boq-line-search")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("project-boq-section.png") });
 
   await projectBoq.getByRole("link", { name: "View" }).click();

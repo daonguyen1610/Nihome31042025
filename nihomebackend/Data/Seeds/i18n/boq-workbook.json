@@ -328,6 +328,30 @@
     "ja": "元ファイル：{file}"
   },
   {
+    "key": "boqWorkbook.tab.other",
+    "category": "procurement",
+    "vi": "Khác",
+    "en": "Other",
+    "zh": "其他",
+    "ja": "その他"
+  },
+  {
+    "key": "boqWorkbook.tab.missing",
+    "category": "procurement",
+    "vi": "thiếu giá {count}",
+    "en": "{count} without price",
+    "zh": "{count} 项缺单价",
+    "ja": "単価なし {count}"
+  },
+  {
+    "key": "boqWorkbook.noLines",
+    "category": "procurement",
+    "vi": "Chưa có dòng nào trong phiên bản này. Nếu phiên bản chỉ lưu file BOQ, hãy tải file để xem nội dung.",
+    "en": "This revision has no lines yet. If it only keeps the BOQ file, download the file to read it.",
+    "zh": "此版本暂无明细行。如果该版本仅保存 BOQ 文件，请下载文件查看内容。",
+    "ja": "このリビジョンには明細行がありません。BOQ ファイルのみを保存している場合は、ファイルをダウンロードして内容を確認してください。"
+  },
+  {
     "key": "boqWorkbook.readOnlyHint",
     "category": "procurement",
     "vi": "Dòng của BOQ từ file không sửa trên web. Sửa trong Excel rồi upload thành phiên bản mới.",

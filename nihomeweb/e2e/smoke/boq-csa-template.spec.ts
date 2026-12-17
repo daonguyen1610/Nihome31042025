@@ -86,7 +86,17 @@ test("a CSA BOQ reads quantities from the measured rows and adds both prices", a
   await page.waitForURL(/\/boq\/\d+$/);
   const sheets = page.getByTestId("boq-workbook-sheets");
   await expect(sheets).toContainText("Source file: boq-csa.xlsx");
-  await expect(sheets).toContainText("Bill 2-Main building works");
+  // Several sheets show as tabs, one sheet as a card, so look for the name on the page.
+  await expect(page.locator("main")).toContainText("Bill 2-Main building works");
+  // The lines are split by sheet: one tab per sheet, the first sheet open, and All last.
+  const tabs = page.getByRole("tab");
+  await expect(tabs.first()).toHaveAttribute("data-state", "active");
+  await expect(tabs.last()).toContainText("All");
+  const firstSheetSummary = await page.getByTestId("boq-sheet-summary").innerText();
+  await tabs.nth(1).click();
+  await expect(page.getByTestId("boq-sheet-summary")).not.toHaveText(firstSheetSummary);
+  await tabs.last().click();
+  await expect(page.getByTestId("boq-sheet-summary")).toContainText("595,671,000");
   await expect(page.locator("body")).not.toContainText("boqWorkbook.");
 
   const boqs = await api.get(`/api/operational-projects/${projectId}/procurement/boq-revisions`, {

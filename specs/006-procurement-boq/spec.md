@@ -2,7 +2,7 @@
 
 **Module**: 006-procurement-boq (module spec sống, không phải feature spec)
 
-**Cập nhật**: 2026-12-16
+**Cập nhật**: 2026-12-17
 
 **Nguồn**: `docs/user_guide.md` mục 2.5.3, 3.0.2, 3.5; `docs/application_developer.md` mục 10, 11
 
@@ -24,6 +24,7 @@ Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), gi�
 | BOQ dự thầu chuyển thành BOQ hợp đồng, upload BOQ hợp đồng | Implemented | Một lần mỗi dự án |
 | BOQ dự thầu tự chuyển thành BOQ hợp đồng khi ký hợp đồng bán ra (#658 B8) | Implemented | FR-002a; quyết định của chủ sở hữu ngày 15/12/2026; nút Chuyển thành BOQ hợp đồng còn làm đường dự phòng |
 | Thư viện mẫu BOQ chỉ đọc | Implemented | |
+| Trang chi tiết BOQ chia sub-tab theo sheet Excel, bảng dòng cuộn trong khung riêng (#712) | Implemented | FR-030 đến FR-032; chỉ đổi giao diện, không đổi quyền hay quy tắc nghiệp vụ |
 | RFQ, cổng báo giá nhà cung cấp, so sánh, trao thầu | Implemented | Trao thầu dưới 3 báo giá cần lý do, giải trình và tài liệu |
 | Yêu cầu vật tư, hạn mức A | Implemented | MR do PM, Cung ứng, Trưởng bộ phận Cung ứng lập trực tiếp, hoặc tạo từ đề xuất BCH đã được Phòng CM duyệt |
 | Kho: phiếu nhập, xuất, ghi sổ, đảo | Implemented | |
@@ -354,6 +355,20 @@ Công ty biết máy nào đang ở công trường nào, ai đang giữ và khi
 
 ---
 
+### User Story 10 - Xem BOQ dài theo từng sheet (Priority: P2)
+BOQ dự thầu, BOQ hợp đồng và BOQ dự án thường có nhiều sheet (mỗi hạng mục công trình một sheet) và hàng trăm dòng. Trang chi tiết BOQ chia các dòng thành sub-tab theo sheet ghi trên từng dòng, để người xem chỉ cuộn trong một sheet mỗi lần và thấy ngay sheet nào còn thiếu đơn giá.
+**Why this priority**: một bảng duy nhất cho mọi sheet khiến Cung ứng, PM và Kế toán phải kéo rất dài để tìm một hạng mục, và khó so với file Excel gốc.
+**Independent Test**: bằng tài khoản Cung ứng, upload BOQ dự thầu có nhiều sheet; mở trang chi tiết BOQ ở màn hình 1440px và 390px; đổi qua từng sub-tab; mở thêm BOQ hợp đồng có thêm dòng từ VO và một BOQ chỉ có một sheet.
+**Acceptance Scenarios**:
+1. **Given** các dòng của BOQ thuộc từ hai nhóm trở lên (mỗi tên sheet khác nhau là một nhóm, dòng không ghi tên sheet là nhóm Khác), **When** mở trang chi tiết, **Then** hiện một sub-tab mỗi sheet theo thứ tự sheet của revision, rồi tab Khác nếu có, rồi tab Tất cả; trang mở sẵn ở tab sheet đầu tiên.
+2. **Given** một sub-tab đang chọn, **When** xem, **Then** bảng chỉ có dòng của nhóm đó, kèm số hạng mục, số dòng thiếu đơn giá và tổng tiền tính từ chính các dòng đó. Nhãn mỗi tab cho thấy số dòng thiếu đơn giá bằng chữ (không chỉ bằng màu), để thấy sheet nào thiếu mà không phải mở từng tab.
+3. **Given** các dòng chỉ thuộc một nhóm (một sheet, hoặc không dòng nào ghi tên sheet, như nhập tay hoặc mẫu chỉ lưu file), **When** mở trang, **Then** không hiện sub-tab và bảng dòng như hiện nay.
+4. **Given** tab Tất cả, **When** chọn, **Then** hiện mọi dòng của revision theo thứ tự hiện có, và tổng ở đầu trang vẫn là tổng của revision.
+5. **Given** nhiều sheet hoặc màn hình 390px, **When** xem, **Then** dải sub-tab cuộn ngang được, tab đang chọn luôn nhìn thấy, và không vỡ bố cục.
+6. **Given** bảng của một tab dài ở màn hình rộng, **When** cuộn, **Then** bảng cuộn trong khung riêng với tiêu đề cột cố định, không kéo cả trang. Ở 390px các dòng hiện dạng thẻ cuộn cùng trang.
+7. **Given** BOQ hợp đồng từ R2 trở đi tạo từ một VO, **When** mở, **Then** các sheet của file được giữ, và các dòng do VO thêm hiện ở tab mang mã VO, xếp sau các sheet của file.
+8. **Given** BOQ đã chia tab, **When** xem phần đầu trang, **Then** tên file gốc và nút tải file vẫn còn, và tóm tắt từng sheet nằm ở các tab, không lặp lại thành một lưới thẻ riêng.
+
 ### Edge Cases
 
 - Mẫu BOQ khác: tổng giá trị nhập tay phải lớn hơn 0 khi có nhập; bỏ trống nghĩa là chưa nhập. Tổng sai định dạng hoặc âm bị từ chối với lỗi nêu rõ ô tổng giá trị.
@@ -383,6 +398,10 @@ Công ty biết máy nào đang ở công trường nào, ai đang giữ và khi
 - Nơi nhận là dự án đã hoàn thành hoặc đã hủy: không chọn được. Máy đang ở dự án sau đó hoàn thành vẫn ở đó cho tới khi có phiếu điều chuyển.
 - Phiếu hiệu chuẩn chỉ lập được cho thiết bị trắc đạc. Máy không có chu kỳ không có hạn và không nhận nhắc.
 - Đổi hạn của máy sang ngày chưa nhắc mở lại nhắc cho hạn mới; ngày đã nhắc không nhắc lại. Đổi riêng chu kỳ có hiệu lực từ lần ghi xong kế tiếp.
+
+- Tên sheet khớp đúng từng ký tự, không bỏ qua chữ hoa thường; mỗi tên khác nhau là một tab. Dòng không ghi tên sheet chỉ hiện ở tab Khác và tab Tất cả.
+- Sheet có trong danh sách sheet của revision nhưng không có dòng nào: không có tab riêng, và vẫn nằm trong tổng của revision.
+- Đổi sub-tab chỉ đổi cách xem: không gọi thêm API, không đổi dữ liệu, không đổi quyền xem hay duyệt. Khi mở revision khác, tab về sheet đầu tiên.
 
 ## Clarifications
 
@@ -479,6 +498,9 @@ Công ty biết máy nào đang ở công trường nào, ai đang giữ và khi
 - **FR-027** (Implemented): Người có quyền quản lý MUST ghi được lần bảo trì hoặc hiệu chuẩn xong (ngày không ở tương lai, ghi chú tùy chọn). Với máy có chu kỳ, hạn kế tiếp MUST bằng ngày xong cộng chu kỳ (cộng tháng theo lịch; tháng đích ngắn hơn thì lấy ngày cuối tháng đích, ví dụ 31/01 cộng 1 tháng là 28/02); lần ghi có ngày sớm hơn một lần đã ghi MUST được lưu vào lịch sử nhưng MUST NOT kéo hạn kế tiếp lùi lại. Khi máy chưa có lần ghi nào, hạn kế tiếp MUST là ngày muộn hơn giữa hạn đã nhập lúc đăng ký và ngày xong cộng chu kỳ. Hệ thống MUST giữ mọi lần ghi và mọi phiếu, không sửa lại lịch sử.
 - **FR-028** (Implemented): Hệ thống MUST báo người giữ máy và mọi người có quyền xử lý khi máy còn không quá số ngày báo trước tới hạn và khi quá hạn, mỗi loại một thông báo cho mỗi hạn. Khi chưa có ai để báo, hệ thống MUST NOT coi là đã nhắc. Quá hạn nghĩa là sau ngày hạn; đúng ngày hạn máy còn là sắp đến hạn. Việc nhắc chạy trong tiến trình nền mỗi 5 phút. Đổi hạn sang ngày chưa nhắc mở lại nhắc; đổi riêng chu kỳ có hiệu lực từ lần ghi xong kế tiếp. Số ngày báo trước MUST là cài đặt ADMIN ở **Cài đặt**, mặc định 7, số nguyên từ 1 đến 365, không viết cứng (hiến pháp Principle III). Mọi chức năng MUST đi qua quyền `proc.equipment.view`, `.manage`, `.transfer`, `.confirm`, `.request`, `.handle`; không kiểm tra vai trò hay phòng ban. Mặc định: Thủ kho có đủ sáu quyền trừ `.handle`; Cung ứng có `.view`, `.manage`, `.handle`; Chỉ huy trưởng có `.view`, `.confirm`, `.request`; PM có `.view`; Trưởng bộ phận Cung ứng có `.view`, `.manage`, `.handle`. Quản trị viên và Super Admin giữ mọi quyền theo cấu hình mặc định của hệ thống, nên cũng nhận thông báo của người xử lý.
 - **FR-029** (Implemented): Lý lịch máy MUST giữ được tài liệu đính kèm như giấy kiểm định, hướng dẫn dùng máy và ảnh máy. Người có quyền xem máy mở và tải được tài liệu; người có quyền quản lý máy thêm và xóa tài liệu. Tệp nhận PDF, Word, Excel, ảnh PNG và JPG, mỗi tệp tối đa 20 MB (giới hạn kỹ thuật của dịch vụ lưu tệp tài liệu nghiệp vụ), tên tệp 1 đến 255 ký tự. Máy đã ngừng dùng vẫn cho xem và tải tài liệu nhưng MUST NOT thêm hoặc xóa tài liệu. Xóa tài liệu MUST xóa tệp trên máy chủ trước; nếu không dọn được thì tài liệu còn nguyên và người dùng được báo thử lại. Giả định chờ chủ sản phẩm xác nhận: không phân loại tài liệu, không giới hạn số tệp mỗi máy.
+- **FR-030** (Implemented): Trang chi tiết BOQ MUST chia dòng thành sub-tab khi các dòng thuộc từ hai nhóm trở lên, trong đó mỗi tên sheet ghi trên dòng (khớp đúng từng ký tự) là một nhóm và các dòng không ghi tên sheet là nhóm Khác. Không phụ thuộc có file Excel gốc hay không. Thứ tự tab: các sheet theo thứ tự sheet của revision, sheet chỉ có trên dòng theo lần xuất hiện đầu, rồi Khác, rồi Tất cả; mở sẵn ở tab sheet đầu tiên. Khi mọi dòng thuộc một nhóm, trang MUST giữ bảng đơn như hiện nay. Áp dụng cho BOQ dự thầu, hợp đồng và dự án vì cùng một trang.
+- **FR-031** (Implemented): Mỗi tab MUST hiện số hạng mục, số dòng thiếu đơn giá (`priceMissing`) và tổng thành tiền tính từ các dòng của nhóm; nhãn tab MUST nêu số dòng thiếu đơn giá bằng chữ. Dải tab MUST cuộn ngang được ở 390px. Ở màn hình rộng, bảng của một tab MUST cuộn trong khung riêng với tiêu đề cột cố định. Khi đã có tab, trang MUST bỏ lưới thẻ tóm tắt từng sheet (nay nằm ở các tab) và giữ tên file gốc cùng nút tải file.
+- **FR-032** (Implemented): Đổi sub-tab MUST chỉ đổi cách xem. Tổng ở đầu trang, quyền xem, duyệt, upload, tải file gốc và mọi quy tắc BOQ khác giữ nguyên; nhãn tab và tiêu đề có bản dịch vi, en, zh, ja. Cùng giao diện xem dòng (tab theo sheet, ô tìm theo mã hoặc mô tả, dòng chưa có đơn giá ghi bằng chữ) cũng mở ngay trong mục BOQ dự án của trang dự án qua nút Các dòng, tải khi bấm. Phiên bản chưa có dòng nào (ví dụ chỉ lưu file BOQ) hiện lời giải thích thay cho ô tìm và bảng rỗng.
 
 ### Key Entities
 
@@ -506,6 +528,7 @@ Công ty biết máy nào đang ở công trường nào, ai đang giữ và khi
 - **SC-007**: 0 số âm, chữ trong ô số hoặc kết quả công thức lỗi trở thành khối lượng, đơn giá hoặc thành tiền được lưu.
 - **SC-008**: 0 RFQ trao thầu được với dưới 3 nhà cung cấp mà thiếu loại lý do, giải trình hoặc tài liệu, kể cả qua API. 100% RFQ có từ 3 nhà cung cấp vẫn trao thầu như trước. 0 tài liệu giải trình hiện trên cổng nhà cung cấp. Người phát hành thấy cảnh báo trước khi phát hành trong 100% RFQ mời dưới 3 nhà cung cấp.
 - **SC-009**: 0 máy đổi nơi giữ trước khi người nhận xác nhận, 0 máy có hai phiếu điều chuyển cùng chờ, 0 máy đang sửa điều chuyển được, kể cả qua API. 100% máy có chu kỳ có hạn kế tiếp bằng ngày xong cộng chu kỳ sau khi ghi bảo trì.
+- **SC-010**: Với BOQ nhiều sheet, người xem tới được một hạng mục bất kỳ bằng một lần chọn tab và cuộn trong khung của nhóm đó; tổng thành tiền của các tab sheet và tab Khác bằng tổng thành tiền các dòng; 0 dòng bị mất khi đổi tab. Ở 390px không có cuộn ngang của cả trang.
 
 ## Assumptions
 
