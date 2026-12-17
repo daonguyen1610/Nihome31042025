@@ -31,6 +31,8 @@ public interface IConstructionOperationsService
     Task<List<QaQcTemplateResponse>> ListTemplatesAsync(CancellationToken ct);
     Task<QaQcTemplateResponse> CreateTemplateAsync(CreateQaQcTemplateRequest request, int userId, CancellationToken ct);
     Task<QaQcTemplateResponse?> PublishTemplateAsync(int id, string rowVersion, CancellationToken ct);
+    Task<DeletionImpactResponse?> GetTemplateDeletionImpactAsync(int id, CancellationToken ct);
+    Task<bool> DeleteTemplateAsync(int id, ConfirmDeletionRequest request, CancellationToken ct);
     Task<List<QaQcDossierResponse>> ListDossiersAsync(int projectId, CancellationToken ct);
     Task<QaQcDossierResponse?> GetDossierAsync(int projectId, int id, CancellationToken ct);
     Task<DeletionImpactResponse?> GetDossierDeletionImpactAsync(int projectId, int id, int userId, bool supervisor, CancellationToken ct);
@@ -369,6 +371,26 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         await CrmConcurrency.SaveChangesAsync(db, ct); return Map(item);
     }
 
+    // A published version is pinned by dossiers and kept as history; only a draft that nothing uses can go.
+    public async Task<DeletionImpactResponse?> GetTemplateDeletionImpactAsync(int id, CancellationToken ct)
+    {
+        var item = await db.QaQcTemplates.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
+        return item is null ? null : BuildDeletionImpact(nameof(QaQcTemplate), item.Id, $"{item.Code}-V{item.Version}",
+            item.IsPublished ? QaQcTemplateState.Published : QaQcTemplateState.Draft, item.RowVersion, item.IsPublished, 0, string.Empty);
+    }
+    public async Task<bool> DeleteTemplateAsync(int id, ConfirmDeletionRequest request, CancellationToken ct)
+    {
+        var impact = await GetTemplateDeletionImpactAsync(id, ct);
+        if (impact is null) return false;
+        ValidateDeletion(impact, request);
+        var item = await db.QaQcTemplates.SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (item is null) return false;
+        if (item.IsPublished) throw new ConstructionOperationException("Chỉ xoá được mẫu QA/QC ở trạng thái Nháp.");
+        CrmConcurrency.Apply(db, item, request.RowVersion!);
+        db.QaQcTemplates.Remove(item);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        return true;
+    }
     public async Task<List<QaQcDossierResponse>> ListDossiersAsync(int projectId, CancellationToken ct) => (await Dossiers().AsNoTracking().Where(x => x.OperationalProjectId == projectId).OrderByDescending(x => x.Id).ToListAsync(ct)).Select(x => Map(x)!).ToList();
     public async Task<QaQcDossierResponse?> GetDossierAsync(int projectId, int id, CancellationToken ct) => Map(await Dossiers().AsNoTracking().SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct));
     public async Task<DeletionImpactResponse?> GetDossierDeletionImpactAsync(int projectId, int id, int userId, bool supervisor, CancellationToken ct)

@@ -603,6 +603,15 @@ export const operationalProjectsApi = {
       `/operational-projects/${projectId}/construction/qa-qc/templates/${id}/publish`,
       { rowVersion },
     ),
+  getQaQcTemplateDeletionImpact: (projectId: number, id: number) =>
+    api.get<DeletionImpactResponse>(
+      `/operational-projects/${projectId}/construction/qa-qc/templates/${id}/deletion-impact`,
+    ),
+  deleteQaQcTemplate: (projectId: number, id: number, body: ConfirmDeletionRequest) =>
+    api.delete(`/operational-projects/${projectId}/construction/qa-qc/templates/${id}`, {
+      headers: withIdempotencyKey(randomId()).headers,
+      data: body,
+    }),
   listQaQcDossiers: (projectId: number) =>
     api.get<QaQcDossierResponse[]>(
       `/operational-projects/${projectId}/construction/qa-qc/dossiers`,

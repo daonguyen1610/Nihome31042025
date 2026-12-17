@@ -100,6 +100,13 @@ public sealed class ConstructionResourceHandoffEvent
 public enum ConstructionReviewStatus { Draft, PendingCmReview, CmApproved, CmRejected }
 public enum ConstructionHandoffStatus { NotReady, ReadyForProcurementAndFinance, MaterialRequestCreated }
 
+/// <summary>The state a QA/QC template version shows in the deletion plan.</summary>
+public enum QaQcTemplateState
+{
+    Draft,
+    Published,
+}
+
 public sealed class QaQcTemplate : IConcurrencyTracked
 {
     public int Id { get; set; }

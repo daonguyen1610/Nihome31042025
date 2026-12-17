@@ -3468,6 +3468,7 @@ CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch c
   checklist hợp lệ và Project Document đang hoạt động cùng dự án; mỗi tài liệu giữ phân
   loại rõ ràng. QS kiểm hướng hợp đồng, ngày, tổng dòng, tham chiếu mốc/phụ lục/BOQ duyệt
   và chuỗi thay thế/hoàn. Bản đã trình bất biến, chỉ sửa qua vòng review/điều chỉnh.
+- Mẫu QA/QC (`qa-qc/templates`, quyền `construction.qa-qc.template-manage`): `POST` tạo mẫu hoặc phiên bản mới cùng mã (phiên bản = `MAX(Version)+1`), `POST .../{id}/publish`, `GET .../{id}/deletion-impact` và `DELETE .../{id}` (khóa idempotency, thân `ConfirmDeletionRequest`). Chỉ xóa được phiên bản chưa phát hành; phiên bản đã phát hành bị chặn (`canDelete=false`, `400`). Kế hoạch xóa đổi giữa hai lần gọi trả `409`.
 - `QaQcTemplateSeeder` nạp `Data/Seeds/qaqc/iso-templates.json` ở mọi môi trường (gọi từ
   `DbSeeder` sau `KpiCatalogSeeder`): 19 mẫu BB-07 mã `BB07-I010-01` đến `19`, phiên bản 1, đã
   phát hành. Chỉ thêm mẫu khi chưa có dòng nào cùng mã ở bất kỳ phiên bản nào, nên khởi động lại

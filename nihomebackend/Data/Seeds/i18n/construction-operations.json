@@ -2297,5 +2297,109 @@
   {"key": "construction.error.dossierNotViewable", "category": "construction", "vi": "Bạn không xem được hồ sơ thiết kế này nên không gắn được. Chọn hồ sơ khác, bỏ trống, hoặc nhờ Chủ nhiệm thiết kế cấp quyền xem.", "en": "You cannot view this design dossier, so you cannot attach it. Pick another, leave it empty, or ask the design lead for view access.", "zh": "您无权查看此设计档案，因此无法关联。请选择其他档案、留空，或向设计负责人申请查看权限。", "ja": "この設計ファイルを閲覧できないため、関連付けできません。別のファイルを選ぶか、空欄にするか、設計責任者に閲覧権限を依頼してください。"},
   {"key": "construction.error.dossierNotFound", "category": "construction", "vi": "Không tìm thấy hồ sơ thiết kế này. Tải lại trang rồi chọn hồ sơ khác, hoặc bỏ trống.", "en": "This design dossier was not found. Reload the page, then choose another dossier or leave it empty.", "zh": "找不到此设计档案。请刷新页面，然后选择其他档案或留空。", "ja": "この設計ファイルが見つかりません。ページを再読み込みし、別のファイルを選ぶか空欄のままにしてください。"},
   {"key": "construction.error.notOnTeam", "category": "construction", "vi": "Bạn không thuộc đội của Dự án đã chọn. Chọn Dự án có bạn trong đội, hoặc nhờ PM thêm bạn vào đội.", "en": "You are not on the team of the chosen Project. Choose a Project whose team you are on, or ask the PM to add you.", "zh": "您不在所选项目的团队中。请选择您所在团队的项目，或请项目经理将您加入团队。", "ja": "選択したプロジェクトのチームに参加していません。参加しているプロジェクトを選ぶか、PMにチームへの追加を依頼してください。"},
-  {"key": "construction.error.recordLocked", "category": "construction", "vi": "Hồ sơ đã gửi, đã duyệt hoặc đã bàn giao nên chưa xoá được. Hãy huỷ hồ sơ trước, rồi xoá.", "en": "This record was submitted, approved or handed over, so it cannot be deleted yet. Cancel it first, then delete it.", "zh": "该记录已提交、已批准或已移交，暂不能删除。请先取消该记录，然后再删除。", "ja": "この記録は提出済み、承認済み、または引き渡し済みのため、まだ削除できません。先に取り消してから削除してください。"}
+  {"key": "construction.error.recordLocked", "category": "construction", "vi": "Hồ sơ đã gửi, đã duyệt hoặc đã bàn giao nên chưa xoá được. Hãy huỷ hồ sơ trước, rồi xoá.", "en": "This record was submitted, approved or handed over, so it cannot be deleted yet. Cancel it first, then delete it.", "zh": "该记录已提交、已批准或已移交，暂不能删除。请先取消该记录，然后再删除。", "ja": "この記録は提出済み、承認済み、または引き渡し済みのため、まだ削除できません。先に取り消してから削除してください。"},
+  {
+    "key": "construction.qaQc.newVersion",
+    "category": "construction",
+    "vi": "Tạo phiên bản mới",
+    "en": "New version",
+    "zh": "创建新版本",
+    "ja": "新バージョンを作成"
+  },
+  {
+    "key": "construction.qaQc.newVersionTitle",
+    "category": "construction",
+    "vi": "Phiên bản mới của mẫu {code}",
+    "en": "New version of template {code}",
+    "zh": "模板 {code} 的新版本",
+    "ja": "テンプレート {code} の新バージョン"
+  },
+  {
+    "key": "construction.qaQc.newVersionIntro",
+    "category": "construction",
+    "vi": "Sửa nội dung rồi lưu để tạo phiên bản mới của mẫu {code}. Phiên bản cũ và hồ sơ đã lập giữ nguyên. Phiên bản mới ở trạng thái Nháp cho tới khi phát hành.",
+    "en": "Change the content and save to create a new version of template {code}. Earlier versions and dossiers already made stay as they are. The new version is a draft until you publish it.",
+    "zh": "修改内容后保存，即可创建模板 {code} 的新版本。旧版本和已建立的档案保持不变。新版本在发布前为草稿。",
+    "ja": "内容を変更して保存すると、テンプレート {code} の新バージョンが作成されます。以前のバージョンと作成済みの書類はそのままです。新バージョンは公開するまで下書きです。"
+  },
+  {
+    "key": "construction.qaQc.versionLabel",
+    "category": "construction",
+    "vi": "Phiên bản {number}",
+    "en": "Version {number}",
+    "zh": "版本 {number}",
+    "ja": "バージョン {number}"
+  },
+  {
+    "key": "construction.qaQc.versionHistory",
+    "category": "construction",
+    "vi": "Các phiên bản cũ ({count})",
+    "en": "Earlier versions ({count})",
+    "zh": "历史版本（{count}）",
+    "ja": "過去のバージョン（{count}）"
+  },
+  {
+    "key": "construction.qaQc.notPublishedYet",
+    "category": "construction",
+    "vi": "Chưa phát hành",
+    "en": "Not published yet",
+    "zh": "尚未发布",
+    "ja": "未公開"
+  },
+  {
+    "key": "construction.qaQc.draftNote",
+    "category": "construction",
+    "vi": "Chưa dùng được cho hồ sơ mới cho tới khi phát hành.",
+    "en": "Not available for new dossiers until it is published.",
+    "zh": "发布前不能用于新档案。",
+    "ja": "公開するまで新しい書類には使えません。"
+  },
+  {
+    "key": "construction.qaQc.newVersionFrom",
+    "category": "construction",
+    "vi": "Tạo phiên bản mới từ phiên bản {number}",
+    "en": "Make a new version from version {number}",
+    "zh": "基于版本 {number} 创建新版本",
+    "ja": "バージョン {number} から新バージョンを作成"
+  },
+  {
+    "key": "construction.qaQc.newVersionFromThis",
+    "category": "construction",
+    "vi": "Tạo từ bản này",
+    "en": "Build on this one",
+    "zh": "基于此版本创建",
+    "ja": "このバージョンから作成"
+  },
+  {
+    "key": "construction.qaQc.versionCreated",
+    "category": "construction",
+    "vi": "Đã tạo phiên bản mới ở trạng thái Nháp.",
+    "en": "The new version is saved as a draft.",
+    "zh": "新版本已保存为草稿。",
+    "ja": "新バージョンを下書きとして保存しました。"
+  },
+  {
+    "key": "construction.qaQc.searchTemplates",
+    "category": "construction",
+    "vi": "Tìm theo mã hoặc tên mẫu",
+    "en": "Search by code or name",
+    "zh": "按编码或名称搜索",
+    "ja": "コードまたは名称で検索"
+  },
+  {
+    "key": "construction.qaQc.templateCount",
+    "category": "construction",
+    "vi": "{templates} mẫu, {versions} phiên bản",
+    "en": "{templates} templates, {versions} versions",
+    "zh": "{templates} 个模板，{versions} 个版本",
+    "ja": "{templates} 件のテンプレート、{versions} バージョン"
+  },
+  {
+    "key": "construction.qaQc.criteriaMissingHint",
+    "category": "construction",
+    "vi": "{count} hạng mục chưa có tiêu chí đạt. Hãy nhập tiêu chí cho từng hạng mục trước khi lưu.",
+    "en": "{count} items have no acceptance criteria yet. Enter the criteria for each item before you save.",
+    "zh": "有 {count} 个检查项还没有合格标准。保存前请为每一项填写标准。",
+    "ja": "{count} 件の検査項目に合格基準がありません。保存する前に各項目の基準を入力してください。"
+  }
 ]

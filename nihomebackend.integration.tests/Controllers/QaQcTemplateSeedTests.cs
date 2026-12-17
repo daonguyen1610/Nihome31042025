@@ -71,6 +71,65 @@ public sealed class QaQcTemplateSeedTests : IntegrationTestBase
             .Should().HaveCount(19);
     }
 
+    [Fact]
+    public async Task ADraftTemplateVersion_IsDeletedOnlyAfterConfirming_AndAPublishedVersionIsKept()
+    {
+        var projectId = await CreateProjectWithSiteQaQcAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        var templates = $"/api/operational-projects/{projectId}/construction/qa-qc/templates";
+        const string schema = """{"schemaVersion":1,"items":[{"code":"X1","title":"Kiểm tra","acceptanceCriteria":"Đạt"}]}""";
+
+        using var draftResponse = await Send(HttpMethod.Post, templates,
+            new { code = "BB06-NHAP-01", nameVi = "Mẫu BB-06 nháp", schemaJson = schema });
+        draftResponse.StatusCode.Should().Be(HttpStatusCode.Created);
+        var draft = await ReadJsonAsync(draftResponse);
+        var draftUrl = $"{templates}/{draft.GetProperty("id").GetInt32()}";
+        var impact = await ReadJsonAsync(await Client.GetAsync($"{draftUrl}/deletion-impact"));
+        impact.GetProperty("canDelete").GetBoolean().Should().BeTrue();
+        var plan = new
+        {
+            confirmation = impact.GetProperty("requiredConfirmation").GetString(),
+            planToken = impact.GetProperty("planToken").GetString(),
+            rowVersion = draft.GetProperty("rowVersion").GetString(),
+        };
+
+        using (var wrongCode = await Send(HttpMethod.Delete, draftUrl, new { plan.planToken, plan.rowVersion, confirmation = "SAI-MA" }))
+            wrongCode.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using (var deleted = await Send(HttpMethod.Delete, draftUrl, plan))
+            deleted.StatusCode.Should().Be(HttpStatusCode.OK, await deleted.Content.ReadAsStringAsync());
+        (await ListTemplatesAsync(projectId)).Should().NotContain(item => item.GetProperty("code").GetString() == "BB06-NHAP-01");
+
+        // A published version is pinned by dossiers and kept as history.
+        using var releasedResponse = await Send(HttpMethod.Post, templates,
+            new { code = "BB06-DA-PHAT-HANH", nameVi = "Mẫu BB-06 đã phát hành", schemaJson = schema });
+        var released = await ReadJsonAsync(releasedResponse);
+        var releasedUrl = $"{templates}/{released.GetProperty("id").GetInt32()}";
+        using var published = await Send(HttpMethod.Post, $"{releasedUrl}/publish", new { rowVersion = released.GetProperty("rowVersion").GetString() });
+        var publishedTemplate = await ReadJsonAsync(published);
+        var keptImpact = await ReadJsonAsync(await Client.GetAsync($"{releasedUrl}/deletion-impact"));
+        keptImpact.GetProperty("canDelete").GetBoolean().Should().BeFalse();
+        using var refused = await Send(HttpMethod.Delete, releasedUrl, new
+        {
+            confirmation = keptImpact.GetProperty("requiredConfirmation").GetString(),
+            planToken = keptImpact.GetProperty("planToken").GetString(),
+            rowVersion = publishedTemplate.GetProperty("rowVersion").GetString(),
+        });
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ListTemplatesAsync(projectId)).Should().Contain(item => item.GetProperty("code").GetString() == "BB06-DA-PHAT-HANH");
+
+        // Deleting a template takes the template-manage right, which a site QA/QC engineer does not hold.
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QAQC"));
+        using var forbidden = await Client.GetAsync($"{draftUrl}/deletion-impact");
+        forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    private async Task<List<JsonElement>> ListTemplatesAsync(int projectId)
+    {
+        using var response = await Client.GetAsync($"/api/operational-projects/{projectId}/construction/qa-qc/templates");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        return (await ReadJsonAsync(response)).EnumerateArray().ToList();
+    }
+
     private async Task<List<JsonElement>> ListBb07Async(int projectId)
     {
         using var response = await Client.GetAsync($"/api/operational-projects/{projectId}/construction/qa-qc/templates");
