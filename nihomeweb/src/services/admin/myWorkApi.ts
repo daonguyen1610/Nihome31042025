@@ -29,6 +29,8 @@ export interface MyWorkItem {
   rowVersion?: string | null;
   /** True when the task waits for its assigner after the work is done. */
   requiresVerification: boolean;
+  /** True when the caller is the person who confirms or returns the task. */
+  canVerify: boolean;
 }
 
 export interface MyWorkResponse {

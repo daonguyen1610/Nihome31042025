@@ -1,0 +1,36 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
+using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Models.Rbac;
+using NihomeBackend.Services;
+using nihomebackend.tests.Helpers;
+
+namespace nihomebackend.tests.Services;
+
+public sealed class DesignProjectCreatedNotifierTests : IDisposable
+{
+    private readonly NihomeBackend.Data.AppDbContext _db = DbContextFactory.Create();
+    private readonly Mock<INotificationService> _notifications = new();
+    private readonly Mock<IPermissionService> _permissions = new();
+
+    public void Dispose() => _db.Dispose();
+
+    [Fact]
+    public async Task NotifyAsync_TellsNamedPeopleAndPermissionHoldersOnceAndSkipsTheCreator()
+    {
+        _permissions.Setup(item => item.FilterByRolePermissionAsync(
+                It.IsAny<IReadOnlyCollection<int>>(), DesignProjectGrants.ReceiveNew, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<int> { 5, 9 });
+        var sut = new DesignProjectCreatedNotifier(_db, _notifications.Object, _permissions.Object,
+            NullLogger<DesignProjectCreatedNotifier>.Instance);
+        var dossier = new DesignProjectResponse { Id = 31, ProjectCode = "DP-2026-031", Name = "Thiết kế kho lạnh", ProjectManagerUserId = 9 };
+
+        await sut.NotifyAsync(dossier, createdByUserId: 9, opportunityName: "Cơ hội kho lạnh");
+
+        _notifications.Verify(n => n.NotifyManyFromTemplateAsync(
+            It.Is<IEnumerable<int>>(ids => ids.SequenceEqual(new[] { 5 })),
+            DesignProjectCreatedNotifier.Template,
+            It.Is<IDictionary<string, string>>(data => data["projectCode"] == "DP-2026-031" && data["opportunityName"] == "Cơ hội kho lạnh"),
+            "DesignProject", 31, "/admin/design-projects/31", "vi"), Times.Once());
+    }
+}

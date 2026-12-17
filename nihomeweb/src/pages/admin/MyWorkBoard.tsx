@@ -66,14 +66,21 @@ function targetsOf(item: MyWorkItem): Column[] {
   if (item.source !== "WorkTask" || item.status === "Verified" || item.relation === "Related")
     return [];
   const current = columnOf(item);
+  // Only the person who confirms may close work that waits in Chờ xác nhận; the others can reopen it.
   const targets: Column[] =
-    !item.requiresVerification || current === "review" ? ["doing", "done"] : ["doing", "review"];
+    current === "review"
+      ? item.canVerify
+        ? ["doing", "done"]
+        : ["doing"]
+      : item.requiresVerification
+        ? ["doing", "review"]
+        : ["doing", "done"];
   return targets.filter((column) => column !== current);
 }
 
 /** The assigner who waits for the work to be confirmed decides: confirm it, or return it with a reason. */
 const isAwaitingMyConfirmation = (item: MyWorkItem) =>
-  item.relation === "Created" && columnOf(item) === "review";
+  item.canVerify && columnOf(item) === "review";
 function sendMove(item: MyWorkItem, target: Column) {
   const packageId = item.containerId!;
   const rowVersion = item.rowVersion!;

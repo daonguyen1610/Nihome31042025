@@ -38,7 +38,17 @@ public class OpportunityServiceTests : IDisposable
             _projectDocuments.Object,
             new OpportunityClosureInvariantService(_db),
             _designProjects.Object,
-            _projectAccess.Object);
+            _projectAccess.Object,
+            designCreatedNotifier: new DesignProjectCreatedNotifier(
+                _db, _notifications.Object, NoReceiveNewHolders(), NullLogger<DesignProjectCreatedNotifier>.Instance));
+    }
+    private static IPermissionService NoReceiveNewHolders()
+    {
+        var permissions = new Mock<IPermissionService>();
+        permissions.Setup(item => item.FilterByRolePermissionAsync(
+                It.IsAny<IReadOnlyCollection<int>>(), DesignProjectGrants.ReceiveNew, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<int>());
+        return permissions.Object;
     }
 
     public void Dispose() => _db.Dispose();
@@ -1478,7 +1488,7 @@ public class OpportunityServiceTests : IDisposable
         // The salesperson who started it is not told about their own action.
         _notifications.Verify(n => n.NotifyManyFromTemplateAsync(
             It.Is<IEnumerable<int>>(ids => ids.SequenceEqual(new[] { designLead.Id })),
-            OpportunityService.DesignProjectCreatedTemplate,
+            DesignProjectCreatedNotifier.Template,
             It.Is<IDictionary<string, string>>(data =>
                 data["projectCode"] == "DP-2026-077" && data["opportunityName"] == opportunity.Name),
             "DesignProject", 77, "/admin/design-projects/77", "vi"), created ? Times.Once() : Times.Never());
@@ -1505,7 +1515,8 @@ public class OpportunityServiceTests : IDisposable
         var sut = new OpportunityService(_db, _notifications.Object, _quoteDocuments.Object,
             NullLogger<OpportunityService>.Instance, _projectDocuments.Object,
             new OpportunityClosureInvariantService(_db), _designProjects.Object, _projectAccess.Object,
-            permissions.Object);
+            designCreatedNotifier: new DesignProjectCreatedNotifier(
+                _db, _notifications.Object, permissions.Object, NullLogger<DesignProjectCreatedNotifier>.Instance));
         var dossier = new DesignProjectResponse { Id = 78, ProjectCode = "DP-2026-078", Name = "Thiết kế showroom" };
         _designProjects.Setup(item => item.EnsureForOpportunityAsync(opportunity.Id, sales.Id, dossier.Name, null,
                 It.IsAny<CancellationToken>()))
@@ -1516,7 +1527,7 @@ public class OpportunityServiceTests : IDisposable
 
         _notifications.Verify(n => n.NotifyManyFromTemplateAsync(
             It.Is<IEnumerable<int>>(ids => ids.SequenceEqual(new[] { designHead.Id })),
-            OpportunityService.DesignProjectCreatedTemplate,
+            DesignProjectCreatedNotifier.Template,
             It.IsAny<IDictionary<string, string>>(),
             "DesignProject", 78, "/admin/design-projects/78", "vi"), Times.Once());
     }

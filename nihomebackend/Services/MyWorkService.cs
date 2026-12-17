@@ -102,7 +102,8 @@ public sealed class MyWorkService(AppDbContext db)
                 task.Priority, task.Priority.IsRaised(), $"/admin/work-packages/{task.WorkPackageId}?taskId={task.Id}",
                 task.WorkPackageId, Convert.ToBase64String(task.RowVersion),
                 DepartmentWorkPackageService.RequiresConfirmation(task.Kind, task.Purpose, task.SourceTenderId,
-                    task.LeadUserId, task.KpiDefinitionId, task.ApproverUserId, task.AssigneeUserId)));
+                    task.LeadUserId, task.KpiDefinitionId, task.ApproverUserId, task.AssigneeUserId),
+                ApprovalDecisionRules.IsNamedApprover(task.ApproverUserId, task.LeadUserId, userId)));
         }
         foreach (var task in await designTasks.Select(task => new
         {
@@ -142,7 +143,7 @@ public sealed class MyWorkService(AppDbContext db)
         DateOnly today, int dueSoonDays, string source, int id, string code, string title, string? containerCode, string? containerName,
         bool isInternal, string relation, string? assigneeName, string status, bool isOpen, int progress,
         DateOnly start, DateOnly end, TaskPriority priority, bool isPriority, string link, int? containerId = null, string? rowVersion = null,
-        bool requiresVerification = false)
+        bool requiresVerification = false, bool canVerify = false)
     {
         var daysLate = today.DayNumber - end.DayNumber;
         return new MyWorkItemResponse
@@ -156,6 +157,7 @@ public sealed class MyWorkService(AppDbContext db)
             ContainerId = containerId,
             RowVersion = rowVersion,
             RequiresVerification = requiresVerification,
+            CanVerify = canVerify,
             IsInternal = isInternal,
             Relation = relation,
             AssigneeName = assigneeName,

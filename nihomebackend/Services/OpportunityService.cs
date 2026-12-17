@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
-using NihomeBackend.Models.Rbac;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 
@@ -17,12 +16,12 @@ public class OpportunityService(
     IProjectDocumentStagingService projectDocuments,
     IOpportunityClosureInvariantService closureInvariant,
     IDesignProjectService designProjects,
-    IProjectAccessService projectAccess, IPermissionService? permissions = null) : IOpportunityService
+    IProjectAccessService projectAccess, IPermissionService? permissions = null,
+    IDesignProjectCreatedNotifier? designCreatedNotifier = null) : IOpportunityService
 {
     private const int MaxPageSize = 100;
     private const string LostReasonMasterDataCategory = "opportunity_lost_reason";
     private const string OpportunityAssignedTemplate = "opportunity.assigned";
-    public const string DesignProjectCreatedTemplate = "design-project.created";
     private const string OpportunityStageChangedTemplate = "opportunity.stage-changed";
     private const string SignedContractRequiredCode = "OPPORTUNITY_SIGNED_CONTRACT_REQUIRED";
 
@@ -627,7 +626,7 @@ public class OpportunityService(
     {
         var opportunity = await db.Opportunities.AsNoTracking()
             .Where(item => item.Id == id && (canSeeAll || item.OwnerUserId == callerUserId))
-            .Select(item => new { item.Id, item.Stage, item.OperationalProjectId })
+            .Select(item => new { item.Id, item.Name, item.Stage, item.OperationalProjectId })
             .SingleOrDefaultAsync(ct);
         if (opportunity is null) return null;
         if (opportunity.Stage == OpportunityStage.Lost)
@@ -655,7 +654,8 @@ public class OpportunityService(
 
         var result = await designProjects.EnsureForOpportunityAsync(
             id, callerUserId, name, request.Note?.Trim(), ct);
-        if (result.Created) await FireDesignProjectCreatedAsync(result.DesignProject, id, callerUserId, ct);
+        if (result.Created && designCreatedNotifier is not null)
+            await designCreatedNotifier.NotifyAsync(result.DesignProject, callerUserId, opportunity.Name, ct);
         return new OpportunityDesignStartResponse
         {
             Created = result.Created,
@@ -852,39 +852,6 @@ public class OpportunityService(
             _ => string.Empty,
         };
         return $"Stage {from} → {to}{extra}";
-    }
-
-    /// <summary>
-    /// Tells the people named on a new design dossier, and everyone who holds the receive-new permission,
-    /// that design work can start. Sales leave the lead empty, so the permission holders name it.
-    /// </summary>
-    private async Task FireDesignProjectCreatedAsync(
-        DesignProjectResponse dossier, int opportunityId, int callerUserId, CancellationToken ct)
-    {
-        var named = new[] { dossier.DesignManagerUserId, dossier.DesignLeadUserId, dossier.ProjectManagerUserId }
-            .Where(userId => userId.HasValue).Select(userId => userId!.Value);
-        try
-        {
-            var leadAssigners = permissions is not null
-                ? await permissions.ActiveHoldersAsync(db, DesignProjectGrants.ReceiveNew, ct)
-                : new HashSet<int>();
-            var recipients = named.Concat(leadAssigners).Where(userId => userId != callerUserId).Distinct().ToList();
-            if (recipients.Count == 0) return;
-            var opportunityName = await db.Opportunities.AsNoTracking()
-                .Where(item => item.Id == opportunityId).Select(item => item.Name).SingleAsync(ct);
-            await notifications.NotifyManyFromTemplateAsync(recipients, DesignProjectCreatedTemplate,
-                new Dictionary<string, string>
-                {
-                    ["projectCode"] = dossier.ProjectCode,
-                    ["projectName"] = dossier.Name,
-                    ["opportunityName"] = opportunityName,
-                },
-                "DesignProject", dossier.Id, $"/admin/design-projects/{dossier.Id}");
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Design dossier {DesignProjectId} was created but its team was not notified.", dossier.Id);
-        }
     }
 
     private async Task FireAssignedAsync(Opportunity op, string customerName, int ownerUserId)

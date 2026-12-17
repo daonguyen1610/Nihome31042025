@@ -82,6 +82,9 @@ public sealed class MyWorkServiceTests : IDisposable
         var head = await _myWork.GetAsync(_designHead.Id, null, null);
         Assert.Equal(5, head.Items.Count);
         Assert.All(head.Items, item => Assert.Equal("Created", item.Relation));
+        // Only the package lead confirms or returns finished work; the person who did it cannot.
+        Assert.All(head.Items, item => Assert.True(item.CanVerify));
+        Assert.All(result.Items, item => Assert.False(item.CanVerify));
     }
 
     [Fact]

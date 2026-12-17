@@ -24,6 +24,8 @@ public sealed class MyWorkItemResponse
     public string? RowVersion { get; set; }
     /// <summary>True for a work task that is not done until its assigner confirms it (Chờ xác nhận).</summary>
     public bool RequiresVerification { get; set; }
+    /// <summary>True when the caller is the person who confirms or returns this task (the chosen approver or the package lead).</summary>
+    public bool CanVerify { get; set; }
     public bool IsInternal { get; set; }
     /// <summary>Assigned (I do it), Created (I gave it to someone else) or Related (see <c>MyWorkRelations</c>).</summary>
     public string Relation { get; set; } = string.Empty;
