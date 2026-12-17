@@ -273,7 +273,7 @@ export function QaQcTemplatesSection({
                     id="qa-template-code"
                     required
                     maxLength={60}
-                    readOnly={versionOf !== null}
+                    disabled={versionOf !== null}
                     value={form.code}
                     onChange={(event) => setForm({ ...form, code: event.target.value })}
                   />
