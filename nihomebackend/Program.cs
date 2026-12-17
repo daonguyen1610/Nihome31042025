@@ -143,6 +143,18 @@ app.MapControllers();
 
 app.MapFallbackToFile($"{{*path:regex({SpaHosting.FallbackPathRegex})}}", "index.html", spaFiles);
 
+app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() =>
+{
+    try
+    {
+        ProjectBoqTemplateCatalog.WarmUp();
+    }
+    catch (Exception exception)
+    {
+        app.Logger.LogWarning(exception, "BOQ template warm-up failed; the first request will read the templates instead.");
+    }
+}));
+
 app.Run();
 
 public partial class Program { }

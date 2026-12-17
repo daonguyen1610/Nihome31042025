@@ -32,6 +32,18 @@ public sealed class ProjectBoqTemplateOutlineTests
     }
 
     [Fact]
+    public void WarmUp_ReadsEveryTemplateOutlineAndShapeWithoutError()
+    {
+        ProjectBoqTemplateCatalog.WarmUp();
+
+        foreach (var template in ProjectBoqTemplateCatalog.All)
+        {
+            Assert.NotEmpty(ProjectBoqTemplateCatalog.Outline(template));
+            Assert.Equal(template.Sheets.Count, ProjectBoqTemplateCatalog.Shapes(template).Count);
+        }
+    }
+
+    [Fact]
     public void Outline_MarksExactlyTheProfileSheetsAsData()
     {
         foreach (var template in ProjectBoqTemplateCatalog.All)

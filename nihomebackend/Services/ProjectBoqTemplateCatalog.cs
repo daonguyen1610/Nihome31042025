@@ -88,6 +88,14 @@ public static class ProjectBoqTemplateCatalog
 
     private static readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, BoqSheetShape>> ShapeCache = new(StringComparer.OrdinalIgnoreCase);
 
+    // Reading every template workbook takes about a second, so the app does it once at start-up
+    // instead of on the first person who opens the template list or uploads a BOQ.
+    public static void WarmUp() => Parallel.ForEach(All, template =>
+    {
+        Outline(template);
+        Shapes(template);
+    });
+
     private static IReadOnlyList<BoqTemplate> Load()
     {
         using var stream = Resource("templates.json");
