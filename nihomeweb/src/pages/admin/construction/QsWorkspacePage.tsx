@@ -370,7 +370,7 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
                 ref={scrollToSource}
                 id={`qs-${row.id}`}
                 key={row.id}
-                className={`space-y-3 rounded-xl border border-border/80 border-t-[3px] bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] transition-shadow hover:shadow-[0_6px_18px_-4px_rgba(15,23,42,0.1)] ${
+                className={`space-y-3 rounded-xl border border-border/80 border-t-[3px] bg-card p-4 transition-shadow ${
                   row.status === "CmApproved"
                     ? "border-t-success/50"
                     : row.status === "CmRejected"

@@ -87,7 +87,7 @@ export function QuoteProgressPanel({
                 className={cn(
                   "flex min-w-[8.5rem] flex-1 items-start gap-2 rounded-lg border px-2.5 py-2 text-xs transition-colors",
                   current
-                    ? "border-primary/50 bg-primary/[0.06] shadow-[0_2px_8px_-3px_rgba(217,30,54,0.16)]"
+                    ? "border-primary/50 bg-primary/[0.06] "
                     : done
                       ? "border-success/30 bg-success-soft"
                       : "border-border/70 bg-muted/20",

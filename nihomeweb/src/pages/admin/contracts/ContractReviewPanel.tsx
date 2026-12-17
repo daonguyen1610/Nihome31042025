@@ -153,7 +153,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                 className={cn(
                   "flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors",
                   isCurrent
-                    ? "border-primary/50 bg-primary/[0.06] font-semibold text-foreground shadow-[0_2px_8px_-3px_rgba(217,30,54,0.16)]"
+                    ? "border-primary/50 bg-primary/[0.06] font-semibold text-foreground "
                     : done
                       ? "border-success/30 bg-success-soft font-medium text-success-strong"
                       : "border-border/70 bg-muted/20 text-muted-foreground",

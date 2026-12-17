@@ -41,7 +41,7 @@ export function WorkPackageCard({
       data-testid="work-package-card"
       to={`/admin/work-packages/${item.id}${location.search}`}
       state={{ workPackageListPath: location.pathname }}
-      className="group flex h-full min-w-0 flex-col rounded-xl border border-border/80 bg-card p-4 text-left transition-all hover:border-info/30 hover:shadow-[0_4px_12px_-2px_rgba(37,99,235,0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 erp-surface"
+      className="group flex h-full min-w-0 flex-col rounded-xl border border-border/80 bg-card p-4 text-left transition-all hover:border-info/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 erp-surface erp-surface-interactive"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">

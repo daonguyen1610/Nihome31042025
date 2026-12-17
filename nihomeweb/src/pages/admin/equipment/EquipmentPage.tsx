@@ -55,7 +55,7 @@ import { usePlaceLabel } from "./usePlaceLabel";
 
 const PAGE_SIZE = 25;
 const selectClass =
-  "flex h-9 w-full rounded-md border border-input bg-card px-3 py-1.5 text-[13px] shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-offset-background transition-[border-color,box-shadow] duration-150 hover:border-border focus-visible:border-brand/60 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/15 pointer-coarse:h-11";
+  "flex h-9 w-full rounded-md border border-input bg-card px-3 py-1.5 text-[13px] ring-offset-background transition-[border-color,box-shadow] duration-150 hover:border-border focus-visible:border-brand/60 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/15 pointer-coarse:h-11";
 /** The filter value for the company warehouse; a project is its id. */
 const COMPANY = "company";
 

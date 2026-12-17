@@ -380,7 +380,7 @@ function DepartmentReports({ canViewAll }: { canViewAll: boolean }) {
   useEffect(load, [load]);
 
   return (
-    <section className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-input bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+    <section className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-input bg-card p-5 erp-surface">
       <h2 className="text-base font-semibold tracking-tight">
         {t("dailyReport.departmentTitle")}
         {data && (

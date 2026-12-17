@@ -718,7 +718,7 @@ export default function RoleList() {
                               </Label>
                               <select
                                 id="rbac-role-group"
-                                className="h-9 w-full rounded-md border border-input bg-card px-3 text-[13px] shadow-[0_1px_2px_rgba(15,23,42,0.03)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
+                                className="h-9 w-full rounded-md border border-input bg-card px-3 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                                 value={selectedRole.roleGroupId ?? ""}
                                 disabled={!canManage || setGroupMutation.isPending}
                                 onChange={(event) =>
@@ -833,7 +833,7 @@ export default function RoleList() {
                         </Label>
                         <select
                           id="rbac-module"
-                          className="h-9 w-full rounded-md border border-input bg-card px-3 text-[13px] shadow-[0_1px_2px_rgba(15,23,42,0.03)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
+                          className="h-9 w-full rounded-md border border-input bg-card px-3 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                           value={moduleFilter}
                           onChange={(event) => setModuleFilter(event.target.value)}
                         >
