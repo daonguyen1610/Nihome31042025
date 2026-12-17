@@ -21,6 +21,7 @@ import {
   Link2,
   ListChecks,
   Loader2,
+  MoreHorizontal,
   Pencil,
   Plus,
   Save,
@@ -39,6 +40,13 @@ import { MultiFilePicker } from "@/components/ui/multi-file-picker";
 import { candidatesWithoutEmail, personOption, reachableWhen } from "@/lib/people";
 import { selectQuoteFinanceReview } from "@/lib/financeReview";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { QuoteProjectBoqSource } from "@/components/admin/QuoteProjectBoqSource";
 import { OTHER_BOQ_TEMPLATE } from "@/lib/boqWorkbook";
 import { QuoteProgressPanel } from "@/components/admin/QuoteProgressPanel";
@@ -961,6 +969,7 @@ const AdminQuoteDetail = () => {
     if (quote.type) params.set("quoteType", quote.type);
     navigate(`/admin/contracts?${params.toString()}`);
   };
+  const cancelAction = workflowButtons.find(({ action }) => action === "cancel");
   const canDelete = canManage && !approverOnly;
   const blockedReasons = editing
     ? []
@@ -1115,6 +1124,7 @@ const AdminQuoteDetail = () => {
             ) && <OnBehalfBadge name={decideOnBehalfOf} />}
           {!editing &&
             workflowButtons
+              .filter(({ action }) => action !== "cancel")
               .filter(({ action }) => action !== "submit" || !awaitingInputPrice)
               .map(({ action: k, blocked }) => (
                 <Button
@@ -1162,15 +1172,36 @@ const AdminQuoteDetail = () => {
               </Link>
             </Button>
           )}
-          {!editing && canDelete && (
-            <Button
-              variant="destructiveOutline"
-              disabled={!reachesQuote}
-              onClick={() => void handleDelete()}
-            >
-              <Trash2 className="mr-1.5 h-4 w-4" />
-              {t("quotes.action.delete")}
-            </Button>
+          {/* Cancel and delete are rare and final, so they wait in a menu instead of beside Duyệt. */}
+          {!editing && (cancelAction || canDelete) && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" data-testid="quote-more-actions">
+                  <MoreHorizontal className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                  {t("common.actions")}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                {cancelAction && (
+                  <DropdownMenuItem
+                    disabled={workflowBusy || !!cancelAction.blocked}
+                    onSelect={() => handleWorkflowClick("cancel")}
+                  >
+                    {t("quotes.action.cancel")}
+                  </DropdownMenuItem>
+                )}
+                {cancelAction && canDelete && <DropdownMenuSeparator />}
+                {canDelete && (
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    disabled={!reachesQuote}
+                    onSelect={() => void handleDelete()}
+                  >
+                    {t("quotes.action.delete")}
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
           {blockedReasons.map((reason) => (
             <BlockedNote key={reason} reason={reason} />
