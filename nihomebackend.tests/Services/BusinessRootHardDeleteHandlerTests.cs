@@ -148,7 +148,7 @@ public sealed class BusinessRootHardDeleteHandlerTests : IDisposable
         plans.SetupSequence(item => item.ForContractAsync(contract.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Plan(EntityTypes.Contract, contract.Id, "contract-plan"))
             .ReturnsAsync((BusinessRootHardDeletePlan?)null);
-        var handler = new ContractHardDeleteHandler(db, plans.Object, Mock.Of<IPermissionService>());
+        var handler = new ContractHardDeleteHandler(db, plans.Object, Mock.Of<IPermissionService>(), new OpportunityClosureInvariantService(db));
         var context = Context(EntityTypes.Contract, contract.Id, 42, "contract-plan");
 
         await handler.FinalizeAsync(context);
@@ -168,6 +168,38 @@ public sealed class BusinessRootHardDeleteHandlerTests : IDisposable
         Assert.Single(db.SeededRootDeletions, item =>
             item.ResourceType == EntityTypes.Contract && item.ResourceKey == contract.ContractNumber);
         Assert.DoesNotContain(db.AuditLogs, item => item.AuditId == context.OperationId.ToString("N"));
+    }
+
+    [Fact]
+    public async Task ContractFinalizer_SendsTheContractBoqBackToTheApprovedTenderBoq()
+    {
+        var customer = new Customer { Name = "Contract BOQ customer" };
+        var project = new OperationalProject { Code = "PJ-CONTRACT-BOQ", Name = "Contract BOQ project", Customer = customer };
+        var contract = new Contract { ContractNumber = "HD-BOQ-001", Customer = customer, OperationalProject = project };
+        var preparedBy = new ApplicationUser { PhoneNumber = "0900000777", FullName = "QS BOQ", Email = "qs.boq@example.com", IsActive = true };
+        db.AddRange(project, contract, preparedBy);
+        await db.SaveChangesAsync();
+        var boq = new ProjectBoqRevision
+        {
+            OperationalProjectId = project.Id,
+            UpstreamContractId = contract.Id,
+            RevisionNumber = 1,
+            Status = ProjectBoqRevisionStatus.Approved,
+            PreparedByUserId = preparedBy.Id,
+        };
+        db.ProjectBoqRevisions.Add(boq);
+        await db.SaveChangesAsync();
+        var plans = new Mock<IBusinessRootHardDeletePlanService>();
+        plans.Setup(item => item.ForContractAsync(contract.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Plan(EntityTypes.Contract, contract.Id, "contract-plan"));
+        var handler = new ContractHardDeleteHandler(db, plans.Object, Mock.Of<IPermissionService>(), new OpportunityClosureInvariantService(db));
+
+        await handler.FinalizeAsync(Context(EntityTypes.Contract, contract.Id, 42, "contract-plan"));
+
+        Assert.False(await db.Contracts.AnyAsync(item => item.Id == contract.Id));
+        var released = await db.ProjectBoqRevisions.SingleAsync(item => item.Id == boq.Id);
+        Assert.Equal(ProjectBoqRevisionStatus.TenderApproved, released.Status);
+        Assert.Null(released.UpstreamContractId);
     }
 
     [Fact]

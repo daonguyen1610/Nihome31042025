@@ -376,6 +376,10 @@ public sealed class BusinessRootHardDeletePlanService(
         var boqRevisions = await db.ProjectBoqRevisions.AsNoTracking().Where(item =>
                 item.SourceContractAppendixId.HasValue && item.SourceContractAppendix!.ContractId == id)
             .OrderBy(item => item.Id).Select(item => item.Id).ToListAsync(ct);
+        // The contract's own BOQ goes back to the approved tender BOQ, as when the contract is cancelled.
+        var contractBoqs = await db.ProjectBoqRevisions.AsNoTracking().Where(item =>
+                item.UpstreamContractId == id && item.SourceContractAppendixId == null)
+            .OrderBy(item => item.Id).Select(item => item.Id).ToListAsync(ct);
         var workPackages = await db.DepartmentWorkPackages.AsNoTracking().Where(item => item.ContractId == id)
             .OrderBy(item => item.Id).Select(item => new { item.Id, item.Code }).ToListAsync(ct);
         var continuationContracts = await db.Contracts.AsNoTracking().Where(x => x.SourceContractId == id ||
@@ -460,8 +464,10 @@ public sealed class BusinessRootHardDeletePlanService(
             }
 
             sidecarIdentifiers.Add(identity);
-            if (sidecar.SyncStatus == ProjectDocumentSyncStatus.Deleted) continue;
-            driveIdentifiers.Add(sidecar.DriveFileId!);
+            // A file that never reached Drive has nothing there to delete.
+            if (sidecar.SyncStatus == ProjectDocumentSyncStatus.Deleted ||
+                string.IsNullOrWhiteSpace(sidecar.DriveFileId)) continue;
+            driveIdentifiers.Add(sidecar.DriveFileId);
             if (driveOptions.DeleteDriveFilesOnWebDelete)
             {
                 driveDefinitions.Add(new HardDeleteItemDefinition(
@@ -481,7 +487,7 @@ public sealed class BusinessRootHardDeletePlanService(
         sidecarBlockers.Sort(StringComparer.Ordinal);
         driveIdentifiers.Sort(StringComparer.Ordinal);
 
-        var lifecycleBlockers = new List<(int Id, string Name)>();
+        var wonOpportunities = new List<(int Id, string Name)>();
         if (root.OpportunityId.HasValue && root.SignedDate.HasValue &&
             root.Status is not ContractStatus.Draft and not ContractStatus.Cancelled)
         {
@@ -491,7 +497,7 @@ public sealed class BusinessRootHardDeletePlanService(
             if (opportunity is not null && !await db.Contracts.AsNoTracking().AnyAsync(item =>
                     item.Id != id && item.OpportunityId == opportunity.Id && item.CustomerId == root.CustomerId &&
                     item.SignedDate.HasValue && item.Status != ContractStatus.Draft && item.Status != ContractStatus.Cancelled, ct))
-                lifecycleBlockers.Add((opportunity.Id, opportunity.Name));
+                wonOpportunities.Add((opportunity.Id, opportunity.Name));
         }
 
         var detail = $"/admin/contracts/{id}";
@@ -537,8 +543,10 @@ public sealed class BusinessRootHardDeletePlanService(
             "/admin/finance-control", committedPayments.Select(item => Link(item.Code, "/admin/finance-control")).ToList());
         Add(items, "contract.boqRevisions", boqRevisions.Select(Id).ToList(), DeletionImpactActions.Block,
             detail, [Link(root.ContractNumber, detail)]);
-        Add(items, "contract.wonOpportunity", lifecycleBlockers.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Block,
-            null, lifecycleBlockers.Select(item => Link(item.Name, $"/admin/opportunities/{item.Id}")).ToList());
+        Add(items, "contract.boqReleased", contractBoqs.Select(Id).ToList(), DeletionImpactActions.Unlink,
+            null, [Link(root.ContractNumber, detail)]);
+        Add(items, "contract.wonOpportunityLosesContract", wonOpportunities.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Unlink,
+            null, wonOpportunities.Select(item => Link(item.Name, $"/admin/opportunities/{item.Id}")).ToList());
         Add(items, "contract.workPackages", workPackages.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Unlink,
             null, workPackages.Select(item => Link(item.Code, $"/admin/work-packages/{item.Id}")).ToList());
         Add(items, "contract.legalActivations", legalActivations.Select(Id).ToList(), DeletionImpactActions.Delete,
@@ -557,13 +565,13 @@ public sealed class BusinessRootHardDeletePlanService(
             Part("approval-emails", approvalEmails),
             Part("appendices", appendices.Select(item => item.Id)), Part("paths", localPaths),
             Part("file-blockers", blockers), Part("projects", projects.Select(item => item.Id)),
-            Part("lifecycle", lifecycleBlockers.Select(item => item.Id)), $"drive-instance:{driveOptions.InstanceId}",
+            Part("lifecycle", wonOpportunities.Select(item => item.Id)), $"drive-instance:{driveOptions.InstanceId}",
             $"drive-delete-from-web:{driveOptions.DeleteDriveFilesOnWebDelete}",
             Part("drive-files", driveIdentifiers), Part("sidecars", sidecarIdentifiers),
             Part("sidecar-blockers", sidecarBlockers),
             Part("procurement-lines", procurementLines.Select(item => item.Id)),
             Part("rfqs", rfqs), Part("vendor-ratings", vendorRatings), Part("finance-open-payments", openPayments.Select(item => item.Id)),
-            Part("finance-committed-payments", committedPayments.Select(item => item.Id)), Part("boq-revisions", boqRevisions),
+            Part("finance-committed-payments", committedPayments.Select(item => item.Id)), Part("boq-revisions", boqRevisions), Part("contract-boqs", contractBoqs),
             Part("work-packages", workPackages.Select(item => item.Id)),
             Part("legal-activations", legalActivations),
             Part("construction-resources", constructionResources.Select(x => x.Id)),
@@ -572,7 +580,7 @@ public sealed class BusinessRootHardDeletePlanService(
                 new HardDeleteItemDefinition(HardDeleteItemKind.LocalFile, path, index))
             .Concat(driveDefinitions).ToList();
         return Plan(EntityTypes.Contract, id, root.ContractNumber, root.ContractNumber,
-            root.RowVersion, rfqs.Count == 0 && blockers.Count == 0 && lifecycleBlockers.Count == 0 && sidecarBlockers.Count == 0 &&
+            root.RowVersion, rfqs.Count == 0 && blockers.Count == 0 && sidecarBlockers.Count == 0 &&
                 procurementLines.Count == 0 && vendorRatings.Count == 0 && committedPayments.Count == 0 && boqRevisions.Count == 0 && constructionResources.Count == 0 && sentDemands.Count == 0 &&
                 !reminders.Any(item => item.Status == "Sending") &&
                 !approvalEmails.Any(item => item.Status is ApprovalEmail.Pending or ApprovalEmail.Sending) && continuationContracts.Count == 0 && continuationOpportunities.Count == 0,
@@ -750,7 +758,7 @@ public sealed class BusinessRootHardDeletePlanService(
             sidecar.ConflictWithDocumentId.HasValue ||
             !string.IsNullOrWhiteSpace(sidecar.ConflictObservedDriveFileId) ||
             !string.IsNullOrWhiteSpace(sidecar.ConflictObservedDriveVersion) ||
-            sidecar.DesiredOperation != ProjectDocumentDesiredOperation.None ||
+            sidecar.DesiredOperation != ProjectDocumentDesiredOperation.None && !NeverReachedDrive(sidecar) ||
             sidecar.SyncStatus == ProjectDocumentSyncStatus.Processing ||
             sidecar.ClaimToken.HasValue || sidecar.ClaimExpiresAt.HasValue ||
             !sidecar.SourceRecordId.HasValue || expectedPaths is null ||
@@ -764,9 +772,16 @@ public sealed class BusinessRootHardDeletePlanService(
                 !string.IsNullOrWhiteSpace(sidecar.DriveFileId) &&
                 !string.IsNullOrWhiteSpace(sidecar.DriveFolderId) && sidecar.Generation > 0,
             ProjectDocumentSyncStatus.Deleted => string.IsNullOrWhiteSpace(sidecar.DriveFileId),
+            ProjectDocumentSyncStatus.Pending => NeverReachedDrive(sidecar),
             _ => false,
         };
     }
+
+    // Queued for its first upload while Drive is off or slow: nothing exists outside the database yet.
+    private static bool NeverReachedDrive(ProjectDocument sidecar) =>
+        sidecar.SyncStatus == ProjectDocumentSyncStatus.Pending &&
+        sidecar.DesiredOperation == ProjectDocumentDesiredOperation.Upsert &&
+        string.IsNullOrWhiteSpace(sidecar.DriveFileId);
 
     private static string SidecarIdentity(ProjectDocument document) => string.Join(':',
         "project-document", document.Id, document.OperationalProjectId, document.SourceModule,
@@ -920,7 +935,8 @@ public sealed class OpportunityHardDeleteHandler(
 public sealed class ContractHardDeleteHandler(
     AppDbContext db,
     IBusinessRootHardDeletePlanService plans,
-    IPermissionService permissions)
+    IPermissionService permissions,
+    IOpportunityClosureInvariantService closureInvariant)
     : BusinessRootHardDeleteHandler(db, plans, permissions)
 {
     public override string ResourceType => EntityTypes.Contract;
@@ -945,6 +961,12 @@ public sealed class ContractHardDeleteHandler(
             await Db.ContractLegalActivations.Where(item => item.ContractId == id).ToListAsync(ct));
         foreach (var workPackage in await Db.DepartmentWorkPackages.Where(item => item.ContractId == id).ToListAsync(ct))
             workPackage.ContractId = null;
+        foreach (var boq in await Db.ProjectBoqRevisions
+                     .Where(item => item.UpstreamContractId == id && item.SourceContractAppendixId == null).ToListAsync(ct))
+        {
+            if (boq.Status == ProjectBoqRevisionStatus.Approved) boq.Status = ProjectBoqRevisionStatus.TenderApproved;
+            boq.UpstreamContractId = null;
+        }
         var removablePayments = await Db.PaymentRequests.Where(item => item.ContractId == id &&
             item.Status != PaymentRequestStatus.Approved && item.Status != PaymentRequestStatus.Paid &&
             !Db.PaymentBatchItems.Any(line => line.PaymentRequestId == item.Id)).ToListAsync(ct);
@@ -981,6 +1003,8 @@ public sealed class ContractHardDeleteHandler(
         }
         await AddSeedTombstoneAsync(EntityTypes.Contract, root.ContractNumber,
             root.ContractNumber.StartsWith("HD-SAMPLE-", StringComparison.Ordinal), requestedBy, ct);
+        await closureInvariant.ReopenWonWithoutContractAsync(
+            root, $"hợp đồng {root.ContractNumber} bị xoá vĩnh viễn", requestedBy, now, ct);
         Db.Contracts.Remove(root);
         // M-04: the project dates follow the signed sale contracts, so the frame is read after the delete.
         if (root.Direction == ContractDirection.Upstream)

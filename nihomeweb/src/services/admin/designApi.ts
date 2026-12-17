@@ -26,7 +26,11 @@ import type {
   DesignApprovalInboxReview,
   DesignReviewStage,
 } from "./types/designProjects";
-import type { HardDeleteOperationResult } from "./types/operationalProjects";
+import type {
+  ConfirmDeletionRequest,
+  DeletionImpactResponse,
+  HardDeleteOperationResult,
+} from "./types/operationalProjects";
 import type {
   PermitChecklistListParams,
   PermitChecklistListResponse,
@@ -104,6 +108,10 @@ export const designApi = {
     api.post<DesignProjectResponse>("/design-projects", body),
   updateDesignProject: (id: number, body: UpdateDesignProjectRequest) =>
     api.put<DesignProjectResponse>(`/design-projects/${id}`, body),
+  getDesignProjectDeletionImpact: (id: number) =>
+    api.get<DeletionImpactResponse>(`/design-projects/${id}/deletion-impact`),
+  deleteDesignProject: (id: number, body: ConfirmDeletionRequest) =>
+    api.delete<HardDeleteOperationResult | null>(`/design-projects/${id}`, { data: body }),
   closeDesignProject: (id: number, reason: string) =>
     api.post<DesignProjectResponse>(`/design-projects/${id}/close`, { reason }),
   getDesignSchedule: (projectId: number, params: DesignScheduleQuery = {}) =>

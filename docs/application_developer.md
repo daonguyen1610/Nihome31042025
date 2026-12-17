@@ -2864,7 +2864,12 @@ cho `DEPT_HEAD` phòng Thiết kế (PRD v2, mục 4) và quản trị viên;
 mọi quyền thiết kế của bộ quyền `DEPT_HEAD` phòng Thiết kế. Hồ sơ đóng có `Status=Cancelled`, lưu lý do, người và thời
 điểm đóng; chỉ xem được với mọi người kể cả quản trị viên, không mở lại. Form sửa không
 đặt được `Cancelled`. Phạm vi này chưa gồm các nút xoá khác trong N-03 (báo giá, cơ hội,
-dự án). Xoá vĩnh viễn Operational Project vẫn theo mục 7.
+dự án). Xoá vĩnh viễn Operational Project vẫn theo mục 7. Hồ sơ thiết kế cũng xoá vĩnh viễn theo mục 7:
+`GET /api/design-projects/{id}/deletion-impact` và `DELETE /api/design-projects/{id}` (body
+`planToken`, `confirmation`), cùng quyền `design.projects.manage` và `design.records.hard-delete`;
+sai mã xác nhận trả 400, kế hoạch đã đổi trả 409, hàng đợi xoá trả 202. Khi Kinh doanh tạo hồ sơ từ Cơ hội,
+thông báo `design-project.created` đi tới người đã ghi trên hồ sơ và mọi người giữ quyền
+`design.projects.receive-new` (trừ người tạo).
 
 Concept, Basic Design, Shop Drawing và IFC không còn `DELETE`, `deletion-impact` hay xoá
 hàng loạt (N-03). Mỗi loại dùng `POST /api/<resource>/{id}/cancel` với body

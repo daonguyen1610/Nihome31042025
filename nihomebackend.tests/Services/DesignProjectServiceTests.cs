@@ -5,6 +5,7 @@ using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Services;
+using NihomeBackend.Services.HardDelete;
 using nihomebackend.tests.Helpers;
 
 namespace nihomebackend.tests.Services;
@@ -34,7 +35,9 @@ public class DesignProjectServiceTests : IDisposable
             _db,
             NullLogger<DesignProjectService>.Instance,
             _projectAccess.Object,
-            new LegacyProjectTeamSyncService(_db));
+            new LegacyProjectTeamSyncService(_db),
+            Mock.Of<IProjectHardDeletePlanService>(),
+            Mock.Of<IHardDeleteOperationService>());
 
         var user = new ApplicationUser
         {

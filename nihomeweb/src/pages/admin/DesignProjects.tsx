@@ -7,7 +7,7 @@ import { FieldScope } from "@/components/ui/field-scope";
 import { personOption, type PersonIdentity } from "@/lib/people";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Archive, Pencil, PenTool, Plus, RefreshCcw, Search } from "lucide-react";
+import { Archive, Pencil, PenTool, Plus, RefreshCcw, Search, Trash2 } from "lucide-react";
 import { ListPanel, ListTabs, PageHeader } from "@/components/admin/ListLayout";
 import { PersonChip } from "@/components/admin/PersonChip";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -55,7 +55,9 @@ import {
   type DesignProjectStatus,
   type UpdateDesignProjectRequest,
   type ContractResponse,
+  type DeletionImpactResponse,
 } from "@/services/adminApi";
+import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 
@@ -110,6 +112,7 @@ const AdminDesignProjects = () => {
   const [searchParams] = useSearchParams();
   const canManage = has(ADMIN_PERMS.designProjectsManage);
   const canClose = has(ADMIN_PERMS.designProjectsClose);
+  const canHardDelete = canManage && has(ADMIN_PERMS.designRecordsHardDelete);
   const canCreate =
     canManage && has(ADMIN_PERMS.operationalProjectsManage) && has(ADMIN_PERMS.opportunitiesManage);
   const canPickUser = has(ADMIN_PERMS.peopleDirectory);
@@ -496,6 +499,49 @@ const AdminDesignProjects = () => {
     }
   };
 
+  // -------- permanent delete (impact preview, typed confirmation) --------
+  const [deleting, setDeleting] = useState<DesignProjectListItemResponse | null>(null);
+  const [deleteImpact, setDeleteImpact] = useState<DeletionImpactResponse | null>(null);
+  const [deleteImpactLoading, setDeleteImpactLoading] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const openDelete = async (project: DesignProjectListItemResponse) => {
+    setDeleting(project);
+    setDeleteImpact(null);
+    setDeleteError(null);
+    setDeleteImpactLoading(true);
+    try {
+      const response = await adminApi.getDesignProjectDeletionImpact(project.id);
+      setDeleteImpact(response.data);
+    } catch (err) {
+      setDeleteError(uiError(err));
+    } finally {
+      setDeleteImpactLoading(false);
+    }
+  };
+  const confirmDelete = async (confirmation: string) => {
+    if (!deleting || !deleteImpact) return null;
+    setDeleteBusy(true);
+    setDeleteError(null);
+    try {
+      const response = await adminApi.deleteDesignProject(deleting.id, {
+        planToken: deleteImpact.planToken,
+        confirmation,
+      });
+      return response.status === 204 ? null : response.data;
+    } catch (err) {
+      setDeleteError(uiError(err));
+      throw err;
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+  const completeDelete = async () => {
+    setDeleting(null);
+    setDeleteImpact(null);
+    toast({ title: t("designProjects.delete.done") });
+    await fetchList();
+  };
   // ----------------------------- render -----------------------------
 
   return (
@@ -728,7 +774,7 @@ const AdminDesignProjects = () => {
                           <dd className="font-medium">{formatDate(r.deadline, lang)}</dd>
                         </div>
                       </dl>
-                      {(canManage && open) || closable ? (
+                      {(canManage && open) || closable || canHardDelete ? (
                         <div
                           className="mt-2 flex justify-end gap-1.5"
                           onClick={(e) => e.stopPropagation()}
@@ -743,6 +789,12 @@ const AdminDesignProjects = () => {
                             <Button variant="ghost" size="sm" onClick={() => openClose(r)}>
                               <Archive className="mr-1 h-3.5 w-3.5" />
                               {t("designProjects.close.action")}
+                            </Button>
+                          ) : null}
+                          {canHardDelete ? (
+                            <Button variant="ghost" size="sm" onClick={() => void openDelete(r)}>
+                              <Trash2 className="mr-1 h-3.5 w-3.5" />
+                              {t("designProjects.delete.action")}
                             </Button>
                           ) : null}
                         </div>
@@ -865,6 +917,18 @@ const AdminDesignProjects = () => {
                                   onClick={() => openClose(r)}
                                 >
                                   <Archive className="h-4 w-4" />
+                                </Button>
+                              ) : null}
+                              {canHardDelete ? (
+                                <Button
+                                  aria-label={t("designProjects.delete.action")}
+                                  title={t("designProjects.delete.action")}
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8"
+                                  onClick={() => void openDelete(r)}
+                                >
+                                  <Trash2 className="h-4 w-4" />
                                 </Button>
                               ) : null}
                             </div>
@@ -1193,6 +1257,22 @@ const AdminDesignProjects = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <DeletionImpactDialog
+        open={deleting !== null}
+        impact={deleteImpact}
+        loading={deleteImpactLoading}
+        deleting={deleteBusy}
+        error={deleteError}
+        onOpenChange={(open) => {
+          if (!open && !deleteBusy) {
+            setDeleting(null);
+            setDeleteImpact(null);
+            setDeleteError(null);
+          }
+        }}
+        onConfirm={confirmDelete}
+        onCompleted={completeDelete}
+      />
     </AdminLayout>
   );
 };

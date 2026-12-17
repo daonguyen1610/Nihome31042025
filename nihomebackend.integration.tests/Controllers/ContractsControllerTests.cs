@@ -1382,19 +1382,12 @@ public class ContractsControllerTests : IntegrationTestBase
         transition.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ReadJsonAsync(transition)).GetProperty("status").GetString().Should().Be("Signed");
 
-        // Signing won the quote's opportunity, which blocks deleting its last valid contract (M-04).
-        var blocked = await GetDeletionImpactAsync(id);
-        blocked.GetProperty("canDelete").GetBoolean().Should().BeFalse();
-        blocked.GetProperty("items").EnumerateArray().Should().Contain(item =>
-            item.GetProperty("key").GetString() == "contract.wonOpportunity");
-        // Reopen the opportunity so the rest of the round trip still covers the delete itself.
-        await WithDbAsync(async db =>
-        {
-            var opportunityId = (await db.Contracts.SingleAsync(item => item.Id == id)).OpportunityId;
-            (await db.Opportunities.SingleAsync(item => item.Id == opportunityId))
-                .Stage = OpportunityStage.Negotiation;
-            await db.SaveChangesAsync();
-        });
+        // Signing won the quote's opportunity; deleting its last valid contract is allowed and disclosed.
+        var disclosed = await GetDeletionImpactAsync(id);
+        disclosed.GetProperty("canDelete").GetBoolean().Should().BeTrue();
+        disclosed.GetProperty("items").EnumerateArray().Should().Contain(item =>
+            item.GetProperty("key").GetString() == "contract.wonOpportunityLosesContract" &&
+            item.GetProperty("action").GetString() == "Unlink");
 
         var impact = await GetDeletionImpactAsync(id);
         impact.GetProperty("resourceType").GetString().Should().Be("Contract");
@@ -3137,7 +3130,7 @@ public class ContractsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task WonOpportunity_LastQualifyingContract_CannotBeCancelledOrDeleted()
+    public async Task WonOpportunity_LastQualifyingContract_CannotBeCancelled_ButDeleteReopensOpportunity()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var ids = await WithDbAsync(async db =>
@@ -3170,17 +3163,19 @@ public class ContractsControllerTests : IntegrationTestBase
         (await Client.PostAsJsonAsync($"/api/contracts/{ids.ContractId}/transition", new { newStatus = "Cancelled" }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var impact = await GetDeletionImpactAsync(ids.ContractId);
-        impact.GetProperty("canDelete").GetBoolean().Should().BeFalse();
+        impact.GetProperty("canDelete").GetBoolean().Should().BeTrue();
         impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
-            item.GetProperty("key").GetString() == "contract.wonOpportunity" &&
-            item.GetProperty("action").GetString() == "Block");
-        (await ConfirmDeleteAsync(ids.ContractId, impact)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var status = await WithDbAsync(db => db.Contracts
-            .Where(item => item.Id == ids.ContractId)
-            .Select(item => item.Status)
-            .SingleAsync());
-        status.Should().Be(ContractStatus.Signed);
-        (await WithDbAsync(db => db.Opportunities.AnyAsync(item => item.Id == ids.OpportunityId))).Should().BeTrue();
+            item.GetProperty("key").GetString() == "contract.wonOpportunityLosesContract" &&
+            item.GetProperty("action").GetString() == "Unlink");
+        (await ConfirmDeleteAsync(ids.ContractId, impact)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var after = await WithDbAsync(async db => new
+        {
+            ContractExists = await db.Contracts.AnyAsync(item => item.Id == ids.ContractId),
+            Opportunity = await db.Opportunities.AsNoTracking().SingleAsync(item => item.Id == ids.OpportunityId),
+        });
+        after.ContractExists.Should().BeFalse();
+        after.Opportunity.Stage.Should().Be(OpportunityStage.Negotiation);
+        after.Opportunity.WonQuoteId.Should().BeNull();
     }
 
     [Fact]

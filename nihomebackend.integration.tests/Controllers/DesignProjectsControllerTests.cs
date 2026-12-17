@@ -200,11 +200,49 @@ public class DesignProjectsControllerTests : IntegrationTestBase
 
         var response = await Client.GetAsync($"/api/design-projects/{id}/deletion-impact");
 
-        // Deletion is project-scoped now; a non-member is masked as 404.
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        // PM may view dossiers but does not hold the manage permission the preview needs.
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await WithDbAsync(db => db.DesignProjects.AnyAsync(project => project.Id == id)))
             .Should().BeTrue();
     }
+
+    [Fact]
+    public async Task Delete_RejectsWrongConfirmationAndStalePlan_ThenRemovesTheDossier()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var id = await CreateAsync(await FirstCustomerIdAsync(), "Hồ sơ thiết kế xoá thử");
+        var impactResponse = await Client.GetAsync($"/api/design-projects/{id}/deletion-impact");
+        impactResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        var impact = await ReadJsonAsync(impactResponse);
+        impact.GetProperty("canDelete").GetBoolean().Should().BeTrue();
+        var planToken = impact.GetProperty("planToken").GetString()!;
+        var confirmation = impact.GetProperty("requiredConfirmation").GetString()!;
+
+        (await DeleteDossierAsync(id, planToken, "SAI-MA")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await DeleteDossierAsync(id, new string('a', 64), confirmation)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await WithDbAsync(db => db.DesignProjects.AnyAsync(project => project.Id == id))).Should().BeTrue();
+
+        (await DeleteDossierAsync(id, planToken, confirmation)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await WithDbAsync(db => db.DesignProjects.AnyAsync(project => project.Id == id))).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Delete_ByPm_IsHiddenAndKeepsTheDossier()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var id = await CreateAsync(await FirstCustomerIdAsync(), "Hồ sơ thiết kế không được xoá");
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
+
+        (await DeleteDossierAsync(id, new string('a', 64), "ANY")).StatusCode.Should().BeOneOf(
+            HttpStatusCode.NotFound, HttpStatusCode.Forbidden);
+        (await WithDbAsync(db => db.DesignProjects.AnyAsync(project => project.Id == id))).Should().BeTrue();
+    }
+
+    private Task<HttpResponseMessage> DeleteDossierAsync(int id, string planToken, string confirmation) =>
+        Client.SendAsync(new HttpRequestMessage(HttpMethod.Delete, $"/api/design-projects/{id}")
+        {
+            Content = JsonContent.Create(new { planToken, confirmation }),
+        });
 
     [Fact]
     public async Task MultipleDesignFlows_ShareOperationalProjectWithoutReplacingEachOther()

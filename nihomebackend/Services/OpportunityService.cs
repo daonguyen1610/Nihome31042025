@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Models.Rbac;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 
@@ -853,18 +854,22 @@ public class OpportunityService(
         return $"Stage {from} → {to}{extra}";
     }
 
-    /// <summary>Tells the people already named on a new design dossier that design work can start.</summary>
+    /// <summary>
+    /// Tells the people named on a new design dossier, and everyone who holds the receive-new permission,
+    /// that design work can start. Sales leave the lead empty, so the permission holders name it.
+    /// </summary>
     private async Task FireDesignProjectCreatedAsync(
         DesignProjectResponse dossier, int opportunityId, int callerUserId, CancellationToken ct)
     {
-        var recipients = new[] { dossier.DesignManagerUserId, dossier.DesignLeadUserId, dossier.ProjectManagerUserId }
-            .Where(userId => userId.HasValue && userId != callerUserId)
-            .Select(userId => userId!.Value)
-            .Distinct()
-            .ToList();
-        if (recipients.Count == 0) return;
+        var named = new[] { dossier.DesignManagerUserId, dossier.DesignLeadUserId, dossier.ProjectManagerUserId }
+            .Where(userId => userId.HasValue).Select(userId => userId!.Value);
         try
         {
+            var leadAssigners = permissions is not null
+                ? await permissions.ActiveHoldersAsync(db, DesignProjectGrants.ReceiveNew, ct)
+                : new HashSet<int>();
+            var recipients = named.Concat(leadAssigners).Where(userId => userId != callerUserId).Distinct().ToList();
+            if (recipients.Count == 0) return;
             var opportunityName = await db.Opportunities.AsNoTracking()
                 .Where(item => item.Id == opportunityId).Select(item => item.Name).SingleAsync(ct);
             await notifications.NotifyManyFromTemplateAsync(recipients, DesignProjectCreatedTemplate,

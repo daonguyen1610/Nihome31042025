@@ -8,10 +8,18 @@ public interface IOpportunityClosureInvariantService
 {
     Task<bool> HasQualifyingContractAsync(int opportunityId, int customerId, int? excludingContractId = null, CancellationToken ct = default);
     Task EnsureContractMutationPreservesWonAsync(Contract current, int? newOpportunityId, int newCustomerId, ContractStatus newStatus, DateTime? newSignedDate, bool deleting, CancellationToken ct = default);
+
+    /// <summary>
+    /// A Won opportunity must keep a signed contract, so losing its last one takes it back to
+    /// Negotiation, unlocks the winning quote link and leaves a history line. Returns whether it moved.
+    /// </summary>
+    Task<bool> ReopenWonWithoutContractAsync(Contract lost, string historyNote, int callerUserId, DateTime now, CancellationToken ct = default);
 }
 
 public sealed class OpportunityClosureInvariantService(AppDbContext db) : IOpportunityClosureInvariantService
 {
+    private const int WinProbabilityAfterReopen = 50;
+
     public Task<bool> HasQualifyingContractAsync(
         int opportunityId,
         int customerId,
@@ -54,5 +62,32 @@ public sealed class OpportunityClosureInvariantService(AppDbContext db) : IOppor
 
         throw new ContractValidationException(
             "Không thể thay đổi hợp đồng hợp lệ cuối cùng của cơ hội Đã thắng. Hãy duy trì ít nhất một hợp đồng cùng khách hàng, đã ký và không ở trạng thái Nháp/Đã hủy. Nếu hợp đồng có sai sót, nhờ người có quyền Huỷ hợp đồng đã ký (mặc định là Admin) huỷ kèm lý do.");
+    }
+
+    public async Task<bool> ReopenWonWithoutContractAsync(
+        Contract lost, string historyNote, int callerUserId, DateTime now, CancellationToken ct = default)
+    {
+        if (!lost.OpportunityId.HasValue) return false;
+        var opportunity = await db.Opportunities.FirstOrDefaultAsync(o => o.Id == lost.OpportunityId.Value, ct);
+        if (opportunity is null || opportunity.Stage != OpportunityStage.Won ||
+            opportunity.CustomerId != lost.CustomerId) return false;
+        if (await HasQualifyingContractAsync(opportunity.Id, opportunity.CustomerId, lost.Id, ct)) return false;
+        opportunity.Stage = OpportunityStage.Negotiation;
+        opportunity.WinProbability = WinProbabilityAfterReopen;
+        opportunity.ClosedAt = null;
+        opportunity.WonQuoteId = null;
+        opportunity.WonTenderId = null;
+        opportunity.UpdatedAt = now;
+        opportunity.UpdatedByUserId = callerUserId;
+        db.OpportunityActivities.Add(new OpportunityActivity
+        {
+            OpportunityId = opportunity.Id,
+            Type = OpportunityActivityType.StageChange,
+            OccurredAt = now,
+            Content = $"Stage Won → Negotiation · {historyNote}",
+            CreatedByUserId = callerUserId,
+            CreatedAt = now,
+        });
+        return true;
     }
 }
