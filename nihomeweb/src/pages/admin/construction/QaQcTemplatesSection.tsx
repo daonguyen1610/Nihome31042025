@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { ClipboardCheck, FilePlus2, Plus, Trash2 } from "lucide-react";
 import { PageEmpty } from "@/components/PageState";
+import { ConstructionDeletionControl } from "./ConstructionDeletionControl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -52,6 +53,8 @@ export function QaQcTemplatesSection({
   const [open, setOpen] = useState(false);
   const [acting, setActing] = useState(false);
   const [form, setForm] = useState({ code: "", nameVi: "" });
+  // Set when the dialog makes a new version of a template, so its code stays as it is.
+  const [versionOf, setVersionOf] = useState<QaQcTemplateResponse | null>(null);
   const [checklistItems, setChecklistItems] = useState<QaQcTemplateItem[]>(() => [
     nextChecklistItem([]),
   ]);
@@ -110,8 +113,23 @@ export function QaQcTemplatesSection({
     }
   };
 
+  const openNewVersion = (template: QaQcTemplateResponse) => {
+    let items: QaQcTemplateItem[];
+    try {
+      items = parseQaQcTemplateSchema(template.schemaJson);
+    } catch {
+      toast({ variant: "destructive", title: t("construction.qaQc.invalidSchemaJson") });
+      return;
+    }
+    setVersionOf(template);
+    setForm({ code: template.code, nameVi: template.nameVi });
+    setChecklistItems(items);
+    setAdvancedJson(serializeQaQcTemplateSchema(items));
+    setOpen(true);
+  };
   const openCreate = () => {
     const initialItems = [nextChecklistItem([])];
+    setVersionOf(null);
     setForm({ code: "", nameVi: "" });
     setChecklistItems(initialItems);
     setAdvancedJson(serializeQaQcTemplateSchema(initialItems));
@@ -193,12 +211,33 @@ export function QaQcTemplatesSection({
                 </Badge>
               </div>
               <p className="text-sm">v{template.version}</p>
-              {!template.isPublished && (
-                <Button size="sm" onClick={() => void publishTemplate(template)}>
-                  <ClipboardCheck className="mr-2 h-4 w-4" />
-                  {t("construction.qaQc.publish")}
-                </Button>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {!template.isPublished && (
+                  <Button size="sm" onClick={() => void publishTemplate(template)}>
+                    <ClipboardCheck className="mr-2 h-4 w-4" />
+                    {t("construction.qaQc.publish")}
+                  </Button>
+                )}
+                {canManageTemplates && (
+                  <Button size="sm" variant="outline" onClick={() => openNewVersion(template)}>
+                    <FilePlus2 className="mr-2 h-4 w-4" />
+                    {t("construction.qaQc.newVersion")}
+                  </Button>
+                )}
+                {canManageTemplates && !template.isPublished && (
+                  <ConstructionDeletionControl
+                    rowVersion={template.rowVersion}
+                    getImpact={() => adminApi.getQaQcTemplateDeletionImpact(projectId, template.id)}
+                    deleteRecord={(request) =>
+                      adminApi.deleteQaQcTemplate(projectId, template.id, request)
+                    }
+                    onDeleted={() => {
+                      setTemplates((current) => current.filter((row) => row.id !== template.id));
+                      onChanged?.();
+                    }}
+                  />
+                )}
+              </div>
             </article>
           ))}
         </div>
@@ -216,8 +255,16 @@ export function QaQcTemplatesSection({
           >
             <div className="min-h-0 space-y-5 overflow-y-auto px-4 pb-6 pt-5 sm:px-6 sm:pt-6">
               <DialogHeader className="pr-8 text-left">
-                <DialogTitle>{t("construction.qaQc.newTemplate")}</DialogTitle>
-                <DialogDescription>{t("construction.qaQc.templateFormIntro")}</DialogDescription>
+                <DialogTitle>
+                  {versionOf
+                    ? t("construction.qaQc.newVersionTitle", { code: versionOf.code })
+                    : t("construction.qaQc.newTemplate")}
+                </DialogTitle>
+                <DialogDescription>
+                  {versionOf
+                    ? t("construction.qaQc.newVersionIntro", { code: versionOf.code })
+                    : t("construction.qaQc.templateFormIntro")}
+                </DialogDescription>
               </DialogHeader>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
@@ -226,6 +273,7 @@ export function QaQcTemplatesSection({
                     id="qa-template-code"
                     required
                     maxLength={60}
+                    readOnly={versionOf !== null}
                     value={form.code}
                     onChange={(event) => setForm({ ...form, code: event.target.value })}
                   />

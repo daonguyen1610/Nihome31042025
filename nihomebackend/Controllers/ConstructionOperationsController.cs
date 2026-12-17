@@ -71,6 +71,12 @@ public sealed class ConstructionOperationsController(
     public Task<IActionResult> PublishTemplate(int projectId, int id, ProcurementTransitionRequest request, CancellationToken ct)
     { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return Run(projectId, uid => service.PublishTemplateAsync(id, request.RowVersion, ct)); }
 
+    [HttpGet("qa-qc/templates/{id:int}/deletion-impact"), RequirePermission("construction.qa-qc", "template-manage")]
+    public Task<IActionResult> TemplateDeletionImpact(int projectId, int id, CancellationToken ct) => Run(projectId, uid => service.GetTemplateDeletionImpactAsync(id, ct));
+    [HttpDelete("qa-qc/templates/{id:int}"), RequirePermission("construction.qa-qc", "template-manage"), Idempotency("construction.qa-qc.template.delete", requireKey: true)]
+    public Task<IActionResult> DeleteTemplate(int projectId, int id, ConfirmDeletionRequest request, CancellationToken ct) =>
+        Run(projectId, async uid => await DeleteAsync(projectId, id, "construction.qa-qc.template.delete", EntityTypes.QaQcTemplate,
+            () => service.DeleteTemplateAsync(id, request, ct)));
     [HttpGet("qa-qc/dossiers"), RequirePermission("construction.qa-qc", "view")]
     public Task<IActionResult> Dossiers(int projectId, CancellationToken ct) => Run(projectId, uid => service.ListDossiersAsync(projectId, ct));
     [HttpGet("qa-qc/dossiers/{id:int}"), RequirePermission("construction.qa-qc", "view")]
@@ -140,6 +146,7 @@ public sealed class ConstructionOperationsController(
         try { var value = await action(userId); if (value is null) return NotFound(); return created ? StatusCode(StatusCodes.Status201Created, value) : Ok(value); }
         catch (ConstructionOperationException ex) { return BadRequest(new { message = ex.Message }); }
         catch (QaQcAcceptanceException ex) { return BadRequest(new { code = ex.Code, field = ex.Field, message = ex.Message }); }
+        catch (DeletionPlanChangedException ex) { return Conflict(new { message = ex.Message }); }
     }
 
     private async Task<IActionResult> RunOptional<T>(int projectId, Func<int, Task<T?>> action)
