@@ -165,7 +165,10 @@ test("template tabs preserve drafts and submission delivers the confirmed approv
       .filter({ has: page.getByRole("combobox", { name: "Người duyệt" }) });
     // Nobody is preselected: the email is shown once the sender picks the approver.
     await dialog.getByRole("combobox", { name: "Người duyệt" }).click();
-    await page.getByRole("option", { name: new RegExp(lead.name) }).click();
+    // Type the name and press Enter: the option list re-renders while the preview loads, so a click can miss it.
+    await page.keyboard.type(lead.name);
+    await expect(page.getByRole("option", { name: new RegExp(lead.name) })).toBeVisible();
+    await page.keyboard.press("Enter");
     // No address is typed: the email goes to the chosen approver's account address.
     await expect(dialog.getByLabel("Người nhận", { exact: true })).toHaveCount(0);
     await expect(dialog).toContainText(marker);
@@ -193,7 +196,10 @@ test("template tabs preserve drafts and submission delivers the confirmed approv
       .slice(0, 2);
     expect(copied).toHaveLength(2);
     await dialog.getByRole("combobox", { name: "Người duyệt" }).click();
-    await page.getByRole("option", { name: new RegExp(lead.name) }).click();
+    // Type the name and press Enter: the option list re-renders while the preview loads, so a click can miss it.
+    await page.keyboard.type(lead.name);
+    await expect(page.getByRole("option", { name: new RegExp(lead.name) })).toBeVisible();
+    await page.keyboard.press("Enter");
     const confirm = dialog.getByRole("button", { name: "Gửi duyệt và thông báo", exact: true });
     const checklist = dialog.getByTestId("people-checklist");
     for (const contact of copied) {
