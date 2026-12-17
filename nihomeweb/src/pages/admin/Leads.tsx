@@ -19,6 +19,7 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError, isConcurrencyConflict } from "@/lib/apiError";
 import { validateContact } from "@/lib/validation";
 import { personOption } from "@/lib/people";
+import { leadActivityText } from "@/lib/leadActivity";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
   InlineWarning,
@@ -1386,7 +1387,7 @@ const AdminLeads = () => {
                     entries={detail.activities.map((a) => ({
                       id: a.id,
                       typeLabel: t(`leads.activity.${a.type}`),
-                      content: a.content,
+                      content: leadActivityText(a.content, t),
                       createdByName: a.createdByName,
                       at: a.createdAt,
                     }))}

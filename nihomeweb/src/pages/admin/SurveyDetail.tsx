@@ -266,7 +266,10 @@ const AdminSurveyDetail = () => {
           t("surveys.field.participants"),
           survey.participants.map((participant) => participant.fullName).join(", ") || "—",
         ],
-        [t("surveys.field.linkedProject"), survey.linkedProjectName ?? "—"],
+        // The legacy website project is shown only when set; the project below is the real one.
+        ...(survey.linkedProjectName
+          ? [[t("surveys.field.linkedProject"), survey.linkedProjectName] as [string, string]]
+          : []),
         [t("surveys.field.linkedOpportunity"), survey.linkedOpportunityName ?? "—"],
         [t("surveys.field.operationalProject"), survey.operationalProjectName ?? "—"],
         [t("surveys.detail.info.createdAt"), formatDateTime(survey.createdAt)],

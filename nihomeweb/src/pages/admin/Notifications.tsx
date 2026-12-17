@@ -22,6 +22,7 @@ import { useAppDispatch, useAppSelector } from "@/store";
 import type { NotificationDto } from "@/services/notificationApi";
 import { formatRelativeTime, moduleIcon } from "@/components/layout/notificationUtils";
 import { groupNumber } from "@/lib/numberFormat";
+import { notificationBodyText } from "@/lib/notificationBody";
 
 const PAGE_SIZE = 20;
 
@@ -200,7 +201,7 @@ const Notifications = () => {
                         </span>
                         {notification.body ? (
                           <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">
-                            {notification.body}
+                            {notificationBodyText(notification.body)}
                           </span>
                         ) : null}
                         <span className="mt-2 block text-xs text-muted-foreground md:hidden">

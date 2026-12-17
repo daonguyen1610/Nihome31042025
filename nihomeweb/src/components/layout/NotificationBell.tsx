@@ -18,6 +18,7 @@ import { useAppDispatch, useAppSelector } from "@/store";
 import type { NotificationDto } from "@/services/notificationApi";
 import { formatRelativeTime, moduleIcon } from "@/components/layout/notificationUtils";
 import { groupNumber } from "@/lib/numberFormat";
+import { notificationBodyText } from "@/lib/notificationBody";
 
 const POLL_INTERVAL_MS = 60_000;
 
@@ -180,7 +181,7 @@ export function NotificationBell() {
                     </span>
                     {notification.body ? (
                       <span className="mt-1 block line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                        {notification.body}
+                        {notificationBodyText(notification.body)}
                       </span>
                     ) : null}
                     <span className="mt-1.5 block text-[11px] text-muted-foreground">

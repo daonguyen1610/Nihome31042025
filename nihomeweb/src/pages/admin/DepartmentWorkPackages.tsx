@@ -2080,7 +2080,11 @@ const DepartmentWorkPackages = () => {
               />
             </Field>
             {projectSchedule?.publishedRevisionId && (
-              <Field label={t("operationalProjects.schedule.milestone")} className="sm:col-span-2">
+              <Field
+                label={t("operationalProjects.schedule.milestone")}
+                className="sm:col-span-2"
+                required
+              >
                 <Select
                   value={taskForm.projectScheduleNodeId ?? ""}
                   onValueChange={(value) =>
@@ -2100,6 +2104,11 @@ const DepartmentWorkPackages = () => {
                       ))}
                   </SelectContent>
                 </Select>
+                {!taskForm.projectScheduleNodeId && (
+                  <p className="text-xs text-muted-foreground">
+                    {t("operationalProjects.schedule.milestoneRequired")}
+                  </p>
+                )}
               </Field>
             )}
             {detail?.kind === "Internal" && (

@@ -44,6 +44,8 @@
   {"key": "leads.activity.Email", "category": "leads", "vi": "Email", "en": "Email", "zh": "邮件", "ja": "メール"},
   {"key": "leads.activity.Meeting", "category": "leads", "vi": "Gặp mặt", "en": "Meeting", "zh": "会面", "ja": "会議"},
   {"key": "leads.activity.Note", "category": "leads", "vi": "Ghi chú", "en": "Note", "zh": "备注", "ja": "メモ"},
+  {"key": "leads.activity.converted", "category": "leads", "vi": "Đã chuyển đổi thành khách hàng.", "en": "Converted to a customer.", "zh": "已转换为客户。", "ja": "顧客に変換しました。"},
+  {"key": "leads.activity.convertedWithOpportunity", "category": "leads", "vi": "Đã chuyển đổi thành khách hàng và cơ hội.", "en": "Converted to a customer and an opportunity.", "zh": "已转换为客户和商机。", "ja": "顧客と商談に変換しました。"},
   {"key": "leads.convert.button", "category": "leads", "vi": "Chuyển thành Khách hàng", "en": "Convert to customer", "zh": "转换为客户", "ja": "顧客に変換"},
   {"key": "leads.convert.confirmTitle", "category": "leads", "vi": "Chuyển đổi Lead", "en": "Convert Lead", "zh": "转换线索", "ja": "リード変換"},
   {"key": "leads.convert.confirmBody", "category": "leads", "vi": "Sau khi chuyển đổi, Lead này sẽ bị khoá và không thể chỉnh sửa. Bạn có chắc chắn?", "en": "Once converted the lead is locked and cannot be edited. Continue?", "zh": "转换后线索将被锁定且无法再编辑,是否继续?", "ja": "変換後、このリードはロックされ編集できなくなります。続行しますか?"},
