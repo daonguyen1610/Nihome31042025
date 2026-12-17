@@ -388,12 +388,12 @@ export function BoqWorkbookUploadDialog({
             </section>
           )}
         </div>
-        <DialogFooter className="sm:items-center">
+        <div role="status" className="text-sm text-muted-foreground sm:text-right">
           {needsAcceptance && (
-            <p role="status" className="text-sm text-muted-foreground sm:mr-auto">
-              {t("boqWorkbook.confirmNeedsAccept")}
-            </p>
+            <p id="boq-workbook-confirm-hint">{t("boqWorkbook.confirmNeedsAccept")}</p>
           )}
+        </div>
+        <DialogFooter>
           <Button
             type="button"
             variant="outline"
@@ -412,6 +412,7 @@ export function BoqWorkbookUploadDialog({
               (target.kind === "project" && !contractId)
             }
             data-testid="boq-workbook-confirm"
+            aria-describedby={needsAcceptance ? "boq-workbook-confirm-hint" : undefined}
             onClick={() =>
               void run(async () => {
                 // A missing total is a reminder, never a block (owner decision 2026-12-07).

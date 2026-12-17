@@ -835,10 +835,10 @@ internal static class DeletionImpactPlanner
             email.RefEntityType == EntityTypes.DepartmentFinanceReview && reviewIds.Contains(email.RefEntityId));
     }
 
-    /// <summary>Sent or failed emails go with the record; one still waiting or sending blocks until it is sent.</summary>
     // A record with no name worth showing (a status such as Sent says nothing to the person) lists no example.
     private const string NoExample = "";
 
+    /// <summary>Sent or failed emails go with the record; one still waiting or sending blocks until it is sent.</summary>
     private static async Task AddApprovalEmailsAsync(List<PlanItem> items, string group, IQueryable<ApprovalEmail> emails,
         CancellationToken ct, string? blockGroup = null)
     {
