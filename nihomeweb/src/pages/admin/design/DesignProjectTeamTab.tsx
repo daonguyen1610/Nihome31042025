@@ -2323,7 +2323,7 @@ export const OperationalProjectTeamPanel = ({
                   type="button"
                   variant="link"
                   size="sm"
-                  className="h-auto px-0 text-xs"
+                  className="h-auto px-0"
                   onClick={() => {
                     setResumeAssignment(assignmentDialog);
                     setAssignmentDialog(null);

@@ -497,7 +497,7 @@ function Figure({
       <dt className="text-[11px] font-semibold text-muted-foreground">{label}</dt>
       <dd
         className={cn(
-          "mt-1 font-mono text-2xl font-bold tabular-nums text-foreground",
+          "mt-1 font-mono text-2xl font-semibold tabular-nums text-foreground",
           attention && "text-destructive",
         )}
       >

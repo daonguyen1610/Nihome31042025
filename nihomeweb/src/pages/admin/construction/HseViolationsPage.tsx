@@ -732,7 +732,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
               )}
               {actionButtons(detail)}
               <section>
-                <h2 className="mb-3 text-sm font-bold text-foreground">{t("hse.history")}</h2>
+                <h2 className="mb-3 text-sm font-semibold text-foreground">{t("hse.history")}</h2>
                 <ol className="space-y-3 border-l border-border pl-4">
                   {detail.events.map((event) => (
                     <li key={event.id} className="text-sm">

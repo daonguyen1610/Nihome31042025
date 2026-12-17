@@ -420,7 +420,7 @@ export default function VendorPage() {
                         </td>
                         <td className="px-3.5 py-2.5 text-[13px]">
                           <p>{vendor.contactPerson || t("common.noData")}</p>
-                          <p className="mt-0.5 font-mono text-[11.5px] text-muted-foreground">
+                          <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
                             {vendor.phone || vendor.email || t("common.noData")}
                           </p>
                         </td>

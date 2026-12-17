@@ -138,7 +138,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
       className="rounded-xl border border-border/80 bg-card p-5 erp-surface"
       data-testid="contract-review-panel"
     >
-      <h2 className="text-[14px] font-semibold tracking-tight text-foreground">
+      <h2 className="text-sm font-semibold tracking-tight text-foreground">
         {t("contracts.review.flowTitle")}
       </h2>
       {flowIndex >= 0 && (

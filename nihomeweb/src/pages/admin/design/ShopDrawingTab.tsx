@@ -915,7 +915,7 @@ const DisciplineSection = ({
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-6 gap-1 px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                            className="h-6 gap-1 px-1.5 text-muted-foreground hover:text-foreground"
                             onClick={() => onOpenRevisions(row)}
                             data-testid={`shop-drawing-revisions-${row.id}`}
                           >
@@ -938,7 +938,7 @@ const DisciplineSection = ({
                       <Button
                         size="sm"
                         variant="outline"
-                        className="mt-2 h-8 text-xs"
+                        className="mt-2"
                         onClick={() => onStartRevision(row)}
                         data-testid={`shop-drawing-start-rev-${row.id}`}
                       >

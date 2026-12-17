@@ -739,7 +739,7 @@ export const SiteDiaryPanel = ({
                       <span className="inline-flex rounded border border-border bg-workspace px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
                         {row.operationalProjectCode}
                       </span>
-                      <div className="mt-1 font-mono text-base font-bold tabular-nums text-foreground">
+                      <div className="mt-1 font-mono text-base font-semibold tabular-nums text-foreground">
                         {formatDate(row.diaryDate, lang)}
                       </div>
                     </div>

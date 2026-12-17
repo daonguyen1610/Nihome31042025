@@ -98,7 +98,7 @@ export const ContractHeader = ({
           <header className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-3">
-                <h1 className="break-words font-mono text-2xl font-bold tracking-tight text-foreground">
+                <h1 className="text-xl font-semibold tracking-tight sm:text-2xl break-words font-mono text-foreground">
                   {contract.contractNumber}
                 </h1>
                 <Badge className={cn("border", STATUS_STYLES[contract.status])}>
@@ -167,7 +167,7 @@ export const ContractHeader = ({
           {facts.map((fact) => (
             <div key={fact.label} className="flex flex-col justify-between gap-1 px-5 py-3.5">
               <dt className="text-xs font-medium text-muted-foreground">{fact.label}</dt>
-              <dd className={cn("font-mono text-lg font-bold tabular-nums", fact.className)}>
+              <dd className={cn("font-mono text-lg font-semibold tabular-nums", fact.className)}>
                 {fact.value}
               </dd>
             </div>

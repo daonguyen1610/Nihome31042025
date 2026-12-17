@@ -817,7 +817,7 @@ const DepartmentWorkPackages = () => {
               className="min-w-0 space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card p-5 erp-surface"
               data-testid="work-package-detail-header"
             >
-              <Button variant="ghost" size="sm" asChild className="-ml-2 h-8">
+              <Button variant="ghost" size="sm" asChild className="-ml-2">
                 <Link data-testid="work-package-back" to={detailBackTarget}>
                   <ArrowLeft className="mr-1.5 h-4 w-4" />
                   {t("workPackages.back")}
@@ -826,7 +826,7 @@ const DepartmentWorkPackages = () => {
               <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div className="min-w-0 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="min-w-0 max-w-full [overflow-wrap:anywhere] text-xl font-semibold tracking-tight sm:text-2xl">
+                    <h1 className="text-xl font-semibold tracking-tight sm:text-2xl min-w-0 max-w-full [overflow-wrap:anywhere]">
                       <span className="mr-2 rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-sm font-medium text-foreground align-middle">
                         {detail.code}
                       </span>

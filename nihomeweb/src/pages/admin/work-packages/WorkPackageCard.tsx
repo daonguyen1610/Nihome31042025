@@ -47,7 +47,7 @@ export function WorkPackageCard({
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Badge
             variant="outline"
-            className="whitespace-nowrap border-info/30 bg-info-soft font-mono text-[11.5px] font-medium tabular-nums text-info-strong"
+            className="whitespace-nowrap border-info/30 bg-info-soft font-mono text-[11px] font-medium tabular-nums text-info-strong"
             data-testid="work-package-code"
           >
             {item.code}

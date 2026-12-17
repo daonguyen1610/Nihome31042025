@@ -784,7 +784,7 @@ const AdminDesignProjects = () => {
                           {...rowAction(() => openDetail(r.id))}
                         >
                           <td className="whitespace-nowrap py-2.5 pl-3 pr-2">
-                            <span className="inline-flex rounded-md border border-indigo/30 bg-indigo/10/75 px-2 py-0.5 font-mono text-[11.5px] font-medium text-indigo">
+                            <span className="inline-flex rounded-md border border-indigo/30 bg-indigo/10 px-2 py-0.5 font-mono text-[11px] font-medium text-indigo">
                               {r.projectCode}
                             </span>
                           </td>
@@ -825,7 +825,7 @@ const AdminDesignProjects = () => {
                               {t(`designProjects.status.${r.status}`)}
                             </Badge>
                           </td>
-                          <td className="whitespace-nowrap px-2 py-2.5 font-mono text-[11.5px] tabular-nums text-foreground">
+                          <td className="whitespace-nowrap px-2 py-2.5 font-mono text-[11px] tabular-nums text-foreground">
                             {formatDate(r.deadline, lang)}
                           </td>
                           <td

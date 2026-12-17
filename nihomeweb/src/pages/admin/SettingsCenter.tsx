@@ -602,7 +602,7 @@ const DriveTab = () => {
           <div className="flex items-start gap-3">
             <HardDrive className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
             <div>
-              <h2 className="text-lg font-semibold flex items-center gap-2">
+              <h2 className="text-base font-semibold flex items-center gap-2">
                 {t("settings.drive.title")}
                 <InfoTip>{t("settings.drive.description")}</InfoTip>
               </h2>

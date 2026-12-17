@@ -267,11 +267,11 @@ function SiteSubmittalsPanel({ projectId }: { projectId: number }) {
               {items.map((item) => (
                 <tr
                   key={item.id}
-                  className={`cursor-pointer ${item.id === selectedId ? "bg-indigo/10/45" : ""}`}
+                  className={`cursor-pointer ${item.id === selectedId ? "bg-indigo/10" : ""}`}
                   {...rowAction(() => setSelectedId(item.id))}
                 >
                   <td className="px-3.5 py-3">
-                    <span className="inline-flex rounded-md border border-indigo/30 bg-indigo/10/75 px-2 py-0.5 font-mono text-xs font-medium text-indigo">
+                    <span className="inline-flex rounded-md border border-indigo/30 bg-indigo/10 px-2 py-0.5 font-mono text-xs font-medium text-indigo">
                       #{item.number}
                     </span>
                   </td>

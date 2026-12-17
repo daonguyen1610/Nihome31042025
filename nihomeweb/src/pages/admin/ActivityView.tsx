@@ -72,7 +72,7 @@ const ActivityView = () => {
             </Button>
             <div className="min-w-0">
               <p className="text-xs font-medium text-primary">{t("activities.detail")}</p>
-              <h1 className="text-xl font-semibold tracking-tight lg:text-2xl line-clamp-2">
+              <h1 className="text-xl font-semibold tracking-tight sm:text-2xl line-clamp-2">
                 {post.title}
               </h1>
             </div>

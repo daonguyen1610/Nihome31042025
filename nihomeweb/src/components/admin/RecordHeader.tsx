@@ -41,7 +41,9 @@ export function RecordHeader({
       <header className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="break-words text-2xl font-semibold text-foreground">{title}</h1>
+            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl break-words text-foreground">
+              {title}
+            </h1>
             {badge}
           </div>
           {subtitle ? <div className="text-sm text-muted-foreground">{subtitle}</div> : null}

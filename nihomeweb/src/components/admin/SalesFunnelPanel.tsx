@@ -108,7 +108,7 @@ export function SalesFunnelPanel() {
               <dt className="text-[11px] font-medium leading-snug text-muted-foreground">
                 {t("dash.funnel.conversionRate")}
               </dt>
-              <dd className="mt-1.5 text-xl font-bold leading-none tracking-tight tabular-nums text-foreground">
+              <dd className="mt-1.5 text-xl font-semibold leading-none tracking-tight tabular-nums text-foreground">
                 {rate(data.leadConversionRate)}
               </dd>
             </div>
@@ -116,7 +116,7 @@ export function SalesFunnelPanel() {
               <dt className="text-[11px] font-medium leading-snug text-muted-foreground">
                 {t("dash.funnel.winRate")}
               </dt>
-              <dd className="mt-1.5 text-xl font-bold leading-none tracking-tight tabular-nums text-success-strong">
+              <dd className="mt-1.5 text-xl font-semibold leading-none tracking-tight tabular-nums text-success-strong">
                 {rate(data.winRate)}
               </dd>
             </div>
@@ -124,7 +124,7 @@ export function SalesFunnelPanel() {
               <dt className="text-[11px] font-medium leading-snug text-muted-foreground">
                 {t("dash.funnel.open")}
               </dt>
-              <dd className="mt-1.5 text-xl font-bold leading-none tracking-tight tabular-nums text-indigo">
+              <dd className="mt-1.5 text-xl font-semibold leading-none tracking-tight tabular-nums text-indigo">
                 {formatNumber(data.opportunitiesOpen)}
               </dd>
             </div>

@@ -376,7 +376,7 @@ const AdminContacts = () => {
                         {active.name[0]}
                       </div>
                       <div className="min-w-0">
-                        <h2 className="truncate text-lg font-semibold text-foreground">
+                        <h2 className="truncate text-base font-semibold text-foreground">
                           {active.subject}
                         </h2>
                         <p className="mt-0.5 text-sm font-medium text-muted-foreground">

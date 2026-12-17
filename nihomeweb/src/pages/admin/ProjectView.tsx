@@ -73,7 +73,7 @@ const ProjectView = () => {
             </Button>
             <div>
               <p className="text-xs font-medium text-primary">{t("proj.detail")}</p>
-              <h1 className="tracking-tight text-2xl font-semibold">{project.name}</h1>
+              <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{project.name}</h1>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">

@@ -729,7 +729,7 @@ function RfqWorkspace({
                 </span>
                 {statusBadge(detail.header)}
               </div>
-              <h2 className="text-xl font-bold tracking-tight text-foreground">
+              <h2 className="text-xl font-semibold tracking-tight text-foreground">
                 {detail.header.title}
               </h2>
               <div className="grid gap-2.5 text-sm sm:grid-cols-2 lg:grid-cols-5">
@@ -771,7 +771,7 @@ function RfqWorkspace({
                   <div className="text-[11px] font-medium text-muted-foreground">
                     {t("rfq.field.bids")}
                   </div>
-                  <div className="mt-1 font-mono text-xs font-bold tabular-nums text-foreground">
+                  <div className="mt-1 font-mono text-xs font-semibold tabular-nums text-foreground">
                     {groupNumber(detail.header.receivedCount)}/
                     {groupNumber(detail.header.invitedCount)}
                   </div>
@@ -865,7 +865,7 @@ function RfqWorkspace({
               )}
             </div>
             <section className="space-y-3">
-              <h2 className="text-lg font-semibold flex items-center gap-2">
+              <h2 className="text-base font-semibold flex items-center gap-2">
                 {t("rfq.matrix")}
                 <InfoTip>{t("rfq.matrixHelp")}</InfoTip>
               </h2>
@@ -960,7 +960,7 @@ function RfqWorkspace({
                           >
                             {bid ? (
                               <>
-                                <strong className="font-mono text-sm font-bold tabular-nums text-foreground">
+                                <strong className="font-mono text-sm font-semibold tabular-nums text-foreground">
                                   {formatMoney(bid.totalOriginal, bid.currency)}
                                 </strong>
                                 <p>{!bid.isComplete && t("rfq.partial")}</p>
@@ -1057,7 +1057,7 @@ function RfqWorkspace({
               </section>
             )}
             <section className="space-y-3">
-              <h2 className="text-lg font-semibold">{t("rfq.documents")}</h2>
+              <h2 className="text-base font-semibold">{t("rfq.documents")}</h2>
               {!detail.documents.length && (
                 <p className="text-sm text-muted-foreground">{t("rfq.noDocuments")}</p>
               )}
@@ -1149,7 +1149,7 @@ function RfqWorkspace({
               )}
             </section>
             <section className="space-y-3">
-              <h2 className="text-lg font-semibold">{t("rfq.bidHistory")}</h2>
+              <h2 className="text-base font-semibold">{t("rfq.bidHistory")}</h2>
               {detail.bids.map((bid) => (
                 <details key={bid.id} className="rounded-lg border p-3">
                   <summary className="cursor-pointer text-sm font-medium">
@@ -1211,7 +1211,7 @@ function RfqWorkspace({
               ))}
             </section>
             <section className="space-y-3">
-              <h2 className="text-lg font-semibold">{t("rfq.history")}</h2>
+              <h2 className="text-base font-semibold">{t("rfq.history")}</h2>
               {detail.events.map((event, index) => (
                 <div key={index} className="border-l-2 pl-3 text-sm">
                   <p className="font-medium">

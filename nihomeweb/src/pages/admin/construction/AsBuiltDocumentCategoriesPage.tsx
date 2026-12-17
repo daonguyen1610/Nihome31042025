@@ -317,7 +317,7 @@ export default function AsBuiltDocumentCategoriesPage() {
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <p className="text-[11px] font-semibold text-muted-foreground">{stat.label}</p>
-                    <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-foreground">
+                    <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-foreground">
                       {groupNumber(stat.value)}
                     </p>
                   </div>

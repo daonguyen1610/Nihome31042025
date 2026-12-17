@@ -669,7 +669,7 @@ export default function RoleList() {
                               <ShieldCheck className="h-5 w-5" />
                             </span>
                             <div>
-                              <h2 className="text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">
+                              <h2 className="text-base font-semibold tracking-tight [overflow-wrap:anywhere]">
                                 {setName(selectedSetInfo)}
                               </h2>
                               <p className="font-mono text-xs text-muted-foreground">
@@ -706,7 +706,7 @@ export default function RoleList() {
                               {groupNumber(setUserCount(selectedSetInfo))}{" "}
                               {t("adminRbac.usersAbbrev")}
                             </span>
-                            <span className="rounded-full border border-indigo/30 bg-indigo/10/75 px-2.5 py-1 font-mono font-medium text-indigo">
+                            <span className="rounded-full border border-indigo/30 bg-indigo/10 px-2.5 py-1 font-mono font-medium text-indigo">
                               {groupNumber(selectedSet.size)}/{groupNumber(allPerms.length)}{" "}
                               {t("adminRbac.permissionsShort")}
                             </span>
@@ -1006,7 +1006,9 @@ export default function RoleList() {
                               <FolderTree className="h-5 w-5" />
                             </span>
                             <div>
-                              <h2 className="text-lg font-semibold">{groupName(selectedGroup)}</h2>
+                              <h2 className="text-base font-semibold">
+                                {groupName(selectedGroup)}
+                              </h2>
                               <p className="text-xs text-muted-foreground">{selectedGroup.code}</p>
                             </div>
                           </div>

@@ -547,7 +547,7 @@ export default function UserList() {
                               <p className="text-[13px] font-medium">
                                 {user.fullName ?? t("adminUsers.unnamed")}
                               </p>
-                              <p className="font-mono text-[11.5px] text-muted-foreground [overflow-wrap:anywhere]">
+                              <p className="font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
                                 {[user.phoneNumber, user.email].filter(Boolean).join(" · ")}
                               </p>
                             </div>

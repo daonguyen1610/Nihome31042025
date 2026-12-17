@@ -94,7 +94,7 @@ export const InfoTab = ({
     ],
     [
       t("contracts.field.value"),
-      <span key="val" className="font-mono font-bold tabular-nums text-foreground">
+      <span key="val" className="font-mono font-semibold tabular-nums text-foreground">
         {formatMoney(contract.value, contract.currency)}
       </span>,
     ],
@@ -113,7 +113,7 @@ export const InfoTab = ({
         contract.settlementValue == null ? (
           "—"
         ) : (
-          <span key="sval" className="font-mono font-bold tabular-nums text-success-strong">
+          <span key="sval" className="font-mono font-semibold tabular-nums text-success-strong">
             {formatMoney(contract.settlementValue, contract.currency)}
           </span>
         ),
@@ -253,7 +253,7 @@ export const InfoTab = ({
                 className="inline-flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground hover:text-indigo"
                 to={`/admin/design-projects/${contract.designProjectId}`}
               >
-                <span className="rounded border border-indigo/30 bg-indigo/10/80 px-1.5 py-0.5 font-mono text-xs font-semibold text-indigo">
+                <span className="rounded border border-indigo/30 bg-indigo/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-indigo">
                   {contract.designProjectCode}
                 </span>
                 <span className="underline-offset-2 hover:underline">
@@ -262,7 +262,7 @@ export const InfoTab = ({
               </Link>
             ) : (
               <span className="inline-flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
-                <span className="rounded border border-indigo/30 bg-indigo/10/80 px-1.5 py-0.5 font-mono text-xs font-semibold text-indigo">
+                <span className="rounded border border-indigo/30 bg-indigo/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-indigo">
                   {contract.designProjectCode}
                 </span>
                 <span>{contract.designProjectName}</span>

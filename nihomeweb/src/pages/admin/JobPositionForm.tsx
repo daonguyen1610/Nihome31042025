@@ -367,13 +367,14 @@ const JobPositionForm = ({ mode }: { mode: "create" | "edit" }) => {
                   </Button>
                 </div>
               ))}
-              <button
+              <Button
                 type="button"
                 onClick={addRequirement}
-                className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed py-2 text-sm text-muted-foreground transition hover:bg-muted"
+                variant="outline"
+                className="w-full border-dashed text-muted-foreground"
               >
                 <Plus className="h-3.5 w-3.5" /> {t("recruit.jobForm.addReq")}
-              </button>
+              </Button>
             </div>
           </section>
 

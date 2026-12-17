@@ -103,7 +103,7 @@ export function OperationalProjectQuickCreate({
         type="button"
         variant="link"
         size="sm"
-        className="h-auto px-0 text-sm"
+        className="h-auto px-0"
         onClick={() => void start()}
         data-testid="opportunity-project-quick-create"
       >

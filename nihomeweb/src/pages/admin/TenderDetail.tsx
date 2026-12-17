@@ -174,7 +174,7 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
             </Link>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2.5">
-            <h1 className="min-w-0 break-words text-xl font-semibold tracking-tight text-foreground sm:text-2xl xl:truncate">
+            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl min-w-0 break-words text-foreground xl:truncate">
               {tender.name}
             </h1>
             <Badge className={cn("border", STATUS_BADGE_STYLES[tender.status])} variant="outline">
@@ -182,7 +182,7 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
             </Badge>
           </div>
           <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-muted-foreground">
-            <span className="rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-[12px] font-medium text-foreground">
+            <span className="rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-xs font-medium text-foreground">
               {tender.code}
             </span>
             <span className="font-medium text-foreground/90">{tender.customerName}</span>
@@ -225,7 +225,7 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
                   : "bg-muted/20",
           )}
         >
-          <div className="text-[11.5px] font-medium text-muted-foreground">
+          <div className="text-[11px] font-medium text-muted-foreground">
             {t("tenders.field.deadline")}
           </div>
           <div className="mt-1 font-mono text-base font-semibold tabular-nums text-foreground">
@@ -250,7 +250,7 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
           ) : null}
         </div>
         <div className="bg-muted/20 px-5 py-3.5">
-          <div className="text-[11.5px] font-medium text-muted-foreground">
+          <div className="text-[11px] font-medium text-muted-foreground">
             {t("tenders.detail.header.checklistProgress")}
           </div>
           <div className="mt-1.5 flex items-center gap-2.5">
@@ -267,7 +267,7 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
           </div>
         </div>
         <div className="bg-muted/20 px-5 py-3.5">
-          <div className="text-[11.5px] font-medium text-muted-foreground">
+          <div className="text-[11px] font-medium text-muted-foreground">
             {t("tenders.field.openingDate")}
           </div>
           <div className="mt-1 font-mono text-base font-semibold tabular-nums text-foreground">

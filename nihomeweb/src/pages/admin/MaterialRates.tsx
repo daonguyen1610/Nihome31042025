@@ -996,7 +996,7 @@ const AdminMaterialRates = () => {
                         {selectedCatalog.currency}
                       </span>
                     </div>
-                    <h2 className="mt-1.5 text-lg font-bold tracking-tight text-foreground">
+                    <h2 className="mt-1.5 text-base font-semibold tracking-tight text-foreground">
                       {selectedCatalog.name}
                     </h2>
                     {selectedCatalog.description && (
@@ -1107,7 +1107,7 @@ const AdminMaterialRates = () => {
                           <p className="mt-2 font-mono text-xs tabular-nums text-muted-foreground">
                             {revision.effectiveFrom} → {revision.effectiveTo || "∞"}
                           </p>
-                          <p className="mt-1 font-mono text-sm font-bold tabular-nums text-foreground">
+                          <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-foreground">
                             {formatMoney(revision.totalRatePerSqm, revision.currency)}
                             /m²
                           </p>
@@ -1134,7 +1134,7 @@ const AdminMaterialRates = () => {
                               <p className="text-[11px] font-medium text-muted-foreground">
                                 {t("materialRates.revision.totalRate")}
                               </p>
-                              <p className="font-mono text-lg font-bold tabular-nums text-foreground">
+                              <p className="font-mono text-lg font-semibold tabular-nums text-foreground">
                                 {formatMoney(
                                   selectedRevision.totalRatePerSqm,
                                   selectedRevision.currency,
@@ -1278,7 +1278,7 @@ const AdminMaterialRates = () => {
                                   <p className="text-xs">{t("materialRates.import.nextStep")}</p>
                                 </div>
                               </div>
-                              <p className="whitespace-nowrap text-sm font-bold">
+                              <p className="whitespace-nowrap text-sm font-semibold">
                                 {formatMoney(
                                   selectedRevision.totalRatePerSqm,
                                   selectedRevision.currency,

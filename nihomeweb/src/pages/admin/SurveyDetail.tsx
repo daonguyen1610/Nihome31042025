@@ -318,7 +318,7 @@ const AdminSurveyDetail = () => {
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-info-soft text-info-strong ring-1 ring-info/30">
                       <ClipboardList className="h-4.5 w-4.5" />
                     </span>
-                    <h1 className="font-mono text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                    <h1 className="text-xl font-semibold tracking-tight sm:text-2xl font-mono text-foreground">
                       {survey.code}
                     </h1>
                     <SurveyStatusBadge survey={survey} />
@@ -413,7 +413,7 @@ const AdminSurveyDetail = () => {
                         key={label}
                         className="rounded-lg border border-border/60 bg-muted/15 px-3.5 py-2.5"
                       >
-                        <dt className="text-[11.5px] font-medium text-muted-foreground">{label}</dt>
+                        <dt className="text-[11px] font-medium text-muted-foreground">{label}</dt>
                         <dd className="mt-0.5 break-words text-sm font-medium text-foreground">
                           {value}
                         </dd>

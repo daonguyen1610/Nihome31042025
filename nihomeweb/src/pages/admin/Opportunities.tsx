@@ -1260,7 +1260,7 @@ const AdminOpportunities = () => {
                                 </span>
                               </span>
                             </td>
-                            <td className="whitespace-nowrap px-1.5 py-2.5 text-right font-mono text-[12.5px] font-semibold tabular-nums text-foreground">
+                            <td className="whitespace-nowrap px-1.5 py-2.5 text-right font-mono text-xs font-semibold tabular-nums text-foreground">
                               {formatMoney(o.estimatedValue, o.currency)}
                             </td>
                             <td className="whitespace-nowrap px-1.5 py-2.5 text-xs tabular-nums">
@@ -1291,7 +1291,7 @@ const AdminOpportunities = () => {
                                   className={
                                     overdue
                                       ? "inline-flex items-center gap-1 rounded border border-danger/50 bg-danger/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-danger-strong"
-                                      : "font-mono text-[11.5px] text-muted-foreground"
+                                      : "font-mono text-[11px] text-muted-foreground"
                                   }
                                 >
                                   {overdue && (
@@ -1403,7 +1403,7 @@ const AdminOpportunities = () => {
                             OPPORTUNITY_STAGE_DOT[col.stage],
                           )}
                         />
-                        <span className="text-[13.5px] font-semibold leading-snug text-foreground">
+                        <span className="text-[13px] font-semibold leading-snug text-foreground">
                           {t(`opportunities.stage.${col.stage}`)}
                         </span>
                       </div>

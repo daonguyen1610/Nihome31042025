@@ -729,7 +729,7 @@ const CapabilityDocuments = () => {
                     <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                       <Badge
                         variant="outline"
-                        className="border-indigo/30 bg-indigo/10/70 text-indigo"
+                        className="border-indigo/30 bg-indigo/10 text-indigo"
                       >
                         {localTagLabel(r.tagCode, r.tagLabel)}
                       </Badge>
@@ -823,7 +823,7 @@ const CapabilityDocuments = () => {
                         <td className="px-3.5 py-3">
                           <Badge
                             variant="outline"
-                            className="whitespace-nowrap border-indigo/30 bg-indigo/10/70 text-indigo"
+                            className="whitespace-nowrap border-indigo/30 bg-indigo/10 text-indigo"
                           >
                             {localTagLabel(r.tagCode, r.tagLabel)}
                           </Badge>

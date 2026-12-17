@@ -1593,7 +1593,7 @@ export const ProjectMasterSchedule = ({
 
       <header className="flex flex-col gap-4 border-b pb-4 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start lg:gap-6">
         <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <h2 className="flex items-center gap-2 text-base font-semibold">
             {t("operationalProjects.schedule.title")}
             <InfoTip>{t("scheduleUx.masterSubtitle")}</InfoTip>
           </h2>

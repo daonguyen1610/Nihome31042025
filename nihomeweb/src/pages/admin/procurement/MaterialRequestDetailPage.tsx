@@ -389,14 +389,14 @@ const MaterialRequestDetailPage = () => {
 
         <header className="flex flex-col gap-4 rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 lg:flex-row lg:items-end lg:justify-between erp-surface">
           <div>
-            <Button asChild variant="ghost" size="sm" className="mb-2 -ml-2 h-8">
+            <Button asChild variant="ghost" size="sm" className="mb-2 -ml-2">
               <Link to={`/admin/procurement-control?projectId=${projectId}&tab=requests`}>
                 <ArrowLeft className="mr-1.5 h-4 w-4" />
                 {t("common.back")}
               </Link>
             </Button>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="font-mono text-xl font-semibold tracking-tight sm:text-2xl">
+              <h1 className="text-xl font-semibold tracking-tight sm:text-2xl font-mono">
                 {request.code}
               </h1>
               <Badge variant="outline" className={statusClass[request.status] ?? ""}>

@@ -570,7 +570,7 @@ export const DesignReviewsTab = ({
                   {review.title}
                 </h3>
                 <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <span className="rounded border border-indigo/30 bg-indigo/10/90 px-1.5 py-0.5 font-medium text-indigo">
+                  <span className="rounded border border-indigo/30 bg-indigo/10 px-1.5 py-0.5 font-medium text-indigo">
                     {t(`designProjects.stage.${review.stage}`)}
                   </span>
                   <span className="font-mono tabular-nums">

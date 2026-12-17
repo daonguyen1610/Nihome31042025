@@ -1286,7 +1286,7 @@ const AdminCustomers = () => {
                             </td>
                           )}
                           <td
-                            className="whitespace-nowrap px-2.5 py-2.5 font-mono text-[11.5px] tabular-nums text-muted-foreground"
+                            className="whitespace-nowrap px-2.5 py-2.5 font-mono text-[11px] tabular-nums text-muted-foreground"
                             title={`${formatDate(c.createdAt)} ${formatTime(c.createdAt, lang, { hour: "2-digit", minute: "2-digit" })}`}
                           >
                             {formatDate(c.createdAt)}
@@ -1697,7 +1697,7 @@ const AdminCustomers = () => {
                     <>
                       <div className="grid grid-cols-1 gap-2.5 text-sm sm:grid-cols-2">
                         <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                          <div className="text-[11.5px] font-medium text-muted-foreground">
+                          <div className="text-[11px] font-medium text-muted-foreground">
                             {t("customers.field.type")}
                           </div>
                           <div className="mt-0.5 font-medium text-foreground">
@@ -1705,7 +1705,7 @@ const AdminCustomers = () => {
                           </div>
                         </div>
                         <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                          <div className="text-[11.5px] font-medium text-muted-foreground">
+                          <div className="text-[11px] font-medium text-muted-foreground">
                             {t("customers.field.status")}
                           </div>
                           <div className="mt-0.5 font-medium text-foreground">
@@ -1713,7 +1713,7 @@ const AdminCustomers = () => {
                           </div>
                         </div>
                         <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                          <div className="text-[11.5px] font-medium text-muted-foreground">
+                          <div className="text-[11px] font-medium text-muted-foreground">
                             {t("customers.field.source")}
                           </div>
                           <div className="mt-0.5 font-medium text-foreground">
@@ -1721,7 +1721,7 @@ const AdminCustomers = () => {
                           </div>
                         </div>
                         <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                          <div className="text-[11.5px] font-medium text-muted-foreground">
+                          <div className="text-[11px] font-medium text-muted-foreground">
                             {t("customers.field.owner")}
                           </div>
                           <div className="mt-0.5">
@@ -1735,7 +1735,7 @@ const AdminCustomers = () => {
                           </div>
                         </div>
                         <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2 sm:col-span-2">
-                          <div className="text-[11.5px] font-medium text-muted-foreground">
+                          <div className="text-[11px] font-medium text-muted-foreground">
                             {t("customers.field.businessSector")}
                           </div>
                           <div className="mt-0.5 font-medium text-foreground">
@@ -1746,7 +1746,7 @@ const AdminCustomers = () => {
                         {detail.type === "Company" && (
                           <>
                             <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                              <div className="text-[11.5px] font-medium text-muted-foreground">
+                              <div className="text-[11px] font-medium text-muted-foreground">
                                 {t("customers.field.taxId")}
                               </div>
                               <div className="mt-0.5 font-mono text-[13px] font-medium text-foreground">
@@ -1754,7 +1754,7 @@ const AdminCustomers = () => {
                               </div>
                             </div>
                             <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                              <div className="text-[11.5px] font-medium text-muted-foreground">
+                              <div className="text-[11px] font-medium text-muted-foreground">
                                 {t("customers.field.representativeName")}
                               </div>
                               <div className="mt-0.5 font-medium text-foreground">
@@ -1762,7 +1762,7 @@ const AdminCustomers = () => {
                               </div>
                             </div>
                             <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2 sm:col-span-2">
-                              <div className="text-[11.5px] font-medium text-muted-foreground">
+                              <div className="text-[11px] font-medium text-muted-foreground">
                                 {t("customers.field.address")}
                               </div>
                               <div className="mt-0.5 whitespace-pre-wrap font-medium text-foreground">
@@ -1770,7 +1770,7 @@ const AdminCustomers = () => {
                               </div>
                             </div>
                             <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2 sm:col-span-2">
-                              <div className="text-[11.5px] font-medium text-muted-foreground">
+                              <div className="text-[11px] font-medium text-muted-foreground">
                                 {t("customers.field.englishName")}
                               </div>
                               <div className="mt-0.5 font-medium text-foreground">
@@ -1778,7 +1778,7 @@ const AdminCustomers = () => {
                               </div>
                             </div>
                             <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                              <div className="text-[11.5px] font-medium text-muted-foreground">
+                              <div className="text-[11px] font-medium text-muted-foreground">
                                 {t("customers.field.representativeBirthYear")}
                               </div>
                               <div className="mt-0.5 font-mono tabular-nums font-medium text-foreground">
@@ -1786,7 +1786,7 @@ const AdminCustomers = () => {
                               </div>
                             </div>
                             <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                              <div className="text-[11.5px] font-medium text-muted-foreground">
+                              <div className="text-[11px] font-medium text-muted-foreground">
                                 {t("customers.field.representativeAddress")}
                               </div>
                               <div className="mt-0.5 whitespace-pre-wrap font-medium text-foreground">
@@ -1796,7 +1796,7 @@ const AdminCustomers = () => {
                           </>
                         )}
                         <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                          <div className="text-[11.5px] font-medium text-muted-foreground">
+                          <div className="text-[11px] font-medium text-muted-foreground">
                             {t("customers.field.createdAt")}
                           </div>
                           <div className="mt-0.5 font-mono text-xs text-foreground">
@@ -1804,7 +1804,7 @@ const AdminCustomers = () => {
                           </div>
                         </div>
                         <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                          <div className="text-[11.5px] font-medium text-muted-foreground">
+                          <div className="text-[11px] font-medium text-muted-foreground">
                             {t("customers.field.updatedAt")}
                           </div>
                           <div className="mt-0.5 font-mono text-xs text-foreground">
@@ -1813,7 +1813,7 @@ const AdminCustomers = () => {
                         </div>
                         {detail.note && (
                           <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2 sm:col-span-2">
-                            <div className="text-[11.5px] font-medium text-muted-foreground">
+                            <div className="text-[11px] font-medium text-muted-foreground">
                               {t("customers.field.note")}
                             </div>
                             <div className="mt-0.5 whitespace-pre-wrap text-foreground">
@@ -1828,7 +1828,7 @@ const AdminCustomers = () => {
                         if (!primary) return null;
                         return (
                           <div className="space-y-1 rounded-xl border border-info/30 bg-info-soft p-3.5 text-sm">
-                            <div className="text-[11.5px] font-semibold text-info-strong">
+                            <div className="text-[11px] font-semibold text-info-strong">
                               {t("customers.field.primaryContact")}
                             </div>
                             <div className="font-semibold text-foreground">

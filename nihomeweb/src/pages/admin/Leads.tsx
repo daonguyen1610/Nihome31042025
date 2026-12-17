@@ -936,7 +936,7 @@ const AdminLeads = () => {
                           </td>
                         )}
                         <td
-                          className="whitespace-nowrap px-2 py-2.5 font-mono text-[11.5px] tabular-nums text-muted-foreground"
+                          className="whitespace-nowrap px-2 py-2.5 font-mono text-[11px] tabular-nums text-muted-foreground"
                           title={`${formatDate(lead.createdAt)} ${formatTime(lead.createdAt, lang, { hour: "2-digit", minute: "2-digit" })}`}
                         >
                           {formatDate(lead.createdAt)}

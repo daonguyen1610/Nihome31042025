@@ -170,7 +170,7 @@ function Panel({
   return (
     <section className="min-w-0 rounded-xl border border-border/80 bg-card erp-surface">
       <div className="border-b border-border/75 px-4 py-3">
-        <h3 className="text-[14px] font-semibold tracking-tight text-foreground">{title}</h3>
+        <h3 className="text-sm font-semibold tracking-tight text-foreground">{title}</h3>
         {note && <p className="mt-1 max-w-[75ch] text-sm text-muted-foreground">{note}</p>}
       </div>
       <div className="space-y-5 p-4 text-sm">{children}</div>
@@ -206,7 +206,7 @@ function Figure({
   const isDangerActive = tone === "danger" && value !== 0 && value !== "—";
   return (
     <div className={cn("min-w-0 bg-card px-4 py-3.5", isDangerActive && "bg-danger-soft")}>
-      <dt className="text-[11.5px] font-medium text-muted-foreground">{label}</dt>
+      <dt className="text-[11px] font-medium text-muted-foreground">{label}</dt>
       <dd
         className={cn(
           "mt-1 break-words font-mono text-lg font-semibold tabular-nums sm:text-xl",
@@ -308,10 +308,10 @@ function ProjectRow({ report, href }: { report: ProjectOperationalReportResponse
         )}
       >
         <div className="min-w-0 py-1 xl:py-3 xl:pr-4">
-          <p className="font-mono text-[11.5px] font-medium text-info-strong">
+          <p className="font-mono text-[11px] font-medium text-info-strong">
             {report.project.code}
           </p>
-          <h2 className="break-words text-[13.5px] font-semibold text-foreground group-hover:text-info-strong transition-colors">
+          <h2 className="break-words text-[13px] font-semibold text-foreground group-hover:text-info-strong transition-colors">
             {report.project.name}
           </h2>
           <p className="break-words text-xs text-muted-foreground">{report.project.customerName}</p>
@@ -412,7 +412,7 @@ function ProjectSummary({ report }: { report: ProjectOperationalReportResponse }
       <div className="flex flex-wrap items-start justify-between gap-3 p-5">
         <div className="min-w-0 flex-1 basis-80">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="break-words text-lg font-semibold tracking-tight text-foreground sm:text-xl">
+            <h2 className="break-words text-base font-semibold tracking-tight text-foreground sm:text-xl">
               {report.project.name}
             </h2>
             <Badge variant="outline" className={statusPillClass(report.project.status)}>
@@ -425,7 +425,7 @@ function ProjectSummary({ report }: { report: ProjectOperationalReportResponse }
             )}
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-muted-foreground">
-            <span className="rounded-md border border-indigo/30 bg-indigo/10/75 px-2 py-0.5 font-mono text-[12px] font-medium text-indigo">
+            <span className="rounded-md border border-indigo/30 bg-indigo/10 px-2 py-0.5 font-mono text-xs font-medium text-indigo">
               {report.project.code}
             </span>
             <span className="font-medium text-foreground/90">{report.project.customerName}</span>
@@ -1090,7 +1090,7 @@ export default function ProjectReports() {
                       {card.label}
                     </span>
                   </div>
-                  <p className="mt-2.5 text-2xl font-bold leading-none tracking-[-0.03em] tabular-nums text-foreground">
+                  <p className="mt-2.5 text-2xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-foreground">
                     {groupNumber(card.value)}
                   </p>
                 </div>

@@ -57,7 +57,7 @@ export function PageHeader({
   return (
     <header className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-        <h1 className="text-xl font-semibold tracking-[-0.025em] text-foreground sm:text-[23px]">
+        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl text-foreground">
           {title}
         </h1>
         {/* The count sits beside the heading, so the heading is still just the page's name. */}
@@ -261,7 +261,7 @@ export function ListPanel({
           <Button
             type="button"
             variant="ghost"
-            className="h-9 text-xs text-muted-foreground hover:text-foreground"
+            className="text-xs text-muted-foreground hover:text-foreground"
             onClick={onClear}
           >
             {t("common.clearFilters")}

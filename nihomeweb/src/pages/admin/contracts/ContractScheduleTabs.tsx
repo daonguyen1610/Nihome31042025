@@ -118,7 +118,7 @@ export const ScheduleTab = ({
                   ) : null}
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                  <span className="font-mono text-sm font-bold tabular-nums text-foreground">
+                  <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
                     {m.percentValue}% · {formatMoney(m.amount, contract.currency)}
                   </span>
                   <span className="font-mono tabular-nums">

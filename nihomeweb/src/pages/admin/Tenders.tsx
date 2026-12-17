@@ -892,7 +892,7 @@ const AdminTenders = () => {
                               <td className="max-w-[180px] truncate px-3 py-2.5 text-[13px] text-muted-foreground">
                                 {r.customerName}
                               </td>
-                              <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11.5px] tabular-nums">
+                              <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] tabular-nums">
                                 <div
                                   className={cn(
                                     r.isDeadlineImminent && "font-semibold text-destructive",
@@ -920,7 +920,7 @@ const AdminTenders = () => {
                                     value={r.checklistCompletionPercent}
                                     className="h-1.5 w-20"
                                   />
-                                  <span className="font-mono text-[11.5px] font-medium tabular-nums text-muted-foreground">
+                                  <span className="font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
                                     {r.checklistCompletionPercent}%
                                   </span>
                                 </div>
@@ -928,7 +928,7 @@ const AdminTenders = () => {
                               <td className="max-w-[160px] whitespace-nowrap px-3 py-2.5 text-xs text-foreground/85">
                                 <PersonChip name={r.preparerName} size="xs" />
                               </td>
-                              <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11.5px] tabular-nums text-muted-foreground">
+                              <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] tabular-nums text-muted-foreground">
                                 {formatDate(r.updatedAt, lang)}
                               </td>
                               <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>

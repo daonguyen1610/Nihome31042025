@@ -420,15 +420,11 @@ const EditorSection = ({
 }) => (
   <div className="space-y-3">
     <div className="flex items-center justify-between gap-3">
-      <h3 className="font-bold text-sm">{title}</h3>
-      <button
-        type="button"
-        onClick={onAdd}
-        className="px-3 py-2 rounded-xl border border-border text-sm inline-flex items-center gap-2 hover:bg-muted"
-      >
+      <h3 className="font-semibold text-sm">{title}</h3>
+      <Button type="button" onClick={onAdd} variant="outline">
         <Plus className="w-4 h-4" />
         {actionLabel}
-      </button>
+      </Button>
     </div>
     {children}
   </div>
@@ -440,7 +436,7 @@ const RowCard = ({ children }: { children: ReactNode }) => (
 
 const Field = ({ label, children }: { label: string; children: ReactNode }) => (
   <label className="block space-y-1.5">
-    <span className="text-xs font-bold" style={{ color: "hsl(var(--muted-foreground))" }}>
+    <span className="text-xs font-semibold" style={{ color: "hsl(var(--muted-foreground))" }}>
       {label}
     </span>
     {children}
@@ -652,7 +648,7 @@ const StatListCard = ({
         </div>
         <div className="min-w-0 flex-1">
           <div
-            className="text-3xl font-extrabold leading-none truncate"
+            className="text-3xl font-semibold leading-none truncate"
             style={{ color: "hsl(var(--foreground))" }}
           >
             {item.num || t("aboutAdmin.defaultStatValue")}
@@ -679,24 +675,26 @@ const StatListCard = ({
           >
             {item.isActive !== false ? t("aboutAdmin.statusActive") : t("aboutAdmin.statusHidden")}
           </span>
-          <button
+          <Button
             aria-label={t("common.edit")}
             type="button"
             onClick={onEdit}
-            className="w-11 h-11 rounded-xl border inline-flex items-center justify-center hover:bg-muted/40"
+            variant="outline"
+            size="icon"
             style={{ borderColor: "hsl(var(--border))", color: "hsl(var(--primary))" }}
           >
             <Pencil className="w-4 h-4" />
-          </button>
-          <button
+          </Button>
+          <Button
             aria-label={t("common.delete")}
             type="button"
             onClick={onDelete}
-            className="w-11 h-11 rounded-xl border inline-flex items-center justify-center hover:bg-muted/40"
+            variant="outline"
+            size="icon"
             style={{ borderColor: "hsl(var(--border))", color: "hsl(var(--destructive))" }}
           >
             <Trash2 className="w-4 h-4" />
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -733,7 +731,7 @@ const IconTextListCard = ({
           <Icon className="w-6 h-6" style={{ color: "hsl(var(--primary))" }} strokeWidth={2} />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="font-bold text-base truncate">
+          <div className="font-semibold text-base truncate">
             {item.title || t("aboutAdmin.defaultItemTitle")}
           </div>
           <p
@@ -758,24 +756,26 @@ const IconTextListCard = ({
           >
             {item.isActive !== false ? t("aboutAdmin.statusActive") : t("aboutAdmin.statusHidden")}
           </span>
-          <button
+          <Button
             aria-label={t("common.edit")}
             type="button"
             onClick={onEdit}
-            className="w-11 h-11 rounded-xl border inline-flex items-center justify-center hover:bg-muted/40"
+            variant="outline"
+            size="icon"
             style={{ borderColor: "hsl(var(--border))", color: "hsl(var(--primary))" }}
           >
             <Pencil className="w-4 h-4" />
-          </button>
-          <button
+          </Button>
+          <Button
             aria-label={t("common.delete")}
             type="button"
             onClick={onDelete}
-            className="w-11 h-11 rounded-xl border inline-flex items-center justify-center hover:bg-muted/40"
+            variant="outline"
+            size="icon"
             style={{ borderColor: "hsl(var(--border))", color: "hsl(var(--destructive))" }}
           >
             <Trash2 className="w-4 h-4" />
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -1169,7 +1169,7 @@ const AboutContent = () => {
           {statItems.some((item) => item.isActive !== false && (item.num || item.label)) && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="font-bold text-sm">{t("aboutAdmin.previewTitle")}</h3>
+                <h3 className="font-semibold text-sm">{t("aboutAdmin.previewTitle")}</h3>
                 <span
                   className="text-xs px-2 py-1 rounded font-semibold"
                   style={{ background: "hsl(142 71% 45% / 0.1)", color: "hsl(142 71% 35%)" }}
@@ -1203,7 +1203,7 @@ const AboutContent = () => {
                           strokeWidth={1.5}
                         />
                         <p
-                          className="text-2xl font-extrabold mb-1"
+                          className="text-2xl font-semibold mb-1"
                           style={{ color: "hsl(var(--primary))" }}
                         >
                           {item.num || "—"}
@@ -1354,7 +1354,7 @@ const AboutContent = () => {
                     t={t}
                   />
                 </div>
-                <button
+                <Button
                   type="button"
                   onClick={() =>
                     updateGroup(
@@ -1362,11 +1362,11 @@ const AboutContent = () => {
                       organizationItems[group].filter((_, i) => i !== index),
                     )
                   }
-                  className="px-3 py-2 rounded-xl border border-border text-sm inline-flex items-center gap-2 hover:bg-muted"
+                  variant="outline"
                 >
                   <Trash2 className="w-4 h-4" />
                   {t("common.delete")}
-                </button>
+                </Button>
               </RowCard>
             ))}
           </div>
@@ -1517,14 +1517,14 @@ const AboutContent = () => {
                     />
                   </FieldControl>
                 </Field>
-                <button
+                <Button
                   type="button"
                   onClick={() => updateItemsJson(timelineItems.filter((_, i) => i !== index))}
-                  className="px-3 py-2 rounded-xl border border-border text-sm inline-flex items-center gap-2 hover:bg-muted"
+                  variant="outline"
                 >
                   <Trash2 className="w-4 h-4" />
                   {t("common.delete")}
-                </button>
+                </Button>
               </RowCard>
             ))}
           </div>
@@ -1642,14 +1642,14 @@ const AboutContent = () => {
                       </div>
                     )}
                   </Field>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => updateItemsJson(certItems.filter((_, i) => i !== index))}
-                    className="px-3 py-2 rounded-xl border border-border text-sm inline-flex items-center gap-2 hover:bg-muted"
+                    variant="outline"
                   >
                     <Trash2 className="w-4 h-4" />
                     {t("common.delete")}
-                  </button>
+                  </Button>
                 </RowCard>
               );
             })}
@@ -1781,14 +1781,14 @@ const AboutContent = () => {
                       </div>
                     </Field>
                   </div>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => updateItemsJson(downloadItems.filter((_, i) => i !== index))}
-                    className="px-3 py-2 rounded-xl border border-border text-sm inline-flex items-center gap-2 hover:bg-muted"
+                    variant="outline"
                   >
                     <Trash2 className="w-4 h-4" />
                     {t("common.delete")}
-                  </button>
+                  </Button>
                 </RowCard>
               );
             })}
@@ -1830,19 +1830,15 @@ const AboutContent = () => {
         <div ref={editorRef} className="erp-surface space-y-6 rounded-xl p-5 lg:p-6">
           <div className="flex flex-col gap-4 border-b border-border/70 pb-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <h2 className="text-xl font-bold tracking-tight text-foreground">
+              <h2 className="text-xl font-semibold tracking-tight text-foreground">
                 {activeTab.label}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">{activeTab.description}</p>
             </div>
-            <button
-              onClick={() => void saveSection()}
-              disabled={saving || loading}
-              className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
-            >
+            <Button onClick={() => void saveSection()} disabled={saving || loading}>
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               {t("common.save")}
-            </button>
+            </Button>
           </div>
 
           {loading ? (
@@ -2127,7 +2123,7 @@ const AboutContent = () => {
                       <p className="text-xs font-medium text-white/85">
                         {ABOUT_ICON_META[statDraft.iconKey].label}
                       </p>
-                      <p className="text-4xl font-bold leading-none tabular-nums">
+                      <p className="text-4xl font-semibold leading-none tabular-nums">
                         {statDraft.num || t("aboutAdmin.defaultStatValue")}
                       </p>
                       <p className="text-sm text-white/90 leading-relaxed">
