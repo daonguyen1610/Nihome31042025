@@ -4,6 +4,7 @@
   {"key": "quotes.subtitle", "category": "quotes", "vi": "Lập, duyệt, gửi khách và theo dõi báo giá theo cơ hội.", "en": "Draft, approve, send and track quotes tied to opportunities.", "zh": "根据商机起草、审核、发送并追踪报价。", "ja": "商談ごとに見積を作成・承認・送付・追跡します。"},
   {"key": "quotes.new", "category": "quotes", "vi": "Báo giá mới", "en": "New quote", "zh": "新建报价", "ja": "新規見積"},
   {"key": "quotes.created", "category": "quotes", "vi": "Đã tạo báo giá", "en": "Quote created", "zh": "报价已创建", "ja": "見積を作成しました"},
+  {"key": "quotes.createAction", "category": "quotes", "vi": "Tạo báo giá", "en": "Create quote", "zh": "创建报价", "ja": "見積を作成"},
   {"key": "quotes.updated", "category": "quotes", "vi": "Đã cập nhật báo giá", "en": "Quote updated", "zh": "报价已更新", "ja": "見積を更新しました"},
   {"key": "quotes.deleted", "category": "quotes", "vi": "Đã xoá báo giá", "en": "Quote deleted", "zh": "报价已删除", "ja": "見積を削除しました"},
   {"key": "quotes.empty", "category": "quotes", "vi": "Chưa có báo giá nào.", "en": "No quotes yet.", "zh": "暂无报价。", "ja": "見積がまだありません。"},

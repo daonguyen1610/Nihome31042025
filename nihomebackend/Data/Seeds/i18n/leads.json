@@ -47,6 +47,7 @@
   {"key": "leads.activity.converted", "category": "leads", "vi": "Đã chuyển đổi thành khách hàng.", "en": "Converted to a customer.", "zh": "已转换为客户。", "ja": "顧客に変換しました。"},
   {"key": "leads.activity.convertedWithOpportunity", "category": "leads", "vi": "Đã chuyển đổi thành khách hàng và cơ hội.", "en": "Converted to a customer and an opportunity.", "zh": "已转换为客户和商机。", "ja": "顧客と商談に変換しました。"},
   {"key": "leads.convert.button", "category": "leads", "vi": "Chuyển thành Khách hàng", "en": "Convert to customer", "zh": "转换为客户", "ja": "顧客に変換"},
+  {"key": "leads.convert.willCreate", "category": "leads", "vi": "Việc này tạo luôn khách hàng, cơ hội và dự án từ Lead.", "en": "This also creates the customer, the opportunity and the project from the lead.", "zh": "此操作会同时根据线索创建客户、商机和项目。", "ja": "この操作でリードから顧客、商談、プロジェクトも同時に作成されます。"},
   {"key": "leads.convert.confirmTitle", "category": "leads", "vi": "Chuyển đổi Lead", "en": "Convert Lead", "zh": "转换线索", "ja": "リード変換"},
   {"key": "leads.convert.confirmBody", "category": "leads", "vi": "Sau khi chuyển đổi, Lead này sẽ bị khoá và không thể chỉnh sửa. Bạn có chắc chắn?", "en": "Once converted the lead is locked and cannot be edited. Continue?", "zh": "转换后线索将被锁定且无法再编辑,是否继续?", "ja": "変換後、このリードはロックされ編集できなくなります。続行しますか?"},
   {"key": "leads.convert.done", "category": "leads", "vi": "Đã chuyển đổi Lead.", "en": "Lead converted.", "zh": "线索已转换。", "ja": "リードを変換しました。"},

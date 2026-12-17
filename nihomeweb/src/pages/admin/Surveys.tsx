@@ -1100,7 +1100,15 @@ const AdminSurveys = () => {
                   }}
                   options={[
                     { value: "", label: t("surveys.form.linkedOpportunityNone") },
-                    ...opportunities.map((o) => ({ value: String(o.id), label: o.name })),
+                    ...opportunities
+                      .filter(
+                        (o) =>
+                          o.id === form.linkedOpportunityId ||
+                          (o.stage !== "Lost" &&
+                            (form.operationalProjectId == null ||
+                              o.operationalProjectId === form.operationalProjectId)),
+                      )
+                      .map((o) => ({ value: String(o.id), label: o.name })),
                   ]}
                   placeholder={t("surveys.form.linkedOpportunityNone")}
                 />

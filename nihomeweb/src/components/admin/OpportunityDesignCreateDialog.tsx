@@ -254,7 +254,7 @@ export function OpportunityDesignCreateDialog({
             }
             onClick={() => void submit()}
           >
-            {t("common.save")}
+            {t("opportunities.action.createDesignProject")}
           </Button>
         </DialogFooter>
       </DialogContent>

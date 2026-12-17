@@ -386,6 +386,7 @@ const DepartmentWorkPackages = () => {
     setReviewForm,
     packageForm,
     setPackageForm,
+    sourceQuoteCode,
     taskForm,
     setTaskForm,
     taskKpi,
@@ -1486,7 +1487,9 @@ const DepartmentWorkPackages = () => {
           <DialogHeader className="pr-6">
             <DialogTitle>
               {packageForm.sourceQuoteId && packageForm.purpose === "ProcurementInputPricing"
-                ? t("workPackages.create.inputPriceForQuote", { quote: packageForm.sourceQuoteId })
+                ? t("workPackages.create.inputPriceForQuoteCode", {
+                    quote: sourceQuoteCode ?? `#${packageForm.sourceQuoteId}`,
+                  })
                 : t("workPackages.create.title")}
             </DialogTitle>
             <DialogDescription>{t("workPackages.create.assignerHint")}</DialogDescription>
@@ -1496,7 +1499,8 @@ const DepartmentWorkPackages = () => {
               className="rounded-lg border bg-muted p-3 text-sm"
               data-testid="work-package-source-quote"
             >
-              {t("workPackages.field.sourceQuote")}: #{packageForm.sourceQuoteId}
+              {t("workPackages.field.sourceQuote")}:{" "}
+              {sourceQuoteCode ?? `#${packageForm.sourceQuoteId}`}
             </p>
           )}
           <div className="grid gap-4 sm:grid-cols-2">
@@ -1747,7 +1751,7 @@ const DepartmentWorkPackages = () => {
               {t("common.cancel")}
             </Button>
             <Button disabled={saving} onClick={() => void savePackage()}>
-              {t("common.save")}
+              {t("workPackages.action.create")}
             </Button>
           </DialogFooter>
         </DialogContent>

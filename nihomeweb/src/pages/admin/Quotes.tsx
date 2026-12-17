@@ -768,7 +768,7 @@ const AdminQuotes = () => {
               disabled={saving}
             >
               {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-              {t("common.save")}
+              {t("quotes.createAction")}
             </Button>
           </DialogFooter>
         </DialogContent>

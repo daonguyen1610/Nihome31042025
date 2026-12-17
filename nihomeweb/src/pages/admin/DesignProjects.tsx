@@ -328,21 +328,31 @@ const AdminDesignProjects = () => {
         .map((p) => ({ value: String(p.id), label: `${p.code} · ${p.name}` })),
     [projects, form.customerId],
   );
-  const contractOptions = useMemo(
-    () =>
-      selectableContracts.map((c) => {
-        const project = c.operationalProjectCode
-          ? [c.operationalProjectCode, c.operationalProjectName].filter(Boolean).join(" · ")
-          : null;
-        return {
-          value: String(c.id),
-          label: c.contractNumber,
-          // A second line, so the customer and project are read in full, not cut off.
-          hint: [c.customerName, project].filter(Boolean).join(" — ") || undefined,
-        };
-      }),
-    [selectableContracts],
-  );
+  const contractOptions = useMemo(() => {
+    const options = selectableContracts.map((c) => {
+      const project = c.operationalProjectCode
+        ? [c.operationalProjectCode, c.operationalProjectName].filter(Boolean).join(" · ")
+        : null;
+      return {
+        value: String(c.id),
+        label: c.contractNumber,
+        // A second line, so the customer and project are read in full, not cut off.
+        hint: [c.customerName, project].filter(Boolean).join(" — ") || undefined,
+      };
+    });
+    // Staff without the contract list still see, and keep, the contract already linked.
+    if (
+      editingDetail?.contractId != null &&
+      !selectableContracts.some((c) => c.id === editingDetail.contractId)
+    ) {
+      options.unshift({
+        value: String(editingDetail.contractId),
+        label: editingDetail.contractNumber ?? "",
+        hint: undefined,
+      });
+    }
+    return options;
+  }, [selectableContracts, editingDetail]);
 
   const openCreate = () => {
     setEditingDetail(null);

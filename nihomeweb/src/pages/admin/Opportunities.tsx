@@ -144,7 +144,10 @@ const contractFormPath = (opportunity: OpportunityResponse, quote?: QuoteListIte
   const params = new URLSearchParams({ customerId: String(opportunity.customerId) });
   if (opportunity.operationalProjectId)
     params.set("operationalProjectId", String(opportunity.operationalProjectId));
-  if (quote) params.set("fromQuote", String(quote.id));
+  if (quote) {
+    params.set("fromQuote", String(quote.id));
+    params.set("quoteCode", quote.code);
+  }
   params.set("opportunityId", String(opportunity.id));
   if (opportunity.sourceContractId)
     params.set("sourceContractId", String(opportunity.sourceContractId));
@@ -1727,7 +1730,7 @@ const AdminOpportunities = () => {
       <Dialog open={!!detail || detailLoading} onOpenChange={(o) => !o && closeDetail()}>
         {/* One height on every tab. On phones the dialog also scrolls, so a tall header cannot squeeze the tab body. */}
         <DialogContent
-          className="grid h-[90dvh] w-[95vw] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(20rem,1fr)_auto] overflow-y-auto sm:h-[min(90dvh,48rem)] sm:max-w-3xl sm:grid-rows-[auto_minmax(0,1fr)_auto] sm:overflow-hidden"
+          className="grid h-[90dvh] w-[95vw] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(20rem,1fr)_auto] overflow-y-auto sm:h-[min(94dvh,56rem)] sm:max-w-3xl sm:grid-rows-[auto_minmax(0,1fr)_auto] sm:overflow-hidden"
           data-testid="opportunity-detail-dialog"
         >
           {detailLoading && !detail ? (
@@ -1775,7 +1778,12 @@ const AdminOpportunities = () => {
                       `#${detail.customerId}`}
                     {detail.ownerName && <> · {detail.ownerName}</>}
                   </DialogDescription>
-                  <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-5 border-b pb-3 text-sm">
+                  <dl
+                    className={cn(
+                      "grid grid-cols-[minmax(0,1fr)_auto] gap-x-5 border-b pb-3 text-sm",
+                      detailTab === "assessment" && "hidden",
+                    )}
+                  >
                     <div className="min-w-0">
                       <dt className="text-xs text-muted-foreground">
                         {t("opportunities.field.estimatedValue")}
@@ -1909,7 +1917,7 @@ const AdminOpportunities = () => {
                       {!reachesDetail && (canManage || canCreateContract || canCreateQuote) && (
                         <BlockedNote reason="notOwner" />
                       )}
-                      {gateBlocked && (
+                      {gateBlocked && detailTab !== "assessment" && (
                         <div className="w-full" data-testid="opportunity-gate1-blocked">
                           <InlineWarning
                             message={t("opportunities.assessment.gateBlocked")}
@@ -2093,7 +2101,12 @@ const AdminOpportunities = () => {
                                 ? t("opportunities.field.wonQuote")
                                 : t("opportunities.field.wonTender")}
                             </div>
-                            <div>#{detail.wonQuoteId ?? detail.wonTenderId}</div>
+                            <div>
+                              {detail.wonQuoteId
+                                ? (opportunityQuotes.find((quote) => quote.id === detail.wonQuoteId)
+                                    ?.code ?? "—")
+                                : `#${detail.wonTenderId}`}
+                            </div>
                           </div>
                         )}
                         {canViewContracts && detail.contracts.length > 0 && (

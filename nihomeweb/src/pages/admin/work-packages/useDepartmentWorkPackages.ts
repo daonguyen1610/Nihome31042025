@@ -581,6 +581,8 @@ export function useDepartmentWorkPackages() {
     };
   }, [detail?.operationalProjectId, readsProject]);
   const autoOpenedCreateRef = useRef<string | null>(null);
+  // Display-only: the form posts the quote id, people read the quote code.
+  const [sourceQuoteCode, setSourceQuoteCode] = useState<string | null>(null);
   useEffect(() => {
     if (packageId || params.get("create") !== "1" || !canManage) return;
     const requestKey = ["projectId", "opportunityId", "quoteId", "tenderId", "purpose"]
@@ -621,6 +623,7 @@ export function useDepartmentWorkPackages() {
           : "";
     const expectedDepartment = options.departments.find((group) => group.code === expectedCode);
     autoOpenedCreateRef.current = requestKey;
+    setSourceQuoteCode(params.get("quoteCode"));
     setPackageForm((current) => ({
       ...current,
       kind: "Project",
@@ -1830,6 +1833,7 @@ export function useDepartmentWorkPackages() {
     setReviewForm,
     packageForm,
     setPackageForm,
+    sourceQuoteCode,
     taskForm,
     setTaskForm,
     taskKpi,
