@@ -50,4 +50,13 @@ public interface IDesignProjectService
     /// Returns the linked project (existing or new) so the caller can log.
     /// </summary>
     Task<DesignProjectResponse> EnsureForContractAsync(Contract contract, int? callerUserId, CancellationToken ct = default);
+
+    /// <summary>What a permanent delete of the dossier removes, unlinks or is blocked by.</summary>
+    Task<DeletionImpactResponse?> GetDeletionImpactAsync(int id, CancellationToken ct = default);
+
+    Task<HardDeleteOperationResult?> DeleteAsync(
+        int id,
+        ConfirmDeletionRequest request,
+        int callerUserId,
+        CancellationToken ct = default);
 }

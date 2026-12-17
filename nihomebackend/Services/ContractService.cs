@@ -1266,7 +1266,6 @@ public class ContractService(
 
     private const int MinCancelReasonLength = 10;
     private const int MaxCancelReasonLength = 1000;
-    private const int WinProbabilityAfterReopen = 50;
     // Same limit as the Contract.Note column (AppDbContext) and ContractRequests.
     private const int MaxNoteLength = 4000;
 
@@ -1286,7 +1285,8 @@ public class ContractService(
                 "Chỉ huỷ theo cách này với hợp đồng đã ký, đang thực hiện hoặc tạm dừng. Hợp đồng khác huỷ bằng chuyển trạng thái thường.",
                 "CONTRACT_NOT_SIGNED");
         var now = DateTime.UtcNow;
-        var reopened = await ReopenWonOpportunityAsync(entity, cleanReason, callerUserId, now, ct);
+        var reopened = await closureInvariant.ReopenWonWithoutContractAsync(
+            entity, $"hợp đồng {entity.ContractNumber} bị huỷ sau khi ký: {cleanReason}", callerUserId, now, ct);
         AddCancellationNote(entity, cleanReason, now);
         var releasedBoqs = await ReleaseContractBoqAsync(entity, ct);
         entity.Status = ContractStatus.Cancelled;
@@ -1363,38 +1363,6 @@ public class ContractService(
                 NewValue = new { Status = ProjectBoqRevisionStatus.TenderApproved },
             });
         }
-    }
-
-    /// <summary>
-    /// A Won opportunity must keep a signed contract, so cancelling its last one takes it back to
-    /// Negotiation, unlocks the winning quote link and leaves a history line. Returns whether it moved.
-    /// </summary>
-    private async Task<bool> ReopenWonOpportunityAsync(
-        Contract cancelled, string reason, int callerUserId, DateTime now, CancellationToken ct)
-    {
-        if (!cancelled.OpportunityId.HasValue) return false;
-        var opportunity = await db.Opportunities.FirstOrDefaultAsync(o => o.Id == cancelled.OpportunityId.Value, ct);
-        if (opportunity is null || opportunity.Stage != OpportunityStage.Won ||
-            opportunity.CustomerId != cancelled.CustomerId) return false;
-        if (await closureInvariant.HasQualifyingContractAsync(opportunity.Id, opportunity.CustomerId, cancelled.Id, ct))
-            return false;
-        opportunity.Stage = OpportunityStage.Negotiation;
-        opportunity.WinProbability = WinProbabilityAfterReopen;
-        opportunity.ClosedAt = null;
-        opportunity.WonQuoteId = null;
-        opportunity.WonTenderId = null;
-        opportunity.UpdatedAt = now;
-        opportunity.UpdatedByUserId = callerUserId;
-        db.OpportunityActivities.Add(new OpportunityActivity
-        {
-            OpportunityId = opportunity.Id,
-            Type = OpportunityActivityType.StageChange,
-            OccurredAt = now,
-            Content = $"Stage Won → Negotiation · hợp đồng {cancelled.ContractNumber} bị huỷ sau khi ký: {reason}",
-            CreatedByUserId = callerUserId,
-            CreatedAt = now,
-        });
-        return true;
     }
 
     /// <summary>

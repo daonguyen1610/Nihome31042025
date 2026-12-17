@@ -11,6 +11,17 @@ import {
 } from "lucide-react";
 import { InlineWarning } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirmation";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -55,11 +66,21 @@ function targetsOf(item: MyWorkItem): Column[] {
   if (item.source !== "WorkTask" || item.status === "Verified" || item.relation === "Related")
     return [];
   const current = columnOf(item);
+  // Only the person who confirms may close work that waits in Chờ xác nhận; the others can reopen it.
   const targets: Column[] =
-    !item.requiresVerification || current === "review" ? ["doing", "done"] : ["doing", "review"];
+    current === "review"
+      ? item.canVerify
+        ? ["doing", "done"]
+        : ["doing"]
+      : item.requiresVerification
+        ? ["doing", "review"]
+        : ["doing", "done"];
   return targets.filter((column) => column !== current);
 }
 
+/** The assigner who waits for the work to be confirmed decides: confirm it, or return it with a reason. */
+const isAwaitingMyConfirmation = (item: MyWorkItem) =>
+  item.canVerify && columnOf(item) === "review";
 function sendMove(item: MyWorkItem, target: Column) {
   const packageId = item.containerId!;
   const rowVersion = item.rowVersion!;
@@ -105,23 +126,69 @@ export default function MyWorkBoard({
   const [moved, setMoved] = useState<string | null>(null);
   // A ref, not state: the first dragover can fire before a re-render and would refuse the drop.
   const dragged = useRef<MyWorkItem | null>(null);
+  const confirmAction = useConfirm();
+  const [returning, setReturning] = useState<MyWorkItem | null>(null);
+  const [returnReason, setReturnReason] = useState("");
   const columnName = (column: Column) => t(`myWork.board.column.${column}`);
   const locked = busy || frozen;
 
-  const move = async (item: MyWorkItem, target: Column) => {
-    if (locked || !targetsOf(item).includes(target)) return;
+  /** Returns whether the server accepted the move. */
+  const perform = async (
+    item: MyWorkItem,
+    target: Column,
+    send: () => Promise<unknown>,
+  ): Promise<boolean> => {
     setBusy(true);
     setError(null);
     setMoved(null);
     try {
-      await sendMove(item, target);
+      await send();
       setMoved(t("myWork.board.moved", { code: item.code, column: columnName(target) }));
+      return true;
     } catch (err) {
       setError(`${item.code}: ${extractApiError(err, t("myWork.board.moveError"), t)}`);
+      return false;
     } finally {
       setBusy(false);
       onChanged();
     }
+  };
+
+  const move = async (item: MyWorkItem, target: Column) => {
+    if (locked || !targetsOf(item).includes(target)) return;
+    if (isAwaitingMyConfirmation(item)) {
+      if (target === "doing") {
+        setReturning(item);
+        setReturnReason("");
+        return;
+      }
+      // Confirming ends the work, so ask first; the way back is Return, with a reason.
+      const confirmed = await confirmAction(
+        t("workPackages.confirmTask.message", { title: item.title }),
+        { destructive: false, confirmLabel: t("workPackages.action.confirmTask") },
+      );
+      if (!confirmed) return;
+    }
+    await perform(item, target, () => sendMove(item, target));
+  };
+
+  const submitReturn = async () => {
+    if (!returning || !returnReason.trim()) return;
+    // The list reloads after a refused try, so a retry carries the current version.
+    const item =
+      items.find((card) => card.source === returning.source && card.id === returning.id) ??
+      returning;
+    const returned = await perform(item, "doing", () =>
+      operationalProjectsApi.rejectWorkTask(
+        item.containerId!,
+        item.id,
+        item.rowVersion!,
+        returnReason.trim(),
+        newIdempotencyKey(),
+      ),
+    );
+    // On a refusal the dialog stays open with the reason the person typed.
+    if (returned) setReturning(null);
   };
 
   return (
@@ -230,7 +297,9 @@ export default function MyWorkBoard({
                                   key={target}
                                   onSelect={() => void move(item, target)}
                                 >
-                                  {t("myWork.board.moveTo", { column: columnName(target) })}
+                                  {target === "doing" && isAwaitingMyConfirmation(item)
+                                    ? t("workPackages.action.returnTask")
+                                    : t("myWork.board.moveTo", { column: columnName(target) })}
                                 </DropdownMenuItem>
                               ))}
                             </DropdownMenuContent>
@@ -276,6 +345,38 @@ export default function MyWorkBoard({
           );
         })}
       </div>
+      <Dialog open={returning !== null} onOpenChange={(open) => !open && setReturning(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t("workPackages.reject.taskTitle")}</DialogTitle>
+            <DialogDescription>
+              {returning?.code} · {returning?.title}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <Label htmlFor="my-work-return-reason">{t("workPackages.reject.reason")}</Label>
+            <Textarea
+              id="my-work-return-reason"
+              maxLength={2000}
+              value={returnReason}
+              onChange={(event) => setReturnReason(event.target.value)}
+            />
+          </div>
+          {error && <InlineWarning message={error} />}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReturning(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={busy || !returnReason.trim()}
+              onClick={() => void submitReturn()}
+            >
+              {t("workPackages.action.returnTask")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

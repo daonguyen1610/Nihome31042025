@@ -15,7 +15,7 @@ test("work package creation identifies required fields and focuses invalid input
   await expect(dialog).toBeVisible();
   const name = dialog.getByRole("textbox", { name: "Package name" });
   await expect(name).toHaveAttribute("aria-required", "true");
-  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await dialog.getByRole("button", { name: "Create work package", exact: true }).click();
   await expect(dialog.getByRole("combobox", { name: "Project" })).toBeFocused();
   await expect(name).toHaveAttribute("aria-invalid", "true");
   // Work is filed under the project; there is no contract to choose.
@@ -116,7 +116,7 @@ test("failed package save keeps the draft and localizes the network error", asyn
       await route.abort("connectionfailed");
     } else await route.continue();
   });
-  await dialog.getByRole("button", { name: "Lưu thay đổi", exact: true }).click();
+  await dialog.getByRole("button", { name: "Tạo nhóm công việc", exact: true }).click();
   await expect(dialog.getByRole("alert")).toBeVisible();
   await expect(dialog.getByRole("alert")).toHaveText(
     "Lỗi kết nối mạng. Vui lòng kiểm tra internet.",

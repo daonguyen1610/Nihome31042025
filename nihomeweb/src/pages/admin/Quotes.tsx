@@ -61,6 +61,8 @@ import {
   type OpportunityResponse,
   type QuoteListItemResponse,
   type QuoteListParams,
+  type QuoteType,
+  QUOTE_TYPES,
   type QuoteStatus,
   type DeletionImpactResponse,
 } from "@/services/adminApi";
@@ -82,11 +84,12 @@ const ACTIONS_BY_STATUS: Record<QuoteStatus, Array<"submit" | "approve" | "send"
   Cancelled: [],
 };
 
-type BasicQuoteDraft = Pick<CreateQuoteRequest, "opportunityId" | "note">;
+type BasicQuoteDraft = Pick<CreateQuoteRequest, "opportunityId" | "note" | "type">;
 
 const emptyCreate = (): BasicQuoteDraft => ({
   opportunityId: 0,
   note: "",
+  type: undefined,
 });
 
 const canRaiseQuote = (opportunity: OpportunityResponse) =>
@@ -251,11 +254,16 @@ const AdminQuotes = () => {
       setCreateError(t("quotes.validation.pickOpportunity"));
       return;
     }
+    if (!createForm.type) {
+      setCreateError(t("quotes.validation.pickType"));
+      return;
+    }
     setSaving(true);
     try {
       const { data } = await adminApi.createQuote({
         opportunityId: createForm.opportunityId,
         note: createForm.note?.trim() || undefined,
+        type: createForm.type,
         discountPercent: 0,
         vatPercent: 8,
         draftOnly: true,
@@ -748,6 +756,26 @@ const AdminQuotes = () => {
               </p>
             </FieldScope>
             <FieldScope>
+              <Label>{t("quotes.field.type")}</Label>
+              <Select
+                value={createForm.type ?? undefined}
+                onValueChange={(value) =>
+                  setCreateForm({ ...createForm, type: value as QuoteType })
+                }
+              >
+                <SelectTrigger data-testid="quote-create-type">
+                  <SelectValue placeholder={t("quotes.type.notSet")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {QUOTE_TYPES.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {t(`contracts.type.${type}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FieldScope>
+            <FieldScope>
               <Label>{t("quotes.field.note")}</Label>
               <Textarea
                 rows={3}
@@ -768,7 +796,7 @@ const AdminQuotes = () => {
               disabled={saving}
             >
               {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-              {t("common.save")}
+              {t("quotes.createAction")}
             </Button>
           </DialogFooter>
         </DialogContent>

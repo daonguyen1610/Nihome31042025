@@ -110,6 +110,9 @@ test.describe("CRM quote entry", () => {
           new URL(response.url()).pathname === "/api/quotes" &&
           response.request().method() === "POST",
       );
+      // The quote type is chosen when the quote is created, so sending for approval never asks for it.
+      await page.getByTestId("quote-create-type").click();
+      await page.getByRole("option").last().click();
       await page.getByTestId("quote-create-save").click();
       const response = await createResponse;
       expect(response.status(), await response.text()).toBe(201);

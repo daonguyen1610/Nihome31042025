@@ -222,7 +222,7 @@ test.describe("MoM §5 pre-contract department controls", () => {
     await createDialog.getByRole("combobox").last().click();
     await page.getByRole("option", { name: departmentLead.name }).click();
     await shot("s5-01-giao-viec-cung-ung.png");
-    await createDialog.getByRole("button", { name: "Lưu thay đổi" }).click();
+    await createDialog.getByRole("button", { name: "Tạo nhóm công việc" }).click();
 
     await expect(page).toHaveURL(/\/admin\/work-packages\/\d+$/);
     const packageId = Number(page.url().split("/").pop());
@@ -432,11 +432,11 @@ test.describe("MoM §5 pre-contract department controls", () => {
     await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
     await page.goto(`/admin/quotes/${quoteId}`, { waitUntil: "networkidle" });
     await page.getByRole("link", { name: "Yêu cầu giá đầu vào" }).click();
-    await expect(page.getByTestId("work-package-source-quote")).toContainText(`#${quoteId}`);
+    await expect(page.getByTestId("work-package-source-quote")).toContainText(quote.code);
     await page.getByTestId("work-package-name").fill(`Giá đầu vào kết cấu thép Vina ${suffix}`);
     await page.getByTestId("work-package-lead").click();
     await page.getByRole("option", { name: procurementLead.name }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Lưu" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Tạo nhóm công việc" }).click();
     await expect(page).toHaveURL(/\/admin\/work-packages\/\d+$/);
     const pricePackageId = Number(new URL(page.url()).pathname.split("/").pop());
     await expect(

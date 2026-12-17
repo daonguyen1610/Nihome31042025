@@ -117,7 +117,7 @@ test("a project manager can request input pricing for a quote they do not own", 
     await dialog.locator('input[maxlength="300"]').fill(packageName);
     await dialog.getByTestId("work-package-lead").getByRole("combobox").click();
     await page.getByRole("option", { name: lead.name }).click();
-    await dialog.getByRole("button", { name: /Save|Lưu/ }).click();
+    await dialog.getByRole("button", { name: /Create work package|Tạo nhóm công việc/ }).click();
 
     await expect(page).toHaveURL(/\/admin\/work-packages\/\d+$/, { timeout: 15_000 });
     createdId = Number(page.url().split("/").pop());

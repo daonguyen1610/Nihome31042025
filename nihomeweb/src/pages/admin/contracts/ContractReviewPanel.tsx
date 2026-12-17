@@ -239,6 +239,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                 if (
                   !(await confirmAction(t("contracts.review.approveConfirm"), {
                     destructive: false,
+                    confirmLabel: t("contracts.review.approve"),
                   }))
                 )
                   return;
@@ -391,7 +392,16 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
             </Button>
             <Button
               disabled={busy || everyoneMissingEmail}
-              onClick={() =>
+              onClick={() => {
+                // Name the steps still empty instead of waiting for the server's generic answer.
+                const unchosen = chain?.steps
+                  .map((step, index) => ({ step, index }))
+                  .filter(({ step, index }) => !step.everyoneApproves && approvers[index] == null)
+                  .map(({ step }) => stepRoleLabel(t, step, step.roleName));
+                if (unchosen?.length) {
+                  setError(t("contracts.review.stepsUnchosen", { steps: unchosen.join(", ") }));
+                  return;
+                }
                 void run(
                   () =>
                     adminApi.submitContractReview(contract.id, {
@@ -400,8 +410,8 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                       rowVersion: contract.rowVersion,
                     }),
                   "contracts.review.submitted",
-                )
-              }
+                );
+              }}
             >
               {busy && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
               {t("contracts.review.submit")}

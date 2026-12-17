@@ -82,6 +82,25 @@ public sealed class MyWorkServiceTests : IDisposable
         var head = await _myWork.GetAsync(_designHead.Id, null, null);
         Assert.Equal(5, head.Items.Count);
         Assert.All(head.Items, item => Assert.Equal("Created", item.Relation));
+        // Only the package lead confirms or returns finished work; the person who did it cannot.
+        Assert.All(head.Items, item => Assert.True(item.CanVerify));
+        Assert.All(result.Items, item => Assert.False(item.CanVerify));
+    }
+
+    [Fact]
+    public async Task MyWork_OnlyTheChosenApproverCanVerify_NotThePackageLead()
+    {
+        // The package lead does the work; the engineer who gave it is the chosen approver.
+        var task = AddTask("08", _designHead, -1, 1, WorkTaskStatus.InProgress);
+        task.CreatedByUserId = _engineer.Id;
+        task.ApproverUserId = _engineer.Id;
+        _db.SaveChanges();
+
+        var approver = await _myWork.GetAsync(_engineer.Id, null, null);
+        var lead = await _myWork.GetAsync(_designHead.Id, null, null);
+
+        Assert.True(approver.Items.Single(item => item.Id == task.Id).CanVerify);
+        Assert.False(lead.Items.Single(item => item.Id == task.Id).CanVerify);
     }
 
     [Fact]

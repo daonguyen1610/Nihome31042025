@@ -513,7 +513,7 @@ const AdminLeads = () => {
     if (!detail) return;
     setConvertTaxId("");
     setConvertAddress("");
-    setConvertRepresentative(detail.name ?? "");
+    setConvertRepresentative("");
     setDuplicate(null);
     setConvertOpen(true);
   };
@@ -1484,6 +1484,7 @@ const AdminLeads = () => {
           <DialogHeader>
             <DialogTitle>{t("leads.convert.confirmTitle")}</DialogTitle>
             <DialogDescription>{t("leads.convert.confirmBody")}</DialogDescription>
+            <p className="text-sm text-muted-foreground">{t("leads.convert.willCreate")}</p>
           </DialogHeader>
 
           {convertNeedsCompanyFields && (

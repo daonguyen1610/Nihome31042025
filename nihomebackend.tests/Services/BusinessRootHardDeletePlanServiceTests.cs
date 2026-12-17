@@ -253,13 +253,13 @@ public sealed class BusinessRootHardDeletePlanServiceTests : IDisposable
 
         var plan = (await service.ForContractAsync(contract.Id))!;
 
-        Assert.False(plan.Impact.CanDelete);
+        Assert.True(plan.Impact.CanDelete);
         AssertImpact(plan, "contract.designProjects", DeletionImpactActions.Unlink,
             project.Id, $"/admin/design-projects/{project.Id}");
-        AssertImpact(plan, "contract.wonOpportunity", DeletionImpactActions.Block,
+        AssertImpact(plan, "contract.wonOpportunityLosesContract", DeletionImpactActions.Unlink,
             opportunity.Id, $"/admin/opportunities/{opportunity.Id}");
         var opportunityLink = Assert.Single(plan.Impact.Items
-            .Single(item => item.Key == "contract.wonOpportunity").ResolutionLinks);
+            .Single(item => item.Key == "contract.wonOpportunityLosesContract").ResolutionLinks);
         Assert.Equal(opportunity.Name, opportunityLink.Label);
         var definitions = plan.Items.OrderBy(item => item.Sequence).ToList();
         Assert.Equal(HardDeleteItemKind.LocalFile, definitions[0].Kind);
@@ -289,6 +289,29 @@ public sealed class BusinessRootHardDeletePlanServiceTests : IDisposable
             item.ExpectedAppProperties!["niconReplicaKey"] == $"project-document:{sidecar.Id}");
         Assert.Equal(DeletionImpactActions.Delete,
             Assert.Single(plan.Impact.Items, item => item.Key == "contract.driveFiles").Action);
+        Assert.Equal(DeletionImpactActions.Unlink,
+            Assert.Single(plan.Impact.Items, item => item.Key == "contract.projectDocumentSidecars").Action);
+    }
+
+    // A scan queued for its first upload (Drive off or slow) has nothing in Drive, so it never blocks the delete.
+    [Fact]
+    public async Task ForContractAsync_SidecarThatNeverReachedDriveDoesNotBlockDeletion()
+    {
+        var (contract, attachment, project) = await CreateContractAttachmentAsync("never-uploaded");
+        var sidecar = CreateSidecar(project.Id, attachment, "unused");
+        sidecar.SyncStatus = ProjectDocumentSyncStatus.Pending;
+        sidecar.DesiredOperation = ProjectDocumentDesiredOperation.Upsert;
+        sidecar.DriveFileId = null;
+        sidecar.DriveFolderId = null;
+        sidecar.Generation = 0;
+        db.ProjectDocuments.Add(sidecar);
+        await db.SaveChangesAsync();
+
+        var plan = (await service.ForContractAsync(contract.Id))!;
+
+        Assert.True(plan.Impact.CanDelete);
+        Assert.DoesNotContain(plan.Impact.Items, item => item.Key == "contract.projectDocumentSidecarBlockers");
+        Assert.DoesNotContain(plan.Items, item => item.Kind == HardDeleteItemKind.DriveFile);
         Assert.Equal(DeletionImpactActions.Unlink,
             Assert.Single(plan.Impact.Items, item => item.Key == "contract.projectDocumentSidecars").Action);
     }

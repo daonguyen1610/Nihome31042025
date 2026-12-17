@@ -66,6 +66,9 @@ test("a BOQ quote is created in the browser from the approved project BOQ", asyn
     await page.goto(`/admin/quotes?create=1&opportunityId=${opportunityId}`, {
       waitUntil: "networkidle",
     });
+    // The quote type is chosen when the quote is created, so sending for approval never asks for it.
+    await page.getByTestId("quote-create-type").click();
+    await page.getByRole("option").last().click();
     await page.getByTestId("quote-create-save").click();
     await page.waitForURL(/\/admin\/quotes\/\d+/);
     quoteId = Number(page.url().match(/\/admin\/quotes\/(\d+)/)![1]);

@@ -89,7 +89,7 @@ export default function ContractFinanceReviewLink({ quoteId }: { quoteId?: numbe
   if (!review && !canViewQuote) return null;
   const createHref =
     canRequest && quote?.operationalProjectId
-      ? `/admin/work-packages?create=1&purpose=FinanceCommercialReview&projectId=${quote.operationalProjectId}&opportunityId=${quote.opportunityId}&quoteId=${quote.id}`
+      ? `/admin/work-packages?create=1&purpose=FinanceCommercialReview&projectId=${quote.operationalProjectId}&opportunityId=${quote.opportunityId}&quoteId=${quote.id}&quoteCode=${encodeURIComponent(quote.code)}`
       : null;
   return (
     <Button asChild variant="outline" className="max-w-full whitespace-normal text-left">

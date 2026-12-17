@@ -351,6 +351,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
         contract.direction === "Upstream" &&
         !(await confirmAction(t("contracts.detail.transition.signConfirm"), {
           destructive: false,
+          confirmLabel: t("contracts.detail.transition.markSigned"),
         }))
       ) {
         return;

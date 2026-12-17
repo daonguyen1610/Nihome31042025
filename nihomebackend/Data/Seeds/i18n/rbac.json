@@ -1864,6 +1864,22 @@
     "ja": "継続しない設計図書を理由を記録してクローズします。データは保持されます。"
   },
   {
+    "key": "rbac.perm.design.projects.receive-new.label",
+    "category": "rbac",
+    "vi": "Nhận thông báo hồ sơ thiết kế mới",
+    "en": "Get notified of new design dossiers",
+    "zh": "接收新设计档案通知",
+    "ja": "新しい設計図書の通知を受け取る"
+  },
+  {
+    "key": "rbac.perm.design.projects.receive-new.description",
+    "category": "rbac",
+    "vi": "Nhận thông báo khi Kinh doanh tạo hồ sơ thiết kế từ cơ hội, để chỉ định Chủ nhiệm thiết kế và bắt đầu việc.",
+    "en": "Get a notification when Sales create a design dossier from an opportunity, so the design lead can be named and work can start.",
+    "zh": "销售从商机创建设计档案时收到通知，以便指定设计负责人并开始工作。",
+    "ja": "営業が商談から設計図書を作成した際に通知を受け取り、設計リードを指名して作業を開始できます。"
+  },
+  {
     "key": "rbac.perm.design.schedule.manage.label",
     "category": "rbac",
     "vi": "Quản lý tiến độ thiết kế chi tiết",

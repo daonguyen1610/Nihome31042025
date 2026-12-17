@@ -120,6 +120,44 @@ public class DesignProjectsController(
         }
     }
 
+    [HttpGet("{id:int}/deletion-impact")]
+    [RequirePermission("design.projects", "manage")]
+    public async Task<ActionResult<DeletionImpactResponse>> GetDeletionImpact(int id, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await projectAccess.CanManageDesignProjectAsync(userId.Value, id, ct)) return NotFound();
+        var impact = await svc.GetDeletionImpactAsync(id, ct);
+        return impact is null ? NotFound() : Ok(impact);
+    }
+
+    [HttpDelete("{id:int}")]
+    [RequirePermission("design.projects", "manage")]
+    public async Task<IActionResult> Delete(int id, [FromBody] ConfirmDeletionRequest request, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await projectAccess.CanManageDesignProjectAsync(userId.Value, id, ct)) return NotFound();
+        try
+        {
+            var result = await svc.DeleteAsync(id, request, userId.Value, ct);
+            if (result is null) return NotFound();
+            return result.IsComplete ? NoContent() : AcceptedOperation(result);
+        }
+        catch (DesignProjectOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (DeletionPlanChangedException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+        catch (HardDeleteOperationConflictException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+    }
+
     [HttpPut("{id:int}")]
     [RequirePermission("design.projects", "view")]
     public async Task<ActionResult<DesignProjectResponse>> Update(int id, [FromBody] UpdateDesignProjectRequest request, CancellationToken ct)

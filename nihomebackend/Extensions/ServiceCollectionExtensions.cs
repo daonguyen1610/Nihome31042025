@@ -134,6 +134,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IVendorService, VendorService>();
         services.AddScoped<IOpportunityService, OpportunityService>();
         services.AddScoped<IOpportunityClosureInvariantService, OpportunityClosureInvariantService>();
+        services.AddScoped<IDesignProjectCreatedNotifier, DesignProjectCreatedNotifier>();
         services.AddScoped<IQuoteDocumentService, QuoteDocumentService>();
         services.AddScoped<IQuoteSpreadsheetService, QuoteSpreadsheetService>();
         services.AddScoped<IQuoteService, QuoteService>();

@@ -17,7 +17,9 @@ public class DesignProjectService(
     AppDbContext db,
     ILogger<DesignProjectService> logger,
     IProjectAccessService projectAccess,
-    ILegacyProjectTeamSyncService projectTeamSync) : IDesignProjectService
+    ILegacyProjectTeamSyncService projectTeamSync,
+    IProjectHardDeletePlanService hardDeletePlans,
+    IHardDeleteOperationService hardDeleteOperations) : IDesignProjectService
 {
     private const int MaxPageSize = 100;
 
@@ -226,6 +228,47 @@ public class DesignProjectService(
             if (existing == 0) throw;
             return new EnsureDesignProjectResult((await GetAsync(existing, ct))!, false);
         }
+    }
+
+    public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(
+        int id, CancellationToken ct = default) =>
+        (await hardDeletePlans.ForDesignProjectAsync(id, ct))?.Impact;
+
+    public async Task<HardDeleteOperationResult?> DeleteAsync(
+        int id,
+        ConfirmDeletionRequest request,
+        int callerUserId,
+        CancellationToken ct = default)
+    {
+        var plan = await hardDeletePlans.ForDesignProjectAsync(id, ct);
+        if (plan is null) return null;
+        ValidateDeletionConfirmation(plan.Impact, request);
+        var operation = await hardDeleteOperations.CreateAsync(new CreateHardDeleteOperationRequest(
+            EntityTypes.DesignProject,
+            id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            plan.Impact.ResourceLabel,
+            plan.Impact.PlanToken,
+            request.Confirmation!,
+            callerUserId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            plan.Items), ct);
+        var result = await hardDeleteOperations.ProcessAsync(operation.OperationId, ct);
+        logger.LogInformation("DesignProject {Id} durable hard-delete is {Status}", id, result.Status);
+        return result;
+    }
+
+    private static void ValidateDeletionConfirmation(
+        DeletionImpactResponse impact,
+        ConfirmDeletionRequest request)
+    {
+        if (!string.Equals(request.PlanToken?.Trim(), impact.PlanToken, StringComparison.Ordinal))
+            throw new DeletionPlanChangedException(
+                "Dữ liệu liên quan đã thay đổi. Vui lòng xem lại danh sách ảnh hưởng trước khi xoá.");
+        if (!impact.CanDelete)
+            throw new DesignProjectOperationException(
+                "Không thể xoá hồ sơ thiết kế khi còn mục bị chặn. Xem danh sách ảnh hưởng để biết cần dọn gì trước.");
+        if (!string.Equals(request.Confirmation, impact.RequiredConfirmation, StringComparison.Ordinal))
+            throw new DesignProjectOperationException(
+                $"Mã xác nhận không đúng. Vui lòng nhập chính xác '{impact.RequiredConfirmation}'.");
     }
 
     public async Task<DesignProjectResponse?> UpdateAsync(int id, UpdateDesignProjectRequest request,

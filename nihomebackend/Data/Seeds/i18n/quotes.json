@@ -4,6 +4,7 @@
   {"key": "quotes.subtitle", "category": "quotes", "vi": "Lập, duyệt, gửi khách và theo dõi báo giá theo cơ hội.", "en": "Draft, approve, send and track quotes tied to opportunities.", "zh": "根据商机起草、审核、发送并追踪报价。", "ja": "商談ごとに見積を作成・承認・送付・追跡します。"},
   {"key": "quotes.new", "category": "quotes", "vi": "Báo giá mới", "en": "New quote", "zh": "新建报价", "ja": "新規見積"},
   {"key": "quotes.created", "category": "quotes", "vi": "Đã tạo báo giá", "en": "Quote created", "zh": "报价已创建", "ja": "見積を作成しました"},
+  {"key": "quotes.createAction", "category": "quotes", "vi": "Tạo báo giá", "en": "Create quote", "zh": "创建报价", "ja": "見積を作成"},
   {"key": "quotes.updated", "category": "quotes", "vi": "Đã cập nhật báo giá", "en": "Quote updated", "zh": "报价已更新", "ja": "見積を更新しました"},
   {"key": "quotes.deleted", "category": "quotes", "vi": "Đã xoá báo giá", "en": "Quote deleted", "zh": "报价已删除", "ja": "見積を削除しました"},
   {"key": "quotes.empty", "category": "quotes", "vi": "Chưa có báo giá nào.", "en": "No quotes yet.", "zh": "暂无报价。", "ja": "見積がまだありません。"},
@@ -103,6 +104,7 @@
   {"key": "quotes.log.newVersion", "category": "quotes", "vi": "Sinh phiên bản mới", "en": "New version spawned", "zh": "生成新版本", "ja": "新規版発行"},
   {"key": "quotes.log.extendValidity", "category": "quotes", "vi": "Gia hạn hiệu lực", "en": "Validity extended", "zh": "延长有效期", "ja": "有効期限延長"},
   {"key": "quotes.validation.missingFields", "category": "quotes", "vi": "Vui lòng nhập đủ thông tin bắt buộc.", "en": "Please fill in all required fields.", "zh": "请填写所有必填字段。", "ja": "必須項目を入力してください。"},
+  {"key": "quotes.validation.pickType", "category": "quotes", "vi": "Chọn loại báo giá, ví dụ Thiết kế và Thi công.", "en": "Pick the quote type, for example Design and Build.", "zh": "请选择报价类型，例如设计与施工。", "ja": "見積の種類を選んでください。例：設計と施工。"},
   {"key": "quotes.validation.pickOpportunity", "category": "quotes", "vi": "Chọn Cơ hội cho báo giá.", "en": "Pick an Opportunity for the quote.", "zh": "请选择商机。", "ja": "商談を選択してください。"},
   {"key": "quotes.validation.unitCostRequired", "category": "quotes", "vi": "Diện tích và đơn giá/m² phải > 0.", "en": "Area and unit price / m² must be > 0.", "zh": "面积和单价/m²需大于0。", "ja": "面積と単価は0より大きい値が必要です。"},
   {"key": "quotes.validation.boqRequired", "category": "quotes", "vi": "BOQ phải có ít nhất 1 dòng.", "en": "BOQ needs at least 1 item.", "zh": "BOQ 至少需要1行。", "ja": "BOQには少なくとも1行が必要です。"},
@@ -337,6 +339,7 @@
   ,{"key":"quotes.approval.withdrawByOwner","category":"quotes","vi":"Người phụ trách {owner}, hoặc người được xem mọi báo giá, rút lại được báo giá này để chọn người duyệt khác.","en":"{owner}, who is responsible for this quote, or a manager who can see all quotes, can take it back to choose another approver.","zh":"报价负责人 {owner} 或可查看所有报价的管理人员可以撤回此报价并选择其他审批人。","ja":"この見積を取り下げて別の承認者を選べるのは、担当者の {owner} か、すべての見積を閲覧できる管理者です。"}
   ,{"key":"quotes.error.notPending","category":"quotes","vi":"Báo giá không còn chờ duyệt (đã được quyết định, rút lại hoặc trả về Kinh doanh). Tải lại trang để xem trạng thái mới.","en":"The quote is no longer waiting for approval (it was decided, taken back or returned to Sales). Reload the page to see where it is now.","zh":"报价已不再等待审批（已决定、撤回或退回销售）。请刷新页面查看最新状态。","ja":"この見積はもう承認待ちではありません（決裁済み、取り下げ、または営業に差し戻し）。ページを再読み込みして最新の状態を確認してください。"}
   ,{"key":"quotes.field.type","category":"quotes","vi":"Loại báo giá","en":"Quote type","zh":"报价类型","ja":"見積の種類"}
+  ,{"key":"quotes.section.terms","category":"quotes","vi":"Điều kiện báo giá","en":"Quote terms","zh":"报价条件","ja":"見積条件"}
   ,{"key":"quotes.type.notSet","category":"quotes","vi":"Chưa chọn","en":"Not set","zh":"未选择","ja":"未選択"}
   ,{"key":"quotes.field.expectedCost","category":"quotes","vi":"Chi phí dự kiến (trước VAT)","en":"Expected cost (before VAT)","zh":"预计成本（税前）","ja":"想定原価（税抜）"}
   ,{"key":"quotes.field.expectedMargin","category":"quotes","vi":"Biên lợi nhuận dự kiến","en":"Expected margin","zh":"预计利润率","ja":"想定利益率"}

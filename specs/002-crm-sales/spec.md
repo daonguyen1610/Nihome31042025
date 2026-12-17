@@ -369,7 +369,7 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 ### Edge Cases
 
 - Không xóa được Khách hàng còn Cơ hội, Gói thầu, Hợp đồng hoặc Dự án độc lập.
-- Hợp đồng đủ điều kiện cuối cùng của Cơ hội đã ký không được hủy, gỡ liên kết hay xóa.
+- Hợp đồng đủ điều kiện cuối cùng của Cơ hội đã ký không được hủy hay gỡ liên kết. Xóa vĩnh viễn thì được, nhưng chỉ người có quyền `crm.contracts.cancel-signed` xóa được hợp đồng này (cùng quyền với hủy hợp đồng đã ký), và máy chủ từ chối người khác kèm lời nhắn nêu quyền cần cấp: bảng ảnh hưởng ghi rõ Cơ hội đã thắng sẽ không còn hợp đồng hợp lệ (Gỡ liên kết), và khi xóa xong Cơ hội trở về giai đoạn Đàm phán, bỏ báo giá thắng và ghi một dòng lịch sử. Tệp quét hợp đồng chưa từng lên Drive (chờ đồng bộ, chưa có mã tệp Drive) không chặn việc xóa. (Implemented)
 - Báo giá có hợp đồng tham chiếu không xóa được. Bảng ảnh hưởng chỉ ra hợp đồng.
 - Số hợp đồng đề xuất `HD-YYYY-NNNN` có thể nhảy khi có người vừa tạo hợp đồng khác.
 - Báo giá cũ lập từ bảng đơn giá hoặc dòng gõ tay vẫn xem được nhưng phải áp dụng BOQ dự án trước khi lưu hoặc gửi duyệt lại.

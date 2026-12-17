@@ -898,9 +898,12 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
         closed.StatusCode.Should().Be(HttpStatusCode.OK, await closed.Content.ReadAsStringAsync());
         (await ReadJsonAsync(closed)).GetProperty("closedReason").GetString().Should().Be("Khách dừng dự án.");
 
-        // Nobody deletes a design dossier.
-        using var delete = await Client.DeleteAsync(uri);
-        delete.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
+        // A closed dossier is read-only for everyone, so permanent delete is refused as well.
+        using var delete = await Client.SendAsync(new HttpRequestMessage(HttpMethod.Delete, uri)
+        {
+            Content = JsonContent.Create(new { planToken = new string('a', 64), confirmation = "stale" }),
+        });
+        delete.StatusCode.Should().Be(HttpStatusCode.NotFound);
 
         // Data stays readable, and every write path is closed, administrators included.
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);

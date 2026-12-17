@@ -10,7 +10,6 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   Ban,
-  Calendar,
   Check,
   CheckCheck,
   ChevronDown,
@@ -960,7 +959,7 @@ const AdminQuoteDetail = () => {
   // Build with URLSearchParams so absent optional references do not reach the
   // contract form as the string "undefined".
   const goToContractForm = () => {
-    const params = new URLSearchParams({ fromQuote: String(quote.id) });
+    const params = new URLSearchParams({ fromQuote: String(quote.id), quoteCode: quote.code });
     if (quote.opportunityId) params.set("opportunityId", String(quote.opportunityId));
     if (quote.customerId) params.set("customerId", String(quote.customerId));
     if (quote.operationalProjectId)
@@ -1028,7 +1027,7 @@ const AdminQuoteDetail = () => {
                     to={
                       primaryInputPackage
                         ? `/admin/work-packages/${primaryInputPackage.id}`
-                        : `/admin/work-packages?create=1&purpose=ProcurementInputPricing&projectId=${quote.operationalProjectId}&opportunityId=${quote.opportunityId}&quoteId=${quote.id}`
+                        : `/admin/work-packages?create=1&purpose=ProcurementInputPricing&projectId=${quote.operationalProjectId}&opportunityId=${quote.opportunityId}&quoteId=${quote.id}&quoteCode=${encodeURIComponent(quote.code)}`
                     }
                   >
                     {primaryInputPackage ? (
@@ -1055,7 +1054,7 @@ const AdminQuoteDetail = () => {
                     to={
                       primaryFinancePackage
                         ? `/admin/work-packages/${primaryFinancePackage.id}`
-                        : `/admin/work-packages?create=1&purpose=FinanceCommercialReview&projectId=${quote.operationalProjectId}&opportunityId=${quote.opportunityId}&quoteId=${quote.id}`
+                        : `/admin/work-packages?create=1&purpose=FinanceCommercialReview&projectId=${quote.operationalProjectId}&opportunityId=${quote.opportunityId}&quoteId=${quote.id}&quoteCode=${encodeURIComponent(quote.code)}`
                     }
                   >
                     {primaryFinancePackage ? (
@@ -1235,18 +1234,32 @@ const AdminQuoteDetail = () => {
           },
           {
             label: t("quotes.field.method"),
-            value: t(`quotes.method.${quote.method}`),
+            value: awaitingInputPrice
+              ? t("quotes.method.notSelected")
+              : t(`quotes.method.${quote.method}`),
             valueClassName: "text-base font-medium",
           },
           {
             label: t("quotes.field.validUntil"),
-            value: quote.validUntil ? formatDate(quote.validUntil) : "—",
+            value: (
+              <>
+                {quote.validUntil ? formatDate(quote.validUntil) : "—"}
+                {quote.isExpired && (
+                  <Badge
+                    variant="outline"
+                    className="ml-2 border-destructive/20 bg-destructive/10 text-xs text-destructive"
+                  >
+                    {t("quotes.status.Expired")}
+                  </Badge>
+                )}
+              </>
+            ),
             valueClassName: "font-mono text-base font-medium",
           },
           {
-            label: t("quotes.field.version"),
-            value: `V${quote.version}`,
-            valueClassName: "font-mono text-base font-medium",
+            label: t("quotes.field.owner"),
+            value: quote.ownerName ?? "—",
+            valueClassName: "text-base font-medium",
           },
         ]}
       />
@@ -1458,48 +1471,6 @@ const AdminQuoteDetail = () => {
         </section>
       )}
 
-      {/* ---------- Meta strip ---------- */}
-      {/* At-a-glance summary so the key numbers stay visible without scrolling
-          to the side panel on narrow screens. */}
-      <dl className="mb-4 grid grid-cols-2 gap-2 rounded-lg border bg-card p-3 text-sm sm:grid-cols-4">
-        <div className="min-w-0">
-          <dt className="text-xs text-muted-foreground">{t("quotes.field.grandTotal")}</dt>
-          <dd className="truncate text-base font-semibold">
-            {formatMoney(quote.grandTotal, quote.currency)}
-          </dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="text-xs text-muted-foreground">{t("quotes.field.validUntil")}</dt>
-          <dd className="flex items-center gap-1 truncate">
-            <Calendar className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-            <span className="truncate">{formatDate(quote.validUntil)}</span>
-            {quote.isExpired && (
-              <Badge
-                variant="outline"
-                className="ml-1 border-destructive/20 bg-destructive/10 text-xs text-destructive"
-              >
-                {t("quotes.status.Expired")}
-              </Badge>
-            )}
-          </dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="text-xs text-muted-foreground">{t("quotes.field.owner")}</dt>
-          <dd className="flex items-center gap-1 truncate">
-            <User className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-            <span className="truncate">{quote.ownerName ?? "—"}</span>
-          </dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="text-xs text-muted-foreground">{t("quotes.field.method")}</dt>
-          <dd className="truncate">
-            {awaitingInputPrice
-              ? t("quotes.method.notSelected")
-              : t(`quotes.method.${quote.method}`)}
-          </dd>
-        </div>
-      </dl>
-
       {/* ---------- Body ---------- */}
       <Tabs
         defaultValue="content"
@@ -1529,6 +1500,87 @@ const AdminQuoteDetail = () => {
         <TabsContent value="content" className="mt-4">
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-6">
             <div className="min-w-0 space-y-4">
+              <section className="rounded-lg border bg-card p-4">
+                <h3 className="mb-3 text-sm font-medium">{t("quotes.section.terms")}</h3>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <FormField label={t("quotes.field.type")}>
+                    <Select
+                      value={form.type ?? undefined}
+                      disabled={!editing}
+                      onValueChange={(value) => setForm({ ...form, type: value as QuoteType })}
+                    >
+                      <SelectTrigger data-testid="quote-type">
+                        <SelectValue placeholder={t("quotes.type.notSet")} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {QUOTE_TYPES.map((type) => (
+                          <SelectItem key={type} value={type}>
+                            {t(`contracts.type.${type}`)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FormField>
+                  <FormField label={t("quotes.field.expectedCost")}>
+                    <MoneyInput
+                      showZero={form.expectedCost != null}
+                      data-testid="quote-expected-cost"
+                      value={form.expectedCost ?? 0}
+                      disabled={!editing}
+                      onChange={(value) => setForm({ ...form, expectedCost: value })}
+                    />
+                  </FormField>
+                  <FormField label={t("quotes.field.discountPercent")}>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={form.discountPercent}
+                      disabled={!editing}
+                      onChange={(e) =>
+                        setForm({ ...form, discountPercent: Number(e.target.value) })
+                      }
+                    />
+                  </FormField>
+                  <FormField label={t("quotes.field.vatPercent")}>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={form.vatPercent}
+                      disabled={!editing}
+                      onChange={(e) => setForm({ ...form, vatPercent: Number(e.target.value) })}
+                    />
+                  </FormField>
+                  <FormField label={t("quotes.field.validUntil")}>
+                    <Input
+                      type="date"
+                      value={form.validUntil?.slice(0, 10) ?? ""}
+                      disabled={!editing}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          validUntil: e.target.value ? `${e.target.value}T23:59:59Z` : null,
+                        })
+                      }
+                    />
+                  </FormField>
+                  <ReminderDaysField
+                    id="quote-expiry-reminder-days"
+                    labelClassName={FORM_FIELD_LABEL}
+                    value={form.expiryReminderDays ?? DEFAULT_REMINDER_DAYS}
+                    disabled={!editing}
+                    onChange={(days) => setForm({ ...form, expiryReminderDays: days })}
+                  />
+                  <FormField label={t("quotes.field.note")}>
+                    <Input
+                      value={form.note ?? ""}
+                      disabled={!editing}
+                      onChange={(e) => setForm({ ...form, note: e.target.value })}
+                    />
+                  </FormField>
+                </div>
+              </section>
               <div className="rounded-lg border bg-card p-4">
                 <FormField label={t("quotes.field.inputPriceOffer")}>
                   {editing ? (
@@ -1689,83 +1741,6 @@ const AdminQuoteDetail = () => {
                   />
                 </div>
               )}
-
-              <div className="grid grid-cols-2 gap-3 rounded-lg border bg-card p-4 sm:grid-cols-4">
-                <FormField label={t("quotes.field.type")}>
-                  <Select
-                    value={form.type ?? undefined}
-                    disabled={!editing}
-                    onValueChange={(value) => setForm({ ...form, type: value as QuoteType })}
-                  >
-                    <SelectTrigger data-testid="quote-type">
-                      <SelectValue placeholder={t("quotes.type.notSet")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {QUOTE_TYPES.map((type) => (
-                        <SelectItem key={type} value={type}>
-                          {t(`contracts.type.${type}`)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormField>
-                <FormField label={t("quotes.field.expectedCost")}>
-                  <MoneyInput
-                    showZero={form.expectedCost != null}
-                    data-testid="quote-expected-cost"
-                    value={form.expectedCost ?? 0}
-                    disabled={!editing}
-                    onChange={(value) => setForm({ ...form, expectedCost: value })}
-                  />
-                </FormField>
-                <FormField label={t("quotes.field.discountPercent")}>
-                  <Input
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={form.discountPercent}
-                    disabled={!editing}
-                    onChange={(e) => setForm({ ...form, discountPercent: Number(e.target.value) })}
-                  />
-                </FormField>
-                <FormField label={t("quotes.field.vatPercent")}>
-                  <Input
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={form.vatPercent}
-                    disabled={!editing}
-                    onChange={(e) => setForm({ ...form, vatPercent: Number(e.target.value) })}
-                  />
-                </FormField>
-                <FormField label={t("quotes.field.validUntil")}>
-                  <Input
-                    type="date"
-                    value={form.validUntil?.slice(0, 10) ?? ""}
-                    disabled={!editing}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        validUntil: e.target.value ? `${e.target.value}T23:59:59Z` : null,
-                      })
-                    }
-                  />
-                </FormField>
-                <ReminderDaysField
-                  id="quote-expiry-reminder-days"
-                  labelClassName={FORM_FIELD_LABEL}
-                  value={form.expiryReminderDays ?? DEFAULT_REMINDER_DAYS}
-                  disabled={!editing}
-                  onChange={(days) => setForm({ ...form, expiryReminderDays: days })}
-                />
-                <FormField label={t("quotes.field.note")}>
-                  <Input
-                    value={form.note ?? ""}
-                    disabled={!editing}
-                    onChange={(e) => setForm({ ...form, note: e.target.value })}
-                  />
-                </FormField>
-              </div>
             </div>
 
             {/* ---------- Summary side panel ---------- */}

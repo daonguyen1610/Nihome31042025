@@ -58,6 +58,9 @@ test("creates a basic draft without choosing an output method", async ({
         new URL(response.url()).pathname === "/api/quotes" &&
         response.request().method() === "POST",
     );
+    // The quote type is chosen when the quote is created, so sending for approval never asks for it.
+    await page.getByTestId("quote-create-type").click();
+    await page.getByRole("option").last().click();
     await page.getByTestId("quote-create-save").click();
     const response = await created;
     expect(response.status(), await response.text()).toBe(201);

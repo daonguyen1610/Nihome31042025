@@ -284,6 +284,8 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
   };
 
   const fromQuoteId = readPositiveParam("fromQuote");
+  // Display-only: the form posts the quote id, people read the quote code.
+  const fromQuoteCode = searchParams.get("quoteCode");
   const prefillOpportunityId = readPositiveParam("opportunityId");
   const prefillCustomerId = readPositiveParam("customerId");
   const prefillOperationalProjectId = readPositiveParam("operationalProjectId");
@@ -817,6 +819,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
           "sourceContractId",
           "opportunityId",
           "fromQuote",
+          "quoteCode",
           "customerId",
           "operationalProjectId",
           "value",
@@ -2454,7 +2457,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                 <p>
                   {form.quoteId == null
                     ? t("contracts.validation.quoteOptional")
-                    : `#${form.quoteId}`}
+                    : (fromQuoteCode ?? `#${form.quoteId}`)}
                 </p>
                 {form.quoteId == null && (
                   <Link

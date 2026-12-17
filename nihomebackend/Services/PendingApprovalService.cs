@@ -419,6 +419,8 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 offer.WorkPackageId,
                 offer.WorkPackage.Code,
                 offer.WorkPackage.Name,
+                VendorName = offer.Vendor.CompanyName,
+                offer.SupplierReference,
                 ProjectCode = offer.WorkPackage.OperationalProject != null ? offer.WorkPackage.OperationalProject.Code : null,
                 offer.SubmittedAt,
                 offer.ApprovalApproverUserId,
@@ -433,7 +435,8 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 Source = PendingApprovalSources.InputPriceOffer,
                 Id = offer.Id,
                 Code = offer.Code,
-                Title = offer.Name,
+                // Several offers share one work package, so the supplier tells the rows apart.
+                Title = $"{offer.Name} · {offer.VendorName} ({offer.SupplierReference})",
                 ProjectCode = offer.ProjectCode,
                 SubmittedAt = offer.SubmittedAt,
                 LinkUrl = $"/admin/work-packages/{offer.WorkPackageId}",
