@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, Outlet } from "react-router-dom";
 import { Plus, Search, Edit, Trash2, Eye } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
+import { PageHeader } from "@/components/admin/ListLayout";
 import { useI18n } from "@/lib/i18n";
 import { useConfirm } from "@/components/ui/confirmation";
 import { cn } from "@/lib/utils";
@@ -130,22 +131,23 @@ const AdminNews = () => {
   return (
     <AdminLayout>
       <div className="space-y-4">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold">{t("adminNews.title")}</h1>
-            <p className="text-xs italic text-muted-foreground">
-              {groupNumber(filtered.length)} {t("common.showing")}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <AdminExportButton onClick={handleExport} disabled={loading || filtered.length === 0} />
-            <Button asChild>
-              <Link to="/admin/news/new">
-                <Plus className="mr-1.5 h-4 w-4" /> {t("adminNews.create")}
-              </Link>
-            </Button>
-          </div>
-        </header>
+        <PageHeader
+          title={t("adminNews.title")}
+          count={filtered.length}
+          actions={
+            <>
+              <AdminExportButton
+                onClick={handleExport}
+                disabled={loading || filtered.length === 0}
+              />
+              <Button asChild>
+                <Link to="/admin/news/new">
+                  <Plus className="mr-1.5 h-4 w-4" /> {t("adminNews.create")}
+                </Link>
+              </Button>
+            </>
+          }
+        />
 
         {loading ? (
           <PageLoading />

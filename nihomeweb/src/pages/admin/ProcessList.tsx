@@ -17,6 +17,8 @@ import {
   Loader2,
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
+import { PageLoading } from "@/components/PageState";
+import { PageHeader } from "@/components/admin/ListLayout";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { useI18n } from "@/lib/i18n";
 import { resolveAssetUrl } from "@/lib/url";
@@ -566,18 +568,18 @@ const ProcessList = ({ groupKey, titleKey }: Props) => {
   return (
     <AdminLayout>
       <div className="space-y-4">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold">{t(titleKey)}</h1>
-            <p className="text-xs italic text-muted-foreground">
-              {groupNumber(filtered.length)} / {groupNumber(items.length)}
-            </p>
-          </div>
-          <Button onClick={startCreate}>
-            <Plus className="mr-1.5 h-4 w-4" />
-            {t("proc.add")}
-          </Button>
-        </header>
+        <PageHeader
+          title={t(titleKey)}
+          count={filtered.length}
+          actions={
+            <>
+              <Button onClick={startCreate}>
+                <Plus className="mr-1.5 h-4 w-4" />
+                {t("proc.add")}
+              </Button>
+            </>
+          }
+        />
 
         <section className="erp-surface rounded-xl p-3.5">
           <div className="w-full sm:max-w-sm">
@@ -598,9 +600,7 @@ const ProcessList = ({ groupKey, titleKey }: Props) => {
         </section>
 
         {loading ? (
-          <div className="rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
-            {t("common.loading")}
-          </div>
+          <PageLoading />
         ) : error ? (
           <div className="rounded-xl border border-dashed border-destructive/40 bg-destructive/5 p-10 text-center text-sm text-destructive">
             {error}

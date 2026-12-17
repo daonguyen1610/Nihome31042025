@@ -121,7 +121,11 @@ import MaterialRequestListToolbar from "./MaterialRequestListToolbar";
 import MaterialAlertsWorkspace from "./MaterialAlertsWorkspace";
 import WarehouseWorkspace from "./WarehouseWorkspace";
 import ConstructionResourcesWorkspace from "./ConstructionResourcesWorkspace";
-import { formatDate as formatDateInZone, numberFormatter } from "@/lib/displaySettings";
+import {
+  formatDate as formatDateInZone,
+  numberFormatter,
+  DATE_2DIGIT,
+} from "@/lib/displaySettings";
 import { getActiveCurrency, groupNumber } from "@/lib/numberFormat";
 
 const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGroup }) => {
@@ -686,7 +690,7 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
     </Badge>
   );
   const formatDate = (value?: string | null) =>
-    value ? formatDateInZone(value, lang, { dateStyle: "medium" }) : "—";
+    value ? formatDateInZone(value, lang, DATE_2DIGIT) : "—";
 
   const openDialog = (kind: Exclude<DialogKind, null>) => {
     dialogTriggerRef.current =
@@ -1256,7 +1260,7 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
 
               {canViewBoq && (
                 <TabsContent value="boq" className="space-y-4">
-                  <div className="grid gap-3 rounded-xl border border-border/80 bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:grid-cols-2 lg:grid-cols-[minmax(220px,1fr)_180px_180px_150px_auto]">
+                  <div className="grid gap-3 rounded-xl border border-border/80 bg-card p-4 sm:grid-cols-2 lg:grid-cols-[minmax(220px,1fr)_180px_180px_150px_auto] erp-surface">
                     <div className="space-y-1.5">
                       <Label htmlFor="boq-search">{t("procurement.boq.filter.search")}</Label>
                       <div className="relative">

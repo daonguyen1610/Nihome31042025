@@ -975,7 +975,7 @@ const AdminQuoteDetail = () => {
     <AdminLayout>
       {/* ---------- Header ---------- */}
       <section
-        className="mb-4 flex min-w-0 flex-col gap-4 rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+        className="mb-4 flex min-w-0 flex-col gap-4 rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card p-5 erp-surface"
         data-testid="quote-detail-header"
       >
         <div className="min-w-0 w-full">
@@ -1235,7 +1235,7 @@ const AdminQuoteDetail = () => {
 
       {quote.approvalApproverUserId && (
         <section
-          className="mb-4 rounded-xl border border-border/80 bg-card p-4 text-sm shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+          className="mb-4 rounded-xl border border-border/80 bg-card p-4 text-sm erp-surface"
           data-testid="quote-approval-email-status"
         >
           {(quote.approvalSteps?.length ?? 0) <= 1 && (

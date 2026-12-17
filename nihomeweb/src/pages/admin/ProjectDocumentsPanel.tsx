@@ -52,7 +52,7 @@ import {
   type ProjectDocumentResponse,
   type ProjectDocumentSyncStatus,
 } from "@/services/adminApi";
-import { formatDateTime as formatDateTimeInZone } from "@/lib/displaySettings";
+import { formatDateTime as formatDateTimeInZone, DATE_TIME_2DIGIT } from "@/lib/displaySettings";
 
 const MAX_FILES = 20;
 const BLOCKED_EXTENSIONS = new Set([
@@ -151,7 +151,7 @@ export default function ProjectDocumentsPanel({
   );
 
   const formatDateTime = (value?: string | null) =>
-    value ? formatDateTimeInZone(value, lang, { dateStyle: "medium", timeStyle: "short" }) : "—";
+    value ? formatDateTimeInZone(value, lang, DATE_TIME_2DIGIT) : "—";
 
   const load = useCallback(async () => {
     setLoading(true);

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, Outlet } from "react-router-dom";
 import { Plus, MapPin, Maximize2, Edit, Trash2, Eye, Search } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
+import { PageHeader } from "@/components/admin/ListLayout";
 import { useI18n } from "@/lib/i18n";
 import { useConfirm } from "@/components/ui/confirmation";
 import { cn } from "@/lib/utils";
@@ -151,22 +152,23 @@ const AdminProjects = () => {
   return (
     <AdminLayout>
       <div className="space-y-4">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold">{t("nav.websiteProjects")}</h1>
-            <p className="text-xs italic text-muted-foreground">
-              {groupNumber(filtered.length)} {t("common.showing")}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <AdminExportButton onClick={handleExport} disabled={loading || filtered.length === 0} />
-            <Button asChild>
-              <Link to="/admin/projects/new">
-                <Plus className="mr-1.5 h-4 w-4" /> {t("proj.add")}
-              </Link>
-            </Button>
-          </div>
-        </header>
+        <PageHeader
+          title={t("nav.websiteProjects")}
+          count={filtered.length}
+          actions={
+            <>
+              <AdminExportButton
+                onClick={handleExport}
+                disabled={loading || filtered.length === 0}
+              />
+              <Button asChild>
+                <Link to="/admin/projects/new">
+                  <Plus className="mr-1.5 h-4 w-4" /> {t("proj.add")}
+                </Link>
+              </Button>
+            </>
+          }
+        />
 
         <section className="erp-surface space-y-3 rounded-xl p-3.5">
           <div className="flex flex-wrap items-end gap-3">

@@ -878,7 +878,7 @@ const AdminLeads = () => {
                           {lead.companyName ? (
                             <span className="inline-flex max-w-full items-center gap-1.5">
                               <span
-                                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border/80 bg-muted font-mono text-[10px] font-semibold text-muted-foreground"
+                                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border/80 bg-muted font-mono text-[11px] font-semibold text-muted-foreground"
                                 aria-hidden
                               >
                                 {lead.companyName.trim().slice(0, 1)}

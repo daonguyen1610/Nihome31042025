@@ -52,7 +52,7 @@ import {
   type ProjectBoqRevisionRequest,
   type ProjectBoqRevisionResponse,
 } from "@/services/adminApi";
-import { formatDateTime, formatMoney, formatNumber } from "@/lib/displaySettings";
+import { formatDateTime, formatMoney, formatNumber, DATE_TIME_2DIGIT } from "@/lib/displaySettings";
 import { getActiveCurrency, groupNumber } from "@/lib/numberFormat";
 import { randomId } from "@/lib/randomId";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -304,7 +304,7 @@ const BoqRevisionDetailPage = () => {
 
   const dateTime = (value?: string | null) =>
     value
-      ? formatDateTime(value, lang, { dateStyle: "medium", timeStyle: "short" })
+      ? formatDateTime(value, lang, DATE_TIME_2DIGIT)
       : t("procurement.boq.detail.notAvailable");
   const money = (value: number, valueCurrency: string) => formatMoney(value, valueCurrency);
 
@@ -361,7 +361,7 @@ const BoqRevisionDetailPage = () => {
           <span className="font-medium text-foreground">R{boq.revisionNumber}</span>
         </nav>
 
-        <header className="flex flex-col gap-4 rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] lg:flex-row lg:items-end lg:justify-between">
+        <header className="flex flex-col gap-4 rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 lg:flex-row lg:items-end lg:justify-between erp-surface">
           <div>
             <Button asChild variant="ghost" size="sm" className="mb-2 -ml-2 h-8">
               <Link to="/admin/procurement-control">
@@ -445,7 +445,7 @@ const BoqRevisionDetailPage = () => {
 
         <section
           aria-labelledby="boq-overview-heading"
-          className="grid gap-4 rounded-xl border border-border/80 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:grid-cols-2 lg:grid-cols-4"
+          className="grid gap-4 rounded-xl border border-border/80 bg-card p-5 sm:grid-cols-2 lg:grid-cols-4 erp-surface"
         >
           <h2 id="boq-overview-heading" className="sr-only">
             {t("procurement.boq.detail.overview")}

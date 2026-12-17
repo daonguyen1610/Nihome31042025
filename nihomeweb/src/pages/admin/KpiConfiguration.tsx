@@ -239,7 +239,7 @@ const SettingsTab = ({
   );
 
   return (
-    <section className="max-w-3xl space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-indigo bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+    <section className="max-w-3xl space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-indigo bg-card p-5 erp-surface">
       <div className="grid gap-4 sm:grid-cols-2">
         {field("quantitativeSharePercent", t("kpi.config.settings.quantitativeShareHelp"))}
         {field("lockDayOfMonth", t("kpi.config.settings.lockDayHelp"))}
@@ -385,7 +385,7 @@ const PositionsTab = ({
   return (
     <div className="space-y-3">
       <p className="max-w-3xl text-sm text-muted-foreground">{t("kpi.config.positions.help")}</p>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-card p-3.5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-card p-3.5 erp-surface">
         <div className="relative min-w-0 flex-1 basis-56 sm:max-w-md">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -869,7 +869,7 @@ const CriteriaTab = ({
     .reduce((sum, item) => sum + (Number(item.weightPercent) || 0), 0);
 
   return (
-    <section className="max-w-3xl space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-indigo bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+    <section className="max-w-3xl space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-indigo bg-card p-5 erp-surface">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-xl text-sm text-muted-foreground">{t("kpi.config.criteria.intro")}</p>
         <Button

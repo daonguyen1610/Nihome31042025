@@ -156,7 +156,7 @@ export default function VendorDetail() {
           <PageError message={error || t("proc.vendors.notFound")} onRetry={() => void load()} />
         ) : (
           <>
-            <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.07)]">
+            <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 erp-surface">
               <Button
                 variant="ghost"
                 size="sm"
@@ -216,7 +216,7 @@ export default function VendorDetail() {
             )}
 
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-              <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+              <section className="overflow-hidden rounded-xl border border-border/80 bg-card erp-surface">
                 <div className="flex items-center gap-2.5 border-b border-border/80 bg-workspace/85 px-5 py-3">
                   <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-warning-soft text-warning-strong ring-1 ring-inset ring-warning/30">
                     <Building2 className="h-3.5 w-3.5" aria-hidden />
@@ -231,7 +231,7 @@ export default function VendorDetail() {
                 </dl>
               </section>
 
-              <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+              <section className="overflow-hidden rounded-xl border border-border/80 bg-card erp-surface">
                 <div className="flex items-center gap-2.5 border-b border-border/80 bg-workspace/85 px-5 py-3">
                   <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-info-soft text-info-strong ring-1 ring-inset ring-info/30">
                     <Phone className="h-3.5 w-3.5" aria-hidden />
@@ -257,7 +257,7 @@ export default function VendorDetail() {
               </section>
             </div>
 
-            <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+            <section className="overflow-hidden rounded-xl border border-border/80 bg-card erp-surface">
               <div className="flex items-center gap-2.5 border-b border-border/80 bg-workspace/85 px-5 py-3">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo/10 text-indigo ring-1 ring-inset ring-indigo/30">
                   <FolderOpen className="h-3.5 w-3.5" aria-hidden />
@@ -297,7 +297,7 @@ export default function VendorDetail() {
               </div>
             </section>
 
-            <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+            <section className="overflow-hidden rounded-xl border border-border/80 bg-card erp-surface">
               <div className="flex items-center gap-2.5 border-b border-border/80 bg-workspace/85 px-5 py-3">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-success-soft text-success-strong ring-1 ring-inset ring-success/30">
                   <FileText className="h-3.5 w-3.5" aria-hidden />
@@ -382,7 +382,7 @@ export default function VendorDetail() {
               )}
             </section>
 
-            <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+            <section className="overflow-hidden rounded-xl border border-border/80 bg-card erp-surface">
               <div className="flex items-center gap-2.5 border-b border-border/80 bg-workspace/85 px-5 py-3">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-muted text-muted-foreground ring-1 ring-inset ring-border">
                   <Clock className="h-3.5 w-3.5" aria-hidden />

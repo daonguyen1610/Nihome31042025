@@ -83,7 +83,7 @@ export function DesignNextStepPanel({
 
   return (
     <section
-      className="rounded-xl border border-border/80 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+      className="rounded-xl border border-border/80 bg-card p-5 erp-surface"
       aria-labelledby="design-next-step-title"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">

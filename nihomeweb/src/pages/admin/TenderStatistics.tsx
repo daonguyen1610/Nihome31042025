@@ -16,7 +16,13 @@ import {
   type TenderStatisticsParams,
   type TenderStatisticsResponse,
 } from "@/services/adminApi";
-import { formatDate, formatDateTime, formatNumber, numberFormatter } from "@/lib/displaySettings";
+import {
+  formatDate,
+  formatDateTime,
+  formatNumber,
+  numberFormatter,
+  DATE_TIME_2DIGIT,
+} from "@/lib/displaySettings";
 import { InfoTip } from "@/components/ui/info-tip";
 
 const currentYear = () => formatDate(new Date(), "en", { year: "numeric" });
@@ -330,10 +336,7 @@ export default function TenderStatistics({ onInspect, refreshToken }: Props) {
               )}
               <p className="mt-4 border-t pt-3 text-xs leading-relaxed text-muted-foreground">
                 {t("tenders.stats.currentResults")} {t("tenders.stats.updated")}{" "}
-                {formatDateTime(data.calculatedAt, lang, {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                })}
+                {formatDateTime(data.calculatedAt, lang, DATE_TIME_2DIGIT)}
               </p>
             </>
           )

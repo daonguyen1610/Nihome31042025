@@ -37,7 +37,7 @@ export default function ProcurementContracts({
   const registry = `/admin/contracts?direction=Downstream&operationalProjectId=${projectId}`;
   return (
     <section
-      className="mb-6 rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] space-y-4"
+      className="mb-6 rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 space-y-4 erp-surface"
       data-testid="procurement-contract-registry"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

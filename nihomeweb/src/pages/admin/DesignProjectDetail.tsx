@@ -243,7 +243,7 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
     <AdminLayout>
       <div className="space-y-4">
         {/* Unified Design Project Record Header & Stage Stepper */}
-        <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-indigo/50 bg-card shadow-[0_2px_12px_-4px_rgba(15,23,42,0.07)]">
+        <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-indigo/50 bg-card erp-surface">
           <div className="p-5">
             <Link
               to="/admin/design-projects"

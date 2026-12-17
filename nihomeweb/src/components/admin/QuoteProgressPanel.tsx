@@ -62,7 +62,7 @@ export function QuoteProgressPanel({
   return (
     <section
       aria-label={t("quotes.progress.title")}
-      className="mb-4 rounded-xl border border-border/80 bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+      className="mb-4 rounded-xl border border-border/80 bg-card p-4 erp-surface"
       data-testid="quote-progress"
     >
       {progress.kind === "active" && (

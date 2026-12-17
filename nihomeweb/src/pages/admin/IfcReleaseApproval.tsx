@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Download, Loader2 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
+import { PageLoading } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
@@ -102,9 +103,7 @@ export default function IfcReleaseApproval() {
         </Button>
 
         {loading ? (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {t("common.loading")}
-          </p>
+          <PageLoading />
         ) : notFound ? (
           <p
             role="alert"

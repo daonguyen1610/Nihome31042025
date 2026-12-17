@@ -386,7 +386,7 @@ export function QaQcDossiersPanel({
   return (
     <>
       <section className="space-y-4">
-        <div className="flex flex-col gap-2 rounded-xl border border-border/80 bg-card p-3.5 text-sm shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 rounded-xl border border-border/80 bg-card p-3.5 text-sm sm:flex-row sm:items-center sm:justify-between erp-surface">
           <div className="space-y-1">
             <span>
               {t("construction.qaQc.templateSummary", { count: publishedTemplates.length })}
@@ -415,7 +415,7 @@ export function QaQcDossiersPanel({
         ) : rows.length === 0 ? (
           <PageEmpty message={t("construction.qaQc.empty")} />
         ) : (
-          <div className="overflow-hidden rounded-xl border border-border/90 bg-card shadow-[0_1px_2px_rgba(22,25,32,0.03)]">
+          <div className="overflow-hidden rounded-xl border border-border/90 bg-card erp-surface">
             <div
               className="hidden border-b border-border/80 bg-workspace/65 px-4 py-2.5 text-xs font-medium text-muted-foreground lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] lg:gap-3"
               aria-hidden

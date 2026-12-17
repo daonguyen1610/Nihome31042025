@@ -661,7 +661,7 @@ export default function RoleList() {
 
                 {selectedRole && selectedSetInfo && (
                   <section className="min-w-0 space-y-4">
-                    <div className="rounded-xl border border-border/80 border-t-[3px] border-t-indigo bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+                    <div className="rounded-xl border border-border/80 border-t-[3px] border-t-indigo bg-card p-5 erp-surface">
                       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2.5">
@@ -811,7 +811,7 @@ export default function RoleList() {
                       />
                     )}
 
-                    <div className="grid gap-3 rounded-xl border border-border/80 bg-card p-3.5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:grid-cols-[minmax(0,2fr)_minmax(180px,1fr)]">
+                    <div className="grid gap-3 rounded-xl border border-border/80 bg-card p-3.5 sm:grid-cols-[minmax(0,2fr)_minmax(180px,1fr)] erp-surface">
                       <div className="space-y-1.5">
                         <Label className="text-xs" htmlFor="rbac-search">
                           {t("adminRbac.filter.search")}

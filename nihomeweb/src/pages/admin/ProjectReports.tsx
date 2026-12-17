@@ -47,7 +47,13 @@ import type {
   ProjectReportFilters,
   ProjectReportUnavailableMetricResponse,
 } from "@/types/projectReports";
-import { formatDate, formatDateTime, formatNumber } from "@/lib/displaySettings";
+import {
+  formatDate,
+  formatDateTime,
+  formatNumber,
+  DATE_2DIGIT,
+  DATE_TIME_2DIGIT,
+} from "@/lib/displaySettings";
 
 const ALL_PROJECTS = "all";
 // The list heading and every project row share these columns with crisp horizontal rhythm.
@@ -65,7 +71,7 @@ const formatReportDate = (value: string | null | undefined, lang: Lang) => {
   const parsed = new Date(`${value.slice(0, 10)}T00:00:00Z`);
   return Number.isNaN(parsed.getTime())
     ? value
-    : formatDate(value, lang, { dateStyle: "medium", timeZone: "UTC" });
+    : formatDate(value, lang, { ...DATE_2DIGIT, timeZone: "UTC" });
 };
 
 const statusKey = (
@@ -162,7 +168,7 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <section className="min-w-0 rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+    <section className="min-w-0 rounded-xl border border-border/80 bg-card erp-surface">
       <div className="border-b border-border/75 px-4 py-3">
         <h3 className="text-[14px] font-semibold tracking-tight text-foreground">{title}</h3>
         {note && <p className="mt-1 max-w-[75ch] text-sm text-muted-foreground">{note}</p>}
@@ -402,7 +408,7 @@ function ProjectSummary({ report }: { report: ProjectOperationalReportResponse }
   const projectLink = safeDrillDown(report.project.drillDown);
   const { design, construction, acceptance, permits, contractualFinance } = report;
   return (
-    <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-indigo bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+    <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-indigo bg-card erp-surface">
       <div className="flex flex-wrap items-start justify-between gap-3 p-5">
         <div className="min-w-0 flex-1 basis-80">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -774,10 +780,7 @@ function ProjectDetail({
         <div className="space-y-4" data-testid="cm-portfolio">
           <p className="text-sm text-muted-foreground">
             {t("construction.portfolio.currentState")} ·{" "}
-            {formatDateTime(report.cmControl.generatedAtUtc, lang, {
-              dateStyle: "short",
-              timeStyle: "short",
-            })}
+            {formatDateTime(report.cmControl.generatedAtUtc, lang, DATE_TIME_2DIGIT)}
           </p>
           <div className="grid gap-4 lg:grid-cols-2">
             {(["upstream", "downstream", "qaQc", "safety", "budget"] as const).map((key) => {
@@ -914,7 +917,7 @@ export default function ProjectReports() {
   // settings resolve after the report query.
   const generatedAtValue = activeQuery.data?.generatedAtUtc;
   const generatedAt = generatedAtValue
-    ? formatDateTime(generatedAtValue, lang, { dateStyle: "medium", timeStyle: "short" })
+    ? formatDateTime(generatedAtValue, lang, DATE_TIME_2DIGIT)
     : null;
 
   const updateFilter = (key: "project" | "from" | "to", value: string) => {
@@ -1070,7 +1073,7 @@ export default function ProjectReports() {
                 <div
                   key={card.label}
                   className={cn(
-                    "flex flex-col justify-between rounded-xl border border-border/80 border-t-[3px] bg-card px-4 py-3.5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]",
+                    "flex flex-col justify-between rounded-xl border border-border/80 border-t-[3px] bg-card px-4 py-3.5 erp-surface",
                     card.borderTop,
                   )}
                 >
@@ -1096,7 +1099,7 @@ export default function ProjectReports() {
           </div>
         )}
 
-        <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_12px_-4px_rgba(15,23,42,0.07)]">
+        <section className="overflow-hidden rounded-xl border border-border/80 bg-card erp-surface">
           <div
             className="grid gap-4 bg-workspace/60 p-4 md:grid-cols-[minmax(0,1fr)_12rem_12rem]"
             role="group"

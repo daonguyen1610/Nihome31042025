@@ -152,7 +152,7 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
   const limit = references?.approvalLimit;
   return (
     <div className="space-y-4" data-testid="variation-orders">
-      <div className="flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-warning/50 bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-warning/50 bg-card p-4 sm:flex-row sm:items-start sm:justify-between erp-surface">
         <div className="space-y-1.5 text-sm text-muted-foreground">
           <p className="text-foreground/85">{t("variationOrders.flow")}</p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
@@ -187,7 +187,7 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
       {items.length === 0 ? (
         <PageEmpty message={t("variationOrders.empty")} />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+        <div className="overflow-x-auto rounded-xl border border-border/80 bg-card erp-surface">
           <table className="w-full text-sm">
             <thead className="border-b border-border/80 bg-workspace/90 text-left text-xs font-medium text-muted-foreground">
               <tr>
@@ -241,7 +241,7 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
 
       {selected ? (
         <section
-          className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+          className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 erp-surface"
           data-testid="variation-order-detail"
         >
           <div className="flex flex-wrap items-start justify-between gap-2">

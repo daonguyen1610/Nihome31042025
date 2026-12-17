@@ -45,7 +45,12 @@ import {
 import { useAppSelector } from "@/store";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
-import { formatDateTime, formatMoney, numberFormatter } from "@/lib/displaySettings";
+import {
+  formatDateTime,
+  formatMoney,
+  numberFormatter,
+  DATE_TIME_2DIGIT,
+} from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
 import { InfoTip } from "@/components/ui/info-tip";
 import { statusClass } from "./components/procurementValues";
@@ -166,7 +171,7 @@ const MaterialRequestDetailPage = () => {
   const number = useMemo(() => numberFormatter({ maximumFractionDigits: 2 }), [lang]);
   const dateTime = (value?: string | null) =>
     value
-      ? formatDateTime(value, lang, { dateStyle: "medium", timeStyle: "short" })
+      ? formatDateTime(value, lang, DATE_TIME_2DIGIT)
       : t("procurement.request.detail.notAvailable");
 
   const openEdit = () => {
@@ -382,7 +387,7 @@ const MaterialRequestDetailPage = () => {
           <span className="font-medium text-foreground">{request.code}</span>
         </nav>
 
-        <header className="flex flex-col gap-4 rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] lg:flex-row lg:items-end lg:justify-between">
+        <header className="flex flex-col gap-4 rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 lg:flex-row lg:items-end lg:justify-between erp-surface">
           <div>
             <Button asChild variant="ghost" size="sm" className="mb-2 -ml-2 h-8">
               <Link to={`/admin/procurement-control?projectId=${projectId}&tab=requests`}>
@@ -467,7 +472,7 @@ const MaterialRequestDetailPage = () => {
 
         <section
           aria-labelledby="request-overview-heading"
-          className="grid gap-4 rounded-xl border border-border/80 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:grid-cols-2 lg:grid-cols-4"
+          className="grid gap-4 rounded-xl border border-border/80 bg-card p-5 sm:grid-cols-2 lg:grid-cols-4 erp-surface"
         >
           <h2 id="request-overview-heading" className="sr-only">
             {t("procurement.request.detail.overview")}

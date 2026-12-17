@@ -113,7 +113,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
     <section
       aria-labelledby="tender-stage-title"
       data-testid="tender-stage-panel"
-      className="rounded-xl border border-border/80 bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] md:p-5"
+      className="rounded-xl border border-border/80 bg-card p-4 md:p-5 erp-surface"
     >
       <h2
         id="tender-stage-title"

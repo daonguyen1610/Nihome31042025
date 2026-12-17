@@ -120,7 +120,7 @@ export function ListTabs<T extends string>({
             {tab.count !== undefined && (
               <span
                 className={cn(
-                  "rounded-md px-1.5 py-0.5 font-mono text-[10.5px] font-medium tabular-nums leading-4",
+                  "rounded-md px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums leading-4",
                   tab.urgent && tab.count > 0
                     ? "bg-danger-soft text-danger-strong"
                     : active

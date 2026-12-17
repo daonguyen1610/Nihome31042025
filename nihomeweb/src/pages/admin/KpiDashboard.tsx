@@ -361,7 +361,7 @@ const KpiDashboard = () => {
           }
         />
 
-        <section className="grid gap-3 rounded-xl border border-border/80 bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:grid-cols-2 lg:grid-cols-4">
+        <section className="grid gap-3 rounded-xl border border-border/80 bg-card p-4 sm:grid-cols-2 lg:grid-cols-4 erp-surface">
           <FieldScope>
             <Label>{t("kpi.period.year")}</Label>
             <Input
@@ -493,7 +493,7 @@ const KpiDashboard = () => {
               </section>
             )}
 
-            <section className="overflow-x-auto rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+            <section className="overflow-x-auto rounded-xl border border-border/80 bg-card erp-surface">
               <table className="w-full min-w-[720px] text-sm">
                 <thead className="bg-workspace/90">
                   <tr className="border-b border-border/80 text-left text-xs font-medium text-muted-foreground">
@@ -567,7 +567,7 @@ const KpiDashboard = () => {
               </table>
             </section>
 
-            <section className="space-y-3 rounded-xl border border-border/80 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+            <section className="space-y-3 rounded-xl border border-border/80 bg-card p-5 erp-surface">
               <div className="flex items-start gap-3">
                 <UserRoundCheck className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
                 <div>
@@ -774,7 +774,7 @@ const KpiLockAllPanel = ({
 
   return (
     <section
-      className="space-y-3 rounded-xl border border-border/80 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+      className="space-y-3 rounded-xl border border-border/80 bg-card p-5 erp-surface"
       aria-labelledby="kpi-lock-all-title"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">

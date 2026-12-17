@@ -5,7 +5,7 @@ import type {
   DesignScheduleTaskResponse,
   OperationalProjectMemberResponse,
 } from "@/services/adminApi";
-import { formatDate } from "@/lib/displaySettings";
+import { formatDate, DATE_2DIGIT } from "@/lib/displaySettings";
 import { InfoTip } from "@/components/ui/info-tip";
 
 interface Props {
@@ -28,8 +28,7 @@ export const DesignScheduleTimeline = ({ tasks, members }: Props) => {
   const start = Math.min(...tasks.map((task) => timestamp(task.plannedStart)));
   const end = Math.max(...tasks.map((task) => timestamp(task.plannedEnd)));
   const totalDays = Math.max(1, Math.round((end - start) / day) + 1);
-  const format = (value: number) =>
-    formatDate(value, lang, { dateStyle: "medium", timeZone: "UTC" });
+  const format = (value: number) => formatDate(value, lang, { ...DATE_2DIGIT, timeZone: "UTC" });
   const taskById = new Map(tasks.map((task) => [task.id, task]));
   const memberById = new Map(members.map((member) => [member.id, member]));
 

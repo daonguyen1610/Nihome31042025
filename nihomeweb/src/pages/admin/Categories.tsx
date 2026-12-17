@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Plus, Search as SearchIcon, Pencil, Trash2, Check, X } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
+import { PageLoading } from "@/components/PageState";
+import { PageHeader } from "@/components/admin/ListLayout";
 import { useI18n } from "@/lib/i18n";
 import { localizedName } from "@/lib/category";
 import { cn } from "@/lib/utils";
@@ -304,20 +306,21 @@ const Categories = () => {
   return (
     <AdminLayout>
       <div className="space-y-4">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold">{t("cat.title")}</h1>
-            <p className="text-xs italic text-muted-foreground">
-              {loading ? "..." : `${groupNumber(filtered.length)} / ${groupNumber(items.length)}`}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <AdminExportButton onClick={handleExport} disabled={loading || filtered.length === 0} />
-            <Button type="button" onClick={startCreate}>
-              <Plus className="mr-1.5 h-4 w-4" /> {t("cat.add")}
-            </Button>
-          </div>
-        </header>
+        <PageHeader
+          title={t("cat.title")}
+          count={loading ? undefined : filtered.length}
+          actions={
+            <>
+              <AdminExportButton
+                onClick={handleExport}
+                disabled={loading || filtered.length === 0}
+              />
+              <Button type="button" onClick={startCreate}>
+                <Plus className="mr-1.5 h-4 w-4" /> {t("cat.add")}
+              </Button>
+            </>
+          }
+        />
 
         <div className="flex items-center gap-1 border-b">
           {tabs.map((tab) => {
@@ -448,8 +451,8 @@ const Categories = () => {
               per item is friendlier than a horizontally-scrolling table. */}
           <ul className="grid gap-3 lg:hidden">
             {loading ? (
-              <li className="rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
-                {t("common.loading")}
+              <li>
+                <PageLoading />
               </li>
             ) : filtered.length === 0 ? (
               <li className="rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
@@ -540,8 +543,8 @@ const Categories = () => {
               <tbody className="divide-y">
                 {loading ? (
                   <tr>
-                    <td colSpan={5} className="px-5 py-10 text-center text-muted-foreground">
-                      {t("common.loading")}
+                    <td colSpan={5}>
+                      <PageLoading />
                     </td>
                   </tr>
                 ) : filtered.length === 0 ? (

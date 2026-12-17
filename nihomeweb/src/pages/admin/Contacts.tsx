@@ -5,6 +5,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useUiError } from "@/hooks/useUiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import AdminLayout from "@/components/layout/AdminLayout";
+import { PageHeader } from "@/components/admin/ListLayout";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -225,16 +226,15 @@ const AdminContacts = () => {
   return (
     <AdminLayout>
       <div className="space-y-4">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold">{t("contacts.title")}</h1>
-            <p className="text-xs italic text-muted-foreground">
-              {groupNumber(newCount)} {t("contacts.new")} · {groupNumber(list.length)}{" "}
-              <span className="lowercase">{t("common.showing")}</span>
-            </p>
-          </div>
-          <AdminExportButton onClick={handleExport} disabled={list.length === 0} />
-        </header>
+        <PageHeader
+          title={t("contacts.title")}
+          count={list.length}
+          actions={
+            <>
+              <AdminExportButton onClick={handleExport} disabled={list.length === 0} />
+            </>
+          }
+        />
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           {/* ---------- Inbox list ---------- */}

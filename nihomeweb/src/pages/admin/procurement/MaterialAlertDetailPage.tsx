@@ -24,7 +24,7 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
 import { adminApi, type MaterialAlertResponse } from "@/services/adminApi";
 import { useAppSelector } from "@/store";
-import { formatDateTime, numberFormatter } from "@/lib/displaySettings";
+import { formatDateTime, numberFormatter, DATE_TIME_2DIGIT } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 import { InfoTip } from "@/components/ui/info-tip";
 import {
@@ -78,9 +78,7 @@ const MaterialAlertDetailPage = () => {
 
   const number = useMemo(() => numberFormatter({ maximumFractionDigits: 3 }), [lang]);
   const dateTime = (value?: string | null) =>
-    value
-      ? formatDateTime(value, lang, { dateStyle: "medium", timeStyle: "short" })
-      : t("procurement.alerts.notAvailable");
+    value ? formatDateTime(value, lang, DATE_TIME_2DIGIT) : t("procurement.alerts.notAvailable");
 
   const acknowledge = async () => {
     if (!alert) return;
