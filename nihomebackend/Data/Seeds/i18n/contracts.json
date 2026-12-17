@@ -3012,5 +3012,77 @@
   {"key": "settingsCenter.paymentDemands.reset", "category": "settings", "vi": "Dùng mẫu NICON", "en": "Use the NICON template", "zh": "使用 NICON 模板", "ja": "NICON 標準に戻す"},
   {"key": "settingsCenter.paymentDemands.default", "category": "settings", "vi": "Mẫu NICON mặc định", "en": "Default NICON template", "zh": "NICON 默认模板", "ja": "NICON 標準テンプレート"},
   {"key": "settingsCenter.paymentDemands.saved", "category": "settings", "vi": "Đã lưu", "en": "Saved", "zh": "已保存", "ja": "保存しました"},
-  {"key": "deletionImpact.item.contract.sentPaymentDemands", "category": "deletionImpact", "vi": "Thông báo, công văn đã gửi khách (phải lưu)", "en": "Payment documents sent to the customer (must be kept)", "zh": "已发送给客户的催款文件（须保存）", "ja": "顧客に送付した支払書類（保存必須）"}
+  {"key": "deletionImpact.item.contract.sentPaymentDemands", "category": "deletionImpact", "vi": "Thông báo, công văn đã gửi khách (phải lưu)", "en": "Payment documents sent to the customer (must be kept)", "zh": "已发送给客户的催款文件（须保存）", "ja": "顧客に送付した支払書類（保存必須）"},
+  {
+    "key": "contracts.cancelSigned.title",
+    "category": "contracts",
+    "vi": "Huỷ hợp đồng {number}",
+    "en": "Cancel contract {number}",
+    "zh": "取消合同 {number}",
+    "ja": "契約 {number} を取り消す"
+  },
+  {
+    "key": "contracts.cancelSigned.description",
+    "category": "contracts",
+    "vi": "Dùng khi hợp đồng đã ký nhầm hoặc là dữ liệu thử. Việc huỷ được ghi lại cùng lý do và không hoàn tác được trên màn hình này.",
+    "en": "Use this when the contract was signed by mistake or is test data. The cancellation is recorded with the reason and cannot be undone on this screen.",
+    "zh": "适用于误签或测试数据的合同。取消会连同原因一并记录，且无法在此界面撤销。",
+    "ja": "誤って署名した契約やテストデータに使います。取消は理由とともに記録され、この画面では元に戻せません。"
+  },
+  {
+    "key": "contracts.cancelSigned.effectStatus",
+    "category": "contracts",
+    "vi": "Hợp đồng chuyển sang trạng thái Đã huỷ.",
+    "en": "The contract moves to Cancelled.",
+    "zh": "合同变为“已取消”。",
+    "ja": "契約は「取消済み」になります。"
+  },
+  {
+    "key": "contracts.cancelSigned.effectOpportunity",
+    "category": "contracts",
+    "vi": "Cơ hội đã thắng chỉ dựa vào hợp đồng này quay về giai đoạn Đàm phán. Nếu còn hợp đồng đã ký khác, cơ hội giữ nguyên.",
+    "en": "A won opportunity that rests only on this contract goes back to Negotiation. If another signed contract remains, the opportunity stays as it is.",
+    "zh": "仅依赖此合同的已赢商机退回“谈判”阶段；若仍有其他已签合同，商机保持不变。",
+    "ja": "この契約だけに基づく受注済みの案件は「交渉」に戻ります。他に署名済みの契約が残っていれば、案件は変わりません。"
+  },
+  {
+    "key": "contracts.cancelSigned.effectKept",
+    "category": "contracts",
+    "vi": "Báo giá, khách hàng và lịch sử của hợp đồng được giữ nguyên; lý do được ghi vào ghi chú hợp đồng.",
+    "en": "The quote, the customer and the contract history stay as they are; the reason is added to the contract note.",
+    "zh": "报价、客户和合同历史保持不变；原因会写入合同备注。",
+    "ja": "見積、顧客、契約の履歴は変わりません。理由は契約のメモに追記されます。"
+  },
+  {
+    "key": "contracts.cancelSigned.reason",
+    "category": "contracts",
+    "vi": "Lý do huỷ",
+    "en": "Reason for cancelling",
+    "zh": "取消原因",
+    "ja": "取消の理由"
+  },
+  {
+    "key": "contracts.cancelSigned.reasonHint",
+    "category": "contracts",
+    "vi": "Ít nhất {min} ký tự, ví dụ: Ký nhầm hợp đồng, đã tạo lại đúng hồ sơ.",
+    "en": "At least {min} characters, for example: Signed by mistake, the correct contract was created again.",
+    "zh": "至少 {min} 个字符，例如：误签合同，已重新建立正确合同。",
+    "ja": "{min} 文字以上。例：誤って署名したため、正しい契約を作り直した。"
+  },
+  {
+    "key": "contracts.cancelSigned.keep",
+    "category": "contracts",
+    "vi": "Giữ hợp đồng",
+    "en": "Keep the contract",
+    "zh": "保留合同",
+    "ja": "契約を残す"
+  },
+  {
+    "key": "contracts.cancelSigned.submit",
+    "category": "contracts",
+    "vi": "Huỷ hợp đồng",
+    "en": "Cancel contract",
+    "zh": "取消合同",
+    "ja": "契約を取り消す"
+  }
 ]

@@ -1256,6 +1256,82 @@ public class ContractService(
         return await GetAsync(entity.Id, callerUserId, canSeeAll: true, ct);
     }
 
+    private const int MinCancelReasonLength = 10;
+    private const int MaxCancelReasonLength = 1000;
+    private const int WinProbabilityAfterReopen = 50;
+    // Same limit as the Contract.Note column (AppDbContext) and ContractRequests.
+    private const int MaxNoteLength = 4000;
+
+    public async Task<ContractResponse?> CancelSignedAsync(
+        int id, string reason, int callerUserId, string? rowVersion, CancellationToken ct = default)
+    {
+        var cleanReason = (reason ?? string.Empty).Trim();
+        if (cleanReason.Length is < MinCancelReasonLength or > MaxCancelReasonLength)
+            throw new ContractValidationException(
+                $"Hãy ghi lý do huỷ từ {MinCancelReasonLength} đến {MaxCancelReasonLength} ký tự.", "CONTRACT_CANCEL_REASON_INVALID");
+        await using var transaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+            : null;
+        var entity = await db.Contracts.FindAsync(new object?[] { id }, ct);
+        if (entity == null) return null;
+        CrmConcurrency.Apply(db, entity, rowVersion);
+        if (!entity.SignedDate.HasValue ||
+            entity.Status is not (ContractStatus.Signed or ContractStatus.InProgress or ContractStatus.OnHold))
+            throw new ContractValidationException(
+                "Chỉ huỷ theo cách này với hợp đồng đã ký, đang thực hiện hoặc tạm dừng. Hợp đồng khác huỷ bằng chuyển trạng thái thường.",
+                "CONTRACT_NOT_SIGNED");
+        var now = DateTime.UtcNow;
+        var reopened = await ReopenWonOpportunityAsync(entity, cleanReason, callerUserId, now, ct);
+        var line = $"[Huỷ sau khi ký {now:dd/MM/yyyy}] {cleanReason}";
+        var note = string.IsNullOrWhiteSpace(entity.Note) ? line : $"{entity.Note}\n{line}";
+        if (note.Length > MaxNoteLength)
+            throw new ContractValidationException(
+                "Ghi chú hợp đồng đã gần đầy nên chưa thể thêm lý do huỷ. Hãy rút gọn ghi chú hoặc lý do rồi thử lại.",
+                "CONTRACT_NOTE_TOO_LONG");
+        entity.Note = note;
+        entity.Status = ContractStatus.Cancelled;
+        entity.UpdatedAt = now;
+        entity.UpdatedByUserId = callerUserId;
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        // M-04: the project dates follow the signed sale contracts, also after a cancel.
+        if (entity.Direction == ContractDirection.Upstream)
+            await OperationalProjectService.ApplyContractFrameAsync(db, entity.OperationalProjectId, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        logger.LogInformation("Cancelled signed contract {Id}; reopened opportunity: {Reopened}", entity.Id, reopened);
+        return await GetAsync(entity.Id, callerUserId, canSeeAll: true, ct);
+    }
+
+    /// <summary>
+    /// A Won opportunity must keep a signed contract, so cancelling its last one takes it back to
+    /// Negotiation, unlocks the winning quote link and leaves a history line. Returns whether it moved.
+    /// </summary>
+    private async Task<bool> ReopenWonOpportunityAsync(
+        Contract cancelled, string reason, int callerUserId, DateTime now, CancellationToken ct)
+    {
+        if (!cancelled.OpportunityId.HasValue) return false;
+        var opportunity = await db.Opportunities.FirstOrDefaultAsync(o => o.Id == cancelled.OpportunityId.Value, ct);
+        if (opportunity is null || opportunity.Stage != OpportunityStage.Won ||
+            opportunity.CustomerId != cancelled.CustomerId) return false;
+        if (await closureInvariant.HasQualifyingContractAsync(opportunity.Id, opportunity.CustomerId, cancelled.Id, ct))
+            return false;
+        opportunity.Stage = OpportunityStage.Negotiation;
+        opportunity.WinProbability = WinProbabilityAfterReopen;
+        opportunity.ClosedAt = null;
+        opportunity.WonQuoteId = null;
+        opportunity.UpdatedAt = now;
+        opportunity.UpdatedByUserId = callerUserId;
+        db.OpportunityActivities.Add(new OpportunityActivity
+        {
+            OpportunityId = opportunity.Id,
+            Type = OpportunityActivityType.StageChange,
+            OccurredAt = now,
+            Content = $"Stage Won → Negotiation · hợp đồng {cancelled.ContractNumber} bị huỷ sau khi ký: {reason}",
+            CreatedByUserId = callerUserId,
+            CreatedAt = now,
+        });
+        return true;
+    }
+
     /// <summary>
     /// FR-002a: signing a sale contract turns the project's latest approved tender BOQ into the contract
     /// BOQ, keeping its file and lines, in the signing's own save. The signing does not depend on it: with

@@ -716,6 +716,7 @@ Ghi khảo sát gắn với Cơ hội hoặc Dự án: chụp ảnh, quay video 
 | Đã quyết toán | **Ghi nhận quyết toán** | Từ Đang thực hiện. Đã tải **Biên bản quyết toán (HD-04)** ở tab **Tài liệu**; nhập ngày (từ ngày ký tới hôm nay) và giá trị quyết toán đã được BGĐ duyệt. Đợt thu quyết toán vẫn theo dõi tiếp |
 | Đã thanh lý | **Ghi nhận thanh lý** | Từ Đã quyết toán. Đã tải **Biên bản thanh lý (HD-05)**; mọi đợt thanh toán đã Đã thanh toán; ngày không trước ngày quyết toán. Trạng thái cuối: không sửa, không huỷ được |
 | Đã huỷ | **Huỷ hợp đồng** | — |
+**Huỷ hợp đồng đã ký.** Người có quyền **Huỷ hợp đồng đã ký** (mặc định chỉ Admin) bấm **Huỷ hợp đồng** trên hợp đồng đã ký, đang thực hiện hoặc tạm dừng, rồi ghi lý do từ 10 ký tự. Dùng khi ký nhầm hoặc dọn dữ liệu thử. Hợp đồng sang Đã huỷ và lý do được ghi vào ghi chú. Cơ hội đã thắng chỉ dựa vào hợp đồng này quay về giai đoạn Đàm phán; nếu còn hợp đồng đã ký khác thì cơ hội giữ nguyên. Báo giá và khách hàng không đổi. Người không có quyền này vẫn thấy nút **Huỷ hợp đồng** thường, và hệ thống chặn khi đó là hợp đồng đã ký cuối cùng của cơ hội đã thắng.
 
 **Khi hợp đồng bán ra được ký.** **Đánh dấu Đã ký** mở hộp xác nhận liệt kê các bản ghi sẽ đổi. Sau khi xác nhận, các thay đổi sau lưu cùng lúc với hợp đồng; một bước lỗi thì hợp đồng cũng chưa chuyển trạng thái:
 

@@ -1424,6 +1424,7 @@ không cần quyền quản lý user).
   diễn); Down gộp `Settled`/`Liquidated` về `Completed`. Nhắc đợt thu chạy tới khi
   thanh lý; nhắc hạn hợp đồng dừng từ khi quyết toán. Hoàn thành dự án và đánh giá
   nhà cung cấp nhận hợp đồng `Settled` hoặc `Liquidated` (`ContractStatuses.Closed`).
+- Huỷ hợp đồng đã ký (#658): `POST /api/contracts/{id}/cancel-signed` `{reason, rowVersion}`, quyền `crm.contracts.cancel-signed`, header `Idempotency-Key` bắt buộc, row version (sai trả `409`). Chỉ nhận hợp đồng có ngày ký ở trạng thái `Signed`, `InProgress` hoặc `OnHold` (khác trả `400` `CONTRACT_NOT_SIGNED`); lý do ngoài 10 đến 1.000 ký tự trả `400` `CONTRACT_CANCEL_REASON_INVALID`. Một giao dịch: đặt `Cancelled`, thêm dòng `[Huỷ sau khi ký dd/MM/yyyy] <lý do>` vào `Note`, và nếu cơ hội `Won` của cùng khách hàng không còn hợp đồng đủ điều kiện nào khác thì đưa cơ hội về `Negotiation` (xác suất 50%, `ClosedAt` và `WonQuoteId` để trống, thêm `OpportunityActivity`). `POST .../transition` sang `Cancelled` giữ nguyên luật cũ, kể cả chặn hợp đồng ký cuối cùng của cơ hội Won. Quyền mặc định chỉ ADMIN và SUPER_ADMIN; `DEPT_HEAD` phòng CRM bị `deny` dù có `crm.**`.
   Test: `ContractClosingTests`, `ContractServiceTests`.
 - Hồ sơ pháp lý không gắn với trạng thái hợp đồng; xem
   [12.5](#125-kích-hoạt-pháp-lý-và-permit).

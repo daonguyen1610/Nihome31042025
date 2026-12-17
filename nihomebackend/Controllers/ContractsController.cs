@@ -433,6 +433,36 @@ public partial class ContractsController(
         }
     }
 
+    /// <summary>Cancel a signed contract with a reason, to undo a signing made by mistake or test data.</summary>
+    [HttpPost("{id:int}/cancel-signed")]
+    [RequirePermission("crm.contracts", "cancel-signed")]
+    [Idempotency("crm.contracts.cancel-signed", requireKey: true)]
+    public async Task<ActionResult<ContractResponse>> CancelSigned(
+        int id, [FromBody] ContractCancelSignedRequest req, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        req.RowVersion = CrmConcurrency.ResolveRequestToken(Request, req.RowVersion);
+        try
+        {
+            var updated = await svc.CancelSignedAsync(id, req.Reason, userId.Value, req.RowVersion, ct);
+            if (updated == null) return NotFound();
+            audit.Log(new AuditEvent
+            {
+                Action = "contract.cancel-signed",
+                ResourceType = EntityTypes.Contract,
+                ResourceId = id.ToString(),
+                Message = $"Signed contract #{id} cancelled: {req.Reason.Trim()}",
+            });
+            CrmConcurrency.SetResponseEntityTag(Response, updated.RowVersion);
+            return Ok(updated);
+        }
+        catch (ContractValidationException ex)
+        {
+            return BadRequest(new { code = ex.Code, message = ex.Message });
+        }
+    }
+
     /// <summary>Quyết toán: record the approved final account (HD-04 must be uploaded first).</summary>
     [HttpPost("{id:int}/settlement")]
     [RequirePermission("crm.contracts", "manage")]

@@ -70,6 +70,10 @@ public interface IContractService
     Task<ContractResponse?> TransitionStatusAsync(
         int id, ContractStatus newStatus, int callerUserId, bool canSeeAll, CancellationToken ct = default, string? rowVersion = null);
 
+    /// <summary>Cancel a signed sale or purchase contract with a reason; a won opportunity that rests only on it goes back to Negotiation.</summary>
+    Task<ContractResponse?> CancelSignedAsync(
+        int id, string reason, int callerUserId, string? rowVersion, CancellationToken ct = default);
+
     /// <summary>Quyết toán: InProgress → Settled with date, value and uploaded HD-04 minutes.</summary>
     Task<ContractResponse?> SettleAsync(
         int id, DateTime? settledDate, decimal? settlementValue, int callerUserId, bool canSeeAll,
