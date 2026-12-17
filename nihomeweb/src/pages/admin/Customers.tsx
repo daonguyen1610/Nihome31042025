@@ -1219,7 +1219,7 @@ const AdminCustomers = () => {
                             <div className="flex items-start gap-2">
                               <span
                                 className={cn(
-                                  "mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border font-mono text-[10.5px] font-semibold",
+                                  "mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border font-mono text-[11px] font-semibold",
                                   c.type === "Company"
                                     ? "border-info/50 bg-info/8 text-info-strong"
                                     : "border-border/80 bg-muted text-muted-foreground",

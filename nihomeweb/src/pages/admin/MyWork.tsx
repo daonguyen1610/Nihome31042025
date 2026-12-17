@@ -170,7 +170,7 @@ function Panel({ children, className }: { children: ReactNode; className?: strin
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]",
+        "overflow-hidden rounded-xl border border-border/80 bg-card erp-surface",
         className,
       )}
     >

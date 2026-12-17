@@ -37,6 +37,15 @@
         "value": "manrope",
         "createdAt": "2026-11-10T08:34:13.327Z",
         "reason": "Documented in DESIGN.md Typography: Manrope is the optional existing numeric-display face, used by the legacy .font-mono-display utility. Pre-existing (attribution unknown), not introduced by this session."
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "nihomeweb/src/components/admin/ListLayout.tsx"
+        ],
+        "createdAt": "2026-12-17T09:04:37.317Z",
+        "reason": "ListTabs and PageTabs: 2px active underline on a tab button (rounded-t-md hover tint), the tab pattern in DESIGN.md; not a card accent. Triaged by Claude, not user confirmed."
       }
     ]
   }

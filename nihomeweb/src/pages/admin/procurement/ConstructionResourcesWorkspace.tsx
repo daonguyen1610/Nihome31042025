@@ -25,7 +25,7 @@ import {
   type ContractClassificationOptions,
   type ContractType,
 } from "@/services/adminApi";
-import { formatDateTime, formatNumber } from "@/lib/displaySettings";
+import { formatDateTime, formatNumber, DATE_TIME_2DIGIT } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
 import { InfoTip } from "@/components/ui/info-tip";
 
@@ -348,8 +348,7 @@ function ResourceCard({
       setBusy(false);
     }
   }
-  const date = (value: string) =>
-    formatDateTime(value, lang, { dateStyle: "short", timeStyle: "short" });
+  const date = (value: string) => formatDateTime(value, lang, DATE_TIME_2DIGIT);
   return (
     <article
       className="erp-surface erp-surface-interactive space-y-3 rounded-xl border border-t-[3px] border-t-warning/50 bg-card p-5"

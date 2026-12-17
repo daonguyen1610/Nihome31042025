@@ -12,7 +12,7 @@ import {
   type ContractExecutionProgressResponse,
   type ContractProgressSource,
 } from "@/services/adminApi";
-import { formatDateTime, formatMoney, formatNumber } from "@/lib/displaySettings";
+import { formatDateTime, formatMoney, formatNumber, DATE_TIME_2DIGIT } from "@/lib/displaySettings";
 import { InfoTip } from "@/components/ui/info-tip";
 
 export default function ContractExecutionProgress({
@@ -191,11 +191,7 @@ export default function ContractExecutionProgress({
                 </article>
               </div>
               <p className="mt-4 border-t pt-3 text-xs text-muted-foreground">
-                {key("updated")}{" "}
-                {formatDateTime(data.calculatedAt, lang, {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                })}
+                {key("updated")} {formatDateTime(data.calculatedAt, lang, DATE_TIME_2DIGIT)}
               </p>
             </>
           )

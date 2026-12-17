@@ -69,7 +69,7 @@ import {
 import { DesignSchedulePhaseDialog } from "./DesignSchedulePhaseDialog";
 import { DesignScheduleTaskDialog } from "./DesignScheduleTaskDialog";
 import { DesignScheduleTimeline } from "./DesignScheduleTimeline";
-import { formatDate as formatDateInZone } from "@/lib/displaySettings";
+import { formatDate as formatDateInZone, DATE_2DIGIT } from "@/lib/displaySettings";
 import { InfoTip } from "@/components/ui/info-tip";
 
 interface Props {
@@ -186,7 +186,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
 
   const formatDate = (value?: string | null) => {
     if (!value) return t("designProjects.schedule.value.none");
-    return formatDateInZone(value, lang, { dateStyle: "medium", timeZone: "UTC" });
+    return formatDateInZone(value, lang, { ...DATE_2DIGIT, timeZone: "UTC" });
   };
   const departmentLabel = (code: string) => {
     const option = departments.find((item) => item.code.toLowerCase() === code.toLowerCase());

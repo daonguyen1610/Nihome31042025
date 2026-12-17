@@ -13,6 +13,8 @@ import {
   Search,
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
+import { PageLoading } from "@/components/PageState";
+import { PageHeader } from "@/components/admin/ListLayout";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { useI18n } from "@/lib/i18n";
 import { useConfirm } from "@/components/ui/confirmation";
@@ -321,25 +323,22 @@ const AdminRecruitment = () => {
   return (
     <AdminLayout>
       <div className="space-y-6">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold">{t("recruit.title")}</h1>
-            <p className="text-xs italic text-muted-foreground">
-              {groupNumber(activeCount)} {t("recruit.positions")} {t("recruit.positionsOpen")} ·{" "}
-              {groupNumber(applications.length)} {t("recruit.applications")}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="outline">
-              <Link to="/admin/recruitment/employment-types">{t("nav.employmentTypes")}</Link>
-            </Button>
-            <Button asChild>
-              <Link to="/admin/recruitment/new">
-                <Plus className="mr-1.5 h-4 w-4" /> {t("recruit.postPosition")}
-              </Link>
-            </Button>
-          </div>
-        </header>
+        <PageHeader
+          title={t("recruit.title")}
+          count={activeCount}
+          actions={
+            <>
+              <Button asChild variant="outline">
+                <Link to="/admin/recruitment/employment-types">{t("nav.employmentTypes")}</Link>
+              </Button>
+              <Button asChild>
+                <Link to="/admin/recruitment/new">
+                  <Plus className="mr-1.5 h-4 w-4" /> {t("recruit.postPosition")}
+                </Link>
+              </Button>
+            </>
+          }
+        />
 
         {/* ---------- Positions section ---------- */}
         <section className="space-y-3">
@@ -368,9 +367,7 @@ const AdminRecruitment = () => {
           </div>
 
           {loadingPositions ? (
-            <div className="flex justify-center py-10">
-              <div className="h-7 w-7 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-            </div>
+            <PageLoading />
           ) : filteredPositions.length === 0 ? (
             <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
               <div className="rounded-full bg-card p-3 shadow-xs ring-1 ring-border/70">
@@ -560,9 +557,7 @@ const AdminRecruitment = () => {
               onBulkDelete={() => void appBulkDelete()}
             />
             {loadingApps ? (
-              <div className="flex justify-center py-10">
-                <div className="h-7 w-7 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-              </div>
+              <PageLoading />
             ) : filteredApplications.length === 0 ? (
               <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
                 <div className="rounded-full bg-card p-3 shadow-xs ring-1 ring-border/70">

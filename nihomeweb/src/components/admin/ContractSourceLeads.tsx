@@ -11,7 +11,7 @@ import {
   type ContractResponse,
   type ContractSourceLeadResponse,
 } from "@/services/adminApi";
-import { formatDate } from "@/lib/displaySettings";
+import { formatDate, DATE_2DIGIT } from "@/lib/displaySettings";
 import { InfoTip } from "@/components/ui/info-tip";
 
 export default function ContractSourceLeads({ contract }: { contract: ContractResponse }) {
@@ -98,7 +98,7 @@ export default function ContractSourceLeads({ contract }: { contract: ContractRe
                     </span>
                     <span className="mt-1 block text-xs text-muted-foreground">
                       {t("contracts.sourceLeads.converted")}{" "}
-                      {formatDate(lead.convertedAt, lang, { dateStyle: "medium" })}
+                      {formatDate(lead.convertedAt, lang, DATE_2DIGIT)}
                     </span>
                   </span>
                   <ArrowUpRight

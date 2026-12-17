@@ -60,7 +60,7 @@ export const ActionButton = ({
 );
 
 export const TableShell = ({ children }: { children: ReactNode }) => (
-  <div className="hidden overflow-x-auto rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] md:block">
+  <div className="hidden overflow-x-auto rounded-xl border border-border/80 bg-card md:block erp-surface">
     {children}
   </div>
 );
@@ -80,7 +80,7 @@ export const MobileCard = ({
   children: ReactNode;
   actions?: ReactNode;
 }) => (
-  <article className="rounded-xl border border-border/80 bg-card p-4 shadow-[0_2px_8px_-3px_rgba(15,23,42,0.06)]">
+  <article className="rounded-xl border border-border/80 bg-card p-4 erp-surface">
     <div className="flex items-start justify-between gap-3">
       <h3 className="min-w-0 break-words font-semibold">{title}</h3>
       {badge}

@@ -147,7 +147,7 @@ function RfisPanel({ projectId }: { projectId: number }) {
     item.awaitingAssignment ? t("rfis.status.AwaitingAssignment") : t(`rfis.status.${item.status}`);
   return (
     <div className="space-y-4" data-testid="rfis">
-      <div className="flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-info bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-info bg-card p-4 sm:flex-row sm:items-center sm:justify-between erp-surface">
         <div className="space-y-1">
           <p className="text-sm text-foreground/85">{t("rfis.flow")}</p>
           {responders.designHead?.userId === userId ? (
@@ -180,7 +180,7 @@ function RfisPanel({ projectId }: { projectId: number }) {
       {items.length === 0 ? (
         <PageEmpty message={t("rfis.empty")} />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+        <div className="overflow-x-auto rounded-xl border border-border/80 bg-card erp-surface">
           <table className="w-full text-sm">
             <thead className="border-b border-border/80 bg-workspace/90 text-left text-xs font-medium text-muted-foreground">
               <tr>
@@ -247,7 +247,7 @@ function RfisPanel({ projectId }: { projectId: number }) {
 
       {selected ? (
         <section
-          className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+          className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card p-5 erp-surface"
           data-testid="rfi-detail"
         >
           <div className="flex flex-wrap items-start justify-between gap-2">

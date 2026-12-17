@@ -140,7 +140,7 @@ function TodayReport() {
     );
 
   return (
-    <section className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+    <section className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card p-5 erp-surface">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3.5">
         <h2 className="text-lg font-semibold tracking-tight">
           {t("dailyReport.todayTitle", {
@@ -469,7 +469,7 @@ function MyHistory() {
   }, []);
   if (!reports || reports.length === 0) return null;
   return (
-    <section className="space-y-3 rounded-xl border border-border/80 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+    <section className="space-y-3 rounded-xl border border-border/80 bg-card p-5 erp-surface">
       <h2 className="text-lg font-semibold">{t("dailyReport.historyTitle")}</h2>
       {reports.map((report) => (
         <details key={report.id} className="rounded-md border p-3">

@@ -377,7 +377,7 @@ const MasterData = () => {
           />
         )}
 
-        <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+        <section className="overflow-hidden rounded-xl border border-border/80 bg-card erp-surface">
           {/* The category decides which list is shown, so it leads the toolbar. */}
           <div className="flex flex-wrap items-center gap-2.5 border-b border-border/80 bg-workspace/40 p-3.5">
             <Label htmlFor="md-category" className="text-sm">

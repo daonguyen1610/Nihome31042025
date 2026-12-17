@@ -119,7 +119,7 @@ const Notifications = () => {
           }
         />
 
-        <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+        <section className="overflow-hidden rounded-xl border border-border/80 bg-card erp-surface">
           {loading && items.length === 0 ? (
             <div className="p-4">
               <ListSkeleton rows={6} />

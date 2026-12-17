@@ -255,7 +255,7 @@ export function CmScheduleWorkspace({
         <>
           {!selected && (
             <div
-              className="space-y-5 rounded-xl border border-border/80 border-t-[3px] border-t-danger/50 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:p-6"
+              className="space-y-5 rounded-xl border border-border/80 border-t-[3px] border-t-danger/50 bg-card p-5 sm:p-6 erp-surface"
               data-testid="cm-schedule-setup"
             >
               <p className="max-w-3xl text-sm text-muted-foreground">

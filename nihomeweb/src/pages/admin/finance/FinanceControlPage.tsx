@@ -955,7 +955,7 @@ const PaymentsPanel = ({
         <PageEmpty message={t("finance.payments.empty")} />
       ) : (
         <div className="space-y-4">
-          <div className="flex flex-col gap-2.5 rounded-xl border border-border/80 bg-card p-3.5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:flex-row">
+          <div className="flex flex-col gap-2.5 rounded-xl border border-border/80 bg-card p-3.5 sm:flex-row erp-surface">
             <div className="relative flex-1 sm:max-w-sm">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -1422,7 +1422,7 @@ const CorrectionsPanel = ({
       <div className="grid gap-4 xl:grid-cols-2">
         {rows.map((row) => (
           <article
-            className="rounded-xl border border-border/80 border-t-[3px] border-t-success bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+            className="rounded-xl border border-border/80 border-t-[3px] border-t-success bg-card p-4 erp-surface"
             key={row.id}
           >
             <div className="flex items-start justify-between gap-3">

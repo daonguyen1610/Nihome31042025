@@ -83,6 +83,8 @@ import {
   formatDateTime,
   formatDate as formatDateInZone,
   todayIsoDate,
+  DATE_2DIGIT,
+  DATE_TIME_2DIGIT,
 } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 
@@ -294,10 +296,7 @@ export const ProjectTeamHistory = ({
                 )}
               </div>
               <span className="shrink-0 text-xs text-muted-foreground">
-                {formatDateTime(item.changedAt, lang, {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })}
+                {formatDateTime(item.changedAt, lang, DATE_TIME_2DIGIT)}
               </span>
             </li>
           ))}
@@ -570,8 +569,7 @@ const AssignmentComments = ({
     }
   };
 
-  const formatWhen = (value: string) =>
-    formatDateTime(value, lang, { dateStyle: "medium", timeStyle: "short" });
+  const formatWhen = (value: string) => formatDateTime(value, lang, DATE_TIME_2DIGIT);
 
   return (
     <div className="mt-2">
@@ -853,11 +851,7 @@ export const OperationalProjectTeamPanel = ({
   }, [activeMembers, candidates]);
   const formatDate = (value?: string | null, withTime = false) => {
     if (!value) return t("designProjects.team.value.none");
-    return formatDateInZone(
-      value,
-      lang,
-      withTime ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium" },
-    );
+    return formatDateInZone(value, lang, withTime ? DATE_TIME_2DIGIT : DATE_2DIGIT);
   };
   const roleLabel = (code: string, scope?: string, scopeValue?: string | null) =>
     code === "ProjectManager" && scope === "Module" && scopeValue === "Design"

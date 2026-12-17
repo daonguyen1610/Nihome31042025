@@ -86,7 +86,7 @@ export const ContractHeader = ({
 
   return (
     <div className="space-y-4">
-      <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card shadow-[0_2px_12px_-4px_rgba(15,23,42,0.07)]">
+      <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card erp-surface">
         <div className="p-5">
           <Link
             to={returnTo}

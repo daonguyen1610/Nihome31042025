@@ -161,7 +161,7 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
     tender.status === "Won" || tender.status === "Lost" || tender.status === "Cancelled";
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+    <div className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card erp-surface">
       <div className="flex flex-col items-stretch gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1">
           <div className="text-sm text-muted-foreground">

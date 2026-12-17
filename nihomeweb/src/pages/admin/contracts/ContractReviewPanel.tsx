@@ -135,7 +135,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
   return (
     <section
       aria-label={t("contracts.review.flowTitle")}
-      className="rounded-xl border border-border/80 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+      className="rounded-xl border border-border/80 bg-card p-5 erp-surface"
       data-testid="contract-review-panel"
     >
       <h2 className="text-[14px] font-semibold tracking-tight text-foreground">

@@ -139,7 +139,7 @@ export function AttentionPanel() {
                       </span>
                       <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                         {item.code && (
-                          <span className="inline-flex items-center rounded border border-border bg-muted/60 px-1 py-0.2 font-mono text-[10.5px] font-medium text-foreground/80">
+                          <span className="inline-flex items-center rounded border border-border bg-muted/60 px-1 py-0.2 font-mono text-[11px] font-medium text-foreground/80">
                             {item.code}
                           </span>
                         )}

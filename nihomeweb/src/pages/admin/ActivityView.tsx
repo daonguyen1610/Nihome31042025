@@ -2,6 +2,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useState } from "react";
 import { ArrowLeft, Edit, Trash2, Calendar, Grid3X3, List, Tag, User } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
+import { formatContentDate } from "@/lib/contentDate";
 import { useI18n } from "@/lib/i18n";
 import { useConfirm } from "@/components/ui/confirmation";
 import { useToast } from "@/hooks/use-toast";
@@ -163,7 +164,11 @@ const ActivityView = () => {
             <h2 className="mb-2 text-base font-semibold">{t("form.basicInfo")}</h2>
             <Info icon={Tag} label={t("activities.field.category")} value={post.category} />
             <Info icon={User} label={t("activities.field.author")} value={post.author ?? "—"} />
-            <Info icon={Calendar} label={t("activities.field.date")} value={post.date} />
+            <Info
+              icon={Calendar}
+              label={t("activities.field.date")}
+              value={formatContentDate(post.date)}
+            />
           </div>
         </div>
       </div>

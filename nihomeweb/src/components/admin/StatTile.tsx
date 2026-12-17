@@ -96,7 +96,7 @@ export function StatTile({
             {clamped !== null && (
               <span
                 className={cn(
-                  "inline-flex items-center rounded-full border px-1.5 py-0.5 font-mono text-[10.5px] font-semibold leading-none tabular-nums",
+                  "inline-flex items-center rounded-full border px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none tabular-nums",
                   style.pill,
                 )}
               >

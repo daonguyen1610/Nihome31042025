@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Search as SearchIcon, Pencil, Trash2, Check, X } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
+import { PageLoading } from "@/components/PageState";
+import { PageHeader } from "@/components/admin/ListLayout";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -364,31 +366,32 @@ const EmploymentTypes = () => {
   return (
     <AdminLayout>
       <div className="space-y-4">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold">{t("empTypes.title")}</h1>
-            <p className="text-xs italic text-muted-foreground">
-              {loading ? "..." : `${groupNumber(filtered.length)} / ${groupNumber(total)}`}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {has("content.entity-translations.view") && (
-              <Button asChild type="button" variant="outline" size="sm">
-                <Link
-                  to={`/admin/translations?tab=entity&type=${
-                    isEmp ? "EmploymentType" : "RecruitmentDropdownOption"
-                  }`}
-                >
-                  {t("translations.action.openContent")}
-                </Link>
+        <PageHeader
+          title={t("empTypes.title")}
+          count={loading ? undefined : filtered.length}
+          actions={
+            <>
+              {has("content.entity-translations.view") && (
+                <Button asChild type="button" variant="outline" size="sm">
+                  <Link
+                    to={`/admin/translations?tab=entity&type=${
+                      isEmp ? "EmploymentType" : "RecruitmentDropdownOption"
+                    }`}
+                  >
+                    {t("translations.action.openContent")}
+                  </Link>
+                </Button>
+              )}
+              <AdminExportButton
+                onClick={handleExport}
+                disabled={loading || filtered.length === 0}
+              />
+              <Button type="button" onClick={isEmp ? startEmpCreate : startDropCreate}>
+                <Plus className="mr-1.5 h-4 w-4" /> {addLabel}
               </Button>
-            )}
-            <AdminExportButton onClick={handleExport} disabled={loading || filtered.length === 0} />
-            <Button type="button" onClick={isEmp ? startEmpCreate : startDropCreate}>
-              <Plus className="mr-1.5 h-4 w-4" /> {addLabel}
-            </Button>
-          </div>
-        </header>
+            </>
+          }
+        />
 
         {/* Tabs */}
         <div className="flex gap-1 border-b">
@@ -539,8 +542,8 @@ const EmploymentTypes = () => {
               we reuse the render inline. */}
           <ul className="grid gap-3 lg:hidden">
             {loading ? (
-              <li className="rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
-                {t("common.loading")}
+              <li>
+                <PageLoading />
               </li>
             ) : filtered.length === 0 ? (
               <li className="rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
@@ -702,8 +705,8 @@ const EmploymentTypes = () => {
               <tbody className="divide-y">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-muted-foreground">
-                      {t("common.loading")}
+                    <td colSpan={6}>
+                      <PageLoading />
                     </td>
                   </tr>
                 ) : filtered.length === 0 ? (

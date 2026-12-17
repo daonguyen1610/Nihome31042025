@@ -268,7 +268,7 @@ const Workflows = () => {
                       aria-hidden
                     />
                   ) : (
-                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-info font-mono text-[10px] font-semibold tabular-nums text-white">
+                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-info font-mono text-[11px] font-semibold tabular-nums text-white">
                       {groupNumber(index + 1)}
                     </span>
                   )}
@@ -616,7 +616,7 @@ const Workflows = () => {
           />
         )}
 
-        <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+        <section className="overflow-hidden rounded-xl border border-border/80 bg-card erp-surface">
           <div className="flex flex-wrap items-center gap-2 border-b p-3">
             <div className="relative min-w-0 flex-1 basis-56 sm:max-w-md">
               <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

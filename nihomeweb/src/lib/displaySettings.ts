@@ -230,6 +230,20 @@ function formatWith(
   }
 }
 
+/** dd/mm/yyyy with zero-padded day and month: the one date shape the admin lists and records show. */
+export const DATE_2DIGIT: Intl.DateTimeFormatOptions = {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+};
+
+/** `DATE_2DIGIT` with hours and minutes. */
+export const DATE_TIME_2DIGIT: Intl.DateTimeFormatOptions = {
+  ...DATE_2DIGIT,
+  hour: "2-digit",
+  minute: "2-digit",
+};
+
 /** Format a date (no time) in the configured time zone. */
 export function formatDate(
   value: DateInput,

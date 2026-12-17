@@ -631,7 +631,7 @@ const OperationalProjects = () => {
       ) : projectId != null && detail ? (
         <div className="space-y-4">
           {/* Unified Procore-style Project Record Header Sheet */}
-          <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+          <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card erp-surface">
             <div className="p-4 sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -857,7 +857,7 @@ const OperationalProjects = () => {
             if (cmTools.length === 0) return null;
             return (
               <div
-                className="grid grid-cols-2 divide-y divide-border/80 overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:grid-cols-5"
+                className="grid grid-cols-2 divide-y divide-border/80 overflow-hidden rounded-xl border border-border/80 bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:grid-cols-5 erp-surface"
                 aria-label={t("nav.constructionCm")}
               >
                 {cmTools.map((tool) => {

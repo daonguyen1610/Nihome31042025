@@ -814,7 +814,7 @@ const DepartmentWorkPackages = () => {
         {detail ? (
           <>
             <div
-              className="min-w-0 space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+              className="min-w-0 space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card p-5 erp-surface"
               data-testid="work-package-detail-header"
             >
               <Button variant="ghost" size="sm" asChild className="-ml-2 h-8">

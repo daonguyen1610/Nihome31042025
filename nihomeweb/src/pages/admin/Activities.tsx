@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, Outlet } from "react-router-dom";
 import { Plus, Search, Edit, Trash2, Eye } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
+import { formatContentDate } from "@/lib/contentDate";
+import { PageHeader } from "@/components/admin/ListLayout";
 import { useI18n } from "@/lib/i18n";
 import { useConfirm } from "@/components/ui/confirmation";
 import { cn } from "@/lib/utils";
@@ -130,22 +132,23 @@ const AdminActivities = () => {
   return (
     <AdminLayout>
       <div className="space-y-4">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold">{t("activities.title")}</h1>
-            <p className="text-xs italic text-muted-foreground">
-              {groupNumber(filtered.length)} {t("common.showing")}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <AdminExportButton onClick={handleExport} disabled={loading || filtered.length === 0} />
-            <Button asChild>
-              <Link to="/admin/activities/new">
-                <Plus className="mr-1.5 h-4 w-4" /> {t("activities.create")}
-              </Link>
-            </Button>
-          </div>
-        </header>
+        <PageHeader
+          title={t("activities.title")}
+          count={filtered.length}
+          actions={
+            <>
+              <AdminExportButton
+                onClick={handleExport}
+                disabled={loading || filtered.length === 0}
+              />
+              <Button asChild>
+                <Link to="/admin/activities/new">
+                  <Plus className="mr-1.5 h-4 w-4" /> {t("activities.create")}
+                </Link>
+              </Button>
+            </>
+          }
+        />
 
         {loading ? (
           <PageLoading />
@@ -262,7 +265,7 @@ const AdminActivities = () => {
                           <dt className="text-muted-foreground">{t("activities.col.author")}</dt>
                           <dd className="font-medium">{a.author ?? "—"}</dd>
                           <dt className="text-muted-foreground">{t("common.date")}</dt>
-                          <dd className="font-medium">{a.date}</dd>
+                          <dd className="font-medium">{formatContentDate(a.date)}</dd>
                         </dl>
                         <div className="mt-3 flex items-center justify-end gap-1 border-t pt-2">
                           <Button
@@ -392,7 +395,7 @@ const AdminActivities = () => {
                             {a.author ?? "—"}
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono text-xs tabular-nums text-muted-foreground">
-                            {a.date}
+                            {formatContentDate(a.date)}
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 text-right">
                             <div className="row-actions-reveal inline-flex items-center gap-0.5">
