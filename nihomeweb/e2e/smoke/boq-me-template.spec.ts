@@ -87,7 +87,8 @@ test("an ME base BOQ stores material plus labour as one unit price", async ({
   await page.waitForURL(/\/boq\/\d+$/);
   const sheets = page.getByTestId("boq-workbook-sheets");
   await expect(sheets).toContainText("Source file: boq-me-pccc.xlsx");
-  await expect(sheets).toContainText("San lấp");
+  // Several sheets show as tabs, one sheet as a card, so look for the name on the page.
+  await expect(page.locator("main")).toContainText("San lấp");
   await expect(page.locator("body")).not.toContainText("boqWorkbook.");
 
   const boqs = await api.get(`/api/operational-projects/${projectId}/procurement/boq-revisions`, {

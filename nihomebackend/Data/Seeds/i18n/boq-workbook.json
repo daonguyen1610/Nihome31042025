@@ -328,6 +328,22 @@
     "ja": "元ファイル：{file}"
   },
   {
+    "key": "boqWorkbook.tab.other",
+    "category": "procurement",
+    "vi": "Khác",
+    "en": "Other",
+    "zh": "其他",
+    "ja": "その他"
+  },
+  {
+    "key": "boqWorkbook.tab.missing",
+    "category": "procurement",
+    "vi": "thiếu giá {count}",
+    "en": "{count} without price",
+    "zh": "{count} 项缺单价",
+    "ja": "単価なし {count}"
+  },
+  {
     "key": "boqWorkbook.readOnlyHint",
     "category": "procurement",
     "vi": "Dòng của BOQ từ file không sửa trên web. Sửa trong Excel rồi upload thành phiên bản mới.",

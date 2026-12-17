@@ -88,7 +88,8 @@ test("a filled factory BOQ is read from its own sheet and adds up to the sheet t
   await page.waitForURL(/\/boq\/\d+$/);
   const sheets = page.getByTestId("boq-workbook-sheets");
   await expect(sheets).toContainText("Source file: boq-nha-xuong.xlsx");
-  await expect(sheets).toContainText("1.Công Tác Tạm");
+  // Several sheets show as tabs, one sheet as a card, so look for the name on the page.
+  await expect(page.locator("main")).toContainText("1.Công Tác Tạm");
   await expect(page.locator("body")).not.toContainText("boqWorkbook.");
 
   const boqs = await api.get(`/api/operational-projects/${projectId}/procurement/boq-revisions`, {

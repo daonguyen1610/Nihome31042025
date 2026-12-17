@@ -41,6 +41,8 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useToast } from "@/hooks/use-toast";
 import { extractApiError } from "@/lib/apiError";
 import { boqTotalText, boqWorkbookProblem, saveBlob } from "@/lib/boqWorkbook";
+import { groupBoqLinesBySheet } from "@/lib/boqSheets";
+import { BoqSheetTabs } from "@/components/admin/BoqSheetTabs";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
@@ -49,6 +51,7 @@ import {
   adminApi,
   type ContractResponse,
   type OperationalProjectResponse,
+  type ProjectBoqLineResponse,
   type ProjectBoqRevisionRequest,
   type ProjectBoqRevisionResponse,
 } from "@/services/adminApi";
@@ -332,6 +335,85 @@ const BoqRevisionDetailPage = () => {
   const reviewedHere = !boq.sourceWorkPackageId;
   // An uploaded BOQ without a contract is a tender BOQ, so its lines are not material allowances.
   const tenderBoq = boq.hasWorkbook && !boq.upstreamContractId;
+  // Tabs only when the lines come from at least two sheets; one sheet keeps the plain table.
+  const sheetGroups = groupBoqLinesBySheet(
+    boq.lines,
+    (boq.sheets ?? []).map((sheet) => sheet.name),
+  );
+  const tabbed = sheetGroups.length >= 2;
+  const renderLines = (visible: ProjectBoqLineResponse[]) => (
+    <>
+      <div className="grid gap-3 xl:hidden">
+        {visible.map((line) => (
+          <article
+            className="rounded-md border p-4"
+            data-testid={`boq-line-card-${line.id}`}
+            key={line.id}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="break-words font-semibold">{line.itemCode}</h3>
+                <p className="mt-1 break-words text-sm text-muted-foreground">{line.description}</p>
+              </div>
+              <Badge variant="outline" className="shrink-0">
+                {line.unit}
+              </Badge>
+            </div>
+            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
+              <Datum
+                label={t("procurement.field.quantity")}
+                value={String(line.approvedQuantity)}
+              />
+              <Datum
+                label={t("procurement.field.budgetPrice")}
+                value={money(line.budgetUnitPrice, boq.currency)}
+              />
+              <div className="col-span-2 border-t pt-3">
+                <Datum
+                  label={t("procurement.field.total")}
+                  value={money(line.amount, boq.currency)}
+                />
+              </div>
+            </dl>
+          </article>
+        ))}
+      </div>
+      <div className="hidden max-h-[70vh] overflow-auto border-y xl:block">
+        <table className="w-full min-w-[760px] text-sm">
+          <thead className="sticky top-0 z-10 bg-card">
+            <tr className="border-b text-left text-xs text-muted-foreground">
+              <th className="px-3 py-3 font-medium">{t("procurement.field.itemCode")}</th>
+              <th className="px-3 py-3 font-medium">{t("procurement.field.description")}</th>
+              <th className="px-3 py-3 font-medium">{t("procurement.field.unit")}</th>
+              <th className="px-3 py-3 text-right font-medium">
+                {t("procurement.field.quantity")}
+              </th>
+              <th className="px-3 py-3 text-right font-medium">
+                {t("procurement.field.budgetPrice")}
+              </th>
+              <th className="px-3 py-3 text-right font-medium">{t("procurement.field.total")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((line) => (
+              <tr key={line.id} className="border-b">
+                <td className="px-3 py-3 font-medium">{line.itemCode}</td>
+                <td className="px-3 py-3">{line.description}</td>
+                <td className="px-3 py-3">{line.unit}</td>
+                <td className="px-3 py-3 text-right">{groupNumber(line.approvedQuantity)}</td>
+                <td className="px-3 py-3 text-right">
+                  {money(line.budgetUnitPrice, boq.currency)}
+                </td>
+                <td className="px-3 py-3 text-right font-medium">
+                  {money(line.amount, boq.currency)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
   const lifecycle = [
     { label: t("procurement.boq.history.created"), value: boq.createdAt },
     { label: t("procurement.boq.history.submitted"), value: boq.submittedAt },
@@ -502,25 +584,27 @@ const BoqRevisionDetailPage = () => {
                 {t("boqWorkbook.downloadWorkbook")}
               </Button>
             </div>
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {(boq.sheets ?? []).map((sheet) => (
-                <li key={sheet.name} className="rounded-lg border p-3 text-sm">
-                  <p className="break-words font-medium">{sheet.name}</p>
-                  <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                    <dt className="text-muted-foreground">{t("boqWorkbook.items")}</dt>
-                    <dd className="text-right tabular-nums">{groupNumber(sheet.itemCount)}</dd>
-                    <dt className="text-muted-foreground">{t("boqWorkbook.missingPrices")}</dt>
-                    <dd className="text-right tabular-nums">
-                      {groupNumber(sheet.missingPriceCount)}
-                    </dd>
-                    <dt className="text-muted-foreground">{t("boqWorkbook.total")}</dt>
-                    <dd className="text-right font-semibold tabular-nums">
-                      {money(sheet.total, boq.currency)}
-                    </dd>
-                  </dl>
-                </li>
-              ))}
-            </ul>
+            {!tabbed && (
+              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {(boq.sheets ?? []).map((sheet) => (
+                  <li key={sheet.name} className="rounded-lg border p-3 text-sm">
+                    <p className="break-words font-medium">{sheet.name}</p>
+                    <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                      <dt className="text-muted-foreground">{t("boqWorkbook.items")}</dt>
+                      <dd className="text-right tabular-nums">{groupNumber(sheet.itemCount)}</dd>
+                      <dt className="text-muted-foreground">{t("boqWorkbook.missingPrices")}</dt>
+                      <dd className="text-right tabular-nums">
+                        {groupNumber(sheet.missingPriceCount)}
+                      </dd>
+                      <dt className="text-muted-foreground">{t("boqWorkbook.total")}</dt>
+                      <dd className="text-right font-semibold tabular-nums">
+                        {money(sheet.total, boq.currency)}
+                      </dd>
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+            )}
             {(boq.status === "Draft" || boq.status === "Rejected") && (
               <p className="text-xs text-muted-foreground">{t("boqWorkbook.readOnlyHint")}</p>
             )}
@@ -540,79 +624,18 @@ const BoqRevisionDetailPage = () => {
               )}
             </p>
           </div>
-          <div className="grid gap-3 xl:hidden">
-            {boq.lines.map((line) => (
-              <article
-                className="rounded-md border p-4"
-                data-testid={`boq-line-card-${line.id}`}
-                key={line.id}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="break-words font-semibold">{line.itemCode}</h3>
-                    <p className="mt-1 break-words text-sm text-muted-foreground">
-                      {line.description}
-                    </p>
-                  </div>
-                  <Badge variant="outline" className="shrink-0">
-                    {line.unit}
-                  </Badge>
-                </div>
-                <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
-                  <Datum
-                    label={t("procurement.field.quantity")}
-                    value={String(line.approvedQuantity)}
-                  />
-                  <Datum
-                    label={t("procurement.field.budgetPrice")}
-                    value={money(line.budgetUnitPrice, boq.currency)}
-                  />
-                  <div className="col-span-2 border-t pt-3">
-                    <Datum
-                      label={t("procurement.field.total")}
-                      value={money(line.amount, boq.currency)}
-                    />
-                  </div>
-                </dl>
-              </article>
-            ))}
-          </div>
-          <div className="hidden overflow-x-auto border-y xl:block">
-            <table className="w-full min-w-[760px] text-sm">
-              <thead>
-                <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th className="px-3 py-3 font-medium">{t("procurement.field.itemCode")}</th>
-                  <th className="px-3 py-3 font-medium">{t("procurement.field.description")}</th>
-                  <th className="px-3 py-3 font-medium">{t("procurement.field.unit")}</th>
-                  <th className="px-3 py-3 text-right font-medium">
-                    {t("procurement.field.quantity")}
-                  </th>
-                  <th className="px-3 py-3 text-right font-medium">
-                    {t("procurement.field.budgetPrice")}
-                  </th>
-                  <th className="px-3 py-3 text-right font-medium">
-                    {t("procurement.field.total")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {boq.lines.map((line) => (
-                  <tr key={line.id} className="border-b">
-                    <td className="px-3 py-3 font-medium">{line.itemCode}</td>
-                    <td className="px-3 py-3">{line.description}</td>
-                    <td className="px-3 py-3">{line.unit}</td>
-                    <td className="px-3 py-3 text-right">{groupNumber(line.approvedQuantity)}</td>
-                    <td className="px-3 py-3 text-right">
-                      {money(line.budgetUnitPrice, boq.currency)}
-                    </td>
-                    <td className="px-3 py-3 text-right font-medium">
-                      {money(line.amount, boq.currency)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {tabbed ? (
+            <BoqSheetTabs
+              key={boq.id}
+              groups={sheetGroups}
+              lines={boq.lines}
+              formatTotal={(total) => money(total, boq.currency)}
+            >
+              {renderLines}
+            </BoqSheetTabs>
+          ) : (
+            renderLines(boq.lines)
+          )}
         </section>
 
         <div className="grid gap-7 lg:grid-cols-2">
