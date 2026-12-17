@@ -282,13 +282,13 @@ export default function UserList() {
   };
 
   const avatarPalette = [
-    "bg-blue-100 text-blue-700 ring-blue-200/80",
-    "bg-emerald-100 text-emerald-700 ring-emerald-200/80",
-    "bg-violet-100 text-violet-700 ring-violet-200/80",
-    "bg-amber-100 text-amber-800 ring-amber-200/80",
-    "bg-cyan-100 text-cyan-800 ring-cyan-200/80",
-    "bg-rose-100 text-rose-700 ring-rose-200/80",
-    "bg-indigo-100 text-indigo-700 ring-indigo-200/80",
+    "bg-info-soft text-info-strong ring-info/30",
+    "bg-success-soft text-success-strong ring-success/30",
+    "bg-indigo/10 text-indigo ring-indigo/30",
+    "bg-warning-soft text-warning-strong ring-warning/30",
+    "bg-info-soft text-info-strong ring-info/30",
+    "bg-danger-soft text-danger-strong ring-danger/30",
+    "bg-indigo/10 text-indigo ring-indigo/30",
   ];
 
   const userInitials = (fullName?: string | null) => {

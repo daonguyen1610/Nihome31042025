@@ -659,7 +659,7 @@ const EmploymentTypes = () => {
             className="erp-surface hidden overflow-x-auto rounded-xl lg:block"
           >
             <table className="min-w-[700px] w-full divide-y text-sm">
-              <thead className="border-b bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+              <thead className="border-b bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
                 <tr>
                   <th scope="col" className="w-10 px-3 py-2.5 text-left">
                     <Checkbox
@@ -723,7 +723,7 @@ const EmploymentTypes = () => {
                         />
                       </td>
                       <td className="whitespace-nowrap px-3 py-3">
-                        <span className="inline-flex items-center rounded border border-blue-500/20 bg-blue-500/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-blue-700">
+                        <span className="inline-flex items-center rounded border border-info/50 bg-info/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-info-strong">
                           {item.code}
                         </span>
                       </td>
@@ -766,7 +766,7 @@ const EmploymentTypes = () => {
                         />
                       </td>
                       <td className="whitespace-nowrap px-3 py-3">
-                        <span className="inline-flex items-center rounded border border-blue-500/20 bg-blue-500/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-blue-700">
+                        <span className="inline-flex items-center rounded border border-info/50 bg-info/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-info-strong">
                           {item.code}
                         </span>
                       </td>

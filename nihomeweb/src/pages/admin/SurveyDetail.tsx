@@ -311,11 +311,11 @@ const AdminSurveyDetail = () => {
         ) : (
           <>
             {/* Header */}
-            <div className="rounded-xl border border-border/80 border-t-[3px] border-t-cyan-600 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+            <div className="rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200/70">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-info-soft text-info-strong ring-1 ring-info/30">
                       <ClipboardList className="h-4.5 w-4.5" />
                     </span>
                     <h1 className="font-mono text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
@@ -467,7 +467,7 @@ const AdminSurveyDetail = () => {
                           key={ev.id}
                           className="flex items-start gap-2.5 border-b border-border/60 pb-3 text-sm last:border-b-0 last:pb-0"
                         >
-                          <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-cyan-600" />
+                          <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-info" />
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                               <Calendar className="h-3 w-3" />

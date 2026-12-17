@@ -627,7 +627,7 @@ function RfqWorkspace({
                 tabIndex={0}
               >
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                  <thead className="bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
                     <tr>
                       {["title", "boq", "status", "owner", "bids", "issued", "due", "updated"].map(
                         (key) => (
@@ -640,15 +640,15 @@ function RfqWorkspace({
                   </thead>
                   <tbody className="divide-y divide-border/70">
                     {rows.map((row) => (
-                      <tr key={row.id} className="transition-colors hover:bg-sky-50/50">
+                      <tr key={row.id} className="transition-colors hover:bg-info-soft">
                         <td className="max-w-64 px-3.5 py-3">
-                          <span className="inline-flex rounded-md border border-amber-200/90 bg-amber-50/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-800">
+                          <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-warning-strong">
                             {row.code}
                           </span>
                           <div className="mt-1">
                             <button
                               type="button"
-                              className="text-left font-semibold text-foreground hover:text-blue-700 hover:underline"
+                              className="text-left font-semibold text-foreground hover:text-info-strong hover:underline"
                               onClick={() => onSelect(row.id)}
                             >
                               {row.title}
@@ -686,14 +686,14 @@ function RfqWorkspace({
                     key={row.id}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <span className="inline-flex rounded-md border border-amber-200/90 bg-amber-50/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-800">
+                      <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-warning-strong">
                         {row.code}
                       </span>
                       {statusBadge(row)}
                     </div>
                     <button
                       type="button"
-                      className="block text-left font-semibold text-foreground hover:text-blue-700 hover:underline"
+                      className="block text-left font-semibold text-foreground hover:text-info-strong hover:underline"
                       onClick={() => onSelect(row.id)}
                     >
                       {row.title}
@@ -722,9 +722,9 @@ function RfqWorkspace({
       ) : (
         detail && (
           <>
-            <div className="erp-surface space-y-3.5 rounded-xl border border-t-[3px] border-t-amber-500 bg-card p-5">
+            <div className="erp-surface space-y-3.5 rounded-xl border border-t-[3px] border-t-warning/50 bg-card p-5">
               <div className="flex flex-wrap items-center gap-2.5">
-                <span className="rounded-md border border-amber-200/90 bg-amber-50/90 px-2 py-0.5 font-mono text-xs font-semibold text-amber-800">
+                <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-semibold text-warning-strong">
                   {detail.header.code}
                 </span>
                 {statusBadge(detail.header)}
@@ -734,7 +734,7 @@ function RfqWorkspace({
               </h2>
               <div className="grid gap-2.5 text-sm sm:grid-cols-2 lg:grid-cols-5">
                 <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
-                  <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                  <div className="text-[11px] font-medium text-muted-foreground">
                     {t("rfq.field.owner")}
                   </div>
                   <div className="mt-1">
@@ -746,15 +746,13 @@ function RfqWorkspace({
                   </div>
                 </div>
                 <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
-                  <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
-                    BOQ
-                  </div>
+                  <div className="text-[11px] font-medium text-muted-foreground">BOQ</div>
                   <div className="mt-1 font-mono text-xs font-semibold">
                     #{detail.header.boqRevision} · {detail.currency}
                   </div>
                 </div>
                 <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
-                  <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                  <div className="text-[11px] font-medium text-muted-foreground">
                     {t("rfq.field.issued")}
                   </div>
                   <div className="mt-1 font-mono text-xs tabular-nums">
@@ -762,7 +760,7 @@ function RfqWorkspace({
                   </div>
                 </div>
                 <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
-                  <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                  <div className="text-[11px] font-medium text-muted-foreground">
                     {t("rfq.field.due")}
                   </div>
                   <div className="mt-1 font-mono text-xs tabular-nums">
@@ -770,10 +768,10 @@ function RfqWorkspace({
                   </div>
                 </div>
                 <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
-                  <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                  <div className="text-[11px] font-medium text-muted-foreground">
                     {t("rfq.field.bids")}
                   </div>
-                  <div className="mt-1 font-mono text-xs font-bold tabular-nums text-blue-700">
+                  <div className="mt-1 font-mono text-xs font-bold tabular-nums text-foreground">
                     {groupNumber(detail.header.receivedCount)}/
                     {groupNumber(detail.header.invitedCount)}
                   </div>
@@ -882,7 +880,7 @@ function RfqWorkspace({
                 tabIndex={0}
               >
                 <table className="w-full min-w-[640px] text-left text-sm">
-                  <thead className="bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                  <thead className="bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
                     <tr>
                       <th scope="col" className="min-w-52 px-3.5 py-3">
                         {t("rfq.field.boq")}
@@ -905,9 +903,9 @@ function RfqWorkspace({
                   </thead>
                   <tbody className="divide-y divide-border/70">
                     {detail.lines.map((line) => (
-                      <tr key={line.id} className="transition-colors hover:bg-sky-50/40">
+                      <tr key={line.id} className="transition-colors hover:bg-info-soft">
                         <th scope="row" className="px-3.5 py-3 font-medium">
-                          <span className="font-mono text-xs font-semibold text-amber-800">
+                          <span className="font-mono text-xs font-semibold text-warning-strong">
                             {line.itemCode}
                           </span>
                           <div className="mt-0.5 text-xs font-normal text-foreground">
@@ -925,7 +923,7 @@ function RfqWorkspace({
                           return (
                             <td
                               key={v.id}
-                              className={`px-3.5 py-3 ${v.isActive && cell && Date.parse(bid!.validUntil) >= Date.now() && cell.unitPrice === line.lowestUnitPrice ? "bg-emerald-50/80 text-emerald-800" : ""}`}
+                              className={`px-3.5 py-3 ${v.isActive && cell && Date.parse(bid!.validUntil) >= Date.now() && cell.unitPrice === line.lowestUnitPrice ? "bg-success-soft text-success-strong" : ""}`}
                             >
                               {cell ? (
                                 <>
@@ -947,8 +945,8 @@ function RfqWorkspace({
                         })}
                       </tr>
                     ))}
-                    <tr className="border-t-2 border-border bg-slate-50/80">
-                      <th scope="row" className="px-3.5 py-3 text-xs font-semibold uppercase">
+                    <tr className="border-t-2 border-border bg-workspace/80">
+                      <th scope="row" className="px-3.5 py-3 text-xs font-semibold">
                         {t("rfq.field.total")}
                       </th>
                       {detail.vendors.map((v) => {
@@ -958,11 +956,11 @@ function RfqWorkspace({
                         return (
                           <td
                             key={v.id}
-                            className={`px-3.5 py-3 ${bid?.isLowest ? "bg-emerald-50/80" : ""}`}
+                            className={`px-3.5 py-3 ${bid?.isLowest ? "bg-success-soft" : ""}`}
                           >
                             {bid ? (
                               <>
-                                <strong className="font-mono text-sm font-bold tabular-nums text-blue-700">
+                                <strong className="font-mono text-sm font-bold tabular-nums text-foreground">
                                   {formatMoney(bid.totalOriginal, bid.currency)}
                                 </strong>
                                 <p>{!bid.isComplete && t("rfq.partial")}</p>

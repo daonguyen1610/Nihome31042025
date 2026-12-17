@@ -156,7 +156,7 @@ export default function VendorDetail() {
           <PageError message={error || t("proc.vendors.notFound")} onRetry={() => void load()} />
         ) : (
           <>
-            <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-amber-500 bg-card p-5 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.07)]">
+            <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.07)]">
               <Button
                 variant="ghost"
                 size="sm"
@@ -181,7 +181,7 @@ export default function VendorDetail() {
                     </StatusPill>
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 font-mono font-semibold text-amber-800">
+                    <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono font-semibold text-warning-strong">
                       {vendor.vendorCode}
                     </span>
                     <span aria-hidden>·</span>
@@ -217,8 +217,8 @@ export default function VendorDetail() {
 
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
               <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
-                <div className="flex items-center gap-2.5 border-b border-border/80 bg-slate-50/85 px-5 py-3">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-100">
+                <div className="flex items-center gap-2.5 border-b border-border/80 bg-workspace/85 px-5 py-3">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-warning-soft text-warning-strong ring-1 ring-inset ring-warning/30">
                     <Building2 className="h-3.5 w-3.5" aria-hidden />
                   </span>
                   <h2 className="text-sm font-semibold">{t("proc.vendors.section.company")}</h2>
@@ -232,8 +232,8 @@ export default function VendorDetail() {
               </section>
 
               <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
-                <div className="flex items-center gap-2.5 border-b border-border/80 bg-slate-50/85 px-5 py-3">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
+                <div className="flex items-center gap-2.5 border-b border-border/80 bg-workspace/85 px-5 py-3">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-info-soft text-info-strong ring-1 ring-inset ring-info/30">
                     <Phone className="h-3.5 w-3.5" aria-hidden />
                   </span>
                   <h2 className="text-sm font-semibold">{t("proc.vendors.section.contact")}</h2>
@@ -258,8 +258,8 @@ export default function VendorDetail() {
             </div>
 
             <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
-              <div className="flex items-center gap-2.5 border-b border-border/80 bg-slate-50/85 px-5 py-3">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-50 text-violet-600 ring-1 ring-inset ring-violet-100">
+              <div className="flex items-center gap-2.5 border-b border-border/80 bg-workspace/85 px-5 py-3">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo/10 text-indigo ring-1 ring-inset ring-indigo/30">
                   <FolderOpen className="h-3.5 w-3.5" aria-hidden />
                 </span>
                 <h2 className="text-sm font-semibold">{t("proc.vendors.section.documents")}</h2>
@@ -298,15 +298,15 @@ export default function VendorDetail() {
             </section>
 
             <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
-              <div className="flex items-center gap-2.5 border-b border-border/80 bg-slate-50/85 px-5 py-3">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-100">
+              <div className="flex items-center gap-2.5 border-b border-border/80 bg-workspace/85 px-5 py-3">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-success-soft text-success-strong ring-1 ring-inset ring-success/30">
                   <FileText className="h-3.5 w-3.5" aria-hidden />
                 </span>
                 <h2 className="text-sm font-semibold">{t("proc.vendors.section.related")}</h2>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead className="border-b bg-slate-50/60 text-left text-xs text-muted-foreground">
+                  <thead className="border-b bg-workspace/60 text-left text-xs text-muted-foreground">
                     <tr>
                       <th className="px-4 py-2.5 font-medium">
                         {t("proc.vendors.related.contract")}
@@ -319,10 +319,10 @@ export default function VendorDetail() {
                   </thead>
                   <tbody className="divide-y divide-border/80">
                     {vendor.contracts.map((contract) => (
-                      <tr key={contract.id} className="transition-colors hover:bg-blue-50/35">
+                      <tr key={contract.id} className="transition-colors hover:bg-info-soft">
                         <td className="px-4 py-2.5">
                           <Link
-                            className="font-mono text-xs font-semibold text-blue-600 hover:underline"
+                            className="font-mono text-xs font-semibold text-info-strong hover:underline"
                             to={`/admin/contracts/${contract.id}`}
                           >
                             {contract.contractNumber}
@@ -331,7 +331,7 @@ export default function VendorDetail() {
                         <td className="px-4 py-2.5 text-[13px]">
                           {contract.operationalProjectId ? (
                             <Link
-                              className="text-foreground hover:text-blue-600 hover:underline"
+                              className="text-foreground hover:text-info-strong hover:underline"
                               to={`/admin/operational-projects/${contract.operationalProjectId}`}
                             >
                               <span className="font-mono text-xs text-muted-foreground">
@@ -372,7 +372,7 @@ export default function VendorDetail() {
                       </span>
                       <span className="font-medium">
                         {t(`procurement.status.${rating.status}`)} ·{" "}
-                        <span className="font-mono text-amber-700">
+                        <span className="font-mono text-warning-strong">
                           {rating.overallScore.toFixed(1)}
                         </span>
                       </span>
@@ -383,13 +383,13 @@ export default function VendorDetail() {
             </section>
 
             <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
-              <div className="flex items-center gap-2.5 border-b border-border/80 bg-slate-50/85 px-5 py-3">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200">
+              <div className="flex items-center gap-2.5 border-b border-border/80 bg-workspace/85 px-5 py-3">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-muted text-muted-foreground ring-1 ring-inset ring-border">
                   <Clock className="h-3.5 w-3.5" aria-hidden />
                 </span>
                 <h2 className="text-sm font-semibold">{t("proc.vendors.section.history")}</h2>
               </div>
-              <dl className="grid gap-4 border-b border-border/80 bg-slate-50/40 p-5 sm:grid-cols-2 lg:grid-cols-4">
+              <dl className="grid gap-4 border-b border-border/80 bg-workspace/40 p-5 sm:grid-cols-2 lg:grid-cols-4">
                 {value(t("proc.vendors.field.createdBy"), vendor.createdByName)}
                 {value(t("proc.vendors.field.createdAt"), formatDateTime(vendor.createdAt), true)}
                 {value(t("proc.vendors.field.updatedBy"), vendor.updatedByName)}

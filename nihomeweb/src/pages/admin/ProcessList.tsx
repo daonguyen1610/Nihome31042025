@@ -325,13 +325,13 @@ function ProcessCard({
             aria-label={`${t("common.selectItem")} · ${p.title}`}
           />
         </div>
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-500/20 bg-blue-500/10 text-blue-700">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-info/50 bg-info/10 text-info-strong">
           <FileText className="h-4.5 w-4.5" />
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             {p.code && (
-              <span className="inline-flex shrink-0 items-center rounded border border-blue-500/20 bg-blue-500/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-blue-700">
+              <span className="inline-flex shrink-0 items-center rounded border border-info/50 bg-info/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-info-strong">
                 {p.code}
               </span>
             )}

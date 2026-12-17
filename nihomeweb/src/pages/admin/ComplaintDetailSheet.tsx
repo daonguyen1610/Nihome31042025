@@ -141,7 +141,7 @@ function Detail({
     <div className="space-y-5" data-testid="complaint-detail">
       <SheetHeader className="border-b border-border/75 pb-3.5 text-left">
         <SheetTitle className="flex flex-wrap items-center gap-2.5 pr-7">
-          <span className="rounded-md border border-blue-200/80 bg-blue-50/75 px-2 py-0.5 font-mono text-sm font-semibold tabular-nums text-blue-700">
+          <span className="rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-sm font-semibold tabular-nums text-foreground">
             {complaint.code}
           </span>
           <ComplaintStatusPill status={complaint.status} />
@@ -190,7 +190,7 @@ function Detail({
 
       <dl className="grid grid-cols-1 gap-2.5 text-sm sm:grid-cols-2">
         <Fact label={t("complaints.field.project")} wide>
-          <span className="font-mono text-xs text-blue-700">{complaint.projectCode}</span> ·{" "}
+          <span className="font-mono text-xs text-info-strong">{complaint.projectCode}</span> ·{" "}
           {complaint.projectName}
         </Fact>
         <Fact label={t("complaints.field.customer")}>{complaint.customerName}</Fact>

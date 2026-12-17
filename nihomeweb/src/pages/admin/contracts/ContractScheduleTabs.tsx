@@ -95,14 +95,14 @@ export const ScheduleTab = ({
               overdue
                 ? "border-danger/45 border-l-[3px] border-l-destructive ring-1 ring-danger/15"
                 : m.status === "Paid"
-                  ? "border-border border-l-[3px] border-l-emerald-500"
-                  : "border-border border-l-[3px] border-l-blue-500",
+                  ? "border-border border-l-[3px] border-l-success/50"
+                  : "border-border border-l-[3px] border-l-info/50",
             )}
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-md border border-blue-200/80 bg-blue-50/80 px-1.5 py-0.5 font-mono text-xs font-semibold text-blue-700">
+                  <span className="rounded-md border border-border bg-workspace px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground">
                     #{m.order}
                   </span>
                   <span className="truncate text-base font-semibold text-foreground">{m.name}</span>
@@ -118,7 +118,7 @@ export const ScheduleTab = ({
                   ) : null}
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                  <span className="font-mono text-sm font-bold tabular-nums text-blue-700">
+                  <span className="font-mono text-sm font-bold tabular-nums text-foreground">
                     {m.percentValue}% · {formatMoney(m.amount, contract.currency)}
                   </span>
                   <span className="font-mono tabular-nums">
@@ -138,7 +138,7 @@ export const ScheduleTab = ({
                     </span>
                   ) : null}
                   {m.status === "Paid" ? (
-                    <span className="font-mono font-medium tabular-nums text-emerald-700">
+                    <span className="font-mono font-medium tabular-nums text-success-strong">
                       •{" "}
                       {t(
                         upstream
@@ -303,7 +303,7 @@ export const EditScheduleTab = ({
               data-testid={`contract-detail-milestone-${index}`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="rounded-md border border-blue-200/80 bg-blue-50/80 px-1.5 py-0.5 font-mono text-xs font-semibold text-blue-700">
+                <span className="rounded-md border border-border bg-workspace px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground">
                   #{groupNumber(index + 1)}
                 </span>
                 <div className="flex gap-1">

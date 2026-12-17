@@ -499,7 +499,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
           )}
         </div>
 
-        <section className="erp-surface space-y-4 rounded-xl border border-t-[3px] border-t-rose-500 bg-card p-4">
+        <section className="erp-surface space-y-4 rounded-xl border border-t-[3px] border-t-danger/50 bg-card p-4">
           <div className="space-y-1.5">
             <Label htmlFor="hse-search">{t("hse.search")}</Label>
             <div className="relative">
@@ -574,7 +574,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <span className="inline-flex rounded-md border border-rose-200/90 bg-rose-50/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-rose-800">
+                      <span className="inline-flex rounded-md border border-danger/30 bg-danger-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-danger-strong">
                         {row.code}
                       </span>
                       <p className="mt-1.5 line-clamp-2 text-sm font-medium text-foreground">
@@ -603,7 +603,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
             </p>
             <div className="erp-surface hidden overflow-x-auto rounded-xl border border-border bg-card md:block">
               <table className="w-full min-w-[900px] text-left text-sm">
-                <thead className="bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                <thead className="bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">{t("hse.field.description")}</th>
                     <th className="min-w-[140px] px-4 py-3">{t("hse.field.location")}</th>
@@ -617,10 +617,10 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                     <tr
                       key={row.id}
                       {...rowAction(() => setDetail(row))}
-                      className="cursor-pointer bg-card transition-colors hover:bg-sky-50/50"
+                      className="cursor-pointer bg-card transition-colors hover:bg-info-soft"
                     >
                       <td className="max-w-md px-4 py-3">
-                        <span className="inline-flex rounded-md border border-rose-200/90 bg-rose-50/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-rose-800">
+                        <span className="inline-flex rounded-md border border-danger/30 bg-danger-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-danger-strong">
                           {row.code}
                         </span>
                         <p className="mt-1 truncate text-sm text-foreground">{row.description}</p>
@@ -683,7 +683,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
               </div>
               <dl className="grid grid-cols-2 gap-2.5 text-sm">
                 <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
-                  <dt className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                  <dt className="text-[11px] font-medium text-muted-foreground">
                     {t("hse.field.occurredAt")}
                   </dt>
                   <dd className="mt-1 font-mono text-xs font-medium tabular-nums">
@@ -691,7 +691,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                   </dd>
                 </div>
                 <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
-                  <dt className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                  <dt className="text-[11px] font-medium text-muted-foreground">
                     {t("hse.field.severity")}
                   </dt>
                   <dd className="mt-1">
@@ -701,7 +701,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                   </dd>
                 </div>
                 <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
-                  <dt className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                  <dt className="text-[11px] font-medium text-muted-foreground">
                     {t("hse.field.responsible")}
                   </dt>
                   <dd className="mt-1">
@@ -712,7 +712,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                   </dd>
                 </div>
                 <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
-                  <dt className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                  <dt className="text-[11px] font-medium text-muted-foreground">
                     {t("hse.field.remediationOwner")}
                   </dt>
                   <dd className="mt-1">

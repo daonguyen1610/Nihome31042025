@@ -276,7 +276,7 @@ const Dashboard = () => {
                     : "erp-surface overflow-hidden rounded-xl border border-border/85 bg-card"
                 }
               >
-                <div className="flex items-center justify-between border-b border-border/80 bg-slate-50/70 px-4 py-3">
+                <div className="flex items-center justify-between border-b border-border/80 bg-workspace/70 px-4 py-3">
                   <h2 className="text-sm font-semibold tracking-tight">
                     {t("dash.postsOverTime")}
                   </h2>
@@ -321,7 +321,7 @@ const Dashboard = () => {
 
             {canProjects && (
               <section className="erp-surface overflow-hidden rounded-xl border border-border/85 bg-card">
-                <div className="flex items-center justify-between border-b border-border/80 bg-slate-50/70 px-4 py-3">
+                <div className="flex items-center justify-between border-b border-border/80 bg-workspace/70 px-4 py-3">
                   <h2 className="text-sm font-semibold tracking-tight">
                     {t("dash.projectsByStatus")}
                   </h2>
@@ -385,7 +385,7 @@ const Dashboard = () => {
           >
             {canActivities && (
               <section className="erp-surface overflow-hidden rounded-xl border border-border/85 bg-card">
-                <div className="flex items-center justify-between border-b border-border/80 bg-slate-50/70 px-4 py-3">
+                <div className="flex items-center justify-between border-b border-border/80 bg-workspace/70 px-4 py-3">
                   <h2 className="text-sm font-semibold tracking-tight">{t("dash.recentPosts")}</h2>
                   <Link
                     to="/admin/activities"
@@ -405,7 +405,7 @@ const Dashboard = () => {
                         <Link
                           key={p.id}
                           to={`/admin/activities/${p.slug}`}
-                          className="group -mx-2 flex items-center gap-3.5 rounded-lg px-2 py-2.5 transition-colors hover:bg-slate-50/90"
+                          className="group -mx-2 flex items-center gap-3.5 rounded-lg px-2 py-2.5 transition-colors hover:bg-workspace/90"
                         >
                           <img
                             loading="lazy"
@@ -432,7 +432,7 @@ const Dashboard = () => {
 
             {canRecruitment && applicationsPerPosition.length > 0 && (
               <section className="erp-surface overflow-hidden rounded-xl border border-border/85 bg-card">
-                <div className="flex items-center justify-between border-b border-border/80 bg-slate-50/70 px-4 py-3">
+                <div className="flex items-center justify-between border-b border-border/80 bg-workspace/70 px-4 py-3">
                   <h2 className="text-sm font-semibold tracking-tight">
                     {t("dash.applicationsByPos")}
                   </h2>

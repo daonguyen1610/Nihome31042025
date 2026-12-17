@@ -460,7 +460,7 @@ export const DesignReviewsTab = ({
     );
   return (
     <section className="space-y-4" data-testid="design-reviews-tab">
-      <div className="erp-surface rounded-xl border border-t-[3px] border-t-violet-500 bg-card p-5">
+      <div className="erp-surface rounded-xl border border-t-[3px] border-t-indigo/50 bg-card p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="font-semibold text-foreground flex items-center gap-2">
@@ -570,7 +570,7 @@ export const DesignReviewsTab = ({
                   {review.title}
                 </h3>
                 <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <span className="rounded border border-violet-200/80 bg-violet-50/90 px-1.5 py-0.5 font-medium text-violet-700">
+                  <span className="rounded border border-indigo/30 bg-indigo/10/90 px-1.5 py-0.5 font-medium text-indigo">
                     {t(`designProjects.stage.${review.stage}`)}
                   </span>
                   <span className="font-mono tabular-nums">

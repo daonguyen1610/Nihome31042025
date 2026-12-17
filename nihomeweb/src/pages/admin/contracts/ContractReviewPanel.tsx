@@ -155,7 +155,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                   isCurrent
                     ? "border-primary/50 bg-primary/[0.06] font-semibold text-foreground shadow-[0_2px_8px_-3px_rgba(217,30,54,0.16)]"
                     : done
-                      ? "border-emerald-200/80 bg-emerald-50/60 font-medium text-emerald-900"
+                      ? "border-success/30 bg-success-soft font-medium text-success-strong"
                       : "border-border/70 bg-muted/20 text-muted-foreground",
                 )}
               >
@@ -166,7 +166,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                     isCurrent
                       ? "border-primary bg-primary text-primary-foreground"
                       : done
-                        ? "border-emerald-600 bg-emerald-600 text-white"
+                        ? "border-success bg-success text-white"
                         : "border-border bg-card text-muted-foreground",
                   )}
                 >
@@ -198,7 +198,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                 className={cn(
                   "text-xs",
                   step.state === "Approved"
-                    ? "font-medium text-emerald-700"
+                    ? "font-medium text-success-strong"
                     : step.state === "Current" && contract.status === "UnderReview"
                       ? "font-medium text-primary"
                       : "text-muted-foreground",

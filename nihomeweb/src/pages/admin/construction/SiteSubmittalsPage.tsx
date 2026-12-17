@@ -218,7 +218,7 @@ function SiteSubmittalsPanel({ projectId }: { projectId: number }) {
 
   return (
     <div className="space-y-4" data-testid="site-submittals">
-      <div className="erp-surface flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-violet-500 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="erp-surface flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-indigo/50 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-foreground/85">{t("siteSubmittals.flow")}</p>
         {canManage ? (
           <div className="flex flex-wrap gap-2 shrink-0">
@@ -246,7 +246,7 @@ function SiteSubmittalsPanel({ projectId }: { projectId: number }) {
       ) : (
         <div className="erp-surface overflow-x-auto rounded-xl border border-border/80 bg-card">
           <table className="w-full text-sm">
-            <thead className="border-b border-border/80 bg-slate-50/90 text-left text-xs font-medium text-muted-foreground">
+            <thead className="border-b border-border/80 bg-workspace/90 text-left text-xs font-medium text-muted-foreground">
               <tr>
                 <th className="px-3.5 py-3 font-medium">{t("siteSubmittals.col.number")}</th>
                 <th className="px-3.5 py-3 font-medium">{t("siteSubmittals.col.workItem")}</th>
@@ -267,11 +267,11 @@ function SiteSubmittalsPanel({ projectId }: { projectId: number }) {
               {items.map((item) => (
                 <tr
                   key={item.id}
-                  className={`cursor-pointer ${item.id === selectedId ? "bg-violet-50/45" : ""}`}
+                  className={`cursor-pointer ${item.id === selectedId ? "bg-indigo/10/45" : ""}`}
                   {...rowAction(() => setSelectedId(item.id))}
                 >
                   <td className="px-3.5 py-3">
-                    <span className="inline-flex rounded-md border border-violet-200/80 bg-violet-50/75 px-2 py-0.5 font-mono text-xs font-medium text-violet-800">
+                    <span className="inline-flex rounded-md border border-indigo/30 bg-indigo/10/75 px-2 py-0.5 font-mono text-xs font-medium text-indigo">
                       #{item.number}
                     </span>
                   </td>
@@ -315,7 +315,7 @@ function SiteSubmittalsPanel({ projectId }: { projectId: number }) {
 
       {selected ? (
         <section
-          className="erp-surface animate-erp-reveal space-y-3 rounded-xl border border-border/80 border-t-[3px] border-t-violet-500 bg-card p-5"
+          className="erp-surface animate-erp-reveal space-y-3 rounded-xl border border-border/80 border-t-[3px] border-t-indigo/50 bg-card p-5"
           aria-live="polite"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">

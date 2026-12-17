@@ -587,7 +587,7 @@ const FinanceControlPage = () => {
                 <KeyFigureStrip
                   items={figures}
                   columns={figures.length <= 3 ? 3 : 4}
-                  className="border-t-[3px] border-t-emerald-600 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+                  className="border-t-[3px] border-t-success shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
                 />
               ) : null;
             })()}
@@ -988,14 +988,14 @@ const PaymentsPanel = ({
               {visibleRows.map((row) => {
                 const topAccent =
                   row.status === "Paid" || row.status === "Approved"
-                    ? "border-t-emerald-600"
+                    ? "border-t-success"
                     : row.status === "ReadyForApproval"
-                      ? "border-t-amber-500"
+                      ? "border-t-warning/50"
                       : row.status === "UnderValidation"
-                        ? "border-t-blue-600"
+                        ? "border-t-info"
                         : row.status === "Rejected"
-                          ? "border-t-rose-500"
-                          : "border-t-slate-400";
+                          ? "border-t-danger/50"
+                          : "border-t-input";
                 return (
                   <article
                     className={`rounded-xl border border-border/80 border-t-[3px] ${topAccent} bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]`}
@@ -1005,11 +1005,11 @@ const PaymentsPanel = ({
                       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="rounded-md border border-emerald-200/80 bg-emerald-50/75 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-emerald-800">
+                            <h3 className="rounded-md border border-success/30 bg-success-soft px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-success-strong">
                               {row.code}
                             </h3>
                             {(row.revisionNumber ?? 1) > 1 && (
-                              <span className="rounded bg-amber-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-amber-800 ring-1 ring-inset ring-amber-200/80">
+                              <span className="rounded bg-warning-soft px-1.5 py-0.5 font-mono text-[11px] font-medium text-warning-strong ring-1 ring-inset ring-warning/30">
                                 {t("finance.field.revision")} {row.revisionNumber}
                               </span>
                             )}
@@ -1019,7 +1019,7 @@ const PaymentsPanel = ({
                             {row.supplierInvoiceNumber}
                           </p>
                         </div>
-                        <p className="font-mono text-xl font-semibold tabular-nums tracking-tight text-blue-700">
+                        <p className="font-mono text-xl font-semibold tabular-nums tracking-tight text-foreground">
                           {formatMoney(row.invoiceAmount, row.currency)}
                         </p>
                       </header>
@@ -1318,10 +1318,10 @@ const PeriodsPanel = ({
         {rows.map((row) => {
           const accent =
             row.status === "Open"
-              ? "border-t-blue-600"
+              ? "border-t-info"
               : row.status === "Closing"
-                ? "border-t-amber-500"
-                : "border-t-slate-400";
+                ? "border-t-warning/50"
+                : "border-t-input";
           return (
             <article
               className={`rounded-xl border border-border/80 border-t-[3px] ${accent} bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]`}
@@ -1422,12 +1422,12 @@ const CorrectionsPanel = ({
       <div className="grid gap-4 xl:grid-cols-2">
         {rows.map((row) => (
           <article
-            className="rounded-xl border border-border/80 border-t-[3px] border-t-emerald-600 bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+            className="rounded-xl border border-border/80 border-t-[3px] border-t-success bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
             key={row.id}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="inline-flex rounded-md border border-emerald-200/80 bg-emerald-50/75 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-800">
+                <h3 className="inline-flex rounded-md border border-success/30 bg-success-soft px-2 py-0.5 font-mono text-xs font-semibold text-success-strong">
                   {row.code}
                 </h3>
                 <p className="mt-1.5 text-sm text-muted-foreground">
@@ -1457,7 +1457,7 @@ const CorrectionsPanel = ({
                 </span>
               </Data>
               <Data label={t("finance.field.correctedValue")}>
-                <span className="font-mono text-[13px] font-medium tabular-nums text-blue-700">
+                <span className="font-mono text-[13px] font-medium tabular-nums text-foreground">
                   {formatMoney(row.correctedValue, row.currency)}
                 </span>
               </Data>

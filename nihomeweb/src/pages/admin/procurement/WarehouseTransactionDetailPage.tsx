@@ -335,7 +335,7 @@ const WarehouseTransactionDetailPage = () => {
           <span aria-hidden="true">/</span>
           <span className="font-medium text-foreground">{record.code}</span>
         </nav>
-        <header className="flex flex-col gap-4 rounded-xl border border-border/80 border-t-[3px] border-t-amber-500 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] lg:flex-row lg:items-end lg:justify-between">
+        <header className="flex flex-col gap-4 rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] lg:flex-row lg:items-end lg:justify-between">
           <div>
             <Button asChild variant="ghost" size="sm" className="mb-2 -ml-2 h-8">
               <Link

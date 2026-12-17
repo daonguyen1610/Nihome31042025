@@ -308,9 +308,7 @@ const AdminProjects = () => {
                         lang,
                       );
                       return label ? (
-                        <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.04em] text-primary">
-                          {label}
-                        </p>
+                        <p className="mb-1 text-[11px] font-semibold text-primary">{label}</p>
                       ) : null;
                     })()}
                     <h3 className="mb-2 line-clamp-1 text-base font-semibold text-foreground">

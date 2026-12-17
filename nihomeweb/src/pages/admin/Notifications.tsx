@@ -162,8 +162,8 @@ const Notifications = () => {
                       onClick={() => handleItemClick(notification)}
                       onKeyDown={(event) => handleItemKeyDown(event, notification)}
                       className={cn(
-                        "group grid cursor-pointer grid-cols-[2rem_2.25rem_minmax(0,1fr)_auto] gap-3 px-4 py-4 text-left outline-none transition hover:bg-slate-50/90 focus-visible:bg-slate-50/90 focus-visible:ring-2 focus-visible:ring-ring md:px-5",
-                        !notification.isRead && "border-l-[3px] border-l-blue-500 bg-blue-50/35",
+                        "group grid cursor-pointer grid-cols-[2rem_2.25rem_minmax(0,1fr)_auto] gap-3 px-4 py-4 text-left outline-none transition hover:bg-workspace/90 focus-visible:bg-workspace/90 focus-visible:ring-2 focus-visible:ring-ring md:px-5",
+                        !notification.isRead && "border-l-[3px] border-l-info/50 bg-info-soft",
                       )}
                     >
                       <span onClick={(e) => e.stopPropagation()} className="mt-1">
@@ -177,8 +177,8 @@ const Notifications = () => {
                         className={cn(
                           "mt-0.5 flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-inset",
                           notification.isRead
-                            ? "bg-slate-100 text-slate-500 ring-slate-200/80"
-                            : "bg-blue-100/80 text-blue-700 ring-blue-200/80",
+                            ? "bg-muted text-muted-foreground ring-border"
+                            : "bg-info-soft text-info-strong ring-info/30",
                         )}
                       >
                         <Icon className="h-4 w-4" />

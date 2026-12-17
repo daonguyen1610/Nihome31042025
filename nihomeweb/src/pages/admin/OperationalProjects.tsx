@@ -631,7 +631,7 @@ const OperationalProjects = () => {
       ) : projectId != null && detail ? (
         <div className="space-y-4">
           {/* Unified Procore-style Project Record Header Sheet */}
-          <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-blue-600 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+          <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
             <div className="p-4 sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -648,7 +648,7 @@ const OperationalProjects = () => {
                   </Button>
                   <div className="flex flex-wrap items-center gap-2.5">
                     <h1 className="flex flex-wrap items-center gap-2.5 text-xl font-semibold tracking-tight text-foreground sm:text-[22px]">
-                      <span className="rounded-md border border-blue-200/80 bg-blue-50/75 px-2 py-0.5 font-mono text-[12px] font-medium tracking-normal text-blue-700">
+                      <span className="rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-[12px] font-medium tracking-normal text-foreground">
                         {detail.code}
                       </span>
                       <span>{detail.name}</span>
@@ -814,7 +814,7 @@ const OperationalProjects = () => {
                 to: `/admin/construction/cm/schedule?projectId=${detail.id}`,
                 label: t("construction.cm.area.schedule"),
                 icon: ChartNoAxesCombined,
-                accent: "bg-blue-50 text-blue-600 ring-blue-100",
+                accent: "bg-info-soft text-info-strong ring-info/30",
               },
               {
                 show:
@@ -824,7 +824,7 @@ const OperationalProjects = () => {
                 to: `/admin/construction/cm/commercial?projectId=${detail.id}`,
                 label: t("construction.cm.area.quantityCost"),
                 icon: Boxes,
-                accent: "bg-amber-50 text-amber-600 ring-amber-100",
+                accent: "bg-warning-soft text-warning-strong ring-warning/30",
               },
               {
                 show:
@@ -834,7 +834,7 @@ const OperationalProjects = () => {
                 to: `/admin/construction/cm/quality?projectId=${detail.id}`,
                 label: t("construction.cm.area.quality"),
                 icon: ClipboardCheck,
-                accent: "bg-emerald-50 text-emerald-600 ring-emerald-100",
+                accent: "bg-success-soft text-success-strong ring-success/30",
               },
               {
                 show:
@@ -844,14 +844,14 @@ const OperationalProjects = () => {
                 to: `/admin/construction/cm/safety?projectId=${detail.id}`,
                 label: t("construction.cm.area.safety"),
                 icon: ShieldCheck,
-                accent: "bg-orange-50 text-orange-600 ring-orange-100",
+                accent: "bg-warning-soft text-warning-strong ring-warning/30",
               },
               {
                 show: has(ADMIN_PERMS.contracts),
                 to: `/admin/construction/cm/contracts?projectId=${detail.id}`,
                 label: t("construction.cm.area.contracts"),
                 icon: FileText,
-                accent: "bg-violet-50 text-violet-600 ring-violet-100",
+                accent: "bg-indigo/10 text-indigo ring-indigo/30",
               },
             ].filter((tool) => tool.show);
             if (cmTools.length === 0) return null;
@@ -866,7 +866,7 @@ const OperationalProjects = () => {
                     <Link
                       key={tool.to}
                       to={tool.to}
-                      className="group flex items-center justify-between gap-2 px-3.5 py-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-blue-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      className="group flex items-center justify-between gap-2 px-3.5 py-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-info-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     >
                       <span className="flex min-w-0 items-center gap-2.5">
                         <span
@@ -880,7 +880,7 @@ const OperationalProjects = () => {
                         <span className="min-w-0 truncate leading-snug">{tool.label}</span>
                       </span>
                       <ArrowUpRight
-                        className="h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-blue-600"
+                        className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-info-strong"
                         aria-hidden
                       />
                     </Link>
@@ -1774,7 +1774,7 @@ const OperationalProjects = () => {
               >
                 <table className="w-full text-sm">
                   <caption className="sr-only">{t("operationalProjects.title")}</caption>
-                  <thead className="border-b bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                  <thead className="border-b bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
                     <tr>
                       <th scope="col" className="whitespace-nowrap px-4 py-2.5 md:min-w-[14rem]">
                         {t("operationalProjects.list.projectColumn")}
@@ -1828,7 +1828,7 @@ const OperationalProjects = () => {
                         className="align-top transition-colors hover:bg-muted/35"
                       >
                         <td className="px-4 py-3">
-                          <span className="inline-flex items-center break-all rounded border border-blue-500/20 bg-blue-500/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-blue-700">
+                          <span className="inline-flex items-center break-all rounded border border-info/50 bg-info/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-info-strong">
                             {project.code}
                           </span>
                           {/* Name and customer form one full-width link: a tap target fit for phones. */}

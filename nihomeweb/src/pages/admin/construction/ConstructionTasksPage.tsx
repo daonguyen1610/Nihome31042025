@@ -1135,7 +1135,7 @@ export function ConstructionTasksPanel({
             <div className="erp-surface hidden overflow-hidden rounded-xl border border-border bg-card md:block">
               <div className="max-h-[70vh] overflow-auto">
                 <table className="min-w-full divide-y divide-border text-sm">
-                  <thead className="sticky top-0 z-10 bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                  <thead className="sticky top-0 z-10 bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
                     <tr>
                       {canManage && (
                         <th className="w-8 px-3 py-3">
@@ -1162,8 +1162,8 @@ export function ConstructionTasksPanel({
                       <tr
                         key={row.id}
                         className={cn(
-                          "group cursor-pointer transition-colors hover:bg-sky-50/50",
-                          row.isOverdue && "bg-amber-50/35",
+                          "group cursor-pointer transition-colors hover:bg-info-soft",
+                          row.isOverdue && "bg-warning-soft",
                         )}
                         {...rowAction(() => void openDetail(row))}
                         data-testid={`construction-row-${row.id}`}
@@ -1178,7 +1178,7 @@ export function ConstructionTasksPanel({
                           </td>
                         )}
                         <td className="whitespace-nowrap px-3 py-3">
-                          <span className="inline-flex rounded-md border border-orange-200/90 bg-orange-50/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-orange-800">
+                          <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-warning-strong">
                             {row.taskCode}
                           </span>
                           {row.wbs && (

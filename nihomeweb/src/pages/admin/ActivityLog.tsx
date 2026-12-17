@@ -595,7 +595,7 @@ const ActivityLog = () => {
                           )}
                           <div className="min-w-0 flex-1 space-y-1 text-sm">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="inline-flex items-center break-all rounded border border-indigo-500/20 bg-indigo-500/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo-700">
+                              <span className="inline-flex items-center break-all rounded border border-indigo/50 bg-indigo/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo">
                                 {l.action}
                               </span>
                               <StatusPill status={l.status} />
@@ -653,7 +653,7 @@ const ActivityLog = () => {
                   className="hidden overflow-x-auto xl:block"
                 >
                   <table data-testid="audit-log-table" className="w-full text-sm">
-                    <thead className="border-b bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                    <thead className="border-b bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
                       <tr>
                         {canManageAudit && (
                           <th scope="col" className="w-10 px-4 py-2.5">
@@ -725,7 +725,7 @@ const ActivityLog = () => {
                             <StatusPill status={l.status} />
                           </td>
                           <td className="px-4 py-3">
-                            <div className="inline-flex items-center break-words rounded border border-indigo-500/20 bg-indigo-500/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo-700">
+                            <div className="inline-flex items-center break-words rounded border border-indigo/50 bg-indigo/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo">
                               {l.action}
                             </div>
                             <div className="mt-1 font-mono text-xs text-muted-foreground">
@@ -784,7 +784,7 @@ const ActivityLog = () => {
           <section
             data-testid="audit-log-retention-card"
             aria-labelledby="audit-log-retention-title"
-            className="erp-surface space-y-5 rounded-xl border-t-2 border-t-indigo-500/60 p-5"
+            className="erp-surface space-y-5 rounded-xl p-5"
           >
             <div>
               <h2

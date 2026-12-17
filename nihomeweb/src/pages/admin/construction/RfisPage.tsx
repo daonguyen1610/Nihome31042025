@@ -147,12 +147,12 @@ function RfisPanel({ projectId }: { projectId: number }) {
     item.awaitingAssignment ? t("rfis.status.AwaitingAssignment") : t(`rfis.status.${item.status}`);
   return (
     <div className="space-y-4" data-testid="rfis">
-      <div className="flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-sky-600 bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-info bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <p className="text-sm text-foreground/85">{t("rfis.flow")}</p>
           {responders.designHead?.userId === userId ? (
             <Link
-              className="inline-flex text-xs font-medium text-sky-700 underline-offset-4 hover:underline"
+              className="inline-flex text-xs font-medium text-info-strong underline-offset-4 hover:underline"
               to="/admin/construction/rfis/queue"
             >
               {t("rfis.queue.link")}
@@ -182,7 +182,7 @@ function RfisPanel({ projectId }: { projectId: number }) {
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
           <table className="w-full text-sm">
-            <thead className="border-b border-border/80 bg-slate-50/90 text-left text-xs font-medium text-muted-foreground">
+            <thead className="border-b border-border/80 bg-workspace/90 text-left text-xs font-medium text-muted-foreground">
               <tr>
                 <th className="px-4 py-3 font-medium">{t("rfis.code")}</th>
                 <th className="px-4 py-3 font-medium">{t("rfis.field.issuingUnit")}</th>
@@ -198,11 +198,11 @@ function RfisPanel({ projectId }: { projectId: number }) {
               {items.map((item) => (
                 <tr
                   key={item.id}
-                  className={`cursor-pointer transition-colors hover:bg-slate-50/70 ${item.id === selectedId ? "bg-sky-50/45" : ""}`}
+                  className={`cursor-pointer transition-colors hover:bg-workspace/70 ${item.id === selectedId ? "bg-info-soft" : ""}`}
                   {...rowAction(() => setSelectedId(item.id))}
                 >
                   <td className="whitespace-nowrap px-4 py-3">
-                    <span className="inline-flex rounded-md border border-sky-200/80 bg-sky-50/75 px-2 py-0.5 font-mono text-xs font-medium text-sky-800">
+                    <span className="inline-flex rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-xs font-medium text-foreground">
                       {item.code}
                     </span>
                   </td>
@@ -247,13 +247,13 @@ function RfisPanel({ projectId }: { projectId: number }) {
 
       {selected ? (
         <section
-          className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-sky-600 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+          className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
           data-testid="rfi-detail"
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold">
-                <span className="rounded-md border border-sky-200/80 bg-sky-50/75 px-2 py-0.5 font-mono text-xs font-medium text-sky-800">
+                <span className="rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-xs font-medium text-foreground">
                   {selected.code}
                 </span>
                 <span>{selected.subject}</span>

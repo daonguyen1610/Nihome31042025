@@ -37,7 +37,7 @@ export default function ProcurementContracts({
   const registry = `/admin/contracts?direction=Downstream&operationalProjectId=${projectId}`;
   return (
     <section
-      className="mb-6 rounded-xl border border-border/80 border-t-[3px] border-t-amber-500 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] space-y-4"
+      className="mb-6 rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] space-y-4"
       data-testid="procurement-contract-registry"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -99,7 +99,7 @@ export default function ProcurementContracts({
               >
                 <div className="flex items-start justify-between gap-2">
                   <Link
-                    className="inline-flex min-h-8 items-center rounded-md border border-amber-200/80 bg-amber-50/75 px-2 py-0.5 font-mono text-xs font-medium text-amber-800 hover:bg-amber-100/80"
+                    className="inline-flex min-h-8 items-center rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-medium text-warning-strong hover:bg-warning-soft"
                     to={`/admin/contracts/${row.id}`}
                   >
                     {row.contractNumber}
@@ -112,7 +112,7 @@ export default function ProcurementContracts({
                   </Badge>
                 </div>
                 <p className="font-medium text-foreground">{row.vendorName ?? row.vendorCode}</p>
-                <p className="font-mono text-sm font-semibold tabular-nums text-blue-700">
+                <p className="font-mono text-sm font-semibold tabular-nums text-foreground">
                   {formatMoney(row.currentValue, row.currency)}
                 </p>
               </li>
@@ -121,7 +121,7 @@ export default function ProcurementContracts({
           <div className="hidden overflow-hidden rounded-lg border border-border/80 sm:block">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="border-b border-border/80 bg-slate-50/90 text-xs font-medium text-muted-foreground">
+                <thead className="border-b border-border/80 bg-workspace/90 text-xs font-medium text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5 text-left font-medium">
                       {t("contracts.field.number")}
@@ -139,10 +139,10 @@ export default function ProcurementContracts({
                 </thead>
                 <tbody className="divide-y divide-border/70">
                   {downstream.map((row) => (
-                    <tr key={row.id} className="transition-colors hover:bg-slate-50/60">
+                    <tr key={row.id} className="transition-colors hover:bg-workspace/60">
                       <td className="px-4 py-3">
                         <Link
-                          className="inline-flex rounded-md border border-amber-200/80 bg-amber-50/75 px-2 py-0.5 font-mono text-xs font-medium text-amber-800 transition-colors hover:bg-amber-100/80"
+                          className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-medium text-warning-strong transition-colors hover:bg-warning-soft"
                           to={`/admin/contracts/${row.id}`}
                         >
                           {row.contractNumber}
@@ -161,7 +161,7 @@ export default function ProcurementContracts({
                           {t(`contracts.status.${row.status}`)}
                         </Badge>
                       </td>
-                      <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums text-blue-700">
+                      <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums text-foreground">
                         {formatMoney(row.currentValue, row.currency)}
                       </td>
                     </tr>

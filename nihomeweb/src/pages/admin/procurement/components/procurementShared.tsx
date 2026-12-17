@@ -109,8 +109,8 @@ export const Table = ({
   minWidth?: string;
 }) => (
   <table className={`w-full ${minWidth} text-sm`}>
-    <thead className="bg-slate-50/90">
-      <tr className="border-b border-border/80 text-left text-xs text-slate-600">
+    <thead className="bg-workspace/90">
+      <tr className="border-b border-border/80 text-left text-xs text-muted-foreground">
         {headers.map((header) => (
           <th className="px-3.5 py-2.5 font-semibold" key={header}>
             {header}

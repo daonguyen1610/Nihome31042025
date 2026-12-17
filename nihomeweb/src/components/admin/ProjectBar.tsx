@@ -39,7 +39,7 @@ export function ProjectBar({
   const selectedProject = projects.find((project) => project.id === selectedProjectId);
 
   return (
-    <div className="erp-surface flex flex-wrap items-center gap-x-5 gap-y-2.5 rounded-xl border border-border/80 border-l-[3px] border-l-blue-600 bg-card px-4 py-3 hover:border-slate-300/90 lg:flex-nowrap lg:items-center">
+    <div className="erp-surface flex flex-wrap items-center gap-x-5 gap-y-2.5 rounded-xl border border-border/80 border-l-[3px] border-l-info bg-card px-4 py-3 hover:border-border lg:flex-nowrap lg:items-center">
       <div className="flex w-full min-w-0 items-center gap-2.5 lg:w-[29rem] lg:shrink-0">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex items-center justify-between gap-2">

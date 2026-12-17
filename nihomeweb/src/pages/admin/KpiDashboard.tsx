@@ -434,12 +434,12 @@ const KpiDashboard = () => {
                 {dashboard.positionNameKey ? ` · ${t(dashboard.positionNameKey)}` : ""}
               </h2>
               {dashboard.positionNameKey && (
-                <span className="rounded-full border border-indigo-200/80 bg-indigo-50/75 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
+                <span className="rounded-full border border-indigo/30 bg-indigo/10/75 px-2.5 py-0.5 text-xs font-medium text-indigo">
                   {t(dashboard.positionNameKey)}
                 </span>
               )}
             </div>
-            <section className="grid gap-px overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-indigo-600 bg-border shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:grid-cols-2 lg:grid-cols-4">
+            <section className="grid gap-px overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-indigo bg-border shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:grid-cols-2 lg:grid-cols-4">
               <Metric
                 label={t("kpi.totalScore")}
                 value={score(dashboard.totalScore)}
@@ -495,7 +495,7 @@ const KpiDashboard = () => {
 
             <section className="overflow-x-auto rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
               <table className="w-full min-w-[720px] text-sm">
-                <thead className="bg-slate-50/90">
+                <thead className="bg-workspace/90">
                   <tr className="border-b border-border/80 text-left text-xs font-medium text-muted-foreground">
                     <th className="px-4 py-3 font-medium">{t("kpi.metric")}</th>
                     <th className="px-4 py-3 font-medium">{t("kpi.target")}</th>
@@ -508,11 +508,11 @@ const KpiDashboard = () => {
                   {dashboard.scores.map((item) => {
                     const reason = reasonOf(item.evidenceJson);
                     return (
-                      <tr key={item.id} className="transition-colors hover:bg-slate-50/60">
+                      <tr key={item.id} className="transition-colors hover:bg-workspace/60">
                         <td className="px-4 py-3.5 font-medium text-foreground">
                           {item.names?.[lang] ?? t(item.nameKey)}
                           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-normal text-muted-foreground">
-                            <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-indigo-700 ring-1 ring-inset ring-indigo-200/70">
+                            <span className="rounded bg-indigo/10 px-1.5 py-0.5 font-mono text-[11px] font-medium text-indigo ring-1 ring-inset ring-indigo/30">
                               {item.sourceModule}
                             </span>
                             <span>
@@ -544,7 +544,7 @@ const KpiDashboard = () => {
                         <td className="px-4 py-3.5 font-mono tabular-nums text-foreground">
                           {formatValue(item.rawValue, item.unit)}
                         </td>
-                        <td className="px-4 py-3.5 font-mono font-semibold tabular-nums text-indigo-700">
+                        <td className="px-4 py-3.5 font-mono font-semibold tabular-nums text-indigo">
                           {item.score == null ? "—" : number.format(item.score)}
                         </td>
                         <td className="px-4 py-3.5">
@@ -884,13 +884,13 @@ const Metric = ({
         numeric ? "font-mono" : ""
       } ${
         accent === "indigo" && numeric
-          ? "text-indigo-700"
+          ? "text-indigo"
           : accent === "blue" && numeric
-            ? "text-blue-700"
+            ? "text-info-strong"
             : accent === "emerald"
-              ? "text-emerald-700"
+              ? "text-success-strong"
               : accent === "slate"
-                ? "text-slate-600"
+                ? "text-muted-foreground"
                 : "text-foreground"
       }`}
     >

@@ -79,9 +79,9 @@ export const BoqPanel = ({
           >
             <>
               {rows.map((row) => (
-                <tr className="transition-colors hover:bg-blue-50/35" key={row.id}>
+                <tr className="transition-colors hover:bg-info-soft" key={row.id}>
                   <td className="px-3.5 py-3 font-medium">
-                    <span className="inline-flex items-center rounded-md border border-amber-200/80 bg-amber-50/75 px-2 py-0.5 font-mono text-xs font-semibold text-amber-800">
+                    <span className="inline-flex items-center rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-semibold text-warning-strong">
                       R{row.revisionNumber}
                     </span>
                     {row.isFinal && (
@@ -94,7 +94,7 @@ export const BoqPanel = ({
                   <td className="px-3.5 py-3 font-mono tabular-nums">
                     {groupNumber(row.lineCount)}
                   </td>
-                  <td className="px-3.5 py-3 font-mono font-semibold tabular-nums text-blue-700">
+                  <td className="px-3.5 py-3 font-mono font-semibold tabular-nums text-foreground">
                     {boqTotalText(
                       row.lineCount,
                       row.costTotal,

@@ -199,13 +199,13 @@ function Figure({
 }) {
   const isDangerActive = tone === "danger" && value !== 0 && value !== "—";
   return (
-    <div className={cn("min-w-0 bg-card px-4 py-3.5", isDangerActive && "bg-rose-50/45")}>
+    <div className={cn("min-w-0 bg-card px-4 py-3.5", isDangerActive && "bg-danger-soft")}>
       <dt className="text-[11.5px] font-medium text-muted-foreground">{label}</dt>
       <dd
         className={cn(
           "mt-1 break-words font-mono text-lg font-semibold tabular-nums sm:text-xl",
-          isDangerActive && "text-rose-700",
-          tone === "accent" && "text-indigo-700",
+          isDangerActive && "text-danger-strong",
+          tone === "accent" && "text-indigo",
         )}
       >
         {typeof value === "number" ? groupNumber(value) : value}
@@ -297,15 +297,15 @@ function ProjectRow({ report, href }: { report: ProjectOperationalReportResponse
         to={href}
         data-testid={`project-report-trigger-${id}`}
         className={cn(
-          "group grid px-4 py-2.5 transition-colors hover:bg-blue-50/40 xl:items-center xl:py-0",
+          "group grid px-4 py-2.5 transition-colors hover:bg-info-soft xl:items-center xl:py-0",
           LIST_COLUMNS,
         )}
       >
         <div className="min-w-0 py-1 xl:py-3 xl:pr-4">
-          <p className="font-mono text-[11.5px] font-medium text-blue-600/90">
+          <p className="font-mono text-[11.5px] font-medium text-info-strong">
             {report.project.code}
           </p>
-          <h2 className="break-words text-[13.5px] font-semibold text-foreground group-hover:text-blue-700 transition-colors">
+          <h2 className="break-words text-[13.5px] font-semibold text-foreground group-hover:text-info-strong transition-colors">
             {report.project.name}
           </h2>
           <p className="break-words text-xs text-muted-foreground">{report.project.customerName}</p>
@@ -360,14 +360,14 @@ function ProjectRow({ report, href }: { report: ProjectOperationalReportResponse
               {groupNumber(overdue)}
             </span>
           ) : (
-            <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200/80">
+            <span className="inline-flex items-center rounded-md bg-success-soft px-2 py-0.5 font-mono text-xs font-medium text-success-strong ring-1 ring-inset ring-success/30">
               0
             </span>
           )}
         </div>
         <span className="hidden items-center justify-end xl:flex">
           <ChevronRight
-            className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-600"
+            className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-info-strong"
             aria-hidden
           />
         </span>
@@ -382,7 +382,7 @@ function ListHeading() {
   return (
     <div
       className={cn(
-        "hidden border-y border-border/80 bg-slate-50/90 px-4 text-xs font-semibold text-slate-600 xl:grid",
+        "hidden border-y border-border/80 bg-workspace/90 px-4 text-xs font-semibold text-muted-foreground xl:grid",
         LIST_COLUMNS,
       )}
       aria-hidden
@@ -402,7 +402,7 @@ function ProjectSummary({ report }: { report: ProjectOperationalReportResponse }
   const projectLink = safeDrillDown(report.project.drillDown);
   const { design, construction, acceptance, permits, contractualFinance } = report;
   return (
-    <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-indigo-600 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+    <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-indigo bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
       <div className="flex flex-wrap items-start justify-between gap-3 p-5">
         <div className="min-w-0 flex-1 basis-80">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -419,7 +419,7 @@ function ProjectSummary({ report }: { report: ProjectOperationalReportResponse }
             )}
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-muted-foreground">
-            <span className="rounded-md border border-indigo-200/80 bg-indigo-50/75 px-2 py-0.5 font-mono text-[12px] font-medium text-indigo-700">
+            <span className="rounded-md border border-indigo/30 bg-indigo/10/75 px-2 py-0.5 font-mono text-[12px] font-medium text-indigo">
               {report.project.code}
             </span>
             <span className="font-medium text-foreground/90">{report.project.customerName}</span>
@@ -1040,29 +1040,29 @@ export default function ProjectReports() {
                 label: t("nav.operationalProjects"),
                 value: projects.length,
                 icon: Building2,
-                borderTop: "border-t-blue-500",
-                iconBg: "bg-blue-50 text-blue-600 ring-blue-100",
+                borderTop: "border-t-info/50",
+                iconBg: "bg-info-soft text-info-strong ring-info/30",
               },
               {
                 label: t("operationalProjects.status.Planning"),
                 value: projects.filter((item) => item.project.status === "Planning").length,
                 icon: CalendarClock,
-                borderTop: "border-t-indigo-500",
-                iconBg: "bg-indigo-50 text-indigo-600 ring-indigo-100",
+                borderTop: "border-t-indigo/50",
+                iconBg: "bg-indigo/10 text-indigo ring-indigo/30",
               },
               {
                 label: t("operationalProjects.status.Active"),
                 value: projects.filter((item) => item.project.status === "Active").length,
                 icon: HardHat,
-                borderTop: "border-t-emerald-500",
-                iconBg: "bg-emerald-50 text-emerald-600 ring-emerald-100",
+                borderTop: "border-t-success/50",
+                iconBg: "bg-success-soft text-success-strong ring-success/30",
               },
               {
                 label: t("projectReports.overdue"),
                 value: projects.reduce((sum, item) => sum + overdueTotal(item), 0),
                 icon: AlertTriangle,
-                borderTop: "border-t-rose-500",
-                iconBg: "bg-rose-50 text-rose-600 ring-rose-100",
+                borderTop: "border-t-danger/50",
+                iconBg: "bg-danger-soft text-danger-strong ring-danger/30",
               },
             ].map((card) => {
               const Icon = card.icon;
@@ -1083,11 +1083,11 @@ export default function ProjectReports() {
                     >
                       <Icon className="h-4 w-4" strokeWidth={2} aria-hidden />
                     </span>
-                    <span className="truncate text-xs font-semibold text-slate-600">
+                    <span className="truncate text-xs font-semibold text-muted-foreground">
                       {card.label}
                     </span>
                   </div>
-                  <p className="mt-2.5 text-2xl font-bold leading-none tracking-[-0.03em] tabular-nums text-slate-900">
+                  <p className="mt-2.5 text-2xl font-bold leading-none tracking-[-0.03em] tabular-nums text-foreground">
                     {groupNumber(card.value)}
                   </p>
                 </div>
@@ -1098,7 +1098,7 @@ export default function ProjectReports() {
 
         <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_12px_-4px_rgba(15,23,42,0.07)]">
           <div
-            className="grid gap-4 bg-slate-50/60 p-4 md:grid-cols-[minmax(0,1fr)_12rem_12rem]"
+            className="grid gap-4 bg-workspace/60 p-4 md:grid-cols-[minmax(0,1fr)_12rem_12rem]"
             role="group"
             aria-label={t("projectReports.filters.title")}
           >

@@ -30,21 +30,21 @@ export function AttentionPanel() {
       value: open.filter((item) => item.isOverdue).length,
       tone: "text-danger-strong",
       surface: "border-danger/30 bg-danger-soft",
-      topBar: "border-t-rose-500",
+      topBar: "border-t-danger/50",
     },
     {
       label: t("dash.attention.dueSoon"),
       value: open.filter((item) => item.isDueSoon && !item.isOverdue).length,
       tone: "text-warning-strong",
       surface: "border-warning/40 bg-warning-soft",
-      topBar: "border-t-amber-500",
+      topBar: "border-t-warning/50",
     },
     {
       label: t("dash.attention.open"),
       value: open.length,
       tone: "text-foreground",
       surface: "",
-      topBar: "border-t-blue-500",
+      topBar: "border-t-info/50",
     },
   ];
 
@@ -53,7 +53,7 @@ export function AttentionPanel() {
       className="erp-surface flex h-full flex-col overflow-hidden rounded-xl border border-border/85 bg-card"
       aria-labelledby="dash-attention-title"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 bg-slate-50/70 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 bg-workspace/70 px-4 py-3">
         <div className="flex items-center gap-2">
           <h2 id="dash-attention-title" className="text-sm font-semibold tracking-tight">
             {t("dash.attention.title")}
@@ -107,10 +107,10 @@ export function AttentionPanel() {
           </dl>
           {urgent.length === 0 ? (
             <div className="bg-blueprint-grid flex flex-1 flex-col items-center justify-center gap-2.5 px-6 py-8 text-center">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-200 shadow-xs">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-success-soft text-success-strong ring-1 ring-inset ring-success/30 shadow-xs">
                 <CheckCircle2 className="h-5 w-5" strokeWidth={2} aria-hidden />
               </span>
-              <p className="max-w-sm text-[13px] font-medium text-slate-600">
+              <p className="max-w-sm text-[13px] font-medium text-muted-foreground">
                 {t("dash.attention.none")}
               </p>
             </div>

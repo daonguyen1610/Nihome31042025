@@ -40,8 +40,8 @@ export const InfoTab = ({
         key="num"
         className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-xs font-semibold ${
           isDownstream
-            ? "border-amber-200/90 bg-amber-50/90 text-amber-800"
-            : "border-blue-200/90 bg-blue-50/90 text-blue-700"
+            ? "border-warning/30 bg-warning-soft text-warning-strong"
+            : "border-info/30 bg-info-soft text-info-strong"
         }`}
       >
         {contract.contractNumber}
@@ -52,10 +52,10 @@ export const InfoTab = ({
       t("contracts.field.operationalProject"),
       contract.operationalProjectId ? (
         <Link
-          className="inline-flex flex-wrap items-center gap-1.5 text-foreground hover:text-blue-700"
+          className="inline-flex flex-wrap items-center gap-1.5 text-foreground hover:text-info-strong"
           to={`/admin/operational-projects/${contract.operationalProjectId}`}
         >
-          <span className="rounded border border-blue-200/80 bg-blue-50/80 px-1.5 py-0.5 font-mono text-xs font-semibold text-blue-700">
+          <span className="rounded border border-border bg-workspace px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground">
             {contract.operationalProjectCode ?? `#${contract.operationalProjectId}`}
           </span>
           <span className="font-medium underline-offset-2 hover:underline">
@@ -94,7 +94,7 @@ export const InfoTab = ({
     ],
     [
       t("contracts.field.value"),
-      <span key="val" className="font-mono font-bold tabular-nums text-blue-700">
+      <span key="val" className="font-mono font-bold tabular-nums text-foreground">
         {formatMoney(contract.value, contract.currency)}
       </span>,
     ],
@@ -113,7 +113,7 @@ export const InfoTab = ({
         contract.settlementValue == null ? (
           "—"
         ) : (
-          <span key="sval" className="font-mono font-bold tabular-nums text-emerald-700">
+          <span key="sval" className="font-mono font-bold tabular-nums text-success-strong">
             {formatMoney(contract.settlementValue, contract.currency)}
           </span>
         ),
@@ -146,9 +146,7 @@ export const InfoTab = ({
               key={label}
               className="min-w-0 rounded-lg border border-border/60 bg-workspace/40 px-3 py-2"
             >
-              <dt className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
-                {label}
-              </dt>
+              <dt className="text-[11px] font-medium text-muted-foreground">{label}</dt>
               <dd className="mt-1 text-sm font-medium text-foreground">{value}</dd>
             </div>
           ))}
@@ -170,7 +168,7 @@ export const InfoTab = ({
       onLinkQuote ? (
         <div className="erp-surface rounded-xl border border-border bg-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+            <div className="text-xs font-semibold text-muted-foreground">
               {t("contracts.source.title")}
             </div>
             {onLinkQuote && contract.quoteId == null && (
@@ -245,17 +243,17 @@ export const InfoTab = ({
       ) : null}
 
       <div className="erp-surface rounded-xl border border-border bg-card p-5">
-        <div className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+        <div className="text-xs font-semibold text-muted-foreground">
           {t("contracts.designProject.title")}
         </div>
         {contract.designProjectId != null ? (
           <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
             {canViewDesignProject ? (
               <Link
-                className="inline-flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground hover:text-violet-700"
+                className="inline-flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground hover:text-indigo"
                 to={`/admin/design-projects/${contract.designProjectId}`}
               >
-                <span className="rounded border border-violet-200/80 bg-violet-50/80 px-1.5 py-0.5 font-mono text-xs font-semibold text-violet-700">
+                <span className="rounded border border-indigo/30 bg-indigo/10/80 px-1.5 py-0.5 font-mono text-xs font-semibold text-indigo">
                   {contract.designProjectCode}
                 </span>
                 <span className="underline-offset-2 hover:underline">
@@ -264,7 +262,7 @@ export const InfoTab = ({
               </Link>
             ) : (
               <span className="inline-flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
-                <span className="rounded border border-violet-200/80 bg-violet-50/80 px-1.5 py-0.5 font-mono text-xs font-semibold text-violet-700">
+                <span className="rounded border border-indigo/30 bg-indigo/10/80 px-1.5 py-0.5 font-mono text-xs font-semibold text-indigo">
                   {contract.designProjectCode}
                 </span>
                 <span>{contract.designProjectName}</span>
@@ -294,7 +292,7 @@ export const InfoTab = ({
 
       {contract.warrantyMonths != null ? (
         <div className="erp-surface rounded-xl border border-border bg-card p-5">
-          <div className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+          <div className="text-xs font-semibold text-muted-foreground">
             {t("contracts.field.warrantyMonths")}
           </div>
           <p className="mt-2 font-mono text-sm font-semibold text-foreground">
@@ -304,7 +302,7 @@ export const InfoTab = ({
       ) : null}
       {contract.scopeOfWork ? (
         <div className="erp-surface rounded-xl border border-border bg-card p-5">
-          <div className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+          <div className="text-xs font-semibold text-muted-foreground">
             {t("contracts.field.scope")}
           </div>
           <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-foreground">
@@ -314,7 +312,7 @@ export const InfoTab = ({
       ) : null}
       {contract.note ? (
         <div className="erp-surface rounded-xl border border-border bg-card p-5">
-          <div className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+          <div className="text-xs font-semibold text-muted-foreground">
             {t("contracts.field.note")}
           </div>
           <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-foreground">

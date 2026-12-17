@@ -415,22 +415,23 @@ const AdminContacts = () => {
                   </div>
                   {/* Front / Lemni style metadata strip */}
                   <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-muted-foreground">
-                    <span className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-slate-50/90 px-2 py-1">
-                      <Mail className="h-3 w-3 text-slate-400" /> {active.email}
+                    <span className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-workspace/90 px-2 py-1">
+                      <Mail className="h-3 w-3 text-muted-foreground" /> {active.email}
                     </span>
                     {active.phone && (
-                      <span className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-slate-50/90 px-2 py-1">
-                        <Phone className="h-3 w-3 text-slate-400" /> {active.phone}
+                      <span className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-workspace/90 px-2 py-1">
+                        <Phone className="h-3 w-3 text-muted-foreground" /> {active.phone}
                       </span>
                     )}
-                    <span className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-slate-50/90 px-2 py-1 tabular-nums">
-                      <Clock className="h-3 w-3 text-slate-400" /> {formatDate(active.createdAt)}
+                    <span className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-workspace/90 px-2 py-1 tabular-nums">
+                      <Clock className="h-3 w-3 text-muted-foreground" />{" "}
+                      {formatDate(active.createdAt)}
                     </span>
                   </div>
                 </div>
 
-                <div className="mb-5 overflow-hidden rounded-xl border border-border/80 bg-slate-50/45">
-                  <div className="border-b border-border/70 bg-slate-50/90 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                <div className="mb-5 overflow-hidden rounded-xl border border-border/80 bg-workspace/45">
+                  <div className="border-b border-border/70 bg-workspace/90 px-4 py-2 text-[11px] font-semibold text-muted-foreground">
                     {t("contacts.content")}
                   </div>
                   <p className="whitespace-pre-wrap px-4 py-3.5 text-sm leading-relaxed text-foreground">
@@ -440,7 +441,7 @@ const AdminContacts = () => {
 
                 {active.replyContent && (
                   <div className="mb-5 overflow-hidden rounded-xl border border-success/35 bg-success-soft/50">
-                    <div className="border-b border-success/25 bg-success-soft px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.04em] text-success-strong">
+                    <div className="border-b border-success/25 bg-success-soft px-4 py-2 text-[11px] font-semibold text-success-strong">
                       {t("contacts.replyContent")}
                     </div>
                     <p className="whitespace-pre-wrap px-4 py-3.5 text-sm leading-relaxed text-success-strong">

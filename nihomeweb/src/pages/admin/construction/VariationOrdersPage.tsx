@@ -152,7 +152,7 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
   const limit = references?.approvalLimit;
   return (
     <div className="space-y-4" data-testid="variation-orders">
-      <div className="flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-amber-500 bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-warning/50 bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1.5 text-sm text-muted-foreground">
           <p className="text-foreground/85">{t("variationOrders.flow")}</p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
@@ -162,11 +162,11 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
                 : t("variationOrders.limit", { limit: formatMoney(limit) })}
             </span>
             {references?.boqRevisionNumber ? (
-              <span className="inline-flex rounded-md border border-amber-200/80 bg-amber-50/75 px-2 py-0.5 font-mono font-medium text-amber-800">
+              <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono font-medium text-warning-strong">
                 {t("variationOrders.currentBoq", { revision: references.boqRevisionNumber })}
               </span>
             ) : (
-              <span className="inline-flex rounded-md border border-amber-200/80 bg-amber-50/80 px-2 py-0.5 font-medium text-warning-strong">
+              <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-medium text-warning-strong">
                 {t("variationOrders.noBoq")}
               </span>
             )}
@@ -189,7 +189,7 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
           <table className="w-full text-sm">
-            <thead className="border-b border-border/80 bg-slate-50/90 text-left text-xs font-medium text-muted-foreground">
+            <thead className="border-b border-border/80 bg-workspace/90 text-left text-xs font-medium text-muted-foreground">
               <tr>
                 <th className="px-4 py-3 font-medium">{t("variationOrders.code")}</th>
                 <th className="px-4 py-3 font-medium">{t("variationOrders.field.title")}</th>
@@ -203,11 +203,11 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
               {items.map((item) => (
                 <tr
                   key={item.id}
-                  className={`cursor-pointer transition-colors hover:bg-slate-50/70 ${item.id === selectedId ? "bg-amber-50/45" : ""}`}
+                  className={`cursor-pointer transition-colors hover:bg-workspace/70 ${item.id === selectedId ? "bg-warning-soft" : ""}`}
                   {...rowAction(() => setSelectedId(item.id))}
                 >
                   <td className="whitespace-nowrap px-4 py-3">
-                    <span className="inline-flex rounded-md border border-amber-200/80 bg-amber-50/75 px-2 py-0.5 font-mono text-xs font-medium text-amber-800">
+                    <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-medium text-warning-strong">
                       {item.code}
                     </span>
                   </td>
@@ -215,7 +215,7 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
                   <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
                     {item.contractNumber}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-semibold tabular-nums text-blue-700">
+                  <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-semibold tabular-nums text-foreground">
                     {formatMoney(item.totalAmount)}
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">
@@ -241,13 +241,13 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
 
       {selected ? (
         <section
-          className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-amber-500 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+          className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
           data-testid="variation-order-detail"
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold">
-                <span className="rounded-md border border-amber-200/80 bg-amber-50/75 px-2 py-0.5 font-mono text-xs font-medium text-amber-800">
+                <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-medium text-warning-strong">
                   {selected.code}
                 </span>
                 <span>{selected.title}</span>

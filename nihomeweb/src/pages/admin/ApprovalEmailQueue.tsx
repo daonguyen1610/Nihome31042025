@@ -25,20 +25,20 @@ const SELECT_CLASS = "h-10 w-full rounded-md border border-input bg-background p
 
 const QUEUE_STATUS_STYLES: Record<string, { badge: string; dot: string }> = {
   Sent: {
-    badge: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700",
-    dot: "bg-emerald-500",
+    badge: "border-success/50 bg-success/10 text-success-strong",
+    dot: "bg-success",
   },
   Sending: {
-    badge: "border-sky-500/30 bg-sky-500/10 text-sky-700",
-    dot: "bg-sky-500",
+    badge: "border-info/50 bg-info/10 text-info-strong",
+    dot: "bg-info",
   },
   Pending: {
-    badge: "border-amber-500/30 bg-amber-500/10 text-amber-700",
-    dot: "bg-amber-500",
+    badge: "border-warning/50 bg-warning/10 text-warning-strong",
+    dot: "bg-warning",
   },
   NeedsAction: {
-    badge: "border-rose-500/30 bg-rose-500/10 text-rose-700",
-    dot: "bg-rose-500",
+    badge: "border-danger/50 bg-danger/10 text-danger-strong",
+    dot: "bg-danger",
   },
 };
 
@@ -188,7 +188,7 @@ export default function ApprovalEmailQueue() {
               className="overflow-x-auto"
             >
               <table className="w-full min-w-[56rem] text-left text-sm">
-                <thead className="border-b bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                <thead className="border-b bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
                   <tr>
                     <th scope="col" className="px-4 py-2.5">
                       {t("approvalQueue.queue.time")}
@@ -259,7 +259,7 @@ export default function ApprovalEmailQueue() {
                           {templateName(item.templateCode)}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">
-                          <span className="inline-flex items-center rounded border border-sky-500/20 bg-sky-500/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-sky-700">
+                          <span className="inline-flex items-center rounded border border-info/50 bg-info/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-info-strong">
                             {item.refEntityType} #{item.refEntityId}
                           </span>
                         </td>

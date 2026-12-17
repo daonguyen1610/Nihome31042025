@@ -253,7 +253,7 @@ function Detail({
     <div className="space-y-5">
       <SheetHeader className="text-left">
         <SheetTitle className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pr-7">
-          <span className="rounded-md border border-orange-200/80 bg-orange-50/80 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-orange-800">
+          <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-warning-strong">
             {item.code}
           </span>
           <EquipmentStatusPill status={item.status} />

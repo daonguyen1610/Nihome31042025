@@ -975,7 +975,7 @@ const AdminQuoteDetail = () => {
     <AdminLayout>
       {/* ---------- Header ---------- */}
       <section
-        className="mb-4 flex min-w-0 flex-col gap-4 rounded-xl border border-border/80 border-t-[3px] border-t-blue-600 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+        className="mb-4 flex min-w-0 flex-col gap-4 rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
         data-testid="quote-detail-header"
       >
         <div className="min-w-0 w-full">
@@ -997,7 +997,7 @@ const AdminQuoteDetail = () => {
             >
               {t(`quotes.status.${quote.status}`)}
             </Badge>
-            <span className="rounded-md border border-blue-200/80 bg-blue-50/75 px-2 py-0.5 font-mono text-xs font-medium text-blue-700">
+            <span className="rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-xs font-medium text-foreground">
               V{quote.version}
             </span>
           </h1>
@@ -1198,7 +1198,7 @@ const AdminQuoteDetail = () => {
           {
             label: t("quotes.field.grandTotal"),
             value: formatMoney(quote.grandTotal, quote.currency),
-            valueClassName: "font-mono text-xl font-bold text-blue-700",
+            valueClassName: "font-mono text-xl font-bold text-info-strong",
           },
           {
             label: t("quotes.field.method"),

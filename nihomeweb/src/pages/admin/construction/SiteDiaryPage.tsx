@@ -736,7 +736,7 @@ export const SiteDiaryPanel = ({
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <span className="inline-flex rounded border border-blue-200/80 bg-blue-50/80 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-blue-700">
+                      <span className="inline-flex rounded border border-border bg-workspace px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
                         {row.operationalProjectCode}
                       </span>
                       <div className="mt-1 font-mono text-base font-bold tabular-nums text-foreground">
@@ -821,7 +821,7 @@ export const SiteDiaryPanel = ({
             <div className="erp-surface hidden overflow-hidden rounded-xl border border-border bg-card md:block">
               <div className="max-h-[70vh] overflow-auto">
                 <table className="min-w-full divide-y divide-border text-sm">
-                  <thead className="sticky top-0 z-10 bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                  <thead className="sticky top-0 z-10 bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
                     <tr>
                       {canManage && (
                         <th className="w-8 px-3 py-3">
@@ -846,7 +846,7 @@ export const SiteDiaryPanel = ({
                     {rows.map((row) => (
                       <tr
                         key={row.id}
-                        className="group transition-colors hover:bg-sky-50/50"
+                        className="group transition-colors hover:bg-info-soft"
                         data-testid={`diary-row-${row.id}`}
                       >
                         {canManage && (
@@ -862,7 +862,7 @@ export const SiteDiaryPanel = ({
                           {formatDate(row.diaryDate, lang)}
                         </td>
                         <td className="px-3 py-3 text-xs text-muted-foreground">
-                          <span className="inline-flex rounded border border-blue-200/80 bg-blue-50/80 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-blue-700">
+                          <span className="inline-flex rounded border border-border bg-workspace px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
                             {row.operationalProjectCode}
                           </span>
                           <div className="mt-1 max-w-[220px] truncate text-muted-foreground">
@@ -871,7 +871,7 @@ export const SiteDiaryPanel = ({
                         </td>
                         <td className="px-3 py-3 text-xs text-foreground">
                           <div className="inline-flex items-center gap-1 font-medium">
-                            <CloudSun className="h-3.5 w-3.5 text-sky-600" />
+                            <CloudSun className="h-3.5 w-3.5 text-info-strong" />
                             {row.weatherLabel ?? row.weatherCode}
                           </div>
                           {row.weatherNote && (
@@ -879,8 +879,8 @@ export const SiteDiaryPanel = ({
                           )}
                         </td>
                         <td className="px-3 py-3">
-                          <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-slate-800">
-                            <Users className="h-3 w-3 text-slate-500" />
+                          <span className="inline-flex items-center gap-1 rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-foreground">
+                            <Users className="h-3 w-3 text-muted-foreground" />
                             {groupNumber(row.headcountTotal)}
                           </span>
                         </td>

@@ -37,7 +37,7 @@ const SettingsSection = ({
       )}
     >
       <header className="flex items-start gap-3.5 border-b border-border/60 pb-4">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-50/85 text-brand ring-1 ring-inset ring-rose-200/75">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-danger-soft text-brand ring-1 ring-inset ring-danger/30">
           <Icon className="h-4 w-4" aria-hidden="true" />
         </span>
         <div className="min-w-0">

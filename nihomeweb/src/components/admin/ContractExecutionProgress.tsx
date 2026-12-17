@@ -85,7 +85,7 @@ export default function ContractExecutionProgress({
   );
   return (
     <section
-      className="mt-4 rounded-xl border bg-card p-4 shadow-sm sm:p-5"
+      className="mt-4 rounded-xl border bg-card p-4 sm:p-5"
       data-testid="contract-execution-progress"
       aria-labelledby="contract-progress-heading"
     >

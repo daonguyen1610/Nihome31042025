@@ -35,7 +35,7 @@ export const DesignScheduleTimeline = ({ tasks, members }: Props) => {
 
   return (
     <section
-      className="erp-surface rounded-xl border border-border border-t-[3px] border-t-violet-500 bg-card p-5"
+      className="erp-surface rounded-xl border border-border border-t-[3px] border-t-indigo/50 bg-card p-5"
       aria-labelledby="design-schedule-timeline-title"
     >
       <div className="flex flex-wrap items-end justify-between gap-2">
@@ -67,7 +67,7 @@ export const DesignScheduleTimeline = ({ tasks, members }: Props) => {
             return (
               <article
                 key={task.id}
-                className="grid grid-cols-[240px_1fr] items-center gap-3 rounded-lg border border-border/70 bg-workspace/30 p-2.5 transition-colors hover:bg-sky-50/40"
+                className="grid grid-cols-[240px_1fr] items-center gap-3 rounded-lg border border-border/70 bg-workspace/30 p-2.5 transition-colors hover:bg-info-soft"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
@@ -77,7 +77,7 @@ export const DesignScheduleTimeline = ({ tasks, members }: Props) => {
                     <strong className="truncate text-sm text-foreground">{task.name}</strong>
                   </div>
                   <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                    <span className="font-mono font-medium text-violet-700">{task.code}</span> ·{" "}
+                    <span className="font-mono font-medium text-indigo">{task.code}</span> ·{" "}
                     {memberById.get(task.assigneeMemberId)?.userName ??
                       t("designProjects.schedule.value.unknown")}
                   </p>

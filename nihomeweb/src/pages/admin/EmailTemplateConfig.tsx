@@ -312,7 +312,7 @@ const EmailTemplateConfig = () => {
             className="erp-surface mb-4 flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left lg:hidden"
           >
             <span className="min-w-0">
-              <span className="block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+              <span className="block text-[11px] font-semibold text-muted-foreground">
                 {t("emailTemplate.picker.editing")}
               </span>
               <span className="block font-semibold text-foreground">
@@ -337,7 +337,7 @@ const EmailTemplateConfig = () => {
           >
             {TEMPLATE_GROUPS.map((group) => (
               <div key={group.labelKey} className="space-y-1">
-                <h2 className="px-3 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+                <h2 className="px-3 text-[11px] font-semibold text-muted-foreground">
                   {t(group.labelKey)}
                 </h2>
                 <ul className="space-y-0.5">

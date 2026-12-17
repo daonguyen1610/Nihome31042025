@@ -62,22 +62,22 @@ export function CmContractsPanel({ projectId }: { projectId: number }) {
         </h3>
       </div>
       <dl className="grid gap-3 sm:grid-cols-2">
-        <div className="erp-surface erp-surface-interactive rounded-xl border border-t-[3px] border-t-blue-600 bg-card p-4">
-          <dt className="text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+        <div className="erp-surface erp-surface-interactive rounded-xl border border-t-[3px] border-t-info bg-card p-4">
+          <dt className="text-[11px] font-semibold text-muted-foreground">
             {t("construction.cm.contracts.soldSummary")}
           </dt>
-          <dd className="mt-1.5 font-mono text-lg font-bold tabular-nums text-blue-700">
+          <dd className="mt-1.5 font-mono text-lg font-bold tabular-nums text-foreground">
             {t("construction.cm.contracts.countAndTotal", {
               count: upstreamRows.length,
               total: formatVnd(totalValue(upstreamRows)),
             })}
           </dd>
         </div>
-        <div className="erp-surface erp-surface-interactive rounded-xl border border-t-[3px] border-t-amber-500 bg-card p-4">
-          <dt className="text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+        <div className="erp-surface erp-surface-interactive rounded-xl border border-t-[3px] border-t-warning/50 bg-card p-4">
+          <dt className="text-[11px] font-semibold text-muted-foreground">
             {t("construction.cm.contracts.boughtSummary")}
           </dt>
-          <dd className="mt-1.5 font-mono text-lg font-bold tabular-nums text-amber-800">
+          <dd className="mt-1.5 font-mono text-lg font-bold tabular-nums text-warning-strong">
             {t("construction.cm.contracts.countAndTotal", {
               count: downstreamRows.length,
               total: formatVnd(totalValue(downstreamRows)),
@@ -111,7 +111,7 @@ export function CmContractsPanel({ projectId }: { projectId: number }) {
           <div className="erp-surface overflow-x-auto rounded-xl border bg-card">
             <table className="w-full min-w-[720px] text-sm">
               <thead>
-                <tr className="border-b bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                <tr className="border-b bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
                   <th className="px-4 py-3">{t("contracts.field.number")}</th>
                   <th className="px-4 py-3">{t("contracts.field.counterparty")}</th>
                   <th className="px-4 py-3">{t("contracts.field.direction")}</th>
@@ -124,14 +124,14 @@ export function CmContractsPanel({ projectId }: { projectId: number }) {
                 {rows.map((row) => (
                   <tr
                     key={`${row.direction}-${row.id}`}
-                    className="transition-colors hover:bg-sky-50/50"
+                    className="transition-colors hover:bg-info-soft"
                   >
                     <td className="px-4 py-3">
                       <span
                         className={`inline-flex rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
                           row.direction === "Downstream"
-                            ? "border-amber-200/90 bg-amber-50/90 text-amber-800"
-                            : "border-blue-200/90 bg-blue-50/90 text-blue-700"
+                            ? "border-warning/30 bg-warning-soft text-warning-strong"
+                            : "border-info/30 bg-info-soft text-info-strong"
                         }`}
                       >
                         {row.contractNumber}
@@ -149,7 +149,7 @@ export function CmContractsPanel({ projectId }: { projectId: number }) {
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-muted-foreground">
                       {row.signedDate ? formatDate(row.signedDate, lang, { timeZone: "UTC" }) : "—"}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-bold tabular-nums text-blue-700">
+                    <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-bold tabular-nums text-foreground">
                       {formatMoney(row.currentValue, row.currency)}
                     </td>
                   </tr>
