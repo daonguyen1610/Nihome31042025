@@ -185,6 +185,19 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
                 HttpStatusCode.BadRequest);
             (await WithDbAsync(db => db.Contracts.CountAsync(x => x.OperationalProjectId == fixture.ProjectId && x.Direction == ContractDirection.Downstream))).Should().Be(0);
         }
+        // #643: in Block mode an award above the contract BOQ is refused whole and creates no contract.
+        var boqQuantity = await SetBoqCeilingAsync(fixture.ProjectId, BoqCeilingMode.Block, quantity: 5m);
+        try
+        {
+            using var refused = await SendAsync(rfqPath + "/award-batch", award);
+            refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await refused.Content.ReadAsStringAsync()).Should().Contain("CONTRACT_BOQ_CEILING_EXCEEDED");
+            (await WithDbAsync(db => db.Contracts.CountAsync(x => x.OperationalProjectId == fixture.ProjectId && x.Direction == ContractDirection.Downstream))).Should().Be(0);
+        }
+        finally
+        {
+            await SetBoqCeilingAsync(fixture.ProjectId, BoqCeilingMode.Warn, quantity: boqQuantity);
+        }
         rfq = await PostAsync(rfqPath + "/award-batch", award);
         var contractId = rfq.GetProperty("contractId").GetInt32();
         rfq.GetProperty("awardSnapshotJson").GetString().Should().NotBeNullOrWhiteSpace();
@@ -570,6 +583,17 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
         persisted.GetProperty("status").GetString().Should().Be(status);
         persisted.GetProperty("decisionReason").GetString().Should().NotBeNullOrWhiteSpace();
     }
+
+    /// <summary>Sets the ceiling mode and the quantity of the project's BOQ line; returns the quantity it had.</summary>
+    private Task<decimal> SetBoqCeilingAsync(int projectId, BoqCeilingMode mode, decimal quantity) => WithDbAsync(async db =>
+    {
+        (await db.SiteSettings.SingleAsync()).ContractBoqCeilingMode = mode;
+        var line = await db.ProjectBoqLines.FirstAsync(x => x.ProjectBoqRevision.OperationalProjectId == projectId);
+        var previous = line.ApprovedQuantity;
+        line.ApprovedQuantity = quantity;
+        await db.SaveChangesAsync();
+        return previous;
+    });
 
     private sealed record Foundation(int ProjectId, int CustomerId, int ProcurementId, int PmId, int WarehouseId, int AccountantId, int BgdId, int VendorId, int OtherVendorId);
 

@@ -42,6 +42,7 @@ public partial class ContractsController(
     ContractCareActivityService careActivities,
     ContractReminderService reminders,
     ContractReviewService review,
+    IContractBoqCeilingService boqCeilings,
     IWebHostEnvironment env,
     AppDbContext db,
     IAuditLogger audit,
@@ -187,6 +188,21 @@ public partial class ContractsController(
                 })
                 .ToListAsync(ct),
         });
+
+    /// <summary>Lines of a supply or subcontract contract over the contract BOQ (#643). Same view and record scope as the contract itself.</summary>
+    [HttpGet("{id:int}/boq-ceiling")]
+    [RequirePermission("crm.contracts", "view")]
+    public async Task<ActionResult<ContractBoqCeilingResponse>> BoqCeiling(int id, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        var canSeeAll = await CanReadContractAcrossOwnersAsync(userId.Value, id, ct);
+        if (await svc.GetAsync(id, userId.Value, canSeeAll, ct) is null) return NotFound();
+        // Other contracts' numbers go only to people who see the whole project, not to a reviewer of this one contract.
+        var seesProjectContracts = await CanReadContractAcrossOwnersAsync(userId.Value, id, ct, includeReviewers: false);
+        var ceiling = await boqCeilings.GetForContractAsync(id, seesProjectContracts, ct);
+        return ceiling is null ? NotFound() : Ok(ceiling);
+    }
 
     [HttpGet("{id:int}")]
     [RequirePermission("crm.contracts", "view")]
@@ -1402,7 +1418,8 @@ public partial class ContractsController(
     private async Task<bool> CanReadContractAcrossOwnersAsync(
         int userId,
         int contractId,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool includeReviewers = true)
     {
         if (await permissions.HasAsync(userId, "crm.contracts.view.all", ct)) return true;
 
@@ -1412,10 +1429,13 @@ public partial class ContractsController(
             .SingleOrDefaultAsync(ct);
         if (scope is null) return false;
         // Reviewers read the contract they are asked to review, before and after their turn.
-        if (ContractReviewService.InChain(scope.ReviewStepsJson, userId)) return true;
-        // A delegate reads the contract a reviewer they decide for is asked to review, while it waits.
-        if (await projectAccess.ReachesDelegatedRecordAsync(userId, entry =>
-                entry.Item.Source == PendingApprovalSources.ContractReview && entry.Key == contractId, ct)) return true;
+        if (includeReviewers)
+        {
+            if (ContractReviewService.InChain(scope.ReviewStepsJson, userId)) return true;
+            // A delegate reads the contract a reviewer they decide for is asked to review, while it waits.
+            if (await projectAccess.ReachesDelegatedRecordAsync(userId, entry =>
+                    entry.Item.Source == PendingApprovalSources.ContractReview && entry.Key == contractId, ct)) return true;
+        }
 
         // Project members read the contracts of their own project (see
         // WidenToRequestedProjectAsync); portfolio roles need the permission

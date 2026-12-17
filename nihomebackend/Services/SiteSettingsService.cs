@@ -104,6 +104,25 @@ public class SiteSettingsService(AppDbContext db)
         return limit;
     }
 
+    public static async Task<BoqCeilingMode> GetContractBoqCeilingModeAsync(AppDbContext db, CancellationToken ct) =>
+        await db.SiteSettings.AsNoTracking().Select(settings => settings.ContractBoqCeilingMode).FirstOrDefaultAsync(ct);
+
+    public async Task<BoqCeilingMode> GetContractBoqCeilingModeAsync(CancellationToken ct) =>
+        await GetContractBoqCeilingModeAsync(db, ct);
+
+    public async Task<BoqCeilingMode> UpdateContractBoqCeilingModeAsync(string? mode, CancellationToken ct)
+    {
+        if (!Enum.TryParse<BoqCeilingMode>(mode, ignoreCase: true, out var parsed) || !Enum.IsDefined(parsed) ||
+            int.TryParse(mode, out _))
+            throw new SiteSettingsValidationException("CONTRACT_BOQ_CEILING_MODE_INVALID", "mode",
+                "Chế độ mức trần BOQ phải là Warn (cảnh báo) hoặc Block (chặn).");
+        var settings = await db.SiteSettings.FirstAsync(ct);
+        settings.ContractBoqCeilingMode = parsed;
+        settings.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return parsed;
+    }
+
     public async Task<(int NoticeDays, int LetterDays)> GetPaymentDemandDaysAsync(CancellationToken ct)
     {
         var settings = await db.SiteSettings.AsNoTracking().FirstAsync(ct);

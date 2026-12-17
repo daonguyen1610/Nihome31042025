@@ -1229,7 +1229,12 @@ public class ContractService(
             ? await ConvertTenderBoqOnSignAsync(entity, ct)
             : null;
 
-        if (newStatus == ContractStatus.Draft) ContractReviewService.ClearReview(entity);
+        AuditEvent? droppedCeilingRecord = null;
+        if (newStatus == ContractStatus.Draft)
+        {
+            droppedCeilingRecord = ContractBoqCeilingService.DroppedRecordEvent(entity);
+            ContractReviewService.ClearReview(entity);
+        }
         var releasedBoqs = new List<ProjectBoqRevision>();
         if (newStatus == ContractStatus.Cancelled)
         {
@@ -1248,6 +1253,7 @@ public class ContractService(
         logger.LogInformation("Transitioned contract {Id} to {Status}", entity.Id, newStatus);
         if (wonOpportunity is not null) await AnnounceWonOpportunityAsync(wonOpportunity, ct);
         LogReleasedBoqs(entity, releasedBoqs);
+        if (droppedCeilingRecord is not null) audit?.Log(droppedCeilingRecord);
         if (contractBoq is not null)
         {
             audit?.Log(new AuditEvent

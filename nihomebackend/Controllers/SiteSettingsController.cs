@@ -35,6 +35,23 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
         try { return Ok(new { limit = await svc.UpdateProcurementApprovalLimitAsync(request.Limit, ct) }); }
         catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
     }
+    /// <summary>What a purchase contract or RFQ award over the contract BOQ does: Warn lets it through, Block stops it (#643).</summary>
+    [HttpGet("contract-boq-ceiling"), Authorize, RequirePermission("system.settings", "view")]
+    public async Task<IActionResult> ContractBoqCeiling(CancellationToken ct) =>
+        Ok(new { mode = (await svc.GetContractBoqCeilingModeAsync(ct)).ToString() });
+
+    [HttpPut("contract-boq-ceiling"), Authorize, RequirePermission("system.settings", "manage")]
+    public async Task<IActionResult> UpdateContractBoqCeiling([FromBody] ContractBoqCeilingRequest request, CancellationToken ct)
+    {
+        try { return Ok(new { mode = (await svc.UpdateContractBoqCeilingModeAsync(request.Mode, ct)).ToString() }); }
+        catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
+    }
+
+    public sealed class ContractBoqCeilingRequest
+    {
+        public string? Mode { get; set; }
+    }
+
     public sealed class ProcurementLimitRequest
     {
         public decimal? Limit { get; set; }

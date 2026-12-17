@@ -5,6 +5,7 @@ using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Models.Rbac;
+using NihomeBackend.Services.Audit;
 
 namespace NihomeBackend.Services;
 
@@ -18,7 +19,8 @@ namespace NihomeBackend.Services;
 /// </summary>
 public sealed class ContractReviewService(AppDbContext db, IPermissionService permissions,
     IContractService contracts, INotificationService notifications, ApprovalEmailService emails,
-    IHttpContextAccessor httpContext, ILogger<ContractReviewService> logger)
+    IHttpContextAccessor httpContext, ILogger<ContractReviewService> logger, IContractBoqCeilingService ceilings,
+    IAuditLogger? audit = null)
 {
     public const string Module = "contracts";
     private const string ReviewRequested = "contract.review-requested";
@@ -83,6 +85,13 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
 
         await ContractService.EnsureCustomerReadyAsync(db, entity.CustomerId, "Chưa gửi xem xét được Hợp đồng",
             "gửi lại", ct);
+        var ceiling = await ceilings.CheckForSubmitAsync(entity, ct);
+        if (ceiling is { Blocks: true })
+            throw new ContractValidationException(
+                $"Hợp đồng có {ceiling.Violations.Count} dòng vượt mức trần BOQ (mã hạng mục: " +
+                $"{ContractBoqCeilingService.ItemCodesPreview(ceiling.Violations)}). " +
+                "Sửa các dòng về trong mức trần rồi gửi lại. Hợp đồng tạo từ trao thầu RFQ không sửa được dòng: hãy hủy hợp đồng rồi trao thầu lại.",
+                ContractBoqCeilingService.ExceededCode);
         var chain = await ChainAsync(id, callerId, ct);
         var steps = new List<QuoteApprovalStep>();
         foreach (var reviewerId in req.ReviewerUserIds)
@@ -122,6 +131,7 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
         entity.ReviewStepIndex = 0;
         entity.ReviewSubmittedByUserId = callerId;
         entity.Status = ContractStatus.UnderReview;
+        ContractBoqCeilingService.Record(entity, ceiling);
         Touch(entity, callerId);
         await EnqueueRequestAsync(entity, steps[0].ApproverUserId, callerId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
@@ -169,10 +179,12 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
         if (entity is null) return null;
         var submitter = entity.ReviewSubmittedByUserId;
         await EnqueueResultAsync("contract.review-rejected", entity, callerId, actedByUserId, reason, ct);
+        var dropped = ContractBoqCeilingService.DroppedRecordEvent(entity);
         ClearReview(entity);
         entity.Status = ContractStatus.Draft;
         Touch(entity, callerId);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (dropped is not null) audit?.Log(dropped);
         await NotifyAsync(submitter, "contract.review-rejected", entity, reason);
         return await contracts.GetAsync(id, callerId, canSeeAll: true, ct);
     }
@@ -182,6 +194,7 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
         entity.ReviewStepsJson = null;
         entity.ReviewStepIndex = null;
         entity.ReviewSubmittedByUserId = null;
+        ContractBoqCeilingService.ClearRecord(entity);
     }
 
     /// <summary>Whether the user is anywhere in the contract's review chain, so they may read it.</summary>
