@@ -33,33 +33,48 @@ export function BoqSheetTabs({ groups, lines, formatTotal, children }: Props) {
   };
   return (
     <Tabs value={value} onValueChange={setPicked}>
-      <ScrollableTabsList previousLabel={t("common.prev")} nextLabel={t("common.next")}>
-        {groups.map((group) => (
-          <TabsTrigger key={sheetTab(group.name)} value={sheetTab(group.name)}>
-            {group.name ?? t("boqWorkbook.tab.other")}
+      <div className="border-b px-3 pt-1">
+        <ScrollableTabsList previousLabel={t("common.prev")} nextLabel={t("common.next")}>
+          {groups.map((group) => (
+            <TabsTrigger key={sheetTab(group.name)} value={sheetTab(group.name)}>
+              {group.name ?? t("boqWorkbook.tab.other")}
+              <span className="ml-1 text-xs text-muted-foreground">
+                ({groupNumber(group.lines.length)}
+                {group.missingPriceCount > 0
+                  ? ` · ${t("boqWorkbook.tab.missing", { count: groupNumber(group.missingPriceCount) })}`
+                  : ""}
+                )
+              </span>
+            </TabsTrigger>
+          ))}
+          <TabsTrigger value={ALL_TAB}>
+            {t("common.all")}
             <span className="ml-1 text-xs text-muted-foreground">
-              ({groupNumber(group.lines.length)}
-              {group.missingPriceCount > 0
-                ? ` · ${t("boqWorkbook.tab.missing", { count: groupNumber(group.missingPriceCount) })}`
-                : ""}
-              )
+              ({groupNumber(lines.length)})
             </span>
           </TabsTrigger>
-        ))}
-        <TabsTrigger value={ALL_TAB}>
-          {t("common.all")}
-          <span className="ml-1 text-xs text-muted-foreground">({groupNumber(lines.length)})</span>
-        </TabsTrigger>
-      </ScrollableTabsList>
-      <TabsContent value={value}>
-        <dl className="mb-3 flex flex-wrap gap-x-6 gap-y-1 text-sm" data-testid="boq-sheet-summary">
+        </ScrollableTabsList>
+      </div>
+      <TabsContent value={value} className="mt-0">
+        <dl
+          className="flex flex-wrap gap-x-6 gap-y-1 border-b bg-muted/40 px-4 py-2.5 text-sm"
+          data-testid="boq-sheet-summary"
+        >
           <div className="flex gap-1.5">
             <dt className="text-muted-foreground">{t("boqWorkbook.items")}</dt>
             <dd className="tabular-nums">{groupNumber(summary.lines.length)}</dd>
           </div>
           <div className="flex gap-1.5">
             <dt className="text-muted-foreground">{t("boqWorkbook.missingPrices")}</dt>
-            <dd className="tabular-nums">{groupNumber(summary.missingPriceCount)}</dd>
+            <dd
+              className={
+                summary.missingPriceCount > 0
+                  ? "font-medium tabular-nums text-warning-strong"
+                  : "tabular-nums"
+              }
+            >
+              {groupNumber(summary.missingPriceCount)}
+            </dd>
           </div>
           <div className="flex gap-1.5">
             <dt className="text-muted-foreground">{t("boqWorkbook.total")}</dt>

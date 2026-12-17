@@ -40,3 +40,5 @@ export function groupBoqLinesBySheet<T extends BoqSheetLine>(
     };
   });
 }
+
+export const hasSheetTabs = (lines: BoqSheetLine[]) => groupBoqLinesBySheet(lines).length >= 2;
