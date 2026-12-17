@@ -817,7 +817,9 @@ test("collected milestone date is suggested, customizable, and displayed", async
     });
   });
 
-  await page.goto(`${baseURL}/admin/contracts/${contractId}`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${baseURL}/admin/contracts/${contractId}?tab=progress`, {
+    waitUntil: "domcontentloaded",
+  });
   await expect(
     page.getByTestId("contract-execution-progress").locator('[aria-busy="false"]'),
   ).toBeVisible();

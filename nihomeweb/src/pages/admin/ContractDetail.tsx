@@ -118,10 +118,11 @@ import { useAppSelector } from "@/store";
 
 // -------- main page --------
 
-type TabId = "info" | "schedule" | "appendices" | "documents" | "timeline" | "care";
+type TabId = "info" | "progress" | "schedule" | "appendices" | "documents" | "timeline" | "care";
 
 const isContractTab = (value: string | null): value is TabId =>
   value === "info" ||
+  value === "progress" ||
   value === "schedule" ||
   value === "appendices" ||
   value === "documents" ||
@@ -760,6 +761,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
             <Tabs value={tab} onValueChange={(v) => setTab(v as TabId)}>
               <ScrollableTabsList previousLabel={t("common.prev")} nextLabel={t("common.next")}>
                 <TabsTrigger value="info">{t("contracts.detail.tab.info")}</TabsTrigger>
+                <TabsTrigger value="progress">{t("contracts.detail.tab.progress")}</TabsTrigger>
                 <TabsTrigger value="schedule">
                   {t(
                     contract.direction === "Upstream"
@@ -809,35 +811,35 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
                     />
                   </div>
                 ) : (
-                  <>
-                    <InfoTab
-                      contract={contract}
-                      onEnsureDesignProject={
-                        !isFinanceWorkspace &&
-                        contract.direction === "Upstream" &&
-                        has(ADMIN_PERMS.opportunitiesManage) &&
-                        has(ADMIN_PERMS.operationalProjectsManage)
-                          ? () => void handleEnsureDesignProject()
-                          : undefined
-                      }
-                      ensuringDesignProject={ensuringDesignProject}
-                      canViewDesignProject={has(ADMIN_PERMS.designProjects)}
-                      canViewLeads={has(ADMIN_PERMS.leads)}
-                      canViewTender={has(ADMIN_PERMS.tenders)}
-                      onLinkQuote={canLinkQuote ? () => setLinkQuoteOpen(true) : undefined}
-                    />
-                    <ContractExecutionProgress
-                      contract={contract}
-                      onPayment={() => {
-                        setTab("schedule");
-                        setSearchParams((current) => {
-                          current.set("tab", "schedule");
-                          return current;
-                        });
-                      }}
-                    />
-                  </>
+                  <InfoTab
+                    contract={contract}
+                    onEnsureDesignProject={
+                      !isFinanceWorkspace &&
+                      contract.direction === "Upstream" &&
+                      has(ADMIN_PERMS.opportunitiesManage) &&
+                      has(ADMIN_PERMS.operationalProjectsManage)
+                        ? () => void handleEnsureDesignProject()
+                        : undefined
+                    }
+                    ensuringDesignProject={ensuringDesignProject}
+                    canViewDesignProject={has(ADMIN_PERMS.designProjects)}
+                    canViewLeads={has(ADMIN_PERMS.leads)}
+                    canViewTender={has(ADMIN_PERMS.tenders)}
+                    onLinkQuote={canLinkQuote ? () => setLinkQuoteOpen(true) : undefined}
+                  />
                 )}
+              </TabsContent>
+              <TabsContent value="progress" className="mt-4">
+                <ContractExecutionProgress
+                  contract={contract}
+                  onPayment={() => {
+                    setTab("schedule");
+                    setSearchParams((current) => {
+                      current.set("tab", "schedule");
+                      return current;
+                    });
+                  }}
+                />
               </TabsContent>
               <TabsContent value="schedule" className="mt-4">
                 {editing && form ? (
