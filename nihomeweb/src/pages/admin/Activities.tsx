@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, Outlet } from "react-router-dom";
 import { Plus, Search, Edit, Trash2, Eye } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
+import { formatContentDate } from "@/lib/contentDate";
 import { PageHeader } from "@/components/admin/ListLayout";
 import { useI18n } from "@/lib/i18n";
 import { useConfirm } from "@/components/ui/confirmation";
@@ -264,7 +265,7 @@ const AdminActivities = () => {
                           <dt className="text-muted-foreground">{t("activities.col.author")}</dt>
                           <dd className="font-medium">{a.author ?? "—"}</dd>
                           <dt className="text-muted-foreground">{t("common.date")}</dt>
-                          <dd className="font-medium">{a.date}</dd>
+                          <dd className="font-medium">{formatContentDate(a.date)}</dd>
                         </dl>
                         <div className="mt-3 flex items-center justify-end gap-1 border-t pt-2">
                           <Button
@@ -394,7 +395,7 @@ const AdminActivities = () => {
                             {a.author ?? "—"}
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono text-xs tabular-nums text-muted-foreground">
-                            {a.date}
+                            {formatContentDate(a.date)}
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 text-right">
                             <div className="row-actions-reveal inline-flex items-center gap-0.5">
