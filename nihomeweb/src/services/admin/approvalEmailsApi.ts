@@ -23,6 +23,7 @@ export interface ApprovalEmailQueueItem {
   attemptCount: number;
   nextAttemptAt: string;
   lastErrorCode: string | null;
+  ccEmailsJson: string;
   skippedCcJson: string;
   refEntityType: string;
   refEntityId: number;

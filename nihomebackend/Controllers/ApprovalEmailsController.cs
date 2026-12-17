@@ -114,6 +114,7 @@ public sealed class ApprovalEmailsController(AppDbContext db, ApprovalEmailServi
                 attemptCount = e.AttemptCount,
                 nextAttemptAt = e.NextAttemptAt,
                 lastErrorCode = e.LastErrorCode,
+                ccEmailsJson = e.CcEmailsJson,
                 skippedCcJson = e.SkippedCcJson,
                 refEntityType = e.RefEntityType,
                 refEntityId = e.RefEntityId,
