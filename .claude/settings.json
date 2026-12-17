@@ -11,7 +11,8 @@
     "impeccable@impeccable": true,
     "unslop@heydamir": true,
     "modern-web-guidance@googlechrome": true,
-    "egm@egm": true
+    "egm@egm": true,
+    "superdesign@anthropic-plugin-directory": true
   },
   "extraKnownMarketplaces": {
     "claude-plugins-official": {
