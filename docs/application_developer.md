@@ -4023,7 +4023,7 @@ track.
 docker compose up -d --build
 cd nihomeweb
 BASE_URL=http://localhost:5043 npx playwright test
-CI=1 BASE_URL=http://localhost:5043 npx playwright test --shard=1/2   # tái hiện shard CI
+CI=1 BASE_URL=http://localhost:5043 npx playwright test --shard=1/3   # tái hiện shard CI
 ```
 
 - CI chạy cho mọi pull request (kể cả PR chồng) và push lên `main`; chia hai shard, mỗi
