@@ -2321,5 +2321,85 @@
     "en": "Change the content and save to create a new version of template {code}. Earlier versions and dossiers already made stay as they are. The new version is a draft until you publish it.",
     "zh": "修改内容后保存，即可创建模板 {code} 的新版本。旧版本和已建立的档案保持不变。新版本在发布前为草稿。",
     "ja": "内容を変更して保存すると、テンプレート {code} の新バージョンが作成されます。以前のバージョンと作成済みの書類はそのままです。新バージョンは公開するまで下書きです。"
+  },
+  {
+    "key": "construction.qaQc.versionLabel",
+    "category": "construction",
+    "vi": "Phiên bản {number}",
+    "en": "Version {number}",
+    "zh": "版本 {number}",
+    "ja": "バージョン {number}"
+  },
+  {
+    "key": "construction.qaQc.versionHistory",
+    "category": "construction",
+    "vi": "Các phiên bản cũ ({count})",
+    "en": "Earlier versions ({count})",
+    "zh": "历史版本（{count}）",
+    "ja": "過去のバージョン（{count}）"
+  },
+  {
+    "key": "construction.qaQc.notPublishedYet",
+    "category": "construction",
+    "vi": "Chưa phát hành",
+    "en": "Not published yet",
+    "zh": "尚未发布",
+    "ja": "未公開"
+  },
+  {
+    "key": "construction.qaQc.draftNote",
+    "category": "construction",
+    "vi": "Chưa dùng được cho hồ sơ mới cho tới khi phát hành.",
+    "en": "Not available for new dossiers until it is published.",
+    "zh": "发布前不能用于新档案。",
+    "ja": "公開するまで新しい書類には使えません。"
+  },
+  {
+    "key": "construction.qaQc.newVersionFrom",
+    "category": "construction",
+    "vi": "Tạo phiên bản mới từ phiên bản {number}",
+    "en": "Make a new version from version {number}",
+    "zh": "基于版本 {number} 创建新版本",
+    "ja": "バージョン {number} から新バージョンを作成"
+  },
+  {
+    "key": "construction.qaQc.newVersionFromThis",
+    "category": "construction",
+    "vi": "Tạo từ bản này",
+    "en": "Build on this one",
+    "zh": "基于此版本创建",
+    "ja": "このバージョンから作成"
+  },
+  {
+    "key": "construction.qaQc.versionCreated",
+    "category": "construction",
+    "vi": "Đã tạo phiên bản mới ở trạng thái Nháp.",
+    "en": "The new version is saved as a draft.",
+    "zh": "新版本已保存为草稿。",
+    "ja": "新バージョンを下書きとして保存しました。"
+  },
+  {
+    "key": "construction.qaQc.searchTemplates",
+    "category": "construction",
+    "vi": "Tìm theo mã hoặc tên mẫu",
+    "en": "Search by code or name",
+    "zh": "按编码或名称搜索",
+    "ja": "コードまたは名称で検索"
+  },
+  {
+    "key": "construction.qaQc.templateCount",
+    "category": "construction",
+    "vi": "{templates} mẫu, {versions} phiên bản",
+    "en": "{templates} templates, {versions} versions",
+    "zh": "{templates} 个模板，{versions} 个版本",
+    "ja": "{templates} 件のテンプレート、{versions} バージョン"
+  },
+  {
+    "key": "construction.qaQc.criteriaMissingHint",
+    "category": "construction",
+    "vi": "{count} hạng mục chưa có tiêu chí đạt. Hãy nhập tiêu chí cho từng hạng mục trước khi lưu.",
+    "en": "{count} items have no acceptance criteria yet. Enter the criteria for each item before you save.",
+    "zh": "有 {count} 个检查项还没有合格标准。保存前请为每一项填写标准。",
+    "ja": "{count} 件の検査項目に合格基準がありません。保存する前に各項目の基準を入力してください。"
   }
 ]
