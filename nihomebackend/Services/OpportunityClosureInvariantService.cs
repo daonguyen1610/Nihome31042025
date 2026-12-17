@@ -53,6 +53,6 @@ public sealed class OpportunityClosureInvariantService(AppDbContext db) : IOppor
         if (await HasQualifyingContractAsync(opportunity.Id, opportunity.CustomerId, current.Id, ct)) return;
 
         throw new ContractValidationException(
-            "Không thể thay đổi hợp đồng hợp lệ cuối cùng của cơ hội Đã thắng. Hãy duy trì ít nhất một hợp đồng cùng khách hàng, đã ký và không ở trạng thái Nháp/Đã hủy.");
+            "Không thể thay đổi hợp đồng hợp lệ cuối cùng của cơ hội Đã thắng. Hãy duy trì ít nhất một hợp đồng cùng khách hàng, đã ký và không ở trạng thái Nháp/Đã hủy. Nếu hợp đồng có sai sót, nhờ người có quyền Huỷ hợp đồng đã ký (mặc định là Admin) huỷ kèm lý do.");
     }
 }

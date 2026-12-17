@@ -1318,6 +1318,7 @@ public class ContractService(
         opportunity.WinProbability = WinProbabilityAfterReopen;
         opportunity.ClosedAt = null;
         opportunity.WonQuoteId = null;
+        opportunity.WonTenderId = null;
         opportunity.UpdatedAt = now;
         opportunity.UpdatedByUserId = callerUserId;
         db.OpportunityActivities.Add(new OpportunityActivity

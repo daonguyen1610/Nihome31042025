@@ -3203,6 +3203,9 @@ public class ContractsControllerTests : IntegrationTestBase
         after.Contract.Note.Should().Contain("Hợp đồng có sai sót");
         after.Opportunity.Stage.Should().Be(OpportunityStage.Negotiation);
         after.Opportunity.ClosedAt.Should().BeNull();
+        after.Opportunity.WonQuoteId.Should().BeNull();
+        after.Opportunity.WonTenderId.Should().BeNull();
+        after.Opportunity.WinProbability.Should().Be(50);
         after.Reopened.Should().BeTrue();
     }
 
@@ -3251,6 +3254,54 @@ public class ContractsControllerTests : IntegrationTestBase
         (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("CONTRACT_NOTE_TOO_LONG");
         (await WithDbAsync(db => db.Contracts.Where(item => item.Id == ids.ContractId).Select(item => item.Status).SingleAsync()))
             .Should().Be(ContractStatus.Signed);
+        (await WithDbAsync(db => db.Opportunities.Where(item => item.Id == ids.OpportunityId).Select(item => item.Stage).SingleAsync()))
+            .Should().Be(OpportunityStage.Won);
+    }
+
+    [Fact]
+    public async Task CancelSigned_WhenAnotherSignedContractRemains_KeepsOpportunityWon()
+    {
+        var ids = await SeedSignedWonContractAsync();
+        await WithDbAsync(async db =>
+        {
+            var first = await db.Contracts.AsNoTracking().SingleAsync(item => item.Id == ids.ContractId);
+            db.Contracts.Add(new Contract
+            {
+                ContractNumber = "HD-CXL2-" + Guid.NewGuid().ToString("N")[..8],
+                CustomerId = first.CustomerId,
+                OpportunityId = ids.OpportunityId,
+                Status = ContractStatus.Signed,
+                SignedDate = DateTime.UtcNow,
+                Value = 500_000m,
+            });
+            await db.SaveChangesAsync();
+        });
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+
+        var response = await PostCancelSignedAsync(ids.ContractId, "Hợp đồng có sai sót, sẽ lập hợp đồng mới.");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        (await WithDbAsync(db => db.Opportunities.Where(item => item.Id == ids.OpportunityId).Select(item => item.Stage).SingleAsync()))
+            .Should().Be(OpportunityStage.Won);
+    }
+
+    [Fact]
+    public async Task CancelSigned_OnDraftContract_IsRejectedWithCode()
+    {
+        var ids = await SeedSignedWonContractAsync();
+        await WithDbAsync(async db =>
+        {
+            var contract = await db.Contracts.SingleAsync(item => item.Id == ids.ContractId);
+            contract.Status = ContractStatus.Draft;
+            contract.SignedDate = null;
+            await db.SaveChangesAsync();
+        });
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+
+        var response = await PostCancelSignedAsync(ids.ContractId, "Hợp đồng có sai sót, sẽ lập hợp đồng mới.");
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("CONTRACT_NOT_SIGNED");
     }
 
     private Task<(int ContractId, int OpportunityId)> SeedSignedWonContractAsync() => WithDbAsync(async db =>

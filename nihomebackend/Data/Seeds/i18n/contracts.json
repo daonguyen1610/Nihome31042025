@@ -3084,5 +3084,29 @@
     "en": "Cancel contract",
     "zh": "取消合同",
     "ja": "契約を取り消す"
+  },
+  {
+    "key": "contracts.cancelSigned.error.notSigned",
+    "category": "contracts",
+    "vi": "Chỉ huỷ theo cách này với hợp đồng đã ký, đang thực hiện hoặc tạm dừng. Hãy tải lại trang để xem trạng thái mới.",
+    "en": "This cancellation only applies to a contract that is signed, in progress or on hold. Reload the page to see its current status.",
+    "zh": "此方式仅适用于已签、执行中或暂停的合同。请刷新页面查看最新状态。",
+    "ja": "この取消は、署名済み・実施中・一時停止の契約にのみ使えます。ページを再読み込みして最新の状態を確認してください。"
+  },
+  {
+    "key": "contracts.cancelSigned.error.noteTooLong",
+    "category": "contracts",
+    "vi": "Ghi chú hợp đồng đã gần đầy nên chưa thể thêm lý do huỷ. Hãy rút gọn ghi chú hoặc lý do rồi thử lại.",
+    "en": "The contract note is almost full, so the reason cannot be added. Shorten the note or the reason and try again.",
+    "zh": "合同备注已接近上限，无法加入取消原因。请缩短备注或原因后重试。",
+    "ja": "契約のメモがほぼ満杯のため、取消の理由を追加できません。メモか理由を短くして、もう一度お試しください。"
+  },
+  {
+    "key": "contracts.cancelSigned.error.reasonInvalid",
+    "category": "contracts",
+    "vi": "Hãy ghi lý do huỷ từ 10 đến 1.000 ký tự.",
+    "en": "Enter a reason of 10 to 1,000 characters.",
+    "zh": "请填写 10 到 1,000 个字符的取消原因。",
+    "ja": "取消の理由を 10〜1,000 文字で入力してください。"
   }
 ]
