@@ -119,7 +119,7 @@ const STATUS_VARIANT: Record<ContractStatus, string> = {
   OnHold: "border-warning/40 bg-warning-soft text-warning-strong",
   Settled: "border-success/40 bg-success-soft text-success-strong",
   Liquidated: "border-border bg-muted text-foreground",
-  Cancelled: "border-destructive/20 bg-destructive/10 text-destructive",
+  Cancelled: "border-danger/25 bg-danger-soft/85 text-danger-strong",
 };
 
 type MilestoneDraft = {
@@ -204,7 +204,7 @@ const toIsoTimestamp = (value: string): string | null => {
 const formatDate = (
   value: string | null | undefined,
   locale: string,
-  style: Intl.DateTimeFormatOptions = { dateStyle: "medium" },
+  style: Intl.DateTimeFormatOptions = EXPORT_DATE,
 ): string => {
   if (!value) return "—";
   // Backend returns bare `YYYY-MM-DDTHH:mm:ss` (no Z). Constructing a JS Date
@@ -1757,8 +1757,8 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                 to={detailUrl(row.id)}
                                 className={`pointer-events-auto inline-flex items-center gap-1 break-words rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold [overflow-wrap:anywhere] transition-colors ${
                                   isDownstream
-                                    ? "border-amber-200/90 bg-amber-50/90 text-amber-800 hover:bg-amber-100/80"
-                                    : "border-blue-200/90 bg-blue-50/90 text-blue-700 hover:bg-blue-100/80"
+                                    ? "border-border bg-workspace text-foreground hover:bg-muted"
+                                    : "border-border bg-workspace text-foreground hover:bg-muted"
                                 }`}
                               >
                                 {row.contractNumber}
@@ -1778,7 +1778,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                 variant="outline"
                                 className={
                                   deadlineState === "overdue"
-                                    ? "border-danger/40 bg-destructive/10 text-destructive"
+                                    ? "border-danger/25 bg-danger-soft/85 text-danger-strong"
                                     : "border-warning/40 bg-warning-soft text-warning-strong"
                                 }
                                 title={t(
@@ -1806,7 +1806,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                           <dd className="min-w-0 break-words">
                             {row.operationalProjectCode ? (
                               <>
-                                <span className="font-mono font-medium text-blue-700">
+                                <span className="font-mono font-medium text-foreground">
                                   {row.operationalProjectCode}
                                 </span>
                                 {row.operationalProjectName
@@ -1828,10 +1828,10 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                           <dt className="text-muted-foreground">
                             {t("contracts.field.currentValue")}
                           </dt>
-                          <dd className="font-mono font-bold tabular-nums text-blue-700">
+                          <dd className="font-mono font-semibold tabular-nums text-foreground">
                             {formatMoney(row.currentValue, row.currency)}
                             {row.approvedVoTotal !== 0 && (
-                              <span className="ml-1 font-mono font-normal text-emerald-700">
+                              <span className="ml-1 font-mono font-normal text-success-strong">
                                 ({t("contracts.field.voShort")}{" "}
                                 {formatMoney(row.approvedVoTotal, row.currency)})
                               </span>
@@ -1905,7 +1905,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                               variant="ghost"
                               size="sm"
                               onClick={() => remove(row)}
-                              className="text-destructive hover:text-destructive"
+                              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                             >
                               <Trash2 className="mr-1 h-3.5 w-3.5" /> {t("common.delete")}
                             </Button>
@@ -1920,7 +1920,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
               {/* Desktop table: reference facts sit under the contract number so status stays visible. */}
               <div className="hidden overflow-x-auto xl:block">
                 <table className="w-full divide-y text-sm">
-                  <thead className="bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                  <thead className="bg-slate-50/90 text-xs font-medium text-muted-foreground">
                     <tr>
                       <th className="px-3 py-3 text-left">{t("contracts.field.number")}</th>
                       {columns.isShown("dates") && (
@@ -1961,7 +1961,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                           key={row.id}
                           data-testid={`contract-row-${row.id}`}
                           data-navigation-active={hoveredContractId === row.id ? "true" : "false"}
-                          className={`group cursor-pointer transition-colors ${hoveredContractId === row.id ? "bg-sky-50/50" : ""}`}
+                          className={`group cursor-pointer transition-colors ${hoveredContractId === row.id ? "bg-workspace" : ""}`}
                           {...rowAction(() => navigate(detailUrl(row.id)))}
                           onMouseEnter={() => setHoveredContractId(row.id)}
                           onMouseLeave={() => setHoveredContractId(null)}
@@ -1971,8 +1971,8 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                               to={detailUrl(row.id)}
                               className={`inline-flex items-center gap-1 break-words rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold [overflow-wrap:anywhere] transition-colors ${
                                 isDownstream
-                                  ? "border-amber-200/90 bg-amber-50/90 text-amber-800 hover:bg-amber-100/80"
-                                  : "border-blue-200/90 bg-blue-50/90 text-blue-700 hover:bg-blue-100/80"
+                                  ? "border-border bg-workspace text-foreground hover:bg-muted"
+                                  : "border-border bg-workspace text-foreground hover:bg-muted"
                               }`}
                               onClick={(event) => event.stopPropagation()}
                             >
@@ -1989,7 +1989,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                   {" · "}
                                   <Link
                                     to={`/admin/operational-projects/${row.operationalProjectId}`}
-                                    className="font-mono font-medium text-blue-700 hover:underline"
+                                    className="font-mono font-medium text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground"
                                     onClick={(event) => event.stopPropagation()}
                                   >
                                     {row.operationalProjectCode ?? `#${row.operationalProjectId}`}
@@ -2013,7 +2013,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                     variant="outline"
                                     className={
                                       deadlineState === "overdue"
-                                        ? "border-danger/40 bg-destructive/10 font-sans text-destructive"
+                                        ? "border-danger/25 bg-danger-soft/85 font-sans text-danger-strong"
                                         : "border-warning/40 bg-warning-soft font-sans text-warning-strong"
                                     }
                                     title={t(
@@ -2035,11 +2035,11 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                           )}
                           {columns.isShown("value") && (
                             <td className="whitespace-nowrap px-3 py-3 text-right align-top">
-                              <div className="font-mono text-sm font-bold tabular-nums text-blue-700">
+                              <div className="font-mono text-sm font-semibold tabular-nums text-foreground">
                                 {formatMoney(row.currentValue, row.currency)}
                               </div>
                               {row.approvedVoTotal !== 0 && (
-                                <div className="mt-0.5 font-mono text-xs font-medium tabular-nums text-emerald-700">
+                                <div className="mt-0.5 font-mono text-xs font-medium tabular-nums text-success-strong">
                                   {t("contracts.field.voShort")}{" "}
                                   {formatMoney(row.approvedVoTotal, row.currency)}
                                 </div>
@@ -2112,7 +2112,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                   aria-label={t("common.delete")}
                                   title={t("common.delete")}
                                   onClick={() => remove(row)}
-                                  className="text-destructive hover:text-destructive"
+                                  className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                                 >
                                   <Trash2 />
                                 </Button>
