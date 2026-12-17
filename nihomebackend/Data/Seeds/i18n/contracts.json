@@ -3024,10 +3024,10 @@
   {
     "key": "contracts.cancelSigned.description",
     "category": "contracts",
-    "vi": "Dùng khi hợp đồng đã ký nhầm hoặc là dữ liệu thử. Việc huỷ được ghi lại cùng lý do và không hoàn tác được trên màn hình này.",
-    "en": "Use this when the contract was signed by mistake or is test data. The cancellation is recorded with the reason and cannot be undone on this screen.",
-    "zh": "适用于误签或测试数据的合同。取消会连同原因一并记录，且无法在此界面撤销。",
-    "ja": "誤って署名した契約やテストデータに使います。取消は理由とともに記録され、この画面では元に戻せません。"
+    "vi": "Dùng khi hợp đồng có sai sót. Việc huỷ được ghi lại cùng lý do và không hoàn tác được trên màn hình này.",
+    "en": "Use this when the contract has errors. The cancellation is recorded with the reason and cannot be undone on this screen.",
+    "zh": "适用于存在错误的合同。取消会连同原因一并记录，且无法在此界面撤销。",
+    "ja": "契約に誤りがある場合に使います。取消は理由とともに記録され、この画面では元に戻せません。"
   },
   {
     "key": "contracts.cancelSigned.effectStatus",
@@ -3064,10 +3064,10 @@
   {
     "key": "contracts.cancelSigned.reasonHint",
     "category": "contracts",
-    "vi": "Ít nhất {min} ký tự, ví dụ: Ký nhầm hợp đồng, đã tạo lại đúng hồ sơ.",
-    "en": "At least {min} characters, for example: Signed by mistake, the correct contract was created again.",
-    "zh": "至少 {min} 个字符，例如：误签合同，已重新建立正确合同。",
-    "ja": "{min} 文字以上。例：誤って署名したため、正しい契約を作り直した。"
+    "vi": "Ít nhất {min} ký tự, ví dụ: Hợp đồng có sai sót, sẽ lập hợp đồng mới.",
+    "en": "At least {min} characters, for example: The contract has errors, a new one will be drawn up.",
+    "zh": "至少 {min} 个字符，例如：合同存在错误，将重新拟定合同。",
+    "ja": "{min} 文字以上。例：契約に誤りがあるため、作り直す。"
   },
   {
     "key": "contracts.cancelSigned.keep",

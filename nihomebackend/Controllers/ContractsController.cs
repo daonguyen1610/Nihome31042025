@@ -433,7 +433,7 @@ public partial class ContractsController(
         }
     }
 
-    /// <summary>Cancel a signed contract with a reason, to undo a signing made by mistake or test data.</summary>
+    /// <summary>Cancel a signed contract with a reason, for a contract that has errors.</summary>
     [HttpPost("{id:int}/cancel-signed")]
     [RequirePermission("crm.contracts", "cancel-signed")]
     [Idempotency("crm.contracts.cancel-signed", requireKey: true)]

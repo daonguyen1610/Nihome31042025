@@ -3189,7 +3189,7 @@ public class ContractsControllerTests : IntegrationTestBase
         var ids = await SeedSignedWonContractAsync();
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
 
-        var response = await PostCancelSignedAsync(ids.ContractId, "Ký nhầm hợp đồng, đã tạo lại đúng hồ sơ.");
+        var response = await PostCancelSignedAsync(ids.ContractId, "Hợp đồng có sai sót, sẽ lập hợp đồng mới.");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         (await ReadJsonAsync(response)).GetProperty("status").GetString().Should().Be("Cancelled");
@@ -3200,7 +3200,7 @@ public class ContractsControllerTests : IntegrationTestBase
             Reopened = await db.OpportunityActivities.AnyAsync(item =>
                 item.OpportunityId == ids.OpportunityId && item.Content.Contains("Won → Negotiation")),
         });
-        after.Contract.Note.Should().Contain("Ký nhầm hợp đồng");
+        after.Contract.Note.Should().Contain("Hợp đồng có sai sót");
         after.Opportunity.Stage.Should().Be(OpportunityStage.Negotiation);
         after.Opportunity.ClosedAt.Should().BeNull();
         after.Reopened.Should().BeTrue();
@@ -3212,7 +3212,7 @@ public class ContractsControllerTests : IntegrationTestBase
         var ids = await SeedSignedWonContractAsync();
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
 
-        var response = await PostCancelSignedAsync(ids.ContractId, "Ký nhầm hợp đồng, đã tạo lại đúng hồ sơ.");
+        var response = await PostCancelSignedAsync(ids.ContractId, "Hợp đồng có sai sót, sẽ lập hợp đồng mới.");
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await WithDbAsync(db => db.Contracts.Where(item => item.Id == ids.ContractId).Select(item => item.Status).SingleAsync()))
@@ -3225,7 +3225,7 @@ public class ContractsControllerTests : IntegrationTestBase
         var ids = await SeedSignedWonContractAsync();
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
 
-        var response = await PostCancelSignedAsync(ids.ContractId, "Nhầm");
+        var response = await PostCancelSignedAsync(ids.ContractId, "Sai sót");
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("CONTRACT_CANCEL_REASON_INVALID");
@@ -3245,7 +3245,7 @@ public class ContractsControllerTests : IntegrationTestBase
         });
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
 
-        var response = await PostCancelSignedAsync(ids.ContractId, "Ký nhầm hợp đồng, đã tạo lại đúng hồ sơ.");
+        var response = await PostCancelSignedAsync(ids.ContractId, "Hợp đồng có sai sót, sẽ lập hợp đồng mới.");
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("CONTRACT_NOTE_TOO_LONG");

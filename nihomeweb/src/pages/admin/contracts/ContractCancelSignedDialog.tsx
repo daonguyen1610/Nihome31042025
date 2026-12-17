@@ -28,7 +28,7 @@ interface Props {
 }
 
 /**
- * Cancels a signed contract with a reason, to undo a signing made by mistake or test data. The
+ * Cancels a signed contract with a reason, for a contract that has errors. The
  * dialog says what changes next to the contract, so the person knows before confirming.
  */
 export const ContractCancelSignedDialog = ({ contract, open, onClose, onDone }: Props) => {
