@@ -24,18 +24,24 @@ function findUv() {
   return exe && existsSync(exe) ? quote(exe) : null;
 }
 
-// EGM (document review) is a Claude Code plugin, so it installs through the claude CLI, not uv.
-const egmPlugin = "egm@egm";
+// Claude Code plugins install through the claude CLI, not uv. `marketplace` is null when
+// the plugin's marketplace ships with Claude Code (anthropic-plugin-directory).
+const plugins = [
+  { id: "egm@egm", marketplace: "google/elephant-goldfish-model", use: "/egm:egm-review" },
+  { id: "superdesign@anthropic-plugin-directory", marketplace: null, use: "/superdesign:superdesign" },
+];
 const pluginList = spawnSync("claude plugin list", { shell: true, encoding: "utf8", timeout: 60_000 });
 // A failed `claude plugin list` (CLI missing or too old) skips the install instead of guessing.
-if (pluginList.status === 0 && !pluginList.stdout.includes(egmPlugin)) {
-  const installed =
-    ok("claude plugin marketplace add google/elephant-goldfish-model") && ok(`claude plugin install ${egmPlugin}`);
-  console.log(
-    installed
-      ? `EGM plugin was missing; installed ${egmPlugin}. Start a new session to use /egm:egm-review.`
-      : `Could not install the EGM plugin. Run: claude plugin marketplace add google/elephant-goldfish-model && claude plugin install ${egmPlugin}`,
-  );
+if (pluginList.status === 0) {
+  for (const plugin of plugins.filter((p) => !pluginList.stdout.includes(p.id))) {
+    const addMarketplace = plugin.marketplace ? `claude plugin marketplace add ${plugin.marketplace} && ` : "";
+    const command = `${addMarketplace}claude plugin install ${plugin.id}`;
+    console.log(
+      ok(command)
+        ? `Plugin ${plugin.id} was missing; installed it. Start a new session to use ${plugin.use}.`
+        : `Could not install plugin ${plugin.id}. Run: ${command}`,
+    );
+  }
 }
 
 const tools = [
