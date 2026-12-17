@@ -37,9 +37,8 @@ public sealed class VariationOrderEmails(AppDbContext db, ApprovalEmailService e
     {
         if (await ContextAsync(order, ct) is not { } context) return;
         var values = Values(order, context, await Emails.NameOfAsync(order.PreparedByUserId, ct), null);
-        foreach (var checker in await CheckerIdsAsync(order, ct))
-            await Emails.EnqueueRequestAsync(CheckRequested, RefType, order.Id, checker, order.PreparedByUserId,
-                new HashSet<int> { order.PreparedByUserId }, values, context.Link, ct);
+        await Emails.EnqueueGroupRequestAsync(CheckRequested, RefType, order.Id, await CheckerIdsAsync(order, ct),
+            order.PreparedByUserId, new HashSet<int> { order.PreparedByUserId }, values, context.Link, ct);
     }
 
     /// <summary>The check pass: the preparer learns it passed, and the deciders get the request from the checker.</summary>
@@ -50,9 +49,8 @@ public sealed class VariationOrderEmails(AppDbContext db, ApprovalEmailService e
             Values(order, context, "", null), context.Link, ct);
         var values = Values(order, context, await Emails.NameOfAsync(actedByUserId ?? checkerId, ct), null);
         var authors = new HashSet<int> { order.PreparedByUserId, checkerId };
-        foreach (var decider in await DeciderIdsAsync(order, ct))
-            await Emails.EnqueueRequestAsync(DecisionRequested, RefType, order.Id, decider, order.PreparedByUserId,
-                authors, values, context.Link, ct);
+        await Emails.EnqueueGroupRequestAsync(DecisionRequested, RefType, order.Id, await DeciderIdsAsync(order, ct),
+            order.PreparedByUserId, authors, values, context.Link, ct);
     }
 
     /// <summary>The result of either step goes to the preparer; a decision also copies the checker.</summary>

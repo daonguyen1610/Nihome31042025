@@ -51,7 +51,7 @@ public sealed class MaterialRequestApprovalLimitTests(NihomeWebApplicationFactor
             (await DetailAsync("BGD", fixture, Id(above))).GetProperty("canDecide").GetBoolean().Should().BeTrue();
             using (var approved = await DecideAsync("BGD", fixture, above))
                 (await ReadJsonAsync(approved)).GetProperty("status").GetString().Should().Be("Approved");
-            (await EmailedAsync(Id(above), ProcurementEmails.RequestApproved)).Should().Equal(fixture.ProcurementUserId);
+            (await EmailedAsync(Id(above), ProcurementEmails.RequestApproved, withCc: false)).Should().Equal(fixture.ProcurementUserId);
         }
         finally
         {
@@ -306,9 +306,14 @@ public sealed class MaterialRequestApprovalLimitTests(NihomeWebApplicationFactor
         .Where(item => item.RefEntityId == requestId && item.TemplateCode == "procurement.material-request.submitted")
         .Select(item => item.UserId).ToListAsync());
 
-    private Task<List<int>> EmailedAsync(int requestId, string code) => WithDbAsync(db => db.ApprovalEmails.AsNoTracking()
-        .Where(item => item.RefEntityType == ProcurementEmails.RequestRefType && item.RefEntityId == requestId && item.TemplateCode == code)
-        .Select(item => item.ToUserId).ToListAsync());
+    /// <summary>Who the emails of <paramref name="code"/> reach; with <paramref name="withCc"/> the copied people count too.</summary>
+    private Task<List<int>> EmailedAsync(int requestId, string code, bool withCc = true) => WithDbAsync(async db =>
+    {
+        var emails = await db.ApprovalEmails.AsNoTracking()
+            .Where(item => item.RefEntityType == ProcurementEmails.RequestRefType && item.RefEntityId == requestId && item.TemplateCode == code)
+            .ToListAsync();
+        return withCc ? await UsersReachedAsync(db, emails) : emails.Select(item => item.ToUserId).ToList();
+    });
 
     private static int Id(JsonElement json) => json.GetProperty("id").GetInt32();
     private static string Version(JsonElement json) => json.GetProperty("rowVersion").GetString()!;

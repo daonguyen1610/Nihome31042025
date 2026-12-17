@@ -82,7 +82,7 @@ public class ProcurementControllerTests : IntegrationTestBase
         var approvedJson = await ReadJsonAsync(approved);
         approvedJson.GetProperty("status").GetString().Should().Be("Approved");
         approvedJson.GetProperty("costTotal").GetDecimal().Should().Be(10_000m);
-        (await BoqEmailsAsync(id, ProcurementEmails.BoqApproved))
+        (await BoqEmailsAsync(id, ProcurementEmails.BoqApproved, withCc: false))
             .Should().Equal(submittedJson.GetProperty("submittedByUserId").GetInt32());
 
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
@@ -1178,9 +1178,14 @@ public class ProcurementControllerTests : IntegrationTestBase
         (await WithDbAsync(db => db.VendorRatings.CountAsync())).Should().Be(0);
     }
 
-    private Task<List<int>> BoqEmailsAsync(int revisionId, string code) => WithDbAsync(db => db.ApprovalEmails.AsNoTracking()
-        .Where(e => e.RefEntityType == ProcurementEmails.BoqRefType && e.RefEntityId == revisionId && e.TemplateCode == code)
-        .Select(e => e.ToUserId).ToListAsync());
+    /// <summary>Who the emails of <paramref name="code"/> reach; with <paramref name="withCc"/> the copied people count too.</summary>
+    private Task<List<int>> BoqEmailsAsync(int revisionId, string code, bool withCc = true) => WithDbAsync(async db =>
+    {
+        var emails = await db.ApprovalEmails.AsNoTracking()
+            .Where(e => e.RefEntityType == ProcurementEmails.BoqRefType && e.RefEntityId == revisionId && e.TemplateCode == code)
+            .ToListAsync();
+        return withCc ? await UsersReachedAsync(db, emails) : emails.Select(e => e.ToUserId).ToList();
+    });
 
     private async Task<int> CreateProjectAsync() => await WithDbAsync(async db =>
     {

@@ -45,6 +45,15 @@ public abstract class IntegrationTestBase : IClassFixture<NihomeWebApplicationFa
         return await fn(db);
     }
 
+    /// <summary>Everyone one email reaches: the To person and each CC address that belongs to a user.</summary>
+    protected static async Task<List<int>> UsersReachedAsync(AppDbContext db, IEnumerable<ApprovalEmail> emails)
+    {
+        var rows = emails.ToList();
+        var copied = rows.SelectMany(row => JsonSerializer.Deserialize<string[]>(row.CcEmailsJson) ?? []).ToList();
+        var copiedIds = await db.Users.AsNoTracking().Where(user => copied.Contains(user.Email!)).Select(user => user.Id).ToListAsync();
+        return rows.Select(row => row.ToUserId).Concat(copiedIds).Distinct().ToList();
+    }
+
     protected static async Task<JsonElement> ReadJsonAsync(HttpResponseMessage response)
     {
         var body = await response.Content.ReadAsStringAsync();

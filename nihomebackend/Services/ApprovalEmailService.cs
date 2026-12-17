@@ -103,33 +103,59 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
     }
 
     /// <summary>
-    /// The delegates who got <paramref name="approverId"/>'s request for this record, so a later "no longer needed"
+    /// The delegates copied on <paramref name="approverId"/>'s request for this record, so a later "no longer needed"
     /// email reaches everyone who was asked (decision 11/12/2026).
     /// </summary>
-    public Task<List<int>> RequestDelegatesAsync(string requestCode, string refType, int refId, int approverId,
-        CancellationToken ct) =>
-        db.ApprovalEmails.AsNoTracking()
-            .Where(e => e.TemplateCode == requestCode && e.RefEntityType == refType && e.RefEntityId == refId &&
-                db.ApprovalDelegations.Any(d => d.Id == e.DelegationId && d.DelegatorUserId == approverId))
-            .Select(e => e.ToUserId).Distinct().ToListAsync(ct);
+    public async Task<List<int>> RequestDelegatesAsync(string requestCode, string refType, int refId, int approverId,
+        CancellationToken ct)
+    {
+        var copied = (await db.ApprovalEmails.AsNoTracking()
+                .Where(e => e.TemplateCode == requestCode && e.RefEntityType == refType && e.RefEntityId == refId &&
+                    e.ToUserId == approverId)
+                .Select(e => e.CcEmailsJson).ToListAsync(ct))
+            .SelectMany(json => JsonSerializer.Deserialize<string[]>(json) ?? [])
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var delegates = await db.ApprovalDelegations.AsNoTracking().Where(d => d.DelegatorUserId == approverId)
+            .Select(d => new { d.DelegateUserId, d.DelegateUser.Email }).ToListAsync(ct);
+        return delegates.Where(d => d.Email is not null && copied.Contains(d.Email.Trim()))
+            .Select(d => d.DelegateUserId).Distinct().ToList();
+    }
 
     public async Task<string> NameOfAsync(int userId, CancellationToken ct) =>
         await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.FullName ?? u.Email).FirstOrDefaultAsync(ct) ?? "";
 
-    /// <summary>Adds the request rows for an approver and their delegates. Saves nothing: the flow's own save commits them.</summary>
+    /// <summary>Adds the request row for an approver, copying the submitter and the approver's delegates. Saves nothing: the flow's own save commits it.</summary>
     public async Task EnqueueRequestAsync(string code, string refType, int refId, int approverId, int submitterId,
         IReadOnlySet<int> authorIds, Dictionary<string, string> values, string link, CancellationToken ct,
         IReadOnlyCollection<int>? flowCcIds = null)
     {
-        if (await BuildRequestAsync(code, refType, refId, approverId, submitterId, authorIds, values, link, flowCcIds, ct) is { } rows)
-            db.ApprovalEmails.AddRange(rows);
+        if (await BuildRequestAsync(code, refType, refId, approverId, submitterId, authorIds, values, link, flowCcIds, ct) is { } row)
+            db.ApprovalEmails.Add(row);
+    }
+
+    /// <summary>
+    /// Adds one request row for several approvers (everyone who may decide the step): it goes to the submitter and copies
+    /// every approver and their delegates. Saves nothing: the flow's own save commits it.
+    /// </summary>
+    public async Task EnqueueGroupRequestAsync(string code, string refType, int refId, IReadOnlyCollection<int> approverIds,
+        int submitterId, IReadOnlySet<int> authorIds, Dictionary<string, string> values, string link, CancellationToken ct,
+        IReadOnlyCollection<int>? flowCcIds = null)
+    {
+        if (approverIds.Count == 0 || await LoadAsync(code, ct) is not { } loaded) return;
+        var delegateIds = await DelegateIdsAsync(approverIds, loaded.Definition.Source, ct);
+        var people = await PeopleAsync([submitterId, .. approverIds, .. delegateIds, .. flowCcIds ?? []], ct);
+        var asked = approverIds.Select(id => people[id]).ToList();
+        var recipient = ApprovalEmailRecipients.ForGroupRequest(people[submitterId], asked,
+            delegateIds.Select(id => people[id]), authorIds, (flowCcIds ?? []).Select(id => people[id]));
+        values["recipientName"] = string.Join(", ", asked.Select(person => person.Name));
+        db.ApprovalEmails.Add(Row(loaded, recipient, ApprovalEmailKinds.Request, refType, refId, values, link));
     }
 
     /// <summary>The approver's row exactly as <see cref="EnqueueRequestAsync"/> would queue it, for the send-time preview; null when the email is switched off.</summary>
-    public async Task<ApprovalEmail?> PreviewRequestAsync(string code, string refType, int refId, int approverId, int submitterId,
+    public Task<ApprovalEmail?> PreviewRequestAsync(string code, string refType, int refId, int approverId, int submitterId,
         IReadOnlySet<int> authorIds, Dictionary<string, string> values, string link, CancellationToken ct,
         IReadOnlyCollection<int>? flowCcIds = null) =>
-        (await BuildRequestAsync(code, refType, refId, approverId, submitterId, authorIds, values, link, flowCcIds, ct))?[0];
+        BuildRequestAsync(code, refType, refId, approverId, submitterId, authorIds, values, link, flowCcIds, ct);
 
     /// <summary>Adds the result row for the submitter, copying the people who decided.</summary>
     public async Task EnqueueResultAsync(string code, string refType, int refId, int submitterId,
@@ -146,19 +172,27 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
         IReadOnlyCollection<int>? flowCcIds = null) =>
         BuildResultAsync(code, refType, refId, submitterId, deciderIds, values, link, flowCcIds, ct);
 
-    private async Task<List<ApprovalEmail>?> BuildRequestAsync(string code, string refType, int refId, int approverId,
+    private async Task<ApprovalEmail?> BuildRequestAsync(string code, string refType, int refId, int approverId,
         int submitterId, IReadOnlySet<int> authorIds, Dictionary<string, string> values, string link,
         IReadOnlyCollection<int>? flowCcIds, CancellationToken ct)
     {
         if (await LoadAsync(code, ct) is not { } loaded) return null;
-        var delegates = (await ApprovalDelegationRules.ActiveForDelegatorAsync(db,
-                approverId, await DisplaySettings.TodayAsync(db, ct), ct))
-            .Where(d => ApprovalDelegationRules.Covers(d.Sources, loaded.Definition.Source)).ToList();
-        var people = await PeopleAsync([approverId, submitterId, .. delegates.Select(d => d.DelegateUserId), .. flowCcIds ?? []], ct);
-        var rows = ApprovalEmailRecipients.ForRequest(people[approverId], people[submitterId],
-            delegates.Select(d => (d.Id, people[d.DelegateUserId])), authorIds,
-            (flowCcIds ?? []).Select(id => people[id]));
-        return Rows(loaded, rows, ApprovalEmailKinds.Request, refType, refId, values, link);
+        var delegateIds = await DelegateIdsAsync([approverId], loaded.Definition.Source, ct);
+        var people = await PeopleAsync([approverId, submitterId, .. delegateIds, .. flowCcIds ?? []], ct);
+        var recipient = ApprovalEmailRecipients.ForRequest(people[approverId], people[submitterId],
+            delegateIds.Select(id => people[id]), authorIds, (flowCcIds ?? []).Select(id => people[id]));
+        return Row(loaded, recipient, ApprovalEmailKinds.Request, refType, refId, values, link);
+    }
+
+    /// <summary>The people holding an active delegation from any of <paramref name="approverIds"/> that covers <paramref name="source"/>.</summary>
+    private async Task<List<int>> DelegateIdsAsync(IEnumerable<int> approverIds, string source, CancellationToken ct)
+    {
+        var today = await DisplaySettings.TodayAsync(db, ct);
+        var ids = new List<int>();
+        foreach (var approverId in approverIds.Distinct())
+            ids.AddRange((await ApprovalDelegationRules.ActiveForDelegatorAsync(db, approverId, today, ct))
+                .Where(d => ApprovalDelegationRules.Covers(d.Sources, source)).Select(d => d.DelegateUserId));
+        return ids.Distinct().ToList();
     }
 
     private async Task<ApprovalEmail?> BuildResultAsync(string code, string refType, int refId, int submitterId,
@@ -167,9 +201,9 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
     {
         if (await LoadAsync(code, ct) is not { } loaded) return null;
         var people = await PeopleAsync([submitterId, .. deciderIds, .. flowCcIds ?? []], ct);
-        return Rows(loaded, [ApprovalEmailRecipients.ForResult(people[submitterId], deciderIds.Select(id => people[id]),
-                (flowCcIds ?? []).Select(id => people[id]))],
-            ApprovalEmailKinds.Result, refType, refId, values, link)[0];
+        return Row(loaded, ApprovalEmailRecipients.ForResult(people[submitterId], deciderIds.Select(id => people[id]),
+                (flowCcIds ?? []).Select(id => people[id])),
+            ApprovalEmailKinds.Result, refType, refId, values, link);
     }
 
     private async Task<(ApprovalEmailDefinition Definition, ApprovalEmailText Text)?> LoadAsync(string code, CancellationToken ct)
@@ -193,30 +227,30 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
             .ToDictionary(u => u.Id, u => new ApprovalEmailPerson(u.Id, u.FullName ?? u.Email, u.Email, u.IsActive));
     }
 
-    private static List<ApprovalEmail> Rows((ApprovalEmailDefinition Definition, ApprovalEmailText Text) loaded,
-        IEnumerable<ApprovalEmailRecipient> recipients, string kind, string refType, int refId,
-        Dictionary<string, string> values, string link) => recipients.Select(recipient =>
+    // A flow that writes to a group sets its own "recipientName" in values; otherwise the greeting names the To person.
+    private static ApprovalEmail Row((ApprovalEmailDefinition Definition, ApprovalEmailText Text) loaded,
+        ApprovalEmailRecipient recipient, string kind, string refType, int refId, Dictionary<string, string> values, string link)
+    {
+        var greeting = values.GetValueOrDefault("recipientName") ?? recipient.To.Name;
+        var message = ApprovalEmailTemplates.Render(loaded.Text,
+            new Dictionary<string, string>(values) { ["recipientName"] = greeting, ["link"] = link });
+        var hasEmail = ApprovalEmailRecipients.HasEmail(recipient.To.Email);
+        return new ApprovalEmail
         {
-            var message = ApprovalEmailTemplates.Render(loaded.Text,
-                new Dictionary<string, string>(values) { ["recipientName"] = recipient.To.Name, ["link"] = link });
-            var hasEmail = ApprovalEmailRecipients.HasEmail(recipient.To.Email);
-            return new ApprovalEmail
-            {
-                TemplateCode = loaded.Definition.Code,
-                RefEntityType = refType,
-                RefEntityId = refId,
-                Kind = kind,
-                ToUserId = recipient.To.Id,
-                ToEmail = recipient.To.Email?.Trim() ?? "",
-                DelegationId = recipient.DelegationId,
-                CcEmailsJson = JsonSerializer.Serialize(recipient.Cc.Select(p => p.Email!.Trim())),
-                SkippedCcJson = JsonSerializer.Serialize(recipient.SkippedCc.Select(p => new { userId = p.Id, name = p.Name })),
-                Subject = message.Subject,
-                Body = message.Body,
-                Status = hasEmail ? ApprovalEmail.Pending : ApprovalEmail.NeedsAction,
-                LastErrorCode = hasEmail ? null : ErrMissing,
-            };
-        }).ToList();
+            TemplateCode = loaded.Definition.Code,
+            RefEntityType = refType,
+            RefEntityId = refId,
+            Kind = kind,
+            ToUserId = recipient.To.Id,
+            ToEmail = recipient.To.Email?.Trim() ?? "",
+            CcEmailsJson = JsonSerializer.Serialize(recipient.Cc.Select(p => p.Email!.Trim())),
+            SkippedCcJson = JsonSerializer.Serialize(recipient.SkippedCc.Select(p => new { userId = p.Id, name = p.Name })),
+            Subject = message.Subject,
+            Body = message.Body,
+            Status = hasEmail ? ApprovalEmail.Pending : ApprovalEmail.NeedsAction,
+            LastErrorCode = hasEmail ? null : ErrMissing,
+        };
+    }
 
     public async Task SendDueAsync(CancellationToken ct)
     {

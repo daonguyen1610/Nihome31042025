@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -53,20 +54,21 @@ public sealed class VariationOrderEmailTests : IDisposable
     public void Dispose() => _db.Dispose();
 
     [Fact]
-    public async Task Submit_AsksEveryCmCheckerExceptThePreparer()
+    public async Task Submit_IsOneEmailToThePreparer_CopyingEveryCmCheckerButThePreparer()
     {
         var vo = await SubmittedAsync();
 
         var rows = await RowsAsync(VariationOrderEmails.CheckRequested);
         var row = Assert.Single(rows);
-        Assert.Equal(Cm, row.ToUserId);
+        Assert.Equal(Qs, row.ToUserId);
+        Assert.Equal(["cm@nicon.vn"], JsonSerializer.Deserialize<string[]>(row.CcEmailsJson));
         Assert.Equal(VariationOrderEmails.RefType, row.RefEntityType);
         Assert.Equal(vo.Id, row.RefEntityId);
         Assert.Contains($"voId={vo.Id}", row.Body);
     }
 
     [Fact]
-    public async Task CheckPass_TellsThePreparerAndAsksOnlyThePmOfTheProjectAndTheBoard()
+    public async Task CheckPass_TellsThePreparerAndCopiesOnlyThePmOfTheProjectAndTheBoard()
     {
         await SetLimitAsync(100_000_000m);
         var vo = await SubmittedAsync();
@@ -75,11 +77,13 @@ public sealed class VariationOrderEmailTests : IDisposable
 
         Assert.Equal(Qs, Assert.Single(await RowsAsync(VariationOrderEmails.Checked)).ToUserId);
         // OtherPm holds the right but is not the PM of this project, so the server would refuse them.
-        Assert.Equal([Pm, Board], (await RowsAsync(VariationOrderEmails.DecisionRequested)).Select(r => r.ToUserId).Order());
+        var request = Assert.Single(await RowsAsync(VariationOrderEmails.DecisionRequested));
+        Assert.Equal(Qs, request.ToUserId);
+        Assert.Equal(["bgd@nicon.vn", "pm@nicon.vn"], JsonSerializer.Deserialize<string[]>(request.CcEmailsJson)!.Order());
     }
 
     [Fact]
-    public async Task DecisionRequest_AlsoReachesTheActiveDelegateOfADecider()
+    public async Task DecisionRequest_CopiesTheActiveDelegateOfADecider()
     {
         // FR-038: a delegate gets the request alongside the person who delegated, who still gets it.
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -97,9 +101,9 @@ public sealed class VariationOrderEmailTests : IDisposable
 
         await _sut.CheckAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Cm, default);
 
-        var rows = await RowsAsync(VariationOrderEmails.DecisionRequested);
-        Assert.Contains(rows, r => r.ToUserId == Board && r.DelegationId == null);
-        Assert.Contains(rows, r => r.ToUserId == Deputy && r.DelegationId != null);
+        var request = Assert.Single(await RowsAsync(VariationOrderEmails.DecisionRequested));
+        Assert.Contains("bgd@nicon.vn", request.CcEmailsJson);
+        Assert.Contains("deputy@nicon.vn", request.CcEmailsJson);
     }
 
     [Fact]

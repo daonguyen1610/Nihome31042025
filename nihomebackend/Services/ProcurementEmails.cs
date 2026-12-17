@@ -37,9 +37,8 @@ public sealed class ProcurementEmails(AppDbContext db, ApprovalEmailService emai
         if (await BoqContextAsync(revision, ct) is not { } context) return;
         var values = BoqValues(revision, context, await Emails.NameOfAsync(submitterId, ct), null);
         var authors = new HashSet<int> { submitterId, revision.PreparedByUserId };
-        foreach (var decider in await BoqDeciderIdsAsync(revision, submitterId, ct))
-            await Emails.EnqueueRequestAsync(BoqRequested, BoqRefType, revision.Id, decider, submitterId, authors, values,
-                context.Link, ct);
+        await Emails.EnqueueGroupRequestAsync(BoqRequested, BoqRefType, revision.Id, await BoqDeciderIdsAsync(revision, submitterId, ct),
+            submitterId, authors, values, context.Link, ct);
     }
 
     /// <summary>The result goes to the person who sent the BOQ; the preparer is copied when someone else.</summary>
@@ -64,9 +63,8 @@ public sealed class ProcurementEmails(AppDbContext db, ApprovalEmailService emai
         if (await RequestContextAsync(request, ct) is not { } context) return;
         var requester = request.SiteRequesterUserId;
         var values = RequestValues(request, context, await Emails.NameOfAsync(requester, ct), null);
-        foreach (var decider in await RequestDeciderIdsAsync(request, ct))
-            await Emails.EnqueueRequestAsync(RequestRequested, RequestRefType, request.Id, decider, requester,
-                new HashSet<int> { requester }, values, context.Link, ct);
+        await Emails.EnqueueGroupRequestAsync(RequestRequested, RequestRefType, request.Id, await RequestDeciderIdsAsync(request, ct),
+            requester, new HashSet<int> { requester }, values, context.Link, ct);
     }
 
     public async Task EnqueueRequestResultAsync(string code, MaterialRequest request, int deciderId, int? actedByUserId,
@@ -78,21 +76,18 @@ public sealed class ProcurementEmails(AppDbContext db, ApprovalEmailService emai
     }
 
     /// <summary>
-    /// The cancel email (decision 10/12/2026): to the requester with the canceller in CC; when the requester cancels a
-    /// request still waiting, the deciders learn it no longer needs them. A requester's own draft sends nothing.
+    /// The cancel email (decision 10/12/2026): one email to the requester with the canceller in CC; when the requester
+    /// cancels a request still waiting, the deciders are copied too, since it no longer needs them. A requester's own draft sends nothing.
     /// </summary>
     public async Task EnqueueCancelledAsync(MaterialRequest request, MaterialRequestStatus previousStatus, int cancellerId, CancellationToken ct)
     {
         var requester = request.SiteRequesterUserId;
         if (previousStatus == MaterialRequestStatus.Draft && cancellerId == requester) return;
         if (await RequestContextAsync(request, ct) is not { } context) return;
-        var values = RequestValues(request, context, "", request.DecisionReason);
+        var tellsDeciders = previousStatus == MaterialRequestStatus.Submitted && cancellerId == requester;
         await EnqueueResultAsync(RequestCancelled, RequestRefType, request.Id, requester, cancellerId, null,
-            new Dictionary<string, string>(values), context.Link, ct);
-        if (previousStatus != MaterialRequestStatus.Submitted || cancellerId != requester) return;
-        foreach (var decider in await RequestDeciderIdsAsync(request, ct))
-            await EnqueueResultAsync(RequestCancelled, RequestRefType, request.Id, decider, cancellerId, null,
-                new Dictionary<string, string>(values), context.Link, ct);
+            RequestValues(request, context, "", request.DecisionReason), context.Link, ct,
+            tellsDeciders ? await RequestDeciderIdsAsync(request, ct) : null);
     }
 
     private async Task<List<int>> BoqDeciderIdsAsync(ProjectBoqRevision revision, int submitterId, CancellationToken ct) =>

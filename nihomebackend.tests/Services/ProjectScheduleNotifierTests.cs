@@ -100,7 +100,7 @@ public sealed class ProjectScheduleNotifierTests : IDisposable
         await db.SaveChangesAsync();
         await notifier.QueueRequestAsync(revision, approver.Id, author.Id, "1 · Móng", default);
         await db.SaveChangesAsync();
-        Assert.Contains(db.ApprovalEmails, e => e.TemplateCode == ProjectScheduleNotifier.Requested && e.ToUserId == other.Id);
+        Assert.Contains(other.Email!, db.ApprovalEmails.Single(e => e.TemplateCode == ProjectScheduleNotifier.Requested && e.ToUserId == approver.Id).CcEmailsJson);
 
         await notifier.QueueReassignedAsync(revision, approver.Id, author.Id, default);
         await db.SaveChangesAsync();
