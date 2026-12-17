@@ -424,7 +424,7 @@ const PositionsTab = ({
             <AccordionItem
               key={position.id}
               value={String(position.id)}
-              className={`rounded-xl border border-border/80 border-l-[3px] ${leftAccent} bg-card px-4 shadow-[0_1px_4px_-1px_rgba(15,23,42,0.04)] transition-shadow hover:shadow-[0_3px_12px_-3px_rgba(15,23,42,0.08)]`}
+              className={`rounded-xl border border-border/80 border-l-[3px] ${leftAccent} bg-card px-4 transition-shadow erp-surface erp-surface-interactive`}
             >
               <AccordionTrigger className="py-4 text-left hover:no-underline">
                 <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">

@@ -1392,7 +1392,7 @@ const AdminOpportunities = () => {
               {pipelineColumns.map((col) => (
                 <div
                   key={col.stage}
-                  className="flex w-[272px] shrink-0 flex-col rounded-xl border border-border/80 bg-workspace/75 shadow-[0_1px_4px_rgba(15,23,42,0.04)]"
+                  className="flex w-[272px] shrink-0 flex-col rounded-xl border border-border/80 bg-workspace/75 erp-surface"
                 >
                   <div className="rounded-t-xl border-b border-border/75 bg-card px-3.5 py-3">
                     <div className="flex items-center justify-between gap-2">
@@ -1430,7 +1430,7 @@ const AdminOpportunities = () => {
                             key={o.id}
                             type="button"
                             className={cn(
-                              "group w-full rounded-xl border bg-card p-3.5 text-left text-xs transition-all hover:border-info/30 hover:shadow-[0_4px_12px_-2px_rgba(37,99,235,0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring erp-surface",
+                              "group w-full rounded-xl border bg-card p-3.5 text-left text-xs transition-all hover:border-info/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring erp-surface erp-surface-interactive",
                               overdue ? "border-danger/30 bg-danger-soft" : "border-border/80",
                             )}
                             onClick={() => void openDetail(o.id)}

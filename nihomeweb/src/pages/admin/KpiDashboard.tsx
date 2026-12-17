@@ -48,7 +48,13 @@ import {
   type KpiScoreStatus,
   type KpiUserOptionResponse,
 } from "@/services/adminApi";
-import { formatMonthName, todayIsoDate, numberFormatter } from "@/lib/displaySettings";
+import {
+  DATE_2DIGIT,
+  formatDate,
+  formatMonthName,
+  todayIsoDate,
+  numberFormatter,
+} from "@/lib/displaySettings";
 import { kpiCodeKey } from "@/lib/apiError";
 import { useKpiValueFormat } from "@/lib/kpi";
 import { KpiAppeals, KpiExclusionDecision, KpiWorkTasks } from "./KpiAppeals";
@@ -439,7 +445,7 @@ const KpiDashboard = () => {
                 </span>
               )}
             </div>
-            <section className="grid gap-px overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-indigo bg-border shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:grid-cols-2 lg:grid-cols-4">
+            <section className="grid gap-px overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-indigo bg-border sm:grid-cols-2 lg:grid-cols-4">
               <Metric
                 label={t("kpi.totalScore")}
                 value={score(dashboard.totalScore)}
@@ -785,7 +791,7 @@ const KpiLockAllPanel = ({
           {readiness && (
             <p className="text-sm text-muted-foreground">
               {t("kpi.lockAll.summary", {
-                deadline: new Date(`${readiness.lockDeadline}T00:00:00`).toLocaleDateString(lang),
+                deadline: formatDate(`${readiness.lockDeadline}T00:00:00`, lang, DATE_2DIGIT),
                 ready,
                 blocked,
                 locked,

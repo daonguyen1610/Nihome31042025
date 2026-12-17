@@ -587,7 +587,7 @@ const FinanceControlPage = () => {
                 <KeyFigureStrip
                   items={figures}
                   columns={figures.length <= 3 ? 3 : 4}
-                  className="border-t-[3px] border-t-success shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+                  className="border-t-[3px] border-t-success "
                 />
               ) : null;
             })()}
@@ -998,7 +998,7 @@ const PaymentsPanel = ({
                           : "border-t-input";
                 return (
                   <article
-                    className={`rounded-xl border border-border/80 border-t-[3px] ${topAccent} bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]`}
+                    className={`rounded-xl border border-border/80 border-t-[3px] ${topAccent} bg-card erp-surface`}
                     key={row.id}
                   >
                     <div className="flex flex-col gap-3 p-4 sm:p-5">
@@ -1324,7 +1324,7 @@ const PeriodsPanel = ({
                 : "border-t-input";
           return (
             <article
-              className={`rounded-xl border border-border/80 border-t-[3px] ${accent} bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]`}
+              className={`rounded-xl border border-border/80 border-t-[3px] ${accent} bg-card p-4 erp-surface`}
               key={row.id}
             >
               <div className="flex items-start justify-between gap-3">

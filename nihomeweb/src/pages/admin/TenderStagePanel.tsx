@@ -129,7 +129,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
               className={cn(
                 "flex items-start gap-2 rounded-lg border px-2.5 py-2 text-sm transition-colors",
                 state === "current"
-                  ? "border-primary/50 bg-primary/[0.06] font-semibold text-foreground shadow-[0_2px_8px_-3px_rgba(217,30,54,0.18)]"
+                  ? "border-primary/50 bg-primary/[0.06] font-semibold text-foreground "
                   : state === "done"
                     ? "border-success/30 bg-success-soft text-success-strong"
                     : "border-border/70 bg-muted/20 text-muted-foreground",

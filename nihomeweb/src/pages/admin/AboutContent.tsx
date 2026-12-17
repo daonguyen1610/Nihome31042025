@@ -633,7 +633,7 @@ const StatListCard = ({
 
   return (
     <div
-      className="rounded-2xl border p-4"
+      className="rounded-xl border p-4"
       style={{ background: "hsl(var(--card))", borderColor: "hsl(var(--border))" }}
     >
       <div className="flex items-center gap-3">
@@ -717,7 +717,7 @@ const IconTextListCard = ({
 
   return (
     <div
-      className="rounded-2xl border p-4"
+      className="rounded-xl border p-4"
       style={{ background: "hsl(var(--card))", borderColor: "hsl(var(--border))" }}
     >
       <div className="flex items-start gap-3">
@@ -1190,7 +1190,7 @@ const AboutContent = () => {
                     return (
                       <div
                         key={item.id}
-                        className="rounded-2xl p-4 text-center"
+                        className="rounded-xl p-4 text-center"
                         style={{
                           background: "hsl(var(--card))",
                           borderColor: "hsl(var(--border))",
@@ -1406,7 +1406,7 @@ const AboutContent = () => {
             </div>
           </Field>
           {organizationItems[field] && (
-            <div className="rounded-2xl overflow-hidden border border-border bg-muted/30">
+            <div className="rounded-xl overflow-hidden border border-border bg-muted/30">
               <img
                 loading="lazy"
                 decoding="async"
@@ -1971,7 +1971,7 @@ const AboutContent = () => {
                     </div>
                   </Field>
                   {form.imageUrl && (
-                    <div className="rounded-2xl overflow-hidden border border-border bg-muted/30">
+                    <div className="rounded-xl overflow-hidden border border-border bg-muted/30">
                       <img
                         loading="lazy"
                         decoding="async"

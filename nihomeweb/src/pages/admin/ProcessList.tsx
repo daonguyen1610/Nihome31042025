@@ -645,7 +645,7 @@ const ProcessList = ({ groupKey, titleKey }: Props) => {
         )}
 
         <Dialog open={openModal} onOpenChange={setOpenModal}>
-          <DialogContent className="admin-scope max-w-2xl max-h-[92vh] flex flex-col p-0 gap-0 overflow-hidden rounded-2xl border-0 shadow-2xl">
+          <DialogContent className="admin-scope max-w-2xl max-h-[92vh] flex flex-col p-0 gap-0 overflow-hidden rounded-xl border-0 shadow-2xl">
             {/* Gradient header */}
             <DialogHeader className="relative px-6 py-5 text-left space-y-1 border-b">
               <div className="flex items-center gap-3">
@@ -666,7 +666,7 @@ const ProcessList = ({ groupKey, titleKey }: Props) => {
             <form onSubmit={save} className="flex flex-col flex-1 overflow-hidden bg-muted/30">
               <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
                 {/* Basic info */}
-                <section className="bg-card rounded-2xl border border-border p-5">
+                <section className="bg-card rounded-xl border border-border p-5">
                   <h3 className="text-xs font-semibold text-muted-foreground mb-4 flex items-center gap-2">
                     <span className="w-1 h-4 rounded-full bg-destructive" />
                     {t("proc.basicInfo")}
@@ -719,7 +719,7 @@ const ProcessList = ({ groupKey, titleKey }: Props) => {
                 </section>
 
                 {/* Assets */}
-                <section className="bg-card rounded-2xl border border-border p-5">
+                <section className="bg-card rounded-xl border border-border p-5">
                   <h3 className="text-xs font-semibold text-muted-foreground mb-4 flex items-center gap-2">
                     <span className="w-1 h-4 rounded-full bg-destructive" />
                     {t("proc.assets")}
