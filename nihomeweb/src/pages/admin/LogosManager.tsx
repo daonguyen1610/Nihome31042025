@@ -152,8 +152,8 @@ const LogosManager = ({ kind, titleKey }: { kind: Kind; titleKey: string }) => {
     ? "erp-surface erp-surface-interactive rounded-xl p-4"
     : "erp-surface erp-surface-interactive rounded-xl p-3.5";
   const imageFrameClassName = isAwards
-    ? "aspect-[4/3] rounded-lg border border-border/70 bg-slate-50/70 flex items-center justify-center overflow-hidden mb-3"
-    : "aspect-[16/10] rounded-lg border border-border/70 bg-slate-50/70 flex items-center justify-center overflow-hidden mb-2.5";
+    ? "aspect-[4/3] rounded-lg border border-border/70 bg-workspace/70 flex items-center justify-center overflow-hidden mb-3"
+    : "aspect-[16/10] rounded-lg border border-border/70 bg-workspace/70 flex items-center justify-center overflow-hidden mb-2.5";
 
   const updateForm = <K extends keyof LogoFormData>(key: K, value: LogoFormData[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -372,7 +372,7 @@ const LogosManager = ({ kind, titleKey }: { kind: Kind; titleKey: string }) => {
           <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
             <div className="rounded-full bg-card p-3 shadow-xs ring-1 ring-border/70">
               {isAwards ? (
-                <Trophy className="h-5 w-5 text-amber-600" aria-hidden />
+                <Trophy className="h-5 w-5 text-warning-strong" aria-hidden />
               ) : (
                 <ImageIcon className="h-5 w-5 text-primary/70" aria-hidden />
               )}

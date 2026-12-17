@@ -37,7 +37,7 @@ export const TimelineTab = ({ events }: { events: ContractTimelineEvent[] }) => 
           key={ev.id}
           className="erp-surface flex gap-3 rounded-xl border border-border bg-card p-3.5"
         >
-          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700 ring-1 ring-blue-200/80">
+          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-info-soft text-info-strong ring-1 ring-info/30">
             <History className="h-4 w-4" />
           </div>
           <div className="min-w-0">

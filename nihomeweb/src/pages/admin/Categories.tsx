@@ -512,7 +512,7 @@ const Categories = () => {
             className="erp-surface hidden overflow-x-auto rounded-xl lg:block"
           >
             <table className="min-w-[700px] w-full divide-y text-sm">
-              <thead className="border-b bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+              <thead className="border-b bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
                 <tr>
                   <th scope="col" className="w-10 px-3 py-2.5 text-left">
                     <Checkbox

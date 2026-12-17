@@ -466,7 +466,7 @@ const MasterData = () => {
 
               <div className="hidden overflow-x-auto xl:block">
                 <table className="w-full text-sm">
-                  <thead className="border-b border-border/80 bg-slate-50/90 text-left text-xs font-medium text-muted-foreground">
+                  <thead className="border-b border-border/80 bg-workspace/90 text-left text-xs font-medium text-muted-foreground">
                     <tr>
                       {canManage && (
                         <th className="w-10 px-4 py-2.5">
@@ -502,11 +502,11 @@ const MasterData = () => {
                   </thead>
                   <tbody className="divide-y">
                     {filtered.map((o) => (
-                      <tr key={o.id} className="transition-colors hover:bg-slate-50/70">
+                      <tr key={o.id} className="transition-colors hover:bg-workspace/70">
                         {canManage && <td className="px-4 py-3">{selectBox(o)}</td>}
                         <td className="max-w-md px-4 py-3">
                           <p className="font-medium text-foreground">{o.name}</p>
-                          <span className="mt-1 inline-flex break-all rounded bg-slate-100/90 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-600 ring-1 ring-inset ring-slate-200/80">
+                          <span className="mt-1 inline-flex break-all rounded bg-muted/90 px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground ring-1 ring-inset ring-border">
                             {o.code}
                           </span>
                         </td>

@@ -114,10 +114,10 @@ export function DesignNextStepPanel({
             const count = counts[key] ?? 0;
             const alertTone =
               count > 0 && key === "tasksOverdue"
-                ? "border-rose-200 bg-rose-50/60"
+                ? "border-danger/30 bg-danger-soft"
                 : count > 0
-                  ? "border-amber-200 bg-amber-50/50"
-                  : "border-border/80 bg-slate-50/70";
+                  ? "border-warning/30 bg-warning-soft"
+                  : "border-border/80 bg-workspace/70";
             return (
               <div key={key} className={cn("rounded-lg border px-3.5 py-2.5", alertTone)}>
                 <dt className="text-xs font-medium text-muted-foreground">
@@ -129,10 +129,10 @@ export function DesignNextStepPanel({
                     className={cn(
                       "text-2xl font-bold tabular-nums underline-offset-4 hover:underline",
                       count > 0 && key === "tasksOverdue"
-                        ? "text-rose-700"
+                        ? "text-danger-strong"
                         : count > 0
-                          ? "text-amber-700"
-                          : "text-slate-700",
+                          ? "text-warning-strong"
+                          : "text-foreground",
                     )}
                     onClick={() => onOpenTab(tab)}
                     aria-label={`${t(`designProjects.overview.count.${key}`)}: ${formatNumber(count)}`}

@@ -1163,7 +1163,7 @@ const AdminCustomers = () => {
                 className="hidden overflow-x-auto xl:block"
               >
                 <table className="w-full divide-y text-sm">
-                  <thead className="border-b bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                  <thead className="border-b bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
                     <tr>
                       <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">
                         {t("customers.field.type")}
@@ -1219,10 +1219,10 @@ const AdminCustomers = () => {
                             <div className="flex items-start gap-2">
                               <span
                                 className={cn(
-                                  "mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border font-mono text-[10.5px] font-semibold uppercase",
+                                  "mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border font-mono text-[10.5px] font-semibold",
                                   c.type === "Company"
-                                    ? "border-blue-500/20 bg-blue-500/8 text-blue-700"
-                                    : "border-border/80 bg-slate-100 text-slate-600",
+                                    ? "border-info/50 bg-info/8 text-info-strong"
+                                    : "border-border/80 bg-muted text-muted-foreground",
                                 )}
                                 aria-hidden
                               >
@@ -1827,8 +1827,8 @@ const AdminCustomers = () => {
                           detail.contacts.find((c) => c.isPrimary) ?? detail.contacts[0];
                         if (!primary) return null;
                         return (
-                          <div className="space-y-1 rounded-xl border border-blue-200/70 bg-blue-50/35 p-3.5 text-sm">
-                            <div className="text-[11.5px] font-semibold text-blue-700">
+                          <div className="space-y-1 rounded-xl border border-info/30 bg-info-soft p-3.5 text-sm">
+                            <div className="text-[11.5px] font-semibold text-info-strong">
                               {t("customers.field.primaryContact")}
                             </div>
                             <div className="font-semibold text-foreground">

@@ -91,7 +91,7 @@ export function ProjectBoqSection({ projectId }: { projectId: number }) {
     <section
       id="project-boq"
       data-testid="project-boq"
-      className="scroll-mt-4 space-y-4 rounded-lg border bg-card p-4 shadow-sm"
+      className="scroll-mt-4 space-y-4 rounded-lg border bg-card p-4"
     >
       <header className="flex flex-row flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-[1_1_18rem]">

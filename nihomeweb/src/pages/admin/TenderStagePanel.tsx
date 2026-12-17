@@ -134,7 +134,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
                 state === "current"
                   ? "border-primary/50 bg-primary/[0.06] font-semibold text-foreground shadow-[0_2px_8px_-3px_rgba(217,30,54,0.18)]"
                   : state === "done"
-                    ? "border-emerald-200/80 bg-emerald-50/55 text-emerald-950"
+                    ? "border-success/30 bg-success-soft text-success-strong"
                     : "border-border/70 bg-muted/20 text-muted-foreground",
               )}
             >
@@ -142,7 +142,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
                 aria-hidden
                 className={cn(
                   "mt-0.5 h-4 w-4 shrink-0",
-                  state === "done" && "text-emerald-600",
+                  state === "done" && "text-success-strong",
                   state === "current" && "text-primary",
                 )}
               />
@@ -154,7 +154,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
                   className={cn(
                     "mt-0.5 block text-[11.5px] font-normal",
                     state === "done"
-                      ? "text-emerald-700"
+                      ? "text-success-strong"
                       : state === "current"
                         ? "text-primary/85"
                         : "text-muted-foreground",
@@ -190,7 +190,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
                     state === "current"
                       ? "border-primary/45 bg-card font-semibold text-foreground"
                       : state === "done"
-                        ? "border-emerald-200/80 bg-emerald-50/60 text-emerald-950"
+                        ? "border-success/30 bg-success-soft text-success-strong"
                         : "border-border/70 bg-card/60 text-muted-foreground",
                   )}
                 >
@@ -198,7 +198,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
                     aria-hidden
                     className={cn(
                       "mt-0.5 h-4 w-4 shrink-0",
-                      state === "done" && "text-emerald-600",
+                      state === "done" && "text-success-strong",
                       state === "current" && "text-primary",
                     )}
                   />

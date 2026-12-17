@@ -161,7 +161,7 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
     tender.status === "Won" || tender.status === "Lost" || tender.status === "Cancelled";
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-blue-600 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+    <div className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
       <div className="flex flex-col items-stretch gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1">
           <div className="text-sm text-muted-foreground">
@@ -182,7 +182,7 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
             </Badge>
           </div>
           <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-muted-foreground">
-            <span className="rounded-md border border-blue-200/80 bg-blue-50/75 px-2 py-0.5 font-mono text-[12px] font-medium text-blue-700">
+            <span className="rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-[12px] font-medium text-foreground">
               {tender.code}
             </span>
             <span className="font-medium text-foreground/90">{tender.customerName}</span>
@@ -219,9 +219,9 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
             isTerminal
               ? "bg-muted/20"
               : days < 0
-                ? "bg-rose-50/75"
+                ? "bg-danger-soft"
                 : days <= DEADLINE_ALERT_DAYS
-                  ? "bg-amber-50/75"
+                  ? "bg-warning-soft"
                   : "bg-muted/20",
           )}
         >
@@ -236,9 +236,9 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
               className={cn(
                 "mt-1 inline-flex items-center gap-1 text-xs font-medium",
                 days < 0
-                  ? "text-rose-700"
+                  ? "text-danger-strong"
                   : days <= DEADLINE_ALERT_DAYS
-                    ? "text-amber-700"
+                    ? "text-warning-strong"
                     : "text-muted-foreground",
               )}
             >
@@ -255,7 +255,7 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
           </div>
           <div className="mt-1.5 flex items-center gap-2.5">
             <Progress value={tender.checklistCompletionPercent} className="h-2 flex-1" />
-            <span className="font-mono text-base font-semibold tabular-nums text-blue-700">
+            <span className="font-mono text-base font-semibold tabular-nums text-foreground">
               {tender.checklistCompletionPercent}%
             </span>
           </div>

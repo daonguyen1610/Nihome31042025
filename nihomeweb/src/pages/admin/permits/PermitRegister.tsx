@@ -467,7 +467,7 @@ export default function PermitRegister({
                         {row.operationalProjectName ?? "—"}
                       </p>
                       {row.operationalProjectCode ? (
-                        <span className="mt-1 inline-block rounded border border-cyan-200/80 bg-cyan-50/75 px-1.5 py-0.5 font-mono text-[11px] font-medium text-cyan-800">
+                        <span className="mt-1 inline-block rounded border border-border bg-workspace px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
                           {row.operationalProjectCode}
                         </span>
                       ) : null}

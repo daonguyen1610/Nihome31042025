@@ -311,7 +311,7 @@ const AdminActivities = () => {
                   className="erp-surface hidden overflow-x-auto rounded-xl xl:block"
                 >
                   <table className="min-w-[800px] w-full divide-y text-sm">
-                    <thead className="border-b bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                    <thead className="border-b bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
                       <tr>
                         <th scope="col" className="w-10 px-3 py-2.5 text-left">
                           <Checkbox
@@ -379,7 +379,7 @@ const AdminActivities = () => {
                               return label ? (
                                 <Badge
                                   variant="outline"
-                                  className="whitespace-nowrap border-teal-500/25 bg-teal-500/8 font-medium text-teal-700"
+                                  className="whitespace-nowrap border-success/50 bg-success/8 font-medium text-success-strong"
                                 >
                                   {label}
                                 </Badge>

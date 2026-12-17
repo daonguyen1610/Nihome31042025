@@ -494,9 +494,7 @@ function Figure({
 }) {
   return (
     <div className="bg-card px-4 py-3.5">
-      <dt className="text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
-        {label}
-      </dt>
+      <dt className="text-[11px] font-semibold text-muted-foreground">{label}</dt>
       <dd
         className={cn(
           "mt-1 font-mono text-2xl font-bold tabular-nums text-foreground",
@@ -625,7 +623,7 @@ function PlanLineCard({
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
             {line.wbs ? (
-              <span className="rounded border border-orange-200/80 bg-orange-50/90 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-orange-800">
+              <span className="rounded border border-warning/30 bg-warning-soft px-1.5 py-0.5 font-mono text-[11px] font-semibold text-warning-strong">
                 {line.wbs}
               </span>
             ) : null}

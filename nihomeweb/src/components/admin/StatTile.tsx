@@ -10,28 +10,28 @@ const TONE_STYLE: Record<
   { borderTop: string; iconBg: string; bar: string; pill: string }
 > = {
   indigo: {
-    borderTop: "border-t-indigo-500",
-    iconBg: "bg-indigo-50 text-indigo-600 ring-indigo-100",
-    bar: "bg-indigo-500",
-    pill: "border-indigo-200/80 bg-indigo-50 text-indigo-700",
+    borderTop: "border-t-indigo/50",
+    iconBg: "bg-indigo/10 text-indigo ring-indigo/30",
+    bar: "bg-indigo",
+    pill: "border-indigo/30 bg-indigo/10 text-indigo",
   },
   coral: {
-    borderTop: "border-t-[#D91E36]",
-    iconBg: "bg-rose-50 text-[#D91E36] ring-rose-100",
-    bar: "bg-[#D91E36]",
-    pill: "border-rose-200/80 bg-rose-50 text-[#C81B31]",
+    borderTop: "border-t-primary",
+    iconBg: "bg-danger-soft text-primary ring-danger/30",
+    bar: "bg-primary",
+    pill: "border-danger/30 bg-danger-soft text-primary",
   },
   green: {
-    borderTop: "border-t-emerald-500",
-    iconBg: "bg-emerald-50 text-emerald-600 ring-emerald-100",
-    bar: "bg-emerald-500",
-    pill: "border-emerald-200/80 bg-emerald-50 text-emerald-700",
+    borderTop: "border-t-success/50",
+    iconBg: "bg-success-soft text-success-strong ring-success/30",
+    bar: "bg-success",
+    pill: "border-success/30 bg-success-soft text-success-strong",
   },
   sky: {
-    borderTop: "border-t-blue-500",
-    iconBg: "bg-blue-50 text-blue-600 ring-blue-100",
-    bar: "bg-blue-500",
-    pill: "border-blue-200/80 bg-blue-50 text-blue-700",
+    borderTop: "border-t-info/50",
+    iconBg: "bg-info-soft text-info-strong ring-info/30",
+    bar: "bg-info",
+    pill: "border-info/30 bg-info-soft text-info-strong",
   },
 };
 
@@ -67,7 +67,7 @@ export function StatTile({
     return (
       <Link
         to={to}
-        className="group flex flex-col justify-between px-4 py-3.5 transition-colors duration-150 hover:bg-slate-50/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5 sm:py-4"
+        className="group flex flex-col justify-between px-4 py-3.5 transition-colors duration-150 hover:bg-workspace/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5 sm:py-4"
       >
         <span className="flex items-center justify-between gap-2">
           <span className="flex min-w-0 items-center gap-2">
@@ -79,18 +79,18 @@ export function StatTile({
             >
               <Icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
             </span>
-            <span className="truncate text-xs font-medium text-slate-600 transition-colors group-hover:text-slate-900">
+            <span className="truncate text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground">
               {label}
             </span>
           </span>
           <ChevronRight
-            className="h-3.5 w-3.5 shrink-0 text-slate-300 transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-slate-700"
+            className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
             aria-hidden
           />
         </span>
         <div className="mt-3">
           <div className="flex flex-wrap items-baseline gap-2">
-            <span className="break-words text-2xl font-bold leading-none tracking-[-0.03em] tabular-nums text-slate-900 sm:text-[1.7rem]">
+            <span className="break-words text-2xl font-bold leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[1.7rem]">
               {typeof value === "number" ? groupNumber(value) : value}
             </span>
             {clamped !== null && (
@@ -105,10 +105,7 @@ export function StatTile({
             )}
           </div>
           {clamped !== null && (
-            <div
-              className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100"
-              aria-hidden
-            >
+            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
               <div
                 className={cn("h-full rounded-full transition-[width] duration-300", style.bar)}
                 style={{ width: `${clamped}%` }}
@@ -138,26 +135,26 @@ export function StatTile({
           >
             <Icon className="h-4 w-4" strokeWidth={2} aria-hidden />
           </span>
-          <span className="truncate text-xs font-semibold text-slate-600">{label}</span>
+          <span className="truncate text-xs font-semibold text-muted-foreground">{label}</span>
         </span>
         <ArrowUpRight
-          className="h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-slate-800"
+          className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
           aria-hidden
         />
       </span>
       <div className="mt-3">
-        <span className="block break-words text-2xl font-bold leading-none tracking-[-0.03em] tabular-nums text-slate-900 sm:text-[1.75rem]">
+        <span className="block break-words text-2xl font-bold leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[1.75rem]">
           {typeof value === "number" ? groupNumber(value) : value}
         </span>
         {clamped !== null && (
           <div className="mt-2.5 flex items-center gap-2">
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100" aria-hidden>
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
               <div
                 className={cn("h-full rounded-full transition-[width] duration-300", style.bar)}
                 style={{ width: `${clamped}%` }}
               />
             </div>
-            <span className="font-mono text-[11px] font-semibold tabular-nums text-slate-600">
+            <span className="font-mono text-[11px] font-semibold tabular-nums text-muted-foreground">
               {Math.round(clamped)}%
             </span>
           </div>

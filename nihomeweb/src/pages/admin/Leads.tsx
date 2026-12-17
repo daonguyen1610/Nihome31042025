@@ -828,7 +828,7 @@ const AdminLeads = () => {
                 className="hidden overflow-x-auto xl:block"
               >
                 <table className="w-full divide-y text-sm">
-                  <thead className="border-b bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                  <thead className="border-b bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
                     <tr>
                       <th scope="col" className="whitespace-nowrap py-2.5 pl-3 pr-2 text-left">
                         {t("leads.field.name")}
@@ -878,7 +878,7 @@ const AdminLeads = () => {
                           {lead.companyName ? (
                             <span className="inline-flex max-w-full items-center gap-1.5">
                               <span
-                                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border/80 bg-slate-100 font-mono text-[10px] font-semibold uppercase text-slate-600"
+                                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border/80 bg-muted font-mono text-[10px] font-semibold text-muted-foreground"
                                 aria-hidden
                               >
                                 {lead.companyName.trim().slice(0, 1)}

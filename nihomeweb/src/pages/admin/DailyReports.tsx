@@ -140,7 +140,7 @@ function TodayReport() {
     );
 
   return (
-    <section className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-blue-600 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+    <section className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3.5">
         <h2 className="text-lg font-semibold tracking-tight">
           {t("dailyReport.todayTitle", {
@@ -151,10 +151,10 @@ function TodayReport() {
           variant="outline"
           className={
             report.reviewedAt
-              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+              ? "border-success/30 bg-success-soft text-success-strong"
               : report.id
-                ? "border-blue-200 bg-blue-50 text-blue-700"
-                : "border-amber-200 bg-amber-50 text-amber-800"
+                ? "border-info/30 bg-info-soft text-info-strong"
+                : "border-warning/30 bg-warning-soft text-warning-strong"
           }
         >
           {report.reviewedAt
@@ -380,7 +380,7 @@ function DepartmentReports({ canViewAll }: { canViewAll: boolean }) {
   useEffect(load, [load]);
 
   return (
-    <section className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-slate-400 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+    <section className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-input bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
       <h2 className="text-lg font-semibold tracking-tight">
         {t("dailyReport.departmentTitle")}
         {data && (

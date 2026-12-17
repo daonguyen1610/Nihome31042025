@@ -87,16 +87,16 @@ export function ProcurementIfcInbox({ projectId }: { projectId: number }) {
           {rows.map((row) => (
             <li
               key={row.recipientId}
-              className="erp-surface erp-surface-interactive space-y-3 rounded-xl border border-t-[3px] border-t-amber-500 bg-card p-5"
+              className="erp-surface erp-surface-interactive space-y-3 rounded-xl border border-t-[3px] border-t-warning/50 bg-card p-5"
               data-testid={`procurement-ifc-${row.recipientId}`}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-md border border-amber-200/90 bg-amber-50/90 px-2 py-0.5 font-mono text-xs font-semibold text-amber-800">
+                    <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-semibold text-warning-strong">
                       {row.releaseNumber}
                     </span>
-                    <span className="rounded border border-violet-200/80 bg-violet-50/80 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-violet-700">
+                    <span className="rounded border border-indigo/30 bg-indigo/10/80 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo">
                       {row.dossierCode}
                     </span>
                   </div>
@@ -110,8 +110,8 @@ export function ProcurementIfcInbox({ projectId }: { projectId: number }) {
                 <span
                   className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${
                     row.acknowledgedAt
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                      : "border-amber-200 bg-amber-50 text-amber-800"
+                      ? "border-success/30 bg-success-soft text-success-strong"
+                      : "border-warning/30 bg-warning-soft text-warning-strong"
                   }`}
                 >
                   {row.acknowledgedAt
@@ -126,7 +126,7 @@ export function ProcurementIfcInbox({ projectId }: { projectId: number }) {
                     className="flex flex-wrap items-center justify-between gap-2 text-sm"
                   >
                     <span className="min-w-0 break-words">
-                      <span className="font-mono text-xs font-semibold text-blue-700">
+                      <span className="font-mono text-xs font-semibold text-info-strong">
                         {drawing.code}
                       </span>{" "}
                       · {drawing.title}

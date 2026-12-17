@@ -280,32 +280,32 @@ export default function AsBuiltDocumentCategoriesPage() {
               value: summary.total,
               icon: Files,
               label: t("asbuiltCat.summary.total"),
-              accent: "border-t-blue-600",
-              chip: "bg-blue-50 text-blue-700 ring-blue-200/80",
+              accent: "border-t-info",
+              chip: "bg-info-soft text-info-strong ring-info/30",
             },
             {
               key: "active",
               value: summary.active,
               icon: CheckCircle2,
               label: t("asbuiltCat.summary.active"),
-              accent: "border-t-emerald-500",
-              chip: "bg-emerald-50 text-emerald-700 ring-emerald-200/80",
+              accent: "border-t-success/50",
+              chip: "bg-success-soft text-success-strong ring-success/30",
             },
             {
               key: "required",
               value: summary.required,
               icon: FileCheck2,
               label: t("asbuiltCat.summary.required"),
-              accent: "border-t-amber-500",
-              chip: "bg-amber-50 text-amber-700 ring-amber-200/80",
+              accent: "border-t-warning/50",
+              chip: "bg-warning-soft text-warning-strong ring-warning/30",
             },
             {
               key: "inUse",
               value: summary.inUse,
               icon: CircleOff,
               label: t("asbuiltCat.summary.inUse"),
-              accent: "border-t-sky-500",
-              chip: "bg-sky-50 text-sky-700 ring-sky-200/80",
+              accent: "border-t-info/50",
+              chip: "bg-info-soft text-info-strong ring-info/30",
             },
           ].map((stat) => {
             const Icon = stat.icon;
@@ -316,9 +316,7 @@ export default function AsBuiltDocumentCategoriesPage() {
               >
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
-                      {stat.label}
-                    </p>
+                    <p className="text-[11px] font-semibold text-muted-foreground">{stat.label}</p>
                     <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-foreground">
                       {groupNumber(stat.value)}
                     </p>
@@ -484,28 +482,28 @@ export default function AsBuiltDocumentCategoriesPage() {
 
             <div className="erp-surface hidden overflow-x-auto rounded-xl border bg-card lg:block">
               <Table>
-                <TableHeader className="bg-slate-50/90">
+                <TableHeader className="bg-workspace/90">
                   <TableRow>
-                    <TableHead className="w-44 text-[11px] font-semibold uppercase tracking-[0.04em]">
+                    <TableHead className="w-44 text-[11px] font-semibold">
                       {t("asbuiltCat.field.code")}
                     </TableHead>
-                    <TableHead className="text-[11px] font-semibold uppercase tracking-[0.04em]">
+                    <TableHead className="text-[11px] font-semibold">
                       {t("asbuiltCat.field.name")}
                     </TableHead>
-                    <TableHead className="w-32 text-center text-[11px] font-semibold uppercase tracking-[0.04em]">
+                    <TableHead className="w-32 text-center text-[11px] font-semibold">
                       {t("asbuiltCat.field.documentCount")}
                     </TableHead>
-                    <TableHead className="w-28 text-center text-[11px] font-semibold uppercase tracking-[0.04em]">
+                    <TableHead className="w-28 text-center text-[11px] font-semibold">
                       {t("asbuiltCat.field.isRequired")}
                     </TableHead>
-                    <TableHead className="w-28 text-center text-[11px] font-semibold uppercase tracking-[0.04em]">
+                    <TableHead className="w-28 text-center text-[11px] font-semibold">
                       {t("asbuiltCat.field.isActive")}
                     </TableHead>
-                    <TableHead className="w-20 text-center text-[11px] font-semibold uppercase tracking-[0.04em]">
+                    <TableHead className="w-20 text-center text-[11px] font-semibold">
                       {t("asbuiltCat.field.sortOrder")}
                     </TableHead>
                     {canManage && (
-                      <TableHead className="w-28 text-right text-[11px] font-semibold uppercase tracking-[0.04em]">
+                      <TableHead className="w-28 text-right text-[11px] font-semibold">
                         {t("common.actions")}
                       </TableHead>
                     )}
@@ -515,12 +513,12 @@ export default function AsBuiltDocumentCategoriesPage() {
                   {filtered.map((item) => (
                     <TableRow
                       key={item.id}
-                      className={`group transition-colors hover:bg-sky-50/50 ${!item.isActive ? "bg-muted/20" : ""}`}
+                      className={`group transition-colors hover:bg-info-soft ${!item.isActive ? "bg-muted/20" : ""}`}
                     >
                       <TableCell>
                         <Badge
                           variant="outline"
-                          className="border-orange-200/90 bg-orange-50/90 font-mono text-[11px] font-semibold text-orange-800"
+                          className="border-warning/30 bg-warning-soft font-mono text-[11px] font-semibold text-warning-strong"
                         >
                           {item.code}
                         </Badge>

@@ -968,7 +968,7 @@ export function AcceptanceRecordsPanel({
             {/* Desktop table */}
             <div className="erp-surface hidden overflow-hidden rounded-xl border bg-card md:block">
               <table className="w-full text-sm">
-                <thead className="bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                <thead className="bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
                   <tr>
                     {canManage && (
                       <th className="w-10 px-3 py-3">
@@ -996,7 +996,7 @@ export function AcceptanceRecordsPanel({
                   {rows.map((r) => (
                     <tr
                       key={r.id}
-                      className="group cursor-pointer transition-colors hover:bg-sky-50/50"
+                      className="group cursor-pointer transition-colors hover:bg-info-soft"
                       data-testid={`acceptance-row-${r.id}`}
                       {...rowClickable(r)}
                     >
@@ -1017,7 +1017,7 @@ export function AcceptanceRecordsPanel({
                         </td>
                       )}
                       <td className="whitespace-nowrap px-3 py-3">
-                        <span className="inline-flex rounded-md border border-orange-200/90 bg-orange-50/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-orange-800">
+                        <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-warning-strong">
                           {r.acceptanceCode}
                         </span>
                       </td>

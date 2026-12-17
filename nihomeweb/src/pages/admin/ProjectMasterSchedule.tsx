@@ -1188,8 +1188,8 @@ export const ProjectMasterSchedule = ({
         >
           <table className="w-full min-w-[900px] text-sm">
             <caption className="sr-only">{t("scheduleUx.editSchedule")}</caption>
-            <thead className="bg-slate-50/90">
-              <tr className="border-b text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+            <thead className="bg-workspace/90">
+              <tr className="border-b text-left text-[11px] font-semibold text-muted-foreground">
                 <th scope="col" className="py-2 pl-3 pr-2 font-medium">
                   {t("scheduleUx.wbs")}
                 </th>
@@ -1448,7 +1448,7 @@ export const ProjectMasterSchedule = ({
   return (
     <section
       id="project-master-schedule"
-      className="erp-surface space-y-5 rounded-xl border border-t-[3px] border-t-blue-600 bg-card p-4 sm:p-6"
+      className="erp-surface space-y-5 rounded-xl border border-t-[3px] border-t-info bg-card p-4 sm:p-6"
     >
       <Dialog
         open={emailPreview !== null}

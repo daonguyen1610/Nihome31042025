@@ -255,7 +255,7 @@ export function CmScheduleWorkspace({
         <>
           {!selected && (
             <div
-              className="space-y-5 rounded-xl border border-border/80 border-t-[3px] border-t-rose-500 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:p-6"
+              className="space-y-5 rounded-xl border border-border/80 border-t-[3px] border-t-danger/50 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:p-6"
               data-testid="cm-schedule-setup"
             >
               <p className="max-w-3xl text-sm text-muted-foreground">
@@ -266,7 +266,7 @@ export function CmScheduleWorkspace({
                   <span
                     className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold ${
                       data.crmRevisionId
-                        ? "bg-emerald-600 text-white"
+                        ? "bg-success text-white"
                         : "bg-primary text-primary-foreground"
                     }`}
                   >
@@ -296,7 +296,7 @@ export function CmScheduleWorkspace({
                   <span
                     className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold ${
                       data.crmRevisionId && data.proposed.length > 0 && data.unlinked.length === 0
-                        ? "bg-emerald-600 text-white"
+                        ? "bg-success text-white"
                         : "border border-border bg-card text-muted-foreground"
                     }`}
                   >
@@ -328,7 +328,7 @@ export function CmScheduleWorkspace({
                   <span
                     className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold ${
                       planReady
-                        ? "bg-emerald-600 text-white"
+                        ? "bg-success text-white"
                         : "border border-border bg-card text-muted-foreground"
                     }`}
                   >

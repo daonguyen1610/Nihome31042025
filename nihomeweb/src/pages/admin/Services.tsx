@@ -714,7 +714,7 @@ const AdminServices = () => {
               className="erp-surface hidden overflow-x-auto rounded-xl xl:block"
             >
               <table className="min-w-[800px] w-full divide-y text-sm">
-                <thead className="border-b bg-slate-50/90 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                <thead className="border-b bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
                   <tr>
                     <th scope="col" className="w-10 px-3 py-2.5 text-left">
                       <Checkbox
@@ -764,7 +764,7 @@ const AdminServices = () => {
                       <td className="whitespace-nowrap px-3 py-3">
                         <Badge
                           variant="outline"
-                          className="whitespace-nowrap border-blue-500/25 bg-blue-500/8 font-medium text-blue-700"
+                          className="whitespace-nowrap border-info/50 bg-info/8 font-medium text-info-strong"
                         >
                           {s.shortTitle}
                         </Badge>

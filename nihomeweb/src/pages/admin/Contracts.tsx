@@ -1710,7 +1710,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
           {/* List */}
           {contracts.length === 0 ? (
             <div className="bg-blueprint-grid flex flex-col items-center gap-3 p-10 text-center text-sm text-muted-foreground">
-              <div className="rounded-xl border border-border/80 bg-card p-3 shadow-sm">
+              <div className="rounded-xl border border-border/80 bg-card p-3">
                 <SearchIcon className="h-5 w-5 text-muted-foreground" aria-hidden />
               </div>
               {filtersActive ? (
@@ -1920,7 +1920,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
               {/* Desktop table: reference facts sit under the contract number so status stays visible. */}
               <div className="hidden overflow-x-auto xl:block">
                 <table className="w-full divide-y text-sm">
-                  <thead className="bg-slate-50/90 text-xs font-medium text-muted-foreground">
+                  <thead className="bg-workspace/90 text-xs font-medium text-muted-foreground">
                     <tr>
                       <th className="px-3 py-3 text-left">{t("contracts.field.number")}</th>
                       {columns.isShown("dates") && (

@@ -389,11 +389,11 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
             <article
               key={row.id}
               className={cn(
-                "erp-surface erp-surface-interactive min-w-0 rounded-xl border border-t-[3px] border-t-violet-500 bg-card p-4",
+                "erp-surface erp-surface-interactive min-w-0 rounded-xl border border-t-[3px] border-t-indigo/50 bg-card p-4",
                 row.status === "Finalized" &&
-                  "border-success/40 border-t-emerald-500 ring-1 ring-success/25",
-                row.status === "Discarded" && "border-border border-t-slate-400 bg-muted/35",
-                expandedId === row.id && "border-violet-400 ring-1 ring-violet-300",
+                  "border-success/40 border-t-success/50 ring-1 ring-success/25",
+                row.status === "Discarded" && "border-border border-t-input bg-muted/35",
+                expandedId === row.id && "border-indigo/50 ring-1 ring-indigo/30",
               )}
             >
               <header className="flex items-start justify-between gap-2">
@@ -419,7 +419,7 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
               ) : null}
               <dl className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-border/60 bg-workspace/40 px-3 py-2 text-xs text-muted-foreground">
                 <div>
-                  <dt className="text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+                  <dt className="text-[11px] text-muted-foreground">
                     {t("concepts.field.presentedAt")}
                   </dt>
                   <dd className="mt-0.5 font-mono font-medium tabular-nums text-foreground">
@@ -427,7 +427,7 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+                  <dt className="text-[11px] text-muted-foreground">
                     {t("concepts.field.updatedAt")}
                   </dt>
                   <dd className="mt-0.5 font-mono font-medium tabular-nums text-foreground">
@@ -497,7 +497,7 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
           tabIndex={-1}
           role="region"
           aria-labelledby="concept-dossier-title"
-          className="erp-surface min-h-[75vh] min-w-0 scroll-mt-20 rounded-xl border border-t-[3px] border-t-violet-500 bg-card p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-6"
+          className="erp-surface min-h-[75vh] min-w-0 scroll-mt-20 rounded-xl border border-t-[3px] border-t-indigo/50 bg-card p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-6"
         >
           <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
             <div>

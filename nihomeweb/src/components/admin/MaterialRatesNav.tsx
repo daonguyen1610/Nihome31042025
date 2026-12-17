@@ -15,7 +15,7 @@ export function MaterialRatesNav({ active }: { active: "investment" | "boq" }) {
         size="sm"
         className={
           active === "investment"
-            ? "rounded-lg bg-amber-50 font-semibold text-amber-900 shadow-xs hover:bg-amber-100/80"
+            ? "rounded-lg bg-warning-soft font-semibold text-warning-strong shadow-xs hover:bg-warning-soft"
             : "rounded-lg text-muted-foreground hover:text-foreground"
         }
         asChild
@@ -29,7 +29,7 @@ export function MaterialRatesNav({ active }: { active: "investment" | "boq" }) {
         size="sm"
         className={
           active === "boq"
-            ? "rounded-lg bg-amber-50 font-semibold text-amber-900 shadow-xs hover:bg-amber-100/80"
+            ? "rounded-lg bg-warning-soft font-semibold text-warning-strong shadow-xs hover:bg-warning-soft"
             : "rounded-lg text-muted-foreground hover:text-foreground"
         }
         asChild

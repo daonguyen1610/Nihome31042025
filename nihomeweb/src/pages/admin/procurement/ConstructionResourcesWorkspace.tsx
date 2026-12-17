@@ -94,7 +94,7 @@ function DraftContract({ projectId, onCreated }: { projectId: number; onCreated:
   }
   return (
     <section
-      className="erp-surface space-y-3 rounded-xl border border-t-[3px] border-t-amber-500 bg-card p-5"
+      className="erp-surface space-y-3 rounded-xl border border-t-[3px] border-t-warning/50 bg-card p-5"
       data-testid="construction-contract-draft"
     >
       <h3 className="font-semibold flex items-center gap-2">
@@ -352,25 +352,25 @@ function ResourceCard({
     formatDateTime(value, lang, { dateStyle: "short", timeStyle: "short" });
   return (
     <article
-      className="erp-surface erp-surface-interactive space-y-3 rounded-xl border border-t-[3px] border-t-amber-500 bg-card p-5"
+      className="erp-surface erp-surface-interactive space-y-3 rounded-xl border border-t-[3px] border-t-warning/50 bg-card p-5"
       data-testid={`construction-procurement-${row.id}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex flex-wrap items-center gap-2 font-semibold">
-          <span className="rounded-md border border-amber-200/90 bg-amber-50/90 px-2 py-0.5 font-mono text-xs font-semibold text-amber-800">
+          <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-semibold text-warning-strong">
             {row.code}
           </span>
-          <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-xs font-medium text-slate-700">
+          <span className="rounded border border-border bg-workspace px-1.5 py-0.5 font-mono text-xs font-medium text-foreground">
             {row.wbsCode}
           </span>
         </h3>
         <span
           className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${
             row.suppliedAt
-              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+              ? "border-success/30 bg-success-soft text-success-strong"
               : row.contractId
-                ? "border-blue-200 bg-blue-50 text-blue-700"
-                : "border-amber-200 bg-amber-50 text-amber-800"
+                ? "border-info/30 bg-info-soft text-info-strong"
+                : "border-warning/30 bg-warning-soft text-warning-strong"
           }`}
         >
           {t(

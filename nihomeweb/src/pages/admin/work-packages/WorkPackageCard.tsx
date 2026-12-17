@@ -41,13 +41,13 @@ export function WorkPackageCard({
       data-testid="work-package-card"
       to={`/admin/work-packages/${item.id}${location.search}`}
       state={{ workPackageListPath: location.pathname }}
-      className="group flex h-full min-w-0 flex-col rounded-xl border border-border/80 bg-card p-4 text-left shadow-[0_1px_4px_rgba(15,23,42,0.05)] transition-all hover:border-blue-300 hover:shadow-[0_4px_12px_-2px_rgba(37,99,235,0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      className="group flex h-full min-w-0 flex-col rounded-xl border border-border/80 bg-card p-4 text-left shadow-[0_1px_4px_rgba(15,23,42,0.05)] transition-all hover:border-info/30 hover:shadow-[0_4px_12px_-2px_rgba(37,99,235,0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Badge
             variant="outline"
-            className="whitespace-nowrap border-blue-200/80 bg-blue-50/70 font-mono text-[11.5px] font-medium tabular-nums text-blue-700"
+            className="whitespace-nowrap border-info/30 bg-info-soft font-mono text-[11.5px] font-medium tabular-nums text-info-strong"
             data-testid="work-package-code"
           >
             {item.code}
@@ -125,7 +125,7 @@ export function WorkPackageCard({
               </span>
             )}
           </div>
-          <strong className="font-mono text-sm tabular-nums text-blue-700">
+          <strong className="font-mono text-sm tabular-nums text-foreground">
             {item.progressPercent}%
           </strong>
         </div>

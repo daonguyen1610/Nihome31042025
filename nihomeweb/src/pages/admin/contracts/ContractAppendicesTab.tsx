@@ -288,7 +288,7 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
                     ) : null}
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-md border border-blue-200/90 bg-blue-50/90 px-2 py-0.5 font-mono text-xs font-semibold text-blue-700">
+                        <span className="rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-xs font-semibold text-foreground">
                           {t("contracts.appendix.number")} #{vo.voNumber}
                         </span>
                         <span className="truncate text-base font-semibold text-foreground">
@@ -306,8 +306,8 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
                           className={cn(
                             "rounded-md border px-2 py-0.5 font-mono font-bold tabular-nums",
                             vo.valueDelta > 0
-                              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                              : "border-rose-200 bg-rose-50 text-rose-700",
+                              ? "border-success/30 bg-success-soft text-success-strong"
+                              : "border-danger/30 bg-danger-soft text-danger-strong",
                           )}
                         >
                           {vo.valueDelta > 0 ? "+" : ""}

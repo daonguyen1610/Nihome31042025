@@ -152,7 +152,7 @@ export const DeletionImpactDialog = ({
       <AlertDialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <AlertDialogHeader className="border-b border-border/75 pb-3.5 text-left">
           <div className="flex items-start gap-3">
-            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-200">
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-danger-soft text-danger-strong ring-1 ring-inset ring-danger/30">
               <Trash2 className="h-4 w-4" aria-hidden />
             </span>
             <div className="min-w-0 flex-1 space-y-1">
@@ -308,13 +308,13 @@ export const DeletionImpactDialog = ({
             {!impact.canDelete ? (
               <div
                 role="alert"
-                className="flex gap-2.5 rounded-xl border border-rose-200 bg-rose-50/80 p-3.5 text-sm text-rose-700"
+                className="flex gap-2.5 rounded-xl border border-danger/30 bg-danger-soft p-3.5 text-sm text-danger-strong"
               >
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <p>{t("deletionImpact.blocked")}</p>
               </div>
             ) : (
-              <div className="space-y-2 rounded-xl border border-rose-200/80 bg-rose-50/40 p-3.5">
+              <div className="space-y-2 rounded-xl border border-danger/30 bg-danger-soft p-3.5">
                 <Label htmlFor="deletion-confirmation" className="text-xs font-semibold">
                   {t("deletionImpact.confirmationLabel", { value: impact.requiredConfirmation })}
                 </Label>

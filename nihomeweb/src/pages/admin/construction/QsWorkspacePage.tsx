@@ -372,12 +372,12 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
                 key={row.id}
                 className={`space-y-3 rounded-xl border border-border/80 border-t-[3px] bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] transition-shadow hover:shadow-[0_6px_18px_-4px_rgba(15,23,42,0.1)] ${
                   row.status === "CmApproved"
-                    ? "border-t-emerald-500"
+                    ? "border-t-success/50"
                     : row.status === "CmRejected"
-                      ? "border-t-rose-500"
+                      ? "border-t-danger/50"
                       : row.status === "PendingCmReview"
-                        ? "border-t-amber-500"
-                        : "border-t-slate-300"
+                        ? "border-t-warning/50"
+                        : "border-t-border"
                 }`}
                 data-testid={`qs-row-${row.id}`}
               >
@@ -387,8 +387,8 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
                     <span
                       className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium ${
                         row.direction === "Upstream"
-                          ? "border-blue-200/80 bg-blue-50/75 text-blue-700"
-                          : "border-amber-200/80 bg-amber-50/75 text-amber-800"
+                          ? "border-info/30 bg-info-soft text-info-strong"
+                          : "border-warning/30 bg-warning-soft text-warning-strong"
                       }`}
                     >
                       {t(`construction.qs.direction.${row.direction}`)}
@@ -416,11 +416,11 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
                       {row.wbsCode}
                     </dd>
                   </div>
-                  <div className="rounded-lg border border-blue-200/60 bg-blue-50/35 px-2.5 py-2">
-                    <dt className="text-[11px] font-medium text-blue-700/80">
+                  <div className="rounded-lg border border-info/30 bg-info-soft px-2.5 py-2">
+                    <dt className="text-[11px] font-medium text-info-strong">
                       {t("construction.qs.amount")}
                     </dt>
-                    <dd className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-blue-700">
+                    <dd className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-foreground">
                       {formatNumber(row.certifiedAmount)}
                     </dd>
                   </div>

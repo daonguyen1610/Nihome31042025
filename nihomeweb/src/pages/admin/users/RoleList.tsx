@@ -661,11 +661,11 @@ export default function RoleList() {
 
                 {selectedRole && selectedSetInfo && (
                   <section className="min-w-0 space-y-4">
-                    <div className="rounded-xl border border-border/80 border-t-[3px] border-t-indigo-600 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
+                    <div className="rounded-xl border border-border/80 border-t-[3px] border-t-indigo bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
                       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2.5">
-                            <span className="rounded-lg bg-indigo-50 p-2 text-indigo-700 ring-1 ring-inset ring-indigo-200/80">
+                            <span className="rounded-lg bg-indigo/10 p-2 text-indigo ring-1 ring-inset ring-indigo/30">
                               <ShieldCheck className="h-5 w-5" />
                             </span>
                             <div>
@@ -706,7 +706,7 @@ export default function RoleList() {
                               {groupNumber(setUserCount(selectedSetInfo))}{" "}
                               {t("adminRbac.usersAbbrev")}
                             </span>
-                            <span className="rounded-full border border-indigo-200/80 bg-indigo-50/75 px-2.5 py-1 font-mono font-medium text-indigo-700">
+                            <span className="rounded-full border border-indigo/30 bg-indigo/10/75 px-2.5 py-1 font-mono font-medium text-indigo">
                               {groupNumber(selectedSet.size)}/{groupNumber(allPerms.length)}{" "}
                               {t("adminRbac.permissionsShort")}
                             </span>

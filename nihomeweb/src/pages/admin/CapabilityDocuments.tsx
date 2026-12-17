@@ -565,7 +565,7 @@ const CapabilityDocuments = () => {
           <div
             className={cn(
               "erp-surface bg-blueprint-grid rounded-xl border border-dashed bg-card p-4 transition-colors",
-              dragging ? "border-blue-500 bg-blue-50/40" : "border-border hover:border-blue-400/70",
+              dragging ? "border-info/50 bg-info-soft" : "border-border hover:border-info/50",
             )}
             onDragOver={(e) => {
               e.preventDefault();
@@ -709,7 +709,7 @@ const CapabilityDocuments = () => {
                       <div className="min-w-0 flex-1">
                         <button
                           type="button"
-                          className="min-h-11 break-words text-left text-sm font-semibold leading-tight text-foreground hover:text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="min-h-11 break-words text-left text-sm font-semibold leading-tight text-foreground hover:text-info-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           onClick={() => setPreviewRow(r)}
                         >
                           {r.name}
@@ -720,7 +720,7 @@ const CapabilityDocuments = () => {
                       </div>
                       <Badge
                         variant="outline"
-                        className="shrink-0 whitespace-nowrap border-sky-200/90 bg-sky-50/90 font-mono text-xs font-semibold text-sky-800"
+                        className="shrink-0 whitespace-nowrap border-info/30 bg-info-soft font-mono text-xs font-semibold text-info-strong"
                       >
                         V{r.currentVersion}
                       </Badge>
@@ -729,7 +729,7 @@ const CapabilityDocuments = () => {
                     <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                       <Badge
                         variant="outline"
-                        className="border-indigo-200/80 bg-indigo-50/70 text-indigo-800"
+                        className="border-indigo/30 bg-indigo/10/70 text-indigo"
                       >
                         {localTagLabel(r.tagCode, r.tagLabel)}
                       </Badge>
@@ -780,7 +780,7 @@ const CapabilityDocuments = () => {
               {/* Desktop table view (lg+) */}
               <div className="hidden overflow-x-auto xl:block">
                 <table className="w-full min-w-[960px] text-sm">
-                  <thead className="bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                  <thead className="bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
                     <tr>
                       <th className="min-w-[240px] px-3.5 py-3">{t("capDocs.field.name")}</th>
                       <th className="min-w-[140px] px-3.5 py-3">{t("capDocs.field.tag")}</th>
@@ -806,12 +806,12 @@ const CapabilityDocuments = () => {
                     {rows.map((r) => (
                       <tr
                         key={r.id}
-                        className="group align-top transition-colors hover:bg-sky-50/50"
+                        className="group align-top transition-colors hover:bg-info-soft"
                       >
                         <td className="min-w-[240px] px-3.5 py-3">
                           <button
                             type="button"
-                            className="text-left font-semibold text-foreground hover:text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="text-left font-semibold text-foreground hover:text-info-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             onClick={() => setPreviewRow(r)}
                           >
                             {r.name}
@@ -823,7 +823,7 @@ const CapabilityDocuments = () => {
                         <td className="px-3.5 py-3">
                           <Badge
                             variant="outline"
-                            className="whitespace-nowrap border-indigo-200/80 bg-indigo-50/70 text-indigo-800"
+                            className="whitespace-nowrap border-indigo/30 bg-indigo/10/70 text-indigo"
                           >
                             {localTagLabel(r.tagCode, r.tagLabel)}
                           </Badge>
@@ -845,7 +845,7 @@ const CapabilityDocuments = () => {
                           )}
                         </td>
                         <td className="whitespace-nowrap px-3.5 py-3">
-                          <span className="inline-flex rounded-md border border-sky-200/90 bg-sky-50/90 px-2 py-0.5 font-mono text-xs font-semibold text-sky-800">
+                          <span className="inline-flex rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-xs font-semibold text-foreground">
                             V{r.currentVersion}
                           </span>
                         </td>

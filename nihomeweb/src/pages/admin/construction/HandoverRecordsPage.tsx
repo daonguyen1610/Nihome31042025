@@ -892,7 +892,7 @@ export function HandoverRecordsPanel({
           <>
             <div className="erp-surface hidden overflow-x-auto rounded-xl border bg-card md:block">
               <table className="w-full text-sm">
-                <thead className="bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                <thead className="bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">{t("handover.field.code")}</th>
                     <th className="px-4 py-3">{t("construction.common.designProject")}</th>
@@ -907,7 +907,7 @@ export function HandoverRecordsPanel({
                   {rows.map((record) => (
                     <tr
                       key={record.id}
-                      className="group cursor-pointer transition-colors hover:bg-sky-50/50"
+                      className="group cursor-pointer transition-colors hover:bg-info-soft"
                       tabIndex={0}
                       role="button"
                       onClick={() => openDetail(record.id)}
@@ -917,7 +917,7 @@ export function HandoverRecordsPanel({
                       data-testid={`handover-row-${record.id}`}
                     >
                       <td className="px-4 py-3">
-                        <span className="inline-flex rounded-md border border-teal-200/90 bg-teal-50/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-teal-800">
+                        <span className="inline-flex rounded-md border border-success/30 bg-success-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-success-strong">
                           {record.handoverCode}
                         </span>
                         <p className="mt-1 max-w-56 truncate text-xs font-medium text-foreground">
@@ -1006,7 +1006,7 @@ export function HandoverRecordsPanel({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <span className="inline-flex rounded-md border border-teal-200/90 bg-teal-50/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-teal-800">
+                      <span className="inline-flex rounded-md border border-success/30 bg-success-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-success-strong">
                         {record.handoverCode}
                       </span>
                       <p className="mt-1 text-sm font-semibold">{record.title}</p>

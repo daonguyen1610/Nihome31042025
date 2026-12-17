@@ -25,7 +25,7 @@ export default function ConstructionStatTile({
         {icon ? (
           <span
             aria-hidden
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-workspace text-slate-600 ring-1 ring-inset ring-border/70 [&>svg]:h-3.5 [&>svg]:w-3.5"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-workspace text-muted-foreground ring-1 ring-inset ring-border/70 [&>svg]:h-3.5 [&>svg]:w-3.5"
           >
             {icon}
           </span>

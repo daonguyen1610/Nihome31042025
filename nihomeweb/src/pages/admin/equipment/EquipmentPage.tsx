@@ -55,7 +55,7 @@ import { usePlaceLabel } from "./usePlaceLabel";
 
 const PAGE_SIZE = 25;
 const selectClass =
-  "flex h-9 w-full rounded-md border border-input bg-card px-3 py-1.5 text-[13px] shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-offset-background transition-[border-color,box-shadow] duration-150 hover:border-slate-300 focus-visible:border-brand/60 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/15 pointer-coarse:h-11";
+  "flex h-9 w-full rounded-md border border-input bg-card px-3 py-1.5 text-[13px] shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-offset-background transition-[border-color,box-shadow] duration-150 hover:border-border focus-visible:border-brand/60 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/15 pointer-coarse:h-11";
 /** The filter value for the company warehouse; a project is its id. */
 const COMPANY = "company";
 
@@ -607,13 +607,13 @@ function EquipmentRow({
         aria-current={current ? "true" : undefined}
         onClick={onSelect}
         className={cn(
-          "flex w-full flex-col gap-2.5 p-4 text-left transition-[background-color,box-shadow] duration-150 hover:bg-blue-50/40 hover:shadow-[inset_2.5px_0_0_hsl(var(--brand)/0.7)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11 sm:flex-row sm:items-start sm:justify-between sm:gap-4",
-          current && "bg-blue-50/55 shadow-[inset_3px_0_0_hsl(var(--brand))]",
+          "flex w-full flex-col gap-2.5 p-4 text-left transition-[background-color,box-shadow] duration-150 hover:bg-info-soft hover:shadow-[inset_2.5px_0_0_hsl(var(--brand)/0.7)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11 sm:flex-row sm:items-start sm:justify-between sm:gap-4",
+          current && "bg-info-soft shadow-[inset_3px_0_0_hsl(var(--brand))]",
         )}
       >
         <span className="min-w-0 space-y-1.5">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="rounded-md border border-orange-200/80 bg-orange-50/80 px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-orange-800">
+            <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-warning-strong">
               {item.code}
             </span>
             <span className="text-xs text-muted-foreground">

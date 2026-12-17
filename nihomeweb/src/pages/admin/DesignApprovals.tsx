@@ -412,12 +412,12 @@ function InboxRow({
   const { t } = useI18n();
   const waited = submittedAt ? daysWaiting(submittedAt) : null;
   return (
-    <li className="px-4 py-4 transition-colors hover:bg-sky-50/40">
+    <li className="px-4 py-4 transition-colors hover:bg-info-soft">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <h2 className="break-words text-sm font-semibold text-foreground">{title}</h2>
           <p className="mt-1 inline-flex flex-wrap items-center gap-1.5 break-words text-xs text-muted-foreground">
-            <span className="rounded border border-violet-200/90 bg-violet-50/90 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-violet-700">
+            <span className="rounded border border-indigo/30 bg-indigo/10/90 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo">
               {dossier.split(" · ")[0]}
             </span>
             {dossier.includes(" · ") ? (
@@ -432,7 +432,7 @@ function InboxRow({
               className={cn(
                 "whitespace-nowrap rounded-md border px-2 py-0.5 font-mono text-xs tabular-nums",
                 waited >= LONG_WAIT_DAYS
-                  ? "border-amber-200/90 bg-amber-50/90 font-semibold text-amber-800"
+                  ? "border-warning/30 bg-warning-soft font-semibold text-warning-strong"
                   : "border-border/70 bg-workspace/60 text-muted-foreground",
               )}
             >
@@ -449,9 +449,7 @@ function InboxRow({
             key={label}
             className="min-w-0 rounded-lg border border-border/60 bg-workspace/40 px-3 py-2"
           >
-            <dt className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
-              {label}
-            </dt>
+            <dt className="text-[11px] font-medium text-muted-foreground">{label}</dt>
             <dd className="mt-0.5 break-words text-xs font-medium text-foreground">{value}</dd>
           </div>
         ))}

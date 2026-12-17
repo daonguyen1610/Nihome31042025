@@ -158,7 +158,7 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
 
   return (
     <div className="space-y-4" data-testid="schedule-extensions">
-      <div className="flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-orange-500 bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-warning/50 bg-card p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1.5 text-sm text-muted-foreground">
           <p className="text-foreground/85">{t("scheduleExtension.flow")}</p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
@@ -167,12 +167,12 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
                 {t("scheduleExtension.approver", { name: references.approverName })}
               </span>
             ) : (
-              <span className="inline-flex rounded-md border border-amber-200/80 bg-amber-50/80 px-2 py-0.5 font-medium text-warning-strong">
+              <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-medium text-warning-strong">
                 {t("scheduleExtension.noApprover")}
               </span>
             )}
             {references?.approverName && !references.approverCanApprove ? (
-              <span className="inline-flex rounded-md border border-amber-200/80 bg-amber-50/80 px-2 py-0.5 font-medium text-warning-strong">
+              <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-medium text-warning-strong">
                 {t("scheduleExtension.approverNoRight")}
               </span>
             ) : null}
@@ -195,7 +195,7 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border/80 bg-card shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]">
           <table className="w-full text-sm">
-            <thead className="border-b border-border/80 bg-slate-50/90 text-left text-xs font-medium text-muted-foreground">
+            <thead className="border-b border-border/80 bg-workspace/90 text-left text-xs font-medium text-muted-foreground">
               <tr>
                 <th className="px-4 py-3 font-medium">{t("scheduleExtension.code")}</th>
                 <th className="px-4 py-3 font-medium">{t("scheduleExtension.field.task")}</th>
@@ -211,21 +211,21 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
               {items.map((item) => (
                 <tr
                   key={item.id}
-                  className={`cursor-pointer transition-colors hover:bg-slate-50/70 ${item.id === selectedId ? "bg-orange-50/45" : ""}`}
+                  className={`cursor-pointer transition-colors hover:bg-workspace/70 ${item.id === selectedId ? "bg-warning-soft" : ""}`}
                   {...rowAction(() => setSelectedId(item.id))}
                 >
                   <td className="whitespace-nowrap px-4 py-3">
-                    <span className="inline-flex rounded-md border border-orange-200/80 bg-orange-50/75 px-2 py-0.5 font-mono text-xs font-medium text-orange-800">
+                    <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-medium text-warning-strong">
                       {item.code}
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="mr-1.5 inline-flex rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700">
+                    <span className="mr-1.5 inline-flex rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
                       {item.taskCode}
                     </span>
                     <span className="font-medium text-foreground">{item.taskName}</span>
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-semibold tabular-nums text-orange-700">
+                  <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-semibold tabular-nums text-warning-strong">
                     +{groupNumber(item.extraDays)}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums">
@@ -248,16 +248,16 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
 
       {selected ? (
         <section
-          className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-orange-500 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
+          className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"
           data-testid="schedule-extension-detail"
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold">
-                <span className="rounded-md border border-orange-200/80 bg-orange-50/75 px-2 py-0.5 font-mono text-xs font-medium text-orange-800">
+                <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-medium text-warning-strong">
                   {selected.code}
                 </span>
-                <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs font-medium text-slate-700">
+                <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-medium text-foreground">
                   {selected.taskCode}
                 </span>
                 <span>{selected.taskName}</span>

@@ -784,13 +784,13 @@ const AdminDesignProjects = () => {
                           {...rowAction(() => openDetail(r.id))}
                         >
                           <td className="whitespace-nowrap py-2.5 pl-3 pr-2">
-                            <span className="inline-flex rounded-md border border-violet-200/80 bg-violet-50/75 px-2 py-0.5 font-mono text-[11.5px] font-medium text-violet-700">
+                            <span className="inline-flex rounded-md border border-indigo/30 bg-indigo/10/75 px-2 py-0.5 font-mono text-[11.5px] font-medium text-indigo">
                               {r.projectCode}
                             </span>
                           </td>
                           <td className="max-w-[165px] px-2 py-2.5 text-[13px] font-medium text-foreground">
                             <div className="flex items-center gap-1.5">
-                              <PenTool className="h-3.5 w-3.5 shrink-0 text-violet-600/80" />
+                              <PenTool className="h-3.5 w-3.5 shrink-0 text-indigo/80" />
                               <span className="truncate" title={r.name}>
                                 {r.name}
                               </span>
