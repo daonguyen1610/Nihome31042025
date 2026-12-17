@@ -16,7 +16,8 @@ import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
 import { cn } from "@/lib/utils";
 import type { DepartmentWorkPackageResponse } from "@/services/adminApi";
-import { PACKAGE_STATUS_ICON, statusTone } from "./useDepartmentWorkPackages";
+import { StatusPill } from "@/components/admin/StatusPill";
+import { statusTone } from "./useDepartmentWorkPackages";
 
 /**
  * One work package on the list. On the board the column already names the status,
@@ -33,7 +34,6 @@ export function WorkPackageCard({
   const location = useLocation();
   const tasks = item.tasks.filter((task) => task.status !== "Disabled");
   const overdueTasks = tasks.filter((task) => task.isOverdue).length;
-  const PackageStatusIcon = PACKAGE_STATUS_ICON[item.status];
   // On the board the column title is the h2.
   const Heading = showStatus ? "h2" : "h3";
   return (
@@ -53,10 +53,9 @@ export function WorkPackageCard({
             {item.code}
           </Badge>
           {showStatus && (
-            <Badge className={cn("whitespace-nowrap", statusTone[item.status])} variant="outline">
-              <PackageStatusIcon className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+            <StatusPill tone={statusTone[item.status]}>
               {t(`workPackages.status.${item.status}`)}
-            </Badge>
+            </StatusPill>
           )}
           {item.isOverdue && (
             <Badge
