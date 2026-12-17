@@ -306,7 +306,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 Title = item.Item.Title,
                 SubmittedAt = item.Step.StartedAt,
                 StepName = item.Step.Name,
-                LinkUrl = $"/admin/opportunities/{item.Item.OpportunityId}",
+                LinkUrl = $"/admin/opportunities/{item.Item.OpportunityId}?tab=assessment",
             }, item.Item.SubmittedByUserId)
             {
                 OtherAuthors = [item.Item.OwnerUserId],

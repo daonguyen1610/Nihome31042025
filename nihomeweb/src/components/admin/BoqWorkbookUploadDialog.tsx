@@ -100,6 +100,8 @@ export function BoqWorkbookUploadDialog({
   const [manualTotal, setManualTotal] = useState(0);
   const confirm = useConfirm();
   const other = templateCode === OTHER_BOQ_TEMPLATE;
+  // The confirm button stays off until the person has read the warnings, and says so beside it.
+  const needsAcceptance = Boolean(preview && preview.warningCount > 0 && !accepted);
 
   useEffect(() => {
     if (!open) return;
@@ -386,6 +388,11 @@ export function BoqWorkbookUploadDialog({
             </section>
           )}
         </div>
+        <div role="status" className="text-sm text-muted-foreground sm:text-right">
+          {needsAcceptance && (
+            <p id="boq-workbook-confirm-hint">{t("boqWorkbook.confirmNeedsAccept")}</p>
+          )}
+        </div>
         <DialogFooter>
           <Button
             type="button"
@@ -401,10 +408,11 @@ export function BoqWorkbookUploadDialog({
               busy ||
               !preview ||
               !file ||
-              (preview.warningCount > 0 && !accepted) ||
+              needsAcceptance ||
               (target.kind === "project" && !contractId)
             }
             data-testid="boq-workbook-confirm"
+            aria-describedby={needsAcceptance ? "boq-workbook-confirm-hint" : undefined}
             onClick={() =>
               void run(async () => {
                 // A missing total is a reminder, never a block (owner decision 2026-12-07).

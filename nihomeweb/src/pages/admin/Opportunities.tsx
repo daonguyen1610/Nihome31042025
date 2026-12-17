@@ -648,10 +648,13 @@ const AdminOpportunities = () => {
   }, []);
 
   const openDetail = useCallback(
-    async (id: number, options: { startEditing?: boolean; projectId?: number } = {}) => {
+    async (
+      id: number,
+      options: { startEditing?: boolean; projectId?: number; tab?: string } = {},
+    ) => {
       setDetailLoading(true);
       setDetail(null);
-      setDetailTab("general");
+      setDetailTab(options.tab ?? "general");
       setEditing(false);
       setEditForm(null);
       setAuditItems([]);
@@ -706,6 +709,8 @@ const AdminOpportunities = () => {
       const requestedProjectId = Number(searchParams.get("projectId"));
       void openDetail(openId, {
         startEditing: searchParams.get("edit") === "1",
+        // A link from "Chờ tôi duyệt" opens the tab that holds the Duyệt button.
+        tab: searchParams.get("tab") === "assessment" ? "assessment" : undefined,
         projectId:
           Number.isInteger(requestedProjectId) && requestedProjectId > 0
             ? requestedProjectId

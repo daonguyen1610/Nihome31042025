@@ -1291,6 +1291,14 @@ public sealed class DepartmentWorkPackagesControllerTests(NihomeWebApplicationFa
         var impact = await ReadJsonAsync(impactResponse);
         impact.GetProperty("canDelete").GetBoolean().Should().BeTrue();
         impact.GetProperty("items").EnumerateArray().Should().Contain(item => item.GetProperty("key").GetString() == "workPackages.permits" && item.GetProperty("action").GetString() == "Unlink");
+        // A status word such as Approved says nothing to the person, so the finance review lists no example.
+        impact.GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("key").GetString() == "workPackages.financeReview")
+            .GetProperty("examples").GetArrayLength().Should().Be(0);
+        // The permit type is a code (building-permit), not a name a person reads.
+        impact.GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("key").GetString() == "workPackages.permits")
+            .GetProperty("examples").GetArrayLength().Should().Be(0);
         var delete = await SendAsync(HttpMethod.Delete, $"/api/work-packages/{id}", new
         { planToken = impact.GetProperty("planToken").GetString(), confirmation = impact.GetProperty("requiredConfirmation").GetString(), rowVersion = package.GetProperty("rowVersion").GetString() });
         delete.StatusCode.Should().Be(HttpStatusCode.NoContent);
