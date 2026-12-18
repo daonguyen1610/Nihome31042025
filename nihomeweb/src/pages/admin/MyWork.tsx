@@ -21,6 +21,7 @@ import { useI18n } from "@/lib/i18n";
 import { formatDate, todayIsoDate } from "@/lib/displaySettings";
 import { extractApiError } from "@/lib/apiError";
 import { cn } from "@/lib/utils";
+import { IfcReleaseDialog } from "./design/IfcReleaseDetail";
 import { statusToneClass } from "./construction/constructionStatus";
 import { TaskPriorityBadge, TaskPriorityFilter } from "@/components/admin/TaskPriority";
 import {
@@ -179,39 +180,70 @@ function Panel({ children, className }: { children: ReactNode; className?: strin
   );
 }
 
-function ApprovalRow({ item }: { item: PendingApprovalItem }) {
+/** Sources whose record opens in a dialog over the list; every other row opens its own page. */
+const DIALOG_SOURCES = new Set(["IfcRelease"]);
+
+function ApprovalRow({
+  item,
+  onOpenDialog,
+}: {
+  item: PendingApprovalItem;
+  onOpenDialog: (item: PendingApprovalItem) => void;
+}) {
   const { t, lang } = useI18n();
   const step = item.stepNameKey ? t(item.stepNameKey) : item.stepName;
+  const content = (
+    <>
+      <div className="min-w-0 space-y-1">
+        <p className="font-medium">{item.title}</p>
+        <p className="text-sm text-muted-foreground">
+          {[item.code, item.projectCode].filter(Boolean).join(" · ")}
+          {item.submittedByName &&
+            ` · ${t("myWork.approvals.submittedBy", { name: item.submittedByName })}`}
+        </p>
+        {item.onBehalfOfUserName && (
+          <p className="text-sm font-medium">
+            {t("delegation.onBehalfOf", { name: item.onBehalfOfUserName })}
+          </p>
+        )}
+      </div>
+      <div className="flex shrink-0 flex-wrap gap-x-3 gap-y-1 text-sm sm:block sm:space-y-1 sm:text-right">
+        {step && <p>{t("myWork.approvals.step", { step })}</p>}
+        {item.submittedAt && (
+          <p className="text-muted-foreground">
+            {t("myWork.approvals.since", { date: formatDate(item.submittedAt, lang) })}
+          </p>
+        )}
+      </div>
+    </>
+  );
   return (
     <li>
-      <Link to={item.linkUrl} className={ROW_LINK}>
-        <div className="min-w-0 space-y-1">
-          <p className="font-medium">{item.title}</p>
-          <p className="text-sm text-muted-foreground">
-            {[item.code, item.projectCode].filter(Boolean).join(" · ")}
-            {item.submittedByName &&
-              ` · ${t("myWork.approvals.submittedBy", { name: item.submittedByName })}`}
-          </p>
-          {item.onBehalfOfUserName && (
-            <p className="text-sm font-medium">
-              {t("delegation.onBehalfOf", { name: item.onBehalfOfUserName })}
-            </p>
-          )}
-        </div>
-        <div className="flex shrink-0 flex-wrap gap-x-3 gap-y-1 text-sm sm:block sm:space-y-1 sm:text-right">
-          {step && <p>{t("myWork.approvals.step", { step })}</p>}
-          {item.submittedAt && (
-            <p className="text-muted-foreground">
-              {t("myWork.approvals.since", { date: formatDate(item.submittedAt, lang) })}
-            </p>
-          )}
-        </div>
-      </Link>
+      {DIALOG_SOURCES.has(item.source) ? (
+        <button
+          type="button"
+          onClick={() => onOpenDialog(item)}
+          className={cn(ROW_LINK, "w-full text-left")}
+        >
+          {content}
+        </button>
+      ) : (
+        <Link to={item.linkUrl} className={ROW_LINK}>
+          {content}
+        </Link>
+      )}
     </li>
   );
 }
 
-function PendingApprovalsPanel({ items }: { items: PendingApprovalItem[] }) {
+function PendingApprovalsPanel({
+  items,
+  onDecided,
+}: {
+  items: PendingApprovalItem[];
+  onDecided: () => void;
+}) {
+  const [dialogItem, setDialogItem] = useState<PendingApprovalItem | null>(null);
   const { t } = useI18n();
   const groups = APPROVAL_SOURCE_ORDER.map((source) => ({
     source,
@@ -240,13 +272,22 @@ function PendingApprovalsPanel({ items }: { items: PendingApprovalItem[] }) {
               </h2>
               <ul className="mt-1 divide-y">
                 {group.items.map((item) => (
-                  <ApprovalRow key={`${item.source}-${item.id}`} item={item} />
+                  <ApprovalRow
+                    key={`${item.source}-${item.id}`}
+                    item={item}
+                    onOpenDialog={setDialogItem}
+                  />
                 ))}
               </ul>
             </section>
           ))
         )}
       </Panel>
+      <IfcReleaseDialog
+        releaseId={dialogItem?.source === "IfcRelease" ? dialogItem.id : null}
+        onClose={() => setDialogItem(null)}
+        onChanged={onDecided}
+      />
     </div>
   );
 }
@@ -708,7 +749,7 @@ export default function MyWork() {
             {!approvals.data ? (
               <LoadState {...approvals} />
             ) : (
-              <PendingApprovalsPanel items={approvals.data} />
+              <PendingApprovalsPanel items={approvals.data} onDecided={approvals.reload} />
             )}
           </TabsContent>
 
