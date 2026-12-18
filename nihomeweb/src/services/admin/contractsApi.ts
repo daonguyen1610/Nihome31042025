@@ -19,7 +19,7 @@ import type {
   UpdateContractPaymentScheduleRequest,
 } from "./types/operationalProjects";
 import type { DesignProjectResponse } from "./types/designProjects";
-import type { ContractReviewChain, ContractStatus } from "./types/contracts";
+import type { ContractBoqCeiling, ContractReviewChain, ContractStatus } from "./types/contracts";
 import type {
   LegalActivationPreview,
   ActivateContractWithLegalRequest,
@@ -101,6 +101,8 @@ export const contractsApi = {
     postIdempotent<ContractResponse>(`/contracts/${id}/cancel-signed`, body),
   liquidateContract: (id: number, body: { liquidatedDate: string; rowVersion: string }) =>
     postIdempotent<ContractResponse>(`/contracts/${id}/liquidation`, body),
+  getContractBoqCeiling: (id: number) =>
+    api.get<ContractBoqCeiling>(`/contracts/${id}/boq-ceiling`),
   getContractReviewChain: (id: number) =>
     api.get<ContractReviewChain>(`/contracts/${id}/review-chain`),
   submitContractReview: (

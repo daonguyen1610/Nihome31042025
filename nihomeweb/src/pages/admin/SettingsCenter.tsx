@@ -36,6 +36,7 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import CmSchedulePolicy from "./settings/CmSchedulePolicy";
 import VariationOrderLimit from "./settings/VariationOrderLimit";
 import ProcurementApprovalLimit from "./settings/ProcurementApprovalLimit";
+import ContractBoqCeilingMode from "./settings/ContractBoqCeilingMode";
 import PaymentDemandSettings from "./settings/PaymentDemandSettings";
 import QuoteMarginThreshold from "./settings/QuoteMarginThreshold";
 import WarrantyReminderDays from "./settings/WarrantyReminderDays";
@@ -69,6 +70,7 @@ type SectionKey =
   | "work-task-overdue"
   | "variation-order-limit"
   | "procurement-limit"
+  | "contract-boq-ceiling"
   | "payment-demands"
   | "quote-margin-threshold"
   | "warranty-reminder"
@@ -104,6 +106,7 @@ const sectionTab: Record<SectionKey, Tab> = {
   security: "general",
   "variation-order-limit": "limits",
   "procurement-limit": "limits",
+  "contract-boq-ceiling": "limits",
   "payment-demands": "limits",
   "quote-margin-threshold": "limits",
   "warranty-reminder": "limits",
@@ -953,6 +956,7 @@ const SettingsCenter = () => {
           <div className="min-w-0 rounded-lg border bg-card">
             <VariationOrderLimit />
             <ProcurementApprovalLimit />
+            <ContractBoqCeilingMode />
             <PaymentDemandSettings />
             <QuoteMarginThreshold />
             <WarrantyReminderDays />

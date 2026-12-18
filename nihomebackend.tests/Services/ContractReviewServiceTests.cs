@@ -46,7 +46,8 @@ public class ContractReviewServiceTests : IDisposable
         _sut = new ContractReviewService(_db, permissions.Object, _contracts, _notifications.Object,
             new ApprovalEmailService(_db, Mock.Of<IEmailService>(), _notifications.Object,
                 NullLogger<ApprovalEmailService>.Instance),
-            Mock.Of<IHttpContextAccessor>(a => a.HttpContext == http), NullLogger<ContractReviewService>.Instance);
+            Mock.Of<IHttpContextAccessor>(a => a.HttpContext == http), NullLogger<ContractReviewService>.Instance,
+            new ContractBoqCeilingService(_db));
 
         var sales = new Role { Code = "SALE", Name = "Sales" };
         var legal = new Role { Code = "LEGAL_OFFICER", Name = "Legal Officer" };
@@ -139,6 +140,45 @@ public class ContractReviewServiceTests : IDisposable
         _db.Contracts.Add(contract);
         await _db.SaveChangesAsync();
         return contract.Id;
+    }
+
+    [Fact]
+    public async Task Submit_PurchaseContractOverTheBoqCeiling_IsRefusedInBlockModeAndStaysDraft()
+    {
+        var project = new OperationalProject { Code = "PJ-CEIL", Name = "Nhà máy Minh Long" };
+        var revision = new ProjectBoqRevision
+        {
+            OperationalProject = project,
+            RevisionNumber = 1,
+            Status = ProjectBoqRevisionStatus.Approved,
+            ApprovedAt = DateTime.UtcNow,
+            PreparedByUserId = _author,
+            Lines = [new ProjectBoqLine { ItemCode = "STEEL-01", Description = "Thép", Unit = "kg", ApprovedQuantity = 10, BudgetUnitPrice = 100 }],
+        };
+        _db.ProjectBoqRevisions.Add(revision);
+        _db.SiteSettings.Add(new SiteSettings { ContractBoqCeilingMode = BoqCeilingMode.Block });
+        await _db.SaveChangesAsync();
+        var id = await PurchaseContractAsync(1_000m);
+        var contract = await _db.Contracts.SingleAsync(c => c.Id == id);
+        contract.OperationalProjectId = project.Id;
+        _db.ContractLines.Add(new ContractLine
+        {
+            ContractId = id,
+            ProjectBoqLineId = revision.Lines[0].Id,
+            ProcurementOwnerUserId = _author,
+            Quantity = 11,
+            NegotiatedUnitPrice = 100,
+        });
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ContractValidationException>(() => _sut.SubmitAsync(id,
+            new SubmitContractReviewRequest { ReviewerUserIds = [_tagged] }, _author, canSeeAll: true, CancellationToken.None));
+
+        Assert.Equal("CONTRACT_BOQ_CEILING_EXCEEDED", error.Code);
+        Assert.Contains("STEEL-01", error.Message);
+        var after = await _db.Contracts.AsNoTracking().SingleAsync(c => c.Id == id);
+        Assert.Equal(ContractStatus.Draft, after.Status);
+        Assert.Null(after.BoqCeilingSnapshotJson);
     }
 
     private async Task<string[]> StepRolesAsync(int contractId) =>

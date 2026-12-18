@@ -55,6 +55,11 @@ public class SiteSettings
     /// approved by the project's PM, above it by BGĐ. Null means the PM approves every request.
     /// </summary>
     public decimal? ProcurementApprovalLimit { get; set; }
+    /// <summary>
+    /// What happens when a supply or subcontract contract, or an RFQ award, goes over the contract BOQ
+    /// (unit price or cumulative quantity, #643). ADMIN chooses; the default only warns.
+    /// </summary>
+    public BoqCeilingMode ContractBoqCeilingMode { get; set; } = BoqCeilingMode.Warn;
 
     /// <summary>
     /// Lowest expected margin (percent) a quote may have to be sent for approval. Set by ADMIN;
@@ -165,4 +170,10 @@ public enum UploadLimitKind
     Customers,
     WorkTasks,
     ProjectDocuments,
+}
+
+public enum BoqCeilingMode
+{
+    Warn = 0,
+    Block = 1,
 }

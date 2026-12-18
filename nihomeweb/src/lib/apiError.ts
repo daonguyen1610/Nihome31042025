@@ -44,6 +44,8 @@ const CODED_ERRORS: Record<string, string> = {
   CONTRACT_REVIEW_NOT_YOUR_TURN: "contracts.review.error.notYourTurn",
   CONTRACT_REVIEW_NOT_ALLOWED: "contracts.review.error.notEligible",
   CONTRACT_REVIEW_LOCKED: "contracts.review.error.locked",
+  CONTRACT_BOQ_CEILING_EXCEEDED: "contracts.boqCeiling.error.exceeded",
+  CONTRACT_BOQ_CEILING_MODE_INVALID: "contracts.boqCeiling.error.modeInvalid",
   OPPORTUNITY_GATE1_REQUIRED: "opportunities.assessment.error.gateRequired",
   OPPORTUNITY_ASSESSMENT_INCOMPLETE: "opportunities.assessment.error.incomplete",
   OPPORTUNITY_ASSESSMENT_OWNER_ONLY: "opportunities.assessment.error.ownerOrViewAll",

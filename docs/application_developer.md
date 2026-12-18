@@ -1398,6 +1398,18 @@ không cần quyền quản lý user).
   hoặc `purchase-over-limit`, chọn lúc gửi theo `SiteSettings.ProcurementApprovalLimit`
   (đổi sang VND bằng `UsdVndRate`); chưa cấu hình thì mặc định `approval.purchase-contracts.procurement`, rồi `approval.purchase-contracts.project`
   (trong hạn mức hoặc hạn mức trống) hoặc `approval.purchase-contracts.board` (vượt) (`ContractReviewService`).
+  Mức trần BOQ (#643): khi gửi duyệt hợp đồng mua vào loại `Supply` hoặc `Subcontract` có `OperationalProjectId`,
+  `IContractBoqCeilingService` so từng dòng với BOQ thực hiện đã duyệt hiện hành của dự án (khớp theo `ItemCode` qua
+  `BoqLineage`). Vượt là đơn giá lớn hơn `BudgetUnitPrice` (đổi sang VND bằng `UsdVndRate`) hoặc khối lượng dòng này cộng
+  khối lượng cùng mã ở mọi hợp đồng mua vào khác của dự án (trừ `Cancelled`, kể cả Draft) lớn hơn khối lượng BOQ. Mã đã
+  bị bỏ khỏi BOQ hiện hành tính khối lượng bằng 0 (`RemovedFromBoq`); dòng BOQ có khối lượng nhỏ hơn hoặc bằng 0 và dự án
+  chưa có BOQ đã duyệt thì không kiểm. Chế độ ở `SiteSettings.ContractBoqCeilingMode` (`Warn` mặc định, `Block`;
+  `GET/PUT /api/site-settings/contract-boq-ceiling`, `system.settings.view/manage`, lỗi `CONTRACT_BOQ_CEILING_MODE_INVALID`).
+  `Block` làm `ContractReviewService.SubmitAsync` trả `400 CONTRACT_BOQ_CEILING_EXCEEDED` (hợp đồng ở Draft) và làm
+  `RfqService.BatchAwardAsync` từ chối cả lần trao thầu với cùng mã. Lúc gửi duyệt server ghi `Contract.BoqCeilingMode` và
+  `BoqCeilingSnapshotJson`; gửi lại thay bản ghi, `ClearReview` xoá. `GET /api/contracts/{id}/boq-ceiling`
+  (`crm.contracts.view` và quyền đọc hợp đồng như `Get`) trả `{ applies, mode, recorded, violations[] }`: hợp đồng Draft
+  tính trực tiếp, hợp đồng đã gửi trả bản đã ghi; số hợp đồng khác chỉ hiện cho người xem được mọi chủ sở hữu.
   Hợp đồng mua vào đã qua Draft không đổi `Direction` thành `Upstream` (`400`
   `CONTRACT_DIRECTION_LOCKED`), vì như vậy sẽ có hợp đồng bán đã ký mà chưa review.
   Hợp đồng mua vào (`Downstream`) vẫn Draft → Signed; duyệt theo hạn mức A cho
@@ -1595,7 +1607,8 @@ văn bản chưa gửi xóa theo (`contract.paymentDemands`), văn bản đã g�
 **Tiến độ thực hiện.** `GET /api/contracts/{id}/execution-progress`
 (`crm.contracts.view` + scope đọc Contract; không truy cập được trả `404`) trả ba
 thước đo độc lập `work`, `qs`, `payment` và `calculatedAt`; cố ý không có phần
-trăm tổng.
+trăm tổng. Giao diện hiện ba thẻ này ở tab `progress` (`?tab=progress`) của trang hợp đồng,
+tách khỏi tab thông tin.
 
 - `work`: null nếu thiếu `work.packages.view`; dùng quy tắc hiển thị của list gói
   công việc, chỉ gói có `ContractId` = hợp đồng. Đếm gói (huỷ tách riêng), task

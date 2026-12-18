@@ -1,6 +1,7 @@
 import type { TaskPriorityChangeResponse } from "@/services/admin/types/taskPriority";
 import type { TaskPriority } from "@/lib/taskPriority";
 import type { PersonIdentity } from "@/lib/people";
+import type { BoqCeilingMode } from "./types/contracts";
 import type { WorkPackageApprovalPreview, WorkPackageApprovalRecipients } from "./types/content";
 import api from "@/lib/api";
 import { withIdempotencyKey } from "@/lib/api";
@@ -408,6 +409,10 @@ export const constructionApi = {
       `/operational-projects/${projectId}/procurement/boq-revisions/${id}/contract`,
       { upstreamContractId, rowVersion },
     ),
+  contractBoqCeilingMode: () =>
+    api.get<{ mode: BoqCeilingMode }>("/site-settings/contract-boq-ceiling"),
+  setContractBoqCeilingMode: (mode: BoqCeilingMode) =>
+    api.put<{ mode: BoqCeilingMode }>("/site-settings/contract-boq-ceiling", { mode }),
   /** Limit A of the NICON approval matrix: a material request above it is approved by BGĐ. */
   procurementLimit: () => api.get<{ limit: number | null }>("/site-settings/procurement-limit"),
   setProcurementLimit: (limit: number | null) =>
