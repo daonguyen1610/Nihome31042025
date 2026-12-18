@@ -28,6 +28,28 @@ public sealed class VariationOrderServiceTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
+    // BMA lines keep the file's Thành tiền, which can differ from quantity x price, and the extra columns (#643).
+    [Fact]
+    public async Task ApprovalCopy_KeepsTheAmountAndDetailOfALineTheVoDoesNotTouch_AndRecomputesTheOneItChanges()
+    {
+        await SetLimitAsync(100_000_000m);
+        var steel = await _db.ProjectBoqLines.SingleAsync(x => x.Id == _steelLineId);
+        steel.Amount = 39_999_000m;
+        steel.ApplyDetail(new BoqLineDetail("DM-7", "Hòa Phát", null, null, true, null, null, null, null, null, null, null));
+        await _db.SaveChangesAsync();
+        var vo = await _sut.CreateAsync(_projectId, Draft(new VariationOrderLineRequest { ProjectBoqLineId = _concreteLineId, QuantityDelta = 5m }), Qs, default);
+        vo = (await _sut.SubmitAsync(_projectId, vo.Id, vo.RowVersion, Qs, default))!;
+        vo = (await _sut.CheckAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Cm, default))!;
+        vo = (await _sut.DecideAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Pm, default))!;
+
+        var revision = await _db.ProjectBoqRevisions.Include(x => x.Lines).SingleAsync(x => x.Id == vo.ResultBoqRevisionId);
+
+        var copiedSteel = revision.Lines.Single(x => x.ItemCode == "STEEL");
+        Assert.Equal(39_999_000m, copiedSteel.Amount);
+        Assert.Equal("Hòa Phát", copiedSteel.Detail!.Brand);
+        Assert.Equal(15m * 1_000_000m, revision.Lines.Single(x => x.ItemCode == "CONCRETE").Amount);
+    }
+
     [Fact]
     public async Task WithinLimitB_PmApproves_AndApprovalWritesAppendixAndNewBoq()
     {

@@ -1898,6 +1898,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(item => item.SheetName).HasMaxLength(31);
             b.Property(item => item.Stt).HasMaxLength(30);
             b.Property(item => item.GroupName).HasMaxLength(500);
+            b.Property(item => item.CustomerCode).HasMaxLength(80);
+            b.Property(item => item.Brand).HasMaxLength(200);
+            b.Property(item => item.Note).HasMaxLength(1000);
+            b.Property(item => item.WorkCode).HasMaxLength(80);
+            b.Property(item => item.MaterialUnitPrice).HasPrecision(18, 4);
+            b.Property(item => item.LabourUnitPrice).HasPrecision(18, 4);
+            b.Property(item => item.MaterialAmount).HasPrecision(18, 4);
+            b.Property(item => item.LabourAmount).HasPrecision(18, 4);
+            b.Property(item => item.PlannedMaterial).HasPrecision(18, 4);
+            b.Property(item => item.PlannedLabour).HasPrecision(18, 4);
+            b.Property(item => item.PlannedMachine).HasPrecision(18, 4);
+            b.Ignore(item => item.Detail);
             b.HasIndex(item => new { item.ProjectBoqRevisionId, item.ItemCode }).IsUnique();
             b.HasIndex(item => new { item.ProjectBoqRevisionId, item.SortOrder });
         });

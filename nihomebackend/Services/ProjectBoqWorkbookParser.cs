@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using ClosedXML.Excel;
+using NihomeBackend.Models;
 
 namespace NihomeBackend.Services;
 
@@ -10,10 +11,10 @@ public sealed record BoqWorkbookIssue(string Code, string? Sheet = null, string?
 
 public sealed record BoqWorkbookLine(
     string ItemCode, string SheetName, int SourceRow, string? Stt, string? GroupName,
-    string Description, string Unit, decimal Quantity, decimal? UnitPrice, decimal Amount);
+    string Description, string Unit, decimal Quantity, decimal? UnitPrice, decimal Amount, BoqLineDetail? Detail = null);
 
 public sealed record BoqWorkbookSheetSummary(
-    string Name, int ItemCount, int SkippedCount, int MissingPriceCount, int MissingUnitCount, decimal Total);
+    string Name, int ItemCount, int SkippedCount, int MissingPriceCount, int MissingUnitCount, decimal Total, int NegativeQuantityCount = 0);
 
 public sealed class BoqWorkbookParseResult
 {
@@ -83,6 +84,11 @@ public static partial class ProjectBoqWorkbookParser
         { throw new BoqWorkbookException("file"); }
         using (book)
         {
+            if (template.IsHeaderDriven)
+            {
+                ReadByHeaders(book, template, result);
+                return result;
+            }
             var expected = template.Sheets.Select(sheet => sheet.Name).Concat(template.IgnoredSheets).ToHashSet(StringComparer.OrdinalIgnoreCase);
             // Added sheets are not read (owner decision 2026-12-08).
             foreach (var extra in book.Worksheets.Where(sheet => !expected.Contains(sheet.Name)))
@@ -419,6 +425,8 @@ public static partial class ProjectBoqWorkbookParser
     public static IReadOnlyList<BoqOutlineSheet> Outline(byte[] content, BoqTemplate template)
     {
         using var book = new XLWorkbook(new MemoryStream(content));
+        // A header-driven template is one blank sheet that holds the titles.
+        if (template.IsHeaderDriven) return book.Worksheets.Select(sheet => new BoqOutlineSheet(sheet.Name, true, 0, [])).ToList();
         var profiles = template.Sheets.ToDictionary(sheet => sheet.Name, StringComparer.OrdinalIgnoreCase);
         return book.Worksheets.Select(sheet => profiles.TryGetValue(sheet.Name, out var profile)
             ? OutlineSheet(sheet, profile)
@@ -453,7 +461,7 @@ public static partial class ProjectBoqWorkbookParser
 
     // Reads a numeric cell through Excel's stored result; never recalculates the workbook. bad: a formula
     // error or missing result, a negative or too large number, or text where a number belongs.
-    private static decimal? Number(IXLWorksheet sheet, string address, out bool bad, bool allowText = false)
+    private static decimal? Number(IXLWorksheet sheet, string address, out bool bad, bool allowText = false, bool allowNegative = false)
     {
         var cell = sheet.Cell(address);
         var value = cell.HasFormula ? cell.CachedValue : cell.Value;
@@ -465,7 +473,7 @@ public static partial class ProjectBoqWorkbookParser
             bad = !allowText && value.GetText().Trim().Length > 0;
             return null;
         }
-        bad = !value.IsNumber || value.GetNumber() < 0 || value.GetNumber() > (double)MaxNumber;
+        bad = !value.IsNumber || !allowNegative && value.GetNumber() < 0 || Math.Abs(value.GetNumber()) > (double)MaxNumber;
         return bad ? null : decimal.Round((decimal)value.GetNumber(), 6, MidpointRounding.AwayFromZero);
     }
 

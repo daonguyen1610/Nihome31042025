@@ -48,6 +48,12 @@ public sealed class BoqTemplate
     // Sheets kept in the form but not read, such as the cover and the summary.
     public List<string> IgnoredSheets { get; set; } = [];
     public List<BoqTemplateSheet> Sheets { get; set; } = [];
+    // A header-driven template (BMA, 18 columns) is read by the titles in row 1 of any sheet, not by
+    // named sheets and fixed cells: HeaderColumns lists every title in order, RequiredHeaders the six a sheet must have.
+    public List<string> HeaderColumns { get; set; } = [];
+    public List<string> RequiredHeaders { get; set; } = [];
+    public string? DescriptionKey { get; set; }
+    public bool IsHeaderDriven => HeaderColumns.Count > 0;
 }
 
 // Each template is an edited copy of a customer workbook; templates.json says how to read it.

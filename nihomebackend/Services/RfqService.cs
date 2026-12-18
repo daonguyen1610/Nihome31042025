@@ -152,7 +152,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             .Where(x => x.OperationalProjectId == projectId && x.Status == TenderStatus.Preparing)
             .OrderBy(x => x.SubmissionDeadline).Select(x => new RfqTenderOption(x.Id, x.Code, x.Name)).ToListAsync(ct);
         return new(revisions.Select(x => new RfqBoqOption(x.Id, x.RevisionNumber, x.Currency,
-            x.Lines.OrderBy(l => l.SortOrder).Select(l => new RfqBoqLineOption(l.Id, l.ItemCode, l.Description, l.Unit, l.ApprovedQuantity)).ToList(),
+            x.Lines.Where(l => BoqLimitRules.IsSelectable(l.ApprovedQuantity)).OrderBy(l => l.SortOrder).Select(l => new RfqBoqLineOption(l.Id, l.ItemCode, l.Description, l.Unit, l.ApprovedQuantity)).ToList(),
             x.Status == ProjectBoqRevisionStatus.TenderApproved)).ToList(),
             vendors, owners, documents, tenders);
     }

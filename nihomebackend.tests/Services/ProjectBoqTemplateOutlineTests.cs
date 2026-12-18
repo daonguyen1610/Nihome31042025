@@ -46,10 +46,19 @@ public sealed class ProjectBoqTemplateOutlineTests
     [Fact]
     public void Outline_MarksExactlyTheProfileSheetsAsData()
     {
-        foreach (var template in ProjectBoqTemplateCatalog.All)
+        foreach (var template in ProjectBoqTemplateCatalog.All.Where(template => !template.IsHeaderDriven))
         {
             var outline = ProjectBoqTemplateCatalog.Outline(template).Where(sheet => sheet.IsData);
             Assert.Equal(template.Sheets.Select(sheet => sheet.Name), outline.Select(sheet => sheet.Name));
         }
+    }
+
+    // A header-driven template is one blank sheet of titles: it is the data sheet, with no rows.
+    [Fact]
+    public void Outline_OfAHeaderDrivenTemplate_IsItsBlankSheetAsData()
+    {
+        var outline = Assert.Single(ProjectBoqTemplateCatalog.Outline(ProjectBoqTemplateCatalog.Find("BMA-18-COT")!));
+        Assert.True(outline.IsData);
+        Assert.Equal(0, outline.ItemCount);
     }
 }

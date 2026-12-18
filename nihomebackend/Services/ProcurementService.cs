@@ -243,7 +243,7 @@ public sealed class ProcurementService(
             {
                 item.Id,
                 item.RevisionNumber,
-                Lines = item.Lines.OrderBy(line => line.SortOrder).Select(line => new
+                Lines = item.Lines.AsQueryable().Where(BoqLimitRules.Selectable).OrderBy(line => line.SortOrder).Select(line => new
                 {
                     line.Id,
                     line.ItemCode,
@@ -346,20 +346,25 @@ public sealed class ProcurementService(
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
             CostTotal = import.ManualTotal ?? parsed.Lines.Sum(line => line.Amount),
-            Lines = parsed.Lines.Select((line, index) => new ProjectBoqLine
+            Lines = parsed.Lines.Select((line, index) =>
             {
-                ItemCode = line.ItemCode,
-                Description = line.Description,
-                Unit = line.Unit,
-                ApprovedQuantity = line.Quantity,
-                BudgetUnitPrice = line.UnitPrice ?? 0,
-                Amount = line.Amount,
-                SortOrder = index,
-                SheetName = line.SheetName,
-                SourceRow = line.SourceRow,
-                Stt = line.Stt,
-                GroupName = line.GroupName,
-                PriceMissing = !line.UnitPrice.HasValue,
+                var entity = new ProjectBoqLine
+                {
+                    ItemCode = line.ItemCode,
+                    Description = line.Description,
+                    Unit = line.Unit,
+                    ApprovedQuantity = line.Quantity,
+                    BudgetUnitPrice = line.UnitPrice ?? 0,
+                    Amount = line.Amount,
+                    SortOrder = index,
+                    SheetName = line.SheetName,
+                    SourceRow = line.SourceRow,
+                    Stt = line.Stt,
+                    GroupName = line.GroupName,
+                    PriceMissing = !line.UnitPrice.HasValue,
+                };
+                entity.ApplyDetail(line.Detail);
+                return entity;
             }).ToList(),
             Sheets = parsed.Sheets.Select((sheet, index) => new ProjectBoqSheet
             {
@@ -1521,8 +1526,15 @@ public sealed class ProcurementService(
             throw new ProcurementOperationException("Chỉ được sửa dòng mua sắm khi hợp đồng còn ở trạng thái Nháp.");
         await EnsureContractNotAwardedAsync(contract.Id, ct);
         var currentRevisionId = await CurrentApprovedRevisionIdAsync(projectId, ct);
-        if (!await db.ProjectBoqLines.AnyAsync(item => item.Id == request.ProjectBoqLineId && item.ProjectBoqRevisionId == currentRevisionId, ct))
+        var boqLine = await db.ProjectBoqLines.AsNoTracking()
+            .Where(item => item.Id == request.ProjectBoqLineId && item.ProjectBoqRevisionId == currentRevisionId)
+            .Select(item => new { item.ItemCode, item.ApprovedQuantity }).SingleOrDefaultAsync(ct);
+        if (boqLine is null)
             throw new ProcurementOperationException("Dòng hợp đồng phải tham chiếu BOQ đang được duyệt.");
+        if (!BoqLimitRules.IsSelectable(boqLine.ApprovedQuantity))
+            throw new ProcurementOperationException(
+                $"Mã '{boqLine.ItemCode}' có khối lượng bằng hoặc nhỏ hơn 0 nên không chọn được vào hợp đồng.",
+                BoqLimitRules.NotSelectableCode, new { itemCode = boqLine.ItemCode });
         await ValidateProjectUserAsync(projectId, request.ProcurementOwnerUserId, BuyerPermission, "Chủ sở hữu mua hàng", ct);
         if (await db.ContractLines.AnyAsync(item => item.ContractId == request.ContractId &&
             item.ProjectBoqLineId == request.ProjectBoqLineId && item.Id != excludeId, ct))
@@ -2043,6 +2055,7 @@ public sealed class ProcurementService(
             Stt = line.Stt,
             GroupName = line.GroupName,
             PriceMissing = line.PriceMissing,
+            Detail = line.Detail,
         }).ToList(),
     };
 

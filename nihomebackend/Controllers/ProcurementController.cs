@@ -450,7 +450,7 @@ public sealed class ProcurementController(
             Audit(action, resourceType, projectId, result!);
             return created ? StatusCode(StatusCodes.Status201Created, result) : Ok(result);
         }
-        catch (ProcurementOperationException exception) { return BadRequest(new { code = exception.Code, message = exception.Message }); }
+        catch (ProcurementOperationException exception) { return BadRequest(new { code = exception.Code, message = exception.Message, @params = exception.Values }); }
         catch (BoqWorkbookException exception) { return BadRequest(new { exception.Code, messageKey = $"boqWorkbook.error.{exception.Code}", exception.Limit }); }
         catch (ContractValidationException exception) when (ApprovalEmailErrors.BodyOf(exception) is { } body) { return BadRequest(body); }
     }
@@ -468,7 +468,7 @@ public sealed class ProcurementController(
             Audit(action, resourceType, projectId, result);
             return Ok(result);
         }
-        catch (ProcurementOperationException exception) { return BadRequest(new { code = exception.Code, message = exception.Message }); }
+        catch (ProcurementOperationException exception) { return BadRequest(new { code = exception.Code, message = exception.Message, @params = exception.Values }); }
         catch (BoqWorkbookException exception) { return BadRequest(new { exception.Code, messageKey = $"boqWorkbook.error.{exception.Code}", exception.Limit }); }
         catch (ContractValidationException exception) when (ApprovalEmailErrors.BodyOf(exception) is { } body) { return BadRequest(body); }
     }

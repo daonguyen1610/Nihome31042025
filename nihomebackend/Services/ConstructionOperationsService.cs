@@ -218,6 +218,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         {
             var lines = await db.ProjectBoqLines.AsNoTracking()
                 .Where(x => x.ProjectBoqRevisionId == revisionId.Value)
+                .Where(BoqLimitRules.Selectable)
                 .OrderBy(x => x.SortOrder)
                 .Select(x => new { x.Id, x.ItemCode, x.Description, x.Unit, x.ApprovedQuantity })
                 .ToListAsync(ct);

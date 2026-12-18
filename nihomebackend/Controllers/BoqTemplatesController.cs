@@ -21,6 +21,7 @@ public sealed class BoqTemplatesController : ControllerBase
     {
         template.Code,
         template.NameKey,
+        template.DescriptionKey,
         template.File,
         Sheets = ProjectBoqTemplateCatalog.Outline(template)
             .Select(sheet => new { sheet.Name, sheet.IsData, sheet.ItemCount }),

@@ -91,6 +91,8 @@ public sealed class ProjectBoqLineResponse
     public string? Stt { get; set; }
     public string? GroupName { get; set; }
     public bool PriceMissing { get; set; }
+    // The other columns of the 18-column template; null for lines of other templates.
+    public BoqLineDetail? Detail { get; set; }
 }
 
 public class MaterialRequestResponse
