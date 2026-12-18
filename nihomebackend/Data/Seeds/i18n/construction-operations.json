@@ -2473,5 +2473,13 @@
     "en": "Each version of the template and its checklist.",
     "zh": "模板的各个版本及其检查内容。",
     "ja": "テンプレートの各版と、その検査内容です。"
+  },
+  {
+    "key": "construction.qaQc.detail.fileUnavailable",
+    "category": "construction",
+    "vi": "Tệp chưa có trên hệ thống, chưa xem hoặc tải được.",
+    "en": "The file is not on the system yet, so it cannot be previewed or downloaded.",
+    "zh": "文件尚未在系统中，暂时无法预览或下载。",
+    "ja": "ファイルがまだシステムにないため、プレビューもダウンロードもできません。"
   }
 ]

@@ -576,6 +576,7 @@ export function QaQcDossiersPanel({
         )}
       </section>
       <QaQcDossierDetailDialog
+        projectId={projectId}
         row={detailRow}
         templateCode={
           templates.find((template) => template.id === detailRow?.templateId)?.code ??
