@@ -263,6 +263,38 @@ Lưu ý: 11 tiêu chí đánh giá cá nhân trong mẫu ISO `NS2-M01` khác v�
 
 ### 3.0 Dự án
 
+**Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/001-projects/spec.md`.
+
+*Trạng thái Dự án*
+
+```mermaid
+stateDiagram-v2
+  [*] --> Planning: Tạo Dự án
+  Planning --> Active
+  Planning --> Cancelled
+  Active --> OnHold: Tạm dừng
+  OnHold --> Active
+  Active --> Completed: Duyệt cổng 7
+  Active --> Cancelled
+  OnHold --> Cancelled
+  Completed --> Active: Mở lại, cần lý do
+  Cancelled --> [*]: Không mở lại
+```
+
+*Cổng 6: bàn giao và quyết toán*
+
+```mermaid
+flowchart TD
+    A["PM mở phần Bàn giao, quyết toán và bảo hành"] --> B{"Đủ điều kiện?"}
+    B -- "Không" --> C["Hiện từng mục thiếu kèm đường dẫn"]
+    B -- "Có" --> D["PM chọn một người giữ quyền duyệt và trình"]
+    D --> E["Đề nghị chờ người được chọn hoặc người được ủy quyền"]
+    E --> F{"Quyết định"}
+    F -- "Trả lại kèm lý do" --> G["PM sửa rồi trình lại"]
+    G --> D
+    F -- "Duyệt" --> H["Lưu bản chụp bằng chứng và hạn bảo hành"]
+```
+
 Mở **CRM → Dự án** để tạo hoặc tìm dự án trước khi làm việc ở các phân hệ khác. Danh sách là một bảng, mỗi dòng một dự án đọc từ trên xuống: mã, tên và khách hàng, trạng thái, quản lý dự án, thời gian thực hiện, số Cơ hội, Báo giá, Hợp đồng liên kết và ngày cập nhật gần nhất (màn hình máy tính từ 1280px hiện đủ cột; máy tính bảng ẩn quản lý dự án, thời gian và ngày cập nhật; điện thoại giữ tên, khách hàng, trạng thái và các con số). Bấm vào tên dự án để mở; giữ Ctrl/Cmd hoặc bấm chuột giữa để mở ở thẻ mới. Các ô khác bôi đen và sao chép được. Trang chi tiết có liên kết tới các bản ghi đó và tới Hồ sơ thiết kế. Tìm theo mã hoặc tên dự án; bộ lọc trạng thái vẫn dùng được khi tìm không ra kết quả.
 
 **Thông tin công trình.** Hộp **Tạo dự án** và **Chỉnh sửa dự án** bắt buộc nhập **Địa chỉ dự án**, **Loại hình** (Xây mới hoặc Cải tạo), **Ngành nghề kinh doanh** (danh mục lĩnh vực của NICON, tự điền theo khách hàng, sửa được) và **Diện tích (m²)**. Dự án tạo nhanh từ Cơ hội, Hợp đồng hoặc khi chuyển Lead chỉ cần tên; trang chi tiết dự án hiện mục **Thông tin công trình** và báo còn thiếu gì, bấm **Sửa** để bổ sung. **Xuất Excel** danh sách dự án có cả bốn cột này.
@@ -506,6 +538,100 @@ Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách phải 
 Dự án còn phiếu khiếu nại thì không xóa được. Chưa có nhắc quá hạn và chưa đóng dự án theo số phiếu mở (cổng 7, xem [issue #529](https://github.com/daonguyen1610/Nihome31042025/issues/529)).
 
 ### 3.1 CRM, Báo giá, Đấu thầu, Hợp đồng
+
+**Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/002-crm-sales/spec.md`.
+
+*Đường bán hàng tổng thể*
+
+```mermaid
+flowchart LR
+  L["Lead"] -->|"Chuyển thành Cơ hội: Dự án có mã tạm TMP"| O1["Cơ hội: Tiếp cận"]
+  O1 --> O2["Khảo sát"]
+  O2 --> G{"Cổng 1 đã qua?"}
+  G -->|"Chưa"| P["Phiếu đánh giá PH-01"]
+  P --> G
+  G -->|"Rồi"| O3["Báo giá hoặc Đấu thầu"]
+  O3 --> O4["Thương thảo"]
+  O4 --> C["Hợp đồng đầu ra Đã ký"]
+  C --> W["Cơ hội Won"]
+  O1 -.->|"Thua, cần lý do và ghi chú"| LOST["Cơ hội Thua"]
+  O2 -.-> LOST
+  O3 -.-> LOST
+  O4 -.-> LOST
+```
+
+*Vòng đời Báo giá*
+
+```mermaid
+stateDiagram-v2
+  [*] --> Nhap: Tạo báo giá
+  Nhap --> ChoKD: Gửi duyệt, chọn một người mỗi bước
+  ChoKD --> ChoBGD: Người Kinh doanh được chọn duyệt
+  ChoKD --> Nhap: Trả lại, bắt buộc có lý do
+  ChoKD --> Nhap: Người phụ trách hoặc người xem mọi báo giá rút về Nháp
+  ChoBGD --> DaDuyet: Người Ban Giám đốc được chọn duyệt
+  ChoBGD --> Nhap: Trả lại, bắt buộc có lý do
+  ChoBGD --> Nhap: Người phụ trách hoặc người xem mọi báo giá rút về Nháp
+  DaDuyet --> Nhap: Sửa giá sau duyệt
+  DaDuyet --> DaGui: Gửi khách, cần rà soát Tài chính đúng phiên bản
+  DaGui --> KhachDuyet: Khách duyệt
+  DaGui --> TuChoi
+  DaGui --> HetHan
+  KhachDuyet --> [*]
+
+  state "Nháp" as Nhap
+  state "Chờ Kinh doanh kiểm tra" as ChoKD
+  state "Chờ Ban Giám đốc phê duyệt" as ChoBGD
+  state "Đã duyệt" as DaDuyet
+  state "Đã gửi khách" as DaGui
+  state "Khách đã duyệt" as KhachDuyet
+  state "Từ chối" as TuChoi
+  state "Hết hạn" as HetHan
+```
+
+*Vòng đời Hợp đồng bán ra*
+
+```mermaid
+stateDiagram-v2
+  [*] --> BanNhap
+  BanNhap --> XemXet: Gửi xem xét
+  XemXet --> BanNhap: Một người trả lại, kèm lý do
+  XemXet --> DaDuyet: Pháp chế, Kế toán, Trưởng bộ phận Kinh doanh, Ban Giám đốc đều duyệt
+  DaDuyet --> DaKy: Có bản scan hợp đồng đã ký
+  DaKy --> ThucHien: Có bản scan đã ký
+  ThucHien --> TamDung
+  TamDung --> ThucHien
+  ThucHien --> QuyetToan: Có HD-04 và giá trị được Ban Giám đốc duyệt
+  QuyetToan --> ThanhLy: Mọi đợt thanh toán đã thanh toán
+  DaKy --> DaHuy: Huỷ kèm lý do, cần quyền huỷ hợp đồng đã ký
+  ThucHien --> DaHuy: Huỷ kèm lý do, cần quyền huỷ hợp đồng đã ký
+  TamDung --> DaHuy: Huỷ kèm lý do, cần quyền huỷ hợp đồng đã ký
+  ThanhLy --> [*]
+
+  state "Bản nháp" as BanNhap
+  state "Đang xem xét" as XemXet
+  state "Đã duyệt" as DaDuyet
+  state "Đã ký" as DaKy
+  state "Đang thực hiện" as ThucHien
+  state "Tạm dừng" as TamDung
+  state "Đã quyết toán" as QuyetToan
+  state "Đã thanh lý" as ThanhLy
+  state "Đã huỷ" as DaHuy
+```
+
+*Duyệt Hợp đồng mua vào theo hạn mức A*
+
+```mermaid
+flowchart TD
+  A["Hợp đồng mua vào ở Bản nháp"] --> B["Gửi xem xét"]
+  B --> C["Bước 1: Trưởng bộ phận Cung ứng kiểm tra"]
+  C -->|"Trả lại kèm lý do"| A
+  C --> D{"Giá trị đã đổi sang VND lớn hơn hạn mức A?"}
+  D -->|"Không"| E["Bước 2: PM duyệt"]
+  D -->|"Có"| F["Bước 2: Ban Giám đốc duyệt"]
+  E --> G["Đã duyệt: mới được đánh dấu Đã ký"]
+  F --> G
+```
 
 #### 3.1.1 Khách hàng
 
@@ -796,6 +922,44 @@ Trong chi tiết Dự án, người có quyền quản lý dự án lập tiến
 
 ### 3.2 Thiết kế
 
+**Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/003-design/spec.md`.
+
+*Ba giai đoạn thiết kế đến IFC*
+
+```mermaid
+flowchart LR
+  A["Tạo hồ sơ: mở ở Ý tưởng"] --> B["Ý tưởng: trình phương án, ghi ý kiến khách"]
+  B -->|"Khách duyệt, có TK-M03 đã ký: chốt một phương án"| C["Cơ sở"]
+  C -->|"Đã trình đủ Kiến trúc, Kết cấu, MEP"| D["Chi tiết, rà soát chéo"]
+  D -->|"Khách duyệt revision Chi tiết mới nhất, có BB-02"| P["Gửi duyệt phát hành: người được chọn ở từng bước duyệt lần lượt"]
+  P -->|"PM duyệt, kiểm lại điều kiện"| E["Phát hành IFC"]
+  E --> F["Gửi IFC cho Cung ứng"]
+  F --> G["Cung ứng xác nhận đã nhận"]
+  E --> H["Thi công chỉ dùng IFC đã phát hành"]
+```
+
+*Gói IFC: gửi duyệt và phát hành*
+
+```mermaid
+stateDiagram-v2
+  state "Nháp" as Draft
+  state "Chờ kiểm tra" as PendingCheck
+  state "Chờ duyệt" as PendingApproval
+  state "Đã phát hành" as Released
+  state "Đã hủy" as Cancelled
+  [*] --> Draft: Tạo gói
+  Draft --> PendingCheck: Gửi duyệt, luồng còn bước sau bước đầu
+  Draft --> PendingApproval: Gửi duyệt, luồng chỉ có một bước
+  PendingCheck --> PendingCheck: Duyệt một bước, còn bước sau
+  PendingCheck --> PendingApproval: Duyệt bước trước bước cuối
+  PendingApproval --> Released: Người bước cuối duyệt, kiểm lại điều kiện
+  PendingCheck --> Draft: Trả lại kèm lý do hoặc người lập rút
+  PendingApproval --> Draft: Trả lại kèm lý do hoặc người lập rút
+  Draft --> Cancelled: Hủy kèm lý do
+  Released --> [*]
+  Cancelled --> [*]
+```
+
 Mục tiêu: kiểm soát hồ sơ kỹ thuật, tránh sai lệch trước khi thi công. Menu **Thiết kế → Hồ Sơ Thiết Kế**. Hồ sơ nằm trên hai trang, mỗi trang không quá sáu tab. Trang **Giai đoạn thiết kế** có các tab Tổng quan, Thiết kế ý tưởng, Thiết kế cơ sở, Thiết kế chi tiết và Phát hành IFC. Trang **Phối hợp và hồ sơ** có các tab Đội ngũ, Tiến độ, Tài liệu và Trình duyệt. Nút ở đầu hồ sơ chuyển giữa hai trang, và liên kết cũ có `?tab=` tự chuyển sang đúng trang. Tab đang mở được giữ trên URL, nên tải lại trang hay bấm quay lại vẫn đúng tab.
 
 #### 3.2.1 Hồ sơ thiết kế, đội ngũ và tiến độ
@@ -946,6 +1110,39 @@ Xác nhận này không phải duyệt thiết kế và không tạo RFQ hay đ�
 
 ### 3.3 Pháp lý
 
+**Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/004-permits/spec.md`.
+
+*Trạng thái giấy phép với cơ quan cấp*
+
+```mermaid
+stateDiagram-v2
+  [*] --> ChuaChuanBi
+  ChuaChuanBi --> DangChuanBi
+  DangChuanBi --> DaNop: Cần bộ hồ sơ nộp và ngày nộp
+  DangChuanBi --> BiTuChoi
+  DaNop --> DangThamDinh
+  DaNop --> BoSung
+  DaNop --> DaCap
+  DaNop --> BiTuChoi
+  DangThamDinh --> BoSung
+  DangThamDinh --> DaCap: Cần giấy phép đã cấp và ngày cấp
+  DangThamDinh --> BiTuChoi
+  BoSung --> DangChuanBi
+  BoSung --> DaNop
+  DaCap --> HetHan
+  BiTuChoi --> DangChuanBi
+  HetHan --> DangChuanBi
+
+  state "Chưa chuẩn bị" as ChuaChuanBi
+  state "Đang chuẩn bị" as DangChuanBi
+  state "Đã nộp" as DaNop
+  state "Đang thẩm định" as DangThamDinh
+  state "Bổ sung hồ sơ" as BoSung
+  state "Đã cấp" as DaCap
+  state "Bị từ chối" as BiTuChoi
+  state "Hết hạn" as HetHan
+```
+
 Menu **Pháp lý** (`/admin/permits`). Trang có hai tab: **Giấy phép** và **Mẫu checklist pháp lý**. Nút **Thiết lập Pháp lý** ở đầu trang luôn bấm được; khi chưa lọc theo dự án, hộp thoại hỏi dự án trước.
 
 #### 3.3.1 Gắn hồ sơ pháp lý và checklist
@@ -999,6 +1196,38 @@ Trạng thái với cơ quan và trạng thái công việc nội bộ tách nha
 Mỗi giấy phép hiện **Số lần bị trả**: số lần chuyển sang Bổ sung hồ sơ hoặc Bị từ chối. Giấy phép đã bị trả không tính là đạt lần nộp đầu trong KPI Pháp lý; bằng chứng KPI hiện số lần bị trả của từng giấy phép.
 
 ### 3.4 Thi công và Nghiệm thu
+
+**Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/005-construction/spec.md`.
+
+*Hai giai đoạn: chuẩn bị rồi thi công*
+
+```mermaid
+flowchart LR
+  A["Hợp đồng đầu ra Đã ký"] --> B["Phòng CM chuẩn bị: WBS, Gantt, S-Curve, BCH, nguồn lực, Ngân sách cơ sở"]
+  B --> C{"Server kiểm tra gate khởi công"}
+  C -->|"Thiếu điều kiện"| D["Từ chối, liệt kê điều kiện thiếu"]
+  D --> B
+  C -->|"Đạt"| E["ReadyToStart hoặc InConstruction, lưu bản chụp bằng chứng và người kiểm tra"]
+  E --> F["BCH vận hành công trường và Phòng CM giám sát song song"]
+  F --> G["QS, nghiệm thu, hoàn công, bàn giao"]
+```
+
+*Biên bản nghiệm thu từng phần*
+
+```mermaid
+stateDiagram-v2
+  [*] --> BanNhap
+  BanNhap --> ChoDuyet: Gửi
+  ChoDuyet --> DaDuyet: Duyệt, người duyệt khác người lập và người gửi
+  ChoDuyet --> BiTuChoi: Từ chối, người gửi nhận thông báo
+  BiTuChoi --> ChoDuyet: Sửa rồi gửi lại
+  DaDuyet --> [*]: Khóa
+
+  state "Bản nháp" as BanNhap
+  state "Chờ duyệt" as ChoDuyet
+  state "Đã duyệt" as DaDuyet
+  state "Bị từ chối" as BiTuChoi
+```
 
 Mục tiêu: quản lý công trường, kiểm soát chất lượng, tiến độ và an toàn từng giai đoạn.
 
@@ -1218,6 +1447,41 @@ Công việc đang nằm trong một kế hoạch thì không xóa được, k�
 
 ### 3.5 Cung ứng
 
+**Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/006-procurement-boq/spec.md`.
+
+*RFQ, so sánh giá và trao thầu*
+
+```mermaid
+flowchart TD
+  A["Cung ứng tạo RFQ từ dòng BOQ đã duyệt"] --> B["Mời nhà cung cấp đang hoạt động: mời dưới 3 thì cảnh báo, vẫn phát hành"]
+  B --> C["Nhà cung cấp báo giá qua cổng, đường dẫn có hạn"]
+  C --> D["So sánh giá: dòng thiếu giá khác giá 0"]
+  D --> E["Ban giám đốc trao thầu: chọn bên điểm thấp hơn cần lý do"]
+  E --> Q{"Dưới 3 nhà cung cấp có báo giá còn hiệu lực?"}
+  Q -->|"Có, thiếu loại lý do, giải trình hoặc tài liệu"| Qx["Server chặn"]
+  Qx --> E
+  Q -->|"Không, hoặc đủ lý do và tài liệu"| F{"Phân bổ khớp nhu cầu?"}
+  F -->|"Thiếu hoặc vượt"| G["Server chặn"]
+  G --> E
+  F -->|"Khớp"| H["Mỗi nhà cung cấp được chọn có một hợp đồng đầu vào Nháp, dòng và giá trị bị khóa"]
+```
+
+*Yêu cầu vật tư và hạn mức A*
+
+```mermaid
+flowchart TD
+  A["Lập MR: PM, Cung ứng, Trưởng bộ phận Cung ứng, hoặc tạo từ đề xuất BCH đã được Phòng CM duyệt"] --> B{"Khối lượng vượt hạn mức BOQ còn lại?"}
+  B -->|"Có"| C["Server từ chối khi lưu"]
+  B -->|"Không"| D["Trình duyệt: hạn mức A ghi vào yêu cầu lúc trình"]
+  D --> E{"Giá trị vượt hạn mức A?"}
+  E -->|"Không, hoặc A để trống"| F["PM của dự án duyệt"]
+  E -->|"Vượt"| G["Chỉ Ban giám đốc duyệt"]
+  F --> H["Đã duyệt"]
+  G --> H
+  H --> I["Đáp ứng một phần hoặc Đã đáp ứng"]
+  D --> J["Từ chối hoặc Đã huỷ, cần lý do"]
+```
+
 Các màn hình theo dự án nằm trong **Cung ứng**: chọn Dự án rồi chọn tab. **Kiểm soát cung ứng** có các tab IFC, Máy và nhân công đã duyệt, Cảnh báo vật tư, Phiên bản BOQ và Yêu cầu vật tư. **Thực hiện mua hàng** có các tab Dòng hợp đồng, Nhập / xuất kho và Đánh giá nhà cung cấp. Liên kết cũ có `?tab=` tự chuyển sang đúng trang.
 
 #### 3.5.1 Nhà cung cấp / Thầu phụ
@@ -1308,6 +1572,59 @@ Cảnh báo tự cập nhật sau khi duyệt BOQ, duyệt/hủy yêu cầu vậ
 Mở cảnh báo để so nhu cầu/hạn mức với số đã nhận, đã xuất, tồn và chênh lệch, kèm khách hàng, dự án, hợp đồng (không có giá trị tiền), chứng từ nguồn, người được giao, lịch sử. Người được giao hoặc PM chọn **Tiếp nhận xử lý**, ghi người xử lý, hành động và thời hạn. Việc này chỉ ghi trách nhiệm, không đóng cảnh báo. Hệ thống tự đóng khi dữ liệu nguồn được sửa và tự mở lại nếu tình trạng tái diễn.
 
 ### 3.6 Tài chính
+
+**Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/007-finance/spec.md`.
+
+*Hai chiều tiền: phải thu và phải trả*
+
+```mermaid
+flowchart LR
+  A["Sổ hợp đồng: một bản ghi cho mỗi hợp đồng"] --> B["Hợp đồng đầu ra, Upstream, với khách hàng"]
+  A --> C["Hợp đồng đầu vào, Downstream, với nhà cung cấp hoặc thầu phụ"]
+  B --> D["Theo dõi phải thu"]
+  C --> E["Theo dõi phải trả"]
+  C --> F["Đề nghị thanh toán đầu vào"]
+```
+
+*Đề nghị thanh toán đầu vào*
+
+```mermaid
+stateDiagram-v2
+  [*] --> Nhap
+  Nhap --> DangKiemTra: Kế toán phụ trách kiểm tra, cần ít nhất một chứng từ
+  DangKiemTra --> SanSang
+  SanSang --> DaPheDuyet: Người được chọn duyệt khoản này trong đợt chi
+  SanSang --> DaTuChoi: Trả lại trong đợt chi, hoặc từ chối khi chưa vào đợt
+  DaPheDuyet --> DaThanhToan
+  DaPheDuyet --> DaHuy: Ban giám đốc huỷ, kèm lý do
+  DaThanhToan --> [*]
+
+  state "Nháp" as Nhap
+  state "Đang kiểm tra" as DangKiemTra
+  state "Sẵn sàng phê duyệt" as SanSang
+  state "Đã phê duyệt" as DaPheDuyet
+  state "Đã từ chối" as DaTuChoi
+  state "Đã thanh toán" as DaThanhToan
+  state "Đã hủy" as DaHuy
+```
+
+*Phát sinh (VO) từ công trường*
+
+```mermaid
+flowchart TD
+  A["CHT hoặc QS lập VO"] --> B["Chờ Phòng CM kiểm tra"]
+  B --> C["Đã kiểm tra: so giá trị trước VAT với hạn mức B"]
+  C --> D{"Vượt hạn mức B? B chưa nhập thì coi là vượt"}
+  D -->|"Không"| E["PM của dự án duyệt"]
+  D -->|"Có"| F["Ban giám đốc duyệt"]
+  E --> G{"Kết quả"}
+  F --> G
+  G -->|"Trả lại kèm lý do"| A
+  G -->|"Duyệt"| H["Đã duyệt: tạo phiên bản BOQ mới, BOQ cũ cộng phát sinh"]
+  H --> I{"VO đổi giá với CĐT?"}
+  I -->|"Có"| J["Tạo phụ lục hợp đồng Đã gửi duyệt, chỉ cộng vào giá trị hiện tại khi được duyệt"]
+  I -->|"Không, VO nội bộ"| K["Không có phụ lục"]
+```
 
 Hợp đồng là một bản ghi duy nhất trong **Sổ hợp đồng** ([3.1.7](#317-hợp-đồng)). Tài chính chỉ lọc và theo dõi; bấm một dòng sẽ mở đúng hợp đồng đó, có nút quay lại danh sách đã lọc.
 
@@ -1424,6 +1741,28 @@ Dự kiến: ghi thu từ chủ đầu tư, chi cho vật tư và thầu phụ; 
 
 ### 3.7 Tài liệu dự án và Google Drive
 
+**Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/008-documents-drive/spec.md`.
+
+*Tải tệp và đồng bộ lên Drive*
+
+```mermaid
+flowchart TD
+  A["Tải tệp lên một danh mục"] --> B["Lưu trên máy chủ: Pending"]
+  B --> C{"Drive đang kết nối?"}
+  C -->|"Không"| D["Giữ Pending, chờ nối lại"]
+  D --> C
+  C -->|"Có"| E["Processing: đẩy lên đúng thư mục Drive của dự án"]
+  E --> F{"Kết quả"}
+  F -->|"Thành công"| G["Synced, có liên kết Drive, kiểm tra nội dung, xóa bản tạm"]
+  F -->|"Lỗi tạm thời: hết thời gian chờ, mất mạng, giới hạn tần suất"| H["Giữ Pending, thử lại sau 1 phút, không tính lượt thử"]
+  F -->|"Lỗi cấu hình, đăng nhập hoặc hết dung lượng"| I["Giữ Pending, thử lại sau 5 phút, không tính lượt thử"]
+  F -->|"Lỗi riêng của tệp"| J{"Đã thử 3 lần?"}
+  H --> E
+  I --> E
+  J -->|"Chưa"| E
+  J -->|"Rồi"| K["Failed, thông báo Admin một lần, vẫn gửi lại thủ công được"]
+```
+
 Danh mục **Tài liệu dự án** ([3.0](#30-dự-án)) gom tệp của Báo giá, Hợp đồng, Khảo sát, Thiết kế cơ sở, Thiết kế chi tiết, Giấy phép, Nghiệm thu, Hoàn công, Bàn giao và tệp tải trực tiếp lên dự án. Dữ liệu cũ không tự nhập vào.
 
 **Quyền đọc.** Thành viên dự án đang hoạt động đọc được tài liệu của các phân hệ/danh mục mình có quyền xem. Là thành viên không tự thấy tài liệu Tài chính và không có quyền tải lên, xóa hay gửi lại. Kết thúc thành viên thì mất quyền đọc; chủ/quản lý dự án và người có quyền xem tất cả giữ phạm vi của mình.
@@ -1522,6 +1861,21 @@ Tệp và thư mục trong thùng rác Drive [bị Google xóa vĩnh viễn sau 
 
 ### 3.8 Báo cáo và KPI
 
+**Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/009-reports-kpi/spec.md`.
+
+*Từ bản ghi nguồn đến khóa kỳ KPI*
+
+```mermaid
+flowchart TD
+  A["Bản ghi nguồn: công việc Đã xác nhận KPI, hồ sơ nguồn đã duyệt"] --> B["Tính phần định lượng, mặc định 70%: điểm từ 0 đến 120"]
+  B --> C["Người có quyền chấm KPI chấm 5 tiêu chí, mặc định 30%"]
+  C --> D{"Điều kiện khóa kỳ"}
+  D -->|"Thiếu đánh giá, không có số liệu định lượng, khiếu nại còn mở, loại trừ chưa duyệt, thiếu mục tiêu hoặc dữ liệu nguồn lỗi"| E["Server từ chối khóa"]
+  E --> B
+  D -->|"Đủ"| F["HCNS khóa kỳ: giữ nguyên kết quả, mục tiêu, tỷ lệ, tên chỉ số"]
+  F --> G["Không mở khóa lại"]
+```
+
 #### 3.8.1 Bảng điều khiển
 
 **Bảng điều khiển** quản trị hiện chỉ tổng hợp nội dung website và tuyển dụng. Bảng tổng hợp cho Ban giám đốc (lead, cơ hội, hợp đồng, dự án, tiến độ thi công, tài chính, cung ứng, phễu lead, cảnh báo tiến độ) là mục tiêu. Tỷ lệ trúng thầu có ở trang **Đấu thầu** ([3.1.5](#315-đấu-thầu)).
@@ -1593,6 +1947,21 @@ Quản trị viên thêm, đổi tên và đổi thứ tự vị trí, chỉ s�
 Chỉ số chưa có nguồn hiện "Chưa có nguồn dữ liệu" và không tính vào điểm. Phần kiểm tra ATLĐ định kỳ của chỉ số an toàn và tỷ lệ khiếu nại của chỉ số QS thầu phụ cũng chưa có nguồn. `DEPT_HEAD`, `DESIGN_MANAGER` và `WAREHOUSE` chưa thuộc vị trí KPI nào; quản trị viên gắn thêm được. Nguồn và cách tính từng chỉ số: [KPI Framework and Source Evidence](application_developer.md#719-kpi-framework-and-source-evidence).
 
 ### 3.9 Thông báo và tính năng dùng chung
+
+**Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/010-platform/spec.md`.
+
+*Luồng duyệt cấu hình được*
+
+```mermaid
+flowchart TD
+  A["ADMIN cấu hình luồng cho một nghiệp vụ: tối đa 3 bước, một luồng mỗi nghiệp vụ"] --> B["Người gửi chọn người duyệt cho từng bước"]
+  B --> C["Hồ sơ giữ chuỗi duyệt lúc gửi"]
+  C --> D["Bước 1"]
+  D --> F["Bước 2"]
+  F --> G["Bước 3"]
+  G --> H["Duyệt xong"]
+  A -.->|"Sửa luồng chỉ áp dụng cho lần gửi sau"| B
+```
 
 | Tính năng | Tình trạng |
 |---|---|
