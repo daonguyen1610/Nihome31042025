@@ -428,27 +428,15 @@ const Workflows = () => {
     );
   };
 
-  // Who the permission reaches today, department by department, so ADMIN sees what a change in Phân quyền does.
+  // Who holds the permission today, so ADMIN sees what a change in Phân quyền does.
   const holdersOf = (code: string) => {
-    const departments = permissions.find((item) => item.code === code)?.departments ?? [];
-    if (departments.length === 0) return null;
+    const people = permissions.find((item) => item.code === code)?.people ?? [];
+    if (people.length === 0) return null;
     return (
-      <div className="mt-1.5 space-y-0.5 text-xs text-muted-foreground">
-        <p className="font-medium text-foreground">{t("workflow.holdersLabel")}</p>
-        <ul className="space-y-0.5">
-          {departments.map((group) => (
-            <li key={group.departmentLabelKey ?? "none"}>
-              <span className="font-medium">
-                {group.departmentLabelKey
-                  ? t(group.departmentLabelKey)
-                  : t("people.departmentUnassigned")}
-                :
-              </span>{" "}
-              {group.people.join(", ")}
-            </li>
-          ))}
-        </ul>
-      </div>
+      <p className="mt-1.5 text-xs text-muted-foreground">
+        <span className="font-medium text-foreground">{t("workflow.holdersLabel")}: </span>
+        {people.join(", ")}
+      </p>
     );
   };
 

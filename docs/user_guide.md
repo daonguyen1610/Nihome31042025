@@ -2573,8 +2573,7 @@ flowchart TD
   A -.->|"Sửa luồng chỉ áp dụng<br/>cho lần gửi sau"| B
 ```
 
-- Ở **Cài đặt → Luồng duyệt → Sửa**, dưới ô chọn quyền của mỗi bước có danh sách "Người đang có quyền này, theo phòng ban": tên phòng ban và tên từng người, kể cả người của quyền cùng duyệt.
-- Người chưa gắn phòng ban hiện ở dòng "Chưa thuộc phòng ban".
+- Ở **Cài đặt → Luồng duyệt → Sửa**, dưới ô chọn quyền của mỗi bước có dòng "Người có quyền duyệt" kèm tên từng người giữ quyền đó, kể cả quyền cùng duyệt.
 - Muốn đổi ai duyệt được bước này, cấp hoặc gỡ quyền đó ở **Phân quyền**; danh sách tự cập nhật.
 
 *Xóa vĩnh viễn aggregate*

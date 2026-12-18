@@ -205,28 +205,17 @@ public class WorkflowConfigService(AppDbContext db, IPermissionService permissio
 
     public async Task<List<ApprovalPermissionResponse>> ApprovalPermissionsAsync(CancellationToken ct = default)
     {
-        var people = (await db.Users.AsNoTracking().Where(user => user.IsActive)
-            .Select(user => new
-            {
-                user.Id,
-                user.FullName,
-                user.Email,
-                DepartmentLabelKey = user.Department == null ? null : user.Department.LabelKey,
-            })
+        var names = (await db.Users.AsNoTracking().Where(user => user.IsActive)
+            .Select(user => new { user.Id, user.FullName, user.Email })
             .ToListAsync(ct))
-            .ToDictionary(user => user.Id, user => (
-                Name: user.FullName ?? user.Email ?? $"#{user.Id}", user.DepartmentLabelKey));
+            .ToDictionary(user => user.Id, user => user.FullName ?? user.Email ?? $"#{user.Id}");
         var responses = new List<ApprovalPermissionResponse>();
         foreach (var code in ApprovalPermissions.Required.Keys)
         {
             var holders = await HoldersAsync(code, ct);
-            var departments = holders.Where(people.ContainsKey).Select(id => people[id])
-                .GroupBy(user => user.DepartmentLabelKey)
-                .OrderBy(group => group.Key is null).ThenBy(group => group.Key, StringComparer.Ordinal)
-                .Select(group => new ApprovalHolderDepartmentResponse(
-                    group.Key, group.Select(user => user.Name).Order(StringComparer.CurrentCultureIgnoreCase).ToList()))
-                .ToList();
-            responses.Add(new ApprovalPermissionResponse(code, ApprovalPermissions.LabelKey(code), holders.Count, departments));
+            var people = holders.Where(names.ContainsKey).Select(id => names[id])
+                .Order(StringComparer.CurrentCultureIgnoreCase).ToList();
+            responses.Add(new ApprovalPermissionResponse(code, ApprovalPermissions.LabelKey(code), holders.Count, people));
         }
 
         return responses.OrderBy(item => item.Code, StringComparer.Ordinal).ToList();

@@ -37,8 +37,8 @@ export interface ApprovalPermission {
   labelKey: string;
   /** Active users who can be picked for a step with this permission. */
   holderCount: number;
-  /** The same people grouped by department; a null label is "no department". */
-  departments: { departmentLabelKey: string | null; people: string[] }[];
+  /** Names of the active people who hold the permission, so ADMIN sees who a step reaches. */
+  people: string[];
 }
 
 export interface UpsertWorkflowConfigRequest {

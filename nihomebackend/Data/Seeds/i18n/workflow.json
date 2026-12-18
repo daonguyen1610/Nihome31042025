@@ -530,10 +530,10 @@
   {
     "key": "workflow.holdersLabel",
     "category": "workflow",
-    "vi": "Người đang có quyền này, theo phòng ban",
-    "en": "People who hold this permission, by department",
-    "zh": "当前拥有该权限的人员（按部门）",
-    "ja": "この権限を持つ人（部署別）"
+    "vi": "Người có quyền duyệt",
+    "en": "People who can approve",
+    "zh": "有审批权限的人员",
+    "ja": "承認できる人"
   },
   {
     "key": "workflow.error.noHolder",
