@@ -94,6 +94,7 @@
   {"key":"emailTemplate.quote.token.discountPercent","category":"quotes","vi":"Chiết khấu (%)","en":"Discount (%)","zh":"折扣 (%)","ja":"割引率 (%)"},
   {"key":"emailTemplate.quote.token.vatPercent","category":"quotes","vi":"VAT (%)","en":"VAT (%)","zh":"增值税 (%)","ja":"VAT (%)"},
   {"key":"emailTemplate.quote.token.grandTotal","category":"quotes","vi":"Tổng giá trị","en":"Grand total","zh":"总金额","ja":"合計金額"},
+  {"key":"emailTemplate.quote.token.currency","category":"quotes","vi":"Đơn vị tiền","en":"Currency","zh":"货币","ja":"通貨"},
   {"key":"emailTemplate.quote.token.validUntil","category":"quotes","vi":"Hạn hiệu lực","en":"Valid until","zh":"有效期至","ja":"有効期限"},
   {"key": "quotes.action.customerApprove", "category": "quotes", "vi": "Khách duyệt", "en": "Mark customer approved", "zh": "客户已批准", "ja": "顧客承認とする"},
   {"key": "quotes.action.customerReject", "category": "quotes", "vi": "Khách từ chối", "en": "Mark customer rejected", "zh": "客户已拒绝", "ja": "顧客却下とする"},

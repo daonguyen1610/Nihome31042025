@@ -646,6 +646,10 @@ public static class ApprovalEmailTemplates
 
     private const string LinkOpenTag = "<a href=\"" + ApprovalEmailCatalog.Link + "\">";
 
+    // Added at render time: a stored template may only hold the bare link.
+    private const string ButtonOpenTag = "<a href=\"" + ApprovalEmailCatalog.Link +
+        "\" style=\"display:inline-block;padding:12px 24px;background:#d91e36;color:#ffffff;font-weight:700;text-decoration:none\">";
+
     // The only link allowed is the one the server fills, so it is read as a plain span by the safe-HTML check.
     private static bool IsSafeHtml(string body) => EmailTemplateFormatter.IsSafeQuoteHtml(
         body.Replace(LinkOpenTag, "<span>", StringComparison.OrdinalIgnoreCase)
@@ -665,7 +669,10 @@ public static class ApprovalEmailTemplates
             p => p.Key.Equals("link", StringComparison.OrdinalIgnoreCase) ? WebUtility.HtmlEncode(p.Value) : WebUtility.HtmlEncode(Cut(p.Key, p.Value)),
             StringComparer.OrdinalIgnoreCase);
         var subject = EmailTemplateFormatter.ReplaceTokens(template.Subject, subjectValues);
+        // Apply moves a stored copy of an earlier layout into the current one.
+        var body = EmailTemplateBaseline.Apply(template.Body, template.Subject, "NICON")
+            .Replace(LinkOpenTag, ButtonOpenTag, StringComparison.OrdinalIgnoreCase);
         return new(subject.Length > 200 ? subject[..200] : subject,
-            EmailTemplateFormatter.ReplaceTokens(template.Body, bodyValues));
+            EmailTemplateFormatter.ReplaceTokens(body, bodyValues));
     }
 }

@@ -829,8 +829,9 @@ Quy tắc template (GET/PUT cần `system.settings.view` / `system.settings.mana
   `{{variableName}}`; biến lạ hoặc sai cú pháp bị từ chối. Sau render: subject
   tối đa 200, body tối đa 16,000 ký tự. Giá trị động được HTML-encode ở server.
 - `EmailTemplateBaseline` định nghĩa khung HTML NICON trong code (card 600px,
-  header đỏ) và áp khi render email/preview mới; snapshot đã xếp hàng không bị
-  viết lại. `DbSeeder` lưu default cho settings mới và nâng cấp từng body còn
+  đầu thư nền trắng, chữ NICON đỏ và vạch đỏ) và áp khi render email/preview
+  mới, kể cả body đã lưu theo khung cũ; liên kết `{{link}}` của email duyệt
+  hiển thị thành nút đỏ; snapshot đã xếp hàng không bị viết lại. `DbSeeder` lưu default cho settings mới và nâng cấp từng body còn
   thiếu hoặc còn đúng bản cũ; body đã tuỳ chỉnh được giữ. Revert code không
   revert body đã lưu; muốn khôi phục thì PUT lại HTML cũ qua API template.
 
