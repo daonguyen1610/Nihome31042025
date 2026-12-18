@@ -2031,7 +2031,7 @@ Kỹ sư công trường lập yêu cầu theo BOQ, ghi khối lượng và ngà
 
 Mở **Kiểm soát cung ứng**, chọn dự án, tab **Yêu cầu vật tư**. Danh sách luôn giới hạn trong dự án đã chọn. Tìm theo mã, ghi chú, người được giao, hạng mục BOQ; lọc trạng thái, người phụ trách cung ứng, ngày cần (bấm để đổi chiều sắp xếp); xuất CSV theo cùng bộ lọc. Mỗi dòng hiện người yêu cầu, người phụ trách công trường, người phụ trách cung ứng, ngày cần, khối lượng yêu cầu, khối lượng đã nhận qua phiếu nhập đã ghi sổ, hạn mức BOQ còn lại.
 
-**Xem chi tiết** hiện khách hàng, dự án, các hợp đồng liên quan, so sánh với BOQ, ghi chú và lịch sử.
+**Xem chi tiết** ghi ngay dưới mã yêu cầu bước tiếp theo (đang chờ ai làm gì), rồi người phụ trách, giá trị theo BOQ, ghi chú nếu có, bảng vật tư với hạn mức BOQ và phần còn lại, các hợp đồng của dự án và lịch sử trạng thái.
 
 | Trạng thái | Ý nghĩa |
 |---|---|

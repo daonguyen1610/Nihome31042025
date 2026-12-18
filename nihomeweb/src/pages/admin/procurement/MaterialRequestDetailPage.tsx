@@ -3,7 +3,7 @@ import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
 import { personOption, mergePeople, type PersonIdentity } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, Ban, Check, Edit3, Plus, Send, Trash2, X } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -33,6 +33,7 @@ import { useToast } from "@/hooks/use-toast";
 import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
+import { groupNumber } from "@/lib/numberFormat";
 import { MaterialSampleWarnings } from "@/components/admin/MaterialSampleWarnings";
 import {
   adminApi,
@@ -345,6 +346,18 @@ const MaterialRequestDetailPage = () => {
   const submittable = editable;
   const cancellable = canManage && !["Fulfilled", "Rejected", "Cancelled"].includes(request.status);
   const decideOnBehalfOf = onBehalfOf("MaterialRequest", request.id);
+  const nextStepKey =
+    request.status === "Draft"
+      ? submittable
+        ? "DraftOwn"
+        : "Draft"
+      : request.status === "Submitted"
+        ? canApprove && (request.canDecide || decideOnBehalfOf)
+          ? "SubmittedMine"
+          : request.requiresBoardApproval
+            ? "SubmittedBoard"
+            : "Submitted"
+        : request.status;
   const lifecycle = [
     {
       label: t("procurement.request.history.created"),
@@ -368,33 +381,33 @@ const MaterialRequestDetailPage = () => {
     },
     { label: t("procurement.request.history.fulfilled"), value: request.fulfilledAt, actor: null },
     { label: t("procurement.status.Cancelled"), value: request.cancelledAt, actor: null },
-    { label: t("procurement.request.history.updated"), value: request.updatedAt, actor: null },
   ].filter((item) => item.value);
+  // The last change usually is one of the events above; list it only when it adds a time.
+  if (!lifecycle.some((item) => dateTime(item.value) === dateTime(request.updatedAt)))
+    lifecycle.push({
+      label: t("procurement.request.history.updated"),
+      value: request.updatedAt,
+      actor: null,
+    });
 
   return (
     <AdminLayout>
       <div className="space-y-6">
-        <nav
-          aria-label={t("procurement.request.detail.context")}
-          className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
-        >
-          <span>{request.customerName}</span>
-          <span aria-hidden="true">/</span>
-          <span>
-            {request.operationalProjectCode} · {request.operationalProjectName}
-          </span>
-          <span aria-hidden="true">/</span>
-          <span className="font-medium text-foreground">{request.code}</span>
-        </nav>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          <Button asChild variant="ghost" size="sm" className="-ml-2">
+            <Link to={`/admin/procurement-control?projectId=${projectId}&tab=requests`}>
+              <ArrowLeft className="mr-1.5 h-4 w-4" />
+              {t("common.back")}
+            </Link>
+          </Button>
+          <nav aria-label={t("procurement.request.detail.context")} className="min-w-0 break-words">
+            {request.customerName} / {request.operationalProjectCode} ·{" "}
+            {request.operationalProjectName}
+          </nav>
+        </div>
 
-        <header className="flex flex-col gap-4 rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 lg:flex-row lg:items-end lg:justify-between erp-surface">
+        <header className="flex flex-col gap-4 rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 lg:flex-row lg:items-center lg:justify-between erp-surface">
           <div>
-            <Button asChild variant="ghost" size="sm" className="mb-2 -ml-2">
-              <Link to={`/admin/procurement-control?projectId=${projectId}&tab=requests`}>
-                <ArrowLeft className="mr-1.5 h-4 w-4" />
-                {t("common.back")}
-              </Link>
-            </Button>
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-xl font-semibold tracking-tight sm:text-2xl font-mono">
                 {request.code}
@@ -407,7 +420,7 @@ const MaterialRequestDetailPage = () => {
               )}
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
-              {t("procurement.request.detail.subtitle")}
+              {t(`procurement.request.detail.next.${nextStepKey}`)}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -472,7 +485,7 @@ const MaterialRequestDetailPage = () => {
 
         <section
           aria-labelledby="request-overview-heading"
-          className="grid gap-4 rounded-xl border border-border/80 bg-card p-5 sm:grid-cols-2 lg:grid-cols-4 erp-surface"
+          className="grid gap-4 rounded-xl border border-border/80 bg-card p-5 sm:grid-cols-2 lg:grid-cols-3 erp-surface"
         >
           <h2 id="request-overview-heading" className="sr-only">
             {t("procurement.request.detail.overview")}
@@ -493,12 +506,30 @@ const MaterialRequestDetailPage = () => {
           <Datum
             label={t("procurement.field.requestedAmount")}
             value={formatMoney(request.requestedAmount)}
+            hint={
+              request.unpricedLineCount ? (
+                <p
+                  className="mt-1 text-xs text-muted-foreground"
+                  data-testid="request-unpriced-note"
+                >
+                  {t("boqWorkbook.unpriced.requestNote", {
+                    count: groupNumber(request.unpricedLineCount),
+                  })}
+                </p>
+              ) : null
+            }
           />
           {request.approvalLimit != null && (
             <Datum
               label={t("procurement.field.approvalLimit")}
               value={formatMoney(request.approvalLimit)}
             />
+          )}
+          {request.note && (
+            <div className="min-w-0 sm:col-span-2 lg:col-span-3">
+              <dt className="text-xs text-muted-foreground">{t("procurement.field.note")}</dt>
+              <dd className="mt-1 whitespace-pre-wrap break-words text-sm">{request.note}</dd>
+            </div>
           )}
         </section>
 
@@ -559,7 +590,7 @@ const MaterialRequestDetailPage = () => {
             ))}
           </div>
           <div className="hidden overflow-x-auto border-y xl:block">
-            <table className="w-full min-w-[800px] text-sm">
+            <table className="w-full min-w-[800px] text-sm tabular-nums">
               <thead>
                 <tr className="border-b text-left text-xs text-muted-foreground">
                   <th className="px-3 py-3 font-medium">{t("procurement.field.itemCode")}</th>
@@ -570,6 +601,9 @@ const MaterialRequestDetailPage = () => {
                   </th>
                   <th className="px-3 py-3 text-right font-medium">
                     {t("procurement.field.receivedQuantity")}
+                  </th>
+                  <th className="px-3 py-3 text-right font-medium">
+                    {t("procurement.field.boqApprovedQuantity")}
                   </th>
                   <th className="px-3 py-3 text-right font-medium">
                     {t("procurement.field.boqRemainingQuantity")}
@@ -587,6 +621,9 @@ const MaterialRequestDetailPage = () => {
                     </td>
                     <td className="px-3 py-3 text-right">{number.format(line.receivedQuantity)}</td>
                     <td className="px-3 py-3 text-right">
+                      {number.format(line.boqApprovedQuantity)}
+                    </td>
+                    <td className="px-3 py-3 text-right">
                       {number.format(line.boqRemainingQuantity)}
                     </td>
                   </tr>
@@ -599,21 +636,8 @@ const MaterialRequestDetailPage = () => {
         <div className="grid gap-7 lg:grid-cols-2">
           <section aria-labelledby="request-context-heading" className="space-y-3 border-t pt-5">
             <h2 id="request-context-heading" className="text-lg font-semibold">
-              {t("procurement.request.detail.businessContext")}
-            </h2>
-            <dl className="grid gap-3 sm:grid-cols-2">
-              <Datum
-                label={t("procurement.request.detail.customer")}
-                value={request.customerName}
-              />
-              <Datum
-                label={t("procurement.project.label")}
-                value={`${request.operationalProjectCode} · ${request.operationalProjectName}`}
-              />
-            </dl>
-            <h3 className="text-sm font-semibold">
               {t("procurement.request.detail.contracts", { count: request.contracts.length })}
-            </h3>
+            </h2>
             {request.contracts.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {t("procurement.request.detail.noContracts")}
@@ -678,15 +702,6 @@ const MaterialRequestDetailPage = () => {
             )}
           </section>
         </div>
-
-        <section aria-labelledby="request-note-heading" className="space-y-2 border-t pt-5">
-          <h2 id="request-note-heading" className="text-lg font-semibold">
-            {t("procurement.field.note")}
-          </h2>
-          <p className="whitespace-pre-wrap text-sm text-muted-foreground">
-            {request.note || t("procurement.request.detail.noNote")}
-          </p>
-        </section>
       </div>
 
       <Dialog
@@ -804,10 +819,11 @@ const MaterialRequestDetailPage = () => {
   );
 };
 
-const Datum = ({ label, value }: { label: string; value: string }) => (
+const Datum = ({ label, value, hint }: { label: string; value: string; hint?: ReactNode }) => (
   <div className="min-w-0">
     <dt className="text-xs text-muted-foreground">{label}</dt>
     <dd className="mt-1 break-words text-sm font-medium">{value}</dd>
+    {hint}
   </div>
 );
 type Translate = (key: string, params?: Record<string, string | number>) => string;
