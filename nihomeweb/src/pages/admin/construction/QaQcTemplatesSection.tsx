@@ -184,7 +184,6 @@ export function QaQcTemplatesSection({
         seed={seed}
         acting={acting}
         canEditJson={canManage}
-        canViewTranslations={has(ADMIN_PERMS.entityTranslations)}
         onClose={() => setSeed(null)}
         onSubmit={save}
       />
