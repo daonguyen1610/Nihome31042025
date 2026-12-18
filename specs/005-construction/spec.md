@@ -48,14 +48,15 @@ Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đ�
 ### Hai giai đoạn: chuẩn bị rồi thi công
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Hợp đồng đầu ra Đã ký"] --> B["Phòng CM chuẩn bị: WBS, Gantt, S-Curve, BCH, nguồn lực, Ngân sách cơ sở"]
-  B --> C{"Server kiểm tra gate khởi công"}
-  C -->|"Thiếu điều kiện"| D["Từ chối, liệt kê điều kiện thiếu"]
+  A["Hợp đồng đầu ra Đã ký"] --> B["Phòng CM chuẩn bị: WBS,<br/>Gantt, S-Curve, BCH, nguồn<br/>lực, Ngân sách cơ sở"]
+  B --> C{"Server kiểm tra gate khởi<br/>công"}
+  C -->|"Thiếu điều kiện"| D["Từ chối, liệt kê điều kiện<br/>thiếu"]
   D --> B
-  C -->|"Đạt"| E["ReadyToStart hoặc InConstruction, lưu bản chụp bằng chứng và người kiểm tra"]
-  E --> F["BCH vận hành công trường và Phòng CM giám sát song song"]
-  F --> G["QS, nghiệm thu, hoàn công, bàn giao"]
+  C -->|"Đạt"| E["ReadyToStart hoặc<br/>InConstruction, lưu bản<br/>chụp bằng chứng và người<br/>kiểm tra"]
+  E --> F["BCH vận hành công trường<br/>và Phòng CM giám sát song<br/>song"]
+  F --> G["QS, nghiệm thu, hoàn công,<br/>bàn giao"]
 ```
 
 Gate khởi công cần: IFC đã phát hành cho mốc khởi công, giấy phép bắt buộc đã cấp và còn hạn, tiến độ cơ sở đã công bố, kế hoạch BCH và nguồn lực đã duyệt, Ngân sách cơ sở đã khóa. Bàn giao mặt bằng, biện pháp thi công và kế hoạch HSE bắt buộc khi CM đánh dấu cho phiên bản chuẩn bị.
@@ -63,14 +64,15 @@ Gate khởi công cần: IFC đã phát hành cho mốc khởi công, giấy ph�
 ### Baseline, tiến độ thực tế và cảnh báo chậm
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["CM lập baseline: tỷ trọng công việc lá cộng đúng 100%"] --> B["Gửi PM duyệt, người lập không tự duyệt"]
+  A["CM lập baseline: tỷ trọng<br/>công việc lá cộng đúng<br/>100%"] --> B["Gửi PM duyệt, người lập<br/>không tự duyệt"]
   B --> C["Baseline đã công bố"]
-  C -->|"Sửa: tạo phiên bản mới, PM duyệt lại"| B
-  C --> D["Chỉ huy trưởng nhập % thực tế"]
-  D --> E{"Độ chậm = % kế hoạch trừ % thực tế, so với ngưỡng"}
-  E -->|"Bằng hoặc dưới ngưỡng, mặc định 5 điểm"| F["Bình thường"]
-  E -->|"Vượt ngưỡng"| G["Cảnh báo đỏ: bắt buộc giải trình, kế hoạch khắc phục, hạn"]
+  C -->|"Sửa: tạo phiên bản<br/>mới, PM duyệt lại"| B
+  C --> D["Chỉ huy trưởng nhập % thực<br/>tế"]
+  D --> E{"Độ chậm = % kế hoạch trừ %<br/>thực tế, so với ngưỡng"}
+  E -->|"Bằng hoặc dưới ngưỡng,<br/>mặc định 5 điểm"| F["Bình thường"]
+  E -->|"Vượt ngưỡng"| G["Cảnh báo đỏ: bắt buộc giải<br/>trình, kế hoạch khắc phục,<br/>hạn"]
 ```
 
 Ngày thiếu báo cáo thực tế hiện là chưa có dữ liệu, không tính 0%. Mỗi snapshot lưu đầu vào, phiên bản baseline và ngưỡng để tính lại.
@@ -78,24 +80,26 @@ Ngày thiếu báo cáo thực tế hiện là chưa có dữ liệu, không tí
 ### Kế hoạch cuốn chiếu 2 tuần
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["CHT hoặc KS hiện trường mở tab Kế hoạch 2 tuần"] --> B{"Dự án có tiến độ CM đã công bố?"}
-  B -->|"Chưa"| X["Chưa lập được: nhờ Phòng CM công bố tiến độ"]
-  B -->|"Có"| C{"Kế hoạch gần nhất còn dòng chậm thiếu nguyên nhân?"}
-  C -->|"Còn"| Y["Từ chối và nêu các dòng thiếu"]
-  C -->|"Không"| D["Lập kế hoạch tuần hiện tại: điền sẵn việc trong 14 ngày và việc tuần trước chưa xong"]
-  D --> E["Chọn người phụ trách, nhập % dự kiến tuần 1 và tuần 2, vướng mắc"]
-  E --> F["Tuần đang mở: độ lệch = % thực tế trừ % dự kiến tuần 1, sửa được"]
+  A["CHT hoặc KS hiện trường mở<br/>tab Kế hoạch 2 tuần"] --> B{"Dự án có tiến độ CM đã<br/>công bố?"}
+  B -->|"Chưa"| X["Chưa lập được: nhờ Phòng<br/>CM công bố tiến độ"]
+  B -->|"Có"| C{"Kế hoạch gần nhất còn dòng<br/>chậm thiếu nguyên nhân?"}
+  C -->|"Còn"| Y["Từ chối và nêu các dòng<br/>thiếu"]
+  C -->|"Không"| D["Lập kế hoạch tuần hiện<br/>tại: điền sẵn việc trong<br/>14 ngày và việc tuần trước<br/>chưa xong"]
+  D --> E["Chọn người phụ trách, nhập<br/>% dự kiến tuần 1 và tuần<br/>2, vướng mắc"]
+  E --> F["Tuần đang mở: độ lệch = %<br/>thực tế trừ % dự kiến tuần<br/>1, sửa được"]
 ```
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   state "Đang mở" as open
   state "Đã đóng, chỉ xem" as closed
   [*] --> open: Lập cho tuần hiện tại
   open --> open: Sửa dòng
-  open --> closed: Hết tuần, lưu % thực tế và ngưỡng chậm
-  closed --> closed: Ghi bổ sung nguyên nhân của dòng chậm, đến khi có kế hoạch tuần sau
+  open --> closed: Hết tuần, lưu % thực<br/>tế và ngưỡng chậm
+  closed --> closed: Ghi bổ sung nguyên<br/>nhân của dòng chậm,<br/>đến khi có kế hoạch<br/>tuần sau
 ```
 
 Dòng chậm là dòng có độ lệch âm lớn hơn ngưỡng. Công việc chưa có báo cáo thực tế hiện chưa có dữ liệu và công việc đã hủy không bao giờ chậm. Kế hoạch không đổi ngày hay % của tiến độ gốc.
@@ -103,16 +107,17 @@ Dòng chậm là dòng có độ lệch âm lớn hơn ngưỡng. Công việc c
 ### Đề xuất nguồn lực
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["BCH lập đề xuất: vật tư, máy hoặc nhân công"] --> B["Gửi"]
-  B --> C{"Vật tư vượt khối lượng BOQ còn lại?"}
-  C -->|"Có"| D["Chặn đến khi có VO được duyệt"]
+  A["BCH lập đề xuất: vật tư,<br/>máy hoặc nhân công"] --> B["Gửi"]
+  B --> C{"Vật tư vượt khối lượng BOQ<br/>còn lại?"}
+  C -->|"Có"| D["Chặn đến khi có VO được<br/>duyệt"]
   D --> B
-  C -->|"Không"| E["Phòng CM duyệt, người lập không tự duyệt"]
+  C -->|"Không"| E["Phòng CM duyệt, người lập<br/>không tự duyệt"]
   E --> F{"Loại đề xuất"}
-  F -->|"Vật tư"| G["Tạo và gửi MR: luồng PM hoặc Ban giám đốc theo hạn mức"]
-  F -->|"Máy, nhân công"| H["Chuyển Cung ứng ký hợp đồng đầu vào, Tài chính thanh toán"]
-  H --> I["Xác nhận cung ứng: không tạo duyệt QS hay đề nghị thanh toán"]
+  F -->|"Vật tư"| G["Tạo và gửi MR: luồng PM<br/>hoặc Ban giám đốc theo hạn<br/>mức"]
+  F -->|"Máy, nhân công"| H["Chuyển Cung ứng ký hợp<br/>đồng đầu vào, Tài chính<br/>thanh toán"]
+  H --> I["Xác nhận cung ứng: không<br/>tạo duyệt QS hay đề nghị<br/>thanh toán"]
 ```
 
 Đề xuất vượt hạn mức hoặc ngoài kế hoạch cần CM duyệt cấp 2 trước khi chuyển Cung ứng. Một đề xuất gắn đúng một hợp đồng đầu vào.
@@ -120,10 +125,11 @@ flowchart TD
 ### Nhật ký công trường
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> Nhap
   Nhap --> DaGui: BCH gửi
-  DaGui --> DaXacNhan: Người xác nhận khác người lập và người gửi
+  DaGui --> DaXacNhan: Người xác nhận khác<br/>người lập và người gửi
   DaGui --> Nhap: Mở lại
   DaXacNhan --> Nhap: Mở lại
 
@@ -135,11 +141,12 @@ stateDiagram-v2
 ### Biên bản nghiệm thu từng phần
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> BanNhap
   BanNhap --> ChoDuyet: Gửi
-  ChoDuyet --> DaDuyet: Duyệt, người duyệt khác người lập và người gửi
-  ChoDuyet --> BiTuChoi: Từ chối, người gửi nhận thông báo
+  ChoDuyet --> DaDuyet: Duyệt, người duyệt<br/>khác người lập và<br/>người gửi
+  ChoDuyet --> BiTuChoi: Từ chối, người gửi<br/>nhận thông báo
   BiTuChoi --> ChoDuyet: Sửa rồi gửi lại
   DaDuyet --> [*]: Khóa
 
@@ -154,12 +161,13 @@ Biên bản Đã duyệt hoặc Đã huỷ bị khóa.
 ### Punchlist
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> Mo
   Mo --> DangXuLy
   DangXuLy --> DaSua
-  DaSua --> DaXacNhan: Người có quyền xác nhận, phải phân loại nguyên nhân gốc
-  DaSua --> Mo: Mở lại, tăng số lần mở lại
+  DaSua --> DaXacNhan: Người có quyền xác<br/>nhận, phải phân loại<br/>nguyên nhân gốc
+  DaSua --> Mo: Mở lại, tăng số lần mở<br/>lại
 
   state "Mở" as Mo
   state "Đang xử lý" as DangXuLy
@@ -172,12 +180,13 @@ Khi nguyên nhân là Thiết kế, Punch phải có bộ hồ sơ thiết kế 
 ### Hồ sơ bàn giao
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Bản nháp"] --> B{"Cả Dự án đủ điều kiện sẵn sàng?"}
-  B -->|"Thiếu nghiệm thu từng phần đã duyệt, hoàn công chưa duyệt hết, còn punchlist, chạy thử hoặc checklist chưa xong"| C["Server từ chối"]
+  A["Bản nháp"] --> B{"Cả Dự án đủ điều kiện sẵn<br/>sàng?"}
+  B -->|"Thiếu nghiệm thu từng<br/>phần đã duyệt, hoàn<br/>công chưa duyệt hết,<br/>còn punchlist, chạy<br/>thử hoặc checklist<br/>chưa xong"| C["Server từ chối"]
   C --> A
   B -->|"Đủ"| D["Sẵn sàng bàn giao"]
-  D --> E["Hoàn tất bàn giao: cần người ký và quyền hoàn tất"]
+  D --> E["Hoàn tất bàn giao: cần<br/>người ký và quyền hoàn tất"]
   E --> F["Đã bàn giao"]
   F --> G["Mở lại"]
 ```
@@ -187,18 +196,19 @@ Hồ sơ bàn giao còn có trạng thái Đã huỷ. Mỗi Dự án có một b
 ### Sổ shop drawing
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> KeHoach: Lập dòng kế hoạch
-  [*] --> DaDuyet: Ghi bản do CĐT hoặc TVGS phát hành
-  KeHoach --> DaTrinh: Trình kèm tệp, ngày trình, nơi nhận, ngày yêu cầu xét duyệt
+  [*] --> DaDuyet: Ghi bản do CĐT hoặc<br/>TVGS phát hành
+  KeHoach --> DaTrinh: Trình kèm tệp, ngày<br/>trình, nơi nhận, ngày<br/>yêu cầu xét duyệt
   KeHoach --> DaHuy: Hủy kèm lý do
   DaTrinh --> YeuCauSua: Ghi ý kiến sửa
-  YeuCauSua --> DaTrinh: Trình lại, lần trình mới
-  DaTrinh --> DaDuyet: Ghi duyệt kèm bản có xác nhận
-  DaDuyet --> DaPhanPhoi: Phân phối cho người trong đội
+  YeuCauSua --> DaTrinh: Trình lại, lần trình<br/>mới
+  DaTrinh --> DaDuyet: Ghi duyệt kèm bản có<br/>xác nhận
+  DaDuyet --> DaPhanPhoi: Phân phối cho người<br/>trong đội
   DaPhanPhoi --> DaPhanPhoi: Thêm người nhận
   DaPhanPhoi --> DaThuHoi: Thu hồi kèm lý do
-  DaThuHoi --> DaTrinh: Trình lại, chỉ bản NICON hoặc thầu phụ
+  DaThuHoi --> DaTrinh: Trình lại, chỉ bản<br/>NICON hoặc thầu phụ
 
   state "Kế hoạch" as KeHoach
   state "Đã trình" as DaTrinh
@@ -214,18 +224,19 @@ Dòng Kế hoạch trễ khi quá ngày trình theo kế hoạch; Đã trình v�
 ### Hồ sơ QA/QC
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> Nhap: Lập hồ sơ
-  Nhap --> ChoCht: Gửi, hồ sơ do KS QA/QC lập
+  Nhap --> ChoCht: Gửi, hồ sơ do KS QA/QC<br/>lập
   Nhap --> ChoCm: Gửi, hồ sơ do CHT lập
   ChoCht --> ChoCm: CHT kiểm tra đạt
   ChoCht --> Nhap: CHT trả lại kèm lý do
-  ChoCm --> DatNoiBo: Phòng CM duyệt kèm ý kiến
-  ChoCm --> ChoCht: Phòng CM trả lại kèm lý do
-  ChoCm --> Nhap: Phòng CM trả lại hồ sơ do CHT lập
-  DatNoiBo --> ChoCdt: CHT ghi ngày mời CĐT hoặc TVGS
-  ChoCdt --> DaNghiemThu: CHT ghi CĐT đạt kèm ngày và bản scan biên bản đã ký
-  ChoCdt --> Nhap: CHT ghi CĐT không đạt kèm ngày và lý do
+  ChoCm --> DatNoiBo: Phòng CM duyệt kèm ý<br/>kiến
+  ChoCm --> ChoCht: Phòng CM trả lại kèm<br/>lý do
+  ChoCm --> Nhap: Phòng CM trả lại hồ sơ<br/>do CHT lập
+  DatNoiBo --> ChoCdt: CHT ghi ngày mời CĐT<br/>hoặc TVGS
+  ChoCdt --> DaNghiemThu: CHT ghi CĐT đạt kèm<br/>ngày và bản scan biên<br/>bản đã ký
+  ChoCdt --> Nhap: CHT ghi CĐT không đạt<br/>kèm ngày và lý do
   DaNghiemThu --> [*]
 
   state "Nháp" as Nhap
@@ -241,14 +252,15 @@ Người lập, và người chỉnh sửa gần nhất, không tự kiểm tra 
 ### Trình duyệt mẫu vật tư
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> Nhap: Lập phiếu
-  Nhap --> DaTrinh: Trình kèm 1 đến 10 tệp, ngày trình, nơi nhận, ngày cần có ý kiến
+  Nhap --> DaTrinh: Trình kèm 1 đến 10<br/>tệp, ngày trình, nơi<br/>nhận, ngày cần có ý<br/>kiến
   Nhap --> DaHuy: Hủy kèm lý do
-  DaTrinh --> Dat: Ghi Đạt kèm ngày và bản xác nhận
-  DaTrinh --> DatYKien: Ghi Đạt có ý kiến kèm ngày, bản xác nhận và ý kiến
-  DaTrinh --> KhongDat: Ghi Không đạt kèm ngày, bản xác nhận và ý kiến
-  KhongDat --> DaTrinh: Trình lại, lần trình mới trên cùng phiếu
+  DaTrinh --> Dat: Ghi Đạt kèm ngày và<br/>bản xác nhận
+  DaTrinh --> DatYKien: Ghi Đạt có ý kiến kèm<br/>ngày, bản xác nhận và<br/>ý kiến
+  DaTrinh --> KhongDat: Ghi Không đạt kèm<br/>ngày, bản xác nhận và<br/>ý kiến
+  KhongDat --> DaTrinh: Trình lại, lần trình<br/>mới trên cùng phiếu
 
   state "Nháp" as Nhap
   state "Đã trình CĐT" as DaTrinh
@@ -263,6 +275,7 @@ Phiếu Đã trình CĐT trễ khi quá ngày cần có ý kiến; các trạng 
 ### Phiếu gia hạn tiến độ
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
     state "Nháp" as draft
     state "Chờ PM duyệt" as submitted

@@ -45,38 +45,41 @@ Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đ�
 ### Máy móc và thiết bị
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
     state "Đang dùng" as Active
     state "Đang sửa hoặc hiệu chuẩn" as InService
     state "Ngừng dùng" as Retired
     [*] --> Active: Đăng ký máy
-    Active --> InService: Cung ứng nhận xử lý phiếu
-    InService --> Active: Người lập phiếu xác nhận xong, hoặc hủy phiếu
-    Active --> Retired: Ngừng dùng (hết phiếu mở)
+    Active --> InService: Cung ứng nhận xử lý<br/>phiếu
+    InService --> Active: Người lập phiếu xác<br/>nhận xong, hoặc hủy<br/>phiếu
+    Active --> Retired: Ngừng dùng (hết phiếu<br/>mở)
     Retired --> Active: Dùng lại
 ```
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-    A["Thủ kho lập phiếu điều chuyển, chọn người xác nhận"] --> B["Chờ xác nhận: máy vẫn ở nơi cũ"]
-    B -->|"Người được chọn hoặc người được ủy quyền xác nhận, ghi tình trạng"| C["Máy sang nơi mới, người được chọn là người giữ"]
-    B -->|"Người lập hoặc người quản lý hủy"| D["Phiếu hủy, máy ở nơi cũ"]
-    E["Công trường lập phiếu sửa chữa hoặc hiệu chuẩn: Mới"] --> F["Cung ứng nhận xử lý: Đang xử lý"]
-    E -->|"Người lập hoặc người quản lý hủy"| X["Phiếu hủy"]
-    F -->|"Người lập hoặc người quản lý hủy"| X
-    F --> G["Người lập xác nhận xong, ghi tình trạng"]
-    G --> H["Hiệu chuẩn: ghi lần làm, tính hạn kế tiếp"]
-    M["Người quản lý ghi bảo trì hoặc hiệu chuẩn xong"] --> N["Hạn kế tiếp bằng ngày xong cộng chu kỳ"]
+    A["Thủ kho lập phiếu điều<br/>chuyển, chọn người xác<br/>nhận"] --> B["Chờ xác nhận: máy vẫn ở<br/>nơi cũ"]
+    B -->|"Người được chọn hoặc<br/>người được ủy quyền<br/>xác nhận, ghi tình<br/>trạng"| C["Máy sang nơi mới, người<br/>được chọn là người giữ"]
+    B -->|"Người lập hoặc người<br/>quản lý hủy"| D["Phiếu hủy, máy ở nơi cũ"]
+    E["Công trường lập phiếu sửa<br/>chữa hoặc hiệu chuẩn: Mới"] --> F["Cung ứng nhận xử lý: Đang<br/>xử lý"]
+    E -->|"Người lập hoặc người<br/>quản lý hủy"| X["Phiếu hủy"]
+    F -->|"Người lập hoặc người<br/>quản lý hủy"| X
+    F --> G["Người lập xác nhận xong,<br/>ghi tình trạng"]
+    G --> H["Hiệu chuẩn: ghi lần làm,<br/>tính hạn kế tiếp"]
+    M["Người quản lý ghi bảo trì<br/>hoặc hiệu chuẩn xong"] --> N["Hạn kế tiếp bằng ngày xong<br/>cộng chu kỳ"]
 ```
 
 ### Từ giá đầu vào đến hạn mức vật tư
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Giá đầu vào Đã duyệt: BOQ dự thầu hoặc báo giá nhà cung cấp"] --> B["Nguồn giá cho báo giá đầu ra"]
-  B --> C["Trúng thầu, ký hợp đồng đầu ra"]
-  C --> D["Ký hợp đồng bán ra: BOQ dự thầu đã duyệt mới nhất tự chuyển thành BOQ hợp đồng, một lần mỗi dự án"]
-  D --> E["BOQ hợp đồng: hạn mức cho MR, RFQ và kho"]
+  A["Giá đầu vào Đã duyệt: BOQ<br/>dự thầu hoặc báo giá nhà<br/>cung cấp"] --> B["Nguồn giá cho báo giá đầu<br/>ra"]
+  B --> C["Trúng thầu, ký hợp đồng<br/>đầu ra"]
+  C --> D["Ký hợp đồng bán ra: BOQ dự<br/>thầu đã duyệt mới nhất tự<br/>chuyển thành BOQ hợp đồng,<br/>một lần mỗi dự án"]
+  D --> E["BOQ hợp đồng: hạn mức cho<br/>MR, RFQ và kho"]
 ```
 
 Khi lúc ký dự án chưa có BOQ dự thầu đã duyệt, hợp đồng vẫn ký được và PM hoặc BGĐ bấm Chuyển thành BOQ hợp đồng sau khi BOQ được duyệt. BOQ hợp đồng khác BOQ dự thầu thì Cung ứng hoặc QS upload phiên bản mới. Chỉ BOQ hợp đồng đã duyệt hiện hành ràng buộc MR, RFQ và kho.
@@ -84,27 +87,29 @@ Khi lúc ký dự án chưa có BOQ dự thầu đã duyệt, hợp đồng vẫ
 ### Giá đầu vào của báo giá
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Cung ứng upload BOQ dự thầu hoặc nhập báo giá nhà cung cấp"] --> B["Kiểm tra file: chưa lưu gì, báo lỗi theo sheet và ô"]
-  B --> B1{"File thiếu sheet, cột hoặc dòng tổng của mẫu?"}
-  B1 -->|"Không"| C["Xác nhận: phiên bản Nháp R1, R2"]
-  B1 -->|"Có"| B2["Người upload đọc thông báo và tích đã đọc; server từ chối lưu nếu chưa tích"]
+  A["Cung ứng upload BOQ dự<br/>thầu hoặc nhập báo giá nhà<br/>cung cấp"] --> B["Kiểm tra file: chưa lưu<br/>gì, báo lỗi theo sheet và<br/>ô"]
+  B --> B1{"File thiếu sheet, cột hoặc<br/>dòng tổng của mẫu?"}
+  B1 -->|"Không"| C["Xác nhận: phiên bản Nháp<br/>R1, R2"]
+  B1 -->|"Có"| B2["Người upload đọc thông báo<br/>và tích đã đọc; server từ<br/>chối lưu nếu chưa tích"]
   B2 --> C
   C --> D{"Đủ đơn giá?"}
-  D -->|"Thiếu: server từ chối, bản vẫn Nháp"| C2["Bổ sung đơn giá trong bản Nháp"]
+  D -->|"Thiếu: server từ chối,<br/>bản vẫn Nháp"| C2["Bổ sung đơn giá trong bản<br/>Nháp"]
   C2 --> D
   D -->|"Đủ"| E["Gửi duyệt"]
-  E --> F["Trưởng nhóm duyệt, người upload và người gửi không tự duyệt"]
+  E --> F["Trưởng nhóm duyệt, người<br/>upload và người gửi không<br/>tự duyệt"]
   F -->|"Từ chối kèm lý do"| C
-  F -->|"Duyệt"| G["Đã duyệt: nguồn dòng cho báo giá BOQ, chưa là hạn mức vật tư"]
+  F -->|"Duyệt"| G["Đã duyệt: nguồn dòng cho<br/>báo giá BOQ, chưa là hạn<br/>mức vật tư"]
 ```
 
 ### BOQ hợp đồng khác BOQ dự thầu
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Upload file: Nháp, gắn hợp đồng đã ký"] --> B["Gửi duyệt"]
-  B --> C["PM của dự án hoặc Ban giám đốc duyệt, người lập và người gửi không duyệt"]
+  A["Upload file: Nháp, gắn hợp<br/>đồng đã ký"] --> B["Gửi duyệt"]
+  B --> C["PM của dự án hoặc Ban giám<br/>đốc duyệt, người lập và<br/>người gửi không duyệt"]
   C -->|"Duyệt"| D["BOQ hợp đồng hiện hành"]
   C -->|"Từ chối"| A
 ```
@@ -114,17 +119,18 @@ Không sửa dòng BOQ trực tiếp trên web. Sửa file rồi upload phiên b
 ### Mẫu BOQ khác (chỉ lưu file)
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Cung ứng chọn Mẫu BOQ khác và file .xlsx"] --> B{"File có macro?"}
-  B -->|"Có"| B1["Server từ chối, không lưu gì"]
-  B -->|"Không"| C["Nhập tổng giá trị, không bắt buộc"]
+  A["Cung ứng chọn Mẫu BOQ khác<br/>và file .xlsx"] --> B{"File có macro?"}
+  B -->|"Có"| B1["Server từ chối, không lưu<br/>gì"]
+  B -->|"Không"| C["Nhập tổng giá trị, không<br/>bắt buộc"]
   C --> D{"Bỏ trống?"}
-  D -->|"Có"| D1["Hộp nhắc: người upload chọn Vẫn lưu, tổng hiện Chưa nhập"]
-  D -->|"Không"| E["Nháp: lưu file, không có dòng"]
+  D -->|"Có"| D1["Hộp nhắc: người upload<br/>chọn Vẫn lưu, tổng hiện<br/>Chưa nhập"]
+  D -->|"Không"| E["Nháp: lưu file, không có<br/>dòng"]
   D1 --> E
-  E --> F["Gửi duyệt và duyệt như BOQ theo mẫu, không kiểm tra dòng và đơn giá"]
-  F --> G["Đã duyệt: không có dòng cho MR, RFQ, cảnh báo vượt BOQ"]
-  G --> H["VO được duyệt: giữ file, cộng giá trị phát sinh vào tổng"]
+  E --> F["Gửi duyệt và duyệt như BOQ<br/>theo mẫu, không kiểm tra<br/>dòng và đơn giá"]
+  F --> G["Đã duyệt: không có dòng<br/>cho MR, RFQ, cảnh báo vượt<br/>BOQ"]
+  G --> H["VO được duyệt: giữ file,<br/>cộng giá trị phát sinh vào<br/>tổng"]
 ```
 
 Gửi lại cùng file với cùng tổng thì trả về bản Nháp đã có; tổng khác thì tạo bản Nháp mới.
@@ -132,18 +138,19 @@ Gửi lại cùng file với cùng tổng thì trả về bản Nháp đã có; 
 ### RFQ, so sánh giá và trao thầu
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Cung ứng tạo RFQ từ dòng BOQ đã duyệt"] --> B["Mời nhà cung cấp đang hoạt động: mời dưới 3 thì cảnh báo, vẫn phát hành"]
-  B --> C["Nhà cung cấp báo giá qua cổng, đường dẫn có hạn"]
-  C --> D["So sánh giá: dòng thiếu giá khác giá 0"]
-  D --> E["Ban giám đốc trao thầu: chọn bên điểm thấp hơn cần lý do"]
-  E --> Q{"Dưới 3 nhà cung cấp có báo giá còn hiệu lực?"}
-  Q -->|"Có, thiếu loại lý do, giải trình hoặc tài liệu"| Qx["Server chặn"]
+  A["Cung ứng tạo RFQ từ dòng<br/>BOQ đã duyệt"] --> B["Mời nhà cung cấp đang hoạt<br/>động: mời dưới 3 thì cảnh<br/>báo, vẫn phát hành"]
+  B --> C["Nhà cung cấp báo giá qua<br/>cổng, đường dẫn có hạn"]
+  C --> D["So sánh giá: dòng thiếu<br/>giá khác giá 0"]
+  D --> E["Ban giám đốc trao thầu:<br/>chọn bên điểm thấp hơn cần<br/>lý do"]
+  E --> Q{"Dưới 3 nhà cung cấp có báo<br/>giá còn hiệu lực?"}
+  Q -->|"Có, thiếu loại lý do,<br/>giải trình hoặc tài<br/>liệu"| Qx["Server chặn"]
   Qx --> E
-  Q -->|"Không, hoặc đủ lý do và tài liệu"| F{"Phân bổ khớp nhu cầu?"}
+  Q -->|"Không, hoặc đủ lý do<br/>và tài liệu"| F{"Phân bổ khớp nhu cầu?"}
   F -->|"Thiếu hoặc vượt"| G["Server chặn"]
   G --> E
-  F -->|"Khớp"| H["Mỗi nhà cung cấp được chọn có một hợp đồng đầu vào Nháp, dòng và giá trị bị khóa"]
+  F -->|"Khớp"| H["Mỗi nhà cung cấp được chọn<br/>có một hợp đồng đầu vào<br/>Nháp, dòng và giá trị bị<br/>khóa"]
 ```
 
 Dự án chưa có BOQ đã duyệt thì không tạo được RFQ. Vật tư cần tham chiếu yêu cầu vật tư đã duyệt, thầu phụ thì không.
@@ -151,17 +158,18 @@ Dự án chưa có BOQ đã duyệt thì không tạo được RFQ. Vật tư c�
 ### Yêu cầu vật tư và hạn mức A
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Lập MR: PM, Cung ứng, Trưởng bộ phận Cung ứng, hoặc tạo từ đề xuất BCH đã được Phòng CM duyệt"] --> B{"Khối lượng vượt hạn mức BOQ còn lại?"}
+  A["Lập MR: PM, Cung ứng,<br/>Trưởng bộ phận Cung ứng,<br/>hoặc tạo từ đề xuất BCH đã<br/>được Phòng CM duyệt"] --> B{"Khối lượng vượt hạn mức<br/>BOQ còn lại?"}
   B -->|"Có"| C["Server từ chối khi lưu"]
-  B -->|"Không"| D["Trình duyệt: hạn mức A ghi vào yêu cầu lúc trình"]
+  B -->|"Không"| D["Trình duyệt: hạn mức A ghi<br/>vào yêu cầu lúc trình"]
   D --> E{"Giá trị vượt hạn mức A?"}
   E -->|"Không, hoặc A để trống"| F["PM của dự án duyệt"]
   E -->|"Vượt"| G["Chỉ Ban giám đốc duyệt"]
   F --> H["Đã duyệt"]
   G --> H
-  H --> I["Đáp ứng một phần hoặc Đã đáp ứng"]
-  D --> J["Từ chối hoặc Đã huỷ, cần lý do"]
+  H --> I["Đáp ứng một phần hoặc Đã<br/>đáp ứng"]
+  D --> J["Từ chối hoặc Đã huỷ, cần<br/>lý do"]
 ```
 
 Người yêu cầu không tự duyệt MR; Cung ứng không duyệt MR; Admin duyệt được vì giữ quyền duyệt vượt hạn mức A.
@@ -169,10 +177,11 @@ Người yêu cầu không tự duyệt MR; Cung ứng không duyệt MR; Admin 
 ### Phiếu kho và cảnh báo vật tư
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> Nhap
-  Nhap --> DaGhiSo: Ghi sổ, cập nhật tồn kho, khóa phiếu
-  DaGhiSo --> DaDao: Đảo kèm lý do, không làm tồn kho âm
+  Nhap --> DaGhiSo: Ghi sổ, cập nhật tồn<br/>kho, khóa phiếu
+  DaGhiSo --> DaDao: Đảo kèm lý do, không<br/>làm tồn kho âm
 
   state "Nháp" as Nhap
   state "Đã ghi sổ" as DaGhiSo
@@ -184,15 +193,16 @@ Tổng xuất đã ghi sổ vượt hạn mức BOQ tạo cảnh báo Xuất vư
 ### Mức trần BOQ của hợp đồng mua vào
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Gửi duyệt hợp đồng Cung ứng hoặc Thầu phụ của dự án, hoặc trao thầu RFQ"] --> B{"Có dòng, và BOQ hợp đồng đã duyệt có dòng?"}
+  A["Gửi duyệt hợp đồng Cung<br/>ứng hoặc Thầu phụ của dự<br/>án, hoặc trao thầu RFQ"] --> B{"Có dòng, và BOQ hợp đồng<br/>đã duyệt có dòng?"}
   B -->|"Không"| C["Không kiểm"]
-  B -->|"Có"| D{"Có dòng vượt đơn giá hoặc khối lượng cộng dồn?"}
+  B -->|"Có"| D{"Có dòng vượt đơn giá hoặc<br/>khối lượng cộng dồn?"}
   D -->|"Không"| C
   D -->|"Có"| E{"Chế độ ADMIN chọn"}
-  E -->|"Cảnh báo"| F["Gửi duyệt hoặc trao thầu được; ghi kết quả vào hợp đồng lúc gửi duyệt, trao thầu không ghi"]
-  E -->|"Chặn"| G["Server từ chối: hợp đồng ở Nháp hoặc cả lần trao thầu bị huỷ"]
-  F --> H["Người duyệt thấy đúng bản đã ghi lúc gửi"]
+  E -->|"Cảnh báo"| F["Gửi duyệt hoặc trao thầu<br/>được; ghi kết quả vào hợp<br/>đồng lúc gửi duyệt, trao<br/>thầu không ghi"]
+  E -->|"Chặn"| G["Server từ chối: hợp đồng ở<br/>Nháp hoặc cả lần trao thầu<br/>bị huỷ"]
+  F --> H["Người duyệt thấy đúng bản<br/>đã ghi lúc gửi"]
 ```
 
 Hợp đồng tạo từ trao thầu RFQ vẫn được kiểm lại lúc gửi duyệt. Gửi lại sau khi bị từ chối kiểm lại và thay bản ghi.

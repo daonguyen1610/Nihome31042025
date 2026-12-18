@@ -36,9 +36,10 @@ Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 2 đ�
 ### Hai chiều tiền: phải thu và phải trả
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Sổ hợp đồng: một bản ghi cho mỗi hợp đồng"] --> B["Hợp đồng đầu ra, Upstream, với khách hàng"]
-  A --> C["Hợp đồng đầu vào, Downstream, với nhà cung cấp hoặc thầu phụ"]
+  A["Sổ hợp đồng: một bản ghi<br/>cho mỗi hợp đồng"] --> B["Hợp đồng đầu ra, Upstream,<br/>với khách hàng"]
+  A --> C["Hợp đồng đầu vào,<br/>Downstream, với nhà cung<br/>cấp hoặc thầu phụ"]
   B --> D["Theo dõi phải thu"]
   C --> E["Theo dõi phải trả"]
   C --> F["Đề nghị thanh toán đầu vào"]
@@ -49,12 +50,13 @@ Hai chiều không gộp. Màn hình Tài chính lọc và theo dõi, không t�
 ### Nhắc nợ đợt thu quá hạn
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Đợt thu của hợp đồng đã ký, chưa thu, quá hạn"] --> B["Quá 1 ngày: tạo thông báo thanh toán"]
-  B --> C["Quá 15 ngày: tạo thêm công văn thanh toán"]
-  B --> D["Sales và Kế toán nhận thông báo"]
+  A["Đợt thu của hợp đồng đã<br/>ký, chưa thu, quá hạn"] --> B["Quá 1 ngày: tạo thông báo<br/>thanh toán"]
+  B --> C["Quá 15 ngày: tạo thêm công<br/>văn thanh toán"]
+  B --> D["Sales và Kế toán nhận<br/>thông báo"]
   C --> D
-  D --> E["Kế toán tải về, kiểm tra, gửi khách ngoài hệ thống"]
+  D --> E["Kế toán tải về, kiểm tra,<br/>gửi khách ngoài hệ thống"]
   E --> F["Kế toán ghi ngày gửi"]
 ```
 
@@ -63,14 +65,15 @@ Số ngày 1 và 15 là mặc định, ADMIN đổi được.
 ### Đề nghị thanh toán đầu vào
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> Nhap
-  Nhap --> DangKiemTra: Kế toán phụ trách kiểm tra, cần ít nhất một chứng từ
+  Nhap --> DangKiemTra: Kế toán phụ trách kiểm<br/>tra, cần ít nhất một<br/>chứng từ
   DangKiemTra --> SanSang
-  SanSang --> DaPheDuyet: Người được chọn duyệt khoản này trong đợt chi
-  SanSang --> DaTuChoi: Trả lại trong đợt chi, hoặc từ chối khi chưa vào đợt
+  SanSang --> DaPheDuyet: Người được chọn duyệt<br/>khoản này trong đợt<br/>chi
+  SanSang --> DaTuChoi: Trả lại trong đợt chi,<br/>hoặc từ chối khi chưa<br/>vào đợt
   DaPheDuyet --> DaThanhToan
-  DaPheDuyet --> DaHuy: Ban giám đốc huỷ, kèm lý do
+  DaPheDuyet --> DaHuy: Ban giám đốc huỷ, kèm<br/>lý do
   DaThanhToan --> [*]
 
   state "Nháp" as Nhap
@@ -87,15 +90,16 @@ Thứ tự các trạng thái theo danh sách ở FR-003; spec chỉ ghi rõ đi
 ### Đợt chi tuần
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["Kế toán kiểm tra đề nghị"] --> B{"Trước giờ chốt thứ 6?"}
   B -->|Có| C["Đợt của tuần này"]
   B -->|Không| D["Đợt tuần sau"]
-  C --> E["Sau giờ chốt: Kế toán khóa đợt, chọn người duyệt"]
+  C --> E["Sau giờ chốt: Kế toán khóa<br/>đợt, chọn người duyệt"]
   D --> E
-  E --> F{"Người được chọn quyết từng khoản"}
-  F -->|Duyệt| G["Kế toán ghi đã chi từ ngày chi"]
-  F -->|"Trả lại, kèm lý do"| H["Kế toán tạo revision, kiểm tra lại"]
+  E --> F{"Người được chọn quyết từng<br/>khoản"}
+  F -->|Duyệt| G["Kế toán ghi đã chi từ ngày<br/>chi"]
+  F -->|"Trả lại, kèm lý do"| H["Kế toán tạo revision, kiểm<br/>tra lại"]
   H --> A
 ```
 
@@ -104,18 +108,19 @@ Giờ chốt, ngày chốt và ngày chi đọc từ Cấu hình KPI, mặc đ�
 ### Phát sinh (VO) từ công trường
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["CHT hoặc QS lập VO"] --> B["Chờ Phòng CM kiểm tra"]
-  B --> C["Đã kiểm tra: so giá trị trước VAT với hạn mức B"]
-  C --> D{"Vượt hạn mức B? B chưa nhập thì coi là vượt"}
+  B --> C["Đã kiểm tra: so giá trị<br/>trước VAT với hạn mức B"]
+  C --> D{"Vượt hạn mức B? B chưa<br/>nhập thì coi là vượt"}
   D -->|"Không"| E["PM của dự án duyệt"]
   D -->|"Có"| F["Ban giám đốc duyệt"]
   E --> G{"Kết quả"}
   F --> G
   G -->|"Trả lại kèm lý do"| A
-  G -->|"Duyệt"| H["Đã duyệt: tạo phiên bản BOQ mới, BOQ cũ cộng phát sinh"]
+  G -->|"Duyệt"| H["Đã duyệt: tạo phiên bản<br/>BOQ mới, BOQ cũ cộng phát<br/>sinh"]
   H --> I{"VO đổi giá với CĐT?"}
-  I -->|"Có"| J["Tạo phụ lục hợp đồng Đã gửi duyệt, chỉ cộng vào giá trị hiện tại khi được duyệt"]
+  I -->|"Có"| J["Tạo phụ lục hợp đồng Đã<br/>gửi duyệt, chỉ cộng vào<br/>giá trị hiện tại khi được<br/>duyệt"]
   I -->|"Không, VO nội bộ"| K["Không có phụ lục"]
 ```
 
@@ -124,16 +129,17 @@ Người lập, người kiểm tra và PM của dự án khác không duyệt V
 ### Kỳ kế toán
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> DangMo
   DangMo --> DangDong
   DangDong --> DaDong
-  DaDong --> BuTru: Sửa số đã khóa chỉ qua bút toán điều chỉnh hoặc đảo
+  DaDong --> BuTru: Sửa số đã khóa chỉ qua<br/>bút toán điều chỉnh<br/>hoặc đảo
 
   state "Đang mở" as DangMo
   state "Đang đóng" as DangDong
   state "Đã đóng" as DaDong
-  state "Bút toán điều chỉnh: người lập, người gửi, kế toán phụ trách không tự duyệt" as BuTru
+  state "Bút toán điều chỉnh: người<br/>lập, người gửi, kế toán<br/>phụ trách không tự duyệt" as BuTru
 ```
 
 Đóng kỳ chưa khóa số liệu hợp đồng, đợt thanh toán và đề nghị thuộc kỳ đó (khoảng trống của FR-011).

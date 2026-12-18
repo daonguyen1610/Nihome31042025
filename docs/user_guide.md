@@ -268,6 +268,7 @@ Lưu ý: 11 tiêu chí đánh giá cá nhân trong mẫu ISO `NS2-M01` khác v�
 *Trạng thái Dự án*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> Planning: Tạo Dự án
   Planning --> Active
@@ -284,24 +285,26 @@ stateDiagram-v2
 *Cổng 6: bàn giao và quyết toán*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-    A["PM mở phần Bàn giao, quyết toán và bảo hành"] --> B{"Đủ điều kiện?"}
-    B -- "Không" --> C["Hiện từng mục thiếu kèm đường dẫn"]
-    B -- "Có" --> D["PM chọn một người giữ quyền duyệt và trình"]
-    D --> E["Đề nghị chờ người được chọn hoặc người được ủy quyền"]
+    A["PM mở phần Bàn giao, quyết<br/>toán và bảo hành"] --> B{"Đủ điều kiện?"}
+    B -- "Không" --> C["Hiện từng mục thiếu kèm<br/>đường dẫn"]
+    B -- "Có" --> D["PM chọn một người giữ<br/>quyền duyệt và trình"]
+    D --> E["Đề nghị chờ người được<br/>chọn hoặc người được ủy<br/>quyền"]
     E --> F{"Quyết định"}
     F -- "Trả lại kèm lý do" --> G["PM sửa rồi trình lại"]
     G --> D
-    F -- "Duyệt" --> H["Lưu bản chụp bằng chứng và hạn bảo hành"]
+    F -- "Duyệt" --> H["Lưu bản chụp bằng chứng và<br/>hạn bảo hành"]
 ```
 
 *Công việc và xác nhận độc lập*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Chưa bắt đầu"] -->|"Bắt đầu, tiền nhiệm đã xong"| B["Đang thực hiện"]
-  B -->|"Người thực hiện báo xong"| C["Chờ xác nhận"]
-  C -->|"Người xác nhận chọn Xác nhận"| D["Đã xác nhận"]
+  A["Chưa bắt đầu"] -->|"Bắt đầu, tiền nhiệm đã<br/>xong"| B["Đang thực hiện"]
+  B -->|"Người thực hiện báo<br/>xong"| C["Chờ xác nhận"]
+  C -->|"Người xác nhận chọn<br/>Xác nhận"| D["Đã xác nhận"]
   C -->|"Trả về kèm lý do"| B
   D --> E["Tính KPI, không mở lại"]
 ```
@@ -309,50 +312,53 @@ flowchart LR
 *Phiếu khiếu nại và bảo hành*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   state "Mới" as New
   state "Đã giao" as Assigned
   state "Đang xử lý" as InProgress
   state "Đã đóng" as Closed
   [*] --> New: Nhân viên lập phiếu
-  New --> Assigned: Người giữ quyền phân công chọn người xử lý
+  New --> Assigned: Người giữ quyền phân<br/>công chọn người xử lý
   Assigned --> Assigned: Giao lại
-  Assigned --> InProgress: Người xử lý ghi cách xử lý
-  InProgress --> InProgress: Ghi lại cách xử lý, giao lại
-  InProgress --> Closed: Có xác nhận của khách và kết luận
-  Closed --> Assigned: Khách báo lại, mở lại kèm lý do
+  Assigned --> InProgress: Người xử lý ghi cách<br/>xử lý
+  InProgress --> InProgress: Ghi lại cách xử lý,<br/>giao lại
+  InProgress --> Closed: Có xác nhận của khách<br/>và kết luận
+  Closed --> Assigned: Khách báo lại, mở lại<br/>kèm lý do
 ```
 
 *Cổng 7: đóng dự án*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-    A["PM mở phần Cổng 7: đóng dự án"] --> B{"Đủ điều kiện?"}
-    B -- "Không" --> C["Hiện từng mục thiếu kèm đường dẫn"]
-    B -- "Có" --> D["PM ghi bài học kinh nghiệm, chọn người duyệt và trình"]
-    D --> E["Đề nghị chờ người được chọn hoặc người được ủy quyền"]
+    A["PM mở phần Cổng 7: đóng dự<br/>án"] --> B{"Đủ điều kiện?"}
+    B -- "Không" --> C["Hiện từng mục thiếu kèm<br/>đường dẫn"]
+    B -- "Có" --> D["PM ghi bài học kinh<br/>nghiệm, chọn người duyệt<br/>và trình"]
+    D --> E["Đề nghị chờ người được<br/>chọn hoặc người được ủy<br/>quyền"]
     E --> F{"Quyết định"}
     F -- "Trả lại kèm lý do" --> G["PM sửa rồi trình lại"]
     G --> D
-    F -- "Duyệt" --> H["Dự án chuyển Hoàn thành cùng giao dịch"]
-    H --> I["Người giữ quyền duyệt cổng mở lại kèm lý do"]
+    F -- "Duyệt" --> H["Dự án chuyển Hoàn thành<br/>cùng giao dịch"]
+    H --> I["Người giữ quyền duyệt cổng<br/>mở lại kèm lý do"]
     I --> A
 ```
 
 *Tiến độ tổng dự án theo phiên bản*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["PM lập bản nháp: nhập tay, MS Project XML hoặc Excel"] --> B["Gửi duyệt: xem trước email từng người nhận"]
-  B --> C{"Dự án đã có hợp đồng đầu ra ngoài Bản nháp và Đã huỷ?"}
-  C -->|"Chưa"| D["Người có quyền duyệt tiến độ trước hợp đồng"]
+  A["PM lập bản nháp: nhập tay,<br/>MS Project XML hoặc Excel"] --> B["Gửi duyệt: xem trước email<br/>từng người nhận"]
+  B --> C{"Dự án đã có hợp đồng đầu<br/>ra ngoài Bản nháp và Đã<br/>huỷ?"}
+  C -->|"Chưa"| D["Người có quyền duyệt tiến<br/>độ trước hợp đồng"]
   C -->|"Rồi"| E["PM của dự án duyệt"]
   D --> F{"Kết quả"}
   E --> F
   F -->|"Trả lại kèm lý do"| A
   F -->|"Duyệt"| G["Phát hành phiên bản mới"]
-  G --> H["Thông báo người thực hiện bị ảnh hưởng"]
-  G --> I["Bản phát hành trước hết hiệu lực"]
+  G --> H["Thông báo người thực hiện<br/>bị ảnh hưởng"]
+  G --> I["Bản phát hành trước hết<br/>hiệu lực"]
 ```
 
 Mở **CRM → Dự án** để tạo hoặc tìm dự án trước khi làm việc ở các phân hệ khác. Danh sách là một bảng, mỗi dòng một dự án đọc từ trên xuống: mã, tên và khách hàng, trạng thái, quản lý dự án, thời gian thực hiện, số Cơ hội, Báo giá, Hợp đồng liên kết và ngày cập nhật gần nhất (màn hình máy tính từ 1280px hiện đủ cột; máy tính bảng ẩn quản lý dự án, thời gian và ngày cập nhật; điện thoại giữ tên, khách hàng, trạng thái và các con số). Bấm vào tên dự án để mở; giữ Ctrl/Cmd hoặc bấm chuột giữa để mở ở thẻ mới. Các ô khác bôi đen và sao chép được. Trang chi tiết có liên kết tới các bản ghi đó và tới Hồ sơ thiết kế. Tìm theo mã hoặc tên dự án; bộ lọc trạng thái vẫn dùng được khi tìm không ra kết quả.
@@ -604,8 +610,9 @@ Dự án còn phiếu khiếu nại thì không xóa được. Chưa có nhắc 
 *Đường bán hàng tổng thể*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  L["Lead"] -->|"Chuyển thành Cơ hội: Dự án có mã tạm TMP"| O1["Cơ hội: Tiếp cận"]
+  L["Lead"] -->|"Chuyển thành Cơ hội:<br/>Dự án có mã tạm TMP"| O1["Cơ hội: Tiếp cận"]
   O1 --> O2["Khảo sát"]
   O2 --> G{"Cổng 1 đã qua?"}
   G -->|"Chưa"| P["Phiếu đánh giá PH-01"]
@@ -614,7 +621,7 @@ flowchart LR
   O3 --> O4["Thương thảo"]
   O4 --> C["Hợp đồng đầu ra Đã ký"]
   C --> W["Cơ hội Won"]
-  O1 -.->|"Thua, cần lý do và ghi chú"| LOST["Cơ hội Thua"]
+  O1 -.->|"Thua, cần lý do và ghi<br/>chú"| LOST["Cơ hội Thua"]
   O2 -.-> LOST
   O3 -.-> LOST
   O4 -.-> LOST
@@ -623,17 +630,18 @@ flowchart LR
 *Vòng đời Báo giá*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> Nhap: Tạo báo giá
-  Nhap --> ChoKD: Gửi duyệt, chọn một người mỗi bước
-  ChoKD --> ChoBGD: Người Kinh doanh được chọn duyệt
-  ChoKD --> Nhap: Trả lại, bắt buộc có lý do
-  ChoKD --> Nhap: Người phụ trách hoặc người xem mọi báo giá rút về Nháp
-  ChoBGD --> DaDuyet: Người Ban Giám đốc được chọn duyệt
-  ChoBGD --> Nhap: Trả lại, bắt buộc có lý do
-  ChoBGD --> Nhap: Người phụ trách hoặc người xem mọi báo giá rút về Nháp
+  Nhap --> ChoKD: Gửi duyệt, chọn một<br/>người mỗi bước
+  ChoKD --> ChoBGD: Người Kinh doanh được<br/>chọn duyệt
+  ChoKD --> Nhap: Trả lại, bắt buộc có<br/>lý do
+  ChoKD --> Nhap: Người phụ trách hoặc<br/>người xem mọi báo giá<br/>rút về Nháp
+  ChoBGD --> DaDuyet: Người Ban Giám đốc<br/>được chọn duyệt
+  ChoBGD --> Nhap: Trả lại, bắt buộc có<br/>lý do
+  ChoBGD --> Nhap: Người phụ trách hoặc<br/>người xem mọi báo giá<br/>rút về Nháp
   DaDuyet --> Nhap: Sửa giá sau duyệt
-  DaDuyet --> DaGui: Gửi khách, cần rà soát Tài chính đúng phiên bản
+  DaDuyet --> DaGui: Gửi khách, cần rà soát<br/>Tài chính đúng phiên<br/>bản
   DaGui --> KhachDuyet: Khách duyệt
   DaGui --> TuChoi
   DaGui --> HetHan
@@ -652,20 +660,21 @@ stateDiagram-v2
 *Vòng đời Hợp đồng bán ra*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> BanNhap
   BanNhap --> XemXet: Gửi xem xét
-  XemXet --> BanNhap: Một người trả lại, kèm lý do
-  XemXet --> DaDuyet: Pháp chế, Kế toán, Trưởng bộ phận Kinh doanh, Ban Giám đốc đều duyệt
-  DaDuyet --> DaKy: Có bản scan hợp đồng đã ký
+  XemXet --> BanNhap: Một người trả lại, kèm<br/>lý do
+  XemXet --> DaDuyet: Pháp chế, Kế toán,<br/>Trưởng bộ phận Kinh<br/>doanh, Ban Giám đốc<br/>đều duyệt
+  DaDuyet --> DaKy: Có bản scan hợp đồng<br/>đã ký
   DaKy --> ThucHien: Có bản scan đã ký
   ThucHien --> TamDung
   TamDung --> ThucHien
-  ThucHien --> QuyetToan: Có HD-04 và giá trị được Ban Giám đốc duyệt
-  QuyetToan --> ThanhLy: Mọi đợt thanh toán đã thanh toán
-  DaKy --> DaHuy: Huỷ kèm lý do, cần quyền huỷ hợp đồng đã ký
-  ThucHien --> DaHuy: Huỷ kèm lý do, cần quyền huỷ hợp đồng đã ký
-  TamDung --> DaHuy: Huỷ kèm lý do, cần quyền huỷ hợp đồng đã ký
+  ThucHien --> QuyetToan: Có HD-04 và giá trị<br/>được Ban Giám đốc<br/>duyệt
+  QuyetToan --> ThanhLy: Mọi đợt thanh toán đã<br/>thanh toán
+  DaKy --> DaHuy: Huỷ kèm lý do, cần<br/>quyền huỷ hợp đồng đã<br/>ký
+  ThucHien --> DaHuy: Huỷ kèm lý do, cần<br/>quyền huỷ hợp đồng đã<br/>ký
+  TamDung --> DaHuy: Huỷ kèm lý do, cần<br/>quyền huỷ hợp đồng đã<br/>ký
   ThanhLy --> [*]
 
   state "Bản nháp" as BanNhap
@@ -682,56 +691,60 @@ stateDiagram-v2
 *Duyệt Hợp đồng mua vào theo hạn mức A*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Hợp đồng mua vào ở Bản nháp"] --> B["Gửi xem xét"]
-  B --> C["Bước 1: Trưởng bộ phận Cung ứng kiểm tra"]
+  A["Hợp đồng mua vào ở Bản<br/>nháp"] --> B["Gửi xem xét"]
+  B --> C["Bước 1: Trưởng bộ phận<br/>Cung ứng kiểm tra"]
   C -->|"Trả lại kèm lý do"| A
-  C --> D{"Giá trị đã đổi sang VND lớn hơn hạn mức A?"}
+  C --> D{"Giá trị đã đổi sang VND<br/>lớn hơn hạn mức A?"}
   D -->|"Không"| E["Bước 2: PM duyệt"]
   D -->|"Có"| F["Bước 2: Ban Giám đốc duyệt"]
-  E --> G["Đã duyệt: mới được đánh dấu Đã ký"]
+  E --> G["Đã duyệt: mới được đánh<br/>dấu Đã ký"]
   F --> G
 ```
 
 *Cổng 1: đánh giá cơ hội*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Người phụ trách hoặc người xem mọi cơ hội lập phiếu PH-01"] --> B{"Đủ khảo sát và lý do cho rủi ro Cao?"}
-  B -->|"Thiếu"| B1["Liệt kê mục thiếu, nút Bổ sung"]
+  A["Người phụ trách hoặc người<br/>xem mọi cơ hội lập phiếu<br/>PH-01"] --> B{"Đủ khảo sát và lý do cho<br/>rủi ro Cao?"}
+  B -->|"Thiếu"| B1["Liệt kê mục thiếu, nút Bổ<br/>sung"]
   B1 --> A
   B -->|"Đủ"| C["Gửi duyệt"]
-  C --> D["Bước 1 theo luồng cấu hình: kiểm tra"]
+  C --> D["Bước 1 theo luồng cấu<br/>hình: kiểm tra"]
   D -->|"Trả lại kèm lý do"| A
-  D --> E["Bước cuối theo luồng cấu hình: quyết định"]
-  E -->|"Duyệt"| F["Qua Cổng 1: mở Tạo báo giá, chuyển Báo giá/Đấu thầu, tạo hợp đồng"]
-  F --> F1["Mã tạm TMP đổi thành mã PJ, ghi lịch sử đổi mã"]
+  D --> E["Bước cuối theo luồng cấu<br/>hình: quyết định"]
+  E -->|"Duyệt"| F["Qua Cổng 1: mở Tạo báo<br/>giá, chuyển Báo giá/Đấu<br/>thầu, tạo hợp đồng"]
+  F --> F1["Mã tạm TMP đổi thành mã<br/>PJ, ghi lịch sử đổi mã"]
   E -->|"Dừng, cần lý do thua"| G["Cơ hội Thua"]
 ```
 
 *Giá báo giá theo phương thức BOQ*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Sales chọn phương thức BOQ"] --> B["Lấy BOQ dự án Đã duyệt mới nhất"]
+  A["Sales chọn phương thức BOQ"] --> B["Lấy BOQ dự án Đã duyệt mới<br/>nhất"]
   B --> C{"BOQ là Mẫu BOQ khác?"}
-  C -->|"Không"| D["Chép dòng và đơn giá từ BOQ, không cho sửa dòng"]
-  C -->|"Có"| E["Sales nhập tổng giá trị theo file BOQ, lớn hơn 0"]
-  E -->|"Bỏ trống, bằng 0, âm hoặc quá lớn"| E1["Server từ chối: QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED"]
+  C -->|"Không"| D["Chép dòng và đơn giá từ<br/>BOQ, không cho sửa dòng"]
+  C -->|"Có"| E["Sales nhập tổng giá trị<br/>theo file BOQ, lớn hơn 0"]
+  E -->|"Bỏ trống, bằng 0, âm<br/>hoặc quá lớn"| E1["Server từ chối:<br/>QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED"]
   E1 --> E
-  E -->|"Hợp lệ"| F["Một dòng mang tên file; chiết khấu và VAT tính trên số đã nhập"]
-  D --> G["Gửi duyệt: BOQ phải còn là bản mới nhất"]
+  E -->|"Hợp lệ"| F["Một dòng mang tên file;<br/>chiết khấu và VAT tính<br/>trên số đã nhập"]
+  D --> G["Gửi duyệt: BOQ phải còn là<br/>bản mới nhất"]
   F --> G
 ```
 
 *Đấu thầu: sáu bước*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
   S1["1. Nhận thông tin"] --> S2["2. Lập kế hoạch đấu thầu"]
-  S2 --> S3["3. Triển khai lập hồ sơ thầu"]
+  S2 --> S3["3. Triển khai lập hồ sơ<br/>thầu"]
   S3 --> S4["4. Đánh giá hồ sơ thầu"]
-  S4 --> G2{"Cổng 2: TBP Kinh doanh kiểm tra, rồi BGĐ duyệt"}
+  S4 --> G2{"Cổng 2: TBP Kinh doanh<br/>kiểm tra, rồi BGĐ duyệt"}
   G2 --> S5["5. Nộp thầu"]
   G2 -->|"Trả lại"| G2
   S5 --> S6["6. Kết quả đấu thầu"]
@@ -1035,20 +1048,22 @@ Trong chi tiết Dự án, người có quyền quản lý dự án lập tiến
 *Ba giai đoạn thiết kế đến IFC*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Tạo hồ sơ: mở ở Ý tưởng"] --> B["Ý tưởng: trình phương án, ghi ý kiến khách"]
-  B -->|"Khách duyệt, có TK-M03 đã ký: chốt một phương án"| C["Cơ sở"]
-  C -->|"Đã trình đủ Kiến trúc, Kết cấu, MEP"| D["Chi tiết, rà soát chéo"]
-  D -->|"Khách duyệt revision Chi tiết mới nhất, có BB-02"| P["Gửi duyệt phát hành: người được chọn ở từng bước duyệt lần lượt"]
-  P -->|"PM duyệt, kiểm lại điều kiện"| E["Phát hành IFC"]
+  A["Tạo hồ sơ: mở ở Ý tưởng"] --> B["Ý tưởng: trình phương án,<br/>ghi ý kiến khách"]
+  B -->|"Khách duyệt, có TK-M03<br/>đã ký: chốt một phương<br/>án"| C["Cơ sở"]
+  C -->|"Đã trình đủ Kiến trúc,<br/>Kết cấu, MEP"| D["Chi tiết, rà soát chéo"]
+  D -->|"Khách duyệt revision<br/>Chi tiết mới nhất, có<br/>BB-02"| P["Gửi duyệt phát hành: người<br/>được chọn ở từng bước<br/>duyệt lần lượt"]
+  P -->|"PM duyệt, kiểm lại<br/>điều kiện"| E["Phát hành IFC"]
   E --> F["Gửi IFC cho Cung ứng"]
   F --> G["Cung ứng xác nhận đã nhận"]
-  E --> H["Thi công chỉ dùng IFC đã phát hành"]
+  E --> H["Thi công chỉ dùng IFC đã<br/>phát hành"]
 ```
 
 *Gói IFC: gửi duyệt và phát hành*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   state "Nháp" as Draft
   state "Chờ kiểm tra" as PendingCheck
@@ -1056,13 +1071,13 @@ stateDiagram-v2
   state "Đã phát hành" as Released
   state "Đã hủy" as Cancelled
   [*] --> Draft: Tạo gói
-  Draft --> PendingCheck: Gửi duyệt, luồng còn bước sau bước đầu
-  Draft --> PendingApproval: Gửi duyệt, luồng chỉ có một bước
-  PendingCheck --> PendingCheck: Duyệt một bước, còn bước sau
-  PendingCheck --> PendingApproval: Duyệt bước trước bước cuối
-  PendingApproval --> Released: Người bước cuối duyệt, kiểm lại điều kiện
-  PendingCheck --> Draft: Trả lại kèm lý do hoặc người lập rút
-  PendingApproval --> Draft: Trả lại kèm lý do hoặc người lập rút
+  Draft --> PendingCheck: Gửi duyệt, luồng còn<br/>bước sau bước đầu
+  Draft --> PendingApproval: Gửi duyệt, luồng chỉ<br/>có một bước
+  PendingCheck --> PendingCheck: Duyệt một bước, còn<br/>bước sau
+  PendingCheck --> PendingApproval: Duyệt bước trước bước<br/>cuối
+  PendingApproval --> Released: Người bước cuối duyệt,<br/>kiểm lại điều kiện
+  PendingCheck --> Draft: Trả lại kèm lý do hoặc<br/>người lập rút
+  PendingApproval --> Draft: Trả lại kèm lý do hoặc<br/>người lập rút
   Draft --> Cancelled: Hủy kèm lý do
   Released --> [*]
   Cancelled --> [*]
@@ -1071,38 +1086,41 @@ stateDiagram-v2
 *Hủy bản ghi thiết kế kèm lý do*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
-  state "Bản nháp, chưa trình nội bộ" as Open
+  state "Bản nháp, chưa trình nội<br/>bộ" as Open
   state "Đã trình nội bộ" as Internal
-  state "Đã trình khách hoặc đã phát hành" as Sent
+  state "Đã trình khách hoặc đã<br/>phát hành" as Sent
   state "Đã hủy kèm lý do" as Cancelled
-  [*] --> Open: Lập hồ sơ cơ sở, phương án ý tưởng, bản vẽ chi tiết hoặc gói IFC
-  Open --> Cancelled: Người lập hoặc Chủ nhiệm Hủy kèm lý do
+  [*] --> Open: Lập hồ sơ cơ sở,<br/>phương án ý tưởng, bản<br/>vẽ chi tiết hoặc gói<br/>IFC
+  Open --> Cancelled: Người lập hoặc Chủ<br/>nhiệm Hủy kèm lý do
   Open --> Internal: Trình duyệt nội bộ
-  Internal --> Open: Trả lại để sửa, không Hủy được
-  Internal --> Sent: Trình khách hoặc phát hành
-  Sent --> [*]: Chỉ thay bằng Rev mới, không Hủy được
+  Internal --> Open: Trả lại để sửa, không<br/>Hủy được
+  Internal --> Sent: Trình khách hoặc phát<br/>hành
+  Sent --> [*]: Chỉ thay bằng Rev mới,<br/>không Hủy được
   Cancelled --> [*]
 ```
 
 *Trình duyệt nội bộ và quyết định của khách*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Chủ nhiệm tạo đợt trình nội bộ"] --> B["Người nhận chỉ góp ý, không duyệt"]
-  B --> C["Chủ nhiệm trình khách, phiên bản bị khóa"]
+  A["Chủ nhiệm tạo đợt trình<br/>nội bộ"] --> B["Người nhận chỉ góp ý,<br/>không duyệt"]
+  B --> C["Chủ nhiệm trình khách,<br/>phiên bản bị khóa"]
   C --> D{"Quyết định của khách"}
-  D -->|"Duyệt, cần biên bản đã ký"| E["Ký TK-M03 hoặc BB-02"]
-  D -->|"Yêu cầu sửa hoặc Từ chối, cần lý do"| F["Tạo revision mới kèm lý do chuẩn"]
+  D -->|"Duyệt, cần biên bản đã<br/>ký"| E["Ký TK-M03 hoặc BB-02"]
+  D -->|"Yêu cầu sửa hoặc Từ<br/>chối, cần lý do"| F["Tạo revision mới kèm lý do<br/>chuẩn"]
   F --> A
-  E --> G["Mở đợt thu M-05, báo người phụ trách hợp đồng và Kế toán"]
+  E --> G["Mở đợt thu M-05, báo người<br/>phụ trách hợp đồng và Kế<br/>toán"]
 ```
 
 *Công việc thiết kế có người duyệt độc lập*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Giao việc: một người thực hiện, một người duyệt"] --> B["Người thực hiện bấm Hoàn thành"]
+  A["Giao việc: một người thực<br/>hiện, một người duyệt"] --> B["Người thực hiện bấm Hoàn<br/>thành"]
   B --> C["Chờ duyệt"]
   C -->|"Duyệt"| D["Đã duyệt"]
   C -->|"Trả lại"| E["Sửa rồi gửi lại"]
@@ -1112,8 +1130,9 @@ flowchart LR
 *Đóng hồ sơ*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Hồ sơ đang làm"] -->|"Trưởng bộ phận Thiết kế hoặc quản trị viên, kèm lý do"| B["Đã đóng: chỉ xem, không mở lại"]
+  A["Hồ sơ đang làm"] -->|"Trưởng bộ phận Thiết<br/>kế hoặc quản trị viên,<br/>kèm lý do"| B["Đã đóng: chỉ xem, không mở<br/>lại"]
 ```
 
 Mục tiêu: kiểm soát hồ sơ kỹ thuật, tránh sai lệch trước khi thi công. Menu **Thiết kế → Hồ Sơ Thiết Kế**. Hồ sơ nằm trên hai trang, mỗi trang không quá sáu tab. Trang **Giai đoạn thiết kế** có các tab Tổng quan, Thiết kế ý tưởng, Thiết kế cơ sở, Thiết kế chi tiết và Phát hành IFC. Trang **Phối hợp và hồ sơ** có các tab Đội ngũ, Tiến độ, Tài liệu và Trình duyệt. Nút ở đầu hồ sơ chuyển giữa hai trang, và liên kết cũ có `?tab=` tự chuyển sang đúng trang. Tab đang mở được giữ trên URL, nên tải lại trang hay bấm quay lại vẫn đúng tab.
@@ -1271,17 +1290,18 @@ Xác nhận này không phải duyệt thiết kế và không tạo RFQ hay đ�
 *Trạng thái giấy phép với cơ quan cấp*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> ChuaChuanBi
   ChuaChuanBi --> DangChuanBi
-  DangChuanBi --> DaNop: Cần bộ hồ sơ nộp và ngày nộp
+  DangChuanBi --> DaNop: Cần bộ hồ sơ nộp và<br/>ngày nộp
   DangChuanBi --> BiTuChoi
   DaNop --> DangThamDinh
   DaNop --> BoSung
   DaNop --> DaCap
   DaNop --> BiTuChoi
   DangThamDinh --> BoSung
-  DangThamDinh --> DaCap: Cần giấy phép đã cấp và ngày cấp
+  DangThamDinh --> DaCap: Cần giấy phép đã cấp<br/>và ngày cấp
   DangThamDinh --> BiTuChoi
   BoSung --> DangChuanBi
   BoSung --> DaNop
@@ -1302,40 +1322,43 @@ stateDiagram-v2
 *Gắn hồ sơ pháp lý vào hợp đồng*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Hợp đồng đầu ra Đã ký, Đang thực hiện hoặc Tạm dừng"] --> B["Bấm Gắn hồ sơ pháp lý"]
-  B --> C["Bước 1: chọn mẫu checklist và giấy phép"]
-  C --> D["Bước 2: phân công từng giấy phép"]
-  D --> E["Bước 3: xem lại và xác nhận"]
-  E --> F["Tạo nhóm công việc Pháp lý, hợp đồng sau dùng lại nhóm"]
-  F --> G["Hợp đồng giữ nguyên trạng thái"]
+  A["Hợp đồng đầu ra Đã ký,<br/>Đang thực hiện hoặc Tạm<br/>dừng"] --> B["Bấm Gắn hồ sơ pháp lý"]
+  B --> C["Bước 1: chọn mẫu checklist<br/>và giấy phép"]
+  C --> D["Bước 2: phân công từng<br/>giấy phép"]
+  D --> E["Bước 3: xem lại và xác<br/>nhận"]
+  E --> F["Tạo nhóm công việc Pháp<br/>lý, hợp đồng sau dùng lại<br/>nhóm"]
+  F --> G["Hợp đồng giữ nguyên trạng<br/>thái"]
 ```
 
 *Mẫu checklist pháp lý*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Pháp lý soạn mẫu bằng tiếng Việt"] --> B["Người khác người soạn duyệt, có số tham chiếu của CM hoặc NICON"]
+  A["Pháp lý soạn mẫu bằng<br/>tiếng Việt"] --> B["Người khác người soạn<br/>duyệt, có số tham chiếu<br/>của CM hoặc NICON"]
   B --> C["PM hoặc Admin xuất bản"]
-  C --> D["Mẫu đã xuất bản, không sửa trực tiếp"]
+  C --> D["Mẫu đã xuất bản, không sửa<br/>trực tiếp"]
   D -->|"Soạn phiên bản mới"| A
-  D --> E["Ngừng áp dụng: dự án đã dùng giữ nguyên"]
+  D --> E["Ngừng áp dụng: dự án đã<br/>dùng giữ nguyên"]
 ```
 
 *Cơ quan yêu cầu sửa bản vẽ*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Pháp lý chuyển giấy phép sang Bổ sung hồ sơ"] --> B["Ghi nội dung cơ quan yêu cầu"]
+  A["Pháp lý chuyển giấy phép<br/>sang Bổ sung hồ sơ"] --> B["Ghi nội dung cơ quan yêu<br/>cầu"]
   B --> C{"Cần sửa bản vẽ?"}
   C -- "Không" --> D["Chỉ đổi trạng thái"]
-  C -- "Có" --> E{"Chọn người thiết kế trong đội dự án?"}
-  E -- "Có" --> F["Việc giao thẳng cho người thiết kế"]
-  E -- "Không" --> G["Việc vào hàng chờ của TBP Thiết kế"]
+  C -- "Có" --> E{"Chọn người thiết kế trong<br/>đội dự án?"}
+  E -- "Có" --> F["Việc giao thẳng cho người<br/>thiết kế"]
+  E -- "Không" --> G["Việc vào hàng chờ của TBP<br/>Thiết kế"]
   G --> H["TBP Thiết kế phân người"]
   H --> F
-  F --> I["Người thiết kế sửa, lập Rev với lý do cơ quan nhà nước"]
-  I --> J["Người phụ trách giấy phép xác nhận việc xong"]
+  F --> I["Người thiết kế sửa, lập<br/>Rev với lý do cơ quan nhà<br/>nước"]
+  I --> J["Người phụ trách giấy phép<br/>xác nhận việc xong"]
 ```
 
 Menu **Pháp lý** (`/admin/permits`). Trang có hai tab: **Giấy phép** và **Mẫu checklist pháp lý**. Nút **Thiết lập Pháp lý** ở đầu trang luôn bấm được; khi chưa lọc theo dự án, hộp thoại hỏi dự án trước.
@@ -1397,24 +1420,26 @@ Mỗi giấy phép hiện **Số lần bị trả**: số lần chuyển sang B�
 *Hai giai đoạn: chuẩn bị rồi thi công*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Hợp đồng đầu ra Đã ký"] --> B["Phòng CM chuẩn bị: WBS, Gantt, S-Curve, BCH, nguồn lực, Ngân sách cơ sở"]
-  B --> C{"Server kiểm tra gate khởi công"}
-  C -->|"Thiếu điều kiện"| D["Từ chối, liệt kê điều kiện thiếu"]
+  A["Hợp đồng đầu ra Đã ký"] --> B["Phòng CM chuẩn bị: WBS,<br/>Gantt, S-Curve, BCH, nguồn<br/>lực, Ngân sách cơ sở"]
+  B --> C{"Server kiểm tra gate khởi<br/>công"}
+  C -->|"Thiếu điều kiện"| D["Từ chối, liệt kê điều kiện<br/>thiếu"]
   D --> B
-  C -->|"Đạt"| E["ReadyToStart hoặc InConstruction, lưu bản chụp bằng chứng và người kiểm tra"]
-  E --> F["BCH vận hành công trường và Phòng CM giám sát song song"]
-  F --> G["QS, nghiệm thu, hoàn công, bàn giao"]
+  C -->|"Đạt"| E["ReadyToStart hoặc<br/>InConstruction, lưu bản<br/>chụp bằng chứng và người<br/>kiểm tra"]
+  E --> F["BCH vận hành công trường<br/>và Phòng CM giám sát song<br/>song"]
+  F --> G["QS, nghiệm thu, hoàn công,<br/>bàn giao"]
 ```
 
 *Biên bản nghiệm thu từng phần*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> BanNhap
   BanNhap --> ChoDuyet: Gửi
-  ChoDuyet --> DaDuyet: Duyệt, người duyệt khác người lập và người gửi
-  ChoDuyet --> BiTuChoi: Từ chối, người gửi nhận thông báo
+  ChoDuyet --> DaDuyet: Duyệt, người duyệt<br/>khác người lập và<br/>người gửi
+  ChoDuyet --> BiTuChoi: Từ chối, người gửi<br/>nhận thông báo
   BiTuChoi --> ChoDuyet: Sửa rồi gửi lại
   DaDuyet --> [*]: Khóa
 
@@ -1427,51 +1452,55 @@ stateDiagram-v2
 *Baseline, tiến độ thực tế và cảnh báo chậm*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["CM lập baseline: tỷ trọng công việc lá cộng đúng 100%"] --> B["Gửi PM duyệt, người lập không tự duyệt"]
+  A["CM lập baseline: tỷ trọng<br/>công việc lá cộng đúng<br/>100%"] --> B["Gửi PM duyệt, người lập<br/>không tự duyệt"]
   B --> C["Baseline đã công bố"]
-  C -->|"Sửa: tạo phiên bản mới, PM duyệt lại"| B
-  C --> D["Chỉ huy trưởng nhập % thực tế"]
-  D --> E{"Độ chậm = % kế hoạch trừ % thực tế, so với ngưỡng"}
-  E -->|"Bằng hoặc dưới ngưỡng, mặc định 5 điểm"| F["Bình thường"]
-  E -->|"Vượt ngưỡng"| G["Cảnh báo đỏ: bắt buộc giải trình, kế hoạch khắc phục, hạn"]
+  C -->|"Sửa: tạo phiên bản<br/>mới, PM duyệt lại"| B
+  C --> D["Chỉ huy trưởng nhập % thực<br/>tế"]
+  D --> E{"Độ chậm = % kế hoạch trừ %<br/>thực tế, so với ngưỡng"}
+  E -->|"Bằng hoặc dưới ngưỡng,<br/>mặc định 5 điểm"| F["Bình thường"]
+  E -->|"Vượt ngưỡng"| G["Cảnh báo đỏ: bắt buộc giải<br/>trình, kế hoạch khắc phục,<br/>hạn"]
 ```
 
 *Kế hoạch cuốn chiếu 2 tuần*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["CHT hoặc KS hiện trường mở tab Kế hoạch 2 tuần"] --> B{"Dự án có tiến độ CM đã công bố?"}
-  B -->|"Chưa"| X["Chưa lập được: nhờ Phòng CM công bố tiến độ"]
-  B -->|"Có"| C{"Kế hoạch gần nhất còn dòng chậm thiếu nguyên nhân?"}
-  C -->|"Còn"| Y["Từ chối và nêu các dòng thiếu"]
-  C -->|"Không"| D["Lập kế hoạch tuần hiện tại: điền sẵn việc trong 14 ngày và việc tuần trước chưa xong"]
-  D --> E["Chọn người phụ trách, nhập % dự kiến tuần 1 và tuần 2, vướng mắc"]
-  E --> F["Tuần đang mở: độ lệch = % thực tế trừ % dự kiến tuần 1, sửa được"]
+  A["CHT hoặc KS hiện trường mở<br/>tab Kế hoạch 2 tuần"] --> B{"Dự án có tiến độ CM đã<br/>công bố?"}
+  B -->|"Chưa"| X["Chưa lập được: nhờ Phòng<br/>CM công bố tiến độ"]
+  B -->|"Có"| C{"Kế hoạch gần nhất còn dòng<br/>chậm thiếu nguyên nhân?"}
+  C -->|"Còn"| Y["Từ chối và nêu các dòng<br/>thiếu"]
+  C -->|"Không"| D["Lập kế hoạch tuần hiện<br/>tại: điền sẵn việc trong<br/>14 ngày và việc tuần trước<br/>chưa xong"]
+  D --> E["Chọn người phụ trách, nhập<br/>% dự kiến tuần 1 và tuần<br/>2, vướng mắc"]
+  E --> F["Tuần đang mở: độ lệch = %<br/>thực tế trừ % dự kiến tuần<br/>1, sửa được"]
 ```
 
 *Đề xuất nguồn lực*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["BCH lập đề xuất: vật tư, máy hoặc nhân công"] --> B["Gửi"]
-  B --> C{"Vật tư vượt khối lượng BOQ còn lại?"}
-  C -->|"Có"| D["Chặn đến khi có VO được duyệt"]
+  A["BCH lập đề xuất: vật tư,<br/>máy hoặc nhân công"] --> B["Gửi"]
+  B --> C{"Vật tư vượt khối lượng BOQ<br/>còn lại?"}
+  C -->|"Có"| D["Chặn đến khi có VO được<br/>duyệt"]
   D --> B
-  C -->|"Không"| E["Phòng CM duyệt, người lập không tự duyệt"]
+  C -->|"Không"| E["Phòng CM duyệt, người lập<br/>không tự duyệt"]
   E --> F{"Loại đề xuất"}
-  F -->|"Vật tư"| G["Tạo và gửi MR: luồng PM hoặc Ban giám đốc theo hạn mức"]
-  F -->|"Máy, nhân công"| H["Chuyển Cung ứng ký hợp đồng đầu vào, Tài chính thanh toán"]
-  H --> I["Xác nhận cung ứng: không tạo duyệt QS hay đề nghị thanh toán"]
+  F -->|"Vật tư"| G["Tạo và gửi MR: luồng PM<br/>hoặc Ban giám đốc theo hạn<br/>mức"]
+  F -->|"Máy, nhân công"| H["Chuyển Cung ứng ký hợp<br/>đồng đầu vào, Tài chính<br/>thanh toán"]
+  H --> I["Xác nhận cung ứng: không<br/>tạo duyệt QS hay đề nghị<br/>thanh toán"]
 ```
 
 *Nhật ký công trường*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> Nhap
   Nhap --> DaGui: BCH gửi
-  DaGui --> DaXacNhan: Người xác nhận khác người lập và người gửi
+  DaGui --> DaXacNhan: Người xác nhận khác<br/>người lập và người gửi
   DaGui --> Nhap: Mở lại
   DaXacNhan --> Nhap: Mở lại
 
@@ -1483,12 +1512,13 @@ stateDiagram-v2
 *Punchlist*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> Mo
   Mo --> DangXuLy
   DangXuLy --> DaSua
-  DaSua --> DaXacNhan: Người có quyền xác nhận, phải phân loại nguyên nhân gốc
-  DaSua --> Mo: Mở lại, tăng số lần mở lại
+  DaSua --> DaXacNhan: Người có quyền xác<br/>nhận, phải phân loại<br/>nguyên nhân gốc
+  DaSua --> Mo: Mở lại, tăng số lần mở<br/>lại
 
   state "Mở" as Mo
   state "Đang xử lý" as DangXuLy
@@ -1499,12 +1529,13 @@ stateDiagram-v2
 *Hồ sơ bàn giao*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Bản nháp"] --> B{"Cả Dự án đủ điều kiện sẵn sàng?"}
-  B -->|"Thiếu nghiệm thu từng phần đã duyệt, hoàn công chưa duyệt hết, còn punchlist, chạy thử hoặc checklist chưa xong"| C["Server từ chối"]
+  A["Bản nháp"] --> B{"Cả Dự án đủ điều kiện sẵn<br/>sàng?"}
+  B -->|"Thiếu nghiệm thu từng<br/>phần đã duyệt, hoàn<br/>công chưa duyệt hết,<br/>còn punchlist, chạy<br/>thử hoặc checklist<br/>chưa xong"| C["Server từ chối"]
   C --> A
   B -->|"Đủ"| D["Sẵn sàng bàn giao"]
-  D --> E["Hoàn tất bàn giao: cần người ký và quyền hoàn tất"]
+  D --> E["Hoàn tất bàn giao: cần<br/>người ký và quyền hoàn tất"]
   E --> F["Đã bàn giao"]
   F --> G["Mở lại"]
 ```
@@ -1512,18 +1543,19 @@ flowchart TD
 *Sổ shop drawing*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> KeHoach: Lập dòng kế hoạch
-  [*] --> DaDuyet: Ghi bản do CĐT hoặc TVGS phát hành
-  KeHoach --> DaTrinh: Trình kèm tệp, ngày trình, nơi nhận, ngày yêu cầu xét duyệt
+  [*] --> DaDuyet: Ghi bản do CĐT hoặc<br/>TVGS phát hành
+  KeHoach --> DaTrinh: Trình kèm tệp, ngày<br/>trình, nơi nhận, ngày<br/>yêu cầu xét duyệt
   KeHoach --> DaHuy: Hủy kèm lý do
   DaTrinh --> YeuCauSua: Ghi ý kiến sửa
-  YeuCauSua --> DaTrinh: Trình lại, lần trình mới
-  DaTrinh --> DaDuyet: Ghi duyệt kèm bản có xác nhận
-  DaDuyet --> DaPhanPhoi: Phân phối cho người trong đội
+  YeuCauSua --> DaTrinh: Trình lại, lần trình<br/>mới
+  DaTrinh --> DaDuyet: Ghi duyệt kèm bản có<br/>xác nhận
+  DaDuyet --> DaPhanPhoi: Phân phối cho người<br/>trong đội
   DaPhanPhoi --> DaPhanPhoi: Thêm người nhận
   DaPhanPhoi --> DaThuHoi: Thu hồi kèm lý do
-  DaThuHoi --> DaTrinh: Trình lại, chỉ bản NICON hoặc thầu phụ
+  DaThuHoi --> DaTrinh: Trình lại, chỉ bản<br/>NICON hoặc thầu phụ
 
   state "Kế hoạch" as KeHoach
   state "Đã trình" as DaTrinh
@@ -1537,18 +1569,19 @@ stateDiagram-v2
 *Hồ sơ QA/QC*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> Nhap: Lập hồ sơ
-  Nhap --> ChoCht: Gửi, hồ sơ do KS QA/QC lập
+  Nhap --> ChoCht: Gửi, hồ sơ do KS QA/QC<br/>lập
   Nhap --> ChoCm: Gửi, hồ sơ do CHT lập
   ChoCht --> ChoCm: CHT kiểm tra đạt
   ChoCht --> Nhap: CHT trả lại kèm lý do
-  ChoCm --> DatNoiBo: Phòng CM duyệt kèm ý kiến
-  ChoCm --> ChoCht: Phòng CM trả lại kèm lý do
-  ChoCm --> Nhap: Phòng CM trả lại hồ sơ do CHT lập
-  DatNoiBo --> ChoCdt: CHT ghi ngày mời CĐT hoặc TVGS
-  ChoCdt --> DaNghiemThu: CHT ghi CĐT đạt kèm ngày và bản scan biên bản đã ký
-  ChoCdt --> Nhap: CHT ghi CĐT không đạt kèm ngày và lý do
+  ChoCm --> DatNoiBo: Phòng CM duyệt kèm ý<br/>kiến
+  ChoCm --> ChoCht: Phòng CM trả lại kèm<br/>lý do
+  ChoCm --> Nhap: Phòng CM trả lại hồ sơ<br/>do CHT lập
+  DatNoiBo --> ChoCdt: CHT ghi ngày mời CĐT<br/>hoặc TVGS
+  ChoCdt --> DaNghiemThu: CHT ghi CĐT đạt kèm<br/>ngày và bản scan biên<br/>bản đã ký
+  ChoCdt --> Nhap: CHT ghi CĐT không đạt<br/>kèm ngày và lý do
   DaNghiemThu --> [*]
 
   state "Nháp" as Nhap
@@ -1562,14 +1595,15 @@ stateDiagram-v2
 *Trình duyệt mẫu vật tư*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> Nhap: Lập phiếu
-  Nhap --> DaTrinh: Trình kèm 1 đến 10 tệp, ngày trình, nơi nhận, ngày cần có ý kiến
+  Nhap --> DaTrinh: Trình kèm 1 đến 10<br/>tệp, ngày trình, nơi<br/>nhận, ngày cần có ý<br/>kiến
   Nhap --> DaHuy: Hủy kèm lý do
-  DaTrinh --> Dat: Ghi Đạt kèm ngày và bản xác nhận
-  DaTrinh --> DatYKien: Ghi Đạt có ý kiến kèm ngày, bản xác nhận và ý kiến
-  DaTrinh --> KhongDat: Ghi Không đạt kèm ngày, bản xác nhận và ý kiến
-  KhongDat --> DaTrinh: Trình lại, lần trình mới trên cùng phiếu
+  DaTrinh --> Dat: Ghi Đạt kèm ngày và<br/>bản xác nhận
+  DaTrinh --> DatYKien: Ghi Đạt có ý kiến kèm<br/>ngày, bản xác nhận và<br/>ý kiến
+  DaTrinh --> KhongDat: Ghi Không đạt kèm<br/>ngày, bản xác nhận và<br/>ý kiến
+  KhongDat --> DaTrinh: Trình lại, lần trình<br/>mới trên cùng phiếu
 
   state "Nháp" as Nhap
   state "Đã trình CĐT" as DaTrinh
@@ -1582,6 +1616,7 @@ stateDiagram-v2
 *Phiếu gia hạn tiến độ*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
     state "Nháp" as draft
     state "Chờ PM duyệt" as submitted
@@ -1819,84 +1854,90 @@ Công việc đang nằm trong một kế hoạch thì không xóa được, k�
 *RFQ, so sánh giá và trao thầu*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Cung ứng tạo RFQ từ dòng BOQ đã duyệt"] --> B["Mời nhà cung cấp đang hoạt động: mời dưới 3 thì cảnh báo, vẫn phát hành"]
-  B --> C["Nhà cung cấp báo giá qua cổng, đường dẫn có hạn"]
-  C --> D["So sánh giá: dòng thiếu giá khác giá 0"]
-  D --> E["Ban giám đốc trao thầu: chọn bên điểm thấp hơn cần lý do"]
-  E --> Q{"Dưới 3 nhà cung cấp có báo giá còn hiệu lực?"}
-  Q -->|"Có, thiếu loại lý do, giải trình hoặc tài liệu"| Qx["Server chặn"]
+  A["Cung ứng tạo RFQ từ dòng<br/>BOQ đã duyệt"] --> B["Mời nhà cung cấp đang hoạt<br/>động: mời dưới 3 thì cảnh<br/>báo, vẫn phát hành"]
+  B --> C["Nhà cung cấp báo giá qua<br/>cổng, đường dẫn có hạn"]
+  C --> D["So sánh giá: dòng thiếu<br/>giá khác giá 0"]
+  D --> E["Ban giám đốc trao thầu:<br/>chọn bên điểm thấp hơn cần<br/>lý do"]
+  E --> Q{"Dưới 3 nhà cung cấp có báo<br/>giá còn hiệu lực?"}
+  Q -->|"Có, thiếu loại lý do,<br/>giải trình hoặc tài<br/>liệu"| Qx["Server chặn"]
   Qx --> E
-  Q -->|"Không, hoặc đủ lý do và tài liệu"| F{"Phân bổ khớp nhu cầu?"}
+  Q -->|"Không, hoặc đủ lý do<br/>và tài liệu"| F{"Phân bổ khớp nhu cầu?"}
   F -->|"Thiếu hoặc vượt"| G["Server chặn"]
   G --> E
-  F -->|"Khớp"| H["Mỗi nhà cung cấp được chọn có một hợp đồng đầu vào Nháp, dòng và giá trị bị khóa"]
+  F -->|"Khớp"| H["Mỗi nhà cung cấp được chọn<br/>có một hợp đồng đầu vào<br/>Nháp, dòng và giá trị bị<br/>khóa"]
 ```
 
 *Yêu cầu vật tư và hạn mức A*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Lập MR: PM, Cung ứng, Trưởng bộ phận Cung ứng, hoặc tạo từ đề xuất BCH đã được Phòng CM duyệt"] --> B{"Khối lượng vượt hạn mức BOQ còn lại?"}
+  A["Lập MR: PM, Cung ứng,<br/>Trưởng bộ phận Cung ứng,<br/>hoặc tạo từ đề xuất BCH đã<br/>được Phòng CM duyệt"] --> B{"Khối lượng vượt hạn mức<br/>BOQ còn lại?"}
   B -->|"Có"| C["Server từ chối khi lưu"]
-  B -->|"Không"| D["Trình duyệt: hạn mức A ghi vào yêu cầu lúc trình"]
+  B -->|"Không"| D["Trình duyệt: hạn mức A ghi<br/>vào yêu cầu lúc trình"]
   D --> E{"Giá trị vượt hạn mức A?"}
   E -->|"Không, hoặc A để trống"| F["PM của dự án duyệt"]
   E -->|"Vượt"| G["Chỉ Ban giám đốc duyệt"]
   F --> H["Đã duyệt"]
   G --> H
-  H --> I["Đáp ứng một phần hoặc Đã đáp ứng"]
-  D --> J["Từ chối hoặc Đã huỷ, cần lý do"]
+  H --> I["Đáp ứng một phần hoặc Đã<br/>đáp ứng"]
+  D --> J["Từ chối hoặc Đã huỷ, cần<br/>lý do"]
 ```
 
 *Máy móc và thiết bị*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
     state "Đang dùng" as Active
     state "Đang sửa hoặc hiệu chuẩn" as InService
     state "Ngừng dùng" as Retired
     [*] --> Active: Đăng ký máy
-    Active --> InService: Cung ứng nhận xử lý phiếu
-    InService --> Active: Người lập phiếu xác nhận xong, hoặc hủy phiếu
-    Active --> Retired: Ngừng dùng (hết phiếu mở)
+    Active --> InService: Cung ứng nhận xử lý<br/>phiếu
+    InService --> Active: Người lập phiếu xác<br/>nhận xong, hoặc hủy<br/>phiếu
+    Active --> Retired: Ngừng dùng (hết phiếu<br/>mở)
     Retired --> Active: Dùng lại
 ```
 
 *Từ giá đầu vào đến hạn mức vật tư*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Giá đầu vào Đã duyệt: BOQ dự thầu hoặc báo giá nhà cung cấp"] --> B["Nguồn giá cho báo giá đầu ra"]
-  B --> C["Trúng thầu, ký hợp đồng đầu ra"]
-  C --> D["Ký hợp đồng bán ra: BOQ dự thầu đã duyệt mới nhất tự chuyển thành BOQ hợp đồng, một lần mỗi dự án"]
-  D --> E["BOQ hợp đồng: hạn mức cho MR, RFQ và kho"]
+  A["Giá đầu vào Đã duyệt: BOQ<br/>dự thầu hoặc báo giá nhà<br/>cung cấp"] --> B["Nguồn giá cho báo giá đầu<br/>ra"]
+  B --> C["Trúng thầu, ký hợp đồng<br/>đầu ra"]
+  C --> D["Ký hợp đồng bán ra: BOQ dự<br/>thầu đã duyệt mới nhất tự<br/>chuyển thành BOQ hợp đồng,<br/>một lần mỗi dự án"]
+  D --> E["BOQ hợp đồng: hạn mức cho<br/>MR, RFQ và kho"]
 ```
 
 *Giá đầu vào của báo giá*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Cung ứng upload BOQ dự thầu hoặc nhập báo giá nhà cung cấp"] --> B["Kiểm tra file: chưa lưu gì, báo lỗi theo sheet và ô"]
-  B --> B1{"File thiếu sheet, cột hoặc dòng tổng của mẫu?"}
-  B1 -->|"Không"| C["Xác nhận: phiên bản Nháp R1, R2"]
-  B1 -->|"Có"| B2["Người upload đọc thông báo và tích đã đọc; server từ chối lưu nếu chưa tích"]
+  A["Cung ứng upload BOQ dự<br/>thầu hoặc nhập báo giá nhà<br/>cung cấp"] --> B["Kiểm tra file: chưa lưu<br/>gì, báo lỗi theo sheet và<br/>ô"]
+  B --> B1{"File thiếu sheet, cột hoặc<br/>dòng tổng của mẫu?"}
+  B1 -->|"Không"| C["Xác nhận: phiên bản Nháp<br/>R1, R2"]
+  B1 -->|"Có"| B2["Người upload đọc thông báo<br/>và tích đã đọc; server từ<br/>chối lưu nếu chưa tích"]
   B2 --> C
   C --> D{"Đủ đơn giá?"}
-  D -->|"Thiếu: server từ chối, bản vẫn Nháp"| C2["Bổ sung đơn giá trong bản Nháp"]
+  D -->|"Thiếu: server từ chối,<br/>bản vẫn Nháp"| C2["Bổ sung đơn giá trong bản<br/>Nháp"]
   C2 --> D
   D -->|"Đủ"| E["Gửi duyệt"]
-  E --> F["Trưởng nhóm duyệt, người upload và người gửi không tự duyệt"]
+  E --> F["Trưởng nhóm duyệt, người<br/>upload và người gửi không<br/>tự duyệt"]
   F -->|"Từ chối kèm lý do"| C
-  F -->|"Duyệt"| G["Đã duyệt: nguồn dòng cho báo giá BOQ, chưa là hạn mức vật tư"]
+  F -->|"Duyệt"| G["Đã duyệt: nguồn dòng cho<br/>báo giá BOQ, chưa là hạn<br/>mức vật tư"]
 ```
 
 *BOQ hợp đồng khác BOQ dự thầu*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Upload file: Nháp, gắn hợp đồng đã ký"] --> B["Gửi duyệt"]
-  B --> C["PM của dự án hoặc Ban giám đốc duyệt, người lập và người gửi không duyệt"]
+  A["Upload file: Nháp, gắn hợp<br/>đồng đã ký"] --> B["Gửi duyệt"]
+  B --> C["PM của dự án hoặc Ban giám<br/>đốc duyệt, người lập và<br/>người gửi không duyệt"]
   C -->|"Duyệt"| D["BOQ hợp đồng hiện hành"]
   C -->|"Từ chối"| A
 ```
@@ -1904,26 +1945,28 @@ flowchart LR
 *Mẫu BOQ khác (chỉ lưu file)*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Cung ứng chọn Mẫu BOQ khác và file .xlsx"] --> B{"File có macro?"}
-  B -->|"Có"| B1["Server từ chối, không lưu gì"]
-  B -->|"Không"| C["Nhập tổng giá trị, không bắt buộc"]
+  A["Cung ứng chọn Mẫu BOQ khác<br/>và file .xlsx"] --> B{"File có macro?"}
+  B -->|"Có"| B1["Server từ chối, không lưu<br/>gì"]
+  B -->|"Không"| C["Nhập tổng giá trị, không<br/>bắt buộc"]
   C --> D{"Bỏ trống?"}
-  D -->|"Có"| D1["Hộp nhắc: người upload chọn Vẫn lưu, tổng hiện Chưa nhập"]
-  D -->|"Không"| E["Nháp: lưu file, không có dòng"]
+  D -->|"Có"| D1["Hộp nhắc: người upload<br/>chọn Vẫn lưu, tổng hiện<br/>Chưa nhập"]
+  D -->|"Không"| E["Nháp: lưu file, không có<br/>dòng"]
   D1 --> E
-  E --> F["Gửi duyệt và duyệt như BOQ theo mẫu, không kiểm tra dòng và đơn giá"]
-  F --> G["Đã duyệt: không có dòng cho MR, RFQ, cảnh báo vượt BOQ"]
-  G --> H["VO được duyệt: giữ file, cộng giá trị phát sinh vào tổng"]
+  E --> F["Gửi duyệt và duyệt như BOQ<br/>theo mẫu, không kiểm tra<br/>dòng và đơn giá"]
+  F --> G["Đã duyệt: không có dòng<br/>cho MR, RFQ, cảnh báo vượt<br/>BOQ"]
+  G --> H["VO được duyệt: giữ file,<br/>cộng giá trị phát sinh vào<br/>tổng"]
 ```
 
 *Phiếu kho và cảnh báo vật tư*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> Nhap
-  Nhap --> DaGhiSo: Ghi sổ, cập nhật tồn kho, khóa phiếu
-  DaGhiSo --> DaDao: Đảo kèm lý do, không làm tồn kho âm
+  Nhap --> DaGhiSo: Ghi sổ, cập nhật tồn<br/>kho, khóa phiếu
+  DaGhiSo --> DaDao: Đảo kèm lý do, không<br/>làm tồn kho âm
 
   state "Nháp" as Nhap
   state "Đã ghi sổ" as DaGhiSo
@@ -1933,15 +1976,16 @@ stateDiagram-v2
 *Mức trần BOQ của hợp đồng mua vào*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Gửi duyệt hợp đồng Cung ứng hoặc Thầu phụ của dự án, hoặc trao thầu RFQ"] --> B{"Có dòng, và BOQ hợp đồng đã duyệt có dòng?"}
+  A["Gửi duyệt hợp đồng Cung<br/>ứng hoặc Thầu phụ của dự<br/>án, hoặc trao thầu RFQ"] --> B{"Có dòng, và BOQ hợp đồng<br/>đã duyệt có dòng?"}
   B -->|"Không"| C["Không kiểm"]
-  B -->|"Có"| D{"Có dòng vượt đơn giá hoặc khối lượng cộng dồn?"}
+  B -->|"Có"| D{"Có dòng vượt đơn giá hoặc<br/>khối lượng cộng dồn?"}
   D -->|"Không"| C
   D -->|"Có"| E{"Chế độ ADMIN chọn"}
-  E -->|"Cảnh báo"| F["Gửi duyệt hoặc trao thầu được; ghi kết quả vào hợp đồng lúc gửi duyệt, trao thầu không ghi"]
-  E -->|"Chặn"| G["Server từ chối: hợp đồng ở Nháp hoặc cả lần trao thầu bị huỷ"]
-  F --> H["Người duyệt thấy đúng bản đã ghi lúc gửi"]
+  E -->|"Cảnh báo"| F["Gửi duyệt hoặc trao thầu<br/>được; ghi kết quả vào hợp<br/>đồng lúc gửi duyệt, trao<br/>thầu không ghi"]
+  E -->|"Chặn"| G["Server từ chối: hợp đồng ở<br/>Nháp hoặc cả lần trao thầu<br/>bị huỷ"]
+  F --> H["Người duyệt thấy đúng bản<br/>đã ghi lúc gửi"]
 ```
 
 Các màn hình theo dự án nằm trong **Cung ứng**: chọn Dự án rồi chọn tab. **Kiểm soát cung ứng** có các tab IFC, Máy và nhân công đã duyệt, Cảnh báo vật tư, Phiên bản BOQ và Yêu cầu vật tư. **Thực hiện mua hàng** có các tab Dòng hợp đồng, Nhập / xuất kho và Đánh giá nhà cung cấp. Liên kết cũ có `?tab=` tự chuyển sang đúng trang.
@@ -2040,9 +2084,10 @@ Mở cảnh báo để so nhu cầu/hạn mức với số đã nhận, đã xu�
 *Hai chiều tiền: phải thu và phải trả*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Sổ hợp đồng: một bản ghi cho mỗi hợp đồng"] --> B["Hợp đồng đầu ra, Upstream, với khách hàng"]
-  A --> C["Hợp đồng đầu vào, Downstream, với nhà cung cấp hoặc thầu phụ"]
+  A["Sổ hợp đồng: một bản ghi<br/>cho mỗi hợp đồng"] --> B["Hợp đồng đầu ra, Upstream,<br/>với khách hàng"]
+  A --> C["Hợp đồng đầu vào,<br/>Downstream, với nhà cung<br/>cấp hoặc thầu phụ"]
   B --> D["Theo dõi phải thu"]
   C --> E["Theo dõi phải trả"]
   C --> F["Đề nghị thanh toán đầu vào"]
@@ -2051,14 +2096,15 @@ flowchart LR
 *Đề nghị thanh toán đầu vào*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> Nhap
-  Nhap --> DangKiemTra: Kế toán phụ trách kiểm tra, cần ít nhất một chứng từ
+  Nhap --> DangKiemTra: Kế toán phụ trách kiểm<br/>tra, cần ít nhất một<br/>chứng từ
   DangKiemTra --> SanSang
-  SanSang --> DaPheDuyet: Người được chọn duyệt khoản này trong đợt chi
-  SanSang --> DaTuChoi: Trả lại trong đợt chi, hoặc từ chối khi chưa vào đợt
+  SanSang --> DaPheDuyet: Người được chọn duyệt<br/>khoản này trong đợt<br/>chi
+  SanSang --> DaTuChoi: Trả lại trong đợt chi,<br/>hoặc từ chối khi chưa<br/>vào đợt
   DaPheDuyet --> DaThanhToan
-  DaPheDuyet --> DaHuy: Ban giám đốc huỷ, kèm lý do
+  DaPheDuyet --> DaHuy: Ban giám đốc huỷ, kèm<br/>lý do
   DaThanhToan --> [*]
 
   state "Nháp" as Nhap
@@ -2073,61 +2119,65 @@ stateDiagram-v2
 *Phát sinh (VO) từ công trường*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["CHT hoặc QS lập VO"] --> B["Chờ Phòng CM kiểm tra"]
-  B --> C["Đã kiểm tra: so giá trị trước VAT với hạn mức B"]
-  C --> D{"Vượt hạn mức B? B chưa nhập thì coi là vượt"}
+  B --> C["Đã kiểm tra: so giá trị<br/>trước VAT với hạn mức B"]
+  C --> D{"Vượt hạn mức B? B chưa<br/>nhập thì coi là vượt"}
   D -->|"Không"| E["PM của dự án duyệt"]
   D -->|"Có"| F["Ban giám đốc duyệt"]
   E --> G{"Kết quả"}
   F --> G
   G -->|"Trả lại kèm lý do"| A
-  G -->|"Duyệt"| H["Đã duyệt: tạo phiên bản BOQ mới, BOQ cũ cộng phát sinh"]
+  G -->|"Duyệt"| H["Đã duyệt: tạo phiên bản<br/>BOQ mới, BOQ cũ cộng phát<br/>sinh"]
   H --> I{"VO đổi giá với CĐT?"}
-  I -->|"Có"| J["Tạo phụ lục hợp đồng Đã gửi duyệt, chỉ cộng vào giá trị hiện tại khi được duyệt"]
+  I -->|"Có"| J["Tạo phụ lục hợp đồng Đã<br/>gửi duyệt, chỉ cộng vào<br/>giá trị hiện tại khi được<br/>duyệt"]
   I -->|"Không, VO nội bộ"| K["Không có phụ lục"]
 ```
 
 *Nhắc nợ đợt thu quá hạn*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Đợt thu của hợp đồng đã ký, chưa thu, quá hạn"] --> B["Quá 1 ngày: tạo thông báo thanh toán"]
-  B --> C["Quá 15 ngày: tạo thêm công văn thanh toán"]
-  B --> D["Sales và Kế toán nhận thông báo"]
+  A["Đợt thu của hợp đồng đã<br/>ký, chưa thu, quá hạn"] --> B["Quá 1 ngày: tạo thông báo<br/>thanh toán"]
+  B --> C["Quá 15 ngày: tạo thêm công<br/>văn thanh toán"]
+  B --> D["Sales và Kế toán nhận<br/>thông báo"]
   C --> D
-  D --> E["Kế toán tải về, kiểm tra, gửi khách ngoài hệ thống"]
+  D --> E["Kế toán tải về, kiểm tra,<br/>gửi khách ngoài hệ thống"]
   E --> F["Kế toán ghi ngày gửi"]
 ```
 
 *Đợt chi tuần*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["Kế toán kiểm tra đề nghị"] --> B{"Trước giờ chốt thứ 6?"}
   B -->|Có| C["Đợt của tuần này"]
   B -->|Không| D["Đợt tuần sau"]
-  C --> E["Sau giờ chốt: Kế toán khóa đợt, chọn người duyệt"]
+  C --> E["Sau giờ chốt: Kế toán khóa<br/>đợt, chọn người duyệt"]
   D --> E
-  E --> F{"Người được chọn quyết từng khoản"}
-  F -->|Duyệt| G["Kế toán ghi đã chi từ ngày chi"]
-  F -->|"Trả lại, kèm lý do"| H["Kế toán tạo revision, kiểm tra lại"]
+  E --> F{"Người được chọn quyết từng<br/>khoản"}
+  F -->|Duyệt| G["Kế toán ghi đã chi từ ngày<br/>chi"]
+  F -->|"Trả lại, kèm lý do"| H["Kế toán tạo revision, kiểm<br/>tra lại"]
   H --> A
 ```
 
 *Kỳ kế toán*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> DangMo
   DangMo --> DangDong
   DangDong --> DaDong
-  DaDong --> BuTru: Sửa số đã khóa chỉ qua bút toán điều chỉnh hoặc đảo
+  DaDong --> BuTru: Sửa số đã khóa chỉ qua<br/>bút toán điều chỉnh<br/>hoặc đảo
 
   state "Đang mở" as DangMo
   state "Đang đóng" as DangDong
   state "Đã đóng" as DaDong
-  state "Bút toán điều chỉnh: người lập, người gửi, kế toán phụ trách không tự duyệt" as BuTru
+  state "Bút toán điều chỉnh: người<br/>lập, người gửi, kế toán<br/>phụ trách không tự duyệt" as BuTru
 ```
 
 Hợp đồng là một bản ghi duy nhất trong **Sổ hợp đồng** ([3.1.7](#317-hợp-đồng)). Tài chính chỉ lọc và theo dõi; bấm một dòng sẽ mở đúng hợp đồng đó, có nút quay lại danh sách đã lọc.
@@ -2250,47 +2300,50 @@ Dự kiến: ghi thu từ chủ đầu tư, chi cho vật tư và thầu phụ; 
 *Tải tệp và đồng bộ lên Drive*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["Tải tệp lên một danh mục"] --> B["Lưu trên máy chủ: Pending"]
   B --> C{"Drive đang kết nối?"}
   C -->|"Không"| D["Giữ Pending, chờ nối lại"]
   D --> C
-  C -->|"Có"| E["Processing: đẩy lên đúng thư mục Drive của dự án"]
+  C -->|"Có"| E["Processing: đẩy lên đúng<br/>thư mục Drive của dự án"]
   E --> F{"Kết quả"}
-  F -->|"Thành công"| G["Synced, có liên kết Drive, kiểm tra nội dung, xóa bản tạm"]
-  F -->|"Lỗi tạm thời: hết thời gian chờ, mất mạng, giới hạn tần suất"| H["Giữ Pending, thử lại sau 1 phút, không tính lượt thử"]
-  F -->|"Lỗi cấu hình, đăng nhập hoặc hết dung lượng"| I["Giữ Pending, thử lại sau 5 phút, không tính lượt thử"]
+  F -->|"Thành công"| G["Synced, có liên kết Drive,<br/>kiểm tra nội dung, xóa bản<br/>tạm"]
+  F -->|"Lỗi tạm thời: hết thời<br/>gian chờ, mất mạng,<br/>giới hạn tần suất"| H["Giữ Pending, thử lại sau 1<br/>phút, không tính lượt thử"]
+  F -->|"Lỗi cấu hình, đăng<br/>nhập hoặc hết dung<br/>lượng"| I["Giữ Pending, thử lại sau 5<br/>phút, không tính lượt thử"]
   F -->|"Lỗi riêng của tệp"| J{"Đã thử 3 lần?"}
   H --> E
   I --> E
   J -->|"Chưa"| E
-  J -->|"Rồi"| K["Failed, thông báo Admin một lần, vẫn gửi lại thủ công được"]
+  J -->|"Rồi"| K["Failed, thông báo Admin<br/>một lần, vẫn gửi lại thủ<br/>công được"]
 ```
 
 *Đồng bộ ngược và hướng xóa*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["Tệp thay đổi trên Drive"] --> B{"Loại thay đổi"}
-  B -->|"Thêm vào thư mục được quản lý"| C["Hiện trong danh mục như tệp nhập từ Drive"]
-  B -->|"Hai bên cùng sửa"| D["Giữ cả hai, người có quyền chọn Giữ cả hai hoặc xác nhận"]
-  B -->|"Xóa hoặc vào thùng rác"| E{"Công tắc Xóa trên Drive xóa trên web"}
+  B -->|"Thêm vào thư mục được<br/>quản lý"| C["Hiện trong danh mục như<br/>tệp nhập từ Drive"]
+  B -->|"Hai bên cùng sửa"| D["Giữ cả hai, người có quyền<br/>chọn Giữ cả hai hoặc xác<br/>nhận"]
+  B -->|"Xóa hoặc vào thùng rác"| E{"Công tắc Xóa trên Drive<br/>xóa trên web"}
   E -->|"Bật, mặc định"| F["Đánh dấu đã xóa trên web"]
-  E -->|"Tắt"| G["Giữ bản ghi, chuyển Không tìm thấy trên Drive"]
-  H["Xóa tài liệu trên hệ thống"] --> I{"Công tắc Xóa trên web xóa trên Drive"}
-  I -->|"Tắt, mặc định"| J["Giữ tệp và thư mục Drive, chỉ gỡ liên kết"]
-  I -->|"Bật"| K["Tệp Drive vào thùng rác, xóa dự án xóa cây thư mục rỗng đã kiểm"]
+  E -->|"Tắt"| G["Giữ bản ghi, chuyển Không<br/>tìm thấy trên Drive"]
+  H["Xóa tài liệu trên hệ thống"] --> I{"Công tắc Xóa trên web xóa<br/>trên Drive"}
+  I -->|"Tắt, mặc định"| J["Giữ tệp và thư mục Drive,<br/>chỉ gỡ liên kết"]
+  I -->|"Bật"| K["Tệp Drive vào thùng rác,<br/>xóa dự án xóa cây thư mục<br/>rỗng đã kiểm"]
 ```
 
 *Kết nối Google Drive*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Quản trị viên lưu OAuth client"] --> B["Kết nối tài khoản Drive"]
-  B --> C["Kiểm tra kết nối: tài khoản, thư mục gốc, quyền thêm tệp"]
+  A["Quản trị viên lưu OAuth<br/>client"] --> B["Kết nối tài khoản Drive"]
+  B --> C["Kiểm tra kết nối: tài<br/>khoản, thư mục gốc, quyền<br/>thêm tệp"]
   C --> D["Connected: bật đồng bộ"]
-  D -->|"Lỗi cấu hình hoặc đăng nhập"| E["Admin nhận cảnh báo ngừng đồng bộ, tối đa một lần mỗi 24 giờ"]
-  D -->|"Ngắt kết nối hoặc đổi Client ID, Client Secret"| F["Gỡ kết nối"]
+  D -->|"Lỗi cấu hình hoặc đăng<br/>nhập"| E["Admin nhận cảnh báo ngừng<br/>đồng bộ, tối đa một lần<br/>mỗi 24 giờ"]
+  D -->|"Ngắt kết nối hoặc đổi<br/>Client ID, Client<br/>Secret"| F["Gỡ kết nối"]
 ```
 
 Danh mục **Tài liệu dự án** ([3.0](#30-dự-án)) gom tệp của Báo giá, Hợp đồng, Khảo sát, Thiết kế cơ sở, Thiết kế chi tiết, Giấy phép, Nghiệm thu, Hoàn công, Bàn giao và tệp tải trực tiếp lên dự án. Dữ liệu cũ không tự nhập vào.
@@ -2396,36 +2449,39 @@ Tệp và thư mục trong thùng rác Drive [bị Google xóa vĩnh viễn sau 
 *Từ bản ghi nguồn đến khóa kỳ KPI*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Bản ghi nguồn: công việc Đã xác nhận KPI, hồ sơ nguồn đã duyệt"] --> B["Tính phần định lượng, mặc định 70%: điểm từ 0 đến 120"]
-  B --> C["Người có quyền chấm KPI chấm 5 tiêu chí, mặc định 30%"]
+  A["Bản ghi nguồn: công việc<br/>Đã xác nhận KPI, hồ sơ<br/>nguồn đã duyệt"] --> B["Tính phần định lượng, mặc<br/>định 70%: điểm từ 0 đến<br/>120"]
+  B --> C["Người có quyền chấm KPI<br/>chấm 5 tiêu chí, mặc định<br/>30%"]
   C --> D{"Điều kiện khóa kỳ"}
-  D -->|"Thiếu đánh giá, không có số liệu định lượng, khiếu nại còn mở, loại trừ chưa duyệt, thiếu mục tiêu hoặc dữ liệu nguồn lỗi"| E["Server từ chối khóa"]
+  D -->|"Thiếu đánh giá, không<br/>có số liệu định lượng,<br/>khiếu nại còn mở, loại<br/>trừ chưa duyệt, thiếu<br/>mục tiêu hoặc dữ liệu<br/>nguồn lỗi"| E["Server từ chối khóa"]
   E --> B
-  D -->|"Đủ"| F["HCNS khóa kỳ: giữ nguyên kết quả, mục tiêu, tỷ lệ, tên chỉ số"]
+  D -->|"Đủ"| F["HCNS khóa kỳ: giữ nguyên<br/>kết quả, mục tiêu, tỷ lệ,<br/>tên chỉ số"]
   F --> G["Không mở khóa lại"]
 ```
 
 *Loại trừ bản ghi*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Đề nghị loại trừ: chỉ số, bản ghi, lý do trong danh mục, giải thích"] --> B{"Người duyệt"}
-  B -->|"Ban giám đốc: mọi bản ghi"| C["Duyệt hoặc từ chối, cần ghi chú và quyền duyệt loại trừ"]
-  B -->|"PM: chỉ bản ghi của dự án mình quản lý"| C
-  C -->|"Duyệt"| D["Duyệt và tính lại kỳ cùng thành công hoặc cùng không lưu"]
+  A["Đề nghị loại trừ: chỉ số,<br/>bản ghi, lý do trong danh<br/>mục, giải thích"] --> B{"Người duyệt"}
+  B -->|"Ban giám đốc: mọi bản<br/>ghi"| C["Duyệt hoặc từ chối, cần<br/>ghi chú và quyền duyệt<br/>loại trừ"]
+  B -->|"PM: chỉ bản ghi của dự<br/>án mình quản lý"| C
+  C -->|"Duyệt"| D["Duyệt và tính lại kỳ cùng<br/>thành công hoặc cùng không<br/>lưu"]
   C -->|"Từ chối, cần ghi chú"| E["Đề nghị bị từ chối"]
-  D --> F["Bản ghi chuyển sang phần đã loại trừ của bằng chứng"]
+  D --> F["Bản ghi chuyển sang phần<br/>đã loại trừ của bằng chứng"]
 ```
 
 *Khiếu nại KPI tháng*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Nhân viên khiếu nại KPI tháng của mình"] --> B{"Trong hạn? Mặc định 2 ngày sau khi tháng kết thúc"}
+  A["Nhân viên khiếu nại KPI<br/>tháng của mình"] --> B{"Trong hạn? Mặc định 2 ngày<br/>sau khi tháng kết thúc"}
   B -->|"Quá hạn"| C["Server từ chối"]
-  B -->|"Trong hạn"| D["Người chấm và người khóa kỳ nhận thông báo"]
-  D --> E["Chỉ họ đóng khiếu nại kèm câu trả lời"]
+  B -->|"Trong hạn"| D["Người chấm và người khóa<br/>kỳ nhận thông báo"]
+  D --> E["Chỉ họ đóng khiếu nại kèm<br/>câu trả lời"]
   E --> F["Cho phép khóa kỳ"]
 ```
 
@@ -2506,26 +2562,28 @@ Chỉ số chưa có nguồn hiện "Chưa có nguồn dữ liệu" và không t
 *Luồng duyệt cấu hình được*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["ADMIN cấu hình luồng cho một nghiệp vụ: tối đa 3 bước, một luồng mỗi nghiệp vụ"] --> B["Người gửi chọn người duyệt cho từng bước"]
-  B --> C["Hồ sơ giữ chuỗi duyệt lúc gửi"]
+  A["ADMIN cấu hình luồng cho<br/>một nghiệp vụ: tối đa 3<br/>bước, một luồng mỗi nghiệp<br/>vụ"] --> B["Người gửi chọn người duyệt<br/>cho từng bước"]
+  B --> C["Hồ sơ giữ chuỗi duyệt lúc<br/>gửi"]
   C --> D["Bước 1"]
   D --> F["Bước 2"]
   F --> G["Bước 3"]
   G --> H["Duyệt xong"]
-  A -.->|"Sửa luồng chỉ áp dụng cho lần gửi sau"| B
+  A -.->|"Sửa luồng chỉ áp dụng<br/>cho lần gửi sau"| B
 ```
 
 *Xóa vĩnh viễn aggregate*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["GET deletion-impact: phân loại Xóa, Gỡ liên kết hoặc Chặn"] --> B{"Còn mục Chặn hoặc còn dọn tệp chờ?"}
+  A["GET deletion-impact: phân<br/>loại Xóa, Gỡ liên kết hoặc<br/>Chặn"] --> B{"Còn mục Chặn hoặc còn dọn<br/>tệp chờ?"}
   B -->|"Còn"| C["Server từ chối"]
-  B -->|"Không"| D["DELETE kèm mã gõ đúng và token kế hoạch"]
-  D --> E{"Kế hoạch tính lại trong giao dịch có đổi?"}
-  E -->|"Đổi, hoặc mã sai"| F["409 Conflict, trạng thái không đổi"]
-  E -->|"Không đổi"| G["Một giao dịch: xóa bản ghi sở hữu, gỡ liên kết bản ghi độc lập"]
+  B -->|"Không"| D["DELETE kèm mã gõ đúng và<br/>token kế hoạch"]
+  D --> E{"Kế hoạch tính lại trong<br/>giao dịch có đổi?"}
+  E -->|"Đổi, hoặc mã sai"| F["409 Conflict, trạng thái<br/>không đổi"]
+  E -->|"Không đổi"| G["Một giao dịch: xóa bản ghi<br/>sở hữu, gỡ liên kết bản<br/>ghi độc lập"]
   G --> H["Nhật ký thao tác vẫn giữ"]
 ```
 
@@ -2549,8 +2607,9 @@ flowchart TD
 *Máy chủ kiểm tra mọi yêu cầu*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Yêu cầu API"] --> B{"Server kiểm tra đủ: quyền của vai trò, tư cách thành viên dự án, trạng thái bản ghi, người lập khi quy trình cần kiểm soát chéo"}
+  A["Yêu cầu API"] --> B{"Server kiểm tra đủ: quyền<br/>của vai trò, tư cách thành<br/>viên dự án, trạng thái bản<br/>ghi, người lập khi quy<br/>trình cần kiểm soát chéo"}
   B -->|"Thiếu một điều kiện"| X["Từ chối"]
   B -->|"Đủ"| F["Thực hiện thao tác"]
 ```
@@ -2685,12 +2744,13 @@ Chủ nhiệm thiết kế là người phụ trách thiết kế cấp phòng; 
 *Đăng nhập và quên mật khẩu*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Quản trị viên tạo tài khoản"] --> B["Đăng nhập bằng số điện thoại hoặc email"]
-  B -->|"10 lần sai từ cùng mạng"| C["Khóa tài khoản từ mạng đó tối đa 15 phút"]
-  B -->|"Đúng"| D["Mã truy cập 7 ngày, mã làm mới 30 ngày"]
-  B -->|"Quên mật khẩu"| E["OTP qua email: sai tối đa 5 lần, xin tối đa 5 mã mỗi giờ"]
-  E --> F["Đặt lại mật khẩu: phiên cũ không gia hạn được"]
+  A["Quản trị viên tạo tài<br/>khoản"] --> B["Đăng nhập bằng số điện<br/>thoại hoặc email"]
+  B -->|"10 lần sai từ cùng<br/>mạng"| C["Khóa tài khoản từ mạng đó<br/>tối đa 15 phút"]
+  B -->|"Đúng"| D["Mã truy cập 7 ngày, mã làm<br/>mới 30 ngày"]
+  B -->|"Quên mật khẩu"| E["OTP qua email: sai tối đa<br/>5 lần, xin tối đa 5 mã mỗi<br/>giờ"]
+  E --> F["Đặt lại mật khẩu: phiên cũ<br/>không gia hạn được"]
 ```
 
 **Tạo tài khoản.** Trang đăng nhập không có nút đăng ký. Quản trị viên tạo tài khoản và gán vai trò ở **Người dùng** (`/admin/users`; hiện chỉ SUPER_ADMIN có quyền này); nhân viên nhận số điện thoại và mật khẩu từ Quản trị viên (quy trình QT-11, bước 2).
@@ -2716,16 +2776,17 @@ Mục Bảo mật để tắt OTP chỉ có trên môi trường phát triển. 
 *Khách thăm website*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Khách mở website"] --> L["Chọn ngôn ngữ: Việt, Anh, Trung, Nhật"]
-  L --> H["Trang chủ: slideshow và khối nổi bật"]
-  H --> F["Lọc dự án theo loại, quy mô, địa điểm"]
-  F --> P["Trang Dự án có bộ lọc, giữ khi tải lại và khi chia sẻ đường dẫn"]
-  P --> D["Chi tiết dự án: ảnh, thách thức, giải pháp"]
-  H --> C["Liên hệ: gửi form, không cần đăng nhập"]
-  H --> R["Tuyển dụng: nộp hồ sơ, không cần đăng nhập"]
+  A["Khách mở website"] --> L["Chọn ngôn ngữ: Việt, Anh,<br/>Trung, Nhật"]
+  L --> H["Trang chủ: slideshow và<br/>khối nổi bật"]
+  H --> F["Lọc dự án theo loại, quy<br/>mô, địa điểm"]
+  F --> P["Trang Dự án có bộ lọc, giữ<br/>khi tải lại và khi chia sẻ<br/>đường dẫn"]
+  P --> D["Chi tiết dự án: ảnh, thách<br/>thức, giải pháp"]
+  H --> C["Liên hệ: gửi form, không<br/>cần đăng nhập"]
+  H --> R["Tuyển dụng: nộp hồ sơ,<br/>không cần đăng nhập"]
   H --> LG["Đăng nhập"]
-  LG --> AD["Trang quản trị /admin, theo quyền được cấp"]
+  LG --> AD["Trang quản trị /admin,<br/>theo quyền được cấp"]
 ```
 
 | Trang | Đường dẫn | Nội dung |
@@ -2789,12 +2850,13 @@ Trang quản trị ở `/admin`, dành cho người đã đăng nhập và có q
 *Quản lý nội dung website*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Người có quyền mở loại nội dung"] --> B["Tìm, tạo, sửa hoặc xóa một mục hay nhiều mục"]
+  A["Người có quyền mở loại nội<br/>dung"] --> B["Tìm, tạo, sửa hoặc xóa một<br/>mục hay nhiều mục"]
   B --> S["Mỗi mục có slug duy nhất"]
   S --> O["Sắp thứ tự hiển thị"]
-  O --> T["Nhập bản dịch ở Dịch nội dung"]
-  T --> W["Website hiện nội dung theo ngôn ngữ khách chọn"]
+  O --> T["Nhập bản dịch ở Dịch nội<br/>dung"]
+  T --> W["Website hiện nội dung theo<br/>ngôn ngữ khách chọn"]
 ```
 
 Mọi loại nội dung đều tạo, xem, sửa, xóa, sắp thứ tự hiển thị và dịch được. Mỗi mục có slug (đường dẫn) duy nhất.
@@ -2820,11 +2882,12 @@ Mọi loại nội dung đều tạo, xem, sửa, xóa, sắp thứ tự hiển 
 *Hồ sơ ứng tuyển*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Ứng viên nộp hồ sơ và CV trên website, không cần đăng nhập"] --> N["Hồ sơ ở trạng thái new"]
-  N --> M["Có thể gửi email tới địa chỉ nhận thông báo đã cấu hình"]
-  N --> V["Quản trị viên xem, lọc theo vị trí và trạng thái"]
-  V --> ST["Đổi trạng thái: interview, hired, rejected"]
+  A["Ứng viên nộp hồ sơ và CV<br/>trên website, không cần<br/>đăng nhập"] --> N["Hồ sơ ở trạng thái new"]
+  N --> M["Có thể gửi email tới địa<br/>chỉ nhận thông báo đã cấu<br/>hình"]
+  N --> V["Quản trị viên xem, lọc<br/>theo vị trí và trạng thái"]
+  V --> ST["Đổi trạng thái: interview,<br/>hired, rejected"]
   V --> X["Xóa hồ sơ"]
 ```
 
@@ -2850,13 +2913,14 @@ Quản trị viên xem (lọc theo vị trí, trạng thái), đổi trạng th�
 *Tin nhắn liên hệ*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Khách gửi form liên hệ, không cần đăng nhập"] --> B["Tin nằm ở /admin/contacts, chưa trả lời"]
+  A["Khách gửi form liên hệ,<br/>không cần đăng nhập"] --> B["Tin nằm ở /admin/contacts,<br/>chưa trả lời"]
   B --> C{"Quản trị viên xử lý"}
-  C -->|"Trả lời"| D["Nội dung gửi tới email người liên hệ"]
-  C -->|"Đánh dấu đã trả lời"| E["Không gửi email, dùng khi đã xử lý qua kênh khác"]
+  C -->|"Trả lời"| D["Nội dung gửi tới email<br/>người liên hệ"]
+  C -->|"Đánh dấu đã trả lời"| E["Không gửi email, dùng khi<br/>đã xử lý qua kênh khác"]
   C -->|"Xóa"| F["Tin bị xóa"]
-  D --> G["Lưu trạng thái, nội dung và thời điểm trả lời"]
+  D --> G["Lưu trạng thái, nội dung<br/>và thời điểm trả lời"]
   E --> G
 ```
 
@@ -2880,13 +2944,14 @@ Mỗi tin lưu trạng thái trả lời, nội dung và thời điểm trả l�
 *Dịch giao diện và nội dung*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Quản trị viên mở /admin/translations"] --> B{"Chọn tab"}
-  B -->|"Dịch giao diện"| C["Sửa giá trị theo khóa và ngôn ngữ, cần quyền Quản lý chữ giao diện"]
-  B -->|"Dịch nội dung"| D["Sửa bản dịch từng trường, cần quyền Dịch nội dung"]
-  D --> E["Danh sách hiện tiến độ dịch của ba ngôn ngữ"]
-  D --> F["Đặt lại: xóa bản dịch của mục, quay về nội dung gốc"]
-  G["Sửa tên tiếng Việt ở màn hình quản lý"] --> H["Giữ nguyên bản dịch đã nhập, cập nhật giá trị tạm chưa dịch"]
+  A["Quản trị viên mở<br/>/admin/translations"] --> B{"Chọn tab"}
+  B -->|"Dịch giao diện"| C["Sửa giá trị theo khóa và<br/>ngôn ngữ, cần quyền Quản<br/>lý chữ giao diện"]
+  B -->|"Dịch nội dung"| D["Sửa bản dịch từng trường,<br/>cần quyền Dịch nội dung"]
+  D --> E["Danh sách hiện tiến độ<br/>dịch của ba ngôn ngữ"]
+  D --> F["Đặt lại: xóa bản dịch của<br/>mục, quay về nội dung gốc"]
+  G["Sửa tên tiếng Việt ở màn<br/>hình quản lý"] --> H["Giữ nguyên bản dịch đã<br/>nhập, cập nhật giá trị tạm<br/>chưa dịch"]
 ```
 
 Hệ thống hỗ trợ tiếng Việt (`vi`, ngôn ngữ gốc), tiếng Anh (`en`), tiếng Trung (`zh`), tiếng Nhật (`ja`).
@@ -2909,12 +2974,13 @@ Hệ thống hỗ trợ tiếng Việt (`vi`, ngôn ngữ gốc), tiếng Anh (`
 *Email có xem trước*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Gửi duyệt"] --> B["Hộp xem trước: To, CC, tiêu đề, nội dung thật"]
-  B -->|"Đổi hồ sơ, mẫu hoặc người nhận"| B
-  B --> C["Xác nhận: email xếp hàng, giữ nguyên nội dung đã xác nhận"]
+  A["Gửi duyệt"] --> B["Hộp xem trước: To, CC,<br/>tiêu đề, nội dung thật"]
+  B -->|"Đổi hồ sơ, mẫu hoặc<br/>người nhận"| B
+  B --> C["Xác nhận: email xếp hàng,<br/>giữ nguyên nội dung đã xác<br/>nhận"]
   C --> D["Gửi SMTP"]
-  D --> E["Trạng thái hiện ở màn hình theo dõi, không tự gửi lại"]
+  D --> E["Trạng thái hiện ở màn hình<br/>theo dõi, không tự gửi lại"]
 ```
 
 ### 12.1 Các loại email
@@ -3008,18 +3074,19 @@ Trong **Cài đặt** (`/admin/settings`): tiêu đề và nội dung email OTP,
 *Tải tệp lên*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["Chọn tệp và bấm tải lên"] --> B{"Tệp lớn hơn 8 MB?"}
   B -->|"Không"| C["Gửi một lần"]
-  B -->|"Có"| D["Gửi từng phần, tiến độ hiện ở khay tải lên"]
+  B -->|"Có"| D["Gửi từng phần, tiến độ<br/>hiện ở khay tải lên"]
   D --> E{"Mất mạng giữa chừng?"}
-  E -->|"Có"| F["Tự gửi lại phần đang dở, không tải lại từ đầu"]
+  E -->|"Có"| F["Tự gửi lại phần đang dở,<br/>không tải lại từ đầu"]
   E -->|"Không"| G["Lưu tệp"]
   F --> G
   C --> G
-  D --> H["Tải lại trang hoặc lỗi: chọn lại đúng tệp đó, gửi tiếp phần còn thiếu trong 24 giờ"]
-  D --> I["Bấm X trên khay: hủy, phần đã gửi bị xóa khỏi máy chủ"]
-  G --> J["Màn hình báo mất kết nối dù tệp đã lưu: chọn lại tệp, hệ thống trả đúng tài liệu đã lưu, không tạo bản trùng"]
+  D --> H["Tải lại trang hoặc lỗi:<br/>chọn lại đúng tệp đó, gửi<br/>tiếp phần còn thiếu trong<br/>24 giờ"]
+  D --> I["Bấm X trên khay: hủy, phần<br/>đã gửi bị xóa khỏi máy chủ"]
+  G --> J["Màn hình báo mất kết nối<br/>dù tệp đã lưu: chọn lại<br/>tệp, hệ thống trả đúng tài<br/>liệu đã lưu, không tạo bản<br/>trùng"]
 ```
 
 | Loại | Giới hạn |

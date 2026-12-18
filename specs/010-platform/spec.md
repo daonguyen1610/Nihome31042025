@@ -42,8 +42,9 @@ Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đ�
 ### Máy chủ kiểm tra mọi yêu cầu
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Yêu cầu API"] --> B{"Server kiểm tra đủ: quyền của vai trò, tư cách thành viên dự án, trạng thái bản ghi, người lập khi quy trình cần kiểm soát chéo"}
+  A["Yêu cầu API"] --> B{"Server kiểm tra đủ: quyền<br/>của vai trò, tư cách thành<br/>viên dự án, trạng thái bản<br/>ghi, người lập khi quy<br/>trình cần kiểm soát chéo"}
   B -->|"Thiếu một điều kiện"| X["Từ chối"]
   B -->|"Đủ"| F["Thực hiện thao tác"]
 ```
@@ -53,25 +54,27 @@ Spec không quy định thứ tự giữa các kiểm tra. Giao diện ẩn nút
 ### Đăng nhập và quên mật khẩu
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Quản trị viên tạo tài khoản"] --> B["Đăng nhập bằng số điện thoại hoặc email"]
-  B -->|"10 lần sai từ cùng mạng"| C["Khóa tài khoản từ mạng đó tối đa 15 phút"]
-  B -->|"Đúng"| D["Mã truy cập 7 ngày, mã làm mới 30 ngày"]
-  B -->|"Quên mật khẩu"| E["OTP qua email: sai tối đa 5 lần, xin tối đa 5 mã mỗi giờ"]
-  E --> F["Đặt lại mật khẩu: phiên cũ không gia hạn được"]
+  A["Quản trị viên tạo tài<br/>khoản"] --> B["Đăng nhập bằng số điện<br/>thoại hoặc email"]
+  B -->|"10 lần sai từ cùng<br/>mạng"| C["Khóa tài khoản từ mạng đó<br/>tối đa 15 phút"]
+  B -->|"Đúng"| D["Mã truy cập 7 ngày, mã làm<br/>mới 30 ngày"]
+  B -->|"Quên mật khẩu"| E["OTP qua email: sai tối đa<br/>5 lần, xin tối đa 5 mã mỗi<br/>giờ"]
+  E --> F["Đặt lại mật khẩu: phiên cũ<br/>không gia hạn được"]
 ```
 
 ### Luồng duyệt cấu hình được
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["ADMIN cấu hình luồng cho một nghiệp vụ: tối đa 3 bước, một luồng mỗi nghiệp vụ"] --> B["Người gửi chọn người duyệt cho từng bước"]
-  B --> C["Hồ sơ giữ chuỗi duyệt lúc gửi"]
+  A["ADMIN cấu hình luồng cho<br/>một nghiệp vụ: tối đa 3<br/>bước, một luồng mỗi nghiệp<br/>vụ"] --> B["Người gửi chọn người duyệt<br/>cho từng bước"]
+  B --> C["Hồ sơ giữ chuỗi duyệt lúc<br/>gửi"]
   C --> D["Bước 1"]
   D --> F["Bước 2"]
   F --> G["Bước 3"]
   G --> H["Duyệt xong"]
-  A -.->|"Sửa luồng chỉ áp dụng cho lần gửi sau"| B
+  A -.->|"Sửa luồng chỉ áp dụng<br/>cho lần gửi sau"| B
 ```
 
 Bước của `DEPT_HEAD` chọn kèm phòng và chỉ trưởng phòng đó duyệt. Luồng Gói thầu mỗi bước chỉ một người duyệt. Việc trả lại hồ sơ đi đâu tùy từng nghiệp vụ, xem spec của nghiệp vụ đó.
@@ -79,24 +82,26 @@ Bước của `DEPT_HEAD` chọn kèm phòng và chỉ trưởng phòng đó duy
 ### Email có xem trước
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Gửi duyệt"] --> B["Hộp xem trước: To, CC, tiêu đề, nội dung thật"]
-  B -->|"Đổi hồ sơ, mẫu hoặc người nhận"| B
-  B --> C["Xác nhận: email xếp hàng, giữ nguyên nội dung đã xác nhận"]
+  A["Gửi duyệt"] --> B["Hộp xem trước: To, CC,<br/>tiêu đề, nội dung thật"]
+  B -->|"Đổi hồ sơ, mẫu hoặc<br/>người nhận"| B
+  B --> C["Xác nhận: email xếp hàng,<br/>giữ nguyên nội dung đã xác<br/>nhận"]
   C --> D["Gửi SMTP"]
-  D --> E["Trạng thái hiện ở màn hình theo dõi, không tự gửi lại"]
+  D --> E["Trạng thái hiện ở màn hình<br/>theo dõi, không tự gửi lại"]
 ```
 
 ### Xóa vĩnh viễn aggregate
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["GET deletion-impact: phân loại Xóa, Gỡ liên kết hoặc Chặn"] --> B{"Còn mục Chặn hoặc còn dọn tệp chờ?"}
+  A["GET deletion-impact: phân<br/>loại Xóa, Gỡ liên kết hoặc<br/>Chặn"] --> B{"Còn mục Chặn hoặc còn dọn<br/>tệp chờ?"}
   B -->|"Còn"| C["Server từ chối"]
-  B -->|"Không"| D["DELETE kèm mã gõ đúng và token kế hoạch"]
-  D --> E{"Kế hoạch tính lại trong giao dịch có đổi?"}
-  E -->|"Đổi, hoặc mã sai"| F["409 Conflict, trạng thái không đổi"]
-  E -->|"Không đổi"| G["Một giao dịch: xóa bản ghi sở hữu, gỡ liên kết bản ghi độc lập"]
+  B -->|"Không"| D["DELETE kèm mã gõ đúng và<br/>token kế hoạch"]
+  D --> E{"Kế hoạch tính lại trong<br/>giao dịch có đổi?"}
+  E -->|"Đổi, hoặc mã sai"| F["409 Conflict, trạng thái<br/>không đổi"]
+  E -->|"Không đổi"| G["Một giao dịch: xóa bản ghi<br/>sở hữu, gỡ liên kết bản<br/>ghi độc lập"]
   G --> H["Nhật ký thao tác vẫn giữ"]
 ```
 

@@ -34,13 +34,14 @@ Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 2 đ�
 ### Từ bản ghi nguồn đến khóa kỳ KPI
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Bản ghi nguồn: công việc Đã xác nhận KPI, hồ sơ nguồn đã duyệt"] --> B["Tính phần định lượng, mặc định 70%: điểm từ 0 đến 120"]
-  B --> C["Người có quyền chấm KPI chấm 5 tiêu chí, mặc định 30%"]
+  A["Bản ghi nguồn: công việc<br/>Đã xác nhận KPI, hồ sơ<br/>nguồn đã duyệt"] --> B["Tính phần định lượng, mặc<br/>định 70%: điểm từ 0 đến<br/>120"]
+  B --> C["Người có quyền chấm KPI<br/>chấm 5 tiêu chí, mặc định<br/>30%"]
   C --> D{"Điều kiện khóa kỳ"}
-  D -->|"Thiếu đánh giá, không có số liệu định lượng, khiếu nại còn mở, loại trừ chưa duyệt, thiếu mục tiêu hoặc dữ liệu nguồn lỗi"| E["Server từ chối khóa"]
+  D -->|"Thiếu đánh giá, không<br/>có số liệu định lượng,<br/>khiếu nại còn mở, loại<br/>trừ chưa duyệt, thiếu<br/>mục tiêu hoặc dữ liệu<br/>nguồn lỗi"| E["Server từ chối khóa"]
   E --> B
-  D -->|"Đủ"| F["HCNS khóa kỳ: giữ nguyên kết quả, mục tiêu, tỷ lệ, tên chỉ số"]
+  D -->|"Đủ"| F["HCNS khóa kỳ: giữ nguyên<br/>kết quả, mục tiêu, tỷ lệ,<br/>tên chỉ số"]
   F --> G["Không mở khóa lại"]
 ```
 
@@ -49,13 +50,14 @@ Chỉ số thiếu dữ liệu nguồn hoặc chưa có nguồn bị bỏ qua, t
 ### Loại trừ bản ghi
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Đề nghị loại trừ: chỉ số, bản ghi, lý do trong danh mục, giải thích"] --> B{"Người duyệt"}
-  B -->|"Ban giám đốc: mọi bản ghi"| C["Duyệt hoặc từ chối, cần ghi chú và quyền duyệt loại trừ"]
-  B -->|"PM: chỉ bản ghi của dự án mình quản lý"| C
-  C -->|"Duyệt"| D["Duyệt và tính lại kỳ cùng thành công hoặc cùng không lưu"]
+  A["Đề nghị loại trừ: chỉ số,<br/>bản ghi, lý do trong danh<br/>mục, giải thích"] --> B{"Người duyệt"}
+  B -->|"Ban giám đốc: mọi bản<br/>ghi"| C["Duyệt hoặc từ chối, cần<br/>ghi chú và quyền duyệt<br/>loại trừ"]
+  B -->|"PM: chỉ bản ghi của dự<br/>án mình quản lý"| C
+  C -->|"Duyệt"| D["Duyệt và tính lại kỳ cùng<br/>thành công hoặc cùng không<br/>lưu"]
   C -->|"Từ chối, cần ghi chú"| E["Đề nghị bị từ chối"]
-  D --> F["Bản ghi chuyển sang phần đã loại trừ của bằng chứng"]
+  D --> F["Bản ghi chuyển sang phần<br/>đã loại trừ của bằng chứng"]
 ```
 
 Người đề nghị và người được chấm không tự duyệt.
@@ -63,11 +65,12 @@ Người đề nghị và người được chấm không tự duyệt.
 ### Khiếu nại KPI tháng
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Nhân viên khiếu nại KPI tháng của mình"] --> B{"Trong hạn? Mặc định 2 ngày sau khi tháng kết thúc"}
+  A["Nhân viên khiếu nại KPI<br/>tháng của mình"] --> B{"Trong hạn? Mặc định 2 ngày<br/>sau khi tháng kết thúc"}
   B -->|"Quá hạn"| C["Server từ chối"]
-  B -->|"Trong hạn"| D["Người chấm và người khóa kỳ nhận thông báo"]
-  D --> E["Chỉ họ đóng khiếu nại kèm câu trả lời"]
+  B -->|"Trong hạn"| D["Người chấm và người khóa<br/>kỳ nhận thông báo"]
+  D --> E["Chỉ họ đóng khiếu nại kèm<br/>câu trả lời"]
   E --> F["Cho phép khóa kỳ"]
 ```
 
