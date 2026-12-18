@@ -7,6 +7,9 @@ import {
   AlertTriangle,
   BookOpen,
   Calculator,
+  Check,
+  ChevronLeft,
+  ChevronRight,
   Download,
   LockKeyhole,
   UserRoundCheck,
@@ -16,7 +19,9 @@ import AdminLayout from "@/components/layout/AdminLayout";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { PageHeader } from "@/components/admin/ListLayout";
 import { PersonChip } from "@/components/admin/PersonChip";
-import { Badge } from "@/components/ui/badge";
+import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
+import { KeyFigureStrip } from "@/components/admin/KeyFigureStrip";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -60,13 +65,24 @@ import { useKpiValueFormat } from "@/lib/kpi";
 import { KpiAppeals, KpiExclusionDecision, KpiWorkTasks } from "./KpiAppeals";
 import { groupNumber } from "@/lib/numberFormat";
 
-const statusStyle: Record<KpiScoreStatus, string> = {
-  Available: "border-success/30 bg-success-soft text-success-strong",
-  MissingData: "border-warning/40 bg-warning-soft text-warning-strong",
-  MissingConfiguration: "border-warning/40 bg-warning-soft text-warning-strong",
-  DataError: "border-warning/40 bg-warning-soft text-warning-strong",
-  SourceUnavailable: "border-input bg-muted text-muted-foreground",
+const SCORE_TONE: Record<KpiScoreStatus, StatusTone> = {
+  Available: "success",
+  MissingData: "warning",
+  MissingConfiguration: "warning",
+  DataError: "warning",
+  SourceUnavailable: "neutral",
 };
+
+const LOCK_TONE: Record<KpiLockRowStatus, StatusTone> = {
+  Ready: "success",
+  Blocked: "warning",
+  Locked: "neutral",
+};
+
+/** Whoever can be locked now comes first, finished months last. */
+const LOCK_ORDER: Record<KpiLockRowStatus, number> = { Ready: 0, Blocked: 1, Locked: 2 };
+
+const CARD = "rounded-xl border border-border/80 bg-card erp-surface";
 
 const SCORE_STATUSES: KpiScoreStatus[] = [
   "Available",
@@ -75,6 +91,8 @@ const SCORE_STATUSES: KpiScoreStatus[] = [
   "DataError",
   "SourceUnavailable",
 ];
+
+type KpiLockRowStatus = KpiLockReadinessResponse["rows"][number]["status"];
 
 interface KpiEvidenceRecord {
   Type: string;
@@ -325,6 +343,13 @@ const KpiDashboard = () => {
     URL.revokeObjectURL(url);
   };
 
+  const shiftMonth = (step: -1 | 1) => {
+    const next = new Date(year, month - 1 + step, 1);
+    if (next.getFullYear() < 2020 || next.getFullYear() > 2100) return;
+    setYear(next.getFullYear());
+    setMonth(next.getMonth() + 1);
+  };
+
   if (loading)
     return (
       <AdminLayout>
@@ -340,8 +365,48 @@ const KpiDashboard = () => {
 
   const isOpen = dashboard?.periodStatus === "Open";
   const blockers = dashboard?.lockBlockers ?? [];
-  const score = (value: number | null | undefined) =>
-    value == null ? t("kpi.incomplete") : number.format(value);
+  // The server says what is missing; the steps only put it in order.
+  const steps = [
+    {
+      key: "calculate",
+      label: t("kpi.calculate.action"),
+      done: !blockers.includes("KPI_NOT_CALCULATED") && !blockers.includes("KPI_LOCK_RECALCULATE"),
+    },
+    {
+      key: "review",
+      label: t("kpi.next.review"),
+      done: !blockers.includes("KPI_LOCK_REVIEW_MISSING"),
+    },
+    { key: "lock", label: t("kpi.lock.action"), done: false },
+  ];
+  const current = steps.find((step) => !step.done)?.key;
+  // The lock form shows only when the server would accept it; otherwise the reasons say why.
+  const lockable = canLock && current === "lock" && blockers.length === 0;
+  const figure = (label: string, value: number | null | undefined) => ({
+    label,
+    value: value == null ? "—" : number.format(value),
+    note: value == null ? t("kpi.incomplete") : undefined,
+  });
+  const hint =
+    current === "calculate"
+      ? t("kpi.next.hint.calculate")
+      : current === "review"
+        ? t(dashboard?.canReview ? "kpi.next.hint.review" : "kpi.next.hint.waitReview")
+        : canLock
+          ? lockable
+            ? t("kpi.next.hint.lock")
+            : null
+          : t("kpi.next.hint.waitLock");
+  const calculateButton = (primary: boolean) => (
+    <Button
+      variant={primary ? "default" : "outline"}
+      onClick={() => void calculate()}
+      disabled={busy}
+    >
+      <Calculator className="mr-2 h-4 w-4" />
+      {t("kpi.calculate.action")}
+    </Button>
+  );
 
   return (
     <AdminLayout>
@@ -350,52 +415,62 @@ const KpiDashboard = () => {
           title={t("kpi.title")}
           description={t("kpi.howto.summary")}
           actions={
-            <>
-              {canExport && dashboard && (
-                <Button variant="outline" onClick={() => void exportCsv()}>
-                  <Download className="mr-2 h-4 w-4" />
-                  {t("kpi.export")}
-                </Button>
-              )}
-              {dashboard?.periodStatus !== "Locked" && (
-                <Button onClick={() => void calculate()} disabled={busy}>
-                  <Calculator className="mr-2 h-4 w-4" />
-                  {t("kpi.calculate.action")}
-                </Button>
-              )}
-            </>
+            canExport && dashboard ? (
+              <Button variant="outline" onClick={() => void exportCsv()}>
+                <Download className="mr-2 h-4 w-4" />
+                {t("kpi.export")}
+              </Button>
+            ) : undefined
           }
         />
 
-        <section className="grid gap-3 rounded-xl border border-border/80 bg-card p-4 sm:grid-cols-2 lg:grid-cols-4 erp-surface">
-          <FieldScope>
-            <Label>{t("kpi.period.year")}</Label>
-            <Input
-              type="number"
-              grouping={false}
-              min={2020}
-              max={2100}
-              value={year}
-              onChange={(event) => setYear(Number(event.target.value))}
-            />
-          </FieldScope>
-          <FieldScope>
-            <Label>{t("kpi.period.month")}</Label>
-            <Select value={String(month)} onValueChange={(value) => setMonth(Number(value))}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Array.from({ length: 12 }, (_, index) => index + 1).map((value) => (
-                  <SelectItem key={value} value={String(value)}>
-                    {formatMonthName(value, lang)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FieldScope>
+        <section className={cn(CARD, "flex flex-wrap items-end gap-3 p-4")}>
+          <div className="flex w-full items-end gap-2 sm:w-auto">
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label={t("kpi.period.previous")}
+              onClick={() => shiftMonth(-1)}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <FieldScope className="min-w-0 flex-1 sm:w-36 sm:flex-none">
+              <Label>{t("kpi.period.month")}</Label>
+              <Select value={String(month)} onValueChange={(value) => setMonth(Number(value))}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Array.from({ length: 12 }, (_, index) => index + 1).map((value) => (
+                    <SelectItem key={value} value={String(value)}>
+                      {formatMonthName(value, lang)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FieldScope>
+            <FieldScope className="w-24">
+              <Label>{t("kpi.period.year")}</Label>
+              <Input
+                type="number"
+                grouping={false}
+                min={2020}
+                max={2100}
+                value={year}
+                onChange={(event) => setYear(Number(event.target.value))}
+              />
+            </FieldScope>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label={t("kpi.period.next")}
+              onClick={() => shiftMonth(1)}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
           {users.length > 1 && (
-            <FieldScope className="sm:col-span-2">
+            <FieldScope className="w-full sm:w-auto sm:min-w-64 sm:flex-1">
               <Label>{t("kpi.user")}</Label>
               <SearchableSelect
                 value={String(userId)}
@@ -410,8 +485,6 @@ const KpiDashboard = () => {
           )}
         </section>
 
-        <KpiUsageGuide />
-
         {forbidden && (
           <p
             role="status"
@@ -423,261 +496,327 @@ const KpiDashboard = () => {
         {exclusionId > 0 && <KpiExclusionDecision id={exclusionId} onDecided={() => void load()} />}
 
         {!dashboard ? (
-          <PageEmpty
-            message={t("kpi.empty")}
-            action={
-              <Button variant="outline" size="sm" onClick={() => void calculate()} disabled={busy}>
-                {t("kpi.calculate.action")}
-              </Button>
-            }
-          />
+          <PageEmpty message={t("kpi.empty")} action={calculateButton(true)} />
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <PersonChip name={dashboard.userName} size="sm" />
-              <h2 className="sr-only">
-                {dashboard.userName}
-                {dashboard.positionNameKey ? ` · ${t(dashboard.positionNameKey)}` : ""}
-              </h2>
-              {dashboard.positionNameKey && (
-                <span className="rounded-full border border-indigo/30 bg-indigo/10 px-2.5 py-0.5 text-xs font-medium text-indigo">
-                  {t(dashboard.positionNameKey)}
-                </span>
-              )}
-            </div>
-            <section className="grid gap-px overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-indigo bg-border sm:grid-cols-2 lg:grid-cols-4">
-              <Metric
-                label={t("kpi.totalScore")}
-                value={score(dashboard.totalScore)}
-                numeric={dashboard.totalScore != null}
-                accent="indigo"
-              />
-              <Metric
-                label={t("kpi.quantitativeScore", { share: dashboard.quantitativeSharePercent })}
-                value={score(dashboard.quantitativeScore)}
-                numeric={dashboard.quantitativeScore != null}
-              />
-              <Metric
-                label={t("kpi.managerScore", { share: 100 - dashboard.quantitativeSharePercent })}
-                value={score(dashboard.managerScore)}
-                numeric={dashboard.managerScore != null}
-                accent="blue"
-              />
-              <Metric
-                label={t("kpi.period.status")}
-                value={t(`kpi.periodStatus.${dashboard.periodStatus}`)}
-                accent={dashboard.periodStatus === "Locked" ? "slate" : "emerald"}
-              />
-            </section>
-
-            {isOpen && blockers.length > 0 && (
-              <section
-                role="status"
-                className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning-soft p-4 text-sm"
-              >
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-strong" />
-                <div>
-                  <p className="font-medium">{t("kpi.lock.blockedTitle")}</p>
-                  <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">
-                    {blockers.map((code) => (
-                      <li key={code}>{t(kpiCodeKey(code))}</li>
-                    ))}
-                  </ul>
-                </div>
-              </section>
-            )}
-
-            {dashboard.periodStatus === "Locked" && (
-              <section className="flex items-start gap-3 rounded-lg border bg-muted p-4 text-sm">
-                <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                <div>
-                  <p className="font-medium">
-                    {t("kpi.lock.lockedBy", { name: dashboard.lockedByName ?? "—" })}
-                  </p>
-                  <p className="text-muted-foreground">{dashboard.lockNote ?? "—"}</p>
-                </div>
-              </section>
-            )}
-
-            <section className="overflow-x-auto rounded-xl border border-border/80 bg-card erp-surface">
-              <table className="w-full min-w-[720px] text-sm">
-                <thead className="bg-workspace/90">
-                  <tr className="border-b border-border/80 text-left text-xs font-medium text-muted-foreground">
-                    <th className="px-4 py-3 font-medium">{t("kpi.metric")}</th>
-                    <th className="px-4 py-3 font-medium">{t("kpi.target")}</th>
-                    <th className="px-4 py-3 font-medium">{t("kpi.raw")}</th>
-                    <th className="px-4 py-3 font-medium">{t("kpi.score")}</th>
-                    <th className="px-4 py-3 font-medium">{t("kpi.status")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/70">
-                  {dashboard.scores.map((item) => {
-                    const reason = reasonOf(item.evidenceJson);
-                    return (
-                      <tr key={item.id} className="transition-colors hover:bg-workspace/60">
-                        <td className="px-4 py-3.5 font-medium text-foreground">
-                          {item.names?.[lang] ?? t(item.nameKey)}
-                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-normal text-muted-foreground">
-                            <span className="rounded bg-indigo/10 px-1.5 py-0.5 font-mono text-[11px] font-medium text-indigo ring-1 ring-inset ring-indigo/30">
-                              {item.sourceModule}
-                            </span>
-                            <span>
-                              {t("kpi.weight")} {number.format(item.weight * 100)}%
-                              {item.effectiveWeight != null &&
-                              Math.abs(item.effectiveWeight - item.weight) > 0.0001
-                                ? ` (${t("kpi.effectiveWeight", { value: number.format(item.effectiveWeight * 100) })})`
-                                : ""}
-                            </span>
-                            <span className="font-mono text-[11px]">
-                              · {t("kpi.version")} v{item.definitionVersion}
-                            </span>
-                          </div>
-                          <details className="mt-1.5 text-xs font-normal text-muted-foreground">
-                            <summary className="cursor-pointer hover:text-foreground">
-                              {t("kpi.evidence")}
-                            </summary>
-                            <KpiEvidence item={item} />
-                          </details>
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <span className="font-mono font-semibold tabular-nums text-foreground">
-                            {formatValue(item.targetValue, item.unit)}
-                          </span>
-                          <div className="text-xs text-muted-foreground">
-                            {t(`kpi.direction.${item.targetDirection}`)}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3.5 font-mono tabular-nums text-foreground">
-                          {formatValue(item.rawValue, item.unit)}
-                        </td>
-                        <td className="px-4 py-3.5 font-mono font-semibold tabular-nums text-indigo">
-                          {item.score == null ? "—" : number.format(item.score)}
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <Badge
-                            variant="outline"
-                            className={`whitespace-nowrap ${statusStyle[item.status]}`}
-                          >
-                            {t(`kpi.scoreStatus.${item.status}`)}
-                          </Badge>
-                          {reason && (
-                            <p className="mt-1 max-w-56 text-xs text-muted-foreground">
-                              {t(`kpi.reason.${reason}`)}
-                            </p>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </section>
-
-            <section className="space-y-3 rounded-xl border border-border/80 bg-card p-5 erp-surface">
-              <div className="flex items-start gap-3">
-                <UserRoundCheck className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
-                <div>
-                  <h2 className="text-base font-semibold">{t("kpi.review.title")}</h2>
-                  <p className="text-sm text-muted-foreground">
-                    {dashboard.managerReview
-                      ? t("kpi.review.by", {
-                          name: dashboard.managerReview.reviewerName,
-                          score: number.format(dashboard.managerReview.score),
-                        })
-                      : t("kpi.review.none")}
-                  </p>
-                  {(dashboard.canReview || dashboard.canResolveComplaints) && (
-                    <KpiWorkTasks dashboard={dashboard} />
+            <section className={cn(CARD, "space-y-4 p-4 sm:p-5")}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <PersonChip name={dashboard.userName} size="sm" />
+                  {dashboard.positionNameKey && (
+                    <span className="text-sm text-muted-foreground">
+                      {t(dashboard.positionNameKey)}
+                    </span>
                   )}
                 </div>
+                <StatusPill tone={isOpen ? "info" : "neutral"}>
+                  {t(`kpi.periodStatus.${dashboard.periodStatus}`)}
+                </StatusPill>
               </div>
-              {dashboard.managerReview && !dashboard.canReview && (
-                <ul className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                  {dashboard.managerReview.criteria.map((item) => (
-                    <li key={item.code} className="flex justify-between gap-3 border-b py-1">
-                      <span>{t(item.nameKey)}</span>
-                      <span className="font-medium">{number.format(item.score)}</span>
-                    </li>
-                  ))}
-                  {dashboard.managerReview.comment && (
-                    <li className="text-muted-foreground sm:col-span-2 lg:col-span-3">
-                      {dashboard.managerReview.comment}
-                    </li>
+
+              {isOpen ? (
+                <>
+                  <h2 className="text-base font-semibold">{t("kpi.next.title")}</h2>
+                  <ol className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-x-8">
+                    {steps.map((step, index) => {
+                      const state = step.done
+                        ? "done"
+                        : step.key === current
+                          ? "current"
+                          : "waiting";
+                      return (
+                        <li
+                          key={step.key}
+                          aria-current={state === "current" ? "step" : undefined}
+                          className="flex items-center gap-2 text-sm"
+                        >
+                          <span
+                            className={cn(
+                              "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums",
+                              state === "done" &&
+                                "border-success/30 bg-success-soft text-success-strong",
+                              state === "current" &&
+                                "border-foreground bg-foreground text-background",
+                              state === "waiting" && "border-border text-muted-foreground",
+                            )}
+                          >
+                            {step.done ? (
+                              <Check className="h-3.5 w-3.5" aria-hidden />
+                            ) : (
+                              groupNumber(index + 1)
+                            )}
+                          </span>
+                          <span
+                            className={
+                              state === "current" ? "font-semibold" : "text-muted-foreground"
+                            }
+                          >
+                            {step.label}
+                          </span>
+                          <span className="sr-only">{t(`kpi.next.state.${state}`)}</span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+
+                  {blockers.length > 0 && (
+                    <div
+                      role="status"
+                      className="flex items-start gap-2.5 rounded-lg border border-warning/35 bg-warning-soft/60 p-3 text-sm"
+                    >
+                      <AlertTriangle
+                        className="mt-0.5 h-4 w-4 shrink-0 text-warning-strong"
+                        aria-hidden
+                      />
+                      <div>
+                        <p className="font-medium">{t("kpi.lock.blockedTitle")}</p>
+                        <ul className="mt-1 space-y-0.5 text-muted-foreground">
+                          {blockers.map((code) => (
+                            <li key={code}>{t(kpiCodeKey(code))}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
                   )}
-                </ul>
-              )}
-              {dashboard.canReview && (
-                <div className="space-y-3">
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                    {dashboard.criteria.map((item) => (
-                      <FieldScope key={item.code}>
-                        <Label>
-                          {t(item.nameKey)} ({number.format(item.weight * 100)}%)
-                        </Label>
+
+                  {hint && <p className="text-sm">{hint}</p>}
+                  <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+                    {lockable && (
+                      <FieldScope className="sm:min-w-64 sm:flex-1">
+                        <Label>{t("kpi.lock.note")}</Label>
                         <Input
-                          type="number"
-                          inputMode="decimal"
-                          min={0}
-                          max={100}
-                          placeholder="0–100"
-                          value={reviewScores[item.code] ?? ""}
-                          onChange={(event) =>
-                            setReviewScores((current) => ({
-                              ...current,
-                              [item.code]: event.target.value,
-                            }))
-                          }
+                          maxLength={1000}
+                          placeholder={t("kpi.lock.notePlaceholder")}
+                          value={lockNote}
+                          onChange={(event) => setLockNote(event.target.value)}
                         />
                       </FieldScope>
-                    ))}
+                    )}
+                    {lockable && (
+                      <Button onClick={() => void lock()} disabled={busy}>
+                        <LockKeyhole className="mr-2 h-4 w-4" />
+                        {t("kpi.lock.action")}
+                      </Button>
+                    )}
+                    {current === "review" && dashboard.canReview && (
+                      <Button
+                        variant="outline"
+                        className="xl:hidden"
+                        onClick={() =>
+                          document.getElementById("kpi-review")?.scrollIntoView({ block: "start" })
+                        }
+                      >
+                        <UserRoundCheck className="mr-2 h-4 w-4" />
+                        {t("kpi.next.goReview")}
+                      </Button>
+                    )}
+                    {calculateButton(current === "calculate")}
                   </div>
-                  <FieldScope>
-                    <Label>{t("kpi.review.comment")}</Label>
-                    <Textarea
-                      maxLength={2000}
-                      value={reviewComment}
-                      onChange={(event) => setReviewComment(event.target.value)}
-                    />
-                  </FieldScope>
-                  <p className="text-xs text-muted-foreground">{t("kpi.review.help")}</p>
-                  <Button variant="outline" onClick={() => void saveReview()} disabled={busy}>
-                    {t("kpi.review.save")}
-                  </Button>
+                </>
+              ) : (
+                <div className="flex items-start gap-2.5 text-sm">
+                  <LockKeyhole
+                    className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                    aria-hidden
+                  />
+                  <div>
+                    <p className="font-medium">
+                      {t("kpi.lock.lockedBy", { name: dashboard.lockedByName ?? "—" })}
+                    </p>
+                    <p className="text-muted-foreground">{dashboard.lockNote ?? "—"}</p>
+                  </div>
                 </div>
               )}
             </section>
 
-            <KpiAppeals dashboard={dashboard} busy={busy} run={run} />
+            <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_352px]">
+              <div className="min-w-0 space-y-5">
+                <KeyFigureStrip
+                  columns={3}
+                  items={[
+                    figure(t("kpi.totalScore"), dashboard.totalScore),
+                    figure(
+                      t("kpi.quantitativeScore", { share: dashboard.quantitativeSharePercent }),
+                      dashboard.quantitativeScore,
+                    ),
+                    figure(
+                      t("kpi.managerScore", { share: 100 - dashboard.quantitativeSharePercent }),
+                      dashboard.managerScore,
+                    ),
+                  ]}
+                />
 
-            {canLock && isOpen && (
-              <section
-                aria-labelledby="kpi-lock-one-title"
-                className="space-y-3 rounded-lg border bg-card p-4"
-              >
-                <h2 id="kpi-lock-one-title" className="text-base font-semibold">
-                  {t("kpi.lock.personTitle", { name: dashboard.userName })}
-                </h2>
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                  <FieldScope className="flex-1">
-                    <Label>{t("kpi.lock.note")}</Label>
-                    <Input
-                      maxLength={1000}
-                      placeholder={t("kpi.lock.notePlaceholder")}
-                      value={lockNote}
-                      onChange={(event) => setLockNote(event.target.value)}
-                    />
-                  </FieldScope>
-                  <Button
-                    variant="outline"
-                    onClick={() => void lock()}
-                    disabled={busy || blockers.length > 0}
-                  >
-                    <LockKeyhole className="mr-2 h-4 w-4" />
-                    {t("kpi.lock.action")}
-                  </Button>
-                </div>
-              </section>
-            )}
+                <section className={cn(CARD, "overflow-hidden")}>
+                  {dashboard.scores.length === 0 ? (
+                    <p className="p-4 text-sm text-muted-foreground">{t("kpi.empty")}</p>
+                  ) : (
+                    <table className="block w-full text-sm md:table">
+                      <thead className="hidden bg-workspace/65 md:table-header-group">
+                        <tr className="border-b border-border/80 text-left text-xs text-muted-foreground">
+                          <th className="px-4 py-3 font-medium">{t("kpi.metric")}</th>
+                          <th className="px-3 py-3 font-medium">{t("kpi.target")}</th>
+                          <th className="px-3 py-3 font-medium">{t("kpi.raw")}</th>
+                          <th className="px-3 py-3 font-medium">{t("kpi.score")}</th>
+                          <th className="px-3 py-3 font-medium">{t("kpi.status")}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="block divide-y divide-border/70 md:table-row-group">
+                        {dashboard.scores.map((item) => {
+                          const reason = reasonOf(item.evidenceJson);
+                          return (
+                            <tr
+                              key={item.id}
+                              className="grid grid-cols-3 gap-3 p-4 align-top md:table-row md:p-0"
+                            >
+                              <td className="col-span-3 md:px-4 md:py-3">
+                                <p className="font-medium">
+                                  {item.names?.[lang] ?? t(item.nameKey)}
+                                </p>
+                                <p className="mt-0.5 text-xs text-muted-foreground">
+                                  {t("kpi.weight")} {number.format(item.weight * 100)}%
+                                  {item.effectiveWeight != null &&
+                                  Math.abs(item.effectiveWeight - item.weight) > 0.0001
+                                    ? ` (${t("kpi.effectiveWeight", { value: number.format(item.effectiveWeight * 100) })})`
+                                    : ""}
+                                </p>
+                                <details className="mt-1 text-xs text-muted-foreground">
+                                  <summary className="cursor-pointer hover:text-foreground">
+                                    {t("kpi.evidence")}
+                                  </summary>
+                                  <p className="mt-1">
+                                    {item.sourceModule} · {t("kpi.version")} v
+                                    {item.definitionVersion}
+                                  </p>
+                                  <KpiEvidence item={item} />
+                                </details>
+                              </td>
+                              <td className="md:px-3 md:py-3">
+                                <CellLabel text={t("kpi.target")} />
+                                <span className="font-medium tabular-nums">
+                                  {formatValue(item.targetValue, item.unit)}
+                                </span>
+                                <span className="block text-xs text-muted-foreground">
+                                  {t(`kpi.direction.${item.targetDirection}`)}
+                                </span>
+                              </td>
+                              <td className="tabular-nums md:px-3 md:py-3">
+                                <CellLabel text={t("kpi.raw")} />
+                                {formatValue(item.rawValue, item.unit)}
+                              </td>
+                              <td className="font-semibold tabular-nums md:px-3 md:py-3">
+                                <CellLabel text={t("kpi.score")} />
+                                {item.score == null ? "—" : number.format(item.score)}
+                              </td>
+                              <td className="col-span-3 md:px-3 md:py-3">
+                                <StatusPill
+                                  tone={SCORE_TONE[item.status]}
+                                  className="whitespace-normal"
+                                >
+                                  {t(`kpi.scoreStatus.${item.status}`)}
+                                </StatusPill>
+                                {reason && (
+                                  <p className="mt-1 max-w-56 text-xs text-muted-foreground">
+                                    {t(`kpi.reason.${reason}`)}
+                                  </p>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </section>
+              </div>
+
+              <div className="min-w-0 space-y-5">
+                <section id="kpi-review" className={cn(CARD, "scroll-mt-20 space-y-3 p-4")}>
+                  <div>
+                    <h2 className="flex items-center gap-2 text-base font-semibold">
+                      <UserRoundCheck className="h-4 w-4 text-muted-foreground" aria-hidden />
+                      {t("kpi.review.title")}
+                    </h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {dashboard.managerReview
+                        ? t("kpi.review.by", {
+                            name: dashboard.managerReview.reviewerName,
+                            score: number.format(dashboard.managerReview.score),
+                          })
+                        : t("kpi.review.none")}
+                    </p>
+                    {(dashboard.canReview || dashboard.canResolveComplaints) && (
+                      <KpiWorkTasks dashboard={dashboard} />
+                    )}
+                  </div>
+                  {dashboard.managerReview && !dashboard.canReview && (
+                    <ul className="text-sm">
+                      {dashboard.managerReview.criteria.map((item) => (
+                        <li key={item.code} className="flex justify-between gap-3 border-b py-1.5">
+                          <span>{t(item.nameKey)}</span>
+                          <span className="font-medium tabular-nums">
+                            {number.format(item.score)}
+                          </span>
+                        </li>
+                      ))}
+                      {dashboard.managerReview.comment && (
+                        <li className="pt-2 text-muted-foreground">
+                          {dashboard.managerReview.comment}
+                        </li>
+                      )}
+                    </ul>
+                  )}
+                  {dashboard.canReview && (
+                    <div className="space-y-3">
+                      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+                        {dashboard.criteria.map((item) => (
+                          <FieldScope
+                            key={item.code}
+                            className="flex items-center justify-between gap-3"
+                          >
+                            <Label>
+                              {t(item.nameKey)} ({number.format(item.weight * 100)}%)
+                            </Label>
+                            <Input
+                              className="w-20 shrink-0 text-right"
+                              type="number"
+                              inputMode="decimal"
+                              min={0}
+                              max={100}
+                              placeholder="0–100"
+                              value={reviewScores[item.code] ?? ""}
+                              onChange={(event) =>
+                                setReviewScores((previous) => ({
+                                  ...previous,
+                                  [item.code]: event.target.value,
+                                }))
+                              }
+                            />
+                          </FieldScope>
+                        ))}
+                      </div>
+                      <FieldScope>
+                        <Label>{t("kpi.review.comment")}</Label>
+                        <Textarea
+                          maxLength={2000}
+                          value={reviewComment}
+                          onChange={(event) => setReviewComment(event.target.value)}
+                        />
+                      </FieldScope>
+                      <p className="text-xs text-muted-foreground">{t("kpi.review.help")}</p>
+                      <Button
+                        variant={current === "review" ? "default" : "outline"}
+                        onClick={() => void saveReview()}
+                        disabled={busy}
+                      >
+                        {t("kpi.review.save")}
+                      </Button>
+                    </div>
+                  )}
+                </section>
+
+                <KpiAppeals dashboard={dashboard} busy={busy} run={run} />
+              </div>
+            </div>
           </>
         )}
 
@@ -687,12 +826,23 @@ const KpiDashboard = () => {
             month={month}
             shown={dashboard}
             onChanged={() => void load()}
+            onSelect={(id) => {
+              setForbidden(false);
+              setUserId(id);
+            }}
           />
         )}
+
+        <KpiUsageGuide />
       </div>
     </AdminLayout>
   );
 };
+
+/** Column name shown beside a value when a table row is stacked on a phone. */
+const CellLabel = ({ text }: { text: string }) => (
+  <span className="block text-xs font-normal text-muted-foreground md:hidden">{text}</span>
+);
 
 /** HCNS closes the month for everyone whose period is ready and sees what blocks the rest. */
 const KpiLockAllPanel = ({
@@ -700,12 +850,14 @@ const KpiLockAllPanel = ({
   month,
   shown,
   onChanged,
+  onSelect,
 }: {
   year: number;
   month: number;
   /** The result on screen: a new one means the list of who can be locked may have changed. */
   shown: KpiDashboardResponse | null;
   onChanged: () => void;
+  onSelect: (userId: number) => void;
 }) => {
   const { t, lang } = useI18n();
   const uiError = useUiError();
@@ -778,11 +930,12 @@ const KpiLockAllPanel = ({
   const blocked = readiness?.rows.filter((row) => row.status === "Blocked").length ?? 0;
   const locked = readiness?.rows.filter((row) => row.status === "Locked").length ?? 0;
 
+  const rows = [...(readiness?.rows ?? [])].sort(
+    (a, b) => LOCK_ORDER[a.status] - LOCK_ORDER[b.status],
+  );
+
   return (
-    <section
-      className="space-y-3 rounded-xl border border-border/80 bg-card p-5 erp-surface"
-      aria-labelledby="kpi-lock-all-title"
-    >
+    <section className={cn(CARD, "space-y-3 p-4 sm:p-5")} aria-labelledby="kpi-lock-all-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="kpi-lock-all-title" className="text-base font-semibold">
@@ -805,53 +958,60 @@ const KpiLockAllPanel = ({
         </Button>
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {readiness && readiness.rows.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead>
-              <tr className="border-b text-left text-xs font-medium text-muted-foreground">
-                <th className="px-3 py-2">{t("kpi.user")}</th>
-                <th className="px-3 py-2">{t("kpi.position")}</th>
-                <th className="px-3 py-2">{t("kpi.lockAll.state")}</th>
-                <th className="px-3 py-2">{t("kpi.totalScore")}</th>
+      {rows.length > 0 && (
+        <table className="block w-full text-sm md:table">
+          <thead className="hidden md:table-header-group">
+            <tr className="border-b text-left text-xs text-muted-foreground">
+              <th className="px-3 py-2 font-medium">{t("kpi.user")}</th>
+              <th className="px-3 py-2 font-medium">{t("kpi.position")}</th>
+              <th className="px-3 py-2 font-medium">{t("kpi.lockAll.state")}</th>
+              <th className="px-3 py-2 font-medium">{t("kpi.totalScore")}</th>
+            </tr>
+          </thead>
+          <tbody className="block md:table-row-group">
+            {rows.map((row) => (
+              <tr
+                key={row.userId}
+                className="block border-b py-3 align-top last:border-b-0 md:table-row md:py-0"
+              >
+                <td className="block md:table-cell md:px-3 md:py-2">
+                  <button
+                    type="button"
+                    className="text-left font-medium underline decoration-border underline-offset-4 hover:decoration-foreground pointer-coarse:min-h-11"
+                    onClick={() => onSelect(row.userId)}
+                  >
+                    {row.userName}
+                  </button>
+                </td>
+                <td className="block text-muted-foreground md:table-cell md:px-3 md:py-2">
+                  {row.positionNameKey ? t(row.positionNameKey) : "—"}
+                </td>
+                <td className="block py-1 md:table-cell md:px-3 md:py-2">
+                  <StatusPill tone={LOCK_TONE[row.status]}>
+                    {t(`kpi.lockAll.status.${row.status}`)}
+                  </StatusPill>
+                  {row.blockers.length > 0 && (
+                    <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                      {row.blockers.map((code) => (
+                        <li key={code}>{t(kpiCodeKey(code))}</li>
+                      ))}
+                    </ul>
+                  )}
+                </td>
+                {/* Phones skip the empty score so the stacked list stays short. */}
+                <td
+                  className={cn(
+                    "block tabular-nums md:table-cell md:px-3 md:py-2",
+                    row.totalScore == null && "hidden",
+                  )}
+                >
+                  <CellLabel text={t("kpi.totalScore")} />
+                  {row.totalScore == null ? "—" : number.format(row.totalScore)}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {readiness.rows.map((row) => (
-                <tr key={row.userId} className="border-b last:border-b-0 align-top">
-                  <td className="px-3 py-2 font-medium">{row.userName}</td>
-                  <td className="px-3 py-2">
-                    {row.positionNameKey ? t(row.positionNameKey) : "—"}
-                  </td>
-                  <td className="px-3 py-2">
-                    <Badge
-                      variant="outline"
-                      className={`whitespace-nowrap ${
-                        row.status === "Ready"
-                          ? statusStyle.Available
-                          : row.status === "Blocked"
-                            ? statusStyle.MissingData
-                            : statusStyle.SourceUnavailable
-                      }`}
-                    >
-                      {t(`kpi.lockAll.status.${row.status}`)}
-                    </Badge>
-                    {row.blockers.length > 0 && (
-                      <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
-                        {row.blockers.map((code) => (
-                          <li key={code}>{t(kpiCodeKey(code))}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </td>
-                  <td className="px-3 py-2">
-                    {row.totalScore == null ? "—" : number.format(row.totalScore)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </table>
       )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <FieldScope className="flex-1">
@@ -872,46 +1032,13 @@ const KpiLockAllPanel = ({
   );
 };
 
-const Metric = ({
-  label,
-  value,
-  numeric,
-  accent,
-}: {
-  label: string;
-  value: string;
-  numeric?: boolean;
-  accent?: "indigo" | "blue" | "emerald" | "slate";
-}) => (
-  <div className="bg-card px-4 py-3.5">
-    <p className="text-xs font-medium text-muted-foreground">{label}</p>
-    <p
-      className={`mt-1 text-xl font-semibold tabular-nums tracking-tight ${
-        numeric ? "font-mono" : ""
-      } ${
-        accent === "indigo" && numeric
-          ? "text-indigo"
-          : accent === "blue" && numeric
-            ? "text-info-strong"
-            : accent === "emerald"
-              ? "text-success-strong"
-              : accent === "slate"
-                ? "text-muted-foreground"
-                : "text-foreground"
-      }`}
-    >
-      {value}
-    </p>
-  </div>
-);
-
 /** How the page works. Closed by default, so the person's scores lead the page. */
 const KpiUsageGuide = () => {
   const { t } = useI18n();
   const steps = ["pick", "calculate", "scoring", "lock"];
 
   return (
-    <Accordion type="single" collapsible className="rounded-lg border bg-card px-4">
+    <Accordion type="single" collapsible className={cn(CARD, "px-4")}>
       <AccordionItem value="usage" className="border-0">
         <AccordionTrigger className="py-3 text-left text-sm hover:no-underline">
           <span className="flex items-center gap-2">
@@ -938,9 +1065,9 @@ const KpiUsageGuide = () => {
             {SCORE_STATUSES.map((status) => (
               <div key={status} className="min-w-0">
                 <dt>
-                  <Badge variant="outline" className={statusStyle[status]}>
+                  <StatusPill tone={SCORE_TONE[status]}>
                     {t(`kpi.scoreStatus.${status}`)}
-                  </Badge>
+                  </StatusPill>
                 </dt>
                 <dd className="mt-1 text-sm text-muted-foreground">
                   {t(`kpi.howto.status.${status}`)}

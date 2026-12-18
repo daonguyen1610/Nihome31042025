@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { FieldScope } from "@/components/ui/field-scope";
-import { Badge } from "@/components/ui/badge";
+import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,12 +30,14 @@ import {
 } from "@/services/adminApi";
 import { InfoTip } from "@/components/ui/info-tip";
 
-const appealStyle: Record<KpiAppealStatus, string> = {
-  Open: "border-warning/40 bg-warning-soft text-warning-strong",
-  Approved: "border-success/30 bg-success-soft text-success-strong",
-  Resolved: "border-success/30 bg-success-soft text-success-strong",
-  Rejected: "border-input bg-muted text-muted-foreground",
+const appealTone: Record<KpiAppealStatus, StatusTone> = {
+  Open: "warning",
+  Approved: "success",
+  Resolved: "success",
+  Rejected: "danger",
 };
+
+const cardClass = "rounded-xl border border-border/80 bg-card p-4 erp-surface";
 
 interface EvidenceRecord {
   Type: string;
@@ -58,15 +66,15 @@ const ExclusionDetails = ({ item }: { item: KpiExclusionResponse }) => {
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="outline" className={appealStyle[item.status]}>
+        <StatusPill tone={appealTone[item.status]}>
           {t(`kpi.appealStatus.${item.status}`)}
-        </Badge>
-        <span className="font-medium">
+        </StatusPill>
+        <span className="min-w-0 break-words font-medium">
           {[item.recordCode, item.recordName].filter(Boolean).join(" · ")}
         </span>
         <span className="text-muted-foreground">· {t(item.indicatorNameKey)}</span>
       </div>
-      <p className="text-muted-foreground">
+      <p className="break-words text-muted-foreground">
         {t(`masterData.kpi_exclusion_reason.${item.reasonCode}.label`)} · {item.note}
       </p>
       <p className="text-xs text-muted-foreground">
@@ -99,7 +107,7 @@ const DecisionControls = ({
   const { t } = useI18n();
   const short = note.trim().length < 3;
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-end xl:flex-col xl:items-stretch">
       <FieldScope className="flex-1">
         <Label>{t("kpi.exclusion.decisionNote")}</Label>
         <Textarea
@@ -161,7 +169,7 @@ export const KpiExclusionDecision = ({ id, onDecided }: { id: number; onDecided:
   };
 
   return (
-    <section className="space-y-2 rounded-lg border bg-card p-4 text-sm">
+    <section className={`space-y-2 text-sm ${cardClass}`}>
       <h2 className="text-base font-semibold">
         {t("kpi.exclusion.requestTitle", {
           name: request.userName,
@@ -204,6 +212,9 @@ export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
   const indicators = dashboard.scores.filter((item) => recordsOf(item.evidenceJson).length > 0);
   const records = recordsOf(indicators.find((item) => item.code === indicator)?.evidenceJson ?? "");
   const chosen = records.find((item) => `${item.Type}-${item.Id}` === record);
+  const canRequest = dashboard.canRequestExclusion && indicators.length > 0;
+  const exclusionCount = dashboard.exclusions.length;
+  const hasOpenExclusion = dashboard.exclusions.some((item) => item.status === "Open");
 
   const request = async () => {
     if (!chosen) return;
@@ -246,109 +257,130 @@ export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
 
   return (
     <>
-      <section className="space-y-3 rounded-lg border bg-card p-4">
-        <div>
-          <h2 className="text-base font-semibold flex items-center gap-2">
-            {t("kpi.exclusion.title")}
-            <InfoTip>{t("kpi.exclusion.help")}</InfoTip>
-          </h2>
-        </div>
-        {dashboard.exclusions.length > 0 && (
-          <ul className="space-y-3 text-sm">
-            {dashboard.exclusions.map((item) => (
-              <li key={item.id} className="space-y-1 border-b pb-3 last:border-b-0">
-                <ExclusionDetails item={item} />
-                {item.canDecide && (
-                  <DecisionControls
-                    note={decisionNotes[item.id] ?? ""}
-                    busy={busy}
-                    onNote={(value) =>
-                      setDecisionNotes((current) => ({ ...current, [item.id]: value }))
-                    }
-                    onDecide={(approve) => void decide(item.id, approve)}
-                  />
+      {(exclusionCount > 0 || canRequest) && (
+        <section className={cardClass}>
+          {/* Keyed so the default open state is re-read for another person or month. */}
+          <Accordion
+            key={`${dashboard.userId}-${dashboard.year}-${dashboard.month}`}
+            type="single"
+            collapsible
+            defaultValue={hasOpenExclusion ? "exclusions" : undefined}
+          >
+            {/* -mx-1 with px-1 leaves room for focus rings inside the clipped content. */}
+            <AccordionItem value="exclusions" className="-mx-1 border-b-0">
+              <AccordionTrigger className="gap-2 px-1 py-0 text-left text-base font-semibold">
+                <span>
+                  {t("kpi.exclusion.title")}
+                  {exclusionCount > 0 && ` (${exclusionCount})`}
+                </span>
+              </AccordionTrigger>
+              <AccordionContent className="space-y-3 px-1 pb-1 pt-3">
+                <div>
+                  <InfoTip>{t("kpi.exclusion.help")}</InfoTip>
+                </div>
+                {exclusionCount > 0 && (
+                  <ul className="space-y-3 text-sm">
+                    {dashboard.exclusions.map((item) => (
+                      <li key={item.id} className="space-y-1 border-b pb-3 last:border-b-0">
+                        <ExclusionDetails item={item} />
+                        {item.canDecide && (
+                          <DecisionControls
+                            note={decisionNotes[item.id] ?? ""}
+                            busy={busy}
+                            onNote={(value) =>
+                              setDecisionNotes((current) => ({ ...current, [item.id]: value }))
+                            }
+                            onDecide={(approve) => void decide(item.id, approve)}
+                          />
+                        )}
+                      </li>
+                    ))}
+                  </ul>
                 )}
-              </li>
-            ))}
-          </ul>
-        )}
-        {dashboard.canRequestExclusion && indicators.length > 0 && (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <FieldScope>
-              <Label>{t("kpi.metric")}</Label>
-              <Select
-                value={indicator}
-                onValueChange={(value) => {
-                  setIndicator(value);
-                  setRecord("");
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder={t("kpi.exclusion.pickIndicator")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {indicators.map((item) => (
-                    <SelectItem key={item.code} value={item.code}>
-                      {t(item.nameKey)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldScope>
-            <FieldScope>
-              <Label>{t("kpi.exclusion.record")}</Label>
-              <Select value={record} onValueChange={setRecord} disabled={!indicator}>
-                <SelectTrigger>
-                  <SelectValue placeholder={t("kpi.exclusion.pickRecord")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {records.map((item) => (
-                    <SelectItem key={`${item.Type}-${item.Id}`} value={`${item.Type}-${item.Id}`}>
-                      {[item.Code, item.Name].filter(Boolean).join(" · ")}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldScope>
-            <FieldScope>
-              <Label>{t("kpi.exclusion.reason")}</Label>
-              <Select value={reason} onValueChange={setReason}>
-                <SelectTrigger>
-                  <SelectValue placeholder={t("kpi.exclusion.pickReason")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {dashboard.exclusionReasons.map((item) => (
-                    <SelectItem key={item.code} value={item.code}>
-                      {item.labelKey ? t(item.labelKey) : item.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldScope>
-            <FieldScope>
-              <Label>{t("kpi.exclusion.note")}</Label>
-              <Textarea
-                rows={1}
-                maxLength={1000}
-                placeholder={t("kpi.exclusion.notePlaceholder")}
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-              />
-            </FieldScope>
-            <div className="sm:col-span-2 lg:col-span-4">
-              <Button
-                variant="outline"
-                disabled={busy || !chosen || !reason || note.trim().length < 3}
-                onClick={() => void request()}
-              >
-                {t("kpi.exclusion.request")}
-              </Button>
-            </div>
-          </div>
-        )}
-      </section>
+                {canRequest && (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-1">
+                    <FieldScope>
+                      <Label>{t("kpi.metric")}</Label>
+                      <Select
+                        value={indicator}
+                        onValueChange={(value) => {
+                          setIndicator(value);
+                          setRecord("");
+                        }}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder={t("kpi.exclusion.pickIndicator")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {indicators.map((item) => (
+                            <SelectItem key={item.code} value={item.code}>
+                              {t(item.nameKey)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </FieldScope>
+                    <FieldScope>
+                      <Label>{t("kpi.exclusion.record")}</Label>
+                      <Select value={record} onValueChange={setRecord} disabled={!indicator}>
+                        <SelectTrigger>
+                          <SelectValue placeholder={t("kpi.exclusion.pickRecord")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {records.map((item) => (
+                            <SelectItem
+                              key={`${item.Type}-${item.Id}`}
+                              value={`${item.Type}-${item.Id}`}
+                            >
+                              {[item.Code, item.Name].filter(Boolean).join(" · ")}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </FieldScope>
+                    <FieldScope>
+                      <Label>{t("kpi.exclusion.reason")}</Label>
+                      <Select value={reason} onValueChange={setReason}>
+                        <SelectTrigger>
+                          <SelectValue placeholder={t("kpi.exclusion.pickReason")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {dashboard.exclusionReasons.map((item) => (
+                            <SelectItem key={item.code} value={item.code}>
+                              {item.labelKey ? t(item.labelKey) : item.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </FieldScope>
+                    <FieldScope>
+                      <Label>{t("kpi.exclusion.note")}</Label>
+                      <Textarea
+                        rows={1}
+                        maxLength={1000}
+                        placeholder={t("kpi.exclusion.notePlaceholder")}
+                        value={note}
+                        onChange={(event) => setNote(event.target.value)}
+                      />
+                    </FieldScope>
+                    <div className="sm:col-span-2 xl:col-span-1">
+                      <Button
+                        variant="outline"
+                        disabled={busy || !chosen || !reason || note.trim().length < 3}
+                        onClick={() => void request()}
+                      >
+                        {t("kpi.exclusion.request")}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+        </section>
+      )}
 
-      <section className="space-y-3 rounded-lg border bg-card p-4">
+      <section className={`space-y-3 ${cardClass}`}>
         <div>
           <h2 className="text-base font-semibold">{t("kpi.complaint.title")}</h2>
           <p className="text-sm text-muted-foreground">
@@ -360,9 +392,9 @@ export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
             {dashboard.complaints.map((item) => (
               <li key={item.id} className="space-y-1 border-b pb-3 last:border-b-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="outline" className={appealStyle[item.status]}>
+                  <StatusPill tone={appealTone[item.status]}>
                     {t(`kpi.appealStatus.${item.status}`)}
-                  </Badge>
+                  </StatusPill>
                   <span className="text-xs text-muted-foreground">
                     {formatDateTime(item.createdAt, lang)}
                   </span>
@@ -378,7 +410,7 @@ export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
                   </p>
                 )}
                 {dashboard.canResolveComplaints && item.status === "Open" && (
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-end xl:flex-col xl:items-stretch">
                     <FieldScope className="flex-1">
                       <Label>{t("kpi.complaint.resolution")}</Label>
                       <Textarea
@@ -407,7 +439,7 @@ export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
           </ul>
         )}
         {dashboard.canComplain && (
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end xl:flex-col xl:items-stretch">
             <FieldScope className="flex-1">
               <Label>{t("kpi.complaint.content")}</Label>
               <Textarea
