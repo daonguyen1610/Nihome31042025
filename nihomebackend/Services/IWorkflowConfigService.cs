@@ -15,8 +15,8 @@ public interface IWorkflowConfigService
 
     Task<bool> DeleteAsync(int id, CancellationToken ct = default);
 
-    /// <summary>The permissions an approval step may name, with how many people hold each.</summary>
-    Task<List<ApprovalPermissionResponse>> ApprovalPermissionsAsync(CancellationToken ct = default);
+    /// <summary>The roles and role groups a step of the workflow may name, each with the people it offers today.</summary>
+    Task<ApproverOptionsResponse> ApproverOptionsAsync(string module, string action, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -31,7 +31,7 @@ public class WorkflowConfigDuplicateException(string module, string action)
 
 /// <summary>
 /// Thrown when the caller-supplied step list violates a config-level rule
-/// (empty, duplicate order values, unknown approver role).
+/// (empty, duplicate order values, missing or unknown approver roles).
 /// </summary>
 /// <param name="code">Stable code the client maps to a localized message, when it needs one.</param>
 /// <param name="parameters">Values that message needs, such as the role.</param>

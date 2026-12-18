@@ -13,7 +13,7 @@ import { approveProjectBoq } from "../fixtures/projectBoq";
 test.describe.configure({ mode: "serial" });
 
 type Headers = { Authorization: string };
-type Step = { approverPermission: string; name: string };
+type Step = { approverRoles: string[]; name: string };
 type WorkflowRow = { id: number; module: string; action: string };
 
 /** Applies a quote approval chain and returns the workflow as it was, to put back. */
@@ -29,8 +29,8 @@ async function applyQuoteChain(api: APIRequestContext, admin: Headers, steps: St
       steps: steps.map((step, index) => ({
         order: index + 1,
         ...step,
+        approverRoleGroups: [],
         slaHours: 24,
-        requireAllApprovers: false,
       })),
     },
   });
@@ -125,8 +125,8 @@ test("a quote is approved step by step along the configured chain", async ({
   const admin = { Authorization: `Bearer ${await loginAs(TEST_USERS.admin)}` };
   const sale = { Authorization: `Bearer ${await loginAs(TEST_USERS.sale)}` };
   const original = await applyQuoteChain(api, admin, [
-    { name: "Kinh doanh kiểm tra", approverPermission: "approval.quotes.sales-check" },
-    { name: "Giám đốc phê duyệt", approverPermission: "approval.quotes.board" },
+    { name: "Kinh doanh kiểm tra", approverRoles: ["DEPT_HEAD:CRM"] },
+    { name: "Giám đốc phê duyệt", approverRoles: ["BGD"] },
   ]);
   const created: Created = { customerId: 0, opportunityId: 0, projectId: 0, quoteId: 0, code: "" };
 
@@ -195,7 +195,7 @@ test("a quote whose approver can no longer decide it is taken back by Sales", as
   const admin = { Authorization: `Bearer ${await loginAs(TEST_USERS.admin)}` };
   const sale = { Authorization: `Bearer ${await loginAs(TEST_USERS.sale)}` };
   const original = await applyQuoteChain(api, admin, [
-    { name: "Kinh doanh kiểm tra", approverPermission: "approval.quotes.sales-check" },
+    { name: "Kinh doanh kiểm tra", approverRoles: ["DEPT_HEAD:CRM"] },
   ]);
   const stamp = Date.now().toString().slice(-7);
   let approverId = 0;

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.Rbac;
 using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Infrastructure;
@@ -124,6 +125,8 @@ public sealed class EquipmentSqlTests
         public Task<IReadOnlySet<int>> FilterByRolePermissionAsync(IReadOnlyCollection<int> userIds, string permissionCode, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlySet<int>>(userIds.ToHashSet());
         public Task<IReadOnlySet<int>> FilterByRolePermissionsAsync(IReadOnlyCollection<int> userIds, IReadOnlyCollection<string> permissionCodes, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlySet<int>>(userIds.ToHashSet());
+        public Task<IReadOnlySet<int>> FilterByApproverRuleAsync(IReadOnlyCollection<int> userIds, ApproverRule rule, IReadOnlyCollection<string> recordPermissions, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlySet<int>>(userIds.ToHashSet());
         public Task<bool> HasAsync(int userId, string permissionCode, CancellationToken ct = default) => Task.FromResult(true);
     }

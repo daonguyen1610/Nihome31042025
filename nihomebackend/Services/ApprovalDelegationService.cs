@@ -227,16 +227,29 @@ public sealed class ApprovalDelegationService(
             .ToListAsync(ct);
     }
 
-    /// <summary>Of <paramref name="userIds"/>, those who hold every approval right the delegator has.</summary>
+    /// <summary>
+    /// Of <paramref name="userIds"/>, those who hold every approval right the delegator has. A delegator
+    /// whose approving comes from the role of a workflow step holds no such permission: their
+    /// delegates are the people in the same role.
+    /// </summary>
     private async Task<IReadOnlySet<int>> HoldersOfSameRightsAsync(int delegatorId, IReadOnlyCollection<int> userIds,
         CancellationToken ct)
     {
         var rights = (await permissions.GetForUserAsync(delegatorId, ct))
             .Where(ApprovalDelegationRules.IsApprovalRight).ToList();
-        // No right to hand over: an empty list would match everybody.
-        if (rights.Count == 0) return new HashSet<int>();
-        return await permissions.FilterByRolePermissionsAsync(userIds, rights, ct);
+        if (rights.Count > 0) return await permissions.FilterByRolePermissionsAsync(userIds, rights, ct);
+        var role = await db.Users.AsNoTracking().Where(user => user.Id == delegatorId)
+            .Select(user => new { user.RoleEntityId, Code = user.RoleEntity!.Code }).FirstOrDefaultAsync(ct);
+        if (role?.RoleEntityId is not { } roleId || !await IsStepRoleAsync(role.Code, ct)) return new HashSet<int>();
+        return (await db.Users.AsNoTracking().Where(user => userIds.Contains(user.Id) && user.RoleEntityId == roleId)
+            .Select(user => user.Id).ToListAsync(ct)).ToHashSet();
     }
+
+    /// <summary>Whether an active workflow step lists the role, alone or for one department (`ROLE:GROUP`).</summary>
+    private async Task<bool> IsStepRoleAsync(string roleCode, CancellationToken ct) =>
+        (await db.WorkflowConfigs.AsNoTracking().Where(workflow => workflow.IsActive)
+            .Select(workflow => workflow.StepsJson).ToListAsync(ct))
+        .Any(steps => steps.Contains($"\"{roleCode}\"") || steps.Contains($"\"{roleCode}:"));
 
     public async Task<IReadOnlyList<ApprovalDelegationPersonResponse>> DelegatorsAsync(int callerUserId, CancellationToken ct = default)
     {

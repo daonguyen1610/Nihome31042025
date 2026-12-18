@@ -1,6 +1,5 @@
 import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
 import { useUiError } from "@/hooks/useUiError";
-import { stepRoleLabel } from "@/lib/approvalStepLabel";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -258,22 +257,13 @@ const AdminQuoteDetail = () => {
   // The approval chain from Cấu hình → Luồng duyệt, and the person chosen for each step.
   const [approvalChain, setApprovalChain] = useState<QuoteApprovalChainStep[]>([]);
   const [chosenApprovers, setChosenApprovers] = useState<(number | null)[]>([]);
-  const chosenApproverIds = approvalChain.flatMap((step, index) =>
-    !step.everyoneApproves && chosenApprovers[index] != null ? [chosenApprovers[index]!] : [],
-  );
+  const chosenApproverIds = chosenApprovers.filter((id): id is number => id != null);
   // People without a valid email cannot be emailed, so they are not offered (FR-042).
   const emailRequired = useApprovalEmailSwitches()("quote.approval-requested");
   const reachable = useMemo(() => reachableWhen(emailRequired), [emailRequired]);
-  const { people: noEmail, everyoneMissingEmail } = candidatesWithoutEmail(
-    approvalChain,
-    emailRequired,
-  );
+  const noEmail = candidatesWithoutEmail(approvalChain, emailRequired);
   const chainReady =
-    approvalChain.length > 0 &&
-    !everyoneMissingEmail &&
-    approvalChain.every((step, index) =>
-      step.everyoneApproves ? step.candidates.length > 0 : chosenApprovers[index] != null,
-    );
+    approvalChain.length > 0 && approvalChain.every((_, index) => chosenApprovers[index] != null);
   const [approvalPreview, setApprovalPreview] = useState<QuoteApprovalPreview | null>(null);
   const [approvalError, setApprovalError] = useState("");
   const [deleteImpact, setDeleteImpact] = useState<DeletionImpactResponse | null>(null);
@@ -905,7 +895,7 @@ const AdminQuoteDetail = () => {
       : currentStep
         ? {
             name: currentStep.approverName,
-            role: stepRoleLabel(t, currentStep, currentStep.roleCode),
+            role: currentStep.name,
             current: currentStepIndex + 1,
             total: approvalSteps.length,
             available: quote.approvalApproverAvailable !== false,
@@ -1306,10 +1296,7 @@ const AdminQuoteDetail = () => {
                   <span className="min-w-0">
                     <span className="block font-medium">
                       {step.approverName}
-                      <span className="font-normal text-muted-foreground">
-                        {" "}
-                        · {stepRoleLabel(t, step, step.roleCode)}
-                      </span>
+                      <span className="font-normal text-muted-foreground"> · {step.name}</span>
                     </span>
                     <span
                       className={
@@ -2033,19 +2020,10 @@ const AdminQuoteDetail = () => {
             <div className="space-y-3">
               <ol className="space-y-3" data-testid="quote-approval-chain">
                 {approvalChain.map((step, index) => {
-                  const role = stepRoleLabel(t, step, step.roleName);
-                  // One person approves one step: people chosen for another step, or already
-                  // in a step everyone in the role approves, are not offered.
+                  const role = step.name;
+                  // One person approves one step: people chosen for another step are not offered.
                   const takenElsewhere = new Set(
-                    approvalChain.flatMap((other, otherIndex) =>
-                      otherIndex === index
-                        ? []
-                        : other.everyoneApproves
-                          ? other.candidates.map((candidate) => candidate.id)
-                          : chosenApprovers[otherIndex] != null
-                            ? [chosenApprovers[otherIndex]!]
-                            : [],
-                    ),
+                    chosenApprovers.filter((id, otherIndex) => otherIndex !== index && id != null),
                   );
                   const options = step.candidates.filter(
                     (c) => !takenElsewhere.has(c.id) && reachable(c),
@@ -2058,35 +2036,27 @@ const AdminQuoteDetail = () => {
                       <p className="text-sm font-medium">
                         {t("quotes.approval.stepTitle", { n: index + 1, role })}
                       </p>
-                      {step.everyoneApproves ? (
-                        <p className="text-sm text-muted-foreground">
-                          {t("quotes.approval.everyHolderInOrder", {
-                            names: step.candidates.map((c) => c.name).join(", ") || "—",
-                          })}
-                        </p>
-                      ) : (
-                        <div
-                          data-testid={
-                            index === 0
-                              ? "quote-approval-approver"
-                              : `quote-approval-approver-${index}`
-                          }
-                        >
-                          <SearchableSelect
-                            ariaLabel={t("quotes.approval.stepTitle", { n: index + 1, role })}
-                            value={chosenApprovers[index]?.toString() ?? null}
-                            onChange={(value) => {
-                              setChosenApprovers((prev) =>
-                                prev.map((id, other) => (other === index ? Number(value) : id)),
-                              );
-                              setApprovalPreview(null);
-                              setApprovalError("");
-                            }}
-                            placeholder={t("quotes.approval.selectApprover")}
-                            options={options.map((candidate) => personOption(candidate, t))}
-                          />
-                        </div>
-                      )}
+                      <div
+                        data-testid={
+                          index === 0
+                            ? "quote-approval-approver"
+                            : `quote-approval-approver-${index}`
+                        }
+                      >
+                        <SearchableSelect
+                          ariaLabel={t("quotes.approval.stepTitle", { n: index + 1, role })}
+                          value={chosenApprovers[index]?.toString() ?? null}
+                          onChange={(value) => {
+                            setChosenApprovers((prev) =>
+                              prev.map((id, other) => (other === index ? Number(value) : id)),
+                            );
+                            setApprovalPreview(null);
+                            setApprovalError("");
+                          }}
+                          placeholder={t("quotes.approval.selectApprover")}
+                          options={options.map((candidate) => personOption(candidate, t))}
+                        />
+                      </div>
                       {step.candidates.length === 0 && (
                         <p role="alert" className="text-sm text-destructive">
                           {t("quotes.approval.noCandidatesForStep", { role })}
@@ -2098,12 +2068,9 @@ const AdminQuoteDetail = () => {
               </ol>
               {noEmail.length > 0 && (
                 <p role="alert" className="text-sm text-destructive">
-                  {t(
-                    everyoneMissingEmail
-                      ? "contracts.review.noEmailBlocked"
-                      : "contracts.review.noEmailHidden",
-                    { names: noEmail.map((person) => person.name).join(", ") },
-                  )}
+                  {t("contracts.review.noEmailHidden", {
+                    names: noEmail.map((person) => person.name).join(", "),
+                  })}
                 </p>
               )}
               <Button

@@ -32,8 +32,8 @@ public static class ApprovalDelegationRules
 {
     /// <summary>A right to decide something: an approval step, the concept finalise step, an equipment receipt or an approve action.</summary>
     public static bool IsApprovalRight(string code) =>
-        code.StartsWith(ApprovalPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase) ||
-        code.Equals(ApprovalPermissions.ConceptFinalize, StringComparison.OrdinalIgnoreCase) ||
+        code.StartsWith(ApprovalRecordPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase) ||
+        code.Equals("design.concepts.finalize", StringComparison.OrdinalIgnoreCase) ||
         code.Equals(EquipmentRules.ConfirmPermission, StringComparison.OrdinalIgnoreCase) ||
         code.EndsWith(".approve", StringComparison.OrdinalIgnoreCase);
 

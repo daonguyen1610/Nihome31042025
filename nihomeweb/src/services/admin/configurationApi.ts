@@ -5,7 +5,7 @@ import type {
   UpsertMasterDataOptionRequest,
 } from "./types/leads";
 import type {
-  ApprovalPermission,
+  ApproverOptions,
   UpsertWorkflowConfigRequest,
   WorkflowConfig,
 } from "./types/workflows";
@@ -28,7 +28,8 @@ export const configurationApi = {
   deleteMasterDataOption: (id: number) => api.delete(`/master-data/options/${id}`),
   listWorkflows: (includeInactive = false) =>
     api.get<WorkflowConfig[]>("/workflows", { params: { includeInactive } }),
-  listApprovalPermissions: () => api.get<ApprovalPermission[]>("/workflows/approval-permissions"),
+  listApproverOptions: (module: string, action: string) =>
+    api.get<ApproverOptions>("/workflows/approver-options", { params: { module, action } }),
   getWorkflow: (id: number) => api.get<WorkflowConfig>(`/workflows/${id}`),
   createWorkflow: (body: UpsertWorkflowConfigRequest) =>
     api.post<WorkflowConfig>("/workflows", body),

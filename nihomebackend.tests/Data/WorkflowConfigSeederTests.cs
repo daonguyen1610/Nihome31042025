@@ -53,10 +53,12 @@ public class WorkflowConfigSeederTests : IDisposable
         Assert.Contains("tenders|submit", pairs);
     }
 
-    private static List<string?> StepPermissions(string stepsJson)
+    /// <summary>The roles of each step, joined, in step order.</summary>
+    private static List<string> StepRoles(string stepsJson)
     {
         using var doc = JsonDocument.Parse(stepsJson);
-        return doc.RootElement.EnumerateArray().Select(step => step.GetProperty("approverPermission").GetString()).ToList();
+        return doc.RootElement.EnumerateArray()
+            .Select(step => string.Join("+", step.GetProperty("approverRoles").EnumerateArray().Select(role => role.GetString()))).ToList();
     }
 
     [Fact]
@@ -66,69 +68,10 @@ public class WorkflowConfigSeederTests : IDisposable
 
         // NICON approval matrix 05/12/2026: the sender picks who checks, then who on the board approves.
         var quote = _db.WorkflowConfigs.Single(w => w.Module == "quotes" && w.Action == "approve");
-        Assert.Equal([ApprovalPermissions.QuoteSalesCheck, ApprovalPermissions.QuoteBoard], StepPermissions(quote.StepsJson));
+        Assert.Equal(["DEPT_HEAD:CRM", "BGD"], StepRoles(quote.StepsJson));
         using var doc = JsonDocument.Parse(quote.StepsJson);
         Assert.Equal([24, 48], doc.RootElement.EnumerateArray().Select(step => step.GetProperty("slaHours").GetInt32()));
         Assert.Contains("Kinh doanh", quote.Description);
-    }
-
-    [Fact]
-    public void Seed_ConvertsAStoredRoleStepToItsPermission()
-    {
-        _db.WorkflowConfigs.Add(new WorkflowConfig
-        {
-            Module = "quotes",
-            Action = "approve",
-            Name = "Duyệt báo giá",
-            StepsJson = "[{\"order\":1,\"name\":\"Kinh doanh kiểm tra\",\"approverRoleCode\":\"*:CRM\",\"slaHours\":12}]",
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
-        });
-        _db.SaveChanges();
-
-        WorkflowConfigSeeder.Seed(_db);
-
-        var steps = _db.WorkflowConfigs.Single(item => item.Module == "quotes" && item.Action == "approve").StepsJson;
-        Assert.Equal([ApprovalPermissions.QuoteSalesCheck], StepPermissions(steps));
-        Assert.Contains("\"slaHours\":12", steps);
-    }
-
-    [Fact]
-    public void Seed_RejectsAnUnknownApprovalPermission()
-    {
-        const string json = """
-            { "workflows": [
-              { "module": "tenders", "action": "submit", "name": "Submit tender", "steps": [
-                { "name": "Check", "approverPermission": "*:CRM", "order": 1 }
-              ] }
-            ] }
-            """;
-        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
-
-        var error = Assert.Throws<InvalidDataException>(() => WorkflowConfigSeeder.Seed(_db, stream));
-
-        Assert.Contains("*:CRM", error.Message);
-        Assert.Empty(_db.WorkflowConfigs);
-    }
-
-    [Fact]
-    public void Seed_KeepsAStoredRoleItCannotMap_ForTheAdminToReplace()
-    {
-        _db.WorkflowConfigs.Add(new WorkflowConfig
-        {
-            Module = "contracts",
-            Action = "sign",
-            Name = "Ký hợp đồng",
-            StepsJson = "[{\"order\":1,\"name\":\"Kiểm tra\",\"approverRoleCode\":\"*:CRM\"}]",
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
-        });
-        _db.SaveChanges();
-
-        WorkflowConfigSeeder.Seed(_db);
-
-        var steps = _db.WorkflowConfigs.Single(item => item.Module == "contracts" && item.Action == "sign").StepsJson;
-        Assert.Equal(["*:CRM"], StepPermissions(steps));
     }
 
     [Fact]
@@ -138,8 +81,7 @@ public class WorkflowConfigSeederTests : IDisposable
 
         var gate = _db.WorkflowConfigs.Single(w => w.Module == "opportunities" && w.Action == "gate1");
         using var doc = JsonDocument.Parse(gate.StepsJson);
-        var permissions = doc.RootElement.EnumerateArray().Select(step => step.GetProperty("approverPermission").GetString());
-        Assert.Equal([ApprovalPermissions.OpportunitySalesCheck, ApprovalPermissions.OpportunityBoard], permissions);
+        Assert.Equal(["DEPT_HEAD:CRM", "BGD"], StepRoles(gate.StepsJson));
     }
 
     [Fact]
@@ -155,7 +97,7 @@ public class WorkflowConfigSeederTests : IDisposable
         Assert.Equal(1, steps[0].GetProperty("order").GetInt32());
         Assert.Equal(2, steps[1].GetProperty("order").GetInt32());
         Assert.Equal(3, steps[2].GetProperty("order").GetInt32());
-        Assert.Equal(ApprovalPermissions.ContractLegal, steps[0].GetProperty("approverPermission").GetString());
+        Assert.Equal(["LEGAL_OFFICER+ACCOUNTANT", "DEPT_HEAD:CRM", "BGD"], StepRoles(contract.StepsJson));
     }
 
     [Fact]
@@ -187,7 +129,7 @@ public class WorkflowConfigSeederTests : IDisposable
             Module = "QUOTES",
             Action = "APPROVE",
             Name = "Admin case-preserved workflow",
-            StepsJson = "[{\"order\":1,\"name\":\"Custom\",\"approverRoleCode\":\"bgd\"}]",
+            StepsJson = "[{\"order\":1,\"name\":\"Custom\",\"approverRoles\":[\"bgd\"]}]",
             IsActive = false,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
@@ -264,13 +206,13 @@ public class WorkflowConfigSeederTests : IDisposable
     [InlineData("{}")]
     [InlineData("null")]
     [InlineData("[{}]")]
-    [InlineData("[{\"approverPermission\":\"ADMIN\",\"order\":1}]")]
+    [InlineData("[{\"approverRoles\":[\"ADMIN\"],\"order\":1}]")]
     [InlineData("[{\"name\":\"Approve\",\"order\":1}]")]
-    [InlineData("[{\"name\":\"Approve\",\"approverPermission\":\"ADMIN\"}]")]
-    [InlineData("[{\"name\":\"Approve\",\"approverPermission\":\"ADMIN\",\"order\":0}]")]
-    [InlineData("[{\"name\":\"Approve\",\"approverPermission\":\"ADMIN\",\"order\":-1}]")]
-    [InlineData("[{\"name\":\"One\",\"approverPermission\":\"ADMIN\",\"order\":1},{\"name\":\"Two\",\"approverPermission\":\"BGD\",\"order\":1}]")]
-    [InlineData("[{\"name\":\"Approve\",\"approverPermission\":\"ADMIN\",\"order\":1},{}]")]
+    [InlineData("[{\"name\":\"Approve\",\"approverRoles\":[\"ADMIN\"]}]")]
+    [InlineData("[{\"name\":\"Approve\",\"approverRoles\":[\"ADMIN\"],\"order\":0}]")]
+    [InlineData("[{\"name\":\"Approve\",\"approverRoles\":[\"ADMIN\"],\"order\":-1}]")]
+    [InlineData("[{\"name\":\"One\",\"approverRoles\":[\"ADMIN\"],\"order\":1},{\"name\":\"Two\",\"approverRoles\":[\"BGD\"],\"order\":1}]")]
+    [InlineData("[{\"name\":\"Approve\",\"approverRoles\":[\"ADMIN\"],\"order\":1},{}]")]
     public void Seed_RepairsStructurallyUnusableSteps(string stepsJson)
     {
         _db.WorkflowConfigs.Add(new WorkflowConfig
@@ -293,7 +235,7 @@ public class WorkflowConfigSeederTests : IDisposable
         Assert.All(steps, step =>
         {
             Assert.False(string.IsNullOrWhiteSpace(step.GetProperty("name").GetString()));
-            Assert.False(string.IsNullOrWhiteSpace(step.GetProperty("approverPermission").GetString()));
+            Assert.NotEmpty(step.GetProperty("approverRoles").EnumerateArray());
             Assert.True(step.GetProperty("order").GetInt32() > 0);
         });
     }
@@ -301,7 +243,7 @@ public class WorkflowConfigSeederTests : IDisposable
     [Fact]
     public void Seed_PreservesValidCustomSteps()
     {
-        const string customSteps = "[{\"order\":42,\"name\":\"Custom approval\",\"approverPermission\":\"ADMIN\",\"customField\":true}]";
+        const string customSteps = "[{\"order\":42,\"name\":\"Custom approval\",\"approverRoles\":[\"ADMIN\"],\"customField\":true}]";
         _db.WorkflowConfigs.Add(new WorkflowConfig
         {
             Module = "quotes",
@@ -325,10 +267,10 @@ public class WorkflowConfigSeederTests : IDisposable
         const string json = """
             { "workflows": [
               { "module": "quotes", "action": "approve", "name": "One", "steps": [
-                { "name": "Approve", "approverPermission": "approval.quotes.board", "order": 1 }
+                { "name": "Approve", "approverRoles": ["approval.quotes.board"], "order": 1 }
               ] },
               { "module": "QUOTES", "action": "APPROVE", "name": "Two", "steps": [
-                { "name": "Approve", "approverPermission": "approval.quotes.board", "order": 1 }
+                { "name": "Approve", "approverRoles": ["approval.quotes.board"], "order": 1 }
               ] }
             ] }
             """;
@@ -349,8 +291,8 @@ public class WorkflowConfigSeederTests : IDisposable
         var json = $$"""
                 { "workflows": [
                     { "module": "quotes", "action": "approve", "name": "Approve quote", "steps": [
-                        { "name": "One", "approverPermission": "approval.quotes.board", "order": {{firstOrder}} },
-                        { "name": "Two", "approverPermission": "approval.quotes.board", "order": {{secondOrder}} }
+                        { "name": "One", "approverRoles": ["approval.quotes.board"], "order": {{firstOrder}} },
+                        { "name": "Two", "approverRoles": ["approval.quotes.board"], "order": {{secondOrder}} }
                     ] }
                 ] }
                 """;
@@ -398,7 +340,7 @@ public class WorkflowConfigSeederTests : IDisposable
         const string json = """
             { "workflows": [
               { "module": "quotes", "action": "approve", "name": "Approve quote", "steps": [
-                { "name": "Approve", "approverPermission": "approval.quotes.board", "order": 1 }
+                { "name": "Approve", "approverRoles": ["approval.quotes.board"], "order": 1 }
               ] },
               { "module": "contracts", "action": "sign", "name": "Sign contract", "steps": [] }
             ] }
@@ -411,20 +353,19 @@ public class WorkflowConfigSeederTests : IDisposable
     }
 
     [Fact]
-    public void Seed_RejectsWorkflowsThatReferenceUnknownPermissions()
+    public void Seed_RejectsAStepWithoutRoles()
     {
         const string json = """
             { "workflows": [
               { "module": "quotes", "action": "approve", "name": "One", "steps": [
-                { "name": "Approve", "approverPermission": "approval.quotes.no-such-step", "order": 1 }
+                { "name": "Approve", "approverRoles": [], "order": 1 }
               ] }
             ] }
             """;
         using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
 
-        var error = Assert.Throws<InvalidDataException>(() => WorkflowConfigSeeder.Seed(_db, stream));
+        Assert.Throws<InvalidDataException>(() => WorkflowConfigSeeder.Seed(_db, stream));
 
-        Assert.Contains("approval.quotes.no-such-step", error.Message);
         Assert.Empty(_db.WorkflowConfigs);
     }
 }

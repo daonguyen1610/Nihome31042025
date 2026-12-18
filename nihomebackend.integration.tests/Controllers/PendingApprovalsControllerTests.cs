@@ -392,8 +392,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             var now = DateTime.UtcNow;
             QuoteApprovalStep[] steps =
             [
-                new(1, "Phòng Kinh doanh kiểm tra", "*:CRM", null, 24, checker, "Trưởng bộ phận Kinh doanh", now, atBoard ? now : null),
-                new(2, "Ban Giám đốc phê duyệt", "BGD", null, 48, board, "Ban Giám đốc", atBoard ? now : null, null),
+                new(1, "Phòng Kinh doanh kiểm tra", NihomeBackend.Models.Rbac.DefaultApproverRules.CrmHead.Key, 24, checker, "Trưởng bộ phận Kinh doanh", now, atBoard ? now : null),
+                new(2, "Ban Giám đốc phê duyệt", NihomeBackend.Models.Rbac.DefaultApproverRules.Board.Key, 48, board, "Ban Giám đốc", atBoard ? now : null, null),
             ];
             var quote = new Quote
             {
@@ -532,7 +532,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             var customer = await PendingApprovalFixture.CustomerAsync(db);
             var author = await PendingApprovalFixture.UserIdAsync(db, "SALE");
             var reviewer = await PendingApprovalFixture.UserIdAsync(db, "LEGAL_OFFICER");
-            var step = new QuoteApprovalStep(1, "Pháp chế kiểm tra", ApprovalPermissions.ContractLegal, null, 24, reviewer, "Pháp chế",
+            var step = new QuoteApprovalStep(1, "Pháp chế kiểm tra", new NihomeBackend.Models.Rbac.ApproverRule(["LEGAL_OFFICER"], []).Key, 24, reviewer, "Pháp chế",
                 DateTime.UtcNow, null);
             var contract = new Contract
             {
@@ -573,7 +573,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             };
             db.Opportunities.Add(opportunity);
             await db.SaveChangesAsync();
-            var step = new QuoteApprovalStep(1, "Trưởng bộ phận Kinh doanh kiểm tra", ApprovalPermissions.OpportunitySalesCheck, null, 24, reviewer,
+            var step = new QuoteApprovalStep(1, "Trưởng bộ phận Kinh doanh kiểm tra", NihomeBackend.Models.Rbac.DefaultApproverRules.CrmHead.Key, 24, reviewer,
                 "Trưởng bộ phận Kinh doanh", DateTime.UtcNow, null);
             var assessment = new OpportunityAssessment
             {
@@ -605,7 +605,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
                     Module = TenderStageFlow.Module,
                     Action = TenderStageFlow.Action,
                     Name = "Duyệt chuyển bước gói thầu",
-                    StepsJson = """[{"order":1,"name":"Duyệt hoàn tất Nhận thông tin","approverPermission":"approval.tenders.sales-check","slaHours":24}]""",
+                    StepsJson = """[{"order":1,"name":"Duyệt hoàn tất Nhận thông tin","approverRoles":["DEPT_HEAD:CRM"],"approverRoleGroups":[],"slaHours":24}]""",
                 });
             var customer = await PendingApprovalFixture.CustomerAsync(db);
             var preparer = await PendingApprovalFixture.UserIdAsync(db, "TENDER_QS");
@@ -1261,8 +1261,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             var now = DateTime.UtcNow;
             var steps = new[]
             {
-                new QuoteApprovalStep(1, "Chủ nhiệm kiểm tra", ApprovalPermissions.IfcDesignCheck, null, 24, chuNhiem, "Chủ nhiệm", now, null),
-                new QuoteApprovalStep(2, "PM phê duyệt", ApprovalPermissions.IfcProjectApprove, null, 24, projectManager, "PM", null, null),
+                new QuoteApprovalStep(1, "Chủ nhiệm kiểm tra", NihomeBackend.Models.Rbac.DefaultApproverRules.DesignManager.Key, 24, chuNhiem, "Chủ nhiệm", now, null),
+                new QuoteApprovalStep(2, "PM phê duyệt", NihomeBackend.Models.Rbac.DefaultApproverRules.ProjectManager.Key, 24, projectManager, "PM", null, null),
             };
             var release = new IfcRelease
             {

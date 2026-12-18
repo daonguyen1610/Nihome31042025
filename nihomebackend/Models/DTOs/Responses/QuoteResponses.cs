@@ -169,19 +169,22 @@ public class QuoteResponse
 
 /// <param name="State">Approved, Current or Waiting.</param>
 /// <param name="Available">False when this approver can no longer approve (deactivated, other role, no permission).</param>
-/// <param name="DepartmentLabelKey">For a department role (Trưởng bộ phận), the department it names.</param>
-public sealed record QuoteApprovalStepResponse(int Order, string Name, string RoleCode, string? RoleLabelKey,
-    int ApproverUserId, string ApproverName, string State, DateTime? DecidedAt, DateTime? DueAt, bool Available = true,
-    string? DepartmentLabelKey = null);
+public sealed record QuoteApprovalStepResponse(int Order, string Name,
+    [property: System.Text.Json.Serialization.JsonIgnore] string RuleKey, int ApproverUserId, string ApproverName,
+    string State, DateTime? DecidedAt, DateTime? DueAt, bool Available = true)
+{
+    /// <summary>A person tagged by name, not picked from the workflow's roles.</summary>
+    public bool Tagged => RuleKey.Length == 0;
+}
 
 /// <summary>
-/// A step of an approval workflow as it applies to the next submission, with who can approve it.
-/// The step's <c>RoleCode</c> is its permission code and <c>RoleLabelKey</c> that permission's
-/// name; a candidate's <c>RoleName</c> and <c>RoleLabelKey</c> show the person's own role.
+/// A step of an approval workflow as it applies to the next submission, with the people who can
+/// approve it: those in the step's roles or role groups. The submitter picks one. <c>RuleKey</c>
+/// is stored on the chain and never sent to the client.
 /// </summary>
-public sealed record QuoteApprovalChainStepResponse(int Order, string Name, string RoleCode, string RoleName,
-    string? RoleLabelKey, int SlaHours, bool EveryoneApproves, IReadOnlyList<QuoteApprovalCandidateResponse> Candidates,
-    string? DepartmentLabelKey = null);
+public sealed record QuoteApprovalChainStepResponse(int Order, string Name,
+    [property: System.Text.Json.Serialization.JsonIgnore] string RuleKey, int SlaHours,
+    IReadOnlyList<QuoteApprovalCandidateResponse> Candidates);
 
 public class QuoteEmailPreviewResponse
 {
@@ -197,7 +200,7 @@ public sealed record QuoteApprovalPreviewResponse(string PreviewToken, int Appro
     string ApproverName, string ToEmail, IReadOnlyList<string> CcEmails, string Subject, string Body, bool EmailEnabled = true);
 
 public sealed record QuoteApprovalCandidateResponse(int Id, string Name, string Email,
-    string RoleCode, string RoleName, string? RoleLabelKey, int? DepartmentId, string? DepartmentLabelKey);
+    string RoleName, string? RoleLabelKey, int? DepartmentId, string? DepartmentLabelKey);
 
 public class QuoteListItemResponse
 {

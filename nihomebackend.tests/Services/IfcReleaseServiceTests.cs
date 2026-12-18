@@ -39,9 +39,11 @@ public class IfcReleaseServiceTests : IDisposable
                 It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyCollection<int> ids, IReadOnlyCollection<string> _, CancellationToken _) =>
                 ids.ToHashSet());
-        _permissions.Setup(item => item.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
-                It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((IReadOnlyCollection<int> ids, string _, CancellationToken _) => ids.ToHashSet());
+        _permissions.Setup(item => item.FilterByApproverRuleAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                It.IsAny<NihomeBackend.Models.Rbac.ApproverRule>(), It.IsAny<IReadOnlyCollection<string>>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, NihomeBackend.Models.Rbac.ApproverRule _,
+                IReadOnlyCollection<string> _, CancellationToken _) => ids.ToHashSet());
         _db.ApprovalEmailTemplates.AddRange(ApprovalEmailCatalog.All.Select(d => new ApprovalEmailTemplate
         {
             Code = d.Code,
@@ -77,8 +79,8 @@ public class IfcReleaseServiceTests : IDisposable
             Action = ApprovalDecisionRules.IfcAction,
             Name = "Phát hành IFC",
             StepsJson = """
-                [{"order":1,"name":"Chủ nhiệm kiểm tra","approverPermission":"approval.ifc.design-check","slaHours":24},
-                 {"order":2,"name":"PM phê duyệt","approverPermission":"approval.ifc.project-approve","slaHours":24}]
+                [{"order":1,"name":"Chủ nhiệm kiểm tra","approverRoles":["DESIGN_MANAGER"],"slaHours":24},
+                 {"order":2,"name":"PM phê duyệt","approverRoles":["PM"],"slaHours":24}]
                 """,
         });
 

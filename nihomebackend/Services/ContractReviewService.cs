@@ -33,10 +33,10 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
     /// <summary>Used when ADMIN has not configured the purchase workflow: procurement checks, then project or board approval by limit A.</summary>
     private static IReadOnlyList<QuoteWorkflowStep> DefaultPurchaseSteps(bool overLimit) =>
     [
-        new(1, "Trưởng bộ phận Cung ứng kiểm tra", ApprovalPermissions.PurchaseProcurement, 24, false),
+        new(1, "Trưởng bộ phận Cung ứng kiểm tra", DefaultApproverRules.ProcurementHead.Key, 24),
         overLimit
-            ? new(2, "Ban Giám đốc duyệt", ApprovalPermissions.PurchaseBoard, 48, false)
-            : new(2, "Quản lý dự án duyệt", ApprovalPermissions.PurchaseProject, 48, false),
+            ? new(2, "Ban Giám đốc duyệt", DefaultApproverRules.Board.Key, 48)
+            : new(2, "Quản lý dự án duyệt", DefaultApproverRules.ProjectManager.Key, 48),
     ];
 
     /// <summary>Limit A is read when the contract is sent, so a later change of the limit does not move a sent contract.</summary>
@@ -62,12 +62,12 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
             contract is null ? [] : await WorkflowStepsAsync(contract, ct), excluded, ReviewPermissions, ct);
         var users = await db.Users.AsNoTracking()
             .Where(u => u.IsActive && !excluded.Contains(u.Id) && u.RoleEntity != null && u.RoleEntity.IsActive)
-            .Select(u => new { u.Id, u.FullName, u.Email, u.RoleEntity!.Code, u.RoleEntity.Name, u.RoleEntity.LabelKey })
+            .Select(u => new { u.Id, u.FullName, u.Email, u.RoleEntity!.Name, u.RoleEntity.LabelKey })
             .ToListAsync(ct);
         var permitted = await permissions.FilterByRolePermissionsAsync(users.Select(u => u.Id).ToList(),
             ReviewPermissions, ct);
         var reviewers = users.Where(u => permitted.Contains(u.Id)).OrderBy(u => u.FullName ?? u.Email)
-            .Select(u => new QuoteApprovalCandidateResponse(u.Id, u.FullName ?? u.Email, u.Email, u.Code, u.Name,
+            .Select(u => new QuoteApprovalCandidateResponse(u.Id, u.FullName ?? u.Email, u.Email, u.Name,
                 u.LabelKey, null, null)).ToList();
         return new ContractReviewChainResponse(steps, reviewers);
     }
@@ -100,22 +100,19 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
                 ?? throw new ContractValidationException(
                     "Người được tag review phải đang hoạt động, có quyền xem hợp đồng và khác người gửi, người phụ trách.",
                     "CONTRACT_REVIEW_INVALID_REVIEWER");
-            steps.Add(new QuoteApprovalStep(steps.Count + 1, TaggedStepName, "", null, 24, person.Id, person.Name,
+            steps.Add(new QuoteApprovalStep(steps.Count + 1, TaggedStepName, "", 24, person.Id, person.Name,
                 null, null));
         }
         var picks = new Queue<int>(req.ApproverUserIds);
         for (var index = 0; index < chain.Steps.Count; index++)
         {
             var step = chain.Steps[index];
-            var people = step.EveryoneApproves ? step.Candidates
-                : picks.TryDequeue(out var chosen) && step.Candidates.FirstOrDefault(c => c.Id == chosen) is { } person
-                    ? [person] : [];
-            if (people.Count == 0)
+            if (!picks.TryDequeue(out var chosen) || step.Candidates.FirstOrDefault(c => c.Id == chosen) is not { } approver)
                 throw new ContractValidationException(
                     "Mỗi bước của luồng Ký hợp đồng cần một người duyệt đang hoạt động, có quyền duyệt bước đó và khác người gửi.",
                     "CONTRACT_REVIEW_STEP_UNCHOSEN");
-            steps.AddRange(people.Select(p => new QuoteApprovalStep(step.Order, step.Name, step.RoleCode,
-                step.RoleLabelKey, step.SlaHours, p.Id, p.Name, null, null, step.DepartmentLabelKey)));
+            steps.Add(new QuoteApprovalStep(step.Order, step.Name, step.RuleKey, step.SlaHours, approver.Id,
+                approver.Name, null, null));
         }
         if (steps.Count == 0)
             throw new ContractValidationException(
@@ -219,7 +216,7 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
         var index = entity.ReviewStepIndex!.Value;
         // The author never reviews their own contract, even if they joined the role later.
         if (turn == ContractReviewTurn.Author ||
-            (await QuoteApprovalChain.CanDecideAsync(db, permissions, [(callerId, steps[index].Permission)],
+            (await QuoteApprovalChain.CanDecideAsync(db, permissions, [(callerId, steps[index].RuleKey)],
                 ReviewPermissions, ct)).Count == 0)
             throw new ContractValidationException(
                 "Bạn không còn đủ điều kiện xem xét bước này (quyền duyệt hoặc quyền xem hợp đồng đã đổi).",

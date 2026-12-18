@@ -3,7 +3,6 @@ import { useCallback, useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import { stepRoleLabel } from "@/lib/approvalStepLabel";
 import { candidatesWithoutEmail, personOption, reachableWhen } from "@/lib/people";
 import { formatDate } from "@/lib/displaySettings";
 import { useUiError } from "@/hooks/useUiError";
@@ -102,10 +101,7 @@ export function OpportunityAssessmentPanel({
   const [approvers, setApprovers] = useState<(number | null)[]>([]);
   const emailRequired = useApprovalEmailSwitches()("opportunity.assessment-requested");
   const reachable = useMemo(() => reachableWhen(emailRequired), [emailRequired]);
-  const { people: noEmail, everyoneMissingEmail } = candidatesWithoutEmail(
-    chain?.steps ?? [],
-    emailRequired,
-  );
+  const noEmail = candidatesWithoutEmail(chain?.steps ?? [], emailRequired);
   const [dialog, setDialog] = useState<"return" | "stop" | null>(null);
   const [reason, setReason] = useState("");
   const [lostReason, setLostReason] = useState("");
@@ -414,7 +410,7 @@ export function OpportunityAssessmentPanel({
           {data.steps.map((step, index) => (
             <li key={`${step.approverUserId}-${index}`} className="flex flex-wrap gap-x-2">
               <span className="font-medium">
-                {groupNumber(index + 1)}. {stepRoleLabel(t, step, step.name)}
+                {groupNumber(index + 1)}. {step.name}
               </span>
               <span>{step.approverName}</span>
               <span className="text-muted-foreground">
@@ -538,37 +534,25 @@ export function OpportunityAssessmentPanel({
           {chain && (
             <div className="space-y-4">
               {chain.steps.map((step, index) => {
-                const role = stepRoleLabel(t, step, step.roleName);
-                const n = new Set(chain.steps.slice(0, index + 1).map((s) => s.order)).size;
-                const title = t("opportunities.assessment.stepTitle", { n, role });
+                const role = step.name;
+                const title = t("opportunities.assessment.stepTitle", { n: index + 1, role });
                 return (
                   <div key={`${step.order}-${index}`} className="space-y-1.5">
-                    {step.everyoneApproves ? (
-                      <>
-                        <p className="text-sm font-medium">{title}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {step.candidates.map((c) => c.name).join(", ") || "-"}
-                        </p>
-                      </>
-                    ) : (
-                      <>
-                        <Label htmlFor={`opportunity-assessment-step-${index}`}>{title}</Label>
-                        <SearchableSelect
-                          id={`opportunity-assessment-step-${index}`}
-                          ariaLabel={title}
-                          value={approvers[index]?.toString() ?? null}
-                          onChange={(value) =>
-                            setApprovers((prev) =>
-                              prev.map((id, other) => (other === index ? Number(value) : id)),
-                            )
-                          }
-                          placeholder={t("opportunities.assessment.selectApprover")}
-                          options={step.candidates
-                            .filter(reachable)
-                            .map((person) => personOption(person, t))}
-                        />
-                      </>
-                    )}
+                    <Label htmlFor={`opportunity-assessment-step-${index}`}>{title}</Label>
+                    <SearchableSelect
+                      id={`opportunity-assessment-step-${index}`}
+                      ariaLabel={title}
+                      value={approvers[index]?.toString() ?? null}
+                      onChange={(value) =>
+                        setApprovers((prev) =>
+                          prev.map((id, other) => (other === index ? Number(value) : id)),
+                        )
+                      }
+                      placeholder={t("opportunities.assessment.selectApprover")}
+                      options={step.candidates
+                        .filter(reachable)
+                        .map((person) => personOption(person, t))}
+                    />
                     {step.candidates.length === 0 && (
                       <p role="alert" className="text-sm text-destructive">
                         {t("opportunities.assessment.noCandidates", { role })}
@@ -579,12 +563,9 @@ export function OpportunityAssessmentPanel({
               })}
               {noEmail.length > 0 && (
                 <p role="alert" className="text-sm text-destructive">
-                  {t(
-                    everyoneMissingEmail
-                      ? "contracts.review.noEmailBlocked"
-                      : "contracts.review.noEmailHidden",
-                    { names: noEmail.map((person) => person.name).join(", ") },
-                  )}
+                  {t("contracts.review.noEmailHidden", {
+                    names: noEmail.map((person) => person.name).join(", "),
+                  })}
                 </p>
               )}
               {error && (
@@ -599,7 +580,7 @@ export function OpportunityAssessmentPanel({
               {t("common.cancel")}
             </Button>
             <Button
-              disabled={busy || everyoneMissingEmail}
+              disabled={busy}
               onClick={() =>
                 void run(
                   () =>

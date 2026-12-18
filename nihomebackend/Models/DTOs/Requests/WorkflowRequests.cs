@@ -18,21 +18,17 @@ public class WorkflowStepRequest
     [Required, StringLength(120, MinimumLength = 1)]
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>The approval permission of the step (see <c>ApprovalPermissions</c>).</summary>
-    [Required, StringLength(120, MinimumLength = 1)]
-    public string ApproverPermission { get; set; } = string.Empty;
-
     /// <summary>
-    /// More permissions that decide this step too, one person each, one after another (NICON D1:
-    /// Pháp chế and Kế toán in one step of "Ký hợp đồng"). Only for workflows that pick a person
-    /// per permission.
+    /// Role codes that may approve the step: <c>ROLE_CODE</c>, or <c>ROLE_CODE:GROUP_CODE</c> for a
+    /// role whose grants are kept per department (see <see cref="Rbac.ApproverRule"/>).
     /// </summary>
-    public List<string> AdditionalApproverPermissions { get; set; } = new();
+    public List<string> ApproverRoles { get; set; } = new();
+
+    /// <summary>Role group codes whose people may approve the step.</summary>
+    public List<string> ApproverRoleGroups { get; set; } = new();
 
     [Range(0, 24 * 30)]
     public int SlaHours { get; set; }
-
-    public bool RequireAllApprovers { get; set; }
 
     [StringLength(500)]
     public string? ConditionExpression { get; set; }

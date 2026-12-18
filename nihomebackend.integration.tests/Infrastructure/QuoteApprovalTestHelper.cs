@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
+using NihomeBackend.Models;
 using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.IntegrationTests.Infrastructure;
@@ -108,18 +109,36 @@ internal static class QuoteApprovalTestHelper
     public static async Task SetSaleMayApproveAsync(AppDbContext db, bool granted)
     {
         var roleId = await db.Roles.Where(role => role.Code == Sender).Select(role => role.Id).SingleAsync();
-        // Approving a quote takes the right to decide plus the permission of the first step.
-        foreach (var (module, action) in new[] { ("crm.quotes", "approve"), ("approval.quotes", "sales-check") })
+        // Approving a quote takes the right to decide, and the sender's role listed at the first step.
+        var permissionId = await db.Permissions
+            .Where(item => item.Module == "crm.quotes" && item.Action == "approve").Select(item => item.Id).SingleAsync();
+        var grants = await db.RolePermissions
+            .Where(item => item.RoleId == roleId && item.PermissionId == permissionId).ToListAsync();
+        if (granted && grants.Count == 0)
+            db.RolePermissions.Add(new RolePermission { RoleId = roleId, PermissionId = permissionId });
+        else if (!granted)
+            db.RolePermissions.RemoveRange(grants);
+
+        var workflow = await db.WorkflowConfigs.SingleOrDefaultAsync(item => item.Module == "quotes" && item.Action == "approve");
+        if (workflow is null)
         {
-            var permissionId = await db.Permissions
-                .Where(item => item.Module == module && item.Action == action).Select(item => item.Id).SingleAsync();
-            var grants = await db.RolePermissions
-                .Where(item => item.RoleId == roleId && item.PermissionId == permissionId).ToListAsync();
-            if (granted && grants.Count == 0)
-                db.RolePermissions.Add(new RolePermission { RoleId = roleId, PermissionId = permissionId });
-            else if (!granted)
-                db.RolePermissions.RemoveRange(grants);
+            // No row yet: the code default is the two default steps, so write exactly those.
+            workflow = new WorkflowConfig
+            {
+                Module = "quotes",
+                Action = "approve",
+                Name = "Duyệt báo giá",
+                IsActive = true,
+                StepsJson = """[{"order":1,"name":"Phòng Kinh doanh kiểm tra","approverRoles":["DEPT_HEAD:CRM"],"slaHours":24},{"order":2,"name":"Ban Giám đốc phê duyệt","approverRoles":["BGD"],"slaHours":48}]""",
+            };
+            db.WorkflowConfigs.Add(workflow);
         }
+        var steps = System.Text.Json.Nodes.JsonNode.Parse(workflow.StepsJson)!.AsArray();
+        var roles = steps[0]!["approverRoles"]!.AsArray();
+        var listed = roles.Any(role => role!.GetValue<string>() == Sender);
+        if (granted && !listed) roles.Add(Sender);
+        else if (!granted && listed) roles.Remove(roles.First(role => role!.GetValue<string>() == Sender));
+        workflow.StepsJson = steps.ToJsonString();
         await db.SaveChangesAsync();
     }
 }

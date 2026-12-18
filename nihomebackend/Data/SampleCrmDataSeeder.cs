@@ -3145,9 +3145,9 @@ public static class SampleCrmDataSeeder
         string NameOf(int id) => db.Users.Where(u => u.Id == id).Select(u => u.FullName ?? u.Email).First();
         var steps = new List<QuoteApprovalStep>
         {
-            new(1, "Chủ nhiệm thiết kế kiểm tra", RbacRoleCodes.DesignManager, null, 24, designManagerId,
+            new(1, "Chủ nhiệm thiết kế kiểm tra", DefaultApproverRules.DesignManager.Key, 24, designManagerId,
                 NameOf(designManagerId), submittedAt, checkedAt),
-            new(2, "PM xác nhận phát hành", RbacRoleCodes.ProjectManager, null, 24, pmId,
+            new(2, "PM xác nhận phát hành", DefaultApproverRules.ProjectManager.Key, 24, pmId,
                 NameOf(pmId), checkedAt, null),
         };
         db.IfcReleases.Add(new IfcRelease

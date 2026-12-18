@@ -71,7 +71,6 @@ export interface IfcReleaseDecision {
 export interface IfcReleaseChainStep {
   order: number;
   name: string;
-  permission: string;
   slaHours: number;
   approverUserId?: number | null;
   approverName?: string | null;
@@ -92,8 +91,6 @@ export interface IfcReleaseApprovalChain {
     message: string;
     stepName?: string | null;
     personName?: string | null;
-    /** For APPROVAL_NO_HOLDER: the translation key of the permission to grant. */
-    reason?: string | null;
   }[];
 }
 

@@ -16,7 +16,11 @@ public class WorkflowConfigServiceTests : IDisposable
     public WorkflowConfigServiceTests()
     {
         _db = DbContextFactory.Create();
-        _db.Roles.AddRange(new Role { Code = "SALES_LEAD", Name = "SALES_LEAD" }, new Role { Code = "BOARD", Name = "BOARD" });
+        _db.Roles.AddRange(new Role { Code = "SALES_LEAD", Name = "SALES_LEAD" }, new Role { Code = "BOARD", Name = "BOARD" },
+            new Role { Code = "DEPT_HEAD", Name = "Trưởng bộ phận", GrantsByDepartment = true },
+            new Role { Code = "ADMIN", Name = "ADMIN", IsSystem = true });
+        _db.RoleGroups.AddRange(new RoleGroup { Code = "CRM", LabelKey = "rbac.group.crm" },
+            new RoleGroup { Code = "FINANCE", LabelKey = "rbac.group.finance" });
         _db.SaveChanges();
         _sut = new WorkflowConfigService(_db, new PermissionService(_db), NullLogger<WorkflowConfigService>.Instance);
     }
@@ -41,7 +45,9 @@ public class WorkflowConfigServiceTests : IDisposable
         }
     }
 
-    private void AddUser(string role, string email)
+    private static readonly string[] OpenQuote = ["crm.quotes.view", "crm.quotes.approve"];
+
+    private void AddUser(string role, string email, string? department = null)
     {
         _db.Users.Add(new ApplicationUser
         {
@@ -50,35 +56,55 @@ public class WorkflowConfigServiceTests : IDisposable
             FullName = email,
             IsActive = true,
             RoleEntity = _db.Roles.Single(r => r.Code == role),
+            DepartmentRoleGroupId = department is null ? null : _db.RoleGroups.Single(g => g.Code == department).Id,
         });
         _db.SaveChanges();
     }
 
-    private void GrantQuoteStep(string role, string stepPermission) =>
-        Grant(role, [stepPermission, .. ApprovalPermissions.Required[stepPermission]]);
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("crm.quotes.approve")]
-    [InlineData("BGD")]
-    public async Task Create_RejectsAStepWithoutAnApprovalPermission(string permission)
+    [Fact]
+    public async Task Create_RejectsAStepWithoutRoles()
     {
-        var error = await Assert.ThrowsAsync<WorkflowConfigValidationException>(() => _sut.CreateAsync(
-            Req(module: "contracts", action: "sign", steps: [(1, "Bước duyệt", permission)])));
+        var request = Req(module: "contracts", action: "sign", steps: [(1, "Bước duyệt", "")]);
 
-        Assert.Equal("WORKFLOW_STEP_PERMISSION_INVALID", error.Code);
+        var error = await Assert.ThrowsAsync<WorkflowConfigValidationException>(() => _sut.CreateAsync(request));
+
+        Assert.Equal("WORKFLOW_STEP_ROLES_REQUIRED", error.Code);
         Assert.Empty(_db.WorkflowConfigs);
     }
 
     [Fact]
-    public async Task Create_RejectsAPermissionTwiceInOneStep()
+    public async Task Create_RejectsAStepWithoutAName()
     {
-        var request = Req("contracts", "sign", "Ký hợp đồng", (1, "Pháp chế", ApprovalPermissions.ContractLegal));
-        request.Steps[0].AdditionalApproverPermissions = [ApprovalPermissions.ContractLegal];
+        var error = await Assert.ThrowsAsync<WorkflowConfigValidationException>(() => _sut.CreateAsync(
+            Req(steps: [(1, "  ", "BOARD")])));
 
-        var error = await Assert.ThrowsAsync<WorkflowConfigValidationException>(() => _sut.CreateAsync(request));
+        Assert.Equal("WORKFLOW_STEP_NAME_REQUIRED", error.Code);
+    }
 
-        Assert.Equal("WORKFLOW_STEP_PERMISSION_TWICE", error.Code);
+    [Theory]
+    [InlineData("GHOST")]
+    [InlineData("ADMIN")]
+    [InlineData("BOARD:CRM")]
+    [InlineData("DEPT_HEAD:NOPE")]
+    public async Task Create_RejectsARoleThatIsMissingSystemOrNotPerDepartment(string role)
+    {
+        var error = await Assert.ThrowsAsync<WorkflowConfigValidationException>(() => _sut.CreateAsync(
+            Req(steps: [(1, "Duyệt", role)])));
+
+        Assert.Equal("WORKFLOW_STEP_ROLE_INVALID", error.Code);
+    }
+
+    [Fact]
+    public async Task Create_KeepsSeveralRolesAndRoleGroupsOnOneStep()
+    {
+        var request = Req(steps: [(1, "Soát xét", "BOARD")]);
+        request.Steps[0].ApproverRoles = ["board", "DEPT_HEAD:CRM"];
+        request.Steps[0].ApproverRoleGroups = ["FINANCE"];
+
+        var step = Assert.Single((await _sut.CreateAsync(request)).Steps);
+
+        Assert.Equal(["board", "DEPT_HEAD:CRM"], step.ApproverRoles);
+        Assert.Equal(["FINANCE"], step.ApproverRoleGroups);
     }
 
     [Fact]
@@ -89,60 +115,44 @@ public class WorkflowConfigServiceTests : IDisposable
             Module = "contracts",
             Action = "sign",
             Name = "Ký hợp đồng",
-            // A row written before the permissions existed, then a step nobody holds yet.
-            StepsJson = """[{"order":1,"name":"Cũ","approverPermission":"PM","slaHours":24},{"order":2,"name":"Ký","approverPermission":"approval.contracts.board","slaHours":24}]""",
+            StepsJson = """[{"order":1,"name":"Cũ","approverRoles":["GHOST"],"slaHours":24},{"order":2,"name":"Ký","approverRoles":["BOARD"],"slaHours":24}]""",
         });
         await _db.SaveChangesAsync();
 
         var issues = (await _sut.ListAsync()).Single().StepIssues;
 
-        Assert.Equal([(1, "PermissionUnknown"), (2, "NoHolder")], issues.Select(x => (x.Order, x.Issue)));
+        Assert.Equal([(1, "RoleMissing"), (2, "NoHolder")], issues.Select(x => (x.Order, x.Issue)));
     }
 
     [Fact]
-    public async Task ApprovalPermissions_CountOnlyPeopleWhoCanAlsoOpenTheRecord()
+    public async Task ApproverOptions_OfferEachRoleWithOnlyThePeopleWhoCanAlsoOpenTheRecord()
     {
-        Grant("SALES_LEAD", ApprovalPermissions.QuoteSalesCheck);
-        GrantQuoteStep("BOARD", ApprovalPermissions.QuoteBoard);
-        AddUser("SALES_LEAD", "kd@nicon.vn");
+        Grant("BOARD", OpenQuote);
+        Grant("SALES_LEAD", "crm.quotes.approve");
         AddUser("BOARD", "bgd@nicon.vn");
+        AddUser("SALES_LEAD", "khong-xem-duoc@nicon.vn");
 
-        var all = await _sut.ApprovalPermissionsAsync();
+        var options = await _sut.ApproverOptionsAsync("quotes", "approve");
 
-        Assert.Empty(all.Single(x => x.Code == ApprovalPermissions.QuoteSalesCheck).People);
-        Assert.Equal(["bgd@nicon.vn"], all.Single(x => x.Code == ApprovalPermissions.QuoteBoard).People);
+        Assert.Equal(["bgd@nicon.vn"], options.Roles.Single(role => role.Value == "BOARD").People.Select(person => person.Name));
+        Assert.Empty(options.Roles.Single(role => role.Value == "SALES_LEAD").People);
+        Assert.DoesNotContain(options.Roles, role => role.Value == "ADMIN");
     }
 
     [Fact]
-    public async Task ApprovalPermissions_ListTheRolesAndGroupThatGrantEachOne()
+    public async Task ApproverOptions_OfferADepartmentRoleOncePerDepartment_AndEveryRoleGroup()
     {
-        var group = _db.RoleGroups.Add(new RoleGroup { Code = "FINANCE", LabelKey = "rbac.group.finance" }).Entity;
-        _db.SaveChanges();
-        _db.Roles.Single(r => r.Code == "BOARD").RoleGroupId = group.Id;
-        _db.SaveChanges();
-        GrantQuoteStep("BOARD", ApprovalPermissions.QuoteBoard);
-        Grant("SALES_LEAD", ApprovalPermissions.QuoteSalesCheck);
+        Grant("DEPT_HEAD", OpenQuote);
+        AddUser("DEPT_HEAD", "tbp-kd@nicon.vn", department: "CRM");
+        AddUser("DEPT_HEAD", "tbp-tc@nicon.vn", department: "FINANCE");
 
-        var all = await _sut.ApprovalPermissionsAsync();
+        var options = await _sut.ApproverOptionsAsync("quotes", "approve");
 
-        var board = Assert.Single(all.Single(x => x.Code == ApprovalPermissions.QuoteBoard).Roles);
-        Assert.Equal(("BOARD", group.Id, "rbac.group.finance"), (board.Name, board.GroupId, board.GroupLabelKey));
-        // A role without the permissions that open the record cannot approve, so it is not offered.
-        Assert.Empty(all.Single(x => x.Code == ApprovalPermissions.QuoteSalesCheck).Roles);
-    }
-
-    [Fact]
-    public async Task ApprovalPermissions_NameTheHoldersWhateverTheirDepartment()
-    {
-        GrantQuoteStep("BOARD", ApprovalPermissions.QuoteBoard);
-        AddUser("BOARD", "ngoc@nicon.vn");
-        AddUser("BOARD", "an@nicon.vn");
-        AddUser("SALES_LEAD", "khong-quyen@nicon.vn");
-
-        var people = (await _sut.ApprovalPermissionsAsync())
-            .Single(x => x.Code == ApprovalPermissions.QuoteBoard).People;
-
-        Assert.Equal(["an@nicon.vn", "ngoc@nicon.vn"], people);
+        Assert.Equal(["DEPT_HEAD", "DEPT_HEAD:CRM", "DEPT_HEAD:FINANCE"],
+            options.Roles.Where(role => role.Value.StartsWith("DEPT_HEAD")).Select(role => role.Value));
+        Assert.Equal(["tbp-kd@nicon.vn"], options.Roles.Single(role => role.Value == "DEPT_HEAD:CRM").People.Select(person => person.Name));
+        Assert.Equal(["CRM", "FINANCE"], options.RoleGroups.Select(group => group.Value));
+        Assert.Equal(["tbp-tc@nicon.vn"], options.RoleGroups.Single(group => group.Value == "FINANCE").People.Select(person => person.Name));
     }
 
     [Fact]
@@ -156,23 +166,9 @@ public class WorkflowConfigServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Create_QuoteWorkflow_RejectsAnEveryoneStepPermissionRepeated()
-    {
-        var request = Req(steps: [(1, "Duyệt", ApprovalPermissions.QuoteBoard), (2, "Phê duyệt", ApprovalPermissions.QuoteBoard)]);
-        request.Steps[1].RequireAllApprovers = true;
-
-        var error = await Assert.ThrowsAsync<WorkflowConfigValidationException>(() => _sut.CreateAsync(request));
-
-        Assert.Equal("QUOTE_WORKFLOW_EVERYONE_ROLE_REPEATED", error.Code);
-        // The same permission in two steps where one person is chosen each time is allowed.
-        request.Steps[1].RequireAllApprovers = false;
-        Assert.Equal(2, (await _sut.CreateAsync(request)).Steps.Count);
-    }
-
-    [Fact]
     public async Task QuoteWorkflow_HolderWithoutEmail_OnlyCountsAsMissing_WhileTheRequestEmailIsOn()
     {
-        GrantQuoteStep("SALES_LEAD", ApprovalPermissions.QuoteSalesCheck);
+        Grant("SALES_LEAD", OpenQuote);
         AddUser("SALES_LEAD", "khong-co-email");
         var template = ApprovalEmailCatalog.Find(QuoteApprovalEmailService.Requested)!;
         _db.ApprovalEmailTemplates.Add(new ApprovalEmailTemplate { Code = template.Code, SubjectVi = template.DefaultSubject, BodyVi = template.DefaultBody });
@@ -187,33 +183,15 @@ public class WorkflowConfigServiceTests : IDisposable
         Assert.Empty((await _sut.GetByIdAsync(saved.Id))!.StepIssues);
     }
 
-    private static UpsertWorkflowConfigRequest IfcReq() => Req("design.shop", "issue-for-construction", "Phát hành IFC",
-        (1, "Kiểm tra", ApprovalPermissions.IfcDesignCheck), (2, "Phê duyệt", ApprovalPermissions.IfcProjectApprove));
-
-    [Fact]
-    public async Task IfcFlow_TakesNoEveryoneStepOrCoApprover()
-    {
-        var everyone = IfcReq();
-        everyone.Steps[0].RequireAllApprovers = true;
-        var shared = IfcReq();
-        shared.Steps[0].AdditionalApproverPermissions = [ApprovalPermissions.IfcProjectApprove];
-
-        Assert.Equal("WORKFLOW_IFC_EVERYONE_NOT_ALLOWED",
-            (await Assert.ThrowsAsync<WorkflowConfigValidationException>(() => _sut.CreateAsync(everyone))).Code);
-        Assert.Equal("WORKFLOW_CO_APPROVER_NOT_ALLOWED",
-            (await Assert.ThrowsAsync<WorkflowConfigValidationException>(() => _sut.CreateAsync(shared))).Code);
-        Assert.NotNull(await _sut.CreateAsync(IfcReq()));
-    }
-
     private static UpsertWorkflowConfigRequest Req(
         string module = "quotes",
         string action = "approve",
         string name = "Duyệt báo giá",
-        params (int order, string name, string permission)[] steps)
+        params (int order, string name, string role)[] steps)
     {
         if (steps.Length == 0)
         {
-            steps = new[] { (1, "Trưởng nhóm", ApprovalPermissions.QuoteSalesCheck) };
+            steps = new[] { (1, "Trưởng nhóm", "SALES_LEAD") };
         }
         return new UpsertWorkflowConfigRequest
         {
@@ -226,9 +204,8 @@ public class WorkflowConfigServiceTests : IDisposable
             {
                 Order = s.order,
                 Name = s.name,
-                ApproverPermission = s.permission,
+                ApproverRoles = s.role.Length == 0 ? [] : [s.role],
                 SlaHours = 24,
-                RequireAllApprovers = false,
             }).ToList(),
         };
     }
@@ -239,14 +216,14 @@ public class WorkflowConfigServiceTests : IDisposable
     public async Task Create_PersistsWorkflow_WithSortedSteps()
     {
         var result = await _sut.CreateAsync(Req(
-            steps: new[] { (2, "Giám đốc", ApprovalPermissions.QuoteBoard), (1, "Trưởng nhóm", ApprovalPermissions.QuoteSalesCheck) }));
+            steps: new[] { (2, "Giám đốc", "BOARD"), (1, "Trưởng nhóm", "SALES_LEAD") }));
 
         Assert.True(result.Id > 0);
         Assert.Equal("quotes", result.Module);
         Assert.Equal("approve", result.Action);
         Assert.Equal(2, result.Steps.Count);
         Assert.Equal(1, result.Steps[0].Order);
-        Assert.Equal(ApprovalPermissions.QuoteSalesCheck, result.Steps[0].ApproverPermission);
+        Assert.Equal(["SALES_LEAD"], result.Steps[0].ApproverRoles);
         Assert.Equal(2, result.Steps[1].Order);
     }
 
@@ -277,14 +254,7 @@ public class WorkflowConfigServiceTests : IDisposable
     [Fact]
     public async Task Create_WithDuplicateStepOrder_Throws()
     {
-        var req = Req(steps: new[] { (1, "A", ApprovalPermissions.QuoteSalesCheck), (1, "B", ApprovalPermissions.QuoteBoard) });
-        await Assert.ThrowsAsync<WorkflowConfigValidationException>(() => _sut.CreateAsync(req));
-    }
-
-    [Fact]
-    public async Task Create_WithUnknownApproverPermission_Throws()
-    {
-        var req = Req(steps: new[] { (1, "Trưởng nhóm", "approval.ghost.step") });
+        var req = Req(steps: new[] { (1, "A", "SALES_LEAD"), (1, "B", "BOARD") });
         await Assert.ThrowsAsync<WorkflowConfigValidationException>(() => _sut.CreateAsync(req));
     }
 
@@ -296,7 +266,7 @@ public class WorkflowConfigServiceTests : IDisposable
         var created = await _sut.CreateAsync(Req());
 
         var req = Req(module: "quotes", action: "approve", name: "Renamed",
-            steps: new[] { (1, "Trưởng nhóm", ApprovalPermissions.QuoteSalesCheck), (2, "Giám đốc", ApprovalPermissions.QuoteBoard) });
+            steps: new[] { (1, "Trưởng nhóm", "SALES_LEAD"), (2, "Giám đốc", "BOARD") });
         req.Description = "Updated";
         req.IsActive = false;
 

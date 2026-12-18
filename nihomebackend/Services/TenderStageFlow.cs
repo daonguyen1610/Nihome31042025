@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Services;
 
@@ -30,10 +31,10 @@ public static class TenderStageFlow
         tender.Stage == TenderStage.Submission && tender.GateTwoApprovedAt is null;
 
     /// <summary>
-    /// The permission that approves finishing <paramref name="stage"/>, or null when Luồng duyệt has no active step for it.
+    /// The rule key of the step that approves finishing <paramref name="stage"/>, or null when Luồng duyệt has no active step for it.
     /// At Nộp thầu this is Cổng 2: the first step of "tenders / submit" until <paramref name="gateTwoChecked"/>, then the second.
     /// </summary>
-    public static async Task<string?> ApproverPermissionAsync(AppDbContext db, TenderStage stage, bool gateTwoChecked, CancellationToken ct)
+    public static async Task<string?> ApproverRuleKeyAsync(AppDbContext db, TenderStage stage, bool gateTwoChecked, CancellationToken ct)
     {
         if (!NeedsApproval(stage)) return null;
         var gateTwo = stage == TenderStage.Submission;
@@ -52,10 +53,10 @@ public static class TenderStageFlow
         {
             steps = null;
         }
-        // shortcut: one approver per stage, the step's "everyone approves" flag is ignored; upgrade when N-06's shared approval engine lands.
         var index = gateTwo ? (gateTwoChecked ? 1 : 0) : (int)stage;
-        var permission = steps?.OrderBy(step => step.Order).ElementAtOrDefault(index)?.ApproverPermission?.Trim();
-        return string.IsNullOrEmpty(permission) ? null : permission;
+        var step = steps?.OrderBy(item => item.Order).ElementAtOrDefault(index);
+        var rule = step is null ? ApproverRule.None : new ApproverRule(step.ApproverRoles, step.ApproverRoleGroups);
+        return rule.IsEmpty ? null : rule.Key;
     }
 
     /// <summary>The step now waiting for approval: a stage, or at Nộp thầu the Cổng 2 check or approval.</summary>

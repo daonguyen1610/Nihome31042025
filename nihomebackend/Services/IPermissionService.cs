@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Services;
 
@@ -25,6 +26,10 @@ public interface IPermissionService
     // Role grants only: the users whose role holds every one of the codes, read once.
     Task<IReadOnlySet<int>> FilterByRolePermissionsAsync(IReadOnlyCollection<int> userIds,
         IReadOnlyCollection<string> permissionCodes, CancellationToken ct = default);
+    // Who a workflow step offers: active people in the step's roles or role groups who also hold every
+    // permission that opens the record. A role only says who may be picked; it grants no feature.
+    Task<IReadOnlySet<int>> FilterByApproverRuleAsync(IReadOnlyCollection<int> userIds, ApproverRule rule,
+        IReadOnlyCollection<string> recordPermissions, CancellationToken ct = default);
     Task<bool> HasAsync(int userId, string permissionCode, CancellationToken ct = default);
 }
 

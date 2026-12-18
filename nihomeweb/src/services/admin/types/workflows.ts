@@ -1,12 +1,11 @@
 export interface WorkflowStep {
   order: number;
   name: string;
-  /** The approval permission of the step. */
-  approverPermission: string;
-  /** More permissions that decide the step too, one person each, in order (not for every flow). */
-  additionalApproverPermissions?: string[] | null;
+  /** Roles that approve the step: `ROLE`, or `ROLE:GROUP` for one department of a department role. */
+  approverRoles: string[];
+  /** Role groups whose people approve the step. */
+  approverRoleGroups: string[];
   slaHours: number;
-  requireAllApprovers: boolean;
   conditionExpression?: string | null;
 }
 
@@ -27,26 +26,34 @@ export interface WorkflowConfig {
 
 export interface WorkflowStepIssue {
   order: number;
-  permission: string;
-  labelKey?: string | null;
-  issue: "PermissionUnknown" | "NoHolder";
+  issue: "RoleMissing" | "NoHolder";
 }
 
-export interface ApprovalPermission {
-  code: string;
-  labelKey: string;
-  /** Names of the active people who hold the permission, so ADMIN sees who a step reaches. */
-  people: string[];
-  /** Roles that grant it, only to narrow the list in the editor: a step stores the permission. */
-  roles: ApprovalPermissionRole[];
+export interface ApproverPerson {
+  id: number;
+  name: string;
 }
 
-export interface ApprovalPermissionRole {
-  roleId: number;
+export interface ApproverRoleOption {
+  /** What a step stores: `ROLE` or `ROLE:GROUP`. */
+  value: string;
   name: string;
   labelKey: string | null;
-  groupId: number | null;
-  groupLabelKey: string | null;
+  /** Set when the option is one department of a department role. */
+  departmentLabelKey: string | null;
+  /** Active people who could be picked for this role and can open the record. */
+  people: ApproverPerson[];
+}
+
+export interface ApproverRoleGroupOption {
+  value: string;
+  labelKey: string;
+  people: ApproverPerson[];
+}
+
+export interface ApproverOptions {
+  roles: ApproverRoleOption[];
+  roleGroups: ApproverRoleGroupOption[];
 }
 
 export interface UpsertWorkflowConfigRequest {

@@ -8,11 +8,10 @@ public class IfcApprovalRulesTests
 {
     private const int Author = 1, Checker = 2, Approver = 3;
 
-    private static QuoteWorkflowStep Step(int order, string permission, bool everyone = false) =>
-        new(order, $"Bước {order}", permission, 24, everyone);
+    private static QuoteWorkflowStep Step(int order, string ruleKey) => new(order, $"Bước {order}", ruleKey, 24);
 
     private static readonly QuoteWorkflowStep[] Default =
-        [Step(1, ApprovalPermissions.IfcDesignCheck), Step(2, ApprovalPermissions.IfcProjectApprove)];
+        [Step(1, DefaultApproverRules.DesignManager.Key), Step(2, DefaultApproverRules.ProjectManager.Key)];
 
     private static IfcChain Build(IReadOnlyList<QuoteWorkflowStep> flow, int[]? chosen, bool holds = true) =>
         ApprovalDecisionRules.IfcBuildChain(flow, [Author], chosen, (_, _) => holds);
@@ -44,16 +43,11 @@ public class IfcApprovalRulesTests
         Assert.Equal("IFC_APPROVAL_FLOW_MISSING", Assert.Single(Build([], null).Problems).Code);
 
     [Fact]
-    public void Chain_CoApproversOrEveryone_IsInvalid()
+    public void Chain_TwoStepsWithTheSameOrder_IsInvalid()
     {
-        QuoteWorkflowStep[][] flows =
-        [
-            [Step(1, ApprovalPermissions.IfcDesignCheck), Step(1, ApprovalPermissions.IfcProjectApprove)],
-            [Step(1, ApprovalPermissions.IfcDesignCheck, everyone: true)],
-        ];
+        QuoteWorkflowStep[] flow = [Step(1, DefaultApproverRules.DesignManager.Key), Step(1, DefaultApproverRules.ProjectManager.Key)];
 
-        foreach (var flow in flows)
-            Assert.Equal("IFC_APPROVAL_FLOW_INVALID", Assert.Single(Build(flow, null).Problems).Code);
+        Assert.Equal("IFC_APPROVAL_FLOW_INVALID", Assert.Single(Build(flow, null).Problems).Code);
     }
 
     [Fact]

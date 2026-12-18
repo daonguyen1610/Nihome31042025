@@ -175,4 +175,37 @@ public sealed class PermissionService(AppDbContext db) : IPermissionService
                     (grant.RoleGroupId == null || grant.RoleGroupId == user.DepartmentRoleGroupId))))
             .Select(user => user.Id).ToHashSet();
     }
+
+    public async Task<IReadOnlySet<int>> FilterByApproverRuleAsync(IReadOnlyCollection<int> userIds,
+        ApproverRule rule, IReadOnlyCollection<string> recordPermissions, CancellationToken ct = default)
+    {
+        if (rule.IsEmpty) return new HashSet<int>();
+        var canOpenRecord = await FilterByRolePermissionsAsync(userIds, recordPermissions, ct);
+        if (canOpenRecord.Count == 0) return canOpenRecord;
+        var users = await db.Users.AsNoTracking().Where(user => canOpenRecord.Contains(user.Id) && user.IsActive)
+            .Select(user => new { user.Id, user.RoleEntityId, user.Role, user.DepartmentRoleGroupId }).ToListAsync(ct);
+        var seats = await db.Roles.AsNoTracking()
+            .Select(role => new { role.Id, role.Code, role.IsActive, role.IsSystem, role.RoleGroupId }).ToListAsync(ct);
+        var roles = seats.Select(seat => new RoleState(seat.Id, seat.Code, seat.IsActive, seat.IsSystem)).ToList();
+        var groupCodes = (await db.RoleGroups.AsNoTracking().Where(group => group.IsActive)
+            .Select(group => new { group.Id, group.Code }).ToListAsync(ct))
+            .ToDictionary(group => group.Id, group => group.Code);
+        var wantedRoles = rule.Roles.Select(ApproverRule.SplitRole)
+            .Select(entry => (Role: entry.RoleCode.ToUpperInvariant(), Group: entry.GroupCode?.ToUpperInvariant()))
+            .ToHashSet();
+        var wantedGroups = rule.RoleGroups.Select(code => code.Trim().ToUpperInvariant()).ToHashSet();
+        bool InWantedGroup(int? groupId) =>
+            groupId is int id && groupCodes.TryGetValue(id, out var code) && wantedGroups.Contains(code.ToUpperInvariant());
+
+        return users.Where(user =>
+        {
+            if (ResolveActiveRoleId(user.RoleEntityId, UserRoleCodeMapper.ToCode(user.Role), roles) is not int roleId) return false;
+            var seat = seats.First(item => item.Id == roleId);
+            var department = user.DepartmentRoleGroupId is int departmentId && groupCodes.TryGetValue(departmentId, out var code)
+                ? code.ToUpperInvariant() : null;
+            var role = seat.Code.ToUpperInvariant();
+            return wantedRoles.Contains((role, null)) || department is not null && wantedRoles.Contains((role, department)) ||
+                   InWantedGroup(user.DepartmentRoleGroupId) || InWantedGroup(seat.RoleGroupId);
+        }).Select(user => user.Id).ToHashSet();
+    }
 }

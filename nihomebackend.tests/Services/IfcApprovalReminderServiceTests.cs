@@ -240,8 +240,8 @@ public sealed class IfcApprovalReminderServiceTests : IDisposable
 
     private List<QuoteApprovalStep> NewSteps(DateTime startedAt) =>
     [
-        new(1, "Chủ nhiệm kiểm tra", "DESIGN_MANAGER", null, 24, chuNhiem.Id, chuNhiem.FullName!, startedAt, null),
-        new(2, "PM phê duyệt", "PM", null, 24, projectManager.Id, projectManager.FullName!, null, null),
+        new(1, "Chủ nhiệm kiểm tra", "DESIGN_MANAGER", 24, chuNhiem.Id, chuNhiem.FullName!, startedAt, null),
+        new(2, "PM phê duyệt", "PM", 24, projectManager.Id, projectManager.FullName!, null, null),
     ];
 
     /// <summary>A packet waiting at the Chủ nhiệm's step that started <paramref name="startedHoursAgo"/> hours ago.</summary>

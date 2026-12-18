@@ -134,7 +134,6 @@ export function personOption(
 }
 
 interface ApprovalStepPeople {
-  everyoneApproves: boolean;
   candidates: { id: number; name: string; email?: string | null }[];
 }
 
@@ -144,17 +143,13 @@ export const reachableWhen =
   (person: { email?: string | null }): boolean =>
     !emailRequired || hasValidEmail(person);
 
-/** Who a chain cannot use for lack of a valid email, and whether that blocks a step made of everyone (FR-042). */
+/** Who a chain cannot use for lack of a valid email (FR-042). */
 export function candidatesWithoutEmail(steps: ApprovalStepPeople[], emailRequired = true) {
-  if (!emailRequired) return { people: [], everyoneMissingEmail: false };
-  const people = steps
+  if (!emailRequired) return [];
+  return steps
     .flatMap((step) => step.candidates)
     .filter(
       (person, index, all) =>
         !hasValidEmail(person) && all.findIndex((other) => other.id === person.id) === index,
     );
-  const everyoneMissingEmail = steps.some(
-    (step) => step.everyoneApproves && step.candidates.some((c) => !hasValidEmail(c)),
-  );
-  return { people, everyoneMissingEmail };
 }

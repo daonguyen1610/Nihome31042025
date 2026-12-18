@@ -634,7 +634,7 @@ public class QuoteService(
             // The next person was fixed when the quote was sent; hand over only if they can
             // still approve, or the quote would wait on someone who cannot decide it.
             if (!MayStillDecide(next.ApproverUserId, authors) ||
-                (await approvalEmails.CanDecideAsync([(next.ApproverUserId, next.Permission)], ct)).Count == 0)
+                (await approvalEmails.CanDecideAsync([(next.ApproverUserId, next.RuleKey)], ct)).Count == 0)
                 throw new QuoteOperationException(
                     $"Không chuyển được báo giá sang bước {index + 2}/{steps.Count}: {next.ApproverName} không còn đủ điều kiện duyệt (tài khoản ngừng hoạt động, mất quyền duyệt bước này, quyền xem, duyệt báo giá hoặc nay phụ trách báo giá này). Hãy Từ chối duyệt để Kinh doanh gửi lại với người duyệt khác, hoặc nhờ quản trị khôi phục tài khoản, quyền của người này.",
                     "QUOTE_NEXT_APPROVER_UNAVAILABLE",
@@ -815,8 +815,8 @@ public class QuoteService(
             throw new QuoteOperationException(
                 "Báo giá không còn chờ duyệt (đã được quyết định, rút lại hoặc trả về Kinh doanh). Tải lại trang để xem trạng thái mới.",
                 "QUOTE_APPROVAL_NOT_PENDING", new Dictionary<string, object>());
-        var permission = QuoteApprovalChain.CurrentPermission(quote.ApprovalStepsJson, quote.ApprovalStepIndex);
-        if ((await approvalEmails.CanDecideAsync([(caller, permission)], ct)).Count == 0)
+        var ruleKey = QuoteApprovalChain.CurrentRuleKey(quote.ApprovalStepsJson, quote.ApprovalStepIndex);
+        if ((await approvalEmails.CanDecideAsync([(caller, ruleKey)], ct)).Count == 0)
             throw new QuoteOperationException(
                 "Bạn không còn quyền duyệt bước này hoặc quyền xem, duyệt báo giá nên không duyệt hay từ chối được. Nhờ quản trị kiểm tra quyền của bạn; Kinh doanh có thể rút lại báo giá để chọn người duyệt khác.",
                 "QUOTE_APPROVAL_ROLE_LOST", new Dictionary<string, object>());
@@ -1919,16 +1919,16 @@ public class QuoteService(
     private async Task<QuoteResponse> WithApproverAvailabilityAsync(QuoteResponse response, CancellationToken ct)
     {
         if (response.Status != nameof(QuoteStatus.PendingApproval)) return response;
-        // The person the quote is with, judged by the permission deciding and withdrawing use: the
+        // The person the quote is with, judged by the rule deciding and withdrawing use: the
         // current step's, or none when there is no valid current step.
-        var currentPermission = response.ApprovalSteps.FirstOrDefault(step => step.State == "Current")?.RoleCode ?? "";
+        var currentRuleKey = response.ApprovalSteps.FirstOrDefault(step => step.State == "Current")?.RuleKey ?? "";
         var open = response.ApprovalSteps.Where(step => step.State != "Approved")
-            .Select(step => (step.ApproverUserId, step.RoleCode)).ToList();
-        if (response.ApprovalApproverUserId is int approverId) open.Add((approverId, currentPermission));
+            .Select(step => (step.ApproverUserId, step.RuleKey)).ToList();
+        if (response.ApprovalApproverUserId is int approverId) open.Add((approverId, currentRuleKey));
         var canDecide = await approvalEmails.CanDecideAsync(open, ct);
         var authors = await QuoteAuthorsAsync(response.Id, ct);
         response.ApprovalApproverAvailable = response.ApprovalApproverUserId is int current &&
-            MayStillDecide(current, authors) && canDecide.Contains((current, currentPermission));
+            MayStillDecide(current, authors) && canDecide.Contains((current, currentRuleKey));
         for (var index = 0; index < response.ApprovalSteps.Count; index++)
         {
             var step = response.ApprovalSteps[index];
@@ -1936,7 +1936,7 @@ public class QuoteService(
             response.ApprovalSteps[index] = step with
             {
                 Available = MayStillDecide(step.ApproverUserId, authors) &&
-                    canDecide.Contains((step.ApproverUserId, step.RoleCode)),
+                    canDecide.Contains((step.ApproverUserId, step.RuleKey)),
             };
         }
         return response;

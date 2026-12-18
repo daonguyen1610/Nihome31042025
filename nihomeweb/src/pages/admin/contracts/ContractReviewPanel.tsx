@@ -1,6 +1,5 @@
 import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
 import { useState, useMemo } from "react";
-import { stepRoleLabel } from "@/lib/approvalStepLabel";
 import { Check, Loader2, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -74,13 +73,8 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
   const myTurn =
     contract.status === "UnderReview" &&
     (current?.approverUserId === currentUserId || decideOnBehalfOf !== null);
-  const stepLabel = (step: {
-    roleCode: string;
-    roleLabelKey?: string | null;
-    departmentLabelKey?: string | null;
-    name: string;
-  }) =>
-    step.roleCode === "" ? t("contracts.review.taggedStep") : stepRoleLabel(t, step, step.name);
+  const stepLabel = (step: { tagged?: boolean; name: string }) =>
+    step.tagged ? t("contracts.review.taggedStep") : step.name;
 
   const run = async (action: () => Promise<{ data: ContractResponse }>, done: string) => {
     setBusy(true);
@@ -114,10 +108,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
 
   const emailRequired = useApprovalEmailSwitches()("contract.review-requested");
   const reachable = useMemo(() => reachableWhen(emailRequired), [emailRequired]);
-  const { people: noEmail, everyoneMissingEmail } = candidatesWithoutEmail(
-    chain?.steps ?? [],
-    emailRequired,
-  );
+  const noEmail = candidatesWithoutEmail(chain?.steps ?? [], emailRequired);
   const nextText =
     contract.status === "Draft"
       ? t("contracts.review.next.draft")
@@ -328,49 +319,29 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                 )}
               </div>
               {chain.steps.map((step, index) => {
-                // One person decides one step: skip those on an everyone-approves step or picked above.
+                // One person decides one step: skip those picked for another step above.
                 const takenElsewhere = (personId: number, stepIndex: number) =>
-                  chain.steps.some(
-                    (other, otherIndex) =>
-                      otherIndex !== stepIndex &&
-                      (other.everyoneApproves
-                        ? other.candidates.some((c) => c.id === personId)
-                        : approvers[otherIndex] === personId),
-                  );
-                const role = stepRoleLabel(t, step, step.roleName);
-                // Co-approver roles of one step share its number: "Bước 1 · Pháp chế", "Bước 1 · Kế toán".
-                const n = new Set(chain.steps.slice(0, index + 1).map((s) => s.order)).size;
-                const title = t("contracts.review.stepTitle", { n, role });
+                  approvers.some((id, otherIndex) => otherIndex !== stepIndex && id === personId);
+                const role = step.name;
+                const title = t("contracts.review.stepTitle", { n: index + 1, role });
                 return (
                   <div key={`${step.order}-${index}`} className="space-y-1.5">
-                    {step.everyoneApproves ? (
-                      <p className="text-sm font-medium">{title}</p>
-                    ) : (
-                      <Label htmlFor={`contract-review-step-${index}`}>{title}</Label>
-                    )}
-                    {step.everyoneApproves ? (
-                      <p className="text-sm text-muted-foreground">
-                        {t("contracts.review.everyHolderInOrder", {
-                          names: step.candidates.map((c) => c.name).join(", ") || "—",
-                        })}
-                      </p>
-                    ) : (
-                      <SearchableSelect
-                        id={`contract-review-step-${index}`}
-                        ariaLabel={title}
-                        value={approvers[index]?.toString() ?? null}
-                        onChange={(value) =>
-                          setApprovers((prev) =>
-                            prev.map((id, other) => (other === index ? Number(value) : id)),
-                          )
-                        }
-                        placeholder={t("contracts.review.selectApprover")}
-                        options={step.candidates
-                          .filter(reachable)
-                          .filter((person) => !takenElsewhere(person.id, index))
-                          .map((person) => personOption(person, t))}
-                      />
-                    )}
+                    <Label htmlFor={`contract-review-step-${index}`}>{title}</Label>
+                    <SearchableSelect
+                      id={`contract-review-step-${index}`}
+                      ariaLabel={title}
+                      value={approvers[index]?.toString() ?? null}
+                      onChange={(value) =>
+                        setApprovers((prev) =>
+                          prev.map((id, other) => (other === index ? Number(value) : id)),
+                        )
+                      }
+                      placeholder={t("contracts.review.selectApprover")}
+                      options={step.candidates
+                        .filter(reachable)
+                        .filter((person) => !takenElsewhere(person.id, index))
+                        .map((person) => personOption(person, t))}
+                    />
                     {step.candidates.length === 0 && (
                       <p role="alert" className="text-sm text-destructive">
                         {t("contracts.review.noCandidates", { role })}
@@ -381,12 +352,9 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
               })}
               {noEmail.length > 0 && (
                 <p role="alert" className="text-sm text-destructive">
-                  {t(
-                    everyoneMissingEmail
-                      ? "contracts.review.noEmailBlocked"
-                      : "contracts.review.noEmailHidden",
-                    { names: noEmail.map((person) => person.name).join(", ") },
-                  )}
+                  {t("contracts.review.noEmailHidden", {
+                    names: noEmail.map((person) => person.name).join(", "),
+                  })}
                 </p>
               )}
               {error && (
@@ -401,13 +369,13 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
               {t("common.cancel")}
             </Button>
             <Button
-              disabled={busy || everyoneMissingEmail}
+              disabled={busy}
               onClick={() => {
                 // Name the steps still empty instead of waiting for the server's generic answer.
                 const unchosen = chain?.steps
                   .map((step, index) => ({ step, index }))
-                  .filter(({ step, index }) => !step.everyoneApproves && approvers[index] == null)
-                  .map(({ step }) => stepRoleLabel(t, step, step.roleName));
+                  .filter(({ index }) => approvers[index] == null)
+                  .map(({ step }) => step.name);
                 if (unchosen?.length) {
                   setError(t("contracts.review.stepsUnchosen", { steps: unchosen.join(", ") }));
                   return;
