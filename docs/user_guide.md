@@ -2508,9 +2508,11 @@ Số tiền đợt thanh toán là giá trị theo lịch hợp đồng, không 
 | 1. Cấu hình mục tiêu, trọng số, vai trò | Quản trị viên | `/admin/kpi/configuration` |
 | 2. Tính điểm tháng | Nhân viên, quản lý hoặc HCNS | `/admin/kpi`, nút **Tính KPI** |
 | 3. Chấm 5 tiêu chí, mỗi tiêu chí 0-100 | Người có quyền chấm KPI (mặc định là Trưởng bộ phận và Ban Giám đốc), không tự chấm mình | `/admin/kpi`, mục **Quản lý trực tiếp đánh giá** |
-| 4. Khóa kỳ, hạn mặc định là ngày 5 tháng sau | HCNS | `/admin/kpi`, mục **Khóa kỳ KPI tháng** |
+| 4. Khóa kỳ, hạn mặc định là ngày 5 tháng sau | HCNS | `/admin/kpi`, thẻ **Việc tiếp theo** (một người) hoặc mục **Khóa kỳ KPI tháng** (cả tháng) |
 
-Người khóa kỳ mở `/admin/kpi` sẽ thấy ngay tháng vừa kết thúc; người khác thấy tháng hiện tại.
+Người khóa kỳ mở `/admin/kpi` sẽ thấy ngay tháng vừa kết thúc; người khác thấy tháng hiện tại. Đổi tháng bằng hai nút mũi tên hoặc chọn tháng và năm.
+
+**Việc tiếp theo.** Với kỳ đang mở, thẻ đầu trang ghi ba bước Tính KPI, Quản lý chấm điểm, Khóa kỳ, bước đang làm, việc cần làm và lý do chưa khóa được. Trong danh sách khóa kỳ cả tháng, người sẵn sàng đứng đầu; bấm vào tên để mở KPI của người đó.
 
 **Xem KPI.** Nhân viên thấy KPI của mình. Người có quyền chấm KPI thấy thêm người mình được chấm, ở mọi phòng. Người có quyền xem toàn bộ thấy mọi người. Không ai tự chấm KPI của mình. Khi chấm, người đánh giá thấy số công việc phòng ban của nhân viên đến hạn trong tháng: đúng hạn, trễ hạn và chưa đến hạn.
 

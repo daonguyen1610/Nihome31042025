@@ -333,5 +333,18 @@
   {"key":"kpi.error.complaintResolved","category":"kpi","vi":"Khiếu nại này đã được xử lý.","en":"This complaint is already resolved.","zh":"该申诉已处理。","ja":"この異議は対応済みです。"},
   {"key":"kpi.error.complaintDaysInvalid","category":"kpi","vi":"Số ngày khiếu nại phải từ 0 đến 27.","en":"Days to complain must be between 0 and 27.","zh":"申诉天数必须在0到27之间。","ja":"異議申立ての日数は0〜27で入力してください。"},
   {"key":"kpi.error.lockComplaintOpen","category":"kpi","vi":"Nhân viên còn khiếu nại chưa xử lý.","en":"The employee has an open complaint.","zh":"员工有未处理的申诉。","ja":"従業員に未対応の異議があります。"},
-  {"key":"kpi.error.lockExclusionPending","category":"kpi","vi":"Còn đề nghị loại trừ chưa được duyệt.","en":"An exclusion request is still waiting for a decision.","zh":"仍有排除申请等待审批。","ja":"判断待ちの除外申請があります。"}
+  {"key":"kpi.error.lockExclusionPending","category":"kpi","vi":"Còn đề nghị loại trừ chưa được duyệt.","en":"An exclusion request is still waiting for a decision.","zh":"仍有排除申请等待审批。","ja":"判断待ちの除外申請があります。"},
+  {"key":"kpi.period.previous","category":"kpi","vi":"Tháng trước","en":"Previous month","zh":"上个月","ja":"前の月"},
+  {"key":"kpi.period.next","category":"kpi","vi":"Tháng sau","en":"Next month","zh":"下个月","ja":"次の月"},
+  {"key":"kpi.next.title","category":"kpi","vi":"Việc tiếp theo","en":"Next step","zh":"下一步","ja":"次の作業"},
+  {"key":"kpi.next.review","category":"kpi","vi":"Quản lý chấm điểm","en":"Manager review","zh":"主管评分","ja":"上長評価"},
+  {"key":"kpi.next.goReview","category":"kpi","vi":"Đến phần chấm điểm","en":"Go to review","zh":"前往评分","ja":"評価欄へ移動"},
+  {"key":"kpi.next.state.done","category":"kpi","vi":"Đã xong","en":"Done","zh":"已完成","ja":"完了"},
+  {"key":"kpi.next.state.current","category":"kpi","vi":"Đang làm","en":"In progress","zh":"进行中","ja":"対応中"},
+  {"key":"kpi.next.state.waiting","category":"kpi","vi":"Chưa tới","en":"Not yet","zh":"尚未开始","ja":"未着手"},
+  {"key":"kpi.next.hint.calculate","category":"kpi","vi":"Bấm Tính KPI để lấy số liệu mới nhất của tháng.","en":"Select Calculate KPI to take the month's latest figures.","zh":"点击“计算 KPI”获取本月最新数据。","ja":"「KPIを計算」を押して当月の最新データを取り込みます。"},
+  {"key":"kpi.next.hint.review","category":"kpi","vi":"Chấm từng tiêu chí rồi bấm Lưu đánh giá.","en":"Score each criterion, then save the review.","zh":"为每项标准评分，然后保存评价。","ja":"各基準を採点してから評価を保存してください。"},
+  {"key":"kpi.next.hint.waitReview","category":"kpi","vi":"Đang chờ quản lý chấm điểm.","en":"Waiting for the manager's review.","zh":"等待主管评分。","ja":"上長の評価を待っています。"},
+  {"key":"kpi.next.hint.lock","category":"kpi","vi":"Nhập lý do khóa rồi bấm Khóa kỳ.","en":"Enter the lock reason, then lock the month.","zh":"填写锁定原因后锁定本期。","ja":"ロックの理由を入力して期間をロックしてください。"},
+  {"key":"kpi.next.hint.waitLock","category":"kpi","vi":"Đang chờ HCNS khóa kỳ.","en":"Waiting for HR to lock the month.","zh":"等待人事部锁定本期。","ja":"人事のロックを待っています。"}
 ]
