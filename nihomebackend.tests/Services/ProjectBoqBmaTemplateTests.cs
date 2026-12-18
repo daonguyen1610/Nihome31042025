@@ -175,7 +175,7 @@ public sealed class ProjectBoqBmaTemplateTests
 
         Assert.Empty(result.Lines);
         Assert.Equal(1, result.Sheets[0].SkippedCount);
-        Assert.Contains("rowSkipped@S!J2", Warnings(result));
+        Assert.Contains("rowIncomplete@S!J2", Warnings(result));
     }
 
     [Fact]
@@ -220,7 +220,7 @@ public sealed class ProjectBoqBmaTemplateTests
     }
 
     [Fact]
-    public void Parse_ZeroOrBlankPrice_IsMissingPriceWithAmountZeroAndAWarning()
+    public void Parse_ZeroOrBlankPrice_IsMissingPriceWithAmountZero()
     {
         var result = Parse(book =>
         {
@@ -232,7 +232,7 @@ public sealed class ProjectBoqBmaTemplateTests
         Assert.All(result.Lines, line => Assert.Null(line.UnitPrice));
         Assert.All(result.Lines, line => Assert.Equal(0m, line.Amount));
         Assert.Equal(2, result.Sheets[0].MissingPriceCount);
-        Assert.Equal(["priceMissing@S!G2", "priceMissing@S!G3"], Warnings(result).Where(item => item.StartsWith("priceMissing")));
+        Assert.DoesNotContain(Warnings(result), item => item.StartsWith("priceMissing"));
     }
 
     [Fact]

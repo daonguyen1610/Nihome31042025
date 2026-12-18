@@ -95,7 +95,7 @@ public static partial class ProjectBoqWorkbookParser
                 // Quantity and price without a unit is still an item; any other mix of numbers is not readable.
                 if (!hasQuantity || !hasPrice)
                 {
-                    result.Warn(new("rowSkipped", sheet.Name, Address(hasQuantity ? ColQuantity : hasPrice ? ColUnitPrice : ColAmount, row)));
+                    result.Warn(new("rowIncomplete", sheet.Name, Address(hasQuantity ? ColQuantity : hasPrice ? ColUnitPrice : ColAmount, row)));
                     skipped++;
                     continue;
                 }
@@ -113,7 +113,7 @@ public static partial class ProjectBoqWorkbookParser
             var quantity = Number(sheet, quantityCell, out var badQuantity, allowNegative: true);
             if (badQuantity)
             {
-                result.Warn(new("rowSkipped", sheet.Name, quantityCell));
+                result.Warn(new("quantityUnreadable", sheet.Name, quantityCell));
                 skipped++;
                 continue;
             }
@@ -147,7 +147,8 @@ public static partial class ProjectBoqWorkbookParser
         result.Sheets.Add(new(sheet.Name, items, skipped, missingPrices, missingUnits, total, negatives));
     }
 
-    // FR-039: a blank or 0 unit price means "no price yet" (amount 0). With a price, the file's Thành tiền is kept even
+    // FR-039: a blank or 0 unit price means "no price yet" (amount 0, counted in the sheet summary, no warning per line:
+    // the upload preview and the line label already say so). With a price, the file's Thành tiền is kept even
     // when it differs from quantity × price (a warning), and quantity × price stands in when the file has none.
     private static (decimal? Price, decimal Amount) ReadMoney(
         IXLWorksheet sheet, int[] columns, int row, decimal quantity, decimal tolerance, BoqWorkbookParseResult result)
@@ -156,7 +157,6 @@ public static partial class ProjectBoqWorkbookParser
         var amountCell = $"{XLHelper.GetColumnLetterFromNumber(columns[ColAmount])}{row}";
         var unitPrice = Number(sheet, priceCell, out var badPrice, allowNegative: true);
         if (badPrice) result.Warn(new("priceUnreadable", sheet.Name, priceCell));
-        else if (unitPrice is null or 0) result.Warn(new("priceMissing", sheet.Name, priceCell));
         if (badPrice || unitPrice is null or 0) return (null, 0);
         var price = decimal.Round(unitPrice.Value, 4, MidpointRounding.AwayFromZero);
         var expected = decimal.Round(quantity * price, 4, MidpointRounding.AwayFromZero);
