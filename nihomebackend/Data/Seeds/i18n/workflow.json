@@ -528,13 +528,53 @@
     "ja": "承認者はこの権限を持つ人です。権限管理で付与してください。"
   },
   {
-    "key": "workflow.holdersLabel",
+    "key": "workflow.approversLabel",
     "category": "workflow",
     "vi": "Người có quyền duyệt",
     "en": "People who can approve",
     "zh": "有审批权限的人员",
     "ja": "承認できる人"
+  },  {
+    "key": "workflow.roleFilter.label",
+    "category": "workflow",
+    "vi": "Lọc quyền duyệt theo vai trò",
+    "en": "Filter approval permissions by role",
+    "zh": "按角色筛选审批权限",
+    "ja": "ロールで承認権限を絞り込む"
   },
+  {
+    "key": "workflow.roleFilter.clear",
+    "category": "workflow",
+    "vi": "Bỏ lọc",
+    "en": "Clear filter",
+    "zh": "清除筛选",
+    "ja": "絞り込みを解除"
+  },
+  {
+    "key": "workflow.roleFilter.groups",
+    "category": "workflow",
+    "vi": "Nhóm vai trò",
+    "en": "Role groups",
+    "zh": "角色组",
+    "ja": "ロールグループ"
+  },
+  {
+    "key": "workflow.roleFilter.roles",
+    "category": "workflow",
+    "vi": "Vai trò",
+    "en": "Roles",
+    "zh": "角色",
+    "ja": "ロール"
+  },
+  {
+    "key": "workflow.roleFilter.hint",
+    "category": "workflow",
+    "vi": "Chỉ để thu hẹp danh sách quyền bên dưới. Bước vẫn lưu quyền, không lưu vai trò.",
+    "en": "Only narrows the permission lists below. A step still stores the permission, not the role.",
+    "zh": "仅用于缩小下方的权限列表。步骤仍保存权限，而不是角色。",
+    "ja": "下の権限リストを絞り込むだけです。ステップはロールではなく権限を保存します。"
+  },
+
   {
     "key": "workflow.error.noHolder",
     "category": "workflow",

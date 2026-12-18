@@ -300,7 +300,7 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 
   Vai trò hệ thống `ADMIN` và `SUPER_ADMIN` giữ mọi quyền. Hàng chờ RFI cần đúng một người nhận, nên không tính hai vai trò này. Gói việc phòng ban vẫn dùng phòng ban làm phạm vi xem và làm việc (chủ sở hữu chốt 13/12/2026).
 
-- **FR-025** (Implemented): Màn sửa luồng duyệt MUST liệt kê, dưới quyền của mỗi bước (kể cả quyền cùng duyệt), tên những người đang giữ quyền đó, để ADMIN thấy ai duyệt được và tự đổi bằng Phân quyền. Ô chọn quyền không ghi số người.
+- **FR-025** (Implemented): Màn sửa luồng duyệt MUST liệt kê, dưới quyền của mỗi bước (kể cả quyền cùng duyệt), tên những người đang giữ quyền đó, để ADMIN thấy ai duyệt được và tự đổi bằng Phân quyền. Ô chọn quyền không ghi số người. Màn đó MUST cho lọc danh sách quyền theo nhóm vai trò hoặc vai trò, chỉ để ADMIN tìm quyền dễ hơn: bước vẫn lưu quyền, không lưu vai trò hay nhóm vai trò.
 
 ### Key Entities
 

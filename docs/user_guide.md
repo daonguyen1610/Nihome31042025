@@ -2574,6 +2574,7 @@ flowchart TD
 ```
 
 - Ở **Cài đặt → Luồng duyệt → Sửa**, dưới ô chọn quyền của mỗi bước có dòng "Người có quyền duyệt" kèm tên từng người giữ quyền đó, kể cả quyền cùng duyệt.
+- Ô **Lọc quyền duyệt theo vai trò** ở đầu phần các bước cho chọn một nhóm vai trò hoặc một vai trò, rồi danh sách quyền chỉ còn những quyền vai trò đó đang giữ. Ô này chỉ giúp tìm quyền: bước vẫn lưu quyền, không lưu vai trò.
 - Muốn đổi ai duyệt được bước này, cấp hoặc gỡ quyền đó ở **Phân quyền**; danh sách tự cập nhật.
 
 *Xóa vĩnh viễn aggregate*

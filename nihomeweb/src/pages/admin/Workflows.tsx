@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Info,
   AlertTriangle,
+  Check,
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { useI18n } from "@/lib/i18n";
@@ -19,6 +20,7 @@ import { useUiError } from "@/hooks/useUiError";
 import {
   adminApi,
   type ApprovalPermission,
+  type ApprovalPermissionRole,
   type WorkflowConfig,
   type WorkflowStep,
   type WorkflowStepIssue,
@@ -52,6 +54,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 import { groupNumber } from "@/lib/numberFormat";
 
 // Same regex as the backend normalization: lowercase slug, digits, dash / dot.
@@ -103,6 +107,8 @@ const PERMISSION_PREFIXES: Record<string, string> = {
   "design.concepts|approve": "design.concepts.",
   "design.shop|issue-for-construction": "approval.ifc.",
 };
+const ALL_ROLES = "all";
+type FilterKind = "group" | "role";
 /** Lập → Kiểm tra → Phê duyệt; the server refuses more. The tender stage flow has one step per stage. */
 const MAX_APPROVAL_STEPS = 3;
 const isTenderStageFlow = (module: string, action: string) =>
@@ -318,6 +324,29 @@ const Workflows = () => {
   const [form, setForm] = useState<FormData>(emptyForm);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  // Narrows the permission lists to what a role or role group grants; a step still stores permissions.
+  const [roleFilter, setRoleFilter] = useState(ALL_ROLES);
+  const [filterKind, setFilterKind] = useState<FilterKind>("group");
+  const roleChoices = useMemo(() => {
+    const roles = new Map<number, ApprovalPermissionRole>();
+    const groups = new Map<number, string>();
+    for (const { roles: granting } of permissions) {
+      for (const role of granting) {
+        roles.set(role.roleId, role);
+        if (role.groupId !== null && role.groupLabelKey)
+          groups.set(role.groupId, role.groupLabelKey);
+      }
+    }
+    return { roles: [...roles.values()], groups: [...groups] };
+  }, [permissions]);
+  const activeKind: FilterKind = roleChoices.groups.length === 0 ? "role" : filterKind;
+  const grantedByFilter = (item: ApprovalPermission) => {
+    const [kind, id] = roleFilter.split(":");
+    if (roleFilter === ALL_ROLES) return true;
+    return item.roles.some((role) =>
+      kind === "group" ? role.groupId === Number(id) : role.roleId === Number(id),
+    );
+  };
 
   // Which business action the form is for: a known one, "other" (codes typed by hand), or
   // none yet. Each business action has one workflow, so the ones in use are offered disabled.
@@ -374,6 +403,7 @@ const Workflows = () => {
     setOtherBusiness(false);
     setForm({ ...emptyForm, sortOrder: workflows.length });
     setFormError(null);
+    setRoleFilter(ALL_ROLES);
     setDialogOpen(true);
   };
   const openEdit = (wf: WorkflowConfig) => {
@@ -391,6 +421,7 @@ const Workflows = () => {
       steps: wf.steps.length > 0 ? wf.steps.map((s) => ({ ...s })) : [blankStep(1)],
     });
     setFormError(null);
+    setRoleFilter(ALL_ROLES);
     setDialogOpen(true);
   };
 
@@ -412,7 +443,8 @@ const Workflows = () => {
     const prefix = PERMISSION_PREFIXES[businessKeyOf(form.module, form.action)] ?? "";
     const offered = permissions.filter(
       (item) =>
-        item.code === selected || (item.code.startsWith(prefix) && !taken.includes(item.code)),
+        item.code === selected ||
+        (item.code.startsWith(prefix) && !taken.includes(item.code) && grantedByFilter(item)),
     );
     return (
       <>
@@ -434,7 +466,7 @@ const Workflows = () => {
     if (people.length === 0) return null;
     return (
       <p className="mt-1.5 text-xs text-muted-foreground">
-        <span className="font-medium text-foreground">{t("workflow.holdersLabel")}: </span>
+        <span className="font-medium text-foreground">{t("workflow.approversLabel")}: </span>
         {people.join(", ")}
       </p>
     );
@@ -870,6 +902,80 @@ const Workflows = () => {
                 <p id="wf-steps-limit" className="text-xs text-muted-foreground">
                   {t("workflow.stepsLimit", { max: MAX_APPROVAL_STEPS })}
                 </p>
+              )}
+              {roleChoices.roles.length > 0 && (
+                <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <p className="text-sm font-medium">{t("workflow.roleFilter.label")}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {t("workflow.roleFilter.hint")}
+                      </p>
+                    </div>
+                    {roleFilter !== ALL_ROLES && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="shrink-0"
+                        onClick={() => setRoleFilter(ALL_ROLES)}
+                      >
+                        {t("workflow.roleFilter.clear")}
+                      </Button>
+                    )}
+                  </div>
+                  <Tabs
+                    value={activeKind}
+                    onValueChange={(kind) => {
+                      setFilterKind(kind as FilterKind);
+                      setRoleFilter(ALL_ROLES);
+                    }}
+                  >
+                    <TabsList className="grid w-full grid-cols-2">
+                      <TabsTrigger value="group" disabled={roleChoices.groups.length === 0}>
+                        {t("workflow.roleFilter.groups")} ({roleChoices.groups.length})
+                      </TabsTrigger>
+                      <TabsTrigger value="role">
+                        {t("workflow.roleFilter.roles")} ({roleChoices.roles.length})
+                      </TabsTrigger>
+                    </TabsList>
+                    {(["group", "role"] as const).map((kind) => (
+                      <TabsContent key={kind} value={kind} className="mt-2">
+                        <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
+                          {(kind === "group"
+                            ? roleChoices.groups.map(([id, labelKey]) => ({
+                                value: `group:${id}`,
+                                label: t(labelKey),
+                              }))
+                            : roleChoices.roles.map((role) => ({
+                                value: `role:${role.roleId}`,
+                                label: role.labelKey ? t(role.labelKey) : role.name,
+                              }))
+                          ).map((choice) => {
+                            const active = roleFilter === choice.value;
+                            return (
+                              <button
+                                key={choice.value}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => setRoleFilter(active ? ALL_ROLES : choice.value)}
+                                className={cn(
+                                  "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
+                                  active
+                                    ? "border-primary bg-primary/10 font-medium text-foreground"
+                                    : "bg-background text-muted-foreground hover:text-foreground",
+                                )}
+                              >
+                                {active && <Check className="h-3 w-3" aria-hidden="true" />}
+                                {choice.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </TabsContent>
+                    ))}
+                  </Tabs>
+                </div>
               )}
               <ol className="space-y-2">
                 {form.steps.map((step, idx) => (

@@ -109,8 +109,26 @@ public class WorkflowConfigServiceTests : IDisposable
 
         var all = await _sut.ApprovalPermissionsAsync();
 
-        Assert.Equal(0, all.Single(x => x.Code == ApprovalPermissions.QuoteSalesCheck).HolderCount);
-        Assert.Equal(1, all.Single(x => x.Code == ApprovalPermissions.QuoteBoard).HolderCount);
+        Assert.Empty(all.Single(x => x.Code == ApprovalPermissions.QuoteSalesCheck).People);
+        Assert.Equal(["bgd@nicon.vn"], all.Single(x => x.Code == ApprovalPermissions.QuoteBoard).People);
+    }
+
+    [Fact]
+    public async Task ApprovalPermissions_ListTheRolesAndGroupThatGrantEachOne()
+    {
+        var group = _db.RoleGroups.Add(new RoleGroup { Code = "FINANCE", LabelKey = "rbac.group.finance" }).Entity;
+        _db.SaveChanges();
+        _db.Roles.Single(r => r.Code == "BOARD").RoleGroupId = group.Id;
+        _db.SaveChanges();
+        GrantQuoteStep("BOARD", ApprovalPermissions.QuoteBoard);
+        Grant("SALES_LEAD", ApprovalPermissions.QuoteSalesCheck);
+
+        var all = await _sut.ApprovalPermissionsAsync();
+
+        var board = Assert.Single(all.Single(x => x.Code == ApprovalPermissions.QuoteBoard).Roles);
+        Assert.Equal(("BOARD", group.Id, "rbac.group.finance"), (board.Name, board.GroupId, board.GroupLabelKey));
+        // A role without the permissions that open the record cannot approve, so it is not offered.
+        Assert.Empty(all.Single(x => x.Code == ApprovalPermissions.QuoteSalesCheck).Roles);
     }
 
     [Fact]

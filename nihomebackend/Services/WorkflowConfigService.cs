@@ -209,16 +209,42 @@ public class WorkflowConfigService(AppDbContext db, IPermissionService permissio
             .Select(user => new { user.Id, user.FullName, user.Email })
             .ToListAsync(ct))
             .ToDictionary(user => user.Id, user => user.FullName ?? user.Email ?? $"#{user.Id}");
+        var roles = await RolesByPermissionAsync(ct);
         var responses = new List<ApprovalPermissionResponse>();
         foreach (var code in ApprovalPermissions.Required.Keys)
         {
             var holders = await HoldersAsync(code, ct);
             var people = holders.Where(names.ContainsKey).Select(id => names[id])
                 .Order(StringComparer.CurrentCultureIgnoreCase).ToList();
-            responses.Add(new ApprovalPermissionResponse(code, ApprovalPermissions.LabelKey(code), holders.Count, people));
+            responses.Add(new ApprovalPermissionResponse(code, ApprovalPermissions.LabelKey(code), people,
+                roles.GetValueOrDefault(code) ?? []));
         }
 
         return responses.OrderBy(item => item.Code, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>
+    /// Per approval permission, the active roles that grant it and the permissions that open the record.
+    /// A filter for the editor only: the step still stores the permission, never a role.
+    /// </summary>
+    private async Task<Dictionary<string, List<ApprovalPermissionRoleResponse>>> RolesByPermissionAsync(
+        CancellationToken ct)
+    {
+        var codes = ApprovalPermissions.Required.SelectMany(pair => pair.Value.Append(pair.Key)).Distinct().ToList();
+        var grants = (await db.RolePermissions.AsNoTracking()
+            .Where(grant => grant.Role.IsActive && grant.Permission.IsActive && codes.Contains(
+                grant.Permission.Module + RbacConventions.CodeSeparator + grant.Permission.Action))
+            .Select(grant => new
+            {
+                Code = grant.Permission.Module + RbacConventions.CodeSeparator + grant.Permission.Action,
+                Role = new ApprovalPermissionRoleResponse(grant.RoleId, grant.Role.Name, grant.Role.LabelKey,
+                    grant.Role.RoleGroupId, grant.Role.RoleGroup == null ? null : grant.Role.RoleGroup.LabelKey),
+            }).ToListAsync(ct)).ToLookup(grant => grant.Role.RoleId);
+        return ApprovalPermissions.Required.Keys.ToDictionary(code => code, code => grants
+            .Where(role => new[] { code }.Concat(ApprovalPermissions.Required[code])
+                .All(needed => role.Any(grant => grant.Code == needed)))
+            .Select(role => role.First().Role).OrderBy(role => role.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList(), StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>The active people an approval step naming <paramref name="code"/> could offer.</summary>

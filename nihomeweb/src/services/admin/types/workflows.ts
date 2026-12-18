@@ -35,10 +35,18 @@ export interface WorkflowStepIssue {
 export interface ApprovalPermission {
   code: string;
   labelKey: string;
-  /** Active users who can be picked for a step with this permission. */
-  holderCount: number;
   /** Names of the active people who hold the permission, so ADMIN sees who a step reaches. */
   people: string[];
+  /** Roles that grant it, only to narrow the list in the editor: a step stores the permission. */
+  roles: ApprovalPermissionRole[];
+}
+
+export interface ApprovalPermissionRole {
+  roleId: number;
+  name: string;
+  labelKey: string | null;
+  groupId: number | null;
+  groupLabelKey: string | null;
 }
 
 export interface UpsertWorkflowConfigRequest {
