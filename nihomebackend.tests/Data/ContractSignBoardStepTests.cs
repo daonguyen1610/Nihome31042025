@@ -22,7 +22,7 @@ public class ContractSignBoardStepTests : IDisposable
     public void Dispose() => _db.Dispose();
 
     [Fact]
-    public void Seed_LetsTheSenderChooseTheDirector_AndKeepsTheOtherSteps()
+    public void Seed_GivesTheContractStepsTheirRoles_WithOnePersonAtTheDirectorStep()
     {
         _db.Roles.AddRange(
             new Role { Code = "BGD", Name = "BGD" },
@@ -34,15 +34,9 @@ public class ContractSignBoardStepTests : IDisposable
 
         var steps = JsonDocument.Parse(_db.WorkflowConfigs
             .Single(w => w.Module == "contracts" && w.Action == "sign").StepsJson).RootElement
-            .EnumerateArray().Select(step => (
-                step.GetProperty("approverPermission").GetString(),
-                step.GetProperty("requireAllApprovers").GetBoolean())).ToList();
-        Assert.Equal(
-        [
-            ("approval.contracts.legal", false),
-            ("approval.contracts.sales", false),
-            ("approval.contracts.board", false),
-        ], steps);
+            .EnumerateArray().Select(step => string.Join(",",
+                step.GetProperty("approverRoles").EnumerateArray().Select(role => role.GetString()))).ToList();
+        Assert.Equal(["LEGAL_OFFICER,ACCOUNTANT", "DEPT_HEAD:CRM", "BGD"], steps);
     }
 
     [Fact]

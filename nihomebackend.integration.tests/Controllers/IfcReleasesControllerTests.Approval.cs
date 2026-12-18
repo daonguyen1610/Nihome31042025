@@ -84,11 +84,11 @@ public partial class IfcReleasesControllerTests
     }
 
     [Fact]
-    public async Task ChuNhiemWhoSends_CannotPickThemselvesForTheCheck()
+    public async Task ChuNhiemWhoSends_HasNobodyElseToCheck_BecauseTheSenderIsNeverOffered()
     {
         var (_, releaseId) = await CompleteDraftAsync();
 
-        await AssertRefusedAsync(await StepAsync(ChuNhiem, releaseId, "submit"), "IFC_AUTHOR_IS_APPROVER");
+        await AssertRefusedAsync(await StepAsync(ChuNhiem, releaseId, "submit"), "APPROVAL_NO_HOLDER");
         (await StatusOfAsync(releaseId)).Should().Be("Draft");
     }
 
@@ -117,10 +117,18 @@ public partial class IfcReleasesControllerTests
     }
 
     [Fact]
-    public async Task Submit_WhenNobodyHoldsAStepPermission_NamesThePermissionToGrant()
+    public async Task Submit_WhenNobodyIsInAStepsRoles_IsRefusedAndNamesTheStep()
     {
         var (_, releaseId) = await CompleteDraftAsync();
-        var revoked = await WithDbAsync(db => PermissionGrantTestHelper.RevokeAsync(db, "approval.ifc", "project-approve"));
+        var original = await WithDbAsync(async db =>
+        {
+            var flow = await db.WorkflowConfigs.SingleAsync(w =>
+                w.Module == NihomeBackend.Services.ApprovalDecisionRules.IfcModule && w.Action == NihomeBackend.Services.ApprovalDecisionRules.IfcAction);
+            var steps = flow.StepsJson;
+            flow.StepsJson = steps.Replace("\"PM\"", "\"ROLE_NOBODY_HOLDS\"");
+            await db.SaveChangesAsync();
+            return steps;
+        });
         try
         {
             var response = await StepAsync(Preparer, releaseId, "submit");
@@ -132,7 +140,10 @@ public partial class IfcReleasesControllerTests
         {
             await WithDbAsync(async db =>
             {
-                await PermissionGrantTestHelper.RestoreAsync(db, revoked);
+                var flow = await db.WorkflowConfigs.SingleAsync(w =>
+                    w.Module == NihomeBackend.Services.ApprovalDecisionRules.IfcModule && w.Action == NihomeBackend.Services.ApprovalDecisionRules.IfcAction);
+                flow.StepsJson = original;
+                await db.SaveChangesAsync();
                 return 0;
             });
         }

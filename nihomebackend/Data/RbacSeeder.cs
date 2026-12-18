@@ -48,11 +48,11 @@ public static class RbacSeeder
                 .Select(permission => permission.Action)).ToHashSet();
         // An approval-step permission is granted by default only when it is new, so a revoke by ADMIN stays.
         var existingStepCodes = db.Permissions
-            .Where(permission => permission.Module.StartsWith(ApprovalPermissions.CodePrefix))
+            .Where(permission => permission.Module.StartsWith(ApprovalRecordPermissions.CodePrefix))
             .Select(permission => permission.Module + RbacConventions.CodeSeparator + permission.Action)
             .ToList();
         var newStepCodes = catalog.Select(entry => entry.Code)
-            .Where(code => code.StartsWith(ApprovalPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase))
+            .Where(code => code.StartsWith(ApprovalRecordPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase))
             .Except(existingStepCodes, StringComparer.OrdinalIgnoreCase)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var closingDossiersIsNew = !db.Permissions.Any(permission =>
@@ -63,6 +63,7 @@ public static class RbacSeeder
             permission.Module == EntityTypes.PermissionModule);
 
         SeedPermissions(db, catalog);
+        RemoveRetiredApprovalPermissions(db, catalog);
         SeedRoleGroups(db, bundle);
         SeedInitialRoleGroupPermissionsIfMissing(db, catalog, bundle);
         SeedRoles(db, bundle);
@@ -262,6 +263,24 @@ public static class RbacSeeder
         if (toInsert.Count == 0) return;
 
         db.Permissions.AddRange(toInsert);
+        db.SaveChanges();
+    }
+
+    /// <summary>
+    /// Workflow steps name roles, not <c>approval.*</c> permissions, so the step permissions that
+    /// the catalog no longer lists go, with every grant of them.
+    /// </summary>
+    private static void RemoveRetiredApprovalPermissions(AppDbContext db, IReadOnlyList<PermissionCatalog.Entry> catalog)
+    {
+        var listed = catalog.Select(entry => entry.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var retired = db.Permissions.Where(permission => permission.Module.StartsWith(ApprovalRecordPermissions.CodePrefix))
+            .AsEnumerable().Where(permission => !listed.Contains(permission.Module + RbacConventions.CodeSeparator + permission.Action))
+            .ToList();
+        if (retired.Count == 0) return;
+        var ids = retired.Select(permission => permission.Id).ToList();
+        db.RolePermissions.RemoveRange(db.RolePermissions.Where(grant => ids.Contains(grant.PermissionId)));
+        db.RoleGroupPermissions.RemoveRange(db.RoleGroupPermissions.Where(grant => ids.Contains(grant.PermissionId)));
+        db.Permissions.RemoveRange(retired);
         db.SaveChanges();
     }
 
@@ -535,7 +554,7 @@ public static class RbacSeeder
     }
 
     private static bool IsRevocableStepGrant(string code, IReadOnlySet<string> newStepCodes) =>
-        code.StartsWith(ApprovalPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase) && !newStepCodes.Contains(code);
+        code.StartsWith(ApprovalRecordPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase) && !newStepCodes.Contains(code);
 
     private static void BackfillUserRoleEntityIds(AppDbContext db)
     {

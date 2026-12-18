@@ -34,14 +34,13 @@ public partial class IfcReleaseService
         var authors = AuthorsOf(entity.CreatedByUserId, callerUserId);
         var prepared = await PrepareChainAsync(authors, chosen: null, ct);
         var blockers = new List<IfcReleaseChainBlockerResponse>();
-        foreach (var problem in prepared.Chain.Problems) blockers.Add(await BlockerAsync(problem, prepared, ct));
+        foreach (var problem in prepared.Chain.Problems) blockers.Add(Blocker(problem, prepared));
         return new IfcReleaseApprovalChainResponse
         {
             Steps = prepared.Chain.Steps.Select(s => new IfcReleaseChainStepResponse
             {
                 Order = s.Configured.Order,
                 Name = s.Configured.Name,
-                Permission = s.Configured.Permission,
                 SlaHours = s.Configured.SlaHours,
                 ApproverUserId = s.ApproverUserId,
                 ApproverName = NameOf(prepared.People, s.ApproverUserId),
@@ -72,13 +71,13 @@ public partial class IfcReleaseService
         var prepared = await PrepareChainAsync(authors, request.ApproverUserIds ?? [], ct);
         if (prepared.Chain.Problems.FirstOrDefault() is { } problem)
         {
-            var blocker = await BlockerAsync(problem, prepared, ct);
-            throw Refused(blocker.Message, blocker.Code, blocker.StepName, blocker.PersonName, blocker.Reason);
+            var blocker = Blocker(problem, prepared);
+            throw Refused(blocker.Message, blocker.Code, blocker.StepName, blocker.PersonName, null);
         }
 
         var now = DateTime.UtcNow;
         var steps = prepared.Chain.Steps
-            .Select(s => new QuoteApprovalStep(s.Configured.Order, s.Configured.Name, s.Configured.Permission, null,
+            .Select(s => new QuoteApprovalStep(s.Configured.Order, s.Configured.Name, s.Configured.RuleKey,
                 s.Configured.SlaHours, s.ApproverUserId!.Value, NameOf(prepared.People, s.ApproverUserId) ?? "",
                 null, null))
             .ToList();
@@ -255,7 +254,7 @@ public partial class IfcReleaseService
                          ApproverPermissions, ct))
                 candidates[step.Order] = step.Candidates;
         var chain = ApprovalDecisionRules.IfcBuildChain(configured, authors, chosen,
-            (permission, userId) => configured.Any(s => s.Permission == permission &&
+            (ruleKey, userId) => configured.Any(s => s.RuleKey == ruleKey &&
                 candidates.GetValueOrDefault(s.Order, []).Any(holder => holder.Id == userId)));
         // A step nobody but an author could take blocks the send before anyone is asked to pick.
         var holderless = chain.Steps.FirstOrDefault(s =>
@@ -265,7 +264,7 @@ public partial class IfcReleaseService
             {
                 Problems =
                 [
-                    new("APPROVAL_NO_HOLDER", holderless.Configured.Name, Permission: holderless.Configured.Permission),
+                    new("APPROVAL_NO_HOLDER", holderless.Configured.Name),
                 ],
             };
         var ids = chain.Steps.Select(s => s.ApproverUserId).Concat(chain.Problems.Select(p => p.PersonUserId))
@@ -273,20 +272,16 @@ public partial class IfcReleaseService
         return new PreparedChain(chain, await PeopleAsync(ids, ct), candidates);
     }
 
-    /// <summary>A problem in words; <c>Reason</c> carries the translation key of the permission to grant.</summary>
-    private async Task<IfcReleaseChainBlockerResponse> BlockerAsync(IfcChainProblem problem, PreparedChain prepared,
-        CancellationToken ct)
+    /// <summary>A problem in words.</summary>
+    private static IfcReleaseChainBlockerResponse Blocker(IfcChainProblem problem, PreparedChain prepared)
     {
         var personName = NameOf(prepared.People, problem.PersonUserId);
-        var labelKey = problem.Permission is { } code ? ApprovalPermissions.LabelKey(code) : null;
-        var permissionName = labelKey is null ? null : await SourceLabels.VietnameseAsync(db, labelKey, labelKey, ct);
         return new IfcReleaseChainBlockerResponse
         {
             Code = problem.Code,
-            Message = MessageOf(problem.Code, problem.StepName, personName, permissionName),
+            Message = MessageOf(problem.Code, problem.StepName, personName),
             StepName = problem.StepName,
             PersonName = personName,
-            Reason = labelKey,
         };
     }
 
@@ -537,7 +532,7 @@ public partial class IfcReleaseService
 
     private static IfcReleaseOperationException Refusal(string code, string? stepName = null,
         string? personName = null) =>
-        Refused(MessageOf(code, stepName, personName, null), code, stepName, personName, null);
+        Refused(MessageOf(code, stepName, personName), code, stepName, personName, null);
 
     private static IfcReleaseOperationException Refused(string message, string code, string? stepName,
         string? personName, string? reason)
@@ -549,14 +544,14 @@ public partial class IfcReleaseService
         return new IfcReleaseOperationException(message, code, context: context);
     }
 
-    private static string MessageOf(string code, string? stepName, string? personName, string? permissionName) => code switch
+    private static string MessageOf(string code, string? stepName, string? personName) => code switch
     {
         "IFC_APPROVAL_FLOW_MISSING" =>
             "Luồng Phát hành bản vẽ thi công (IFC) đang thiếu hoặc tắt. Nhờ ADMIN bật luồng trong Cấu hình, Luồng duyệt.",
         "IFC_APPROVAL_FLOW_INVALID" =>
-            "Luồng Phát hành bản vẽ thi công (IFC) cấu hình sai: mỗi bước một quyền duyệt và một người. Nhờ ADMIN sửa luồng.",
+            "Luồng Phát hành bản vẽ thi công (IFC) cấu hình sai: mỗi bước có thứ tự riêng và một người duyệt. Nhờ ADMIN sửa luồng.",
         "APPROVAL_NO_HOLDER" =>
-            $"Chưa có ai duyệt được bước \"{stepName}\". Nhờ ADMIN cấp quyền \"{permissionName}\" và quyền phát hành IFC cho một người khác người lập, người gửi.",
+            $"Chưa có ai duyệt được bước \"{stepName}\". Nhờ ADMIN thêm vai trò hoặc nhóm vai trò cho bước này, và cấp quyền phát hành IFC cho một người khác người lập, người gửi.",
         "IFC_AUTHOR_IS_APPROVER" =>
             $"{personName} đã lập hoặc gửi gói nên không duyệt bước \"{stepName}\". Đổi người ở bước này hoặc để người khác lập và gửi.",
         "IFC_APPROVER_NOT_CHOSEN" =>

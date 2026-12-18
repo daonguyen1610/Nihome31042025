@@ -981,21 +981,19 @@ public class TenderService(
     // ------------------------------ Stage approval ---------------------------
 
     private const string GateTwoBlocker = "GATE2_APPROVAL_REQUIRED";
+    private static readonly string[] TenderViewPermissions = [.. ApprovalRecordPermissions.For("tenders", "submit")];
 
     public async Task<TenderStageApproverOptionsResponse?> ListStageApproverOptionsAsync(
         int tenderId, int callerUserId, CancellationToken ct = default)
     {
         var tender = await db.Tenders.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tenderId, ct);
         if (tender is null) return null;
-        var permission = await TenderStageFlow.ApproverPermissionAsync(db, tender.Stage, tender.GateTwoCheckedAt.HasValue, ct);
-        if (permission is null) return new TenderStageApproverOptionsResponse();
-        var candidates = await StageApproverCandidatesAsync(permission, callerUserId, tender.PreparerUserId, ct);
-        var labelKey = ApprovalPermissions.LabelKey(permission);
+        var ruleKey = await TenderStageFlow.ApproverRuleKeyAsync(db, tender.Stage, tender.GateTwoCheckedAt.HasValue, ct);
+        if (ruleKey is null) return new TenderStageApproverOptionsResponse();
+        var candidates = await StageApproverCandidatesAsync(ruleKey, callerUserId, tender.PreparerUserId, ct);
         return new TenderStageApproverOptionsResponse
         {
-            RoleCode = permission,
-            RoleName = permission,
-            RoleLabelKey = labelKey,
+            StepName = TenderStageFlow.StepLabel(tender),
             Candidates = await candidates
                 .OrderBy(user => user.FullName).ThenBy(user => user.Id)
                 .Select(user => new TenderAssigneeOptionResponse
@@ -1031,14 +1029,14 @@ public class TenderService(
             if (others.Count > 0)
                 throw new TenderOperationException("Chưa gửi duyệt Cổng 2 được. " + string.Join(" ", others));
         }
-        var permission = await TenderStageFlow.ApproverPermissionAsync(db, tender.Stage, tender.GateTwoCheckedAt.HasValue, ct)
+        var ruleKey = await TenderStageFlow.ApproverRuleKeyAsync(db, tender.Stage, tender.GateTwoCheckedAt.HasValue, ct)
             ?? throw new TenderOperationException(gateTwo
-                ? $"Luồng duyệt chưa có quyền duyệt \"{TenderStageFlow.StepLabel(tender)}\". Nhờ quản trị cấu hình Cấu hình → Luồng duyệt → Nộp hồ sơ dự thầu."
-                : $"Luồng duyệt chưa có quyền duyệt bước \"{TenderStageFlow.Label(tender.Stage)}\". Nhờ quản trị cấu hình Cấu hình → Luồng duyệt → Duyệt chuyển bước gói thầu.");
-        var approver = await (await StageApproverCandidatesAsync(permission, callerUserId, tender.PreparerUserId, ct))
+                ? $"Luồng duyệt chưa có vai trò duyệt \"{TenderStageFlow.StepLabel(tender)}\". Nhờ quản trị cấu hình Cấu hình → Luồng duyệt → Nộp hồ sơ dự thầu."
+                : $"Luồng duyệt chưa có vai trò duyệt bước \"{TenderStageFlow.Label(tender.Stage)}\". Nhờ quản trị cấu hình Cấu hình → Luồng duyệt → Duyệt chuyển bước gói thầu.");
+        var approver = await (await StageApproverCandidatesAsync(ruleKey, callerUserId, tender.PreparerUserId, ct))
             .FirstOrDefaultAsync(user => user.Id == request.ApproverUserId, ct)
             ?? throw new TenderOperationException(
-                "Người duyệt phải đang hoạt động, có quyền duyệt bước này, có quyền xem gói thầu, và khác người gửi, người phụ trách gói thầu.");
+                "Người duyệt phải đang hoạt động, thuộc vai trò duyệt của bước này, có quyền xem gói thầu, và khác người gửi, người phụ trách gói thầu.");
         CrmConcurrency.Apply(db, tender, request.RowVersion);
         await approvalEmails.EnsureReachableAsync(approver.Id, ct);
         var now = DateTime.UtcNow;
@@ -1071,11 +1069,11 @@ public class TenderService(
             throw new TenderOperationException(
                 "Người gửi hoặc người phụ trách gói thầu không tự duyệt bước của mình. Hãy Trả lại để chọn người duyệt khác.");
         // The approver was valid when chosen; their role or tender access may have changed since.
-        var permission = await TenderStageFlow.ApproverPermissionAsync(db, tender.Stage, tender.GateTwoCheckedAt.HasValue, ct);
-        if (permission is null || !await (await StageApproverCandidatesAsync(permission,
+        var ruleKey = await TenderStageFlow.ApproverRuleKeyAsync(db, tender.Stage, tender.GateTwoCheckedAt.HasValue, ct);
+        if (ruleKey is null || !await (await StageApproverCandidatesAsync(ruleKey,
                 tender.StageRequestedByUserId ?? 0, tender.PreparerUserId, ct)).AnyAsync(user => user.Id == callerUserId, ct))
             throw new TenderOperationException(
-                "Bạn không còn đủ điều kiện duyệt bước này (quyền duyệt hoặc quyền xem gói thầu đã đổi). Hãy Trả lại để người gửi chọn người duyệt khác.");
+                "Bạn không còn đủ điều kiện duyệt bước này (vai trò hoặc quyền xem gói thầu đã đổi). Hãy Trả lại để người gửi chọn người duyệt khác.");
         var finished = tender.Stage;
         var finishedLabel = TenderStageFlow.StepLabel(tender);
         var now = DateTime.UtcNow;
@@ -1140,18 +1138,16 @@ public class TenderService(
     }
 
     /// <summary>
-    /// Active holders of the step's permission who can view tenders, other than the requester and preparer.
+    /// Active people in the step's roles or role groups who can view tenders, other than the requester and preparer.
     /// </summary>
-    private async Task<IQueryable<ApplicationUser>> StageApproverCandidatesAsync(string permission, int callerUserId,
+    private async Task<IQueryable<ApplicationUser>> StageApproverCandidatesAsync(string ruleKey, int callerUserId,
         int? preparerUserId, CancellationToken ct)
     {
         var active = await db.Users.AsNoTracking()
             .Where(user => user.IsActive && user.Id != callerUserId && user.Id != preparerUserId)
             .Select(user => user.Id).ToListAsync(ct);
-        var holders = ApprovalPermissions.IsStepPermission(permission)
-            ? (await permissions.FilterByRolePermissionsAsync(active,
-                [permission, .. ApprovalPermissions.Required[permission]], ct)).ToList()
-            : [];
+        var holders = (await permissions.FilterByApproverRuleAsync(active,
+            ApproverRule.FromKey(ruleKey) ?? ApproverRule.None, TenderViewPermissions, ct)).ToList();
         return db.Users.AsNoTracking().Where(user => holders.Contains(user.Id));
     }
 

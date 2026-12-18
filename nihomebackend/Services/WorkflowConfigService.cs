@@ -142,54 +142,7 @@ public class WorkflowConfigService(AppDbContext db, IPermissionService permissio
             }
         }
 
-        // Co-approver roles: one person per role decides the step. Quotes and the tender stage
-        // flow pick one approver per step, so they take none.
-        var isQuoteWorkflow = module == QuoteApprovalChain.Module && action == QuoteApprovalChain.Action;
-        var isIfcFlow = module == ApprovalDecisionRules.IfcModule && action == ApprovalDecisionRules.IfcAction;
-        var isTenderSubmitFlow = module == TenderStageFlow.Module && action == TenderStageFlow.SubmitAction;
-        if ((isTenderStageFlow || isTenderSubmitFlow || isQuoteWorkflow || isIfcFlow) && req.Steps.Any(s => PermissionsOf(s).Count > 1))
-        {
-            throw new WorkflowConfigValidationException(
-                "Luồng này chọn một người duyệt cho mỗi bước nên không thêm quyền cùng duyệt.",
-                "WORKFLOW_CO_APPROVER_NOT_ALLOWED");
-        }
-
-        if (isIfcFlow && req.Steps.Any(s => s.RequireAllApprovers))
-        {
-            throw new WorkflowConfigValidationException(
-                "Mỗi bước của luồng Phát hành bản vẽ thi công (IFC) do một người duyệt. Tắt \"mọi người đều phải duyệt\".",
-                "WORKFLOW_IFC_EVERYONE_NOT_ALLOWED");
-        }
-
-        if (req.Steps.Any(s => PermissionsOf(s).GroupBy(code => code, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1)))
-        {
-            throw new WorkflowConfigValidationException(
-                "Mỗi quyền chỉ có mặt một lần trong một bước. Bỏ quyền cùng duyệt bị trùng.",
-                "WORKFLOW_STEP_PERMISSION_TWICE");
-        }
-
-        if (req.Steps.SelectMany(PermissionsOf).Any(code => !ApprovalPermissions.IsStepPermission(code)) ||
-            req.Steps.Any(s => PermissionsOf(s).Count == 0))
-        {
-            throw new WorkflowConfigValidationException(
-                "Mỗi bước phải chọn một quyền duyệt có trong danh sách.",
-                "WORKFLOW_STEP_PERMISSION_INVALID");
-        }
-
-        if (req.IsActive && isQuoteWorkflow)
-        {
-            var repeated = req.Steps.GroupBy(step => step.ApproverPermission.Trim(), StringComparer.OrdinalIgnoreCase)
-                .FirstOrDefault(group => group.Count() > 1 && group.Any(step => step.RequireAllApprovers));
-            if (repeated is not null)
-            {
-                var labelKey = ApprovalPermissions.LabelKey(repeated.Key);
-                var name = await SourceLabels.VietnameseAsync(db, labelKey, repeated.Key, ct);
-                throw new WorkflowConfigValidationException(
-                    $"Quyền \"{name}\" có bước \"mọi người đều phải duyệt\" nên không lặp lại ở bước khác: mỗi người chỉ duyệt một bước.",
-                    "QUOTE_WORKFLOW_EVERYONE_ROLE_REPEATED",
-                    new Dictionary<string, object> { ["roleLabelKey"] = labelKey, ["roleName"] = name });
-            }
-        }
+        await ValidateStepsAsync(req.Steps, ct);
 
         var duplicate = await db.WorkflowConfigs
             .AsNoTracking()
@@ -200,33 +153,98 @@ public class WorkflowConfigService(AppDbContext db, IPermissionService permissio
         }
     }
 
-    private const string PermissionUnknown = "PermissionUnknown";
+    private const string RoleMissing = "RoleMissing";
     private const string NoHolder = "NoHolder";
 
-    public async Task<List<ApprovalPermissionResponse>> ApprovalPermissionsAsync(CancellationToken ct = default)
+    /// <summary>
+    /// Every step needs a name and at least one role or role group, each active and not a system
+    /// account role, and each stored under the code the database holds.
+    /// </summary>
+    private async Task ValidateStepsAsync(List<WorkflowStepRequest> steps, CancellationToken ct)
     {
-        var responses = new List<ApprovalPermissionResponse>();
-        foreach (var code in ApprovalPermissions.Required.Keys)
+        if (steps.Any(step => string.IsNullOrWhiteSpace(step.Name)))
+            throw new WorkflowConfigValidationException("Mỗi bước cần có tên.", "WORKFLOW_STEP_NAME_REQUIRED");
+        if (steps.Any(step => new ApproverRule(step.ApproverRoles, step.ApproverRoleGroups).IsEmpty))
+            throw new WorkflowConfigValidationException("Mỗi bước phải chọn ít nhất một vai trò hoặc nhóm vai trò duyệt.",
+                "WORKFLOW_STEP_ROLES_REQUIRED");
+        var catalog = await ApproverCatalogAsync(ct);
+        foreach (var step in steps)
         {
-            var holders = await HoldersAsync(code, ct);
-            responses.Add(new ApprovalPermissionResponse(code, ApprovalPermissions.LabelKey(code), holders.Count));
+            var unknown = step.ApproverRoles.Where(entry => !catalog.IsRole(entry))
+                .Concat(step.ApproverRoleGroups.Where(code => !catalog.IsGroup(code))).FirstOrDefault();
+            if (unknown is not null)
+                throw new WorkflowConfigValidationException(
+                    $"Vai trò hoặc nhóm vai trò \"{unknown}\" không có trong danh sách hoặc đã ngừng dùng. Chọn lại ở bước {step.Order}.",
+                    "WORKFLOW_STEP_ROLE_INVALID", new Dictionary<string, object> { ["role"] = unknown, ["step"] = step.Order });
+        }
+    }
+
+    /// <summary>The roles and role groups a step may name today; an entry is checked case-insensitively.</summary>
+    private sealed record ApproverCatalog(IReadOnlyDictionary<string, bool> Roles, IReadOnlySet<string> Groups)
+    {
+        public bool IsRole(string entry)
+        {
+            var (role, group) = ApproverRule.SplitRole(entry);
+            return Roles.TryGetValue(role, out var byDepartment) &&
+                   (group is null || byDepartment && Groups.Contains(group));
         }
 
-        return responses.OrderBy(item => item.Code, StringComparer.Ordinal).ToList();
+        public bool IsGroup(string code) => Groups.Contains(code.Trim());
     }
 
-    /// <summary>The active people an approval step naming <paramref name="code"/> could offer.</summary>
-    private async Task<IReadOnlySet<int>> HoldersAsync(string code, CancellationToken ct)
+    private async Task<ApproverCatalog> ApproverCatalogAsync(CancellationToken ct) => new(
+        (await db.Roles.AsNoTracking().Where(role => role.IsActive && !role.IsSystem)
+            .Select(role => new { role.Code, role.GrantsByDepartment }).ToListAsync(ct))
+        .ToDictionary(role => role.Code, role => role.GrantsByDepartment, StringComparer.OrdinalIgnoreCase),
+        (await db.RoleGroups.AsNoTracking().Where(group => group.IsActive).Select(group => group.Code)
+            .ToListAsync(ct)).ToHashSet(StringComparer.OrdinalIgnoreCase));
+
+    public async Task<ApproverOptionsResponse> ApproverOptionsAsync(string module, string action, CancellationToken ct = default)
     {
+        var recordPermissions = ApprovalRecordPermissions.For(module, action);
+        var names = (await db.Users.AsNoTracking().Where(user => user.IsActive)
+            .Select(user => new { user.Id, user.FullName, user.Email }).ToListAsync(ct))
+            .ToDictionary(user => user.Id, user => user.FullName ?? user.Email ?? $"#{user.Id}");
+        var activeIds = names.Keys.ToList();
+        async Task<List<ApproverPersonResponse>> PeopleAsync(ApproverRule rule) =>
+            (await permissions.FilterByApproverRuleAsync(activeIds, rule, recordPermissions, ct))
+            .Select(id => new ApproverPersonResponse(id, names[id]))
+            .OrderBy(person => person.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+        var groups = await db.RoleGroups.AsNoTracking().Where(group => group.IsActive).OrderBy(group => group.Code)
+            .Select(group => new { group.Code, group.LabelKey }).ToListAsync(ct);
+        var roles = await db.Roles.AsNoTracking().Where(role => role.IsActive && !role.IsSystem)
+            .OrderBy(role => role.Name).Select(role => new { role.Code, role.Name, role.LabelKey, role.GrantsByDepartment })
+            .ToListAsync(ct);
+        var roleOptions = new List<ApproverRoleOption>();
+        foreach (var role in roles)
+        {
+            roleOptions.Add(new ApproverRoleOption(role.Code, role.Name, role.LabelKey, null,
+                await PeopleAsync(new ApproverRule([role.Code], []))));
+            if (!role.GrantsByDepartment) continue;
+            foreach (var group in groups)
+            {
+                var entry = ApproverRule.RoleEntry(role.Code, group.Code);
+                roleOptions.Add(new ApproverRoleOption(entry, role.Name, role.LabelKey, group.LabelKey,
+                    await PeopleAsync(new ApproverRule([entry], []))));
+            }
+        }
+
+        var groupOptions = new List<ApproverRoleGroupOption>();
+        foreach (var group in groups)
+            groupOptions.Add(new ApproverRoleGroupOption(group.Code, group.LabelKey,
+                await PeopleAsync(new ApproverRule([], [group.Code]))));
+        return new ApproverOptionsResponse(roleOptions, groupOptions);
+    }
+
+    /// <summary>Why nobody could be picked for a step; null when somebody could.</summary>
+    private async Task<string?> StepIssueAsync(WorkflowStepResponse step, string module, string action,
+        ApproverCatalog catalog, bool mustBeReachable, CancellationToken ct)
+    {
+        if (!step.ApproverRoles.All(catalog.IsRole) || !step.ApproverRoleGroups.All(catalog.IsGroup)) return RoleMissing;
         var active = await db.Users.AsNoTracking().Where(user => user.IsActive).Select(user => user.Id).ToListAsync(ct);
-        return await permissions.FilterByRolePermissionsAsync(active, [code, .. ApprovalPermissions.Required[code]], ct);
-    }
-
-    /// <summary>Why nobody could be picked for a step permission; null when somebody could.</summary>
-    private async Task<string?> StepIssueAsync(string code, bool mustBeReachable, CancellationToken ct)
-    {
-        if (!ApprovalPermissions.IsStepPermission(code)) return PermissionUnknown;
-        var holders = await HoldersAsync(code, ct);
+        var holders = await permissions.FilterByApproverRuleAsync(active,
+            new ApproverRule(step.ApproverRoles, step.ApproverRoleGroups), ApprovalRecordPermissions.For(module, action), ct);
         if (holders.Count == 0) return NoHolder;
         if (!mustBeReachable) return null;
         var emails = await db.Users.AsNoTracking().Where(user => holders.Contains(user.Id))
@@ -241,17 +259,11 @@ public class WorkflowConfigService(AppDbContext db, IPermissionService permissio
         // Sending a quote emails its approver, so a holder without a usable email cannot be picked.
         var mustBeReachable = isQuoteWorkflow && await db.ApprovalEmailTemplates.AsNoTracking()
             .AnyAsync(t => t.Code == QuoteApprovalEmailService.Requested && t.Enabled, ct);
+        var catalog = await ApproverCatalogAsync(ct);
         foreach (var step in response.Steps)
         {
-            var codes = QuoteApprovalChain.StepPermissions(step.ApproverPermission, step.AdditionalApproverPermissions);
-            foreach (var code in codes)
-            {
-                if (await StepIssueAsync(code, mustBeReachable, ct) is { } issue)
-                {
-                    response.StepIssues.Add(new WorkflowStepIssueResponse(step.Order, code,
-                        ApprovalPermissions.IsStepPermission(code) ? ApprovalPermissions.LabelKey(code) : null, issue));
-                }
-            }
+            if (await StepIssueAsync(step, response.Module, response.Action, catalog, mustBeReachable, ct) is { } issue)
+                response.StepIssues.Add(new WorkflowStepIssueResponse(step.Order, issue));
         }
 
         return response;
@@ -259,9 +271,6 @@ public class WorkflowConfigService(AppDbContext db, IPermissionService permissio
 
     private static string Normalize(string value) =>
         (value ?? string.Empty).Trim().ToLowerInvariant();
-
-    private static List<string> PermissionsOf(WorkflowStepRequest step) =>
-        QuoteApprovalChain.StepPermissions(step.ApproverPermission, step.AdditionalApproverPermissions);
 
     private static string SerializeSteps(List<WorkflowStepRequest> steps)
     {
@@ -271,10 +280,9 @@ public class WorkflowConfigService(AppDbContext db, IPermissionService permissio
             {
                 Order = s.Order,
                 Name = s.Name.Trim(),
-                ApproverPermission = s.ApproverPermission.Trim(),
-                AdditionalApproverPermissions = PermissionsOf(s).Skip(1).ToList() is { Count: > 0 } coApprovers ? coApprovers : null,
+                ApproverRoles = s.ApproverRoles.Select(entry => entry.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+                ApproverRoleGroups = s.ApproverRoleGroups.Select(code => code.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
                 SlaHours = s.SlaHours,
-                RequireAllApprovers = s.RequireAllApprovers,
                 ConditionExpression = string.IsNullOrWhiteSpace(s.ConditionExpression) ? null : s.ConditionExpression.Trim(),
             })
             .ToList();

@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { ChevronDown, ClipboardCheck, FilePlus2 } from "lucide-react";
+import { ChevronDown, ClipboardCheck, Eye, FilePlus2 } from "lucide-react";
 import { StatusPill } from "@/components/admin/StatusPill";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
 import { adminApi, type QaQcTemplateResponse } from "@/services/adminApi";
 import { ConstructionDeletionControl } from "./ConstructionDeletionControl";
+import { QaQcTemplateDetailDialog } from "./QaQcTemplateDetailDialog";
 import type { QaQcTemplateGroup } from "./qaQcTemplateGroups";
 
 interface ListProps {
@@ -37,6 +38,7 @@ function TemplateRow({
 }: Omit<ListProps, "groups"> & { group: QaQcTemplateGroup<QaQcTemplateResponse> }) {
   const { t } = useI18n();
   const [showHistory, setShowHistory] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
   const { inUse, pendingDraft } = group;
   const older = group.versions.filter((row) => row !== inUse && row !== pendingDraft);
   const version = (row: QaQcTemplateResponse) =>
@@ -58,20 +60,31 @@ function TemplateRow({
               <StatusPill tone="neutral">{t("construction.qaQc.notPublishedYet")}</StatusPill>
             )}
           </div>
-          <p className="break-words text-sm font-medium leading-snug">{group.name}</p>
-        </div>
-        {canManage && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="shrink-0 self-start"
-            aria-label={t("construction.qaQc.newVersionTitle", { code: group.code })}
-            onClick={() => onNewVersion(group.latest)}
+          <button
+            type="button"
+            onClick={() => setDetailOpen(true)}
+            className="block max-w-full break-words rounded text-left text-sm font-medium leading-snug underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <FilePlus2 className="mr-2 h-4 w-4" aria-hidden />
-            {t("construction.qaQc.newVersion")}
+            {group.name}
+          </button>
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2 self-start">
+          <Button size="sm" variant="outline" onClick={() => setDetailOpen(true)}>
+            <Eye className="mr-2 h-4 w-4" aria-hidden />
+            {t("construction.qaQc.viewDetail")}
           </Button>
-        )}
+          {canManage && (
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label={t("construction.qaQc.newVersionTitle", { code: group.code })}
+              onClick={() => onNewVersion(group.latest)}
+            >
+              <FilePlus2 className="mr-2 h-4 w-4" aria-hidden />
+              {t("construction.qaQc.newVersion")}
+            </Button>
+          )}
+        </div>
       </div>
 
       {pendingDraft && (
@@ -147,6 +160,10 @@ function TemplateRow({
           )}
         </div>
       )}
+      <QaQcTemplateDetailDialog
+        group={detailOpen ? group : null}
+        onClose={() => setDetailOpen(false)}
+      />
     </li>
   );
 }

@@ -29,10 +29,11 @@ public class OpportunityAssessmentServiceTests : IDisposable
                 It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyCollection<int> ids, IReadOnlyCollection<string> _, CancellationToken _) =>
                 ids.Where(_canViewOpportunities.Contains).ToHashSet());
-        permissions.Setup(p => p.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
-                It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((IReadOnlyCollection<int> ids, string code, CancellationToken _) =>
-                ids.Where(id => _holders.TryGetValue(code, out var people) && people.Contains(id)).ToHashSet());
+        permissions.Setup(p => p.FilterByApproverRuleAsync(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<ApproverRule>(),
+                It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, ApproverRule rule, IReadOnlyCollection<string> _, CancellationToken _) =>
+                ids.Where(id => _canViewOpportunities.Contains(id) && _holders.TryGetValue(rule.Key, out var people) &&
+                    people.Contains(id)).ToHashSet());
         var http = new Microsoft.AspNetCore.Http.DefaultHttpContext();
         http.Request.Scheme = "https";
         http.Request.Host = new Microsoft.AspNetCore.Http.HostString("nihome.test");
@@ -122,8 +123,8 @@ public class OpportunityAssessmentServiceTests : IDisposable
         (_owner, _manager, _director, _outsider, _opportunityId) =
             (owner.Id, manager.Id, director.Id, outsider.Id, opportunity.Id);
         _canViewOpportunities.UnionWith([_owner, _manager, _director, _outsider]);
-        _holders[ApprovalPermissions.OpportunitySalesCheck] = [_manager];
-        _holders[ApprovalPermissions.OpportunityBoard] = [_director];
+        _holders[DefaultApproverRules.CrmHead.Key] = [_manager];
+        _holders[DefaultApproverRules.Board.Key] = [_director];
     }
 
     public void Dispose() => _db.Dispose();

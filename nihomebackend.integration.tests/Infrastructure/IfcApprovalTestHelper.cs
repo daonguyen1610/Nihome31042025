@@ -32,8 +32,8 @@ public static class IfcApprovalTestHelper
                 Action = ApprovalDecisionRules.IfcAction,
                 Name = "Phát hành bản vẽ thi công (IFC)",
                 StepsJson = """
-                    [{"order":1,"name":"Chủ nhiệm thiết kế kiểm tra","approverPermission":"approval.ifc.design-check","slaHours":24},
-                     {"order":2,"name":"PM xác nhận phát hành","approverPermission":"approval.ifc.project-approve","slaHours":24}]
+                    [{"order":1,"name":"Chủ nhiệm thiết kế kiểm tra","approverRoles":["DESIGN_MANAGER"],"approverRoleGroups":[],"slaHours":24},
+                     {"order":2,"name":"PM xác nhận phát hành","approverRoles":["PM"],"approverRoleGroups":[],"slaHours":24}]
                     """,
             });
         var project = await db.DesignProjects.Include(p => p.OperationalProject).SingleAsync(p => p.Id == designProjectId);

@@ -107,7 +107,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
   const emailRequired = useApprovalEmailSwitches()("tender.stage-requested");
   const reachable = useMemo(() => reachableWhen(emailRequired), [emailRequired]);
   const noEmail = options?.candidates.filter((person) => !reachable(person)) ?? [];
-  const roleLabel = options?.roleLabelKey ? t(options.roleLabelKey) : (options?.roleName ?? "");
+  const roleLabel = options?.stepName ?? "";
 
   return (
     <section
@@ -266,7 +266,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
         ) : canRequest ? (
           options == null ? (
             <p className="text-muted-foreground">{t("common.loading")}</p>
-          ) : !options.roleCode ? (
+          ) : !options.stepName ? (
             <p className="text-warning-strong">
               {gateTwoOpen
                 ? t("tenders.stage.gate.noPermissionConfigured", {

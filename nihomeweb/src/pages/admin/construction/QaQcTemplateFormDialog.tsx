@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,7 +30,6 @@ interface DialogProps {
   seed: QaQcTemplateSeed | null;
   acting: boolean;
   canEditJson: boolean;
-  canViewTranslations: boolean;
   onClose: () => void;
   onSubmit: (values: QaQcTemplateValues) => Promise<void>;
 }
@@ -63,7 +61,6 @@ function TemplateForm({
   seed,
   acting,
   canEditJson,
-  canViewTranslations,
   onClose,
   onSubmit,
 }: DialogProps & { seed: QaQcTemplateSeed }) {
@@ -149,14 +146,6 @@ function TemplateForm({
               value={form.nameVi}
               onChange={(event) => setForm({ ...form, nameVi: event.target.value })}
             />
-            <p className="text-xs text-muted-foreground">{t("construction.qaQc.nameSourceHint")}</p>
-            {canViewTranslations && (
-              <Button asChild type="button" variant="link" className="h-auto p-0">
-                <Link to="/admin/translations?tab=entity&type=QaQcTemplate">
-                  {t("cat.openTranslations")}
-                </Link>
-              </Button>
-            )}
           </div>
         </div>
         {versionOf && missingCriteria > 0 && (

@@ -9,6 +9,8 @@ namespace nihomebackend.tests.Services;
 
 public class QuoteApprovalChainTests
 {
+    private static string Rule(params string[] roles) => new ApproverRule(roles, []).Key;
+
     [Fact]
     public async Task Configured_StepWithoutAName_StillReads()
     {
@@ -19,14 +21,14 @@ public class QuoteApprovalChainTests
             Action = "approve",
             Name = "Duyệt báo giá",
             IsActive = true,
-            StepsJson = """[{"order":1,"name":null,"approverPermission":"approval.quotes.sales-check","slaHours":24,"requireAllApprovers":false}]""",
+            StepsJson = """[{"order":1,"name":null,"approverRoles":["DEPT_HEAD:CRM"],"slaHours":24}]""",
         });
         await db.SaveChangesAsync();
 
         var steps = await QuoteApprovalChain.ConfiguredAsync(db, CancellationToken.None);
 
         Assert.Equal("", Assert.Single(steps).Name);
-        Assert.Equal(ApprovalPermissions.QuoteSalesCheck, steps[0].Permission);
+        Assert.Equal(DefaultApproverRules.CrmHead.Key, steps[0].RuleKey);
     }
 
     [Fact]
@@ -36,9 +38,8 @@ public class QuoteApprovalChainTests
 
         var steps = await QuoteApprovalChain.ConfiguredAsync(db, CancellationToken.None);
 
-        Assert.Equal([(ApprovalPermissions.QuoteSalesCheck, 24), (ApprovalPermissions.QuoteBoard, 48)],
-            steps.Select(step => (step.Permission, step.SlaHours)));
-        Assert.All(steps, step => Assert.False(step.EveryoneApproves));
+        Assert.Equal([(DefaultApproverRules.CrmHead.Key, 24), (DefaultApproverRules.Board.Key, 48)],
+            steps.Select(step => (step.RuleKey, step.SlaHours)));
     }
 
     [Fact]
@@ -55,8 +56,8 @@ public class QuoteApprovalChainTests
                 workflow.GetProperty("action").GetString() == "approve")
             .GetProperty("steps").EnumerateArray()
             .Select(step => new QuoteWorkflowStep(step.GetProperty("order").GetInt32(), step.GetProperty("name").GetString()!,
-                step.GetProperty("approverPermission").GetString()!, step.GetProperty("slaHours").GetInt32(),
-                step.GetProperty("requireAllApprovers").GetBoolean()))
+                new ApproverRule(step.GetProperty("approverRoles").EnumerateArray().Select(role => role.GetString()!).ToList(), []).Key,
+                step.GetProperty("slaHours").GetInt32()))
             .ToList();
         using var db = DbContextFactory.Create();
 
@@ -64,18 +65,18 @@ public class QuoteApprovalChainTests
     }
 
     [Fact]
-    public void CurrentPermission_IsTheStepInProgress_AndEmptyWithoutAChain()
+    public void CurrentRuleKey_IsTheStepInProgress_AndEmptyWithoutAChain()
     {
-        Assert.Equal("", QuoteApprovalChain.CurrentPermission(null, null));
-        Assert.Equal("", QuoteApprovalChain.CurrentPermission("", 0));
+        Assert.Equal("", QuoteApprovalChain.CurrentRuleKey(null, null));
+        Assert.Equal("", QuoteApprovalChain.CurrentRuleKey("", 0));
 
         var chain = QuoteApprovalChain.Write(
         [
-            new QuoteApprovalStep(1, "Kiểm tra", ApprovalPermissions.QuoteSalesCheck, null, 24, 5, "A", null, null),
-            new QuoteApprovalStep(2, "Duyệt", ApprovalPermissions.QuoteBoard, null, 48, 6, "B", null, null),
+            new QuoteApprovalStep(1, "Kiểm tra", DefaultApproverRules.CrmHead.Key, 24, 5, "A", null, null),
+            new QuoteApprovalStep(2, "Duyệt", DefaultApproverRules.Board.Key, 48, 6, "B", null, null),
         ]);
-        Assert.Equal(ApprovalPermissions.QuoteSalesCheck, QuoteApprovalChain.CurrentPermission(chain, 0));
-        Assert.Equal(ApprovalPermissions.QuoteBoard, QuoteApprovalChain.CurrentPermission(chain, 1));
+        Assert.Equal(DefaultApproverRules.CrmHead.Key, QuoteApprovalChain.CurrentRuleKey(chain, 0));
+        Assert.Equal(DefaultApproverRules.Board.Key, QuoteApprovalChain.CurrentRuleKey(chain, 1));
     }
 
     private static void Grant(AppDbContext db, Role role, params string[] codes)
@@ -100,7 +101,7 @@ public class QuoteApprovalChainTests
     };
 
     [Fact]
-    public async Task WithCandidates_ListsEveryActiveHolderExceptTheSenderAndOwner()
+    public async Task WithCandidates_ListsEveryActivePersonOfTheStepRolesExceptTheSenderAndOwner()
     {
         using var db = DbContextFactory.Create();
         var sale = new Role { Code = "SALE", Name = "Kinh doanh" };
@@ -108,11 +109,11 @@ public class QuoteApprovalChainTests
         var retired = new Role { Code = "OLD_SALE", Name = "Kinh doanh cũ", IsActive = false };
         var board = new Role { Code = "BOARD", Name = "Ban Giám đốc" };
         string[] open = ["crm.quotes.view", "crm.quotes.approve"];
-        Grant(db, sale, [ApprovalPermissions.QuoteSalesCheck, .. open]);
-        // Holds the step, but cannot open a quote.
-        Grant(db, viewer, ApprovalPermissions.QuoteSalesCheck);
-        Grant(db, retired, [ApprovalPermissions.QuoteSalesCheck, .. open]);
-        Grant(db, board, [ApprovalPermissions.QuoteBoard, .. open]);
+        Grant(db, sale, open);
+        // In the step's role, but cannot open a quote.
+        Grant(db, viewer);
+        Grant(db, retired, open);
+        Grant(db, board, open);
         var holder = User("nv-co-quyen", sale);
         var sender = User("nguoi-gui", sale);
         var owner = User("nguoi-phu-trach", sale);
@@ -122,8 +123,8 @@ public class QuoteApprovalChainTests
         await db.SaveChangesAsync();
         var steps = new QuoteWorkflowStep[]
         {
-            new(1, "Kiểm tra", ApprovalPermissions.QuoteSalesCheck, 24, false),
-            new(2, "Phê duyệt", ApprovalPermissions.QuoteBoard, 48, false),
+            new(1, "Kiểm tra", Rule("SALE", "VIEWER", "OLD_SALE"), 24),
+            new(2, "Phê duyệt", Rule("BOARD"), 48),
         };
 
         var chain = await QuoteApprovalChain.WithCandidatesAsync(db, new PermissionService(db), steps,
@@ -134,25 +135,25 @@ public class QuoteApprovalChainTests
     }
 
     [Fact]
-    public async Task CanDecide_ChecksTheStepPermissionAtDecisionTime()
+    public async Task CanDecide_ChecksTheStepRolesAtDecisionTime()
     {
         using var db = DbContextFactory.Create();
         var sale = new Role { Code = "SALE", Name = "Kinh doanh" };
         var viewer = new Role { Code = "VIEWER", Name = "Chỉ xem" };
-        Grant(db, sale, ApprovalPermissions.QuoteSalesCheck, "crm.quotes.approve");
+        Grant(db, sale, "crm.quotes.approve");
         Grant(db, viewer, "crm.quotes.approve");
-        var holds = User("co-quyen", sale);
-        var lost = User("mat-quyen", viewer);
-        db.Users.AddRange(holds, lost);
+        var inRole = User("trong-vai-tro", sale);
+        var moved = User("doi-vai-tro", viewer);
+        db.Users.AddRange(inRole, moved);
         await db.SaveChangesAsync();
-        var step = ApprovalPermissions.QuoteSalesCheck;
+        var step = Rule("SALE");
 
         var allowed = await QuoteApprovalChain.CanDecideAsync(db, new PermissionService(db),
-            [(holds.Id, step), (lost.Id, step), (lost.Id, "DEPT_HEAD:CRM")], ["crm.quotes.approve"],
+            [(inRole.Id, step), (moved.Id, step), (moved.Id, "")], ["crm.quotes.approve"],
             CancellationToken.None);
 
-        // A chain sent before steps named a permission still needs only the record permission.
-        Assert.Equal([(holds.Id, step), (lost.Id, "DEPT_HEAD:CRM")], allowed.OrderBy(item => item.UserId));
+        // An empty key is a person tagged by name: only the record permission applies.
+        Assert.Equal([(inRole.Id, step), (moved.Id, "")], allowed.OrderBy(item => item.UserId));
     }
 
     [Fact]
@@ -162,10 +163,10 @@ public class QuoteApprovalChainTests
         var quote = new Quote { Code = "QT-2026-0101", OwnerUserId = 7 };
         db.Quotes.Add(quote);
         await db.SaveChangesAsync();
-        QuoteApprovalStep Step(int order, int userId) => new(order, $"Bước {order}", ApprovalPermissions.QuoteSalesCheck, null, 24,
+        QuoteApprovalStep Step(int order, int userId) => new(order, $"Bước {order}", DefaultApproverRules.CrmHead.Key, 24,
             userId, $"Người {userId}", null, null);
 
-        // Sent with a chain in which 12 approves twice (an "everyone approves" step) and 120 once.
+        // Sent with a chain in which 12 approves twice (two steps) and 120 once.
         await QuoteApprovalChain.SetApproversAsync(db, quote, [Step(1, 12), Step(2, 120), Step(3, 12)], CancellationToken.None);
         await db.SaveChangesAsync();
 

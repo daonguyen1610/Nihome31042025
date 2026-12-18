@@ -19,6 +19,7 @@ public class ContractReviewServiceTests : IDisposable
     private readonly ContractReviewService _sut;
     private readonly HashSet<int> _canViewContracts = [];
     private readonly Dictionary<string, HashSet<int>> _holders = [];
+    private static string RuleOf(params string[] roles) => new ApproverRule(roles, []).Key;
     private int _author, _tagged, _legal, _otherLegal, _contractId;
 
     public ContractReviewServiceTests()
@@ -30,10 +31,11 @@ public class ContractReviewServiceTests : IDisposable
                 It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyCollection<int> ids, IReadOnlyCollection<string> _, CancellationToken _) =>
                 ids.Where(_canViewContracts.Contains).ToHashSet());
-        permissions.Setup(p => p.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
-                It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((IReadOnlyCollection<int> ids, string code, CancellationToken _) =>
-                ids.Where(id => _holders.TryGetValue(code, out var people) && people.Contains(id)).ToHashSet());
+        permissions.Setup(p => p.FilterByApproverRuleAsync(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<ApproverRule>(),
+                It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, ApproverRule rule, IReadOnlyCollection<string> _, CancellationToken _) =>
+                ids.Where(id => _canViewContracts.Contains(id) && _holders.TryGetValue(rule.Key, out var people) &&
+                    people.Contains(id)).ToHashSet());
         var http = new DefaultHttpContext();
         http.Request.Scheme = "https";
         http.Request.Host = new HostString("nihome.test");
@@ -77,7 +79,7 @@ public class ContractReviewServiceTests : IDisposable
             Action = "sign",
             Name = "Ký hợp đồng",
             IsActive = true,
-            StepsJson = """[{"order":1,"name":"Pháp chế soát xét","approverPermission":"approval.contracts.legal","slaHours":24,"requireAllApprovers":false}]""",
+            StepsJson = """[{"order":1,"name":"Pháp chế soát xét","approverRoles":["LEGAL_OFFICER"],"slaHours":24}]""",
         });
         _db.SaveChanges();
         var contract = new Contract
@@ -93,7 +95,7 @@ public class ContractReviewServiceTests : IDisposable
         (_author, _tagged, _legal, _otherLegal, _contractId) =
             (author.Id, tagged.Id, legalUser.Id, otherLegal.Id, contract.Id);
         _canViewContracts.UnionWith([_author, _tagged, _legal, _otherLegal]);
-        _holders[ApprovalPermissions.ContractLegal] = [_legal, _otherLegal];
+        _holders[RuleOf("LEGAL_OFFICER")] = [_legal, _otherLegal];
     }
 
     public void Dispose() => _db.Dispose();
@@ -182,13 +184,13 @@ public class ContractReviewServiceTests : IDisposable
     }
 
     private async Task<string[]> StepRolesAsync(int contractId) =>
-        [.. (await _sut.ChainAsync(contractId, _author, CancellationToken.None)).Steps.Select(s => s.RoleCode)];
+        [.. (await _sut.ChainAsync(contractId, _author, CancellationToken.None)).Steps.Select(s => s.RuleKey)];
 
     [Theory]
-    [InlineData(500_000_000, "VND", "approval.purchase-contracts.project")]
-    [InlineData(2_000_000_000, "VND", "approval.purchase-contracts.board")]
-    [InlineData(1_000_000_000, "VND", "approval.purchase-contracts.project")]
-    [InlineData(100_000, "USD", "approval.purchase-contracts.board")]
+    [InlineData(500_000_000, "VND", "PM")]
+    [InlineData(2_000_000_000, "VND", "BGD")]
+    [InlineData(1_000_000_000, "VND", "PM")]
+    [InlineData(100_000, "USD", "BGD")]
     public async Task PurchaseContract_ChainEndsWithPmWithinLimitAndBoardAbove(decimal value, string currency, string lastRole)
     {
         _db.SiteSettings.Add(new SiteSettings { ProcurementApprovalLimit = 1_000_000_000m });
@@ -196,14 +198,14 @@ public class ContractReviewServiceTests : IDisposable
 
         var roles = await StepRolesAsync(await PurchaseContractAsync(value, currency));
 
-        Assert.Equal([ApprovalPermissions.PurchaseProcurement, lastRole], roles);
+        Assert.Equal([DefaultApproverRules.ProcurementHead.Key, RuleOf(lastRole)], roles);
     }
 
     [Fact]
     public async Task PurchaseContract_WithoutALimit_GoesToThePm_AndAnAdminWorkflowOverridesTheDefault()
     {
         var id = await PurchaseContractAsync(5_000_000_000m);
-        Assert.Equal([ApprovalPermissions.PurchaseProcurement, ApprovalPermissions.PurchaseProject], await StepRolesAsync(id));
+        Assert.Equal([DefaultApproverRules.ProcurementHead.Key, DefaultApproverRules.ProjectManager.Key], await StepRolesAsync(id));
 
         _db.WorkflowConfigs.Add(new WorkflowConfig
         {
@@ -211,11 +213,11 @@ public class ContractReviewServiceTests : IDisposable
             Action = ContractReviewService.PurchaseWithinLimitAction,
             Name = "Mua vào trong hạn mức",
             IsActive = true,
-            StepsJson = """[{"order":1,"name":"Kế toán","approverPermission":"approval.contracts.finance","slaHours":24,"requireAllApprovers":false}]""",
+            StepsJson = """[{"order":1,"name":"Kế toán","approverRoles":["ACCOUNTANT"],"slaHours":24}]""",
         });
         await _db.SaveChangesAsync();
 
-        Assert.Equal([ApprovalPermissions.ContractFinance], await StepRolesAsync(id));
+        Assert.Equal([RuleOf("ACCOUNTANT")], await StepRolesAsync(id));
     }
 
     [Fact]

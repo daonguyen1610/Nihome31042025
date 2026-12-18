@@ -34,8 +34,8 @@ public interface IQuoteApprovalEmailService
     /// step now: active, holding it, with permission to view and approve quotes. The
     /// one rule for deciding, handing over, flagging and withdrawing, in a fixed number of queries.
     /// </summary>
-    Task<IReadOnlySet<(int UserId, string Permission)>> CanDecideAsync(
-        IReadOnlyCollection<(int UserId, string Permission)> approvers, CancellationToken ct);
+    Task<IReadOnlySet<(int UserId, string RuleKey)>> CanDecideAsync(
+        IReadOnlyCollection<(int UserId, string RuleKey)> approvers, CancellationToken ct);
 }
 
 /// <summary>The quote approval chain and its emails on the shared approval queue (FR-036 to FR-042).</summary>
@@ -82,8 +82,7 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
     }
 
     /// <summary>
-    /// Fixes the chain for a submission: the chosen person for each step that needs a choice,
-    /// and every eligible person, one after another, for a step everyone with the permission approves.
+    /// Fixes the chain for a submission: the person the submitter chose for each step.
     /// </summary>
     private async Task<List<QuoteApprovalStep>> BuildChainAsync(int callerId, int? ownerUserId, int? creatorUserId,
         IReadOnlyList<int> chosenApprovers, CancellationToken ct)
@@ -95,26 +94,16 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
         {
             var step = chain[index];
             if (step.Candidates.Count == 0)
-                throw await StepErrorAsync(step, index, "QUOTE_APPROVAL_STEP_NO_APPROVER", label =>
-                    $"Bước {index + 1} ({label}) chưa có ai đủ điều kiện duyệt báo giá: cần tài khoản đang hoạt động, khác người lập, người gửi và người phụ trách, có email hợp lệ và quyền xem, duyệt báo giá. Nhờ quản trị kiểm tra Phân quyền hoặc Cấu hình → Luồng duyệt.", ct);
-            IReadOnlyList<QuoteApprovalCandidateResponse> people;
-            if (step.EveryoneApproves)
-            {
-                people = step.Candidates;
-            }
-            else
-            {
-                if (!picks.TryDequeue(out var chosenId))
-                    throw await StepErrorAsync(step, index, "QUOTE_APPROVAL_STEP_UNCHOSEN",
-                        label => $"Chọn người duyệt cho bước {index + 1} ({label}).", ct);
-                var person = step.Candidates.FirstOrDefault(candidate => candidate.Id == chosenId);
-                if (person is null)
-                    throw await StepErrorAsync(step, index, "QUOTE_APPROVAL_STEP_INVALID_APPROVER", label =>
-                        $"Bước {index + 1}: người được chọn không duyệt được bước \"{label}\". Chọn người khác người lập, người gửi và người phụ trách, đang hoạt động, có quyền xem và duyệt báo giá cùng email hợp lệ (ví dụ: ten@nicon.vn).", ct);
-                people = [person];
-            }
-            result.AddRange(people.Select(person => new QuoteApprovalStep(step.Order, step.Name, step.RoleCode,
-                step.RoleLabelKey, step.SlaHours, person.Id, person.Name, null, null, step.DepartmentLabelKey)));
+                throw StepError(step, index, "QUOTE_APPROVAL_STEP_NO_APPROVER", label =>
+                    $"Bước {index + 1} ({label}) chưa có ai đủ điều kiện duyệt báo giá: cần tài khoản đang hoạt động, khác người lập, người gửi và người phụ trách, có email hợp lệ và quyền xem, duyệt báo giá. Nhờ quản trị kiểm tra Phân quyền hoặc Cấu hình → Luồng duyệt.");
+            if (!picks.TryDequeue(out var chosenId))
+                throw StepError(step, index, "QUOTE_APPROVAL_STEP_UNCHOSEN",
+                    label => $"Chọn người duyệt cho bước {index + 1} ({label}).");
+            var person = step.Candidates.FirstOrDefault(candidate => candidate.Id == chosenId)
+                ?? throw StepError(step, index, "QUOTE_APPROVAL_STEP_INVALID_APPROVER", label =>
+                    $"Bước {index + 1}: người được chọn không duyệt được bước \"{label}\". Chọn người khác người lập, người gửi và người phụ trách, đang hoạt động, có quyền xem và duyệt báo giá cùng email hợp lệ (ví dụ: ten@nicon.vn).");
+            result.Add(new QuoteApprovalStep(step.Order, step.Name, step.RuleKey, step.SlaHours, person.Id,
+                person.Name, null, null));
         }
         if (picks.Count > 0)
             throw new QuoteOperationException("Luồng duyệt vừa thay đổi. Tải lại trang rồi chọn lại người duyệt.",
@@ -127,22 +116,12 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
         return result;
     }
 
-    // The permission's name is read only for the error, never on the happy path.
-    private async Task<QuoteOperationException> StepErrorAsync(QuoteApprovalChainStepResponse step, int index,
-        string code, Func<string, string> message, CancellationToken ct)
-    {
-        var label = await SourceLabels.VietnameseAsync(db, step.RoleLabelKey, step.RoleName, ct);
-        var values = new Dictionary<string, object>
-        {
-            ["step"] = index + 1,
-            ["roleLabelKey"] = step.RoleLabelKey ?? "",
-            ["roleName"] = step.RoleName,
-        };
-        return new(message(label), code, values);
-    }
+    private static QuoteOperationException StepError(QuoteApprovalChainStepResponse step, int index, string code,
+        Func<string, string> message) =>
+        new(message(step.Name), code, new Dictionary<string, object> { ["step"] = index + 1, ["stepName"] = step.Name });
 
-    public Task<IReadOnlySet<(int UserId, string Permission)>> CanDecideAsync(
-        IReadOnlyCollection<(int UserId, string Permission)> approvers, CancellationToken ct) =>
+    public Task<IReadOnlySet<(int UserId, string RuleKey)>> CanDecideAsync(
+        IReadOnlyCollection<(int UserId, string RuleKey)> approvers, CancellationToken ct) =>
         QuoteApprovalChain.CanDecideAsync(db, permissions, approvers, ApprovePermissions, ct);
 
     private static readonly string[] ApprovePermissions = ["crm.quotes.view", "crm.quotes.approve"];
@@ -179,7 +158,7 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
             quote.GrandTotal,
             quote.ValidUntil,
             ApproverId = approver.Id,
-            Chain = chain.Select(step => new { step.Order, step.Permission, step.ApproverUserId }),
+            Chain = chain.Select(step => new { step.Order, step.RuleKey, step.ApproverUserId }),
             ccIds,
             callerId,
             Email = row is null ? null : new { row.ToEmail, row.CcEmailsJson, row.Subject, row.Body },

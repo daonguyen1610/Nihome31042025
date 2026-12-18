@@ -3,7 +3,7 @@ import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { FormEvent, useEffect, useState } from "react";
-import { FileCheck2, Pencil, Plus, Send } from "lucide-react";
+import { Eye, FileCheck2, Pencil, Plus, Send } from "lucide-react";
 import { ConstructionReviewActions } from "./ConstructionReviewActions";
 import { ConstructionDeletionControl } from "./ConstructionDeletionControl";
 import { type ScopeProps, useConstructionActions } from "./constructionScope";
@@ -11,6 +11,7 @@ import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { QA_QC_STATUS_TONE } from "./constructionStatus";
 import { QaQcOwnerActions, QaQcReviewHistory } from "./QaQcAcceptanceParts";
+import { QaQcDossierDetailDialog } from "./QaQcDossierDetailDialog";
 import { ProjectWbsField } from "./ProjectWbsField";
 import { usePublishedProjectWbs } from "./usePublishedProjectWbs";
 import { Button } from "@/components/ui/button";
@@ -103,6 +104,7 @@ export function QaQcDossiersPanel({
   const [reload, setReload] = useState(0);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<QaQcDossierResponse | null>(null);
+  const [detailRow, setDetailRow] = useState<QaQcDossierResponse | null>(null);
   const [saving, setSaving] = useState(false);
   const [evidence, setEvidence] = useState<
     Array<{ projectDocumentId: string; evidenceType: QaQcEvidenceType }>
@@ -383,6 +385,48 @@ export function QaQcDossiersPanel({
     }
   };
 
+  const dossierActions = (row: QaQcDossierResponse) => {
+    if (row.status !== "Draft") {
+      return (
+        <p className="text-sm text-muted-foreground">
+          {t("construction.qaQc.detail.onlyDraft", {
+            status: t(`construction.qaQc.status.${row.status}`),
+          })}
+        </p>
+      );
+    }
+    if (!canManage) return null;
+    return (
+      <>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!canEditRow(row.createdByUserId)}
+          onClick={() => {
+            setDetailRow(null);
+            openEdit(row);
+          }}
+        >
+          <Pencil className="mr-2 h-3.5 w-3.5" />
+          {t("common.edit")}
+        </Button>
+        {canDeleteRow(row.createdByUserId) ? (
+          <ConstructionDeletionControl
+            rowVersion={row.rowVersion}
+            getImpact={() => adminApi.getQaQcDossierDeletionImpact(projectId, row.id)}
+            deleteRecord={(request) => adminApi.deleteQaQcDossier(projectId, row.id, request)}
+            onDeleted={() => {
+              setDetailRow(null);
+              setReload((value) => value + 1);
+            }}
+          />
+        ) : (
+          <BlockedNote reason="notCreator" />
+        )}
+      </>
+    );
+  };
+
   return (
     <>
       <section className="space-y-4">
@@ -443,7 +487,13 @@ export function QaQcDossiersPanel({
                       <span className="inline-block rounded-md border border-warning/30 bg-warning-soft px-1.5 py-0.5 font-mono text-[11px] font-semibold text-warning-strong">
                         {row.code}
                       </span>
-                      <p className="mt-1 text-[13px] font-semibold text-foreground">{row.title}</p>
+                      <button
+                        type="button"
+                        onClick={() => setDetailRow(row)}
+                        className="mt-1 block max-w-full break-words rounded text-left text-[13px] font-semibold text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {row.title}
+                      </button>
                     </div>
                     <div className="min-w-0 text-xs">
                       <span className="text-muted-foreground lg:hidden">
@@ -473,27 +523,11 @@ export function QaQcDossiersPanel({
                       </ConstructionStatusBadge>
                     </div>
                   </div>
-                  {row.evidence.length > 0 && (
-                    <div
-                      className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted-foreground"
-                      data-testid={`qa-qc-evidence-${row.id}`}
-                    >
-                      <span className="font-medium text-foreground/75">
-                        {t("construction.qaQc.evidence")} (
-                        {formatNumber(row.evidenceDocumentIds.length)}):
-                      </span>
-                      <ul className="flex flex-wrap gap-x-3 gap-y-1">
-                        {row.evidence.map((item) => (
-                          <li key={item.projectDocumentId} className="break-words">
-                            {documents.find((document) => document.id === item.projectDocumentId)
-                              ?.originalFileName ?? `#${item.projectDocumentId}`}{" "}
-                            · {t(`construction.qaQc.evidenceType.${item.evidenceType}`)}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
                   <div className="flex flex-wrap items-center gap-2">
+                    <Button size="sm" variant="outline" onClick={() => setDetailRow(row)}>
+                      <Eye className="mr-2 h-3.5 w-3.5" />
+                      {t("construction.qaQc.viewDetail")}
+                    </Button>
                     {row.status === "Draft" && canManage && (
                       <>
                         <Button
@@ -505,27 +539,8 @@ export function QaQcDossiersPanel({
                           <Send className="mr-2 h-3.5 w-3.5" />
                           {t("construction.qaQc.submitForCheck")}
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={!canEditRow(row.createdByUserId)}
-                          onClick={() => openEdit(row)}
-                        >
-                          <Pencil className="mr-2 h-3.5 w-3.5" />
-                          {t("common.edit")}
-                        </Button>
                         {!canEditRow(row.createdByUserId) && <BlockedNote reason="notCreator" />}
                       </>
-                    )}
-                    {row.status === "Draft" && canDeleteRow(row.createdByUserId) && (
-                      <ConstructionDeletionControl
-                        rowVersion={row.rowVersion}
-                        getImpact={() => adminApi.getQaQcDossierDeletionImpact(projectId, row.id)}
-                        deleteRecord={(request) =>
-                          adminApi.deleteQaQcDossier(projectId, row.id, request)
-                        }
-                        onDeleted={() => setReload((value) => value + 1)}
-                      />
                     )}
                     <ConstructionReviewActions
                       allowed={canSiteCheck && scope === "execute"}
@@ -560,6 +575,18 @@ export function QaQcDossiersPanel({
           </div>
         )}
       </section>
+      <QaQcDossierDetailDialog
+        projectId={projectId}
+        row={detailRow}
+        templateCode={
+          templates.find((template) => template.id === detailRow?.templateId)?.code ??
+          `#${detailRow?.templateId}`
+        }
+        ifcLabel={detailRow?.ifcReleaseId ? ifcLabel(detailRow.ifcReleaseId) : "—"}
+        documents={documents}
+        onClose={() => setDetailRow(null)}
+        actions={detailRow && dossierActions(detailRow)}
+      />
       <Dialog open={open} onOpenChange={(nextOpen) => !saving && setOpen(nextOpen)}>
         <DialogContent
           className="max-h-[calc(100dvh-2rem)] overflow-hidden p-0 sm:max-w-2xl"

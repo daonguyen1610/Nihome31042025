@@ -1,5 +1,6 @@
 import { useConfirm } from "@/components/ui/confirmation";
-import { FieldScope, FieldControl } from "@/components/ui/field-scope";
+import { FieldScope } from "@/components/ui/field-scope";
+import { ApproverRolePicker } from "@/components/admin/ApproverRolePicker";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Plus,
@@ -18,7 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
 import {
   adminApi,
-  type ApprovalPermission,
+  type ApproverOptions,
   type WorkflowConfig,
   type WorkflowStep,
   type WorkflowStepIssue,
@@ -91,37 +92,10 @@ const BUSINESS_ACTIONS = [
 ] as const;
 const OTHER_BUSINESS = "other";
 const businessKeyOf = (module: string, action: string) => `${module}|${action}`;
-/** The permissions offered for a known action; another action offers all of them. */
-const PERMISSION_PREFIXES: Record<string, string> = {
-  "quotes|approve": "approval.quotes.",
-  "contracts|sign": "approval.contracts.",
-  "contracts|purchase-within-limit": "approval.purchase-contracts.",
-  "contracts|purchase-over-limit": "approval.purchase-contracts.",
-  "opportunities|gate1": "approval.opportunities.",
-  "tenders|submit": "approval.tenders.",
-  "tenders|advance-stage": "approval.tenders.",
-  "design.concepts|approve": "design.concepts.",
-  "design.shop|issue-for-construction": "approval.ifc.",
-};
 /** Lập → Kiểm tra → Phê duyệt; the server refuses more. The tender stage flow has one step per stage. */
 const MAX_APPROVAL_STEPS = 3;
 const isTenderStageFlow = (module: string, action: string) =>
   module === "tenders" && action === "advance-stage";
-/** These flows pick one approver per step, so their steps take no co-approver permission. */
-const ONE_APPROVER_FLOWS = [
-  "quotes|approve",
-  "tenders|submit",
-  "tenders|advance-stage",
-  "design.shop|issue-for-construction",
-];
-const takesCoApprovers = (module: string, action: string) =>
-  !ONE_APPROVER_FLOWS.includes(businessKeyOf(module, action));
-/** The step's permission, then its co-approver ones, without blanks (as the server reads them). */
-const stepPermissions = (step: WorkflowStep) =>
-  [step.approverPermission, ...(step.additionalApproverPermissions ?? [])]
-    .map((code) => code.trim())
-    .filter(Boolean);
-
 type FormData = {
   module: string;
   action: string;
@@ -135,10 +109,9 @@ type FormData = {
 const blankStep = (order: number): WorkflowStep => ({
   order,
   name: "",
-  approverPermission: "",
-  additionalApproverPermissions: [],
+  approverRoles: [],
+  approverRoleGroups: [],
   slaHours: 24,
-  requireAllApprovers: false,
   conditionExpression: null,
 });
 
@@ -163,19 +136,13 @@ const Workflows = () => {
   const [workflows, setWorkflows] = useState<WorkflowConfig[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [permissions, setPermissions] = useState<ApprovalPermission[]>([]);
   const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [w, p] = await Promise.all([
-        adminApi.listWorkflows(true),
-        adminApi.listApprovalPermissions(),
-      ]);
-      setWorkflows(w.data);
-      setPermissions(p.data);
+      setWorkflows((await adminApi.listWorkflows(true)).data);
     } catch (err) {
       setError(uiError(err));
     } finally {
@@ -187,53 +154,27 @@ const Workflows = () => {
     void load();
   }, [load]);
 
-  // Who approves, by the permission's plain name.
-  const labelKeyOf = useCallback(
-    (code: string) => permissions.find((item) => item.code === code)?.labelKey,
-    [permissions],
-  );
-  const permissionLabel = useCallback(
-    (code: string) => {
-      const key = labelKeyOf(code);
-      return key ? t(key) : t("workflow.permissionUnknown");
-    },
-    [labelKeyOf, t],
-  );
-  // A blank step is saved under its permission's name in the source language (Vietnamese),
-  // whatever language the administrator uses: forms collect source-language content only.
-  const defaultStepName = useCallback(
-    (code: string) => tSource(labelKeyOf(code) ?? "workflow.permissionUnknown"),
-    [labelKeyOf, tSource],
-  );
-
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return workflows;
     return workflows.filter(
       (w) =>
         w.name.toLowerCase().includes(q) ||
-        w.steps.some((step) =>
-          stepPermissions(step).some((code) => permissionLabel(code).toLowerCase().includes(q)),
-        ),
+        w.steps.some((step) => step.name.toLowerCase().includes(q)),
     );
-  }, [workflows, query, permissionLabel]);
+  }, [workflows, query]);
 
   // Why nobody can approve a step of an active workflow, in words.
-  const issueText = (issue: WorkflowStepIssue, stepNumber: number) =>
-    t(`workflow.issue.${issue.issue}`, {
-      n: stepNumber,
-      permission: permissionLabel(issue.permission),
-    });
+  const issueText = (issue: WorkflowStepIssue, step: WorkflowStep) =>
+    t(`workflow.issue.${issue.issue}`, { n: step.order, name: step.name });
   const issueFor = (w: WorkflowConfig | undefined, step: WorkflowStep) =>
-    w?.stepIssues?.find(
-      (issue) => issue.order === step.order && issue.permission === step.approverPermission,
-    );
+    w?.stepIssues?.find((issue) => issue.order === step.order);
 
   const renderChain = (w: WorkflowConfig) => {
     const steps = w.steps.toSorted((a, b) => a.order - b.order);
-    const issues = steps.flatMap((step, index) => {
+    const issues = steps.flatMap((step) => {
       const issue = issueFor(w, step);
-      return issue ? [{ issue, n: index + 1 }] : [];
+      return issue ? [{ issue, step }] : [];
     });
     return (
       <div className="space-y-1.5">
@@ -245,10 +186,7 @@ const Workflows = () => {
             const issue = issueFor(w, step);
             const blocked = issue != null;
             return (
-              <li
-                key={`${step.order}-${step.approverPermission}`}
-                className="flex items-center gap-1.5"
-              >
+              <li key={step.order} className="flex items-center gap-1.5">
                 {index > 0 && (
                   <ChevronRight
                     className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
@@ -272,9 +210,7 @@ const Workflows = () => {
                       {groupNumber(index + 1)}
                     </span>
                   )}
-                  <span className="font-medium text-foreground">
-                    {stepPermissions(step).map(permissionLabel).join(" + ")}
-                  </span>
+                  <span className="font-medium text-foreground">{step.name}</span>
                 </span>
               </li>
             );
@@ -282,8 +218,8 @@ const Workflows = () => {
         </ol>
         {issues.length > 0 && (
           <ul className="space-y-0.5 text-xs text-destructive" data-testid="wf-step-issues">
-            {issues.map(({ issue, n }) => (
-              <li key={`${issue.order}-${issue.permission}`}>{issueText(issue, n)}</li>
+            {issues.map(({ issue, step }) => (
+              <li key={issue.order}>{issueText(issue, step)}</li>
             ))}
           </ul>
         )}
@@ -318,7 +254,6 @@ const Workflows = () => {
   const [form, setForm] = useState<FormData>(emptyForm);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-
   // Which business action the form is for: a known one, "other" (codes typed by hand), or
   // none yet. Each business action has one workflow, so the ones in use are offered disabled.
   const [otherBusiness, setOtherBusiness] = useState(false);
@@ -394,39 +329,28 @@ const Workflows = () => {
     setDialogOpen(true);
   };
 
-  // A step still named after its previous permission takes the new permission's name.
-  const changeStepPermission = (index: number, code: string) => {
-    setForm((prev) => ({
-      ...prev,
-      steps: prev.steps.map((step, i) => {
-        if (i !== index) return step;
-        const followsPrevious =
-          step.approverPermission !== "" && step.name === defaultStepName(step.approverPermission);
-        return { ...step, approverPermission: code, name: followsPrevious ? "" : step.name };
-      }),
-    }));
-  };
-
-  // The permissions of the chosen action, each with how many people could be picked.
-  const permissionOptions = (selected: string, taken: string[] = []) => {
-    const prefix = PERMISSION_PREFIXES[businessKeyOf(form.module, form.action)] ?? "";
-    const offered = permissions.filter(
-      (item) =>
-        item.code === selected || (item.code.startsWith(prefix) && !taken.includes(item.code)),
-    );
-    return (
-      <>
-        {offered.map((item) => (
-          <SelectItem key={item.code} value={item.code}>
-            {t(item.labelKey)} · {t("workflow.holderCount", { count: item.holderCount })}
-          </SelectItem>
-        ))}
-        {selected && !labelKeyOf(selected) && (
-          <SelectItem value={selected}>{t("workflow.permissionUnknown")}</SelectItem>
-        )}
-      </>
-    );
-  };
+  // The roles and role groups of the chosen action, each with the people who could be picked.
+  // A typed action code changes on every keystroke, so the request waits for a pause.
+  const [approverOptions, setApproverOptions] = useState<ApproverOptions | null>(null);
+  const [optionsError, setOptionsError] = useState<string | null>(null);
+  useEffect(() => {
+    const module = form.module.trim().toLowerCase();
+    const action = form.action.trim().toLowerCase();
+    setApproverOptions(null);
+    setOptionsError(null);
+    if (!dialogOpen || !module || !action) return;
+    let current = true;
+    const timer = setTimeout(() => {
+      adminApi
+        .listApproverOptions(module, action)
+        .then((response) => current && setApproverOptions(response.data))
+        .catch((err) => current && setOptionsError(uiError(err)));
+    }, 300);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [dialogOpen, form.module, form.action, uiError]);
 
   const patchStep = (index: number, patch: Partial<WorkflowStep>) => {
     setForm((prev) => ({
@@ -483,8 +407,12 @@ const Workflows = () => {
       setFormError(t("workflow.stepsRequired"));
       return;
     }
-    if (form.steps.some((s) => !s.approverPermission)) {
-      setFormError(t("workflow.stepPermissionRequired"));
+    if (form.steps.some((s) => !s.name.trim())) {
+      setFormError(t("workflow.stepNameRequired"));
+      return;
+    }
+    if (form.steps.some((s) => s.approverRoles.length + s.approverRoleGroups.length === 0)) {
+      setFormError(t("workflow.stepRolesRequired"));
       return;
     }
     const payload: UpsertWorkflowConfigRequest = {
@@ -496,14 +424,10 @@ const Workflows = () => {
       sortOrder: Number.isFinite(form.sortOrder) ? Math.max(0, form.sortOrder) : 0,
       steps: form.steps.map((s, i) => ({
         order: i + 1,
-        // An unnamed step reads as its permission.
-        name: s.name.trim() || defaultStepName(s.approverPermission),
-        approverPermission: s.approverPermission,
-        additionalApproverPermissions: takesCoApprovers(module, action)
-          ? (s.additionalApproverPermissions ?? []).filter(Boolean)
-          : [],
+        name: s.name.trim(),
+        approverRoles: s.approverRoles,
+        approverRoleGroups: s.approverRoleGroups,
         slaHours: Number.isFinite(s.slaHours) ? Math.max(0, s.slaHours) : 0,
-        requireAllApprovers: s.requireAllApprovers,
         conditionExpression: s.conditionExpression?.trim() || null,
       })),
     };
@@ -625,7 +549,7 @@ const Workflows = () => {
                 aria-label={t("common.search")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={t("workflow.searchByNameOrPermission")}
+                placeholder={t("workflow.searchByNameOrStep")}
                 className="pl-9"
               />
             </div>
@@ -750,7 +674,7 @@ const Workflows = () => {
             <DialogTitle>
               {editingId != null ? t("workflow.editModalTitle") : t("workflow.createModalTitle")}
             </DialogTitle>
-            <DialogDescription>{t("workflow.dialogIntroPermission")}</DialogDescription>
+            <DialogDescription>{t("workflow.dialogIntro")}</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-5">
@@ -778,7 +702,7 @@ const Workflows = () => {
               {business === businessKeyOf("quotes", "approve") && (
                 <p className="flex gap-2 rounded-md border bg-muted/40 p-2.5 text-xs text-foreground">
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                  {t("workflow.quoteRulePermission")}
+                  {t("workflow.quoteRule")}
                 </p>
               )}
             </FieldScope>
@@ -912,107 +836,12 @@ const Workflows = () => {
                         </Button>
                       </div>
                     </div>
-                    <FieldScope className="space-y-1">
-                      <Label className="text-xs">{t("workflow.field.approverPermission")} *</Label>
-                      <Select
-                        value={step.approverPermission}
-                        onValueChange={(v) => changeStepPermission(idx, v)}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder={t("workflow.permissionPlaceholder")} />
-                        </SelectTrigger>
-                        <SelectContent>{permissionOptions(step.approverPermission)}</SelectContent>
-                      </Select>
-                      <p className="text-xs text-muted-foreground">
-                        {t("workflow.approverPermissionHint")}
-                      </p>
-                      {(() => {
-                        // The saved step's problem, while its permission is unchanged in the form.
-                        const issue = issueFor(editingWorkflow, step);
-                        return issue ? (
-                          <p role="alert" className="text-xs text-destructive">
-                            {issueText(issue, idx + 1)}
-                          </p>
-                        ) : null;
-                      })()}
-                    </FieldScope>
-                    {takesCoApprovers(form.module, form.action) && (
-                      <FieldScope className="space-y-1.5">
-                        <Label className="text-xs">{t("workflow.field.coPermissions")}</Label>
-                        {(step.additionalApproverPermissions ?? []).map((code, coIdx) => {
-                          const list = step.additionalApproverPermissions ?? [];
-                          return (
-                            <div key={coIdx} className="flex items-center gap-1">
-                              <Select
-                                value={code}
-                                onValueChange={(v) =>
-                                  patchStep(idx, {
-                                    additionalApproverPermissions: list.map((c, i) =>
-                                      i === coIdx ? v : c,
-                                    ),
-                                  })
-                                }
-                              >
-                                <SelectTrigger
-                                  aria-label={t("workflow.field.coPermission", { n: coIdx + 1 })}
-                                >
-                                  <SelectValue placeholder={t("workflow.permissionPlaceholder")} />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {permissionOptions(code, stepPermissions(step))}
-                                </SelectContent>
-                              </Select>
-                              <Button
-                                type="button"
-                                size="icon"
-                                variant="ghost"
-                                onClick={() =>
-                                  patchStep(idx, {
-                                    additionalApproverPermissions: list.filter(
-                                      (_, i) => i !== coIdx,
-                                    ),
-                                  })
-                                }
-                                aria-label={t("workflow.removeCoPermission")}
-                                className="h-8 w-8 shrink-0 text-destructive hover:text-destructive"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
-                            </div>
-                          );
-                        })}
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() =>
-                            patchStep(idx, {
-                              additionalApproverPermissions: [
-                                ...(step.additionalApproverPermissions ?? []),
-                                "",
-                              ],
-                            })
-                          }
-                        >
-                          <Plus className="mr-1 h-3.5 w-3.5" />
-                          {t("workflow.addCoPermission")}
-                        </Button>
-                        <p className="text-xs text-muted-foreground">
-                          {t("workflow.coPermissionHint")}
-                        </p>
-                      </FieldScope>
-                    )}
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
                       <FieldScope className="space-y-1">
-                        <Label className="text-xs">{t("workflow.field.stepNameOptional")}</Label>
+                        <Label className="text-xs">{t("workflow.field.stepName")} *</Label>
                         <Input
                           value={step.name}
                           onChange={(e) => patchStep(idx, { name: e.target.value })}
-                          placeholder={
-                            step.approverPermission
-                              ? defaultStepName(step.approverPermission)
-                              : undefined
-                          }
                           className="h-9"
                         />
                       </FieldScope>
@@ -1028,25 +857,49 @@ const Workflows = () => {
                           }
                           className="h-9"
                         />
-                        <p className="text-xs text-muted-foreground">
-                          {t("workflow.deadlineHint")}
-                        </p>
-                      </FieldScope>
-                      <FieldScope className="flex items-start gap-2 sm:col-span-2">
-                        <FieldControl>
-                          <Checkbox
-                            checked={step.requireAllApprovers}
-                            onCheckedChange={(v) =>
-                              patchStep(idx, { requireAllApprovers: v === true })
-                            }
-                            className="mt-0.5"
-                          />
-                        </FieldControl>
-                        <Label className="text-xs font-normal leading-snug">
-                          {t("workflow.field.everyHolderMustApprove")}
-                        </Label>
                       </FieldScope>
                     </div>
+                    <p className="-mt-1 text-xs text-muted-foreground">
+                      {t("workflow.deadlineHint")}
+                    </p>
+                    <FieldScope className="space-y-1.5">
+                      <Label className="text-xs">{t("workflow.field.approverRoles")} *</Label>
+                      <p className="text-xs text-muted-foreground">
+                        {t("workflow.approverRoles.hint")}
+                      </p>
+                      {form.module && form.action ? (
+                        optionsError ? (
+                          <p role="alert" className="text-xs text-destructive">
+                            {optionsError}
+                          </p>
+                        ) : (
+                          <ApproverRolePicker
+                            options={approverOptions}
+                            roles={step.approverRoles}
+                            roleGroups={step.approverRoleGroups}
+                            onChange={({ roles, roleGroups }) =>
+                              patchStep(idx, {
+                                approverRoles: roles,
+                                approverRoleGroups: roleGroups,
+                              })
+                            }
+                          />
+                        )
+                      ) : (
+                        <p className="text-xs text-muted-foreground">
+                          {t("workflow.approverRoles.pickBusinessFirst")}
+                        </p>
+                      )}
+                      {(() => {
+                        // The saved step's problem, shown while the step still has its saved order.
+                        const issue = issueFor(editingWorkflow, step);
+                        return issue ? (
+                          <p role="alert" className="text-xs text-destructive">
+                            {issueText(issue, step)}
+                          </p>
+                        ) : null;
+                      })()}
+                    </FieldScope>
                   </li>
                 ))}
               </ol>

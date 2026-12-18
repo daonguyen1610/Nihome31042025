@@ -280,7 +280,6 @@ export interface QuoteApprovalCandidate {
   id: number;
   name: string;
   email: string;
-  roleCode: string;
   roleName: string;
   roleLabelKey?: string | null;
   departmentId?: number | null;
@@ -290,8 +289,6 @@ export interface QuoteApprovalCandidate {
 export interface QuoteApprovalStep {
   order: number;
   name: string;
-  roleCode: string;
-  roleLabelKey?: string | null;
   approverUserId: number;
   approverName: string;
   state: "Approved" | "Current" | "Waiting";
@@ -299,22 +296,16 @@ export interface QuoteApprovalStep {
   dueAt?: string | null;
   /** False when this approver can no longer approve (deactivated, other role, no permission). */
   available?: boolean;
-  /** For a department role (Trưởng bộ phận), the department the step names. */
-  departmentLabelKey?: string | null;
+  /** A person tagged by name, not picked from the workflow's roles. */
+  tagged?: boolean;
 }
 
 /** A step of the quote workflow for the next submission, with who may approve it. */
 export interface QuoteApprovalChainStep {
   order: number;
   name: string;
-  roleCode: string;
-  roleName: string;
-  roleLabelKey?: string | null;
   slaHours: number;
-  everyoneApproves: boolean;
   candidates: QuoteApprovalCandidate[];
-  /** For a department role (Trưởng bộ phận), the department the step names. */
-  departmentLabelKey?: string | null;
 }
 
 export interface QuoteApprovalPreview {

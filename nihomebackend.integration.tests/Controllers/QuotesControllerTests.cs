@@ -507,10 +507,10 @@ public class QuotesControllerTests : IntegrationTestBase
         var board = await UserIdAsync("BGD");
         var procurementHead = await UserIdAsync("DEPT_HEAD:PROCUREMENT");
 
-        // Step 1 asks for the sales check permission; step 2 for the Board approval permission.
+        // Step 1 asks for the head of the CRM department; step 2 for the Board.
         var chain = (await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}/approval-chain")))
             .EnumerateArray().ToList();
-        chain.Select(step => step.GetProperty("roleCode").GetString()).Should().Equal(ApprovalPermissions.QuoteSalesCheck, ApprovalPermissions.QuoteBoard);
+        chain.Select(step => step.GetProperty("name").GetString()).Should().Equal("Phòng Kinh doanh kiểm tra", "Ban Giám đốc phê duyệt");
         IEnumerable<int> Candidates(int step) =>
             chain[step].GetProperty("candidates").EnumerateArray().Select(item => item.GetProperty("id").GetInt32());
         Candidates(0).Should().Contain(crmHead);
@@ -795,7 +795,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task QuoteApproval_FollowsTheConfiguredChain_StepByStep() => await WithQuoteWorkflowAsync(async () =>
     {
-        (await SaveQuoteWorkflowAsync((ApprovalPermissions.QuoteSalesCheck, false), (ApprovalPermissions.QuoteBoard, false))).EnsureSuccessStatusCode();
+        (await SaveQuoteWorkflowAsync(CrmHeadRole, BoardRole)).EnsureSuccessStatusCode();
         var procurement = await UserIdAsync("DEPT_HEAD:CRM");
         var admin = await UserIdAsync("BGD");
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
@@ -804,7 +804,7 @@ public class QuotesControllerTests : IntegrationTestBase
         // The sender sees each step with the people who may approve it.
         var chain = (await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}/approval-chain")))
             .EnumerateArray().ToList();
-        chain.Select(step => step.GetProperty("roleCode").GetString()).Should().Equal(ApprovalPermissions.QuoteSalesCheck, ApprovalPermissions.QuoteBoard);
+        chain.Select(step => step.GetProperty("name").GetString()).Should().Equal("Bước 1", "Bước 2");
         chain[1].GetProperty("candidates").EnumerateArray().Select(c => c.GetProperty("id").GetInt32())
             .Should().Contain(admin);
 
@@ -834,7 +834,7 @@ public class QuotesControllerTests : IntegrationTestBase
 
         // The administrator applies another chain while the quote waits: the quote keeps
         // the chain it was sent with.
-        (await SaveQuoteWorkflowAsync((ApprovalPermissions.QuoteSalesCheck, false))).EnsureSuccessStatusCode();
+        (await SaveQuoteWorkflowAsync(CrmHeadRole)).EnsureSuccessStatusCode();
         (await DecideAsAsync("BGD", quoteId, "approve")).StatusCode.Should().Be(HttpStatusCode.OK);
         var approved = await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId));
         approved.Status.Should().Be(QuoteStatus.Approved);
@@ -849,7 +849,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task QuoteApproval_RejectedAtALaterStep_GoesBackToSalesWithoutTheChain() => await WithQuoteWorkflowAsync(async () =>
     {
-        (await SaveQuoteWorkflowAsync((ApprovalPermissions.QuoteSalesCheck, false), (ApprovalPermissions.QuoteBoard, false))).EnsureSuccessStatusCode();
+        (await SaveQuoteWorkflowAsync(CrmHeadRole, BoardRole)).EnsureSuccessStatusCode();
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         var quoteId = await CreateQuoteAsync();
         (await SubmitWithChainAsync(quoteId, await UserIdAsync("DEPT_HEAD:CRM"), await UserIdAsync("BGD")))
@@ -871,7 +871,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task QuoteApproval_OnePersonApprovesOneStep() => await WithQuoteWorkflowAsync(async () =>
     {
-        (await SaveQuoteWorkflowAsync((ApprovalPermissions.QuoteSalesCheck, false), (ApprovalPermissions.QuoteSalesCheck, false)))
+        (await SaveQuoteWorkflowAsync(CrmHeadRole, CrmHeadRole))
             .EnsureSuccessStatusCode();
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         var quoteId = await CreateQuoteAsync();
@@ -883,26 +883,12 @@ public class QuotesControllerTests : IntegrationTestBase
     });
 
     [Fact]
-    public async Task QuoteApproval_EveryoneInARoleApprovesInTurn_WithoutBeingChosen() => await WithQuoteWorkflowAsync(async () =>
+    public async Task QuoteWorkflow_CannotUseARoleThatDoesNotExist() => await WithQuoteWorkflowAsync(async () =>
     {
-        (await SaveQuoteWorkflowAsync((ApprovalPermissions.QuoteSalesCheck, false), (ApprovalPermissions.QuoteBoard, true))).EnsureSuccessStatusCode();
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
-        var quoteId = await CreateQuoteAsync();
-
-        (await SubmitWithChainAsync(quoteId, await UserIdAsync("DEPT_HEAD:CRM"))).StatusCode.Should().Be(HttpStatusCode.OK);
-        var steps = QuoteApprovalChain.Read((await WithDbAsync(db =>
-            db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId))).ApprovalStepsJson);
-        steps.Should().HaveCountGreaterThan(1);
-        steps.Skip(1).Should().OnlyContain(step => step.Permission == ApprovalPermissions.QuoteBoard);
-    });
-
-    [Fact]
-    public async Task QuoteWorkflow_CannotUseAPermissionThatIsNotAnApprovalStep() => await WithQuoteWorkflowAsync(async () =>
-    {
-        var response = await SaveQuoteWorkflowAsync((ApprovalPermissions.QuoteSalesCheck, false), ("crm.quotes.view", false));
+        var response = await SaveQuoteWorkflowAsync(CrmHeadRole, "NO_SUCH_ROLE");
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("WORKFLOW_STEP_PERMISSION_INVALID");
+        (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("WORKFLOW_STEP_ROLE_INVALID");
     });
 
     [Fact]
@@ -1003,7 +989,7 @@ public class QuotesControllerTests : IntegrationTestBase
             quote.ApprovalApproverUserId = procurement;
             quote.ApprovalStepsJson = withOneStepList
                 ? QuoteApprovalChain.Write([new QuoteApprovalStep(1, "Trưởng phòng Cung ứng được chọn duyệt",
-                    "DEPT_HEAD:PROCUREMENT", null, 24, procurement, "Trưởng phòng Cung ứng", DateTime.UtcNow, null)])
+                    NihomeBackend.Models.Rbac.DefaultApproverRules.ProcurementHead.Key, 24, procurement, "Trưởng phòng Cung ứng", DateTime.UtcNow, null)])
                 : null;
             quote.ApprovalStepIndex = withOneStepList ? 0 : null;
             return await db.SaveChangesAsync();
@@ -1029,7 +1015,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task QuoteApproval_WhenTheWorkflowIsTurnedOff_SendsThroughTheTwoStepFallback() => await WithQuoteWorkflowAsync(async () =>
     {
-        (await SaveQuoteWorkflowAsync((ApprovalPermissions.QuoteBoard, false))).EnsureSuccessStatusCode();
+        (await SaveQuoteWorkflowAsync(BoardRole)).EnsureSuccessStatusCode();
         await WithDbAsync(async db =>
         {
             (await db.WorkflowConfigs.SingleAsync(item => item.Module == "quotes" && item.Action == "approve")).IsActive = false;
@@ -1040,12 +1026,12 @@ public class QuotesControllerTests : IntegrationTestBase
 
         var chain = (await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}/approval-chain")))
             .EnumerateArray().ToList();
-        chain.Select(step => step.GetProperty("roleCode").GetString()).Should().Equal(ApprovalPermissions.QuoteSalesCheck, ApprovalPermissions.QuoteBoard);
+        chain.Select(step => step.GetProperty("name").GetString()).Should().Equal("Phòng Kinh doanh kiểm tra", "Ban Giám đốc phê duyệt");
         (await SubmitWithApprovalAsync(quoteId)).StatusCode.Should().Be(HttpStatusCode.OK);
 
         var steps = QuoteApprovalChain.Read((await WithDbAsync(db =>
             db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId))).ApprovalStepsJson);
-        steps.Select(step => (step.Permission, step.SlaHours)).Should().Equal((ApprovalPermissions.QuoteSalesCheck, 24), (ApprovalPermissions.QuoteBoard, 48));
+        steps.Select(step => (step.RuleKey, step.SlaHours)).Should().Equal((DefaultApproverRules.CrmHead.Key, 24), (DefaultApproverRules.Board.Key, 48));
         steps.Select(step => step.ApproverUserId).Should()
             .Equal(await UserIdAsync("DEPT_HEAD:CRM"), await UserIdAsync("BGD"));
     });
@@ -1053,7 +1039,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task QuoteApproval_NextApproverNoLongerEligible_StopsTheHandOverAndSaysWhatToDo() => await WithQuoteWorkflowAsync(async () =>
     {
-        (await SaveQuoteWorkflowAsync((ApprovalPermissions.QuoteSalesCheck, false), (ApprovalPermissions.QuoteBoard, false))).EnsureSuccessStatusCode();
+        (await SaveQuoteWorkflowAsync(CrmHeadRole, BoardRole)).EnsureSuccessStatusCode();
         var admin = await UserIdAsync("BGD");
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         var quoteId = await CreateQuoteAsync();
@@ -1148,7 +1134,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task QuoteApproval_EveryoneInTheChain_SeesTheQuote_WithoutSeeingAllQuotes() => await WithQuoteWorkflowAsync(async () =>
     {
-        (await SaveQuoteWorkflowAsync((ApprovalPermissions.QuoteSalesCheck, false), (ApprovalPermissions.QuoteBoard, false))).EnsureSuccessStatusCode();
+        (await SaveQuoteWorkflowAsync(CrmHeadRole, BoardRole)).EnsureSuccessStatusCode();
         await WithoutViewAllAsync(async () =>
         {
             await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
@@ -1176,7 +1162,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task QuoteApproval_PersonInTwoSteps_IsNamed() => await WithQuoteWorkflowAsync(async () =>
     {
-        (await SaveQuoteWorkflowAsync((ApprovalPermissions.QuoteSalesCheck, false), (ApprovalPermissions.QuoteSalesCheck, false)))
+        (await SaveQuoteWorkflowAsync(CrmHeadRole, CrmHeadRole))
             .EnsureSuccessStatusCode();
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         var quoteId = await CreateQuoteAsync();
@@ -1191,12 +1177,15 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task QuoteWorkflow_WithAStepNobodyHolds_ShowsItAndBlocksTheSend() => await WithQuoteWorkflowAsync(async () =>
     {
-        (await SaveQuoteWorkflowAsync((ApprovalPermissions.QuoteSalesCheck, false), (ApprovalPermissions.QuoteBoard, false))).EnsureSuccessStatusCode();
-        var board = ApprovalPermissions.QuoteBoard.Split('.', 3);
-        var revoked = await WithDbAsync(db => PermissionGrantTestHelper.RevokeAsync(db, $"{board[0]}.{board[1]}", board[2]));
+        // A role nobody has been given: step 2 has no one to pick.
+        await WithDbAsync(async db =>
+        {
+            db.Roles.Add(new Role { Code = EmptyRoleCode, Name = "Vai trò chưa có ai" });
+            return await db.SaveChangesAsync();
+        });
         try
         {
-
+            (await SaveQuoteWorkflowAsync(CrmHeadRole, EmptyRoleCode)).EnsureSuccessStatusCode();
             await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
             var quoteWorkflow = (await ReadJsonAsync(await Client.GetAsync("/api/workflows?includeInactive=true")))
                 .EnumerateArray().Single(item => item.GetProperty("module").GetString() == "quotes" &&
@@ -1205,23 +1194,25 @@ public class QuotesControllerTests : IntegrationTestBase
             issue.GetProperty("order").GetInt32().Should().Be(2);
             issue.GetProperty("issue").GetString().Should().Be("NoHolder");
 
-            // Sales hears the same at submission, with the step and its permission.
+            // Sales hears the same at submission, with the step and its name.
             await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
             var quoteId = await CreateQuoteAsync();
             var body = await ReadJsonAsync(await SubmitWithChainAsync(quoteId, await UserIdAsync("DEPT_HEAD:CRM")));
             body.GetProperty("code").GetString().Should().Be("QUOTE_APPROVAL_STEP_NO_APPROVER");
             body.GetProperty("params").GetProperty("step").GetInt32().Should().Be(2);
-            body.GetProperty("params").GetProperty("roleLabelKey").GetString().Should().Be(ApprovalPermissions.LabelKey(ApprovalPermissions.QuoteBoard));
+            body.GetProperty("params").GetProperty("stepName").GetString().Should().Be("Bước 2");
         }
         finally
         {
             await WithDbAsync(async db =>
             {
-                await PermissionGrantTestHelper.RestoreAsync(db, revoked);
-                return 0;
+                db.Roles.RemoveRange(db.Roles.Where(role => role.Code == EmptyRoleCode));
+                return await db.SaveChangesAsync();
             });
         }
     });
+
+    private const string EmptyRoleCode = "TEST_EMPTY_ROLE";
 
     private async Task<string?> QuoteRowVersionAsync(int quoteId) =>
         (await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"))).GetProperty("rowVersion").GetString();
@@ -1285,7 +1276,10 @@ public class QuotesControllerTests : IntegrationTestBase
         }
     }
 
-    private async Task<HttpResponseMessage> SaveQuoteWorkflowAsync(params (string Permission, bool Everyone)[] steps)
+    private const string CrmHeadRole = "DEPT_HEAD:CRM";
+    private const string BoardRole = "BGD";
+
+    private async Task<HttpResponseMessage> SaveQuoteWorkflowAsync(params string[] roles)
     {
         var prior = Client.DefaultRequestHeaders.Authorization;
         try
@@ -1299,13 +1293,12 @@ public class QuotesControllerTests : IntegrationTestBase
                 description = "Chuỗi duyệt báo giá kiểm thử",
                 isActive = true,
                 sortOrder = 10,
-                steps = steps.Select((step, index) => new
+                steps = roles.Select((role, index) => new
                 {
                     order = index + 1,
                     name = $"Bước {index + 1}",
-                    approverPermission = step.Permission,
+                    approverRoles = new[] { role },
                     slaHours = 24,
-                    requireAllApprovers = step.Everyone,
                 }).ToArray(),
             };
             var existing = await WithDbAsync(db => db.WorkflowConfigs.AsNoTracking()

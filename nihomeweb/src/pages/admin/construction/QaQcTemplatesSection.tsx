@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FilePlus2, Search } from "lucide-react";
 import { PageEmpty, PageNoMatches } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -136,7 +137,10 @@ export function QaQcTemplatesSection({
     <section className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h3 className="font-semibold">{t("construction.qaQc.templates")}</h3>
+          <h3 className="flex items-center gap-1.5 font-semibold">
+            {t("construction.qaQc.templates")}
+            <InfoTip>{t("construction.qaQc.templatesInfo")}</InfoTip>
+          </h3>
           {templates.length > 0 && (
             <p className="text-xs text-muted-foreground">
               {t("construction.qaQc.templateCount", {
@@ -184,7 +188,6 @@ export function QaQcTemplatesSection({
         seed={seed}
         acting={acting}
         canEditJson={canManage}
-        canViewTranslations={has(ADMIN_PERMS.entityTranslations)}
         onClose={() => setSeed(null)}
         onSubmit={save}
       />

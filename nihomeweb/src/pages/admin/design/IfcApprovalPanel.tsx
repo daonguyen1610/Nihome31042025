@@ -127,7 +127,6 @@ export const IfcApprovalPanel = ({ release, canSend: mayManage, onChanged }: Pro
     const text = t(key, {
       stepName: b.stepName ?? "",
       personName: b.personName ?? "",
-      permission: b.reason ? t(b.reason) : "",
     });
     return text === key ? b.message : text;
   };

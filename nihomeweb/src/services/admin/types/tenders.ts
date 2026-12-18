@@ -26,9 +26,8 @@ export const TENDER_STAGES: TenderStage[] = [
 ];
 
 export interface TenderStageApproverOptionsResponse {
-  roleCode?: string | null;
-  roleName?: string | null;
-  roleLabelKey?: string | null;
+  /** Null when Luồng duyệt has no active step for this stage. */
+  stepName?: string | null;
   candidates: TenderAssigneeOptionResponse[];
 }
 

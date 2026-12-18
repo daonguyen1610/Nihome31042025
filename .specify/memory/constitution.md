@@ -1,6 +1,7 @@
 <!--
 Sync Impact Report
-- Version: 1.2.0 -> 1.3.0 (MINOR: a feature spec directory is temporary and folds into its module spec when its PR merges; was 1.0.0 at first ratification)
+- Version: 1.4.1 -> 2.0.0 (MAJOR: Principle X redefined; approval steps name roles and role groups, not permissions, by the product owner's decision of 2026-12-18)
+- Earlier: 1.2.0 -> 1.3.0 (MINOR: a feature spec directory is temporary and folds into its module spec when its PR merges; was 1.0.0 at first ratification)
 - Source: the project rules that lived in CLAUDE.md (formerly AGENTS.md); moved here unchanged in meaning.
 - Templates: plan-template.md "Constitution Check" reads the principles below; spec, tasks and checklist templates need no change.
 - Follow-up: none.
@@ -57,14 +58,13 @@ New and changed code is clean code that follows SOLID: names that state intent, 
 
 ### X. Access goes through RBAC
 
-Every view, action and approval is granted by a permission in the role matrix, never by a role name or a department.
+Every view and action is granted by a permission in the role matrix, never by a role name or a department. Approval steps are the one exception (see the last two bullets).
 
-- Server code, UI and workflow settings check permission codes. No role code, role name, department code or department match decides who may see, do, receive or approve something. Roles and departments only label people and group grants for ADMIN.
-- An approval step names one permission. Submitting lists the active users who hold it; the submitter picks one of them, and only that person or their active delegate decides. The submitter and the author of the record can never be picked.
-- Holding the permission is enough for records of every department.
-- A new action or approval adds its permission to the catalog, seeds the default grants, and shows in the role matrix with a plain Vietnamese label.
-- When nobody can be picked, submitting is blocked, and the message names the permission ADMIN must grant.
-- A role code may appear only in seed data for initial grants and in the rules that protect the system accounts (SUPER_ADMIN and ADMIN cannot be removed or stripped of their rights).
+- Server code, UI and settings check permission codes. No role code, role name, department code or department match decides who may see, do or receive something. Roles and departments only label people and group grants for ADMIN.
+- A new action adds its permission to the catalog, seeds the default grants, and shows in the role matrix with a plain Vietnamese label.
+- A role code may appear in seed data for initial grants, in the rules that protect the system accounts (SUPER_ADMIN and ADMIN cannot be removed or stripped of their rights), and in approval steps.
+- An approval step in a workflow (Cấu hình, Luồng duyệt) names the roles and role groups that may approve it, chosen by ADMIN (several allowed, system roles not selectable). Submitting lists the active people in those roles or groups who also hold the permissions that open the record; the submitter picks one of them, and only that person or their active delegate decides. That person's approval completes the step. The submitter and the author of the record can never be picked, and nobody is picked for the submitter.
+- When nobody can be picked, submitting is blocked, and the message names the step whose roles ADMIN must fix.
 
 ## Domain guardrails
 
@@ -170,7 +170,7 @@ A hard delete is a business operation, not a `DbSet.Remove` call. Every user-fac
 - E2E covers rendering, SPA mounting, JavaScript errors, routes and stack wiring such as CORS and health checks. Add or change E2E only when the acceptance contract depends on the browser: navigation, focus and keyboard, keeping form input, browser-only APIs, or frontend-backend wiring. Presentation-only changes with unchanged behavior get a live browser review at the affected widths, not an E2E test. No copied visual assertions across suites and no screenshot tests by default.
 - A live E2E pass runs against the Compose-served app (`BASE_URL`). A Vite dev server, mocked API or in-memory backend can back a separate UI test, but it never counts as a live E2E pass.
 - Integration and E2E tests cover whole business pipelines, with happy and negative paths, realistic data and the customer's real scenarios.
-- Each business step runs as its real actor: a user who holds that step's permission through the seeded grants, which follow the NICON approval matrix (PRD v2 section 4) and the project RACI (Principle X). The salesperson creates leads, quotes and sale contracts; Trưởng bộ phận, PM, Chỉ huy trưởng, QS, Kế toán and Cung ứng act in their own flows. Use the seeded account: `TEST_USERS` in `nihomeweb/e2e/fixtures/auth.ts`, `TestDataSeeder.BusinessRolePhonesByCode` in integration tests, and the role code in unit tests.
+- Each business step runs as its real actor: a user who holds that step's permission or role through the seeded grants, which follow the NICON approval matrix (PRD v2 section 4) and the project RACI (Principle X). The salesperson creates leads, quotes and sale contracts; Trưởng bộ phận, PM, Chỉ huy trưởng, QS, Kế toán and Cung ứng act in their own flows. Use the seeded account: `TEST_USERS` in `nihomeweb/e2e/fixtures/auth.ts`, `TestDataSeeder.BusinessRolePhonesByCode` in integration tests, and the role code in unit tests.
 - Super Admin and Admin are for supervision and configuration (users, roles, workflows, settings, master data) and for tests about those. A business step run as Super Admin passes view-all and owner checks and hides the very defects the test should find.
 - Fixtures outside the flow under test may be created through the database or an admin call; the steps under test still run as the actor. Where an approval chain excludes the creator or owner, make the creator someone other than every approver.
 - Find the root cause before changing a failing test or the product.
@@ -208,4 +208,4 @@ Add nothing else under `docs/` unless the user changes this list. Specs live in 
 
 This constitution overrides other project guidance where they conflict; `CLAUDE.md` holds the day-to-day working method and imports this file. Amend it with `/speckit-constitution` in a reviewed PR that states the reason. Versioning: MAJOR when a principle is removed or redefined, MINOR when one is added or materially expanded, PATCH for wording. `/speckit-plan` checks each plan against these principles, `/speckit-analyze` flags violations as critical, and reviewers check PRs against them. A justified exception is recorded in the plan's Complexity Tracking table, or in the PR body when the plan stays out of the repo.
 
-**Version**: 1.4.1 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-13
+**Version**: 2.0.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-18

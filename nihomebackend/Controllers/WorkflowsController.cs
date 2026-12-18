@@ -23,10 +23,11 @@ public class WorkflowsController(IWorkflowConfigService svc) : ControllerBase
         [FromQuery] bool includeInactive = false, CancellationToken ct = default)
         => Ok(await svc.ListAsync(includeInactive, ct));
 
-    [HttpGet("approval-permissions")]
+    [HttpGet("approver-options")]
     [RequirePermission("workflow", "view")]
-    public async Task<ActionResult<List<ApprovalPermissionResponse>>> ApprovalPermissions(CancellationToken ct) =>
-        Ok(await svc.ApprovalPermissionsAsync(ct));
+    public async Task<ActionResult<ApproverOptionsResponse>> ApproverOptions(
+        [FromQuery] string module, [FromQuery] string action, CancellationToken ct) =>
+        Ok(await svc.ApproverOptionsAsync(module, action, ct));
 
     [HttpGet("{id:int}")]
     [RequirePermission("workflow", "view")]

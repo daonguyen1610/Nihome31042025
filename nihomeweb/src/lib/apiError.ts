@@ -126,7 +126,6 @@ const CODED_ERRORS: Record<string, string> = {
   SHOP_REV_OPEN_EXISTS: "shopDrawing.rev.error.openExists",
   SHOP_REV_REASON_INVALID: "shopDrawing.rev.error.reasonInvalid",
   SHOP_REV_NOTE_REQUIRED: "shopDrawing.rev.error.noteRequired",
-  QUOTE_WORKFLOW_EVERYONE_ROLE_REPEATED: "workflow.error.everyonePermissionRepeated",
   DRIVE_NOT_CONNECTED: "settings.drive.test.notConnected",
   DRIVE_INVALID_ROOT: "settings.drive.test.invalidRoot",
   DRIVE_RECONNECT_REQUIRED: "settings.drive.test.reconnectRequired",
@@ -140,9 +139,9 @@ const CODED_ERRORS: Record<string, string> = {
   USER_TOO_MANY_SUPER_ADMINS: "adminUsers.error.tooManySuperAdmins",
   USER_DEPARTMENT_REQUIRED: "adminUsers.validation.department",
   WORKFLOW_TOO_MANY_STEPS: "workflow.error.tooManySteps",
-  WORKFLOW_CO_APPROVER_NOT_ALLOWED: "workflow.error.coPermissionNotAllowed",
-  WORKFLOW_STEP_PERMISSION_TWICE: "workflow.error.stepPermissionTwice",
-  WORKFLOW_STEP_PERMISSION_INVALID: "workflow.error.stepPermissionInvalid",
+  WORKFLOW_STEP_NAME_REQUIRED: "workflow.error.stepNameRequired",
+  WORKFLOW_STEP_ROLES_REQUIRED: "workflow.error.stepRolesRequired",
+  WORKFLOW_STEP_ROLE_INVALID: "workflow.error.stepRoleInvalid",
   APPROVAL_NO_HOLDER: "workflow.error.noHolder",
   MY_WORK_DUE_SOON_DAYS_INVALID: "myWork.error.dueSoonInvalid",
   WORK_TASK_OVERDUE_INTERVAL_INVALID: "myWork.error.overdueIntervalInvalid",
@@ -181,7 +180,6 @@ const CODED_ERRORS: Record<string, string> = {
   IFC_CLIENT_APPROVAL_MISSING: "ifcRelease.error.IFC_CLIENT_APPROVAL_MISSING",
   IFC_DRAWING_NOT_READY: "ifcRelease.error.IFC_DRAWING_NOT_READY",
   IFC_RECIPIENT_NOT_ELIGIBLE: "ifcRelease.error.IFC_RECIPIENT_NOT_ELIGIBLE",
-  WORKFLOW_IFC_EVERYONE_NOT_ALLOWED: "workflow.error.ifcEveryoneNotAllowed",
 };
 
 /** Error-code prefixes whose texts live in a translation namespace; a code without its own text keeps the server message. */
@@ -212,16 +210,9 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
   // The people a step cannot reach by email travel beside the code, not under params.
   if (data.code === "APPROVAL_EMAIL_MISSING" && "people" in data && Array.isArray(data.people))
     params.names = data.people.map((person: { name?: string }) => person.name ?? "").join(", ");
-  // The server names the missing permission by its translation key.
-  if (data.code === "APPROVAL_NO_HOLDER" && typeof raw.reason === "string")
-    params.permission = t(raw.reason);
   // A role is named by its translation key, so it reads in the user's language.
-  const roleOf = (item: Record<string, unknown>) => {
-    const role = item.roleLabelKey ? t(String(item.roleLabelKey)) : String(item.roleName ?? "");
-    return role;
-  };
-  if (typeof raw.roleLabelKey === "string" || typeof raw.roleName === "string")
-    params.role = roleOf(raw);
+  if (typeof raw.roleLabelKey === "string") params.role = t(raw.roleLabelKey);
+  else if (typeof raw.roleName === "string") params.role = raw.roleName;
   return t(key, params);
 }
 

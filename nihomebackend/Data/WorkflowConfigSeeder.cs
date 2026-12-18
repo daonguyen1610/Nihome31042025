@@ -1,6 +1,5 @@
 using System.Reflection;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Models.Rbac;
@@ -55,16 +54,6 @@ public static class WorkflowConfigSeeder
         var definedPairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var hasUpdates = false;
 
-        // Before anything reads the stored steps: ADMIN's chains keep their order, only the approver changes.
-        foreach (var workflow in existingByPair.Values)
-        {
-            if (ToPermissionSteps(WorkflowKey(workflow.Module, workflow.Action), workflow.StepsJson) is not { } converted)
-                continue;
-            workflow.StepsJson = converted;
-            workflow.UpdatedAt = now;
-            hasUpdates = true;
-        }
-
         foreach (var wfEl in workflowsEl.EnumerateArray())
         {
             var module = ReadString(wfEl, "module").ToLowerInvariant();
@@ -95,36 +84,24 @@ public static class WorkflowConfigSeeder
                     throw new InvalidDataException($"Invalid workflow step definition: {pairKey}.");
                 }
                 var stepName = ReadString(stepEl, "name");
-                var approver = ReadString(stepEl, "approverPermission");
+                var rule = new ApproverRule(ReadStrings(stepEl, "approverRoles"), ReadStrings(stepEl, "approverRoleGroups"));
                 var order = 0;
                 var hasValidOrder = stepEl.TryGetProperty("order", out var orderElement)
                     && orderElement.ValueKind == JsonValueKind.Number
                     && orderElement.TryGetInt32(out order);
-                if (string.IsNullOrEmpty(stepName) || string.IsNullOrEmpty(approver) ||
+                if (string.IsNullOrEmpty(stepName) || rule.IsEmpty ||
                     !hasValidOrder || order <= 0 || !stepOrders.Add(order))
                 {
                     throw new InvalidDataException($"Invalid workflow step definition: {pairKey}.");
-                }
-                EnsureStepPermission(approver, pairKey);
-
-                var coApprovers = new List<string>();
-                if (stepEl.TryGetProperty("additionalApproverPermissions", out var coEl) && coEl.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var coCode in coEl.EnumerateArray().Select(item => item.GetString() ?? ""))
-                    {
-                        EnsureStepPermission(coCode, pairKey);
-                        coApprovers.Add(coCode);
-                    }
                 }
 
                 steps.Add(new WorkflowStepResponse
                 {
                     Order = order,
                     Name = stepName,
-                    ApproverPermission = approver,
-                    AdditionalApproverPermissions = coApprovers.Count > 0 ? coApprovers : null,
+                    ApproverRoles = [.. rule.Roles],
+                    ApproverRoleGroups = [.. rule.RoleGroups],
                     SlaHours = ReadInt(stepEl, "slaHours", 0),
-                    RequireAllApprovers = ReadBool(stepEl, "requireAllApprovers", false),
                     ConditionExpression = ReadOptionalString(stepEl, "conditionExpression"),
                 });
             }
@@ -203,9 +180,7 @@ public static class WorkflowConfigSeeder
                     !step.TryGetProperty("name", out var name) ||
                     name.ValueKind != JsonValueKind.String ||
                     string.IsNullOrWhiteSpace(name.GetString()) ||
-                    !step.TryGetProperty("approverPermission", out var approver) ||
-                    approver.ValueKind != JsonValueKind.String ||
-                    string.IsNullOrWhiteSpace(approver.GetString()) ||
+                    !HasApprovers(step) ||
                     !step.TryGetProperty("order", out var order) ||
                     !order.TryGetInt32(out var orderValue) ||
                     orderValue <= 0 ||
@@ -223,82 +198,13 @@ public static class WorkflowConfigSeeder
         }
     }
 
-    private static void EnsureStepPermission(string code, string pairKey)
-    {
-        if (!ApprovalPermissions.IsStepPermission(code))
-            throw new InvalidDataException($"Unknown workflow approval permission '{code}': {pairKey}.");
-    }
+    private static bool HasApprovers(JsonElement step) =>
+        ReadStrings(step, "approverRoles").Count + ReadStrings(step, "approverRoleGroups").Count > 0;
 
-    /// <summary>
-    /// The permission that replaces the role each default step named, per workflow. A role outside
-    /// this table stays as written; Luồng duyệt then shows the step so ADMIN picks a permission.
-    /// </summary>
-    private static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> RoleSteps =
-        new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.OrdinalIgnoreCase)
-        {
-            [WorkflowKey("quotes", "approve")] = Map(("*:CRM", ApprovalPermissions.QuoteSalesCheck),
-                ("DEPT_HEAD:CRM", ApprovalPermissions.QuoteSalesCheck), ("BGD", ApprovalPermissions.QuoteBoard)),
-            [WorkflowKey("contracts", "sign")] = Map(("LEGAL_OFFICER", ApprovalPermissions.ContractLegal),
-                ("ACCOUNTANT", ApprovalPermissions.ContractFinance), ("DEPT_HEAD:CRM", ApprovalPermissions.ContractSales),
-                ("BGD", ApprovalPermissions.ContractBoard)),
-            [WorkflowKey("contracts", "purchase-within-limit")] = PurchaseSteps(),
-            [WorkflowKey("contracts", "purchase-over-limit")] = PurchaseSteps(),
-            [WorkflowKey("opportunities", "gate1")] = Map(("DEPT_HEAD:CRM", ApprovalPermissions.OpportunitySalesCheck),
-                ("BGD", ApprovalPermissions.OpportunityBoard)),
-            [WorkflowKey("tenders", "submit")] = TenderSteps(),
-            [WorkflowKey("tenders", "advance-stage")] = TenderSteps(),
-            [WorkflowKey("design.concepts", "approve")] = Map(("DESIGN_MANAGER", ApprovalPermissions.ConceptFinalize)),
-            [WorkflowKey("design.shop", "issue-for-construction")] = Map(
-                ("DESIGN_MANAGER", ApprovalPermissions.IfcDesignCheck), ("PM", ApprovalPermissions.IfcProjectApprove)),
-        };
-
-    private static IReadOnlyDictionary<string, string> PurchaseSteps() => Map(
-        ("DEPT_HEAD:PROCUREMENT", ApprovalPermissions.PurchaseProcurement),
-        ("BGD", ApprovalPermissions.PurchaseBoard), ("PM", ApprovalPermissions.PurchaseProject));
-
-    private static IReadOnlyDictionary<string, string> TenderSteps() => Map(
-        ("DEPT_HEAD:CRM", ApprovalPermissions.TenderSalesCheck), ("BGD", ApprovalPermissions.TenderBoard),
-        ("TENDER_QS", ApprovalPermissions.TenderQs));
-
-    private static IReadOnlyDictionary<string, string> Map(params (string Role, string Permission)[] pairs) =>
-        pairs.ToDictionary(pair => pair.Role, pair => pair.Permission, StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Steps stored before approval permissions, rewritten; null when there is nothing to change.</summary>
-    private static string? ToPermissionSteps(string pairKey, string? stepsJson)
-    {
-        if (string.IsNullOrWhiteSpace(stepsJson)) return null;
-        JsonNode? root;
-        try
-        {
-            root = JsonNode.Parse(stepsJson);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-
-        if (root is not JsonArray steps) return null;
-        var table = RoleSteps.GetValueOrDefault(pairKey);
-        string Replace(string role) => table?.GetValueOrDefault(role.Trim()) ?? role;
-        var changed = false;
-        foreach (var step in steps.OfType<JsonObject>())
-        {
-            if (step.Remove("approverRoleCode", out var approver))
-            {
-                step["approverPermission"] = Replace(approver?.ToString() ?? "");
-                changed = true;
-            }
-
-            if (step.Remove("additionalApproverRoleCodes", out var others) && others is JsonArray list)
-            {
-                step["additionalApproverPermissions"] =
-                    new JsonArray(list.Select(item => (JsonNode)Replace(item?.ToString() ?? "")).ToArray());
-                changed = true;
-            }
-        }
-
-        return changed ? steps.ToJsonString(StepsJsonOptions) : null;
-    }
+    private static List<string> ReadStrings(JsonElement el, string name) =>
+        el.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.Array
+            ? prop.EnumerateArray().Select(item => (item.GetString() ?? "").Trim()).Where(code => code.Length > 0).ToList()
+            : [];
 
     private static string ReadString(JsonElement el, string name) =>
         el.TryGetProperty(name, out var prop) ? (prop.GetString() ?? string.Empty).Trim() : string.Empty;

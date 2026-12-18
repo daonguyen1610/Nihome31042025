@@ -213,10 +213,10 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         waiting = waiting.Where(quote => ApprovalDecisionRules.QuoteApproverMayDecide(quote.ApprovalApproverUserId,
             quote.SubmittedByUserId, quote.OwnerUserId, quote.CreatedByUserId, userId)).ToList();
         var canDecide = await quoteApprovals.CanDecideAsync(waiting
-            .Select(quote => (userId, QuoteApprovalChain.CurrentPermission(quote.ApprovalStepsJson, quote.ApprovalStepIndex)))
+            .Select(quote => (userId, QuoteApprovalChain.CurrentRuleKey(quote.ApprovalStepsJson, quote.ApprovalStepIndex)))
             .Distinct().ToList(), ct);
         return waiting
-            .Where(quote => canDecide.Contains((userId, QuoteApprovalChain.CurrentPermission(quote.ApprovalStepsJson, quote.ApprovalStepIndex))))
+            .Where(quote => canDecide.Contains((userId, QuoteApprovalChain.CurrentRuleKey(quote.ApprovalStepsJson, quote.ApprovalStepIndex))))
             .Select(quote => new Entry(new PendingApprovalItemResponse
             {
                 Source = PendingApprovalSources.Quote,
@@ -255,10 +255,10 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             .ToList();
         var current = mine.Select(item => (item.Contract, Step: item.Steps[item.Contract.ReviewStepIndex!.Value])).ToList();
         var canDecide = await QuoteApprovalChain.CanDecideAsync(db, permissions,
-            current.Select(item => (userId, item.Step.Permission)).Distinct().ToList(),
+            current.Select(item => (userId, item.Step.RuleKey)).Distinct().ToList(),
             ContractReviewService.ReviewPermissions, ct);
         return current
-            .Where(item => canDecide.Contains((userId, item.Step.Permission)))
+            .Where(item => canDecide.Contains((userId, item.Step.RuleKey)))
             .Select(item => new Entry(new PendingApprovalItemResponse
             {
                 Source = PendingApprovalSources.ContractReview,
@@ -294,10 +294,10 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 item.Item.SubmittedByUserId, item.Item.OwnerUserId, userId) == ContractReviewTurn.Yours)
             .Select(item => (item.Item, Step: item.Steps[item.Item.StepIndex!.Value])).ToList();
         var canDecide = await QuoteApprovalChain.CanDecideAsync(db, permissions,
-            current.Select(item => (userId, item.Step.Permission)).Distinct().ToList(),
+            current.Select(item => (userId, item.Step.RuleKey)).Distinct().ToList(),
             OpportunityAssessmentService.ReviewPermissions, ct);
         return current
-            .Where(item => canDecide.Contains((userId, item.Step.Permission)))
+            .Where(item => canDecide.Contains((userId, item.Step.RuleKey)))
             .Select(item => new Entry(new PendingApprovalItemResponse
             {
                 Source = PendingApprovalSources.OpportunityAssessment,
@@ -335,22 +335,22 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 tender.PreparerUserId,
             }).ToListAsync(ct);
         var entries = new List<Entry>();
-        // The stage's approval permission and whether the caller holds it are the same for every tender in
-        // that stage, so each is read once per stage or permission, not once per tender. The sender and
+        // The stage's approver rule and whether the caller matches it are the same for every tender in
+        // that stage, so each is read once per stage or rule, not once per tender. The sender and
         // preparer are already excluded by the rule above.
-        var permissionByStage = new Dictionary<(TenderStage, bool), string?>();
-        var holdsPermission = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        var ruleKeyByStage = new Dictionary<(TenderStage, bool), string?>();
+        var holdsRule = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         foreach (var tender in waiting)
         {
             if (!ApprovalDecisionRules.TenderStageApproverMayApprove(
                     tender.StageApproverUserId, tender.StageRequestedByUserId, tender.PreparerUserId, userId)) continue;
-            if (!permissionByStage.TryGetValue((tender.Stage, tender.GateTwoChecked), out var permission))
-                permissionByStage[(tender.Stage, tender.GateTwoChecked)] = permission =
-                    await TenderStageFlow.ApproverPermissionAsync(db, tender.Stage, tender.GateTwoChecked, ct);
-            if (permission is null || !ApprovalPermissions.IsStepPermission(permission)) continue;
-            if (!holdsPermission.TryGetValue(permission, out var holds))
-                holdsPermission[permission] = holds = (await permissions.FilterByRolePermissionsAsync([userId],
-                    [permission, .. ApprovalPermissions.Required[permission]], ct)).Contains(userId);
+            if (!ruleKeyByStage.TryGetValue((tender.Stage, tender.GateTwoChecked), out var ruleKey))
+                ruleKeyByStage[(tender.Stage, tender.GateTwoChecked)] = ruleKey =
+                    await TenderStageFlow.ApproverRuleKeyAsync(db, tender.Stage, tender.GateTwoChecked, ct);
+            if (ruleKey is null || ApproverRule.FromKey(ruleKey) is not { } rule) continue;
+            if (!holdsRule.TryGetValue(ruleKey, out var holds))
+                holdsRule[ruleKey] = holds = (await permissions.FilterByApproverRuleAsync([userId], rule,
+                    ApprovalRecordPermissions.For("tenders", "submit"), ct)).Contains(userId);
             if (!holds) continue;
             entries.Add(new Entry(new PendingApprovalItemResponse
             {

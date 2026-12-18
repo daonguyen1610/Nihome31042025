@@ -481,8 +481,8 @@ thiết kế/thi công chỉ seed ở môi trường `Development`
   người duyệt cần `crm.contracts.view` và quyền duyệt của bước; migration
   `AddContractReview`, `Down` đưa UnderReview/Approved về Draft); các luồng khác là cấu hình tham chiếu. Mặc định
   `quotes|approve` (seed cho cài đặt mới, theo ma trận phê duyệt ngày 19/11/2026 và xác nhận
-  05/12/2026) có hai bước: quyền `approval.quotes.sales-check` "Phòng Kinh doanh kiểm tra" (24 giờ), rồi
-  `approval.quotes.board` "Ban Giám đốc phê duyệt" (48 giờ). Migration `AlignQuoteApprovalWorkflow` từng sửa chuỗi cũ
+05/12/2026) có hai bước: "Phòng Kinh doanh kiểm tra" (Trưởng bộ phận Kinh doanh, 24 giờ), rồi
+  "Ban Giám đốc phê duyệt" (Ban Giám đốc, 48 giờ). Migration `AlignQuoteApprovalWorkflow` từng sửa chuỗi cũ
   (Sales Manager → BGĐ) và ghi chú mẫu thông báo, chỉ khi admin chưa sửa; cách nhận "chưa sửa"
   của nó (mô tả khớp, từng bước đọc bằng `OPENJSON ... EXCEPT`) là mẫu cho bước chuyển luồng
   mặc định cũ sang mới. Việc chuyển dòng `quotes|approve` còn đúng bản một bước
@@ -711,19 +711,20 @@ Các module bên dưới chỉ ghi phần khác biệt; mặc định áp dụng
   không gọi backend và không lưu liên kết với bộ mẫu. Migration
   `RemoveDeptHeadDepartmentSelectorText` xóa 2 nhãn của ô chọn phòng cũ, vì
   `TranslationSeeder` chỉ thêm khóa.
-- **Quyền duyệt của bước (#634).** Mỗi bước của luồng duyệt chọn một quyền trong danh mục
-  `ApprovalPermissions` (`Models/Rbac`): mã `approval.<nghiệp vụ>.<bước>` cùng `design.concepts.finalize`.
-  `StepsJson` lưu `approverPermission` (và `additionalApproverPermissions` khi bước có quyền cùng
-  duyệt); `ApprovalPermissions.Required` ghi các quyền xem đi kèm mà người duyệt phải có. Người gửi
-  chọn một người giữ quyền, trừ bước "mọi người có quyền đều duyệt". Ai giữ quyền được lấy từ
-  `PermissionService.FilterByRolePermissionsAsync`, không xét vai trò hay phòng. `WorkflowConfigSeeder`
-  đổi các dòng `approverRoleCode` cũ sang quyền theo bảng `RoleSteps`; mã chưa biết giữ nguyên để
-  bước cũ đang chạy đọc được (`ApprovalPermissions.IsLegacyRoleReference`). `GET
-  /api/workflows/approval-permissions` trả mã, khoá nhãn và số người giữ quyền cho màn hình cấu hình.
-  Luồng lưu không hợp lệ trả `WORKFLOW_STEP_PERMISSION_INVALID` (quyền ngoài danh mục hoặc để trống),
-  `WORKFLOW_STEP_PERMISSION_TWICE`, `WORKFLOW_CO_APPROVER_NOT_ALLOWED`, `WORKFLOW_IFC_EVERYONE_NOT_ALLOWED`
-  hoặc `QUOTE_WORKFLOW_EVERYONE_ROLE_REPEATED`. Danh sách luồng đang bật trả `stepIssues`
-  (`PermissionUnknown`, `NoHolder`). Không còn kiểm vai trò hay phòng khi chọn người duyệt.
+- **Vai trò duyệt của bước (đảo #634, 18/12/2026).** Mỗi bước của luồng duyệt có tên, thời hạn
+  và danh sách vai trò hoặc nhóm vai trò được duyệt (`ApproverRule` trong `Models/Rbac`). `StepsJson` lưu
+  `approverRoles` (mã vai trò; vai trò theo phòng như Trưởng bộ phận ghi `ROLE:NHÓM`) và
+  `approverRoleGroups`. Bước vẫn lưu khoá quy tắc `ROLES#GROUPS` trong trường `roleCode` của chuỗi đã
+  ghim lúc gửi. Khi gửi duyệt, người gửi chọn một người; người đó duyệt xong là bước hoàn tất. Ứng viên
+  là người đang hoạt động thuộc vai trò hoặc nhóm vai trò của bước và giữ các quyền mở hồ sơ
+  (`ApprovalRecordPermissions`); bộ lọc nằm ở `PermissionService.FilterByApproverRuleAsync`. ADMIN và
+  SUPER_ADMIN không chọn được. `GET /api/workflows/approver-options?module=&action=` trả các vai trò, nhóm
+  vai trò và người đủ điều kiện cho màn hình cấu hình. Quy tắc phân quyền "duyệt theo quyền" của Nguyên tắc X chỉ
+  còn áp cho nơi khác; bước duyệt là ngoại lệ do chủ sản phẩm quyết định. Không giữ tương thích với định dạng
+  cũ: `WorkflowConfigSeeder` dựng lại luồng không có bước hợp lệ từ `defaults.json`, và các quyền `approval.*`
+  của bước đã bị xoá khi khởi động (`RbacSeeder.RemoveRetiredApprovalPermissions`).
+  Luồng lưu không hợp lệ trả `WORKFLOW_STEP_NAME_REQUIRED`, `WORKFLOW_STEP_ROLES_REQUIRED` hoặc
+  `WORKFLOW_STEP_ROLE_INVALID`. Danh sách luồng đang bật trả `stepIssues` (`RoleMissing`, `NoHolder`).
 - **Quyền thay cho mã vai trò và phòng trong nghiệp vụ (#634, giai đoạn 2).** Dịch vụ không còn so
   `RbacRoleCodes` hay `Department` để quyết định ai được làm, nhận hay duyệt; mỗi chỗ đó nay hỏi
   `IPermissionService` (`HasAsync`, `FilterByRolePermissionAsync`). Quyền mới trong danh mục, mặc định
@@ -1166,13 +1167,13 @@ tạo kèm giá cũ vẫn giữ cho tích hợp và test lịch sử. Sales khô
 Opportunity của owner khác. Gửi lại `Idempotency-Key` trả response tạo ban đầu.
 
 Duyệt nội bộ theo luồng `quotes|approve` ở `/admin/workflows` (`QuoteApprovalChain`; không
-có luồng đang bật thì chuỗi dự phòng `QuoteApprovalChain.Default` gồm hai bước `approval.quotes.sales-check` (24 giờ) và `approval.quotes.board` (48 giờ), bằng
+có luồng đang bật thì chuỗi dự phòng `QuoteApprovalChain.Default` gồm hai bước Trưởng bộ phận Kinh doanh (24 giờ) và Ban Giám đốc (48 giờ), bằng
 luồng seed; báo giá cũ không có `ApprovalStepsJson` vẫn dùng `QuoteApprovalChain.DefaultApproverRole`
 = `DEPT_HEAD:PROCUREMENT`, theo xác nhận 05/12/2026):
 
-- Người của một bước là người đang hoạt động giữ quyền của bước đó (`approval.quotes.sales-check`,
-  `approval.quotes.board`) cùng `crm.quotes.view` + `crm.quotes.approve`; quyền theo phòng chỉ tính
-  cho người thuộc phòng đó. Mọi phòng đều được duyệt khi giữ quyền. Quyền `crm.quotes.approve` cũng cho
+- Người của một bước là người đang hoạt động thuộc vai trò hoặc nhóm vai trò của bước đó, cùng
+  `crm.quotes.view` + `crm.quotes.approve`; vai trò theo phòng (Trưởng bộ phận) chỉ tính cho
+  người thuộc phòng đó. Quyền `crm.quotes.approve` cũng cho
   `extend-validity` mọi báo giá (không giới hạn theo phạm vi bản ghi).
 - Người lập (`CreatedByUserId`), người gửi duyệt và người phụ trách báo giá (`Quote.OwnerUserId`) bị loại khỏi ứng viên mọi
   bước (`ChainAsync`, `CandidatesAsync`) và không quyết định được: `approve`, `reject-internal`
@@ -1180,9 +1181,9 @@ luồng seed; báo giá cũ không có `ApprovalStepsJson` vẫn dùng `QuoteApp
   trước (báo giá chờ từ trước đợt này). Báo giá chờ không đổi được người phụ trách. Mục Chờ tôi duyệt
   (`PendingApprovalService.QuotesAsync`) đặt `OtherAuthors = [OwnerUserId, CreatedByUserId]` nên không liệt kê, và duyệt thay không áp cho họ.
 
-- `approval-chain` trả từng bước với user đang hoạt động có quyền của bước, có
-  `crm.quotes.approve`, `crm.quotes.view`, email hợp lệ, khác người gọi và khác người phụ trách báo giá. Bước
-  `requireAllApprovers` không cần chọn: mọi user hợp lệ thành một mục, duyệt lần lượt.
+- `approval-chain` trả từng bước với user đang hoạt động thuộc vai trò hoặc nhóm vai trò của bước, có
+  `crm.quotes.approve`, `crm.quotes.view`, email hợp lệ, khác người gọi và khác người phụ trách báo giá. Mỗi bước
+  một người, do người gửi chọn.
 - `approval-email-preview` và `submit` nhận `approverUserIds` (một người cho mỗi bước cần
   chọn, theo thứ tự; `approverUserId` vẫn nhận cho chuỗi một bước). Server dựng chuỗi, từ
   chối khi bước không có ai hợp lệ, thiếu/thừa người hay một người ở hai bước, rồi ghim
@@ -1230,26 +1231,22 @@ luồng seed; báo giá cũ không có `ApprovalStepsJson` vẫn dùng `QuoteApp
   `ChainApprovers.Any(...)`, có index. Migration `AddQuoteChainApprovers` điền bảng từ
   `ApprovalStepsJson` của báo giá đã gửi (bỏ người dùng không còn). Xoá cứng người dùng xoá các
   dòng của họ. Sửa, gửi khách, xoá và tải lên/xoá tài liệu vẫn chỉ dành cho chủ báo giá.
-- Lưu luồng `quotes|approve` đang bật (`WorkflowConfigService.ValidateAsync`) bị từ chối khi quyền của
-  một bước lặp ở bước khác trong lúc bước kia bật "mọi người đều duyệt"
-  (`QUOTE_WORKFLOW_EVERYONE_ROLE_REPEATED`). Bước nào chưa có ai giữ quyền hiện ở `stepIssues` và
-  chặn lúc gửi duyệt (`QUOTE_APPROVAL_STEP_NO_APPROVER`, `params.roleLabelKey` là khoá nhãn quyền).
+- Lưu luồng đang bật (`WorkflowConfigService.ValidateAsync`) bị từ chối khi bước thiếu tên
+  (`WORKFLOW_STEP_NAME_REQUIRED`), không có vai trò hay nhóm vai trò nào (`WORKFLOW_STEP_ROLES_REQUIRED`) hoặc
+  chọn vai trò không dùng để duyệt (`WORKFLOW_STEP_ROLE_INVALID`). Bước nào chưa có ai đủ điều kiện hiện ở `stepIssues` và
+  chặn lúc gửi duyệt (`QUOTE_APPROVAL_STEP_NO_APPROVER`, `params.step` và `params.stepName`).
 - Mọi luồng lưu qua `WorkflowConfigService.ValidateAsync` có tối đa `MaxApprovalSteps` = 3 bước
   (Lập → Kiểm tra → Phê duyệt, người lập không tính); vượt thì `400 WORKFLOW_TOO_MANY_STEPS`
   (`params.max`, `params.count`). Ngoại lệ: `tenders|advance-stage` (`TenderStageFlow`), mỗi bước ứng
   với một bước gói thầu. Luồng đã lưu với hơn 3 bước không bị đổi; giới hạn chỉ áp khi lưu.
-  Seed `tenders|submit` là `approval.tenders.sales-check` → `approval.tenders.board`; migration
-  `TenderSubmitChainTbpThenBgd` chuyển dòng cũ chỉ khi `StepsJson` còn đúng bằng seed trước đó.
-- Một bước có thể có quyền cùng duyệt: `additionalApproverPermissions` (NICON D1). Bước không có thì
-  JSON bỏ hẳn trường này, nên `StepsJson` cũ giữ nguyên. `QuoteApprovalChain.ConfiguredAsync` tách
-  bước đó thành một mục cho mỗi quyền, cùng `order` và tên; mỗi quyền một người, duyệt lần lượt.
-  Mỗi quyền chỉ một lần trong một bước (`400 WORKFLOW_STEP_PERMISSION_TWICE`); `quotes|approve`, `tenders|advance-stage`
-  và luồng IFC không nhận quyền cùng duyệt (`400 WORKFLOW_CO_APPROVER_NOT_ALLOWED`).
-  Seed `contracts|sign` bước 1 là `approval.contracts.legal` + `approval.contracts.finance`; migration
-  `ContractSignLegalAndAccountant` chuyển dòng cũ chỉ khi `StepsJson` còn đúng bằng seed trước đó.
-  Tắt luồng thì không bị kiểm, để admin tắt được luồng đang hỏng. Danh sách và chi tiết luồng
-  đang bật trả `stepIssues` (`PermissionUnknown` khi mã không còn trong danh mục, `NoHolder` khi
-  chưa ai giữ quyền) cho dòng đã lưu trước khi có các kiểm tra này.
+  Seed `tenders|submit` là Trưởng bộ phận Kinh doanh → Ban Giám đốc.
+- Seed `contracts|sign`: bước 1 "Pháp chế hoặc Kế toán soát xét" (vai trò Phụ trách pháp lý và Kế toán; người
+  gửi chọn một người, người đó duyệt xong là hết bước), bước 2 Trưởng phòng Kinh doanh, bước 3 Ban Giám đốc.
+  Điều này khác quy định cũ NICON D1 (Pháp chế và Kế toán cùng duyệt); chủ sản phẩm đã đổi (18/12/2026), xem
+  `specs/002-crm-sales/spec.md` FR-016.
+- Tắt luồng thì không bị kiểm, để admin tắt được luồng đang hỏng. Danh sách và chi tiết luồng
+  đang bật trả `stepIssues` (`RoleMissing` khi vai trò đã chọn không còn, `NoHolder` khi chưa ai
+  thuộc các vai trò của bước và mở được hồ sơ).
 - Lỗi chặn của chuỗi duyệt trả `{ message, code, params }`: `message` tiếng Việt cho log và
   audit; frontend dịch theo `code` qua bảng duy nhất `CODED_ERRORS` trong `src/lib/apiError.ts`
   (cả `extractApiError` lẫn `getUiError`), vai trò lấy từ `params.roleLabelKey`. Các mã:
@@ -1402,8 +1399,8 @@ không cần quyền quản lý user).
   phê duyệt PRD v2 mục 4, sheet dòng 8); Draft → Signed trả `400` `CONTRACT_REVIEW_REQUIRED`
   và không đổi gì. Chuỗi duyệt hợp đồng mua vào: workflow `contracts` + `purchase-within-limit`
   hoặc `purchase-over-limit`, chọn lúc gửi theo `SiteSettings.ProcurementApprovalLimit`
-  (đổi sang VND bằng `UsdVndRate`); chưa cấu hình thì mặc định `approval.purchase-contracts.procurement`, rồi `approval.purchase-contracts.project`
-  (trong hạn mức hoặc hạn mức trống) hoặc `approval.purchase-contracts.board` (vượt) (`ContractReviewService`).
+(đổi sang VND bằng `UsdVndRate`); chưa cấu hình thì mặc định bước đầu là Trưởng bộ phận Cung ứng, rồi PM của dự án
+(trong hạn mức hoặc hạn mức trống) hoặc Ban Giám đốc (vượt) (`ContractReviewService`).
   Mức trần BOQ (#643): khi gửi duyệt hợp đồng mua vào loại `Supply` hoặc `Subcontract` có `OperationalProjectId`,
   `IContractBoqCeilingService` so từng dòng với BOQ thực hiện đã duyệt hiện hành của dự án (khớp theo `ItemCode` qua
   `BoqLineage`). Vượt là đơn giá lớn hơn `BudgetUnitPrice` (đổi sang VND bằng `UsdVndRate`) hoặc khối lượng dòng này cộng
@@ -3024,8 +3021,8 @@ thành `Released` khi người đúng bước duyệt xong bước cuối. Trạ
 (`IfcReleaseStatus`): `Draft`, `PendingCheck`, `PendingApproval`, `Released`, `Cancelled`.
 
 Luồng duyệt là luồng `design.shop / issue-for-construction` (Cài đặt → Luồng duyệt). Mỗi bước
-nêu một quyền duyệt (`approval.ifc.design-check`, `approval.ifc.project-approve`); người gửi
-chọn một người đang giữ quyền đó cho từng bước. Chuỗi và người đã chọn chốt lúc gửi, nằm ở
+nêu các vai trò hoặc nhóm vai trò được duyệt (mặc định Chủ nhiệm thiết kế rồi PM); người gửi
+chọn một người thuộc các vai trò đó cho từng bước. Chuỗi và người đã chọn chốt lúc gửi, nằm ở
 `IfcRelease.ApprovalStepsJson`. Người lập (`CreatedByUserId` và `SubmittedByUserId`) không
 được chọn và không duyệt gói của mình; một người chỉ duyệt một bước của mỗi lần gửi, trực
 tiếp hay duyệt thay.
@@ -3076,7 +3073,7 @@ Lỗi nghiệp vụ trả `400` với `{ code, message, params }`. Mã mới, gh
 | Nhóm | Mã |
 |---|---|
 | Luồng | `IFC_APPROVAL_FLOW_MISSING`, `IFC_APPROVAL_FLOW_INVALID` |
-| Người trong chuỗi | `APPROVAL_NO_HOLDER` (chưa ai giữ quyền của bước; `params.permission` là khoá nhãn quyền ADMIN cần cấp), `IFC_AUTHOR_IS_APPROVER`, `IFC_APPROVER_NOT_CHOSEN`, `IFC_APPROVER_TWICE` |
+| Người trong chuỗi | `APPROVAL_NO_HOLDER` (chưa ai thuộc vai trò của bước và mở được hồ sơ; `params.stepName` là tên bước ADMIN cần sửa), `IFC_AUTHOR_IS_APPROVER`, `IFC_APPROVER_NOT_CHOSEN`, `IFC_APPROVER_TWICE` |
 | Quyết định | `IFC_NOT_YOUR_TURN`, `IFC_NOT_ALLOWED`, `IFC_APPROVER_ALREADY_DECIDED`, `IFC_RETURN_REASON_REQUIRED`, `IFC_WITHDRAW_NOT_AUTHOR` |
 | Trạng thái | `IFC_NOT_DRAFT`, `IFC_NOT_PENDING`, `IFC_PENDING_LOCKED` |
 | Điều kiện phát hành (kiểm lúc gửi và kiểm lại lúc duyệt cuối) | `IFC_NO_ITEMS`, `IFC_NO_RECIPIENTS`, `IFC_CLIENT_APPROVAL_MISSING`, `IFC_DRAWING_NOT_READY`, `IFC_RECIPIENT_NOT_ELIGIBLE`, `IFC_PRIMARY_FILE_UNAVAILABLE`, `IFC_PRIMARY_FILE_NOT_APPROVED` |
@@ -3084,11 +3081,9 @@ Lỗi nghiệp vụ trả `400` với `{ code, message, params }`. Mã mới, gh
 `apiError.ts` nội suy `stepName`, `personName`, `drawingCode` vào thông báo. Gói chờ khoá tên,
 ghi chú, bản vẽ, nơi nhận và việc hủy (`IFC_PENDING_LOCKED`); người lập rút về `Draft` để sửa.
 
-Lưu luồng `design.shop / issue-for-construction` (tạo hoặc sửa, kể cả luồng đang tắt) trả
-`400` khi một bước có quyền cùng duyệt (`WORKFLOW_CO_APPROVER_NOT_ALLOWED`) hoặc bật "mọi
-người đều duyệt" (`WORKFLOW_IFC_EVERYONE_NOT_ALLOWED`). Mỗi bước do một người duyệt, và người
-gửi chọn người đó trong số người giữ quyền của bước; không còn bước nào gắn với Chủ nhiệm hay PM
-chính của dự án. Luồng đã lưu sai từ trước làm `submit` trả `IFC_APPROVAL_FLOW_INVALID`.
+Lưu luồng `design.shop / issue-for-construction` kiểm như mọi luồng: mỗi bước có tên và ít nhất một
+vai trò hoặc nhóm vai trò. Người gửi chọn một người trong số đó cho từng bước; không còn bước nào gắn
+với Chủ nhiệm hay PM chính của dự án. Luồng đã lưu sai từ trước làm `submit` trả `IFC_APPROVAL_FLOW_INVALID`.
 
 Hộp duyệt và duyệt thay: `GET /api/my-work/approvals` có nguồn `IfcRelease`
 (`linkUrl=/admin/ifc-releases/{id}`); danh sách ủy quyền thêm nguồn này, xem lịch sử cần

@@ -55,8 +55,7 @@ public enum IfcDecisionBlock
 public sealed record IfcChainStep(QuoteWorkflowStep Configured, int? ApproverUserId);
 
 /// <summary>Why a chain cannot be sent: a stable code, the step and the person it names.</summary>
-public sealed record IfcChainProblem(string Code, string? StepName = null, int? PersonUserId = null,
-    string? Permission = null);
+public sealed record IfcChainProblem(string Code, string? StepName = null, int? PersonUserId = null);
 
 public sealed record IfcChain(IReadOnlyList<IfcChainStep> Steps, IReadOnlyList<IfcChainProblem> Problems);
 
@@ -153,18 +152,16 @@ public static class ApprovalDecisionRules
     public const string IfcAction = "issue-for-construction";
 
     /// <summary>
-    /// Each step of the IFC release flow resolves to one person: no co-approver permissions (two
-    /// entries under one step) and no "everyone approves" step.
+    /// Each step of the IFC release flow resolves to one person, so its step orders are distinct.
     /// </summary>
     public static bool IfcFlowIsValid(IReadOnlyList<QuoteWorkflowStep> configured) =>
         configured.Count > 0 &&
-        configured.All(step => !step.EveryoneApproves) &&
         configured.Select(step => step.Order).Distinct().Count() == configured.Count;
 
     /// <summary>
     /// The chain of an IFC release and what stops it from being sent. <paramref name="chosen"/> holds one person
     /// per step, in order; null previews the chain before anyone is picked. <paramref name="mayDecide"/> says
-    /// whether a picked person may decide a step with that permission.
+    /// whether a picked person may decide a step with that rule key.
     /// </summary>
     public static IfcChain IfcBuildChain(IReadOnlyList<QuoteWorkflowStep> configured,
         IReadOnlyCollection<int> authors, IReadOnlyList<int>? chosen, Func<string, int, bool> mayDecide)
@@ -179,7 +176,7 @@ public static class ApprovalDecisionRules
 
         foreach (var step in steps)
         {
-            if (step.ApproverUserId is not int person || !mayDecide(step.Configured.Permission, person))
+            if (step.ApproverUserId is not int person || !mayDecide(step.Configured.RuleKey, person))
                 return new(steps, [new("IFC_APPROVER_NOT_CHOSEN", step.Configured.Name)]);
             if (authors.Contains(person))
                 return new(steps, [new("IFC_AUTHOR_IS_APPROVER", step.Configured.Name, person)]);

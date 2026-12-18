@@ -93,7 +93,6 @@ public class IfcReleaseChainStepResponse
 {
     public int Order { get; set; }
     public string Name { get; set; } = string.Empty;
-    public string Permission { get; set; } = string.Empty;
     public int SlaHours { get; set; }
     public int? ApproverUserId { get; set; }
     public string? ApproverName { get; set; }
@@ -116,8 +115,6 @@ public class IfcReleaseChainBlockerResponse
     public string Message { get; set; } = string.Empty;
     public string? StepName { get; set; }
     public string? PersonName { get; set; }
-    /// <summary>For <c>APPROVAL_NO_HOLDER</c>: the translation key of the permission to grant.</summary>
-    public string? Reason { get; set; }
 }
 
 public class IfcReleaseItemResponse

@@ -31,8 +31,8 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
     /// <summary>The chain when no "opportunities / gate1" workflow is active: department head, then BGĐ.</summary>
     private static readonly QuoteWorkflowStep[] DefaultSteps =
     [
-        new(1, "Trưởng bộ phận Kinh doanh kiểm tra", ApprovalPermissions.OpportunitySalesCheck, 24, false),
-        new(2, "Ban Giám đốc duyệt", ApprovalPermissions.OpportunityBoard, 48, false),
+        new(1, "Trưởng bộ phận Kinh doanh kiểm tra", DefaultApproverRules.CrmHead.Key, 24),
+        new(2, "Ban Giám đốc duyệt", DefaultApproverRules.Board.Key, 48),
     ];
 
     private static bool BeforeGate(OpportunityStage stage) =>
@@ -144,15 +144,12 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
         var picks = new Queue<int>(req.ApproverUserIds);
         foreach (var step in chain)
         {
-            var people = step.EveryoneApproves ? step.Candidates
-                : picks.TryDequeue(out var chosen) && step.Candidates.FirstOrDefault(c => c.Id == chosen) is { } person
-                    ? [person] : [];
-            if (people.Count == 0)
+            if (!picks.TryDequeue(out var chosen) || step.Candidates.FirstOrDefault(c => c.Id == chosen) is not { } approver)
                 throw new OpportunityOperationException(
                     "Mỗi bước của luồng Cổng 1 cần một người duyệt đang hoạt động, có quyền duyệt bước đó và khác người gửi.",
                     "OPPORTUNITY_ASSESSMENT_STEP_UNCHOSEN");
-            steps.AddRange(people.Select(p => new QuoteApprovalStep(step.Order, step.Name, step.RoleCode,
-                step.RoleLabelKey, step.SlaHours, p.Id, p.Name, null, null, step.DepartmentLabelKey)));
+            steps.Add(new QuoteApprovalStep(step.Order, step.Name, step.RuleKey, step.SlaHours, approver.Id,
+                approver.Name, null, null));
         }
         if (steps.GroupBy(s => s.ApproverUserId).Any(g => g.Count() > 1))
             throw new OpportunityOperationException("Mỗi người chỉ duyệt một bước. Chọn người khác cho các bước còn lại.",
@@ -312,7 +309,7 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
         var index = entity.StepIndex!.Value;
         // The sender and the owner never approve, even if they joined the role later.
         if (turn == ContractReviewTurn.Author ||
-            (await QuoteApprovalChain.CanDecideAsync(db, permissions, [(callerId, steps[index].Permission)],
+            (await QuoteApprovalChain.CanDecideAsync(db, permissions, [(callerId, steps[index].RuleKey)],
                 ReviewPermissions, ct)).Count == 0)
             throw new OpportunityOperationException(
                 "Bạn không còn đủ điều kiện duyệt bước này (vai trò hoặc quyền xem cơ hội đã đổi).",

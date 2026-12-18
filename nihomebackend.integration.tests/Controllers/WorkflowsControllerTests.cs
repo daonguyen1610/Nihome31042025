@@ -20,8 +20,8 @@ public class WorkflowsControllerTests : IntegrationTestBase
     {
         steps ??= new object[]
         {
-            new { order = 1, name = "Trưởng nhóm", approverPermission = "approval.quotes.sales-check", slaHours = 24, requireAllApprovers = false },
-            new { order = 2, name = "Giám đốc", approverPermission = "approval.quotes.board", slaHours = 48, requireAllApprovers = true },
+            new { order = 1, name = "Trưởng nhóm", approverRoles = new[] { "DEPT_HEAD:CRM" }, approverRoleGroups = Array.Empty<string>(), slaHours = 24 },
+            new { order = 2, name = "Giám đốc", approverRoles = new[] { "BGD" }, approverRoleGroups = Array.Empty<string>(), slaHours = 48 },
         };
         return new
         {
@@ -92,7 +92,7 @@ public class WorkflowsControllerTests : IntegrationTestBase
             name: "Renamed via integration test",
             steps: new object[]
             {
-                new { order = 1, name = "Solo step", approverPermission = "approval.quotes.board", slaHours = 12, requireAllApprovers = false },
+                new { order = 1, name = "Solo step", approverRoles = new[] { "BGD" }, approverRoleGroups = Array.Empty<string>(), slaHours = 12 },
             });
         var updated = await Client.PutAsJsonAsync($"/api/workflows/{id}", updatePayload);
         updated.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -131,7 +131,7 @@ public class WorkflowsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Create_WithUnknownApprovalPermission_ReturnsBadRequest()
+    public async Task Create_WithUnknownApprovalRole_ReturnsBadRequest()
     {
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
 
@@ -139,17 +139,18 @@ public class WorkflowsControllerTests : IntegrationTestBase
             action: RandomAction(),
             steps: new object[]
             {
-                new { order = 1, name = "X", approverPermission = "approval.ghost.not-in-rbac", slaHours = 24, requireAllApprovers = false },
+                new { order = 1, name = "X", approverRoles = new[] { "GHOST_ROLE" }, approverRoleGroups = Array.Empty<string>(), slaHours = 24 },
             }));
         res.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Theory]
-    // A step names one approval permission from the catalog; any other permission or none is refused.
-    [InlineData("crm.quotes.view")]
-    [InlineData("approval.quotes.no-such-step")]
-    [InlineData("")]
-    public async Task Create_WithAPermissionThatIsNotAnApprovalStep_ReturnsBadRequest(string approverPermission)
+    // A step lists roles or role groups ADMIN may pick; the system roles, unknown codes and none are refused.
+    [InlineData("ADMIN", "WORKFLOW_STEP_ROLE_INVALID")]
+    [InlineData("SUPER_ADMIN", "WORKFLOW_STEP_ROLE_INVALID")]
+    [InlineData("NO_SUCH_ROLE", "WORKFLOW_STEP_ROLE_INVALID")]
+    [InlineData("", "WORKFLOW_STEP_ROLES_REQUIRED")]
+    public async Task Create_WithARoleThatCannotApprove_ReturnsBadRequest(string role, string code)
     {
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
 
@@ -157,38 +158,63 @@ public class WorkflowsControllerTests : IntegrationTestBase
             action: RandomAction(),
             steps: new object[]
             {
-                new { order = 1, name = "X", approverPermission, slaHours = 24, requireAllApprovers = false },
+                new
+                {
+                    order = 1, name = "X", slaHours = 24, approverRoleGroups = Array.Empty<string>(),
+                    approverRoles = role.Length == 0 ? Array.Empty<string>() : new[] { role },
+                },
             }));
 
         res.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        // An empty permission is refused by request validation before the workflow rules run.
-        if (approverPermission.Length > 0)
-            (await ReadJsonAsync(res)).GetProperty("code").GetString().Should().Be("WORKFLOW_STEP_PERMISSION_INVALID");
+        (await ReadJsonAsync(res)).GetProperty("code").GetString().Should().Be(code);
+    }
+
+    // ---------------- Roles ADMIN may pick for a step ----------------
+
+    [Fact]
+    public async Task ApproverOptions_AsAdmin_ListsRolesAndGroupsWithPeople_AndNeverTheSystemRoles()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+
+        var res = await Client.GetAsync("/api/workflows/approver-options?module=quotes&action=approve");
+
+        res.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await ReadJsonAsync(res);
+        var roles = body.GetProperty("roles").EnumerateArray().Select(r => r.GetProperty("value").GetString()).ToList();
+        roles.Should().Contain("BGD").And.Contain("DEPT_HEAD:CRM");
+        roles.Should().NotContain(new[] { "ADMIN", "SUPER_ADMIN" });
+        body.GetProperty("roleGroups").GetArrayLength().Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public async Task ApproverOptions_WithoutAuth_ReturnsUnauthorized()
+    {
+        (await Client.GetAsync("/api/workflows/approver-options?module=quotes&action=approve")).StatusCode
+            .Should().Be(HttpStatusCode.Unauthorized);
     }
 
     // ---------------- At most 3 steps (N-06: Lập → Kiểm tra → Phê duyệt) ----------------
 
-    private const string Legal = "approval.contracts.legal", Finance = "approval.contracts.finance",
-        Sales = "approval.contracts.sales", Board = "approval.contracts.board",
-        TenderSales = "approval.tenders.sales-check", TenderQs = "approval.tenders.qs";
+    private const string Legal = "LEGAL_OFFICER", Finance = "ACCOUNTANT", Sales = "DEPT_HEAD:CRM", Board = "BGD",
+        TenderSales = "DEPT_HEAD:CRM", TenderQs = "TENDER_QS";
 
-    private static object[] Steps(params string[] approverPermissions) =>
-        approverPermissions.Select((code, index) => (object)new
+    private static object[] Steps(params string[] approverRoles) =>
+        approverRoles.Select((role, index) => (object)new
         {
             order = index + 1,
             name = $"Bước {index + 1}",
-            approverPermission = code,
+            approverRoles = new[] { role },
+            approverRoleGroups = Array.Empty<string>(),
             slaHours = 24,
-            requireAllApprovers = false,
         }).ToArray();
 
     /// <summary>Saves the chain of one module and action as Admin, the configuration actor.</summary>
-    private async Task<HttpResponseMessage> SaveChainAsync(string module, string action, params string[] permissions)
+    private async Task<HttpResponseMessage> SaveChainAsync(string module, string action, params string[] roles)
     {
         var list = await ReadJsonAsync(await Client.GetAsync("/api/workflows?includeInactive=true"));
         var existing = list.EnumerateArray().FirstOrDefault(item =>
             item.GetProperty("module").GetString() == module && item.GetProperty("action").GetString() == action);
-        var payload = BuildPayload(module, action, steps: Steps(permissions));
+        var payload = BuildPayload(module, action, steps: Steps(roles));
         return existing.ValueKind == System.Text.Json.JsonValueKind.Undefined
             ? await Client.PostAsJsonAsync("/api/workflows", payload)
             : await Client.PutAsJsonAsync($"/api/workflows/{existing.GetProperty("id").GetInt32()}", payload);

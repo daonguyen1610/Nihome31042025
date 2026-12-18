@@ -61,9 +61,12 @@ test("an approval workflow is set up by business action and approver, without co
     await dialog.locator("#wf-action").fill(action);
     await dialog.locator("#wf-name").fill("Kiểm tra luồng duyệt");
 
-    // The approver is the only thing a step needs.
-    await dialog.getByTestId("wf-step-0").getByRole("combobox").click();
-    await page.getByRole("option", { name: /^Duyệt hợp đồng mua: kiểm tra Cung ứng/ }).click();
+    // A step needs a name and the roles that may approve it.
+    const step = dialog.getByTestId("wf-step-0");
+    await step.getByLabel("Tên bước").fill("Ban Giám đốc duyệt");
+    await step.getByRole("tab", { name: "Vai trò" }).click();
+    await step.getByRole("checkbox", { name: "Ban Giám đốc" }).click();
+    await expect(step.getByRole("button", { name: "Bỏ Ban Giám đốc" })).toBeVisible();
     const saved = page.waitForResponse(
       (response) =>
         response.request().method() === "POST" && response.url().endsWith("/api/workflows"),
@@ -75,14 +78,14 @@ test("an approval workflow is set up by business action and approver, without co
       (await (await api.get("/api/workflows?includeInactive=true", { headers })).json()) as {
         action: string;
         module: string;
-        steps: { name: string; approverPermission: string }[];
+        steps: { name: string; approverRoles: string[] }[];
       }[]
     ).find((item) => item.action === action)!;
     expect(created.module).toBe("e2e.workflow");
     expect(created.steps).toEqual([
       expect.objectContaining({
-        name: "Duyệt hợp đồng mua: kiểm tra Cung ứng",
-        approverPermission: "approval.purchase-contracts.procurement",
+        name: "Ban Giám đốc duyệt",
+        approverRoles: ["BGD"],
       }),
     ]);
 
@@ -92,15 +95,13 @@ test("an approval workflow is set up by business action and approver, without co
       .getByRole("button", { name: "Sửa" })
       .click();
     const quoteDialog = page.getByRole("dialog");
-    await expect(quoteDialog).toContainText("người gửi chọn một người có quyền cho từng bước");
+    await expect(quoteDialog).toContainText(
+      "người gửi chọn một người trong các vai trò của từng bước",
+    );
 
-    // The default chain is two steps: the sales check permission, then the Board. Not saved here.
-    await expect(quoteDialog.getByTestId("wf-step-0").getByRole("combobox")).toContainText(
-      "Duyệt báo giá: kiểm tra Kinh doanh",
-    );
-    await expect(quoteDialog.getByTestId("wf-step-1").getByRole("combobox")).toContainText(
-      "Duyệt báo giá: phê duyệt cấp Giám đốc",
-    );
+    // The default chain is two steps: the Kinh doanh head, then the Board. Not saved here.
+    await expect(quoteDialog.getByTestId("wf-step-0")).toContainText("Trưởng bộ phận");
+    await expect(quoteDialog.getByTestId("wf-step-1")).toContainText("Ban Giám đốc");
     await quoteDialog.getByRole("button", { name: "Huỷ" }).click();
   } finally {
     const all = (await (
@@ -173,12 +174,12 @@ test("a chain stops at 3 steps and says why, except the tender stage flow", asyn
 }) => {
   const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.admin)}` };
   const action = `toi-da-${Date.now()}`;
-  const step = (order: number, approverPermission: string) => ({
+  const step = (order: number, role: string) => ({
     order,
     name: `Bước ${order}`,
-    approverPermission,
+    approverRoles: [role],
+    approverRoleGroups: [],
     slaHours: 24,
-    requireAllApprovers: false,
   });
   const created = await api.post("/api/workflows", {
     headers,
@@ -188,11 +189,7 @@ test("a chain stops at 3 steps and says why, except the tender stage flow", asyn
       name: `Chuỗi ba bước ${action}`,
       isActive: true,
       sortOrder: 99,
-      steps: [
-        step(1, "approval.contracts.legal"),
-        step(2, "approval.contracts.sales"),
-        step(3, "approval.contracts.board"),
-      ],
+      steps: [step(1, "LEGAL_OFFICER"), step(2, "DEPT_HEAD:CRM"), step(3, "BGD")],
     },
   });
   expect(created.status()).toBe(201);
@@ -228,29 +225,20 @@ test("a chain stops at 3 steps and says why, except the tender stage flow", asyn
   }
 });
 
-test("Ký hợp đồng has Pháp chế and Kế toán permissions in step 1; the tender stage flow takes no co-approver", async ({
+test("Ký hợp đồng step 1 lists the Pháp chế and Kế toán roles; no step has a co-approver button", async ({
   page,
   loginInBrowserAs,
 }) => {
-  // NICON decision D1: Kế toán reviews a contract in the same step as Pháp chế.
   await loginInBrowserAs(page, TEST_USERS.admin);
   await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
   await page.goto("/admin/workflows", { waitUntil: "networkidle" });
 
   const sign = page.getByRole("row", { name: /Ký hợp đồng/ }).first();
-  await expect(sign.getByText(/\+ Duyệt hợp đồng: soát xét kế toán/)).toBeVisible();
   await sign.getByRole("button", { name: "Sửa" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByLabel("Quyền cùng duyệt 1")).toHaveText(
-    /Duyệt hợp đồng: soát xét kế toán/,
-  );
-  await expect(dialog.getByRole("button", { name: "Thêm quyền cùng duyệt" })).toHaveCount(3);
+  const first = dialog.getByTestId("wf-step-0");
+  await expect(first.getByRole("button", { name: "Bỏ Phụ trách Pháp lý" })).toBeVisible();
+  await expect(first.getByRole("button", { name: "Bỏ Kế toán" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /cùng duyệt/ })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Huỷ" }).click();
-
-  await page
-    .getByRole("row", { name: /Duyệt chuyển bước gói thầu/ })
-    .getByRole("button", { name: "Sửa" })
-    .click();
-  await expect(dialog.getByTestId("wf-step-1")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Thêm quyền cùng duyệt" })).toHaveCount(0);
 });

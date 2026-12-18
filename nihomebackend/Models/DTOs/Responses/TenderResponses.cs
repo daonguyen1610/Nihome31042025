@@ -252,8 +252,6 @@ public class TenderTimelineEvent
 public class TenderStageApproverOptionsResponse
 {
     /// <summary>Null when Luồng duyệt has no active step for this stage.</summary>
-    public string? RoleCode { get; set; }
-    public string? RoleName { get; set; }
-    public string? RoleLabelKey { get; set; }
+    public string? StepName { get; set; }
     public List<TenderAssigneeOptionResponse> Candidates { get; set; } = new();
 }
