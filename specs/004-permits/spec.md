@@ -31,13 +31,14 @@ Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đ�
 ### Gắn hồ sơ pháp lý vào hợp đồng
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Hợp đồng đầu ra Đã ký, Đang thực hiện hoặc Tạm dừng"] --> B["Bấm Gắn hồ sơ pháp lý"]
-  B --> C["Bước 1: chọn mẫu checklist và giấy phép"]
-  C --> D["Bước 2: phân công từng giấy phép"]
-  D --> E["Bước 3: xem lại và xác nhận"]
-  E --> F["Tạo nhóm công việc Pháp lý, hợp đồng sau dùng lại nhóm"]
-  F --> G["Hợp đồng giữ nguyên trạng thái"]
+  A["Hợp đồng đầu ra Đã ký,<br/>Đang thực hiện hoặc Tạm<br/>dừng"] --> B["Bấm Gắn hồ sơ pháp lý"]
+  B --> C["Bước 1: chọn mẫu checklist<br/>và giấy phép"]
+  C --> D["Bước 2: phân công từng<br/>giấy phép"]
+  D --> E["Bước 3: xem lại và xác<br/>nhận"]
+  E --> F["Tạo nhóm công việc Pháp<br/>lý, hợp đồng sau dùng lại<br/>nhóm"]
+  F --> G["Hợp đồng giữ nguyên trạng<br/>thái"]
 ```
 
 Chỉ áp dụng cho hợp đồng phạm vi Thiết kế, Pháp lý hoặc Thi công. Xác nhận chưa thành công thì không có giấy phép nào được tạo.
@@ -45,28 +46,30 @@ Chỉ áp dụng cho hợp đồng phạm vi Thiết kế, Pháp lý hoặc Thi 
 ### Mẫu checklist pháp lý
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Pháp lý soạn mẫu bằng tiếng Việt"] --> B["Người khác người soạn duyệt, có số tham chiếu của CM hoặc NICON"]
+  A["Pháp lý soạn mẫu bằng<br/>tiếng Việt"] --> B["Người khác người soạn<br/>duyệt, có số tham chiếu<br/>của CM hoặc NICON"]
   B --> C["PM hoặc Admin xuất bản"]
-  C --> D["Mẫu đã xuất bản, không sửa trực tiếp"]
+  C --> D["Mẫu đã xuất bản, không sửa<br/>trực tiếp"]
   D -->|"Soạn phiên bản mới"| A
-  D --> E["Ngừng áp dụng: dự án đã dùng giữ nguyên"]
+  D --> E["Ngừng áp dụng: dự án đã<br/>dùng giữ nguyên"]
 ```
 
 ### Trạng thái giấy phép với cơ quan cấp
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> ChuaChuanBi
   ChuaChuanBi --> DangChuanBi
-  DangChuanBi --> DaNop: Cần bộ hồ sơ nộp và ngày nộp
+  DangChuanBi --> DaNop: Cần bộ hồ sơ nộp và<br/>ngày nộp
   DangChuanBi --> BiTuChoi
   DaNop --> DangThamDinh
   DaNop --> BoSung
   DaNop --> DaCap
   DaNop --> BiTuChoi
   DangThamDinh --> BoSung
-  DangThamDinh --> DaCap: Cần giấy phép đã cấp và ngày cấp
+  DangThamDinh --> DaCap: Cần giấy phép đã cấp<br/>và ngày cấp
   DangThamDinh --> BiTuChoi
   BoSung --> DangChuanBi
   BoSung --> DaNop
@@ -88,17 +91,18 @@ Công việc Pháp lý liên kết chỉ gửi Hoàn thành được khi giấy 
 
 ### Cơ quan yêu cầu sửa bản vẽ
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Pháp lý chuyển giấy phép sang Bổ sung hồ sơ"] --> B["Ghi nội dung cơ quan yêu cầu"]
+  A["Pháp lý chuyển giấy phép<br/>sang Bổ sung hồ sơ"] --> B["Ghi nội dung cơ quan yêu<br/>cầu"]
   B --> C{"Cần sửa bản vẽ?"}
   C -- "Không" --> D["Chỉ đổi trạng thái"]
-  C -- "Có" --> E{"Chọn người thiết kế trong đội dự án?"}
-  E -- "Có" --> F["Việc giao thẳng cho người thiết kế"]
-  E -- "Không" --> G["Việc vào hàng chờ của TBP Thiết kế"]
+  C -- "Có" --> E{"Chọn người thiết kế trong<br/>đội dự án?"}
+  E -- "Có" --> F["Việc giao thẳng cho người<br/>thiết kế"]
+  E -- "Không" --> G["Việc vào hàng chờ của TBP<br/>Thiết kế"]
   G --> H["TBP Thiết kế phân người"]
   H --> F
-  F --> I["Người thiết kế sửa, lập Rev với lý do cơ quan nhà nước"]
-  I --> J["Người phụ trách giấy phép xác nhận việc xong"]
+  F --> I["Người thiết kế sửa, lập<br/>Rev với lý do cơ quan nhà<br/>nước"]
+  I --> J["Người phụ trách giấy phép<br/>xác nhận việc xong"]
 ```
 Việc xong không tự đổi trạng thái giấy phép. Pháp lý nộp lại rồi mới cập nhật.
 

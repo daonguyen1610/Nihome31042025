@@ -44,6 +44,7 @@ Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ FR-003, FR-009, 
 ### Trạng thái Dự án
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> Planning: Tạo Dự án
   Planning --> Active
@@ -60,10 +61,11 @@ stateDiagram-v2
 ### Công việc và xác nhận độc lập
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Chưa bắt đầu"] -->|"Bắt đầu, tiền nhiệm đã xong"| B["Đang thực hiện"]
-  B -->|"Người thực hiện báo xong"| C["Chờ xác nhận"]
-  C -->|"Người xác nhận chọn Xác nhận"| D["Đã xác nhận"]
+  A["Chưa bắt đầu"] -->|"Bắt đầu, tiền nhiệm đã<br/>xong"| B["Đang thực hiện"]
+  B -->|"Người thực hiện báo<br/>xong"| C["Chờ xác nhận"]
+  C -->|"Người xác nhận chọn<br/>Xác nhận"| D["Đã xác nhận"]
   C -->|"Trả về kèm lý do"| B
   D --> E["Tính KPI, không mở lại"]
 ```
@@ -73,18 +75,19 @@ Công việc còn có trạng thái Đã hủy. Người giao việc chọn ngư
 ### Phiếu khiếu nại và bảo hành
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   state "Mới" as New
   state "Đã giao" as Assigned
   state "Đang xử lý" as InProgress
   state "Đã đóng" as Closed
   [*] --> New: Nhân viên lập phiếu
-  New --> Assigned: Người giữ quyền phân công chọn người xử lý
+  New --> Assigned: Người giữ quyền phân<br/>công chọn người xử lý
   Assigned --> Assigned: Giao lại
-  Assigned --> InProgress: Người xử lý ghi cách xử lý
-  InProgress --> InProgress: Ghi lại cách xử lý, giao lại
-  InProgress --> Closed: Có xác nhận của khách và kết luận
-  Closed --> Assigned: Khách báo lại, mở lại kèm lý do
+  Assigned --> InProgress: Người xử lý ghi cách<br/>xử lý
+  InProgress --> InProgress: Ghi lại cách xử lý,<br/>giao lại
+  InProgress --> Closed: Có xác nhận của khách<br/>và kết luận
+  Closed --> Assigned: Khách báo lại, mở lại<br/>kèm lý do
 ```
 
 Khiếu nại kết luận hợp lý tạo một công việc cải tiến cho người xử lý (nguyên nhân, cách phòng ngừa, hạn, kiểm tra hiệu quả theo QT-12). Phiếu bảo hành không tạo công việc cải tiến. Phương án sửa và công việc cải tiến cũng là một việc CV-01 trong nhóm công việc "Xử lý khiếu nại và bảo hành" của dự án, nên người làm thấy chúng trong Việc của tôi. Ảnh và tệp xác nhận của phiếu vào hàng đợi đồng bộ thư mục Drive `08_BanGiao_BaoHanh` của dự án.
@@ -92,15 +95,16 @@ Khiếu nại kết luận hợp lý tạo một công việc cải tiến cho n
 ### Cổng 6: bàn giao và quyết toán
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-    A["PM mở phần Bàn giao, quyết toán và bảo hành"] --> B{"Đủ điều kiện?"}
-    B -- "Không" --> C["Hiện từng mục thiếu kèm đường dẫn"]
-    B -- "Có" --> D["PM chọn một người giữ quyền duyệt và trình"]
-    D --> E["Đề nghị chờ người được chọn hoặc người được ủy quyền"]
+    A["PM mở phần Bàn giao, quyết<br/>toán và bảo hành"] --> B{"Đủ điều kiện?"}
+    B -- "Không" --> C["Hiện từng mục thiếu kèm<br/>đường dẫn"]
+    B -- "Có" --> D["PM chọn một người giữ<br/>quyền duyệt và trình"]
+    D --> E["Đề nghị chờ người được<br/>chọn hoặc người được ủy<br/>quyền"]
     E --> F{"Quyết định"}
     F -- "Trả lại kèm lý do" --> G["PM sửa rồi trình lại"]
     G --> D
-    F -- "Duyệt" --> H["Lưu bản chụp bằng chứng và hạn bảo hành"]
+    F -- "Duyệt" --> H["Lưu bản chụp bằng chứng và<br/>hạn bảo hành"]
 ```
 
 Điều kiện: dự án Đang thực hiện; có biên bản bàn giao Đã bàn giao và không còn biên bản chưa hoàn tất; mọi hợp đồng bán ra có thi công còn hiệu lực đã quyết toán hoặc thanh lý và có số tháng bảo hành. Người trình và người lập dự án không có trong danh sách người duyệt.
@@ -108,16 +112,17 @@ flowchart TD
 ### Cổng 7: đóng dự án
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-    A["PM mở phần Cổng 7: đóng dự án"] --> B{"Đủ điều kiện?"}
-    B -- "Không" --> C["Hiện từng mục thiếu kèm đường dẫn"]
-    B -- "Có" --> D["PM ghi bài học kinh nghiệm, chọn người duyệt và trình"]
-    D --> E["Đề nghị chờ người được chọn hoặc người được ủy quyền"]
+    A["PM mở phần Cổng 7: đóng dự<br/>án"] --> B{"Đủ điều kiện?"}
+    B -- "Không" --> C["Hiện từng mục thiếu kèm<br/>đường dẫn"]
+    B -- "Có" --> D["PM ghi bài học kinh<br/>nghiệm, chọn người duyệt<br/>và trình"]
+    D --> E["Đề nghị chờ người được<br/>chọn hoặc người được ủy<br/>quyền"]
     E --> F{"Quyết định"}
     F -- "Trả lại kèm lý do" --> G["PM sửa rồi trình lại"]
     G --> D
-    F -- "Duyệt" --> H["Dự án chuyển Hoàn thành cùng giao dịch"]
-    H --> I["Người giữ quyền duyệt cổng mở lại kèm lý do"]
+    F -- "Duyệt" --> H["Dự án chuyển Hoàn thành<br/>cùng giao dịch"]
+    H --> I["Người giữ quyền duyệt cổng<br/>mở lại kèm lý do"]
     I --> A
 ```
 
@@ -126,17 +131,18 @@ flowchart TD
 ### Tiến độ tổng dự án theo phiên bản
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["PM lập bản nháp: nhập tay, MS Project XML hoặc Excel"] --> B["Gửi duyệt: xem trước email từng người nhận"]
-  B --> C{"Dự án đã có hợp đồng đầu ra ngoài Bản nháp và Đã huỷ?"}
-  C -->|"Chưa"| D["Người có quyền duyệt tiến độ trước hợp đồng"]
+  A["PM lập bản nháp: nhập tay,<br/>MS Project XML hoặc Excel"] --> B["Gửi duyệt: xem trước email<br/>từng người nhận"]
+  B --> C{"Dự án đã có hợp đồng đầu<br/>ra ngoài Bản nháp và Đã<br/>huỷ?"}
+  C -->|"Chưa"| D["Người có quyền duyệt tiến<br/>độ trước hợp đồng"]
   C -->|"Rồi"| E["PM của dự án duyệt"]
   D --> F{"Kết quả"}
   E --> F
   F -->|"Trả lại kèm lý do"| A
   F -->|"Duyệt"| G["Phát hành phiên bản mới"]
-  G --> H["Thông báo người thực hiện bị ảnh hưởng"]
-  G --> I["Bản phát hành trước hết hiệu lực"]
+  G --> H["Thông báo người thực hiện<br/>bị ảnh hưởng"]
+  G --> I["Bản phát hành trước hết<br/>hiệu lực"]
 ```
 
 ## User Scenarios & Testing

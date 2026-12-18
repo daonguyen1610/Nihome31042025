@@ -39,31 +39,33 @@ Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 2 đ�
 ### Ba giai đoạn thiết kế đến IFC
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Tạo hồ sơ: mở ở Ý tưởng"] --> B["Ý tưởng: trình phương án, ghi ý kiến khách"]
-  B -->|"Khách duyệt, có TK-M03 đã ký: chốt một phương án"| C["Cơ sở"]
-  C -->|"Đã trình đủ Kiến trúc, Kết cấu, MEP"| D["Chi tiết, rà soát chéo"]
-  D -->|"Khách duyệt revision Chi tiết mới nhất, có BB-02"| P["Gửi duyệt phát hành: người được chọn ở từng bước duyệt lần lượt"]
-  P -->|"PM duyệt, kiểm lại điều kiện"| E["Phát hành IFC"]
+  A["Tạo hồ sơ: mở ở Ý tưởng"] --> B["Ý tưởng: trình phương án,<br/>ghi ý kiến khách"]
+  B -->|"Khách duyệt, có TK-M03<br/>đã ký: chốt một phương<br/>án"| C["Cơ sở"]
+  C -->|"Đã trình đủ Kiến trúc,<br/>Kết cấu, MEP"| D["Chi tiết, rà soát chéo"]
+  D -->|"Khách duyệt revision<br/>Chi tiết mới nhất, có<br/>BB-02"| P["Gửi duyệt phát hành: người<br/>được chọn ở từng bước<br/>duyệt lần lượt"]
+  P -->|"PM duyệt, kiểm lại<br/>điều kiện"| E["Phát hành IFC"]
   E --> F["Gửi IFC cho Cung ứng"]
   F --> G["Cung ứng xác nhận đã nhận"]
-  E --> H["Thi công chỉ dùng IFC đã phát hành"]
+  E --> H["Thi công chỉ dùng IFC đã<br/>phát hành"]
 ```
 
 ### Hủy bản ghi thiết kế kèm lý do
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
-  state "Bản nháp, chưa trình nội bộ" as Open
+  state "Bản nháp, chưa trình nội<br/>bộ" as Open
   state "Đã trình nội bộ" as Internal
-  state "Đã trình khách hoặc đã phát hành" as Sent
+  state "Đã trình khách hoặc đã<br/>phát hành" as Sent
   state "Đã hủy kèm lý do" as Cancelled
-  [*] --> Open: Lập hồ sơ cơ sở, phương án ý tưởng, bản vẽ chi tiết hoặc gói IFC
-  Open --> Cancelled: Người lập hoặc Chủ nhiệm Hủy kèm lý do
+  [*] --> Open: Lập hồ sơ cơ sở,<br/>phương án ý tưởng, bản<br/>vẽ chi tiết hoặc gói<br/>IFC
+  Open --> Cancelled: Người lập hoặc Chủ<br/>nhiệm Hủy kèm lý do
   Open --> Internal: Trình duyệt nội bộ
-  Internal --> Open: Trả lại để sửa, không Hủy được
-  Internal --> Sent: Trình khách hoặc phát hành
-  Sent --> [*]: Chỉ thay bằng Rev mới, không Hủy được
+  Internal --> Open: Trả lại để sửa, không<br/>Hủy được
+  Internal --> Sent: Trình khách hoặc phát<br/>hành
+  Sent --> [*]: Chỉ thay bằng Rev mới,<br/>không Hủy được
   Cancelled --> [*]
 ```
 
@@ -72,6 +74,7 @@ Phương án ý tưởng đã hủy hiện trạng thái Loại bỏ. Gói IFC H
 ### Gói IFC: gửi duyệt và phát hành
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   state "Nháp" as Draft
   state "Chờ kiểm tra" as PendingCheck
@@ -79,13 +82,13 @@ stateDiagram-v2
   state "Đã phát hành" as Released
   state "Đã hủy" as Cancelled
   [*] --> Draft: Tạo gói
-  Draft --> PendingCheck: Gửi duyệt, luồng còn bước sau bước đầu
-  Draft --> PendingApproval: Gửi duyệt, luồng chỉ có một bước
-  PendingCheck --> PendingCheck: Duyệt một bước, còn bước sau
-  PendingCheck --> PendingApproval: Duyệt bước trước bước cuối
-  PendingApproval --> Released: Người bước cuối duyệt, kiểm lại điều kiện
-  PendingCheck --> Draft: Trả lại kèm lý do hoặc người lập rút
-  PendingApproval --> Draft: Trả lại kèm lý do hoặc người lập rút
+  Draft --> PendingCheck: Gửi duyệt, luồng còn<br/>bước sau bước đầu
+  Draft --> PendingApproval: Gửi duyệt, luồng chỉ<br/>có một bước
+  PendingCheck --> PendingCheck: Duyệt một bước, còn<br/>bước sau
+  PendingCheck --> PendingApproval: Duyệt bước trước bước<br/>cuối
+  PendingApproval --> Released: Người bước cuối duyệt,<br/>kiểm lại điều kiện
+  PendingCheck --> Draft: Trả lại kèm lý do hoặc<br/>người lập rút
+  PendingApproval --> Draft: Trả lại kèm lý do hoặc<br/>người lập rút
   Draft --> Cancelled: Hủy kèm lý do
   Released --> [*]
   Cancelled --> [*]
@@ -95,27 +98,29 @@ Người lập (người tạo gói hoặc người gửi gần nhất) gửi du
 
 Rev mới của bản vẽ đã phát hành (issue #512, `Implemented`, FR-031 đến FR-037):
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Bản vẽ Đã phát hành Rev N, còn hiệu lực ở công trường"] -->|"Lập Rev mới: lý do và nội dung"| B["Rev N+1 Nháp, tệp riêng"]
+  A["Bản vẽ Đã phát hành Rev N,<br/>còn hiệu lực ở công trường"] -->|"Lập Rev mới: lý do và<br/>nội dung"| B["Rev N+1 Nháp, tệp riêng"]
   B --> C["Duyệt nội bộ"]
-  C --> D["Đợt trình khách Thiết kế chi tiết mới, BB-02"]
-  D --> E["Gói IFC: Chủ nhiệm kiểm tra, PM duyệt"]
+  C --> D["Đợt trình khách Thiết kế<br/>chi tiết mới, BB-02"]
+  D --> E["Gói IFC: Chủ nhiệm kiểm<br/>tra, PM duyệt"]
   E -->|"Phát hành"| F["Rev N+1 Đã phát hành"]
-  F --> G["Rev N Hết hiệu lực, thông báo, công việc hiện nhãn và nút chuyển"]
+  F --> G["Rev N Hết hiệu lực, thông<br/>báo, công việc hiện nhãn<br/>và nút chuyển"]
 ```
 Bản Rev N giữ hiệu lực cho đến lúc Rev N+1 được phát hành. Mỗi bản vẽ chỉ có một Rev đang làm.
 
 ### Trình duyệt nội bộ và quyết định của khách
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Chủ nhiệm tạo đợt trình nội bộ"] --> B["Người nhận chỉ góp ý, không duyệt"]
-  B --> C["Chủ nhiệm trình khách, phiên bản bị khóa"]
+  A["Chủ nhiệm tạo đợt trình<br/>nội bộ"] --> B["Người nhận chỉ góp ý,<br/>không duyệt"]
+  B --> C["Chủ nhiệm trình khách,<br/>phiên bản bị khóa"]
   C --> D{"Quyết định của khách"}
-  D -->|"Duyệt, cần biên bản đã ký"| E["Ký TK-M03 hoặc BB-02"]
-  D -->|"Yêu cầu sửa hoặc Từ chối, cần lý do"| F["Tạo revision mới kèm lý do chuẩn"]
+  D -->|"Duyệt, cần biên bản đã<br/>ký"| E["Ký TK-M03 hoặc BB-02"]
+  D -->|"Yêu cầu sửa hoặc Từ<br/>chối, cần lý do"| F["Tạo revision mới kèm lý do<br/>chuẩn"]
   F --> A
-  E --> G["Mở đợt thu M-05, báo người phụ trách hợp đồng và Kế toán"]
+  E --> G["Mở đợt thu M-05, báo người<br/>phụ trách hợp đồng và Kế<br/>toán"]
 ```
 
 Hồ sơ đã trình khách không Trả lại nội bộ được. Biên bản đã ký không tự lập đề nghị thanh toán.
@@ -123,8 +128,9 @@ Hồ sơ đã trình khách không Trả lại nội bộ được. Biên bản 
 ### Công việc thiết kế có người duyệt độc lập
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Giao việc: một người thực hiện, một người duyệt"] --> B["Người thực hiện bấm Hoàn thành"]
+  A["Giao việc: một người thực<br/>hiện, một người duyệt"] --> B["Người thực hiện bấm Hoàn<br/>thành"]
   B --> C["Chờ duyệt"]
   C -->|"Duyệt"| D["Đã duyệt"]
   C -->|"Trả lại"| E["Sửa rồi gửi lại"]
@@ -136,8 +142,9 @@ Công việc đang chờ duyệt hoặc đã duyệt không sửa được.
 ### Đóng hồ sơ
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Hồ sơ đang làm"] -->|"Trưởng bộ phận Thiết kế hoặc quản trị viên, kèm lý do"| B["Đã đóng: chỉ xem, không mở lại"]
+  A["Hồ sơ đang làm"] -->|"Trưởng bộ phận Thiết<br/>kế hoặc quản trị viên,<br/>kèm lý do"| B["Đã đóng: chỉ xem, không mở<br/>lại"]
 ```
 
 ## User Scenarios & Testing

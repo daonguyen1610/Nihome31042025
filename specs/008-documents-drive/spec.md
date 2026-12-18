@@ -36,21 +36,22 @@ Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 2 đ�
 ### Tải tệp và đồng bộ lên Drive
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["Tải tệp lên một danh mục"] --> B["Lưu trên máy chủ: Pending"]
   B --> C{"Drive đang kết nối?"}
   C -->|"Không"| D["Giữ Pending, chờ nối lại"]
   D --> C
-  C -->|"Có"| E["Processing: đẩy lên đúng thư mục Drive của dự án"]
+  C -->|"Có"| E["Processing: đẩy lên đúng<br/>thư mục Drive của dự án"]
   E --> F{"Kết quả"}
-  F -->|"Thành công"| G["Synced, có liên kết Drive, kiểm tra nội dung, xóa bản tạm"]
-  F -->|"Lỗi tạm thời: hết thời gian chờ, mất mạng, giới hạn tần suất"| H["Giữ Pending, thử lại sau 1 phút, không tính lượt thử"]
-  F -->|"Lỗi cấu hình, đăng nhập hoặc hết dung lượng"| I["Giữ Pending, thử lại sau 5 phút, không tính lượt thử"]
+  F -->|"Thành công"| G["Synced, có liên kết Drive,<br/>kiểm tra nội dung, xóa bản<br/>tạm"]
+  F -->|"Lỗi tạm thời: hết thời<br/>gian chờ, mất mạng,<br/>giới hạn tần suất"| H["Giữ Pending, thử lại sau 1<br/>phút, không tính lượt thử"]
+  F -->|"Lỗi cấu hình, đăng<br/>nhập hoặc hết dung<br/>lượng"| I["Giữ Pending, thử lại sau 5<br/>phút, không tính lượt thử"]
   F -->|"Lỗi riêng của tệp"| J{"Đã thử 3 lần?"}
   H --> E
   I --> E
   J -->|"Chưa"| E
-  J -->|"Rồi"| K["Failed, thông báo Admin một lần, vẫn gửi lại thủ công được"]
+  J -->|"Rồi"| K["Failed, thông báo Admin<br/>một lần, vẫn gửi lại thủ<br/>công được"]
 ```
 
 Tệp lớn hơn 8 MB tải theo từng phần và tiếp tục được trong 24 giờ, không tạo bản trùng.
@@ -58,16 +59,17 @@ Tệp lớn hơn 8 MB tải theo từng phần và tiếp tục được trong 2
 ### Đồng bộ ngược và hướng xóa
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["Tệp thay đổi trên Drive"] --> B{"Loại thay đổi"}
-  B -->|"Thêm vào thư mục được quản lý"| C["Hiện trong danh mục như tệp nhập từ Drive"]
-  B -->|"Hai bên cùng sửa"| D["Giữ cả hai, người có quyền chọn Giữ cả hai hoặc xác nhận"]
-  B -->|"Xóa hoặc vào thùng rác"| E{"Công tắc Xóa trên Drive xóa trên web"}
+  B -->|"Thêm vào thư mục được<br/>quản lý"| C["Hiện trong danh mục như<br/>tệp nhập từ Drive"]
+  B -->|"Hai bên cùng sửa"| D["Giữ cả hai, người có quyền<br/>chọn Giữ cả hai hoặc xác<br/>nhận"]
+  B -->|"Xóa hoặc vào thùng rác"| E{"Công tắc Xóa trên Drive<br/>xóa trên web"}
   E -->|"Bật, mặc định"| F["Đánh dấu đã xóa trên web"]
-  E -->|"Tắt"| G["Giữ bản ghi, chuyển Không tìm thấy trên Drive"]
-  H["Xóa tài liệu trên hệ thống"] --> I{"Công tắc Xóa trên web xóa trên Drive"}
-  I -->|"Tắt, mặc định"| J["Giữ tệp và thư mục Drive, chỉ gỡ liên kết"]
-  I -->|"Bật"| K["Tệp Drive vào thùng rác, xóa dự án xóa cây thư mục rỗng đã kiểm"]
+  E -->|"Tắt"| G["Giữ bản ghi, chuyển Không<br/>tìm thấy trên Drive"]
+  H["Xóa tài liệu trên hệ thống"] --> I{"Công tắc Xóa trên web xóa<br/>trên Drive"}
+  I -->|"Tắt, mặc định"| J["Giữ tệp và thư mục Drive,<br/>chỉ gỡ liên kết"]
+  I -->|"Bật"| K["Tệp Drive vào thùng rác,<br/>xóa dự án xóa cây thư mục<br/>rỗng đã kiểm"]
 ```
 
 Tệp đang được QA/QC hoặc QS tham chiếu không xóa được ở mọi nơi. Tệp thuộc Báo giá, Hợp đồng, Khảo sát, Thiết kế, Giấy phép, Nghiệm thu, Hoàn công, Bàn giao chỉ xóa hoặc thay ở màn hình gốc.
@@ -75,12 +77,13 @@ Tệp đang được QA/QC hoặc QS tham chiếu không xóa được ở mọi
 ### Kết nối Google Drive
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Quản trị viên lưu OAuth client"] --> B["Kết nối tài khoản Drive"]
-  B --> C["Kiểm tra kết nối: tài khoản, thư mục gốc, quyền thêm tệp"]
+  A["Quản trị viên lưu OAuth<br/>client"] --> B["Kết nối tài khoản Drive"]
+  B --> C["Kiểm tra kết nối: tài<br/>khoản, thư mục gốc, quyền<br/>thêm tệp"]
   C --> D["Connected: bật đồng bộ"]
-  D -->|"Lỗi cấu hình hoặc đăng nhập"| E["Admin nhận cảnh báo ngừng đồng bộ, tối đa một lần mỗi 24 giờ"]
-  D -->|"Ngắt kết nối hoặc đổi Client ID, Client Secret"| F["Gỡ kết nối"]
+  D -->|"Lỗi cấu hình hoặc đăng<br/>nhập"| E["Admin nhận cảnh báo ngừng<br/>đồng bộ, tối đa một lần<br/>mỗi 24 giờ"]
+  D -->|"Ngắt kết nối hoặc đổi<br/>Client ID, Client<br/>Secret"| F["Gỡ kết nối"]
 ```
 
 Đổi thư mục gốc, định danh triển khai hoặc đường dẫn: tắt đồng bộ, chờ xử lý xong, lưu cấu trúc mới, kiểm tra, bật lại.

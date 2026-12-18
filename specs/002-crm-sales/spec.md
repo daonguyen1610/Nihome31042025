@@ -44,8 +44,9 @@ Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đ�
 ### Đường bán hàng tổng thể
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  L["Lead"] -->|"Chuyển thành Cơ hội: Dự án có mã tạm TMP"| O1["Cơ hội: Tiếp cận"]
+  L["Lead"] -->|"Chuyển thành Cơ hội:<br/>Dự án có mã tạm TMP"| O1["Cơ hội: Tiếp cận"]
   O1 --> O2["Khảo sát"]
   O2 --> G{"Cổng 1 đã qua?"}
   G -->|"Chưa"| P["Phiếu đánh giá PH-01"]
@@ -54,7 +55,7 @@ flowchart LR
   O3 --> O4["Thương thảo"]
   O4 --> C["Hợp đồng đầu ra Đã ký"]
   C --> W["Cơ hội Won"]
-  O1 -.->|"Thua, cần lý do và ghi chú"| LOST["Cơ hội Thua"]
+  O1 -.->|"Thua, cần lý do và ghi<br/>chú"| LOST["Cơ hội Thua"]
   O2 -.-> LOST
   O3 -.-> LOST
   O4 -.-> LOST
@@ -65,16 +66,17 @@ Cơ hội chỉ đi lần lượt, không nhảy cóc và không lùi. Cơ hội
 ### Cổng 1: đánh giá cơ hội
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Người phụ trách hoặc người xem mọi cơ hội lập phiếu PH-01"] --> B{"Đủ khảo sát và lý do cho rủi ro Cao?"}
-  B -->|"Thiếu"| B1["Liệt kê mục thiếu, nút Bổ sung"]
+  A["Người phụ trách hoặc người<br/>xem mọi cơ hội lập phiếu<br/>PH-01"] --> B{"Đủ khảo sát và lý do cho<br/>rủi ro Cao?"}
+  B -->|"Thiếu"| B1["Liệt kê mục thiếu, nút Bổ<br/>sung"]
   B1 --> A
   B -->|"Đủ"| C["Gửi duyệt"]
-  C --> D["Bước 1 theo luồng cấu hình: kiểm tra"]
+  C --> D["Bước 1 theo luồng cấu<br/>hình: kiểm tra"]
   D -->|"Trả lại kèm lý do"| A
-  D --> E["Bước cuối theo luồng cấu hình: quyết định"]
-  E -->|"Duyệt"| F["Qua Cổng 1: mở Tạo báo giá, chuyển Báo giá/Đấu thầu, tạo hợp đồng"]
-  F --> F1["Mã tạm TMP đổi thành mã PJ, ghi lịch sử đổi mã"]
+  D --> E["Bước cuối theo luồng cấu<br/>hình: quyết định"]
+  E -->|"Duyệt"| F["Qua Cổng 1: mở Tạo báo<br/>giá, chuyển Báo giá/Đấu<br/>thầu, tạo hợp đồng"]
+  F --> F1["Mã tạm TMP đổi thành mã<br/>PJ, ghi lịch sử đổi mã"]
   E -->|"Dừng, cần lý do thua"| G["Cơ hội Thua"]
 ```
 
@@ -83,32 +85,34 @@ Chủ sản phẩm xác nhận người duyệt mặc định thay NICON ngày 1
 ### Giá báo giá theo phương thức BOQ
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Sales chọn phương thức BOQ"] --> B["Lấy BOQ dự án Đã duyệt mới nhất"]
+  A["Sales chọn phương thức BOQ"] --> B["Lấy BOQ dự án Đã duyệt mới<br/>nhất"]
   B --> C{"BOQ là Mẫu BOQ khác?"}
-  C -->|"Không"| D["Chép dòng và đơn giá từ BOQ, không cho sửa dòng"]
-  C -->|"Có"| E["Sales nhập tổng giá trị theo file BOQ, lớn hơn 0"]
-  E -->|"Bỏ trống, bằng 0, âm hoặc quá lớn"| E1["Server từ chối: QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED"]
+  C -->|"Không"| D["Chép dòng và đơn giá từ<br/>BOQ, không cho sửa dòng"]
+  C -->|"Có"| E["Sales nhập tổng giá trị<br/>theo file BOQ, lớn hơn 0"]
+  E -->|"Bỏ trống, bằng 0, âm<br/>hoặc quá lớn"| E1["Server từ chối:<br/>QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED"]
   E1 --> E
-  E -->|"Hợp lệ"| F["Một dòng mang tên file; chiết khấu và VAT tính trên số đã nhập"]
-  D --> G["Gửi duyệt: BOQ phải còn là bản mới nhất"]
+  E -->|"Hợp lệ"| F["Một dòng mang tên file;<br/>chiết khấu và VAT tính<br/>trên số đã nhập"]
+  D --> G["Gửi duyệt: BOQ phải còn là<br/>bản mới nhất"]
   F --> G
 ```
 
 ### Vòng đời Báo giá
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> Nhap: Tạo báo giá
-  Nhap --> ChoKD: Gửi duyệt, chọn một người mỗi bước
-  ChoKD --> ChoBGD: Người Kinh doanh được chọn duyệt
-  ChoKD --> Nhap: Trả lại, bắt buộc có lý do
-  ChoKD --> Nhap: Người phụ trách hoặc người xem mọi báo giá rút về Nháp
-  ChoBGD --> DaDuyet: Người Ban Giám đốc được chọn duyệt
-  ChoBGD --> Nhap: Trả lại, bắt buộc có lý do
-  ChoBGD --> Nhap: Người phụ trách hoặc người xem mọi báo giá rút về Nháp
+  Nhap --> ChoKD: Gửi duyệt, chọn một<br/>người mỗi bước
+  ChoKD --> ChoBGD: Người Kinh doanh được<br/>chọn duyệt
+  ChoKD --> Nhap: Trả lại, bắt buộc có<br/>lý do
+  ChoKD --> Nhap: Người phụ trách hoặc<br/>người xem mọi báo giá<br/>rút về Nháp
+  ChoBGD --> DaDuyet: Người Ban Giám đốc<br/>được chọn duyệt
+  ChoBGD --> Nhap: Trả lại, bắt buộc có<br/>lý do
+  ChoBGD --> Nhap: Người phụ trách hoặc<br/>người xem mọi báo giá<br/>rút về Nháp
   DaDuyet --> Nhap: Sửa giá sau duyệt
-  DaDuyet --> DaGui: Gửi khách, cần rà soát Tài chính đúng phiên bản
+  DaDuyet --> DaGui: Gửi khách, cần rà soát<br/>Tài chính đúng phiên<br/>bản
   DaGui --> KhachDuyet: Khách duyệt
   DaGui --> TuChoi
   DaGui --> HetHan
@@ -131,11 +135,12 @@ Sơ đồ vẽ luồng mặc định hai bước (FR-027 đến FR-030). Mỗi b
 ### Đấu thầu: sáu bước
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
   S1["1. Nhận thông tin"] --> S2["2. Lập kế hoạch đấu thầu"]
-  S2 --> S3["3. Triển khai lập hồ sơ thầu"]
+  S2 --> S3["3. Triển khai lập hồ sơ<br/>thầu"]
   S3 --> S4["4. Đánh giá hồ sơ thầu"]
-  S4 --> G2{"Cổng 2: TBP Kinh doanh kiểm tra, rồi BGĐ duyệt"}
+  S4 --> G2{"Cổng 2: TBP Kinh doanh<br/>kiểm tra, rồi BGĐ duyệt"}
   G2 --> S5["5. Nộp thầu"]
   G2 -->|"Trả lại"| G2
   S5 --> S6["6. Kết quả đấu thầu"]
@@ -148,20 +153,21 @@ Bốn bước đầu cần duyệt chuyển bước, và người duyệt khác 
 ### Vòng đời Hợp đồng bán ra
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> BanNhap
   BanNhap --> XemXet: Gửi xem xét
-  XemXet --> BanNhap: Một người trả lại, kèm lý do
-  XemXet --> DaDuyet: Pháp chế, Kế toán, Trưởng bộ phận Kinh doanh, Ban Giám đốc đều duyệt
-  DaDuyet --> DaKy: Có bản scan hợp đồng đã ký
+  XemXet --> BanNhap: Một người trả lại, kèm<br/>lý do
+  XemXet --> DaDuyet: Pháp chế, Kế toán,<br/>Trưởng bộ phận Kinh<br/>doanh, Ban Giám đốc<br/>đều duyệt
+  DaDuyet --> DaKy: Có bản scan hợp đồng<br/>đã ký
   DaKy --> ThucHien: Có bản scan đã ký
   ThucHien --> TamDung
   TamDung --> ThucHien
-  ThucHien --> QuyetToan: Có HD-04 và giá trị được Ban Giám đốc duyệt
-  QuyetToan --> ThanhLy: Mọi đợt thanh toán đã thanh toán
-  DaKy --> DaHuy: Huỷ kèm lý do, cần quyền huỷ hợp đồng đã ký
-  ThucHien --> DaHuy: Huỷ kèm lý do, cần quyền huỷ hợp đồng đã ký
-  TamDung --> DaHuy: Huỷ kèm lý do, cần quyền huỷ hợp đồng đã ký
+  ThucHien --> QuyetToan: Có HD-04 và giá trị<br/>được Ban Giám đốc<br/>duyệt
+  QuyetToan --> ThanhLy: Mọi đợt thanh toán đã<br/>thanh toán
+  DaKy --> DaHuy: Huỷ kèm lý do, cần<br/>quyền huỷ hợp đồng đã<br/>ký
+  ThucHien --> DaHuy: Huỷ kèm lý do, cần<br/>quyền huỷ hợp đồng đã<br/>ký
+  TamDung --> DaHuy: Huỷ kèm lý do, cần<br/>quyền huỷ hợp đồng đã<br/>ký
   ThanhLy --> [*]
 
   state "Bản nháp" as BanNhap
@@ -180,14 +186,15 @@ Khi đánh dấu Đã ký, Cơ hội sang Won, báo giá sang Khách đã duyệ
 ### Duyệt Hợp đồng mua vào theo hạn mức A
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Hợp đồng mua vào ở Bản nháp"] --> B["Gửi xem xét"]
-  B --> C["Bước 1: Trưởng bộ phận Cung ứng kiểm tra"]
+  A["Hợp đồng mua vào ở Bản<br/>nháp"] --> B["Gửi xem xét"]
+  B --> C["Bước 1: Trưởng bộ phận<br/>Cung ứng kiểm tra"]
   C -->|"Trả lại kèm lý do"| A
-  C --> D{"Giá trị đã đổi sang VND lớn hơn hạn mức A?"}
+  C --> D{"Giá trị đã đổi sang VND<br/>lớn hơn hạn mức A?"}
   D -->|"Không"| E["Bước 2: PM duyệt"]
   D -->|"Có"| F["Bước 2: Ban Giám đốc duyệt"]
-  E --> G["Đã duyệt: mới được đánh dấu Đã ký"]
+  E --> G["Đã duyệt: mới được đánh<br/>dấu Đã ký"]
   F --> G
 ```
 
@@ -196,12 +203,13 @@ Hạn mức A lấy từ Cài đặt (`ProcurementApprovalLimit`); chưa đặt 
 Hàng đợi email duyệt (giai đoạn 1 của FR-043, dùng cho ContractReview; giai đoạn 2 đến 5 thêm các luồng còn lại, nên cả 20 luồng dùng chung hàng đợi này). Email được ghi cùng giao dịch với bước duyệt.
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
-  [*] --> Pending: Bước duyệt lưu, email xếp hàng
+  [*] --> Pending: Bước duyệt lưu, email<br/>xếp hàng
   Pending --> Sending: Worker nhận dòng
   Sending --> Sent: Gửi thành công
-  Sending --> Pending: Lỗi: thử lại sau 1, 5, 15, 60 phút
-  Sending --> NeedsAction: Lỗi lần thứ 5, người nhận đổi, địa chỉ sai, hoặc kẹt quá 10 phút
+  Sending --> Pending: Lỗi: thử lại sau 1, 5,<br/>15, 60 phút
+  Sending --> NeedsAction: Lỗi lần thứ 5, người<br/>nhận đổi, địa chỉ sai,<br/>hoặc kẹt quá 10 phút
   NeedsAction --> Pending: ADMIN bấm Gửi lại
   Sent --> [*]
 ```
