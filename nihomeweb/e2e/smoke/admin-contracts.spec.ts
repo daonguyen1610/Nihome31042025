@@ -308,7 +308,7 @@ test("Finance input-contract workspace keeps scope and edits only the financial 
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /Sửa|Edit|编辑|編集/i })).toHaveCount(0);
 
-  await page.getByRole("tab").nth(1).click();
+  await page.getByRole("tab", { name: /Lịch phải (thu|trả)/ }).click();
   await page.getByTestId("contract-finance-schedule-edit").click();
   await expect(page.getByTestId("contract-finance-schedule-form")).toBeVisible();
   await expect
