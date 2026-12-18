@@ -719,7 +719,9 @@ Các module bên dưới chỉ ghi phần khác biệt; mặc định áp dụng
   `PermissionService.FilterByRolePermissionsAsync`, không xét vai trò hay phòng. `WorkflowConfigSeeder`
   đổi các dòng `approverRoleCode` cũ sang quyền theo bảng `RoleSteps`; mã chưa biết giữ nguyên để
   bước cũ đang chạy đọc được (`ApprovalPermissions.IsLegacyRoleReference`). `GET
-  /api/workflows/approval-permissions` trả mã, khoá nhãn và số người giữ quyền cho màn hình cấu hình.
+  /api/workflows/approval-permissions` trả mã, khoá nhãn, số người giữ quyền và `departments` (người giữ quyền
+  gom theo phòng: `departmentLabelKey`, `people`; khoá nhãn rỗng là chưa gắn phòng) cho màn hình cấu hình. Phòng
+  chỉ để hiển thị, không quyết định ai được duyệt.
   Luồng lưu không hợp lệ trả `WORKFLOW_STEP_PERMISSION_INVALID` (quyền ngoài danh mục hoặc để trống),
   `WORKFLOW_STEP_PERMISSION_TWICE`, `WORKFLOW_CO_APPROVER_NOT_ALLOWED`, `WORKFLOW_IFC_EVERYONE_NOT_ALLOWED`
   hoặc `QUOTE_WORKFLOW_EVERYONE_ROLE_REPEATED`. Danh sách luồng đang bật trả `stepIssues`

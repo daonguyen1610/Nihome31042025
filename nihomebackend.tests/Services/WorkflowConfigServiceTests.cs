@@ -41,7 +41,7 @@ public class WorkflowConfigServiceTests : IDisposable
         }
     }
 
-    private void AddUser(string role, string email)
+    private void AddUser(string role, string email, RoleGroup? department = null)
     {
         _db.Users.Add(new ApplicationUser
         {
@@ -50,6 +50,7 @@ public class WorkflowConfigServiceTests : IDisposable
             FullName = email,
             IsActive = true,
             RoleEntity = _db.Roles.Single(r => r.Code == role),
+            Department = department,
         });
         _db.SaveChanges();
     }
@@ -111,6 +112,27 @@ public class WorkflowConfigServiceTests : IDisposable
 
         Assert.Equal(0, all.Single(x => x.Code == ApprovalPermissions.QuoteSalesCheck).HolderCount);
         Assert.Equal(1, all.Single(x => x.Code == ApprovalPermissions.QuoteBoard).HolderCount);
+    }
+
+    [Fact]
+    public async Task ApprovalPermissions_ListTheHoldersDepartmentByDepartment()
+    {
+        GrantQuoteStep("BOARD", ApprovalPermissions.QuoteBoard);
+        var crm = new RoleGroup { Code = "CRM", LabelKey = "rbac.group.crm" };
+        var finance = new RoleGroup { Code = "FINANCE", LabelKey = "rbac.group.finance" };
+        _db.RoleGroups.AddRange(crm, finance);
+        _db.SaveChanges();
+        AddUser("BOARD", "ngoc@nicon.vn", crm);
+        AddUser("BOARD", "an@nicon.vn", crm);
+        AddUser("BOARD", "binh@nicon.vn", finance);
+        AddUser("BOARD", "khong-phong@nicon.vn");
+
+        var departments = (await _sut.ApprovalPermissionsAsync())
+            .Single(x => x.Code == ApprovalPermissions.QuoteBoard).Departments;
+
+        Assert.Equal(
+            [("rbac.group.crm", "an@nicon.vn,ngoc@nicon.vn"), ("rbac.group.finance", "binh@nicon.vn"), (null, "khong-phong@nicon.vn")],
+            departments.Select(x => (x.DepartmentLabelKey, string.Join(",", x.People))));
     }
 
     [Fact]

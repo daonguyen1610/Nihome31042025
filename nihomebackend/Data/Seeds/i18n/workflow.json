@@ -528,6 +528,14 @@
     "ja": "承認者はこの権限を持つ人です。権限管理で付与してください。"
   },
   {
+    "key": "workflow.holdersLabel",
+    "category": "workflow",
+    "vi": "Người đang có quyền này, theo phòng ban",
+    "en": "People who hold this permission, by department",
+    "zh": "当前拥有该权限的人员（按部门）",
+    "ja": "この権限を持つ人（部署別）"
+  },
+  {
     "key": "workflow.holderCount",
     "category": "workflow",
     "vi": "{count} người",

@@ -428,6 +428,30 @@ const Workflows = () => {
     );
   };
 
+  // Who the permission reaches today, department by department, so ADMIN sees what a change in Phân quyền does.
+  const holdersOf = (code: string) => {
+    const departments = permissions.find((item) => item.code === code)?.departments ?? [];
+    if (departments.length === 0) return null;
+    return (
+      <div className="mt-1.5 space-y-0.5 text-xs text-muted-foreground">
+        <p className="font-medium text-foreground">{t("workflow.holdersLabel")}</p>
+        <ul className="space-y-0.5">
+          {departments.map((group) => (
+            <li key={group.departmentLabelKey ?? "none"}>
+              <span className="font-medium">
+                {group.departmentLabelKey
+                  ? t(group.departmentLabelKey)
+                  : t("people.departmentUnassigned")}
+                :
+              </span>{" "}
+              {group.people.join(", ")}
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  };
+
   const patchStep = (index: number, patch: Partial<WorkflowStep>) => {
     setForm((prev) => ({
       ...prev,
@@ -926,6 +950,7 @@ const Workflows = () => {
                       <p className="text-xs text-muted-foreground">
                         {t("workflow.approverPermissionHint")}
                       </p>
+                      {holdersOf(step.approverPermission)}
                       {(() => {
                         // The saved step's problem, while its permission is unchanged in the form.
                         const issue = issueFor(editingWorkflow, step);
@@ -942,42 +967,47 @@ const Workflows = () => {
                         {(step.additionalApproverPermissions ?? []).map((code, coIdx) => {
                           const list = step.additionalApproverPermissions ?? [];
                           return (
-                            <div key={coIdx} className="flex items-center gap-1">
-                              <Select
-                                value={code}
-                                onValueChange={(v) =>
-                                  patchStep(idx, {
-                                    additionalApproverPermissions: list.map((c, i) =>
-                                      i === coIdx ? v : c,
-                                    ),
-                                  })
-                                }
-                              >
-                                <SelectTrigger
-                                  aria-label={t("workflow.field.coPermission", { n: coIdx + 1 })}
+                            <div key={coIdx} className="space-y-1">
+                              <div className="flex items-center gap-1">
+                                <Select
+                                  value={code}
+                                  onValueChange={(v) =>
+                                    patchStep(idx, {
+                                      additionalApproverPermissions: list.map((c, i) =>
+                                        i === coIdx ? v : c,
+                                      ),
+                                    })
+                                  }
                                 >
-                                  <SelectValue placeholder={t("workflow.permissionPlaceholder")} />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {permissionOptions(code, stepPermissions(step))}
-                                </SelectContent>
-                              </Select>
-                              <Button
-                                type="button"
-                                size="icon"
-                                variant="ghost"
-                                onClick={() =>
-                                  patchStep(idx, {
-                                    additionalApproverPermissions: list.filter(
-                                      (_, i) => i !== coIdx,
-                                    ),
-                                  })
-                                }
-                                aria-label={t("workflow.removeCoPermission")}
-                                className="h-8 w-8 shrink-0 text-destructive hover:text-destructive"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
+                                  <SelectTrigger
+                                    aria-label={t("workflow.field.coPermission", { n: coIdx + 1 })}
+                                  >
+                                    <SelectValue
+                                      placeholder={t("workflow.permissionPlaceholder")}
+                                    />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {permissionOptions(code, stepPermissions(step))}
+                                  </SelectContent>
+                                </Select>
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="ghost"
+                                  onClick={() =>
+                                    patchStep(idx, {
+                                      additionalApproverPermissions: list.filter(
+                                        (_, i) => i !== coIdx,
+                                      ),
+                                    })
+                                  }
+                                  aria-label={t("workflow.removeCoPermission")}
+                                  className="h-8 w-8 shrink-0 text-destructive hover:text-destructive"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                              {holdersOf(code)}
                             </div>
                           );
                         })}

@@ -36,5 +36,9 @@ public class WorkflowConfigResponse
 /// <param name="Issue">PermissionUnknown (pick an approval permission) or NoHolder.</param>
 public sealed record WorkflowStepIssueResponse(int Order, string Permission, string? LabelKey, string Issue);
 
-/// <summary>A permission an approval step may name, with how many people can be picked today.</summary>
-public sealed record ApprovalPermissionResponse(string Code, string LabelKey, int HolderCount);
+/// <summary>A permission an approval step may name, with the people who can be picked today.</summary>
+public sealed record ApprovalPermissionResponse(
+    string Code, string LabelKey, int HolderCount, List<ApprovalHolderDepartmentResponse> Departments);
+
+/// <summary>The holders of a permission who sit in one department; a null label is "no department".</summary>
+public sealed record ApprovalHolderDepartmentResponse(string? DepartmentLabelKey, List<string> People);

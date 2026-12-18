@@ -37,6 +37,8 @@ export interface ApprovalPermission {
   labelKey: string;
   /** Active users who can be picked for a step with this permission. */
   holderCount: number;
+  /** The same people grouped by department; a null label is "no department". */
+  departments: { departmentLabelKey: string | null; people: string[] }[];
 }
 
 export interface UpsertWorkflowConfigRequest {
