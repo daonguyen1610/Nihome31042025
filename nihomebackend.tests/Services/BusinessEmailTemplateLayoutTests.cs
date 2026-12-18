@@ -88,6 +88,28 @@ public sealed class BusinessEmailTemplateLayoutTests
         Assert.True(EmailTemplateFormatter.IsSafeQuoteHtml(rendered.Body));
     }
 
+    [Fact]
+    public void Apply_MovesAStoredCopyOfAnEarlierLayoutIntoTheCurrentOne()
+    {
+        const string stored = """
+            <div><table role="presentation">
+              <tr><td style="background:#e5394a"><div>NICON</div><div>NHẮC GIA HẠN</div></td></tr>
+              <tr><td><p>Nội dung đã soạn</p></td></tr>
+              <tr><td>Chân thư</td></tr>
+            </table></div>
+            """;
+
+        var once = EmailTemplateBaseline.Apply(stored, "", "");
+
+        AssertLayout(once);
+        Assert.DoesNotContain("#e5394a", once);
+        Assert.Contains("NHẮC GIA HẠN", once);
+        Assert.Contains("Nội dung đã soạn", once);
+        Assert.Contains("Chân thư", once);
+        var twice = XDocument.Parse(EmailTemplateBaseline.Apply(once, "", ""));
+        Assert.True(XNode.DeepEquals(XDocument.Parse(once), twice));
+    }
+
     private static void AssertLayout(string html)
     {
         var root = XDocument.Parse(html).Root!;
@@ -97,7 +119,8 @@ public sealed class BusinessEmailTemplateLayoutTests
         Assert.Equal("100%", table.Attribute("width")!.Value);
         Assert.Contains("max-width:600px", table.Attribute("style")!.Value);
         var rows = table.Elements("tr").ToList();
-        Assert.Contains("background:#e5394a", rows[0].Element("td")!.Attribute("style")!.Value);
+        Assert.Contains(rows[0].Element("td")!.Elements("div"),
+            div => div.Attribute("style")!.Value.Contains("background:#d91e36", StringComparison.Ordinal));
         Assert.Contains("NICON", rows[0].Value);
         Assert.False(string.IsNullOrWhiteSpace(rows[^1].Value));
     }

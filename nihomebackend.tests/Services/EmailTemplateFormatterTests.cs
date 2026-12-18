@@ -41,7 +41,7 @@ public class EmailTemplateFormatterTests
 
         var (_, body) = EmailTemplateFormatter.BuildQuoteEmail(null, null, tokens);
 
-        Assert.Contains("background:#e5394a", body);
+        Assert.Contains("background:#d91e36", body);
         Assert.Contains("NICON", body);
         Assert.Contains("An &lt;script&gt;alert(1)&lt;/script&gt;", body);
         Assert.Contains("&lt;b&gt;test&lt;/b&gt;", body);

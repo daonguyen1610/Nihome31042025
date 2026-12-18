@@ -53,7 +53,6 @@ public class ContactMessageService(
                 var subject = $"[{settings?.SiteName ?? "Nihome"}] Liên hệ mới: {entity.Name} – {entity.Subject}";
                 var body = $"""
                     <div style='font-family:Segoe UI,Arial,sans-serif;max-width:600px;margin:0 auto;'>
-                      <h2>Liên hệ mới từ website</h2>
                       <table style='width:100%;border-collapse:collapse;font-size:14px;'>
                         <tr><td style='padding:6px 0;font-weight:600;width:120px;'>Họ tên:</td><td>{System.Net.WebUtility.HtmlEncode(entity.Name)}</td></tr>
                         <tr><td style='padding:6px 0;font-weight:600;'>Email:</td><td>{System.Net.WebUtility.HtmlEncode(entity.Email)}</td></tr>
@@ -67,7 +66,7 @@ public class ContactMessageService(
                     """;
                 await emailService.SendEmailAsync(notifyEmail, subject,
                     EmailTemplateBaseline.Apply(body,
-                        subject, "NICON"));
+                        "LIÊN HỆ MỚI TỪ WEBSITE", "NICON"));
             }
         }
         catch (Exception ex)
@@ -110,7 +109,6 @@ public class ContactMessageService(
             var subject = $"Re: {entity.Subject} – {siteName}";
             var body = $"""
                 <div style='font-family:Segoe UI,Arial,sans-serif;max-width:600px;margin:0 auto;'>
-                  <h2>Phản hồi từ {System.Net.WebUtility.HtmlEncode(siteName)}</h2>
                   <div style='margin:14px 0;padding:12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;'>
                     <p style='margin:0;white-space:pre-wrap;'>{System.Net.WebUtility.HtmlEncode(entity.ReplyContent)}</p>
                   </div>
@@ -123,7 +121,7 @@ public class ContactMessageService(
                 """;
             await emailService.SendEmailAsync(entity.Email, subject,
                 EmailTemplateBaseline.Apply(body,
-                    subject, "NICON"));
+                    $"PHẢN HỒI TỪ {siteName}", "NICON"));
         }
         catch (Exception ex)
         {
