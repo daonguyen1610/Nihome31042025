@@ -3406,6 +3406,17 @@ còn gửi người duyệt: PM của dự án, hoặc mọi người dùng `BGD
 Mã quá hạn mức của cài đặt (`PROCUREMENT_LIMIT_INVALID`, `MY_WORK_DUE_SOON_DAYS_INVALID`,
 `WORK_TASK_OVERDUE_INTERVAL_INVALID`) do `SiteSettingsService` kiểm tra và ném `SiteSettingsValidationException`.
 
+**Hạn mức duyệt A và B: tóm tắt.**
+
+- Cài đặt nằm ở `SiteSettings`, kiểu `decimal?`, đơn vị VND trước VAT. `null` nghĩa là chưa cấu hình, không có giá trị mặc định.
+- Hạn mức A: `ProcurementApprovalLimit`, `GET/PUT /api/site-settings/procurement-limit`. Hạn mức B: `VariationOrderApprovalLimit`, `GET/PUT /api/site-settings/variation-order-limit`. Cả hai cần `system.settings.view/manage`.
+- A dùng ở hai nơi:
+  - Yêu cầu vật tư: `SubmitMaterialRequestAsync` ghi `ApprovalLimit` và `RequiresBoardApproval`. `null` thì PM duyệt mọi yêu cầu.
+  - Hợp đồng mua vào: `ContractReviewService.WorkflowStepsAsync` đổi giá trị sang VND bằng `UsdVndRate`, rồi chọn workflow `purchase-over-limit` khi vượt, ngược lại `purchase-within-limit`. `null` thì coi như không vượt.
+- B dùng ở VO công trường: `VariationOrderService` cho người có `construction.variation-orders.approve-over-limit` duyệt mọi VO. PM của dự án chỉ duyệt VO trong B. `null` thì mọi VO lên người có quyền vượt hạn mức.
+- Người lập không tự duyệt; với VO, người kiểm tra cũng không duyệt. `ApprovalDecisionRules` giữ các quy tắc này.
+- Hạn mức đọc lúc trình. Với yêu cầu vật tư, giá trị hạn mức ghi vào hồ sơ. Với hợp đồng, chuỗi duyệt chọn lúc gửi. Đổi hạn mức sau đó không đổi người duyệt của hồ sơ đã trình.
+
 Cam kết BOQ theo hạng mục (`BoqLineage`): MR/yêu cầu vật tư BCH tính theo (dự án, `ItemCode`)
 qua mọi revision, nên bản BOQ mới từ VO không "xoá" khối lượng đã yêu cầu trên bản cũ. Áp dụng
 cho kiểm tra hạn mức MR của Cung ứng và BCH, và cho giảm khối lượng trong VO.

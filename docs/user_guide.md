@@ -1390,6 +1390,23 @@ VO lập ở hợp đồng là phụ lục thương mại; VO phát sinh từ c�
 
 Hạn mức B do BGĐ quyết định và ADMIN nhập ở **Cấu hình → Hạn mức duyệt phát sinh (B)** (VND, trước VAT). Chưa nhập thì mọi VO do BGĐ duyệt. Nếu BOQ đã có phiên bản mới sau khi lập VO, người duyệt trả lại để người lập cập nhật.
 
+**Hạn mức duyệt A và B: tóm tắt.**
+
+- Hạn mức quyết định ai duyệt theo giá trị. Quy trình duyệt không đổi. Giá trị tính bằng VND, trước VAT.
+- Ban giám đốc chốt số; ADMIN nhập ở **Cài đặt**, tab Giới hạn và duyệt. Hệ thống không có số mặc định.
+- **Hạn mức A** áp cho hai loại hồ sơ:
+  - Yêu cầu vật tư: giá trị là khối lượng yêu cầu nhân đơn giá BOQ.
+  - Hợp đồng mua vào: giá trị là giá trị hợp đồng, USD đổi sang VND theo tỷ giá ADMIN.
+- **Hạn mức B** áp cho VO lập từ công trường.
+- Không vượt hạn mức: PM của dự án duyệt. Vượt: Ban giám đốc duyệt.
+- Để trống: A coi như không bao giờ vượt, nên PM duyệt mọi yêu cầu vật tư. B để trống thì mọi VO lên Ban giám đốc.
+- Luồng người dùng:
+  - Người lập bấm **Trình duyệt** (hoặc **Gửi xem xét** với hợp đồng). Với VO, Phòng CM bấm **Đạt, chuyển phê duyệt**.
+  - Hệ thống so giá trị với hạn mức và chọn người duyệt. Hồ sơ vượt A hiện nhãn "Vượt hạn mức A · BGĐ duyệt".
+  - Người đủ quyền bấm **Phê duyệt** hoặc **Trả lại**. Người lập không tự duyệt.
+  - Người lập nhận kết quả.
+- Hạn mức đọc lúc trình. Đổi hạn mức sau đó không làm đổi người duyệt của hồ sơ đã trình.
+
 **Kỳ kế toán** đi theo Đang mở → Đang đóng → Đã đóng. Sửa số liệu sau khi đóng kỳ dùng bút toán điều chỉnh hoặc đảo, không sửa trực tiếp số đã khóa. Người lập, người gửi và kế toán chịu trách nhiệm không được tự duyệt hoặc từ chối bút toán điều chỉnh.
 
 #### Phiếu gia hạn tiến độ (PH-09)
