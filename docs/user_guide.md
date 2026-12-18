@@ -1930,6 +1930,20 @@ stateDiagram-v2
   state "Đã đảo" as DaDao
 ```
 
+*Mức trần BOQ của hợp đồng mua vào*
+
+```mermaid
+flowchart TD
+  A["Gửi duyệt hợp đồng Cung ứng hoặc Thầu phụ của dự án, hoặc trao thầu RFQ"] --> B{"Có dòng, và BOQ hợp đồng đã duyệt có dòng?"}
+  B -->|"Không"| C["Không kiểm"]
+  B -->|"Có"| D{"Có dòng vượt đơn giá hoặc khối lượng cộng dồn?"}
+  D -->|"Không"| C
+  D -->|"Có"| E{"Chế độ ADMIN chọn"}
+  E -->|"Cảnh báo"| F["Gửi duyệt hoặc trao thầu được; ghi kết quả vào hợp đồng lúc gửi duyệt, trao thầu không ghi"]
+  E -->|"Chặn"| G["Server từ chối: hợp đồng ở Nháp hoặc cả lần trao thầu bị huỷ"]
+  F --> H["Người duyệt thấy đúng bản đã ghi lúc gửi"]
+```
+
 Các màn hình theo dự án nằm trong **Cung ứng**: chọn Dự án rồi chọn tab. **Kiểm soát cung ứng** có các tab IFC, Máy và nhân công đã duyệt, Cảnh báo vật tư, Phiên bản BOQ và Yêu cầu vật tư. **Thực hiện mua hàng** có các tab Dòng hợp đồng, Nhập / xuất kho và Đánh giá nhà cung cấp. Liên kết cũ có `?tab=` tự chuyển sang đúng trang.
 
 #### 3.5.1 Nhà cung cấp / Thầu phụ
