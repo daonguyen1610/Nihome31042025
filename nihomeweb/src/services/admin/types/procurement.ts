@@ -15,6 +15,23 @@ export interface ProjectBoqLineResponse {
   stt?: string | null;
   groupName?: string | null;
   priceMissing?: boolean;
+  /** The other columns of the 18-column template; absent on lines of the other templates. */
+  detail?: ProjectBoqLineDetail | null;
+}
+
+export interface ProjectBoqLineDetail {
+  customerCode?: string | null;
+  brand?: string | null;
+  note?: string | null;
+  workCode?: string | null;
+  isMaterial: boolean;
+  materialUnitPrice?: number | null;
+  labourUnitPrice?: number | null;
+  materialAmount?: number | null;
+  labourAmount?: number | null;
+  plannedMaterial?: number | null;
+  plannedLabour?: number | null;
+  plannedMachine?: number | null;
 }
 
 export interface ProjectBoqSheetResponse {
@@ -72,14 +89,22 @@ export interface BoqLibrarySheetOutline {
 export interface BoqTemplateResponse {
   code: string;
   nameKey: string;
+  /** Says which workbooks the template fits; only some templates have one. */
+  descriptionKey?: string | null;
   file: string;
 }
 
 export interface ProjectBoqWorkbookPreviewResponse {
   templateCode: string;
   sourceHash: string;
-  sheets: (ProjectBoqSheetResponse & { skippedCount: number; missingUnitCount: number })[];
+  sheets: (ProjectBoqSheetResponse & {
+    skippedCount: number;
+    missingUnitCount: number;
+    negativeQuantityCount?: number;
+  })[];
+  sheetsRead?: number;
   itemCount: number;
+  negativeQuantityCount?: number;
   skippedCount: number;
   missingPriceCount: number;
   missingUnitCount: number;

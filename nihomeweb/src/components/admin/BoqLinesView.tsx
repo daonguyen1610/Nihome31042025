@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Search } from "lucide-react";
+import { BoqLineDetailView } from "@/components/admin/BoqLineDetailView";
 import { BoqSheetTabs } from "@/components/admin/BoqSheetTabs";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -87,6 +88,7 @@ export function BoqLinesView({ lines, sheetOrder = [], currency }: Props) {
                   </dd>
                 </div>
               </dl>
+              <BoqLineDetailView detail={line.detail} currency={currency} />
             </article>
           ))}
         </div>
@@ -113,7 +115,10 @@ export function BoqLinesView({ lines, sheetOrder = [], currency }: Props) {
                   className="border-b transition-colors last:border-0 hover:bg-muted/40"
                 >
                   <td className="whitespace-nowrap px-4 py-2.5 font-medium">{line.itemCode}</td>
-                  <td className="px-3 py-2.5">{line.description}</td>
+                  <td className="px-3 py-2.5">
+                    {line.description}
+                    <BoqLineDetailView detail={line.detail} currency={currency} />
+                  </td>
                   <td className="px-3 py-2.5 text-muted-foreground">{line.unit}</td>
                   <td className="px-3 py-2.5 text-right tabular-nums">
                     {groupNumber(line.approvedQuantity)}

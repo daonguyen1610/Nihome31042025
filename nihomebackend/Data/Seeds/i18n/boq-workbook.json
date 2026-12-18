@@ -958,5 +958,277 @@
     "en": "Tick the confirmation box above to save the Draft.",
     "zh": "请勾选上方的确认框后再保存草稿。",
     "ja": "上の確認チェックを入れると下書きを保存できます。"
+  },
+  {
+    "key": "boqWorkbook.template.bma18",
+    "category": "procurement",
+    "vi": "Mẫu 18 cột: hạng mục, đơn giá, vật liệu, nhân công",
+    "en": "18-column form: items, unit price, material, labour",
+    "zh": "18列模板：项目、单价、材料、人工",
+    "ja": "18列様式：項目・単価・材料・労務"
+  },
+  {
+    "key": "boqWorkbook.template.bma18Description",
+    "category": "procurement",
+    "vi": "Dùng cho file có nhiều sheet cùng một hàng tiêu đề gồm 18 cột. Chương trình đọc mọi sheet có đủ các cột Chỉ mục, Tên hạng mục, Đơn vị, Khối lượng, Đơn giá, Thành tiền theo đúng thứ tự, không phụ thuộc tên sheet.",
+    "en": "For files with several sheets that share one 18-column title row. Every sheet that has the columns Index, Item name, Unit, Quantity, Unit price and Amount in that order is read, whatever its name.",
+    "zh": "适用于多个工作表共用同一18列标题行的文件。凡是按顺序包含索引、项目名称、单位、数量、单价、金额各列的工作表都会被读取，与工作表名称无关。",
+    "ja": "複数のシートが同じ18列の見出し行を持つファイル用です。インデックス、項目名、単位、数量、単価、金額の列がこの順に揃うシートは、名前に関係なくすべて読み込みます。"
+  },
+  {
+    "key": "boqWorkbook.sheetsRead",
+    "category": "procurement",
+    "vi": "Số sheet đã đọc",
+    "en": "Sheets read",
+    "zh": "已读取的工作表",
+    "ja": "読み込んだシート数"
+  },
+  {
+    "key": "boqWorkbook.negativeQuantities",
+    "category": "procurement",
+    "vi": "Dòng khối lượng âm",
+    "en": "Lines with a negative quantity",
+    "zh": "数量为负的行",
+    "ja": "数量がマイナスの行"
+  },
+  {
+    "key": "boqWorkbook.negativeQuantityHint",
+    "category": "procurement",
+    "vi": "Dòng có khối lượng âm hoặc bằng 0 (giảm giá, trừ khối lượng) vẫn được lưu và tính vào tổng, nhưng không chọn được vào yêu cầu vật tư, báo giá nhà cung cấp hay hợp đồng.",
+    "en": "Lines with a negative or zero quantity (discounts, deductions) are saved and counted in the total, but cannot be chosen for a material request, a vendor quotation request or a contract.",
+    "zh": "数量为负或为0的行（折扣、扣减）会保存并计入总额，但不能用于物料申请、供应商询价或合同。",
+    "ja": "数量がマイナスまたは0の行（値引き・控除）は保存されて合計に含まれますが、資材依頼・見積依頼・契約では選べません。"
+  },
+  {
+    "key": "boqWorkbook.sheetList",
+    "category": "procurement",
+    "vi": "Xem từng sheet ({count})",
+    "en": "Show each sheet ({count})",
+    "zh": "查看每个工作表（{count}）",
+    "ja": "シートごとに表示（{count}）"
+  },
+  {
+    "key": "boqWorkbook.detail.toggle",
+    "category": "procurement",
+    "vi": "Chi tiết",
+    "en": "Details",
+    "zh": "详情",
+    "ja": "詳細"
+  },
+  {
+    "key": "boqWorkbook.detail.isMaterial",
+    "category": "procurement",
+    "vi": "Hạng mục là vật liệu",
+    "en": "Item is a material",
+    "zh": "项目为材料",
+    "ja": "項目は材料"
+  },
+  {
+    "key": "boqWorkbook.detail.customerCode",
+    "category": "procurement",
+    "vi": "Mã số",
+    "en": "Code",
+    "zh": "编号",
+    "ja": "コード"
+  },
+  {
+    "key": "boqWorkbook.detail.brand",
+    "category": "procurement",
+    "vi": "Thương hiệu",
+    "en": "Brand",
+    "zh": "品牌",
+    "ja": "ブランド"
+  },
+  {
+    "key": "boqWorkbook.detail.workCode",
+    "category": "procurement",
+    "vi": "Mã công tác",
+    "en": "Work code",
+    "zh": "工作编码",
+    "ja": "作業コード"
+  },
+  {
+    "key": "boqWorkbook.detail.note",
+    "category": "procurement",
+    "vi": "Ghi chú",
+    "en": "Note",
+    "zh": "备注",
+    "ja": "備考"
+  },
+  {
+    "key": "boqWorkbook.detail.materialUnitPrice",
+    "category": "procurement",
+    "vi": "Đơn giá vật liệu",
+    "en": "Material unit price",
+    "zh": "材料单价",
+    "ja": "材料単価"
+  },
+  {
+    "key": "boqWorkbook.detail.labourUnitPrice",
+    "category": "procurement",
+    "vi": "Đơn giá nhân công",
+    "en": "Labour unit price",
+    "zh": "人工单价",
+    "ja": "労務単価"
+  },
+  {
+    "key": "boqWorkbook.detail.materialAmount",
+    "category": "procurement",
+    "vi": "Thành tiền vật liệu",
+    "en": "Material amount",
+    "zh": "材料金额",
+    "ja": "材料金額"
+  },
+  {
+    "key": "boqWorkbook.detail.labourAmount",
+    "category": "procurement",
+    "vi": "Thành tiền nhân công",
+    "en": "Labour amount",
+    "zh": "人工金额",
+    "ja": "労務金額"
+  },
+  {
+    "key": "boqWorkbook.detail.plannedMaterial",
+    "category": "procurement",
+    "vi": "Dự trù vật liệu",
+    "en": "Planned material",
+    "zh": "材料预算",
+    "ja": "材料予定"
+  },
+  {
+    "key": "boqWorkbook.detail.plannedLabour",
+    "category": "procurement",
+    "vi": "Dự trù nhân công",
+    "en": "Planned labour",
+    "zh": "人工预算",
+    "ja": "労務予定"
+  },
+  {
+    "key": "boqWorkbook.detail.plannedMachine",
+    "category": "procurement",
+    "vi": "Dự trù máy",
+    "en": "Planned machinery",
+    "zh": "机械预算",
+    "ja": "機械予定"
+  },
+  {
+    "key": "boqWorkbook.error.lineNotSelectable",
+    "category": "procurement",
+    "vi": "Mã {itemCode} có khối lượng bằng hoặc nhỏ hơn 0 nên không chọn được. Hãy chọn hạng mục có khối lượng lớn hơn 0.",
+    "en": "Item {itemCode} has a quantity of 0 or less, so it cannot be chosen. Choose an item with a quantity above 0.",
+    "zh": "编号 {itemCode} 的数量不大于0，无法选择。请选择数量大于0的项目。",
+    "ja": "コード {itemCode} は数量が0以下のため選べません。数量が0より大きい項目を選んでください。"
+  },
+  {
+    "key": "boqWorkbook.warning.headerSheetSkipped",
+    "category": "procurement",
+    "vi": "Hàng 1 thiếu cột bắt buộc “{limit}”; sheet này không được đọc. Giữ đủ 6 cột Chỉ mục, Tên hạng mục, Đơn vị, Khối lượng, Đơn giá, Thành tiền như mẫu.",
+    "en": "Row 1 lacks the required column “{limit}”; this sheet is not read. Keep all six columns Index, Item name, Unit, Quantity, Unit price, Amount as in the form.",
+    "zh": "第1行缺少必填列“{limit}”；该工作表不会被读取。请保留模板中的6列：索引、项目名称、单位、数量、单价、金额。",
+    "ja": "1行目に必須列「{limit}」がありません。このシートは読み込まれません。索引・項目名・単位・数量・単価・金額の6列を様式どおり残してください。"
+  },
+  {
+    "key": "boqWorkbook.warning.headerSheetRepeated",
+    "category": "procurement",
+    "vi": "Hàng 1 có hai cột cùng tên “{limit}” nên không biết đọc cột nào; sheet này không được đọc. Chỉ giữ một cột mang tên này.",
+    "en": "Row 1 has two columns titled “{limit}”, so it is unclear which to read; this sheet is not read. Keep only one column with this title.",
+    "zh": "第1行有两列都叫“{limit}”，无法确定读取哪一列；该工作表不会被读取。请只保留一列。",
+    "ja": "1行目に「{limit}」という列が2つあり、どちらを読むか決められません。このシートは読み込まれません。この名前の列は1つだけ残してください。"
+  },
+  {
+    "key": "boqWorkbook.warning.headerSheetOrder",
+    "category": "procurement",
+    "vi": "Cột “{limit}” nằm sai thứ tự so với mẫu; sheet này không được đọc. Giữ 6 cột bắt buộc theo đúng thứ tự của mẫu.",
+    "en": "The column “{limit}” is out of order compared with the form; this sheet is not read. Keep the six required columns in the order of the form.",
+    "zh": "列“{limit}”的顺序与模板不一致；该工作表不会被读取。请按模板顺序保留6个必填列。",
+    "ja": "列「{limit}」の順序が様式と異なります。このシートは読み込まれません。必須の6列は様式の順序で残してください。"
+  },
+  {
+    "key": "boqWorkbook.error.headerSheetSkipped",
+    "category": "procurement",
+    "vi": "Hàng 1 thiếu cột bắt buộc “{limit}”; không có sheet nào đọc được. Giữ đủ 6 cột Chỉ mục, Tên hạng mục, Đơn vị, Khối lượng, Đơn giá, Thành tiền như mẫu.",
+    "en": "Row 1 lacks the required column “{limit}”; no sheet can be read. Keep all six columns Index, Item name, Unit, Quantity, Unit price, Amount as in the form.",
+    "zh": "第1行缺少必填列“{limit}”；没有可读取的工作表。请保留模板中的6列：索引、项目名称、单位、数量、单价、金额。",
+    "ja": "1行目に必須列「{limit}」がありません。読み込めるシートがありません。索引・項目名・単位・数量・単価・金額の6列を様式どおり残してください。"
+  },
+  {
+    "key": "boqWorkbook.error.headerSheetRepeated",
+    "category": "procurement",
+    "vi": "Hàng 1 có hai cột cùng tên “{limit}” nên không biết đọc cột nào; không có sheet nào đọc được. Chỉ giữ một cột mang tên này.",
+    "en": "Row 1 has two columns titled “{limit}”, so it is unclear which to read; no sheet can be read. Keep only one column with this title.",
+    "zh": "第1行有两列都叫“{limit}”，无法确定读取哪一列；没有可读取的工作表。请只保留一列。",
+    "ja": "1行目に「{limit}」という列が2つあり、どちらを読むか決められません。読み込めるシートがありません。この名前の列は1つだけ残してください。"
+  },
+  {
+    "key": "boqWorkbook.error.headerSheetOrder",
+    "category": "procurement",
+    "vi": "Cột “{limit}” nằm sai thứ tự so với mẫu; không có sheet nào đọc được. Giữ 6 cột bắt buộc theo đúng thứ tự của mẫu.",
+    "en": "The column “{limit}” is out of order compared with the form; no sheet can be read. Keep the six required columns in the order of the form.",
+    "zh": "列“{limit}”的顺序与模板不一致；没有可读取的工作表。请按模板顺序保留6个必填列。",
+    "ja": "列「{limit}」の順序が様式と異なります。読み込めるシートがありません。必須の6列は様式の順序で残してください。"
+  },
+  {
+    "key": "boqWorkbook.warning.quantityZero",
+    "category": "procurement",
+    "vi": "Khối lượng trống hoặc bằng 0: dòng được lưu với khối lượng 0 và không chọn được vào yêu cầu vật tư hay hợp đồng.",
+    "en": "The quantity is blank or 0: the line is saved with quantity 0 and cannot be chosen for a material request or a contract.",
+    "zh": "数量为空或为0：该行以数量0保存，不能用于物料申请或合同。",
+    "ja": "数量が空欄または0です。数量0で保存され、資材依頼や契約では選べません。"
+  },
+  {
+    "key": "boqWorkbook.warning.quantityNegative",
+    "category": "procurement",
+    "vi": "Khối lượng âm: dòng được lưu như trong file và không chọn được vào yêu cầu vật tư hay hợp đồng.",
+    "en": "Negative quantity: the line is saved as in the file and cannot be chosen for a material request or a contract.",
+    "zh": "数量为负：该行按文件原样保存，不能用于物料申请或合同。",
+    "ja": "数量がマイナスです。ファイルのとおり保存され、資材依頼や契約では選べません。"
+  },
+  {
+    "key": "boqWorkbook.warning.quantityUnreadable",
+    "category": "procurement",
+    "vi": "Ô khối lượng không đọc được (lỗi công thức, chữ hoặc số quá lớn) nên dòng này không được lưu.",
+    "en": "The quantity cell cannot be read (formula error, text or a number that is too large), so this row is not saved.",
+    "zh": "数量单元格无法读取（公式错误、文字或数字过大），因此该行不会保存。",
+    "ja": "数量セルを読み取れません（数式エラー・文字・大きすぎる数値）。この行は保存されません。"
+  },
+  {
+    "key": "boqWorkbook.warning.amountMismatch",
+    "category": "procurement",
+    "vi": "Thành tiền trong file khác Khối lượng × Đơn giá (hoặc để trống). Hệ thống giữ Thành tiền của file; nếu để trống thì dùng Khối lượng × Đơn giá.",
+    "en": "The amount in the file differs from quantity × unit price (or is blank). The file's amount is kept; if it is blank, quantity × unit price is used.",
+    "zh": "文件中的金额与数量×单价不一致（或为空）。系统保留文件中的金额；为空时使用数量×单价。",
+    "ja": "ファイルの金額が数量×単価と異なります（または空欄）。ファイルの金額を使い、空欄の場合は数量×単価を使います。"
+  },
+  {
+    "key": "boqWorkbook.warning.codeDuplicated",
+    "category": "procurement",
+    "vi": "Chỉ mục này trùng với một dòng trước trong cùng sheet. Mã hạng mục được thêm #2, #3… theo thứ tự trong file.",
+    "en": "This index repeats an earlier line of the same sheet. The item code gets #2, #3… in file order.",
+    "zh": "该索引与同一工作表中前面的行重复。项目编码按文件顺序加上 #2、#3…。",
+    "ja": "このインデックスは同じシートの前の行と重複しています。項目コードにはファイルの順に #2、#3… を付けます。"
+  },
+  {
+    "key": "boqWorkbook.warning.itemNumberMissing",
+    "category": "procurement",
+    "vi": "Dòng này không có Chỉ mục nên không được lưu. Nhập Chỉ mục rồi upload lại.",
+    "en": "This line has no index, so it is not saved. Enter the index and upload again.",
+    "zh": "该行没有索引，因此不会保存。请填写索引后重新上传。",
+    "ja": "この行にはインデックスがないため保存されません。インデックスを入力して再アップロードしてください。"
+  },
+  {
+    "key": "boqWorkbook.warning.unitMissing",
+    "category": "procurement",
+    "vi": "Dòng có khối lượng và đơn giá nhưng chưa có Đơn vị. Dòng vẫn được lưu; hãy kiểm tra lại trong file.",
+    "en": "The line has a quantity and a price but no unit. It is saved; please check the file.",
+    "zh": "该行有数量和单价但没有单位。已保存，请检查文件。",
+    "ja": "数量と単価はありますが単位がありません。保存されますが、ファイルを確認してください。"
+  },
+  {
+    "key": "boqWorkbook.warning.rowIncomplete",
+    "category": "procurement",
+    "vi": "Dòng có số liệu nhưng thiếu Đơn vị và thiếu khối lượng hoặc đơn giá nên không được lưu.",
+    "en": "The row has figures but no unit and lacks a quantity or a unit price, so it is not saved.",
+    "zh": "该行有数据但缺少单位，并且缺少数量或单价，因此不会保存。",
+    "ja": "数値はありますが単位がなく、数量または単価も不足しているため保存されません。"
   }
 ]

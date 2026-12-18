@@ -1,4 +1,5 @@
 import { FieldScope } from "@/components/ui/field-scope";
+import { isSelectableBoqLine } from "@/lib/boqSheets";
 import { personOption } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Input } from "@/components/ui/input";
@@ -392,7 +393,7 @@ export const ContractLineForm = ({
           <SelectValue placeholder={t("procurement.lookup.boqLinePlaceholder")} />
         </SelectTrigger>
         <SelectContent>
-          {boqLines.map((line) => (
+          {boqLines.filter(isSelectableBoqLine).map((line) => (
             <SelectItem value={String(line.id)} key={line.id}>
               {line.itemCode} · {line.description}
             </SelectItem>
