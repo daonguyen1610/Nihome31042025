@@ -418,7 +418,7 @@ const Workflows = () => {
       <>
         {offered.map((item) => (
           <SelectItem key={item.code} value={item.code}>
-            {t(item.labelKey)} · {t("workflow.holderCount", { count: item.holderCount })}
+            {t(item.labelKey)}
           </SelectItem>
         ))}
         {selected && !labelKeyOf(selected) && (

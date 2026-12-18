@@ -536,14 +536,6 @@
     "ja": "この権限を持つ人（部署別）"
   },
   {
-    "key": "workflow.holderCount",
-    "category": "workflow",
-    "vi": "{count} người",
-    "en": "{count} people",
-    "zh": "{count} 人",
-    "ja": "{count}人"
-  },
-  {
     "key": "workflow.error.noHolder",
     "category": "workflow",
     "vi": "Chưa có ai duyệt được bước \"{stepName}\". Nhờ quản trị viên cấp quyền \"{permission}\" và quyền mở hồ sơ này cho một người khác người lập và người gửi.",
