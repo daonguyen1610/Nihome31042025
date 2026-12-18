@@ -379,6 +379,12 @@ Không xoá `sqlserver_data` để làm mới code: volume này chứa dữ li�
   phần đang ghi xong rồi mới xoá file. Upload ẩn danh (CV ứng tuyển) vẫn gửi một request.
 - `MyWorkDueSoonDays`: số ngày một việc được xếp vào "Sắp đến hạn" ở Việc của tôi, sửa tại `/admin/settings` (mục "Báo sắp đến hạn trong Việc của tôi"). Mặc định 3 (`ReminderDefaults.DaysBefore`), nhận số nguyên 1–90 (`SiteSettings.MinMyWorkDueSoonDays`, `MaxMyWorkDueSoonDays`); ngoài khoảng đó thì `400 MY_WORK_DUE_SOON_DAYS_INVALID` và giá trị cũ giữ nguyên. API: `GET/PUT /api/site-settings/my-work-due-soon` (`system.settings.view/manage`, cùng quyền với ngưỡng chậm tiến độ CM; GET trả thêm `min`, `max`). `MyWorkService` đọc giá trị này mỗi lần và trả trong `MyWorkResponse.DueSoonDays`; không còn hằng số trong code.
 - `WorkTaskOverdueReminderIntervalDays`: số ngày giữa hai lần nhắc một đầu việc quá hạn (QT-08 bước 6), mặc định 1, nhận 1–30; ngoài khoảng thì `400 WORK_TASK_OVERDUE_INTERVAL_INVALID`. API: `GET/PUT /api/site-settings/work-task-overdue-reminder`. `WorkTaskOverdueReminderWorker` (5 phút một lần) gọi `WorkTaskOverdueReminderService.SendDueAsync(today)`: đầu việc `Planned`/`InProgress`, `PlannedEnd` trước hôm nay, gói chưa xong hay hủy, không còn việc con đang mở. Lần nhắc n đến hạn vào ngày `PlannedEnd + 1 + (n − 1) × interval` (`IsDue`), và không quá một lần mỗi ngày, nên sau thời gian ngừng chạy thì gửi bù từng ngày một. Mỗi lần nhắc ghi một dòng `work_task_overdue_reminders` (khóa duy nhất `WorkTaskId, PlannedEnd, Sequence`), nên không gửi trùng và đổi `PlannedEnd` thì đếm lại. Template `work-task.overdue` gửi người làm; lần thứ hai thêm `work-task.overdue-escalated` cho người tạo đầu việc và mọi người đang hoạt động giữ `work.packages.receive-overdue`, không phân biệt phòng.
+- Cài đặt khác dưới `/api/site-settings/` (mọi cài đặt sửa được cần `system.settings.manage`):
+  - `quote-margin-threshold`: `GET/PUT` `{ percent }`, quyền xem `system.settings.view`. Ngưỡng biên lợi nhuận tối thiểu của báo giá (`QuoteMinMarginPercent`), 0 đến 100, tối đa 1 chữ số thập phân, `null` là chưa đặt. Ngoài khoảng thì `400 QUOTE_MARGIN_THRESHOLD_INVALID`.
+  - `display`: `GET` công khai, `PUT` sửa `{ timeZoneId, currency, usdVndRate }`. Mọi client dùng chung múi giờ, tiền tệ hiển thị và tỷ giá. `currency` chỉ nhận `VND` hoặc `USD`; tỷ giá lớn hơn 0, tối đa 4 chữ số thập phân. Lỗi: `DISPLAY_TIMEZONE_INVALID`, `DISPLAY_CURRENCY_INVALID`, `DISPLAY_RATE_INVALID`. `GET time-zones` (`system.settings.view`) trả danh sách múi giờ. Tỷ giá này cũng đổi USD sang VND khi so giá trị hợp đồng mua vào với hạn mức A.
+  - `otp-settings`: `GET` công khai, `PUT` sửa `{ enableOtpForRegistration, enableOtpForForgotPassword }`. Chưa khởi tạo thì cả hai mặc định bật.
+  - `map-embed`: `GET` công khai, `PUT` sửa `{ mapEmbedUrl }`, bản đồ nhúng ở trang Liên hệ.
+  - `procurement-limit` (hạn mức A) và `variation-order-limit` (hạn mức B): xem đoạn "Hạn mức duyệt A và B: tóm tắt" trong tài liệu này.
 - Template email: xem [6.3](#63-email-ứng-dụng).
 - Google Drive: cấu hình trong database, xem [18.3](#183-google-drive-trên-iis).
 
@@ -2226,7 +2232,7 @@ dự án chỉ đọc, ngoại trừ nút **Upload contract BOQ** cho người c
 Đọc file theo mẫu bị khách cắt bớt (FR-004a, #576), trong `ProjectBoqWorkbookParser`:
 
 - Khi ô tiêu đề của một sheet khớp `headers` trong `templates.json`, sheet được đọc như cũ.
-- Khi không khớp, `Relocate` tìm lại từng cột theo tiêu đề của chính file mẫu (`ProjectBoqTemplateCatalog.Shapes`, đọc một lần mỗi mẫu). Tiêu đề gồm các dòng tiêu đề; ô gộp tính cho mọi cột nó phủ. Cột được ghép theo thứ tự (dãy con chung dài nhất), khớp đủ các dòng được 2 điểm, chỉ khớp dòng dưới cùng được 1 điểm. Dòng tiêu đề được dò lên trên khi khách xoá dòng phía trên; không dò xuống.
+- Khi không khớp, `Relocate` tìm lại từng cột theo tiêu đề của chính file mẫu (`ProjectBoqTemplateCatalog.Shapes`, đọc một lần mỗi mẫu; `WarmUp()` đọc trước tất cả mẫu khi ứng dụng khởi động, lỗi chỉ ghi cảnh báo và yêu cầu đầu tiên đọc thay). Tiêu đề gồm các dòng tiêu đề; ô gộp tính cho mọi cột nó phủ. Cột được ghép theo thứ tự (dãy con chung dài nhất), khớp đủ các dòng được 2 điểm, chỉ khớp dòng dưới cùng được 1 điểm. Dòng tiêu đề được dò lên trên khi khách xoá dòng phía trên; không dò xuống.
 - Dòng bị xoá dưới tiêu đề: dòng bắt đầu đọc và dòng tổng cố định (`totalCell`: GNF, Trọn gói, CSA) được tìm lại theo `STT|tên` của các dòng mẫu (`ProjectBoqTemplateCatalog.Shapes`, chỉ so tên khi mất cột STT). Dòng tổng coi là đã xoá khi một dòng phía sau của mẫu đã dời lên đúng vị trí của nó.
 - Mất cột ĐVT hoặc đo bóc: tiêu đề nhóm phải có trong `Outline` của mẫu.
 - Không đọc được hạng mục nào: 400 nêu `sheetNotRead` (và `sheetMissing` khi không sheet nào đọc được), kèm `noRows` nếu vẫn có sheet đọc được.
@@ -4040,7 +4046,7 @@ BASE_URL=http://localhost:5043 npx playwright test
 CI=1 BASE_URL=http://localhost:5043 npx playwright test --shard=1/3   # tái hiện shard CI
 ```
 
-- CI chạy cho mọi pull request (kể cả PR chồng) và push lên `main`; chia hai shard, mỗi
+- CI chạy cho mọi pull request (kể cả PR chồng) và push lên `main`; chia ba shard (`--shard=n/3`), mỗi
   shard một stack Compose riêng với một worker vì spec dùng chung dữ liệu seed và thay đổi
   RBAC/cấu hình.
 - Spec có fixture SQL bắt buộc `E2E_SQL_CONTAINER` (không có mặc định, tránh ghi nhầm vào
