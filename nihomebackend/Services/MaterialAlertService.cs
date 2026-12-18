@@ -308,7 +308,8 @@ public sealed class MaterialAlertService(
             var issued = issuedByCode.GetValueOrDefault(line.ItemCode);
             var onHand = received - issued;
             var required = requestedByCode.GetValueOrDefault(line.ItemCode);
-            if (issued > line.ApprovedQuantity)
+            // A discount line has a negative quantity: with nothing issued there is no issue to point at.
+            if (issued > 0 && issued > line.ApprovedQuantity)
             {
                 var source = issues.Where(item => string.Equals(item.ItemCode, line.ItemCode, StringComparison.OrdinalIgnoreCase) && item.Quantity > 0)
                     .OrderByDescending(item => item.PostedAt).ThenByDescending(item => item.WarehouseIssueId).First();

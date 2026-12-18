@@ -383,10 +383,15 @@ export const constructionApi = {
         },
       },
     ),
-  submitProjectBoqRevision: (projectId: number, id: number, rowVersion: string) =>
+  submitProjectBoqRevision: (
+    projectId: number,
+    id: number,
+    rowVersion: string,
+    acknowledgeUnpricedLines = false,
+  ) =>
     postIdempotent<ProjectBoqRevisionResponse>(
       `/operational-projects/${projectId}/procurement/boq-revisions/${id}/submit`,
-      { rowVersion },
+      { rowVersion, acknowledgeUnpricedLines },
     ),
   decideProjectBoqRevision: (
     projectId: number,

@@ -23,7 +23,7 @@ public sealed class ProjectBoqWorkbooksController(
     [HttpGet("boq-templates")]
     [RequirePermission("proc.boq", "view")]
     public Task<IActionResult> Templates(int projectId, CancellationToken ct) => Run("templates", projectId, _ =>
-        Task.FromResult<IActionResult>(Ok(ProjectBoqTemplateCatalog.All.Select(template => new { template.Code, template.NameKey, template.File }))), ct);
+        Task.FromResult<IActionResult>(Ok(ProjectBoqTemplateCatalog.All.Select(template => new { template.Code, template.NameKey, template.DescriptionKey, template.File }))), ct);
 
     [HttpGet("boq-templates/{code}/file")]
     [RequirePermission("proc.boq", "view")]

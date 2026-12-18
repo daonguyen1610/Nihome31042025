@@ -280,15 +280,17 @@ public sealed class VariationOrderService(
             .ToDictionary(x => x.ProjectBoqLineId!.Value);
         var lines = source.Lines.OrderBy(x => x.SortOrder).Select(line =>
         {
-            var quantity = line.ApprovedQuantity + (deltas.TryGetValue(line.Id, out var delta) ? delta.QuantityDelta : 0m);
-            return new ProjectBoqLine
+            var changed = deltas.TryGetValue(line.Id, out var delta);
+            var quantity = line.ApprovedQuantity + (changed ? delta!.QuantityDelta : 0m);
+            var copy = new ProjectBoqLine
             {
                 ItemCode = line.ItemCode,
                 Description = line.Description,
                 Unit = line.Unit,
                 ApprovedQuantity = quantity,
                 BudgetUnitPrice = line.BudgetUnitPrice,
-                Amount = Math.Round(quantity * line.BudgetUnitPrice, 4, MidpointRounding.AwayFromZero),
+                // A line the VO does not touch keeps the amount of the file, which can differ from quantity × price.
+                Amount = changed ? Math.Round(quantity * line.BudgetUnitPrice, 4, MidpointRounding.AwayFromZero) : line.Amount,
                 SortOrder = line.SortOrder,
                 SheetName = line.SheetName,
                 SourceRow = line.SourceRow,
@@ -296,6 +298,8 @@ public sealed class VariationOrderService(
                 GroupName = line.GroupName,
                 PriceMissing = line.PriceMissing,
             };
+            copy.ApplyDetail(line.Detail);
+            return copy;
         }).ToList();
         var nextSort = lines.Count == 0 ? 0 : lines.Max(x => x.SortOrder) + 1;
         foreach (var added in entity.Lines.Where(x => !x.ProjectBoqLineId.HasValue).OrderBy(x => x.SortOrder))
@@ -386,6 +390,8 @@ public sealed class VariationOrderService(
             {
                 if (!byId.TryGetValue(lineId, out var source))
                     throw Error("Dòng BOQ phải thuộc phiên bản BOQ đang được duyệt của dự án.");
+                if (!BoqLimitRules.IsSelectable(source.ApprovedQuantity))
+                    throw Error($"Mã '{source.ItemCode}' là dòng giảm giá hoặc không có khối lượng, không dùng để phát sinh.");
                 var remaining = source.ApprovedQuantity + input.QuantityDelta;
                 // A reduction cannot go below what material requests already took on this item.
                 if (remaining < committed.GetValueOrDefault(lineId))

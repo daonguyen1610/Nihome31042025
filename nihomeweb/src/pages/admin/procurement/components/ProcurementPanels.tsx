@@ -28,6 +28,14 @@ import { Translate } from "./procurementValues";
 import { formatDate, formatMoney } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 
+// FR-045: an approver can decide from this list, so the row says what the total leaves out.
+const UnpricedCount = ({ count, t }: { count?: number; t: Translate }) =>
+  count ? (
+    <span className="block font-sans text-xs font-normal text-warning-strong">
+      {t("boqWorkbook.tab.missing", { count: groupNumber(count) })}
+    </span>
+  ) : null;
+
 export const BoqPanel = ({
   rows,
   canManage,
@@ -101,6 +109,7 @@ export const BoqPanel = ({
                       t("boqWorkbook.totalNotEntered"),
                       (total) => formatMoney(total, row.currency),
                     )}
+                    <UnpricedCount count={row.unpricedConfirmCount} t={t} />
                   </td>
                   <td className="px-3.5 py-3">
                     {row.preparedByName ? (
@@ -173,6 +182,7 @@ export const BoqPanel = ({
                   t("boqWorkbook.totalNotEntered"),
                   (total) => formatMoney(total, row.currency),
                 )}
+                <UnpricedCount count={row.unpricedConfirmCount} t={t} />
               </Datum>
               <Datum label={t("procurement.field.preparedBy")}>
                 {row.preparedByName ?? `#${row.preparedByUserId}`}

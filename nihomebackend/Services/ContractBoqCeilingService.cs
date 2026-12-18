@@ -107,7 +107,7 @@ public sealed class ContractBoqCeilingService(AppDbContext db) : IContractBoqCei
         foreach (var group in entries.GroupBy(e => targets[e.ProjectBoqLineId].Id))
         {
             var target = targets[group.First().ProjectBoqLineId];
-            if (!target.Removed && target.ApprovedQuantity <= 0) continue; // a discount or a VO reduction is not something to buy
+            if (!target.Removed && !BoqLimitRules.IsSelectable(target.ApprovedQuantity)) continue; // a discount or a VO reduction is not something to buy
             var budget = target.PriceMissing
                 ? (decimal?)null
                 : MoneyDisplay.Convert(target.BudgetUnitPrice, target.Currency, "VND", usdVndRate);

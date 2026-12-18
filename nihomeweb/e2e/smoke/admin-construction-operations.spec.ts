@@ -320,10 +320,12 @@ test("BCH QA/QC form sends a type for each evidence document on mobile", async (
 
   await page.goto(`${appUrl}/admin/construction/bch/qa-qc`, { waitUntil: "networkidle" });
   await expect(page.getByTestId("qa-qc-page")).toBeVisible();
-  await expect(page.getByTestId("qa-qc-evidence-4001")).toContainText("lab-result.pdf");
-  await expect(page.getByTestId("qa-qc-evidence-4001")).toContainText(
-    /Kết quả thí nghiệm|Laboratory result/,
-  );
+  await page.getByRole("button", { name: "Kiểm tra bê tông móng" }).click();
+  const detail = page.getByTestId("qa-qc-detail");
+  await expect(detail).toContainText("lab-result.pdf");
+  await expect(detail).toContainText(/Kết quả thí nghiệm|Laboratory result/);
+  await page.keyboard.press("Escape");
+  await expect(detail).toBeHidden();
   await page.getByTestId("qa-qc-new").click();
   await page.getByTestId("qa-qc-template").click();
   await page.getByRole("option", { name: /Hồ sơ chất lượng vật liệu/ }).click();

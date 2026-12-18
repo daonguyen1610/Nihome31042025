@@ -140,8 +140,8 @@ test("a quote is approved step by step along the configured chain", async ({
     await page.goto(`/admin/quotes/${quoteId}`, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Gửi duyệt" }).click();
     const send = page.getByRole("dialog");
-    await expect(send).toContainText("Bước 1 · Duyệt báo giá: kiểm tra Kinh doanh");
-    await expect(send).toContainText("Bước 2 · Duyệt báo giá: phê duyệt cấp Giám đốc");
+    await expect(send).toContainText("Bước 1 · Kinh doanh kiểm tra");
+    await expect(send).toContainText("Bước 2 · Giám đốc phê duyệt");
     await expect(send.getByRole("button", { name: "Xem trước email" })).toBeDisabled();
     await send.getByTestId("quote-approval-approver").click();
     await page.getByRole("option", { name: /Trần Quốc Huy/ }).click();

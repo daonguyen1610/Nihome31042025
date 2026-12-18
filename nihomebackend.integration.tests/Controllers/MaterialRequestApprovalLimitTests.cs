@@ -30,6 +30,7 @@ public sealed class MaterialRequestApprovalLimitTests(NihomeWebApplicationFactor
             within.GetProperty("requiresBoardApproval").GetBoolean().Should().BeFalse();
             within.GetProperty("approvalLimit").GetDecimal().Should().Be(100_000_000m);
             within.GetProperty("requestedAmount").GetDecimal().Should().Be(50_000_000m);
+            within.GetProperty("unpricedLineCount").GetInt32().Should().Be(0);
             var (pm, bgd) = await WithDbAsync(async db =>
                 (await PendingApprovalFixture.UserIdAsync(db, "PM"), await PendingApprovalFixture.UserIdAsync(db, "BGD")));
             (await NotifiedAsync(Id(within))).Should().Contain(pm).And.NotContain(bgd, "the PM decides a request within limit A");
@@ -52,6 +53,34 @@ public sealed class MaterialRequestApprovalLimitTests(NihomeWebApplicationFactor
             using (var approved = await DecideAsync("BGD", fixture, above))
                 (await ReadJsonAsync(approved)).GetProperty("status").GetString().Should().Be("Approved");
             (await EmailedAsync(Id(above), ProcurementEmails.RequestApproved, withCc: false)).Should().Equal(fixture.ProcurementUserId);
+        }
+        finally
+        {
+            await AdminSetsLimitAsync(null);
+        }
+    }
+
+    [Fact]
+    public async Task ARequestOnUnpricedBoqLines_CountsZero_NamesTheLines_AndStaysWithThePm()
+    {
+        try
+        {
+            (await AdminSetsLimitAsync(1m)).StatusCode.Should().Be(HttpStatusCode.OK);
+            var fixture = await SeedProjectAsync();
+            await WithDbAsync(async db =>
+            {
+                var line = await db.ProjectBoqLines.SingleAsync(item => item.Id == fixture.BoqLineId);
+                line.PriceMissing = true;
+                line.BudgetUnitPrice = 0m;
+                await db.SaveChangesAsync();
+            });
+
+            var sent = await SendRequestAsync(fixture, 50m);
+
+            sent.GetProperty("requestedAmount").GetDecimal().Should().Be(0m);
+            sent.GetProperty("unpricedLineCount").GetInt32().Should().Be(1);
+            sent.GetProperty("requiresBoardApproval").GetBoolean().Should().BeFalse("limit A compares the request value, and it is 0 (FR-047)");
+            (await DetailAsync("PM", fixture, Id(sent))).GetProperty("unpricedLineCount").GetInt32().Should().Be(1);
         }
         finally
         {

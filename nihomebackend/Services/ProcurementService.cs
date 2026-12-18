@@ -9,6 +9,7 @@ using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Models.Rbac;
+using NihomeBackend.Services.Audit;
 
 namespace NihomeBackend.Services;
 
@@ -18,7 +19,8 @@ public sealed class ProcurementService(
     IMaterialAlertService materialAlerts,
     ILogger<ProcurementService> logger,
     IPermissionService permissions,
-    ProcurementEmails? approvalEmails = null) : IProcurementService
+    ProcurementEmails? approvalEmails = null,
+    IAuditLogger? audit = null) : IProcurementService
 {
     /// <summary>Whoever holds it can be named the buyer of a request, the owner of a contract line or of an RFQ.</summary>
     public const string BuyerPermission = "proc.purchasing.be-buyer";
@@ -243,7 +245,7 @@ public sealed class ProcurementService(
             {
                 item.Id,
                 item.RevisionNumber,
-                Lines = item.Lines.OrderBy(line => line.SortOrder).Select(line => new
+                Lines = item.Lines.AsQueryable().Where(BoqLimitRules.Selectable).OrderBy(line => line.SortOrder).Select(line => new
                 {
                     line.Id,
                     line.ItemCode,
@@ -346,20 +348,25 @@ public sealed class ProcurementService(
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
             CostTotal = import.ManualTotal ?? parsed.Lines.Sum(line => line.Amount),
-            Lines = parsed.Lines.Select((line, index) => new ProjectBoqLine
+            Lines = parsed.Lines.Select((line, index) =>
             {
-                ItemCode = line.ItemCode,
-                Description = line.Description,
-                Unit = line.Unit,
-                ApprovedQuantity = line.Quantity,
-                BudgetUnitPrice = line.UnitPrice ?? 0,
-                Amount = line.Amount,
-                SortOrder = index,
-                SheetName = line.SheetName,
-                SourceRow = line.SourceRow,
-                Stt = line.Stt,
-                GroupName = line.GroupName,
-                PriceMissing = !line.UnitPrice.HasValue,
+                var entity = new ProjectBoqLine
+                {
+                    ItemCode = line.ItemCode,
+                    Description = line.Description,
+                    Unit = line.Unit,
+                    ApprovedQuantity = line.Quantity,
+                    BudgetUnitPrice = line.UnitPrice ?? 0,
+                    Amount = line.Amount,
+                    SortOrder = index,
+                    SheetName = line.SheetName,
+                    SourceRow = line.SourceRow,
+                    Stt = line.Stt,
+                    GroupName = line.GroupName,
+                    PriceMissing = !line.UnitPrice.HasValue,
+                };
+                entity.ApplyDetail(line.Detail);
+                return entity;
             }).ToList(),
             Sheets = parsed.Sheets.Select((sheet, index) => new ProjectBoqSheet
             {
@@ -423,7 +430,12 @@ public sealed class ProcurementService(
         if (entity.Lines.Count == 0 && !entity.IsKeptFile)
             throw new ProcurementOperationException("BOQ phải có ít nhất một dòng.");
         var unpriced = entity.Lines.Count(line => line.PriceMissing);
-        if (unpriced > 0) throw new BoqWorkbookException("missingPrices", limit: unpriced.ToString(CultureInfo.InvariantCulture));
+        if (unpriced > 0)
+        {
+            var allowed = ProjectBoqTemplateCatalog.Find(entity.TemplateCode)?.AllowUnpricedSubmit == true;
+            var code = !allowed ? "missingPrices" : request.AcknowledgeUnpricedLines ? null : "unpricedNotAcknowledged";
+            if (code is not null) throw new BoqWorkbookException(code, limit: unpriced.ToString(CultureInfo.InvariantCulture));
+        }
         if (approvalEmails is not null) await approvalEmails.EnsureBoqDecidersAsync(entity, userId, ct);
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         entity.Status = ProjectBoqRevisionStatus.Submitted;
@@ -433,6 +445,17 @@ public sealed class ProcurementService(
         entity.UpdatedAt = DateTime.UtcNow;
         if (approvalEmails is not null) await approvalEmails.EnqueueBoqRequestsAsync(entity, userId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        // Only here the status really moved, and the template allowed it, so this line is the confirmation (FR-045).
+        if (unpriced > 0)
+            audit?.Log(new AuditEvent
+            {
+                Action = "proc.boq.unpriced-lines-acknowledged",
+                ResourceType = EntityTypes.ProjectBoqRevision,
+                ResourceId = entity.Id.ToString(CultureInfo.InvariantCulture),
+                Message = $"BOQ revision #{entity.Id} was sent with {unpriced} lines that have no unit price, confirmed by the submitter.",
+                NewValue = new { UnpricedLineCount = unpriced },
+                Metadata = new { operationalProjectId = projectId },
+            });
         await NotifyBoqSubmittedAsync(entity, userId, ct);
         return await GetBoqAsync(projectId, id, ct);
     }
@@ -1521,8 +1544,15 @@ public sealed class ProcurementService(
             throw new ProcurementOperationException("Chỉ được sửa dòng mua sắm khi hợp đồng còn ở trạng thái Nháp.");
         await EnsureContractNotAwardedAsync(contract.Id, ct);
         var currentRevisionId = await CurrentApprovedRevisionIdAsync(projectId, ct);
-        if (!await db.ProjectBoqLines.AnyAsync(item => item.Id == request.ProjectBoqLineId && item.ProjectBoqRevisionId == currentRevisionId, ct))
+        var boqLine = await db.ProjectBoqLines.AsNoTracking()
+            .Where(item => item.Id == request.ProjectBoqLineId && item.ProjectBoqRevisionId == currentRevisionId)
+            .Select(item => new { item.ItemCode, item.ApprovedQuantity }).SingleOrDefaultAsync(ct);
+        if (boqLine is null)
             throw new ProcurementOperationException("Dòng hợp đồng phải tham chiếu BOQ đang được duyệt.");
+        if (!BoqLimitRules.IsSelectable(boqLine.ApprovedQuantity))
+            throw new ProcurementOperationException(
+                $"Mã '{boqLine.ItemCode}' có khối lượng bằng hoặc nhỏ hơn 0 nên không chọn được vào hợp đồng.",
+                BoqLimitRules.NotSelectableCode, new { itemCode = boqLine.ItemCode });
         await ValidateProjectUserAsync(projectId, request.ProcurementOwnerUserId, BuyerPermission, "Chủ sở hữu mua hàng", ct);
         if (await db.ContractLines.AnyAsync(item => item.ContractId == request.ContractId &&
             item.ProjectBoqLineId == request.ProjectBoqLineId && item.Id != excludeId, ct))
@@ -1907,8 +1937,12 @@ public sealed class ProcurementService(
         };
     }
 
-    private static IQueryable<ProjectBoqRevisionListItemResponse> SelectBoqListItems(
-        IQueryable<ProjectBoqRevision> query) => query.Select(item => new ProjectBoqRevisionListItemResponse
+    private static IQueryable<ProjectBoqRevisionListItemResponse> SelectBoqListItems(IQueryable<ProjectBoqRevision> query)
+    {
+        // The template catalog lives in code, so the query gets the codes that allow unpriced lines (FR-045).
+        var unpricedAllowed = ProjectBoqTemplateCatalog.All.Where(template => template.AllowUnpricedSubmit)
+            .Select(template => template.Code).ToList();
+        return query.Select(item => new ProjectBoqRevisionListItemResponse
         {
             Id = item.Id,
             OperationalProjectId = item.OperationalProjectId,
@@ -1919,6 +1953,9 @@ public sealed class ProcurementService(
             Status = item.Status,
             CostTotal = item.CostTotal,
             LineCount = item.Lines.Count,
+            UnpricedConfirmCount = unpricedAllowed.Contains(item.TemplateCode!)
+                ? item.Lines.Count(line => line.PriceMissing)
+                : 0,
             ItemCodes = item.Lines.OrderBy(line => line.SortOrder).Select(line => line.ItemCode).ToList(),
             PreparedByUserId = item.PreparedByUserId,
             PreparedByName = item.PreparedBy.FullName,
@@ -1930,6 +1967,8 @@ public sealed class ProcurementService(
             UpdatedAt = item.UpdatedAt,
             RowVersion = CrmConcurrency.Encode(item.RowVersion),
         });
+    }
+
     private IQueryable<MaterialRequest> RequestQuery() => db.MaterialRequests.AsNoTracking()
         .Include(item => item.SiteRequester).Include(item => item.ResponsibleSiteUser).Include(item => item.AssignedProcurementUser)
         .Include(item => item.ApprovedBy).Include(item => item.RejectedBy)
@@ -2021,6 +2060,7 @@ public sealed class ProcurementService(
         TemplateCode = item.TemplateCode,
         SourceFileName = item.SourceFileName,
         HasWorkbook = item.SourceWorkbookPath != null,
+        AllowsUnpricedSubmit = ProjectBoqTemplateCatalog.Find(item.TemplateCode)?.AllowUnpricedSubmit == true,
         SourceWorkPackageId = item.SourceWorkPackageId,
         Sheets = item.Sheets.OrderBy(sheet => sheet.SortOrder).Select(sheet => new ProjectBoqSheetResponse
         {
@@ -2043,6 +2083,7 @@ public sealed class ProcurementService(
             Stt = line.Stt,
             GroupName = line.GroupName,
             PriceMissing = line.PriceMissing,
+            Detail = line.Detail,
         }).ToList(),
     };
 
@@ -2105,6 +2146,7 @@ public sealed class ProcurementService(
             SubmittedByUserId = item.SubmittedAt.HasValue ? item.SiteRequesterUserId : null,
             SubmittedByName = item.SubmittedAt.HasValue ? item.SiteRequester.FullName : null,
             RequestedAmount = RequestedAmount(item),
+            UnpricedLineCount = item.Lines.Count(line => line.ProjectBoqLine.PriceMissing || line.ProjectBoqLine.BudgetUnitPrice <= 0),
             ApprovalLimit = item.ApprovalLimit,
             RequiresBoardApproval = item.RequiresBoardApproval,
             ApprovedAt = item.ApprovedAt,
@@ -2159,6 +2201,7 @@ public sealed class ProcurementService(
             SubmittedByUserId = source.SubmittedByUserId,
             SubmittedByName = source.SubmittedByName,
             RequestedAmount = source.RequestedAmount,
+            UnpricedLineCount = source.UnpricedLineCount,
             ApprovalLimit = source.ApprovalLimit,
             RequiresBoardApproval = source.RequiresBoardApproval,
             ApprovedAt = source.ApprovedAt,

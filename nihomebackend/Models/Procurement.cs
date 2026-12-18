@@ -81,7 +81,48 @@ public sealed class ProjectBoqLine
     public string? Stt { get; set; }
     public string? GroupName { get; set; }
     public bool PriceMissing { get; set; }
+
+    // The other columns of the 18-column BMA template, kept as in the file (FR-044). All null for lines of
+    // other templates; Detail reads them back as one value so the field list lives in this class only.
+    public string? CustomerCode { get; set; }
+    public string? Brand { get; set; }
+    public string? Note { get; set; }
+    public string? WorkCode { get; set; }
+    public bool? IsMaterial { get; set; }
+    public decimal? MaterialUnitPrice { get; set; }
+    public decimal? LabourUnitPrice { get; set; }
+    public decimal? MaterialAmount { get; set; }
+    public decimal? LabourAmount { get; set; }
+    public decimal? PlannedMaterial { get; set; }
+    public decimal? PlannedLabour { get; set; }
+    public decimal? PlannedMachine { get; set; }
+
+    public BoqLineDetail? Detail => IsMaterial is null ? null : new(
+        CustomerCode, Brand, Note, WorkCode, IsMaterial.Value, MaterialUnitPrice, LabourUnitPrice,
+        MaterialAmount, LabourAmount, PlannedMaterial, PlannedLabour, PlannedMachine);
+
+    public void ApplyDetail(BoqLineDetail? detail)
+    {
+        CustomerCode = detail?.CustomerCode;
+        Brand = detail?.Brand;
+        Note = detail?.Note;
+        WorkCode = detail?.WorkCode;
+        IsMaterial = detail?.IsMaterial;
+        MaterialUnitPrice = detail?.MaterialUnitPrice;
+        LabourUnitPrice = detail?.LabourUnitPrice;
+        MaterialAmount = detail?.MaterialAmount;
+        LabourAmount = detail?.LabourAmount;
+        PlannedMaterial = detail?.PlannedMaterial;
+        PlannedLabour = detail?.PlannedLabour;
+        PlannedMachine = detail?.PlannedMachine;
+    }
 }
+
+/// <summary>The BMA columns beyond the main ones. IsMaterial is false when the cell is empty.</summary>
+public sealed record BoqLineDetail(
+    string? CustomerCode, string? Brand, string? Note, string? WorkCode, bool IsMaterial,
+    decimal? MaterialUnitPrice, decimal? LabourUnitPrice, decimal? MaterialAmount, decimal? LabourAmount,
+    decimal? PlannedMaterial, decimal? PlannedLabour, decimal? PlannedMachine);
 
 public enum BoqUsageLevel { Normal, Yellow, Orange, Red }
 

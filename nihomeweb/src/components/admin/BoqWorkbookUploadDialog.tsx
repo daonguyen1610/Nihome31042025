@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AlertTriangle, Download, FileCheck2, UploadCloud } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -70,6 +70,69 @@ function ProblemView({ problem }: { problem: BoqWorkbookProblem }) {
     </div>
   );
 }
+
+type Figure = { label: string; value: ReactNode; strong?: boolean };
+
+// Label and value pairs of the upload preview, for one sheet or for the whole workbook.
+function Figures({ figures }: { figures: Figure[] }) {
+  return (
+    <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm sm:grid-cols-[1fr_auto]">
+      {figures.map(({ label, value, strong }) => (
+        <div className="contents" key={label}>
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd
+            className={strong ? "text-right font-semibold tabular-nums" : "text-right tabular-nums"}
+          >
+            {value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function PreviewSheets({
+  sheets,
+  collapsed,
+}: {
+  sheets: ProjectBoqWorkbookPreviewResponse["sheets"];
+  collapsed: boolean;
+}) {
+  const { t } = useI18n();
+  const list = sheets.map((sheet) => (
+    <Figures
+      key={sheet.name}
+      figures={[
+        { label: t("boqWorkbook.sheet"), value: <span className="font-medium">{sheet.name}</span> },
+        { label: t("boqWorkbook.items"), value: groupNumber(sheet.itemCount) },
+        { label: t("boqWorkbook.skipped"), value: groupNumber(sheet.skippedCount) },
+        { label: t("boqWorkbook.missingPrices"), value: groupNumber(sheet.missingPriceCount) },
+        { label: t("boqWorkbook.missingUnits"), value: groupNumber(sheet.missingUnitCount) },
+        ...((sheet.negativeQuantityCount ?? 0) > 0
+          ? [
+              {
+                label: t("boqWorkbook.negativeQuantities"),
+                value: groupNumber(sheet.negativeQuantityCount ?? 0),
+              },
+            ]
+          : []),
+        { label: t("boqWorkbook.total"), value: formatVnd(sheet.total), strong: true },
+      ]}
+    />
+  ));
+  if (!collapsed) return <>{list}</>;
+  return (
+    <details className="text-sm" data-testid="boq-workbook-sheet-list">
+      <summary className="cursor-pointer select-none text-muted-foreground transition-colors hover:text-foreground">
+        {t("boqWorkbook.sheetList", { count: sheets.length })}
+      </summary>
+      <div className="mt-3 max-h-72 space-y-3 overflow-auto rounded-md border p-3">{list}</div>
+    </details>
+  );
+}
+
+// More sheets than this are summed up first and listed one by one only on request.
+const SHEETS_SHOWN_OPEN = 3;
 
 // Where the BOQ is uploaded: the project page (a contract BOQ, so a signed contract is required)
 // or an input-price work package (a tender BOQ), whose forms come from the BOQ template library.
@@ -203,6 +266,9 @@ export function BoqWorkbookUploadDialog({
             </div>
           </div>
           {other && <p className="text-xs text-muted-foreground">{t("boqWorkbook.otherHint")}</p>}
+          {template?.descriptionKey && (
+            <p className="text-xs text-muted-foreground">{t(template.descriptionKey)}</p>
+          )}
           {target.kind === "project" && (
             <div className="grid gap-2">
               <Label htmlFor="boq-workbook-contract">{t("boqWorkbook.contract")}</Label>
@@ -303,35 +369,50 @@ export function BoqWorkbookUploadDialog({
                   </p>
                 </div>
               )}
-              {preview.sheets.map((sheet) => (
-                <dl
-                  key={sheet.name}
-                  className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm sm:grid-cols-[1fr_auto]"
-                >
-                  <dt className="text-muted-foreground">{t("boqWorkbook.sheet")}</dt>
-                  <dd className="text-right font-medium">{sheet.name}</dd>
-                  <dt className="text-muted-foreground">{t("boqWorkbook.items")}</dt>
-                  <dd className="text-right tabular-nums">{groupNumber(sheet.itemCount)}</dd>
-                  <dt className="text-muted-foreground">{t("boqWorkbook.skipped")}</dt>
-                  <dd className="text-right tabular-nums">{groupNumber(sheet.skippedCount)}</dd>
-                  <dt className="text-muted-foreground">{t("boqWorkbook.missingPrices")}</dt>
-                  <dd className="text-right tabular-nums">
-                    {groupNumber(sheet.missingPriceCount)}
-                  </dd>
-                  <dt className="text-muted-foreground">{t("boqWorkbook.missingUnits")}</dt>
-                  <dd className="text-right tabular-nums">{groupNumber(sheet.missingUnitCount)}</dd>
-                  <dt className="text-muted-foreground">{t("boqWorkbook.total")}</dt>
-                  <dd className="text-right font-semibold tabular-nums">
-                    {formatVnd(sheet.total)}
-                  </dd>
-                </dl>
-              ))}
+              {preview.sheets.length > SHEETS_SHOWN_OPEN && (
+                <Figures
+                  figures={[
+                    {
+                      label: t("boqWorkbook.sheetsRead"),
+                      value: groupNumber(preview.sheets.length),
+                    },
+                    { label: t("boqWorkbook.items"), value: groupNumber(preview.itemCount) },
+                    { label: t("boqWorkbook.skipped"), value: groupNumber(preview.skippedCount) },
+                    {
+                      label: t("boqWorkbook.missingPrices"),
+                      value: groupNumber(preview.missingPriceCount),
+                    },
+                    {
+                      label: t("boqWorkbook.missingUnits"),
+                      value: groupNumber(preview.missingUnitCount),
+                    },
+                    {
+                      label: t("boqWorkbook.negativeQuantities"),
+                      value: groupNumber(preview.negativeQuantityCount ?? 0),
+                    },
+                    {
+                      label: t("boqWorkbook.total"),
+                      value: formatVnd(preview.total),
+                      strong: true,
+                    },
+                  ]}
+                />
+              )}
+              <PreviewSheets
+                sheets={preview.sheets}
+                collapsed={preview.sheets.length > SHEETS_SHOWN_OPEN}
+              />
               {preview.skippedCount > 0 && (
                 <p className="text-xs text-muted-foreground">{t("boqWorkbook.skippedHint")}</p>
               )}
               {[
-                preview.missingPriceCount > 0 && "boqWorkbook.missingPriceHint",
+                preview.missingPriceCount > 0 &&
+                  // A work-package BOQ needs every price, whatever the template (FR-045).
+                  (preview.allowsUnpricedSubmit && target.kind === "project"
+                    ? "boqWorkbook.unpriced.previewHint"
+                    : "boqWorkbook.missingPriceHint"),
                 preview.missingUnitCount > 0 && "boqWorkbook.missingUnitHint",
+                (preview.negativeQuantityCount ?? 0) > 0 && "boqWorkbook.negativeQuantityHint",
               ]
                 .filter((key): key is string => Boolean(key))
                 .map((key) => (

@@ -19,6 +19,7 @@ import AdminLayout from "@/components/layout/AdminLayout";
 import { PageError, PageLoading } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -97,6 +98,8 @@ const BoqRevisionDetailPage = () => {
   const [upstreamContractId, setUpstreamContractId] = useState(0);
   const [upstreamContracts, setUpstreamContracts] = useState<ContractResponse[]>([]);
   const [lines, setLines] = useState<BoqLineDraft[]>([emptyLine()]);
+  const [unpricedOpen, setUnpricedOpen] = useState(false);
+  const [unpricedAck, setUnpricedAck] = useState(false);
   const [contractOpen, setContractOpen] = useState(false);
   const [contractId, setContractId] = useState(0);
 
@@ -214,12 +217,18 @@ const BoqRevisionDetailPage = () => {
     }
   };
 
-  const submit = async () => {
+  const submit = async (acknowledgeUnpricedLines = false) => {
     if (!boq) return;
     setBusy(true);
     try {
-      const response = await adminApi.submitProjectBoqRevision(projectId, boq.id, boq.rowVersion);
+      const response = await adminApi.submitProjectBoqRevision(
+        projectId,
+        boq.id,
+        boq.rowVersion,
+        acknowledgeUnpricedLines,
+      );
       setBoq(response.data);
+      setUnpricedOpen(false);
       toast({ title: t("procurement.success.boqSubmitted") });
     } catch (reason) {
       const problem = await boqWorkbookProblem(reason, t);
@@ -334,6 +343,11 @@ const BoqRevisionDetailPage = () => {
   const reviewedHere = !boq.sourceWorkPackageId;
   // An uploaded BOQ without a contract is a tender BOQ, so its lines are not material allowances.
   const tenderBoq = boq.hasWorkbook && !boq.upstreamContractId;
+  // FR-045: a template that allows it is sent with unpriced lines after the submitter confirms.
+  const unpricedCount = boq.allowsUnpricedSubmit
+    ? boq.lines.filter((line) => line.priceMissing).length
+    : 0;
+  const sent = boq.status !== "Draft" && boq.status !== "Rejected";
   // The sheet cards give way to tabs when the lines come from two or more sheets.
   const tabbed = hasSheetTabs(boq.lines);
   const lifecycle = [
@@ -385,6 +399,11 @@ const BoqRevisionDetailPage = () => {
             <p className="mt-1 text-sm text-muted-foreground">
               {t("procurement.boq.detail.subtitle")}
             </p>
+            {sent && unpricedCount > 0 && (
+              <p className="mt-1 text-sm text-warning-strong" data-testid="boq-unpriced-note">
+                {t("boqWorkbook.unpriced.approverNote", { count: groupNumber(unpricedCount) })}
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
             {editable && (
@@ -394,7 +413,14 @@ const BoqRevisionDetailPage = () => {
               </Button>
             )}
             {canManage && reviewedHere && (boq.status === "Draft" || boq.status === "Rejected") && (
-              <Button onClick={() => void submit()} disabled={busy}>
+              <Button
+                onClick={() => {
+                  if (unpricedCount === 0) return void submit();
+                  setUnpricedAck(false);
+                  setUnpricedOpen(true);
+                }}
+                disabled={busy}
+              >
                 <Send className="mr-2 h-4 w-4" />
                 {t("procurement.action.submit")}
               </Button>
@@ -685,6 +711,45 @@ const BoqRevisionDetailPage = () => {
             </Button>
             <Button onClick={() => void save()} disabled={busy}>
               {busy ? t("common.saving") : t("common.save")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={unpricedOpen}
+        onOpenChange={(open) => {
+          if (!busy) setUnpricedOpen(open);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("boqWorkbook.unpriced.confirmTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("boqWorkbook.unpriced.confirmBody", { count: groupNumber(unpricedCount) })}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex items-start gap-2">
+            <Checkbox
+              id="boq-unpriced-ack"
+              checked={unpricedAck}
+              onCheckedChange={(checked) => setUnpricedAck(checked === true)}
+              data-testid="boq-unpriced-ack"
+            />
+            <Label htmlFor="boq-unpriced-ack" className="text-sm leading-snug">
+              {t("boqWorkbook.unpriced.confirmCheck")}
+            </Label>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setUnpricedOpen(false)} disabled={busy}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              onClick={() => void submit(true)}
+              disabled={busy || !unpricedAck}
+              data-testid="boq-unpriced-confirm"
+            >
+              {t("procurement.action.submit")}
             </Button>
           </DialogFooter>
         </DialogContent>

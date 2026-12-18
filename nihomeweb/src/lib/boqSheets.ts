@@ -43,6 +43,10 @@ export function groupBoqLinesBySheet<T extends BoqSheetLine>(
   });
 }
 
+// A line with no quantity (a discount, a VO reduction) cannot be bought, so no choice list offers it.
+export const isSelectableBoqLine = (line: { approvedQuantity: number }) =>
+  line.approvedQuantity > 0;
+
 // Tabs appear only when the lines come from at least this many sheets.
 export const MIN_SHEET_TABS = 2;
 

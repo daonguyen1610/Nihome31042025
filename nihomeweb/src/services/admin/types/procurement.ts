@@ -15,6 +15,23 @@ export interface ProjectBoqLineResponse {
   stt?: string | null;
   groupName?: string | null;
   priceMissing?: boolean;
+  /** The other columns of the 18-column template; absent on lines of the other templates. */
+  detail?: ProjectBoqLineDetail | null;
+}
+
+export interface ProjectBoqLineDetail {
+  customerCode?: string | null;
+  brand?: string | null;
+  note?: string | null;
+  workCode?: string | null;
+  isMaterial: boolean;
+  materialUnitPrice?: number | null;
+  labourUnitPrice?: number | null;
+  materialAmount?: number | null;
+  labourAmount?: number | null;
+  plannedMaterial?: number | null;
+  plannedLabour?: number | null;
+  plannedMachine?: number | null;
 }
 
 export interface ProjectBoqSheetResponse {
@@ -52,6 +69,7 @@ export interface WorkPackageBoqWorkbook {
 export interface BoqLibraryTemplate {
   code: string;
   nameKey: string;
+  descriptionKey?: string | null;
   file: string;
   sheets: { name: string; isData: boolean; itemCount: number }[];
 }
@@ -72,16 +90,24 @@ export interface BoqLibrarySheetOutline {
 export interface BoqTemplateResponse {
   code: string;
   nameKey: string;
+  /** Says which workbooks the template fits; only some templates have one. */
+  descriptionKey?: string | null;
   file: string;
 }
 
 export interface ProjectBoqWorkbookPreviewResponse {
   templateCode: string;
   sourceHash: string;
-  sheets: (ProjectBoqSheetResponse & { skippedCount: number; missingUnitCount: number })[];
+  sheets: (ProjectBoqSheetResponse & {
+    skippedCount: number;
+    missingUnitCount: number;
+    negativeQuantityCount?: number;
+  })[];
   itemCount: number;
+  negativeQuantityCount?: number;
   skippedCount: number;
   missingPriceCount: number;
+  allowsUnpricedSubmit?: boolean;
   missingUnitCount: number;
   total: number;
   // Parts of the template the file lacks; the import needs acceptWarnings when there are any.
@@ -115,6 +141,7 @@ export interface ProjectBoqRevisionResponse {
   templateCode?: string | null;
   sourceFileName?: string | null;
   hasWorkbook?: boolean;
+  allowsUnpricedSubmit?: boolean;
   sourceWorkPackageId?: number | null;
   sheets?: ProjectBoqSheetResponse[];
   lines: ProjectBoqLineResponse[];
@@ -130,6 +157,7 @@ export interface ProjectBoqRevisionListItemResponse {
   status: string;
   costTotal: number;
   lineCount: number;
+  unpricedConfirmCount?: number;
   itemCodes: string[];
   preparedByUserId: number;
   preparedByName?: string | null;
@@ -189,6 +217,7 @@ export interface MaterialRequestResponse {
   submittedByName?: string | null;
   /** Requested quantity × BOQ unit price, summed over the lines (VND before VAT). */
   requestedAmount: number;
+  unpricedLineCount?: number;
   /** Limit A when the request was sent; null when none was set. */
   approvalLimit?: number | null;
   /** Above limit A when sent: only BGĐ decides it. */
