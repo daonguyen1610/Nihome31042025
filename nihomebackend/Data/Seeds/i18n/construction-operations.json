@@ -720,14 +720,6 @@
     "ja": "テンプレート名"
   },
   {
-    "key": "construction.qaQc.nameSourceHint",
-    "category": "construction",
-    "vi": "Đây là tên gốc tiếng Việt. Bản dịch tiếng Anh, Trung và Nhật được quản lý tại Dịch nội dung.",
-    "en": "This is the Vietnamese source name. English, Chinese, and Japanese translations are managed in Content translations.",
-    "zh": "这是越南语原始名称。英语、中文和日语翻译在“内容翻译”中管理。",
-    "ja": "これはベトナム語の元の名前です。英語・中国語・日本語の翻訳は「コンテンツ翻訳」で管理します。"
-  },
-  {
     "key": "construction.qaQc.invalidSchemaJson",
     "category": "construction",
     "vi": "Dữ liệu mẫu kiểm tra chưa đúng định dạng JSON",
@@ -2401,5 +2393,85 @@
     "en": "{count} items have no acceptance criteria yet. Enter the criteria for each item before you save.",
     "zh": "有 {count} 个检查项还没有合格标准。保存前请为每一项填写标准。",
     "ja": "{count} 件の検査項目に合格基準がありません。保存する前に各項目の基準を入力してください。"
+  },
+  {
+    "key": "construction.qaQc.viewDetail",
+    "category": "construction",
+    "vi": "Xem chi tiết",
+    "en": "View details",
+    "zh": "查看详情",
+    "ja": "詳細を見る"
+  },
+  {
+    "key": "construction.qaQc.detail.description",
+    "category": "construction",
+    "vi": "Thông tin, kết quả kiểm tra và bằng chứng của hồ sơ. Lịch sử duyệt nằm ở dòng hồ sơ trong danh sách.",
+    "en": "The dossier's details, check results and evidence. The approval history is on the dossier's row in the list.",
+    "zh": "档案的信息、检查结果和证据。审批记录在列表中该档案所在行。",
+    "ja": "書類の情報、検査結果、証拠です。承認履歴は一覧の該当行にあります。"
+  },
+  {
+    "key": "construction.qaQc.detail.checklist",
+    "category": "construction",
+    "vi": "Kết quả kiểm tra",
+    "en": "Check results",
+    "zh": "检查结果",
+    "ja": "検査結果"
+  },
+  {
+    "key": "construction.qaQc.detail.criteria",
+    "category": "construction",
+    "vi": "Tiêu chí đạt",
+    "en": "Pass criteria",
+    "zh": "合格标准",
+    "ja": "合格基準"
+  },
+  {
+    "key": "construction.qaQc.detail.noEvidence",
+    "category": "construction",
+    "vi": "Chưa đính kèm bằng chứng.",
+    "en": "No evidence attached yet.",
+    "zh": "尚未附加证据。",
+    "ja": "証拠はまだ添付されていません。"
+  },
+  {
+    "key": "construction.qaQc.detail.actions",
+    "category": "construction",
+    "vi": "Sửa hoặc xóa",
+    "en": "Edit or delete",
+    "zh": "编辑或删除",
+    "ja": "編集または削除"
+  },
+  {
+    "key": "construction.qaQc.detail.onlyDraft",
+    "category": "construction",
+    "vi": "Chỉ sửa hoặc xóa được hồ sơ ở trạng thái Nháp. Hồ sơ này đang ở trạng thái {status}. Muốn sửa, nhờ người duyệt trả hồ sơ về Nháp.",
+    "en": "Only a dossier in Draft can be edited or deleted. This one is {status}. To change it, ask the approver to return it to Draft.",
+    "zh": "只有草稿状态的档案才能编辑或删除。此档案当前为“{status}”。如需修改，请让审批人把它退回草稿。",
+    "ja": "編集・削除できるのは下書きの書類だけです。この書類は「{status}」です。変更するには、承認者に下書きへ戻してもらってください。"
+  },
+  {
+    "key": "construction.qaQc.detail.deleteCreatorOnly",
+    "category": "construction",
+    "vi": "Chỉ người lập hồ sơ mới xóa được hồ sơ Nháp.",
+    "en": "Only the person who created a Draft dossier can delete it.",
+    "zh": "只有创建人才能删除草稿档案。",
+    "ja": "下書きの書類を削除できるのは作成者だけです。"
+  },
+  {
+    "key": "construction.qaQc.templatesInfo",
+    "category": "construction",
+    "vi": "Mẫu kiểm tra là danh sách các hạng mục cần kiểm tra cho một loại công việc. Bấm vào một mẫu để xem chi tiết. Mẫu đã phát hành không sửa được: muốn đổi, tạo phiên bản mới rồi phát hành.",
+    "en": "A template is the list of items to check for one kind of work. Select a template to see its details. A published template cannot be edited: to change it, create a new version and publish it.",
+    "zh": "检查模板是某类工作需要检查的项目清单。点击模板可查看详情。已发布的模板不能修改：如需更改，请新建版本并发布。",
+    "ja": "検査テンプレートは、ある作業で確認する項目の一覧です。テンプレートを選ぶと詳細を表示します。公開済みのテンプレートは編集できません。変更するには新しい版を作成して公開します。"
+  },
+  {
+    "key": "construction.qaQc.templateDetail.description",
+    "category": "construction",
+    "vi": "Các phiên bản của mẫu và nội dung kiểm tra của từng phiên bản.",
+    "en": "Each version of the template and its checklist.",
+    "zh": "模板的各个版本及其检查内容。",
+    "ja": "テンプレートの各版と、その検査内容です。"
   }
 ]

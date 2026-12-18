@@ -146,7 +146,6 @@ function TemplateForm({
               value={form.nameVi}
               onChange={(event) => setForm({ ...form, nameVi: event.target.value })}
             />
-            <p className="text-xs text-muted-foreground">{t("construction.qaQc.nameSourceHint")}</p>
           </div>
         </div>
         {versionOf && missingCriteria > 0 && (
