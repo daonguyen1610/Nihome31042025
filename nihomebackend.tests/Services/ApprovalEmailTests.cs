@@ -14,23 +14,21 @@ public class ApprovalEmailRecipientsTests
         new(id, $"User {id}", email, active);
 
     [Fact]
-    public void Request_GoesToTheApproverAndEachDelegate_AndOnlyTheApproverCopiesTheSubmitter()
+    public void Request_IsOneEmailToTheApprover_CopyingTheSubmitterAndEachDelegate()
     {
-        var rows = ApprovalEmailRecipients.ForRequest(P(1), P(9), [(5, P(2))], new HashSet<int> { 9 });
+        var row = ApprovalEmailRecipients.ForRequest(P(1), P(9), [P(2), P(3)], new HashSet<int> { 9 });
 
-        Assert.Equal([1, 2], rows.Select(r => r.To.Id));
-        Assert.Equal([9], rows[0].Cc.Select(p => p.Id));
-        Assert.Empty(rows[1].Cc);
-        Assert.Equal(5, rows[1].DelegationId);
+        Assert.Equal(1, row.To.Id);
+        Assert.Equal([9, 2, 3], row.Cc.Select(p => p.Id));
     }
 
     [Fact]
     public void Request_CopiesTheFlowCcOnce_AndNeverTheApproverTwice()
     {
-        var rows = ApprovalEmailRecipients.ForRequest(P(1), P(9), [], new HashSet<int> { 9 },
+        var row = ApprovalEmailRecipients.ForRequest(P(1), P(9), [], new HashSet<int> { 9 },
             [P(7), P(7), P(1), P(9)]);
 
-        Assert.Equal([9, 7], rows[0].Cc.Select(p => p.Id));
+        Assert.Equal([9, 7], row.Cc.Select(p => p.Id));
     }
 
     [Fact]
@@ -44,30 +42,60 @@ public class ApprovalEmailRecipientsTests
     }
 
     [Fact]
-    public void Request_SkipsADelegateWhoAuthoredTheRecordOrIsInactive()
+    public void Request_DoesNotCopyADelegateWhoAuthoredTheRecordOrIsInactive()
     {
-        var rows = ApprovalEmailRecipients.ForRequest(P(1), P(9), [(5, P(9)), (6, P(3)), (7, P(4, active: false))],
+        var row = ApprovalEmailRecipients.ForRequest(P(1), P(9), [P(9), P(3), P(4, active: false)],
             new HashSet<int> { 9, 3 });
 
-        Assert.Equal([1], rows.Select(r => r.To.Id));
+        Assert.Equal([9], row.Cc.Select(p => p.Id));
     }
 
     [Fact]
-    public void Request_SkipsADelegateWithoutAValidEmail()
+    public void Request_DoesNotCopyADelegateWithoutAValidEmail()
     {
-        var rows = ApprovalEmailRecipients.ForRequest(P(1), P(9), [(5, P(2, "")), (6, P(3, "not-an-address"))],
+        var row = ApprovalEmailRecipients.ForRequest(P(1), P(9), [P(2, ""), P(3, "not-an-address")],
             new HashSet<int> { 9 });
 
-        Assert.Equal([1], rows.Select(r => r.To.Id));
+        Assert.Equal([9], row.Cc.Select(p => p.Id));
+        Assert.Empty(row.SkippedCc);
     }
 
     [Fact]
     public void Request_ListsASubmitterWithoutEmailAsSkippedCc()
     {
-        var row = Assert.Single(ApprovalEmailRecipients.ForRequest(P(1), P(9, ""), [], new HashSet<int>()));
+        var row = ApprovalEmailRecipients.ForRequest(P(1), P(9, ""), [], new HashSet<int>());
 
         Assert.Empty(row.Cc);
         Assert.Equal([9], row.SkippedCc.Select(p => p.Id));
+    }
+
+    [Fact]
+    public void GroupRequest_IsOneEmailToTheSubmitter_CopyingEveryApproverAndDelegate()
+    {
+        var row = ApprovalEmailRecipients.ForGroupRequest(P(9), [P(1), P(2), P(1)], [P(5), P(6, active: false)],
+            new HashSet<int> { 9 }, [P(7)]);
+
+        Assert.Equal(9, row.To.Id);
+        Assert.Equal([1, 2, 5, 7], row.Cc.Select(p => p.Id));
+    }
+
+    [Fact]
+    public void GroupRequest_ListsAnApproverWithoutEmailAsSkippedCc()
+    {
+        var row = ApprovalEmailRecipients.ForGroupRequest(P(9), [P(1), P(2, "")], [], new HashSet<int> { 9 });
+
+        Assert.Equal([1], row.Cc.Select(p => p.Id));
+        Assert.Equal([2], row.SkippedCc.Select(p => p.Id));
+    }
+
+    [Fact]
+    public void GroupRequest_MovesToTheFirstApproverWithEmail_WhenTheSubmitterHasNone()
+    {
+        var row = ApprovalEmailRecipients.ForGroupRequest(P(9, ""), [P(1, ""), P(2), P(3)], [], new HashSet<int> { 9 });
+
+        Assert.Equal(2, row.To.Id);
+        Assert.Equal([3], row.Cc.Select(p => p.Id));
+        Assert.Equal([1, 9], row.SkippedCc.Select(p => p.Id).Order());
     }
 
     [Fact]

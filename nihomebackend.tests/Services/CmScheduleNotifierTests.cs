@@ -181,7 +181,7 @@ public sealed class CmScheduleNotifierTests : IDisposable
         var preview = await notifier.PreviewAsync(baseline, author.Id, default);
         await notifier.QueueAsync(baseline, author.Id, preview.PreviewToken, default);
         await db.SaveChangesAsync();
-        Assert.Contains(db.ApprovalEmails, e => e.TemplateCode == CmScheduleNotifier.Requested && e.ToUserId == delegateUser.Id);
+        Assert.Contains(delegateUser.Email!, db.ApprovalEmails.Single(e => e.TemplateCode == CmScheduleNotifier.Requested && e.ToUserId == pm.Id).CcEmailsJson);
 
         await notifier.QueueWithdrawnAsync(baseline, default);
         await db.SaveChangesAsync();

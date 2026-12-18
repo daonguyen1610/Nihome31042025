@@ -60,12 +60,15 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
         // Each step emailed the next actor and told the preparer the result (issue #571, FR-036).
         var emails = await WithDbAsync(db => db.ApprovalEmails.AsNoTracking()
             .Where(x => x.RefEntityType == VariationOrderEmails.RefType && x.RefEntityId == id)
-            .Select(x => new { x.TemplateCode, x.ToUserId }).ToListAsync());
+            .ToListAsync());
         var (preparer, pm, bgd) = (created.GetProperty("preparedByUserId").GetInt32(), checkedVo.GetProperty("checkedByUserId").GetInt32(),
             approved.GetProperty("approvedByUserId").GetInt32());
-        emails.Should().Contain(x => x.TemplateCode == VariationOrderEmails.CheckRequested && x.ToUserId == pm);
-        emails.Should().Contain(x => x.TemplateCode == VariationOrderEmails.DecisionRequested && x.ToUserId == bgd)
-            .And.NotContain(x => x.TemplateCode == VariationOrderEmails.DecisionRequested && x.ToUserId == pm);
+        var checkRequest = emails.Should().ContainSingle(x => x.TemplateCode == VariationOrderEmails.CheckRequested).Subject;
+        checkRequest.ToUserId.Should().Be(preparer, "one email goes to the preparer, copying the checkers");
+        (await WithDbAsync(db => UsersReachedAsync(db, [checkRequest]))).Should().Contain(pm);
+        var decisionRequest = emails.Should().ContainSingle(x => x.TemplateCode == VariationOrderEmails.DecisionRequested).Subject;
+        var decisionReached = await WithDbAsync(db => UsersReachedAsync(db, [decisionRequest]));
+        decisionReached.Should().Contain(bgd).And.NotContain(pm);
         emails.Where(x => x.TemplateCode is VariationOrderEmails.Checked or VariationOrderEmails.Approved)
             .Select(x => x.ToUserId).Should().Equal(preparer, preparer);
         (await WithDbAsync(db => db.ApprovalEmails.AsNoTracking().AnyAsync(x =>

@@ -135,7 +135,7 @@ public sealed class IfcApprovalReminderServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task OverdueEmail_ReachesAnActiveDelegate_AndCopiesTheSenderAndTheCreator()
+    public async Task OverdueEmail_IsOneEmailToTheHolder_CopyingTheDelegateTheSenderAndTheCreator()
     {
         var deputy = Staff("0911777004", "Vũ Thị Ủy Quyền");
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -155,13 +155,11 @@ public sealed class IfcApprovalReminderServiceTests : IDisposable
 
         var emails = await db.ApprovalEmails.Where(item => item.TemplateCode == IfcReleaseEmails.Overdue)
             .OrderBy(item => item.Id).ToListAsync();
-        Assert.Equal([chuNhiem.Id, deputy.Id], emails.Select(item => item.ToUserId));
-        Assert.Null(emails[0].DelegationId);
-        Assert.NotNull(emails[1].DelegationId);
-        Assert.Contains(preparer.Email!, emails[0].CcEmailsJson);
-        Assert.Contains(projectManager.Email!, emails[0].CcEmailsJson);
-        // The CC goes on the holder's email only, as for every request email, so nobody is copied twice.
-        Assert.Equal("[]", emails[1].CcEmailsJson);
+        var email = Assert.Single(emails);
+        Assert.Equal(chuNhiem.Id, email.ToUserId);
+        Assert.Contains(preparer.Email!, email.CcEmailsJson);
+        Assert.Contains(projectManager.Email!, email.CcEmailsJson);
+        Assert.Contains(deputy.Email!, email.CcEmailsJson);
     }
 
     [Fact]

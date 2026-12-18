@@ -42,6 +42,14 @@ const QUEUE_STATUS_STYLES: Record<string, { badge: string; dot: string }> = {
   },
 };
 
+function ccEmails(item: ApprovalEmailQueueItem): string[] {
+  try {
+    return JSON.parse(item.ccEmailsJson) as string[];
+  } catch {
+    return [];
+  }
+}
+
 function skippedCcNames(item: ApprovalEmailQueueItem): string[] {
   try {
     return (JSON.parse(item.skippedCcJson) as { name: string }[]).map((person) => person.name);
@@ -247,6 +255,11 @@ export default function ApprovalEmailQueue() {
                           <div className="font-mono text-xs text-muted-foreground">
                             {item.toEmail || "—"}
                           </div>
+                          {ccEmails(item).length > 0 && (
+                            <div className="mt-0.5 break-all text-xs text-muted-foreground">
+                              {t("approvalQueue.queue.cc", { emails: ccEmails(item).join(", ") })}
+                            </div>
+                          )}
                           {skippedCcNames(item).length > 0 && (
                             <div className="mt-0.5 text-xs text-destructive">
                               {t("approvalQueue.queue.skippedCc", {

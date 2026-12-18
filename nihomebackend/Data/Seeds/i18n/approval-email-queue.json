@@ -264,6 +264,14 @@
     "ja": "メールをキューに戻しました。"
   },
   {
+    "key": "approvalQueue.queue.cc",
+    "category": "emailTemplates",
+    "vi": "CC: {emails}",
+    "en": "CC: {emails}",
+    "zh": "抄送：{emails}",
+    "ja": "CC：{emails}"
+  },
+  {
     "key": "approvalQueue.queue.skippedCc",
     "category": "emailTemplates",
     "vi": "Không CC được vì thiếu email: {names}",

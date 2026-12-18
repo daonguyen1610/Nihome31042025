@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -684,7 +685,7 @@ public sealed class DesignReviewServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ApprovalEmails_GoToEachRecipient_AndTheReturnCarriesTheReason()
+    public async Task ApprovalEmails_AreOneEmailToTheManagerCopyingTheRecipients_AndTheReturnCarriesTheReason()
     {
         var created = await CreateReviewAsync();
         await service.SubmitInternalAsync(projectId, created.Id, "", managerId, default);
@@ -694,9 +695,25 @@ public sealed class DesignReviewServiceTests : IDisposable
         var emails = db.ApprovalEmails.AsNoTracking().OrderBy(item => item.Id).ToList();
         Assert.Equal([DesignReviewEmails.Requested, DesignReviewEmails.Returned],
             emails.Select(item => item.TemplateCode));
-        Assert.All(emails, item => Assert.Equal(recipientId, item.ToUserId));
-        Assert.All(emails, item => Assert.Contains("design.manager@example.test", item.CcEmailsJson));
+        Assert.All(emails, item => Assert.Equal(managerId, item.ToUserId));
+        Assert.All(emails, item => Assert.Contains((db.Users.Find(recipientId))!.Email!, item.CcEmailsJson));
         Assert.Contains("Cần bổ sung phối cảnh", emails[1].Body);
+    }
+
+    [Fact]
+    public async Task SubmitInternal_WithSeveralRecipients_QueuesOneEmailCopyingThemAll()
+    {
+        var created = await CreateReviewAsync();
+        var lead = await db.Users.SingleAsync(item => item.Email == "design.lead@example.test");
+        db.Add(new DesignReviewRecipient { DesignReviewId = created.Id, UserId = lead.Id });
+        await db.SaveChangesAsync();
+
+        await service.SubmitInternalAsync(projectId, created.Id, "", managerId, default);
+
+        var email = await db.ApprovalEmails.AsNoTracking().SingleAsync(item => item.TemplateCode == DesignReviewEmails.Requested);
+        Assert.Equal(managerId, email.ToUserId);
+        Assert.Equal(["design.lead@example.test", "sales.reviewer@example.test"],
+            JsonSerializer.Deserialize<string[]>(email.CcEmailsJson)!.Order());
     }
 
     [Fact]

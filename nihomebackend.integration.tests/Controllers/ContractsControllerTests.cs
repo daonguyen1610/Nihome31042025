@@ -2888,7 +2888,7 @@ public class ContractsControllerTests : IntegrationTestBase
             .OrderBy(e => e.Id).ToListAsync());
 
     [Fact]
-    public async Task ContractAppendix_QueuesTheRequestToEveryApproverAndTheResultToTheSender()
+    public async Task ContractAppendix_QueuesOneRequestToTheSenderCopyingEveryApprover_AndTheResultToTheSender()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var senderId = await SeededUserIdAsync("DEPT_HEAD:CRM");
@@ -2900,7 +2900,10 @@ public class ContractsControllerTests : IntegrationTestBase
 
         var requests = await AppendixEmailsAsync(voId);
         requests.Should().OnlyContain(e => e.TemplateCode == "appendix.review-requested" && e.Status == ApprovalEmail.Pending);
-        requests.Select(e => e.ToUserId).Should().Contain(boardId).And.NotContain(senderId);
+        // One email to the sender, copying every approver (the board among them).
+        var request = requests.Should().ContainSingle().Subject;
+        request.ToUserId.Should().Be(senderId);
+        (await WithDbAsync(db => UsersReachedAsync(db, requests))).Should().Contain(boardId);
         requests.Should().OnlyContain(e => e.Body.Contains($"/admin/contracts/{contractId}"));
 
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "BGD"));

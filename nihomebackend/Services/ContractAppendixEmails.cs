@@ -27,9 +27,8 @@ public sealed class ContractAppendixEmails(AppDbContext db, ApprovalEmailService
         var authors = new HashSet<int> { submitterId };
         if (context.OwnerUserId is int owner) authors.Add(owner);
         var values = Values(context, await Emails.NameOfAsync(submitterId, ct), null);
-        foreach (var approverId in await ApproverIdsAsync(submitterId, ct))
-            await Emails.EnqueueRequestAsync(Requested, "ContractAppendix", appendix.Id, approverId, submitterId, authors,
-                values, context.Link, ct);
+        await Emails.EnqueueGroupRequestAsync(Requested, "ContractAppendix", appendix.Id, await ApproverIdsAsync(submitterId, ct),
+            submitterId, authors, values, context.Link, ct);
     }
 
     public async Task EnqueueResultAsync(string code, ContractAppendix appendix, int deciderId, int? actedByUserId,

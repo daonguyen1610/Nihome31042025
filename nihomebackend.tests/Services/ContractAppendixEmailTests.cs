@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -75,22 +76,21 @@ public class ContractAppendixEmailTests : IDisposable
     }
 
     [Fact]
-    public async Task Submit_TellsEveryApproverExceptTheSenderAndCopiesTheSender()
+    public async Task Submit_IsOneEmailToTheSender_CopyingEveryApprover()
     {
         var voId = await DraftAsync();
 
         await _sut.SubmitAsync(_contractId, voId, _sender, canSeeAll: true);
 
         var rows = await _db.ApprovalEmails.AsNoTracking().Where(e => e.TemplateCode == ContractAppendixEmails.Requested).ToListAsync();
-        Assert.Equal([_firstApprover, _secondApprover], rows.Select(r => r.ToUserId).Order());
-        Assert.All(rows, r =>
-        {
-            Assert.Equal("ContractAppendix", r.RefEntityType);
-            Assert.Equal(voId, r.RefEntityId);
-            Assert.Contains("soan@nicon.vn", r.CcEmailsJson);
-            Assert.Contains("VO1 – Thay vật liệu sàn", r.Subject);
-            Assert.Contains($"https://nihome.test/admin/contracts/{_contractId}", r.Body);
-        });
+        var row = Assert.Single(rows);
+        Assert.Equal(_sender, row.ToUserId);
+        Assert.Equal(["duyet@nicon.vn", "pheduyet@nicon.vn"], JsonSerializer.Deserialize<string[]>(row.CcEmailsJson)!.Order());
+        Assert.Equal("ContractAppendix", row.RefEntityType);
+        Assert.Equal(voId, row.RefEntityId);
+        Assert.Contains("Tran Duyet, Le Phe Duyet", row.Body);
+        Assert.Contains("VO1 – Thay vật liệu sàn", row.Subject);
+        Assert.Contains($"https://nihome.test/admin/contracts/{_contractId}", row.Body);
     }
 
     [Fact]
