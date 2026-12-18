@@ -1008,6 +1008,14 @@
     "ja": "現行金額"
   },
   {
+    "key": "contracts.detail.tab.progress",
+    "category": "contracts",
+    "vi": "Tiến độ",
+    "en": "Progress",
+    "zh": "进度",
+    "ja": "進捗"
+  },
+  {
     "key": "contracts.detail.tab.info",
     "category": "contracts",
     "vi": "Thông tin",
@@ -3133,5 +3141,173 @@
     "en": "For example: The contract has errors, a new one will be drawn up.",
     "zh": "例如：合同存在错误，将重新拟定合同。",
     "ja": "例：契約に誤りがあるため、作り直す。"
+  },
+  {
+    "key": "contracts.boqCeiling.title",
+    "category": "contracts",
+    "vi": "Mức trần BOQ",
+    "en": "BOQ ceiling",
+    "zh": "BOQ 上限",
+    "ja": "BOQ上限"
+  },
+  {
+    "key": "contracts.boqCeiling.mode.Warn",
+    "category": "contracts",
+    "vi": "Chế độ Cảnh báo: vẫn gửi duyệt được khi vượt mức trần.",
+    "en": "Warn mode: the contract can still be sent for review when it goes over.",
+    "zh": "警告模式：超出上限时仍可送审。",
+    "ja": "警告モード：上限を超えても審査に回せます。"
+  },
+  {
+    "key": "contracts.boqCeiling.mode.Block",
+    "category": "contracts",
+    "vi": "Chế độ Chặn: không gửi duyệt được khi vượt mức trần.",
+    "en": "Block mode: the contract cannot be sent for review when it goes over.",
+    "zh": "拦截模式：超出上限时不能送审。",
+    "ja": "ブロックモード：上限を超えると審査に回せません。"
+  },
+  {
+    "key": "contracts.boqCeiling.recorded",
+    "category": "contracts",
+    "vi": "Kết quả này đã được ghi lúc gửi duyệt.",
+    "en": "This result was recorded when the contract was sent for review.",
+    "zh": "此结果在送审时已记录。",
+    "ja": "この結果は審査に回した時点で記録されたものです。"
+  },
+  {
+    "key": "contracts.boqCeiling.within",
+    "category": "contracts",
+    "vi": "Mọi dòng nằm trong mức trần của BOQ.",
+    "en": "Every line is within the BOQ ceiling.",
+    "zh": "所有行均在 BOQ 上限内。",
+    "ja": "すべての行がBOQの上限内です。"
+  },
+  {
+    "key": "contracts.boqCeiling.over",
+    "category": "contracts",
+    "vi": "{count} dòng vượt mức trần của BOQ.",
+    "en": "{count} lines go over the BOQ ceiling.",
+    "zh": "{count} 行超出 BOQ 上限。",
+    "ja": "{count} 行がBOQの上限を超えています。"
+  },
+  {
+    "key": "contracts.boqCeiling.price",
+    "category": "contracts",
+    "vi": "Đơn giá thỏa thuận {price} lớn hơn đơn giá ngân sách {budget} (VND).",
+    "en": "Agreed unit price {price} is above the budget unit price {budget} (VND).",
+    "zh": "约定单价 {price} 高于预算单价 {budget}（VND）。",
+    "ja": "合意単価 {price} が予算単価 {budget}（VND）を上回っています。"
+  },
+  {
+    "key": "contracts.boqCeiling.send.Warn",
+    "category": "contracts",
+    "vi": "{count} dòng của hợp đồng này vượt mức trần BOQ. Bạn vẫn gửi xem xét được; người duyệt sẽ thấy các dòng đó.",
+    "en": "{count} lines of this contract are over the BOQ ceiling. You can still send it for review; the approvers will see those lines.",
+    "zh": "本合同有 {count} 行超过 BOQ 上限。仍可发送审核，审批人会看到这些行。",
+    "ja": "この契約の {count} 行がBOQの上限を超えています。審査には送れます。承認者にはそれらの行が表示されます。"
+  },
+  {
+    "key": "contracts.boqCeiling.send.Block",
+    "category": "contracts",
+    "vi": "{count} dòng của hợp đồng này vượt mức trần BOQ nên chưa gửi xem xét được. Sửa khối lượng hoặc đơn giá của các dòng đó rồi gửi lại. Hợp đồng tạo từ trao thầu RFQ không sửa được dòng: hãy hủy hợp đồng rồi trao thầu lại.",
+    "en": "{count} lines of this contract are over the BOQ ceiling, so it cannot be sent for review yet. Fix the quantity or price of those lines and send again. A contract made from an RFQ award cannot be edited: cancel it and award again.",
+    "zh": "本合同有 {count} 行超过 BOQ 上限，暂时无法发送审核。请修改这些行的数量或单价后再发送。由 RFQ 授标生成的合同不能修改行：请取消合同后重新授标。",
+    "ja": "この契約の {count} 行がBOQの上限を超えているため、まだ審査に送れません。該当行の数量または単価を直して再度送ってください。RFQの発注で作られた契約は行を編集できません。契約を取り消して再度発注してください。"
+  },
+  {
+    "key": "contracts.boqCeiling.error.exceeded",
+    "category": "contracts",
+    "vi": "Có dòng vượt mức trần BOQ nên chưa thực hiện được. Gửi duyệt hợp đồng: sửa các dòng về trong mức trần rồi gửi lại. Trao thầu RFQ: đổi báo giá hoặc khối lượng trao thầu rồi trao lại. Hợp đồng tạo từ trao thầu không sửa được dòng: hủy hợp đồng rồi trao thầu lại.",
+    "en": "A line is over the BOQ ceiling, so this cannot go ahead. Sending a contract: bring the lines within the ceiling and send again. RFQ award: change the quote or the awarded quantity and award again. A contract made from an award cannot be edited: cancel it and award again.",
+    "zh": "有行超过 BOQ 上限，暂时无法执行。发送合同：把这些行改到上限以内后重新发送。RFQ 授标：修改报价或授标数量后重新授标。由授标生成的合同不能修改行：请取消合同后重新授标。",
+    "ja": "BOQの上限を超える行があるため、実行できません。契約の送信：上限内に直して再送してください。RFQの発注：見積または発注数量を変えて再度発注してください。発注で作られた契約は行を編集できないため、取り消して再度発注してください。"
+  },
+  {
+    "key": "contracts.boqCeiling.error.modeInvalid",
+    "category": "contracts",
+    "vi": "Chế độ mức trần BOQ không hợp lệ. Chọn Cảnh báo hoặc Chặn rồi lưu lại.",
+    "en": "The BOQ ceiling mode is not valid. Choose Warn or Block and save again.",
+    "zh": "BOQ 上限模式无效。请选择“警告”或“拦截”后重新保存。",
+    "ja": "BOQ上限のモードが正しくありません。警告またはブロックを選んで保存し直してください。"
+  },
+  {
+    "key": "contracts.boqCeiling.removed",
+    "category": "contracts",
+    "vi": "Hạng mục này không còn trong BOQ hợp đồng hiện hành (đã bị bỏ theo phát sinh VO), nên không còn khối lượng để mua.",
+    "en": "This item is no longer in the current contract BOQ (removed by a variation order), so there is no quantity left to buy.",
+    "zh": "该项目已不在当前合同 BOQ 中（已被变更单移除），因此没有可采购的数量。",
+    "ja": "この項目は現在の契約BOQから外れています（変更指示で削除）。購入できる数量が残っていません。"
+  },
+  {
+    "key": "contracts.boqCeiling.quantity",
+    "category": "contracts",
+    "vi": "Khối lượng {quantity} cộng {elsewhere} đã ghi ở hợp đồng khác lớn hơn khối lượng BOQ {boq} {unit}.",
+    "en": "Quantity {quantity} plus {elsewhere} already in other contracts is above the BOQ quantity {boq} {unit}.",
+    "zh": "数量 {quantity} 加上其他合同已记录的 {elsewhere} 超过 BOQ 数量 {boq} {unit}。",
+    "ja": "数量 {quantity} と他の契約の既存分 {elsewhere} の合計が、BOQ数量 {boq} {unit} を超えています。"
+  },
+  {
+    "key": "contracts.boqCeiling.others",
+    "category": "contracts",
+    "vi": "Đã ghi ở hợp đồng: {numbers}",
+    "en": "Already in contracts: {numbers}",
+    "zh": "已记录于合同：{numbers}",
+    "ja": "記録済みの契約：{numbers}"
+  },
+  {
+    "key": "contracts.boqCeiling.othersCount",
+    "category": "contracts",
+    "vi": "Đã ghi ở {count} hợp đồng khác",
+    "en": "Already in {count} other contracts",
+    "zh": "已记录于另外 {count} 份合同",
+    "ja": "他の {count} 件の契約に記録済み"
+  },
+  {
+    "key": "contracts.boqCeiling.setting.title",
+    "category": "contracts",
+    "vi": "Mức trần BOQ của hợp đồng mua vào",
+    "en": "BOQ ceiling for purchase contracts",
+    "zh": "采购合同的 BOQ 上限",
+    "ja": "購買契約のBOQ上限"
+  },
+  {
+    "key": "contracts.boqCeiling.setting.hint",
+    "category": "contracts",
+    "vi": "Chọn việc xảy ra khi hợp đồng cung ứng, thầu phụ hoặc kết quả trao thầu RFQ có đơn giá hoặc khối lượng cộng dồn vượt BOQ hợp đồng. Áp dụng ngay cho lần gửi duyệt hoặc trao thầu kế tiếp.",
+    "en": "Choose what happens when a supply or subcontract contract, or an RFQ award, has a unit price or cumulative quantity above the contract BOQ. It applies to the next review submission or award.",
+    "zh": "选择当供应或分包合同、或 RFQ 授标的单价或累计数量超过合同 BOQ 时的处理方式。对下一次送审或授标立即生效。",
+    "ja": "供給・下請契約やRFQ落札で、単価または累計数量が契約BOQを超えた場合の動作を選びます。次回の審査申請または落札から有効です。"
+  },
+  {
+    "key": "contracts.boqCeiling.setting.label",
+    "category": "contracts",
+    "vi": "Khi vượt mức trần",
+    "en": "When over the ceiling",
+    "zh": "超出上限时",
+    "ja": "上限を超えた場合"
+  },
+  {
+    "key": "contracts.boqCeiling.setting.Warn",
+    "category": "contracts",
+    "vi": "Cảnh báo, vẫn cho gửi duyệt và trao thầu",
+    "en": "Warn, still allow review and award",
+    "zh": "警告，仍允许送审和授标",
+    "ja": "警告のみ、審査申請と落札は可能"
+  },
+  {
+    "key": "contracts.boqCeiling.setting.Block",
+    "category": "contracts",
+    "vi": "Chặn gửi duyệt và trao thầu",
+    "en": "Block review and award",
+    "zh": "拦截送审和授标",
+    "ja": "審査申請と落札をブロック"
+  },
+  {
+    "key": "contracts.boqCeiling.setting.saved",
+    "category": "contracts",
+    "vi": "Đã lưu mức trần BOQ.",
+    "en": "BOQ ceiling saved.",
+    "zh": "已保存 BOQ 上限。",
+    "ja": "BOQ上限を保存しました。"
   }
 ]

@@ -98,6 +98,10 @@ public class Contract : IConcurrencyTracked
 
     /// <summary>Warranty in months counted from the day gate 6 is approved. Upstream contracts only; null until entered (#529).</summary>
     public int? WarrantyMonths { get; set; }
+    /// <summary>The BOQ ceiling mode in force when a purchase contract was sent for review (#643). Null for other contracts.</summary>
+    public BoqCeilingMode? BoqCeilingMode { get; set; }
+    /// <summary>The lines over the BOQ ceiling when the contract was sent for review, as JSON. Null when none was recorded.</summary>
+    public string? BoqCeilingSnapshotJson { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public int? CreatedByUserId { get; set; }

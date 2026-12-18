@@ -17,7 +17,8 @@ namespace NihomeBackend.Services;
 
 public sealed class RfqService(AppDbContext db, INotificationService notifications,
     IEmailService email, ILogger<RfqService> logger,
-    IProjectDocumentService documents, IHttpContextAccessor httpContextAccessor, IPermissionService permissions)
+    IProjectDocumentService documents, IHttpContextAccessor httpContextAccessor, IPermissionService permissions,
+    IContractBoqCeilingService ceilings)
 {
     /// <summary>M-11: an award with fewer quoting suppliers than this needs a stated reason and evidence.</summary>
     public const int MinimumQuotedVendors = 3;
@@ -594,6 +595,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             foreach (var mr in allocation.MaterialRequestAllocations)
                 Require(mrLines[mr.MaterialRequestLineId].ProjectBoqLineId == rfqLines[allocation.RfqLineId].ProjectBoqLineId,
                     "Material Request allocation must reference the same BOQ line as the RFQ allocation.");
+        await RequireWithinBoqCeilingAsync(projectId, request, currentBids, rfqLines, ct);
 
         var ratings = await VendorRatingsAsync(entity, ct);
         var lineScores = CalculateLineScores(entity, ratings);
@@ -694,7 +696,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
                     ProjectBoqLineId = source.ProjectBoqLineId,
                     ProcurementOwnerUserId = entity.OwnerUserId,
                     Quantity = allocation.Quantity,
-                    NegotiatedUnitPrice = decimal.Round(bidLine.UnitPrice * bid.ExchangeRateToVnd, 4, MidpointRounding.AwayFromZero),
+                    NegotiatedUnitPrice = VndUnitPrice(bidLine, bid),
                 };
                 db.ContractLines.Add(contractLine);
                 award.Lines.Add(new RfqAwardLine
@@ -732,6 +734,32 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         if (transaction is not null) await transaction.CommitAsync(ct);
         await NotifyBestEffortAsync(entity, "awarded", ct);
         return await GetAsync(projectId, id, ct);
+    }
+
+    /// <summary>
+    /// Award lines become contract lines that can no longer be edited, so in Block mode a line over the
+    /// contract BOQ ceiling stops the whole award here (#643). In Warn mode the contract page shows it.
+    /// </summary>
+    /// <summary>The unit price a contract line gets from an award, in VND; the ceiling check uses the same number.</summary>
+    private static decimal VndUnitPrice(RfqBidLine bidLine, RfqBid bid) =>
+        decimal.Round(bidLine.UnitPrice * bid.ExchangeRateToVnd, 4, MidpointRounding.AwayFromZero);
+
+    private async Task RequireWithinBoqCeilingAsync(int projectId, RfqBatchAwardRequest request,
+        IReadOnlyDictionary<int, RfqBid> currentBids, IReadOnlyDictionary<int, RfqLine> rfqLines, CancellationToken ct)
+    {
+        if (await ceilings.GetModeAsync(ct) != BoqCeilingMode.Block) return;
+        var entries = request.Lines.Select(allocation =>
+        {
+            var bid = currentBids[allocation.BidId];
+            var bidLine = bid.Lines.Single(x => x.RfqLineId == allocation.RfqLineId);
+            return new BoqCeilingEntry(rfqLines[allocation.RfqLineId].ProjectBoqLineId, allocation.Quantity,
+                VndUnitPrice(bidLine, bid));
+        }).ToList();
+        var violations = await ceilings.EvaluateAsync(projectId, entries, null, ct);
+        Require(violations.Count == 0,
+            $"Giá hoặc khối lượng của {violations.Count} dòng vượt mức trần BOQ (mã hạng mục: " +
+            $"{ContractBoqCeilingService.ItemCodesPreview(violations)}). " +
+            "Chỉnh báo giá hoặc khối lượng trao thầu rồi trao lại.", ContractBoqCeilingService.ExceededCode);
     }
 
     private async Task AcquireMaterialRequestAllocationLockAsync(int projectId, CancellationToken ct)

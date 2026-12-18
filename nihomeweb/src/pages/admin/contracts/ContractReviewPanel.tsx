@@ -27,6 +27,7 @@ import {
   type ContractStatus,
 } from "@/services/adminApi";
 import { formatDate } from "./contractDetailShared";
+import { ContractBoqCeilingNotice } from "./ContractBoqCeilingNotice";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import { PersonChip } from "@/components/admin/PersonChip";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
@@ -179,6 +180,10 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
         </ol>
       )}
 
+      <ContractBoqCeilingNotice
+        contractId={contract.id}
+        refreshKey={`${contract.status}|${contract.rowVersion}|${error}`}
+      />
       {steps.length > 0 && (
         <ol
           className="mt-3.5 space-y-2 rounded-lg border border-border/75 bg-muted/20 p-3 text-sm"
@@ -282,6 +287,11 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
           </DialogHeader>
           {chain && (
             <div className="space-y-4">
+              <ContractBoqCeilingNotice
+                compact
+                contractId={contract.id}
+                refreshKey={`${contract.status}|${contract.rowVersion}`}
+              />
               <div className="space-y-1.5">
                 <Label htmlFor="contract-review-tag">{t("contracts.review.tagReviewers")}</Label>
                 <SearchableSelect

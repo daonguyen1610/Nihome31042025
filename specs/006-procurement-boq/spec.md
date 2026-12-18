@@ -25,6 +25,8 @@ Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), gi�
 | BOQ dự thầu tự chuyển thành BOQ hợp đồng khi ký hợp đồng bán ra (#658 B8) | Implemented | FR-002a; quyết định của chủ sở hữu ngày 15/12/2026; nút Chuyển thành BOQ hợp đồng còn làm đường dự phòng |
 | Thư viện mẫu BOQ chỉ đọc | Implemented | |
 | Trang chi tiết BOQ chia sub-tab theo sheet Excel, bảng dòng cuộn trong khung riêng (#712) | Implemented | FR-030 đến FR-032; chỉ đổi giao diện, không đổi quyền hay quy tắc nghiệp vụ |
+| Mức trần BOQ cho hợp đồng mua vào loại cung ứng và thầu phụ: đơn giá và khối lượng cộng dồn so với BOQ hợp đồng, ADMIN chọn cảnh báo hay chặn, kiểm lúc gửi duyệt và lúc trao thầu RFQ (#643) | Implemented | FR-033 đến FR-038; chỉ phần mức trần. % khối lượng làm tiến độ, dashboard và BOQ theo mẫu chủ đầu tư vẫn chờ mẫu BOQ/dự chi của NICON |
+| Mẫu BOQ thứ bảy theo 18 cột của file mẫu gửi ở #643 (bình luận ngày 17/12/2026) | Target | FR-039 đến FR-046; còn hai câu hỏi mở cho NICON (FR-045, FR-046) |
 | RFQ, cổng báo giá nhà cung cấp, so sánh, trao thầu | Implemented | Trao thầu dưới 3 báo giá cần lý do, giải trình và tài liệu |
 | Yêu cầu vật tư, hạn mức A | Implemented | MR do PM, Cung ứng, Trưởng bộ phận Cung ứng lập trực tiếp, hoặc tạo từ đề xuất BCH đã được Phòng CM duyệt |
 | Kho: phiếu nhập, xuất, ghi sổ, đảo | Implemented | |
@@ -178,6 +180,22 @@ stateDiagram-v2
 ```
 
 Tổng xuất đã ghi sổ vượt hạn mức BOQ tạo cảnh báo Xuất vượt BOQ. Nhập chưa đủ cho yêu cầu đã duyệt tạo cảnh báo Thiếu vật tư. Cảnh báo tự đóng và tự mở lại theo dữ liệu nguồn.
+
+### Mức trần BOQ của hợp đồng mua vào
+
+```mermaid
+flowchart TD
+  A["Gửi duyệt hợp đồng Cung ứng hoặc Thầu phụ của dự án, hoặc trao thầu RFQ"] --> B{"Có dòng, và BOQ hợp đồng đã duyệt có dòng?"}
+  B -->|"Không"| C["Không kiểm"]
+  B -->|"Có"| D{"Có dòng vượt đơn giá hoặc khối lượng cộng dồn?"}
+  D -->|"Không"| C
+  D -->|"Có"| E{"Chế độ ADMIN chọn"}
+  E -->|"Cảnh báo"| F["Gửi duyệt hoặc trao thầu được; ghi kết quả vào hợp đồng lúc gửi duyệt, trao thầu không ghi"]
+  E -->|"Chặn"| G["Server từ chối: hợp đồng ở Nháp hoặc cả lần trao thầu bị huỷ"]
+  F --> H["Người duyệt thấy đúng bản đã ghi lúc gửi"]
+```
+
+Hợp đồng tạo từ trao thầu RFQ vẫn được kiểm lại lúc gửi duyệt. Gửi lại sau khi bị từ chối kiểm lại và thay bản ghi.
 
 ## User Scenarios & Testing
 
@@ -369,6 +387,34 @@ BOQ dự thầu, BOQ hợp đồng và BOQ dự án thường có nhiều sheet 
 7. **Given** BOQ hợp đồng từ R2 trở đi tạo từ một VO, **When** mở, **Then** các sheet của file được giữ, và các dòng do VO thêm hiện ở tab mang mã VO, xếp sau các sheet của file.
 8. **Given** BOQ đã chia tab, **When** xem phần đầu trang, **Then** tên file gốc và nút tải file vẫn còn, và tóm tắt từng sheet nằm ở các tab, không lặp lại thành một lưới thẻ riêng.
 
+### User Story 11 - Mức trần BOQ cho hợp đồng cung ứng và thầu phụ (Priority: P1)
+BOQ của hợp đồng đã ký (chính là BOQ thực hiện đã duyệt, không có loại BOQ mới) là căn cứ của dự án. Khi Cung ứng gửi duyệt một hợp đồng mua vào loại cung ứng hoặc thầu phụ, hoặc khi trao thầu RFQ, hệ thống so từng dòng hợp đồng với BOQ: đơn giá thỏa thuận không vượt đơn giá ngân sách, và khối lượng cộng dồn trên mọi hợp đồng cung ứng, thầu phụ của dự án (trừ hợp đồng đã hủy) không vượt khối lượng BOQ. ADMIN chọn vượt mức trần thì cảnh báo hay chặn.
+
+**Why this priority**: anh Nguyên (họp 12/12/2026) nhấn mạnh BOQ hợp đồng kiểm soát khối lượng, chi phí và tiến độ; Cung ứng, CM và Tài chính duyệt hợp đồng thầu phụ phải so với đơn giá và khối lượng trong BOQ như mức trần. Hiện hệ thống chỉ bắt dòng hợp đồng tham chiếu BOQ đang duyệt, không so số.
+**Independent Test**: dự án có BOQ hợp đồng đã duyệt; bằng tài khoản Cung ứng tạo hợp đồng thầu phụ Nháp có một dòng vượt đơn giá và một dòng vượt khối lượng; mở trang hợp đồng, xem khối Mức trần BOQ, gửi duyệt ở cả hai chế độ do ADMIN chọn; sau đó sửa về trong mức trần rồi gửi duyệt lại.
+**Acceptance Scenarios**:
+1. **Given** hợp đồng cung ứng hoặc thầu phụ Nháp có dòng với đơn giá thỏa thuận lớn hơn đơn giá ngân sách của dòng BOQ, **When** mở trang hợp đồng, **Then** khối Mức trần BOQ liệt kê dòng đó với mã hạng mục, đơn giá thỏa thuận và đơn giá ngân sách.
+2. **Given** tổng khối lượng của một dòng BOQ trên hợp đồng này cộng các hợp đồng cung ứng, thầu phụ khác của dự án (trừ đã hủy) lớn hơn khối lượng BOQ, **When** mở trang hợp đồng, **Then** khối Mức trần BOQ nêu khối lượng hợp đồng này, khối lượng đã ghi ở hợp đồng khác và khối lượng BOQ.
+3. **Given** chế độ Cảnh báo (mặc định), **When** gửi duyệt hợp đồng có dòng vượt mức trần, **Then** vẫn gửi được; khối Mức trần BOQ vẫn hiện cho người gửi và người duyệt.
+4. **Given** chế độ Chặn, **When** gửi duyệt hợp đồng có dòng vượt mức trần, **Then** server từ chối với mã `CONTRACT_BOQ_CEILING_EXCEEDED`, hợp đồng giữ nguyên Nháp, và trang hợp đồng hiện danh sách dòng vượt bằng ngôn ngữ của người dùng. Gửi lại được sau khi sửa dòng về trong mức trần.
+5. **Given** ADMIN đổi chế độ ở Cài đặt, tab Giới hạn và duyệt, **When** có hợp đồng gửi duyệt kế tiếp, **Then** áp dụng chế độ mới ngay, không cần triển khai lại. Hợp đồng đã gửi duyệt giữ chế độ và kết quả đã ghi lúc gửi.
+6. **Given** hợp đồng không có dòng, không gắn dự án, hoặc là hợp đồng bán ra, thiết kế, tư vấn, hoặc dự án chưa có BOQ hợp đồng có dòng, **When** gửi duyệt, **Then** không kiểm mức trần và không hiện khối Mức trần BOQ.
+7. **Given** chế độ Chặn và một RFQ có dòng thắng thầu vượt mức trần, **When** trao thầu, **Then** server từ chối với mã `CONTRACT_BOQ_CEILING_EXCEEDED` và không tạo hợp đồng; người dùng chỉnh báo giá hoặc khối lượng rồi trao lại. Chế độ Cảnh báo cho trao thầu và hợp đồng tạo ra hiện khối Mức trần BOQ.
+8. **Given** hợp đồng đã gửi duyệt, **When** người duyệt mở trang hợp đồng, **Then** khối Mức trần BOQ hiện chế độ và danh sách dòng vượt đã ghi lúc gửi duyệt, không tính lại.
+
+### User Story 12 - Upload BOQ theo mẫu BMA của khách (Priority: P1)
+Bên phát triển (tài khoản dungtran1109) gửi file mẫu `BMA_mau_hang_muc_muc_thi_cong.xlsx` ở bình luận ngày 17/12/2026 trên #643 và nói khi đẩy dữ liệu lên hệ thống, NICON sẽ bám theo các trường của file. Họp 12/12/2026 nói chị Kiều Lê sẽ gửi "mẫu BOQ/dự chi" có cột dự chi và khối lượng thực tế; file BMA không có hai cột đó, nên chưa chắc đây là mẫu được hứa (Open decision, cần hỏi lại NICON). File có 23 sheet: 19 sheet hạng mục công trình, 3 sheet VO (VO01 đến VO03) và 1 sheet GIẢM GIÁ. Mỗi sheet có hàng 1 là tiêu đề 18 cột (Chỉ mục, Mã số, Tên hạng mục, Đơn vị, Thương hiệu, Khối lượng, Đơn giá, Đơn giá vật liệu, Đơn giá nhân công, Thành tiền, Thành tiền vật liệu, Thành tiền nhân công, Dự trù vật liệu, Dự trù nhân công, Dự trù máy thi công, Mã công tác, Mô tả, Hạng mục là vật liệu). Cung ứng hoặc QS chọn mẫu này, upload file, xem trước những gì đọc được và lưu, để BOQ có dòng hạng mục dùng cho mức trần, yêu cầu vật tư và cảnh báo vượt BOQ.
+
+**Why this priority**: chủ sở hữu đã chốt ngày 07/12/2026 rằng file ngoài sáu mẫu cố định chỉ được lưu file, không đọc dòng; vì vậy BOQ theo file BMA phải thành mẫu cố định thứ bảy thì mới kiểm soát được khối lượng và chi phí (#643).
+**Independent Test**: bằng tài khoản QS trong đội dự án, upload file BMA mẫu ở trang Dự án; xem bước xem trước; lưu; mở trang chi tiết BOQ ở 1440px và 390px; đổi sub-tab; mở phần chi tiết của một dòng.
+**Acceptance Scenarios**:
+1. **Given** file BMA mẫu (23 sheet), **When** QS chọn mẫu BMA và upload, **Then** bước xem trước nêu số sheet đọc được, số hạng mục, tổng tiền, số hạng mục chưa có đơn giá và tên từng sheet, bằng chữ dễ hiểu; sheet nào không đọc được thì nêu tên và lý do.
+2. **Given** bước xem trước có cảnh báo (khối lượng âm, đơn giá thiếu, khối lượng bằng 0, thành tiền lệch, mã trùng), **When** QS xem, **Then** mỗi cảnh báo nêu đúng sheet và ô, không chặn upload, và QS phải tích xác nhận đã đọc thì mới lưu được (như US7). Thành tiền vật liệu và nhân công không bị so với Thành tiền.
+3. **Given** BOQ BMA đã lưu, **When** mở trang chi tiết, **Then** các cột chính (Chỉ mục, Tên, Đơn vị, Khối lượng, Đơn giá, Thành tiền) hiện trong bảng; Thương hiệu, đơn giá và thành tiền vật liệu, nhân công, dự trù, mã công tác, mô tả, cờ vật liệu nằm trong phần chi tiết của từng dòng, mặc định đóng.
+4. **Given** dòng không có Đơn vị, **When** đọc, **Then** là dòng nhóm, không phải hạng mục, và tên nhóm gắn cho các hạng mục bên dưới.
+5. **Given** file BMA đã xoá cột, sheet hoặc dòng, **When** upload, **Then** áp dụng FR-004a như sáu mẫu cũ.
+6. **Given** BOQ BMA đã duyệt làm BOQ hợp đồng, **When** lập yêu cầu vật tư, RFQ hoặc hợp đồng mua vào, **Then** các dòng của nó là căn cứ chọn dòng, cảnh báo vượt BOQ và mức trần (US11).
+
 ### Edge Cases
 
 - Mẫu BOQ khác: tổng giá trị nhập tay phải lớn hơn 0 khi có nhập; bỏ trống nghĩa là chưa nhập. Tổng sai định dạng hoặc âm bị từ chối với lỗi nêu rõ ô tổng giá trị.
@@ -402,6 +448,11 @@ BOQ dự thầu, BOQ hợp đồng và BOQ dự án thường có nhiều sheet 
 - Tên sheet khớp đúng từng ký tự, không bỏ qua chữ hoa thường; mỗi tên khác nhau là một tab. Dòng không ghi tên sheet chỉ hiện ở tab Khác và tab Tất cả.
 - Sheet có trong danh sách sheet của revision nhưng không có dòng nào: không có tab riêng, và vẫn nằm trong tổng của revision.
 - Đổi sub-tab chỉ đổi cách xem: không gọi thêm API, không đổi dữ liệu, không đổi quyền xem hay duyệt. Khi mở revision khác, tab về sheet đầu tiên.
+- Mức trần BOQ: dòng BOQ chưa có đơn giá (`priceMissing`) không có mức trần đơn giá; chỉ kiểm khối lượng. Đơn giá bằng đúng đơn giá ngân sách và khối lượng cộng dồn bằng đúng khối lượng BOQ là trong mức trần.
+- Mức trần BOQ ghép dòng hợp đồng với dòng BOQ theo mã hạng mục. Khối lượng đã ghi ở mọi phiên bản BOQ của dự án (không phân biệt trạng thái phiên bản) được cộng theo mã hạng mục, nên đổi phiên bản BOQ (ví dụ sau một VO) không đặt lại mức trần. Khối lượng và đơn giá ngân sách so lấy từ phiên bản hiện hành.
+- Mức trần BOQ chỉ kiểm lúc gửi duyệt và lúc trao thầu RFQ. Sửa hay thêm dòng hợp đồng Nháp không bị chặn. Hợp đồng đã gửi duyệt hoặc đã duyệt không bị kiểm lại.
+- Đơn giá ngân sách của BOQ tính bằng USD được đổi sang VND theo tỷ giá USD/VND của ADMIN trước khi so với đơn giá thỏa thuận (VND), giống cách hạn mức A đổi tiền.
+- Hợp đồng sinh ra từ trao thầu RFQ không sửa được dòng, nên chế độ Chặn kiểm ở bước trao thầu chứ không đợi gửi duyệt.
 
 ## Clarifications
 
@@ -428,6 +479,15 @@ BOQ dự thầu, BOQ hợp đồng và BOQ dự án thường có nhiều sheet 
 - Người giữ máy là một người dùng trong hệ thống. Khi điều chuyển xong, người xác nhận ở nơi nhận thành người giữ máy. Chủ sản phẩm quyết định 16/12/2026.
 - Làm cả issue trong một PR. Chủ sản phẩm quyết định 16/12/2026.
 - Số ngày báo trước hạn bảo trì là 7, đề xuất trong issue và NICON không quy định. Nên là cài đặt ADMIN, mặc định 7 (hiến pháp Principle III).
+
+### Session 2026-12-17 (#643)
+- Q: BOQ của hợp đồng đã ký có phải một loại BOQ khác với BOQ thực hiện đã duyệt không? → A: Không, cùng một loại. Không thêm loại BOQ mới; chỉ nối BOQ đó sang hợp đồng cung ứng, thầu phụ.
+- Q: Vượt mức trần khi duyệt hợp đồng cung ứng hoặc thầu phụ thì chặn cứng hay cảnh báo? → A: ADMIN cấu hình được cả hai; mặc định Cảnh báo.
+- Q: Khối lượng vượt mức trần tính theo hợp đồng hay cộng dồn? → A: Cộng dồn trên mọi hợp đồng cung ứng, thầu phụ của dự án, trừ hợp đồng đã hủy. Đơn giá so với đơn giá ngân sách của dòng BOQ.
+- Q: BOQ có phiên bản mới thì khối lượng cộng dồn tính thế nào? → A: Gộp theo mã hạng mục trên mọi phiên bản BOQ đã duyệt của dự án; mức trần lấy khối lượng và đơn giá của phiên bản hiện hành.
+- Q: BOQ tính bằng USD thì so đơn giá thế nào? → A: Đổi đơn giá ngân sách sang VND theo tỷ giá USD/VND ADMIN đã cấu hình.
+- Q: Hợp đồng từ trao thầu RFQ không sửa được dòng thì Chặn xử lý thế nào? → A: Chặn ngay lúc trao thầu RFQ.
+- Phạm vi phần này của #643: chỉ mức trần. Tiến độ tính theo % khối lượng, dashboard dự án và BOQ theo mẫu chủ đầu tư chờ mẫu BOQ/dự chi của NICON, giữ **Target** ở "Yêu cầu khách hàng chưa giao".
 
 ### Session 2026-12-15 (#658 B8)
 
@@ -501,6 +561,20 @@ BOQ dự thầu, BOQ hợp đồng và BOQ dự án thường có nhiều sheet 
 - **FR-030** (Implemented): Trang chi tiết BOQ MUST chia dòng thành sub-tab khi các dòng thuộc từ hai nhóm trở lên, trong đó mỗi tên sheet ghi trên dòng (khớp đúng từng ký tự) là một nhóm và các dòng không ghi tên sheet là nhóm Khác. Không phụ thuộc có file Excel gốc hay không. Thứ tự tab: các sheet theo thứ tự sheet của revision, sheet chỉ có trên dòng theo lần xuất hiện đầu, rồi Khác, rồi Tất cả; mở sẵn ở tab sheet đầu tiên. Khi mọi dòng thuộc một nhóm, trang MUST giữ bảng đơn như hiện nay. Áp dụng cho BOQ dự thầu, hợp đồng và dự án vì cùng một trang.
 - **FR-031** (Implemented): Mỗi tab MUST hiện số hạng mục, số dòng thiếu đơn giá (`priceMissing`) và tổng thành tiền tính từ các dòng của nhóm; nhãn tab MUST nêu số dòng thiếu đơn giá bằng chữ. Dải tab MUST cuộn ngang được ở 390px. Ở màn hình rộng, bảng của một tab MUST cuộn trong khung riêng với tiêu đề cột cố định. Khi đã có tab, trang MUST bỏ lưới thẻ tóm tắt từng sheet (nay nằm ở các tab) và giữ tên file gốc cùng nút tải file.
 - **FR-032** (Implemented): Đổi sub-tab MUST chỉ đổi cách xem. Tổng ở đầu trang, quyền xem, duyệt, upload, tải file gốc và mọi quy tắc BOQ khác giữ nguyên; nhãn tab và tiêu đề có bản dịch vi, en, zh, ja. Cùng giao diện xem dòng (tab theo sheet, ô tìm theo mã hoặc mô tả, dòng chưa có đơn giá ghi bằng chữ) cũng mở ngay trong mục BOQ dự án của trang dự án qua nút Các dòng, tải khi bấm. Phiên bản chưa có dòng nào (ví dụ chỉ lưu file BOQ) hiện lời giải thích thay cho ô tìm và bảng rỗng.
+- **FR-033** (Implemented): Khi gửi duyệt hợp đồng mua vào loại Cung ứng hoặc Thầu phụ, server MUST so từng dòng hợp đồng với BOQ theo mã hạng mục, trước VAT, bằng VND. Đơn giá thỏa thuận lớn hơn đơn giá ngân sách (đổi sang VND theo tỷ giá USD/VND của ADMIN, làm tròn như `MoneyDisplay`) là vượt mức trần. Khối lượng dòng này cộng khối lượng cùng mã hạng mục ở mọi hợp đồng cung ứng, thầu phụ khác của dự án (trừ hợp đồng đã hủy, kể cả hợp đồng Nháp) lớn hơn khối lượng BOQ hiện hành là vượt mức trần. Bằng nhau là trong mức trần. Dòng BOQ chưa có đơn giá chỉ kiểm khối lượng. Dòng BOQ hiện hành có khối lượng không dương (giảm giá, VO giảm) không phải thứ để mua nên bị bỏ qua. Nhiều dòng hợp đồng cùng một hạng mục được gộp trước khi so: cộng khối lượng, lấy đơn giá cao nhất. Mã hạng mục không còn trong BOQ hiện hành (VO đã bỏ) có khối lượng BOQ bằng 0, nên vượt và ghi rõ "không còn trong BOQ hiện hành". Dự án không có BOQ hợp đồng đã duyệt, BOQ hiện hành chỉ là file không có dòng (Mẫu khác), hợp đồng không có dòng hoặc không gắn dự án thì không kiểm và không hiện khối Mức trần BOQ. Dòng hợp đồng lấy đơn vị từ dòng BOQ nên không có chuyện lệch đơn vị.
+- **FR-034** (Implemented): ADMIN MUST chọn được chế độ Cảnh báo hoặc Chặn cho mức trần ở Cài đặt, tab Giới hạn và duyệt, mặc định Cảnh báo, cần quyền quản lý cài đặt hệ thống, có hiệu lực ngay cho lần gửi duyệt hoặc trao thầu kế tiếp, và server MUST từ chối giá trị chế độ không hợp lệ. Chế độ Chặn MUST từ chối gửi duyệt hoặc trao thầu bằng mã `CONTRACT_BOQ_CEILING_EXCEEDED` và giữ hợp đồng ở Nháp; màn hình lấy danh sách dòng vượt từ khối Mức trần BOQ để hiện đúng ngôn ngữ. Chế độ Cảnh báo MUST cho gửi và trao thầu.
+- **FR-035** (Implemented): Trang hợp đồng mua vào loại Cung ứng, Thầu phụ MUST hiện khối Mức trần BOQ cho người có quyền xem hợp đồng và đọc được hợp đồng đó (gồm người gửi và người duyệt hoặc người được ủy quyền). Hợp đồng Nháp hiện kết quả tính trực tiếp. Lúc gửi duyệt, server MUST ghi chế độ và danh sách dòng vượt (giá đã đổi sang VND) vào hợp đồng; hợp đồng đang xem xét hoặc đã duyệt hiện đúng bản đã ghi. Gửi lại sau khi bị từ chối MUST kiểm lại và thay bản ghi; khi hợp đồng về Nháp (bị từ chối, rút lại hoặc mở lại), bản ghi cũ MUST đi vào nhật ký hệ thống (`contract.boq-ceiling-record-dropped`) kèm người thao tác và thời điểm trước khi bị xóa. Mỗi dòng vượt nêu mã hạng mục, đơn giá thỏa thuận, đơn giá ngân sách (VND), khối lượng hợp đồng này, khối lượng đã ghi ở hợp đồng khác và khối lượng BOQ; phần giá chỉ hiện khi giá vượt, phần khối lượng chỉ hiện khi khối lượng vượt. Số hợp đồng khác chỉ hiện cho người xem được toàn bộ hợp đồng của dự án (quyền xem tất cả, thành viên dự án hoặc quyền danh mục theo chiều hợp đồng); người chỉ là người duyệt hoặc người được ủy quyền của riêng hợp đồng này chỉ thấy số lượng. Người dùng thấy nên hủy hợp đồng Nháp bỏ dở để giải phóng khối lượng.
+- **FR-036** (Implemented): Mức trần MUST không đổi quyền, luồng duyệt hay người duyệt, và không kiểm lại hợp đồng đã gửi duyệt. Nhãn, thông báo và tên chế độ có bản dịch vi, en, zh, ja.
+- **FR-037** (Implemented): Quy tắc so mức trần MUST nằm ở một chỗ trong server, dùng chung cho khối hiển thị, việc chặn gửi duyệt và việc chặn trao thầu, để các nơi không lệch nhau.
+- **FR-038** (Implemented): Khi trao thầu RFQ ở chế độ Chặn, server MUST kiểm các dòng thắng thầu theo FR-033 trong cùng giao dịch trao thầu và từ chối cả lần trao nếu có dòng vượt, vì dòng hợp đồng từ trao thầu không sửa được. Mỗi dòng thắng thầu tương ứng một dòng hợp đồng: cùng dòng BOQ, khối lượng được trao, đơn giá bằng đơn giá báo giá nhân tỷ giá của báo giá (VND). Hợp đồng tạo ra từ trao thầu MUST vẫn được kiểm lại lúc gửi duyệt theo cùng quy tắc (FR-037). Nếu khối lượng đã bị chiếm trong lúc chờ (ví dụ VO giảm khối lượng) và hợp đồng bị chặn, người dùng hủy hợp đồng rồi trao thầu lại; thông báo chặn nói rõ điều này. Ở chế độ Cảnh báo, trao thầu không chạy kiểm; hợp đồng mới ở Nháp hiện kết quả trực tiếp, và bản ghi chỉ được ghi lúc gửi duyệt.
+- **FR-039** (Target): Hệ thống MUST đọc BOQ theo mẫu BMA như mẫu cố định thứ bảy (mở rộng FR-004 và FR-017 thành bảy mẫu): hàng 1 là tiêu đề cột nêu ở User Story 12, hàng 2 trở đi là dữ liệu. Cột bắt buộc: Chỉ mục, Tên hạng mục, Đơn vị, Khối lượng, Đơn giá, Thành tiền (sheet thiếu một trong các cột này không được đọc và được nêu tên, như quyết định ngày 08/12/2026); các cột còn lại tùy chọn theo FR-004a. Hạng mục là dòng có Đơn vị, hoặc dòng không có Đơn vị nhưng có Khối lượng và Đơn giá (kèm cảnh báo thiếu đơn vị). Dòng không có Đơn vị và không có số liệu là nhóm; tên nhóm gắn cho các hạng mục bên dưới. Hạng mục có Đơn vị mà Khối lượng trống hoặc 0 MUST được giữ với khối lượng 0 và nêu cảnh báo. Đơn giá trống hoặc 0 nghĩa là chưa có đơn giá (`priceMissing`, thành tiền 0, Thành tiền của file được phép trống); đơn giá lưu là cột Đơn giá, còn Đơn giá vật liệu và nhân công chỉ là thông tin kèm. File BMA không có dòng tổng, nên MUST NOT có cảnh báo thiếu dòng tổng; tổng BOQ là tổng cột Thành tiền của các hạng mục. Cột Hạng mục là vật liệu: ô có giá trị bất kỳ là Có, ô trống là Không. Chỉ mục MUST đọc theo chữ hiển thị trong Excel (1.1 khác 1.10, kể cả khi ô lưu là số). FR-004a MUST áp dụng cho mẫu này.
+- **FR-040** (Target): Mẫu BMA MUST đọc mọi sheet có hàng 1 chứa đủ các tiêu đề bắt buộc của FR-039 theo đúng thứ tự (so khớp bỏ dấu và hoa thường), không bắt khớp tên sheet vì tên sheet đổi theo từng dự án; cột tùy chọn bị xoá vẫn đọc được. Sheet không có các tiêu đề đó MUST bị bỏ qua và nêu tên ở bước xem trước. Đây là ngoại lệ của quy tắc "sheet lạ không đọc" ngày 08/12/2026, áp dụng riêng cho mẫu BMA. Quyết định ngày 18/12/2026, chủ sở hữu ủy quyền cho đánh giá nghiệp vụ trên bằng chứng NICON. Mẫu BMA MUST có tên và mô tả bằng chữ thường trong thư viện mẫu BOQ và tải về được dưới dạng file mẫu trống đủ cột.
+- **FR-041** (Target): Mẫu BMA MUST đọc sheet VO và GIẢM GIÁ như dòng bình thường; mỗi dòng giữ tên sheet để người xem phân biệt. File mẫu có 8 dòng khối lượng âm: 4 dòng Giảm giá (khối lượng -1; Electric X1, Electric X2, GIẢM GIÁ, VO03) và 4 dòng VO giảm khối lượng (VO01, VO03). Mọi dòng âm MUST được đọc và lưu để tổng BOQ khớp file, và bước xem trước MUST nêu số dòng âm. Dòng có khối lượng nhỏ hơn hoặc bằng 0 MUST NOT chọn được vào yêu cầu vật tư, RFQ hoặc hợp đồng mua vào và MUST NOT tính vào mức trần; dòng âm không trừ vào hạng mục gốc vì file không nối hai dòng. Cần NICON xác nhận các sheet VO trong file đã nằm trong giá trị hợp đồng đã ký (Open decision, việc đọc không phụ thuộc vào câu trả lời).
+- **FR-042** (Target): Hệ thống MUST chỉ lưu Thành tiền vật liệu và Thành tiền nhân công đúng như file, MUST NOT dùng chúng để tính tổng hay cảnh báo, và MUST NOT so tổng hai cột này với Thành tiền (file mẫu có 732 hạng mục lệch vì cột đơn giá vật liệu và nhân công trống). Công thức Thành tiền nhân công trong file mẫu không thống nhất: Đơn giá x Đơn giá nhân công ở hầu hết dòng, Khối lượng x Đơn giá nhân công ở sheet Thiết kế-Xin phép, Công tác tạm, Nghiệm thu, Tháo gạch Inax và GIẢM GIÁ; cần hỏi NICON (Open decision, không đổi dữ liệu hệ thống lưu).
+- **FR-043** (Target): Mã hạng mục của dòng MUST là tên sheet, dấu gạch ngang và Chỉ mục (không dùng số sheet hay số dòng), để mã không đổi khi khách chèn dòng hoặc thêm bớt sheet ở file sau. Mã số của khách (nếu có) lưu ở cột riêng, vì mã định mức có thể lặp giữa các sheet. Mã trùng trong một BOQ MUST giữ cả hai dòng, thêm hậu tố "#2", "#3" cho dòng sau và nêu cảnh báo kèm sheet và ô. Mã dài tối đa 80 ký tự.
+- **FR-044** (Target): Hệ thống MUST lưu mọi cột của file BMA vào dòng BOQ (cột trống thì để trống) để các giai đoạn sau (tiến độ theo khối lượng, dự chi) không cần upload lại. Bảng dòng MUST chỉ hiện các cột chính; các cột còn lại MUST nằm trong phần chi tiết của dòng. Không thêm quyền: dùng quyền và quy tắc đội dự án đang có của upload BOQ.
+- **FR-045** (Open decision, chủ sở hữu NICON): File BMA mẫu có 124 hạng mục chưa có đơn giá (87 trong sheet Electric X2). Luật ngày 08/12/2026 chặn gửi duyệt BOQ còn dòng thiếu đơn giá, nên áp nguyên luật đó thì BOQ theo mẫu BMA không bao giờ thành BOQ hợp đồng đã duyệt. Đề xuất đang chờ chủ sở hữu xác nhận: với mẫu BMA, BOQ còn dòng chưa có giá được gửi duyệt khi người gửi tích xác nhận đã biết; bước xem trước, trang BOQ và màn hình duyệt nêu số dòng chưa có giá bằng chữ; mức trần chỉ kiểm khối lượng cho các dòng đó (FR-033); sáu mẫu cũ giữ luật chặn. Cho tới khi chủ sở hữu quyết, việc xây mẫu BMA MUST giữ luật chặn hiện có.
+- **FR-046** (Target): Mẫu BMA MUST được đặt tên theo bộ cột, không theo tên khách hàng hay dự án (ví dụ "Mẫu 18 cột: hạng mục, đơn giá, vật liệu, nhân công"), vì tên dự án hay tên sheet của khách không tự thành quy tắc. Chưa rõ file BMA có phải mẫu chung NICON muốn dùng cho mọi dự án không (Open decision, hỏi chị Kiều Lê hoặc anh Nguyên).
 
 ### Key Entities
 
@@ -509,6 +583,7 @@ BOQ dự thầu, BOQ hợp đồng và BOQ dự án thường có nhiều sheet 
 - **Input price quote**: báo giá nhà cung cấp làm giá đầu vào, gắn nhóm công việc Cung ứng.
 - **Rfq, RfqQuote, Award**: RFQ, báo giá của nhà cung cấp, bảng so sánh, phân bổ trao thầu.
 - **MaterialRequest**: yêu cầu vật tư với hạn mức A đã ghi.
+- **Mức trần BOQ**: cài đặt hệ thống chọn Cảnh báo hoặc Chặn; hợp đồng mua vào ghi chế độ và các dòng vượt lúc gửi duyệt.
 - **Warehouse transaction, stock**: phiếu nhập, xuất, tồn kho.
 - **MaterialAlert**: cảnh báo vật tư với người được giao, hành động, thời hạn.
 - **IFC receipt**: nhận và xác nhận IFC phía Cung ứng.
@@ -525,12 +600,16 @@ BOQ dự thầu, BOQ hợp đồng và BOQ dự án thường có nhiều sheet 
 - **SC-004**: Mỗi cảnh báo vật tư truy được về chứng từ nguồn, người được giao và lịch sử.
 - **SC-005**: Mỗi phiên bản BOQ tải lại được đúng file đã upload.
 - **SC-006**: Với cả sáu mẫu cố định, file bị xoá một cột không bắt buộc, một sheet hạng mục hoặc dòng tổng đều upload được, và số hạng mục, tổng tiền khớp với phần còn lại của file.
-- **SC-007**: 0 số âm, chữ trong ô số hoặc kết quả công thức lỗi trở thành khối lượng, đơn giá hoặc thành tiền được lưu.
+- **SC-007**: 0 số âm, chữ trong ô số hoặc kết quả công thức lỗi trở thành khối lượng, đơn giá hoặc thành tiền được lưu, trừ mẫu BMA, nơi khối lượng âm hợp lệ của dòng Giảm giá và VO được lưu theo FR-041.
 - **SC-008**: 0 RFQ trao thầu được với dưới 3 nhà cung cấp mà thiếu loại lý do, giải trình hoặc tài liệu, kể cả qua API. 100% RFQ có từ 3 nhà cung cấp vẫn trao thầu như trước. 0 tài liệu giải trình hiện trên cổng nhà cung cấp. Người phát hành thấy cảnh báo trước khi phát hành trong 100% RFQ mời dưới 3 nhà cung cấp.
 - **SC-009**: 0 máy đổi nơi giữ trước khi người nhận xác nhận, 0 máy có hai phiếu điều chuyển cùng chờ, 0 máy đang sửa điều chuyển được, kể cả qua API. 100% máy có chu kỳ có hạn kế tiếp bằng ngày xong cộng chu kỳ sau khi ghi bảo trì.
 - **SC-010**: Với BOQ nhiều sheet, người xem tới được một hạng mục bất kỳ bằng một lần chọn tab và cuộn trong khung của nhóm đó; tổng thành tiền của các tab sheet và tab Khác bằng tổng thành tiền các dòng; 0 dòng bị mất khi đổi tab. Ở 390px không có cuộn ngang của cả trang.
+- **SC-011**: Hợp đồng thầu phụ có một dòng vượt đơn giá ngân sách và một dòng vượt khối lượng cộng dồn: khối Mức trần BOQ nêu đúng hai dòng; chế độ Chặn không cho gửi duyệt và chế độ Cảnh báo cho gửi, kèm bản ghi lúc gửi; sau khi sửa về trong mức trần, cả hai chế độ gửi được và khối báo trong mức trần. Trao thầu RFQ vượt mức trần bị chặn ở chế độ Chặn và không tạo hợp đồng.
+- **SC-012**: Với file BMA mẫu (23 sheet: 19 hạng mục, 3 VO, 1 GIẢM GIÁ; 858 hạng mục; 124 hạng mục chưa có đơn giá; 8 dòng khối lượng âm), QS upload xong trong một lần chọn mẫu, chọn file, xác nhận, lưu; số hạng mục, số dòng chưa có đơn giá và số dòng âm khớp với file; tổng BOQ bằng tổng cột Thành tiền của các hạng mục; mở được tab của bất kỳ sheet nào bằng một lần bấm.
 
 ## Assumptions
+- Mức trần #643 (rủi ro đã biết, chủ sở hữu theo dõi): khối lượng cộng chung hợp đồng Cung ứng và Thầu phụ trên cùng một dòng BOQ. NICON thường mua bê tông tươi (Cung ứng) và thuê thầu phụ nhân công đổ cho cùng hạng mục, nên khối lượng đếm hai lần và báo vượt dù không mua quá. Chế độ mặc định là Cảnh báo; chỉ bật Chặn sau khi chủ sở hữu chọn giữa cộng chung và tính riêng từng loại (Open decision).
+- Mức trần #643: hai hợp đồng gửi duyệt cùng lúc, hoặc một hợp đồng gửi duyệt cùng lúc với một lần trao thầu ở chế độ Chặn, có thể cùng qua kiểm vì khóa của trao thầu chỉ xếp hàng các lần trao thầu với nhau; tỷ giá USD của dòng BOQ lấy theo ADMIN còn tỷ giá của dòng trao thầu lấy theo báo giá, nên một giá USD có thể lệch nhẹ giữa hai nơi; chấp nhận được vì Cảnh báo là mặc định và người duyệt thấy bản ghi lúc gửi. Tổng khối lượng được tính lại lúc gửi duyệt, mỗi lần một truy vấn cho dự án.
 
 - Hạn mức A do Admin đặt ở Cài đặt. Hạn mức vật tư và hạn mức B của VO (`007-finance`) là hai cấu hình riêng.
 - BOQ trên web chỉ đọc. Mọi sửa đổi đi qua file Excel và phiên bản mới.
@@ -541,6 +620,9 @@ BOQ dự thầu, BOQ hợp đồng và BOQ dự án thường có nhiều sheet 
 
 Nguồn: PRD v2 và `Gop_y_lap_trinh_v2` trong `docs/Nicon/MoMs/2026-11-19/`, họp 31/10/2026. Đây là yêu cầu của khách, không phải hành vi đã giao.
 
+- **Target** (#643, họp 12/12/2026): Tiến độ thi công tính theo % khối lượng đã làm trên BOQ hợp đồng (ví dụ 500 trên 1,000 m³ bê tông là 50%). Mẫu BMA đã có cột Dự trù và Mã công tác (User Story 12); còn chờ quyết định ai ghi khối lượng đã làm.
+- **Target** (#643, họp 12/12/2026): Dashboard dự án so khối lượng, chi phí và tiến độ với BOQ hợp đồng. Chờ mẫu BOQ và dự chi từ NICON.
+- **Target** (#643, họp 12/12/2026): Đọc BOQ theo mẫu của chủ đầu tư khác với mẫu BMA. Mẫu BMA đã có (User Story 12); các mẫu khác chờ file thực tế.
 - **Target**: Hỏi giá ít nhất 3 nhà cung cấp trong danh sách được duyệt (M-11, QT-09). Phần đếm báo giá, loại lý do và tài liệu khi dưới 3 đã giao (FR-008). Danh sách nhà cung cấp được duyệt chưa có.
 - **Target**: MR nộp trước ít nhất 1 tuần (QT-05 bước 6).
 - **Target**: Đánh giá nhà cung cấp mỗi quý và sau mỗi dự án theo 5 nhóm tiêu chí, thang 1 đến 10 (BB-10). Mỗi nhóm hàng chính có ít nhất 3 nhà cung cấp.

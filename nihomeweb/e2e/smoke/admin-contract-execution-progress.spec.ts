@@ -23,7 +23,7 @@ for (const width of [390, 768, 1440]) {
     await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    await page.goto(`/admin/contracts/${contract.id}`);
+    await page.goto(`/admin/contracts/${contract.id}?tab=progress`);
     const panel = page.getByTestId("contract-execution-progress");
     await expect(panel.getByRole("heading", { name: "Contract execution progress" })).toBeVisible();
     await panel.getByRole("button", { name: "Show explanation" }).first().hover();
@@ -125,7 +125,7 @@ test("execution panel handles restricted, empty, retry and translated source pre
       },
     });
   });
-  await page.goto(`/admin/contracts/${contract.id}`);
+  await page.goto(`/admin/contracts/${contract.id}?tab=progress`);
   const panel = page.getByTestId("contract-execution-progress");
   await expect(panel.getByRole("alert")).toContainText(
     "An error occurred. Please try again later.",
@@ -227,7 +227,7 @@ test("execution panel handles restricted, empty, retry and translated source pre
   await page.goBack();
   await page.getByRole("button", { name: "Reset filters", exact: true }).click();
   await expect(page).not.toHaveURL(/contractId=/);
-  await page.goto(`/admin/contracts/${contract.id}`);
+  await page.goto(`/admin/contracts/${contract.id}?tab=progress`);
   for (const [lang, title] of [
     ["vi", "Tiến độ thực hiện hợp đồng"],
     ["zh", "合同履约进度"],

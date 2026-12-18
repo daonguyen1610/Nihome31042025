@@ -2564,6 +2564,12 @@ namespace nihomebackend.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("BoqCeilingMode")
+                        .HasColumnType("int");
+
+                    b.Property<string>("BoqCeilingSnapshotJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("ContinuationKind")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
@@ -13243,6 +13249,9 @@ namespace nihomebackend.Migrations
                         .HasPrecision(9, 4)
                         .HasColumnType("decimal(9,4)")
                         .HasDefaultValue(5m);
+
+                    b.Property<int>("ContractBoqCeilingMode")
+                        .HasColumnType("int");
 
                     b.Property<string>("ContractEndEmailBodyTemplate")
                         .HasColumnType("nvarchar(max)");
