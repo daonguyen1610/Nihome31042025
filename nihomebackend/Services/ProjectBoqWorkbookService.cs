@@ -7,11 +7,11 @@ public sealed class ProjectBoqWorkbookPreview
     public string TemplateCode { get; init; } = string.Empty;
     public string SourceHash { get; init; } = string.Empty;
     public List<BoqWorkbookSheetSummary> Sheets { get; init; } = [];
-    public int SheetsRead { get; init; }
     public int ItemCount { get; init; }
     public int NegativeQuantityCount { get; init; }
     public int SkippedCount { get; init; }
     public int MissingPriceCount { get; init; }
+    public bool AllowsUnpricedSubmit { get; init; }
     public int MissingUnitCount { get; init; }
     public decimal Total { get; init; }
     public int WarningCount { get; init; }
@@ -28,8 +28,8 @@ public sealed class ProjectBoqWorkbookService(IProcurementService procurement, I
         {
             TemplateCode = template.Code,
             SourceHash = parsed.Sha256,
+            AllowsUnpricedSubmit = template.AllowUnpricedSubmit,
             Sheets = parsed.Sheets,
-            SheetsRead = parsed.Sheets.Count,
             ItemCount = parsed.Sheets.Sum(sheet => sheet.ItemCount),
             NegativeQuantityCount = parsed.Sheets.Sum(sheet => sheet.NegativeQuantityCount),
             SkippedCount = parsed.Sheets.Sum(sheet => sheet.SkippedCount),

@@ -390,6 +390,8 @@ public sealed class VariationOrderService(
             {
                 if (!byId.TryGetValue(lineId, out var source))
                     throw Error("Dòng BOQ phải thuộc phiên bản BOQ đang được duyệt của dự án.");
+                if (!BoqLimitRules.IsSelectable(source.ApprovedQuantity))
+                    throw Error($"Mã '{source.ItemCode}' là dòng giảm giá hoặc không có khối lượng, không dùng để phát sinh.");
                 var remaining = source.ApprovedQuantity + input.QuantityDelta;
                 // A reduction cannot go below what material requests already took on this item.
                 if (remaining < committed.GetValueOrDefault(lineId))

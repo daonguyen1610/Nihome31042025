@@ -70,6 +70,8 @@ public sealed class ProcurementTransitionRequest : IConcurrencyRequest
     [MaxLength(2000)]
     public string? Reason { get; set; }
     public string? RowVersion { get; set; }
+    // FR-045: the submitter confirms a BOQ is sent with lines that have no unit price (only some templates allow it).
+    public bool AcknowledgeUnpricedLines { get; set; }
 }
 
 public sealed class MaterialRequestListParams

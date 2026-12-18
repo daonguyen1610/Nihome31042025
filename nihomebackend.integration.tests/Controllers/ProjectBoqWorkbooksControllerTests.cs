@@ -139,6 +139,7 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
         var summary = await preview.Content.ReadFromJsonAsync<JsonElement>();
         summary.GetProperty("itemCount").GetInt32().Should().Be(2);
         summary.GetProperty("missingPriceCount").GetInt32().Should().Be(1);
+        summary.GetProperty("allowsUnpricedSubmit").GetBoolean().Should().BeFalse();
         summary.GetProperty("total").GetDecimal().Should().Be(21_000_000m);
         (await WithDbAsync(db => db.ProjectBoqRevisions.CountAsync(item => item.OperationalProjectId == projectId))).Should().Be(0, "preview must not save");
 
@@ -176,6 +177,12 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
         reason.GetProperty("messageKey").GetString().Should().Be("boqWorkbook.error.missingPrices");
         reason.GetProperty("limit").GetString().Should().Be("1");
         (await WithDbAsync(db => db.ProjectBoqRevisions.AsNoTracking().SingleAsync(item => item.Id == id))).Status.Should().Be(ProjectBoqRevisionStatus.Draft);
+
+        // FR-045: the confirmation only counts for a template that allows unpriced lines; this one keeps the block.
+        var confirmed = await PostJsonAsync($"{Base(projectId)}/boq-revisions/{id}/submit",
+            new { rowVersion = draft.GetProperty("rowVersion").GetString(), acknowledgeUnpricedLines = true });
+        confirmed.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await confirmed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("messageKey").GetString().Should().Be("boqWorkbook.error.missingPrices");
 
         var edit = await SendJsonAsync(HttpMethod.Put, $"{Base(projectId)}/boq-revisions/{id}", new
         {

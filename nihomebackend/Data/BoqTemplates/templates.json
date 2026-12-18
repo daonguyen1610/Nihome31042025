@@ -1454,6 +1454,7 @@
       "file": "BOQ-Mau-18-cot.xlsx",
       "currency": "VND",
       "amountTolerance": 1,
+      "allowUnpricedSubmit": true,
       "headerColumns": [
         "Chỉ mục", "Mã số", "Tên hạng mục", "Đơn vị", "Thương hiệu", "Khối lượng", "Đơn giá",
         "Đơn giá vật liệu", "Đơn giá nhân công", "Thành tiền", "Thành tiền vật liệu", "Thành tiền nhân công",

@@ -15,6 +15,7 @@ public static partial class ProjectBoqWorkbookParser
         ColMaterialUnitPrice = 7, ColLabourUnitPrice = 8, ColAmount = 9, ColMaterialAmount = 10, ColLabourAmount = 11,
         ColPlannedMaterial = 12, ColPlannedLabour = 13, ColPlannedMachine = 14, ColWorkCode = 15, ColNote = 16, ColIsMaterial = 17;
     private const int MaxCustomerCode = 80, MaxBrand = 200, MaxNote = 1000, MaxWorkCode = 80;
+    private const decimal MaxAmount = 99999999999999m; // the largest value of the amount column, decimal(18,4)
 
     private static void ReadByHeaders(XLWorkbook book, BoqTemplate template, BoqWorkbookParseResult result)
     {
@@ -101,7 +102,8 @@ public static partial class ProjectBoqWorkbookParser
                 }
                 result.Warn(new("unitMissing", sheet.Name, Address(ColUnit, row)));
             }
-            var stt = Text(Cell(ColIndex, row));
+            // FR-039: the text Excel shows, so a number cell formatted as 1.10 stays 1.10 and never collides with 1.1.
+            var stt = Cell(ColIndex, row).GetFormattedString().Trim();
             if (stt.Length == 0)
             {
                 result.Warn(new("itemNumberMissing", sheet.Name, Address(ColIndex, row)));
@@ -155,12 +157,15 @@ public static partial class ProjectBoqWorkbookParser
     {
         var priceCell = $"{XLHelper.GetColumnLetterFromNumber(columns[ColUnitPrice])}{row}";
         var amountCell = $"{XLHelper.GetColumnLetterFromNumber(columns[ColAmount])}{row}";
-        var unitPrice = Number(sheet, priceCell, out var badPrice, allowNegative: true);
+        // Only a quantity may be negative (a discount or VO reduction); a negative price is an unreadable cell.
+        var unitPrice = Number(sheet, priceCell, out var badPrice, allowNegative: false);
+        var price = decimal.Round(unitPrice ?? 0, 4, MidpointRounding.AwayFromZero);
+        // quantity × price must fit the amount column (decimal 18,4), or the save would fail without a readable message.
+        var expected = decimal.Round(quantity * price, 4, MidpointRounding.AwayFromZero);
+        if (!badPrice && Math.Abs(expected) > MaxAmount) badPrice = true;
         if (badPrice) result.Warn(new("priceUnreadable", sheet.Name, priceCell));
         if (badPrice || unitPrice is null or 0) return (null, 0);
-        var price = decimal.Round(unitPrice.Value, 4, MidpointRounding.AwayFromZero);
-        var expected = decimal.Round(quantity * price, 4, MidpointRounding.AwayFromZero);
-        var fileAmount = Number(sheet, amountCell, out var badAmount, allowNegative: true);
+        var fileAmount = Number(sheet, amountCell, out var badAmount, allowNegative: quantity < 0);
         if (badAmount || fileAmount is null)
         {
             result.Warn(new("amountMismatch", sheet.Name, amountCell));
@@ -208,9 +213,16 @@ public static partial class ProjectBoqWorkbookParser
             return value is { } number ? decimal.Round(number, 4, MidpointRounding.AwayFromZero) : null;
         }
         return new(Optional(ColCustomerCode, MaxCustomerCode), Optional(ColBrand, MaxBrand), Optional(ColNote, MaxNote),
-            Optional(ColWorkCode, MaxWorkCode), columns[ColIsMaterial] != 0 && Text(sheet.Cell(row, columns[ColIsMaterial])).Length > 0,
+            Optional(ColWorkCode, MaxWorkCode), columns[ColIsMaterial] != 0 && HasAnyValue(sheet.Cell(row, columns[ColIsMaterial])),
             Money(ColMaterialUnitPrice), Money(ColLabourUnitPrice), Money(ColMaterialAmount), Money(ColLabourAmount),
             Money(ColPlannedMaterial), Money(ColPlannedLabour), Money(ColPlannedMachine));
+    }
+
+    // Any value counts, a tick box (TRUE) included; blank and spaces do not.
+    private static bool HasAnyValue(IXLCell cell)
+    {
+        var value = cell.HasFormula ? cell.CachedValue : cell.Value;
+        return !(value.IsBlank || value.IsText && string.IsNullOrWhiteSpace(value.GetText()));
     }
 
     // A subtotal formula on a group row stores 0 or nothing: only a cell that shows a value counts as data.

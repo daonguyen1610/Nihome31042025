@@ -69,6 +69,7 @@ export interface WorkPackageBoqWorkbook {
 export interface BoqLibraryTemplate {
   code: string;
   nameKey: string;
+  descriptionKey?: string | null;
   file: string;
   sheets: { name: string; isData: boolean; itemCount: number }[];
 }
@@ -102,11 +103,11 @@ export interface ProjectBoqWorkbookPreviewResponse {
     missingUnitCount: number;
     negativeQuantityCount?: number;
   })[];
-  sheetsRead?: number;
   itemCount: number;
   negativeQuantityCount?: number;
   skippedCount: number;
   missingPriceCount: number;
+  allowsUnpricedSubmit?: boolean;
   missingUnitCount: number;
   total: number;
   // Parts of the template the file lacks; the import needs acceptWarnings when there are any.
@@ -140,6 +141,7 @@ export interface ProjectBoqRevisionResponse {
   templateCode?: string | null;
   sourceFileName?: string | null;
   hasWorkbook?: boolean;
+  allowsUnpricedSubmit?: boolean;
   sourceWorkPackageId?: number | null;
   sheets?: ProjectBoqSheetResponse[];
   lines: ProjectBoqLineResponse[];
@@ -155,6 +157,7 @@ export interface ProjectBoqRevisionListItemResponse {
   status: string;
   costTotal: number;
   lineCount: number;
+  unpricedConfirmCount?: number;
   itemCodes: string[];
   preparedByUserId: number;
   preparedByName?: string | null;
@@ -214,6 +217,7 @@ export interface MaterialRequestResponse {
   submittedByName?: string | null;
   /** Requested quantity × BOQ unit price, summed over the lines (VND before VAT). */
   requestedAmount: number;
+  unpricedLineCount?: number;
   /** Limit A when the request was sent; null when none was set. */
   approvalLimit?: number | null;
   /** Above limit A when sent: only BGĐ decides it. */

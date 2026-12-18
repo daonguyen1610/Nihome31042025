@@ -406,7 +406,11 @@ export function BoqWorkbookUploadDialog({
                 <p className="text-xs text-muted-foreground">{t("boqWorkbook.skippedHint")}</p>
               )}
               {[
-                preview.missingPriceCount > 0 && "boqWorkbook.missingPriceHint",
+                preview.missingPriceCount > 0 &&
+                  // A work-package BOQ needs every price, whatever the template (FR-045).
+                  (preview.allowsUnpricedSubmit && target.kind === "project"
+                    ? "boqWorkbook.unpriced.previewHint"
+                    : "boqWorkbook.missingPriceHint"),
                 preview.missingUnitCount > 0 && "boqWorkbook.missingUnitHint",
                 (preview.negativeQuantityCount ?? 0) > 0 && "boqWorkbook.negativeQuantityHint",
               ]

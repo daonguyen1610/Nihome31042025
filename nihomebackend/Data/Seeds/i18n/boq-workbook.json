@@ -496,6 +496,62 @@
     "ja": "単価未設定の項目が{limit}件あります。Excelで入力し、新しい改訂をアップロードして提出してください。"
   },
   {
+    "key": "boqWorkbook.error.unpricedNotAcknowledged",
+    "category": "procurement",
+    "vi": "Còn {limit} hạng mục chưa có đơn giá. Tích xác nhận đã biết trước khi trình duyệt.",
+    "en": "{limit} items still have no unit price. Tick the confirmation before you send the BOQ for approval.",
+    "zh": "仍有 {limit} 个分项没有单价。提交审批前请先勾选确认。",
+    "ja": "単価未設定の項目が{limit}件あります。承認に提出する前に確認にチェックを入れてください。"
+  },
+  {
+    "key": "boqWorkbook.unpriced.previewHint",
+    "category": "procurement",
+    "vi": "Có hạng mục chưa có đơn giá: vẫn trình duyệt được sau khi bạn xác nhận. Các hạng mục này được tính 0 đồng trong tổng BOQ.",
+    "en": "Some items have no unit price: you can still submit after you confirm. These items count as 0 in the BOQ total.",
+    "zh": "部分分项没有单价：确认后仍可提交审批。这些分项在 BOQ 总额中按 0 计算。",
+    "ja": "単価未設定の項目があります。確認すれば提出できます。これらの項目はBOQ合計で0として扱われます。"
+  },
+  {
+    "key": "boqWorkbook.unpriced.confirmTitle",
+    "category": "procurement",
+    "vi": "Trình duyệt BOQ còn hạng mục chưa có đơn giá",
+    "en": "Send a BOQ that has items without a unit price",
+    "zh": "提交含未定价分项的 BOQ",
+    "ja": "単価未設定の項目を含むBOQを提出する"
+  },
+  {
+    "key": "boqWorkbook.unpriced.confirmBody",
+    "category": "procurement",
+    "vi": "Có {count} hạng mục chưa có đơn giá. Các hạng mục này được tính 0 đồng trong tổng BOQ và chỉ kiểm khối lượng khi so mức trần hợp đồng.",
+    "en": "{count} items have no unit price. They count as 0 in the BOQ total, and only their quantity is checked against the contract ceiling.",
+    "zh": "有 {count} 个分项没有单价。它们在 BOQ 总额中按 0 计算，与合同上限比较时只检查数量。",
+    "ja": "単価未設定の項目が{count}件あります。BOQ合計では0として扱い、契約上限との比較では数量のみ確認します。"
+  },
+  {
+    "key": "boqWorkbook.unpriced.confirmCheck",
+    "category": "procurement",
+    "vi": "Tôi đã biết các hạng mục này chưa có đơn giá và vẫn trình duyệt",
+    "en": "I know these items have no unit price and still want to send the BOQ",
+    "zh": "我已知晓这些分项没有单价，仍然提交审批",
+    "ja": "これらの項目に単価がないことを理解したうえで提出します"
+  },
+  {
+    "key": "boqWorkbook.unpriced.approverNote",
+    "category": "procurement",
+    "vi": "Còn {count} hạng mục chưa có đơn giá, được tính 0 đồng trong tổng BOQ.",
+    "en": "{count} items have no unit price and count as 0 in the BOQ total.",
+    "zh": "有 {count} 个分项没有单价，在 BOQ 总额中按 0 计算。",
+    "ja": "単価未設定の項目が{count}件あり、BOQ合計では0として扱われます。"
+  },
+  {
+    "key": "boqWorkbook.unpriced.requestNote",
+    "category": "procurement",
+    "vi": "{count} dòng chưa có đơn giá trong BOQ, được tính 0 vào giá trị yêu cầu. Giá thật được duyệt ở hợp đồng mua vào theo hạn mức A.",
+    "en": "{count} lines have no unit price in the BOQ and count as 0 in the request value. The real price is approved on the purchase contract against limit A.",
+    "zh": "BOQ 中有 {count} 行没有单价，在申请金额中按 0 计算。实际价格在采购合同中按 A 限额审批。",
+    "ja": "BOQに単価未設定の行が{count}行あり、依頼金額では0として扱われます。実際の価格は購買契約でA上限に基づき承認されます。"
+  },
+  {
     "key": "boqWorkbook.error.workbookReadOnly",
     "category": "procurement",
     "vi": "BOQ từ file không sửa trên web. Sửa trong Excel rồi upload thành phiên bản mới.",
@@ -858,10 +914,10 @@
   {
     "key": "boqWorkbook.warning.textBlanked",
     "category": "procurement",
-    "vi": "Nội dung ô này lỗi hoặc quá dài nên được để trống.",
-    "en": "This cell has a formula error or is too long, so it is left blank.",
-    "zh": "此单元格公式错误或内容过长，已留空。",
-    "ja": "このセルは数式エラーか長すぎるため、空欄にします。"
+    "vi": "Ô này có lỗi công thức, có chữ trong cột số hoặc quá dài nên được để trống.",
+    "en": "This cell has a formula error, text in a number column, or is too long, so it is left blank.",
+    "zh": "此单元格存在公式错误、数字列中含文字或内容过长，已留空。",
+    "ja": "このセルは数式エラー、数値列の文字、または長すぎるため、空欄にします。"
   },
   {
     "key": "boqWorkbook.warning.totalNotChecked",

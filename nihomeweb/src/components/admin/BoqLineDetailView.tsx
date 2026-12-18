@@ -1,5 +1,6 @@
 import { formatMoney } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
+import { groupNumber } from "@/lib/numberFormat";
 import type { ProjectBoqLineDetail } from "@/services/adminApi";
 
 const TEXT_FIELDS = ["customerCode", "brand", "workCode", "note"] as const;
@@ -8,10 +9,9 @@ const MONEY_FIELDS = [
   "labourUnitPrice",
   "materialAmount",
   "labourAmount",
-  "plannedMaterial",
-  "plannedLabour",
-  "plannedMachine",
 ] as const;
+// The three Dự trù columns are plain numbers (decision 18/12/2026), shown without a currency.
+const PLANNED_FIELDS = ["plannedMaterial", "plannedLabour", "plannedMachine"] as const;
 
 // The columns of the 18-column template that are not part of the main table. Closed by default so
 // a long BOQ stays readable; only the columns that hold a value are listed.
@@ -27,7 +27,9 @@ export function BoqLineDetailView({
   const texts = TEXT_FIELDS.filter((field) => detail[field]);
   // A 0 in these columns is a blank cell in the customer's files, so it is not worth a line.
   const moneys = MONEY_FIELDS.filter((field) => Boolean(detail[field]));
-  if (texts.length === 0 && moneys.length === 0 && !detail.isMaterial) return null;
+  const planned = PLANNED_FIELDS.filter((field) => Boolean(detail[field]));
+  if (texts.length === 0 && moneys.length === 0 && planned.length === 0 && !detail.isMaterial)
+    return null;
   return (
     <details className="mt-1.5 text-xs" data-testid="boq-line-detail">
       <summary className="inline-flex cursor-pointer select-none items-center gap-1 rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -50,6 +52,12 @@ export function BoqLineDetailView({
           <div className="contents" key={field}>
             <dt className="text-muted-foreground">{t(`boqWorkbook.detail.${field}`)}</dt>
             <dd className="tabular-nums">{formatMoney(detail[field] ?? 0, currency)}</dd>
+          </div>
+        ))}
+        {planned.map((field) => (
+          <div className="contents" key={field}>
+            <dt className="text-muted-foreground">{t(`boqWorkbook.detail.${field}`)}</dt>
+            <dd className="tabular-nums">{groupNumber(detail[field])}</dd>
           </div>
         ))}
       </dl>

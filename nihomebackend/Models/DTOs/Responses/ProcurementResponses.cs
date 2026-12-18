@@ -24,6 +24,8 @@ public sealed class ProjectBoqRevisionListItemResponse
     public ProjectBoqRevisionStatus Status { get; set; }
     public decimal CostTotal { get; set; }
     public int LineCount { get; set; }
+    // FR-045: unpriced lines on a template that allows sending them, else 0. The list shows the count.
+    public int UnpricedConfirmCount { get; set; }
     public List<string> ItemCodes { get; set; } = [];
     public int PreparedByUserId { get; set; }
     public string? PreparedByName { get; set; }
@@ -64,6 +66,8 @@ public sealed class ProjectBoqRevisionResponse
     public string? TemplateCode { get; set; }
     public string? SourceFileName { get; set; }
     public bool HasWorkbook { get; set; }
+    // FR-045: the template lets this BOQ be sent for approval with lines that have no unit price, after a confirmation.
+    public bool AllowsUnpricedSubmit { get; set; }
     public int? SourceWorkPackageId { get; set; }
     public List<ProjectBoqSheetResponse> Sheets { get; set; } = [];
     public List<ProjectBoqLineResponse> Lines { get; set; } = [];
@@ -114,6 +118,8 @@ public class MaterialRequestResponse
     public string? SubmittedByName { get; set; }
     /// <summary>Requested quantity × BOQ unit price, summed over the lines (VND before VAT).</summary>
     public decimal RequestedAmount { get; set; }
+    // FR-047: BOQ lines with no unit price add 0 to RequestedAmount; the page says how many.
+    public int UnpricedLineCount { get; set; }
     public decimal? ApprovalLimit { get; set; }
     public bool RequiresBoardApproval { get; set; }
     public DateTime? ApprovedAt { get; set; }

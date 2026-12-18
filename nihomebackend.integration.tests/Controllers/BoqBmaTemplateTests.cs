@@ -46,7 +46,7 @@ public class BoqBmaTemplateTests(NihomeWebApplicationFactory factory) : Integrat
     });
 
     // Two sheets with the same titles: a priced item, an item without a price, a negative discount line, a zero line.
-    // FR-045 (open): a BOQ with an unpriced line cannot be sent for approval, so the approval path uses a priced copy.
+    // The approval path in most tests uses a priced copy; FR-045 has its own test for the unpriced one.
     private static byte[] Workbook(bool priced = false)
     {
         var template = ProjectBoqTemplateCatalog.Find(TemplateCode)!;
@@ -142,10 +142,11 @@ public class BoqBmaTemplateTests(NihomeWebApplicationFactory factory) : Integrat
 
         preview.StatusCode.Should().Be(HttpStatusCode.OK, await preview.Content.ReadAsStringAsync());
         var summary = await preview.Content.ReadFromJsonAsync<JsonElement>();
-        summary.GetProperty("sheetsRead").GetInt32().Should().Be(2);
+        summary.GetProperty("sheets").GetArrayLength().Should().Be(2);
         summary.GetProperty("itemCount").GetInt32().Should().Be(4);
         summary.GetProperty("missingPriceCount").GetInt32().Should().Be(1);
         summary.GetProperty("negativeQuantityCount").GetInt32().Should().Be(1);
+        summary.GetProperty("allowsUnpricedSubmit").GetBoolean().Should().BeTrue();
 
         var hash = summary.GetProperty("sourceHash").GetString()!;
         using var importForm = Form(bytes, hash);
@@ -161,6 +162,44 @@ public class BoqBmaTemplateTests(NihomeWebApplicationFactory factory) : Integrat
         detail.GetProperty("isMaterial").GetBoolean().Should().BeTrue();
         lines[1].GetProperty("priceMissing").GetBoolean().Should().BeTrue();
         lines[2].GetProperty("approvedQuantity").GetDecimal().Should().Be(-1m);
+    }
+
+    [Fact]
+    public async Task UnpricedLines_AreSentOnlyWithTheConfirmation_AndTheConfirmationIsAudited()
+    {
+        await LoginAsync("TENDER_QS");
+        var (projectId, _, _) = await CreateProjectAsync();
+        var bytes = Workbook();
+        using var preview = Form(bytes);
+        var previewed = await Client.PostAsync($"{Base(projectId)}/boq-workbooks/preview", preview);
+        var hash = (await previewed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("sourceHash").GetString()!;
+        using var form = Form(bytes, hash);
+        var created = await Client.PostAsync($"{Base(projectId)}/boq-workbooks", form);
+        var revision = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var id = revision.GetProperty("id").GetInt32();
+        var rowVersion = revision.GetProperty("rowVersion").GetString();
+        revision.GetProperty("allowsUnpricedSubmit").GetBoolean().Should().BeTrue();
+
+        var refused = await SendJsonAsync($"{Base(projectId)}/boq-revisions/{id}/submit", new { rowVersion });
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var error = await refused.Content.ReadFromJsonAsync<JsonElement>();
+        error.GetProperty("messageKey").GetString().Should().Be("boqWorkbook.error.unpricedNotAcknowledged");
+        error.GetProperty("limit").GetString().Should().Be("1");
+        (await WithDbAsync(db => db.ProjectBoqRevisions.AsNoTracking().SingleAsync(item => item.Id == id))).Status.Should().Be(ProjectBoqRevisionStatus.Draft);
+
+        var sent = await SendJsonAsync($"{Base(projectId)}/boq-revisions/{id}/submit", new { rowVersion, acknowledgeUnpricedLines = true });
+        sent.StatusCode.Should().Be(HttpStatusCode.OK, await sent.Content.ReadAsStringAsync());
+        (await sent.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString().Should().Be("Submitted");
+        // The audit log is written in the background.
+        var deadline = DateTime.UtcNow.AddSeconds(6);
+        var logged = 0;
+        while (logged == 0 && DateTime.UtcNow < deadline)
+        {
+            logged = await WithDbAsync(db => db.AuditLogs.CountAsync(item => item.Action == "proc.boq.unpriced-lines-acknowledged"
+                && item.ResourceId == id.ToString()));
+            if (logged == 0) await Task.Delay(100);
+        }
+        logged.Should().Be(1);
     }
 
     [Fact]
@@ -213,6 +252,10 @@ public class BoqBmaTemplateTests(NihomeWebApplicationFactory factory) : Integrat
 
         var references = await Client.GetFromJsonAsync<JsonElement>($"{Base(projectId)}/rfqs/references");
         references.GetProperty("revisions").EnumerateArray().SelectMany(item => item.GetProperty("lines").EnumerateArray())
+            .Select(line => line.GetProperty("itemCode").GetString()).Should().BeEquivalentTo("Cọc D300-1", "Cọc D300-2");
+
+        var requests = await Client.GetFromJsonAsync<JsonElement>($"{Base(projectId)}/material-requests?page=1&pageSize=5");
+        requests.GetProperty("currentApprovedBoq").GetProperty("lines").EnumerateArray()
             .Select(line => line.GetProperty("itemCode").GetString()).Should().BeEquivalentTo("Cọc D300-1", "Cọc D300-2");
     }
 }

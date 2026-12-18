@@ -59,7 +59,7 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import ProcurementContracts from "./ProcurementContracts";
 import { PageHeader } from "@/components/admin/ListLayout";
 import { KeyFigureStrip } from "@/components/admin/KeyFigureStrip";
@@ -154,6 +154,7 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
   const canReadContracts = has(ADMIN_PERMS.contracts);
   const canReadKpiUsers = has(ADMIN_PERMS.kpi);
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const requestedProjectId = Number(searchParams.get("projectId") ?? 0);
   const projectId =
     Number.isInteger(requestedProjectId) && requestedProjectId > 0 ? requestedProjectId : 0;
@@ -1370,7 +1371,14 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
                         status={status}
                         t={t}
                         onCreate={() => openDialog("boq")}
-                        onSubmit={(row) => submit("boq", row)}
+                        onSubmit={(row) =>
+                          // A BOQ with unpriced lines is sent from its own page, where the submitter confirms (FR-045).
+                          row.unpricedConfirmCount
+                            ? navigate(
+                                `/admin/procurement-control/projects/${projectId}/boq/${row.id}`,
+                              )
+                            : submit("boq", row)
+                        }
                         onDecision={(row, approved) => {
                           setFormError(null);
                           setDecisionReason("");

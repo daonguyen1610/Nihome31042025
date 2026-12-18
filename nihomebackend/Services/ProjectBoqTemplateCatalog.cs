@@ -53,6 +53,8 @@ public sealed class BoqTemplate
     public List<string> HeaderColumns { get; set; } = [];
     public List<string> RequiredHeaders { get; set; } = [];
     public string? DescriptionKey { get; set; }
+    // FR-045: a BOQ of this template may be sent for approval with lines that have no unit price, once the submitter confirms.
+    public bool AllowUnpricedSubmit { get; set; }
     public bool IsHeaderDriven => HeaderColumns.Count > 0;
 }
 

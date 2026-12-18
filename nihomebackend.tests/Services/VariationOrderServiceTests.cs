@@ -193,6 +193,19 @@ public sealed class VariationOrderServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ALineWithNoQuantity_CannotBeChangedByAVo_WithAMessageThatSaysSo()
+    {
+        var discount = await _db.ProjectBoqLines.SingleAsync(x => x.Id == _concreteLineId);
+        discount.ApprovedQuantity = -1m;
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ConstructionOperationException>(() => _sut.CreateAsync(_projectId,
+            Draft(new VariationOrderLineRequest { ProjectBoqLineId = _concreteLineId, QuantityDelta = 0.5m }), Qs, default));
+
+        Assert.Contains("không có khối lượng", error.Message);
+    }
+
+    [Fact]
     public async Task Approval_KeepsWorkbookSheets_AndNeverMakesDuplicateSheets()
     {
         await SetLimitAsync(100_000_000m);

@@ -249,6 +249,36 @@ public sealed class MaterialAlertsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Evaluate_AFileDiscountLineWithNegativeQuantity_IsSkippedAndTheOtherAlertsStillRun()
+    {
+        var fixture = await CreateAlertFixtureAsync();
+        await WithDbAsync(async db =>
+        {
+            var revision = await db.ProjectBoqRevisions.SingleAsync(item => item.OperationalProjectId == fixture.ProjectId);
+            db.ProjectBoqLines.Add(new ProjectBoqLine
+            {
+                ProjectBoqRevisionId = revision.Id,
+                ItemCode = "ALERT-DISCOUNT",
+                Description = "Giảm giá",
+                Unit = "gói",
+                ApprovedQuantity = -1m,
+                BudgetUnitPrice = 5_000m,
+                Amount = -5_000m,
+                SortOrder = 2,
+            });
+            await db.SaveChangesAsync();
+        });
+        await LoginAsRoleAsync("PM");
+
+        var response = await SendAsync(HttpMethod.Post,
+            $"/api/operational-projects/{fixture.ProjectId}/procurement/material-alerts/evaluate", new { });
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        (await WithDbAsync(db => db.MaterialAlerts.AsNoTracking().CountAsync(item => item.OperationalProjectId == fixture.ProjectId)))
+            .Should().Be(2);
+    }
+
+    [Fact]
     public async Task IssuePostAndReverse_AutomaticallyDetectAndResolveOverBoq()
     {
         var fixture = await CreateAlertFixtureAsync();

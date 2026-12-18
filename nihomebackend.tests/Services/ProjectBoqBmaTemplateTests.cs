@@ -283,6 +283,51 @@ public sealed class ProjectBoqBmaTemplateTests
     }
 
     [Fact]
+    public void Parse_ItemCode_OfANumberCell_IsTheTextExcelShows()
+    {
+        var result = Parse(book =>
+        {
+            var sheet = Sheet(book, "S");
+            Item(sheet, 2, 1.1, "A", "m", 1, 10, 10);
+            sheet.Cell("A2").Style.NumberFormat.Format = "0.00";
+            Item(sheet, 3, 1.1, "B", "m", 1, 10, 10);
+        });
+
+        Assert.Equal(["S-1.10", "S-1.1"], result.Lines.Select(line => line.ItemCode));
+        Assert.DoesNotContain(Warnings(result), item => item.StartsWith("codeDuplicated"));
+    }
+
+    [Fact]
+    public void Parse_OnlyAQuantityMayBeNegative_APriceOrAnAmountOnAPositiveQuantityMayNot()
+    {
+        var result = Parse(book =>
+        {
+            var sheet = Sheet(book, "S");
+            Item(sheet, 2, 1, "Giá âm", "m", 1, -10, -10);
+            Item(sheet, 3, 2, "Thành tiền âm", "m", 1, 10, -10);
+            Item(sheet, 4, 3, "Giảm giá", "gói", -1, 10, -10);
+        });
+
+        Assert.Null(result.Lines[0].UnitPrice);
+        Assert.Contains("priceUnreadable@S!G2", Warnings(result));
+        Assert.Equal((10m, 10m), (result.Lines[1].UnitPrice, result.Lines[1].Amount));
+        Assert.Contains("amountMismatch@S!J3", Warnings(result));
+        Assert.Equal(-10m, result.Lines[2].Amount);
+        Assert.DoesNotContain("amountMismatch@S!J4", Warnings(result));
+    }
+
+    [Fact]
+    public void Parse_QuantityTimesPriceBeyondTheAmountColumn_IsAnUnreadablePrice()
+    {
+        var result = Parse(book => Item(Sheet(book, "S"), 2, 1, "A", "m", 1_000_000, 1_000_000_000, null));
+
+        Assert.True(result.IsValid);
+        Assert.Null(result.Lines[0].UnitPrice);
+        Assert.Equal(0m, result.Lines[0].Amount);
+        Assert.Contains("priceUnreadable@S!G2", Warnings(result));
+    }
+
+    [Fact]
     public void Parse_DuplicateCodeIgnoringCase_GetsASuffixInFileOrderAndAWarning()
     {
         var result = Parse(book =>
@@ -328,6 +373,31 @@ public sealed class ProjectBoqBmaTemplateTests
         Assert.Equal((1m, 5m, 7m), (detail.MaterialAmount, detail.LabourAmount, detail.PlannedMaterial));
         Assert.Equal(200m, result.Sheets[0].Total);
         Assert.DoesNotContain(Warnings(result), item => item.StartsWith("amountMismatch"));
+    }
+
+    [Fact]
+    public void Parse_AnItemWithoutAName_RejectsTheUpload_NamingTheCell()
+    {
+        var result = Parse(book => Item(Sheet(book, "S"), 2, 1, "", "m", 1, 10, 10));
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Issues, issue => issue.Code == "descriptionRequired" && issue.Cell == "C2");
+    }
+
+    [Fact]
+    public void Parse_AnyValueInTheMaterialColumn_IsYes_EvenATickBox()
+    {
+        var result = Parse(book =>
+        {
+            var sheet = Sheet(book, "S");
+            Item(sheet, 2, 1, "A", "m", 1, 10, 10);
+            sheet.Cell("R2").Value = true;
+            Item(sheet, 3, 2, "B", "m", 1, 10, 10);
+            sheet.Cell("R3").Value = "  ";
+        });
+
+        Assert.True(result.Lines[0].Detail!.IsMaterial);
+        Assert.False(result.Lines[1].Detail!.IsMaterial);
     }
 
     [Fact]

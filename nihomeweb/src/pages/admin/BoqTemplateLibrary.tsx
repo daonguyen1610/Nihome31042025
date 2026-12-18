@@ -157,7 +157,14 @@ const BoqTemplateLibrary = () => {
                           }}
                         >
                           <FolderOpen className="h-4 w-4 shrink-0 text-warning-strong" />
-                          <span className="break-words">{t(template.nameKey)}</span>
+                          <span className="min-w-0 break-words">
+                            {t(template.nameKey)}
+                            {template.descriptionKey && (
+                              <span className="block text-xs font-normal text-muted-foreground">
+                                {t(template.descriptionKey)}
+                              </span>
+                            )}
+                          </span>
                         </button>
                       </div>
                       {open && (
