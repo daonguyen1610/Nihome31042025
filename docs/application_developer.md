@@ -1009,7 +1009,7 @@ Chi tiết thêm:
   `Pending` hoặc `Failed` có `DriveFileId` cũng vậy (Drive không bị chạm). Khi cài đặt
   bật, tài liệu có bản sao Drive vẫn chặn; tài liệu đang xử lý hoặc xung đột luôn chặn.
   Tệp `SurveyMedia` của dự án (nguồn `ProjectDocumentSourceModule.Survey` không còn tính là
-  tài liệu CRM độc lập) thành item `LocalFile`; tệp đang đồng bộ hoặc có `DriveFileId`
+  tài liệu CRM độc lập) thành item `LocalFile`; tệp đang đồng bộ, là bằng chứng thi công (QA/QC, nghiệm thu khối lượng, gia hạn tiến độ, nguồn yêu cầu vật tư) hoặc có `DriveFileId`
   khi cài đặt bật thì chặn. `operations.surveyDriveFolders` thành `Unlink` khi cài đặt tắt.
   Xóa phiếu khảo sát (`SurveyHardDeleteHandler`) lập item `LocalFile` cho từng tệp và
   xếp hàng xóa tài liệu dự án nguồn qua `StageExistingManagedFileDeleteAsync`, như khi xóa
@@ -1983,7 +1983,7 @@ nguồn.
   khôi phục trong 30 ngày trả từng task về trạng thái cũ. Worker chạy mỗi giờ,
   xóa cứng cây đã hết hạn sau khi dọn tệp; lỗi dọn tệp giữ nguyên cây để thử lại.
   Xóa vĩnh viễn sớm (cây hoặc cả nhóm) không còn chặn vì tệp đính kèm: bản ghi và
-  tệp cùng bị xóa, tệp xóa sau khi giao dịch hoàn tất và lỗi xóa tệp chỉ ghi log.
+  tệp cùng bị xóa, tệp xóa trước khi lưu thay đổi, như worker xóa sau 30 ngày. Tệp nào không xóa được thì thao tác dừng và không bản ghi nào bị xóa; xóa lại an toàn vì tệp đã mất được bỏ qua.
   Có thể yêu cầu xóa vĩnh viễn sớm ở cây `Disabled` sau khi xem ảnh hưởng và
   xác nhận mã, plan token, rowVersion. Không cho vô hiệu hóa một cây chứa cây
   `Disabled` lồng bên trong; cần xử lý cây bên dưới trước để tránh nhập nhằng

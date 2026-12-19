@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Constants;
 using NihomeBackend.Data;
@@ -611,30 +612,32 @@ public sealed class BusinessRootHardDeletePlanService(
     public async Task<BusinessRootHardDeletePlan?> ForSurveyAsync(int id, CancellationToken ct = default)
     {
         var root = await db.Surveys.AsNoTracking().Where(item => item.Id == id)
-            .Select(item => new { item.Id, item.Code, item.DriveFolderId }).SingleOrDefaultAsync(ct);
+            .Select(item => new { item.Id, item.Code, item.DriveFolderId, item.OperationalProjectId }).SingleOrDefaultAsync(ct);
         if (root is null) return null;
         var media = await db.SurveyMedia.AsNoTracking().Where(item => item.SurveyId == id)
             .OrderBy(item => item.Id)
             .Select(item => new { item.Id, item.OriginalFileName, item.RelativePath, item.SyncStatus })
             .ToListAsync(ct);
         var mediaIds = media.Select(item => item.Id).ToList();
-        var syncingMediaIds = await db.ProjectDocuments.AsNoTracking()
+        var mediaDocuments = await db.ProjectDocuments.AsNoTracking()
             .Where(item => item.SourceEntityType == EntityTypes.SurveyMedia && item.SourceRecordId.HasValue &&
-                mediaIds.Contains(item.SourceRecordId.Value) && item.SyncStatus == ProjectDocumentSyncStatus.Processing)
-            .Select(item => item.SourceRecordId!.Value).ToListAsync(ct);
-        // The files go with the survey. One that is syncing, outside the managed roots or used elsewhere stays and blocks.
-        var localPaths = new List<string>();
+                mediaIds.Contains(item.SourceRecordId.Value))
+            .Select(item => new { item.Id, MediaId = item.SourceRecordId!.Value, item.SyncStatus }).ToListAsync(ct);
+        var evidenceDocumentIds = await ConstructionEvidenceDocumentIdsAsync(
+            root.OperationalProjectId, mediaDocuments.Select(item => item.Id).ToList(), ct);
+        var syncingMediaIds = mediaDocuments.Where(item => item.SyncStatus == ProjectDocumentSyncStatus.Processing)
+            .Select(item => item.MediaId).ToHashSet();
+        var evidenceMediaIds = mediaDocuments.Where(item => evidenceDocumentIds.Contains(item.Id))
+            .Select(item => item.MediaId).ToHashSet();
+        // The files go with the survey. One that is syncing, construction evidence, outside the managed roots
+        // or used elsewhere stays and blocks.
+        var definitions = new List<HardDeleteItemDefinition>();
         var blockedMedia = new List<(long Id, string FileName)>();
         foreach (var item in media)
         {
-            string path;
-            try { path = files.ValidateManagedPath(item.RelativePath.Trim()); }
-            catch (HardDeleteFileException)
-            {
-                blockedMedia.Add((item.Id, item.OriginalFileName));
-                continue;
-            }
-            if (item.SyncStatus == SurveyMediaSyncStatus.Processing || syncingMediaIds.Contains(item.Id) ||
+            var path = files.TryValidateManagedPath(item.RelativePath);
+            if (path is null || item.SyncStatus == SurveyMediaSyncStatus.Processing ||
+                syncingMediaIds.Contains(item.Id) || evidenceMediaIds.Contains(item.Id) ||
                 await db.SurveyMedia.AsNoTracking().AnyAsync(other =>
                     other.SurveyId != id && other.RelativePath == item.RelativePath, ct) ||
                 await db.ProjectDocuments.AsNoTracking().AnyAsync(document => document.LocalPath == path &&
@@ -644,7 +647,7 @@ public sealed class BusinessRootHardDeletePlanService(
                 blockedMedia.Add((item.Id, item.OriginalFileName));
                 continue;
             }
-            if (!localPaths.Contains(path)) localPaths.Add(path);
+            definitions.AddLocalFile(path);
         }
         var deletableMedia = media.Where(item => blockedMedia.All(blocked => blocked.Id != item.Id)).ToList();
         var checklist = await db.SurveyChecklistResults.AsNoTracking().Where(item => item.SurveyId == id)
@@ -667,10 +670,28 @@ public sealed class BusinessRootHardDeletePlanService(
             Part("checklist", checklist), Part("conditions", conditions),
             $"folder:{root.DriveFolderId ?? "none"}",
         };
-        var definitions = localPaths.Select((path, index) =>
-            new HardDeleteItemDefinition(HardDeleteItemKind.LocalFile, path, index)).ToList();
         return Plan(EntityTypes.Survey, id, root.Code, root.Code, null,
             blockedMedia.Count == 0, items, identities, definitions);
+    }
+
+    // Queuing the delete of such a document throws, so the plan blocks these files up front.
+    private async Task<HashSet<long>> ConstructionEvidenceDocumentIdsAsync(
+        int projectId, IReadOnlyCollection<long> documentIds, CancellationToken ct)
+    {
+        if (documentIds.Count == 0) return [];
+        var ids = new HashSet<long>();
+        ids.UnionWith(await db.QaQcDossierEvidence.AsNoTracking()
+            .Where(item => documentIds.Contains(item.ProjectDocumentId)).Select(item => item.ProjectDocumentId).ToListAsync(ct));
+        ids.UnionWith(await db.ConstructionQsBatchEvidence.AsNoTracking()
+            .Where(item => documentIds.Contains(item.ProjectDocumentId)).Select(item => item.ProjectDocumentId).ToListAsync(ct));
+        ids.UnionWith(await db.ConstructionResourceRequests.AsNoTracking()
+            .Where(item => item.SupplyDocumentId.HasValue && documentIds.Contains(item.SupplyDocumentId.Value))
+            .Select(item => item.SupplyDocumentId!.Value).ToListAsync(ct));
+        var extensionJson = await db.ScheduleExtensionRequests.AsNoTracking()
+            .Where(item => item.OperationalProjectId == projectId).Select(item => item.EvidenceDocumentIdsJson).ToListAsync(ct);
+        ids.UnionWith(extensionJson.SelectMany(json => JsonSerializer.Deserialize<List<long>>(json)!)
+            .Where(documentIds.Contains));
+        return ids;
     }
 
     public async Task<BusinessRootHardDeletePlan?> ForCapabilityAsync(int id, CancellationToken ct = default)

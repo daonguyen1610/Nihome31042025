@@ -271,21 +271,13 @@ public sealed class ProjectHardDeletePlanService(
         var blocked = new List<DeletionImpactPlanner.ManagedFileReference>();
         foreach (var reference in references.OrderBy(item => item.Identifier, StringComparer.Ordinal))
         {
-            string path;
-            try { path = files.ValidateManagedPath(reference.LocalPath.Trim()); }
-            catch (HardDeleteFileException)
+            var path = files.TryValidateManagedPath(reference.LocalPath);
+            if (path is null || await IsUsedOutsideScopeAsync(path, scopeDocumentIds, scopeDesignIds, ct))
             {
                 blocked.Add(reference);
                 continue;
             }
-            if (await IsUsedOutsideScopeAsync(path, scopeDocumentIds, scopeDesignIds, ct))
-            {
-                blocked.Add(reference);
-                continue;
-            }
-            if (localDeletes.All(item => item.ActionIdentifier != path))
-                localDeletes.Add(new HardDeleteItemDefinition(
-                    HardDeleteItemKind.LocalFile, path, localDeletes.Count));
+            localDeletes.AddLocalFile(path);
         }
         return blocked;
     }
@@ -314,22 +306,14 @@ public sealed class ProjectHardDeletePlanService(
         var blocked = new List<ProjectDocument>();
         foreach (var document in documents)
         {
-            string path;
-            try { path = files.ValidateManagedPath(document.LocalPath.Trim()); }
-            catch (HardDeleteFileException)
-            {
-                blocked.Add(document);
-                continue;
-            }
-            if (!CanDeleteWithProject(document, deleteDriveFiles) ||
+            var path = files.TryValidateManagedPath(document.LocalPath);
+            if (path is null || !CanDeleteWithProject(document, deleteDriveFiles) ||
                 await IsUsedOutsideScopeAsync(path, scopeDocumentIds, scopeDesignIds, ct))
             {
                 blocked.Add(document);
                 continue;
             }
-            if (localDeletes.All(item => item.ActionIdentifier != path))
-                localDeletes.Add(new HardDeleteItemDefinition(
-                    HardDeleteItemKind.LocalFile, path, localDeletes.Count));
+            localDeletes.AddLocalFile(path);
         }
         return blocked;
     }
@@ -363,23 +347,15 @@ public sealed class ProjectHardDeletePlanService(
         foreach (var media in mediaItems)
         {
             identities.Add($"survey-media:{media.Id}:{media.RelativePath}:{media.SyncStatus}:{media.DriveFileId}");
-            string path;
-            try { path = files.ValidateManagedPath(media.RelativePath.Trim()); }
-            catch (HardDeleteFileException)
-            {
-                blocked.Add(media);
-                continue;
-            }
+            var path = files.TryValidateManagedPath(media.RelativePath);
             var driveReplicaBlocks = deleteDriveFiles && !string.IsNullOrEmpty(media.DriveFileId);
-            if (media.SyncStatus == SurveyMediaSyncStatus.Processing || driveReplicaBlocks ||
+            if (path is null || media.SyncStatus == SurveyMediaSyncStatus.Processing || driveReplicaBlocks ||
                 await IsUsedOutsideScopeAsync(path, scopeDocumentIds, [], ct))
             {
                 blocked.Add(media);
                 continue;
             }
-            if (localDeletes.All(item => item.ActionIdentifier != path))
-                localDeletes.Add(new HardDeleteItemDefinition(
-                    HardDeleteItemKind.LocalFile, path, localDeletes.Count));
+            localDeletes.AddLocalFile(path);
         }
         return blocked;
     }

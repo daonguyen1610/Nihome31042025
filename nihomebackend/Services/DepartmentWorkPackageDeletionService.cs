@@ -174,7 +174,7 @@ public sealed partial class DepartmentWorkPackageService
             .Where(item => deletedIds.Contains(item.WorkTaskId)).ToListAsync(ct));
         var attachments = await db.DepartmentWorkTaskAttachments
             .Where(item => deletedIds.Contains(item.WorkTaskId)).ToListAsync(ct);
-        var storedPaths = StoredAttachmentPaths(attachments);
+        RemoveStoredAttachmentFiles(attachments);
         db.DepartmentWorkTaskAttachments.RemoveRange(attachments);
         db.EntityTranslations.RemoveRange(await db.EntityTranslations.Where(item =>
             item.EntityType == EntityTypes.DepartmentWorkTask && deletedIds.Contains(item.EntityId)).ToListAsync(ct));
@@ -193,20 +193,16 @@ public sealed partial class DepartmentWorkPackageService
         await AddHistoryAsync(packageId, "Task", taskId, "Deleted",
             new { RootTask = task.WbsCode + " · " + task.Title, DescendantCount = descendants.Count }, callerUserId, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
-        DeleteStoredAttachmentFiles(storedPaths, packageId);
         return true;
     }
 
-    private static List<string> StoredAttachmentPaths(IEnumerable<DepartmentWorkTaskAttachment> attachments) =>
-        attachments.Where(item => item.StorageDeletedAt == null).Select(item => item.Path).ToList();
-
-    // The files go once the rows are committed. A failure leaves an orphan file in the log, never a row that points nowhere.
-    private void DeleteStoredAttachmentFiles(IEnumerable<string> paths, int packageId)
+    // Files go before the rows are saved, like the retention purge: a file that cannot be removed stops the delete,
+    // so no file is orphaned. Storage delete ignores a missing file, so a retry after a failure is safe.
+    private void RemoveStoredAttachmentFiles(IEnumerable<DepartmentWorkTaskAttachment> attachments)
     {
-        foreach (var path in paths)
-            if (!taskStorage.Delete(path, BusinessDocumentArea.WorkTasks))
-                logger.LogWarning("Attachment file {Path} of deleted work package {PackageId} could not be removed from storage.",
-                    path, packageId);
+        foreach (var attachment in attachments.Where(item => item.StorageDeletedAt == null))
+            if (!taskStorage.Delete(attachment.Path, BusinessDocumentArea.WorkTasks))
+                throw Error("Không xóa được tệp đính kèm khỏi máy chủ. Không có dữ liệu nào bị xóa; hãy thử lại sau ít phút.");
     }
 
     public async Task<int> PurgeExpiredDisabledTasksAsync(DateTime utcNow, CancellationToken ct = default)
@@ -348,7 +344,7 @@ public sealed partial class DepartmentWorkPackageService
         db.DepartmentWorkTaskDependencies.RemoveRange(await db.DepartmentWorkTaskDependencies.Where(item => taskIds.Contains(item.WorkTaskId) || taskIds.Contains(item.PredecessorTaskId)).ToListAsync(ct));
         var attachments = await db.DepartmentWorkTaskAttachments
             .Where(item => taskIds.Contains(item.WorkTaskId)).ToListAsync(ct);
-        var storedPaths = StoredAttachmentPaths(attachments);
+        RemoveStoredAttachmentFiles(attachments);
         db.DepartmentWorkTaskAttachments.RemoveRange(attachments);
         db.EntityTranslations.RemoveRange(await db.EntityTranslations.Where(item =>
             (item.EntityType == EntityTypes.DepartmentWorkPackage && item.EntityId == id) ||
@@ -358,7 +354,6 @@ public sealed partial class DepartmentWorkPackageService
         db.ApprovalEmails.RemoveRange(await DeletionImpactPlanner.WorkTaskApprovalEmails(db, taskIds).ToListAsync(ct));
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
-        DeleteStoredAttachmentFiles(storedPaths, id);
         return true;
     }
 }

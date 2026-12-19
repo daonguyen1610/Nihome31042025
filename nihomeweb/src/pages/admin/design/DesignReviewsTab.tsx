@@ -126,6 +126,24 @@ const REVIEW_ACTION_LABELS = {
 const APPROVER_ROW_CLASS =
   "flex flex-wrap items-center gap-2 rounded-md border border-indigo/30 bg-indigo/10 px-2 py-1 text-foreground";
 
+// The dossier lead approves, so they get a row even when they are not among the recipients.
+const reviewPeopleRows = (review: DesignReviewResponse, t: (key: string) => string) => {
+  const rows = review.recipients.map((item) => ({
+    userId: item.userId,
+    name: item.name,
+    role: personRole(item, t),
+    isApprover: item.userId === review.designManagerUserId,
+  }));
+  if (review.designManagerName && !rows.some((row) => row.isApprover))
+    rows.unshift({
+      userId: review.designManagerUserId ?? 0,
+      name: review.designManagerName,
+      role: "",
+      isApprover: true,
+    });
+  return rows;
+};
+
 export const DesignReviewsTab = ({
   project,
   recipientProjectId,
@@ -600,33 +618,21 @@ export const DesignReviewsTab = ({
             <div className="mt-2 text-xs text-muted-foreground">
               <p className="font-medium">{t("designProjects.reviews.recipients")}:</p>
               <ul className="mt-1 space-y-1" data-testid={`review-recipients-${review.id}`}>
-                {review.designManagerName &&
-                !review.recipients.some((item) => item.userId === review.designManagerUserId) ? (
-                  <li data-testid="review-approver" className={APPROVER_ROW_CLASS}>
-                    <span className="font-medium">{review.designManagerName}</span>
-                    <Badge variant="outline" className="border-indigo/30 text-indigo">
-                      {t("designProjects.reviews.approver")}
-                    </Badge>
+                {reviewPeopleRows(review, t).map((row) => (
+                  <li
+                    key={row.userId}
+                    data-testid={row.isApprover ? "review-approver" : undefined}
+                    className={row.isApprover ? APPROVER_ROW_CLASS : "px-2 py-1"}
+                  >
+                    <span className={row.isApprover ? "font-medium" : undefined}>{row.name}</span>
+                    {row.role ? <span>· {row.role}</span> : null}
+                    {row.isApprover ? (
+                      <Badge variant="outline" className="border-indigo/30 text-indigo">
+                        {t("designProjects.reviews.approver")}
+                      </Badge>
+                    ) : null}
                   </li>
-                ) : null}
-                {review.recipients.map((item) => {
-                  const isApprover = item.userId === review.designManagerUserId;
-                  return (
-                    <li
-                      key={item.userId}
-                      data-testid={isApprover ? "review-approver" : undefined}
-                      className={isApprover ? APPROVER_ROW_CLASS : "px-2 py-1"}
-                    >
-                      <span className={isApprover ? "font-medium" : undefined}>{item.name}</span>
-                      <span>· {personRole(item, t)}</span>
-                      {isApprover ? (
-                        <Badge variant="outline" className="border-indigo/30 text-indigo">
-                          {t("designProjects.reviews.approver")}
-                        </Badge>
-                      ) : null}
-                    </li>
-                  );
-                })}
+                ))}
               </ul>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">

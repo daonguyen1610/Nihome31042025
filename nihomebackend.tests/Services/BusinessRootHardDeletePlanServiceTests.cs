@@ -160,6 +160,52 @@ public sealed class BusinessRootHardDeletePlanServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ForSurveyAsync_ConstructionEvidenceMediaBlocks()
+    {
+        var survey = new Survey
+        {
+            Code = "SV-EVIDENCE",
+            Location = "Evidence site",
+            SurveyDate = DateTime.UtcNow,
+        };
+        db.Surveys.Add(survey);
+        await db.SaveChangesAsync();
+        var media = new SurveyMedia
+        {
+            SurveyId = survey.Id,
+            OriginalFileName = "evidence-photo.jpg",
+            StoredFileName = "evidence.jpg",
+            ContentType = "image/jpeg",
+            Extension = ".jpg",
+            Size = 10,
+            RelativePath = $"/files/survey-media/{survey.Id}/evidence.jpg",
+        };
+        db.SurveyMedia.Add(media);
+        await db.SaveChangesAsync();
+        var document = new ProjectDocument
+        {
+            OperationalProjectId = survey.OperationalProjectId,
+            SourceEntityType = EntityTypes.SurveyMedia,
+            SourceRecordId = media.Id,
+            LocalPath = media.RelativePath,
+            OriginalFileName = media.OriginalFileName,
+            ContentType = "image/jpeg",
+            Sha256 = new string('a', 64),
+            SyncStatus = ProjectDocumentSyncStatus.Synced,
+        };
+        db.ProjectDocuments.Add(document);
+        await db.SaveChangesAsync();
+        db.ConstructionQsBatchEvidence.Add(new ConstructionQsBatchEvidence { ProjectDocumentId = document.Id });
+        await db.SaveChangesAsync();
+
+        var plan = (await service.ForSurveyAsync(survey.Id))!;
+
+        Assert.False(plan.Impact.CanDelete);
+        Assert.Single(plan.Impact.Items, item => item.Key == "survey.mediaBlocked");
+        Assert.DoesNotContain(plan.Items, item => item.Kind == HardDeleteItemKind.LocalFile);
+    }
+
+    [Fact]
     public async Task ForSurveyAsync_DriveFolderRebindingChangesPlanToken()
     {
         var survey = new Survey

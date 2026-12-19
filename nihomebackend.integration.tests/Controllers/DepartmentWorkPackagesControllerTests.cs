@@ -287,7 +287,7 @@ public sealed class DepartmentWorkPackagesControllerTests(NihomeWebApplicationFa
             .Single(item => item.GetProperty("key").GetString() == "workTasks.descendants")
             .GetProperty("count").GetInt32().Should().Be(2);
         var attachmentItem = impact.GetProperty("items").EnumerateArray()
-            .Single(item => item.GetProperty("key").GetString() == "workTasks.attachments");
+            .Single(item => item.GetProperty("key").GetString() == "workTasks.attachmentFiles");
         attachmentItem.GetProperty("action").GetString().Should().Be("Delete");
         attachmentItem.GetProperty("count").GetInt32().Should().Be(1);
 

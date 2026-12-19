@@ -184,7 +184,7 @@ internal static class DeletionImpactPlanner
         var offerIds = offers.Select(item => item.Id);
         await AddAsync(items, "workPackages.tasks", DeletionImpactActions.Delete, tasks, item => item.Id, item => item.Title, ct);
         var attachments = db.DepartmentWorkTaskAttachments.Where(item => taskIds.Contains(item.WorkTaskId));
-        await AddAsync(items, "workPackages.attachments", DeletionImpactActions.Delete,
+        await AddAsync(items, "workPackages.attachmentFiles", DeletionImpactActions.Delete,
             attachments, item => item.Id, item => item.OriginalFileName, ct);
         var cc = await db.DepartmentWorkTaskCcUsers.AsNoTracking().Where(item => taskIds.Contains(item.WorkTaskId)).Select(item => new { item.WorkTaskId, item.UserId }).ToListAsync(ct);
         AddRaw(items, "workPackages.cc", DeletionImpactActions.Delete, cc.Select(item => $"{item.WorkTaskId}:{item.UserId}"), []);
@@ -251,7 +251,7 @@ internal static class DeletionImpactPlanner
             tasks.Where(item => taskIds.Contains(item.Id)).Select(item => item.Id.ToString()),
             tasks.Where(item => taskIds.Contains(item.Id)).Select(item => item.WbsCode + " · " + item.Title));
         var attachments = db.DepartmentWorkTaskAttachments.Where(item => ids.Contains(item.WorkTaskId));
-        await AddAsync(items, "workTasks.attachments", DeletionImpactActions.Delete,
+        await AddAsync(items, "workTasks.attachmentFiles", DeletionImpactActions.Delete,
             attachments, item => item.Id, item => item.OriginalFileName, ct);
         var dependencies = await db.DepartmentWorkTaskDependencies.AsNoTracking()
             .Where(item => ids.Contains(item.WorkTaskId) || ids.Contains(item.PredecessorTaskId))
