@@ -655,7 +655,7 @@ public sealed class BusinessRootHardDeletePlanService(
         var items = new List<DeletionImpactItemResponse>();
         Add(items, "survey.checklistResults", checklist.Select(Id).ToList(), DeletionImpactActions.Delete, detail, [Link(root.Code, detail)]);
         Add(items, "survey.siteConditions", conditions.Select(Id).ToList(), DeletionImpactActions.Delete, detail, [Link(root.Code, detail)]);
-        Add(items, "survey.media", deletableMedia.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Delete, detail,
+        Add(items, "survey.mediaFiles", deletableMedia.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Delete, detail,
             [Link(root.Code, detail)]);
         Add(items, "survey.mediaBlocked", blockedMedia.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Block, detail,
             blockedMedia.Select(item => Link(item.FileName, $"{detail}?mediaId={item.Id}")).ToList());

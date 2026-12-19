@@ -80,7 +80,7 @@
   {"key":"deletionImpact.item.contract.workPackages","category":"deletionImpact","vi":"Nhóm công việc sẽ gỡ liên kết hợp đồng","en":"Work packages to unlink from the contract","zh":"将与合同解除关联的工作包","ja":"契約とのリンクを解除する作業パッケージ"},
   {"key":"deletionImpact.item.survey.checklistResults","category":"deletionImpact","vi":"Kết quả checklist khảo sát","en":"Survey checklist results","zh":"勘察检查结果","ja":"調査チェックリスト結果"},
   {"key":"deletionImpact.item.survey.siteConditions","category":"deletionImpact","vi":"Điều kiện hiện trạng khảo sát","en":"Survey site conditions","zh":"勘察现场条件","ja":"調査現場条件"},
-  {"key":"deletionImpact.item.survey.media","category":"deletionImpact","vi":"Tệp phương tiện khảo sát (xoá cùng phiếu)","en":"Survey media files (deleted with the survey)","zh":"勘察媒体文件（随勘察单一并删除）","ja":"調査メディアファイル（調査と一緒に削除）"},
+  {"key":"deletionImpact.item.survey.mediaFiles","category":"deletionImpact","vi":"Tệp phương tiện khảo sát (xoá cùng phiếu)","en":"Survey media files (deleted with the survey)","zh":"勘察媒体文件（随勘察单一并删除）","ja":"調査メディアファイル（調査と一緒に削除）"},
   {"key":"deletionImpact.item.survey.mediaBlocked","category":"deletionImpact","vi":"Tệp khảo sát đang đồng bộ hoặc đang được dùng ở nơi khác","en":"Survey files that are syncing or used elsewhere","zh":"正在同步或在别处使用的勘察文件","ja":"同期中または他で使用中の調査ファイル"},
   {"key":"deletionImpact.item.survey.driveFolder","category":"deletionImpact","vi":"Thư mục Google Drive được giữ lại và gỡ liên kết","en":"Google Drive folder preserved and unlinked","zh":"保留并解除关联的 Google Drive 文件夹","ja":"保持してリンク解除する Google Drive フォルダー"},
   {"key":"deletionImpact.item.capability.versions","category":"deletionImpact","vi":"Phiên bản hồ sơ năng lực","en":"Capability document versions","zh":"资质文件版本","ja":"能力資料バージョン"},

@@ -1051,7 +1051,7 @@ public class SurveyMediaControllerTests : IntegrationTestBase, IAsyncLifetime
         var impact = await ReadJsonAsync(await Client.GetAsync($"/api/surveys/{surveyId}/deletion-impact"));
         impact.GetProperty("canDelete").GetBoolean().Should().BeTrue();
         impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
-            item.GetProperty("key").GetString() == "survey.media" &&
+            item.GetProperty("key").GetString() == "survey.mediaFiles" &&
             item.GetProperty("action").GetString() == "Delete");
 
         (await ConfirmSurveyDeleteAsync(surveyId, impact)).StatusCode.Should().Be(HttpStatusCode.NoContent);

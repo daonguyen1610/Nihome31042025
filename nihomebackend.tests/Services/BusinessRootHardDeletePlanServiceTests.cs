@@ -115,7 +115,7 @@ public sealed class BusinessRootHardDeletePlanServiceTests : IDisposable
         var plan = (await service.ForSurveyAsync(survey.Id))!;
 
         Assert.True(plan.Impact.CanDelete);
-        var impact = Assert.Single(plan.Impact.Items, item => item.Key == "survey.media");
+        var impact = Assert.Single(plan.Impact.Items, item => item.Key == "survey.mediaFiles");
         Assert.Equal(DeletionImpactActions.Delete, impact.Action);
         Assert.DoesNotContain(plan.Impact.Items, item => item.Key == "survey.mediaBlocked");
         Assert.Contains(plan.Items, item => item.Kind == HardDeleteItemKind.LocalFile &&
