@@ -99,6 +99,7 @@
   {"key":"deletionImpact.item.design.scheduleHistory","category":"deletionImpact","vi":"Lịch sử tiến độ thiết kế","en":"Design schedule history","zh":"设计进度历史","ja":"設計スケジュール履歴"},
   {"key":"deletionImpact.item.design.scheduleTaskDependencies","category":"deletionImpact","vi":"Quan hệ phụ thuộc tiến độ thiết kế","en":"Design schedule task dependencies","zh":"设计进度任务依赖关系","ja":"設計スケジュールタスク依存関係"},
   {"key":"deletionImpact.item.design.siteDiaries","category":"deletionImpact","vi":"Nhật ký công trường","en":"Site diaries","zh":"现场日志","ja":"現場日誌"},
+  {"key":"deletionImpact.item.design.qaQcDossiers","category":"deletionImpact","vi":"Hồ sơ QA/QC","en":"QA/QC dossiers","zh":"QA/QC 档案","ja":"QA/QC 書類"},
   {"key":"deletionImpact.item.design.punchItems","category":"deletionImpact","vi":"Hạng mục tồn đọng","en":"Punch items","zh":"整改项","ja":"是正項目"},
   {"key":"deletionImpact.item.design.acceptanceRecords","category":"deletionImpact","vi":"Biên bản nghiệm thu","en":"Acceptance records","zh":"验收记录","ja":"検収記録"},
   {"key":"deletionImpact.item.design.asBuiltDocuments","category":"deletionImpact","vi":"Hồ sơ hoàn công","en":"As-built documents","zh":"竣工文档","ja":"竣工文書"},

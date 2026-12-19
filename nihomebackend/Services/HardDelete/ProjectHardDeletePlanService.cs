@@ -121,10 +121,12 @@ public sealed class ProjectHardDeletePlanService(
                 !(document.SourceEntityType is not null && document.SourceRecordId.HasValue &&
                     referenceRecords.Contains($"{document.SourceEntityType}:{document.SourceRecordId}")))
             .ToList();
-        var blockers = designReferences.Select(reference => reference.Identifier)
+        var localDeletes = new List<HardDeleteItemDefinition>();
+        var blockedReferences = await PlanManagedFileDeletesAsync(designReferences, documentIds, localDeletes, ct);
+        var blockers = blockedReferences.Select(reference => reference.Identifier)
             .Concat(directDocuments.Select(document => $"project-document:{document.Id}"))
             .ToList();
-        var resolutionLinks = designReferences.Select(ManualResolutionLink)
+        var resolutionLinks = blockedReferences.Select(ManualResolutionLink)
             .Concat(directDocuments.Select(document => new DeletionImpactLinkResponse
             {
                 Label = document.OriginalFileName,
@@ -213,7 +215,6 @@ public sealed class ProjectHardDeletePlanService(
                 : item.Assignment.AssigneeMember.DesignProjectId == impact.ResourceId)
             .OrderBy(item => item.Id).ToListAsync(ct);
         var attachmentIds = attachments.Select(item => item.Id).ToList();
-        var localDeletes = new List<HardDeleteItemDefinition>();
         foreach (var attachment in attachments)
         {
             identities.Add($"assignment-file:{attachment.Id}:{attachment.AssignmentId}:{attachment.Path}:" +
@@ -247,6 +248,55 @@ public sealed class ProjectHardDeletePlanService(
                 HardDeleteItemKind.DatabaseAggregate, "delete-database-aggregate", definitions.Count),
         ]).ToList());
     }
+
+    /// <summary>
+    /// Managed files of the dossier or Project go with it: each valid path becomes a local file delete
+    /// (quarantined, then purged). A path that is invalid or still used outside the scope blocks the delete.
+    /// </summary>
+    private async Task<IReadOnlyList<DeletionImpactPlanner.ManagedFileReference>> PlanManagedFileDeletesAsync(
+        IReadOnlyCollection<DeletionImpactPlanner.ManagedFileReference> references,
+        IReadOnlyCollection<long> scopeDocumentIds,
+        List<HardDeleteItemDefinition> localDeletes,
+        CancellationToken ct)
+    {
+        var scopeDesignIds = references
+            .Where(reference => reference.SourceEntityType is nameof(BasicDesignDoc) or nameof(ShopDrawing))
+            .Select(reference => reference.OwnerId)
+            .Distinct()
+            .ToList();
+        var blocked = new List<DeletionImpactPlanner.ManagedFileReference>();
+        foreach (var reference in references.OrderBy(item => item.Identifier, StringComparer.Ordinal))
+        {
+            string path;
+            try { path = files.ValidateManagedPath(reference.LocalPath.Trim()); }
+            catch (HardDeleteFileException)
+            {
+                blocked.Add(reference);
+                continue;
+            }
+            if (await IsUsedOutsideScopeAsync(path, scopeDocumentIds, scopeDesignIds, ct))
+            {
+                blocked.Add(reference);
+                continue;
+            }
+            if (localDeletes.All(item => item.ActionIdentifier != path))
+                localDeletes.Add(new HardDeleteItemDefinition(
+                    HardDeleteItemKind.LocalFile, path, localDeletes.Count));
+        }
+        return blocked;
+    }
+
+    private async Task<bool> IsUsedOutsideScopeAsync(
+        string path,
+        IReadOnlyCollection<long> scopeDocumentIds,
+        IReadOnlyCollection<int> scopeDesignIds,
+        CancellationToken ct) =>
+        await db.ProjectDocuments.AsNoTracking()
+            .AnyAsync(item => item.LocalPath == path && !scopeDocumentIds.Contains(item.Id), ct) ||
+        await db.BasicDesignDocs.AsNoTracking()
+            .AnyAsync(item => item.FilePath == path && !scopeDesignIds.Contains(item.DesignProjectId), ct) ||
+        await db.ShopDrawings.AsNoTracking()
+            .AnyAsync(item => item.FilePath == path && !scopeDesignIds.Contains(item.DesignProjectId), ct);
 
     private static void SetResolutionLinks(
         DeletionImpactResponse impact,

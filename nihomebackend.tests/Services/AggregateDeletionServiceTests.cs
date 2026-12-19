@@ -82,6 +82,25 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         Assert.Equal(review.Id + 100, (await db.ApprovalEmails.SingleAsync()).RefEntityId);
     }
 
+    // QA/QC dossiers belong to the Project; a dossier's IFC release going away only clears the link.
+    [Fact]
+    public async Task DeleteDesignProjectsAsync_UnlinksQaQcDossierOfItsIfcRelease_AndKeepsTheDossier()
+    {
+        var (project, dossier) = await SeedProjectWithDossierAsync();
+        var (release, qaQcDossier) = await SeedQaQcDossierOfIfcReleaseAsync(project.Id, dossier.Id);
+
+        var impact = await DeletionImpactPlanner.ForDesignProjectAsync(db, dossier.Id, CancellationToken.None);
+        Assert.Contains(impact!.Items, item => item.Key == "design.qaQcDossiers"
+            && item.Action == DeletionImpactActions.Unlink && item.Count == 1);
+
+        await AggregateDeletionService.DeleteDesignProjectsAsync(
+            db, [dossier.Id], projectDocuments.Object, null, CancellationToken.None);
+        await db.SaveChangesAsync();
+
+        Assert.False(await db.IfcReleases.AnyAsync(item => item.Id == release.Id));
+        Assert.Null((await db.QaQcDossiers.SingleAsync(item => item.Id == qaQcDossier.Id)).IfcReleaseId);
+    }
+
     [Fact]
     public async Task DesignProjectDeletionImpact_ListsSentEmailsAsDelete_AndBlocksOnesStillWaitingToSend()
     {
@@ -325,6 +344,26 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         db.DesignProjects.Add(dossier);
         await db.SaveChangesAsync();
         return (project, dossier);
+    }
+
+    private async Task<(IfcRelease Release, QaQcDossier Dossier)> SeedQaQcDossierOfIfcReleaseAsync(int projectId, int dossierId)
+    {
+        var release = new IfcRelease { DesignProjectId = dossierId, ReleaseNumber = "IFC-QA", Title = "Đợt IFC có hồ sơ QA/QC" };
+        var template = new QaQcTemplate { Code = "QA-T", Name = "Mẫu QA/QC", NameVi = "Mẫu QA/QC", NameZh = "Mẫu QA/QC", NameJa = "Mẫu QA/QC" };
+        db.AddRange(release, template);
+        await db.SaveChangesAsync();
+        var qaQcDossier = new QaQcDossier
+        {
+            OperationalProjectId = projectId,
+            Code = "QAQC-001",
+            QaQcTemplateId = template.Id,
+            IfcReleaseId = release.Id,
+            WbsCode = "1.1",
+            Title = "Nghiệm thu cốt thép",
+        };
+        db.QaQcDossiers.Add(qaQcDossier);
+        await db.SaveChangesAsync();
+        return (release, qaQcDossier);
     }
 
     private async Task<(int First, int Second)> SeedConstructionWorkAsync(int projectId, int dossierId)

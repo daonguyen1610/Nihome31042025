@@ -123,6 +123,10 @@ internal static class AggregateDeletionService
         foreach (var record in await db.HandoverRecords
             .Where(record => record.DesignProjectId.HasValue && foundIds.Contains(record.DesignProjectId.Value)).ToListAsync(ct))
             record.DesignProjectId = null;
+        // QA/QC dossiers belong to the operational project; only their link to this dossier's IFC release goes.
+        foreach (var dossier in await db.QaQcDossiers
+            .Where(dossier => dossier.IfcReleaseId.HasValue && ifcReleaseIds.Contains(dossier.IfcReleaseId.Value)).ToListAsync(ct))
+            dossier.IfcReleaseId = null;
         var reviewIds = await db.DesignReviews
             .Where(review => foundIds.Contains(review.DesignProjectId))
             .Select(review => review.Id)

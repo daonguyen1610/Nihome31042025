@@ -1792,7 +1792,8 @@ Trạng thái: **Mở → Đang xử lý → Đã sửa → Đã xác nhận**, 
 3. Gõ đúng mã bản ghi để xác nhận.
 
 - Khách hàng bị chặn xóa khi còn Cơ hội, Gói thầu, Hợp đồng, Dự án; Cơ hội bị chặn khi còn Báo giá. Xử lý từng bản ghi qua luồng riêng của nó; hệ thống không xóa dây chuyền.
-- Tệp thuộc dự án phải xóa ở phân hệ sở hữu trước khi xóa dự án. Dọn tệp có thể chạy nền; chờ trạng thái Hoàn thành rồi mới coi là đã xóa. Lỗi sở hữu hoặc dọn tệp lỗi cần xử lý rồi thử lại.
+- Khi xóa dự án hoặc hồ sơ thiết kế, hệ thống tự xóa các tệp lưu trên máy chủ của nó; không cần xóa tay trước. Tệp trên Google Drive vẫn phải xóa ở phân hệ sở hữu. Dọn tệp có thể chạy nền; chờ trạng thái Hoàn thành rồi mới coi là đã xóa. Lỗi sở hữu hoặc dọn tệp lỗi cần xử lý rồi thử lại.
+- Hồ sơ QA/QC của dự án vận hành chỉ bị gỡ liên kết với đợt phát hành IFC của hồ sơ thiết kế bị xóa; hồ sơ vẫn còn.
 - Nhật ký thao tác vẫn giữ.
 
 Chi tiết kỹ thuật: [Permanent Aggregate Deletion](application_developer.md#77-permanent-aggregate-deletion).

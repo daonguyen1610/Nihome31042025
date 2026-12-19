@@ -328,6 +328,10 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "design.handoverRecords", DeletionImpactActions.Unlink,
             db.HandoverRecords.Where(item => item.DesignProjectId == projectId), item => item.Id,
             item => item.Title, ct);
+        await AddAsync(items, "design.qaQcDossiers", DeletionImpactActions.Unlink,
+            db.QaQcDossiers.Where(item => item.IfcReleaseId.HasValue && db.IfcReleases.Any(release =>
+                release.Id == item.IfcReleaseId.Value && release.DesignProjectId == projectId)),
+            item => item.Id, item => item.Title, ct);
         var scopedMembers = db.OperationalProjectMembers.Where(member => member.DesignProjectId == projectId);
         var scopedMemberIds = scopedMembers.Select(member => member.Id);
         await AddAsync(items, "operations.teamMembers", DeletionImpactActions.Delete,

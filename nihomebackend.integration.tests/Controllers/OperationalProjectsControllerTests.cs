@@ -1436,7 +1436,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Delete_WithNestedDesignManagedFile_BlocksAndLinksToSource()
+    public async Task Delete_WithNestedDesignManagedFile_DeletesTheFileWithTheProject()
     {
         await AuthTestHelper.AuthenticateAsync(
             Client,
@@ -1488,20 +1488,16 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
 
         var delete = await ConfirmDeleteAsync(projectId, project, impact);
 
-        impact.GetProperty("canDelete").GetBoolean().Should().BeFalse();
-        var blocker = impact.GetProperty("items").EnumerateArray().Single(item =>
-            item.GetProperty("key").GetString() == "operations.pendingDocuments");
-        blocker.GetProperty("action").GetString().Should().Be("Block");
-        blocker.GetProperty("resolutionLinks").EnumerateArray().Should().Contain(link =>
-            link.GetProperty("url").GetString()!.StartsWith(
-                $"/admin/design-projects/{designProjectId}?tab=basic&documentId=",
-                StringComparison.Ordinal));
-        delete.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        File.Exists(fullPath).Should().BeTrue();
+        impact.GetProperty("canDelete").GetBoolean().Should().BeTrue();
+        impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
+            item.GetProperty("key").GetString() == "hardDelete.managedExternalItems" &&
+            item.GetProperty("action").GetString() == "Delete");
+        delete.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        File.Exists(fullPath).Should().BeFalse();
         (await WithDbAsync(db => db.DesignProjects.AnyAsync(item => item.Id == designProjectId)))
-            .Should().BeTrue();
+            .Should().BeFalse();
         (await WithDbAsync(db => db.OperationalProjects.AnyAsync(item => item.Id == projectId)))
-            .Should().BeTrue();
+            .Should().BeFalse();
     }
 
     [Fact]

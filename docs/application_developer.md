@@ -983,7 +983,7 @@ poll kết quả an toàn; operation chỉ chứng minh root đã xoá khi ở `
 
 | Root | Xoá cùng root | Gỡ liên kết, giữ lại | Chặn xoá |
 |---|---|---|---|
-| Operational Project | Dữ liệu sở hữu (gói công việc, cảnh báo vật tư, lịch thiết kế, link bản vẽ của task...) | CRM độc lập (Opportunity, Quote, Contract) cùng file local/Drive của chúng; chỉ metadata đồng bộ gắn dự án bị xoá | Mọi file phụ thuộc còn lại (local hoặc Drive), có link tới trang chi tiết nguồn; RFQ |
+| Operational Project | Dữ liệu sở hữu (gói công việc, cảnh báo vật tư, lịch thiết kế, link bản vẽ của task...) | CRM độc lập (Opportunity, Quote, Contract) cùng file local/Drive của chúng; chỉ metadata đồng bộ gắn dự án bị xoá | File Drive còn lại và file local không an toàn hoặc dùng chung ngoài dự án, có link tới trang chi tiết nguồn; RFQ |
 | Tender | Upload checklist dưới `/files/tenders` (quarantine + purge) | Tham chiếu tới Capability Document | File checklist ngoài thư viện nằm ngoài `/files/tenders` |
 | Quote | File dưới `/files/quotes`; replica Drive đủ điều kiện | Opportunity tham chiếu | Bất kỳ Contract nào tham chiếu |
 | Opportunity | Activities, translations | Contract, Survey, Lead đã convert, Tender thắng | Quote; continuation opportunity |
@@ -1002,9 +1002,11 @@ Chi tiết thêm:
   `DELETE /api/users/{id}/hard` (body `ConfirmDeletionRequest`, mã xác nhận là email) theo hợp đồng ở 7.1.
   Lỗi: `USER_DELETE_CONFIRMATION_MISMATCH` (400), `USER_DELETE_PLAN_CHANGED` và
   `USER_DELETE_BLOCKED` (409). Không có xoá hàng loạt.
-- Design/Operational Project không bao giờ tự xoá file phụ thuộc. Người dùng xoá
-  bản ghi nguồn hoặc project document qua luồng có quyền của module đó; service
-  đồng bộ hiện có sẽ xoá replica Drive an toàn. Sidecar xoá Drive thất bại vẫn
+- Design/Operational Project dọn file local được quản lý ngay trong operation:
+  mỗi đường dẫn hợp lệ thành item `LocalFile` (quarantine, finalizer, purge; lỗi
+  thì khôi phục). Đường dẫn không an toàn hoặc còn bản ghi ngoài phạm vi dùng
+  chung vẫn chặn xoá. Replica Drive vẫn do service đồng bộ của module nguồn xoá
+  qua luồng có quyền riêng. Sidecar xoá Drive thất bại vẫn
   là blocker; quản lý Operational Project có quyền có thể thử lại thủ công kể cả
   khi đã hết lượt tự động.
 - Xoá Operational Project đưa cây thư mục dự án đã xác minh vào plan sau khi dọn
