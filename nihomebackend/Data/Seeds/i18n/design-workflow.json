@@ -52,6 +52,7 @@
   {"key":"designProjects.reviews.stage","category":"design-projects","vi":"Giai đoạn","en":"Stage","zh":"阶段","ja":"段階"},
   {"key":"designProjects.reviews.reviewTitle","category":"design-projects","vi":"Tiêu đề hồ sơ","en":"Dossier title","zh":"文件标题","ja":"書類タイトル"},
   {"key":"designProjects.reviews.recipients","category":"design-projects","vi":"Người nhận nội bộ","en":"Internal recipients","zh":"内部接收人","ja":"社内受信者"},
+  {"key":"designProjects.reviews.approver","category":"design-projects","vi":"Người duyệt","en":"Approver","zh":"审批人","ja":"承認者"},
   {"key":"designProjects.reviews.departments","category":"design-projects","vi":"Phòng nhận hồ sơ","en":"Recipient departments","zh":"接收部门","ja":"受信部門"},
   {"key":"designProjects.reviews.departmentsHelp","category":"design-projects","vi":"Chọn phòng ban để thêm mọi người có quyền nhận hồ sơ. Vẫn có thể chọn thêm từng người bên dưới.","en":"Select a department to add everyone allowed to receive dossiers. You can still add individuals below.","zh":"选择部门将自动添加所有有权限接收文件的人员。仍可在下方单独选择人员。","ja":"部門を選択すると、書類の受信権限を持つ全員が追加されます。下で個別に選択することもできます。"},
   {"key":"designProjects.reviews.documents","category":"design-projects","vi":"Tài liệu theo giai đoạn","en":"Stage documents","zh":"阶段文件","ja":"段階資料"},

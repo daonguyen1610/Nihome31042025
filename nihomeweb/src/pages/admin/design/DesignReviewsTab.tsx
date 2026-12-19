@@ -123,6 +123,9 @@ const REVIEW_ACTION_LABELS = {
   reject: "designProjects.reviews.reject",
   return: "designProjects.reviews.returnInternal",
 } as const;
+const APPROVER_ROW_CLASS =
+  "flex flex-wrap items-center gap-2 rounded-md border border-indigo/30 bg-indigo/10 px-2 py-1 text-foreground";
+
 export const DesignReviewsTab = ({
   project,
   recipientProjectId,
@@ -594,10 +597,38 @@ export const DesignReviewsTab = ({
                 {t("designProjects.reviews.returnReason")}: {review.internalReturnReason}
               </p>
             ) : null}
-            <p className="mt-2 text-xs text-muted-foreground">
-              {t("designProjects.reviews.recipients")}:{" "}
-              {review.recipients.map((item) => `${item.name} · ${personRole(item, t)}`).join(", ")}
-            </p>
+            <div className="mt-2 text-xs text-muted-foreground">
+              <p className="font-medium">{t("designProjects.reviews.recipients")}:</p>
+              <ul className="mt-1 space-y-1" data-testid={`review-recipients-${review.id}`}>
+                {review.designManagerName &&
+                !review.recipients.some((item) => item.userId === review.designManagerUserId) ? (
+                  <li data-testid="review-approver" className={APPROVER_ROW_CLASS}>
+                    <span className="font-medium">{review.designManagerName}</span>
+                    <Badge variant="outline" className="border-indigo/30 text-indigo">
+                      {t("designProjects.reviews.approver")}
+                    </Badge>
+                  </li>
+                ) : null}
+                {review.recipients.map((item) => {
+                  const isApprover = item.userId === review.designManagerUserId;
+                  return (
+                    <li
+                      key={item.userId}
+                      data-testid={isApprover ? "review-approver" : undefined}
+                      className={isApprover ? APPROVER_ROW_CLASS : "px-2 py-1"}
+                    >
+                      <span className={isApprover ? "font-medium" : undefined}>{item.name}</span>
+                      <span>· {personRole(item, t)}</span>
+                      {isApprover ? (
+                        <Badge variant="outline" className="border-indigo/30 text-indigo">
+                          {t("designProjects.reviews.approver")}
+                        </Badge>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
             <div className="mt-3 flex flex-wrap gap-2">
               {review.documents.map((document) => (
                 <Button

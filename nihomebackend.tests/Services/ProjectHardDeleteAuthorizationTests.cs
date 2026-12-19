@@ -35,7 +35,7 @@ public sealed class ProjectHardDeleteAuthorizationTests : IDisposable
         plans.Setup(item => item.ForDesignProjectAsync(design.Id, It.IsAny<CancellationToken>())).ReturnsAsync(plan);
         plans.Setup(item => item.ForOperationalProjectAsync(root.Id, It.IsAny<CancellationToken>())).ReturnsAsync(plan);
         var access = new Mock<IProjectAccessService>();
-        access.Setup(item => item.CanManageDesignProjectAsync(actor, design.Id, It.IsAny<CancellationToken>(), null)).ReturnsAsync(true);
+        access.Setup(item => item.CanHardDeleteDesignProjectAsync(actor, design.Id, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         var staging = new Mock<IProjectDocumentStagingService>();
         IHardDeleteResourceHandler handler = operationalRoot
             ? new OperationalProjectHardDeleteHandler(db, plans.Object, staging.Object, permissions.Object)

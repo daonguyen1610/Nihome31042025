@@ -349,7 +349,7 @@ public sealed class DesignProjectHardDeleteHandler(
         if (!await permissions.HasAsync(requestedBy, "design.projects.manage", ct))
             throw ProjectAuthorizationChanged();
         var exists = await db.DesignProjects.AsNoTracking().AnyAsync(item => item.Id == projectId, ct);
-        if (!exists || !await projectAccess.CanManageDesignProjectAsync(requestedBy, projectId, ct))
+        if (!exists || !await projectAccess.CanHardDeleteDesignProjectAsync(requestedBy, projectId, ct))
             throw ProjectAuthorizationChanged();
         await RequireRecordDeletionPermissionAsync(db, permissions,
             db.DesignProjects.Where(item => item.Id == projectId).Select(item => item.Id), requestedBy, ct);

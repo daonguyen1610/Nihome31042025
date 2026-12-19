@@ -245,7 +245,11 @@ test("design review can be created by choosing a recipient department only", asy
     expect(created.status(), await created.text()).toBe(201);
     const body = (await created.json()) as { id: number; recipients: Array<{ userId: number }> };
     expect(body.recipients.length).toBeGreaterThan(0);
-    await expect(page.locator(`#design-review-${body.id}`)).toBeVisible();
+    const card = page.locator(`#design-review-${body.id}`);
+    await expect(card).toBeVisible();
+    await expect(
+      card.getByTestId(`review-recipients-${body.id}`).getByTestId("review-approver"),
+    ).toContainText(/Người duyệt|Approver/i);
   } finally {
     execSql(`SET QUOTED_IDENTIFIER ON; SET ANSI_NULLS ON;
       DELETE FROM design_review_documents WHERE DesignReviewId IN
