@@ -174,19 +174,130 @@ public sealed class ProjectDriveDeletionPlannerTests
     }
 
     [Fact]
-    public async Task ProjectPlan_DocumentWithDriveReplica_StillBlocksTheDelete()
+    public async Task ProjectPlan_DocumentWithDriveReplica_StillBlocksWhenDriveFilesAreDeletedWithTheRecord()
     {
         using var db = DbContextFactory.Create();
         var project = await SeedProjectAsync(db, "PJ-SYNCED-DOC");
         await AddDocumentAsync(db, project.Id, "/files/project-documents/synced.pdf",
             ProjectDocumentSyncStatus.Synced, driveFileId: "drive-file");
-        var plans = CreatePlans(db);
+        var plans = CreatePlans(db, deleteDriveFiles: true);
 
         var plan = (await plans.ForOperationalProjectAsync(project.Id))!;
 
         Assert.False(plan.Impact.CanDelete);
         Assert.Equal(DeletionImpactActions.Block,
             plan.Impact.Items.Single(item => item.Key == "operations.pendingDocuments").Action);
+        Assert.DoesNotContain(plan.Items, item => item.Kind == HardDeleteItemKind.LocalFile);
+    }
+
+    [Fact]
+    public async Task ProjectPlan_SyncedDocument_DriveCopyKeptBySetting_DeletesItsLocalFile()
+    {
+        using var db = DbContextFactory.Create();
+        var project = await SeedProjectAsync(db, "PJ-SYNCED-KEPT");
+        await AddDocumentAsync(db, project.Id, "/files/project-documents/synced-kept.pdf",
+            ProjectDocumentSyncStatus.Synced, driveFileId: "drive-file");
+        var plans = CreatePlans(db, deleteDriveFiles: false);
+
+        var plan = (await plans.ForOperationalProjectAsync(project.Id))!;
+
+        Assert.True(plan.Impact.CanDelete);
+        Assert.Contains(plan.Items, item => item.Kind == HardDeleteItemKind.LocalFile &&
+            item.ActionIdentifier == "/files/project-documents/synced-kept.pdf");
+        Assert.DoesNotContain(plan.Items, item =>
+            item.Kind is HardDeleteItemKind.DriveFile or HardDeleteItemKind.DriveFolder);
+    }
+
+    [Fact]
+    public async Task ProjectPlan_ProcessingDocument_BlocksEvenWhenDriveIsKept()
+    {
+        using var db = DbContextFactory.Create();
+        var project = await SeedProjectAsync(db, "PJ-PROCESSING-DOC");
+        await AddDocumentAsync(db, project.Id, "/files/project-documents/processing.pdf",
+            ProjectDocumentSyncStatus.Processing, driveFileId: null);
+        var plans = CreatePlans(db);
+
+        var plan = (await plans.ForOperationalProjectAsync(project.Id))!;
+
+        Assert.False(plan.Impact.CanDelete);
+        Assert.DoesNotContain(plan.Items, item => item.Kind == HardDeleteItemKind.LocalFile);
+    }
+
+    [Fact]
+    public async Task ProjectPlan_SurveyFiles_DeleteWithTheProject_AndTheDriveFolderIsUnlinkedWhenDriveIsKept()
+    {
+        using var db = DbContextFactory.Create();
+        var project = await SeedProjectAsync(db, "PJ-SURVEY-FILES");
+        var survey = new Survey
+        {
+            Code = "SV-PJ-FILES",
+            Location = "Site",
+            SurveyDate = DateTime.UtcNow,
+            OperationalProjectId = project.Id,
+            DriveFolderId = "survey-folder",
+        };
+        db.Surveys.Add(survey);
+        await db.SaveChangesAsync();
+        db.SurveyMedia.Add(new SurveyMedia
+        {
+            SurveyId = survey.Id,
+            OriginalFileName = "site.jpg",
+            StoredFileName = "stored.jpg",
+            ContentType = "image/jpeg",
+            Extension = ".jpg",
+            Size = 10,
+            RelativePath = $"/files/survey-media/{survey.Id}/stored.jpg",
+        });
+        await db.SaveChangesAsync();
+        var plans = CreatePlans(db);
+
+        var plan = (await plans.ForOperationalProjectAsync(project.Id))!;
+
+        Assert.True(plan.Impact.CanDelete);
+        Assert.Contains(plan.Items, item => item.Kind == HardDeleteItemKind.LocalFile &&
+            item.ActionIdentifier == $"/files/survey-media/{survey.Id}/stored.jpg");
+        Assert.Equal(DeletionImpactActions.Delete,
+            plan.Impact.Items.Single(item => item.Key == "operations.surveyMedia").Action);
+        Assert.Equal(DeletionImpactActions.Unlink,
+            plan.Impact.Items.Single(item => item.Key == "operations.surveyDriveFolders").Action);
+
+        var withDriveDelete = (await CreatePlans(db, deleteDriveFiles: true).ForOperationalProjectAsync(project.Id))!;
+        Assert.False(withDriveDelete.Impact.CanDelete);
+        Assert.Equal(DeletionImpactActions.Block,
+            withDriveDelete.Impact.Items.Single(item => item.Key == "operations.surveyDriveFolders").Action);
+    }
+
+    [Fact]
+    public async Task ProjectPlan_SyncingSurveyMedia_BlocksTheDelete()
+    {
+        using var db = DbContextFactory.Create();
+        var project = await SeedProjectAsync(db, "PJ-SURVEY-SYNCING");
+        var survey = new Survey
+        {
+            Code = "SV-PJ-SYNC",
+            Location = "Site",
+            SurveyDate = DateTime.UtcNow,
+            OperationalProjectId = project.Id,
+        };
+        db.Surveys.Add(survey);
+        await db.SaveChangesAsync();
+        db.SurveyMedia.Add(new SurveyMedia
+        {
+            SurveyId = survey.Id,
+            OriginalFileName = "syncing.jpg",
+            StoredFileName = "syncing.jpg",
+            ContentType = "image/jpeg",
+            Extension = ".jpg",
+            Size = 10,
+            RelativePath = $"/files/survey-media/{survey.Id}/syncing.jpg",
+            SyncStatus = SurveyMediaSyncStatus.Processing,
+        });
+        await db.SaveChangesAsync();
+        var plans = CreatePlans(db);
+
+        var plan = (await plans.ForOperationalProjectAsync(project.Id))!;
+
+        Assert.False(plan.Impact.CanDelete);
         Assert.DoesNotContain(plan.Items, item => item.Kind == HardDeleteItemKind.LocalFile);
     }
 
@@ -284,14 +395,14 @@ public sealed class ProjectDriveDeletionPlannerTests
         Assert.False(await db.OperationalProjects.AnyAsync(item => item.Id == project.Id));
     }
 
-    private ProjectHardDeletePlanService CreatePlans(AppDbContext db)
+    private ProjectHardDeletePlanService CreatePlans(AppDbContext db, bool deleteDriveFiles = false)
     {
         var preservingOptions = new GoogleDriveOptions
         {
             Enabled = true,
             InstanceId = options.InstanceId,
             RootFolderId = options.RootFolderId,
-            DeleteDriveFilesOnWebDelete = false,
+            DeleteDriveFilesOnWebDelete = deleteDriveFiles,
         };
         var files = new Mock<IHardDeleteFileService>();
         files.Setup(item => item.ValidateManagedPath(It.IsAny<string>())).Returns((string path) => path);

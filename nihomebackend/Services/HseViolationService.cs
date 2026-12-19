@@ -221,8 +221,9 @@ public sealed class HseViolationService(AppDbContext db) : IHseViolationService
         var items = new List<DeletionImpactItemResponse>();
         if (!allowedStatus)
             items.Add(new DeletionImpactItemResponse { Key = "construction.recordState", Action = DeletionImpactActions.Block, Count = 1, Examples = [entity.Status.ToString()] });
+        // Evidence paths only point at files that their own module keeps, so deleting the violation drops the links.
         if (hasEvidence)
-            items.Add(new DeletionImpactItemResponse { Key = "construction.hseEvidenceCleanup", Action = DeletionImpactActions.Block, Count = 1 });
+            items.Add(new DeletionImpactItemResponse { Key = "construction.hseEvidenceLinks", Action = DeletionImpactActions.Unlink, Count = 1 });
         if (eventCount > 0)
             items.Add(new DeletionImpactItemResponse { Key = "construction.hseEvents", Action = DeletionImpactActions.Delete, Count = eventCount });
         return new DeletionImpactResponse
@@ -232,7 +233,7 @@ public sealed class HseViolationService(AppDbContext db) : IHseViolationService
             ResourceLabel = entity.Code,
             RequiredConfirmation = entity.Code,
             PlanToken = token,
-            CanDelete = allowedStatus && !hasEvidence,
+            CanDelete = allowedStatus,
             TotalAffected = 1 + eventCount,
             Items = items,
         };
@@ -245,7 +246,7 @@ public sealed class HseViolationService(AppDbContext db) : IHseViolationService
         if (!string.Equals(request.PlanToken?.Trim(), impact.PlanToken, StringComparison.Ordinal))
             throw new DeletionPlanChangedException("Dữ liệu liên quan đã thay đổi. Vui lòng xem lại danh sách ảnh hưởng trước khi xoá.");
         if (!impact.CanDelete)
-            throw new HseViolationOperationException("Không thể xoá vi phạm HSE khi hồ sơ còn mở hoặc còn bằng chứng cần dọn an toàn.");
+            throw new HseViolationOperationException("Không thể xoá vi phạm HSE khi hồ sơ còn mở.");
         if (!string.Equals(request.Confirmation, impact.RequiredConfirmation, StringComparison.Ordinal))
             throw new HseViolationOperationException($"Mã xác nhận không đúng. Vui lòng nhập chính xác '{impact.RequiredConfirmation}'.");
         if (string.IsNullOrWhiteSpace(request.RowVersion))

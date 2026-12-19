@@ -1036,7 +1036,7 @@ public class SurveyMediaControllerTests : IntegrationTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public async Task Delete_SurveyWithMediaIsRejected_ThenDeletingMediaAllowsSurveyDeletion()
+    public async Task Delete_SurveyWithMedia_RemovesTheMediaFileWithTheSurvey()
     {
         await AuthenticateAsSalesManagerAsync();
         var surveyId = await CreateSurveyAsync("Delete guarded media");
@@ -1046,26 +1046,18 @@ public class SurveyMediaControllerTests : IntegrationTestBase, IAsyncLifetime
             .Select(media => media.RelativePath)
             .SingleAsync());
 
-        var impact = await ReadJsonAsync(await Client.GetAsync($"/api/surveys/{surveyId}/deletion-impact"));
-        impact.GetProperty("canDelete").GetBoolean().Should().BeFalse();
-        impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
-            item.GetProperty("key").GetString() == "survey.media" &&
-            item.GetProperty("action").GetString() == "Block");
-
-        var guardedDelete = await ConfirmSurveyDeleteAsync(surveyId, impact);
-        guardedDelete.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await WithDbAsync(db => db.Surveys.AnyAsync(survey => survey.Id == surveyId))).Should().BeTrue();
-        (await WithDbAsync(db => db.SurveyMedia.AnyAsync(media => media.Id == mediaId))).Should().BeTrue();
         File.Exists(ResolveStoredPath(storedPath)).Should().BeTrue();
 
-        (await Client.DeleteAsync($"/api/surveys/{surveyId}/media/{mediaId}"))
-            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var impact = await ReadJsonAsync(await Client.GetAsync($"/api/surveys/{surveyId}/deletion-impact"));
+        impact.GetProperty("canDelete").GetBoolean().Should().BeTrue();
+        impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
+            item.GetProperty("key").GetString() == "survey.media" &&
+            item.GetProperty("action").GetString() == "Delete");
+
+        (await ConfirmSurveyDeleteAsync(surveyId, impact)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Client.GetAsync($"/api/surveys/{surveyId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await WithDbAsync(db => db.SurveyMedia.AnyAsync(media => media.Id == mediaId))).Should().BeFalse();
         File.Exists(ResolveStoredPath(storedPath)).Should().BeFalse();
-        var clearedImpact = await ReadJsonAsync(await Client.GetAsync($"/api/surveys/{surveyId}/deletion-impact"));
-        (await ConfirmSurveyDeleteAsync(surveyId, clearedImpact))
-            .StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await Client.GetAsync($"/api/surveys/{surveyId}"))
-            .StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]

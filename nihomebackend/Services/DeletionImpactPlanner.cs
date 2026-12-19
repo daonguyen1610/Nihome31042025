@@ -684,7 +684,7 @@ internal static class DeletionImpactPlanner
             db.ProjectComplaints.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.Number.ToString(), ct);
         // Gate requests are the evidence of a signed-off handover, so a project with one cannot be deleted.
         await AddAsync(items, "operations.projectClosureGates", DeletionImpactActions.Block,
-            db.ProjectClosureGates.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => ((int)x.Gate).ToString(), ct);
+            db.ProjectClosureGates.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.Gate.ToString(), ct);
         // Equipment history cards and their moves are kept, so a project that holds equipment or appears in a move cannot be deleted.
         await AddAsync(items, "operations.equipment", DeletionImpactActions.Block,
             db.Equipment.Where(x => x.CurrentProjectId == projectId), x => x.Id, x => x.Code, ct);
@@ -764,7 +764,7 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "operations.driveFolders", DeletionImpactActions.Unlink,
             db.ProjectDriveFolders.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Category.ToString(), ct);
-        await AddAsync(items, "operations.surveyMedia", DeletionImpactActions.Block,
+        await AddAsync(items, "operations.surveyMedia", DeletionImpactActions.Delete,
             db.SurveyMedia.Where(item => item.Survey.OperationalProjectId == projectId), item => item.Id,
             item => item.OriginalFileName, ct);
         var surveyFolders = await db.Surveys.AsNoTracking()

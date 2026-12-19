@@ -1004,9 +1004,16 @@ Chi tiết thêm:
   `USER_DELETE_BLOCKED` (409). Không có xoá hàng loạt.
 - Design/Operational Project dọn file local được quản lý ngay trong operation:
   mỗi đường dẫn hợp lệ thành item `LocalFile` (quarantine, finalizer, purge; lỗi
-  thì khôi phục). Tài liệu dự án chưa có `DriveFileId` và ở trạng thái `Pending` hoặc
-  `Failed` cũng đi theo cách này; tài liệu đã đồng bộ, đang xử lý hoặc xung đột vẫn
-  chặn. Đường dẫn không an toàn hoặc còn bản ghi ngoài phạm vi dùng
+  thì khôi phục). Tài liệu dự án `Pending` hoặc `Failed` chưa có `DriveFileId` cũng đi
+  theo cách này; khi `DeleteDriveFilesOnWebDelete` tắt, tài liệu `Synced` và tài liệu
+  `Pending` hoặc `Failed` có `DriveFileId` cũng vậy (Drive không bị chạm). Khi cài đặt
+  bật, tài liệu có bản sao Drive vẫn chặn; tài liệu đang xử lý hoặc xung đột luôn chặn.
+  Tệp `SurveyMedia` của dự án (nguồn `ProjectDocumentSourceModule.Survey` không còn tính là
+  tài liệu CRM độc lập) thành item `LocalFile`; tệp đang đồng bộ hoặc có `DriveFileId`
+  khi cài đặt bật thì chặn. `operations.surveyDriveFolders` thành `Unlink` khi cài đặt tắt.
+  Xóa phiếu khảo sát (`SurveyHardDeleteHandler`) lập item `LocalFile` cho từng tệp và
+  xếp hàng xóa tài liệu dự án nguồn qua `StageExistingManagedFileDeleteAsync`, như khi xóa
+  một tệp. `construction.hseEvidenceLinks` là `Unlink`: bằng chứng HSE chỉ là đường dẫn. Đường dẫn không an toàn hoặc còn bản ghi ngoài phạm vi dùng
   chung vẫn chặn xoá. Replica Drive vẫn do service đồng bộ của module nguồn xoá
   qua luồng có quyền riêng. Sidecar xoá Drive thất bại vẫn
   là blocker; quản lý Operational Project có quyền có thể thử lại thủ công kể cả

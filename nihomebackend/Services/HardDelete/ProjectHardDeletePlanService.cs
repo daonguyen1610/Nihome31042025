@@ -123,16 +123,27 @@ public sealed class ProjectHardDeletePlanService(
             .ToList();
         var localDeletes = new List<HardDeleteItemDefinition>();
         var blockedReferences = await PlanManagedFileDeletesAsync(designReferences, documentIds, localDeletes, ct);
-        var blockedDocuments = await PlanLocalOnlyDocumentDeletesAsync(
-            directDocuments, designReferences, documentIds, localDeletes, ct);
+        var deleteDriveFiles = driveOptions.DeleteDriveFilesOnWebDelete;
+        var blockedDocuments = await PlanDocumentFileDeletesAsync(
+            directDocuments, designReferences, documentIds, deleteDriveFiles, localDeletes, ct);
+        var blockedSurveyMedia = includeFolders
+            ? await PlanSurveyMediaDeletesAsync(
+                impact.ResourceId, documentIds, deleteDriveFiles, localDeletes, identities, ct)
+            : Array.Empty<SurveyMedia>();
         var blockers = blockedReferences.Select(reference => reference.Identifier)
             .Concat(blockedDocuments.Select(document => $"project-document:{document.Id}"))
+            .Concat(blockedSurveyMedia.Select(media => $"survey-media:{media.Id}"))
             .ToList();
         var resolutionLinks = blockedReferences.Select(ManualResolutionLink)
             .Concat(blockedDocuments.Select(document => new DeletionImpactLinkResponse
             {
                 Label = document.OriginalFileName,
                 Url = $"/admin/operational-projects/{document.OperationalProjectId}#project-documents",
+            }))
+            .Concat(blockedSurveyMedia.Select(media => new DeletionImpactLinkResponse
+            {
+                Label = media.OriginalFileName,
+                Url = $"/admin/surveys/{media.SurveyId}",
             }))
             .GroupBy(link => link.Url, StringComparer.Ordinal)
             .Select(group => group.First())
@@ -191,14 +202,6 @@ public sealed class ProjectHardDeletePlanService(
                 }
             }
 
-            var surveyMediaLinks = await db.SurveyMedia.AsNoTracking()
-                .Where(item => item.Survey.OperationalProjectId == impact.ResourceId)
-                .Select(item => new DeletionImpactLinkResponse
-                {
-                    Label = item.OriginalFileName,
-                    Url = $"/admin/surveys/{item.SurveyId}",
-                })
-                .ToListAsync(ct);
             var surveyLinks = await db.Surveys.AsNoTracking()
                 .Where(item => item.OperationalProjectId == impact.ResourceId && item.DriveFolderId != null)
                 .Select(item => new DeletionImpactLinkResponse
@@ -207,8 +210,11 @@ public sealed class ProjectHardDeletePlanService(
                     Url = $"/admin/surveys/{item.Id}",
                 })
                 .ToListAsync(ct);
-            SetResolutionLinks(impact, "operations.surveyMedia", surveyMediaLinks);
             SetResolutionLinks(impact, "operations.surveyDriveFolders", surveyLinks);
+            // With the setting off, Drive is never touched, so a survey folder there cannot block the delete.
+            var surveyFolderImpact = impact.Items.SingleOrDefault(item => item.Key == "operations.surveyDriveFolders");
+            if (surveyFolderImpact is not null && !deleteDriveFiles)
+                surveyFolderImpact.Action = DeletionImpactActions.Unlink;
         }
 
         var attachments = await db.OperationalProjectAssignmentAttachments.AsNoTracking()
@@ -292,13 +298,15 @@ public sealed class ProjectHardDeletePlanService(
         .ToList();
 
     /// <summary>
-    /// A document that never reached Google Drive has only its local file to clean, so it goes with the Project.
-    /// A document that is synced, in flight or in conflict may have a Drive replica and keeps blocking.
+    /// The local file of a document goes with the Project when its Drive side needs nothing: it never reached Drive,
+    /// or the setting that deletes Drive files with the web record is off. A document in flight or in conflict,
+    /// or with a Drive replica that the setting would delete, keeps blocking until it is removed at its source.
     /// </summary>
-    private async Task<IReadOnlyList<ProjectDocument>> PlanLocalOnlyDocumentDeletesAsync(
+    private async Task<IReadOnlyList<ProjectDocument>> PlanDocumentFileDeletesAsync(
         IReadOnlyCollection<ProjectDocument> documents,
         IReadOnlyCollection<DeletionImpactPlanner.ManagedFileReference> references,
         IReadOnlyCollection<long> scopeDocumentIds,
+        bool deleteDriveFiles,
         List<HardDeleteItemDefinition> localDeletes,
         CancellationToken ct)
     {
@@ -313,7 +321,8 @@ public sealed class ProjectHardDeletePlanService(
                 blocked.Add(document);
                 continue;
             }
-            if (!IsLocalOnly(document) || await IsUsedOutsideScopeAsync(path, scopeDocumentIds, scopeDesignIds, ct))
+            if (!CanDeleteWithProject(document, deleteDriveFiles) ||
+                await IsUsedOutsideScopeAsync(path, scopeDocumentIds, scopeDesignIds, ct))
             {
                 blocked.Add(document);
                 continue;
@@ -325,9 +334,55 @@ public sealed class ProjectHardDeletePlanService(
         return blocked;
     }
 
-    private static bool IsLocalOnly(ProjectDocument document) =>
-        string.IsNullOrEmpty(document.DriveFileId) &&
-        document.SyncStatus is ProjectDocumentSyncStatus.Pending or ProjectDocumentSyncStatus.Failed;
+    private static bool CanDeleteWithProject(ProjectDocument document, bool deleteDriveFiles) =>
+        document.SyncStatus switch
+        {
+            ProjectDocumentSyncStatus.Pending or ProjectDocumentSyncStatus.Failed =>
+                !deleteDriveFiles || string.IsNullOrEmpty(document.DriveFileId),
+            ProjectDocumentSyncStatus.Synced => !deleteDriveFiles,
+            _ => false,
+        };
+
+    /// <summary>
+    /// Survey files go with their surveys. A file that is syncing, has a Drive replica that the setting would
+    /// delete, sits outside the managed roots or is used elsewhere stays and blocks.
+    /// </summary>
+    private async Task<IReadOnlyList<SurveyMedia>> PlanSurveyMediaDeletesAsync(
+        int projectId,
+        IReadOnlyCollection<long> scopeDocumentIds,
+        bool deleteDriveFiles,
+        List<HardDeleteItemDefinition> localDeletes,
+        List<string> identities,
+        CancellationToken ct)
+    {
+        var mediaItems = await db.SurveyMedia.AsNoTracking()
+            .Where(item => item.Survey.OperationalProjectId == projectId)
+            .OrderBy(item => item.Id)
+            .ToListAsync(ct);
+        var blocked = new List<SurveyMedia>();
+        foreach (var media in mediaItems)
+        {
+            identities.Add($"survey-media:{media.Id}:{media.RelativePath}:{media.SyncStatus}:{media.DriveFileId}");
+            string path;
+            try { path = files.ValidateManagedPath(media.RelativePath.Trim()); }
+            catch (HardDeleteFileException)
+            {
+                blocked.Add(media);
+                continue;
+            }
+            var driveReplicaBlocks = deleteDriveFiles && !string.IsNullOrEmpty(media.DriveFileId);
+            if (media.SyncStatus == SurveyMediaSyncStatus.Processing || driveReplicaBlocks ||
+                await IsUsedOutsideScopeAsync(path, scopeDocumentIds, [], ct))
+            {
+                blocked.Add(media);
+                continue;
+            }
+            if (localDeletes.All(item => item.ActionIdentifier != path))
+                localDeletes.Add(new HardDeleteItemDefinition(
+                    HardDeleteItemKind.LocalFile, path, localDeletes.Count));
+        }
+        return blocked;
+    }
 
     private async Task<bool> IsUsedOutsideScopeAsync(
         string path,
@@ -368,12 +423,14 @@ public sealed class ProjectHardDeletePlanService(
             },
         };
 
+    // Survey files carry the customer, yet their surveys belong to the Project, so they are not independent CRM files.
     private static bool IsIndependentCrmDocument(ProjectDocument document) =>
-        document.SourceModule == ProjectDocumentSourceModule.Crm ||
-        document.CustomerId.HasValue ||
-        document.ContractId.HasValue ||
-        document.SourceEntityType is nameof(QuoteDocument) or nameof(ContractAttachment) or
-            nameof(ContractAppendix);
+        document.SourceModule != ProjectDocumentSourceModule.Survey &&
+        (document.SourceModule == ProjectDocumentSourceModule.Crm ||
+         document.CustomerId.HasValue ||
+         document.ContractId.HasValue ||
+         document.SourceEntityType is nameof(QuoteDocument) or nameof(ContractAttachment) or
+             nameof(ContractAppendix));
 
     private static string DocumentIdentity(ProjectDocument document) => string.Join(':',
         "document", document.Id, document.OperationalProjectId, document.SourceModule,
