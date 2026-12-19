@@ -7,7 +7,7 @@ This file guides Antigravity and other non-Claude agents working in Nihome (`nih
 Project rules live in two canonical files shared with Claude Code:
 
 - `.specify/memory/constitution.md`: binding principles, domain guardrails, UI, validation, hard-delete, testing and documentation rules.
-- `CLAUDE.md`: day-to-day workflow, spec-kit sequence, checks, live UI test procedure and git rules.
+- `CLAUDE.md`: day-to-day workflow, spec-kit sequence, checks, live UI test procedure and git rules. Its long procedures sit in `.specify/guides/`: `live-ui-test.md`, `git-commits.md`, `bug-reports.md`, `spec-kit-steps.md` and `spec-flowcharts.md`. Read the one that fits the task.
 - `DESIGN.md`: visual rules for all authenticated admin UI.
 
 Read the relevant sections of `.specify/memory/constitution.md` and `CLAUDE.md` before changing specs, code or docs. When rules conflict, follow this order: system instructions, current user request, constitution, `CLAUDE.md` and `DESIGN.md`, then existing code conventions.
