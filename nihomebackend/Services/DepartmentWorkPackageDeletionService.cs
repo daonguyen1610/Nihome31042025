@@ -157,7 +157,7 @@ public sealed partial class DepartmentWorkPackageService
         if (!string.Equals(request.Confirmation, impact.RequiredConfirmation, StringComparison.Ordinal))
             throw Error("Nhập đúng mã nhóm và mã WBS để xác nhận xóa vĩnh viễn.");
         if (!impact.CanDelete)
-            throw Error("Còn tệp đính kèm trên máy chủ hoặc email duyệt đang chờ gửi. Hãy xem danh sách ảnh hưởng và xử lý các mục đó trước khi xóa đầu việc.");
+            throw Error("Còn email duyệt đang chờ gửi. Hãy xem danh sách ảnh hưởng và xử lý mục đó trước khi xóa đầu việc.");
         CrmConcurrency.Apply(db, task, request.RowVersion);
 
         var deletedTasks = new[] { task }.Concat(descendants).ToList();
@@ -172,8 +172,10 @@ public sealed partial class DepartmentWorkPackageService
             .Where(item => deletedIds.Contains(item.WorkTaskId) || deletedIds.Contains(item.PredecessorTaskId)).ToListAsync(ct));
         db.DepartmentWorkTaskCcUsers.RemoveRange(await db.DepartmentWorkTaskCcUsers
             .Where(item => deletedIds.Contains(item.WorkTaskId)).ToListAsync(ct));
-        db.DepartmentWorkTaskAttachments.RemoveRange(await db.DepartmentWorkTaskAttachments
-            .Where(item => deletedIds.Contains(item.WorkTaskId)).ToListAsync(ct));
+        var attachments = await db.DepartmentWorkTaskAttachments
+            .Where(item => deletedIds.Contains(item.WorkTaskId)).ToListAsync(ct);
+        var storedPaths = StoredAttachmentPaths(attachments);
+        db.DepartmentWorkTaskAttachments.RemoveRange(attachments);
         db.EntityTranslations.RemoveRange(await db.EntityTranslations.Where(item =>
             item.EntityType == EntityTypes.DepartmentWorkTask && deletedIds.Contains(item.EntityId)).ToListAsync(ct));
         db.ApprovalEmails.RemoveRange(await TaskApprovalEmails(deletedIds).ToListAsync(ct));
@@ -191,7 +193,20 @@ public sealed partial class DepartmentWorkPackageService
         await AddHistoryAsync(packageId, "Task", taskId, "Deleted",
             new { RootTask = task.WbsCode + " · " + task.Title, DescendantCount = descendants.Count }, callerUserId, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
+        DeleteStoredAttachmentFiles(storedPaths, packageId);
         return true;
+    }
+
+    private static List<string> StoredAttachmentPaths(IEnumerable<DepartmentWorkTaskAttachment> attachments) =>
+        attachments.Where(item => item.StorageDeletedAt == null).Select(item => item.Path).ToList();
+
+    // The files go once the rows are committed. A failure leaves an orphan file in the log, never a row that points nowhere.
+    private void DeleteStoredAttachmentFiles(IEnumerable<string> paths, int packageId)
+    {
+        foreach (var path in paths)
+            if (!taskStorage.Delete(path, BusinessDocumentArea.WorkTasks))
+                logger.LogWarning("Attachment file {Path} of deleted work package {PackageId} could not be removed from storage.",
+                    path, packageId);
     }
 
     public async Task<int> PurgeExpiredDisabledTasksAsync(DateTime utcNow, CancellationToken ct = default)
@@ -331,8 +346,10 @@ public sealed partial class DepartmentWorkPackageService
             document.SourceRecordId = null;
         }
         db.DepartmentWorkTaskDependencies.RemoveRange(await db.DepartmentWorkTaskDependencies.Where(item => taskIds.Contains(item.WorkTaskId) || taskIds.Contains(item.PredecessorTaskId)).ToListAsync(ct));
-        db.DepartmentWorkTaskAttachments.RemoveRange(await db.DepartmentWorkTaskAttachments
-            .Where(item => taskIds.Contains(item.WorkTaskId)).ToListAsync(ct));
+        var attachments = await db.DepartmentWorkTaskAttachments
+            .Where(item => taskIds.Contains(item.WorkTaskId)).ToListAsync(ct);
+        var storedPaths = StoredAttachmentPaths(attachments);
+        db.DepartmentWorkTaskAttachments.RemoveRange(attachments);
         db.EntityTranslations.RemoveRange(await db.EntityTranslations.Where(item =>
             (item.EntityType == EntityTypes.DepartmentWorkPackage && item.EntityId == id) ||
             (item.EntityType == EntityTypes.DepartmentWorkTask && taskIds.Contains(item.EntityId))).ToListAsync(ct));
@@ -341,6 +358,7 @@ public sealed partial class DepartmentWorkPackageService
         db.ApprovalEmails.RemoveRange(await DeletionImpactPlanner.WorkTaskApprovalEmails(db, taskIds).ToListAsync(ct));
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
+        DeleteStoredAttachmentFiles(storedPaths, id);
         return true;
     }
 }

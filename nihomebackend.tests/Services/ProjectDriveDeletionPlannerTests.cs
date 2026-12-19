@@ -2,6 +2,7 @@ using Moq;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NihomeBackend.Constants;
+using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
@@ -156,6 +157,57 @@ public sealed class ProjectDriveDeletionPlannerTests
     }
 
     [Fact]
+    public async Task ProjectPlan_DocumentNeverSyncedToDrive_DeletesItsLocalFileWithTheProject()
+    {
+        using var db = DbContextFactory.Create();
+        var project = await SeedProjectAsync(db, "PJ-LOCAL-DOC");
+        await AddDocumentAsync(db, project.Id, "/files/project-documents/local-only.pdf",
+            ProjectDocumentSyncStatus.Pending, driveFileId: null);
+        var plans = CreatePlans(db);
+
+        var plan = (await plans.ForOperationalProjectAsync(project.Id))!;
+
+        Assert.True(plan.Impact.CanDelete);
+        Assert.Contains(plan.Items, item => item.Kind == HardDeleteItemKind.LocalFile &&
+            item.ActionIdentifier == "/files/project-documents/local-only.pdf");
+        Assert.DoesNotContain(plan.Impact.Items, item => item.Key == "operations.pendingDocuments");
+    }
+
+    [Fact]
+    public async Task ProjectPlan_DocumentWithDriveReplica_StillBlocksTheDelete()
+    {
+        using var db = DbContextFactory.Create();
+        var project = await SeedProjectAsync(db, "PJ-SYNCED-DOC");
+        await AddDocumentAsync(db, project.Id, "/files/project-documents/synced.pdf",
+            ProjectDocumentSyncStatus.Synced, driveFileId: "drive-file");
+        var plans = CreatePlans(db);
+
+        var plan = (await plans.ForOperationalProjectAsync(project.Id))!;
+
+        Assert.False(plan.Impact.CanDelete);
+        Assert.Equal(DeletionImpactActions.Block,
+            plan.Impact.Items.Single(item => item.Key == "operations.pendingDocuments").Action);
+        Assert.DoesNotContain(plan.Items, item => item.Kind == HardDeleteItemKind.LocalFile);
+    }
+
+    [Fact]
+    public async Task ProjectPlan_LocalFileSharedWithAnotherProject_StillBlocksTheDelete()
+    {
+        using var db = DbContextFactory.Create();
+        var project = await SeedProjectAsync(db, "PJ-SHARED-DOC");
+        var other = await SeedProjectAsync(db, "PJ-OTHER-DOC");
+        const string sharedPath = "/files/project-documents/shared.pdf";
+        await AddDocumentAsync(db, project.Id, sharedPath, ProjectDocumentSyncStatus.Pending, driveFileId: null);
+        await AddDocumentAsync(db, other.Id, sharedPath, ProjectDocumentSyncStatus.Pending, driveFileId: null);
+        var plans = CreatePlans(db);
+
+        var plan = (await plans.ForOperationalProjectAsync(project.Id))!;
+
+        Assert.False(plan.Impact.CanDelete);
+        Assert.DoesNotContain(plan.Items, item => item.Kind == HardDeleteItemKind.LocalFile);
+    }
+
+    [Fact]
     public async Task DurableProjectDelete_ResumesAfterChildDeletedAndFinalizesRoot()
     {
         using var db = DbContextFactory.Create();
@@ -230,6 +282,45 @@ public sealed class ProjectDriveDeletionPlannerTests
         Assert.Equal(HardDeleteOperationStatus.Completed, completed.Status);
         Assert.Empty(remote);
         Assert.False(await db.OperationalProjects.AnyAsync(item => item.Id == project.Id));
+    }
+
+    private ProjectHardDeletePlanService CreatePlans(AppDbContext db)
+    {
+        var preservingOptions = new GoogleDriveOptions
+        {
+            Enabled = true,
+            InstanceId = options.InstanceId,
+            RootFolderId = options.RootFolderId,
+            DeleteDriveFilesOnWebDelete = false,
+        };
+        var files = new Mock<IHardDeleteFileService>();
+        files.Setup(item => item.ValidateManagedPath(It.IsAny<string>())).Returns((string path) => path);
+        return new ProjectHardDeletePlanService(
+            db, Mock.Of<IGoogleDriveAdapter>(), new TestGoogleDriveSettingsStore(preservingOptions), files.Object);
+    }
+
+    private static async Task<OperationalProject> SeedProjectAsync(AppDbContext db, string code)
+    {
+        var project = new OperationalProject { Code = code, Name = "NICON " + code, CustomerId = 10 };
+        db.OperationalProjects.Add(project);
+        await db.SaveChangesAsync();
+        return project;
+    }
+
+    private static async Task AddDocumentAsync(
+        AppDbContext db, int projectId, string localPath, ProjectDocumentSyncStatus status, string? driveFileId)
+    {
+        db.ProjectDocuments.Add(new ProjectDocument
+        {
+            OperationalProjectId = projectId,
+            LocalPath = localPath,
+            OriginalFileName = Path.GetFileName(localPath),
+            ContentType = "application/pdf",
+            Sha256 = new string('a', 64),
+            SyncStatus = status,
+            DriveFileId = driveFileId,
+        });
+        await db.SaveChangesAsync();
     }
 
     private static DriveItem Folder(string id, string parent, IReadOnlyDictionary<string, string> properties) =>

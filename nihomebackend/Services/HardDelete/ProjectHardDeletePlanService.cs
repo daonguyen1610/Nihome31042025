@@ -123,11 +123,13 @@ public sealed class ProjectHardDeletePlanService(
             .ToList();
         var localDeletes = new List<HardDeleteItemDefinition>();
         var blockedReferences = await PlanManagedFileDeletesAsync(designReferences, documentIds, localDeletes, ct);
+        var blockedDocuments = await PlanLocalOnlyDocumentDeletesAsync(
+            directDocuments, designReferences, documentIds, localDeletes, ct);
         var blockers = blockedReferences.Select(reference => reference.Identifier)
-            .Concat(directDocuments.Select(document => $"project-document:{document.Id}"))
+            .Concat(blockedDocuments.Select(document => $"project-document:{document.Id}"))
             .ToList();
         var resolutionLinks = blockedReferences.Select(ManualResolutionLink)
-            .Concat(directDocuments.Select(document => new DeletionImpactLinkResponse
+            .Concat(blockedDocuments.Select(document => new DeletionImpactLinkResponse
             {
                 Label = document.OriginalFileName,
                 Url = $"/admin/operational-projects/{document.OperationalProjectId}#project-documents",
@@ -259,11 +261,7 @@ public sealed class ProjectHardDeletePlanService(
         List<HardDeleteItemDefinition> localDeletes,
         CancellationToken ct)
     {
-        var scopeDesignIds = references
-            .Where(reference => reference.SourceEntityType is nameof(BasicDesignDoc) or nameof(ShopDrawing))
-            .Select(reference => reference.OwnerId)
-            .Distinct()
-            .ToList();
+        var scopeDesignIds = ScopeDesignIds(references);
         var blocked = new List<DeletionImpactPlanner.ManagedFileReference>();
         foreach (var reference in references.OrderBy(item => item.Identifier, StringComparer.Ordinal))
         {
@@ -285,6 +283,51 @@ public sealed class ProjectHardDeletePlanService(
         }
         return blocked;
     }
+
+    private static List<int> ScopeDesignIds(
+        IReadOnlyCollection<DeletionImpactPlanner.ManagedFileReference> references) => references
+        .Where(reference => reference.SourceEntityType is nameof(BasicDesignDoc) or nameof(ShopDrawing))
+        .Select(reference => reference.OwnerId)
+        .Distinct()
+        .ToList();
+
+    /// <summary>
+    /// A document that never reached Google Drive has only its local file to clean, so it goes with the Project.
+    /// A document that is synced, in flight or in conflict may have a Drive replica and keeps blocking.
+    /// </summary>
+    private async Task<IReadOnlyList<ProjectDocument>> PlanLocalOnlyDocumentDeletesAsync(
+        IReadOnlyCollection<ProjectDocument> documents,
+        IReadOnlyCollection<DeletionImpactPlanner.ManagedFileReference> references,
+        IReadOnlyCollection<long> scopeDocumentIds,
+        List<HardDeleteItemDefinition> localDeletes,
+        CancellationToken ct)
+    {
+        var scopeDesignIds = ScopeDesignIds(references);
+        var blocked = new List<ProjectDocument>();
+        foreach (var document in documents)
+        {
+            string path;
+            try { path = files.ValidateManagedPath(document.LocalPath.Trim()); }
+            catch (HardDeleteFileException)
+            {
+                blocked.Add(document);
+                continue;
+            }
+            if (!IsLocalOnly(document) || await IsUsedOutsideScopeAsync(path, scopeDocumentIds, scopeDesignIds, ct))
+            {
+                blocked.Add(document);
+                continue;
+            }
+            if (localDeletes.All(item => item.ActionIdentifier != path))
+                localDeletes.Add(new HardDeleteItemDefinition(
+                    HardDeleteItemKind.LocalFile, path, localDeletes.Count));
+        }
+        return blocked;
+    }
+
+    private static bool IsLocalOnly(ProjectDocument document) =>
+        string.IsNullOrEmpty(document.DriveFileId) &&
+        document.SyncStatus is ProjectDocumentSyncStatus.Pending or ProjectDocumentSyncStatus.Failed;
 
     private async Task<bool> IsUsedOutsideScopeAsync(
         string path,

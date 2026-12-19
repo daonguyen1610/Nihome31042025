@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using NihomeBackend.Models;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
@@ -280,36 +282,20 @@ public sealed class DepartmentWorkPackagesControllerTests(NihomeWebApplicationFa
             $"/api/work-packages/{packageId}/tasks/{taskId}/deletion-impact");
         impactResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         var impact = await ReadJsonAsync(impactResponse);
-        impact.GetProperty("canDelete").GetBoolean().Should().BeFalse();
+        impact.GetProperty("canDelete").GetBoolean().Should().BeTrue();
         impact.GetProperty("items").EnumerateArray()
             .Single(item => item.GetProperty("key").GetString() == "workTasks.descendants")
             .GetProperty("count").GetInt32().Should().Be(2);
-        impact.GetProperty("items").EnumerateArray()
-            .Single(item => item.GetProperty("key").GetString() == "workTasks.attachmentCleanup")
-            .GetProperty("count").GetInt32().Should().Be(1);
+        var attachmentItem = impact.GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("key").GetString() == "workTasks.attachments");
+        attachmentItem.GetProperty("action").GetString().Should().Be("Delete");
+        attachmentItem.GetProperty("count").GetInt32().Should().Be(1);
 
         async Task<HttpResponseMessage> DeletePermanentlyAsync(
             string? confirmation, string? planToken, string? rowVersion) =>
             await SendAsync(HttpMethod.Delete,
                 $"/api/work-packages/{packageId}/tasks/{taskId}/permanent",
                 new { confirmation, planToken, rowVersion }, rowVersion);
-
-        var blockedDelete = await DeletePermanentlyAsync(
-            impact.GetProperty("requiredConfirmation").GetString(),
-            impact.GetProperty("planToken").GetString(),
-            parent.GetProperty("rowVersion").GetString());
-        blockedDelete.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        await WithDbAsync(async db =>
-        {
-            (await db.DepartmentWorkTasks.CountAsync(item => item.Id == taskId || item.Id == childId))
-                .Should().Be(2);
-            (await db.DepartmentWorkTasks.Where(item => item.Id == taskId || item.Id == childId)
-                .AllAsync(item => item.Status == WorkTaskStatus.Disabled)).Should().BeTrue();
-            (await db.DepartmentWorkTaskAttachments.SingleAsync(item => item.Id == attachmentId))
-                .StorageDeletedAt.Should().BeNull();
-            (await db.PermitChecklistItems.Where(item => item.Id == permitId)
-                .Select(item => item.WorkTaskId).SingleAsync()).Should().Be(childId);
-        });
 
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         (await Client.GetAsync($"/api/work-packages/{packageId}/tasks/{taskId}/deletion-impact"))
@@ -322,8 +308,6 @@ public sealed class DepartmentWorkPackagesControllerTests(NihomeWebApplicationFa
 
         await WithDbAsync(async db =>
         {
-            var attachment = await db.DepartmentWorkTaskAttachments.SingleAsync(item => item.Id == attachmentId);
-            attachment.StorageDeletedAt = DateTime.UtcNow;
             db.DepartmentWorkTaskCcUsers.Add(new DepartmentWorkTaskCc
             {
                 WorkTaskId = childId,
@@ -456,7 +440,7 @@ public sealed class DepartmentWorkPackagesControllerTests(NihomeWebApplicationFa
     }
 
     [Fact]
-    public async Task TaskAttachments_RequireScope_StayPrivate_AndBlockPackageDeleteUntilCleaned()
+    public async Task TaskAttachments_RequireScope_StayPrivate_AndPackageDeleteRemovesTheirFiles()
     {
         var seed = await SeedProjectScopeAsync();
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
@@ -522,8 +506,16 @@ public sealed class DepartmentWorkPackagesControllerTests(NihomeWebApplicationFa
         var storedPath = await WithDbAsync(db => db.DepartmentWorkTaskAttachments.AsNoTracking()
             .Where(item => item.Id == firstId).Select(item => item.Path).SingleAsync());
         (await Client.GetAsync(storedPath)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        string fullPath;
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var environment = scope.ServiceProvider.GetRequiredService<IWebHostEnvironment>();
+            fullPath = Path.Combine(environment.ContentRootPath, "wwwroot",
+                storedPath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+        }
+        File.Exists(fullPath).Should().BeTrue();
         var impact = await ReadJsonAsync(await Client.GetAsync($"/api/work-packages/{packageId}/deletion-impact"));
-        impact.GetProperty("canDelete").GetBoolean().Should().BeFalse();
+        impact.GetProperty("canDelete").GetBoolean().Should().BeTrue();
         (await Upload("invalid.exe", "not an accepted business file", Guid.NewGuid().ToString("N")))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await WithDbAsync(db => db.DepartmentWorkTaskAttachments.CountAsync(item => item.WorkTaskId == taskId)))
@@ -543,11 +535,6 @@ public sealed class DepartmentWorkPackagesControllerTests(NihomeWebApplicationFa
         (await Client.DeleteAsync($"{path}/{firstId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
 
-        (await Client.DeleteAsync($"{path}/{firstId}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await Client.DeleteAsync($"{path}/{secondId}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await Client.GetAsync($"{path}/{firstId}/content")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await WithDbAsync(db => db.DepartmentWorkTaskAttachments.CountAsync(item => item.WorkTaskId == taskId &&
-            item.StorageDeletedAt != null))).Should().Be(2);
         impact = await ReadJsonAsync(await Client.GetAsync($"/api/work-packages/{packageId}/deletion-impact"));
         impact.GetProperty("canDelete").GetBoolean().Should().BeTrue();
         var current = await ReadJsonAsync(await Client.GetAsync($"/api/work-packages/{packageId}"));
@@ -560,6 +547,7 @@ public sealed class DepartmentWorkPackagesControllerTests(NihomeWebApplicationFa
         deleted.StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await WithDbAsync(db => db.DepartmentWorkTaskAttachments.AnyAsync(item => item.WorkTaskId == taskId)))
             .Should().BeFalse();
+        File.Exists(fullPath).Should().BeFalse();
     }
 
     // NICON 19/11/2026, answer 1: work belongs to the project (PJ) and its

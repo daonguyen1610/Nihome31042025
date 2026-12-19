@@ -1004,7 +1004,9 @@ Chi tiết thêm:
   `USER_DELETE_BLOCKED` (409). Không có xoá hàng loạt.
 - Design/Operational Project dọn file local được quản lý ngay trong operation:
   mỗi đường dẫn hợp lệ thành item `LocalFile` (quarantine, finalizer, purge; lỗi
-  thì khôi phục). Đường dẫn không an toàn hoặc còn bản ghi ngoài phạm vi dùng
+  thì khôi phục). Tài liệu dự án chưa có `DriveFileId` và ở trạng thái `Pending` hoặc
+  `Failed` cũng đi theo cách này; tài liệu đã đồng bộ, đang xử lý hoặc xung đột vẫn
+  chặn. Đường dẫn không an toàn hoặc còn bản ghi ngoài phạm vi dùng
   chung vẫn chặn xoá. Replica Drive vẫn do service đồng bộ của module nguồn xoá
   qua luồng có quyền riêng. Sidecar xoá Drive thất bại vẫn
   là blocker; quản lý Operational Project có quyền có thể thử lại thủ công kể cả
@@ -1973,6 +1975,8 @@ nguồn.
   trước đó và người/thời điểm thao tác. Chỉ gốc cây mở được thao tác khôi phục;
   khôi phục trong 30 ngày trả từng task về trạng thái cũ. Worker chạy mỗi giờ,
   xóa cứng cây đã hết hạn sau khi dọn tệp; lỗi dọn tệp giữ nguyên cây để thử lại.
+  Xóa vĩnh viễn sớm (cây hoặc cả nhóm) không còn chặn vì tệp đính kèm: bản ghi và
+  tệp cùng bị xóa, tệp xóa sau khi giao dịch hoàn tất và lỗi xóa tệp chỉ ghi log.
   Có thể yêu cầu xóa vĩnh viễn sớm ở cây `Disabled` sau khi xem ảnh hưởng và
   xác nhận mã, plan token, rowVersion. Không cho vô hiệu hóa một cây chứa cây
   `Disabled` lồng bên trong; cần xử lý cây bên dưới trước để tránh nhập nhằng
