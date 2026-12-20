@@ -148,7 +148,8 @@ public class ApprovalEmailTemplatesTests
 
         Assert.StartsWith("Lý do <b>", message.Subject);
         Assert.Equal(200, message.Subject.Length);
-        Assert.StartsWith("<p>&lt;b&gt;", message.Body);
+        // Every body is wrapped in the shared layout, so the text sits inside it.
+        Assert.Contains("<p>&lt;b&gt;", message.Body);
         var cut = "<b>" + new string('a', ApprovalEmailTemplates.MaxValueLength - 3);
         Assert.Contains(System.Net.WebUtility.HtmlEncode(cut), message.Body);
         Assert.DoesNotContain(new string('a', ApprovalEmailTemplates.MaxValueLength), message.Body);
@@ -166,8 +167,9 @@ public class ApprovalEmailTemplatesTests
         var cut = ApprovalEmailTemplates.Render(new("s", "<p>{{changeSummary}}</p>"),
             new Dictionary<string, string> { ["changeSummary"] = tooLong });
 
-        Assert.Equal($"<p>{whole}</p>", kept.Body);
-        Assert.Equal($"<p>{new string('w', ApprovalEmailTemplates.MaxSummaryLength)}</p>", cut.Body);
+        Assert.Contains($"<p>{whole}</p>", kept.Body);
+        Assert.Contains($"<p>{new string('w', ApprovalEmailTemplates.MaxSummaryLength)}</p>", cut.Body);
+        Assert.DoesNotContain(new string('w', ApprovalEmailTemplates.MaxSummaryLength + 1), cut.Body);
     }
 }
 

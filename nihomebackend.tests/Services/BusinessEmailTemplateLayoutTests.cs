@@ -105,7 +105,8 @@ public sealed class BusinessEmailTemplateLayoutTests
         Assert.DoesNotContain("#e5394a", once);
         Assert.Contains("NHẮC GIA HẠN", once);
         Assert.Contains("Nội dung đã soạn", once);
-        Assert.Contains("Chân thư", once);
+        // The footer is HTML-encoded like every shell value, which turns "â" into an entity.
+        Assert.Contains(System.Net.WebUtility.HtmlEncode("Chân thư"), once);
         var twice = XDocument.Parse(EmailTemplateBaseline.Apply(once, "", ""));
         Assert.True(XNode.DeepEquals(XDocument.Parse(once), twice));
     }
