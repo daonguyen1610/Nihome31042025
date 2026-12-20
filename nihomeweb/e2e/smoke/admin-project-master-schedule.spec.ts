@@ -690,6 +690,19 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
 
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 900 });
+      if (width === 390) {
+        await page.route(
+          `**${schedulePath}`,
+          async (route) => {
+            const response = await route.fetch();
+            await route.fulfill({
+              response,
+              headers: { ...response.headers(), "Permissions-Policy": "fullscreen=()" },
+            });
+          },
+          { times: 1 },
+        );
+      }
       await page.goto(schedulePath);
       await expect(revisionSelect).toContainText(`v${revision2.version}`);
       const view = progressViews.getByRole("button", {
@@ -702,6 +715,34 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
       await from.fill("2026-06-12");
       await to.fill("2026-06-18");
       await expect(scheduleRows.getByText("7 ngày", { exact: true })).toBeVisible();
+      const expand = scheduleRows.getByRole("button", { name: "Toàn màn hình" });
+      const restore = scheduleRows.getByRole("button", { name: "Thu nhỏ", exact: true });
+      await expand.click();
+      await expect(restore).toBeVisible();
+      if (width === 390) {
+        expect(await page.evaluate(() => document.fullscreenEnabled)).toBe(false);
+        await expect
+          .poll(() => revisionSelect.evaluate((el) => !!el.closest("[inert]")))
+          .toBe(true);
+        await restore.focus();
+        await page.keyboard.press("Shift+Tab");
+        await expect(scheduleRows.getByRole("button", { name: "Thu gọn tất cả" })).toBeFocused();
+        await page.keyboard.press("Tab");
+        await expect(restore).toBeFocused();
+      }
+      await expect
+        .poll(() =>
+          scheduleRows.evaluate(
+            (el) => el.clientWidth === window.innerWidth && el.clientHeight === window.innerHeight,
+          ),
+        )
+        .toBe(true);
+      await expect(view).toHaveAttribute("aria-pressed", "true");
+      await page.keyboard.press("Escape");
+      await expect(expand).toBeVisible();
+      await expect(expand).toBeFocused();
+      expect(await revisionSelect.evaluate((el) => !!el.closest("[inert]"))).toBe(false);
+      await expect(from).toHaveValue("2026-06-12");
       await expect(currentWbs).toBeVisible();
       if (width === 1280) {
         await expect(scheduleRows.getByTestId("schedule-days").locator("> div")).toHaveCount(7);
@@ -727,6 +768,25 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
         linkedWork.getByText("Bạn hiện không xem được công việc liên kết nào ở hạng mục này."),
       ).toBeVisible();
       await expect(linkedWork.getByRole("link")).toHaveCount(0);
+      const parent = scheduleRows.getByRole("button", { name: /Phần móng và kết cấu/ });
+      await parent.click();
+      await expect(parent).toHaveAttribute("aria-expanded", "false");
+      await expect(currentWbs).toHaveCount(0);
+      await expect(openLinkedWork).toHaveCount(0);
+      await expect(linkedWork).toHaveCount(0);
+      await parent.click();
+      await expect(currentWbs).toHaveCount(1);
+      await expect(linkedWork).toBeVisible();
+      await scheduleRows.getByRole("button", { name: "Thu gọn tất cả" }).click();
+      await expect(currentWbs).toHaveCount(0);
+      await scheduleRows.getByRole("button", { name: "Mở rộng tất cả" }).click();
+      await expect(currentWbs).toHaveCount(1);
+      await expand.click();
+      await expect(linkedWork).toBeVisible();
+      await restore.click();
+      await expect(expand).toBeVisible();
+      await expect(openLinkedWork).toHaveAttribute("aria-expanded", "true");
+      await openLinkedWork.focus();
       await page.keyboard.press("Escape");
       await expect(openLinkedWork).toBeFocused();
       await expect(linkedWork).toHaveCount(0);

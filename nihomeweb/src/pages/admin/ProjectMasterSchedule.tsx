@@ -50,8 +50,12 @@ import {
   AlertTriangle,
   ChevronDown,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Diamond,
   FileUp,
+  Maximize2,
+  Minimize2,
   Plus,
   Trash2,
 } from "lucide-react";
@@ -71,6 +75,7 @@ import { todayIsoDate } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
 import { saveBlob } from "@/lib/boqWorkbook";
 import { extractDownloadError } from "@/lib/apiError";
+import { buildTreeRows, compareWbsCode, visibleTreeRows } from "@/lib/projectScheduleTree";
 import { groupNumber } from "@/lib/numberFormat";
 
 interface ProjectMasterScheduleProps {
@@ -92,12 +97,6 @@ interface DraftItem {
   baselineStart: string | null;
   baselineEnd: string | null;
   predecessors: ProjectScheduleLink[];
-}
-
-interface ScheduleTreeRow {
-  item: DraftItem;
-  depth: number;
-  hasChildren: boolean;
 }
 
 const DAY_MS = 86_400_000;
@@ -148,69 +147,6 @@ function durationDays(start?: string | null, end?: string | null): number | null
   const endDay = dayNumber(end);
   if (startDay == null || endDay == null) return null;
   return Math.max(1, endDay - startDay + 1);
-}
-
-function wbsParts(code: string): Array<string | number> {
-  return code
-    .trim()
-    .toLocaleLowerCase()
-    .split(/[.\-_/]/)
-    .filter(Boolean)
-    .map((part) => (/^\d+$/.test(part) ? Number(part) : part));
-}
-
-/** 1, 2, 3, 5 — not the string order 1, 2, 3, 5. */
-function compareWbsCode(left: string, right: string): number {
-  const a = wbsParts(left);
-  const b = wbsParts(right);
-  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
-    if (a[index] === undefined) return -1;
-    if (b[index] === undefined) return 1;
-    if (typeof a[index] === "number" && typeof b[index] === "number") {
-      const difference = (a[index] as number) - (b[index] as number);
-      if (difference !== 0) return difference;
-      continue;
-    }
-    const leftPart = String(a[index]);
-    const rightPart = String(b[index]);
-    if (leftPart !== rightPart) {
-      return leftPart.localeCompare(rightPart, undefined, { numeric: true });
-    }
-  }
-  return 0;
-}
-
-function buildTreeRows(items: DraftItem[], collapsed: Set<string>): ScheduleTreeRow[] {
-  const ids = new Set(items.map((item) => item.nodeId));
-  const children = new Map<string, DraftItem[]>();
-  for (const item of items) {
-    const parent = item.parentNodeId && ids.has(item.parentNodeId) ? item.parentNodeId : "";
-    const siblings = children.get(parent) ?? [];
-    siblings.push(item);
-    children.set(parent, siblings);
-  }
-  for (const siblings of children.values()) {
-    siblings.sort((left, right) => compareWbsCode(left.wbsCode, right.wbsCode));
-  }
-
-  const rows: ScheduleTreeRow[] = [];
-  const visited = new Set<string>();
-  const visit = (parent: string, depth: number) => {
-    for (const item of children.get(parent) ?? []) {
-      if (visited.has(item.nodeId)) continue;
-      visited.add(item.nodeId);
-      const childCount = (children.get(item.nodeId) ?? []).length;
-      rows.push({ item, depth, hasChildren: childCount > 0 });
-      if (childCount > 0 && !collapsed.has(item.nodeId)) visit(item.nodeId, depth + 1);
-    }
-  };
-  visit("", 0);
-
-  // A corrupt parent cycle must not hide rows from the person fixing it.
-  for (const item of items) {
-    if (!visited.has(item.nodeId)) rows.push({ item, depth: 0, hasChildren: false });
-  }
-  return rows;
 }
 
 function collectDescendantIds(items: DraftItem[], nodeId: string): Set<string> {
@@ -298,7 +234,10 @@ function useScheduleLinkedWork(projectId: number, version: number | undefined) {
         aria-controls={expanded ? panelId : undefined}
         onClick={() => setOpenId(expanded ? null : row.nodeId)}
         onKeyDown={(event) => {
-          if (expanded && event.key === "Escape") close();
+          if (expanded && event.key === "Escape") {
+            event.preventDefault();
+            close();
+          }
         }}
         className="h-auto min-h-8 max-w-full gap-1 whitespace-normal px-1 text-start text-primary aria-expanded:bg-muted max-sm:min-h-11"
       >
@@ -317,7 +256,10 @@ function useScheduleLinkedWork(projectId: number, version: number | undefined) {
         role="region"
         aria-label={t("projectScheduleProgress.work.title", { wbs: row.wbsCode })}
         onKeyDown={(event) => {
-          if (event.key === "Escape") close();
+          if (event.key === "Escape") {
+            event.preventDefault();
+            close();
+          }
         }}
         className="rounded-md border bg-muted/20"
       >
@@ -397,6 +339,72 @@ export const ProjectMasterSchedule = ({
     setRowFilter("all");
   }, [projectId, revisionId]);
   const rowsRef = useRef<HTMLDivElement>(null);
+  const expandRef = useRef<HTMLButtonElement>(null);
+  const [fullscreen, setFullscreen] = useState<"native" | "window" | null>(null);
+
+  useEffect(() => {
+    const syncFullscreen = () => {
+      if (document.fullscreenElement === rowsRef.current && rowsRef.current) {
+        setFullscreen("native");
+      } else {
+        setFullscreen((mode) => (mode === "native" ? null : mode));
+      }
+    };
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, []);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const button = expandRef.current;
+    // The in-window fallback covers the page but leaves its controls in the tab order.
+    const covered: HTMLElement[] = [];
+    if (fullscreen === "window") {
+      let branch: HTMLElement | null = rowsRef.current;
+      while (branch?.parentElement && branch !== document.body) {
+        for (const sibling of Array.from(branch.parentElement.children)) {
+          if (sibling instanceof HTMLElement && sibling !== branch && !sibling.inert) {
+            sibling.inert = true;
+            covered.push(sibling);
+          }
+        }
+        branch = branch.parentElement;
+      }
+    }
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        if (document.fullscreenElement === rowsRef.current && rowsRef.current) {
+          void document.exitFullscreen();
+        } else setFullscreen(null);
+      }
+    };
+    document.addEventListener("keydown", escape);
+    return () => {
+      for (const element of covered) element.inert = false;
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", escape);
+      button?.focus({ preventScroll: true });
+    };
+  }, [fullscreen]);
+
+  async function toggleFullscreen() {
+    const rows = rowsRef.current;
+    if (!rows) return;
+    if (document.fullscreenElement === rows) {
+      await document.exitFullscreen();
+    } else if (fullscreen) {
+      setFullscreen(null);
+    } else {
+      try {
+        await rows.requestFullscreen();
+      } catch {
+        // Some mobile browsers only allow fullscreen for video.
+        if (rows.isConnected) setFullscreen("window");
+      }
+    }
+  }
   const [editorOpen, setEditorOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{
     nodeId: string;
@@ -553,16 +561,32 @@ export const ProjectMasterSchedule = ({
     const ids = new Set(rangeItems.map((item) => item.nodeId));
     return { ...progress, rows: progress.rows.filter((row) => ids.has(row.nodeId)) };
   }, [progress, rangeItems, viewItems]);
-  const treeRows = useMemo(() => buildTreeRows(rangeItems, collapsed), [collapsed, rangeItems]);
+  const treeRows = useMemo(() => buildTreeRows(rangeItems), [rangeItems]);
+  const branchIds = useMemo(
+    () => treeRows.filter((row) => row.hasChildren).map((row) => row.item.nodeId),
+    [treeRows],
+  );
+  const hasCollapsedBranch = branchIds.some((id) => collapsed.has(id));
+  const showTree = !showActual || rowFilter === "all";
+  const toggleAllBranches = () => {
+    setCollapsed((current) => {
+      const next = new Set(current);
+      for (const id of branchIds) {
+        if (hasCollapsedBranch) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  };
   // A status filter lists the matching leaf items on their own, in WBS order, without the tree.
   const visibleRows = useMemo(
     () =>
-      !showActual || rowFilter === "all"
-        ? treeRows
-        : buildTreeRows(rangeItems, new Set())
+      showTree
+        ? visibleTreeRows(treeRows, collapsed)
+        : treeRows
             .filter((row) => progressRows.get(row.item.nodeId)?.status === rowFilter)
             .map((row) => ({ ...row, depth: 1, hasChildren: false })),
-    [progressRows, rowFilter, showActual, treeRows, rangeItems],
+    [progressRows, rowFilter, showTree, treeRows, collapsed],
   );
   const listMode = showActual && view === "list";
   const showLateItems = () => {
@@ -575,17 +599,23 @@ export const ProjectMasterSchedule = ({
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
     });
   };
-  const editorRows = useMemo(() => buildTreeRows(items, collapsed), [collapsed, items]);
+  const editorTree = useMemo(() => (showEditor ? buildTreeRows(items) : []), [items, showEditor]);
+  const editorRows = useMemo(() => visibleTreeRows(editorTree, collapsed), [collapsed, editorTree]);
   const sortedItems = useMemo(
-    () => items.toSorted((left, right) => compareWbsCode(left.wbsCode, right.wbsCode)),
-    [items],
+    () =>
+      showEditor
+        ? items.toSorted((left, right) => compareWbsCode(left.wbsCode, right.wbsCode))
+        : [],
+    [items, showEditor],
   );
   const descendantIds = useMemo(
     () =>
       new Map(
-        items.map((item) => [item.nodeId, collectDescendantIds(items, item.nodeId)] as const),
+        editorTree.map(
+          ({ item }) => [item.nodeId, collectDescendantIds(items, item.nodeId)] as const,
+        ),
       ),
-    [items],
+    [items, editorTree],
   );
 
   const scheduleBounds = useMemo(() => {
@@ -2192,8 +2222,63 @@ export const ProjectMasterSchedule = ({
                       role="region"
                       aria-label={t("scheduleUx.items")}
                       tabIndex={-1}
-                      className="@container scroll-mt-24 space-y-2"
+                      className={cn(
+                        "@container scroll-mt-24 space-y-2",
+                        fullscreen &&
+                          "flex h-dvh w-full flex-col overflow-auto overscroll-contain bg-card px-4 pb-4 sm:px-6",
+                        fullscreen === "window" && "fixed inset-0 z-50",
+                      )}
                     >
+                      <div
+                        className={cn(
+                          "flex flex-wrap items-center justify-between gap-2",
+                          fullscreen && "sticky top-0 z-10 border-b bg-card py-2",
+                        )}
+                      >
+                        <span className="me-auto text-sm font-semibold max-sm:basis-full">
+                          {fullscreen
+                            ? t("operationalProjects.schedule.title")
+                            : t("scheduleUx.items")}
+                          {fullscreen && selected && ` · v${selected.version}`}
+                        </span>
+                        {showTree && branchIds.length > 0 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="max-sm:min-h-11 px-2"
+                            onClick={toggleAllBranches}
+                          >
+                            {hasCollapsedBranch ? (
+                              <ChevronsUpDown aria-hidden />
+                            ) : (
+                              <ChevronsDownUp aria-hidden />
+                            )}
+                            {t(
+                              hasCollapsedBranch
+                                ? "scheduleUx.expandItem"
+                                : "scheduleUx.collapseItem",
+                              { name: t("common.all").toLocaleLowerCase() },
+                            )}
+                          </Button>
+                        )}
+                        <Button
+                          ref={expandRef}
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="max-sm:min-h-11"
+                          aria-expanded={!!fullscreen}
+                          onClick={() => void toggleFullscreen()}
+                        >
+                          {fullscreen ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
+                          {t(
+                            fullscreen
+                              ? "emailTemplate.editor.minimize"
+                              : "emailTemplate.editor.fullscreen",
+                          )}
+                        </Button>
+                      </div>
                       <div className="flex flex-wrap items-end gap-2 rounded-lg border bg-muted/20 p-2.5">
                         <label className="min-w-0 flex-1 space-y-1 text-xs font-medium sm:flex-none">
                           {t("surveys.filter.dateFrom")}
@@ -2284,7 +2369,12 @@ export const ProjectMasterSchedule = ({
                           onToggle={toggleCollapsed}
                         />
                       ) : (
-                        <div className="-mx-4 max-h-[75vh] overflow-auto border-y [contain:layout] sm:mx-0">
+                        <div
+                          className={cn(
+                            "-mx-4 overflow-auto border-y [contain:layout] sm:mx-0",
+                            fullscreen ? "min-h-48 flex-1" : "max-h-[75vh]",
+                          )}
+                        >
                           <table className="w-full min-w-[520px] table-fixed text-sm">
                             <caption className="sr-only">
                               {t("operationalProjects.schedule.title")} — {t("scheduleUx.items")}:{" "}
@@ -2647,43 +2737,43 @@ export const ProjectMasterSchedule = ({
                           </table>
                         </div>
                       )}
-                    </div>
-                    {!listMode && (
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="h-2 w-4 rounded-sm bg-info/25" aria-hidden />
-                          {t("scheduleUx.duration")}
-                        </span>
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="h-2 w-2 rotate-45 bg-warning" aria-hidden />
-                          {t("scheduleUx.milestone")}
-                        </span>
-                        {showActual &&
-                          (["OnTrack", "Early", "Delayed"] as const).map((status) => (
-                            <span key={status} className="inline-flex items-center gap-1.5">
-                              <span
-                                className={cn(
-                                  "h-2 w-4 rounded-sm",
-                                  status === "Delayed"
-                                    ? "bg-danger"
-                                    : status === "Early"
-                                      ? "bg-info"
-                                      : "bg-success",
-                                )}
-                                aria-hidden
-                              />
-                              {t(`projectScheduleProgress.row.${status}`)}
-                            </span>
-                          ))}
-                        {timeline?.todayLeft != null && (
+                      {!listMode && (
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
                           <span className="inline-flex items-center gap-1.5">
-                            <span className="h-3 w-px bg-info" aria-hidden />
-                            {t("scheduleUx.today")}
+                            <span className="h-2 w-4 rounded-sm bg-info/25" aria-hidden />
+                            {t("scheduleUx.duration")}
                           </span>
-                        )}
-                        <span>{t("scheduleUx.timelineHint")}</span>
-                      </div>
-                    )}
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="h-2 w-2 rotate-45 bg-warning" aria-hidden />
+                            {t("scheduleUx.milestone")}
+                          </span>
+                          {showActual &&
+                            (["OnTrack", "Early", "Delayed"] as const).map((status) => (
+                              <span key={status} className="inline-flex items-center gap-1.5">
+                                <span
+                                  className={cn(
+                                    "h-2 w-4 rounded-sm",
+                                    status === "Delayed"
+                                      ? "bg-danger"
+                                      : status === "Early"
+                                        ? "bg-info"
+                                        : "bg-success",
+                                  )}
+                                  aria-hidden
+                                />
+                                {t(`projectScheduleProgress.row.${status}`)}
+                              </span>
+                            ))}
+                          {timeline?.todayLeft != null && (
+                            <span className="inline-flex items-center gap-1.5">
+                              <span className="h-3 w-px bg-info" aria-hidden />
+                              {t("scheduleUx.today")}
+                            </span>
+                          )}
+                          <span>{t("scheduleUx.timelineHint")}</span>
+                        </div>
+                      )}
+                    </div>
                   </>
                 )}
 
