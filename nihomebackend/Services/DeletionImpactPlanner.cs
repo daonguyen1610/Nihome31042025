@@ -136,15 +136,19 @@ internal static class DeletionImpactPlanner
                 Examples = definitions.Select(item => item.ActionIdentifier).Take(3).ToList(),
             });
         if (blockers.Count > 0)
+        {
+            var key = impact.ResourceType == EntityTypes.DesignProject
+                ? "design.filesPendingCleanup"
+                : "operations.pendingDocuments";
             impact.Items.Add(new DeletionImpactItemResponse
             {
-                Key = impact.ResourceType == EntityTypes.DesignProject
-                    ? "design.filesPendingCleanup"
-                    : "operations.pendingDocuments",
+                Key = key,
                 Action = DeletionImpactActions.Block,
                 Count = blockers.Count,
                 Examples = blockers.Take(3).ToList(),
+                ResolutionUrl = DeletionImpactResolutions.For(key, impact.ResourceId),
             });
+        }
         impact.Items = impact.Items.OrderBy(item => item.Key, StringComparer.Ordinal).ToList();
         impact.CanDelete = impact.Items.All(item => item.Action != DeletionImpactActions.Block);
         impact.TotalAffected = 1 + impact.Items.Sum(item => item.Count);
@@ -932,6 +936,9 @@ internal static class DeletionImpactPlanner
                 Action = item.Action,
                 Count = item.Ids.Count,
                 Examples = item.Labels,
+                ResolutionUrl = item.Action == DeletionImpactActions.Block
+                    ? DeletionImpactResolutions.For(item.Key, resourceId)
+                    : null,
             }).ToList(),
         };
     }

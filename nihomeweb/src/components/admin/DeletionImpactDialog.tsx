@@ -295,7 +295,11 @@ export const DeletionImpactDialog = ({
                           rel="noopener noreferrer"
                           className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          {t("deletionImpact.viewAll")}
+                          {t(
+                            item.action === "Block"
+                              ? "deletionImpact.resolve"
+                              : "deletionImpact.viewAll",
+                          )}
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
                       ) : null}

@@ -933,6 +933,10 @@ xoá dở dang hoặc che giấu dữ liệu phụ thuộc.
    - `Delete`: dữ liệu thuộc aggregate, xoá cùng root.
    - `Unlink`: bản ghi độc lập hoặc tài nguyên ngoài, chỉ gỡ liên kết.
    - `Block`: phải xử lý sạch trước khi xoá root.
+     Mục `Block` mang `resolutionUrl` (đường dẫn `/admin/...`) tới trang xử lý nó; hộp
+     thoại hiện liên kết "Đi tới nơi xử lý". Bảng khoá-tới-trang nằm ở
+     `DeletionImpactResolutions`: thêm blocker mới thì thêm một dòng ở đó. Blocker
+     chỉ gỡ được trên chính bản ghi thì không có liên kết.
 2. `DELETE /api/{resource}/{id}` (body `ConfirmDeletionRequest`) gửi
    `planToken`, `confirmation` và `rowVersion` (bắt buộc khi root có optimistic
    concurrency).

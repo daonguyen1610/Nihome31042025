@@ -301,6 +301,7 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
   Vai trò hệ thống `ADMIN` và `SUPER_ADMIN` giữ mọi quyền. Hàng chờ RFI cần đúng một người nhận, nên không tính hai vai trò này. Gói việc phòng ban vẫn dùng phòng ban làm phạm vi xem và làm việc (chủ sở hữu chốt 13/12/2026).
 
 - **FR-025** (Implemented): Mỗi bước của luồng duyệt MUST có tên, thời hạn xử lý (giờ) và vai trò hoặc nhóm vai trò được duyệt (chọn nhiều, không chọn ADMIN hay SUPER_ADMIN). Khi gửi duyệt, người gửi MUST chọn một người đang hoạt động thuộc các vai trò đó và mở được hồ sơ; người ấy duyệt xong là bước hoàn tất. Màn sửa luồng MUST có ô tìm kiếm vai trò trong từng bước, hai tab Nhóm vai trò và Vai trò, thẻ bỏ nhanh các mục đã chọn và dòng tên những người đủ điều kiện, không ghi số người. Hệ thống MUST NOT tự chọn người thay người gửi. Không còn quyền cùng duyệt hay tuỳ chọn "mọi người đều duyệt".
+- **FR-026** (Implemented): Mỗi mục đang chặn xóa trong hộp xem trước ảnh hưởng MUST có liên kết tới nơi xử lý nó khi có một trang xử lý được (quy trình mua sắm, tài chính, khiếu nại, thiết bị, công trường, nhóm công việc, báo giá, đấu thầu, vai trò, người dùng, hồ sơ thiết kế và chính dự án). Máy chủ chọn liên kết theo mã mục (`DeletionImpactResolutions`), nên mục chặn mới chỉ thêm một dòng. Mục chỉ gỡ được trên chính bản ghi (trạng thái hồ sơ, nhóm vai trò hệ thống) không có liên kết.
 
 ### Key Entities
 

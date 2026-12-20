@@ -1787,6 +1787,8 @@ Trạng thái: **Mở → Đang xử lý → Đã sửa → Đã xác nhận**, 
 
 Áp dụng cho mọi bản ghi gốc (dự án, khách hàng, hợp đồng, hồ sơ…). Nút **Xóa** của Dự án (ở từng hàng danh sách và ở trang chi tiết) và của hồ sơ thiết kế luôn hiện; nếu bạn chưa có quyền, bấm vào sẽ báo lý do và người cần nhờ thay vì mở hộp xóa.
 
+Mục nào đang chặn xóa có liên kết **Đi tới nơi xử lý** (mở ở tab mới). Xử lý xong, mở lại hộp xóa để kiểm tra lại. Mục chỉ gỡ được trên chính bản ghi, như trạng thái hồ sơ, không có liên kết.
+
 1. Cần quyền và phạm vi phù hợp.
 2. Mở bảng ảnh hưởng mới nhất. Bảng chia ba nhóm: sẽ xóa, sẽ gỡ liên kết và giữ lại, đang chặn (phải xử lý trước).
 3. Gõ đúng mã bản ghi để xác nhận.
