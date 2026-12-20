@@ -287,7 +287,10 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         Assert.False(await db.ProjectClosureGates.AnyAsync());
         Assert.False(await db.ConstructionResourceRequests.AnyAsync());
         Assert.Null((await db.Equipment.SingleAsync()).CurrentProjectId);
-        Assert.Null((await db.EquipmentTransfers.SingleAsync()).ToProjectId);
+        var transfers = await db.EquipmentTransfers.OrderBy(item => item.Id).ToListAsync();
+        Assert.Equal(2, transfers.Count);
+        Assert.Null(transfers[0].ToProjectId);
+        Assert.Equal(EquipmentTransferStatus.Confirmed, transfers[1].Status);
     }
 
     [Fact]
@@ -356,6 +359,11 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         Assert.Equal(EquipmentTransferStatus.Cancelled, transfers[0].Status);
         Assert.Equal(EquipmentTransferStatus.Confirmed, transfers[1].Status);
         Assert.All(transfers, item => Assert.True(item.FromProjectId is null && item.ToProjectId is null));
+        // The history card gets a confirmed move for the return, with the deleted project named in the note.
+        Assert.Equal(3, transfers.Count);
+        Assert.Equal(EquipmentTransferStatus.Confirmed, transfers[2].Status);
+        Assert.Contains(project.Code, transfers[2].Note);
+        Assert.Equal(7, transfers[2].CreatedByUserId);
         Assert.Contains(db.Notifications, item => item.UserId == 2 && item.Title == "equipment.notice.transferCancelled");
         Assert.Single(db.AuditLogs.Where(item => item.Action == "equipment.returned_to_warehouse" && item.ActorUserId == 7));
         Assert.Equal(2, db.AuditLogs.Count(item => item.Action == "equipment_transfer.project_unlinked"));

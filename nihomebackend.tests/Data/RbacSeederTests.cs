@@ -26,8 +26,9 @@ public class RbacSeederTests : IDisposable
         var lead = _db.Roles.Single(item => item.Code == "DEPT_HEAD");
         var design = _db.RoleGroups.Single(item => item.Code == "DESIGN").Id;
         Assert.DoesNotContain(_db.RolePermissions, item => item.PermissionId == permission.Id &&
-            (item.Role.Code == "DEPT_HEAD" || item.Role.Code == "ADMIN"));
-        foreach (var code in new[] { "BGD", "SUPER_ADMIN" })
+            item.Role.Code == "DEPT_HEAD");
+        // ADMIN holds it too (owner decision 2026-12-20), so ADMIN can delete a project that has design records.
+        foreach (var code in new[] { "BGD", "SUPER_ADMIN", "ADMIN" })
             Assert.Contains(_db.RolePermissions, item => item.PermissionId == permission.Id && item.Role.Code == code);
 
         var custom = new Role { Code = "NICON_DIRECTOR", Name = "NICON director", IsActive = true };

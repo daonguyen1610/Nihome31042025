@@ -411,6 +411,18 @@ internal static class AggregateDeletionService
         foreach (var equipment in await db.Equipment.Where(item => item.CurrentProjectId == projectId).ToListAsync(ct))
         {
             equipment.CurrentProjectId = null;
+            // The history card lists confirmed moves, so the return shows there too. The source project is
+            // gone with this delete, so the note names it.
+            var actor = userId ?? equipment.CreatedByUserId;
+            db.EquipmentTransfers.Add(new EquipmentTransfer
+            {
+                Equipment = equipment,
+                Status = EquipmentTransferStatus.Confirmed,
+                Note = $"Trả về kho vì dự án {project.Code} bị xóa.",
+                CreatedByUserId = actor,
+                ConfirmerUserId = actor,
+                ConfirmedAt = DateTime.UtcNow,
+            });
             AddAudit(db, userId, "equipment.returned_to_warehouse", nameof(Equipment), equipment.Id,
                 $"Equipment {equipment.Code} returned to the warehouse because project {project.Code} was deleted.",
                 new { projectId, projectCode = project.Code });

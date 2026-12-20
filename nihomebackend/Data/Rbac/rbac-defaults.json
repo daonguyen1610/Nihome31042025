@@ -398,7 +398,7 @@
 
   "rolePermissions": {
     "SUPER_ADMIN": { "patterns": ["**"] },
-    "ADMIN":       { "patterns": ["**"], "deny": ["users.manage", "system.audit.manage", "design.records.hard-delete"] },
+    "ADMIN":       { "patterns": ["**"], "deny": ["users.manage", "system.audit.manage"] },
     "USER":        { "patterns": ["profile.me.*"] },
 
     "SALE": {

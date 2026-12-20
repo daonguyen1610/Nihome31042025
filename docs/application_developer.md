@@ -942,7 +942,7 @@ xoá dở dang hoặc che giấu dữ liệu phụ thuộc.
      `UserRecordGroup`; chỉ nhóm này ra client, tên bảng chỉ nằm trong log).
      Xoá dự án ghi `AuditLog` cho dòng hợp đồng bị gỡ cùng BOQ
      (`contract.boq_lines_removed`), liên kết báo giá bị xoá (`quote.boq_revision_unlinked`),
-     máy trả về kho (`equipment.returned_to_warehouse`) và lần điều chuyển mất liên kết
+     máy trả về kho (`equipment.returned_to_warehouse`, kèm một lần điều chuyển đã xác nhận trên thẻ máy) và lần điều chuyển mất liên kết
      (`equipment_transfer.project_unlinked`), kèm mã dự án; lần điều chuyển đang chờ bị huỷ và người nhận được báo.
 2. `DELETE /api/{resource}/{id}` (body `ConfirmDeletionRequest`) gửi
    `planToken`, `confirmation` và `rowVersion` (bắt buộc khi root có optimistic
