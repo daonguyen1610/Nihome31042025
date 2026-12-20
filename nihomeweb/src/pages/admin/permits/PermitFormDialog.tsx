@@ -252,6 +252,7 @@ export default function PermitFormDialog({
               <div className="border-b">
                 <PermitDocumentField
                   permitId={permit.id}
+                  operationalProjectId={permit.operationalProjectId}
                   kind="SubmittedPackage"
                   label={t("permits.document.submittedPackage") + mark(sections.requiresSubmission)}
                   path={permit.submittedFilePath}
@@ -272,6 +273,7 @@ export default function PermitFormDialog({
               <div className="border-b">
                 <PermitDocumentField
                   permitId={permit.id}
+                  operationalProjectId={permit.operationalProjectId}
                   kind="IssuedPermit"
                   label={t("permits.document.issuedPermit") + mark(sections.requiresIssue)}
                   path={permit.issuedFilePath}

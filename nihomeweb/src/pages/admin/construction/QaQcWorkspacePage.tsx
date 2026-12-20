@@ -584,6 +584,8 @@ export function QaQcDossiersPanel({
         }
         ifcLabel={detailRow?.ifcReleaseId ? ifcLabel(detailRow.ifcReleaseId) : "—"}
         documents={documents}
+        canManageFiles={has(ADMIN_PERMS.operationalProjectsManage)}
+        onFilesChanged={() => setReload((value) => value + 1)}
         onClose={() => setDetailRow(null)}
         actions={detailRow && dossierActions(detailRow)}
       />

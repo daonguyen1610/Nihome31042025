@@ -711,6 +711,23 @@ public sealed class ProjectDocumentServiceTests : IDisposable
         Assert.Equal(onDisk, listed.HasServerCopy);
     }
 
+    // The owner's screen finds its file's Drive state by this path; an uploaded file has no owner.
+    [Theory]
+    [InlineData(ProjectDocumentSourceType.ExistingManagedFile, "/files/acceptance/a.pdf")]
+    [InlineData(ProjectDocumentSourceType.ManualUpload, null)]
+    public async Task ListAsync_ReportsTheManagedPathOnlyForFilesAnotherRecordOwns(
+        ProjectDocumentSourceType sourceType, string? expectedPath)
+    {
+        var document = AddDocument(ProjectDocumentCategory.ConstructionAcceptance);
+        document.SourceType = sourceType;
+        document.LocalPath = "/files/acceptance/a.pdf";
+        await db.SaveChangesAsync();
+
+        var listed = Assert.Single((await service.ListAsync(project.Id, 7, true))!);
+
+        Assert.Equal(expectedPath, listed.ManagedPath);
+    }
+
     private ProjectDocument AddDocument(ProjectDocumentCategory category)
     {
         var document = new ProjectDocument

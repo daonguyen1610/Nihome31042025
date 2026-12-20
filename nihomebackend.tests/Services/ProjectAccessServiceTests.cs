@@ -242,6 +242,28 @@ public sealed class ProjectAccessServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CanHardDeleteDesignProjectAsync_CancelledDossier_StaysAllowedForTheLead()
+    {
+        var (userId, _, designProjectId) = AddProjectMember(
+            ProjectTeamRoleCode.Architect,
+            ProjectRoleScope.Discipline,
+            "architecture");
+        var (outsiderId, _, _) = AddProjectMember(
+            ProjectTeamRoleCode.Architect,
+            ProjectRoleScope.Discipline,
+            "architecture");
+        var designProject = _db.DesignProjects.Single(item => item.Id == designProjectId);
+        designProject.DesignLeadUserId = userId;
+        designProject.Status = DesignProjectStatus.Cancelled;
+        _db.SaveChanges();
+        var service = new ProjectAccessService(_db, _permissions.Object);
+
+        Assert.False(await service.CanManageDesignProjectAsync(userId, designProjectId));
+        Assert.True(await service.CanHardDeleteDesignProjectAsync(userId, designProjectId));
+        Assert.False(await service.CanHardDeleteDesignProjectAsync(outsiderId, designProjectId));
+    }
+
+    [Fact]
     public async Task GetDesignProjectPermissionsAsync_ExplicitMatrixOverridesRoleDefaults()
     {
         var (userId, _, designProjectId) = AddProjectMember(

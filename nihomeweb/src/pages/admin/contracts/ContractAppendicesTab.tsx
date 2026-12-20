@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
+import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions";
 import { useI18n } from "@/lib/i18n";
 import { formatMoney, formatNumber } from "@/lib/displaySettings";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -346,7 +347,7 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
                       {appendixFiles(vo).length > 0 ? (
                         <ul className="mt-2 space-y-1">
                           {appendixFiles(vo).map((file) => (
-                            <li key={file.filePath}>
+                            <li key={file.filePath} className="flex flex-wrap items-center gap-2">
                               <AdminFilePreview
                                 url={file.filePath}
                                 fileName={file.originalFileName}
@@ -361,6 +362,13 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
                                     )
                                   ).data
                                 }
+                              />
+                              <OwnedFileDriveActions
+                                projectId={contract.operationalProjectId}
+                                entityType="ContractAppendix"
+                                recordId={vo.id}
+                                path={file.filePath}
+                                fileName={file.originalFileName}
                               />
                             </li>
                           ))}

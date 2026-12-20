@@ -116,6 +116,10 @@ export const DeletionImpactDialog = ({
     operation.status !== "Failed" &&
     operation.status !== "Cancelled" &&
     !operation.requiresManualAction;
+  const blockedByPrefix = "hard_delete_blocked_by.";
+  const blockedByGroup = operation?.errorCode?.startsWith(blockedByPrefix)
+    ? operation.errorCode.slice(blockedByPrefix.length)
+    : null;
   const canSubmit =
     impact?.canDelete === true && confirmed && !loading && !deleting && operation == null;
 
@@ -206,6 +210,13 @@ export const DeletionImpactDialog = ({
                         ? t("deletionImpact.operation.cancelled")
                         : t("deletionImpact.operation.processing")}
                 </p>
+                {blockedByGroup ? (
+                  <p className="text-sm">
+                    {t("deletionImpact.operation.blockedByRecords", {
+                      records: t(`deletionImpact.blockedBy.${blockedByGroup}`),
+                    })}
+                  </p>
+                ) : null}
                 <p className="text-xs">
                   {t("deletionImpact.operation.reference", { id: operation.operationId })}
                 </p>
@@ -295,7 +306,11 @@ export const DeletionImpactDialog = ({
                           rel="noopener noreferrer"
                           className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          {t("deletionImpact.viewAll")}
+                          {t(
+                            item.action === "Block"
+                              ? "deletionImpact.resolve"
+                              : "deletionImpact.viewAll",
+                          )}
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
                       ) : null}

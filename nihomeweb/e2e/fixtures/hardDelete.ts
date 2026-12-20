@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, type APIRequestContext, type APIResponse } from "@playwright/test";
+import { TEST_USERS, loginToken } from "./auth";
 
 interface DeletionImpact {
   planToken: string;
@@ -59,11 +60,26 @@ interface HardDeleteOperation {
   errorMessage?: string;
 }
 
-export async function hardDeleteBusinessRoot(
+/**
+ * Deleting a project needs its own permission, which only ADMIN holds by default, and the person
+ * who built the fixture is a sales or project role. Cleanup is configuration work, so a project
+ * root is removed as ADMIN; every other root keeps the caller's own rights.
+ */
+async function cleanupHeaders(
   api: APIRequestContext,
   headers: { Authorization: string },
   resourcePath: string,
 ) {
+  if (!resourcePath.startsWith("/api/operational-projects/")) return headers;
+  return { Authorization: `Bearer ${await loginToken(api, TEST_USERS.admin)}` };
+}
+
+export async function hardDeleteBusinessRoot(
+  api: APIRequestContext,
+  callerHeaders: { Authorization: string },
+  resourcePath: string,
+) {
+  const headers = await cleanupHeaders(api, callerHeaders, resourcePath);
   let deleteResponse: APIResponse | undefined;
   const pendingEmailDeadline = Date.now() + 60_000;
   for (let attempt = 1; attempt <= 40; attempt += 1) {

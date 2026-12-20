@@ -1,10 +1,6 @@
-import { useState, type ReactNode } from "react";
-import { Download, Loader2 } from "lucide-react";
-import AdminFilePreview from "@/components/admin/AdminFilePreview";
-import { Button } from "@/components/ui/button";
-import { useToast } from "@/hooks/use-toast";
-import { useUiError } from "@/hooks/useUiError";
-import { saveBlob } from "@/lib/boqWorkbook";
+import type { ReactNode } from "react";
+import { SyncedFileActions } from "@/components/admin/SyncedFileActions";
+import { useProjectDocumentActions } from "@/hooks/useProjectDocumentActions";
 import { StatusPill } from "@/components/admin/StatusPill";
 import {
   Dialog,
@@ -15,11 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
 import { formatNumber } from "@/lib/displaySettings";
-import {
-  adminApi,
-  type ProjectDocumentResponse,
-  type QaQcDossierResponse,
-} from "@/services/adminApi";
+import { type ProjectDocumentResponse, type QaQcDossierResponse } from "@/services/adminApi";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { QA_QC_STATUS_TONE } from "./constructionStatus";
 import {
@@ -35,6 +27,10 @@ interface Props {
   templateCode: string;
   ifcLabel: string;
   documents: ProjectDocumentResponse[];
+  /** Sending an evidence file again or checking it on Drive needs the project manage permission. */
+  canManageFiles: boolean;
+  /** Called after an evidence file was checked or sent again, so the caller reloads the documents. */
+  onFilesChanged: () => void;
   onClose: () => void;
   /** The edit and delete controls, or the reason there are none; the caller knows the permissions. */
   actions: ReactNode;
@@ -58,25 +54,13 @@ export function QaQcDossierDetailDialog({
   templateCode,
   ifcLabel,
   documents,
+  canManageFiles,
+  onFilesChanged,
   onClose,
   actions,
 }: Props) {
   const { t } = useI18n();
-  const { toast } = useToast();
-  const uiError = useUiError();
-  const [downloading, setDownloading] = useState<number | null>(null);
-  const fetchFile = (documentId: number) =>
-    adminApi.downloadProjectDocument(projectId, documentId).then((res) => res.data);
-  const download = async (document: ProjectDocumentResponse) => {
-    setDownloading(document.id);
-    try {
-      saveBlob(await fetchFile(document.id), document.originalFileName);
-    } catch (cause) {
-      toast({ title: t("common.error"), description: uiError(cause), variant: "destructive" });
-    } finally {
-      setDownloading(null);
-    }
-  };
+  const fileActions = useProjectDocumentActions(projectId, onFilesChanged);
   const checklist = row ? readChecklist(row) : [];
   return (
     <Dialog open={row !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
@@ -153,9 +137,6 @@ export function QaQcDossierDetailDialog({
                 <ul className="divide-y divide-border rounded-md border border-border">
                   {row.evidence.map((item) => {
                     const document = documents.find((d) => d.id === item.projectDocumentId);
-                    const canOpen =
-                      document?.isDownloadable &&
-                      (document.syncStatus !== "Missing" || document.hasServerCopy);
                     return (
                       <li
                         key={item.projectDocumentId}
@@ -169,34 +150,13 @@ export function QaQcDossierDetailDialog({
                             {t(`construction.qaQc.evidenceType.${item.evidenceType}`)}
                           </p>
                         </div>
-                        {document && canOpen ? (
-                          <div className="flex flex-wrap items-center gap-2">
-                            <AdminFilePreview
-                              fileName={document.originalFileName}
-                              contentType={document.contentType}
-                              label={t("common.previewFile")}
-                              showLabel
-                              variant="outline"
-                              size="sm"
-                              fetchFile={() => fetchFile(document.id)}
-                            />
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={downloading === document.id}
-                              aria-label={t("operationalProjects.documents.downloadAria", {
-                                name: document.originalFileName,
-                              })}
-                              onClick={() => void download(document)}
-                            >
-                              {downloading === document.id ? (
-                                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden />
-                              ) : (
-                                <Download className="mr-1.5 h-4 w-4" aria-hidden />
-                              )}
-                              {t("operationalProjects.documents.download")}
-                            </Button>
-                          </div>
+                        {document ? (
+                          <SyncedFileActions
+                            document={document}
+                            controller={fileActions}
+                            canManage={canManageFiles}
+                            allowDelete={false}
+                          />
                         ) : (
                           <p className="text-xs text-muted-foreground">
                             {t("construction.qaQc.detail.fileUnavailable")}

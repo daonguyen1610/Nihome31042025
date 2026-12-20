@@ -398,7 +398,7 @@ Nếu dự án đã có thư mục Drive, trang chi tiết hiển thị trạng 
 **Tài liệu dự án** là danh mục tệp chung của dự án:
 
 - Người có quyền xem: xem trạng thái đồng bộ, tải tệp, mở bản trên Drive.
-- Người có quyền quản lý: tải lên tối đa 20 tệp mỗi lần, dung lượng mỗi tệp theo **Cài đặt → Tài liệu dự án** (mặc định 100 MB), cho một danh mục. Tệp lỗi vẫn được giữ để thử lại. Có thể **Gửi lại lên Drive**, phân loại tệp lạ nhập từ Drive, chọn **Giữ cả hai** khi hai bên cùng sửa, và xóa tệp tải tay hoặc tệp nhập từ Drive.
+- Người có quyền quản lý: tải lên tối đa 20 tệp mỗi lần, dung lượng mỗi tệp theo **Cài đặt → Tài liệu dự án** (mặc định 100 MB), cho một danh mục. Tệp lỗi vẫn được giữ để thử lại. Có thể **Gửi lại lên Drive**, phân loại tệp lạ nhập từ Drive, chọn **Giữ cả hai** khi hai bên cùng sửa, và xóa tệp tải tay hoặc tệp nhập từ Drive. Tệp thuộc bản ghi khác (ví dụ hợp đồng đã ký) chỉ xóa được ở bản ghi đó; trạng thái đồng bộ, **Mở Drive**, **Kiểm tra lại** và **Gửi lại lên Drive** của tệp đó hiện ngay trên dòng tệp ở bản ghi gốc (nghiệm thu, hồ sơ hoàn công, bàn giao, hợp đồng, bản vẽ, giấy phép, báo giá, khiếu nại, khảo sát). Các nút này có ở mọi nơi liệt kê tệp Drive, kể cả bằng chứng hồ sơ QA/QC, hồ sơ ý tưởng và danh sách tệp đính kèm của phiếu duyệt thiết kế.
 - Tệp thuộc Báo giá, Hợp đồng, Khảo sát, Thiết kế, Giấy phép, Nghiệm thu, Hoàn công, Bàn giao phải thay hoặc xóa ở màn hình gốc của nó.
 
 Chi tiết đồng bộ Drive xem [3.7](#37-tài-liệu-dự-án-và-google-drive).
@@ -603,7 +603,7 @@ Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách phải 
 5. Khiếu nại kết luận hợp lý cần chọn **Hạn hoàn thành việc cải tiến** khi đóng phiếu, và tạo **Công việc cải tiến** ngay trong phiếu (cũng hiện trong **Việc của tôi**). Người được giao ghi nguyên nhân, cách phòng ngừa, rồi ghi kết quả **Kiểm tra hiệu quả** (ví dụ: không có khiếu nại mới sau 2 mùa mưa) và bấm **Đánh dấu đã xong**; thiếu một trong ba mục chữ thì chưa đánh dấu xong được. Phiếu bảo hành không có công việc này.
 6. Khách báo lại: người được giao, hoặc người phân công, bấm **Mở lại phiếu** kèm lý do. Phiếu về **Đã giao**, lịch sử được giữ.
 
-Dự án còn phiếu khiếu nại thì không xóa được. Chưa có nhắc quá hạn và chưa đóng dự án theo số phiếu mở (cổng 7, xem [issue #529](https://github.com/daonguyen1610/Nihome31042025/issues/529)).
+Xóa dự án cần quyền riêng **Xóa vĩnh viễn dự án**, đủ cho mọi dự án dù bạn không phải người quản lý hay người tạo; mặc định chỉ Quản trị cấp cao và Quản trị viên có, ADMIN cấp thêm cho vai trò khác ở **Quản lý vai trò**. Xóa dự án xóa luôn phiếu khiếu nại và tệp của phiếu. Chưa có nhắc quá hạn và chưa đóng dự án theo số phiếu mở (cổng 7, xem [issue #529](https://github.com/daonguyen1610/Nihome31042025/issues/529)).
 
 ### 3.1 CRM, Báo giá, Đấu thầu, Hợp đồng
 
@@ -1785,14 +1785,17 @@ Trạng thái: **Mở → Đang xử lý → Đã sửa → Đã xác nhận**, 
 
 #### 3.4.7 Xóa vĩnh viễn
 
-Áp dụng cho mọi bản ghi gốc (dự án, khách hàng, hợp đồng, hồ sơ…):
+Áp dụng cho mọi bản ghi gốc (dự án, khách hàng, hợp đồng, hồ sơ…). Nút **Xóa** của Dự án (ở từng hàng danh sách và ở trang chi tiết) và của hồ sơ thiết kế luôn hiện; nếu bạn chưa có quyền, bấm vào sẽ báo lý do và người cần nhờ thay vì mở hộp xóa.
+
+Mục nào đang chặn xóa có liên kết tới nơi xử lý, mở ở tab mới: với phiếu kho, báo giá và vai trò, liên kết mở thẳng bản ghi đang chặn (tối đa ba); các mục khác mở trang danh sách (**Đi tới nơi xử lý**). Xóa dự án cũng xóa yêu cầu cổng đóng dự án, yêu cầu nguồn lực thi công, RFQ, mọi phiên bản BOQ (kể cả đã duyệt), dòng hợp đồng gắn với BOQ, yêu cầu vật tư, đánh giá nhà cung cấp, hồ sơ QA/QC, RFI, đợt QS và lệnh thay đổi (VO), và trả thiết bị của dự án về kho. Khiếu nại, hồ sơ trình duyệt công trường và mẫu vật liệu cũng bị xóa cùng tệp của chúng. Lần điều chuyển thiết bị đang chờ bị huỷ và người nhận được báo. Hợp đồng giữ giá trị nhưng mất dòng BOQ, báo giá giữ lại nhưng mất liên kết BOQ; Nhật ký hệ thống ghi lại từng việc kèm mã dự án. Chỉ sổ tài chính (thanh toán đã chốt, bút toán đã ghi), phiếu kho đã ghi sổ (kể cả của dự án khác dùng dòng của dự án này) và tệp chưa dọn được vẫn chặn xóa. Nếu cơ sở dữ liệu vẫn từ chối, hộp xóa nói nhóm dữ liệu còn tham chiếu. Xử lý xong, mở lại hộp xóa để kiểm tra lại. Mục chỉ gỡ được trên chính bản ghi, như trạng thái hồ sơ, không có liên kết.
 
 1. Cần quyền và phạm vi phù hợp.
 2. Mở bảng ảnh hưởng mới nhất. Bảng chia ba nhóm: sẽ xóa, sẽ gỡ liên kết và giữ lại, đang chặn (phải xử lý trước).
 3. Gõ đúng mã bản ghi để xác nhận.
 
 - Khách hàng bị chặn xóa khi còn Cơ hội, Gói thầu, Hợp đồng, Dự án; Cơ hội bị chặn khi còn Báo giá. Xử lý từng bản ghi qua luồng riêng của nó; hệ thống không xóa dây chuyền.
-- Tệp thuộc dự án phải xóa ở phân hệ sở hữu trước khi xóa dự án. Dọn tệp có thể chạy nền; chờ trạng thái Hoàn thành rồi mới coi là đã xóa. Lỗi sở hữu hoặc dọn tệp lỗi cần xử lý rồi thử lại.
+- Khi xóa dự án hoặc hồ sơ thiết kế, hệ thống tự xóa các tệp lưu trên máy chủ của nó, kể cả tài liệu dự án chưa từng đồng bộ lên Google Drive; không cần xóa tay trước. Tệp phiếu khảo sát cũng bị xóa cùng dự án hoặc cùng phiếu. Khi cài đặt "xóa tệp Drive cùng bản ghi web" đang tắt (mặc định), tài liệu đã đồng bộ cũng đi theo dự án và bản sao trên Drive được giữ nguyên. Khi cài đặt đó bật, tài liệu đã đồng bộ, tài liệu đang đồng bộ và thư mục Drive của phiếu khảo sát phải xử lý ở phân hệ sở hữu trước. Tệp đã mất trên Drive không chặn việc xóa: nó đi cùng dự án và hộp xác nhận ghi rõ bản cuối trên máy chủ sẽ bị xóa. Muốn giữ, hãy tải tệp về hoặc gửi lại lên Drive trước khi xóa. Xóa vi phạm HSE chỉ gỡ liên kết tệp minh chứng; tệp giữ nguyên ở nơi lưu. Khi xóa nhóm công việc hoặc đầu việc, tệp đính kèm cũng bị xóa cùng. Dọn tệp có thể chạy nền; chờ trạng thái Hoàn thành rồi mới coi là đã xóa. Lỗi sở hữu hoặc dọn tệp lỗi cần xử lý rồi thử lại.
+- Hồ sơ QA/QC của dự án vận hành chỉ bị gỡ liên kết với đợt phát hành IFC của hồ sơ thiết kế bị xóa; hồ sơ vẫn còn.
 - Nhật ký thao tác vẫn giữ.
 
 Chi tiết kỹ thuật: [Permanent Aggregate Deletion](application_developer.md#77-permanent-aggregate-deletion).
@@ -2715,7 +2718,7 @@ Mỗi người dùng có một phòng ban. Vai trò thuộc một nhóm thì ph�
 | Dự án | Tạo Dự án: người có cả quyền quản lý Cơ hội và quản lý Dự án. Sửa, chuyển trạng thái: người tạo/quản lý dự án. Đổi mã: chỉ Quản trị hệ thống, trước khi ký hợp đồng. Người chuyển Lead thành Cơ hội là người tạo dự án tự sinh |
 | Nhóm công việc | Tạo nhóm theo dự án: người phụ trách Cơ hội, người lập gói thầu, PM dự án, người có quyền phân công nhóm công việc và xem được dự án, hoặc quản trị viên. Giao việc: trưởng phòng nhận việc. Cập nhật tiến độ: thành viên phòng nhận việc hoặc PM dự án, khi nhóm đang thực hiện. Xác nhận: người xác nhận độc lập. Vô hiệu hóa, khôi phục hoặc xóa vĩnh viễn: người có quyền thao tác trong phạm vi task |
 
-**Vô hiệu hóa đầu việc.** Chọn **Vô hiệu hóa** để chuyển đầu việc và các công việc con sang trạng thái Disabled. Hệ thống lưu trạng thái trước đó; người có quyền có thể khôi phục cả cây trong 30 ngày khi nhóm và gói thầu nguồn (nếu có) chưa kết thúc. Vô hiệu hóa không đổi trạng thái và tiến độ của công việc cha. Đầu việc đã vô hiệu hóa không còn chặn phát hành tiến độ tổng và không nhận email thay đổi tiến độ. Sau 30 ngày, hệ thống tự xóa vĩnh viễn cây sau khi dọn tệp đính kèm. Muốn xóa sớm, mở cây đã Disabled, xem ảnh hưởng và xác nhận **Xóa vĩnh viễn**. Nếu xóa tệp chưa thành công, hệ thống giữ đầu việc để thử lại.
+**Vô hiệu hóa đầu việc.** Chọn **Vô hiệu hóa** để chuyển đầu việc và các công việc con sang trạng thái Disabled. Hệ thống lưu trạng thái trước đó; người có quyền có thể khôi phục cả cây trong 30 ngày khi nhóm và gói thầu nguồn (nếu có) chưa kết thúc. Vô hiệu hóa không đổi trạng thái và tiến độ của công việc cha. Đầu việc đã vô hiệu hóa không còn chặn phát hành tiến độ tổng và không nhận email thay đổi tiến độ. Sau 30 ngày, hệ thống tự xóa vĩnh viễn cây sau khi dọn tệp đính kèm. Muốn xóa sớm, mở cây đã Disabled, xem ảnh hưởng và xác nhận **Xóa vĩnh viễn**; tệp đính kèm bị xóa cùng cây. Khi hệ thống tự xóa sau 30 ngày, nếu xóa tệp chưa thành công thì giữ đầu việc để thử lại.
 | Báo giá | Kinh doanh tạo/sửa trong phạm vi cơ hội của mình; duyệt và gửi khách là quyền riêng |
 | Hợp đồng | Xem theo người phụ trách hoặc theo quyền xem toàn bộ. Chăm sóc khách hàng, email nhắc, tái ký: người quản lý hợp đồng và là người phụ trách (hoặc xem toàn bộ). Quyền Tài chính hay thành viên dự án không cho ghi chăm sóc hay gửi email nhắc |
 | Thiết kế | Đội ngũ: người phụ trách hồ sơ. Duyệt công việc: đúng người duyệt được giao. Trình nội bộ: người được chỉ định chỉ xem và góp ý. Chốt phương án, phát hành IFC, quyết định khách: không suy ra từ quyền Xem/Tạo/Sửa/Xóa trên hồ sơ |

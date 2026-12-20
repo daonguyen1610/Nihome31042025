@@ -87,16 +87,11 @@ public interface IOperationalProjectService
         bool canSeeAll,
         CancellationToken ct = default);
 
-    Task<DeletionImpactResponse?> GetDeletionImpactAsync(
-        int id,
-        int callerUserId,
-        bool canSeeAll,
-        CancellationToken ct = default);
+    Task<DeletionImpactResponse?> GetDeletionImpactAsync(int id, int callerUserId, CancellationToken ct = default);
 
     Task<HardDeleteOperationResult?> DeleteAsync(
         int id,
         ConfirmDeletionRequest request,
         int callerUserId,
-        bool canSeeAll,
         CancellationToken ct = default);
 }

@@ -68,9 +68,9 @@ public sealed class ProjectHardDeletePlanService(
         var designSidecarIds = await DesignDocumentScope.GetSidecarDocumentIdsAsync(
             db, designProjectIds, ct);
         var designSidecarIdSet = designSidecarIds.ToHashSet();
-        // Files of acceptance, as-built and handover records carry the customer, yet they go with the Project.
+        // Files of acceptance, as-built, handover and complaint records carry the customer, yet they go with the Project.
         var completionRecords = references.Where(reference => reference.SourceEntityType is
-                nameof(AcceptanceRecord) or nameof(AsBuiltDocument) or nameof(HandoverRecord))
+                nameof(AcceptanceRecord) or nameof(AsBuiltDocument) or nameof(HandoverRecord) or nameof(ProjectComplaint))
             .Select(reference => $"{reference.SourceEntityType}:{reference.SourceRecordId}")
             .ToHashSet(StringComparer.Ordinal);
         bool IsCompletionDocument(ProjectDocument document) => document.SourceRecordId.HasValue &&
@@ -121,14 +121,29 @@ public sealed class ProjectHardDeletePlanService(
                 !(document.SourceEntityType is not null && document.SourceRecordId.HasValue &&
                     referenceRecords.Contains($"{document.SourceEntityType}:{document.SourceRecordId}")))
             .ToList();
-        var blockers = designReferences.Select(reference => reference.Identifier)
-            .Concat(directDocuments.Select(document => $"project-document:{document.Id}"))
+        var localDeletes = new List<HardDeleteItemDefinition>();
+        var blockedReferences = await PlanManagedFileDeletesAsync(designReferences, documentIds, localDeletes, ct);
+        var deleteDriveFiles = driveOptions.DeleteDriveFilesOnWebDelete;
+        var blockedDocuments = await PlanDocumentFileDeletesAsync(
+            directDocuments, designReferences, documentIds, deleteDriveFiles, localDeletes, ct);
+        var blockedSurveyMedia = includeFolders
+            ? await PlanSurveyMediaDeletesAsync(
+                impact.ResourceId, documentIds, deleteDriveFiles, localDeletes, identities, ct)
+            : Array.Empty<SurveyMedia>();
+        var blockers = blockedReferences.Select(reference => reference.Identifier)
+            .Concat(blockedDocuments.Select(document => $"project-document:{document.Id}"))
+            .Concat(blockedSurveyMedia.Select(media => $"survey-media:{media.Id}"))
             .ToList();
-        var resolutionLinks = designReferences.Select(ManualResolutionLink)
-            .Concat(directDocuments.Select(document => new DeletionImpactLinkResponse
+        var resolutionLinks = blockedReferences.Select(ManualResolutionLink)
+            .Concat(blockedDocuments.Select(document => new DeletionImpactLinkResponse
             {
                 Label = document.OriginalFileName,
                 Url = $"/admin/operational-projects/{document.OperationalProjectId}#project-documents",
+            }))
+            .Concat(blockedSurveyMedia.Select(media => new DeletionImpactLinkResponse
+            {
+                Label = media.OriginalFileName,
+                Url = $"/admin/surveys/{media.SurveyId}",
             }))
             .GroupBy(link => link.Url, StringComparer.Ordinal)
             .Select(group => group.First())
@@ -181,20 +196,13 @@ public sealed class ProjectHardDeletePlanService(
                     catch (Exception exception) when (exception is not OperationCanceledException)
                     {
                         folderImpact.Action = DeletionImpactActions.Block;
+                        folderImpact.ResolutionUrl = DeletionImpactResolutions.For(folderImpact.Key, impact.ResourceId);
                         folderImpact.Examples = ["Kết nối Drive và dọn nội dung thư mục tại phân hệ nguồn trước khi xóa dự án."];
                         identities.Add("drive-folders:verification-blocked");
                     }
                 }
             }
 
-            var surveyMediaLinks = await db.SurveyMedia.AsNoTracking()
-                .Where(item => item.Survey.OperationalProjectId == impact.ResourceId)
-                .Select(item => new DeletionImpactLinkResponse
-                {
-                    Label = item.OriginalFileName,
-                    Url = $"/admin/surveys/{item.SurveyId}",
-                })
-                .ToListAsync(ct);
             var surveyLinks = await db.Surveys.AsNoTracking()
                 .Where(item => item.OperationalProjectId == impact.ResourceId && item.DriveFolderId != null)
                 .Select(item => new DeletionImpactLinkResponse
@@ -203,8 +211,11 @@ public sealed class ProjectHardDeletePlanService(
                     Url = $"/admin/surveys/{item.Id}",
                 })
                 .ToListAsync(ct);
-            SetResolutionLinks(impact, "operations.surveyMedia", surveyMediaLinks);
             SetResolutionLinks(impact, "operations.surveyDriveFolders", surveyLinks);
+            // With the setting off, Drive is never touched, so a survey folder there cannot block the delete.
+            var surveyFolderImpact = impact.Items.SingleOrDefault(item => item.Key == "operations.surveyDriveFolders");
+            if (surveyFolderImpact is not null && !deleteDriveFiles)
+                surveyFolderImpact.Action = DeletionImpactActions.Unlink;
         }
 
         var attachments = await db.OperationalProjectAssignmentAttachments.AsNoTracking()
@@ -213,7 +224,6 @@ public sealed class ProjectHardDeletePlanService(
                 : item.Assignment.AssigneeMember.DesignProjectId == impact.ResourceId)
             .OrderBy(item => item.Id).ToListAsync(ct);
         var attachmentIds = attachments.Select(item => item.Id).ToList();
-        var localDeletes = new List<HardDeleteItemDefinition>();
         foreach (var attachment in attachments)
         {
             identities.Add($"assignment-file:{attachment.Id}:{attachment.AssignmentId}:{attachment.Path}:" +
@@ -234,6 +244,18 @@ public sealed class ProjectHardDeletePlanService(
                 blockers.Add($"assignment-file:{attachment.Id}");
             }
         }
+        if (includeFolders)
+            await PlanSiteFileDeletesAsync(impact.ResourceId, localDeletes, identities, blockers, ct);
+        var lastCopies = directDocuments.Where(document => document.SyncStatus == ProjectDocumentSyncStatus.Missing &&
+                !string.IsNullOrWhiteSpace(document.LocalPath) && !blockedDocuments.Contains(document)).ToList();
+        if (lastCopies.Count > 0)
+            impact.Items.Add(new DeletionImpactItemResponse
+            {
+                Key = "operations.missingDriveDocuments",
+                Action = DeletionImpactActions.Delete,
+                Count = lastCopies.Count,
+                Examples = lastCopies.Select(document => document.OriginalFileName).Take(3).ToList(),
+            });
         var definitions = localDeletes.Concat(folderDeletes.Select(item =>
             item with { Sequence = item.Sequence + localDeletes.Count })).ToList();
         DeletionImpactPlanner.ApplyDurableFileEvidence(impact, identities, blockers, definitions);
@@ -248,6 +270,136 @@ public sealed class ProjectHardDeletePlanService(
         ]).ToList());
     }
 
+    /// <summary>
+    /// Managed files of the dossier or Project go with it: each valid path becomes a local file delete
+    /// (quarantined, then purged). A path that is invalid or still used outside the scope blocks the delete.
+    /// </summary>
+    private async Task<IReadOnlyList<DeletionImpactPlanner.ManagedFileReference>> PlanManagedFileDeletesAsync(
+        IReadOnlyCollection<DeletionImpactPlanner.ManagedFileReference> references,
+        IReadOnlyCollection<long> scopeDocumentIds,
+        List<HardDeleteItemDefinition> localDeletes,
+        CancellationToken ct)
+    {
+        var scopeDesignIds = ScopeDesignIds(references);
+        var blocked = new List<DeletionImpactPlanner.ManagedFileReference>();
+        foreach (var reference in references.OrderBy(item => item.Identifier, StringComparer.Ordinal))
+        {
+            var path = files.TryValidateManagedPath(reference.LocalPath);
+            if (path is null || await IsUsedOutsideScopeAsync(path, scopeDocumentIds, scopeDesignIds, ct))
+            {
+                blocked.Add(reference);
+                continue;
+            }
+            localDeletes.AddLocalFile(path);
+        }
+        return blocked;
+    }
+
+    private static List<int> ScopeDesignIds(
+        IReadOnlyCollection<DeletionImpactPlanner.ManagedFileReference> references) => references
+        .Where(reference => reference.SourceEntityType is nameof(BasicDesignDoc) or nameof(ShopDrawing))
+        .Select(reference => reference.OwnerId)
+        .Distinct()
+        .ToList();
+
+    /// <summary>
+    /// The local file of a document goes with the Project when its Drive side needs nothing: it never reached Drive,
+    /// it is gone from Drive, or the setting that deletes Drive files with the web record is off.
+    /// A document in flight or in conflict,
+    /// or with a Drive replica that the setting would delete, keeps blocking until it is removed at its source.
+    /// </summary>
+    private async Task<IReadOnlyList<ProjectDocument>> PlanDocumentFileDeletesAsync(
+        IReadOnlyCollection<ProjectDocument> documents,
+        IReadOnlyCollection<DeletionImpactPlanner.ManagedFileReference> references,
+        IReadOnlyCollection<long> scopeDocumentIds,
+        bool deleteDriveFiles,
+        List<HardDeleteItemDefinition> localDeletes,
+        CancellationToken ct)
+    {
+        var scopeDesignIds = ScopeDesignIds(references);
+        var blocked = new List<ProjectDocument>();
+        foreach (var document in documents)
+        {
+            if (!CanDeleteWithProject(document, deleteDriveFiles))
+            {
+                blocked.Add(document);
+                continue;
+            }
+            // Sync purges the server copy of a manual upload, so only the row goes with the Project.
+            if (string.IsNullOrWhiteSpace(document.LocalPath)) continue;
+            var path = files.TryValidateManagedPath(document.LocalPath);
+            if (path is null || await IsUsedOutsideScopeAsync(path, scopeDocumentIds, scopeDesignIds, ct))
+            {
+                blocked.Add(document);
+                continue;
+            }
+            localDeletes.AddLocalFile(path);
+        }
+        return blocked;
+    }
+
+    private static bool CanDeleteWithProject(ProjectDocument document, bool deleteDriveFiles) =>
+        document.SyncStatus switch
+        {
+            ProjectDocumentSyncStatus.Pending or ProjectDocumentSyncStatus.Failed =>
+                !deleteDriveFiles || string.IsNullOrEmpty(document.DriveFileId),
+            ProjectDocumentSyncStatus.Synced or ProjectDocumentSyncStatus.Damaged => !deleteDriveFiles,
+            // Nothing is left on Drive, and a Drive delete that finds no file counts as done.
+            ProjectDocumentSyncStatus.Missing => true,
+            _ => false,
+        };
+
+    /// <summary>
+    /// Survey files go with their surveys. A file that is syncing, has a Drive replica that the setting would
+    /// delete, sits outside the managed roots or is used elsewhere stays and blocks.
+    /// </summary>
+    private async Task<IReadOnlyList<SurveyMedia>> PlanSurveyMediaDeletesAsync(
+        int projectId,
+        IReadOnlyCollection<long> scopeDocumentIds,
+        bool deleteDriveFiles,
+        List<HardDeleteItemDefinition> localDeletes,
+        List<string> identities,
+        CancellationToken ct)
+    {
+        var mediaItems = await db.SurveyMedia.AsNoTracking()
+            .Where(item => item.Survey.OperationalProjectId == projectId)
+            .OrderBy(item => item.Id)
+            .ToListAsync(ct);
+        // A file that is gone from Drive keeps its DriveFileId, but there is no replica left to delete.
+        var missingMediaIds = (await db.ProjectDocuments.AsNoTracking()
+            .Where(item => item.OperationalProjectId == projectId && item.SourceEntityType == EntityTypes.SurveyMedia &&
+                item.SourceRecordId.HasValue && item.SyncStatus == ProjectDocumentSyncStatus.Missing)
+            .Select(item => item.SourceRecordId!.Value).ToListAsync(ct)).ToHashSet();
+        var blocked = new List<SurveyMedia>();
+        foreach (var media in mediaItems)
+        {
+            identities.Add($"survey-media:{media.Id}:{media.RelativePath}:{media.SyncStatus}:{media.DriveFileId}");
+            var path = files.TryValidateManagedPath(media.RelativePath);
+            var driveReplicaBlocks = deleteDriveFiles && !string.IsNullOrEmpty(media.DriveFileId) &&
+                !missingMediaIds.Contains(media.Id);
+            if (path is null || media.SyncStatus == SurveyMediaSyncStatus.Processing || driveReplicaBlocks ||
+                await IsUsedOutsideScopeAsync(path, scopeDocumentIds, [], ct))
+            {
+                blocked.Add(media);
+                continue;
+            }
+            localDeletes.AddLocalFile(path);
+        }
+        return blocked;
+    }
+
+    private async Task<bool> IsUsedOutsideScopeAsync(
+        string path,
+        IReadOnlyCollection<long> scopeDocumentIds,
+        IReadOnlyCollection<int> scopeDesignIds,
+        CancellationToken ct) =>
+        await db.ProjectDocuments.AsNoTracking()
+            .AnyAsync(item => item.LocalPath == path && !scopeDocumentIds.Contains(item.Id), ct) ||
+        await db.BasicDesignDocs.AsNoTracking()
+            .AnyAsync(item => item.FilePath == path && !scopeDesignIds.Contains(item.DesignProjectId), ct) ||
+        await db.ShopDrawings.AsNoTracking()
+            .AnyAsync(item => item.FilePath == path && !scopeDesignIds.Contains(item.DesignProjectId), ct);
+
     private static void SetResolutionLinks(
         DeletionImpactResponse impact,
         string key,
@@ -255,6 +407,66 @@ public sealed class ProjectHardDeletePlanService(
     {
         var item = impact.Items.SingleOrDefault(candidate => candidate.Key == key);
         if (item is not null) item.ResolutionLinks = links.ToList();
+    }
+
+    private const string SiteSubmittalFolder = "/files/business-documents/site-submittals/";
+    private const string MaterialSampleFolder = "/files/business-documents/material-samples/";
+
+    /// <summary>
+    /// Shop drawing submissions and material sample slips keep their files on local disk only, so they are deleted
+    /// like assignment attachments. A path that is outside its folder or shared with a record outside the Project
+    /// blocks the delete and shows in the pending files.
+    /// </summary>
+    private async Task PlanSiteFileDeletesAsync(
+        int projectId, List<HardDeleteItemDefinition> localDeletes, List<string> identities, List<string> blockers,
+        CancellationToken ct)
+    {
+        var submissions = await db.SiteSubmittalSubmissions.AsNoTracking()
+            .Where(item => item.SiteSubmittal.OperationalProjectId == projectId)
+            .OrderBy(item => item.Id).Select(item => new { item.Id, item.FilePath, item.ApprovedFilePath }).ToListAsync(ct);
+        var sampleFiles = await db.MaterialSampleFiles.AsNoTracking()
+            .Where(item => item.Round.MaterialSample.OperationalProjectId == projectId)
+            .OrderBy(item => item.Id).Select(item => new { item.Id, item.FilePath }).ToListAsync(ct);
+        var sampleRounds = await db.MaterialSampleRounds.AsNoTracking()
+            .Where(item => item.MaterialSample.OperationalProjectId == projectId && item.ConfirmationFilePath != null)
+            .OrderBy(item => item.Id).Select(item => new { item.Id, item.ConfirmationFilePath }).ToListAsync(ct);
+
+        var planned = submissions.Select(item => ("site-submittal-file", item.Id, "file", item.FilePath, SiteSubmittalFolder))
+            .Concat(submissions.Where(item => item.ApprovedFilePath != null)
+                .Select(item => ("site-submittal-file", item.Id, "approved", item.ApprovedFilePath!, SiteSubmittalFolder)))
+            .Concat(sampleFiles.Select(item => ("material-sample-file", item.Id, "file", item.FilePath, MaterialSampleFolder)))
+            .Concat(sampleRounds.Select(item => ("material-sample-file", item.Id, "confirmation", item.ConfirmationFilePath!, MaterialSampleFolder)))
+            .ToList();
+        var paths = planned.Select(item => item.Item4).ToList();
+        var sharedPaths = (await db.SiteSubmittalSubmissions.AsNoTracking()
+                .Where(item => item.SiteSubmittal.OperationalProjectId != projectId &&
+                    (paths.Contains(item.FilePath) || item.ApprovedFilePath != null && paths.Contains(item.ApprovedFilePath)))
+                .Select(item => new[] { item.FilePath, item.ApprovedFilePath }).ToListAsync(ct))
+            .Concat(await db.MaterialSampleFiles.AsNoTracking()
+                .Where(item => item.Round.MaterialSample.OperationalProjectId != projectId && paths.Contains(item.FilePath))
+                .Select(item => new[] { item.FilePath, (string?)null }).ToListAsync(ct))
+            .Concat(await db.MaterialSampleRounds.AsNoTracking()
+                .Where(item => item.MaterialSample.OperationalProjectId != projectId &&
+                    item.ConfirmationFilePath != null && paths.Contains(item.ConfirmationFilePath))
+                .Select(item => new[] { item.ConfirmationFilePath, (string?)null }).ToListAsync(ct))
+            .SelectMany(item => item).Where(item => item != null).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var (kind, id, slot, filePath, folder) in planned)
+        {
+            identities.Add($"{kind}:{id}:{slot}:{filePath}");
+            try
+            {
+                var path = files.ValidateManagedPath(filePath);
+                if (!path.StartsWith(folder, StringComparison.Ordinal) || sharedPaths.Contains(filePath))
+                    throw new HardDeleteFileException("shared_or_invalid_site_file", "Tệp không thuộc riêng phạm vi đang xóa.");
+                if (localDeletes.All(item => item.ActionIdentifier != path))
+                    localDeletes.Add(new HardDeleteItemDefinition(HardDeleteItemKind.LocalFile, path, localDeletes.Count));
+            }
+            catch (HardDeleteFileException)
+            {
+                blockers.Add($"{kind}:{id}");
+            }
+        }
     }
 
     private static DeletionImpactLinkResponse ManualResolutionLink(
@@ -271,16 +483,19 @@ public sealed class ProjectHardDeletePlanService(
                 nameof(AcceptanceRecord) => $"/admin/construction/acceptance?projectId={reference.OwnerId}",
                 nameof(AsBuiltDocument) => $"/admin/construction/asbuilt?projectId={reference.OwnerId}",
                 nameof(HandoverRecord) => $"/admin/construction/handover?projectId={reference.OwnerId}",
+                nameof(ProjectComplaint) => ProjectComplaintService.LinkPath((int)reference.SourceRecordId),
                 _ => $"/admin/design-projects/{reference.OwnerId}?tab=docs",
             },
         };
 
+    // Survey files carry the customer, yet their surveys belong to the Project, so they are not independent CRM files.
     private static bool IsIndependentCrmDocument(ProjectDocument document) =>
-        document.SourceModule == ProjectDocumentSourceModule.Crm ||
-        document.CustomerId.HasValue ||
-        document.ContractId.HasValue ||
-        document.SourceEntityType is nameof(QuoteDocument) or nameof(ContractAttachment) or
-            nameof(ContractAppendix);
+        document.SourceModule != ProjectDocumentSourceModule.Survey &&
+        (document.SourceModule == ProjectDocumentSourceModule.Crm ||
+         document.CustomerId.HasValue ||
+         document.ContractId.HasValue ||
+         document.SourceEntityType is nameof(QuoteDocument) or nameof(ContractAttachment) or
+             nameof(ContractAppendix));
 
     private static string DocumentIdentity(ProjectDocument document) => string.Join(':',
         "document", document.Id, document.OperationalProjectId, document.SourceModule,
@@ -349,7 +564,7 @@ public sealed class DesignProjectHardDeleteHandler(
         if (!await permissions.HasAsync(requestedBy, "design.projects.manage", ct))
             throw ProjectAuthorizationChanged();
         var exists = await db.DesignProjects.AsNoTracking().AnyAsync(item => item.Id == projectId, ct);
-        if (!exists || !await projectAccess.CanManageDesignProjectAsync(requestedBy, projectId, ct))
+        if (!exists || !await projectAccess.CanHardDeleteDesignProjectAsync(requestedBy, projectId, ct))
             throw ProjectAuthorizationChanged();
         await RequireRecordDeletionPermissionAsync(db, permissions,
             db.DesignProjects.Where(item => item.Id == projectId).Select(item => item.Id), requestedBy, ct);
@@ -401,13 +616,21 @@ public sealed class DesignProjectHardDeleteHandler(
         AppDbContext db, IPermissionService permissions, IQueryable<int> designProjectIds,
         int userId, CancellationToken ct)
     {
-        if (await permissions.HasAsync(userId, "design.records.hard-delete", ct)) return;
+        if (await LacksRecordDeletionPermissionAsync(db, permissions, designProjectIds, userId, ct))
+            throw new HardDeleteAuthorizationException("Xóa dự án chứa hồ sơ Thiết kế cần quyền xóa vĩnh viễn hồ sơ Thiết kế.");
+    }
+
+    /// <summary>True when the dossiers hold design records and the user may not delete them.</summary>
+    internal static async Task<bool> LacksRecordDeletionPermissionAsync(
+        AppDbContext db, IPermissionService permissions, IQueryable<int> designProjectIds,
+        int userId, CancellationToken ct)
+    {
+        if (await permissions.HasAsync(userId, "design.records.hard-delete", ct)) return false;
         // Deleting a parent must not bypass the stricter child-dossier gate.
-        if (await db.ConceptOptions.AnyAsync(item => designProjectIds.Contains(item.DesignProjectId), ct) ||
+        return await db.ConceptOptions.AnyAsync(item => designProjectIds.Contains(item.DesignProjectId), ct) ||
             await db.BasicDesignDocs.AnyAsync(item => designProjectIds.Contains(item.DesignProjectId), ct) ||
             await db.ShopDrawings.AnyAsync(item => designProjectIds.Contains(item.DesignProjectId), ct) ||
-            await db.IfcReleases.AnyAsync(item => designProjectIds.Contains(item.DesignProjectId), ct))
-            throw new HardDeleteAuthorizationException("Xóa dự án chứa hồ sơ Thiết kế cần quyền xóa vĩnh viễn hồ sơ Thiết kế.");
+            await db.IfcReleases.AnyAsync(item => designProjectIds.Contains(item.DesignProjectId), ct);
     }
 
     internal static void DetachRolledBackDomainEntries(AppDbContext db)
@@ -439,14 +662,10 @@ public sealed class OperationalProjectHardDeleteHandler(
         if (!int.TryParse(context.ResourceId, NumberStyles.None, CultureInfo.InvariantCulture, out var projectId) ||
             !int.TryParse(context.RequestedBy, NumberStyles.None, CultureInfo.InvariantCulture, out var requestedBy))
             throw new HardDeleteAuthorizationException("Thông tin phân quyền tác vụ xóa không hợp lệ.");
-        if (!await permissions.HasAsync(requestedBy, "operations.projects.manage", ct))
+        // One permission decides: it holds for every project, whoever manages or created it.
+        if (!await permissions.HasAsync(requestedBy, "operations.projects.delete", ct) ||
+            !await db.OperationalProjects.AsNoTracking().AnyAsync(project => project.Id == projectId, ct))
             throw ProjectAuthorizationChanged();
-        var canSeeAll = await permissions.HasAsync(requestedBy, "operations.projects.view.all", ct);
-        var exists = await db.OperationalProjects.AsNoTracking().AnyAsync(project => project.Id == projectId, ct);
-        var canManage = exists && await db.OperationalProjects.AsNoTracking().AnyAsync(project =>
-            project.Id == projectId &&
-            (canSeeAll || project.ProjectManagerUserId == requestedBy || project.CreatedByUserId == requestedBy), ct);
-        if (!canManage) throw ProjectAuthorizationChanged();
         await DesignProjectHardDeleteHandler.RequireRecordDeletionPermissionAsync(db, permissions,
             db.DesignProjects.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id), requestedBy, ct);
         var current = await plans.ForOperationalProjectAsync(projectId, ct)

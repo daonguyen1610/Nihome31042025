@@ -47,6 +47,35 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
             .Should().BeTrue();
     }
 
+    [Fact]
+    public async Task Delete_DraftWithEvidenceLinks_UnlinksThemAndRemovesTheViolation()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        var fixture = await CreateProjectAsync();
+        using var createdResponse = await SendAsync(HttpMethod.Post,
+            $"/api/operational-projects/{fixture.ProjectId}/hse-violations", ValidCreate(fixture.PmUserId));
+        var created = await ReadJsonAsync(createdResponse);
+        var violationId = created.GetProperty("id").GetInt32();
+        var url = $"/api/operational-projects/{fixture.ProjectId}/hse-violations/{violationId}";
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+
+        var impact = await ReadJsonAsync(await Client.GetAsync($"{url}/deletion-impact"));
+
+        impact.GetProperty("canDelete").GetBoolean().Should().BeTrue();
+        impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
+            item.GetProperty("key").GetString() == "construction.hseEvidenceLinks" &&
+            item.GetProperty("action").GetString() == "Unlink");
+        using var deleteResponse = await SendAsync(HttpMethod.Delete, url, new
+        {
+            planToken = impact.GetProperty("planToken").GetString(),
+            confirmation = impact.GetProperty("requiredConfirmation").GetString(),
+            rowVersion = created.GetProperty("rowVersion").GetString(),
+        });
+        deleteResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await WithDbAsync(db => db.HseViolations.AnyAsync(x => x.Id == violationId)))
+            .Should().BeFalse();
+    }
+
     [Theory]
     [InlineData("confirm", false, false)]
     [InlineData("confirm", true, false)]

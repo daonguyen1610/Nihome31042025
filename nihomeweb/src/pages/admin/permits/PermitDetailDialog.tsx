@@ -270,6 +270,7 @@ export default function PermitDetailDialog({
               <div className="divide-y border-y">
                 <PermitDocumentField
                   permitId={permit.id}
+                  operationalProjectId={permit.operationalProjectId}
                   kind="SubmittedPackage"
                   label={t("permits.document.submittedPackage")}
                   path={permit.submittedFilePath}
@@ -278,6 +279,7 @@ export default function PermitDetailDialog({
                 />
                 <PermitDocumentField
                   permitId={permit.id}
+                  operationalProjectId={permit.operationalProjectId}
                   kind="IssuedPermit"
                   label={t("permits.document.issuedPermit")}
                   path={permit.issuedFilePath}

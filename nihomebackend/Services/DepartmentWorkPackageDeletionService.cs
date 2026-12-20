@@ -157,7 +157,7 @@ public sealed partial class DepartmentWorkPackageService
         if (!string.Equals(request.Confirmation, impact.RequiredConfirmation, StringComparison.Ordinal))
             throw Error("Nhập đúng mã nhóm và mã WBS để xác nhận xóa vĩnh viễn.");
         if (!impact.CanDelete)
-            throw Error("Còn tệp đính kèm trên máy chủ hoặc email duyệt đang chờ gửi. Hãy xem danh sách ảnh hưởng và xử lý các mục đó trước khi xóa đầu việc.");
+            throw Error("Còn email duyệt đang chờ gửi. Hãy xem danh sách ảnh hưởng và xử lý mục đó trước khi xóa đầu việc.");
         CrmConcurrency.Apply(db, task, request.RowVersion);
 
         var deletedTasks = new[] { task }.Concat(descendants).ToList();
@@ -172,8 +172,10 @@ public sealed partial class DepartmentWorkPackageService
             .Where(item => deletedIds.Contains(item.WorkTaskId) || deletedIds.Contains(item.PredecessorTaskId)).ToListAsync(ct));
         db.DepartmentWorkTaskCcUsers.RemoveRange(await db.DepartmentWorkTaskCcUsers
             .Where(item => deletedIds.Contains(item.WorkTaskId)).ToListAsync(ct));
-        db.DepartmentWorkTaskAttachments.RemoveRange(await db.DepartmentWorkTaskAttachments
-            .Where(item => deletedIds.Contains(item.WorkTaskId)).ToListAsync(ct));
+        var attachments = await db.DepartmentWorkTaskAttachments
+            .Where(item => deletedIds.Contains(item.WorkTaskId)).ToListAsync(ct);
+        RemoveStoredAttachmentFiles(attachments);
+        db.DepartmentWorkTaskAttachments.RemoveRange(attachments);
         db.EntityTranslations.RemoveRange(await db.EntityTranslations.Where(item =>
             item.EntityType == EntityTypes.DepartmentWorkTask && deletedIds.Contains(item.EntityId)).ToListAsync(ct));
         db.ApprovalEmails.RemoveRange(await TaskApprovalEmails(deletedIds).ToListAsync(ct));
@@ -192,6 +194,15 @@ public sealed partial class DepartmentWorkPackageService
             new { RootTask = task.WbsCode + " · " + task.Title, DescendantCount = descendants.Count }, callerUserId, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         return true;
+    }
+
+    // Files go before the rows are saved, like the retention purge: a file that cannot be removed stops the delete,
+    // so no file is orphaned. Storage delete ignores a missing file, so a retry after a failure is safe.
+    private void RemoveStoredAttachmentFiles(IEnumerable<DepartmentWorkTaskAttachment> attachments)
+    {
+        foreach (var attachment in attachments.Where(item => item.StorageDeletedAt == null))
+            if (!taskStorage.Delete(attachment.Path, BusinessDocumentArea.WorkTasks))
+                throw Error("Không xóa được tệp đính kèm khỏi máy chủ. Không có dữ liệu nào bị xóa; hãy thử lại sau ít phút.");
     }
 
     public async Task<int> PurgeExpiredDisabledTasksAsync(DateTime utcNow, CancellationToken ct = default)
@@ -331,8 +342,10 @@ public sealed partial class DepartmentWorkPackageService
             document.SourceRecordId = null;
         }
         db.DepartmentWorkTaskDependencies.RemoveRange(await db.DepartmentWorkTaskDependencies.Where(item => taskIds.Contains(item.WorkTaskId) || taskIds.Contains(item.PredecessorTaskId)).ToListAsync(ct));
-        db.DepartmentWorkTaskAttachments.RemoveRange(await db.DepartmentWorkTaskAttachments
-            .Where(item => taskIds.Contains(item.WorkTaskId)).ToListAsync(ct));
+        var attachments = await db.DepartmentWorkTaskAttachments
+            .Where(item => taskIds.Contains(item.WorkTaskId)).ToListAsync(ct);
+        RemoveStoredAttachmentFiles(attachments);
+        db.DepartmentWorkTaskAttachments.RemoveRange(attachments);
         db.EntityTranslations.RemoveRange(await db.EntityTranslations.Where(item =>
             (item.EntityType == EntityTypes.DepartmentWorkPackage && item.EntityId == id) ||
             (item.EntityType == EntityTypes.DepartmentWorkTask && taskIds.Contains(item.EntityId))).ToListAsync(ct));

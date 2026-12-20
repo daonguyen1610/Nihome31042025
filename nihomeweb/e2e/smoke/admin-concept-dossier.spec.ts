@@ -196,7 +196,14 @@ test("Concept dossier preserves context and supports accessible responsive forms
     [0, "img"],
     [1, "canvas"],
   ] as const) {
-    await dossier.getByRole("button", { name: new RegExp(fixtureFiles[index].name) }).click();
+    // The row also has a Download button with the file name, so match the preview button by its prefix.
+    await dossier
+      .getByRole("button", {
+        name: new RegExp(
+          `^(Xem trước|Preview)\\b.*${fixtureFiles[index].name.replace(".", "\\.")}`,
+        ),
+      })
+      .click();
     const preview = page.getByRole("dialog");
     await expect(preview.locator(selector)).toBeVisible();
     if (selector === "img")

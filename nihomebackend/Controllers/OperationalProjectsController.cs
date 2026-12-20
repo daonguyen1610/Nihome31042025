@@ -309,7 +309,7 @@ public class OperationalProjectsController(
     }
 
     [HttpDelete("{id:int}")]
-    [RequirePermission("operations.projects", "manage")]
+    [RequirePermission("operations.projects", "delete")]
     public async Task<IActionResult> Delete(
         int id,
         [FromBody] ConfirmDeletionRequest request,
@@ -317,7 +317,6 @@ public class OperationalProjectsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        var canSeeAll = await permissions.HasAsync(userId.Value, "operations.projects.view.all", ct);
         request.RowVersion = CrmConcurrency.ResolveRequestToken(Request, request.RowVersion);
         try
         {
@@ -325,7 +324,6 @@ public class OperationalProjectsController(
                 id,
                 request,
                 userId.Value,
-                canSeeAll,
                 ct);
             if (result is null) return NotFound();
             return result.IsComplete ? NoContent() : AcceptedOperation(result);
@@ -342,18 +340,21 @@ public class OperationalProjectsController(
         {
             return Conflict(new { message = ex.Message });
         }
+        catch (HardDeleteAuthorizationException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { code = "DESIGN_RECORDS_DELETE_PERMISSION_REQUIRED", message = ex.Message });
+        }
     }
 
     [HttpGet("{id:int}/deletion-impact")]
-    [RequirePermission("operations.projects", "manage")]
+    [RequirePermission("operations.projects", "delete")]
     public async Task<ActionResult<DeletionImpactResponse>> GetDeletionImpact(
         int id,
         CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        var canSeeAll = await permissions.HasAsync(userId.Value, "operations.projects.view.all", ct);
-        var impact = await service.GetDeletionImpactAsync(id, userId.Value, canSeeAll, ct);
+        var impact = await service.GetDeletionImpactAsync(id, userId.Value, ct);
         return impact is null ? NotFound() : Ok(impact);
     }
 

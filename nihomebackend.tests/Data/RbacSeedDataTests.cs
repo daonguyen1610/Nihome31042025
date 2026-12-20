@@ -173,6 +173,27 @@ public class RbacSeedDataTests
         Assert.Equal(new[] { SystemRoleCodes.Admin, SystemRoleCodes.SuperAdmin }.Order(StringComparer.Ordinal), granted);
     }
 
+    // Deleting a project is its own permission: ADMIN grants it to a role, so no default role holds it except the system ones.
+    [Fact]
+    public void ProjectDelete_IsGrantedOnlyToSystemAdministratorsByDefault()
+    {
+        var bundle = RbacSeedData.Default;
+        var allCodes = bundle.BaseCatalog.Select(e => e.Code).ToList();
+        var granted = bundle.RolePermissions
+            .Where(role => PermissionCatalog.ExpandPatterns(role.Value.Patterns, allCodes, role.Value.Deny)
+                .Contains("operations.projects.delete"))
+            .Select(role => role.Key)
+            .OrderBy(code => code, StringComparer.Ordinal);
+        var grantedByDepartment = bundle.RolePermissions
+            .SelectMany(role => (role.Value.Departments ?? new Dictionary<string, RbacSeedData.RolePermissionDefaults>())
+                .Where(department => PermissionCatalog.ExpandPatterns(department.Value.Patterns, allCodes, department.Value.Deny)
+                    .Contains("operations.projects.delete"))
+                .Select(department => $"{role.Key}/{department.Key}"));
+
+        Assert.Equal(new[] { SystemRoleCodes.Admin, SystemRoleCodes.SuperAdmin }.Order(StringComparer.Ordinal), granted);
+        Assert.Empty(grantedByDepartment);
+    }
+
     [Fact]
     public void HeadOfKinhDoanh_ExpandsToWriteAccessOnQuotesAndContracts()
     {

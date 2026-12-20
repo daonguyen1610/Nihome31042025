@@ -129,9 +129,10 @@ test("email editors share responsive previews and preserve drafts", async ({
       if (editor.tab === contractTab || editor.tab === approvalTab) {
         const table = iframe.contentFrame().locator('table[role="presentation"]');
         await expect(table).toHaveCSS("max-width", "600px");
-        await expect(table.locator("tr > td").first()).toHaveCSS(
+        // The letterhead has a white band and a red rule under the NICON name.
+        await expect(table.locator('tr > td div[style*="background:#d91e36"]').first()).toHaveCSS(
           "background-color",
-          "rgb(229, 57, 74)",
+          "rgb(217, 30, 54)",
         );
         await expect(table.locator("tr > td").first()).toContainText("NICON");
         expect(

@@ -126,7 +126,7 @@ public class DesignProjectsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        if (!await projectAccess.CanManageDesignProjectAsync(userId.Value, id, ct)) return NotFound();
+        if (!await projectAccess.CanHardDeleteDesignProjectAsync(userId.Value, id, ct)) return NotFound();
         var impact = await svc.GetDeletionImpactAsync(id, ct);
         return impact is null ? NotFound() : Ok(impact);
     }
@@ -137,7 +137,7 @@ public class DesignProjectsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        if (!await projectAccess.CanManageDesignProjectAsync(userId.Value, id, ct)) return NotFound();
+        if (!await projectAccess.CanHardDeleteDesignProjectAsync(userId.Value, id, ct)) return NotFound();
         try
         {
             var result = await svc.DeleteAsync(id, request, userId.Value, ct);

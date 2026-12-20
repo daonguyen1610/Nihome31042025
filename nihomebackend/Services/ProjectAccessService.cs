@@ -397,6 +397,13 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
         string? disciplineCode = null) =>
         HasDesignProjectPermissionAsync(userId, designProjectId, DesignProjectAction.Update, ct, disciplineCode);
 
+    public async Task<bool> CanHardDeleteDesignProjectAsync(
+        int userId,
+        int designProjectId,
+        CancellationToken ct = default) =>
+        (await GetGrantedDesignProjectPermissionsAsync(userId, designProjectId, ct)).CanUpdate &&
+        await GetAccessibleDesignDisciplinesAsync(userId, designProjectId, ct) is null;
+
     public async Task<bool> CanApproveDesignProjectAsync(
         int userId,
         int designProjectId,

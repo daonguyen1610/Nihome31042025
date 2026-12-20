@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
+import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { MultiFilePicker } from "@/components/ui/multi-file-picker";
 import { candidatesWithoutEmail, personOption, reachableWhen } from "@/lib/people";
@@ -1863,7 +1864,7 @@ const AdminQuoteDetail = () => {
                       </p>
                     )}
                   </div>
-                  <div className="flex shrink-0 gap-1">
+                  <div className="flex shrink-0 flex-wrap gap-1">
                     <AdminFilePreview
                       url={document.filePath}
                       fileName={document.originalFileName}
@@ -1871,6 +1872,13 @@ const AdminQuoteDetail = () => {
                       fetchFile={async () =>
                         (await adminApi.getQuoteDocumentContent(quote.id, document.id)).data
                       }
+                    />
+                    <OwnedFileDriveActions
+                      projectId={quote.operationalProjectId}
+                      entityType="QuoteDocument"
+                      recordId={document.id}
+                      path={document.filePath}
+                      fileName={document.originalFileName}
                     />
                     {mayChange && (
                       <Button

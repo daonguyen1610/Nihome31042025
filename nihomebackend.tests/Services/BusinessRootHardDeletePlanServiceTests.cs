@@ -89,7 +89,7 @@ public sealed class BusinessRootHardDeletePlanServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ForSurveyAsync_MediaBlockersLinkDirectlyToSurveyAndMedia()
+    public async Task ForSurveyAsync_MediaFilesGoWithTheSurvey()
     {
         var survey = new Survey
         {
@@ -114,13 +114,103 @@ public sealed class BusinessRootHardDeletePlanServiceTests : IDisposable
 
         var plan = (await service.ForSurveyAsync(survey.Id))!;
 
+        Assert.True(plan.Impact.CanDelete);
+        var impact = Assert.Single(plan.Impact.Items, item => item.Key == "survey.mediaFiles");
+        Assert.Equal(DeletionImpactActions.Delete, impact.Action);
+        Assert.DoesNotContain(plan.Impact.Items, item => item.Key == "survey.mediaBlocked");
+        Assert.Contains(plan.Items, item => item.Kind == HardDeleteItemKind.LocalFile &&
+            item.ActionIdentifier == media.RelativePath);
+    }
+
+    [Fact]
+    public async Task ForSurveyAsync_SyncingMediaBlocksAndLinksDirectlyToSurveyAndMedia()
+    {
+        var survey = new Survey
+        {
+            Code = "SV-SYNCING",
+            Location = "Syncing site",
+            SurveyDate = DateTime.UtcNow,
+        };
+        db.Surveys.Add(survey);
+        await db.SaveChangesAsync();
+        var media = new SurveyMedia
+        {
+            SurveyId = survey.Id,
+            OriginalFileName = "syncing-photo.jpg",
+            StoredFileName = "syncing.jpg",
+            ContentType = "image/jpeg",
+            Extension = ".jpg",
+            Size = 10,
+            RelativePath = $"/files/survey-media/{survey.Id}/syncing.jpg",
+            SyncStatus = SurveyMediaSyncStatus.Processing,
+        };
+        db.SurveyMedia.Add(media);
+        await db.SaveChangesAsync();
+
+        var plan = (await service.ForSurveyAsync(survey.Id))!;
+
         Assert.False(plan.Impact.CanDelete);
-        var impact = Assert.Single(plan.Impact.Items, item => item.Key == "survey.media");
+        var impact = Assert.Single(plan.Impact.Items, item => item.Key == "survey.mediaBlocked");
         Assert.Equal(DeletionImpactActions.Block, impact.Action);
         Assert.Equal($"/admin/surveys/{survey.Id}", impact.ResolutionUrl);
         var link = Assert.Single(impact.ResolutionLinks);
         Assert.Equal(media.OriginalFileName, link.Label);
         Assert.Equal($"/admin/surveys/{survey.Id}?mediaId={media.Id}", link.Url);
+        Assert.DoesNotContain(plan.Items, item => item.Kind == HardDeleteItemKind.LocalFile);
+    }
+
+    [Fact]
+    public async Task ForSurveyAsync_ConstructionEvidenceMediaBlocks()
+    {
+        var survey = new Survey
+        {
+            Code = "SV-EVIDENCE",
+            Location = "Evidence site",
+            SurveyDate = DateTime.UtcNow,
+        };
+        db.Surveys.Add(survey);
+        await db.SaveChangesAsync();
+        var media = new SurveyMedia
+        {
+            SurveyId = survey.Id,
+            OriginalFileName = "evidence-photo.jpg",
+            StoredFileName = "evidence.jpg",
+            ContentType = "image/jpeg",
+            Extension = ".jpg",
+            Size = 10,
+            RelativePath = $"/files/survey-media/{survey.Id}/evidence.jpg",
+        };
+        db.SurveyMedia.Add(media);
+        await db.SaveChangesAsync();
+        var document = new ProjectDocument
+        {
+            OperationalProjectId = survey.OperationalProjectId,
+            SourceEntityType = EntityTypes.SurveyMedia,
+            SourceRecordId = media.Id,
+            LocalPath = media.RelativePath,
+            OriginalFileName = media.OriginalFileName,
+            ContentType = "image/jpeg",
+            Sha256 = new string('a', 64),
+            SyncStatus = ProjectDocumentSyncStatus.Synced,
+        };
+        db.ProjectDocuments.Add(document);
+        await db.SaveChangesAsync();
+        var batch = new ConstructionQsBatch
+        {
+            OperationalProjectId = survey.OperationalProjectId,
+            Code = "QS-1",
+            ContractId = 1,
+            CreatedByUserId = 1,
+            LastEditedByUserId = 1,
+        };
+        db.ConstructionQsBatchEvidence.Add(new ConstructionQsBatchEvidence { ConstructionQsBatch = batch, ProjectDocumentId = document.Id });
+        await db.SaveChangesAsync();
+
+        var plan = (await service.ForSurveyAsync(survey.Id))!;
+
+        Assert.False(plan.Impact.CanDelete);
+        Assert.Single(plan.Impact.Items, item => item.Key == "survey.mediaBlocked");
+        Assert.DoesNotContain(plan.Items, item => item.Kind == HardDeleteItemKind.LocalFile);
     }
 
     [Fact]

@@ -1492,6 +1492,8 @@ export interface ProjectDocumentResponse {
   driveModifiedAt?: string | null;
   driveCheckedAt?: string | null;
   hasServerCopy?: boolean;
+  /** Path of a file that another record owns; that record's screen finds its Drive state by it. */
+  managedPath?: string | null;
   isDownloadable: boolean;
   unsupportedReason?: string | null;
   conflictState: "None" | "PendingConfirmation";

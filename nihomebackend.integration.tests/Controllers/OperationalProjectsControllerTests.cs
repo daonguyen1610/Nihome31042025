@@ -1393,8 +1393,9 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         detail.StatusCode.Should().Be(HttpStatusCode.OK);
         timeline.StatusCode.Should().Be(HttpStatusCode.OK);
         update.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        impact.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        delete.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        // Deleting needs its own permission, so a member without it is refused before any record is looked up.
+        impact.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        delete.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await WithDbAsync(db => db.OperationalProjects.AnyAsync(item => item.Id == projectId)))
             .Should().BeTrue();
     }
@@ -1436,7 +1437,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Delete_WithNestedDesignManagedFile_BlocksAndLinksToSource()
+    public async Task Delete_WithNestedDesignManagedFile_DeletesTheFileWithTheProject()
     {
         await AuthTestHelper.AuthenticateAsync(
             Client,
@@ -1488,20 +1489,16 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
 
         var delete = await ConfirmDeleteAsync(projectId, project, impact);
 
-        impact.GetProperty("canDelete").GetBoolean().Should().BeFalse();
-        var blocker = impact.GetProperty("items").EnumerateArray().Single(item =>
-            item.GetProperty("key").GetString() == "operations.pendingDocuments");
-        blocker.GetProperty("action").GetString().Should().Be("Block");
-        blocker.GetProperty("resolutionLinks").EnumerateArray().Should().Contain(link =>
-            link.GetProperty("url").GetString()!.StartsWith(
-                $"/admin/design-projects/{designProjectId}?tab=basic&documentId=",
-                StringComparison.Ordinal));
-        delete.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        File.Exists(fullPath).Should().BeTrue();
+        impact.GetProperty("canDelete").GetBoolean().Should().BeTrue();
+        impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
+            item.GetProperty("key").GetString() == "hardDelete.managedExternalItems" &&
+            item.GetProperty("action").GetString() == "Delete");
+        delete.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        File.Exists(fullPath).Should().BeFalse();
         (await WithDbAsync(db => db.DesignProjects.AnyAsync(item => item.Id == designProjectId)))
-            .Should().BeTrue();
+            .Should().BeFalse();
         (await WithDbAsync(db => db.OperationalProjects.AnyAsync(item => item.Id == projectId)))
-            .Should().BeTrue();
+            .Should().BeFalse();
     }
 
     [Fact]
@@ -1853,19 +1850,19 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
             item.GetProperty("key").GetString() == "operations.surveySiteConditions" &&
             item.GetProperty("count").GetInt32() == 1);
-        var folderBlocker = impact.GetProperty("items").EnumerateArray().Single(item =>
+        // Drive files are not deleted with the web record by default, so the survey folder stays on Drive.
+        var folderItem = impact.GetProperty("items").EnumerateArray().Single(item =>
             item.GetProperty("key").GetString() == "operations.surveyDriveFolders");
-        folderBlocker.GetProperty("action").GetString().Should().Be("Block");
-        folderBlocker.GetProperty("count").GetInt32().Should().Be(1);
-        folderBlocker.GetProperty("resolutionLinks").EnumerateArray().Should().Contain(link =>
-            link.GetProperty("url").GetString() == $"/admin/surveys/{surveyId}");
+        folderItem.GetProperty("action").GetString().Should().Be("Unlink");
+        folderItem.GetProperty("count").GetInt32().Should().Be(1);
+        impact.GetProperty("canDelete").GetBoolean().Should().BeTrue();
         (await ConfirmDeleteAsync(projectId, project, impact)).StatusCode
-            .Should().Be(HttpStatusCode.BadRequest);
-        (await WithDbAsync(db => db.Surveys.AnyAsync(item => item.Id == surveyId))).Should().BeTrue();
+            .Should().Be(HttpStatusCode.NoContent);
+        (await WithDbAsync(db => db.Surveys.AnyAsync(item => item.Id == surveyId))).Should().BeFalse();
         (await WithDbAsync(db => db.SurveyChecklistResults.AnyAsync(item => item.SurveyId == surveyId)))
-            .Should().BeTrue();
+            .Should().BeFalse();
         (await WithDbAsync(db => db.SurveySiteConditions.AnyAsync(item => item.SurveyId == surveyId)))
-            .Should().BeTrue();
+            .Should().BeFalse();
     }
 
     [Fact]

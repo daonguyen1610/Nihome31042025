@@ -154,6 +154,7 @@ const OperationalProjects = () => {
   const { toast } = useToast();
   const { has } = usePermissions();
   const canManage = has(ADMIN_PERMS.operationalProjectsManage);
+  const canDelete = has(ADMIN_PERMS.operationalProjectsDelete);
   const canRename = has(ADMIN_PERMS.operationalProjectsRename);
   const canCreate = canManage && has(ADMIN_PERMS.opportunitiesManage);
   const canViewContracts = has(ADMIN_PERMS.contracts);
@@ -235,6 +236,8 @@ const OperationalProjects = () => {
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  // The project being deleted: the open detail, or a list row whose version is read on opening.
+  const [deleteTarget, setDeleteTarget] = useState<{ id: number; rowVersion: string } | null>(null);
   const [deleteImpact, setDeleteImpact] = useState<DeletionImpactResponse | null>(null);
   const [deleteImpactLoading, setDeleteImpactLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -494,14 +497,24 @@ const OperationalProjects = () => {
     }
   };
 
-  const openDelete = async () => {
-    if (!detail) return;
+  const showDeleteBlocked = () =>
+    toast({
+      title: t("operationalProjects.delete.noPermission"),
+      variant: "destructive",
+    });
+
+  const openDelete = async (projectId: number) => {
     setDeleteOpen(true);
     setDeleteImpact(null);
     setDeleteError(null);
     setDeleteImpactLoading(true);
     try {
-      const response = await adminApi.getOperationalProjectDeletionImpact(detail.id);
+      const rowVersion =
+        detail?.id === projectId
+          ? detail.rowVersion
+          : (await adminApi.getOperationalProject(projectId)).data.rowVersion;
+      setDeleteTarget({ id: projectId, rowVersion });
+      const response = await adminApi.getOperationalProjectDeletionImpact(projectId);
       setDeleteImpact(response.data);
     } catch (reason) {
       setDeleteError(uiError(reason));
@@ -511,14 +524,14 @@ const OperationalProjects = () => {
   };
 
   const remove = async (confirmation: string) => {
-    if (!detail || !deleteImpact) return null;
+    if (!deleteTarget || !deleteImpact) return null;
     setDeleting(true);
     setDeleteError(null);
     try {
-      const response = await adminApi.deleteOperationalProject(detail.id, {
+      const response = await adminApi.deleteOperationalProject(deleteTarget.id, {
         planToken: deleteImpact.planToken,
         confirmation,
-        rowVersion: detail.rowVersion,
+        rowVersion: deleteTarget.rowVersion,
       });
       return response.status === 204 ? null : response.data;
     } catch (reason) {
@@ -532,7 +545,9 @@ const OperationalProjects = () => {
   const completeDelete = () => {
     toast({ title: t("operationalProjects.deleted") });
     setDeleteOpen(false);
-    navigate("/admin/operational-projects");
+    setDeleteTarget(null);
+    if (detail) navigate("/admin/operational-projects");
+    else void load();
   };
 
   const reopen = async () => {
@@ -701,25 +716,24 @@ const OperationalProjects = () => {
                       </Button>
                     )}
                     {canManage && (
-                      <>
-                        <Button
-                          variant="outline"
-                          disabled={!canManageDetail || detail.status === "Completed"}
-                          onClick={() => openEdit(detail)}
-                        >
-                          <Pencil className="mr-2 h-4 w-4" />
-                          {t("common.edit")}
-                        </Button>
-                        <Button
-                          variant="destructiveOutline"
-                          disabled={!canManageDetail}
-                          onClick={() => void openDelete()}
-                        >
-                          <Trash2 className="mr-2 h-4 w-4" />
-                          {t("common.delete")}
-                        </Button>
-                      </>
+                      <Button
+                        variant="outline"
+                        disabled={!canManageDetail || detail.status === "Completed"}
+                        onClick={() => openEdit(detail)}
+                      >
+                        <Pencil className="mr-2 h-4 w-4" />
+                        {t("common.edit")}
+                      </Button>
                     )}
+                    <Button
+                      variant="destructiveOutline"
+                      aria-disabled={!canDelete}
+                      className={cn(!canDelete && "opacity-60")}
+                      onClick={() => (canDelete ? void openDelete(detail.id) : showDeleteBlocked())}
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      {t("common.delete")}
+                    </Button>
                     {canRename && (
                       <Button
                         variant="outline"
@@ -1818,6 +1832,9 @@ const OperationalProjects = () => {
                       >
                         {t("operationalProjects.field.updatedAt")}
                       </th>
+                      <th scope="col" className="px-4 py-2.5">
+                        <span className="sr-only">{t("common.actions")}</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -1899,6 +1916,23 @@ const OperationalProjects = () => {
                         </td>
                         <td className="hidden whitespace-nowrap px-4 py-3 tabular-nums xl:table-cell">
                           {formatDate(project.updatedAt)}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className={cn(
+                              "h-11 w-11 text-destructive hover:text-destructive",
+                              !canDelete && "opacity-60",
+                            )}
+                            aria-disabled={!canDelete}
+                            aria-label={`${t("common.delete")}: ${project.code}`}
+                            onClick={() =>
+                              canDelete ? void openDelete(project.id) : showDeleteBlocked()
+                            }
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden />
+                          </Button>
                         </td>
                       </tr>
                     ))}

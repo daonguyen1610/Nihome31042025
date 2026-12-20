@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Constants;
 using NihomeBackend.Data;
@@ -611,10 +612,44 @@ public sealed class BusinessRootHardDeletePlanService(
     public async Task<BusinessRootHardDeletePlan?> ForSurveyAsync(int id, CancellationToken ct = default)
     {
         var root = await db.Surveys.AsNoTracking().Where(item => item.Id == id)
-            .Select(item => new { item.Id, item.Code, item.DriveFolderId }).SingleOrDefaultAsync(ct);
+            .Select(item => new { item.Id, item.Code, item.DriveFolderId, item.OperationalProjectId }).SingleOrDefaultAsync(ct);
         if (root is null) return null;
         var media = await db.SurveyMedia.AsNoTracking().Where(item => item.SurveyId == id)
-            .OrderBy(item => item.Id).Select(item => new { item.Id, item.OriginalFileName }).ToListAsync(ct);
+            .OrderBy(item => item.Id)
+            .Select(item => new { item.Id, item.OriginalFileName, item.RelativePath, item.SyncStatus })
+            .ToListAsync(ct);
+        var mediaIds = media.Select(item => item.Id).ToList();
+        var mediaDocuments = await db.ProjectDocuments.AsNoTracking()
+            .Where(item => item.SourceEntityType == EntityTypes.SurveyMedia && item.SourceRecordId.HasValue &&
+                mediaIds.Contains(item.SourceRecordId.Value))
+            .Select(item => new { item.Id, MediaId = item.SourceRecordId!.Value, item.SyncStatus }).ToListAsync(ct);
+        var evidenceDocumentIds = await ConstructionEvidenceDocumentIdsAsync(
+            root.OperationalProjectId, mediaDocuments.Select(item => item.Id).ToList(), ct);
+        var syncingMediaIds = mediaDocuments.Where(item => item.SyncStatus == ProjectDocumentSyncStatus.Processing)
+            .Select(item => item.MediaId).ToHashSet();
+        var evidenceMediaIds = mediaDocuments.Where(item => evidenceDocumentIds.Contains(item.Id))
+            .Select(item => item.MediaId).ToHashSet();
+        // The files go with the survey. One that is syncing, construction evidence, outside the managed roots
+        // or used elsewhere stays and blocks.
+        var definitions = new List<HardDeleteItemDefinition>();
+        var blockedMedia = new List<(long Id, string FileName)>();
+        foreach (var item in media)
+        {
+            var path = files.TryValidateManagedPath(item.RelativePath);
+            if (path is null || item.SyncStatus == SurveyMediaSyncStatus.Processing ||
+                syncingMediaIds.Contains(item.Id) || evidenceMediaIds.Contains(item.Id) ||
+                await db.SurveyMedia.AsNoTracking().AnyAsync(other =>
+                    other.SurveyId != id && other.RelativePath == item.RelativePath, ct) ||
+                await db.ProjectDocuments.AsNoTracking().AnyAsync(document => document.LocalPath == path &&
+                    !(document.SourceEntityType == EntityTypes.SurveyMedia && document.SourceRecordId.HasValue &&
+                        mediaIds.Contains(document.SourceRecordId.Value)), ct))
+            {
+                blockedMedia.Add((item.Id, item.OriginalFileName));
+                continue;
+            }
+            definitions.AddLocalFile(path);
+        }
+        var deletableMedia = media.Where(item => blockedMedia.All(blocked => blocked.Id != item.Id)).ToList();
         var checklist = await db.SurveyChecklistResults.AsNoTracking().Where(item => item.SurveyId == id)
             .OrderBy(item => item.Id).Select(item => item.Id).ToListAsync(ct);
         var conditions = await db.SurveySiteConditions.AsNoTracking().Where(item => item.SurveyId == id)
@@ -623,17 +658,40 @@ public sealed class BusinessRootHardDeletePlanService(
         var items = new List<DeletionImpactItemResponse>();
         Add(items, "survey.checklistResults", checklist.Select(Id).ToList(), DeletionImpactActions.Delete, detail, [Link(root.Code, detail)]);
         Add(items, "survey.siteConditions", conditions.Select(Id).ToList(), DeletionImpactActions.Delete, detail, [Link(root.Code, detail)]);
-        Add(items, "survey.media", media.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Block, detail,
-            media.Select(item => Link(item.OriginalFileName, $"{detail}?mediaId={item.Id}")).ToList());
+        Add(items, "survey.mediaFiles", deletableMedia.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Delete, detail,
+            [Link(root.Code, detail)]);
+        Add(items, "survey.mediaBlocked", blockedMedia.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Block, detail,
+            blockedMedia.Select(item => Link(item.FileName, $"{detail}?mediaId={item.Id}")).ToList());
         var folders = string.IsNullOrWhiteSpace(root.DriveFolderId) ? new List<string>() : ["drive-folder"];
         Add(items, "survey.driveFolder", folders, DeletionImpactActions.Unlink, detail, [Link(root.Code, detail)]);
         var identities = new[]
         {
-            Part("media", media.Select(item => item.Id)), Part("checklist", checklist), Part("conditions", conditions),
+            Part("media", media.Select(item => $"{item.Id}:{item.RelativePath}:{item.SyncStatus}")),
+            Part("checklist", checklist), Part("conditions", conditions),
             $"folder:{root.DriveFolderId ?? "none"}",
         };
         return Plan(EntityTypes.Survey, id, root.Code, root.Code, null,
-            media.Count == 0, items, identities, []);
+            blockedMedia.Count == 0, items, identities, definitions);
+    }
+
+    // Queuing the delete of such a document throws, so the plan blocks these files up front.
+    private async Task<HashSet<long>> ConstructionEvidenceDocumentIdsAsync(
+        int projectId, IReadOnlyCollection<long> documentIds, CancellationToken ct)
+    {
+        if (documentIds.Count == 0) return [];
+        var ids = new HashSet<long>();
+        ids.UnionWith(await db.QaQcDossierEvidence.AsNoTracking()
+            .Where(item => documentIds.Contains(item.ProjectDocumentId)).Select(item => item.ProjectDocumentId).ToListAsync(ct));
+        ids.UnionWith(await db.ConstructionQsBatchEvidence.AsNoTracking()
+            .Where(item => documentIds.Contains(item.ProjectDocumentId)).Select(item => item.ProjectDocumentId).ToListAsync(ct));
+        ids.UnionWith(await db.ConstructionResourceRequests.AsNoTracking()
+            .Where(item => item.SupplyDocumentId.HasValue && documentIds.Contains(item.SupplyDocumentId.Value))
+            .Select(item => item.SupplyDocumentId!.Value).ToListAsync(ct));
+        var extensionJson = await db.ScheduleExtensionRequests.AsNoTracking()
+            .Where(item => item.OperationalProjectId == projectId).Select(item => item.EvidenceDocumentIdsJson).ToListAsync(ct);
+        ids.UnionWith(extensionJson.SelectMany(json => JsonSerializer.Deserialize<List<long>>(json)!)
+            .Where(documentIds.Contains));
+        return ids;
     }
 
     public async Task<BusinessRootHardDeletePlan?> ForCapabilityAsync(int id, CancellationToken ct = default)
@@ -1038,7 +1096,8 @@ public sealed class ContractHardDeleteHandler(
 }
 
 public sealed class SurveyHardDeleteHandler(
-    AppDbContext db, IBusinessRootHardDeletePlanService plans, IPermissionService permissions)
+    AppDbContext db, IBusinessRootHardDeletePlanService plans, IPermissionService permissions,
+    IProjectDocumentStagingService projectDocuments)
     : BusinessRootHardDeleteHandler(db, plans, permissions)
 {
     public override string ResourceType => EntityTypes.Survey;
@@ -1052,7 +1111,12 @@ public sealed class SurveyHardDeleteHandler(
              item.OperationalProject.CreatedByUserId == requestedBy), ct);
     protected override async Task FinalizeRootAsync(int id, int requestedBy, CancellationToken ct)
     {
-        var root = await Db.Surveys.SingleAsync(item => item.Id == id, ct);
+        var root = await Db.Surveys.Include(item => item.Media).SingleAsync(item => item.Id == id, ct);
+        // The queue removes the Drive copy of each file, as when one file is deleted from the survey.
+        foreach (var media in root.Media)
+            await projectDocuments.StageExistingManagedFileDeleteAsync(
+                root.OperationalProjectId, ProjectDocumentSourceModule.Survey, EntityTypes.SurveyMedia,
+                SurveyMediaService.ProjectDocumentSlot, media.Id, media.RelativePath, requestedBy, ct);
         await AddSeedTombstoneAsync(EntityTypes.Survey, root.Code,
             root.Code.StartsWith("SV-SAMPLE-", StringComparison.Ordinal), requestedBy, ct);
         Db.Surveys.Remove(root);

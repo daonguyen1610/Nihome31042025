@@ -74,6 +74,7 @@ Nihome31042025/
   docker-compose.yaml          -- runtime stack
   docker-compose-dev.yaml      -- dev stack có watch/HMR
   docker-compose-e2e.yaml      -- overlay E2E kèm hộp thư giả lập
+  docker-compose-e2e-shards.yaml -- overlay CI: ba backend, ba database, ba hộp thư trên một SQL Server
   nihomebackend/               -- ASP.NET Core 8 Web API
     Controllers/ Services/ Models/ Mappings/ Extensions/
     Data/ (DbContext, seeder; Seeds/ là JSON nhúng; BoqTemplates/)
@@ -932,7 +933,18 @@ xoá dở dang hoặc che giấu dữ liệu phụ thuộc.
    token tất định, tổng số ảnh hưởng, có được xoá hay không và các nhóm phụ thuộc:
    - `Delete`: dữ liệu thuộc aggregate, xoá cùng root.
    - `Unlink`: bản ghi độc lập hoặc tài nguyên ngoài, chỉ gỡ liên kết.
-   - `Block`: phải xử lý sạch trước khi xoá root.
+   - `Block`: phải xử lý sạch trước khi xoá root. Chỉ dùng cho dữ liệu sổ cái (thanh toán đã chốt, bút toán đã ghi, phiếu kho đã ghi sổ, kể cả của dự án khác trỏ tới dòng của dự án này), tệp chưa dọn được và dữ liệu của phân hệ khác.
+     Mục `Block` mang `resolutionUrl` (đường dẫn `/admin/...`) tới trang xử lý nó; hộp
+     thoại hiện liên kết "Đi tới nơi xử lý". Bảng khoá-tới-trang nằm ở
+     `DeletionImpactResolutions`: thêm blocker mới thì thêm một dòng ở đó. Blocker
+     chỉ gỡ được trên chính bản ghi thì không có liên kết.
+     Khi cơ sở dữ liệu vẫn từ chối một lần xoá, thao tác bị huỷ với mã
+     `hard_delete_blocked_by.{nhóm}` (nhóm đọc từ bảng trong lỗi khoá ngoại qua
+     `UserRecordGroup`; chỉ nhóm này ra client, tên bảng chỉ nằm trong log).
+     Xoá dự án ghi `AuditLog` cho dòng hợp đồng bị gỡ cùng BOQ
+     (`contract.boq_lines_removed`), liên kết báo giá bị xoá (`quote.boq_revision_unlinked`),
+     máy trả về kho (`equipment.returned_to_warehouse`, kèm một lần điều chuyển đã xác nhận trên thẻ máy) và lần điều chuyển mất liên kết
+     (`equipment_transfer.project_unlinked`), kèm mã dự án; lần điều chuyển đang chờ bị huỷ và người nhận được báo.
 2. `DELETE /api/{resource}/{id}` (body `ConfirmDeletionRequest`) gửi
    `planToken`, `confirmation` và `rowVersion` (bắt buộc khi root có optimistic
    concurrency).
@@ -983,7 +995,7 @@ poll kết quả an toàn; operation chỉ chứng minh root đã xoá khi ở `
 
 | Root | Xoá cùng root | Gỡ liên kết, giữ lại | Chặn xoá |
 |---|---|---|---|
-| Operational Project | Dữ liệu sở hữu (gói công việc, cảnh báo vật tư, lịch thiết kế, link bản vẽ của task...) | CRM độc lập (Opportunity, Quote, Contract) cùng file local/Drive của chúng; chỉ metadata đồng bộ gắn dự án bị xoá | Mọi file phụ thuộc còn lại (local hoặc Drive), có link tới trang chi tiết nguồn; RFQ |
+| Operational Project | Dữ liệu sở hữu (gói công việc, cảnh báo vật tư, lịch thiết kế, link bản vẽ của task...) | CRM độc lập (Opportunity, Quote, Contract) cùng file local/Drive của chúng; chỉ metadata đồng bộ gắn dự án bị xoá | File Drive còn lại và file local không an toàn hoặc dùng chung ngoài dự án, có link tới trang chi tiết nguồn; RFQ |
 | Tender | Upload checklist dưới `/files/tenders` (quarantine + purge) | Tham chiếu tới Capability Document | File checklist ngoài thư viện nằm ngoài `/files/tenders` |
 | Quote | File dưới `/files/quotes`; replica Drive đủ điều kiện | Opportunity tham chiếu | Bất kỳ Contract nào tham chiếu |
 | Opportunity | Activities, translations | Contract, Survey, Lead đã convert, Tender thắng | Quote; continuation opportunity |
@@ -1002,9 +1014,23 @@ Chi tiết thêm:
   `DELETE /api/users/{id}/hard` (body `ConfirmDeletionRequest`, mã xác nhận là email) theo hợp đồng ở 7.1.
   Lỗi: `USER_DELETE_CONFIRMATION_MISMATCH` (400), `USER_DELETE_PLAN_CHANGED` và
   `USER_DELETE_BLOCKED` (409). Không có xoá hàng loạt.
-- Design/Operational Project không bao giờ tự xoá file phụ thuộc. Người dùng xoá
-  bản ghi nguồn hoặc project document qua luồng có quyền của module đó; service
-  đồng bộ hiện có sẽ xoá replica Drive an toàn. Sidecar xoá Drive thất bại vẫn
+- Design/Operational Project dọn file local được quản lý ngay trong operation:
+  mỗi đường dẫn hợp lệ thành item `LocalFile` (quarantine, finalizer, purge; lỗi
+  thì khôi phục). Tài liệu dự án `Pending` hoặc `Failed` chưa có `DriveFileId` cũng đi
+  theo cách này; khi `DeleteDriveFilesOnWebDelete` tắt, tài liệu `Synced` và tài liệu
+  `Pending` hoặc `Failed` có `DriveFileId` cũng vậy (Drive không bị chạm). Khi cài đặt
+  bật, tài liệu có bản sao Drive vẫn chặn; tài liệu đang xử lý hoặc xung đột luôn chặn.
+  Tài liệu `Missing` (không còn trên Drive) luôn đi cùng dự án, kể cả khi bản ghi nguồn bị khóa; bảng ảnh hưởng
+  có mục `operations.missingDriveDocuments` cảnh báo bản cuối trên máy chủ sẽ bị xóa. Tài liệu `Damaged` theo
+  cài đặt như `Synced`. Tài liệu đã đồng bộ và không còn `LocalPath` (máy chủ đã dọn bản sao) chỉ xóa dòng dữ liệu.
+  Tệp `SurveyMedia` của dự án (nguồn `ProjectDocumentSourceModule.Survey` không còn tính là
+  tài liệu CRM độc lập) thành item `LocalFile`; tệp đang đồng bộ, là bằng chứng thi công (QA/QC, nghiệm thu khối lượng, gia hạn tiến độ, nguồn yêu cầu vật tư) hoặc có `DriveFileId`
+  khi cài đặt bật thì chặn. `operations.surveyDriveFolders` thành `Unlink` khi cài đặt tắt.
+  Xóa phiếu khảo sát (`SurveyHardDeleteHandler`) lập item `LocalFile` cho từng tệp và
+  xếp hàng xóa tài liệu dự án nguồn qua `StageExistingManagedFileDeleteAsync`, như khi xóa
+  một tệp. `construction.hseEvidenceLinks` là `Unlink`: bằng chứng HSE chỉ là đường dẫn. Đường dẫn không an toàn hoặc còn bản ghi ngoài phạm vi dùng
+  chung vẫn chặn xoá. Replica Drive vẫn do service đồng bộ của module nguồn xoá
+  qua luồng có quyền riêng. Sidecar xoá Drive thất bại vẫn
   là blocker; quản lý Operational Project có quyền có thể thử lại thủ công kể cả
   khi đã hết lượt tự động.
 - Xoá Operational Project đưa cây thư mục dự án đã xác minh vào plan sau khi dọn
@@ -1053,7 +1079,7 @@ ra sau commit DB nhưng trước khi item được đánh dấu xong.
 Khi finalizer DB lỗi vì còn dòng tham chiếu tới root (lỗi khoá ngoại), hoặc plan
 đã đổi, và chưa xoá item Drive hay dữ liệu nào, thử lại không sửa được vì token
 plan cố định: processor khôi phục file, chuyển operation sang `Cancelled` với mã
-`hard_delete_blocked_by_dependency` hoặc `deletion_plan_changed` và không thử
+`hard_delete_blocked_by_dependency`, `hard_delete_blocked_by.{nhóm}` hoặc `deletion_plan_changed` và không thử
 lại. Một yêu cầu xoá mới cho cùng root cũng chuyển operation `Failed` hoặc
 `ManualActionRequired` chưa xoá gì sang `Cancelled` (mã `superseded`). `Cancelled` không chặn yêu cầu xoá mới, nên người dùng mở lại hộp
 xoá, xử lý phụ thuộc rồi xoá lại.
@@ -1722,7 +1748,8 @@ website hay `DesignProject`. Route `/api/operational-projects` (và `/api/v1`):
 | `GET` | `/`, `/{id}`, `/{id}/timeline` | `operations.projects.view` | List theo scope; chi tiết (ETag); mốc thanh toán của các hợp đồng (chỉ đọc) |
 | `GET`/`POST`/`PUT` | `/code-suggestion`, `/`, `/{id}` | `operations.projects.manage` | Mã đề xuất; tạo dự án Planning (`PJ-YYYY-NNNN` hoặc `code` tuỳ chọn); sửa metadata/vòng đời (không sửa mã). Đổi `customerId` bị chặn `OPERATIONAL_PROJECT_CUSTOMER_IN_USE` (tham số `opportunities`, `quotes`, `tenders`, `contracts`, `designs`) khi dự án đã có các bản ghi đó |
 | `PATCH`/`POST` | `/{id}/code`, `/{id}/code/drive-retry` | `operations.projects.rename` | Đổi mã kèm lý do và lịch sử; thử lại đổi tên thư mục Drive |
-| `DELETE` | `/{id}` | `operations.projects.manage` | Theo [mục 7](#7-xoá-vĩnh-viễn-aggregate-permanent-aggregate-deletion) |
+| `GET` | `/{id}/deletion-impact` | `operations.projects.delete` | Xem trước ảnh hưởng của lần xóa |
+| `DELETE` | `/{id}` | `operations.projects.delete` | Theo [mục 7](#7-xoá-vĩnh-viễn-aggregate-permanent-aggregate-deletion). Quyền này đứng riêng và đủ cho mọi dự án, không xét người quản lý, người tạo hay `view.all`; mặc định chỉ `SUPER_ADMIN` và `ADMIN` giữ, ADMIN cấp thêm cho vai trò khác ở ma trận quyền. Dự án có hồ sơ thiết kế vẫn cần thêm `design.records.hard-delete`; thiếu quyền này máy chủ trả 403 mã `DESIGN_RECORDS_DELETE_PERMISSION_REQUIRED` ngay khi gọi xóa. Xem trước ảnh hưởng cũng chỉ cần quyền xóa và thêm mục chặn `operations.designRecordsRight` khi người xem thiếu quyền xóa hồ sơ thiết kế. Các lần gỡ liên kết ghi `AuditLog`: `task.complaint_unlinked`, `payment_request.qs_batch_unlinked`. Máy chủ kiểm lại quyền khi xử lý tác vụ nền |
 | `GET` | `/{id}/team/history` | xem dự án | Sự kiện đội ngũ và lịch sử đổi mã |
 | `GET`/`POST`/`PUT` | `/{id}/master-schedule`, `.../revisions[/{revisionId}]`, `/submit`, `/review`, `/email-preview` | thành viên xem; `operations.projects.manage` soạn/trình; người duyệt được giao duyệt | Tiến độ tổng (WBS) |
 | `GET` | `/{id}/master-schedule/import-template?language=` | `operations.projects.manage`, người được lập tiến độ | Mẫu Excel tiến độ tổng (`MasterScheduleExcelImporter.CreateTemplate`, tiêu đề theo bản dịch `scheduleUx.excel.*`, sheet Hướng dẫn) |
@@ -1926,6 +1953,11 @@ nguồn.
 - File của module nguồn (báo giá, hợp đồng, Basic Design, Shop Drawing, permit, nghiệm thu,
   hoàn công, bàn giao, khảo sát) stage sidecar cùng transaction với bản ghi gốc và chỉ gỡ
   được ở module nguồn. File lịch sử chưa có sidecar không được tự tìm.
+  `ProjectDocumentResponse.managedPath` là đường dẫn lưu của file do module nguồn sở hữu (rỗng với file
+  upload tay). Màn hình của bản ghi nguồn khớp file của mình với sidecar theo `sourceEntityType`,
+  `sourceRecordId` và `managedPath` (`OwnedFileDriveActions`, dùng chung `SyncedFileActions`
+  và `useProjectDocumentActions`), rồi hiện trạng thái, Mở Drive, Kiểm tra lại, Gửi lại.
+  Các thao tác gọi lại `verify` và `retry` của dự án, nên vẫn cần `operations.projects.manage`.
 - Đổi dự án của Opportunity, Contract, Design Project, Survey chuyển file sang dự án mới và
   xếp hàng xoá replica cũ. Survey luôn phải có dự án.
 - Quyền đọc theo category của module sở hữu (thiết kế `design.*.view`, pháp lý
@@ -1971,6 +2003,8 @@ nguồn.
   trước đó và người/thời điểm thao tác. Chỉ gốc cây mở được thao tác khôi phục;
   khôi phục trong 30 ngày trả từng task về trạng thái cũ. Worker chạy mỗi giờ,
   xóa cứng cây đã hết hạn sau khi dọn tệp; lỗi dọn tệp giữ nguyên cây để thử lại.
+  Xóa vĩnh viễn sớm (cây hoặc cả nhóm) không còn chặn vì tệp đính kèm: bản ghi và
+  tệp cùng bị xóa, tệp xóa trước khi lưu thay đổi, như worker xóa sau 30 ngày. Tệp nào không xóa được thì thao tác dừng và không bản ghi nào bị xóa; xóa lại an toàn vì tệp đã mất được bỏ qua.
   Có thể yêu cầu xóa vĩnh viễn sớm ở cây `Disabled` sau khi xem ảnh hưởng và
   xác nhận mã, plan token, rowVersion. Không cho vô hiệu hóa một cây chứa cây
   `Disabled` lồng bên trong; cần xử lý cây bên dưới trước để tránh nhập nhằng
@@ -3236,8 +3270,8 @@ không trước ngày trình. `ContractStartDate` không bắt buộc và không
 Thông báo InApp `construction.siteSubmittal.distributed` (người nhận bản vẽ) và `…recalled` (mọi người đã nhận
 lượt đó); lỗi gửi chỉ ghi log. Quyền `construction.shop-drawings.view` và `.manage` nằm trong
 `rbac-defaults.json`: PM, CHT, QA/QC và QS công trường, KTS, kỹ sư kết cấu, kỹ sư MEP, quản lý thiết kế có `manage`;
-trưởng bộ phận Thiết kế, trưởng bộ phận Thi công và BGĐ (qua mẫu `**.view`) có `view`; Cung ứng, Kế toán, Kho và Pháp lý không có. Dự án có dòng
-trong sổ thì `DeletionImpactPlanner` báo nhóm `operations.siteSubmittals` ở mức `Block`.
+trưởng bộ phận Thiết kế, trưởng bộ phận Thi công và BGĐ (qua mẫu `**.view`) có `view`; Cung ứng, Kế toán, Kho và Pháp lý không có. Xóa dự án xóa các dòng
+trong sổ (`operations.siteSubmittals` ở mức `Delete`) cùng tệp trình và tệp đã duyệt trên máy chủ; tệp nằm ngoài thư mục riêng hoặc dùng chung với dự án khác thì chặn (`site-submittal-file`).
 
 **Trình duyệt mẫu vật tư (PH-06, biểu mẫu TC-M05 và TC-M06).** Tên trong code là `MaterialSample`. Route
 `/api/operational-projects/{projectId}/construction/material-samples` (và `/api/v1`), dịch vụ `IMaterialSampleService`,
@@ -3279,8 +3313,8 @@ có `construction.material-samples.view`.
 
 Quyền `construction.material-samples.view` và `.manage` nằm trong `rbac-defaults.json`: CHT và QA/QC hiện trường có `manage`;
 PM, QS công trường, quản lý thiết kế, KTS, kỹ sư MEP và kết cấu, Cung ứng và trưởng bộ phận Thiết kế, Thi công, Cung ứng có `view`;
-BGĐ có `view` qua mẫu `**.view`; Kế toán, Kho và Pháp lý không có. Dự án có phiếu thì `DeletionImpactPlanner` báo nhóm
-`operations.materialSamples` ở mức `Block`. Xuất sổ TC-M05, phiếu nhiều vật tư theo TC-M06 và đồng bộ Google Drive là việc để sau.
+BGĐ có `view` qua mẫu `**.view`; Kế toán, Kho và Pháp lý không có. Xóa dự án xóa các phiếu
+(`operations.materialSamples` ở mức `Delete`) cùng tệp xác nhận và tệp từng vòng; tệp ngoài thư mục riêng hoặc dùng chung với dự án khác thì chặn (`material-sample-file`). Xuất sổ TC-M05, phiếu nhiều vật tư theo TC-M06 và đồng bộ Google Drive là việc để sau.
 
 **Kế hoạch cuốn chiếu 2 tuần (M-08, QT-05 bước 4, issue #518).** Tên trong code là `RollingPlan` và `RollingPlanLine`. Route
 `/api/operational-projects/{projectId}/construction/rolling-plans` (và `/api/v1`), dịch vụ `IRollingPlanService`
@@ -3391,7 +3425,7 @@ cột `contracts.WarrantyMonths` (0 đến 120, chỉ hợp đồng đầu ra). 
 `GET approvers` liệt kê người giữ quyền duyệt trừ người trình và người lập dự án; mỗi người có `roleLabelKey`, `roleName`, `departmentId`, `departmentLabelKey` để màn hình chọn người hiện vai trò và phòng (cùng bốn trường có ở danh sách người duyệt của tiến độ tổng thể, của hồ sơ IFC và của Ủy quyền duyệt). `POST submit` nhận `approverUserId` và `note`. `POST {gateId}/decision` nhận `approve`, `note` (bắt buộc khi trả lại) và `rowVersion`;
 người ủy quyền quyết định qua `[DelegableDecision(ProjectClosure)]`. Mã lỗi `CLOSURE_*`: `GATE_ALREADY_OPEN`, `CONDITIONS_NOT_MET`, `NO_APPROVER`, `APPROVER_INVALID`, `STATE_INVALID`, `NOT_APPROVER`, `REASON_REQUIRED`.
 Quyền `operations.closure.submit` (mặc định PM) và `operations.closure.approve` (mặc định Ban giám đốc). Hạn bảo hành: ngày duyệt cộng số tháng lớn nhất của hợp đồng đầu ra có thi công, theo tháng lịch.
-Đề nghị chờ hiện trong Chờ tôi duyệt (nguồn `ProjectClosure`) và trong Ủy quyền duyệt; chưa có email duyệt cho nguồn này. Dự án có đề nghị cổng thì không xóa được (`operations.projectClosureGates` chặn).
+Đề nghị chờ hiện trong Chờ tôi duyệt (nguồn `ProjectClosure`) và trong Ủy quyền duyệt; chưa có email duyệt cho nguồn này. Xóa dự án xóa luôn đề nghị cổng (`operations.projectClosureGates` ở mức `Delete`) và email duyệt của cổng.
 
 **Cổng 7: đóng dự án (#529).** Cổng 6 và 7 gửi email duyệt qua `ProjectClosureEmails` (kế thừa `ApprovalEmailNotifier`; mã `project-closure.approval-requested|approved|returned`, một mẫu cho cả hai cổng, biến `gateName`, `projectCode`, `projectName`, `detail`, `reason`): trình cổng gọi `EnsureReachableAsync` (`400 APPROVAL_EMAIL_MISSING` kèm `people` khi người duyệt thiếu email và mẫu yêu cầu đang bật), `ClosureApproverResponse` có thêm `email` để danh sách chọn ẩn người thiếu email, và `DecideAsync` nhận `actedByUserId` (người duyệt thay) để CC. Lỗi từ chối của cổng trả `403` cho `CLOSURE_NOT_APPROVER`, `409` cho `CLOSURE_STATE_INVALID` và `CLOSURE_GATE_ALREADY_OPEN`, còn lại `400`. Dự án `Completed` chỉ xem: `OperationalProjectService.UpdateAsync` từ chối mọi trường với `PROJECT_CLOSED_READ_ONLY` (đổi mã đã bị chặn từ trước); mở lại qua `POST .../reopen`. Cùng route và bảng với cổng 6, chọn cổng bằng `GET ...?gate=ProjectClose` và trường `gate` (`HandoverSettlement` mặc định, hoặc `ProjectClose`) trong `POST submit`. `POST submit` của cổng 7 nhận thêm `lessonsLearned` (bắt buộc, 3 đến 4000 ký tự, lưu ở `project_closure_gates.LessonsLearned`); thiếu thì `CLOSURE_LESSONS_REQUIRED`. Điều kiện còn thiếu thêm các mã `gateSixNotApproved`, `warrantyNotOver`, `receivableOpen`, `paymentRequestOpen`, `complaintOpen`; server kiểm cả `IOperationalProjectService.CompletionBlockersAsync`: khi lấy trạng thái và khi trình, mỗi điều kiện hoàn thành còn mở hiện thành một mục thiếu có mã riêng (`completionContractsOpen`, `completionAssignmentsOpen`, `completionBoqNotApproved`, `completionMaterialRequestsOpen`, `completionWarehouseDraft`, `completionDesignScheduleOpen`, `completionConstructionTasksOpen`, `completionHandoverOpen`, `completionDesignProjectOpen`) kèm `linkUrl` đến màn hình xử lý; khi duyệt, lỗi trả `CLOSURE_COMPLETION_BLOCKED` và đề nghị vẫn chờ. Duyệt cổng 7 gọi `CompleteAsync` trong cùng giao dịch: dự án sang `Completed`, ghi `CompletedAt` và `FinalProjectBoqRevisionId`. Cổng 7 chỉ coi là đã qua khi dự án đang `Completed`, nên dự án mở lại trình được lần nữa.
 `PUT /api/operational-projects/{id}` với `status = Completed` trả `400` mã `PROJECT_COMPLETE_VIA_GATE_7`. `POST /api/operational-projects/{id}/reopen` cần quyền `operations.closure.approve` (trước đây `operations.projects.manage`) và thấy mọi dự án.
@@ -3411,7 +3445,7 @@ Không nằm dưới dự án vì người lập có thể ngoài đội dự á
 | `POST /{id}/resolution`, `POST /{id}/close`, `PUT /{id}/improvement` | `handle` và là người được giao (công việc cải tiến: chủ việc) | Ghi `WrittenReply` hoặc `FixPlan` (ghi chú ≤ 2000 ký tự); `FixPlan` cần `taskAssigneeUserId` (người trong `task-people`) và `taskDueOn` không trước ngày nhận, lỗi `COMPLAINT_FIX_TASK_MISSING`, `COMPLAINT_FIX_TASK_PERSON_INVALID`, `COMPLAINT_FIX_TASK_DUE_INVALID`; đóng cần tệp hoặc ghi chú kèm ngày, `isJustified`, và `improvementDueOn` khi khiếu nại hợp lý (`COMPLAINT_IMPROVEMENT_DUE_INVALID`); ghi công việc cải tiến (`cause`, `prevention`, `dueOn` không trước ngày nhận, `effectivenessNote`; `done` cần ba mục chữ, lỗi `COMPLAINT_IMPROVEMENT_INCOMPLETE`) |
 | `POST /{id}/reopen` | đăng nhập; người được giao giữ `handle`, hoặc người giữ `assign` | Mở lại kèm lý do; người giữ `assign` mở lại được khi người xử lý đã rời hoặc mất quyền, rồi giao lại |
 
-Trạng thái `New → Assigned → InProgress → Closed`; mở lại về `Assigned` và xóa cách xử lý, xác nhận và kết luận của lần trước (nội dung các ghi chú đó nằm lại trong `project_complaint_events`); tệp xác nhận tải lên trước lần mở lại không tính khi đóng lại. Câu lỗi hiển thị lấy từ khóa `complaints.error.*` theo mã `COMPLAINT_*`. Mã lỗi ổn định (`COMPLAINT_*`) nằm trong `ProjectComplaintService`; ghi đồng thời dùng `RowVersion` (409). Đóng phiếu `Complaint` kết luận hợp lý tạo một `ProjectComplaintImprovement` (chủ việc là người đóng, chỉ một bản ghi; đóng lại sau khi giao người khác thì chủ việc đổi sang người đóng lần sau). Thông báo dùng khóa `complaint.notice.created` (người giữ `assign`) và `complaint.notice.assigned` (người được giao). Xóa dự án bị chặn khi còn phiếu (`operations.projectComplaints`). Phương án sửa và công việc cải tiến là hàng `department_work_tasks` (`SourceComplaintId`, `SourceComplaintStep` = `FixPlan` hoặc `Improvement`) của nhóm công việc "Xử lý khiếu nại và bảo hành" mỗi dự án, do `IComplaintWorkTaskService` tạo trong cùng giao dịch với phiếu; response phiếu có `tasks` (bước, việc, nhóm, người làm, hạn, trạng thái). Người xử lý chưa có nhóm phòng ban thì `COMPLAINT_TASK_NO_GROUP`. Tệp lưu ở vùng `Complaints` của `IBusinessDocumentStorageService` và đồng thời vào `project_documents` (`SourceModule = Complaint`, `Category = Handover`, khe `files`), nên hàng đợi Drive đồng bộ lên `08_BanGiao_BaoHanh`; lỗi Drive hiện ở tài liệu dự án và thử lại được. Thông báo thêm `complaint.notice.task` cho người nhận việc.
+Trạng thái `New → Assigned → InProgress → Closed`; mở lại về `Assigned` và xóa cách xử lý, xác nhận và kết luận của lần trước (nội dung các ghi chú đó nằm lại trong `project_complaint_events`); tệp xác nhận tải lên trước lần mở lại không tính khi đóng lại. Câu lỗi hiển thị lấy từ khóa `complaints.error.*` theo mã `COMPLAINT_*`. Mã lỗi ổn định (`COMPLAINT_*`) nằm trong `ProjectComplaintService`; ghi đồng thời dùng `RowVersion` (409). Đóng phiếu `Complaint` kết luận hợp lý tạo một `ProjectComplaintImprovement` (chủ việc là người đóng, chỉ một bản ghi; đóng lại sau khi giao người khác thì chủ việc đổi sang người đóng lần sau). Thông báo dùng khóa `complaint.notice.created` (người giữ `assign`) và `complaint.notice.assigned` (người được giao). Xóa dự án xóa luôn phiếu cùng tệp của phiếu (`operations.projectComplaints` ở mức `Delete`); công việc ở nhóm khác sinh từ phiếu chỉ mất liên kết `SourceComplaintId`. Phương án sửa và công việc cải tiến là hàng `department_work_tasks` (`SourceComplaintId`, `SourceComplaintStep` = `FixPlan` hoặc `Improvement`) của nhóm công việc "Xử lý khiếu nại và bảo hành" mỗi dự án, do `IComplaintWorkTaskService` tạo trong cùng giao dịch với phiếu; response phiếu có `tasks` (bước, việc, nhóm, người làm, hạn, trạng thái). Người xử lý chưa có nhóm phòng ban thì `COMPLAINT_TASK_NO_GROUP`. Tệp lưu ở vùng `Complaints` của `IBusinessDocumentStorageService` và đồng thời vào `project_documents` (`SourceModule = Complaint`, `Category = Handover`, khe `files`), nên hàng đợi Drive đồng bộ lên `08_BanGiao_BaoHanh`; lỗi Drive hiện ở tài liệu dự án và thử lại được. Thông báo thêm `complaint.notice.task` cho người nhận việc.
 
 Hạn mức A cho yêu cầu vật tư ở `SiteSettings.ProcurementApprovalLimit` (`GET/PUT /api/site-settings/procurement-limit`,
 `system.settings.view/manage`, lỗi `PROCUREMENT_LIMIT_INVALID`; null = PM duyệt mọi yêu cầu). Khi trình,
@@ -4057,9 +4091,12 @@ BASE_URL=http://localhost:5043 npx playwright test
 CI=1 BASE_URL=http://localhost:5043 npx playwright test --shard=1/3   # tái hiện shard CI
 ```
 
-- CI chạy cho mọi pull request (kể cả PR chồng) và push lên `main`; chia ba shard (`--shard=n/3`), mỗi
-  shard một stack Compose riêng với một worker vì spec dùng chung dữ liệu seed và thay đổi
-  RBAC/cấu hình.
+- CI chạy cho mọi pull request (kể cả PR chồng) và push lên `main`; chia ba shard (`--shard=n/3`) chạy song song
+  trong một job trên một stack Compose (`docker-compose-e2e-shards.yaml`): một SQL Server, ba
+  backend (cổng 5043 đến 5045), mỗi backend một database `NihomeDB1..3` và một hộp thư (cổng 8025
+  đến 8027). Mỗi shard một worker vì spec thay đổi dữ liệu seed và RBAC/cấu hình, nên ba shard
+  không dùng chung database. Đặt `PLAYWRIGHT_REPORT_DIR` và `PLAYWRIGHT_OUTPUT_DIR` riêng cho
+  từng shard chạy cùng lúc.
 - Spec có fixture SQL bắt buộc `E2E_SQL_CONTAINER` (không có mặc định, tránh ghi nhầm vào
   database dev dùng chung).
 - Luồng Design duyệt bằng chứng cần Google Drive đã kết nối; nếu chưa, spec báo skip.

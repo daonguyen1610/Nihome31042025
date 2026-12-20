@@ -22,6 +22,8 @@ import {
   Undo2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { DocumentRecoveryButtons } from "@/components/admin/SyncedFileActions";
+import { useProjectDocumentActions } from "@/hooks/useProjectDocumentActions";
 import { Button } from "@/components/ui/button";
 import BlockedNote from "@/components/admin/BlockedNote";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -123,6 +125,27 @@ const REVIEW_ACTION_LABELS = {
   reject: "designProjects.reviews.reject",
   return: "designProjects.reviews.returnInternal",
 } as const;
+const APPROVER_ROW_CLASS =
+  "flex flex-wrap items-center gap-2 rounded-md border border-indigo/30 bg-indigo/10 px-2 py-1 text-foreground";
+
+// The dossier lead approves, so they get a row even when they are not among the recipients.
+const reviewPeopleRows = (review: DesignReviewResponse, t: (key: string) => string) => {
+  const rows = review.recipients.map((item) => ({
+    userId: item.userId,
+    name: item.name,
+    role: personRole(item, t),
+    isApprover: item.userId === review.designManagerUserId,
+  }));
+  if (review.designManagerName && !rows.some((row) => row.isApprover))
+    rows.unshift({
+      userId: review.designManagerUserId ?? 0,
+      name: review.designManagerName,
+      role: "",
+      isApprover: true,
+    });
+  return rows;
+};
+
 export const DesignReviewsTab = ({
   project,
   recipientProjectId,
@@ -253,6 +276,7 @@ export const DesignReviewsTab = ({
       setRefreshing(false);
     }
   }, [actionableError, isDesignTeam, canSubmitReviews, projectId, operationalProjectId]);
+  const documentActions = useProjectDocumentActions(operationalProjectId ?? 0, () => load());
   useEffect(() => {
     void load();
   }, [load]);
@@ -594,10 +618,26 @@ export const DesignReviewsTab = ({
                 {t("designProjects.reviews.returnReason")}: {review.internalReturnReason}
               </p>
             ) : null}
-            <p className="mt-2 text-xs text-muted-foreground">
-              {t("designProjects.reviews.recipients")}:{" "}
-              {review.recipients.map((item) => `${item.name} · ${personRole(item, t)}`).join(", ")}
-            </p>
+            <div className="mt-2 text-xs text-muted-foreground">
+              <p className="font-medium">{t("designProjects.reviews.recipients")}:</p>
+              <ul className="mt-1 space-y-1" data-testid={`review-recipients-${review.id}`}>
+                {reviewPeopleRows(review, t).map((row) => (
+                  <li
+                    key={row.userId}
+                    data-testid={row.isApprover ? "review-approver" : undefined}
+                    className={row.isApprover ? APPROVER_ROW_CLASS : "px-2 py-1"}
+                  >
+                    <span className={row.isApprover ? "font-medium" : undefined}>{row.name}</span>
+                    {row.role ? <span>· {row.role}</span> : null}
+                    {row.isApprover ? (
+                      <Badge variant="outline" className="border-indigo/30 text-indigo">
+                        {t("designProjects.reviews.approver")}
+                      </Badge>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
             <div className="mt-3 flex flex-wrap gap-2">
               {review.documents.map((document) => (
                 <Button
@@ -1116,37 +1156,43 @@ export const DesignReviewsTab = ({
               </div>
               <div className="mt-1 max-h-44 overflow-y-auto rounded-md border p-2">
                 {stageDocuments.map((document) => (
-                  <label
-                    key={document.id}
-                    data-testid={`review-document-${document.id}`}
-                    className="flex min-h-11 items-start gap-3 rounded px-2 py-2"
-                  >
-                    <Checkbox
-                      className="mt-0.5"
-                      checked={documentIds.includes(document.id)}
-                      disabled={stage === "Concept" || document.syncStatus !== "Synced"}
-                      onCheckedChange={(checked) =>
-                        setDocumentIds((items) => toggle(items, document.id, checked === true))
-                      }
-                    />
-                    <span className="min-w-0 space-y-0.5 text-sm">
-                      <span className="block break-all text-foreground">
-                        {document.originalFileName}
-                      </span>
-                      <span className="block text-xs text-muted-foreground">
-                        {t(`operationalProjects.documents.syncStatus.${document.syncStatus}`)}
-                      </span>
-                      {document.syncStatus !== "Synced" ? (
-                        <span className="block text-xs text-warning-strong">
-                          {t(
-                            ["Pending", "Processing"].includes(document.syncStatus)
-                              ? "designProjects.reviews.documentWaiting"
-                              : "designProjects.reviews.documentUnavailable",
-                          )}
+                  <div key={document.id} className="flex flex-wrap items-start gap-1">
+                    <label
+                      data-testid={`review-document-${document.id}`}
+                      className="flex min-h-11 min-w-0 flex-1 items-start gap-3 rounded px-2 py-2"
+                    >
+                      <Checkbox
+                        className="mt-0.5"
+                        checked={documentIds.includes(document.id)}
+                        disabled={stage === "Concept" || document.syncStatus !== "Synced"}
+                        onCheckedChange={(checked) =>
+                          setDocumentIds((items) => toggle(items, document.id, checked === true))
+                        }
+                      />
+                      <span className="min-w-0 space-y-0.5 text-sm">
+                        <span className="block break-all text-foreground">
+                          {document.originalFileName}
                         </span>
-                      ) : null}
-                    </span>
-                  </label>
+                        <span className="block text-xs text-muted-foreground">
+                          {t(`operationalProjects.documents.syncStatus.${document.syncStatus}`)}
+                        </span>
+                        {document.syncStatus !== "Synced" ? (
+                          <span className="block text-xs text-warning-strong">
+                            {t(
+                              ["Pending", "Processing"].includes(document.syncStatus)
+                                ? "designProjects.reviews.documentWaiting"
+                                : "designProjects.reviews.documentUnavailable",
+                            )}
+                          </span>
+                        ) : null}
+                      </span>
+                    </label>
+                    <DocumentRecoveryButtons
+                      document={document}
+                      controller={documentActions}
+                      canManage={has(ADMIN_PERMS.operationalProjectsManage)}
+                    />
+                  </div>
                 ))}
                 {stageDocuments.length === 0 ? (
                   <p className="p-3 text-sm text-muted-foreground">

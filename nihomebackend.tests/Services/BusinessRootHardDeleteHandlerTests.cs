@@ -242,7 +242,7 @@ public sealed class BusinessRootHardDeleteHandlerTests : IDisposable
 
         await new OpportunityHardDeleteHandler(db, plans.Object, permissions)
             .FinalizeAsync(Context(EntityTypes.Opportunity, opportunity.Id, 42, "opportunity-plan"));
-        await new SurveyHardDeleteHandler(db, plans.Object, permissions)
+        await new SurveyHardDeleteHandler(db, plans.Object, permissions, Mock.Of<IProjectDocumentStagingService>())
             .FinalizeAsync(Context(EntityTypes.Survey, survey.Id, 42, "survey-plan"));
         await new CapabilityDocumentHardDeleteHandler(db, plans.Object, permissions)
             .FinalizeAsync(Context(EntityTypes.CapabilityDocument, capability.Id, 42, "capability-plan"));

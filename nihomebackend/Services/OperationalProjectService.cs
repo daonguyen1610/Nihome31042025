@@ -606,24 +606,32 @@ public class OperationalProjectService(
     public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(
         int id,
         int callerUserId,
-        bool canSeeAll,
         CancellationToken ct = default)
     {
-        var project = await db.OperationalProjects.AsNoTracking()
-            .FirstOrDefaultAsync(item => item.Id == id, ct);
-        if (project is null || !CanManage(project, callerUserId, canSeeAll)) return null;
-        return (await hardDeletePlans.ForOperationalProjectAsync(id, ct))?.Impact;
+        var impact = (await hardDeletePlans.ForOperationalProjectAsync(id, ct))?.Impact;
+        if (impact is null || permissions is null ||
+            !await DesignProjectHardDeleteHandler.LacksRecordDeletionPermissionAsync(db, permissions,
+                db.DesignProjects.Where(item => item.OperationalProjectId == id).Select(item => item.Id), callerUserId, ct))
+            return impact;
+        // Show the missing right up front, so nobody types the code and then meets a refusal.
+        // The plan token covers the data only, so adding this caller-specific item does not change it.
+        impact.Items.Add(new DeletionImpactItemResponse { Key = "operations.designRecordsRight", Action = DeletionImpactActions.Block, Count = 1 });
+        impact.CanDelete = false;
+        return impact;
     }
 
     public async Task<HardDeleteOperationResult?> DeleteAsync(
         int id,
         ConfirmDeletionRequest request,
         int callerUserId,
-        bool canSeeAll,
         CancellationToken ct = default)
     {
         var project = await db.OperationalProjects.FirstOrDefaultAsync(item => item.Id == id, ct);
-        if (project is null || !CanManage(project, callerUserId, canSeeAll)) return null;
+        if (project is null) return null;
+        // Say no now, not in the background job: a project with design records needs their delete right too.
+        if (permissions is not null)
+            await DesignProjectHardDeleteHandler.RequireRecordDeletionPermissionAsync(db, permissions,
+                db.DesignProjects.Where(item => item.OperationalProjectId == id).Select(item => item.Id), callerUserId, ct);
         var plan = await hardDeletePlans.ForOperationalProjectAsync(id, ct);
         if (plan is null) return null;
         if (!string.Equals(request.PlanToken?.Trim(), plan.Impact.PlanToken, StringComparison.Ordinal))

@@ -1127,6 +1127,56 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             item => item.Action == "PermanentlyDeletedAfterRetention");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PermanentlyDeleteTask_RemovesAttachmentFilesOrStopsWithoutDeletingRows(bool fileRemoved)
+    {
+        var package = await _service.CreateAsync(ProjectRequest(), _pm.Id);
+        var task = await _service.AddTaskAsync(package.Id,
+            TaskRequest(_warehouseStaff.Id, _procurementLead.Id, "SUP-15"), _procurementLead.Id);
+        var stored = await _db.DepartmentWorkTasks.SingleAsync(item => item.Id == task.Id);
+        stored.Status = WorkTaskStatus.Disabled;
+        stored.DisabledAt = DateTime.UtcNow;
+        stored.DisabledByUserId = _warehouseStaff.Id;
+        stored.DisabledRootTaskId = task.Id;
+        stored.StatusBeforeDisabled = WorkTaskStatus.Planned;
+        var attachment = new DepartmentWorkTaskAttachment
+        {
+            WorkTaskId = task.Id,
+            Path = $"/files/business-documents/work-tasks/{Guid.NewGuid():N}.pdf",
+            OriginalFileName = "bien-ban.pdf",
+            FileSize = 100,
+            ContentType = "application/pdf",
+            CreatedByUserId = _warehouseStaff.Id,
+        };
+        _db.DepartmentWorkTaskAttachments.Add(attachment);
+        await _db.SaveChangesAsync();
+        _taskStorage.Setup(storage => storage.Delete(attachment.Path, BusinessDocumentArea.WorkTasks))
+            .Returns(fileRemoved);
+        var impact = (await _service.GetTaskDeletionImpactAsync(package.Id, task.Id, _warehouseStaff.Id))!;
+        var request = new ConfirmDeletionRequest
+        {
+            PlanToken = impact.PlanToken,
+            Confirmation = impact.RequiredConfirmation,
+            RowVersion = CrmConcurrency.Encode(stored.RowVersion),
+        };
+
+        if (fileRemoved)
+        {
+            Assert.True(await _service.PermanentlyDeleteTaskAsync(package.Id, task.Id, request, _warehouseStaff.Id));
+            Assert.False(await _db.DepartmentWorkTasks.AnyAsync(item => item.Id == task.Id));
+            Assert.False(await _db.DepartmentWorkTaskAttachments.AnyAsync(item => item.Id == attachment.Id));
+        }
+        else
+        {
+            await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() =>
+                _service.PermanentlyDeleteTaskAsync(package.Id, task.Id, request, _warehouseStaff.Id));
+            Assert.True(await _db.DepartmentWorkTasks.AnyAsync(item => item.Id == task.Id));
+            Assert.True(await _db.DepartmentWorkTaskAttachments.AnyAsync(item => item.Id == attachment.Id));
+        }
+    }
+
     [Fact]
     public async Task CancellingParentTask_KeepsDisabledSubtreeRetained()
     {

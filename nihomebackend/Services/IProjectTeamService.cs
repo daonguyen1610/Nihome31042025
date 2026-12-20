@@ -37,6 +37,8 @@ public interface IProjectAccessService
     Task<bool> HasDesignTeamPermissionAsync(int userId, int designProjectId, DesignProjectAction action, CancellationToken ct = default);
     Task<bool> CanManageDesignProjectTeamAsync(int userId, int designProjectId, CancellationToken ct = default);
     Task<bool> CanManageDesignProjectAsync(int userId, int designProjectId, CancellationToken ct = default, string? disciplineCode = null);
+    /// <summary>Whether the user may delete the dossier for good. Unlike <see cref="CanManageDesignProjectAsync"/>, a closed (cancelled) dossier still counts.</summary>
+    Task<bool> CanHardDeleteDesignProjectAsync(int userId, int designProjectId, CancellationToken ct = default);
     Task<bool> CanApproveDesignProjectAsync(int userId, int designProjectId, CancellationToken ct = default, string? disciplineCode = null);
     Task<bool> CanViewDesignResourceAsync(int userId, DesignProjectResourceType resourceType, int resourceId, CancellationToken ct = default);
     /// <summary>Whoever may read the dossier's packet, plus the person it waits for now and their delegate.</summary>
