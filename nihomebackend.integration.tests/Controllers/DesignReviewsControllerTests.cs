@@ -898,12 +898,13 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
         closed.StatusCode.Should().Be(HttpStatusCode.OK, await closed.Content.ReadAsStringAsync());
         (await ReadJsonAsync(closed)).GetProperty("closedReason").GetString().Should().Be("Khách dừng dự án.");
 
-        // A closed dossier is read-only for everyone, so permanent delete is refused as well.
+        // A closed dossier is read-only but can still be deleted for good, so staff can clean it up.
+        // The stale plan token is refused, which shows the request reached the delete plan check.
         using var delete = await Client.SendAsync(new HttpRequestMessage(HttpMethod.Delete, uri)
         {
             Content = JsonContent.Create(new { planToken = new string('a', 64), confirmation = "stale" }),
         });
-        delete.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        delete.StatusCode.Should().Be(HttpStatusCode.Conflict);
 
         // Data stays readable, and every write path is closed, administrators included.
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);

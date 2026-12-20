@@ -251,19 +251,28 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         var (project, _) = await SeedProjectWithDossierAsync();
         db.ProjectClosureGates.Add(new ProjectClosureGate
         {
-            OperationalProjectId = project.Id, SubmittedByUserId = 1, ApproverUserId = 2,
+            OperationalProjectId = project.Id,
+            SubmittedByUserId = 1,
+            ApproverUserId = 2,
         });
         db.ConstructionResourceRequests.Add(new ConstructionResourceRequest
         {
-            OperationalProjectId = project.Id, Code = "RR-1", Unit = "m3", Reason = "Äá»• bÃª tÃ´ng",
-            CreatedByUserId = 1, LastEditedByUserId = 1,
+            OperationalProjectId = project.Id,
+            Code = "RR-1",
+            Unit = "m3",
+            Reason = "Äá»• bÃª tÃ´ng",
+            CreatedByUserId = 1,
+            LastEditedByUserId = 1,
         });
         var machine = new Equipment { Code = "TB-01", Name = "MÃ¡y phÃ¡t", CurrentProjectId = project.Id, HolderUserId = 1 };
         db.Equipment.Add(machine);
         await db.SaveChangesAsync();
         db.EquipmentTransfers.Add(new EquipmentTransfer
         {
-            EquipmentId = machine.Id, ToProjectId = project.Id, CreatedByUserId = 1, ConfirmerUserId = 2,
+            EquipmentId = machine.Id,
+            ToProjectId = project.Id,
+            CreatedByUserId = 1,
+            ConfirmerUserId = 2,
         });
         await db.SaveChangesAsync();
 
@@ -287,7 +296,9 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         var (project, _) = await SeedProjectWithDossierAsync();
         var boq = new ProjectBoqRevision
         {
-            OperationalProjectId = project.Id, RevisionNumber = 1, Status = ProjectBoqRevisionStatus.Approved,
+            OperationalProjectId = project.Id,
+            RevisionNumber = 1,
+            Status = ProjectBoqRevisionStatus.Approved,
         };
         var line = new ProjectBoqLine { ProjectBoqRevision = boq, ItemCode = "A.01", Description = "BÃª tÃ´ng", Unit = "m3" };
         db.ProjectBoqLines.Add(line);
@@ -359,12 +370,16 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         var boqLine = new ProjectBoqLine
         {
             ProjectBoqRevision = new ProjectBoqRevision { OperationalProjectId = project.Id + 99, RevisionNumber = 1 },
-            ItemCode = "B.01", Description = "x", Unit = "m",
+            ItemCode = "B.01",
+            Description = "x",
+            Unit = "m",
         };
         var requestLine = new MaterialRequestLine { MaterialRequest = request, ProjectBoqLine = boqLine };
         db.WarehouseReceipts.Add(new WarehouseReceipt
         {
-            OperationalProjectId = project.Id + 1, Code = "PN-9", Status = WarehouseLedgerStatus.Posted,
+            OperationalProjectId = project.Id + 1,
+            Code = "PN-9",
+            Status = WarehouseLedgerStatus.Posted,
             Lines = [new WarehouseReceiptLine { MaterialRequestLine = requestLine }],
         });
         await db.SaveChangesAsync();

@@ -118,7 +118,11 @@ public sealed class ProjectHardDeleteAuthorizationTests : IDisposable
             .ReturnsAsync(true);
         var project = new OperationalProject
         {
-            Code = "OP-ANY", Name = "Someone else's project", CustomerId = 1, ProjectManagerUserId = 22, CreatedByUserId = 22,
+            Code = "OP-ANY",
+            Name = "Someone else's project",
+            CustomerId = 1,
+            ProjectManagerUserId = 22,
+            CreatedByUserId = 22,
         };
         db.OperationalProjects.Add(project);
         await db.SaveChangesAsync();

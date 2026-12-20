@@ -192,7 +192,7 @@ public class AcceptanceHandoverProjectKeyTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task DeleteProject_IsBlockedByACompletionRecordFile_AndPointsToItsScreen()
+    public async Task DeleteProject_DeletesACompletionRecordAndItsFileWithTheProject()
     {
         var projectId = await CreateProjectAsync(await UserIdOfAsync("PM"));
         await LoginAsync("SUPER_ADMIN");
@@ -215,15 +215,19 @@ public class AcceptanceHandoverProjectKeyTests : IntegrationTestBase
         (await WithDbAsync(db => db.ProjectDocuments.AnyAsync(item =>
             item.SourceEntityType == nameof(AcceptanceRecord) && item.SourceRecordId == acceptanceId))).Should().BeTrue();
 
-        // A Project file is never destroyed silently: the impact sends the user to the acceptance screen first.
-        var impactResponse = await Client.GetAsync($"/api/operational-projects/{projectId}/deletion-impact");
-        (await impactResponse.Content.ReadAsStringAsync()).Should().Contain($"/admin/construction/acceptance?projectId={projectId}");
-        var impact = await ReadJsonAsync(impactResponse);
-        (await ConfirmProjectDeleteAsync(projectId, impact)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        // The preview names the record and its file as deleted, so nobody is sent away to clear them first.
+        var impact = await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{projectId}/deletion-impact"));
+        impact.GetProperty("canDelete").GetBoolean().Should().BeTrue();
+        impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
+            item.GetProperty("key").GetString() == "design.acceptanceRecords" && item.GetProperty("action").GetString() == "Delete");
+        impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
+            item.GetProperty("key").GetString() == "hardDelete.managedExternalItems" && item.GetProperty("action").GetString() == "Delete");
+        var deleted = await ConfirmProjectDeleteAsync(projectId, impact);
+        deleted.StatusCode.Should().Be(HttpStatusCode.NoContent, await deleted.Content.ReadAsStringAsync());
 
-        (await WithDbAsync(db => db.AcceptanceRecords.CountAsync(item => item.Id == acceptanceId))).Should().Be(1);
+        (await WithDbAsync(db => db.AcceptanceRecords.AnyAsync(item => item.Id == acceptanceId))).Should().BeFalse();
         (await WithDbAsync(db => db.ProjectDocuments.AnyAsync(item =>
-            item.SourceEntityType == nameof(AcceptanceRecord) && item.SourceRecordId == acceptanceId))).Should().BeTrue();
+            item.SourceEntityType == nameof(AcceptanceRecord) && item.SourceRecordId == acceptanceId))).Should().BeFalse();
     }
 
     [Fact]
