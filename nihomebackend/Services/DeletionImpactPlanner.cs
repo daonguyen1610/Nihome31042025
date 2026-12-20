@@ -674,12 +674,20 @@ internal static class DeletionImpactPlanner
             db.ProjectBoqRevisions.Where(item => item.OperationalProjectId == projectId &&
                 item.Status == ProjectBoqRevisionStatus.Approved), item => item.Id,
             item => $"BOQ-{item.RevisionNumber}", ct);
-        // Approved change orders are contract evidence and point at the BOQ, so they stay a blocker.
-        await AddAsync(items, "operations.variationOrders", DeletionImpactActions.Block,
+        await AddAsync(items, "operations.qaQcDossiers", DeletionImpactActions.Delete,
+            db.QaQcDossiers.Where(item => item.OperationalProjectId == projectId), item => item.Id,
+            item => item.Code, ct);
+        await AddAsync(items, "operations.rfis", DeletionImpactActions.Delete,
+            db.Rfis.Where(item => item.OperationalProjectId == projectId), item => item.Id,
+            item => item.Subject, ct);
+        await AddAsync(items, "operations.qsBatches", DeletionImpactActions.Delete,
+            db.ConstructionQsBatches.Where(item => item.OperationalProjectId == projectId), item => item.Id,
+            item => item.Code, ct);
+        await AddAsync(items, "operations.variationOrders", DeletionImpactActions.Delete,
             db.VariationOrders.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Title, ct);
         await AddAsync(items, "operations.procurementContractLines", DeletionImpactActions.Delete,
-            db.ContractLines.Where(item => item.Contract.OperationalProjectId == projectId), item => item.Id,
+            db.ContractLines.Where(item => item.ProjectBoqLine.ProjectBoqRevision.OperationalProjectId == projectId), item => item.Id,
             item => item.ProjectBoqLine.ItemCode, ct);
         await AddApprovalEmailsAsync(items, "operations.scheduleEmails", ScheduleApprovalEmails(db, projectId), ct,
             "operations.scheduleEmailsInFlight");
@@ -714,7 +722,7 @@ internal static class DeletionImpactPlanner
             db.MaterialRequests.Where(item => item.OperationalProjectId == projectId &&
                 (item.Status == MaterialRequestStatus.Draft || item.Status == MaterialRequestStatus.Rejected ||
                  item.Status == MaterialRequestStatus.Cancelled)), item => item.Id, item => item.Code, ct);
-        await AddAsync(items, "operations.procurementCommittedRequests", DeletionImpactActions.Block,
+        await AddAsync(items, "operations.procurementCommittedRequests", DeletionImpactActions.Delete,
             db.MaterialRequests.Where(item => item.OperationalProjectId == projectId &&
                 item.Status != MaterialRequestStatus.Draft && item.Status != MaterialRequestStatus.Rejected &&
                 item.Status != MaterialRequestStatus.Cancelled), item => item.Id, item => item.Code, ct);
@@ -735,7 +743,7 @@ internal static class DeletionImpactPlanner
             db.VendorRatings.Where(item => item.OperationalProjectId == projectId &&
                 (item.Status == VendorRatingStatus.Draft || item.Status == VendorRatingStatus.Rejected)), item => item.Id,
             item => item.Contract.ContractNumber, ct);
-        await AddAsync(items, "operations.procurementApprovedRatings", DeletionImpactActions.Block,
+        await AddAsync(items, "operations.procurementApprovedRatings", DeletionImpactActions.Delete,
             db.VendorRatings.Where(item => item.OperationalProjectId == projectId &&
                 item.Status != VendorRatingStatus.Draft && item.Status != VendorRatingStatus.Rejected), item => item.Id,
             item => item.Contract.ContractNumber, ct);

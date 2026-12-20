@@ -357,17 +357,9 @@ internal static class AggregateDeletionService
             .Where(item => item.OperationalProjectId == projectId && item.Status == WarehouseLedgerStatus.Draft)
             .ToListAsync(ct);
         db.WarehouseIssues.RemoveRange(draftIssues);
-        var removableRequests = await db.MaterialRequests
-            .Where(item => item.OperationalProjectId == projectId &&
-                (item.Status == MaterialRequestStatus.Draft || item.Status == MaterialRequestStatus.Rejected ||
-                 item.Status == MaterialRequestStatus.Cancelled))
-            .ToListAsync(ct);
-        db.MaterialRequests.RemoveRange(removableRequests);
-        var removableRatings = await db.VendorRatings
-            .Where(item => item.OperationalProjectId == projectId &&
-                (item.Status == VendorRatingStatus.Draft || item.Status == VendorRatingStatus.Rejected))
-            .ToListAsync(ct);
-        db.VendorRatings.RemoveRange(removableRatings);
+        await DeleteMaterialRequestsAsync(db, projectId, ct);
+        await DeleteVendorRatingsAsync(db, projectId, ct);
+        await DeleteSiteRecordsAsync(db, projectId, ct);
         var removableCorrections = await db.AccountingCorrections
             .Where(item => item.OperationalProjectId == projectId &&
                 (item.Status == AccountingCorrectionStatus.Draft || item.Status == AccountingCorrectionStatus.Submitted ||
@@ -378,6 +370,7 @@ internal static class AggregateDeletionService
         await DeleteBoqRevisionsAsync(db, projectId, ct);
         db.ApprovalEmails.RemoveRange(await DeletionImpactPlanner.ProjectApprovalEmails(db, projectId).ToListAsync(ct));
 
+        await DropDocumentReferencesAsync(db, projectId, ct);
         var deletedDocuments = await db.ProjectDocuments
             .Where(item => item.OperationalProjectId == projectId)
             .ToListAsync(ct);
@@ -393,6 +386,74 @@ internal static class AggregateDeletionService
         await RemoveTranslationsAsync(db, EntityTypes.PermitChecklistItem, legalPermitIds, ct);
         await RemoveTranslationsAsync(db, EntityTypes.OperationalProject, new[] { projectId }, ct);
         db.OperationalProjects.Remove(project);
+    }
+
+    /// <summary>Rows that only exist to point at a Project document go before the document, since none of them cascade.</summary>
+    private static async Task DropDocumentReferencesAsync(AppDbContext db, int projectId, CancellationToken ct)
+    {
+        db.ConceptArtifacts.RemoveRange(await db.ConceptArtifacts
+            .Where(item => item.ProjectDocument.OperationalProjectId == projectId).ToListAsync(ct));
+        db.DesignReviewDocuments.RemoveRange(await db.DesignReviewDocuments
+            .Where(item => item.ProjectDocument.OperationalProjectId == projectId).ToListAsync(ct));
+        foreach (var review in await db.DesignReviews
+                     .Where(item => item.ClientAcceptanceDocument != null &&
+                                    item.ClientAcceptanceDocument.OperationalProjectId == projectId)
+                     .ToListAsync(ct))
+            review.ClientAcceptanceDocumentId = null;
+        foreach (var feedback in await db.ConceptFeedback
+                     .Where(item => item.ProjectDocument != null && item.ProjectDocument.OperationalProjectId == projectId)
+                     .ToListAsync(ct))
+            feedback.ProjectDocumentId = null;
+    }
+
+    /// <summary>Material requests of a deleted Project in any status; the receipts that drew on them are drafts, since posted ones block.</summary>
+    private static async Task DeleteMaterialRequestsAsync(AppDbContext db, int projectId, CancellationToken ct)
+    {
+        var requests = await db.MaterialRequests
+            .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct);
+        var lines = await db.MaterialRequestLines
+            .Where(item => item.MaterialRequest.OperationalProjectId == projectId).ToListAsync(ct);
+        db.WarehouseReceiptLines.RemoveRange(await db.WarehouseReceiptLines
+            .Where(item => item.MaterialRequestLine.MaterialRequest.OperationalProjectId == projectId).ToListAsync(ct));
+        db.MaterialRequestLines.RemoveRange(lines);
+        db.MaterialRequests.RemoveRange(requests);
+    }
+
+    /// <summary>Vendor ratings of a deleted Project in any status; a later rating that supersedes one is cleared first.</summary>
+    private static async Task DeleteVendorRatingsAsync(AppDbContext db, int projectId, CancellationToken ct)
+    {
+        var ratings = await db.VendorRatings.Where(item => item.OperationalProjectId == projectId).ToListAsync(ct);
+        foreach (var rating in ratings) rating.SupersedesVendorRatingId = null;
+        db.VendorRatings.RemoveRange(ratings);
+    }
+
+    /// <summary>
+    /// QA/QC dossiers, RFIs, QS batches and variation orders of a deleted Project. Their evidence files are
+    /// Project documents and go with them; the payment dossiers that point at a QS batch only lose that pointer.
+    /// </summary>
+    private static async Task DeleteSiteRecordsAsync(AppDbContext db, int projectId, CancellationToken ct)
+    {
+        db.QaQcDossierEvidence.RemoveRange(await db.QaQcDossierEvidence
+            .Where(item => item.QaQcDossier.OperationalProjectId == projectId).ToListAsync(ct));
+        db.QaQcDossiers.RemoveRange(await db.QaQcDossiers
+            .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct));
+        db.Rfis.RemoveRange(await db.Rfis.Include(item => item.Entries)
+            .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct));
+
+        var batches = await db.ConstructionQsBatches.Where(item => item.OperationalProjectId == projectId).ToListAsync(ct);
+        var batchIds = batches.Select(item => item.Id).ToList();
+        foreach (var payment in await db.PaymentRequests
+                     .Where(item => item.ConstructionQsBatchId.HasValue && batchIds.Contains(item.ConstructionQsBatchId.Value))
+                     .ToListAsync(ct))
+            payment.ConstructionQsBatchId = null;
+        db.ConstructionQsBatchEvidence.RemoveRange(await db.ConstructionQsBatchEvidence
+            .Where(item => batchIds.Contains(item.ConstructionQsBatchId)).ToListAsync(ct));
+        db.ConstructionQsBatchLines.RemoveRange(await db.ConstructionQsBatchLines
+            .Where(item => batchIds.Contains(item.ConstructionQsBatchId)).ToListAsync(ct));
+        db.ConstructionQsBatches.RemoveRange(batches);
+
+        db.VariationOrders.RemoveRange(await db.VariationOrders.Include(item => item.Lines)
+            .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct));
     }
 
     /// <summary>RFQs of a deleted Project with their bids, awards and document links; the files go with the Project documents.</summary>

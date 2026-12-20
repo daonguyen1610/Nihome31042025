@@ -313,6 +313,39 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         Assert.Null((await db.Quotes.SingleAsync()).ProjectBoqRevisionId);
     }
 
+    // Records the delete used to miss failed at the database (QS batches, RFIs, QA/QC dossiers) or blocked (requests, ratings, change orders).
+    [Fact]
+    public async Task DeleteOperationalProjectAsync_DeletesSiteAndProcurementRecordsInAnyStatus()
+    {
+        var (project, _) = await SeedProjectWithDossierAsync();
+        db.MaterialRequests.Add(new MaterialRequest { OperationalProjectId = project.Id, Code = "MR-1", Status = MaterialRequestStatus.Approved });
+        var first = new VendorRating { OperationalProjectId = project.Id, Status = VendorRatingStatus.Approved };
+        db.VendorRatings.Add(first);
+        await db.SaveChangesAsync();
+        db.VendorRatings.Add(new VendorRating { OperationalProjectId = project.Id, Status = VendorRatingStatus.Approved, SupersedesVendorRatingId = first.Id });
+        db.Rfis.Add(new Rfi { OperationalProjectId = project.Id, Subject = "Cao độ sàn", Entries = [new RfiEntry()] });
+        db.QaQcDossiers.Add(new QaQcDossier { OperationalProjectId = project.Id, Code = "QC-1" });
+        db.ConstructionQsBatches.Add(new ConstructionQsBatch { OperationalProjectId = project.Id, Code = "QS-1", ContractId = 1 });
+        db.VariationOrders.Add(new VariationOrder { OperationalProjectId = project.Id, Title = "VO-1", Lines = [new VariationOrderLine()] });
+        await db.SaveChangesAsync();
+
+        var impact = await DeletionImpactPlanner.ForOperationalProjectAsync(db, project.Id, CancellationToken.None);
+        Assert.True(impact!.CanDelete);
+        foreach (var key in new[] { "operations.rfis", "operations.qaQcDossiers", "operations.qsBatches", "operations.variationOrders", "operations.procurementCommittedRequests" })
+            Assert.Contains(impact.Items, item => item.Key == key && item.Action == DeletionImpactActions.Delete);
+
+        await AggregateDeletionService.DeleteOperationalProjectAsync(
+            db, await db.OperationalProjects.SingleAsync(item => item.Id == project.Id), projectDocuments.Object, null, CancellationToken.None);
+        await db.SaveChangesAsync();
+
+        Assert.False(await db.MaterialRequests.AnyAsync());
+        Assert.False(await db.VendorRatings.AnyAsync());
+        Assert.False(await db.Rfis.AnyAsync());
+        Assert.False(await db.QaQcDossiers.AnyAsync());
+        Assert.False(await db.ConstructionQsBatches.AnyAsync());
+        Assert.False(await db.VariationOrders.AnyAsync());
+    }
+
     [Fact]
     public async Task OperationalProjectDeletionImpact_BlocksOnItsComplaintTickets()
     {

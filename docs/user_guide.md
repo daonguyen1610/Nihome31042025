@@ -1787,7 +1787,7 @@ Trạng thái: **Mở → Đang xử lý → Đã sửa → Đã xác nhận**, 
 
 Áp dụng cho mọi bản ghi gốc (dự án, khách hàng, hợp đồng, hồ sơ…). Nút **Xóa** của Dự án (ở từng hàng danh sách và ở trang chi tiết) và của hồ sơ thiết kế luôn hiện; nếu bạn chưa có quyền, bấm vào sẽ báo lý do và người cần nhờ thay vì mở hộp xóa.
 
-Mục nào đang chặn xóa có liên kết tới nơi xử lý, mở ở tab mới: với BOQ, yêu cầu vật tư, phiếu kho, khiếu nại, báo giá và vai trò, liên kết mở thẳng bản ghi đang chặn (tối đa ba); các mục khác mở trang danh sách (**Đi tới nơi xử lý**). Xóa dự án cũng xóa yêu cầu cổng đóng dự án, yêu cầu nguồn lực thi công, RFQ, mọi phiên bản BOQ (kể cả đã duyệt) và dòng hợp đồng gắn với BOQ, và trả thiết bị của dự án về kho. Lệnh thay đổi (VO) của dự án còn chặn xóa. Xử lý xong, mở lại hộp xóa để kiểm tra lại. Mục chỉ gỡ được trên chính bản ghi, như trạng thái hồ sơ, không có liên kết.
+Mục nào đang chặn xóa có liên kết tới nơi xử lý, mở ở tab mới: với BOQ, yêu cầu vật tư, phiếu kho, khiếu nại, báo giá và vai trò, liên kết mở thẳng bản ghi đang chặn (tối đa ba); các mục khác mở trang danh sách (**Đi tới nơi xử lý**). Xóa dự án cũng xóa yêu cầu cổng đóng dự án, yêu cầu nguồn lực thi công, RFQ, mọi phiên bản BOQ (kể cả đã duyệt), dòng hợp đồng gắn với BOQ, yêu cầu vật tư, đánh giá nhà cung cấp, hồ sơ QA/QC, RFI, đợt QS và lệnh thay đổi (VO), và trả thiết bị của dự án về kho. Khiếu nại, hồ sơ trình duyệt công trường, mẫu vật liệu, sổ tài chính và phiếu kho đã ghi sổ vẫn chặn xóa. Xử lý xong, mở lại hộp xóa để kiểm tra lại. Mục chỉ gỡ được trên chính bản ghi, như trạng thái hồ sơ, không có liên kết.
 
 1. Cần quyền và phạm vi phù hợp.
 2. Mở bảng ảnh hưởng mới nhất. Bảng chia ba nhóm: sẽ xóa, sẽ gỡ liên kết và giữ lại, đang chặn (phải xử lý trước).
