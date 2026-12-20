@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { FileText, Image as ImageIcon, Info } from "lucide-react";
 import { PersonChip } from "@/components/admin/PersonChip";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
+import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -229,6 +230,12 @@ function Detail({
                 <AdminFilePreview
                   fileName={file.fileName}
                   fetchFile={async () => (await complaintsApi.file(complaint.id, file.id)).data}
+                />
+                <OwnedFileDriveActions
+                  projectId={complaint.operationalProjectId}
+                  entityType="ProjectComplaint"
+                  recordId={complaint.id}
+                  fileName={file.fileName}
                 />
               </li>
             ))}

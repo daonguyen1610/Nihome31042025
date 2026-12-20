@@ -1,5 +1,6 @@
 import AdminDocumentUpload from "@/components/admin/AdminDocumentUpload";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
+import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions";
 import { useI18n } from "@/lib/i18n";
 import { isManagedDocumentPath } from "@/lib/url";
 import { adminApi, type PermitDocumentKind } from "@/services/adminApi";
@@ -20,6 +21,7 @@ const fileDisplayName = (path?: string | null) => {
 /** One permit file: its name and preview, plus a replace control when `onUploaded` is given. */
 export default function PermitDocumentField({
   permitId,
+  operationalProjectId,
   kind,
   label,
   path,
@@ -28,6 +30,7 @@ export default function PermitDocumentField({
   testId,
 }: {
   permitId: number;
+  operationalProjectId: number;
   kind: PermitDocumentKind;
   label: string;
   path?: string | null;
@@ -58,15 +61,23 @@ export default function PermitDocumentField({
           </p>
         </div>
         {path ? (
-          <AdminFilePreview
-            url={path}
-            fileName={fileName}
-            fetchFile={
-              isManagedDocumentPath(path, "/files/business-documents/permits")
-                ? async () => (await adminApi.getPermitDocumentContent(permitId, path)).data
-                : undefined
-            }
-          />
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <AdminFilePreview
+              url={path}
+              fileName={fileName}
+              fetchFile={
+                isManagedDocumentPath(path, "/files/business-documents/permits")
+                  ? async () => (await adminApi.getPermitDocumentContent(permitId, path)).data
+                  : undefined
+              }
+            />
+            <OwnedFileDriveActions
+              projectId={operationalProjectId}
+              entityType="PermitChecklistItem"
+              recordId={permitId}
+              path={path}
+            />
+          </div>
         ) : null}
       </div>
       {onUploaded ? (

@@ -22,6 +22,8 @@ import {
   Undo2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { DocumentRecoveryButtons } from "@/components/admin/SyncedFileActions";
+import { useProjectDocumentActions } from "@/hooks/useProjectDocumentActions";
 import { Button } from "@/components/ui/button";
 import BlockedNote from "@/components/admin/BlockedNote";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -274,6 +276,7 @@ export const DesignReviewsTab = ({
       setRefreshing(false);
     }
   }, [actionableError, isDesignTeam, canSubmitReviews, projectId, operationalProjectId]);
+  const documentActions = useProjectDocumentActions(operationalProjectId ?? 0, () => load());
   useEffect(() => {
     void load();
   }, [load]);
@@ -1153,37 +1156,43 @@ export const DesignReviewsTab = ({
               </div>
               <div className="mt-1 max-h-44 overflow-y-auto rounded-md border p-2">
                 {stageDocuments.map((document) => (
-                  <label
-                    key={document.id}
-                    data-testid={`review-document-${document.id}`}
-                    className="flex min-h-11 items-start gap-3 rounded px-2 py-2"
-                  >
-                    <Checkbox
-                      className="mt-0.5"
-                      checked={documentIds.includes(document.id)}
-                      disabled={stage === "Concept" || document.syncStatus !== "Synced"}
-                      onCheckedChange={(checked) =>
-                        setDocumentIds((items) => toggle(items, document.id, checked === true))
-                      }
-                    />
-                    <span className="min-w-0 space-y-0.5 text-sm">
-                      <span className="block break-all text-foreground">
-                        {document.originalFileName}
-                      </span>
-                      <span className="block text-xs text-muted-foreground">
-                        {t(`operationalProjects.documents.syncStatus.${document.syncStatus}`)}
-                      </span>
-                      {document.syncStatus !== "Synced" ? (
-                        <span className="block text-xs text-warning-strong">
-                          {t(
-                            ["Pending", "Processing"].includes(document.syncStatus)
-                              ? "designProjects.reviews.documentWaiting"
-                              : "designProjects.reviews.documentUnavailable",
-                          )}
+                  <div key={document.id} className="flex flex-wrap items-start gap-1">
+                    <label
+                      data-testid={`review-document-${document.id}`}
+                      className="flex min-h-11 min-w-0 flex-1 items-start gap-3 rounded px-2 py-2"
+                    >
+                      <Checkbox
+                        className="mt-0.5"
+                        checked={documentIds.includes(document.id)}
+                        disabled={stage === "Concept" || document.syncStatus !== "Synced"}
+                        onCheckedChange={(checked) =>
+                          setDocumentIds((items) => toggle(items, document.id, checked === true))
+                        }
+                      />
+                      <span className="min-w-0 space-y-0.5 text-sm">
+                        <span className="block break-all text-foreground">
+                          {document.originalFileName}
                         </span>
-                      ) : null}
-                    </span>
-                  </label>
+                        <span className="block text-xs text-muted-foreground">
+                          {t(`operationalProjects.documents.syncStatus.${document.syncStatus}`)}
+                        </span>
+                        {document.syncStatus !== "Synced" ? (
+                          <span className="block text-xs text-warning-strong">
+                            {t(
+                              ["Pending", "Processing"].includes(document.syncStatus)
+                                ? "designProjects.reviews.documentWaiting"
+                                : "designProjects.reviews.documentUnavailable",
+                            )}
+                          </span>
+                        ) : null}
+                      </span>
+                    </label>
+                    <DocumentRecoveryButtons
+                      document={document}
+                      controller={documentActions}
+                      canManage={has(ADMIN_PERMS.operationalProjectsManage)}
+                    />
+                  </div>
                 ))}
                 {stageDocuments.length === 0 ? (
                   <p className="p-3 text-sm text-muted-foreground">

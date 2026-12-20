@@ -25,6 +25,7 @@ import {
   XCircle,
 } from "lucide-react";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
+import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -555,6 +556,7 @@ export const ShopDrawingTab = ({ project }: Props) => {
               key={disciplineCode}
               disciplineCode={disciplineCode}
               disciplineLabel={disciplineLabelByCode.get(disciplineCode) ?? disciplineCode}
+              operationalProjectId={project.operationalProjectId}
               itemMap={byItem}
               t={t}
               lang={lang}
@@ -767,6 +769,7 @@ const StatPill = ({
 const DisciplineSection = ({
   disciplineCode,
   disciplineLabel,
+  operationalProjectId,
   itemMap,
   t,
   lang,
@@ -786,6 +789,7 @@ const DisciplineSection = ({
 }: {
   disciplineCode: string;
   disciplineLabel: string;
+  operationalProjectId: number | null | undefined;
   itemMap: Map<string, ShopDrawingResponse[]>;
   t: (key: string) => string;
   lang: string;
@@ -871,6 +875,13 @@ const DisciplineSection = ({
                                   (await adminApi.getShopDrawingContent(row.id)).data
                                 }
                                 className="max-w-xs"
+                              />
+                              <OwnedFileDriveActions
+                                projectId={operationalProjectId}
+                                entityType="ShopDrawing"
+                                recordId={row.id}
+                                path={row.filePath}
+                                fileName={row.originalFileName}
                               />
                               {canManage && isShopStage && row.status !== "Released" ? (
                                 <DesignFileUploadButton

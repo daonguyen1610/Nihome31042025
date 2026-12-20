@@ -398,7 +398,7 @@ Nếu dự án đã có thư mục Drive, trang chi tiết hiển thị trạng 
 **Tài liệu dự án** là danh mục tệp chung của dự án:
 
 - Người có quyền xem: xem trạng thái đồng bộ, tải tệp, mở bản trên Drive.
-- Người có quyền quản lý: tải lên tối đa 20 tệp mỗi lần, dung lượng mỗi tệp theo **Cài đặt → Tài liệu dự án** (mặc định 100 MB), cho một danh mục. Tệp lỗi vẫn được giữ để thử lại. Có thể **Gửi lại lên Drive**, phân loại tệp lạ nhập từ Drive, chọn **Giữ cả hai** khi hai bên cùng sửa, và xóa tệp tải tay hoặc tệp nhập từ Drive. Tệp thuộc bản ghi khác (ví dụ hợp đồng đã ký) chỉ xóa được ở bản ghi đó; các nút xem, tải, mở Drive, kiểm tra lại và gửi lại vẫn có ở mọi nơi liệt kê tệp Drive: tài liệu dự án, bằng chứng hồ sơ QA/QC và hồ sơ ý tưởng.
+- Người có quyền quản lý: tải lên tối đa 20 tệp mỗi lần, dung lượng mỗi tệp theo **Cài đặt → Tài liệu dự án** (mặc định 100 MB), cho một danh mục. Tệp lỗi vẫn được giữ để thử lại. Có thể **Gửi lại lên Drive**, phân loại tệp lạ nhập từ Drive, chọn **Giữ cả hai** khi hai bên cùng sửa, và xóa tệp tải tay hoặc tệp nhập từ Drive. Tệp thuộc bản ghi khác (ví dụ hợp đồng đã ký) chỉ xóa được ở bản ghi đó; trạng thái đồng bộ, **Mở Drive**, **Kiểm tra lại** và **Gửi lại lên Drive** của tệp đó hiện ngay trên dòng tệp ở bản ghi gốc (nghiệm thu, hồ sơ hoàn công, bàn giao, hợp đồng, bản vẽ, giấy phép, báo giá, khiếu nại, khảo sát). Các nút này có ở mọi nơi liệt kê tệp Drive, kể cả bằng chứng hồ sơ QA/QC, hồ sơ ý tưởng và danh sách tệp đính kèm của phiếu duyệt thiết kế.
 - Tệp thuộc Báo giá, Hợp đồng, Khảo sát, Thiết kế, Giấy phép, Nghiệm thu, Hoàn công, Bàn giao phải thay hoặc xóa ở màn hình gốc của nó.
 
 Chi tiết đồng bộ Drive xem [3.7](#37-tài-liệu-dự-án-và-google-drive).

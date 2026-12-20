@@ -22,6 +22,7 @@ import {
   XCircle,
 } from "lucide-react";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
+import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -833,6 +834,14 @@ export default function SurveyMediaPanel({
                       showLabel
                       size="sm"
                       label={t("surveys.media.preview")}
+                    />
+                    <OwnedFileDriveActions
+                      projectId={survey.operationalProjectId}
+                      entityType="SurveyMedia"
+                      recordId={media.id}
+                      fileName={media.originalFileName}
+                      allowRetry={false}
+                      showStatus={false}
                     />
                     {canManage &&
                     media.syncAttemptCount < media.maxSyncAttempts &&

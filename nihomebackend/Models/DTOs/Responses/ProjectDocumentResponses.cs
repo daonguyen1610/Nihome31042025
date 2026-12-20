@@ -37,6 +37,8 @@ public sealed class ProjectDocumentResponse
     public DateTime? DriveCheckedAt { get; set; }
     /// <summary>The server still holds the original, so it can be downloaded or sent to Drive again.</summary>
     public bool HasServerCopy { get; set; }
+    /// <summary>Host-relative path of a file that another record owns, so that record's screen can find its Drive state. Empty for uploaded files.</summary>
+    public string? ManagedPath { get; set; }
     public bool IsDownloadable { get; set; }
     public string? UnsupportedReason { get; set; }
     public string ConflictState { get; set; } = string.Empty;

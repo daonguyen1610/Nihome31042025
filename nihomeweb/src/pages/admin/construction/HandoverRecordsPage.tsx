@@ -28,6 +28,7 @@ import {
 import AdminExportButton from "@/components/admin/AdminExportButton";
 import AdminDocumentUpload from "@/components/admin/AdminDocumentUpload";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
+import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions";
 import { type DesignProjectScopeProps } from "./constructionScope";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
@@ -1234,7 +1235,7 @@ export function HandoverRecordsPanel({
                       {detail.documents.map((documentUrl, index) => (
                         <div
                           key={`${documentUrl}-${index}`}
-                          className="flex items-center gap-2 rounded-md border px-2 py-1.5"
+                          className="flex flex-wrap items-center gap-2 rounded-md border px-2 py-1.5"
                         >
                           <span className="min-w-0 flex-1 break-all text-sm">{documentUrl}</span>
                           <AdminFilePreview
@@ -1255,6 +1256,12 @@ export function HandoverRecordsPanel({
                                 : undefined
                             }
                             testId={`handover-document-preview-${index}`}
+                          />
+                          <OwnedFileDriveActions
+                            projectId={detail.operationalProjectId}
+                            entityType="HandoverRecord"
+                            recordId={detail.id}
+                            path={documentUrl}
                           />
                         </div>
                       ))}

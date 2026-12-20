@@ -7,9 +7,13 @@ import { cn } from "@/lib/utils";
 import { matchesAllTerms } from "@/lib/searchMatch";
 import { groupNumber, formatFileSize } from "@/lib/numberFormat";
 import { DocumentRecoveryButtons, SyncedFileActions } from "@/components/admin/SyncedFileActions";
-import { isLostOnDrive, useProjectDocumentActions } from "@/hooks/useProjectDocumentActions";
+import {
+  isLostOnDrive,
+  syncStatusTone,
+  useProjectDocumentActions,
+} from "@/hooks/useProjectDocumentActions";
 import { ListTabs, type ListTab } from "@/components/admin/ListLayout";
-import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
+import { StatusPill } from "@/components/admin/StatusPill";
 import { ListSkeleton, PageEmpty, PageError, PageNoMatches } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,17 +60,6 @@ const BLOCKED_EXTENSIONS = new Set([
   "htm",
   "svg",
 ]);
-
-const syncStatusTone: Record<ProjectDocumentSyncStatus, StatusTone> = {
-  Pending: "neutral",
-  Processing: "warning",
-  Synced: "success",
-  Failed: "danger",
-  Deleted: "neutral",
-  Conflict: "warning",
-  Missing: "danger",
-  Damaged: "warning",
-};
 
 const isProblemDocument = (document: ProjectDocumentResponse) =>
   document.syncStatus === "Failed" ||

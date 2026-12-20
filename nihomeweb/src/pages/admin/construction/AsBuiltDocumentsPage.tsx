@@ -22,6 +22,7 @@ import {
 import { type DesignProjectScopeProps } from "./constructionScope";
 import AdminDocumentUpload from "@/components/admin/AdminDocumentUpload";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
+import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions";
 import { useI18n } from "@/lib/i18n";
 import { localizedName } from "@/lib/category";
 import { cn } from "@/lib/utils";
@@ -999,7 +1000,7 @@ export function AsBuiltDocumentsPanel({
                   {detail.fileUrl && (
                     <>
                       <dt className="text-muted-foreground">{t("asbuilt.field.fileUrl")}</dt>
-                      <dd className="flex min-w-0 items-center gap-2">
+                      <dd className="flex min-w-0 flex-wrap items-center gap-2">
                         <span className="min-w-0 flex-1 break-all">{detail.fileUrl}</span>
                         <AdminFilePreview
                           url={detail.fileUrl}
@@ -1013,6 +1014,12 @@ export function AsBuiltDocumentsPanel({
                               : undefined
                           }
                           testId="asbuilt-detail-file-preview"
+                        />
+                        <OwnedFileDriveActions
+                          projectId={detail.operationalProjectId}
+                          entityType="AsBuiltDocument"
+                          recordId={detail.id}
+                          path={detail.fileUrl}
                         />
                       </dd>
                     </>

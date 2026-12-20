@@ -25,6 +25,7 @@ import {
 import { type DesignProjectScopeProps } from "./constructionScope";
 import AdminDocumentUpload from "@/components/admin/AdminDocumentUpload";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
+import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -1294,7 +1295,7 @@ export function AcceptanceRecordsPanel({
                         return (
                           <li
                             key={path}
-                            className="flex items-center gap-2 rounded-md border px-2 py-1.5"
+                            className="flex flex-wrap items-center gap-2 rounded-md border px-2 py-1.5"
                           >
                             <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                             <span className="min-w-0 flex-1 break-all text-sm">{label}</span>
@@ -1309,6 +1310,13 @@ export function AcceptanceRecordsPanel({
                                   : undefined
                               }
                               testId={`acceptance-document-preview-${index}`}
+                            />
+                            <OwnedFileDriveActions
+                              projectId={detail.operationalProjectId}
+                              entityType="AcceptanceRecord"
+                              recordId={detail.id}
+                              path={path}
+                              fileName={label}
                             />
                           </li>
                         );

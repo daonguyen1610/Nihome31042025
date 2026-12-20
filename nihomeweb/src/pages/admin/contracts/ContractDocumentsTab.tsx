@@ -7,6 +7,7 @@ import { MultiFilePicker } from "@/components/ui/multi-file-picker";
 import { useMemo, useState } from "react";
 import { Loader2, Trash2, Upload } from "lucide-react";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
+import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -253,7 +254,7 @@ export const DocumentsTab = ({ contract, rows, canManage, error, refresh }: Docu
                     </div>
                   </div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <AdminFilePreview
                     url={att.filePath}
                     fileName={att.originalFileName}
@@ -262,6 +263,13 @@ export const DocumentsTab = ({ contract, rows, canManage, error, refresh }: Docu
                     fetchFile={async () =>
                       (await adminApi.getContractAttachmentContent(contract.id, att.id)).data
                     }
+                  />
+                  <OwnedFileDriveActions
+                    projectId={contract.operationalProjectId}
+                    entityType="ContractAttachment"
+                    recordId={att.id}
+                    path={att.filePath}
+                    fileName={att.originalFileName}
                   />
                   {canManage ? (
                     <Button

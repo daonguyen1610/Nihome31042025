@@ -1940,6 +1940,11 @@ nguồn.
 - File của module nguồn (báo giá, hợp đồng, Basic Design, Shop Drawing, permit, nghiệm thu,
   hoàn công, bàn giao, khảo sát) stage sidecar cùng transaction với bản ghi gốc và chỉ gỡ
   được ở module nguồn. File lịch sử chưa có sidecar không được tự tìm.
+  `ProjectDocumentResponse.managedPath` là đường dẫn lưu của file do module nguồn sở hữu (rỗng với file
+  upload tay). Màn hình của bản ghi nguồn khớp file của mình với sidecar theo `sourceEntityType`,
+  `sourceRecordId` và `managedPath` (`OwnedFileDriveActions`, dùng chung `SyncedFileActions`
+  và `useProjectDocumentActions`), rồi hiện trạng thái, Mở Drive, Kiểm tra lại, Gửi lại.
+  Các thao tác gọi lại `verify` và `retry` của dự án, nên vẫn cần `operations.projects.manage`.
 - Đổi dự án của Opportunity, Contract, Design Project, Survey chuyển file sang dự án mới và
   xếp hàng xoá replica cũ. Survey luôn phải có dự án.
 - Quyền đọc theo category của module sở hữu (thiết kế `design.*.view`, pháp lý

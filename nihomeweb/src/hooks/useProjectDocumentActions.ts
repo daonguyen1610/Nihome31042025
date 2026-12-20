@@ -4,7 +4,23 @@ import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
 import { saveBlob } from "@/lib/boqWorkbook";
 import { useI18n } from "@/lib/i18n";
-import { adminApi, type ProjectDocumentResponse } from "@/services/adminApi";
+import type { StatusTone } from "@/components/admin/StatusPill";
+import {
+  adminApi,
+  type ProjectDocumentResponse,
+  type ProjectDocumentSyncStatus,
+} from "@/services/adminApi";
+
+export const syncStatusTone: Record<ProjectDocumentSyncStatus, StatusTone> = {
+  Pending: "neutral",
+  Processing: "warning",
+  Synced: "success",
+  Failed: "danger",
+  Deleted: "neutral",
+  Conflict: "warning",
+  Missing: "danger",
+  Damaged: "warning",
+};
 
 export type DocumentAction = "retry" | "resolve" | "delete" | "verify";
 

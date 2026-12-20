@@ -29,7 +29,11 @@ export function DocumentRecoveryButtons({
   controller,
   canManage,
   canVerify = canManage,
-}: Omit<ButtonsProps, "variant">) {
+  allowRetry = true,
+}: Omit<ButtonsProps, "variant"> & {
+  /** False where the owner's screen already has its own send-again button. */
+  allowRetry?: boolean;
+}) {
   const { t } = useI18n();
   const busy = controller.busyId === document.id;
   return (
@@ -48,7 +52,7 @@ export function DocumentRecoveryButtons({
           {t("operationalProjects.documents.verify")}
         </Button>
       )}
-      {canManage && canRetryDocument(document) && (
+      {canManage && allowRetry && canRetryDocument(document) && (
         <Button
           size="sm"
           variant="outline"
@@ -78,7 +82,12 @@ export function SyncedFileActions({
   variant = "outline",
   showRecovery = true,
   allowDelete = true,
+  showFile = true,
+  allowRetry = true,
 }: ButtonsProps & {
+  allowRetry?: boolean;
+  /** False where the row already has its own preview and download for the same file. */
+  showFile?: boolean;
   /** False when the caller shows the recovery buttons beside the sync notice. */
   showRecovery?: boolean;
   /** False where the file is evidence for another record and is removed there. */
@@ -88,7 +97,9 @@ export function SyncedFileActions({
   const busy = controller.busyId === document.id;
   const ownedByAnotherRecord = document.sourceType === "ExistingManagedFile";
   const canOpenFile =
-    document.isDownloadable && (document.syncStatus !== "Missing" || document.hasServerCopy);
+    showFile &&
+    document.isDownloadable &&
+    (document.syncStatus !== "Missing" || document.hasServerCopy);
   return (
     <div
       className={cn(
@@ -144,6 +155,7 @@ export function SyncedFileActions({
           controller={controller}
           canManage={canManage}
           canVerify={canVerify}
+          allowRetry={allowRetry}
         />
       )}
       {canManage && document.conflictState === "PendingConfirmation" && (

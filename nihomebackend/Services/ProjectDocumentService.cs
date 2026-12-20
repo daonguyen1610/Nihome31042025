@@ -691,6 +691,7 @@ public sealed class ProjectDocumentService(
         DriveModifiedAt = document.DriveModifiedAt,
         DriveCheckedAt = document.DriveCheckedAt,
         HasServerCopy = !string.IsNullOrWhiteSpace(document.LocalPath),
+        ManagedPath = document.SourceType == ProjectDocumentSourceType.ExistingManagedFile ? document.LocalPath : null,
         IsDownloadable = document.IsDownloadable,
         UnsupportedReason = document.UnsupportedReason,
         ConflictState = document.ConflictState.ToString(),
