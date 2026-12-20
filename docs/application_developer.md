@@ -668,7 +668,14 @@ Các module bên dưới chỉ ghi phần khác biệt; mặc định áp dụng
   hoặc header `If-Match`; response chi tiết trả ETag. Thiếu hoặc sai định dạng
   trả `400`, body và header mâu thuẫn trả `400`, bản cũ trả `409` (thường là
   `crm_concurrency_conflict` qua global handler). Client tải lại dữ liệu và giữ
-  bản nháp người dùng đang nhập.
+  bản nháp người dùng đang nhập. Trạng thái của hồ sơ nghiệm thu, phụ lục hợp
+  đồng, hồ sơ hoàn công và nhật ký công trường cũng là token đồng thời, nên hai
+  người duyệt cùng lúc thì người sau nhận `409`.
+- **Khóa cơ sở dữ liệu.** SQL Server chọn một yêu cầu làm nạn nhân deadlock thì
+  API trả `409` với mã `database_deadlock`; chưa lưu gì, client tải lại và thử
+  lại. Lệnh quá thời gian chờ trả `503` với mã `database_timeout`. Không bật
+  `EnableRetryOnFailure`: mã tự mở transaction, và chiến lược retry của EF Core
+  từ chối các transaction đó.
 - **Phạm vi truy cập.** Ngoài permission toàn cục, service kiểm scope bản ghi
   (owner, thành viên dự án qua `IProjectAccessService`, phòng ban). Bản ghi
   ngoài scope hoặc không tồn tại trả `404` để không lộ sự tồn tại; thiếu đăng
