@@ -614,6 +614,10 @@ public class OperationalProjectService(
     {
         var project = await db.OperationalProjects.FirstOrDefaultAsync(item => item.Id == id, ct);
         if (project is null) return null;
+        // Say no now, not in the background job: a project with design records needs their delete right too.
+        if (permissions is not null)
+            await DesignProjectHardDeleteHandler.RequireRecordDeletionPermissionAsync(db, permissions,
+                db.DesignProjects.Where(item => item.OperationalProjectId == id).Select(item => item.Id), callerUserId, ct);
         var plan = await hardDeletePlans.ForOperationalProjectAsync(id, ct);
         if (plan is null) return null;
         if (!string.Equals(request.PlanToken?.Trim(), plan.Impact.PlanToken, StringComparison.Ordinal))

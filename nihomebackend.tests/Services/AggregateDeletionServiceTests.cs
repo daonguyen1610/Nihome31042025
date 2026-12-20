@@ -112,10 +112,10 @@ public sealed class AggregateDeletionServiceTests : IDisposable
             OperationalProjectId = project.Id,
             DesignProjectId = dossier.Id,
             Code = "CON-ARC-001",
-            Name = "PhÆ°Æ¡ng Ã¡n kiáº¿n trÃºc",
+            Name = "Phương án kiến trúc",
             DepartmentCode = "DESIGN",
         };
-        var release = new IfcRelease { DesignProjectId = dossier.Id, ReleaseNumber = "IFC-001", Title = "Báº£n váº½ IFC Ä‘á»£t 1" };
+        var release = new IfcRelease { DesignProjectId = dossier.Id, ReleaseNumber = "IFC-001", Title = "Bản vẽ IFC đợt 1" };
         db.AddRange(review, task, release);
         await db.SaveChangesAsync();
         db.ApprovalEmails.AddRange(
@@ -172,7 +172,7 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         db.AddRange(plan, new DepartmentWorkPackage
         {
             Code = "WP-Q16-FIN",
-            Name = "RÃ  soÃ¡t tÃ i chÃ­nh nhÃ  xÆ°á»Ÿng",
+            Name = "Rà soát tài chính nhà xưởng",
             OperationalProjectId = project.Id,
             LeadUserId = 1,
             CreatedByUserId = 1,
@@ -225,7 +225,7 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         {
             OperationalProjectId = project.Id,
             TaskCode = "T-003",
-            Name = "Chá»‰ theo Dá»± Ã¡n",
+            Name = "Chỉ theo Dự án",
             PlannedStart = new DateOnly(2026, 12, 1),
             PlannedEnd = new DateOnly(2026, 12, 2),
         });
@@ -260,11 +260,11 @@ public sealed class AggregateDeletionServiceTests : IDisposable
             OperationalProjectId = project.Id,
             Code = "RR-1",
             Unit = "m3",
-            Reason = "Äá»• bÃª tÃ´ng",
+            Reason = "Đổ bê tông",
             CreatedByUserId = 1,
             LastEditedByUserId = 1,
         });
-        var machine = new Equipment { Code = "TB-01", Name = "MÃ¡y phÃ¡t", CurrentProjectId = project.Id, HolderUserId = 1 };
+        var machine = new Equipment { Code = "TB-01", Name = "Máy phát", CurrentProjectId = project.Id, HolderUserId = 1 };
         db.Equipment.Add(machine);
         await db.SaveChangesAsync();
         db.EquipmentTransfers.Add(new EquipmentTransfer
@@ -300,7 +300,7 @@ public sealed class AggregateDeletionServiceTests : IDisposable
             RevisionNumber = 1,
             Status = ProjectBoqRevisionStatus.Approved,
         };
-        var line = new ProjectBoqLine { ProjectBoqRevision = boq, ItemCode = "A.01", Description = "BÃª tÃ´ng", Unit = "m3" };
+        var line = new ProjectBoqLine { ProjectBoqRevision = boq, ItemCode = "A.01", Description = "Bê tông", Unit = "m3" };
         db.ProjectBoqLines.Add(line);
         var quote = new Quote { Code = "BG-1", ProjectBoqRevision = boq };
         db.Quotes.Add(quote);
@@ -438,7 +438,7 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         {
             OperationalProjectId = project.Id,
             Number = 1,
-            Content = "KhÃ¡ch bÃ¡o tháº¥m tÆ°á»ng táº§ng 2 sau mÆ°a.",
+            Content = "Khách báo thấm tường tầng 2 sau mưa.",
             ReceivedOn = new DateOnly(2027, 3, 1),
             CreatedByUserId = 1,
             Files = [new ProjectComplaintFile { Path = "/files/business-documents/complaints/a.pdf", OriginalFileName = "a.pdf" }],
@@ -480,7 +480,7 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         var package = new DepartmentWorkPackage
         {
             Code = "WP-LT-01",
-            Name = "GiÃ¡ Ä‘áº§u vÃ o thÃ©p",
+            Name = "Giá đầu vào thép",
             OperationalProjectId = project.Id,
         };
         var offer = new ProcurementInputPriceOffer { WorkPackage = package, VendorId = 1, SupplierReference = "BG-01" };
@@ -503,11 +503,11 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         var package = new DepartmentWorkPackage
         {
             Code = "WP-LT-02",
-            Name = "Káº¿ hoáº¡ch thiáº¿t káº¿",
+            Name = "Kế hoạch thiết kế",
             OperationalProjectId = project.Id,
         };
-        var first = new DepartmentWorkTask { WorkPackage = package, Title = "Dá»±ng phÆ°Æ¡ng Ã¡n" };
-        var second = new DepartmentWorkTask { WorkPackage = package, Title = "Triá»ƒn khai báº£n váº½" };
+        var first = new DepartmentWorkTask { WorkPackage = package, Title = "Dựng phương án" };
+        var second = new DepartmentWorkTask { WorkPackage = package, Title = "Triển khai bản vẽ" };
         db.DepartmentWorkTasks.AddRange(first, second);
         await db.SaveChangesAsync();
         db.DepartmentWorkTaskDependencies.Add(
@@ -534,7 +534,7 @@ public sealed class AggregateDeletionServiceTests : IDisposable
             Number = 1,
             ConstructionTaskId = taskId,
             ExtraDays = 7,
-            Explanation = "MÆ°a lá»›n liÃªn tá»¥c nÃªn khÃ´ng Ä‘á»• Ä‘Æ°á»£c bÃª tÃ´ng.",
+            Explanation = "Mưa lớn liên tục nên không đổ được bê tông.",
             RequestedByUserId = 1,
         });
         await db.SaveChangesAsync();
@@ -548,8 +548,8 @@ public sealed class AggregateDeletionServiceTests : IDisposable
 
     private async Task<(OperationalProject Project, DesignProject Dossier)> SeedProjectWithDossierAsync()
     {
-        var project = new OperationalProject { Code = "OP-Q16", Name = "NhÃ  xÆ°á»Ÿng Q-16", CustomerId = 1 };
-        var dossier = new DesignProject { ProjectCode = "DP-Q16", Name = "Há»“ sÆ¡ káº¿t cáº¥u", CustomerId = 1, OperationalProject = project };
+        var project = new OperationalProject { Code = "OP-Q16", Name = "Nhà xưởng Q-16", CustomerId = 1 };
+        var dossier = new DesignProject { ProjectCode = "DP-Q16", Name = "Hồ sơ kết cấu", CustomerId = 1, OperationalProject = project };
         db.DesignProjects.Add(dossier);
         await db.SaveChangesAsync();
         return (project, dossier);
@@ -557,8 +557,8 @@ public sealed class AggregateDeletionServiceTests : IDisposable
 
     private async Task<(IfcRelease Release, QaQcDossier Dossier)> SeedQaQcDossierOfIfcReleaseAsync(int projectId, int dossierId)
     {
-        var release = new IfcRelease { DesignProjectId = dossierId, ReleaseNumber = "IFC-QA", Title = "Äá»£t IFC cÃ³ há»“ sÆ¡ QA/QC" };
-        var template = new QaQcTemplate { Code = "QA-T", Name = "Máº«u QA/QC", NameVi = "Máº«u QA/QC", NameZh = "Máº«u QA/QC", NameJa = "Máº«u QA/QC" };
+        var release = new IfcRelease { DesignProjectId = dossierId, ReleaseNumber = "IFC-QA", Title = "Đợt IFC có hồ sơ QA/QC" };
+        var template = new QaQcTemplate { Code = "QA-T", Name = "Mẫu QA/QC", NameVi = "Mẫu QA/QC", NameZh = "Mẫu QA/QC", NameJa = "Mẫu QA/QC" };
         db.AddRange(release, template);
         await db.SaveChangesAsync();
         var qaQcDossier = new QaQcDossier
@@ -568,7 +568,7 @@ public sealed class AggregateDeletionServiceTests : IDisposable
             QaQcTemplateId = template.Id,
             IfcReleaseId = release.Id,
             WbsCode = "1.1",
-            Title = "Nghiá»‡m thu cá»‘t thÃ©p",
+            Title = "Nghiệm thu cốt thép",
         };
         db.QaQcDossiers.Add(qaQcDossier);
         await db.SaveChangesAsync();
@@ -582,7 +582,7 @@ public sealed class AggregateDeletionServiceTests : IDisposable
             OperationalProjectId = projectId,
             DesignProjectId = dossierId,
             TaskCode = "T-001",
-            Name = "ÄÃ o mÃ³ng",
+            Name = "Đào móng",
             PlannedStart = new DateOnly(2026, 12, 1),
             PlannedEnd = new DateOnly(2026, 12, 3),
         };
@@ -591,7 +591,7 @@ public sealed class AggregateDeletionServiceTests : IDisposable
             OperationalProjectId = projectId,
             DesignProjectId = dossierId,
             TaskCode = "T-002",
-            Name = "Äá»• bÃª tÃ´ng mÃ³ng",
+            Name = "Đổ bê tông móng",
             PlannedStart = new DateOnly(2026, 12, 4),
             PlannedEnd = new DateOnly(2026, 12, 6),
         };
@@ -602,13 +602,13 @@ public sealed class AggregateDeletionServiceTests : IDisposable
             DesignProjectId = dossierId,
             DiaryDate = new DateOnly(2026, 12, 1),
             WeatherCode = "sunny",
-            WorkPerformed = "ÄÃ o mÃ³ng trá»¥c A",
+            WorkPerformed = "Đào móng trục A",
         });
-        db.PunchItems.Add(new PunchItem { OperationalProjectId = projectId, DesignProjectId = dossierId, PunchCode = "P-001", Title = "Thiáº¿u lan can táº¡m" });
+        db.PunchItems.Add(new PunchItem { OperationalProjectId = projectId, DesignProjectId = dossierId, PunchCode = "P-001", Title = "Thiếu lan can tạm" });
         // Q-16 step 3: acceptance, as-built and handover follow the same rule.
-        db.AcceptanceRecords.Add(new AcceptanceRecord { OperationalProjectId = projectId, DesignProjectId = dossierId, AcceptanceCode = "A-001", Title = "Nghiá»‡m thu mÃ³ng", AcceptanceDate = new DateOnly(2026, 12, 3) });
-        db.AsBuiltDocuments.Add(new AsBuiltDocument { OperationalProjectId = projectId, DesignProjectId = dossierId, DocumentCode = "AB-001", Title = "HoÃ n cÃ´ng mÃ³ng", CategoryId = 1 });
-        db.HandoverRecords.Add(new HandoverRecord { OperationalProjectId = projectId, DesignProjectId = dossierId, HandoverCode = "HO-001", Title = "BÃ n giao nhÃ  xÆ°á»Ÿng", PlannedHandoverDate = new DateOnly(2026, 12, 20), ResponsibleUserId = 1, CreatedByUserId = 1 });
+        db.AcceptanceRecords.Add(new AcceptanceRecord { OperationalProjectId = projectId, DesignProjectId = dossierId, AcceptanceCode = "A-001", Title = "Nghiệm thu móng", AcceptanceDate = new DateOnly(2026, 12, 3) });
+        db.AsBuiltDocuments.Add(new AsBuiltDocument { OperationalProjectId = projectId, DesignProjectId = dossierId, DocumentCode = "AB-001", Title = "Hoàn công móng", CategoryId = 1 });
+        db.HandoverRecords.Add(new HandoverRecord { OperationalProjectId = projectId, DesignProjectId = dossierId, HandoverCode = "HO-001", Title = "Bàn giao nhà xưởng", PlannedHandoverDate = new DateOnly(2026, 12, 20), ResponsibleUserId = 1, CreatedByUserId = 1 });
         await db.SaveChangesAsync();
         db.ConstructionTaskDependencies.Add(new ConstructionTaskDependency { TaskId = second.Id, PredecessorTaskId = first.Id });
         await db.SaveChangesAsync();

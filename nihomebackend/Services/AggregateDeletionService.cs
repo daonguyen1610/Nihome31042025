@@ -352,7 +352,7 @@ internal static class AggregateDeletionService
         db.WarehouseIssues.RemoveRange(draftIssues);
         await DeleteMaterialRequestsAsync(db, projectId, ct);
         await DeleteVendorRatingsAsync(db, projectId, ct);
-        await DeleteSiteRecordsAsync(db, projectId, ct);
+        await DeleteSiteRecordsAsync(db, project, userId, ct);
         var removableCorrections = await db.AccountingCorrections
             .Where(item => item.OperationalProjectId == projectId &&
                 (item.Status == AccountingCorrectionStatus.Draft || item.Status == AccountingCorrectionStatus.Submitted ||
@@ -360,7 +360,7 @@ internal static class AggregateDeletionService
             .ToListAsync(ct);
         db.AccountingCorrections.RemoveRange(removableCorrections);
         await DeleteRfqsAsync(db, projectId, ct);
-        await DeleteFeedbackRecordsAsync(db, projectId, ct);
+        await DeleteFeedbackRecordsAsync(db, project, userId, ct);
         await DeleteBoqRevisionsAsync(db, project, userId, ct);
         db.ApprovalEmails.RemoveRange(await DeletionImpactPlanner.ProjectApprovalEmails(db, projectId).ToListAsync(ct));
 
@@ -456,8 +456,10 @@ internal static class AggregateDeletionService
     /// removed by the durable file plan; here only the rows go. A task opened from a complaint outside the Project
     /// only loses that link, and a sample's BOQ lines go before the BOQ lines they point at.
     /// </summary>
-    private static async Task DeleteFeedbackRecordsAsync(AppDbContext db, int projectId, CancellationToken ct)
+    private static async Task DeleteFeedbackRecordsAsync(
+        AppDbContext db, OperationalProject project, int? userId, CancellationToken ct)
     {
+        var projectId = project.Id;
         var complaints = await db.ProjectComplaints.Include(item => item.Files).Include(item => item.Events)
             .Include(item => item.Improvement)
             .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct);
@@ -465,7 +467,12 @@ internal static class AggregateDeletionService
         foreach (var task in await db.DepartmentWorkTasks
                      .Where(item => item.SourceComplaintId.HasValue && complaintIds.Contains(item.SourceComplaintId.Value) &&
                                     item.WorkPackage.OperationalProjectId != projectId).ToListAsync(ct))
+        {
+            AddAudit(db, userId, "task.complaint_unlinked", nameof(DepartmentWorkTask), task.Id,
+                $"Task lost its source complaint because project {project.Code} was deleted.",
+                new { projectId, projectCode = project.Code, complaintId = task.SourceComplaintId });
             task.SourceComplaintId = null;
+        }
         db.ProjectComplaints.RemoveRange(complaints);
 
         db.SiteSubmittals.RemoveRange(await db.SiteSubmittals
@@ -501,8 +508,10 @@ internal static class AggregateDeletionService
     /// QA/QC dossiers, RFIs, QS batches and variation orders of a deleted Project. Their evidence files are
     /// Project documents and go with them; the payment dossiers that point at a QS batch only lose that pointer.
     /// </summary>
-    private static async Task DeleteSiteRecordsAsync(AppDbContext db, int projectId, CancellationToken ct)
+    private static async Task DeleteSiteRecordsAsync(
+        AppDbContext db, OperationalProject project, int? userId, CancellationToken ct)
     {
+        var projectId = project.Id;
         db.QaQcDossierEvidence.RemoveRange(await db.QaQcDossierEvidence
             .Where(item => item.QaQcDossier.OperationalProjectId == projectId).ToListAsync(ct));
         db.QaQcDossiers.RemoveRange(await db.QaQcDossiers
@@ -515,7 +524,12 @@ internal static class AggregateDeletionService
         foreach (var payment in await db.PaymentRequests
                      .Where(item => item.ConstructionQsBatchId.HasValue && batchIds.Contains(item.ConstructionQsBatchId.Value))
                      .ToListAsync(ct))
+        {
+            AddAudit(db, userId, "payment_request.qs_batch_unlinked", nameof(PaymentRequest), payment.Id,
+                $"Payment request lost its QS batch because project {project.Code} was deleted.",
+                new { projectId, projectCode = project.Code, qsBatchId = payment.ConstructionQsBatchId });
             payment.ConstructionQsBatchId = null;
+        }
         db.ConstructionQsBatchEvidence.RemoveRange(await db.ConstructionQsBatchEvidence
             .Where(item => batchIds.Contains(item.ConstructionQsBatchId)).ToListAsync(ct));
         db.ConstructionQsBatchLines.RemoveRange(await db.ConstructionQsBatchLines

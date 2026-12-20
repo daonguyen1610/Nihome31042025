@@ -377,6 +377,32 @@ public class OperationalProjectServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DeleteAsync_ProjectWithDesignRecords_RefusesNowWhenTheirDeleteRightIsMissing()
+    {
+        var permissions = new Mock<IPermissionService>();
+        permissions.Setup(item => item.HasAsync(It.IsAny<int>(), "operations.projects.delete", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        var root = new OperationalProject { Code = "PJ-DESIGN-GATE", Name = "Nhà xưởng có hồ sơ thiết kế", CustomerId = 1 };
+        var design = new DesignProject { OperationalProject = root, ProjectCode = "DP-GATE", Name = root.Name, CustomerId = 1 };
+        _db.Add(new ConceptOption { DesignProject = design, Name = "Phương án A", Status = ConceptOptionStatus.Discarded });
+        await _db.SaveChangesAsync();
+        var hardDelete = HardDeleteTestServices.Create(_db, _projectDocuments.Object);
+        var service = new OperationalProjectService(
+            _db,
+            new LegacyProjectTeamSyncService(_db),
+            NullLogger<OperationalProjectService>.Instance,
+            hardDelete.Plans,
+            hardDelete.Operations,
+            permissions: permissions.Object);
+        var impact = await service.GetDeletionImpactAsync(root.Id);
+
+        await Assert.ThrowsAsync<HardDeleteAuthorizationException>(() => service.DeleteAsync(
+            root.Id, Confirm(impact!, CrmConcurrency.Encode(root.RowVersion)), _managerId));
+
+        Assert.NotNull(await _db.OperationalProjects.FindAsync(root.Id));
+    }
+
+    [Fact]
     public async Task UpdateAsync_ACompletedProjectIsViewOnly_AnyFieldIsRefusedWithAStableCode()
     {
         var created = await _service.CreateAsync(ValidCreate(), _managerId, false);

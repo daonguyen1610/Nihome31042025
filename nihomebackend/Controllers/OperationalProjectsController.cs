@@ -340,6 +340,10 @@ public class OperationalProjectsController(
         {
             return Conflict(new { message = ex.Message });
         }
+        catch (HardDeleteAuthorizationException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { code = "DESIGN_RECORDS_DELETE_PERMISSION_REQUIRED", message = ex.Message });
+        }
     }
 
     [HttpGet("{id:int}/deletion-impact")]
