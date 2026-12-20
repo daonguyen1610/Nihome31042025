@@ -45,6 +45,38 @@ public sealed class ProjectScheduleProgressControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task A_linked_person_whose_project_view_permission_was_revoked_is_refused()
+    {
+        var (projectId, _) = await SeedAsync();
+        var grant = await WithDbAsync(async db =>
+        {
+            var role = await db.Roles.SingleAsync(item => item.Code == WorkTaskFixture.AssigneeRole);
+            var permission = await db.RolePermissions.Include(item => item.Permission).SingleAsync(item =>
+                item.RoleId == role.Id && item.Permission.Module == "operations.projects" && item.Permission.Action == "view");
+            db.RolePermissions.Remove(permission);
+            await db.SaveChangesAsync();
+            return permission;
+        });
+        try
+        {
+            await AuthenticateAsync(WorkTaskFixture.AssigneeRole);
+
+            using var response = await Client.GetAsync($"/api/operational-projects/{projectId}/master-schedule/progress");
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+        finally
+        {
+            await WithDbAsync(async db =>
+            {
+                if (!await db.RolePermissions.AnyAsync(item => item.RoleId == grant.RoleId && item.PermissionId == grant.PermissionId))
+                    db.RolePermissions.Add(new NihomeBackend.Models.Rbac.RolePermission { RoleId = grant.RoleId, PermissionId = grant.PermissionId });
+                await db.SaveChangesAsync();
+            });
+        }
+    }
+
+    [Fact]
     public async Task Someone_with_no_link_to_the_project_gets_not_found()
     {
         var (projectId, _) = await SeedAsync();

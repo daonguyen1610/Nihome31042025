@@ -32,6 +32,11 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Textarea } from "@/components/ui/textarea";
 import { PageError, PageLoading } from "@/components/PageState";
 import { ConstructionStatusBadge } from "@/pages/admin/construction/constructionUi";
+import {
+  ScheduleActualCell,
+  ScheduleProgressSummary,
+  useProjectScheduleProgress,
+} from "@/pages/admin/ProjectScheduleProgress";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -66,8 +71,6 @@ interface ProjectMasterScheduleProps {
   projectId: number;
   projectStart?: string | null;
   projectEnd?: string | null;
-  /** Tells the page which version is published, so sections that read it can refresh. */
-  onPublishedChange?: (publishedRevisionId: number | null) => void;
 }
 
 interface DraftItem {
@@ -272,7 +275,6 @@ export const ProjectMasterSchedule = ({
   projectId,
   projectStart,
   projectEnd,
-  onPublishedChange,
 }: ProjectMasterScheduleProps) => {
   // Only people with a valid email can be chosen while the request is emailed to them (FR-042).
   const emailRequired = useApprovalEmailSwitches()("project-schedule.approval-requested");
@@ -331,6 +333,9 @@ export const ProjectMasterSchedule = ({
     null,
   );
   const errorRef = useRef<HTMLDivElement>(null);
+  const openPublished = useRef(
+    new URLSearchParams(window.location.search).get("view") === "progress",
+  );
   const [emailPreview, setEmailPreview] = useState<ProjectScheduleEmailPreviewResponse | null>(
     null,
   );
@@ -349,7 +354,12 @@ export const ProjectMasterSchedule = ({
     const editableRevision = response.data.revisions.find(
       (item) => item.status === "Draft" || item.status === "Rejected",
     );
-    const selectedRevision = editableRevision ?? response.data.revisions[0];
+    // A late-schedule alert opens the version in force, not the newer draft being edited.
+    const inForce = openPublished.current
+      ? response.data.revisions.find((item) => item.id === response.data.publishedRevisionId)
+      : undefined;
+    openPublished.current = false;
+    const selectedRevision = inForce ?? editableRevision ?? response.data.revisions[0];
     setRevisionId(selectedRevision?.id ?? null);
     setItems(
       selectedRevision
@@ -367,10 +377,6 @@ export const ProjectMasterSchedule = ({
   useEffect(() => {
     void reload().catch((reason: unknown) => setError(uiError(reason, t("common.error"))));
   }, [reload, t, uiError]);
-  const publishedRevisionId = schedule ? (schedule.publishedRevisionId ?? null) : undefined;
-  useEffect(() => {
-    if (publishedRevisionId !== undefined) onPublishedChange?.(publishedRevisionId);
-  }, [onPublishedChange, publishedRevisionId]);
 
   const selected = useMemo(
     () => schedule?.revisions.find((item) => item.id === revisionId) ?? null,
@@ -397,6 +403,14 @@ export const ProjectMasterSchedule = ({
     schedule?.revisions.find((revision) => revision.id === schedule.publishedRevisionId) ?? null;
   const isSuperseded =
     selected?.status === "Published" && selected.id !== schedule?.publishedRevisionId;
+  // Plan against actual only makes sense for the version in force (issue #644).
+  const viewingPublished = selected != null && selected.id === schedule?.publishedRevisionId;
+  const {
+    progress,
+    error: progressError,
+    rowByNode: progressRows,
+  } = useProjectScheduleProgress(projectId, viewingPublished ? selected.id : null);
+  const showActual = progress != null;
   const isDirty = useMemo(() => {
     if (!selected) return items.length > 0;
     const comparable = (value: DraftItem[]) =>
@@ -2006,6 +2020,10 @@ export const ProjectMasterSchedule = ({
                           {formatScheduleDate(projectEnd)}
                         </p>
                       )}
+                      {progress && <ScheduleProgressSummary progress={progress} />}
+                      {progressError && (
+                        <p className="text-xs text-muted-foreground">{progressError}</p>
+                      )}
                     </div>
 
                     {outsideFrameCount > 0 && (
@@ -2028,12 +2046,13 @@ export const ProjectMasterSchedule = ({
                           {groupNumber(viewItems.length)}
                         </caption>
                         <colgroup>
-                          <col className="w-[9%]" />
-                          <col className="w-[26%]" />
-                          <col className="w-[8%]" />
-                          <col className="w-[10%]" />
-                          <col className="w-[10%]" />
-                          <col className="w-[37%]" />
+                          <col className={showActual ? "w-[8%]" : "w-[9%]"} />
+                          <col className={showActual ? "w-[24%]" : "w-[26%]"} />
+                          <col className={showActual ? "w-[7%]" : "w-[8%]"} />
+                          <col className={showActual ? "w-[9%]" : "w-[10%]"} />
+                          <col className={showActual ? "w-[9%]" : "w-[10%]"} />
+                          {showActual && <col className="w-[11%]" />}
+                          <col className={showActual ? "w-[32%]" : "w-[37%]"} />
                         </colgroup>
                         <thead>
                           <tr className="border-b text-left text-xs text-muted-foreground">
@@ -2052,13 +2071,18 @@ export const ProjectMasterSchedule = ({
                             <th scope="col" className="py-2 pr-3 font-medium">
                               {t("operationalProjects.schedule.end")}
                             </th>
+                            {showActual && (
+                              <th scope="col" className="py-2 pr-3 font-medium">
+                                {t("projectScheduleProgress.actual")}
+                              </th>
+                            )}
                             <th scope="col" className="py-2 pl-3 font-medium">
                               {t("scheduleUx.timeline")}
                             </th>
                           </tr>
                           {timeline && (
                             <tr className="border-b" aria-hidden>
-                              <th colSpan={5} className="p-0" />
+                              <th colSpan={showActual ? 6 : 5} className="p-0" />
                               <th scope="col" className="p-0">
                                 <div className="relative h-9">
                                   {timeline.years.map((year) => (
@@ -2122,6 +2146,7 @@ export const ProjectMasterSchedule = ({
                             const duration = durationDays(item.plannedStart, item.plannedEnd);
                             const bar = barStyle(item);
                             const milestone = milestoneStyle(item);
+                            const progressRow = progressRows.get(item.nodeId);
                             return (
                               <tr
                                 key={item.nodeId}
@@ -2189,6 +2214,11 @@ export const ProjectMasterSchedule = ({
                                 <td className="whitespace-nowrap py-2 pr-3 align-middle text-xs tabular-nums">
                                   {formatScheduleDate(item.plannedEnd)}
                                 </td>
+                                {showActual && (
+                                  <td className="py-2 pr-3 align-middle text-xs">
+                                    <ScheduleActualCell row={progressRow} />
+                                  </td>
+                                )}
                                 <td className="py-2 align-middle">
                                   {timeline ? (
                                     <div className="relative h-8">
@@ -2212,14 +2242,28 @@ export const ProjectMasterSchedule = ({
                                       ) : bar ? (
                                         <span
                                           className={cn(
-                                            "absolute top-1/2 h-2 -translate-y-1/2 rounded-sm",
+                                            "absolute top-1/2 h-2 -translate-y-1/2 overflow-hidden rounded-sm",
                                             row.hasChildren
                                               ? "bg-foreground/30"
                                               : "bg-foreground/55",
                                           )}
                                           style={{ ...bar, minWidth: "3px" }}
                                           aria-hidden
-                                        />
+                                        >
+                                          {progressRow?.actualPercent != null && (
+                                            <span
+                                              className={cn(
+                                                "absolute inset-y-0 left-0",
+                                                progressRow.status === "Delayed"
+                                                  ? "bg-danger"
+                                                  : "bg-foreground",
+                                              )}
+                                              style={{
+                                                width: `${Math.min(Math.max(progressRow.actualPercent, 0), 100)}%`,
+                                              }}
+                                            />
+                                          )}
+                                        </span>
                                       ) : null}
                                       {timeline.todayLeft != null && (
                                         <span
@@ -2248,6 +2292,12 @@ export const ProjectMasterSchedule = ({
                         <span className="h-2 w-2 rotate-45 bg-foreground" aria-hidden />
                         {t("scheduleUx.milestone")}
                       </span>
+                      {showActual && (
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-2 w-4 rounded-sm bg-foreground" aria-hidden />
+                          {t("projectScheduleProgress.actual")}
+                        </span>
+                      )}
                       {timeline?.todayLeft != null && (
                         <span className="inline-flex items-center gap-1.5">
                           <span className="h-3 w-px bg-info" aria-hidden />

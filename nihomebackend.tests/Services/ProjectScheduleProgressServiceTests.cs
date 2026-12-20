@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -57,6 +56,19 @@ public sealed class ProjectScheduleProgressServiceTests
         await service.CaptureAsync(ProjectId, today.AddDays(2), default);
 
         VerifyNotified(notifications, Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task Capture_surfaces_a_failed_notice_so_the_run_is_retried()
+    {
+        var (_, notifications, service, today) = await SeedLateProjectAsync();
+        notifications.Setup(item => item.NotifyManyFromTemplateAsync(It.IsAny<IEnumerable<int>>(), It.IsAny<string>(),
+                It.IsAny<IDictionary<string, string>?>(), It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<string>()))
+            .ThrowsAsync(new InvalidOperationException("mail down"));
+
+        // On SQL Server the snapshot sits in the same transaction and rolls back with the notice;
+        // the next hourly run then finds the project newly late and tells the people again.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CaptureAsync(ProjectId, today, default));
     }
 
     [Fact]
@@ -194,7 +206,7 @@ public sealed class ProjectScheduleProgressServiceTests
             .ReturnsAsync(true);
         var notifications = new Mock<INotificationService>();
         var service = new ProjectScheduleProgressService(db, schedules.Object, permissions.Object, access.Object,
-            notifications.Object, NullLogger<ProjectScheduleProgressService>.Instance);
+            notifications.Object);
         return (db, notifications, service, today);
     }
 

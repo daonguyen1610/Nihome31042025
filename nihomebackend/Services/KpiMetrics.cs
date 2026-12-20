@@ -272,23 +272,32 @@ public static class KpiMetrics
             .Where(item => item.OperationalProject.ProjectManagerUserId == x.UserId &&
                 item.AsOfDate >= x.FirstDay && item.AsOfDate < x.NextMonth)
             .Select(item => new DelaySnapshot(item.Id, item.OperationalProjectId, item.AsOfDate,
-                item.OperationalProject.Code, item.OperationalProject.Name, item.PlanPercent, item.ActualPercent))
+                item.OperationalProject.Code, item.OperationalProject.Name, item.PlanPercent, item.ActualPercent, null))
             .ToListAsync(x.Ct));
 
     /// <summary>Master schedule across departments: the PM at the time of the snapshot answers for its delay (issue #644).</summary>
-    private static async Task<KpiSource> ProjectScheduleDelayAsync(KpiMetricContext x) =>
-        LatestDelayPerProject(nameof(ProjectScheduleProgressSnapshot), await x.Db.ProjectScheduleProgressSnapshots.AsNoTracking()
-            .Where(item => item.ProjectManagerUserId == x.UserId && item.AsOfDate >= x.FirstDay && item.AsOfDate < x.NextMonth)
+    private static async Task<KpiSource> ProjectScheduleDelayAsync(KpiMetricContext x)
+    {
+        var inMonth = x.Db.ProjectScheduleProgressSnapshots.AsNoTracking()
+            .Where(item => item.AsOfDate >= x.FirstDay && item.AsOfDate < x.NextMonth);
+        // A project is the user's only when the user is the PM on its last snapshot of the month; the earlier PM gets nothing.
+        var rows = await inMonth
+            .Where(item => inMonth.Any(own => own.OperationalProjectId == item.OperationalProjectId &&
+                own.ProjectManagerUserId == x.UserId))
             .Select(item => new DelaySnapshot(item.Id, item.OperationalProjectId, item.AsOfDate,
-                item.OperationalProject.Code, item.OperationalProject.Name, item.PlanPercent, item.ActualPercent))
-            .ToListAsync(x.Ct));
+                item.OperationalProject.Code, item.OperationalProject.Name, item.PlanPercent, item.ActualPercent,
+                item.ProjectManagerUserId))
+            .ToListAsync(x.Ct);
+        return LatestDelayPerProject(nameof(ProjectScheduleProgressSnapshot), rows, x.UserId);
+    }
 
     private sealed record DelaySnapshot(int Id, int ProjectId, DateOnly AsOfDate, string Code, string Name,
-        decimal PlanPercent, decimal ActualPercent);
+        decimal PlanPercent, decimal ActualPercent, int? ManagerUserId);
 
-    private static KpiSource LatestDelayPerProject(string sourceType, List<DelaySnapshot> rows) =>
+    private static KpiSource LatestDelayPerProject(string sourceType, List<DelaySnapshot> rows, int? manager = null) =>
         new(rows.GroupBy(item => item.ProjectId)
             .Select(group => group.OrderBy(item => item.AsOfDate).ThenBy(item => item.Id).Last())
+            .Where(item => manager is null || item.ManagerUserId == manager)
             .Select(item => new KpiRecord(sourceType, item.Id, item.Code, item.Name,
                 Math.Max(item.PlanPercent - item.ActualPercent, 0m))).ToList());
 

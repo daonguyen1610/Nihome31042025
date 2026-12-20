@@ -4,8 +4,8 @@ namespace nihomebackend.tests.Services;
 
 public sealed class BoqQuantityProgressMathTests
 {
-    private static Dictionary<string, decimal> Done(params (string Code, decimal Quantity)[] rows) =>
-        rows.ToDictionary(row => row.Code, row => row.Quantity);
+    private static List<BoqQuantityDone> Done(params (string Code, decimal Quantity)[] rows) =>
+        rows.Select(row => new BoqQuantityDone(row.Code, row.Quantity)).ToList();
 
     [Fact]
     public void HalfOfTheConcrete_IsFiftyPercent()
@@ -31,6 +31,19 @@ public sealed class BoqQuantityProgressMathTests
 
         Assert.Equal(50m, result.Percent);
         Assert.Empty(result.UnmatchedCodes);
+    }
+
+    [Fact]
+    public void RightUnit_CountsAndOtherUnit_IsReportedNotAdded()
+    {
+        var lines = new[] { new BoqQuantityLine("BT-01", 1000m, 2m, "m3") };
+
+        var sameUnit = BoqQuantityProgressMath.Calculate(lines, [new("bt-01", 500m, " M3 ")]);
+        var otherUnit = BoqQuantityProgressMath.Calculate(lines, [new("BT-01", 500m, "m3"), new("BT-01", 500m, "kg")]);
+
+        Assert.Equal(50m, sameUnit.Percent);
+        Assert.Equal(50m, otherUnit.Percent);
+        Assert.Equal(["BT-01"], otherUnit.UnmatchedCodes);
     }
 
     [Fact]

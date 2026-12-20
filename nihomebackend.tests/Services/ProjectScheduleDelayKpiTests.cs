@@ -55,6 +55,19 @@ public sealed class ProjectScheduleDelayKpiTests
     }
 
     [Fact]
+    public async Task Metric_after_a_hand_over_counts_only_for_the_manager_on_the_last_snapshot()
+    {
+        await using var db = CreateDb();
+        AddProject(db, 1, "PJ-A");
+        AddSnapshot(db, 1, ManagerId, new DateOnly(2026, 8, 10), plan: 40, actual: 30);
+        AddSnapshot(db, 1, OtherManagerId, new DateOnly(2026, 8, 28), plan: 60, actual: 55);
+        await db.SaveChangesAsync();
+
+        Assert.Empty((await LoadAsync(db, ManagerId, 2026, 8)).Records);
+        Assert.Equal(5m, Assert.Single((await LoadAsync(db, OtherManagerId, 2026, 8)).Records).Value);
+    }
+
+    [Fact]
     public async Task Metric_has_no_record_for_a_month_without_a_snapshot()
     {
         await using var db = CreateDb();

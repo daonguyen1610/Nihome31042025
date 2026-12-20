@@ -44,6 +44,7 @@ public sealed class ProjectScheduleController(IProjectScheduleService service,
 
     /// <summary>Plan against actual for the published schedule; 404 when the caller cannot read it or none is published.</summary>
     [HttpGet("progress")]
+    [RequirePermission("operations.projects", "view")]
     public async Task<ActionResult<ProjectScheduleProgressResponse>> GetProgress(int projectId, CancellationToken ct)
     {
         var userId = UserId();

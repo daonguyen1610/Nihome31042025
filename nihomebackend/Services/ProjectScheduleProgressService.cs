@@ -21,8 +21,7 @@ public sealed class ProjectScheduleProgressService(
     IProjectScheduleService schedules,
     IPermissionService permissions,
     IProjectAccessService projectAccess,
-    INotificationService notifications,
-    ILogger<ProjectScheduleProgressService> logger) : IProjectScheduleProgressService
+    INotificationService notifications) : IProjectScheduleProgressService
 {
     public const string NotPublishedStatus = "NotPublished";
     public const string DelayedTemplateCode = "project.schedule.delayed";
@@ -79,6 +78,8 @@ public sealed class ProjectScheduleProgressService(
         if (loaded is null || loaded.Progress.LinkedLeafCount == 0) return;
 
         // The lock covers only the snapshot read and write, not the task and settings reads above.
+        // The late notice is saved in the same transaction, so a failed notice rolls the snapshot back
+        // and the next run sees the project as newly late again.
         await using var transaction = db.Database.IsRelational() && db.Database.CurrentTransaction is null
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         var progress = loaded.Progress;
@@ -104,9 +105,8 @@ public sealed class ProjectScheduleProgressService(
         snapshot.LinkedLeafCount = progress.LinkedLeafCount;
         snapshot.CapturedAt = DateTime.UtcNow;
         await CrmConcurrency.SaveChangesAsync(db, ct);
-        if (transaction is not null) await transaction.CommitAsync(ct);
-
         if (turnedLate) await NotifyLateAsync(projectId, project.Code, project.ProjectManagerUserId, loaded, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
     }
 
     private async Task<Loaded?> LoadAsync(int projectId, DateOnly today, CancellationToken ct)
@@ -152,18 +152,20 @@ public sealed class ProjectScheduleProgressService(
         if (boqRevisionId is null) return new() { State = "NoApprovedBoq" };
 
         var lines = await db.ProjectBoqLines.AsNoTracking().Where(line => line.ProjectBoqRevisionId == boqRevisionId)
-            .Select(line => new BoqQuantityLine(line.ItemCode, line.ApprovedQuantity, line.BudgetUnitPrice)).ToListAsync(ct);
-        var done = await db.ConstructionQsBatchLines.AsNoTracking()
+            .Select(line => new BoqQuantityLine(line.ItemCode, line.ApprovedQuantity, line.BudgetUnitPrice, line.Unit)).ToListAsync(ct);
+        var certified = await db.ConstructionQsBatchLines.AsNoTracking()
             .Where(line => line.ConstructionQsBatch.OperationalProjectId == projectId &&
                 line.ConstructionQsBatch.Direction == ConstructionQsDirection.Upstream &&
                 line.ConstructionQsBatch.Status == ConstructionReviewStatus.CmApproved &&
                 line.ConstructionQsBatch.RecordState == ConstructionQsRecordState.Active &&
                 line.ConstructionQsBatch.IsActiveLineage &&
                 line.ConstructionQsBatch.AdjustmentKind != ConstructionQsAdjustmentKind.Reversal)
-            .GroupBy(line => line.ItemCode).Select(group => new { Code = group.Key, Quantity = group.Sum(line => line.Quantity) })
-            .ToDictionaryAsync(row => row.Code, row => row.Quantity, ct);
+            .GroupBy(line => new { line.ItemCode, line.Unit })
+            .Select(group => new { group.Key.ItemCode, group.Key.Unit, Quantity = group.Sum(line => line.Quantity) })
+            .ToListAsync(ct);
 
-        var result = BoqQuantityProgressMath.Calculate(lines, done);
+        var result = BoqQuantityProgressMath.Calculate(lines,
+            certified.Select(row => new BoqQuantityDone(row.ItemCode, row.Quantity, row.Unit)).ToList());
         return result.Percent is null
             ? new() { State = "NoApprovedBoq" }
             : new() { State = "Ready", Percent = result.Percent, UnmatchedCodeCount = result.UnmatchedCodes.Count };
@@ -185,26 +187,20 @@ public sealed class ProjectScheduleProgressService(
 
     private async Task NotifyLateAsync(int projectId, string projectCode, int? projectManagerUserId, Loaded loaded, CancellationToken ct)
     {
-        try
+        var candidates = new[] { projectManagerUserId, loaded.Revision.SubmittedByUserId }
+            .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToList();
+        var recipients = await db.Users.AsNoTracking().Where(user => candidates.Contains(user.Id) && user.IsActive)
+            .Select(user => user.Id).ToListAsync(ct);
+        var progress = loaded.Progress;
+        // view=progress opens the published version even while a newer draft is being edited.
+        await notifications.NotifyManyFromTemplateAsync(recipients, DelayedTemplateCode, new Dictionary<string, string>
         {
-            var candidates = new[] { projectManagerUserId, loaded.Revision.SubmittedByUserId }
-                .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToList();
-            var recipients = await db.Users.AsNoTracking().Where(user => candidates.Contains(user.Id) && user.IsActive)
-                .Select(user => user.Id).ToListAsync(ct);
-            var progress = loaded.Progress;
-            await notifications.NotifyManyFromTemplateAsync(recipients, DelayedTemplateCode, new Dictionary<string, string>
-            {
-                ["projectCode"] = projectCode,
-                ["plan"] = Number(progress.PlanPercent!.Value),
-                ["actual"] = Number(progress.ActualPercent!.Value),
-                ["delay"] = Number(progress.DelayPercent!.Value),
-                ["threshold"] = Number(loaded.Threshold),
-            }, nameof(OperationalProject), projectId, $"/admin/operational-projects/{projectId}?tab=progress");
-        }
-        catch (Exception error) when (error is not OperationCanceledException)
-        {
-            logger.LogError(error, "Late-schedule notice for project {ProjectId} was not sent. The snapshot is saved; tell the PM from the Project page", projectId);
-        }
+            ["projectCode"] = projectCode,
+            ["plan"] = Number(progress.PlanPercent!.Value),
+            ["actual"] = Number(progress.ActualPercent!.Value),
+            ["delay"] = Number(progress.DelayPercent!.Value),
+            ["threshold"] = Number(loaded.Threshold),
+        }, nameof(OperationalProject), projectId, $"/admin/operational-projects/{projectId}?tab=schedule&view=progress");
     }
 
     private static string Number(decimal value) => value.ToString("0.#", CultureInfo.InvariantCulture);

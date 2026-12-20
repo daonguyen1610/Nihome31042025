@@ -1,29 +1,5 @@
 [
   {
-    "key": "projectScheduleProgress.title",
-    "category": "operationalProjects",
-    "vi": "Tiến độ liên phòng",
-    "en": "Cross-department progress",
-    "zh": "跨部门进度",
-    "ja": "部門横断の進捗"
-  },
-  {
-    "key": "projectScheduleProgress.asOf",
-    "category": "operationalProjects",
-    "vi": "Tính đến {{date}}, theo tiến độ tổng bản {{version}}",
-    "en": "As of {{date}}, from master schedule version {{version}}",
-    "zh": "截至 {{date}}，依据总体进度第 {{version}} 版",
-    "ja": "{{date}} 時点、全体工程 第 {{version}} 版に基づく"
-  },
-  {
-    "key": "projectScheduleProgress.notPublished",
-    "category": "operationalProjects",
-    "vi": "Chưa có tiến độ tổng được phát hành cho dự án này, nên chưa so sánh được kế hoạch với thực tế.",
-    "en": "No master schedule has been published for this project yet, so plan and actual cannot be compared.",
-    "zh": "该项目尚未发布总体进度，暂时无法对比计划与实际。",
-    "ja": "このプロジェクトには全体工程がまだ公開されていないため、計画と実績を比較できません。"
-  },
-  {
     "key": "projectScheduleProgress.noLinkedWork",
     "category": "operationalProjects",
     "vi": "Chưa có công việc nào của phòng ban được liên kết vào hạng mục lá của tiến độ tổng. Phòng ban cần chọn hạng mục tiến độ tổng khi tạo công việc để thấy tiến độ thực tế.",
@@ -34,10 +10,10 @@
   {
     "key": "projectScheduleProgress.alert",
     "category": "operationalProjects",
-    "vi": "Dự án đang chậm {{delay}} so với kế hoạch, vượt ngưỡng cảnh báo {{threshold}}. Xem các hạng mục chậm bên dưới và nhắc phòng ban phụ trách cập nhật.",
-    "en": "The project is {{delay}} behind plan, above the {{threshold}} warning limit. See the late items below and ask the responsible department to update.",
-    "zh": "项目比计划落后 {{delay}}，超过 {{threshold}} 的预警阈值。请查看下方延误项，并提醒负责部门更新。",
-    "ja": "プロジェクトは計画より {{delay}} 遅れており、警告しきい値 {{threshold}} を超えています。下の遅れた項目を確認し、担当部門に更新を依頼してください。"
+    "vi": "Các hạng mục đã có công việc liên kết đang chậm {{delay}} so với kế hoạch, vượt ngưỡng cảnh báo {{threshold}}. Xem các hạng mục chậm bên dưới và nhắc phòng ban phụ trách cập nhật.",
+    "en": "Items with linked work are {{delay}} behind plan, above the {{threshold}} warning limit. See the late items below and ask the responsible department to update.",
+    "zh": "已关联工作的项目比计划落后 {{delay}}，超过 {{threshold}} 的预警阈值。请查看下方延误项，并提醒负责部门更新。",
+    "ja": "作業が関連付けられた項目は計画より {{delay}} 遅れており、警告しきい値 {{threshold}} を超えています。下の遅れた項目を確認し、担当部門に更新を依頼してください。"
   },
   {
     "key": "projectScheduleProgress.plan",
@@ -194,10 +170,10 @@
   {
     "key": "projectScheduleProgress.quantity.unmatched",
     "category": "operationalProjects",
-    "vi": "{{count}} mã hạng mục trong QS không khớp BOQ hợp đồng nên không được tính.",
-    "en": "{{count}} item codes in QS do not match the contract BOQ and are left out.",
-    "zh": "QS 中有 {{count}} 个项目编码与合同 BOQ 不匹配，未计入。",
-    "ja": "QS の {{count}} 件の項目コードが契約 BOQ と一致しないため、計算に含めていません。"
+    "vi": "{{count}} mã hạng mục trong QS không khớp mã hoặc đơn vị tính của BOQ hợp đồng nên không được tính.",
+    "en": "{{count}} item codes in QS do not match the contract BOQ by code or unit and are left out.",
+    "zh": "QS 中有 {{count}} 个项目编码的编码或计量单位与合同 BOQ 不一致，未计入。",
+    "ja": "QS の {{count}} 件の項目はコードまたは単位が契約 BOQ と一致しないため、計算に含めていません。"
   },
   {
     "key": "projectScheduleProgress.contract.noDeadline",
@@ -210,26 +186,26 @@
   {
     "key": "projectScheduleProgress.contract.late",
     "category": "operationalProjects",
-    "vi": "Tiến độ tổng kết thúc trễ {{days}} ngày so với hạn hợp đồng {{end}}.",
-    "en": "The master schedule ends {{days}} days after the contract deadline of {{end}}.",
-    "zh": "总体进度比合同期限 {{end}} 晚 {{days}} 天结束。",
-    "ja": "全体工程は契約期限 {{end}} より {{days}} 日遅く終わります。"
+    "vi": "Ngày kết thúc theo kế hoạch của tiến độ tổng trễ hơn hạn hợp đồng {{end}} {{days}} ngày.",
+    "en": "The planned end date of the master schedule is {{days}} days after the contract deadline of {{end}}.",
+    "zh": "总体进度的计划结束日期比合同期限 {{end}} 晚 {{days}} 天。",
+    "ja": "全体工程の計画終了日は契約期限 {{end}} より {{days}} 日遅くなっています。"
   },
   {
     "key": "projectScheduleProgress.contract.early",
     "category": "operationalProjects",
-    "vi": "Tiến độ tổng kết thúc sớm {{days}} ngày so với hạn hợp đồng {{end}}.",
-    "en": "The master schedule ends {{days}} days before the contract deadline of {{end}}.",
-    "zh": "总体进度比合同期限 {{end}} 早 {{days}} 天结束。",
-    "ja": "全体工程は契約期限 {{end}} より {{days}} 日早く終わります。"
+    "vi": "Ngày kết thúc theo kế hoạch của tiến độ tổng sớm hơn hạn hợp đồng {{end}} {{days}} ngày.",
+    "en": "The planned end date of the master schedule is {{days}} days before the contract deadline of {{end}}.",
+    "zh": "总体进度的计划结束日期比合同期限 {{end}} 早 {{days}} 天。",
+    "ja": "全体工程の計画終了日は契約期限 {{end}} より {{days}} 日早くなっています。"
   },
   {
     "key": "projectScheduleProgress.contract.onTime",
     "category": "operationalProjects",
-    "vi": "Tiến độ tổng kết thúc đúng hạn hợp đồng {{end}}.",
-    "en": "The master schedule ends on the contract deadline of {{end}}.",
-    "zh": "总体进度恰好在合同期限 {{end}} 结束。",
-    "ja": "全体工程は契約期限 {{end}} ちょうどに終わります。"
+    "vi": "Ngày kết thúc theo kế hoạch của tiến độ tổng đúng hạn hợp đồng {{end}}.",
+    "en": "The planned end date of the master schedule is the contract deadline of {{end}}.",
+    "zh": "总体进度的计划结束日期即合同期限 {{end}}。",
+    "ja": "全体工程の計画終了日は契約期限 {{end}} と同じです。"
   },
   {
     "key": "projectScheduleProgress.coverage",
@@ -254,69 +230,5 @@
     "en": "Late warning limit: {{threshold}}, set by ADMIN in Settings.",
     "zh": "延误预警阈值：{{threshold}}，由管理员在设置中配置。",
     "ja": "遅れの警告しきい値：{{threshold}}（管理者が設定で指定）。"
-  },
-  {
-    "key": "projectScheduleProgress.rows",
-    "category": "operationalProjects",
-    "vi": "Tiến độ từng hạng mục lá",
-    "en": "Progress by leaf item",
-    "zh": "各末级项进度",
-    "ja": "末端項目ごとの進捗"
-  },
-  {
-    "key": "projectScheduleProgress.col.wbs",
-    "category": "operationalProjects",
-    "vi": "Mã WBS",
-    "en": "WBS code",
-    "zh": "WBS 编码",
-    "ja": "WBS コード"
-  },
-  {
-    "key": "projectScheduleProgress.col.item",
-    "category": "operationalProjects",
-    "vi": "Hạng mục",
-    "en": "Item",
-    "zh": "项目",
-    "ja": "項目"
-  },
-  {
-    "key": "projectScheduleProgress.col.period",
-    "category": "operationalProjects",
-    "vi": "Thời gian kế hoạch",
-    "en": "Planned period",
-    "zh": "计划时间",
-    "ja": "計画期間"
-  },
-  {
-    "key": "projectScheduleProgress.col.plan",
-    "category": "operationalProjects",
-    "vi": "Kế hoạch",
-    "en": "Plan",
-    "zh": "计划",
-    "ja": "計画"
-  },
-  {
-    "key": "projectScheduleProgress.col.actual",
-    "category": "operationalProjects",
-    "vi": "Thực tế",
-    "en": "Actual",
-    "zh": "实际",
-    "ja": "実績"
-  },
-  {
-    "key": "projectScheduleProgress.col.delay",
-    "category": "operationalProjects",
-    "vi": "Chênh lệch",
-    "en": "Difference",
-    "zh": "差异",
-    "ja": "差"
-  },
-  {
-    "key": "projectScheduleProgress.col.status",
-    "category": "operationalProjects",
-    "vi": "Trạng thái",
-    "en": "Status",
-    "zh": "状态",
-    "ja": "状態"
   }
 ]
