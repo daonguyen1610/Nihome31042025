@@ -215,15 +215,15 @@ jobs:
     name: E2E (3 shards on one stack)
     # Pure-API behavior is covered by nihomebackend.integration.tests; this job
     # only runs the real-browser specs and deployment-only contracts (CORS etc.)
-    # against one docker-compose stack (one SQL Server, one backend, one mail sink).
-    # The three shards run at the same time, like three clients of the same system.
-    # Each shard stays serial, because its specs change seeded rows.
+    # against three separate stacks that one `docker compose up -d` starts: each
+    # shard has its own SQL Server, backend and mail sink, so the three shards run
+    # side by side without sharing mutable rows. Each shard stays serial.
     # Playwright 1.60 cannot install Chromium on the ubuntu-latest 26.04 image.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      # Use the binary E2E image plus a non-relaying local mailbox.
-      COMPOSE_FILE: docker-compose.yaml:docker-compose-e2e.yaml
+      # Use the binary E2E image plus non-relaying local mailboxes, one per shard.
+      COMPOSE_FILE: docker-compose.yaml:docker-compose-e2e.yaml:docker-compose-e2e-shards.yaml
       BUILD_SHA: ${{ github.sha }}
 
     steps:
@@ -233,10 +233,10 @@ jobs:
       - name: Free runner disk
         run: sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift && df -h /
 
-      # Start the database and mail sink first. They need no image build, so they
+      # Start the databases and mail sinks first. They need no image build, so they
       # pull and boot in the background while the backend image builds below.
-      - name: Start database and mail sink
-        run: docker compose up -d sqlserver smtpSink
+      - name: Start databases and mail sinks
+        run: docker compose up -d sqlserver sqlserver2 sqlserver3 smtpSink smtpSink2 smtpSink3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -280,45 +280,49 @@ jobs:
         run: npx playwright install-deps chromium
         if: steps.playwright-cache.outputs.cache-hit == 'true'
 
-      # The image exists now, so this starts the backend without a build.
+      # The image exists now, so this starts the three backends without a build.
       - name: Start full stack
         run: docker compose up -d
 
+      # Shard N talks to app port 5042+N, mail port 8024+N and SQL container
+      # nihome31042025-sqlserver (shard 1) or nihome31042025-sqlserverN.
       - name: Wait for backend readiness
         run: |
           deadline=$((SECONDS + 600))
           attempt=0
           while (( SECONDS < deadline )); do
             attempt=$((attempt + 1))
-            health=$(curl --silent --fail --max-time 5 \
-              http://localhost:5043/api/system/health || true)
-            build_sha=$(jq -r '.buildSha // empty' <<< "$health")
-            if [[ "$build_sha" == "$BUILD_SHA" ]]; then
-              echo "Backend binary is ready at commit $build_sha"
+            ready=0
+            for shard in 1 2 3; do
+              health=$(curl --silent --fail --max-time 5 \
+                http://localhost:$((5042 + shard))/api/system/health || true)
+              [[ "$(jq -r '.buildSha // empty' <<< "$health")" == "$BUILD_SHA" ]] && ready=$((ready + 1))
+            done
+            if (( ready == 3 )); then
+              echo "All three backends are ready at commit $BUILD_SHA"
               exit 0
             fi
             if (( attempt % 12 == 0 )); then
-              echo "Still waiting for backend binary (${attempt} attempts, build ${build_sha:-unknown})..."
+              echo "Still waiting for backends (${attempt} attempts, ${ready}/3 ready)..."
               docker compose ps
             fi
             sleep 5
           done
-          echo "Backend did not become ready within 10 minutes"
+          echo "Backends did not become ready within 10 minutes"
           docker compose ps
           docker compose logs --tail=300
           exit 1
 
       - name: Run Playwright suite (3 shards in parallel)
         working-directory: nihomeweb
-        env:
-          BASE_URL: http://localhost:5043
-          MAIL_SINK_URL: http://127.0.0.1:8025
-          E2E_SQL_CONTAINER: nihome31042025-sqlserver
         run: |
           pids=()
           for shard in 1 2 3; do
             (
               set -o pipefail
+              export BASE_URL=http://localhost:$((5042 + shard))
+              export MAIL_SINK_URL=http://127.0.0.1:$((8024 + shard))
+              export E2E_SQL_CONTAINER=nihome31042025-sqlserver$([[ $shard == 1 ]] || echo $shard)
               export PLAYWRIGHT_OUTPUT_DIR=test-results-$shard
               export PLAYWRIGHT_REPORT_DIR=playwright-report-$shard
               npx playwright test --shard=$shard/3 2>&1 | sed -u "s/^/[shard $shard] /"

@@ -1,0 +1,125 @@
+# CI overlay for sharded E2E: one `docker compose up -d` starts three complete,
+# separate stacks, one per Playwright shard. Specs change seeded rows and read the
+# mail they caused, so no shard shares a SQL Server, backend or mail sink.
+# Use it after docker-compose.yaml and docker-compose-e2e.yaml:
+#   COMPOSE_FILE=docker-compose.yaml:docker-compose-e2e.yaml:docker-compose-e2e-shards.yaml
+# The base file and docker-compose-e2e.yaml are shard 1; this file adds shards 2 and 3.
+#   shard 1: app 5043, mail 8025, SQL container nihome31042025-sqlserver
+#   shard 2: app 5044, mail 8026, SQL container nihome31042025-sqlserver2
+#   shard 3: app 5045, mail 8027, SQL container nihome31042025-sqlserver3
+
+x-e2e-sql: &e2e-sql
+  image: mcr.microsoft.com/mssql/server:2022-latest
+  platform: linux/amd64
+  restart: unless-stopped
+  networks:
+    - nihome-network
+  healthcheck:
+    test: ["CMD-SHELL", '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$${SA_PASSWORD}" -C -Q "SELECT 1" -b -o /dev/null']
+    interval: 10s
+    timeout: 5s
+    retries: 10
+    start_period: 20s
+
+x-e2e-sql-env: &e2e-sql-env
+  SA_PASSWORD: "Nihome@31042025"
+  ACCEPT_EULA: "Y"
+  # Three SQL Servers share one runner; keep each below its share of memory.
+  MSSQL_MEMORY_LIMIT_MB: "2048"
+
+x-e2e-backend: &e2e-backend
+  image: nihome31042025-backend
+  restart: unless-stopped
+  networks:
+    - nihome-network
+
+x-e2e-backend-env: &e2e-backend-env
+  ASPNETCORE_ENVIRONMENT: Development
+  ASPNETCORE_URLS: http://0.0.0.0:5043
+  DataProtection__KeysPath: /root/.aspnet/DataProtection-Keys
+  EmailSettings__Port: "1025"
+  EmailSettings__UseSsl: "false"
+  EmailSettings__UseStartTls: "false"
+  EmailSettings__Username: e2e
+  EmailSettings__Password: e2e-only
+  EmailSettings__FromEmail: quotes@example.test
+
+x-e2e-mail-sink: &e2e-mail-sink
+  image: node:22-bullseye-slim
+  command: node /e2e/smtp-sink.mjs
+  volumes:
+    - ./nihomeweb/e2e/fixtures/smtp-sink.mjs:/e2e/smtp-sink.mjs:ro
+  networks:
+    - nihome-network
+  restart: unless-stopped
+
+services:
+  sqlserver:
+    environment:
+      MSSQL_MEMORY_LIMIT_MB: "2048"
+
+  sqlserver2:
+    <<: *e2e-sql
+    container_name: nihome31042025-sqlserver2
+    environment: *e2e-sql-env
+    volumes:
+      - sqlserver_data_2:/var/opt/mssql
+
+  sqlserver3:
+    <<: *e2e-sql
+    container_name: nihome31042025-sqlserver3
+    environment: *e2e-sql-env
+    volumes:
+      - sqlserver_data_3:/var/opt/mssql
+
+  nihomeBackend2:
+    <<: *e2e-backend
+    depends_on:
+      sqlserver2:
+        condition: service_healthy
+      smtpSink2:
+        condition: service_started
+    ports:
+      - "5044:5043"
+    environment:
+      <<: *e2e-backend-env
+      ConnectionStrings__DefaultConnection: Server=sqlserver2,1433;Database=NihomeDB;User Id=sa;Password=Nihome@31042025;TrustServerCertificate=True;
+      EmailSettings__Host: smtpSink2
+    volumes:
+      - data_protection_keys_2:/root/.aspnet/DataProtection-Keys
+      - work_task_files_2:/app/wwwroot/files/business-documents/work-tasks
+
+  nihomeBackend3:
+    <<: *e2e-backend
+    depends_on:
+      sqlserver3:
+        condition: service_healthy
+      smtpSink3:
+        condition: service_started
+    ports:
+      - "5045:5043"
+    environment:
+      <<: *e2e-backend-env
+      ConnectionStrings__DefaultConnection: Server=sqlserver3,1433;Database=NihomeDB;User Id=sa;Password=Nihome@31042025;TrustServerCertificate=True;
+      EmailSettings__Host: smtpSink3
+    volumes:
+      - data_protection_keys_3:/root/.aspnet/DataProtection-Keys
+      - work_task_files_3:/app/wwwroot/files/business-documents/work-tasks
+
+  smtpSink2:
+    <<: *e2e-mail-sink
+    ports:
+      - "127.0.0.1:8026:8025"
+
+  smtpSink3:
+    <<: *e2e-mail-sink
+    ports:
+      - "127.0.0.1:8027:8025"
+
+volumes:
+  sqlserver_data_2:
+  sqlserver_data_3:
+  data_protection_keys_2:
+  work_task_files_2:
+  data_protection_keys_3:
+  work_task_files_3:
