@@ -1312,7 +1312,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(v => v.OriginalFileName).HasMaxLength(300);
             b.Property(v => v.ContentType).HasMaxLength(150);
             b.Property(v => v.FilesJson).HasColumnType("nvarchar(max)");
-            b.Property(v => v.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(v => v.Status).HasConversion<string>().HasMaxLength(20).IsConcurrencyToken();
             b.Property(v => v.DecisionNote).HasMaxLength(1000);
             b.HasOne(v => v.Contract)
                 .WithMany()
@@ -3766,7 +3766,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(d => d.WorkPerformed).HasMaxLength(4000).IsRequired();
             b.Property(d => d.Incidents).HasMaxLength(2000);
             b.Property(d => d.Note).HasMaxLength(2000);
-            b.Property(d => d.Status).HasConversion<string>().HasMaxLength(30);
+            b.Property(d => d.Status).HasConversion<string>().HasMaxLength(30).IsConcurrencyToken();
 
             b.HasOne(d => d.DesignProject)
                 .WithMany()
@@ -3907,7 +3907,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(a => a.Findings).HasMaxLength(4000);
             b.Property(a => a.ResolutionNote).HasMaxLength(2000);
             b.Property(a => a.Documents).HasMaxLength(4000);
-            b.Property(a => a.Status).HasConversion<string>().HasMaxLength(30);
+            b.Property(a => a.Status).HasConversion<string>().HasMaxLength(30).IsConcurrencyToken();
 
             b.HasOne(a => a.DesignProject)
                 .WithMany()
@@ -3962,7 +3962,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(d => d.Description).HasMaxLength(4000);
             b.Property(d => d.FileUrl).HasMaxLength(500);
             b.Property(d => d.Note).HasMaxLength(2000);
-            b.Property(d => d.Status).HasConversion<string>().HasMaxLength(30);
+            b.Property(d => d.Status).HasConversion<string>().HasMaxLength(30).IsConcurrencyToken();
 
             b.HasOne(d => d.DesignProject)
                 .WithMany()

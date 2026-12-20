@@ -633,8 +633,15 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         return $"PAY-{(await requests.MaxAsync(item => (int?)item.Id, ct) ?? 0) + 1:D6}";
     }
 
-    private async Task<string> AllocateCorrectionCodeAsync(CancellationToken ct) =>
-        $"AC-{(await db.AccountingCorrections.MaxAsync(item => (int?)item.Id, ct) ?? 0) + 1:D6}";
+    private async Task<string> AllocateCorrectionCodeAsync(CancellationToken ct)
+    {
+        // Same reservation as AllocatePaymentCodeAsync: two Serializable creators must not
+        // both hold shared ranges before inserting a correction.
+        var corrections = db.Database.IsSqlServer()
+            ? db.AccountingCorrections.FromSqlRaw("SELECT * FROM [accounting_corrections] WITH (UPDLOCK)")
+            : db.AccountingCorrections;
+        return $"AC-{(await corrections.MaxAsync(item => (int?)item.Id, ct) ?? 0) + 1:D6}";
+    }
 
     private async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction?> BeginSerializableAsync(CancellationToken ct) =>
         db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
