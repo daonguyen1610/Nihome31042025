@@ -325,7 +325,10 @@ jobs:
               export E2E_SQL_CONTAINER=nihome31042025-sqlserver$([[ $shard == 1 ]] || echo $shard)
               export PLAYWRIGHT_OUTPUT_DIR=test-results-$shard
               export PLAYWRIGHT_REPORT_DIR=playwright-report-$shard
-              npx playwright test --shard=$shard/3 2>&1 | sed -u "s/^/[shard $shard] /"
+              # Each shard gets at most 40 minutes. On the limit, Playwright stops, writes its
+              # report and the shard fails, so the other shards and the artifacts survive.
+              timeout --signal=TERM --kill-after=60 40m \
+                npx playwright test --shard=$shard/3 2>&1 | sed -u "s/^/[shard $shard] /"
             ) &
             pids+=($!)
           done
