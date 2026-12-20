@@ -212,18 +212,19 @@ jobs:
       - run: npm run build
 
   e2e:
-    name: E2E (3 shards on one stack)
+    name: E2E (5 shards on one stack)
     # Pure-API behavior is covered by nihomebackend.integration.tests; this job
     # only runs the real-browser specs and deployment-only contracts (CORS etc.)
-    # against three separate stacks that one `docker compose up -d` starts: each
-    # shard has its own SQL Server, backend and mail sink, so the three shards run
-    # side by side without sharing mutable rows. Each shard stays serial.
+    # against one docker-compose stack (one SQL Server, one backend, one mail sink).
+    # The five shards run at the same time, like five clients of the same system.
+    # Each shard stays serial, because its specs change seeded rows.
     # Playwright 1.60 cannot install Chromium on the ubuntu-latest 26.04 image.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      # Use the binary E2E image plus non-relaying local mailboxes, one per shard.
-      COMPOSE_FILE: docker-compose.yaml:docker-compose-e2e.yaml:docker-compose-e2e-shards.yaml
+      E2E_SHARDS: 5
+      # Use the binary E2E image plus a non-relaying local mailbox.
+      COMPOSE_FILE: docker-compose.yaml:docker-compose-e2e.yaml
       BUILD_SHA: ${{ github.sha }}
 
     steps:
@@ -233,10 +234,10 @@ jobs:
       - name: Free runner disk
         run: sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift && df -h /
 
-      # Start the databases and mail sinks first. They need no image build, so they
+      # Start the database and mail sink first. They need no image build, so they
       # pull and boot in the background while the backend image builds below.
-      - name: Start databases and mail sinks
-        run: docker compose up -d sqlserver sqlserver2 sqlserver3 smtpSink smtpSink2 smtpSink3
+      - name: Start database and mail sink
+        run: docker compose up -d sqlserver smtpSink
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -280,55 +281,51 @@ jobs:
         run: npx playwright install-deps chromium
         if: steps.playwright-cache.outputs.cache-hit == 'true'
 
-      # The image exists now, so this starts the three backends without a build.
+      # The image exists now, so this starts the backend without a build.
       - name: Start full stack
         run: docker compose up -d
 
-      # Shard N talks to app port 5042+N, mail port 8024+N and SQL container
-      # nihome31042025-sqlserver (shard 1) or nihome31042025-sqlserverN.
       - name: Wait for backend readiness
         run: |
           deadline=$((SECONDS + 600))
           attempt=0
           while (( SECONDS < deadline )); do
             attempt=$((attempt + 1))
-            ready=0
-            for shard in 1 2 3; do
-              health=$(curl --silent --fail --max-time 5 \
-                http://localhost:$((5042 + shard))/api/system/health || true)
-              [[ "$(jq -r '.buildSha // empty' <<< "$health")" == "$BUILD_SHA" ]] && ready=$((ready + 1))
-            done
-            if (( ready == 3 )); then
-              echo "All three backends are ready at commit $BUILD_SHA"
+            health=$(curl --silent --fail --max-time 5 \
+              http://localhost:5043/api/system/health || true)
+            build_sha=$(jq -r '.buildSha // empty' <<< "$health")
+            if [[ "$build_sha" == "$BUILD_SHA" ]]; then
+              echo "Backend binary is ready at commit $build_sha"
               exit 0
             fi
             if (( attempt % 12 == 0 )); then
-              echo "Still waiting for backends (${attempt} attempts, ${ready}/3 ready)..."
+              echo "Still waiting for backend binary (${attempt} attempts, build ${build_sha:-unknown})..."
               docker compose ps
             fi
             sleep 5
           done
-          echo "Backends did not become ready within 10 minutes"
+          echo "Backend did not become ready within 10 minutes"
           docker compose ps
           docker compose logs --tail=300
           exit 1
 
-      - name: Run Playwright suite (3 shards in parallel)
+      - name: Run Playwright suite (shards in parallel)
         working-directory: nihomeweb
+        env:
+          BASE_URL: http://localhost:5043
+          MAIL_SINK_URL: http://127.0.0.1:8025
+          E2E_SQL_CONTAINER: nihome31042025-sqlserver
         run: |
           pids=()
-          for shard in 1 2 3; do
+          for shard in $(seq 1 "$E2E_SHARDS"); do
             (
               set -o pipefail
-              export BASE_URL=http://localhost:$((5042 + shard))
-              export MAIL_SINK_URL=http://127.0.0.1:$((8024 + shard))
-              export E2E_SQL_CONTAINER=nihome31042025-sqlserver$([[ $shard == 1 ]] || echo $shard)
               export PLAYWRIGHT_OUTPUT_DIR=test-results-$shard
               export PLAYWRIGHT_REPORT_DIR=playwright-report-$shard
               # Each shard gets at most 40 minutes. On the limit, Playwright stops, writes its
               # report and the shard fails, so the other shards and the artifacts survive.
               timeout --signal=TERM --kill-after=60 40m \
-                npx playwright test --shard=$shard/3 2>&1 | sed -u "s/^/[shard $shard] /"
+                npx playwright test --shard=$shard/$E2E_SHARDS 2>&1 | sed -u "s/^/[shard $shard] /"
             ) &
             pids+=($!)
           done
@@ -336,30 +333,12 @@ jobs:
           for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
           exit $failed
 
-      - name: Publish Playwright results to PR check (shard 1)
+      - name: Publish Playwright results to PR check
         if: always()
         uses: dorny/test-reporter@v1
         with:
-          name: E2E shard 1/3 (Playwright)
-          path: nihomeweb/playwright-report-1/junit.xml
-          reporter: java-junit
-          fail-on-error: false
-
-      - name: Publish Playwright results to PR check (shard 2)
-        if: always()
-        uses: dorny/test-reporter@v1
-        with:
-          name: E2E shard 2/3 (Playwright)
-          path: nihomeweb/playwright-report-2/junit.xml
-          reporter: java-junit
-          fail-on-error: false
-
-      - name: Publish Playwright results to PR check (shard 3)
-        if: always()
-        uses: dorny/test-reporter@v1
-        with:
-          name: E2E shard 3/3 (Playwright)
-          path: nihomeweb/playwright-report-3/junit.xml
+          name: E2E (Playwright, all shards)
+          path: nihomeweb/playwright-report-*/junit.xml
           reporter: java-junit
           fail-on-error: false
 
