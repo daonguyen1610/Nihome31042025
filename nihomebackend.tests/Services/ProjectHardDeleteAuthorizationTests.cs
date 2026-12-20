@@ -23,7 +23,7 @@ public sealed class ProjectHardDeleteAuthorizationTests : IDisposable
         const int actor = 11;
         permissions.Setup(item => item.HasAsync(actor, It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((int _, string code, CancellationToken _) =>
-                code is "design.projects.manage" or "operations.projects.manage" ||
+                code is "design.projects.manage" or "operations.projects.delete" ||
                 granted && code == "design.records.hard-delete");
         var root = new OperationalProject { Code = "NIC-DELETE-AUTH", Name = "NICON deletion boundary", CustomerId = 1, CreatedByUserId = actor };
         var design = new DesignProject { OperationalProject = root, ProjectCode = "DP-DELETE-AUTH", Name = root.Name, CustomerId = 1 };
@@ -82,22 +82,19 @@ public sealed class ProjectHardDeleteAuthorizationTests : IDisposable
     }
 
     [Fact]
-    public async Task OperationalHandler_WhenProjectScopeWasRevoked_RejectsProcessing()
+    public async Task OperationalHandler_WithoutTheDeletePermission_RejectsProcessing_EvenForTheProjectManager()
     {
         const int requestedBy = 11;
         permissions.Setup(item => item.HasAsync(
-                requestedBy, "operations.projects.manage", It.IsAny<CancellationToken>()))
+                requestedBy, It.Is<string>(code => code != "operations.projects.delete"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
-        permissions.Setup(item => item.HasAsync(
-                requestedBy, "operations.projects.view.all", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
         var project = new OperationalProject
         {
             Code = "OP-AUTH",
             Name = "Revoked operational scope",
             CustomerId = 1,
-            ProjectManagerUserId = 22,
-            CreatedByUserId = 22,
+            ProjectManagerUserId = requestedBy,
+            CreatedByUserId = requestedBy,
         };
         db.OperationalProjects.Add(project);
         await db.SaveChangesAsync();
@@ -111,6 +108,27 @@ public sealed class ProjectHardDeleteAuthorizationTests : IDisposable
 
         await Assert.ThrowsAsync<HardDeleteAuthorizationException>(authorize);
         Assert.True(await db.OperationalProjects.AnyAsync(item => item.Id == project.Id));
+    }
+
+    [Fact]
+    public async Task OperationalHandler_WithTheDeletePermission_AllowsAnyProject_NotOnlyOnesTheUserManagesOrCreated()
+    {
+        const int requestedBy = 11;
+        permissions.Setup(item => item.HasAsync(requestedBy, "operations.projects.delete", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        var project = new OperationalProject
+        {
+            Code = "OP-ANY", Name = "Someone else's project", CustomerId = 1, ProjectManagerUserId = 22, CreatedByUserId = 22,
+        };
+        db.OperationalProjects.Add(project);
+        await db.SaveChangesAsync();
+        var plans = new Mock<IProjectHardDeletePlanService>();
+        plans.Setup(item => item.ForOperationalProjectAsync(project.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProjectHardDeletePlan(new DeletionImpactResponse { PlanToken = new string('a', 64) }, []));
+        var handler = new OperationalProjectHardDeleteHandler(
+            db, plans.Object, Mock.Of<IProjectDocumentStagingService>(), permissions.Object);
+
+        await handler.AuthorizeAsync(Context(project.Id, requestedBy));
     }
 
     [Fact]

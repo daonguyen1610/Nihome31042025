@@ -603,7 +603,7 @@ Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách phải 
 5. Khiếu nại kết luận hợp lý cần chọn **Hạn hoàn thành việc cải tiến** khi đóng phiếu, và tạo **Công việc cải tiến** ngay trong phiếu (cũng hiện trong **Việc của tôi**). Người được giao ghi nguyên nhân, cách phòng ngừa, rồi ghi kết quả **Kiểm tra hiệu quả** (ví dụ: không có khiếu nại mới sau 2 mùa mưa) và bấm **Đánh dấu đã xong**; thiếu một trong ba mục chữ thì chưa đánh dấu xong được. Phiếu bảo hành không có công việc này.
 6. Khách báo lại: người được giao, hoặc người phân công, bấm **Mở lại phiếu** kèm lý do. Phiếu về **Đã giao**, lịch sử được giữ.
 
-Xóa dự án xóa luôn phiếu khiếu nại và tệp của phiếu. Chưa có nhắc quá hạn và chưa đóng dự án theo số phiếu mở (cổng 7, xem [issue #529](https://github.com/daonguyen1610/Nihome31042025/issues/529)).
+Xóa dự án cần quyền riêng **Xóa vĩnh viễn dự án**, đủ cho mọi dự án dù bạn không phải người quản lý hay người tạo; mặc định chỉ Quản trị cấp cao và Quản trị viên có, ADMIN cấp thêm cho vai trò khác ở **Quản lý vai trò**. Xóa dự án xóa luôn phiếu khiếu nại và tệp của phiếu. Chưa có nhắc quá hạn và chưa đóng dự án theo số phiếu mở (cổng 7, xem [issue #529](https://github.com/daonguyen1610/Nihome31042025/issues/529)).
 
 ### 3.1 CRM, Báo giá, Đấu thầu, Hợp đồng
 

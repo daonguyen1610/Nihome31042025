@@ -603,27 +603,17 @@ public class OperationalProjectService(
         return await GetAsync(id, callerUserId, canSeeAll: true, ct);
     }
 
-    public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(
-        int id,
-        int callerUserId,
-        bool canSeeAll,
-        CancellationToken ct = default)
-    {
-        var project = await db.OperationalProjects.AsNoTracking()
-            .FirstOrDefaultAsync(item => item.Id == id, ct);
-        if (project is null || !CanManage(project, callerUserId, canSeeAll)) return null;
-        return (await hardDeletePlans.ForOperationalProjectAsync(id, ct))?.Impact;
-    }
+    public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(int id, CancellationToken ct = default) =>
+        (await hardDeletePlans.ForOperationalProjectAsync(id, ct))?.Impact;
 
     public async Task<HardDeleteOperationResult?> DeleteAsync(
         int id,
         ConfirmDeletionRequest request,
         int callerUserId,
-        bool canSeeAll,
         CancellationToken ct = default)
     {
         var project = await db.OperationalProjects.FirstOrDefaultAsync(item => item.Id == id, ct);
-        if (project is null || !CanManage(project, callerUserId, canSeeAll)) return null;
+        if (project is null) return null;
         var plan = await hardDeletePlans.ForOperationalProjectAsync(id, ct);
         if (plan is null) return null;
         if (!string.Equals(request.PlanToken?.Trim(), plan.Impact.PlanToken, StringComparison.Ordinal))

@@ -268,14 +268,11 @@ public class OperationalProjectServiceTests : IDisposable
             ValidUpdate(created, OperationalProjectStatus.Planning),
             _otherUserId,
             false);
-        var delete = await _service.DeleteAsync(
-            created.Id, new ConfirmDeletionRequest(), _otherUserId, false);
 
         Assert.Contains(list.Items, item => item.Id == created.Id);
         Assert.NotNull(detail);
         Assert.NotNull(timeline);
         Assert.Null(update);
-        Assert.Null(delete);
         // The page hides what the server would refuse.
         Assert.False(detail!.CanManage);
         Assert.False(detail.CanAssignWork);
@@ -315,9 +312,9 @@ public class OperationalProjectServiceTests : IDisposable
         Assert.Empty(await _db.OperationalProjectAssignments
             .Where(item => item.OperationalProjectId == project.Id).ToListAsync());
 
-        var impact = await _service.GetDeletionImpactAsync(project.Id, _managerId, false);
+        var impact = await _service.GetDeletionImpactAsync(project.Id);
         var removed = await _service.DeleteAsync(
-            project.Id, Confirm(impact!, CrmConcurrency.Encode(project.RowVersion)), _managerId, false);
+            project.Id, Confirm(impact!, CrmConcurrency.Encode(project.RowVersion)), _managerId);
 
         Assert.True(removed!.IsComplete);
         Assert.Null(await _db.OperationalProjects.FindAsync(project.Id));
@@ -370,10 +367,10 @@ public class OperationalProjectServiceTests : IDisposable
             NullLogger<OperationalProjectService>.Instance,
             hardDelete.Plans,
             hardDelete.Operations);
-        var impact = await service.GetDeletionImpactAsync(project.Id, user.Id, false);
+        var impact = await service.GetDeletionImpactAsync(project.Id);
 
         var result = await service.DeleteAsync(
-            project.Id, Confirm(impact!, CrmConcurrency.Encode(project.RowVersion)), user.Id, false);
+            project.Id, Confirm(impact!, CrmConcurrency.Encode(project.RowVersion)), user.Id);
 
         Assert.Equal(HardDeleteOperationStatus.Failed, result!.Status);
         Assert.NotNull(await db.OperationalProjects.FindAsync(project.Id));
@@ -435,9 +432,9 @@ public class OperationalProjectServiceTests : IDisposable
         });
         await _db.SaveChangesAsync();
 
-        var impact = await _service.GetDeletionImpactAsync(created.Id, _managerId, false);
+        var impact = await _service.GetDeletionImpactAsync(created.Id);
         var removed = await _service.DeleteAsync(
-            created.Id, Confirm(impact!, CrmConcurrency.Encode(project.RowVersion)), _managerId, false);
+            created.Id, Confirm(impact!, CrmConcurrency.Encode(project.RowVersion)), _managerId);
 
         Assert.True(removed!.IsComplete);
         Assert.Null(await _db.OperationalProjects.FindAsync(created.Id));

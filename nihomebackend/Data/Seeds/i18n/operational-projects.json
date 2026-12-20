@@ -64,12 +64,12 @@
     "ja": "プロジェクトを更新しました"
   },
   {
-    "key": "operationalProjects.delete.blocked",
+    "key": "operationalProjects.delete.noPermission",
     "category": "operationalProjects",
-    "vi": "Bạn chưa được quyền xoá dự án này. Chỉ người quản lý dự án mới xoá được; hãy nhờ quản trị viên cấp quyền hoặc người phụ trách dự án.",
-    "en": "You cannot delete this project. Only people who manage the project can; ask an administrator or the project owner.",
-    "zh": "您无权删除此项目。只有项目管理人员可以删除；请联系管理员或项目负责人。",
-    "ja": "このプロジェクトを削除する権限がありません。プロジェクトの管理者のみ削除できます。管理者またはプロジェクト担当者に依頼してください。"
+    "vi": "Bạn chưa có quyền xóa dự án. Hãy nhờ quản trị viên cấp quyền \"Xóa vĩnh viễn dự án\" cho vai trò của bạn.",
+    "en": "You cannot delete projects. Ask an administrator to grant the \"Permanently delete projects\" permission to your role.",
+    "zh": "您无权删除项目。请联系管理员为您的角色授予“永久删除项目”权限。",
+    "ja": "プロジェクトを削除する権限がありません。管理者にロールへ「プロジェクトを完全に削除」権限を付与するよう依頼してください。"
   },
   {
     "key": "operationalProjects.deleted",

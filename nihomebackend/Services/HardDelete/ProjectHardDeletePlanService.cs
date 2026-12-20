@@ -653,14 +653,10 @@ public sealed class OperationalProjectHardDeleteHandler(
         if (!int.TryParse(context.ResourceId, NumberStyles.None, CultureInfo.InvariantCulture, out var projectId) ||
             !int.TryParse(context.RequestedBy, NumberStyles.None, CultureInfo.InvariantCulture, out var requestedBy))
             throw new HardDeleteAuthorizationException("Thông tin phân quyền tác vụ xóa không hợp lệ.");
-        if (!await permissions.HasAsync(requestedBy, "operations.projects.manage", ct))
+        // One permission decides: it holds for every project, whoever manages or created it.
+        if (!await permissions.HasAsync(requestedBy, "operations.projects.delete", ct) ||
+            !await db.OperationalProjects.AsNoTracking().AnyAsync(project => project.Id == projectId, ct))
             throw ProjectAuthorizationChanged();
-        var canSeeAll = await permissions.HasAsync(requestedBy, "operations.projects.view.all", ct);
-        var exists = await db.OperationalProjects.AsNoTracking().AnyAsync(project => project.Id == projectId, ct);
-        var canManage = exists && await db.OperationalProjects.AsNoTracking().AnyAsync(project =>
-            project.Id == projectId &&
-            (canSeeAll || project.ProjectManagerUserId == requestedBy || project.CreatedByUserId == requestedBy), ct);
-        if (!canManage) throw ProjectAuthorizationChanged();
         await DesignProjectHardDeleteHandler.RequireRecordDeletionPermissionAsync(db, permissions,
             db.DesignProjects.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id), requestedBy, ct);
         var current = await plans.ForOperationalProjectAsync(projectId, ct)

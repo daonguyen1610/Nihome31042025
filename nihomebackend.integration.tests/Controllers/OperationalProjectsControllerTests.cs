@@ -1393,8 +1393,9 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         detail.StatusCode.Should().Be(HttpStatusCode.OK);
         timeline.StatusCode.Should().Be(HttpStatusCode.OK);
         update.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        impact.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        delete.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        // Deleting needs its own permission, so a member without it is refused before any record is looked up.
+        impact.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        delete.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await WithDbAsync(db => db.OperationalProjects.AnyAsync(item => item.Id == projectId)))
             .Should().BeTrue();
     }

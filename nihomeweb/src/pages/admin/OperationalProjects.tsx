@@ -154,6 +154,7 @@ const OperationalProjects = () => {
   const { toast } = useToast();
   const { has } = usePermissions();
   const canManage = has(ADMIN_PERMS.operationalProjectsManage);
+  const canDelete = has(ADMIN_PERMS.operationalProjectsDelete);
   const canRename = has(ADMIN_PERMS.operationalProjectsRename);
   const canCreate = canManage && has(ADMIN_PERMS.opportunitiesManage);
   const canViewContracts = has(ADMIN_PERMS.contracts);
@@ -498,7 +499,7 @@ const OperationalProjects = () => {
 
   const showDeleteBlocked = () =>
     toast({
-      title: t("operationalProjects.delete.blocked"),
+      title: t("operationalProjects.delete.noPermission"),
       variant: "destructive",
     });
 
@@ -726,11 +727,9 @@ const OperationalProjects = () => {
                     )}
                     <Button
                       variant="destructiveOutline"
-                      aria-disabled={!canManageDetail}
-                      className={cn(!canManageDetail && "opacity-60")}
-                      onClick={() =>
-                        canManageDetail ? void openDelete(detail.id) : showDeleteBlocked()
-                      }
+                      aria-disabled={!canDelete}
+                      className={cn(!canDelete && "opacity-60")}
+                      onClick={() => (canDelete ? void openDelete(detail.id) : showDeleteBlocked())}
                     >
                       <Trash2 className="mr-2 h-4 w-4" />
                       {t("common.delete")}
@@ -1924,12 +1923,12 @@ const OperationalProjects = () => {
                             size="icon"
                             className={cn(
                               "h-11 w-11 text-destructive hover:text-destructive",
-                              !canManage && "opacity-60",
+                              !canDelete && "opacity-60",
                             )}
-                            aria-disabled={!canManage}
+                            aria-disabled={!canDelete}
                             aria-label={`${t("common.delete")}: ${project.code}`}
                             onClick={() =>
-                              canManage ? void openDelete(project.id) : showDeleteBlocked()
+                              canDelete ? void openDelete(project.id) : showDeleteBlocked()
                             }
                           >
                             <Trash2 className="h-4 w-4" aria-hidden />
