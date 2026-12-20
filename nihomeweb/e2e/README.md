@@ -1,8 +1,9 @@
 # Playwright browser tests
 
 The Playwright project runs Chromium against the Docker Compose application. CI
-runs five shards side by side against one stack, like three clients of the same system. Each
-shard runs with one worker because some existing specs update seeded records.
+runs three shards side by side. One `docker compose up -d` starts three separate stacks; each
+shard has its own SQL Server, backend and
+mailbox and runs with one worker because some existing specs update seeded records.
 
 ## Test boundaries
 
@@ -40,8 +41,8 @@ BASE_URL=http://localhost:5043 npx playwright test e2e/smoke/admin-precontract-d
 ```
 
 CI builds the backend image once with a BuildKit cache, then starts the
-already-built image with the E2E mailbox overlay
-(`docker-compose-e2e.yaml`). The image cache is an
+already-built image with the E2E mailbox and shard overlays
+(`docker-compose-e2e.yaml`, `docker-compose-e2e-shards.yaml`). The image cache is an
 optimization only; readiness still verifies that the running backend reports
 the current commit SHA.
 
