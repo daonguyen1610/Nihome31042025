@@ -74,6 +74,7 @@ Nihome31042025/
   docker-compose.yaml          -- runtime stack
   docker-compose-dev.yaml      -- dev stack có watch/HMR
   docker-compose-e2e.yaml      -- overlay E2E kèm hộp thư giả lập
+  docker-compose-e2e-shards.yaml -- overlay CI: ba backend, ba database, ba hộp thư trên một SQL Server
   nihomebackend/               -- ASP.NET Core 8 Web API
     Controllers/ Services/ Models/ Mappings/ Extensions/
     Data/ (DbContext, seeder; Seeds/ là JSON nhúng; BoqTemplates/)
@@ -4090,9 +4091,12 @@ BASE_URL=http://localhost:5043 npx playwright test
 CI=1 BASE_URL=http://localhost:5043 npx playwright test --shard=1/3   # tái hiện shard CI
 ```
 
-- CI chạy cho mọi pull request (kể cả PR chồng) và push lên `main`; chia ba shard (`--shard=n/3`), mỗi
-  shard một stack Compose riêng với một worker vì spec dùng chung dữ liệu seed và thay đổi
-  RBAC/cấu hình.
+- CI chạy cho mọi pull request (kể cả PR chồng) và push lên `main`; chia ba shard (`--shard=n/3`) chạy song song
+  trong một job trên một stack Compose (`docker-compose-e2e-shards.yaml`): một SQL Server, ba
+  backend (cổng 5043 đến 5045), mỗi backend một database `NihomeDB1..3` và một hộp thư (cổng 8025
+  đến 8027). Mỗi shard một worker vì spec thay đổi dữ liệu seed và RBAC/cấu hình, nên ba shard
+  không dùng chung database. Đặt `PLAYWRIGHT_REPORT_DIR` và `PLAYWRIGHT_OUTPUT_DIR` riêng cho
+  từng shard chạy cùng lúc.
 - Spec có fixture SQL bắt buộc `E2E_SQL_CONTAINER` (không có mặc định, tránh ghi nhầm vào
   database dev dùng chung).
 - Luồng Design duyệt bằng chứng cần Google Drive đã kết nối; nếu chưa, spec báo skip.

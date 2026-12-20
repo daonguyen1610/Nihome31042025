@@ -19,6 +19,8 @@ import { defineConfig, devices } from "@playwright/test";
  *   PLAYWRIGHT_SLOW_MO=800 npm run test:e2e -- <spec> --headed --workers=1
  */
 const baseURL = process.env.BASE_URL ?? "http://localhost:5043";
+// Shards that run side by side on one runner each write their own report.
+const reportDir = process.env.PLAYWRIGHT_REPORT_DIR ?? "playwright-report";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -34,8 +36,8 @@ export default defineConfig({
   reporter: process.env.CI
     ? [
         ["list"],
-        ["html", { open: "never" }],
-        ["junit", { outputFile: "playwright-report/junit.xml" }],
+        ["html", { open: "never", outputFolder: reportDir }],
+        ["junit", { outputFile: `${reportDir}/junit.xml` }],
       ]
     : "list",
   timeout: 30_000,
