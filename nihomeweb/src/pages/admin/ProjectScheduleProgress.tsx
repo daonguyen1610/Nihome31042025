@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, ChevronDown, ChevronRight } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, Diamond } from "lucide-react";
 import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
@@ -58,7 +59,7 @@ function Figure({ label, value, hint }: { label: string; value: string; hint?: s
         {label}
         {hint && <InfoTip>{hint}</InfoTip>}
       </dt>
-      <dd className="mt-1 text-sm font-medium tabular-nums">{value}</dd>
+      <dd className="mt-1 text-base font-semibold tabular-nums">{value}</dd>
     </div>
   );
 }
@@ -111,11 +112,12 @@ export function ScheduleProgressSummary({
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <div className="min-w-0 flex-1 basis-56 space-y-0.5">
-            <p className="font-medium">
+            <p className="flex flex-wrap items-center gap-x-2 font-medium">
               {key("alert", {
                 points: number(delay),
                 threshold: percent(progress.thresholdPercent),
               })}
+              <InfoTip>{key("thresholdHint")}</InfoTip>
             </p>
             <p className="text-xs">{coverage}</p>
           </div>
@@ -126,7 +128,7 @@ export function ScheduleProgressSummary({
           )}
         </div>
       )}
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border bg-muted/25 px-3 py-2.5 sm:grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))]">
         <Figure label={key("plan")} value={percent(progress.planPercent)} hint={key("planHint")} />
         <Figure
           label={key("actual")}
@@ -160,10 +162,12 @@ export function ScheduleProgressSummary({
             {key("quantity.unmatched", { count: count(quantity.unmatchedCodeCount) })}
           </li>
         )}
-        <li className="flex items-center gap-2">
-          {key("threshold", { threshold: percent(progress.thresholdPercent) })}
-          <InfoTip>{key("thresholdHint")}</InfoTip>
-        </li>
+        {progress.status !== "Delayed" && (
+          <li className="flex items-center gap-2">
+            {key("threshold", { threshold: percent(progress.thresholdPercent) })}
+            <InfoTip>{key("thresholdHint")}</InfoTip>
+          </li>
+        )}
       </ul>
     </div>
   );
@@ -276,27 +280,20 @@ export function ScheduleProgressList({
     <ul className="divide-y border-y">
       {rows.map((row) => {
         const progress = progressRows.get(row.nodeId);
-        const delay = progress?.delayPercent;
-        const detail = progress
-          ? [
-              key("rowPlanActual", {
-                plan: percent(progress.planPercent),
-                actual: percent(progress.actualPercent),
-              }),
-              progress.status === "Unlinked"
-                ? key("rowGap.Unlinked")
-                : key(`rowGap.${progress.status}`, {
-                    points: number(delay == null ? null : Math.abs(delay)),
-                  }),
-            ].filter(Boolean)
-          : [];
+        const gap =
+          progress?.delayPercent != null &&
+          (progress.status === "Early" || progress.status === "Delayed")
+            ? key(`rowGap.${progress.status}`, {
+                points: number(Math.abs(progress.delayPercent)),
+              })
+            : null;
         return (
           <li
             key={row.nodeId}
-            className="flex items-start gap-1 py-2"
-            style={{ paddingLeft: `${row.depth * 12}px` }}
+            className="space-y-2 py-3"
+            style={{ paddingInlineStart: `${Math.min(row.depth, 4) * 8}px` }}
           >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               {row.hasChildren && (
                 <button
                   type="button"
@@ -308,7 +305,7 @@ export function ScheduleProgressList({
                       name: row.title,
                     },
                   )}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {row.collapsed ? (
                     <ChevronRight className="h-4 w-4" />
@@ -317,48 +314,60 @@ export function ScheduleProgressList({
                   )}
                 </button>
               )}
-            </span>
-            <div className="min-w-0 flex-1 space-y-1 pt-2.5">
-              <div className="flex items-start justify-between gap-2">
-                <p className={cn("min-w-0 break-words text-sm", row.depth === 0 && "font-medium")}>
-                  <span className="mr-2 text-xs tabular-nums text-muted-foreground">
-                    {row.wbsCode}
-                  </span>
-                  {row.title}
+              <p className="min-w-0 flex-[1_1_11rem] break-words text-sm font-semibold">
+                <span className="mr-2 font-mono text-xs text-muted-foreground">{row.wbsCode}</span>
+                {row.title}
+              </p>
+              {row.isMilestone && (
+                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                  <Diamond className="size-3 shrink-0" aria-hidden />
+                  {t("scheduleUx.milestone")}
+                </span>
+              )}
+              {progress && (
+                <StatusPill tone={ROW_TONE[progress.status]}>
+                  {key(`row.${progress.status}`)}
+                </StatusPill>
+              )}
+            </div>
+            {progress && (
+              <>
+                <p className="text-xs tabular-nums text-muted-foreground">
+                  {key("rowPlanActual", {
+                    plan: percent(progress.planPercent),
+                    actual: percent(progress.actualPercent),
+                  })}
+                  {gap && ` · ${gap}`}
                 </p>
-                {progress && (
-                  <StatusPill tone={ROW_TONE[progress.status]}>
-                    {key(`row.${progress.status}`)}
-                  </StatusPill>
-                )}
-              </div>
-              {progress && progress.actualPercent != null && (
-                <div className="flex items-center gap-2">
-                  <div className="relative h-2 flex-1 overflow-hidden rounded-sm bg-muted">
+                {progress.actualPercent != null && (
+                  <div aria-hidden className="relative h-2 overflow-hidden rounded-full bg-muted">
                     <span
                       className={cn(
-                        "absolute inset-y-0 left-0",
+                        "absolute inset-y-0 start-0 rounded-full",
                         progress.status === "Delayed" ? "bg-danger" : "bg-foreground",
                       )}
                       style={{ width: `${Math.min(Math.max(progress.actualPercent, 0), 100)}%` }}
                     />
-                    {progress.planPercent != null && (
-                      <span
-                        className="absolute inset-y-0 w-px bg-foreground/70"
-                        style={{ left: `${Math.min(Math.max(progress.planPercent, 0), 100)}%` }}
-                      />
-                    )}
+                    <span
+                      className="absolute inset-y-0 w-px bg-foreground/70"
+                      style={{
+                        insetInlineStart: `min(${Math.min(Math.max(progress.planPercent, 0), 100)}%, calc(100% - 1px))`,
+                      }}
+                    />
                   </div>
-                  <span className="w-12 text-right text-xs tabular-nums">
-                    {percent(progress.actualPercent)}
-                  </span>
-                </div>
-              )}
-              {detail.length > 0 && (
-                <p className="text-xs text-muted-foreground">{detail.join(" · ")}</p>
-              )}
+                )}
+              </>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <p
+                className={cn(
+                  "text-xs tabular-nums text-muted-foreground",
+                  row.hasChildren && "ps-[3.25rem]",
+                )}
+              >
+                {row.period}
+              </p>
               {progress && linkedWork(progress)}
-              <p className="text-xs tabular-nums text-muted-foreground">{row.period}</p>
             </div>
           </li>
         );
@@ -383,18 +392,28 @@ export function ScheduleLinkedWork({
       <DialogTrigger asChild>
         <Button
           type="button"
-          variant="link"
+          variant="outline"
           size="sm"
-          className="h-auto min-h-9 p-0 text-xs [@media(pointer:coarse)]:min-h-11"
-          aria-label={key("work.title", { wbs: row.wbsCode })}
+          className="h-auto min-h-8 max-w-full gap-1 whitespace-normal text-start max-sm:min-h-11"
         >
-          {key("rowWork", { count: count(row.linkedCount) })}
+          <span>{key("work.open", { count: count(row.linkedCount) })}</span>
+          <ChevronRight aria-hidden />
+          <span className="sr-only"> · {row.wbsCode}</span>
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
-        <DialogTitle>{key("work.title", { wbs: row.wbsCode })}</DialogTitle>
-        <DialogDescription>{row.title}</DialogDescription>
-        <ScheduleLinkedWorkList projectId={projectId} version={version} nodeId={row.nodeId} />
+      <DialogContent className="flex max-h-[min(85dvh,42rem)] flex-col gap-0 overflow-hidden rounded-xl p-0 sm:max-w-lg sm:p-0">
+        <DialogHeader className="px-4 py-4 pe-12 text-start pointer-coarse:px-4 pointer-coarse:pe-14 sm:px-5 sm:pe-12">
+          <DialogTitle className="break-words leading-snug">
+            {key("work.title", { wbs: row.wbsCode })}
+          </DialogTitle>
+          <DialogDescription className="break-words">{row.title}</DialogDescription>
+        </DialogHeader>
+        <ScheduleLinkedWorkList
+          projectId={projectId}
+          version={version}
+          nodeId={row.nodeId}
+          linkedCount={row.linkedCount}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -404,16 +423,19 @@ function ScheduleLinkedWorkList({
   projectId,
   version,
   nodeId,
+  linkedCount,
 }: {
   projectId: number;
   version: number;
   nodeId: string;
+  linkedCount: number;
 }) {
   const { t } = useI18n();
-  const { key, percent } = useProgressText();
+  const { key, percent, count } = useProgressText();
   const uiError = useUiError();
   const [items, setItems] = useState<ProjectScheduleLinkedWorkResponse[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     adminApi.getProjectScheduleLinkedWork(projectId, version, nodeId, controller.signal).then(
@@ -425,37 +447,67 @@ function ScheduleLinkedWorkList({
       },
     );
     return () => controller.abort();
-  }, [projectId, version, nodeId, uiError]);
+  }, [projectId, version, nodeId, uiError, attempt]);
 
-  if (error) return <PageError message={error} />;
-  if (!items) return <PageLoading />;
-  if (!items.length) return <PageEmpty message={key("work.empty")} />;
+  const retry = () => {
+    setError(null);
+    setAttempt((previous) => previous + 1);
+  };
+  const loadedLabel = items?.length ? key("rowWork", { count: count(items.length) }) : "";
   return (
-    <ul className="divide-y border-y">
-      {items.map((item) => (
-        <li key={`${item.source}-${item.id}`} className="space-y-1 py-3">
-          <Link
-            className="block break-words text-sm font-medium text-primary underline underline-offset-2"
-            to={item.href}
-          >
-            {item.title}
-          </Link>
-          <p className="break-words text-xs tabular-nums text-muted-foreground">
-            {[
-              key(`work.source.${item.source}`),
-              item.ownerName,
-              t(
-                item.source === "WorkPackage"
-                  ? taskStatusKey(item.status)
-                  : `${item.source === "Design" ? "designProjects.schedule" : "constructionTasks"}.status.${item.status}`,
-              ),
-              percent(item.progressPercent),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-        </li>
-      ))}
-    </ul>
+    <div className="min-h-0 overflow-y-auto overscroll-contain">
+      <div role="status" className={cn(loadedLabel && "sr-only", items?.length === 0 && "p-4")}>
+        {loadedLabel || (items && <PageEmpty message={key("work.empty")} />)}
+      </div>
+      {error ? (
+        <div className="p-4">
+          <PageError message={error} onRetry={retry} />
+        </div>
+      ) : !items ? (
+        <PageLoading />
+      ) : items.length > 0 ? (
+        <>
+          {items.length < linkedCount && (
+            <p className="border-b bg-muted/25 px-4 py-2.5 text-xs text-muted-foreground sm:px-5">
+              {loadedLabel}
+            </p>
+          )}
+          <ul className="divide-y">
+            {items.map((item) => (
+              <li key={`${item.source}-${item.id}`}>
+                <Link
+                  className="group flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-muted/55 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5"
+                  to={item.href}
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="break-words text-sm font-semibold leading-snug text-foreground group-hover:underline group-hover:underline-offset-2">
+                      {item.title}
+                    </p>
+                    <p className="break-words text-xs leading-relaxed text-muted-foreground">
+                      {[
+                        key(`work.source.${item.source}`),
+                        item.ownerName,
+                        t(
+                          item.source === "WorkPackage"
+                            ? taskStatusKey(item.status)
+                            : `${item.source === "Design" ? "designProjects.schedule" : "constructionTasks"}.status.${item.status}`,
+                        ),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
+                    <span className="sr-only">{key("actual")} </span>
+                    {percent(item.progressPercent)}
+                  </span>
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </div>
   );
 }

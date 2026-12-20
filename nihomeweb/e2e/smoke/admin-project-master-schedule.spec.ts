@@ -661,10 +661,16 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
     await page.goto(schedulePath);
     await expect(revisionSelect).toContainText(`v${revision2.version}`);
     const scheduleCard = page.locator("#project-master-schedule");
-    const openLinkedWork = scheduleCard.getByRole("button", { name: "Công việc của hạng mục 1.1" });
+    const openLinkedWork = scheduleCard.getByRole("button", { name: "Xem 3 công việc · 1.1" });
     const linkedWork = page.getByRole("dialog", { name: "Công việc của hạng mục 1.1" });
     const constructionTaskTitle = "Thi công ép cọc theo WBS 1.1";
+    await page.route(
+      `**${scheduleUrl(projectId)}/progress/*/items/*/work`,
+      (route) => route.fulfill({ status: 503 }),
+      { times: 1 },
+    );
     await openLinkedWork.click();
+    await linkedWork.getByRole("button", { name: "Thử lại" }).click();
     await linkedWork.getByRole("link", { name: constructionTaskTitle }).click();
     await expect(
       page.getByRole("dialog", { name: new RegExp(constructionTaskTitle) }),
@@ -697,6 +703,7 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
       ).toBeVisible();
       await expect(linkedWork.getByRole("link")).toHaveCount(0);
       await page.keyboard.press("Escape");
+      await expect(openLinkedWork).toBeFocused();
 
       await unlinkedRows.click();
       await expect(currentWbs).toHaveCount(0);
@@ -728,12 +735,8 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
       await page.unroute(progressUrl);
     }
     const designTaskTitle = "Triển khai hồ sơ theo tiến độ tổng thể";
-    const designCards = page
-      .locator("section")
-      .filter({
-        has: page.getByRole("heading", { name: "Danh sách công việc và mốc", exact: true }),
-      })
-      .getByRole("article");
+    const detail = page.getByRole("region", { name: "Chi tiết công việc thiết kế" });
+    const allDesignTasks = page.getByRole("region", { name: "Danh sách công việc và mốc" });
     const browserErrors: string[] = [];
     page.on("pageerror", (error) => browserErrors.push(error.message));
     page.on("response", (response) => {
@@ -762,11 +765,26 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
         new RegExp(`/admin/design-projects/${designProject.id}\\?tab=schedule&taskId=\\d+$`),
       );
       await designWork.click();
-      await expect(designCards.filter({ hasText: designTaskTitle })).toBeVisible();
-      const otherCard = designCards.filter({ hasText: otherDesignTaskTitle });
-      await expect(otherCard).toHaveCount(0);
+      await expect(detail.getByRole("article").filter({ hasText: designTaskTitle })).toBeVisible();
+      await expect(detail).toBeFocused();
+      await expect(detail.getByRole("article")).toHaveCount(1);
+      await expect(allDesignTasks).toHaveCount(0);
+      await expect(
+        page.getByRole("heading", { name: /^Công việc và thời hạn của dự án/ }),
+      ).toHaveCount(0);
+      if (width === 390) {
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        );
+        await detail.getByRole("link", { name: "Về tiến độ tổng thể" }).click();
+        await expect(revisionSelect).toContainText(`v${revision2.version}`);
+        await expect(openLinkedWork).toBeVisible();
+        continue;
+      }
       await page.getByRole("link", { name: "Xem tất cả công việc thiết kế" }).click();
-      await expect(otherCard).toBeVisible();
+      await expect(
+        allDesignTasks.getByRole("article").filter({ hasText: otherDesignTaskTitle }),
+      ).toBeVisible();
     }
     expect(browserErrors).toEqual([]);
   });

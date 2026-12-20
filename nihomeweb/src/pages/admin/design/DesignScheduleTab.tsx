@@ -17,6 +17,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
+  ArrowLeft,
   CalendarClock,
   Check,
   CheckCircle2,
@@ -424,7 +425,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
     );
   if (!schedule) return null;
 
-  if (!schedule.phases.length)
+  if (!schedule.phases.length && !taskId)
     return (
       <section className="rounded-lg border border-dashed border-input bg-card p-8 text-center">
         <CalendarClock className="mx-auto h-9 w-9 text-muted-foreground" />
@@ -460,9 +461,13 @@ export const DesignScheduleTab = ({ project }: Props) => {
       </section>
     );
 
+  const taskRows = taskId
+    ? schedule.tasks.items.filter((task) => task.id === taskId && !loading && !error)
+    : schedule.tasks.items;
+
   return (
     <div className="space-y-4" data-testid="design-schedule-tab">
-      <section className="rounded-lg border border-border bg-card p-4">
+      <section hidden={Boolean(taskId)} className="rounded-lg border border-border bg-card p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
@@ -522,7 +527,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
         </div>
       </section>
 
-      <section className="grid gap-3 lg:grid-cols-3">
+      <section hidden={Boolean(taskId)} className="gap-3 lg:grid-cols-3 [&:not([hidden])]:grid">
         {schedule.phases.map((phase) => (
           <article key={phase.id} className="rounded-lg border border-border bg-card p-4">
             <div className="flex items-start justify-between gap-2">
@@ -614,7 +619,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
         ))}
       </section>
 
-      <DesignScheduleTimeline tasks={dependencyTasks} members={team?.members ?? []} />
+      {!taskId && <DesignScheduleTimeline tasks={dependencyTasks} members={team?.members ?? []} />}
 
       <section hidden={Boolean(taskId)} className="rounded-lg border border-border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -797,24 +802,55 @@ export const DesignScheduleTab = ({ project }: Props) => {
       <section
         ref={taskSection}
         tabIndex={taskId ? -1 : undefined}
+        aria-labelledby="design-schedule-task-heading"
         className="scroll-mt-20 rounded-lg border border-border bg-card"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b p-4">
-          <div>
-            <h3 className="font-semibold text-foreground">
-              {t("designProjects.schedule.tasks.title")}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b p-4">
+          <div className="min-w-0">
+            <h3 id="design-schedule-task-heading" className="font-semibold text-foreground">
+              {t(
+                taskId
+                  ? "projectScheduleProgress.work.designDetail"
+                  : "designProjects.schedule.tasks.title",
+              )}
             </h3>
-            <p className="text-sm text-muted-foreground">
-              {t("designProjects.schedule.tasks.total", { count: schedule.tasks.totalCount })}
-            </p>
-            <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-              {t("designProjects.schedule.tasks.approvalGuide")}
-            </p>
+            {!taskId && (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  {t("designProjects.schedule.tasks.total", { count: schedule.tasks.totalCount })}
+                </p>
+                <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
+                  {t("designProjects.schedule.tasks.approvalGuide")}
+                </p>
+              </>
+            )}
           </div>
           {taskId && (
-            <Button asChild variant="outline" size="sm">
-              <Link to="?tab=schedule">{t("projectScheduleProgress.work.allDesignTasks")}</Link>
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {has(ADMIN_PERMS.operationalProjects) && (
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="sm"
+                  className="whitespace-normal max-sm:min-h-11"
+                >
+                  <Link
+                    to={`/admin/operational-projects/${operationalProjectId}?tab=schedule&view=progress`}
+                  >
+                    <ArrowLeft aria-hidden />
+                    {t("projectScheduleProgress.work.backToMaster")}
+                  </Link>
+                </Button>
+              )}
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="whitespace-normal max-sm:min-h-11"
+              >
+                <Link to="?tab=schedule">{t("projectScheduleProgress.work.allDesignTasks")}</Link>
+              </Button>
+            </div>
           )}
           {loading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : null}
         </div>
@@ -835,17 +871,19 @@ export const DesignScheduleTab = ({ project }: Props) => {
             </Button>
           </div>
         ) : null}
-        {!schedule.tasks.items.length ? (
+        {!taskRows.length && !loading && !error ? (
           <div className="p-10 text-center text-sm text-muted-foreground">
             {t(
-              hasFilters || taskId
-                ? "designProjects.schedule.tasks.emptyFiltered"
-                : "designProjects.schedule.tasks.empty",
+              taskId
+                ? "common.err.notFoundOrNoAccess"
+                : hasFilters
+                  ? "designProjects.schedule.tasks.emptyFiltered"
+                  : "designProjects.schedule.tasks.empty",
             )}
           </div>
         ) : (
           <div className="divide-y">
-            {schedule.tasks.items.map((task) => {
+            {taskRows.map((task) => {
               const isAssignee = memberUserId(task.assigneeMemberId) === currentUserId;
               const decideOnBehalfOf = onBehalfOf("DesignTask", task.id);
               const isApprover =
@@ -1152,7 +1190,10 @@ export const DesignScheduleTab = ({ project }: Props) => {
         </div>
       </section>
 
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      <div
+        hidden={Boolean(taskId)}
+        className="items-center gap-2 text-xs text-muted-foreground [&:not([hidden])]:flex"
+      >
         <CheckCircle2 className="h-4 w-4" />
         <span>{t("designProjects.schedule.rollup.audit")}</span>
       </div>

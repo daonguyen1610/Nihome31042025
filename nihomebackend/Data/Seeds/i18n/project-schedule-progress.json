@@ -406,5 +406,29 @@
     "en": "View all design tasks",
     "zh": "查看所有设计任务",
     "ja": "すべての設計タスクを表示"
+  },
+  {
+    "key": "projectScheduleProgress.work.open",
+    "category": "operationalProjects",
+    "vi": "Xem {{count}} công việc",
+    "en": "View work ({{count}})",
+    "zh": "查看 {{count}} 项工作",
+    "ja": "作業 {{count}} 件を表示"
+  },
+  {
+    "key": "projectScheduleProgress.work.designDetail",
+    "category": "operationalProjects",
+    "vi": "Chi tiết công việc thiết kế",
+    "en": "Design task details",
+    "zh": "设计任务详情",
+    "ja": "設計タスクの詳細"
+  },
+  {
+    "key": "projectScheduleProgress.work.backToMaster",
+    "category": "operationalProjects",
+    "vi": "Về tiến độ tổng thể",
+    "en": "Back to master schedule",
+    "zh": "返回总体进度",
+    "ja": "全体工程に戻る"
   }
 ]

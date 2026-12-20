@@ -487,7 +487,11 @@ export const ProjectMasterSchedule = ({
   const listMode = showActual && view === "list";
   const showLateItems = () => {
     setRowFilter("Delayed");
-    rowsRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    rowsRef.current?.focus({ preventScroll: true });
+    rowsRef.current?.scrollIntoView({
+      block: "start",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
   };
   const editorRows = useMemo(() => buildTreeRows(items, collapsed), [collapsed, items]);
   const sortedItems = useMemo(
@@ -2081,7 +2085,10 @@ export const ProjectMasterSchedule = ({
                     <div
                       ref={rowsRef}
                       data-testid="master-schedule-rows"
-                      className="scroll-mt-4 space-y-2"
+                      role="region"
+                      aria-label={t("scheduleUx.items")}
+                      tabIndex={-1}
+                      className="scroll-mt-24 space-y-2"
                     >
                       {progress && (
                         <ScheduleProgressToolbar
