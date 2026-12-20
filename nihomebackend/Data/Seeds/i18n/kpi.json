@@ -358,18 +358,18 @@
   {
     "key": "kpi.scheduleEvidence.date",
     "category": "kpi",
-    "vi": "Bản chụp ngày {{date}} · Phiên bản {{version}}",
-    "en": "Snapshot on {{date}} · Revision {{version}}",
-    "zh": "{{date}} 的快照 · 版本 {{version}}",
-    "ja": "{{date}} の記録 · 版 {{version}}"
+    "vi": "Bản chụp ngày {date} · Phiên bản {version}",
+    "en": "Snapshot on {date} · Revision {version}",
+    "zh": "{date} 的快照 · 版本 {version}",
+    "ja": "{date} の記録 · 版 {version}"
   },
   {
     "key": "kpi.scheduleEvidence.figures",
     "category": "kpi",
-    "vi": "Kế hoạch {{plan}} · Thực tế {{actual}} · Độ trễ {{delay}} điểm phần trăm",
-    "en": "Plan {{plan}} · Actual {{actual}} · Delay {{delay}} percentage points",
-    "zh": "计划 {{plan}} · 实际 {{actual}} · 延误 {{delay}} 个百分点",
-    "ja": "計画 {{plan}} · 実績 {{actual}} · 遅れ {{delay}} パーセントポイント"
+    "vi": "Kế hoạch {plan} · Thực tế {actual} · Độ trễ {delay} điểm phần trăm",
+    "en": "Plan {plan} · Actual {actual} · Delay {delay} percentage points",
+    "zh": "计划 {plan} · 实际 {actual} · 延误 {delay} 个百分点",
+    "ja": "計画 {plan} · 実績 {actual} · 遅れ {delay} パーセントポイント"
   },
   {
     "key": "kpi.scheduleEvidence.openCurrent",
