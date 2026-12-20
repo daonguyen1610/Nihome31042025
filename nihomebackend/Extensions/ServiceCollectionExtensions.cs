@@ -250,6 +250,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<KpiCalculationBackgroundService>();
         services.AddScoped<IDetailDesignScheduleService, DetailDesignScheduleService>();
         services.AddScoped<IProjectScheduleService, ProjectScheduleService>();
+        services.AddScoped<IProjectScheduleProgressService, ProjectScheduleProgressService>();
         services.AddScoped<IDesignAcceptanceMilestoneService, DesignAcceptanceMilestoneService>();
         services.AddScoped<IDesignReviewService, DesignReviewService>();
         services.AddScoped<IDesignRecordCancellationService, DesignRecordCancellationService>();
@@ -282,6 +283,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<CmScheduleService>();
         services.AddScoped<CmScheduleNotifier>();
         services.AddHostedService<CmScheduleWorker>();
+        services.AddHostedService<ProjectScheduleProgressWorker>();
         services.AddScoped<IRollingPlanService, RollingPlanService>();
         services.AddHostedService<RollingPlanWorker>();
         services.AddScoped<ConstructionProcurementService>();

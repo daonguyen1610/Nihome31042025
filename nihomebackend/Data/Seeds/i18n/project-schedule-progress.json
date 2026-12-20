@@ -1,0 +1,322 @@
+[
+  {
+    "key": "projectScheduleProgress.title",
+    "category": "operationalProjects",
+    "vi": "Tiến độ liên phòng",
+    "en": "Cross-department progress",
+    "zh": "跨部门进度",
+    "ja": "部門横断の進捗"
+  },
+  {
+    "key": "projectScheduleProgress.asOf",
+    "category": "operationalProjects",
+    "vi": "Tính đến {{date}}, theo tiến độ tổng bản {{version}}",
+    "en": "As of {{date}}, from master schedule version {{version}}",
+    "zh": "截至 {{date}}，依据总体进度第 {{version}} 版",
+    "ja": "{{date}} 時点、全体工程 第 {{version}} 版に基づく"
+  },
+  {
+    "key": "projectScheduleProgress.notPublished",
+    "category": "operationalProjects",
+    "vi": "Chưa có tiến độ tổng được phát hành cho dự án này, nên chưa so sánh được kế hoạch với thực tế.",
+    "en": "No master schedule has been published for this project yet, so plan and actual cannot be compared.",
+    "zh": "该项目尚未发布总体进度，暂时无法对比计划与实际。",
+    "ja": "このプロジェクトには全体工程がまだ公開されていないため、計画と実績を比較できません。"
+  },
+  {
+    "key": "projectScheduleProgress.noLinkedWork",
+    "category": "operationalProjects",
+    "vi": "Chưa có công việc nào của phòng ban được liên kết vào hạng mục lá của tiến độ tổng. Phòng ban cần chọn hạng mục tiến độ tổng khi tạo công việc để thấy tiến độ thực tế.",
+    "en": "No department work is linked to a leaf item of the master schedule yet. Each department must pick a master schedule item on its work so the actual progress shows.",
+    "zh": "尚无部门工作关联到总体进度的末级项。各部门需在工作上选择总体进度项，才能显示实际进度。",
+    "ja": "全体工程の末端項目に関連付けられた部門の作業がまだありません。実績を表示するには、各部門が作業に全体工程の項目を選択してください。"
+  },
+  {
+    "key": "projectScheduleProgress.alert",
+    "category": "operationalProjects",
+    "vi": "Dự án đang chậm {{delay}} so với kế hoạch, vượt ngưỡng cảnh báo {{threshold}}. Xem các hạng mục chậm bên dưới và nhắc phòng ban phụ trách cập nhật.",
+    "en": "The project is {{delay}} behind plan, above the {{threshold}} warning limit. See the late items below and ask the responsible department to update.",
+    "zh": "项目比计划落后 {{delay}}，超过 {{threshold}} 的预警阈值。请查看下方延误项，并提醒负责部门更新。",
+    "ja": "プロジェクトは計画より {{delay}} 遅れており、警告しきい値 {{threshold}} を超えています。下の遅れた項目を確認し、担当部門に更新を依頼してください。"
+  },
+  {
+    "key": "projectScheduleProgress.plan",
+    "category": "operationalProjects",
+    "vi": "Kế hoạch",
+    "en": "Plan",
+    "zh": "计划",
+    "ja": "計画"
+  },
+  {
+    "key": "projectScheduleProgress.planHint",
+    "category": "operationalProjects",
+    "vi": "Phần trăm công việc lẽ ra đã xong tới hôm nay, tính theo ngày của từng hạng mục và trọng số là số ngày kế hoạch.",
+    "en": "Share of work that should be done by today, from each item's days, weighted by planned days.",
+    "zh": "截至今天应完成的工作比例，按各项的天数计算，并以计划天数加权。",
+    "ja": "本日までに完了しているべき作業の割合。各項目の日数から求め、計画日数で重み付けします。"
+  },
+  {
+    "key": "projectScheduleProgress.actual",
+    "category": "operationalProjects",
+    "vi": "Thực tế",
+    "en": "Actual",
+    "zh": "实际",
+    "ja": "実績"
+  },
+  {
+    "key": "projectScheduleProgress.actualHint",
+    "category": "operationalProjects",
+    "vi": "Trung bình tiến độ của công việc các phòng ban đã liên kết, trọng số là số ngày kế hoạch. Hạng mục chưa liên kết không được tính.",
+    "en": "Average progress of the work the departments linked, weighted by planned days. Items without linked work are left out.",
+    "zh": "各部门已关联工作的平均进度，以计划天数加权。未关联的项不计入。",
+    "ja": "各部門が関連付けた作業の平均進捗。計画日数で重み付けします。未関連付けの項目は含みません。"
+  },
+  {
+    "key": "projectScheduleProgress.gap.Delayed",
+    "category": "operationalProjects",
+    "vi": "Chậm so với kế hoạch",
+    "en": "Behind plan",
+    "zh": "落后于计划",
+    "ja": "計画より遅れ"
+  },
+  {
+    "key": "projectScheduleProgress.gap.Early",
+    "category": "operationalProjects",
+    "vi": "Sớm hơn kế hoạch",
+    "en": "Ahead of plan",
+    "zh": "领先于计划",
+    "ja": "計画より前倒し"
+  },
+  {
+    "key": "projectScheduleProgress.gap.OnTrack",
+    "category": "operationalProjects",
+    "vi": "Chênh lệch",
+    "en": "Difference",
+    "zh": "差异",
+    "ja": "差"
+  },
+  {
+    "key": "projectScheduleProgress.gap.NoData",
+    "category": "operationalProjects",
+    "vi": "Chênh lệch",
+    "en": "Difference",
+    "zh": "差异",
+    "ja": "差"
+  },
+  {
+    "key": "projectScheduleProgress.status.NoData",
+    "category": "operationalProjects",
+    "vi": "Chưa có dữ liệu",
+    "en": "No data",
+    "zh": "暂无数据",
+    "ja": "データなし"
+  },
+  {
+    "key": "projectScheduleProgress.status.Early",
+    "category": "operationalProjects",
+    "vi": "Sớm",
+    "en": "Ahead",
+    "zh": "领先",
+    "ja": "前倒し"
+  },
+  {
+    "key": "projectScheduleProgress.status.OnTrack",
+    "category": "operationalProjects",
+    "vi": "Đúng tiến độ",
+    "en": "On track",
+    "zh": "按计划",
+    "ja": "予定どおり"
+  },
+  {
+    "key": "projectScheduleProgress.status.Delayed",
+    "category": "operationalProjects",
+    "vi": "Chậm",
+    "en": "Late",
+    "zh": "落后",
+    "ja": "遅れ"
+  },
+  {
+    "key": "projectScheduleProgress.row.Unlinked",
+    "category": "operationalProjects",
+    "vi": "Chưa liên kết",
+    "en": "Not linked",
+    "zh": "未关联",
+    "ja": "未関連付け"
+  },
+  {
+    "key": "projectScheduleProgress.row.Early",
+    "category": "operationalProjects",
+    "vi": "Sớm",
+    "en": "Ahead",
+    "zh": "领先",
+    "ja": "前倒し"
+  },
+  {
+    "key": "projectScheduleProgress.row.OnTrack",
+    "category": "operationalProjects",
+    "vi": "Đúng tiến độ",
+    "en": "On track",
+    "zh": "按计划",
+    "ja": "予定どおり"
+  },
+  {
+    "key": "projectScheduleProgress.row.Delayed",
+    "category": "operationalProjects",
+    "vi": "Chậm",
+    "en": "Late",
+    "zh": "落后",
+    "ja": "遅れ"
+  },
+  {
+    "key": "projectScheduleProgress.quantity.label",
+    "category": "operationalProjects",
+    "vi": "Khối lượng đã nghiệm thu",
+    "en": "Quantity accepted",
+    "zh": "已验收工程量",
+    "ja": "検収済み数量"
+  },
+  {
+    "key": "projectScheduleProgress.quantity.hint",
+    "category": "operationalProjects",
+    "vi": "So khối lượng đã được CM duyệt trong các đợt nghiệm thu thu tiền (QS Upstream) với BOQ hợp đồng đã duyệt. Chỉ để tham khảo, không dùng để tính chậm hay cảnh báo.",
+    "en": "Compares the quantity approved by CM in upstream QS batches with the approved contract BOQ. For reference only; it does not drive the late flag or alerts.",
+    "zh": "将 CM 已批准的上游 QS 批次工程量与已批准的合同 BOQ 对比。仅供参考，不用于判定延误或预警。",
+    "ja": "CM が承認した上流 QS バッチの数量を、承認済みの契約 BOQ と比較します。参考情報であり、遅れの判定や警告には使いません。"
+  },
+  {
+    "key": "projectScheduleProgress.quantity.noApprovedBoq",
+    "category": "operationalProjects",
+    "vi": "Chưa có BOQ hợp đồng đã duyệt, nên chưa tính được % khối lượng.",
+    "en": "There is no approved contract BOQ yet, so the quantity percentage cannot be calculated.",
+    "zh": "尚无已批准的合同 BOQ，无法计算工程量百分比。",
+    "ja": "承認済みの契約 BOQ がまだないため、数量の割合を計算できません。"
+  },
+  {
+    "key": "projectScheduleProgress.quantity.unmatched",
+    "category": "operationalProjects",
+    "vi": "{{count}} mã hạng mục trong QS không khớp BOQ hợp đồng nên không được tính.",
+    "en": "{{count}} item codes in QS do not match the contract BOQ and are left out.",
+    "zh": "QS 中有 {{count}} 个项目编码与合同 BOQ 不匹配，未计入。",
+    "ja": "QS の {{count}} 件の項目コードが契約 BOQ と一致しないため、計算に含めていません。"
+  },
+  {
+    "key": "projectScheduleProgress.contract.noDeadline",
+    "category": "operationalProjects",
+    "vi": "Chưa có hạn hợp đồng để so sánh.",
+    "en": "There is no contract deadline to compare with.",
+    "zh": "尚无可对比的合同期限。",
+    "ja": "比較できる契約期限がありません。"
+  },
+  {
+    "key": "projectScheduleProgress.contract.late",
+    "category": "operationalProjects",
+    "vi": "Tiến độ tổng kết thúc trễ {{days}} ngày so với hạn hợp đồng {{end}}.",
+    "en": "The master schedule ends {{days}} days after the contract deadline of {{end}}.",
+    "zh": "总体进度比合同期限 {{end}} 晚 {{days}} 天结束。",
+    "ja": "全体工程は契約期限 {{end}} より {{days}} 日遅く終わります。"
+  },
+  {
+    "key": "projectScheduleProgress.contract.early",
+    "category": "operationalProjects",
+    "vi": "Tiến độ tổng kết thúc sớm {{days}} ngày so với hạn hợp đồng {{end}}.",
+    "en": "The master schedule ends {{days}} days before the contract deadline of {{end}}.",
+    "zh": "总体进度比合同期限 {{end}} 早 {{days}} 天结束。",
+    "ja": "全体工程は契約期限 {{end}} より {{days}} 日早く終わります。"
+  },
+  {
+    "key": "projectScheduleProgress.contract.onTime",
+    "category": "operationalProjects",
+    "vi": "Tiến độ tổng kết thúc đúng hạn hợp đồng {{end}}.",
+    "en": "The master schedule ends on the contract deadline of {{end}}.",
+    "zh": "总体进度恰好在合同期限 {{end}} 结束。",
+    "ja": "全体工程は契約期限 {{end}} ちょうどに終わります。"
+  },
+  {
+    "key": "projectScheduleProgress.coverage",
+    "category": "operationalProjects",
+    "vi": "{{linked}}/{{total}} hạng mục lá đã có công việc liên kết.",
+    "en": "{{linked}} of {{total}} leaf items have linked work.",
+    "zh": "{{total}} 个末级项中有 {{linked}} 个已关联工作。",
+    "ja": "末端項目 {{total}} 件のうち {{linked}} 件に作業が関連付けられています。"
+  },
+  {
+    "key": "projectScheduleProgress.uncounted",
+    "category": "operationalProjects",
+    "vi": "{{count}} công việc liên kết vào mốc hoặc hạng mục cha nên chưa được tính. Hãy chuyển sang hạng mục lá.",
+    "en": "{{count}} linked tasks sit on a milestone or a parent item and are not counted. Move them to a leaf item.",
+    "zh": "有 {{count}} 项工作关联到里程碑或父级项，未计入。请改为关联末级项。",
+    "ja": "{{count}} 件の作業がマイルストーンまたは親項目に関連付けられており、計算に含まれません。末端項目に付け替えてください。"
+  },
+  {
+    "key": "projectScheduleProgress.threshold",
+    "category": "operationalProjects",
+    "vi": "Ngưỡng cảnh báo chậm: {{threshold}}, do ADMIN đặt trong Cài đặt.",
+    "en": "Late warning limit: {{threshold}}, set by ADMIN in Settings.",
+    "zh": "延误预警阈值：{{threshold}}，由管理员在设置中配置。",
+    "ja": "遅れの警告しきい値：{{threshold}}（管理者が設定で指定）。"
+  },
+  {
+    "key": "projectScheduleProgress.rows",
+    "category": "operationalProjects",
+    "vi": "Tiến độ từng hạng mục lá",
+    "en": "Progress by leaf item",
+    "zh": "各末级项进度",
+    "ja": "末端項目ごとの進捗"
+  },
+  {
+    "key": "projectScheduleProgress.col.wbs",
+    "category": "operationalProjects",
+    "vi": "Mã WBS",
+    "en": "WBS code",
+    "zh": "WBS 编码",
+    "ja": "WBS コード"
+  },
+  {
+    "key": "projectScheduleProgress.col.item",
+    "category": "operationalProjects",
+    "vi": "Hạng mục",
+    "en": "Item",
+    "zh": "项目",
+    "ja": "項目"
+  },
+  {
+    "key": "projectScheduleProgress.col.period",
+    "category": "operationalProjects",
+    "vi": "Thời gian kế hoạch",
+    "en": "Planned period",
+    "zh": "计划时间",
+    "ja": "計画期間"
+  },
+  {
+    "key": "projectScheduleProgress.col.plan",
+    "category": "operationalProjects",
+    "vi": "Kế hoạch",
+    "en": "Plan",
+    "zh": "计划",
+    "ja": "計画"
+  },
+  {
+    "key": "projectScheduleProgress.col.actual",
+    "category": "operationalProjects",
+    "vi": "Thực tế",
+    "en": "Actual",
+    "zh": "实际",
+    "ja": "実績"
+  },
+  {
+    "key": "projectScheduleProgress.col.delay",
+    "category": "operationalProjects",
+    "vi": "Chênh lệch",
+    "en": "Difference",
+    "zh": "差异",
+    "ja": "差"
+  },
+  {
+    "key": "projectScheduleProgress.col.status",
+    "category": "operationalProjects",
+    "vi": "Trạng thái",
+    "en": "Status",
+    "zh": "状态",
+    "ja": "状態"
+  }
+]

@@ -39,6 +39,7 @@ import { cn } from "@/lib/utils";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import ProjectDocumentsPanel from "@/pages/admin/ProjectDocumentsPanel";
 import { ProjectMasterSchedule } from "@/pages/admin/ProjectMasterSchedule";
+import { ProjectScheduleProgress } from "@/pages/admin/ProjectScheduleProgress";
 import { ProjectClosureSection } from "@/components/admin/ProjectClosureSection";
 import { InfoTip } from "@/components/ui/info-tip";
 import {
@@ -117,6 +118,7 @@ const milestoneStatusTone: Record<PaymentMilestoneStatus, StatusTone> = {
 /** The page section a notification or link opens, by its tab name. */
 const SECTION_BY_TAB: Record<string, string> = {
   schedule: "project-master-schedule",
+  progress: "project-schedule-progress",
   closure: "project-closure",
 };
 
@@ -179,6 +181,7 @@ const OperationalProjects = () => {
   const canRenameDetail = canRename && detail?.canManage !== false;
   const canAssignWork = canManageWorkPackages && detail?.canAssignWork !== false;
   const [timeline, setTimeline] = useState<OperationalProjectTimelineItem[]>([]);
+  const [publishedScheduleId, setPublishedScheduleId] = useState<number | null | undefined>();
   const [openSections, setOpenSections] = useState([
     "team",
     "documents",
@@ -987,6 +990,12 @@ const OperationalProjects = () => {
                 projectId={detail.id}
                 projectStart={detail.startDate}
                 projectEnd={detail.endDate}
+                onPublishedChange={setPublishedScheduleId}
+              />
+
+              <ProjectScheduleProgress
+                projectId={detail.id}
+                publishedRevisionId={publishedScheduleId}
               />
 
               {has(ADMIN_PERMS.procurement) && <ProjectBoqSection projectId={detail.id} />}

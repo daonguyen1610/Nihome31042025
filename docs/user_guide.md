@@ -173,7 +173,7 @@ Không phải dự án nào cũng đi đủ một chuỗi.
 | 4a. Báo giá | Kinh doanh; Cung ứng (giá đầu vào; cả phòng xem mọi báo giá); người duyệt theo Luồng duyệt báo giá, mặc định một người có quyền "Duyệt báo giá: kiểm tra Kinh doanh" rồi một người có quyền "Duyệt báo giá: phê duyệt cấp Giám đốc" (duyệt lần lượt từng bước, nhận thông báo kèm link khi tới lượt); Tài chính (rà soát) | Nháp → Chờ duyệt nội bộ → Đã duyệt → Đã gửi khách → Khách đã duyệt | Gửi khách cần báo giá gắn Dự án và Tài chính rà soát đã duyệt đúng phiên bản |
 | 4b. Đấu thầu | Kinh doanh/QS văn phòng; các phòng theo kế hoạch thầu; Tài chính | Đang chuẩn bị → Đã nộp → Trúng/Trượt | Nộp cần kế hoạch đã xong, checklist đủ, dự toán đã duyệt, Tài chính rà soát hồ sơ thầu đã duyệt |
 | 5. Hợp đồng | Kinh doanh; Kế toán theo dõi thu/chi | Bản nháp → Đang xem xét → Đã duyệt → Đã ký → Đang thực hiện → Đã quyết toán → Đã thanh lý (Tạm dừng, Đã huỷ) | Từ báo giá đã duyệt hoặc tạo trực tiếp khi khách đã đồng ý giá trị. Đã ký cần bản scan hợp đồng đã ký |
-| 6. Tiến độ tổng dự án | Người quản lý dự án lập; Trưởng phòng Kinh doanh (trước ký) hoặc PM (sau ký) duyệt | Nháp → chờ duyệt → phát hành | Ngày công việc phòng ban, thiết kế, thi công nằm trong mốc WBS |
+| 6. Tiến độ tổng dự án | Kinh doanh lập; Trưởng phòng Kinh doanh (trước ký) hoặc PM (sau ký) duyệt | Nháp → chờ duyệt → phát hành | Ngày công việc phòng ban, thiết kế, thi công nằm trong mốc WBS; sau phát hành, mục Tiến độ liên phòng so kế hoạch với thực tế |
 | 7. Thiết kế | Chủ nhiệm thiết kế, Chủ trì thiết kế, thành viên thiết kế | Ý tưởng → Cơ sở → Chi tiết → IFC | Mỗi giai đoạn cần revision mới nhất được khách duyệt. IFC chỉ phát hành khi bản vẽ Thiết kế chi tiết được khách duyệt |
 | 8. Pháp lý | Người có quyền quản lý giấy phép gắn hồ sơ; trưởng nhóm Pháp lý; người thực hiện và người duyệt từng giấy phép | Chưa chuẩn bị → Đang chuẩn bị → Đã nộp → Đang thẩm định → Đã cấp (Bổ sung hồ sơ, Bị từ chối, Hết hạn) | Hồ sơ pháp lý không bắt buộc, gắn khi đã có. Giấy phép có hạn phải còn hiệu lực khi dùng |
 | 9. Chuẩn bị thi công | PM Phòng CM | Chuẩn bị CM → đủ điều kiện khởi công | Hợp đồng còn hiệu lực, IFC cần cho mốc khởi công đã phát hành, giấy phép bắt buộc đã cấp và còn hạn, tiến độ cơ sở đã công bố, BCH và kế hoạch nguồn lực đã duyệt, Ngân sách cơ sở đã khóa |
@@ -1027,7 +1027,7 @@ Hợp đồng nguồn phải là hợp đồng đầu ra có ngày ký, ở Đã
 
 #### 3.1.8 Tiến độ tổng dự án
 
-Trong chi tiết Dự án, người có quyền quản lý dự án lập tiến độ tổng dạng WBS các mốc có ngày.
+Trong chi tiết Dự án, Kinh doanh lập tiến độ tổng dạng WBS các mốc có ngày (người giữ cả quyền quản lý dự án và quyền quản lý cơ hội CRM; ADMIN đổi người lập ở ma trận quyền).
 
 1. Lưu tạo một phiên bản nháp.
 2. Chọn người duyệt và gửi. Trước khi ký hợp đồng đầu ra, người duyệt phải có quyền **Duyệt tiến độ tổng thể trước hợp đồng** (mặc định là Trưởng bộ phận Kinh doanh và Admin). Sau khi ký, chỉ PM của dự án được duyệt.
@@ -1040,6 +1040,10 @@ Trong chi tiết Dự án, người có quyền quản lý dự án lập tiến
 - Sau khi phát hành, công việc phòng ban, tiến độ thiết kế và công việc Gantt thi công chọn được mốc WBS. Ngày kế hoạch phải nằm trong ngày của mốc. Đề xuất nguồn lực, hồ sơ QA/QC và đợt QS cũng chọn một hạng mục của tiến độ đã phát hành. Lịch phòng ban không tự đổi ngày khi tiến độ tổng đổi.
 - Không phát hành được nếu một công việc liên kết bị lệch ra ngoài ngày WBS mới, hoặc mốc nó tham chiếu bị xóa.
 - Khi phiên bản phát hành thay đổi, người thực hiện bị ảnh hưởng nhận thông báo kèm ngày mới; quản lý dự án và phòng ban rà lại ngày công việc. Email thay đổi có đủ phần chênh lệch WBS.
+- **Tiến độ liên phòng.** Sau khi phát hành, mục **Tiến độ liên phòng** trong chi tiết Dự án so kế hoạch với thực tế. Kế hoạch là phần việc lẽ ra đã xong tới hôm nay, tính theo ngày của từng hạng mục lá. Thực tế là trung bình tiến độ công việc mà phòng ban, thiết kế và thi công đã liên kết vào hạng mục đó; công việc Hủy hoặc Vô hiệu không tính, công việc Xong tính 100%. Hạng mục chưa có công việc liên kết hiện **Chưa liên kết** và không vào tổng, nên phòng ban cần chọn hạng mục tiến độ tổng khi tạo công việc. Công việc gắn vào mốc hoặc hạng mục cha chưa được tính; hệ thống nhắc số lượng để chuyển sang hạng mục lá.
+  - Khung đỏ **Chậm** hiện khi tiến độ chậm hơn ngưỡng cảnh báo ADMIN đặt ở Cài đặt (cùng ngưỡng với đối chiếu tiến độ CM). Hệ thống chụp một lần mỗi ngày; khi dự án đang thực hiện vừa chuyển sang chậm, PM và người gửi duyệt bản phát hành nhận thông báo.
+  - Dòng so với hạn hợp đồng cho biết tiến độ tổng kết thúc sớm hay trễ bao nhiêu ngày so với ngày kết thúc muộn nhất của các hợp đồng đã ký. Đây là chênh lệch ngày kế hoạch, không phải dự báo.
+  - Ô **Khối lượng đã nghiệm thu** chỉ hiện cho người có quyền xem QS của dự án. Số này so khối lượng CM đã duyệt trong các đợt QS thu tiền với BOQ hợp đồng đã duyệt, khớp theo mã hạng mục, để tham khảo; không dùng để tính chậm hay cảnh báo.
 - Trước khi gửi duyệt hoặc phát hành, xem email thực tế của từng người nhận rồi chọn **Tiếp tục**. Đổi người nhận/nội dung, hoặc quá 15 phút, phải xem trước lại.
 - Email đi qua hàng đợi email duyệt chung. Email lỗi được gửi lại tự động; lỗi lần thứ 5 chuyển **Cần xử lý**, quản trị viên nhận cảnh báo và bấm **Gửi lại** ở **Hàng đợi email** (`/admin/email-queue`), xem [12.2](#122-mẫu-email-và-email-gửi-duyệt). Danh sách người duyệt chỉ cho chọn người có email hợp lệ; người thiếu email được nêu tên bên dưới để nhờ quản trị viên bổ sung. Mẫu email sửa ở `/admin/email-templates`, mục **Tiến độ tổng thể**: chọn từng email (gửi duyệt, phát hành, trả lại, đổi người duyệt).
 

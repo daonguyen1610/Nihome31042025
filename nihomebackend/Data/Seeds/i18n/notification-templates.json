@@ -418,6 +418,22 @@
   ,{"key":"notification.project.schedule.published.title","category":"notification","vi":"Tiến độ tổng thể đã cập nhật · v{{version}}","en":"Master schedule updated · v{{version}}","zh":"总体进度已更新 · v{{version}}","ja":"全体工程が更新されました · v{{version}}"}
   ,{"key":"notification.project.schedule.published.body","category":"notification","vi":"Tiến độ gốc dự án #{{projectId}} đã được duyệt và phát hành. Thay đổi so với bản đã phát hành trước: {{changes}}","en":"The master schedule for project #{{projectId}} was approved and published. Changes from the previous published version: {{changes}}","zh":"项目 #{{projectId}} 的总体进度已批准并发布。与上一个已发布版本相比的变更：{{changes}}","ja":"プロジェクト #{{projectId}} の全体工程が承認・公開されました。前回公開版からの変更：{{changes}}"},
   {
+    "key": "notification.project.schedule.delayed.title",
+    "category": "notification",
+    "vi": "Tiến độ dự án {{projectCode}} đang chậm",
+    "en": "Project {{projectCode}} is behind schedule",
+    "zh": "项目 {{projectCode}} 进度落后",
+    "ja": "プロジェクト {{projectCode}} の工程が遅れています"
+  },
+  {
+    "key": "notification.project.schedule.delayed.body",
+    "category": "notification",
+    "vi": "Kế hoạch {{plan}}%, thực tế {{actual}}%, chậm {{delay}}% (ngưỡng {{threshold}}%). Mở tab Tiến độ liên phòng của dự án để xem hạng mục chậm.",
+    "en": "Plan {{plan}}%, actual {{actual}}%, behind by {{delay}}% (limit {{threshold}}%). Open the Cross-department progress tab of the project to see the late items.",
+    "zh": "计划 {{plan}}%，实际 {{actual}}%，落后 {{delay}}%（阈值 {{threshold}}%）。请打开项目的“跨部门进度”页查看延误项。",
+    "ja": "計画 {{plan}}%、実績 {{actual}}%、遅れ {{delay}}%（しきい値 {{threshold}}%）。プロジェクトの「部門横断の進捗」タブで遅れた項目を確認してください。"
+  },
+  {
     "key": "notification.crm.lead.response-due.title",
     "category": "notification",
     "vi": "Lead đến hạn phản hồi",

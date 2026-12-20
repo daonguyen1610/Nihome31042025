@@ -564,9 +564,7 @@ public sealed class ProjectScheduleService(
         int projectId, ProjectScheduleRevision revision, CancellationToken ct)
     {
         var tasks = new List<ProjectScheduleLinkedTask>();
-        var departmentTasks = await db.DepartmentWorkTasks.AsNoTracking()
-            .Where(task => task.WorkPackage.OperationalProjectId == projectId && task.ProjectScheduleNodeId.HasValue &&
-                task.Status != WorkTaskStatus.Cancelled && task.Status != WorkTaskStatus.Disabled)
+        var departmentTasks = await ProjectScheduleLinkedWork.DepartmentTasks(db, projectId)
             .Select(task => new
             {
                 task.WbsCode,
@@ -579,8 +577,7 @@ public sealed class ProjectScheduleService(
             "công việc phòng ban", $"{task.WbsCode} · {task.Title}", task.NodeId,
             DateOnly.FromDateTime(task.PlannedStart), DateOnly.FromDateTime(task.PlannedEnd))));
 
-        var designTasks = await db.DesignScheduleTasks.AsNoTracking()
-            .Where(task => task.OperationalProjectId == projectId && task.ProjectScheduleNodeId.HasValue)
+        var designTasks = await ProjectScheduleLinkedWork.DesignTasks(db, projectId)
             .Select(task => new
             {
                 task.Code,
@@ -592,9 +589,7 @@ public sealed class ProjectScheduleService(
         tasks.AddRange(designTasks.Select(task => new ProjectScheduleLinkedTask(
             "công việc Thiết kế", $"{task.Code} · {task.Name}", task.NodeId, task.PlannedStart, task.PlannedEnd)));
 
-        var constructionTasks = await db.ConstructionTasks.AsNoTracking()
-            .Where(task => task.OperationalProjectId == projectId && task.ProjectScheduleNodeId.HasValue &&
-                task.Status != ConstructionTaskStatus.Cancelled)
+        var constructionTasks = await ProjectScheduleLinkedWork.ConstructionTasks(db, projectId)
             .Select(task => new
             {
                 task.TaskCode,

@@ -960,6 +960,7 @@ public sealed class KpiService(
         {
             nameof(OperationalProject) => db.OperationalProjects.Where(item => item.Id == id).Select(item => (int?)item.Id),
             nameof(CmProgressSnapshot) => db.CmProgressSnapshots.Where(item => item.Id == id).Select(item => (int?)item.OperationalProjectId),
+            nameof(ProjectScheduleProgressSnapshot) => db.ProjectScheduleProgressSnapshots.Where(item => item.Id == id).Select(item => (int?)item.OperationalProjectId),
             nameof(HseViolation) => db.HseViolations.Where(item => item.Id == id).Select(item => (int?)item.OperationalProjectId),
             nameof(QaQcDossier) => db.QaQcDossiers.Where(item => item.Id == id).Select(item => (int?)item.OperationalProjectId),
             nameof(ConstructionQsBatch) => db.ConstructionQsBatches.Where(item => item.Id == id).Select(item => (int?)item.OperationalProjectId),

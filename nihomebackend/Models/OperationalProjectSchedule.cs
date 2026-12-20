@@ -58,3 +58,25 @@ public sealed class ProjectScheduleItem
     /// <summary>JSON list of <c>{ PredecessorNodeId, Type, LagDays }</c> links within the revision.</summary>
     public string? PredecessorsJson { get; set; }
 }
+
+/// <summary>One row per Project per day: how far the published master schedule is behind or ahead (issue #644).</summary>
+public sealed class ProjectScheduleProgressSnapshot : IConcurrencyTracked
+{
+    public int Id { get; set; }
+    public int OperationalProjectId { get; set; }
+    public OperationalProject OperationalProject { get; set; } = null!;
+    public int RevisionId { get; set; }
+    public ProjectScheduleRevision Revision { get; set; } = null!;
+    /// <summary>The PM when the row was written; KPI reads this, so a later PM change does not move old months.</summary>
+    public int? ProjectManagerUserId { get; set; }
+    public DateOnly AsOfDate { get; set; }
+    public decimal PlanPercent { get; set; }
+    public decimal ActualPercent { get; set; }
+    public decimal DelayPercent { get; set; }
+    public decimal ThresholdPercent { get; set; }
+    public bool IsDelayed { get; set; }
+    public int LeafCount { get; set; }
+    public int LinkedLeafCount { get; set; }
+    public DateTime CapturedAt { get; set; } = DateTime.UtcNow;
+    public byte[] RowVersion { get; set; } = [];
+}

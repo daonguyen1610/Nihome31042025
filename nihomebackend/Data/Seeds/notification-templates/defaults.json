@@ -400,6 +400,12 @@
       "adminDescription": "Tell linked department task owners when an approved master schedule changes."
     },
     {
+      "code": "project.schedule.delayed",
+      "module": "operations.projects",
+      "channel": "InApp",
+      "adminDescription": "Tell the project manager and the sender of the published schedule when the cross-department progress turns late. Variables: projectCode, plan, actual, delay, threshold."
+    },
+    {
       "code": "crm.lead.response-due",
       "module": "crm.leads",
       "channel": "InApp",

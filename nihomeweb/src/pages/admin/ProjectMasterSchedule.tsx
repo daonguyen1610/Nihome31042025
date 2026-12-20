@@ -66,6 +66,8 @@ interface ProjectMasterScheduleProps {
   projectId: number;
   projectStart?: string | null;
   projectEnd?: string | null;
+  /** Tells the page which version is published, so sections that read it can refresh. */
+  onPublishedChange?: (publishedRevisionId: number | null) => void;
 }
 
 interface DraftItem {
@@ -270,6 +272,7 @@ export const ProjectMasterSchedule = ({
   projectId,
   projectStart,
   projectEnd,
+  onPublishedChange,
 }: ProjectMasterScheduleProps) => {
   // Only people with a valid email can be chosen while the request is emailed to them (FR-042).
   const emailRequired = useApprovalEmailSwitches()("project-schedule.approval-requested");
@@ -364,6 +367,10 @@ export const ProjectMasterSchedule = ({
   useEffect(() => {
     void reload().catch((reason: unknown) => setError(uiError(reason, t("common.error"))));
   }, [reload, t, uiError]);
+  const publishedRevisionId = schedule ? (schedule.publishedRevisionId ?? null) : undefined;
+  useEffect(() => {
+    if (publishedRevisionId !== undefined) onPublishedChange?.(publishedRevisionId);
+  }, [onPublishedChange, publishedRevisionId]);
 
   const selected = useMemo(
     () => schedule?.revisions.find((item) => item.id === revisionId) ?? null,

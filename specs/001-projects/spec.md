@@ -2,7 +2,7 @@
 
 **Module**: 001-projects (module spec sống, không phải feature spec)
 
-**Cập nhật**: 2026-12-16
+**Cập nhật**: 2026-12-20
 
 **Nguồn**: `docs/user_guide.md` mục 2.2, 2.5, 3.0; `docs/application_developer.md` mục 8 đến 9, mục 13.1; `docs/Nicon_BreakTask_v1.xlsx`
 
@@ -28,7 +28,8 @@ Cấu trúc chung: một Khách hàng có nhiều Dự án, một Dự án có n
 | Nhắc việc quá hạn | Implemented | Chu kỳ lấy từ Cài đặt |
 | Ủy quyền duyệt | Implemented | |
 | Báo cáo ngày (QLNS-M05) | Implemented | |
-| Tiến độ tổng dự án: phiên bản, duyệt, nhập MS Project XML và Excel | Implemented | |
+| Tiến độ tổng dự án: phiên bản, duyệt, nhập MS Project XML và Excel | Implemented | Kinh doanh lập ở Dự án (chủ sở hữu chốt 18/12/2026, issue #644) |
+| Tiến độ liên phòng: % kế hoạch, % thực tế, % khối lượng, sớm hoặc trễ so với hợp đồng, cảnh báo trễ và KPI | Implemented | Issue #644; User Story 11; FR-064 đến FR-071. Công thức FR-067 (so với hợp đồng) và FR-068 (% khối lượng) do chủ sở hữu ủy quyền quyết định (21/12/2026); không chờ NICON xác nhận thêm |
 | Hồ sơ Thiết kế gắn Dự án qua `DesignProject.OperationalProjectId`; một Dự án có nhiều bộ hồ sơ thiết kế | Implemented | Nhiều bộ mỗi Dự án, bộ môn và hạng mục là bản ghi riêng, không có trường loại. Bộ hồ sơ chưa gắn Dự án gắn được một lần ở màn hình sửa; đổi sang Dự án khác bị chặn. Cột được phép rỗng với bộ hồ sơ không có hồ sơ Thi công (chủ sở hữu chốt 09/12/2026, FR-028) |
 | Sáu loại hồ sơ Thi công cũ (nhiệm vụ, nhật ký, Punch, nghiệm thu, bàn giao, hoàn công) chuyển sang Dự án | Implemented | Giấy phép đã dùng `OperationalProjectId`. Đã giao (bước 1, #589): mỗi dòng có `OperationalProjectId` bắt buộc, backfill có kiểm tra trước, tạo mới ghi cả hai khóa, bộ hồ sơ chưa gắn Dự án bị từ chối, một bàn giao mỗi Dự án. Đã giao (bước 2): nhiệm vụ thi công, nhật ký và Punch thuộc hẳn Dự án; bộ hồ sơ nguồn tùy chọn và phải cùng Dự án; mã và ngày nhật ký duy nhất theo Dự án; quyền theo đội Dự án; xóa bộ hồ sơ gỡ liên kết, xóa Dự án xóa chúng. Đã giao (bước 3): nghiệm thu, hoàn công và bàn giao theo cùng quy tắc; mã nghiệm thu và hoàn công duy nhất theo Dự án; điều kiện sẵn sàng bàn giao tính trên cả Dự án; chỉ xóa bản chưa gửi hoặc đã hủy. Kiểm tra toàn vẹn, `Down` và các bài kiểm thử migration đã chạy đạt (FR-029). Không gồm Pháp lý |
 | Phiếu khiếu nại và bảo hành PH-12 (Q-06): lập, phân công, xử lý, đóng, mở lại, công việc cải tiến | Partial | Issue #528; User Story 9. Đã giao: lập, phân công, giải đáp, đóng, mở lại, công việc cải tiến có nguyên nhân, cách phòng ngừa, hạn và kiểm tra hiệu quả. Phương án sửa và công việc cải tiến là công việc CV-01 (hiện trong Việc của tôi); tệp của phiếu vào hàng đợi Drive `08_BanGiao_BaoHanh`. Open decision: server chưa bắt ghi phiếu trong ngày nhận (QT-07 bước 1). Chưa có ủy quyền xử lý, xóa phiếu và nhắc quá hạn; đóng dự án theo Q-06 ở issue #529 |
@@ -133,7 +134,7 @@ flowchart TD
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["PM lập bản nháp: nhập tay,<br/>MS Project XML hoặc Excel"] --> B["Gửi duyệt: xem trước email<br/>từng người nhận"]
+  A["Người giữ quyền lập (mặc định Kinh doanh) lập bản nháp: nhập tay,<br/>MS Project XML hoặc Excel"] --> B["Gửi duyệt: xem trước email<br/>từng người nhận"]
   B --> C{"Dự án đã có hợp đồng đầu<br/>ra ngoài Bản nháp và Đã<br/>huỷ?"}
   C -->|"Chưa"| D["Người có quyền duyệt tiến<br/>độ trước hợp đồng"]
   C -->|"Rồi"| E["PM của dự án duyệt"]
@@ -143,6 +144,22 @@ flowchart TD
   F -->|"Duyệt"| G["Phát hành phiên bản mới"]
   G --> H["Thông báo người thực hiện<br/>bị ảnh hưởng"]
   G --> I["Bản phát hành trước hết<br/>hiệu lực"]
+```
+
+### Tiến độ liên phòng (Implemented, issue #644)
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Các phòng gắn công việc<br/>vào mốc WBS đã phát hành"] --> B["Hạng mục lá: % kế hoạch theo ngày,<br/>% thực tế = trung bình công việc liên kết"]
+  B --> C["Toàn dự án: trung bình có trọng số<br/>theo số ngày kế hoạch"]
+  Q["Đợt QS hướng chủ đầu tư đã duyệt<br/>so với BOQ thực hiện hiện hành"] --> D["% khối lượng (chỉ hiển thị,<br/>cần quyền xem QS)"]
+  C --> E{"Độ trễ lớn hơn<br/>ngưỡng trong Cài đặt?"}
+  E -->|"Không"| F["Bảng điều khiển Dự án<br/>hiện tình trạng bình thường"]
+  E -->|"Có"| G["Màn hình Dự án hiện cảnh báo đỏ; nếu Dự án<br/>Đang thực hiện, PM và người gửi duyệt bản phát hành<br/>nhận thông báo khi vừa chuyển sang trễ"]
+  C --> H["Mỗi ngày lưu một bản chụp<br/>của Dự án đang thực hiện"]
+  H --> I["KPI Độ trễ tiến độ liên phòng<br/>của PM lấy bản chụp cuối tháng"]
+  D --> F
 ```
 
 ## User Scenarios & Testing
@@ -259,7 +276,7 @@ Nhân viên gửi báo cáo ngày theo mẫu QLNS-M05, trưởng bộ phận xem
 
 ### User Story 7 - Tiến độ tổng dự án theo phiên bản (Priority: P2)
 
-Người quản lý dự án lập tiến độ tổng dạng WBS các mốc có ngày, gửi duyệt và phát hành. Các phòng chọn mốc WBS cho công việc của mình.
+Người giữ quyền lập tiến độ (mặc định Kinh doanh) lập tiến độ tổng dạng WBS các mốc có ngày ở Dự án, gửi duyệt và phát hành (chủ sở hữu chốt 18/12/2026; trước đây spec ghi PM lập). Quyền lập gồm `operations.projects.manage` và `crm.opportunities.manage`; PM không giữ quyền thứ hai nên chỉ duyệt sau khi có hợp đồng đầu ra. Các phòng chọn mốc WBS cho công việc của mình. Từ khi tiến độ phát hành, bảng điều khiển Dự án đối chiếu kế hoạch với thực tế (User Story 11).
 
 **Why this priority**: là khung ngày chung cho công việc phòng ban, thiết kế và thi công.
 
@@ -275,6 +292,26 @@ Người quản lý dự án lập tiến độ tổng dạng WBS các mốc có
 6. **Given** phát hành bản mới, **Then** người thực hiện bị ảnh hưởng nhận thông báo kèm ngày mới. Lịch phòng ban không tự đổi ngày.
 7. **Given** gửi duyệt hoặc phát hành, **Then** có xem trước email thực tế của từng người nhận. Đổi người nhận, nội dung, hoặc quá 15 phút thì xem trước lại.
 8. **Given** email lỗi, **Then** gửi lại tự động qua hàng đợi email duyệt chung. Lỗi lần thứ 5 chuyển Cần xử lý (`NeedsAction`), người có quyền cài đặt hệ thống nhận cảnh báo và bấm Gửi lại ở Hàng đợi email (`/admin/email-queue`) (issue #571 giai đoạn 5).
+
+### User Story 11 - Tiến độ liên phòng và bảng điều khiển Dự án (Priority: P2)
+
+Mỗi Dự án có một tiến độ tổng đã phát hành. Các phòng gắn công việc vào mốc WBS (User Story 7). Hệ thống đối chiếu kế hoạch với thực tế trên chính các công việc đó, cảnh báo khi trễ, đưa độ trễ vào KPI của PM và cho người xem Dự án thấy % khối lượng, % tiến độ và mức sớm hoặc trễ so với hợp đồng (issue #644, biên bản họp 12/12/2026 mục 5). Trạng thái: **Implemented**. Thuật ngữ: mục WBS, mốc và hạng mục lá theo FR-064. PM là quản lý dự án; QS là đợt khối lượng nghiệm thu; Upstream là hợp đồng bán ra cho chủ đầu tư; Phòng CM là phòng quản lý thi công (xem `GLOSSARY.md`; nếu thiếu mục nào thì giữ nghĩa ở đây).
+
+**Why this priority**: khách nói mỗi phòng đang lập tiến độ riêng nên trùng, lệch và không đánh giá được; khung chung đã có (User Story 7), còn thiếu phần so sánh và cảnh báo.
+
+**Independent Test**: dùng Dự án có tiến độ đã phát hành và công việc của ba phòng gắn vào ba hạng mục; cập nhật % hoàn thành; mở Dự án và kiểm bảng điều khiển; đổi ngày hệ thống hoặc dữ liệu để vượt ngưỡng và kiểm cảnh báo, thông báo và bản chụp; kiểm KPI của PM.
+
+**Acceptance Scenarios**:
+
+1. **Given** hạng mục lá 01/12 đến 10/12/2026, hôm nay 05/12 và một đầu việc phòng ban liên kết ở 40%, **When** mở bảng điều khiển, **Then** hạng mục hiện kế hoạch 50%, thực tế 40%, trễ 10 điểm (vượt ngưỡng mặc định 5, hiện đỏ kèm chữ "Trễ").
+2. **Given** hạng mục lá không có công việc liên kết, **Then** dòng hiện "Chưa liên kết" thay cho 0%, số hạng mục chưa liên kết trên tổng số hiện ở đầu bảng, và hạng mục đó không vào phần trăm toàn dự án; Dự án chưa có hạng mục lá nào liên kết hiện "Chưa có công việc liên kết" và không có cảnh báo trễ.
+3. **Given** công việc liên kết ở trạng thái Đã hủy hoặc Vô hiệu, hoặc thuộc nhóm công việc hay bộ hồ sơ thiết kế đã Hủy, **Then** công việc đó không vào trung bình. **Given** công việc gắn vào mốc hoặc mục cha, **Then** nó không vào trung bình và được đếm vào số "chưa tính".
+4. **Given** thực tế lớn hơn kế hoạch, **Then** độ trễ âm và dòng hiện "Sớm" kèm số điểm.
+5. **Given** Dự án có hợp đồng bán ra đã ký kết thúc 15/02/2027 và tiến độ tổng kết thúc 28/02/2027, **Then** bảng hiện "Trễ 13 ngày so với hợp đồng"; Dự án chưa có khung hợp đồng hiện "Chưa có hạn hợp đồng" thay cho số.
+6. **Given** BOQ thực hiện đã duyệt có 1,000 m³ bê tông và đợt QS hướng chủ đầu tư đã duyệt ghi 500 m³ cùng mã hạng mục, **Then** dòng khối lượng hiện 50%; đợt QS đảo hoặc đã bị thay không được cộng; Dự án chưa có BOQ thực hiện đã duyệt hiện "Chưa có BOQ hợp đồng"; người không giữ `construction.qs.view` không thấy ô khối lượng.
+7. **Given** Dự án Đang thực hiện vừa chuyển từ không trễ sang trễ, **When** bộ chạy nền lưu bản chụp của ngày, **Then** PM và người gửi duyệt bản tiến độ đang phát hành nhận một thông báo; chạy lại trong ngày hoặc ngày sau vẫn trễ thì không nhận thêm; hết trễ rồi trễ lại thì nhận lại.
+8. **Given** người không xem được tiến độ tổng của Dự án, **When** gọi API tiến độ liên phòng, **Then** server trả 404 như với tiến độ tổng. **Given** người xem được nhưng Dự án chưa có bản đã phát hành, **Then** server trả 200 với trạng thái `NotPublished` và giao diện báo chưa có tiến độ tổng đã phát hành.
+9. **Given** ADMIN gắn chỉ tiêu "Độ trễ tiến độ liên phòng" vào vị trí PM, **When** tính KPI tháng, **Then** điểm lấy độ trễ của bản chụp cuối cùng trong tháng của từng Dự án mà người đó là PM lúc chụp; Dự án sớm tính 0; Dự án không có bản chụp trong tháng không tạo bản ghi.
 
 ### User Story 8 - Hồ sơ Thi công thuộc Dự án (Priority: P2)
 
@@ -346,6 +383,22 @@ Dự án chỉ đóng khi đã bàn giao và quyết toán, hết hạn bảo h�
 
 ## Clarifications
 
+### Session 2026-12-20 (issue #644)
+
+Chủ sở hữu đã trả lời một câu trong issue (18/12/2026): Kinh doanh lập tiến độ tổng ở Dự án. Ngày 20/12/2026 chủ sở hữu giao cho Opus quyết định thay các câu còn lại và làm không hỏi lại. Các quyết định dưới đây là quyết định ủy quyền đó, đang **chờ NICON xác nhận**, và PR ghi rõ để NICON xem lại.
+
+- Q: Ai lập tiến độ tổng, Kinh doanh hay CM? → A: Kinh doanh, ở Dự án (chủ sở hữu, comment ngày 18/12/2026). Code đã đòi hai quyền mà chỉ Kinh doanh giữ; chỉ sửa lời spec.
+- Q: Dùng số liệu nào làm "thực tế"? → A (ủy quyền): % hoàn thành của chính công việc các phòng đã gắn vào hạng mục lá, không nhập thêm và không tạo bảng công việc thứ hai. Phương án bị bỏ: ô nhập % riêng trên tiến độ tổng (trùng việc, các phòng lệch nhau, đúng điều khách phàn nàn).
+- Q: Hạng mục lá không có công việc liên kết tính thế nào? → A (ủy quyền): hiện "Chưa liên kết" và không vào phần trăm toàn dự án (DESIGN.md: thiếu số thực không phải 0%), kèm số hạng mục chưa liên kết. Phương án bị bỏ: tính 0%, vì tiến độ mới phát hành sẽ báo trễ và phạt KPI của PM ngay khi các phòng chưa kịp liên kết.
+- Q: Tính theo ngày lịch hay ngày làm việc, trung bình thường hay có trọng số? → A (ủy quyền): ngày lịch vì tiến độ tổng chưa có lịch làm việc; trọng số bằng số ngày kế hoạch của hạng mục lá để việc dài nặng hơn việc ngắn; mỗi công việc liên kết một phần như nhau trong hạng mục lá.
+- Q: Ngưỡng trễ lấy ở đâu? → A (ủy quyền): dùng lại `CmScheduleDelayThresholdPercent` đã có (mặc định 5); không thêm cài đặt, nhãn Cài đặt nói rõ dùng chung.
+- Q: % tiến độ theo công việc hay theo % khối lượng như biên bản 12/12 ("Tiến độ được tính theo % khối lượng đã làm")? → A (ủy quyền): hai số hiện cạnh nhau. Độ trễ, cảnh báo và KPI dùng % theo công việc vì nguồn khối lượng chưa được NICON xác nhận và `specs/006-procurement-boq` (phiên 17/12/2026) giữ phần này là Target. Open decision ở FR-068.
+- Q: % khối lượng lấy từ đâu? → A (ủy quyền; #643 đã chốt BOQ hợp đồng là BOQ thực hiện đã duyệt): đợt QS hướng chủ đầu tư đã duyệt, vì chưa có chỗ nhập khối lượng riêng. Chỉ người giữ quyền xem QS thấy.
+- Q: "Sớm hay trễ so với hợp đồng" nghĩa là gì? → A (ủy quyền): hiện độ trễ thực tế so với kế hoạch và số ngày lệch giữa ngày kết thúc tiến độ tổng với hạn hợp đồng; chưa dự báo ngày hoàn thành. Open decision ở FR-067.
+- Q: Cảnh báo trễ gửi cho ai và khi nào? → A (ủy quyền): thông báo trong ứng dụng cho PM và người gửi duyệt bản đang phát hành, một lần khi chuyển từ không trễ sang trễ; không email (mọi email phải có mẫu ADMIN chỉnh). Người phụ trách hạng mục trễ chưa được báo riêng.
+- Q: KPI nào dùng độ trễ liên phòng? → A (ủy quyền): chỉ tiêu mới `ProjectScheduleDelay` cho PM trong danh mục; không tự đổi trọng số KPI đang có. Phương án bị bỏ: KPI cho từng phòng, vì cần quyết định ai chịu trách nhiệm hạng mục chưa có người phụ trách.
+- Q: Lưu lịch sử thế nào? → A (ủy quyền): bản chụp hằng ngày chỉ giữ các số tổng; chi tiết từng hạng mục lá chỉ tính trực tiếp. Phương án bị bỏ: lưu JSON đầu vào mỗi ngày (tăng dữ liệu nhanh, chưa ai cần tính lại).
+
 ### Session 2026-12-16 (issue #529)
 
 - Q: Dự án có nhiều hợp đồng bán ra có thi công, hạn bảo hành tính theo hợp đồng nào? A: Hợp đồng có hạn muộn nhất: ngày duyệt cổng 6 cộng số tháng lớn nhất.
@@ -408,7 +461,7 @@ Dự án chỉ đóng khi đã bàn giao và quyết toán, hết hạn bảo h�
 - **FR-016** (Implemented): Chờ tôi duyệt MUST liệt kê các loại hồ sơ: báo giá, đánh giá Cổng 1, xác nhận công việc, xem xét hợp đồng, phụ lục, chuyển bước gói thầu, giá đầu vào, rà soát Tài chính và Kế toán, BOQ, yêu cầu vật tư, phát sinh, tiến độ thi công và tổng thể, đầu việc thiết kế, hồ sơ thiết kế cần góp ý. Hồ sơ do chính người dùng lập MUST NOT hiện.
 - **FR-017** (Implemented): Ủy quyền duyệt MUST theo các ràng buộc ở User Story 5. Server MUST giữ hạn mức của người ủy quyền khi người nhận duyệt.
 - **FR-018** (Implemented): Báo cáo ngày MUST bắt buộc kế hoạch ngày mai, chỉ cho ngày hôm nay, và MUST NOT đổi tiến độ công việc. Người gửi MUST thuộc một phòng ban. Quyền nhận xét MUST là quyền riêng (`work.daily-reports.review`), mặc định cấp cho Trưởng bộ phận của mọi phòng, Chủ nhiệm thiết kế, PM và Admin; Trưởng bộ phận chỉ xem báo cáo của phòng mình.
-- **FR-019** (Implemented): Tiến độ tổng dự án MUST theo phiên bản, duyệt rồi phát hành, không ghi đè bản đã phát hành. Công việc phòng ban, tiến độ thiết kế, công việc thi công, đề xuất nguồn lực, QA/QC và đợt QS MUST chọn mốc WBS đã phát hành, ngày kế hoạch nằm trong ngày của mốc. Mã WBS MUST bắt buộc, tối đa 80 ký tự, không trùng trong phiên bản.
+- **FR-019** (Implemented): Tiến độ tổng dự án MUST theo phiên bản, duyệt rồi phát hành, không ghi đè bản đã phát hành. Công việc phòng ban, tiến độ thiết kế, công việc thi công, đề xuất nguồn lực, QA/QC và đợt QS MUST chọn mốc WBS đã phát hành, ngày kế hoạch nằm trong ngày của mốc. Mã WBS MUST bắt buộc, tối đa 80 ký tự, không trùng trong phiên bản. Người lập bản nháp MUST là người giữ cả hai quyền `operations.projects.manage` và `crm.opportunities.manage` (mặc định Kinh doanh), không phải PM (chủ sở hữu chốt 18/12/2026, issue #644; đã giao từ trước, chỉ sửa lời mô tả).
 - **FR-020** (Target): Chờ tôi duyệt MUST mở rộng cho biên bản nghiệm thu, nhật ký công trường, giấy phép, đề nghị thanh toán, hồ sơ hoàn công, bản vẽ thi công.
 - **FR-021** (Partial): Mã dự án MUST theo dạng `PJ-yyyy-nnnn`: `nnnn` đặt lại từ 0001 mỗi năm, không chứa loại hợp đồng; chỉ Quản trị hệ thống đổi mã, chỉ trước cổng 3, bắt buộc ghi lý do (câu 2, `docs/Nicon/MoMs/2026-11-19/Gop_y_lap_trinh_v2_NICON_Management_System.md`). Đã giao: mã đề xuất theo dạng này và quy tắc đổi mã (`OperationalProjectCodeAllocator`, `OperationalProjectService`). Mã cấp khi cơ hội qua cổng 1 (câu 1; quyết định 09/12/2026): chuyển Lead thành Cơ hội cấp mã tạm `TMP-yyyy-nnnn` (`LeadService`), bước duyệt cuối của Cổng 1 đổi sang `PJ-yyyy-nnnn` của năm duyệt và ghi lý do vào lịch sử đổi mã (`OperationalProjectCodeAllocator.IssueGateOneCodeAsync`). Khoảng trống: mã nhập tay không bị ép theo dạng `PJ-yyyy-nnnn` (FR-002).
 - **FR-022** (Implemented): Tiến độ tổng dự án MUST nhập được từ tệp XML của MS Project hoặc mẫu Excel của hệ thống: cấp công việc, mã WBS, tên, ngày, mốc, quan hệ FS/SS/FF/SF kèm lag và baseline. Hệ thống MUST NOT nhập tài nguyên và chi phí và không đọc trực tiếp tệp `.mpp` (câu 11; `MsProjectXmlImporter`, `MasterScheduleExcelImporter`, tối đa 10 MB và 500 công việc mỗi lần nhập).
@@ -443,6 +496,14 @@ Dự án chỉ đóng khi đã bàn giao và quyết toán, hết hạn bảo h�
 - **FR-059** (Implemented): PM và người sở hữu hợp đồng bán ra có thi công MUST nhận thông báo một lần cho mỗi lần duyệt cổng 6, từ ngày còn không quá số ngày nhắc đến hạn bảo hành (bộ nhắc chạy mỗi 5 phút nên bù được khi lỡ một lần). Bảo hành 0 tháng hết hạn ngay ngày duyệt nên không nhắc. Số ngày nhắc là giá trị ADMIN chỉnh trong Cài đặt, mặc định 30, có hiệu lực ngay, không cần triển khai lại (Nguyên tắc III; chủ sở hữu chốt 16/12/2026).
 - **FR-060** (Implemented): Quyền MUST là hai quyền trong danh mục: trình cổng và duyệt cổng. Mặc định PM giữ quyền trình, Ban giám đốc giữ quyền duyệt. Không kiểm mã vai trò hay phòng ban (Nguyên tắc X).
 - **FR-061** (Implemented): Cổng 6 và cổng 7 MUST gửi email duyệt qua hàng đợi chung của issue #571, như các luồng duyệt khác: email yêu cầu gửi người duyệt đã chọn và người được ủy quyền, CC người trình; email kết quả (duyệt hoặc trả lại kèm lý do) gửi người trình, CC người quyết định và người duyệt thay. Mỗi email có công tắc ADMIN ở `/admin/email-templates`, mặc định bật. Người duyệt thiếu email hợp lệ bị chặn ở danh sách chọn và ở server (`400 APPROVAL_EMAIL_MISSING`, nêu tên) khi email yêu cầu đang bật. Bài học kinh nghiệm hiện trong email yêu cầu cổng 7 và trong trạng thái đã đóng của dự án. Email nhắc bảo hành (FR-059) vẫn chỉ gửi trong ứng dụng.
+- **FR-064** (Implemented): Thuật ngữ: "mục WBS" là một dòng của bản tiến độ tổng; "mốc" là mục WBS đánh dấu mốc; "hạng mục lá" là mục WBS không phải mốc và không có mục con. Với Dự án có bản tiến độ tổng đã phát hành, hệ thống MUST chỉ tính trên hạng mục lá của bản đó. % kế hoạch của hạng mục lá bằng (hôm nay trừ ngày bắt đầu cộng 1) chia (ngày kết thúc trừ ngày bắt đầu cộng 1), nhân 100, kẹp từ 0 đến 100, tính theo ngày lịch vì tiến độ tổng chưa có lịch làm việc (dùng lại `CmScheduleMath.Planned` với mọi ngày là ngày làm việc). "Hôm nay" MUST theo múi giờ hiển thị ADMIN cấu hình (`DisplaySettings.TodayAsync`), không đặt cứng. Hệ thống MUST NOT đổi ngày của tiến độ gốc (issue #644).
+- **FR-065** (Implemented): % thực tế của hạng mục lá MUST là trung bình % hoàn thành của mọi công việc gắn đúng vào hạng mục đó và còn hiệu lực, mỗi công việc một phần như nhau: đầu việc phòng ban (trừ Đã hủy, Vô hiệu, và trừ khi nhóm công việc đã Hủy), công việc tiến độ thiết kế (trừ khi bộ hồ sơ thiết kế đã Hủy), nhiệm vụ thi công (trừ Đã hủy). Công việc đã Xong hoặc Đã xác nhận tính 100%. Công việc gắn vào mốc hoặc mục cha MUST NOT vào phép tính; màn hình MUST hiện số công việc đó là "gắn vào mục cha hoặc mốc, chưa tính". Hạng mục lá không có công việc MUST hiện "Chưa liên kết" thay cho 0%, MUST NOT vào trung bình toàn dự án, và màn hình MUST hiện số hạng mục chưa liên kết trên tổng số hạng mục lá. Đề xuất nguồn lực, hồ sơ QA/QC và đợt QS cũng chọn mục WBS nhưng không có % hoàn thành, nên không vào phép tính.
+- **FR-066** (Implemented): % kế hoạch và % thực tế toàn dự án MUST là trung bình có trọng số của các hạng mục lá đã liên kết, trọng số bằng số ngày kế hoạch (kết thúc trừ bắt đầu cộng 1). Dự án chưa có hạng mục lá nào đã liên kết MUST hiện "Chưa có công việc liên kết" thay cho số. Độ trễ MUST bằng % kế hoạch trừ % thực tế, tính bằng điểm phần trăm, như tiến độ thi công (`specs/005-construction` FR-005); âm nghĩa là sớm. Trễ MUST là độ trễ lớn hơn ngưỡng `SiteSettings.CmScheduleDelayThresholdPercent` (mặc định 5, ADMIN chỉnh ở Cài đặt; một giá trị dùng chung cho thi công và tiến độ liên phòng nên nhãn và hướng dẫn ở Cài đặt MUST nói cả hai nơi dùng). Hạng mục lá cũng áp cùng quy tắc. Độ trễ MUST được làm tròn một chữ số thập phân, như màn hình hiển thị, trước khi so với ngưỡng, để số thấy trên màn hình và trạng thái không mâu thuẫn. Màn hình MUST hiện ngưỡng đang dùng. Trọng số bằng số ngày là quyết định ủy quyền (xem Clarifications), không phải số do khách đưa.
+- **FR-067** (Implemented): Dự án MUST hiện hai thông tin so với hợp đồng. (a) Độ trễ của FR-066, là mức sớm hoặc trễ thực tế so với kế hoạch. (b) Số ngày lệch giữa ngày kết thúc muộn nhất của bản tiến độ tổng đã phát hành và ngày kết thúc khung hợp đồng của Dự án (FR-026, `ContractFrameAsync`); Dự án chưa có khung hợp đồng MUST hiện "Chưa có hạn hợp đồng" thay cho số, MUST NOT lấy ngày nhập tay làm hạn hợp đồng. Hệ thống không dự báo ngày hoàn thành (quyết định ủy quyền của chủ sở hữu, 21/12/2026: hai thông tin trên là câu trả lời cho "sớm hay trễ so với hợp đồng"). Số ngày lệch bằng ngày kết thúc muộn nhất của mọi mục trong bản đã phát hành trừ ngày kết thúc khung; dương hiện "Trễ N ngày", âm hiện "Sớm N ngày", bằng 0 hiện "Đúng hạn hợp đồng".
+- **FR-068** (Implemented): % khối lượng MUST lấy từ dòng của đợt QS hướng Upstream (hợp đồng bán ra cho chủ đầu tư) đã được Phòng CM duyệt (`CmApproved`), còn hiệu lực (`RecordState` Đang hiệu lực, `IsActiveLineage`) và không phải đợt đảo (`AdjustmentKind` khác Reversal, như `ContractExecutionProgressService`). Khối lượng đã làm của một mã hạng mục là tổng `Quantity` các dòng đó, khớp chính xác (phân biệt hoa thường) với `ItemCode` của dòng BOQ thực hiện đã duyệt hiện hành (`BoqLineage.CurrentApprovedRevisionIdAsync`; "BOQ hợp đồng" của #643 chính là BOQ này). Mỗi dòng BOQ có tỷ lệ bằng khối lượng đã làm chia khối lượng duyệt, kẹp tối đa 100%; dòng có khối lượng duyệt không dương bị bỏ qua. Toàn dự án là trung bình có trọng số theo khối lượng duyệt nhân đơn giá dự toán; dòng không có đơn giá (`PriceMissing`) bị bỏ khỏi trọng số, và nếu không dòng nào có đơn giá thì mỗi dòng nặng như nhau. Ví dụ: dòng A 1,000 m³ giá 2 và đã làm 500 m³ (50%), dòng B 100 m² giá 10 và đã làm 100 m² (100%): trọng số 2,000 và 1,000, kết quả (2,000×50% + 1,000×100%) chia 3,000 bằng 66.7%. Mã trong đợt QS không có ở BOQ MUST không được tính và MUST hiện số mã không khớp. Dự án chưa có BOQ thực hiện đã duyệt MUST hiện "Chưa có BOQ hợp đồng". Phần này MUST chỉ trả cho người giữ `construction.qs.view` và xem được Dự án theo quy tắc xem Dự án (`CanViewOperationalProjectAsync`), như các màn hình QS; người khác thấy ô khối lượng ghi cần quyền xem QS. API MUST chỉ trả phần trăm, không trả số tiền. % khối lượng chỉ để hiển thị, không tham gia độ trễ, cảnh báo hay KPI (quyết định ủy quyền của chủ sở hữu, 21/12/2026: đợt QS hướng chủ đầu tư là nơi ghi khối lượng đã làm; khi NICON gửi mẫu BOQ/dự chi có cột khối lượng thực tế thì xem lại, xem `specs/006-procurement-boq`).
+- **FR-069** (Implemented): Bộ chạy nền mỗi giờ MUST lưu mỗi ngày một bản chụp cho mỗi Dự án đang thực hiện có bản tiến độ đã phát hành, ghi đè bản chụp cùng ngày: Dự án, PM lúc chụp, bản phát hành, ngày, % kế hoạch, % thực tế, độ trễ, ngưỡng, số hạng mục lá và số đã liên kết. Chi tiết từng hạng mục lá chỉ có ở bảng điều khiển tính trực tiếp, không lưu. Bản chụp chỉ ghi khi có ít nhất một hạng mục lá đã liên kết. Khi bản chụp mới trễ và bản chụp đã lưu gần nhất (kể cả bản của hôm nay) không trễ hoặc chưa có, hệ thống MUST gửi một thông báo trong ứng dụng cho PM và người gửi duyệt (`SubmittedByUserId`) bản đang phát hành, bỏ người trống, trùng hoặc không hoạt động. Không gửi email. Xóa Dự án MUST xóa các bản chụp theo quy trình xóa vĩnh viễn (xem trước ảnh hưởng, bốn ngôn ngữ).
+- **FR-070** (Implemented): Danh mục KPI MUST có chỉ tiêu `ProjectScheduleDelay` (phần trăm, lấy trung bình, module M4) cho PM: với mỗi Dự án có bản chụp trong tháng, lấy bản chụp cuối cùng và ghi lớn hơn giữa độ trễ và 0, tính cho PM ghi trong bản chụp đó (đổi PM giữa tháng thì tính theo PM lúc chụp). Dự án không có bản chụp trong tháng không tạo bản ghi. Người ra quyết định loại trừ và khiếu nại KPI của bản ghi này MUST là PM của Dự án (`KpiService.ProjectManagersAsync`). ADMIN gắn chỉ tiêu vào vị trí và đặt trọng số; hệ thống MUST NOT tự thêm vào cấu hình KPI hiện có, nên điểm đang có không đổi. Chỉ tiêu này và `SiteProgressVariance` đều đọc tiến độ nhưng từ hai nguồn (công việc phòng ban cộng thiết kế cộng thi công theo tiến độ tổng; tiến độ thi công CM); ADMIN nên gắn một trong hai cho cùng một vị trí hoặc chấp nhận tính trùng.
+- **FR-071** (Implemented): Màn hình Dự án MUST có phần "Tiến độ liên phòng" ngay dưới tiến độ tổng; khi Dự án chưa có bản đã phát hành thì hiện thông báo chưa có tiến độ tổng; khi có thì gồm: % khối lượng, % thực tế so với % kế hoạch, độ trễ kèm chữ Sớm hoặc Trễ, ngày so với hợp đồng, ngưỡng đang dùng, số hạng mục chưa liên kết, số công việc chưa tính, và bảng hạng mục lá (mã WBS, tên kèm thanh tiến độ, ngày, kế hoạch, thực tế, độ lệch, số công việc, trạng thái bằng chữ). Thanh tiến độ chỉ minh họa: phần tô là % thực tế, vạch đứng là % kế hoạch hôm nay; ý nghĩa vẫn nằm ở số và chữ trạng thái bên cạnh. API `GET /api/operational-projects/{projectId}/master-schedule/progress` MUST dùng cùng quy tắc xem với tiến độ tổng (`CanReadAsync`), không thêm quyền mới ngoài `construction.qs.view` cho phần khối lượng, và trả 404 khi người gọi không xem được, hoặc 200 với trạng thái `NotPublished` khi Dự án chưa có bản đã phát hành (để trang không ghi lỗi 404 cho trạng thái bình thường). Mọi chữ MUST có đủ bốn ngôn ngữ (Việt, Anh, Trung, Nhật), số theo hiến pháp (1,000 và 1,500.5), dùng được ở 390 px.
 
 ### Key Entities
 
@@ -450,6 +511,7 @@ Dự án chỉ đóng khi đã bàn giao và quyết toán, hết hạn bảo h�
 - **Đội ngũ dự án và phân công**: thành viên theo vai trò trong dự án, phân công có lịch sử bàn giao.
 - **Nhóm công việc phòng ban (Department work package)**: thuộc Dự án, phòng nhận việc, trưởng nhóm, mục đích nghiệp vụ, tùy chọn gắn hợp đồng.
 - **Công việc**: mã WBS, người thực hiện, người xác nhận, tiền nhiệm, người theo dõi CC, KPI, tệp đính kèm, cây cha con.
+- **Bản chụp tiến độ liên phòng** (`ProjectScheduleProgressSnapshot`, Implemented): một dòng mỗi Dự án mỗi ngày, giữ các số tổng và PM lúc chụp của FR-069; không lưu chi tiết hạng mục lá.
 - **Ủy quyền duyệt**: người ủy quyền, người nhận, khoảng ngày, loại hồ sơ, lý do, trạng thái thu hồi.
 - **Báo cáo ngày**: người gửi, ngày, dòng công việc, đề xuất, kế hoạch ngày mai, nhận xét.
 - **Phiếu khiếu nại và bảo hành (PH-12)**: thuộc Dự án và Khách hàng, mã theo dự án, loại, nội dung, ngày nhận, ảnh, người lập, người được giao, cách xử lý, xác nhận của khách, kết luận hợp lý, công việc cải tiến liên kết, lịch sử chuyển trạng thái.

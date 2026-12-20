@@ -710,6 +710,8 @@ internal static class DeletionImpactPlanner
                 x.Status == EquipmentTransferStatus.Pending), x => x.Id, x => x.Equipment.Code, ct);
         await AddAsync(items, "operations.cmProgressSnapshots", DeletionImpactActions.Delete,
             db.CmProgressSnapshots.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.AsOfDate.ToString(), ct);
+        await AddAsync(items, "operations.projectScheduleProgressSnapshots", DeletionImpactActions.Delete,
+            db.ProjectScheduleProgressSnapshots.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.AsOfDate.ToString(), ct);
         await AddAsync(items, "operations.constructionResources", DeletionImpactActions.Delete,
             db.ConstructionResourceRequests.Where(item => item.OperationalProjectId == projectId),
             item => item.Id, item => item.Code, ct);

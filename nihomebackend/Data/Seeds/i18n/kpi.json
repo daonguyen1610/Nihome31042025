@@ -346,5 +346,13 @@
   {"key":"kpi.next.hint.review","category":"kpi","vi":"Chấm từng tiêu chí rồi bấm Lưu đánh giá.","en":"Score each criterion, then save the review.","zh":"为每项标准评分，然后保存评价。","ja":"各基準を採点してから評価を保存してください。"},
   {"key":"kpi.next.hint.waitReview","category":"kpi","vi":"Đang chờ quản lý chấm điểm.","en":"Waiting for the manager's review.","zh":"等待主管评分。","ja":"上長の評価を待っています。"},
   {"key":"kpi.next.hint.lock","category":"kpi","vi":"Nhập lý do khóa rồi bấm Khóa kỳ.","en":"Enter the lock reason, then lock the month.","zh":"填写锁定原因后锁定本期。","ja":"ロックの理由を入力して期間をロックしてください。"},
-  {"key":"kpi.next.hint.waitLock","category":"kpi","vi":"Đang chờ HCNS khóa kỳ.","en":"Waiting for HR to lock the month.","zh":"等待人事部锁定本期。","ja":"人事のロックを待っています。"}
+  {"key":"kpi.next.hint.waitLock","category":"kpi","vi":"Đang chờ HCNS khóa kỳ.","en":"Waiting for HR to lock the month.","zh":"等待人事部锁定本期。","ja":"人事のロックを待っています。"},
+  {
+    "key": "kpi.metricName.ProjectScheduleDelay",
+    "category": "kpi",
+    "vi": "Độ chậm của tiến độ tổng liên phòng",
+    "en": "Delay of the cross-department master schedule",
+    "zh": "跨部门总体进度延误",
+    "ja": "部門横断の全体工程の遅れ"
+  }
 ]

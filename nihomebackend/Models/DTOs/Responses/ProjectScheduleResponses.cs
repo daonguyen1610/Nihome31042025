@@ -74,3 +74,54 @@ public sealed class ProjectScheduleImportResponse
 /// (<c>scheduleUx.import.warning.{Code}</c>) with the WBS code and a value where it needs one.
 /// </summary>
 public sealed record MsProjectImportWarning(string Code, string Wbs, string? Value = null);
+
+/// <summary>Plan against actual for the published master schedule (issue #644). Percent values are 0 to 100.</summary>
+public sealed class ProjectScheduleProgressResponse
+{
+    public DateOnly AsOfDate { get; set; }
+    public int RevisionVersion { get; set; }
+    public decimal ThresholdPercent { get; set; }
+    public int LeafCount { get; set; }
+    public int LinkedLeafCount { get; set; }
+    /// <summary>Linked work that sits on a milestone, a parent item or an item outside the published version.</summary>
+    public int UncountedWorkCount { get; set; }
+    public decimal? PlanPercent { get; set; }
+    public decimal? ActualPercent { get; set; }
+    public decimal? DelayPercent { get; set; }
+    /// <summary>NotPublished, NoData, Early, OnTrack or Delayed.</summary>
+    public string Status { get; set; } = string.Empty;
+    public ProjectScheduleQuantityResponse Quantity { get; set; } = new();
+    public ProjectScheduleContractComparisonResponse Contract { get; set; } = new();
+    public List<ProjectScheduleProgressRowResponse> Rows { get; set; } = new();
+}
+
+public sealed class ProjectScheduleQuantityResponse
+{
+    /// <summary>Hidden (no QS view right), NoApprovedBoq or Ready.</summary>
+    public string State { get; set; } = "Hidden";
+    public decimal? Percent { get; set; }
+    public int UnmatchedCodeCount { get; set; }
+}
+
+public sealed class ProjectScheduleContractComparisonResponse
+{
+    public DateOnly? ProjectEndDate { get; set; }
+    public DateOnly ScheduleEndDate { get; set; }
+    /// <summary>Schedule end minus contract end in days; positive is late. Null without a contract deadline.</summary>
+    public int? DaysDifference { get; set; }
+}
+
+public sealed class ProjectScheduleProgressRowResponse
+{
+    public Guid NodeId { get; set; }
+    public string WbsCode { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public DateOnly PlannedStart { get; set; }
+    public DateOnly PlannedEnd { get; set; }
+    public decimal PlanPercent { get; set; }
+    public decimal? ActualPercent { get; set; }
+    public decimal? DelayPercent { get; set; }
+    /// <summary>Unlinked, Early, OnTrack or Delayed.</summary>
+    public string Status { get; set; } = string.Empty;
+    public int LinkedCount { get; set; }
+}

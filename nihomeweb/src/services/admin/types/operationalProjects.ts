@@ -587,6 +587,47 @@ export interface ProjectScheduleResponse {
   revisions: ProjectScheduleRevisionResponse[];
 }
 
+export type ProjectScheduleProgressStatus =
+  "NotPublished" | "NoData" | "Early" | "OnTrack" | "Delayed";
+export type ProjectScheduleProgressRowStatus = "Unlinked" | "Early" | "OnTrack" | "Delayed";
+
+export interface ProjectScheduleProgressRowResponse {
+  nodeId: string;
+  wbsCode: string;
+  title: string;
+  plannedStart: string;
+  plannedEnd: string;
+  planPercent: number;
+  actualPercent?: number | null;
+  delayPercent?: number | null;
+  status: ProjectScheduleProgressRowStatus;
+  linkedCount: number;
+}
+
+export interface ProjectScheduleProgressResponse {
+  asOfDate: string;
+  revisionVersion: number;
+  thresholdPercent: number;
+  leafCount: number;
+  linkedLeafCount: number;
+  uncountedWorkCount: number;
+  planPercent?: number | null;
+  actualPercent?: number | null;
+  delayPercent?: number | null;
+  status: ProjectScheduleProgressStatus;
+  quantity: {
+    state: "Hidden" | "NoApprovedBoq" | "Ready";
+    percent?: number | null;
+    unmatchedCodeCount: number;
+  };
+  contract: {
+    projectEndDate?: string | null;
+    scheduleEndDate: string;
+    daysDifference?: number | null;
+  };
+  rows: ProjectScheduleProgressRowResponse[];
+}
+
 export interface SaveProjectScheduleItemRequest {
   nodeId?: string | null;
   parentNodeId?: string | null;

@@ -155,6 +155,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<DesignScheduleHistory> DesignScheduleHistory => Set<DesignScheduleHistory>();
     public DbSet<ProjectScheduleRevision> ProjectScheduleRevisions => Set<ProjectScheduleRevision>();
     public DbSet<ProjectScheduleItem> ProjectScheduleItems => Set<ProjectScheduleItem>();
+    public DbSet<ProjectScheduleProgressSnapshot> ProjectScheduleProgressSnapshots => Set<ProjectScheduleProgressSnapshot>();
     public DbSet<ProjectScheduleNode> ProjectScheduleNodes => Set<ProjectScheduleNode>();
     public DbSet<DesignReview> DesignReviews => Set<DesignReview>();
     public DbSet<DesignReviewRecipient> DesignReviewRecipients => Set<DesignReviewRecipient>();
@@ -3663,6 +3664,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(x => x.ActualPercent).HasPrecision(28, 20); b.Property(x => x.DelayPercent).HasPrecision(28, 20);
             b.Property(x => x.ThresholdPercent).HasPrecision(9, 4); b.Property(x => x.Explanation).HasMaxLength(2000);
             b.Property(x => x.RecoveryPlan).HasMaxLength(4000); b.Property(x => x.RowVersion).IsRowVersion();
+        });
+        modelBuilder.Entity<ProjectScheduleProgressSnapshot>(b =>
+        {
+            b.ToTable("project_schedule_progress_snapshots"); b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.OperationalProjectId, x.AsOfDate }).IsUnique();
+            b.HasIndex(x => new { x.ProjectManagerUserId, x.AsOfDate });
+            b.HasOne(x => x.OperationalProject).WithMany().HasForeignKey(x => x.OperationalProjectId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.Revision).WithMany().HasForeignKey(x => x.RevisionId).OnDelete(DeleteBehavior.NoAction);
+            b.Property(x => x.PlanPercent).HasPrecision(28, 20); b.Property(x => x.ActualPercent).HasPrecision(28, 20);
+            b.Property(x => x.DelayPercent).HasPrecision(28, 20); b.Property(x => x.ThresholdPercent).HasPrecision(9, 4);
+            b.Property(x => x.RowVersion).IsRowVersion();
         });
         modelBuilder.Entity<RollingPlan>(b =>
         {
