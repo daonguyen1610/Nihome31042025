@@ -1,3 +1,5 @@
+using NihomeBackend.Models;
+
 namespace NihomeBackend.Services.HardDelete;
 
 /// <summary>Shared steps of the plan services that turn a stored file path into a <see cref="HardDeleteItemKind.LocalFile"/> delete.</summary>
