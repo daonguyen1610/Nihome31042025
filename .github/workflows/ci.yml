@@ -342,6 +342,24 @@ jobs:
           reporter: java-junit
           fail-on-error: false
 
+      # The last 500 log lines lost the moment of a failure in a 30 minute run, so keep the
+      # whole log. SQL Server's built-in system_health session already records every
+      # deadlock graph; reading it tells a deadlock from a timeout.
+      - name: Collect docker logs and SQL Server deadlock reports
+        if: failure()
+        run: |
+          docker compose logs --no-color > docker-compose.log
+          cat > deadlocks.sql <<'SQL'
+          SET NOCOUNT ON;
+          SELECT CAST(event_data AS nvarchar(max))
+          FROM sys.fn_xe_file_target_read_file('/var/opt/mssql/log/system_health*.xel', NULL, NULL, NULL)
+          WHERE object_name = 'xml_deadlock_report';
+          SQL
+          docker cp deadlocks.sql nihome31042025-sqlserver:/tmp/deadlocks.sql
+          docker exec nihome31042025-sqlserver sh -c 'SQLCMDPASSWORD="${MSSQL_SA_PASSWORD:-$SA_PASSWORD}" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -h -1 -y 0 -i /tmp/deadlocks.sql' > deadlock-reports.txt || true
+          echo "Deadlock reports found: $(grep -c '<event name="xml_deadlock_report"' deadlock-reports.txt || true)"
+          tail -n 200 docker-compose.log
+
       - name: Upload Playwright artifacts
         if: failure()
         uses: actions/upload-artifact@v4
@@ -350,12 +368,10 @@ jobs:
           path: |
             nihomeweb/playwright-report-*
             nihomeweb/test-results-*
+            docker-compose.log
+            deadlock-reports.txt
           if-no-files-found: ignore
           retention-days: 2
-
-      - name: Dump docker logs on failure
-        if: failure()
-        run: docker compose logs --tail=500
 
       - name: Tear down stack
         if: always()
