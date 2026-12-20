@@ -195,7 +195,12 @@ public sealed class BusinessRootHardDeletePlanServiceTests : IDisposable
         };
         db.ProjectDocuments.Add(document);
         await db.SaveChangesAsync();
-        db.ConstructionQsBatchEvidence.Add(new ConstructionQsBatchEvidence { ProjectDocumentId = document.Id });
+        var batch = new ConstructionQsBatch
+        {
+            OperationalProjectId = survey.OperationalProjectId, Code = "QS-1", ContractId = 1,
+            CreatedByUserId = 1, LastEditedByUserId = 1,
+        };
+        db.ConstructionQsBatchEvidence.Add(new ConstructionQsBatchEvidence { ConstructionQsBatch = batch, ProjectDocumentId = document.Id });
         await db.SaveChangesAsync();
 
         var plan = (await service.ForSurveyAsync(survey.Id))!;

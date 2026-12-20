@@ -321,6 +321,19 @@ internal static class AggregateDeletionService
             .ToListAsync(ct);
         db.HseViolations.RemoveRange(hseViolations);
 
+        db.ProjectClosureGates.RemoveRange(
+            await db.ProjectClosureGates.Where(item => item.OperationalProjectId == projectId).ToListAsync(ct));
+        db.ConstructionResourceRequests.RemoveRange(await db.ConstructionResourceRequests
+            .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct));
+        foreach (var equipment in await db.Equipment.Where(item => item.CurrentProjectId == projectId).ToListAsync(ct))
+            equipment.CurrentProjectId = null;
+        foreach (var transfer in await db.EquipmentTransfers
+                     .Where(item => item.FromProjectId == projectId || item.ToProjectId == projectId).ToListAsync(ct))
+        {
+            if (transfer.FromProjectId == projectId) transfer.FromProjectId = null;
+            if (transfer.ToProjectId == projectId) transfer.ToProjectId = null;
+        }
+
         project.FinalProjectBoqRevisionId = null;
         var materialAlerts = await db.MaterialAlerts
             .Where(item => item.OperationalProjectId == projectId)

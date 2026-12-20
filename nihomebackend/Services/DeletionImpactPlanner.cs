@@ -686,17 +686,16 @@ internal static class DeletionImpactPlanner
         // Customer complaints keep their history and files, so a project with tickets cannot be deleted.
         await AddAsync(items, "operations.projectComplaints", DeletionImpactActions.Block,
             db.ProjectComplaints.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.Number.ToString(), ct);
-        // Gate requests are the evidence of a signed-off handover, so a project with one cannot be deleted.
-        await AddAsync(items, "operations.projectClosureGates", DeletionImpactActions.Block,
+        await AddAsync(items, "operations.projectClosureGates", DeletionImpactActions.Delete,
             db.ProjectClosureGates.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.Gate.ToString(), ct);
-        // Equipment history cards and their moves are kept, so a project that holds equipment or appears in a move cannot be deleted.
-        await AddAsync(items, "operations.equipment", DeletionImpactActions.Block,
+        // Equipment belongs to the company, not the Project: it goes back to the warehouse and its moves keep their history.
+        await AddAsync(items, "operations.equipment", DeletionImpactActions.Unlink,
             db.Equipment.Where(x => x.CurrentProjectId == projectId), x => x.Id, x => x.Code, ct);
-        await AddAsync(items, "operations.equipmentTransfers", DeletionImpactActions.Block,
+        await AddAsync(items, "operations.equipmentTransfers", DeletionImpactActions.Unlink,
             db.EquipmentTransfers.Where(x => x.FromProjectId == projectId || x.ToProjectId == projectId), x => x.Id, x => x.Equipment.Code, ct);
         await AddAsync(items, "operations.cmProgressSnapshots", DeletionImpactActions.Delete,
             db.CmProgressSnapshots.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.AsOfDate.ToString(), ct);
-        await AddAsync(items, "operations.constructionResources", DeletionImpactActions.Block,
+        await AddAsync(items, "operations.constructionResources", DeletionImpactActions.Delete,
             db.ConstructionResourceRequests.Where(item => item.OperationalProjectId == projectId),
             item => item.Id, item => item.Code, ct);
         // The register keeps its history, so a project with shop drawing rows cannot be deleted.
@@ -866,13 +865,20 @@ internal static class DeletionImpactPlanner
         var labels = (await query.AsNoTracking().Select(labelSelector).ToListAsync(ct))
             .Where(label => !string.IsNullOrWhiteSpace(label))
             .Distinct(StringComparer.Ordinal).OrderBy(label => label, StringComparer.Ordinal).Take(3).ToList();
+        var records = new List<(string Id, string Label)>();
+        if (action == DeletionImpactActions.Block)
+        {
+            var firstLabels = await query.AsNoTracking().OrderBy(idSelector).Select(labelSelector).Take(3).ToListAsync(ct);
+            records.AddRange(ids.Take(3).Zip(firstLabels, (id, label) => (id.ToString()!, label)));
+        }
         var existing = items.FirstOrDefault(item => item.Key == key && item.Action == action);
         if (existing is null)
         {
-            items.Add(new PlanItem(key, action, ids.Select(id => id.ToString()!).ToList(), labels));
+            items.Add(new PlanItem(key, action, ids.Select(id => id.ToString()!).ToList(), labels) { Records = records });
             return;
         }
 
+        existing.Records.AddRange(records);
         existing.Ids.AddRange(ids.Select(id => id.ToString()!));
         existing.Ids.Sort(StringComparer.Ordinal);
         existing.Labels.AddRange(labels);
@@ -939,11 +945,18 @@ internal static class DeletionImpactPlanner
                 ResolutionUrl = item.Action == DeletionImpactActions.Block
                     ? DeletionImpactResolutions.For(item.Key, resourceId)
                     : null,
+                ResolutionLinks = item.Action == DeletionImpactActions.Block
+                    ? DeletionImpactResolutions.LinksFor(item.Key, resourceId, item.Records)
+                    : [],
             }).ToList(),
         };
     }
 
-    internal sealed record PlanItem(string Key, string Action, List<string> Ids, List<string> Labels);
+    internal sealed record PlanItem(string Key, string Action, List<string> Ids, List<string> Labels)
+    {
+        /// <summary>The first records by id with their own label, so a link can name the record it opens.</summary>
+        public List<(string Id, string Label)> Records { get; init; } = [];
+    }
 
     /// <param name="OwnerId">The design dossier of a design file, or the Project of an acceptance, as-built or handover file (Q-16).</param>
     internal sealed record ManagedFileReference(

@@ -38,4 +38,23 @@ public sealed class DeletionImpactResolutionsTests
             impact.Items.Single(item => item.Key == "operations.rfqs").ResolutionUrl);
         Assert.Null(impact.Items.Single(item => item.Key == "operations.equipment").ResolutionUrl);
     }
+
+    [Fact]
+    public void Build_BlockerWithADetailPageLinksToEachRecord()
+    {
+        var items = new List<DeletionImpactPlanner.PlanItem>
+        {
+            new("operations.procurementApprovedBoqs", DeletionImpactActions.Block, ["11", "12"], ["BOQ-1", "BOQ-2"])
+            {
+                Records = [("11", "BOQ-1"), ("12", "BOQ-2")],
+            },
+        };
+
+        var impact = DeletionImpactPlanner.Build("OperationalProject", 5, "PJ-1", "PJ-1", items);
+
+        var links = impact.Items.Single().ResolutionLinks;
+        Assert.Equal(["/admin/procurement-control/projects/5/boq/11", "/admin/procurement-control/projects/5/boq/12"],
+            links.Select(link => link.Url));
+        Assert.Equal(["BOQ-1", "BOQ-2"], links.Select(link => link.Label));
+    }
 }

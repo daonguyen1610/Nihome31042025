@@ -69,7 +69,7 @@ public sealed class EquipmentControllerTests(NihomeWebApplicationFactory factory
         item.GetProperty("holderUserId").GetInt32().Should().Be(siteCommander);
         confirmed.GetProperty("condition").GetString().Should().Be("Chạy tốt");
 
-        // The move blocks deleting the project, and is named by the machine code, never a database id.
+        // The move is listed in the delete preview, and is named by the machine code, never a database id.
         Client.DefaultRequestHeaders.Authorization = null;
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
         var impact = await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{projectId}/deletion-impact"));

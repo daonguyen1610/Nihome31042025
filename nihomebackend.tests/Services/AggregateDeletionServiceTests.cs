@@ -243,6 +243,43 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         Assert.False(await db.HandoverRecords.AnyAsync());
     }
 
+    // The Project is the central record: its gates and site requests go with it, and the company's equipment returns to the warehouse.
+    [Fact]
+    public async Task DeleteOperationalProjectAsync_DeletesGatesAndSiteRequests_AndReturnsEquipmentToTheWarehouse()
+    {
+        var (project, _) = await SeedProjectWithDossierAsync();
+        db.ProjectClosureGates.Add(new ProjectClosureGate
+        {
+            OperationalProjectId = project.Id, SubmittedByUserId = 1, ApproverUserId = 2,
+        });
+        db.ConstructionResourceRequests.Add(new ConstructionResourceRequest
+        {
+            OperationalProjectId = project.Id, Code = "RR-1", Unit = "m3", Reason = "Đổ bê tông",
+            CreatedByUserId = 1, LastEditedByUserId = 1,
+        });
+        var machine = new Equipment { Code = "TB-01", Name = "Máy phát", CurrentProjectId = project.Id, HolderUserId = 1 };
+        db.Equipment.Add(machine);
+        await db.SaveChangesAsync();
+        db.EquipmentTransfers.Add(new EquipmentTransfer
+        {
+            EquipmentId = machine.Id, ToProjectId = project.Id, CreatedByUserId = 1, ConfirmerUserId = 2,
+        });
+        await db.SaveChangesAsync();
+
+        var impact = await DeletionImpactPlanner.ForOperationalProjectAsync(db, project.Id, CancellationToken.None);
+        Assert.True(impact!.CanDelete);
+        Assert.Contains(impact.Items, item => item.Key == "operations.equipment" && item.Action == DeletionImpactActions.Unlink);
+
+        await AggregateDeletionService.DeleteOperationalProjectAsync(
+            db, await db.OperationalProjects.SingleAsync(item => item.Id == project.Id), projectDocuments.Object, null, CancellationToken.None);
+        await db.SaveChangesAsync();
+
+        Assert.False(await db.ProjectClosureGates.AnyAsync());
+        Assert.False(await db.ConstructionResourceRequests.AnyAsync());
+        Assert.Null((await db.Equipment.SingleAsync()).CurrentProjectId);
+        Assert.Null((await db.EquipmentTransfers.SingleAsync()).ToProjectId);
+    }
+
     [Fact]
     public async Task OperationalProjectDeletionImpact_BlocksOnItsComplaintTickets()
     {
