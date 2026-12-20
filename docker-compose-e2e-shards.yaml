@@ -1,12 +1,31 @@
-# CI overlay for sharded E2E: one SQL server and one image serve three isolated
-# backends, so one `docker compose up -d` runs every shard in parallel.
-# Each shard has its own database (NihomeDB1..3), files volume, key volume and mail
-# sink, because specs change seeded rows and read the mail they caused.
+# CI overlay for sharded E2E: one `docker compose up -d` starts three complete,
+# separate stacks, one per Playwright shard. Specs change seeded rows and read the
+# mail they caused, so no shard shares a SQL Server, backend or mail sink.
 # Use it after docker-compose.yaml and docker-compose-e2e.yaml:
 #   COMPOSE_FILE=docker-compose.yaml:docker-compose-e2e.yaml:docker-compose-e2e-shards.yaml
-#   shard 1: app 5043, mail 8025, database NihomeDB1
-#   shard 2: app 5044, mail 8026, database NihomeDB2
-#   shard 3: app 5045, mail 8027, database NihomeDB3
+# The base file and docker-compose-e2e.yaml are shard 1; this file adds shards 2 and 3.
+#   shard 1: app 5043, mail 8025, SQL container nihome31042025-sqlserver
+#   shard 2: app 5044, mail 8026, SQL container nihome31042025-sqlserver2
+#   shard 3: app 5045, mail 8027, SQL container nihome31042025-sqlserver3
+
+x-e2e-sql: &e2e-sql
+  image: mcr.microsoft.com/mssql/server:2022-latest
+  platform: linux/amd64
+  restart: unless-stopped
+  networks:
+    - nihome-network
+  healthcheck:
+    test: ["CMD-SHELL", '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$${SA_PASSWORD}" -C -Q "SELECT 1" -b -o /dev/null']
+    interval: 10s
+    timeout: 5s
+    retries: 10
+    start_period: 20s
+
+x-e2e-sql-env: &e2e-sql-env
+  SA_PASSWORD: "Nihome@31042025"
+  ACCEPT_EULA: "Y"
+  # Three SQL Servers share one runner; keep each below its share of memory.
+  MSSQL_MEMORY_LIMIT_MB: "2048"
 
 x-e2e-backend: &e2e-backend
   image: nihome31042025-backend
@@ -37,17 +56,26 @@ x-e2e-mail-sink: &e2e-mail-sink
 services:
   sqlserver:
     environment:
-      # Three databases share one server; keep it below the runner's memory.
-      MSSQL_MEMORY_LIMIT_MB: "4096"
+      MSSQL_MEMORY_LIMIT_MB: "2048"
 
-  nihomeBackend:
-    environment:
-      ConnectionStrings__DefaultConnection: Server=sqlserver,1433;Database=NihomeDB1;User Id=sa;Password=Nihome@31042025;TrustServerCertificate=True;
+  sqlserver2:
+    <<: *e2e-sql
+    container_name: nihome31042025-sqlserver2
+    environment: *e2e-sql-env
+    volumes:
+      - sqlserver_data_2:/var/opt/mssql
+
+  sqlserver3:
+    <<: *e2e-sql
+    container_name: nihome31042025-sqlserver3
+    environment: *e2e-sql-env
+    volumes:
+      - sqlserver_data_3:/var/opt/mssql
 
   nihomeBackend2:
     <<: *e2e-backend
     depends_on:
-      sqlserver:
+      sqlserver2:
         condition: service_healthy
       smtpSink2:
         condition: service_started
@@ -55,7 +83,7 @@ services:
       - "5044:5043"
     environment:
       <<: *e2e-backend-env
-      ConnectionStrings__DefaultConnection: Server=sqlserver,1433;Database=NihomeDB2;User Id=sa;Password=Nihome@31042025;TrustServerCertificate=True;
+      ConnectionStrings__DefaultConnection: Server=sqlserver2,1433;Database=NihomeDB;User Id=sa;Password=Nihome@31042025;TrustServerCertificate=True;
       EmailSettings__Host: smtpSink2
     volumes:
       - data_protection_keys_2:/root/.aspnet/DataProtection-Keys
@@ -64,7 +92,7 @@ services:
   nihomeBackend3:
     <<: *e2e-backend
     depends_on:
-      sqlserver:
+      sqlserver3:
         condition: service_healthy
       smtpSink3:
         condition: service_started
@@ -72,7 +100,7 @@ services:
       - "5045:5043"
     environment:
       <<: *e2e-backend-env
-      ConnectionStrings__DefaultConnection: Server=sqlserver,1433;Database=NihomeDB3;User Id=sa;Password=Nihome@31042025;TrustServerCertificate=True;
+      ConnectionStrings__DefaultConnection: Server=sqlserver3,1433;Database=NihomeDB;User Id=sa;Password=Nihome@31042025;TrustServerCertificate=True;
       EmailSettings__Host: smtpSink3
     volumes:
       - data_protection_keys_3:/root/.aspnet/DataProtection-Keys
@@ -89,6 +117,8 @@ services:
       - "127.0.0.1:8027:8025"
 
 volumes:
+  sqlserver_data_2:
+  sqlserver_data_3:
   data_protection_keys_2:
   work_task_files_2:
   data_protection_keys_3:

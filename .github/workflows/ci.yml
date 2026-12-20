@@ -215,8 +215,8 @@ jobs:
     name: E2E (3 shards on one stack)
     # Pure-API behavior is covered by nihomebackend.integration.tests; this job
     # only runs the real-browser specs and deployment-only contracts (CORS etc.)
-    # against one docker-compose stack. The stack holds one SQL server and three
-    # backends, each with its own database and mail sink, so the three shards run
+    # against three separate stacks that one `docker compose up -d` starts: each
+    # shard has its own SQL Server, backend and mail sink, so the three shards run
     # side by side without sharing mutable rows. Each shard stays serial.
     # Playwright 1.60 cannot install Chromium on the ubuntu-latest 26.04 image.
     runs-on: ubuntu-24.04
@@ -232,6 +232,11 @@ jobs:
       # Private-repo runners have little free disk; the backend image build ran out of space.
       - name: Free runner disk
         run: sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift && df -h /
+
+      # Start the databases and mail sinks first. They need no image build, so they
+      # pull and boot in the background while the backend image builds below.
+      - name: Start databases and mail sinks
+        run: docker compose up -d sqlserver sqlserver2 sqlserver3 smtpSink smtpSink2 smtpSink3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -275,10 +280,12 @@ jobs:
         run: npx playwright install-deps chromium
         if: steps.playwright-cache.outputs.cache-hit == 'true'
 
+      # The image exists now, so this starts the three backends without a build.
       - name: Start full stack
         run: docker compose up -d
 
-      # Shard N talks to app port 5042+N, mail port 8024+N and database NihomeDBN.
+      # Shard N talks to app port 5042+N, mail port 8024+N and SQL container
+      # nihome31042025-sqlserver (shard 1) or nihome31042025-sqlserverN.
       - name: Wait for backend readiness
         run: |
           deadline=$((SECONDS + 600))
@@ -308,8 +315,6 @@ jobs:
 
       - name: Run Playwright suite (3 shards in parallel)
         working-directory: nihomeweb
-        env:
-          E2E_SQL_CONTAINER: nihome31042025-sqlserver
         run: |
           pids=()
           for shard in 1 2 3; do
@@ -317,7 +322,7 @@ jobs:
               set -o pipefail
               export BASE_URL=http://localhost:$((5042 + shard))
               export MAIL_SINK_URL=http://127.0.0.1:$((8024 + shard))
-              export E2E_SQL_DATABASE=NihomeDB$shard
+              export E2E_SQL_CONTAINER=nihome31042025-sqlserver$([[ $shard == 1 ]] || echo $shard)
               export PLAYWRIGHT_OUTPUT_DIR=test-results-$shard
               export PLAYWRIGHT_REPORT_DIR=playwright-report-$shard
               npx playwright test --shard=$shard/3 2>&1 | sed -u "s/^/[shard $shard] /"

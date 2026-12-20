@@ -1,8 +1,9 @@
 # Playwright browser tests
 
 The Playwright project runs Chromium against the Docker Compose application. CI
-runs three shards side by side on one stack; each shard has its own backend, database
-and mailbox and runs with one worker because some existing specs update seeded records.
+runs three shards side by side. One `docker compose up -d` starts three separate stacks; each
+shard has its own SQL Server, backend and
+mailbox and runs with one worker because some existing specs update seeded records.
 
 ## Test boundaries
 
