@@ -697,6 +697,31 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
       });
       await expect(view).toHaveAttribute("aria-pressed", "true");
       await expect(currentWbs).toBeVisible();
+      const from = scheduleRows.getByLabel("Từ ngày");
+      const to = scheduleRows.getByLabel("Đến ngày");
+      await from.fill("2026-06-12");
+      await to.fill("2026-06-18");
+      await expect(scheduleRows.getByText("7 ngày", { exact: true })).toBeVisible();
+      await expect(currentWbs).toBeVisible();
+      if (width === 1280) {
+        await expect(scheduleRows.getByTestId("schedule-days").locator("> div")).toHaveCount(7);
+        await scheduleRows.getByTestId("schedule-days").scrollIntoViewIfNeeded();
+        await expect(scheduleRows.getByTestId("schedule-days")).toBeInViewport({ ratio: 1 });
+      }
+      await to.fill("2026-07-07");
+      await from.fill("2026-07-01");
+      await expect(scheduleRows.getByText("7 ngày", { exact: true })).toBeVisible();
+      await expect(currentWbs).toHaveCount(0);
+      await to.fill("2026-06-18");
+      await from.fill("2026-06-13");
+      await expect(currentWbs).toHaveCount(0);
+      await to.fill("2026-06-12");
+      await expect(scheduleRows.getByRole("alert")).toContainText("Khoảng ngày không hợp lệ");
+      await from.fill("2026-06-12");
+      await expect(scheduleRows.getByText("1 ngày", { exact: true })).toBeVisible();
+      await scheduleRows.getByRole("button", { name: "Xoá bộ lọc" }).click();
+      await expect(from).toHaveValue("");
+      await expect(to).toHaveValue("");
       await openLinkedWork.click();
       await expect(
         linkedWork.getByText("Bạn hiện không xem được công việc liên kết nào ở hạng mục này."),

@@ -334,11 +334,25 @@ export function ScheduleProgressList({
                   {gap && ` · ${gap}`}
                 </p>
                 {progress.actualPercent != null && (
-                  <div aria-hidden className="relative h-2 overflow-hidden rounded-full bg-muted">
+                  <div
+                    aria-hidden
+                    className={cn(
+                      "relative h-2 overflow-hidden rounded-full",
+                      progress.status === "Delayed"
+                        ? "bg-danger/20"
+                        : progress.status === "Early"
+                          ? "bg-info/20"
+                          : "bg-success/20",
+                    )}
+                  >
                     <span
                       className={cn(
                         "absolute inset-y-0 start-0 rounded-full",
-                        progress.status === "Delayed" ? "bg-danger" : "bg-foreground",
+                        progress.status === "Delayed"
+                          ? "bg-danger"
+                          : progress.status === "Early"
+                            ? "bg-info"
+                            : "bg-success",
                       )}
                       style={{ width: `${Math.min(Math.max(progress.actualPercent, 0), 100)}%` }}
                     />
