@@ -4050,13 +4050,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         SyncUserDepartments();
-        return base.SaveChanges(acceptAllChangesOnSuccess);
+        var changesPermissions = PermissionCacheStamp.IsAffectedBy(ChangeTracker);
+        var saved = base.SaveChanges(acceptAllChangesOnSuccess);
+        if (changesPermissions) PermissionCacheStamp.Invalidate();
+        return saved;
     }
 
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         SyncUserDepartments();
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        var changesPermissions = PermissionCacheStamp.IsAffectedBy(ChangeTracker);
+        var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        if (changesPermissions) PermissionCacheStamp.Invalidate();
+        return saved;
     }
 
     /// <summary>
