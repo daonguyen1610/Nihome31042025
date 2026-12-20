@@ -4189,6 +4189,20 @@ python -m unittest discover -s tools/translation_keys -p "test_*.py"
     đặt `requestLimits maxAllowedContentLength="4294967295"` (~4 GB, mức tối đa của IIS);
     giới hạn thật theo từng module nằm ở **Cài đặt**. Nếu Plesk/IIS đặt Request Filtering
     ở cấp server thấp hơn thì phải nâng ở đó. Tệp trên ~4 GB cần tải theo phần.
+14. Cài đặt hiệu năng cho khoảng 100 người dùng cùng lúc (Plesk/IIS):
+    - Application pool: `Idle Time-out` = 0, `Start Mode` = `AlwaysRunning`; site: `Preload Enabled` = bật
+      (cần tính năng Application Initialization). Nếu không, pool tắt sau 20 phút không có request và các
+      worker nền (nhắc việc, email duyệt, KPI, đồng bộ Drive) dừng theo.
+    - `Maximum Worker Processes` = 1 (in-process chỉ chạy một tiến trình). Không đặt giới hạn bộ nhớ riêng thấp
+      để pool không recycle liên tục.
+    - SQL Server: đặt `max server memory` để chừa RAM cho `w3wp`. Bản Express chỉ dùng tối đa 1 GB bộ nhớ đệm.
+    - Bật Static Content Compression và Dynamic Content Compression; thêm `application/json` vào dynamic types.
+      `web.config` đã bật `urlCompression`.
+    - `logs\stdout` không tự xoay vòng; xoá tệp cũ định kỳ. `web.config` không còn ghi log TRACE của module;
+      cần đọc lỗi khởi động thì thêm lại `debugFile` và `debugLevel` cho đúng một lần chạy lỗi.
+    - Quyền của từng người dùng được lưu đệm trong bộ nhớ tối đa 60 giây (`CachedPermissionService`). Mọi lần lưu
+      đổi vai trò, quyền, trạng thái người dùng hoặc thành viên dự án xoá bộ đệm ngay. Hai tiến trình chồng nhau
+      lúc recycle có thể lệch tối đa 60 giây.
 
 ### 18.3 Google Drive trên IIS
 

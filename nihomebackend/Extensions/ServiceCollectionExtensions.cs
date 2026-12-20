@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using NihomeBackend.Authorization;
@@ -121,7 +122,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<OperationalProjectIdempotencyGuard>();
         services.AddScoped<ProjectTeamIdempotencyGuard>();
         services.AddSingleton<FingerprintService>();
-        services.AddScoped<IPermissionService, PermissionService>();
+        services.AddScoped<PermissionService>();
+        services.AddScoped<IPermissionService>(provider => new CachedPermissionService(
+            provider.GetRequiredService<PermissionService>(), provider.GetRequiredService<IMemoryCache>()));
         services.AddScoped<IRoleService, RoleService>();
         services.AddScoped<IRbacMatrixExporter, RbacMatrixExporter>();
         services.AddScoped<IMasterDataService, MasterDataService>();
