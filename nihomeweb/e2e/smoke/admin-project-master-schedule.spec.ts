@@ -661,8 +661,8 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
     await page.goto(schedulePath);
     await expect(revisionSelect).toContainText(`v${revision2.version}`);
     const scheduleCard = page.locator("#project-master-schedule");
-    const openLinkedWork = scheduleCard.getByRole("button", { name: "Xem 3 công việc · 1.1" });
-    const linkedWork = page.getByRole("dialog", { name: "Công việc của hạng mục 1.1" });
+    const openLinkedWork = scheduleCard.getByRole("button", { name: "3 công việc · 1.1" });
+    const linkedWork = scheduleCard.getByRole("region", { name: "Công việc của hạng mục 1.1" });
     const constructionTaskTitle = "Thi công ép cọc theo WBS 1.1";
     await page.route(
       `**${scheduleUrl(projectId)}/progress/*/items/*/work`,
@@ -704,6 +704,8 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
       await expect(linkedWork.getByRole("link")).toHaveCount(0);
       await page.keyboard.press("Escape");
       await expect(openLinkedWork).toBeFocused();
+      await expect(linkedWork).toHaveCount(0);
+      await expect(openLinkedWork).toHaveAttribute("aria-expanded", "false");
 
       await unlinkedRows.click();
       await expect(currentWbs).toHaveCount(0);
@@ -758,7 +760,16 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
       await expect(scheduleCard).toContainText("Tiến độ tổng thể");
       await expect(scheduleCard).toContainText("Đã phát hành");
       await openLinkedWork.click();
+      await expect(openLinkedWork).toHaveAttribute("aria-expanded", "true");
+      await openLinkedWork.click();
+      await expect(linkedWork).toHaveCount(0);
+      await openLinkedWork.click();
+      await expect(linkedWork.getByRole("link").first()).toBeVisible();
       await expect(linkedWork).toBeInViewport();
+      if (width === 390)
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        );
       const designWork = linkedWork.getByRole("link", { name: designTaskTitle });
       await expect(designWork).toHaveAttribute(
         "href",

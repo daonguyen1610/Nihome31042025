@@ -1,16 +1,8 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, ChevronDown, ChevronRight, Diamond } from "lucide-react";
 import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { InfoTip } from "@/components/ui/info-tip";
 import { useUiError } from "@/hooks/useUiError";
@@ -267,10 +259,12 @@ export function ScheduleProgressList({
   rows,
   progressRows,
   linkedWork,
+  workPanel,
   onToggle,
 }: {
   rows: ScheduleListRow[];
   progressRows: Map<string, ProjectScheduleProgressRowResponse>;
+  workPanel: (row: ProjectScheduleProgressRowResponse) => ReactNode;
   linkedWork: (row: ProjectScheduleProgressRowResponse) => ReactNode;
   onToggle: (nodeId: string) => void;
 }) {
@@ -369,6 +363,7 @@ export function ScheduleProgressList({
               </p>
               {progress && linkedWork(progress)}
             </div>
+            {progress && workPanel(progress)}
           </li>
         );
       })}
@@ -376,50 +371,7 @@ export function ScheduleProgressList({
   );
 }
 
-export function ScheduleLinkedWork({
-  projectId,
-  version,
-  row,
-}: {
-  projectId: number;
-  version: number;
-  row: ProjectScheduleProgressRowResponse;
-}) {
-  const { key, count } = useProgressText();
-  if (!row.linkedCount) return null;
-  return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="h-auto min-h-8 max-w-full gap-1 whitespace-normal text-start max-sm:min-h-11"
-        >
-          <span>{key("work.open", { count: count(row.linkedCount) })}</span>
-          <ChevronRight aria-hidden />
-          <span className="sr-only"> · {row.wbsCode}</span>
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="flex max-h-[min(85dvh,42rem)] flex-col gap-0 overflow-hidden rounded-xl p-0 sm:max-w-lg sm:p-0">
-        <DialogHeader className="px-4 py-4 pe-12 text-start pointer-coarse:px-4 pointer-coarse:pe-14 sm:px-5 sm:pe-12">
-          <DialogTitle className="break-words leading-snug">
-            {key("work.title", { wbs: row.wbsCode })}
-          </DialogTitle>
-          <DialogDescription className="break-words">{row.title}</DialogDescription>
-        </DialogHeader>
-        <ScheduleLinkedWorkList
-          projectId={projectId}
-          version={version}
-          nodeId={row.nodeId}
-          linkedCount={row.linkedCount}
-        />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function ScheduleLinkedWorkList({
+export function ScheduleLinkedWorkList({
   projectId,
   version,
   nodeId,
@@ -449,13 +401,18 @@ function ScheduleLinkedWorkList({
     return () => controller.abort();
   }, [projectId, version, nodeId, uiError, attempt]);
 
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (items || error) listRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [items, error]);
+
   const retry = () => {
     setError(null);
     setAttempt((previous) => previous + 1);
   };
   const loadedLabel = items?.length ? key("rowWork", { count: count(items.length) }) : "";
   return (
-    <div className="min-h-0 overflow-y-auto overscroll-contain">
+    <div ref={listRef} className="max-h-[min(40dvh,20rem)] overflow-y-auto">
       <div role="status" className={cn(loadedLabel && "sr-only", items?.length === 0 && "p-4")}>
         {loadedLabel || (items && <PageEmpty message={key("work.empty")} />)}
       </div>
@@ -476,7 +433,7 @@ function ScheduleLinkedWorkList({
             {items.map((item) => (
               <li key={`${item.source}-${item.id}`}>
                 <Link
-                  className="group flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-muted/55 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5"
+                  className="group flex min-h-12 items-center gap-2 px-3 py-2 hover:bg-muted/55 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5"
                   to={item.href}
                 >
                   <div className="min-w-0 flex-1 space-y-1">
