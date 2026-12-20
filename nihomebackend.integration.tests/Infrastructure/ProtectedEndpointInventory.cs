@@ -84,12 +84,13 @@ public static class ProtectedEndpointInventory
 
     private static string MaterializePlaceholders(string url)
     {
-        // {id:int} / {id} / {slug} / {lang} -> sentinel '1'. The permission
-        // filter runs before model binding so '1' resolves both int and string
-        // route constraints; the filter rejects with 401/403 before validation.
+        // Route constraints run before permission checks. A numeric sentinel
+        // on a GUID segment would return 404 instead of exercising authorization.
         return System.Text.RegularExpressions.Regex.Replace(
             url,
             @"\{[^{}]+\}",
-            "1");
+            match => match.Value.EndsWith(":guid}", StringComparison.OrdinalIgnoreCase)
+                ? "00000000-0000-0000-0000-000000000001"
+                : "1");
     }
 }

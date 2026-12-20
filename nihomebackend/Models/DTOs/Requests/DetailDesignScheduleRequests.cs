@@ -145,6 +145,8 @@ public sealed class UpdateDesignScheduleTaskProgressRequest
 public sealed class DesignScheduleQuery
 {
     public int? DesignProjectId { get; set; }
+    [Range(1, int.MaxValue)]
+    public int? TaskId { get; set; }
     public string? Phase { get; set; }
     public int? AssigneeMemberId { get; set; }
     public string? DepartmentCode { get; set; }

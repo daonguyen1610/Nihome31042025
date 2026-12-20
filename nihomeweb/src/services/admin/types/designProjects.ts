@@ -174,6 +174,7 @@ export interface UpsertDesignScheduleTaskRequest extends UpsertDesignSchedulePha
 
 export interface DesignScheduleQuery {
   designProjectId?: number;
+  taskId?: number;
   phase?: DesignSchedulePhaseCode;
   assigneeMemberId?: number;
   departmentCode?: string;

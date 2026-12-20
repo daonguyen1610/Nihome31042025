@@ -318,10 +318,10 @@
   {
     "key": "cmSchedule.policyHint",
     "category": "construction",
-    "vi": "Có hiệu lực ngay cho lần ghi nhận tiếp theo; ảnh chụp cũ giữ nguyên ngưỡng đã dùng.",
-    "en": "Applies to the next capture immediately. Historical snapshots retain their original threshold.",
-    "zh": "立即应用于下次记录，历史快照保留原阈值。",
-    "ja": "次回記録から即時適用されます。過去の記録は元の閾値を保持します。"
+    "vi": "Dùng chung cho đối chiếu tiến độ CM và tiến độ liên phòng của dự án. Có hiệu lực ngay cho lần ghi nhận tiếp theo; ảnh chụp cũ giữ nguyên ngưỡng đã dùng.",
+    "en": "Shared by the CM schedule comparison and the project's cross-department progress. Applies to the next capture immediately. Historical snapshots retain their original threshold.",
+    "zh": "同时用于 CM 进度对比和项目的跨部门进度。立即应用于下次记录，历史快照保留原阈值。",
+    "ja": "CM 工程の比較とプロジェクトの部門横断の進捗で共通です。次回記録から即時適用されます。過去の記録は元の閾値を保持します。"
   },
   {
     "key": "cmSchedule.status.Draft",
@@ -1110,5 +1110,13 @@
     "en": "Master schedule frame (CRM)",
     "zh": "总体进度框架（CRM）",
     "ja": "全体工程の枠（CRM）"
+  },
+  {
+    "key": "deletionImpact.item.operations.projectScheduleProgressSnapshots",
+    "category": "construction",
+    "vi": "Ảnh chụp tiến độ liên phòng theo ngày",
+    "en": "Daily cross-department progress snapshots",
+    "zh": "每日跨部门进度快照",
+    "ja": "部門横断の進捗の日次スナップショット"
   }
 ]

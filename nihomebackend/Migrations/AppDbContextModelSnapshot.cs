@@ -10846,6 +10846,72 @@ namespace nihomebackend.Migrations
                     b.ToTable("project_schedule_nodes", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.ProjectScheduleProgressSnapshot", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("ActualPercent")
+                        .HasPrecision(28, 20)
+                        .HasColumnType("decimal(28,20)");
+
+                    b.Property<DateOnly>("AsOfDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CapturedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("DelayPercent")
+                        .HasPrecision(28, 20)
+                        .HasColumnType("decimal(28,20)");
+
+                    b.Property<bool>("IsDelayed")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("LeafCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LinkedLeafCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OperationalProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("PlanPercent")
+                        .HasPrecision(28, 20)
+                        .HasColumnType("decimal(28,20)");
+
+                    b.Property<int?>("ProjectManagerUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RevisionId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<decimal>("ThresholdPercent")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("decimal(9,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RevisionId");
+
+                    b.HasIndex("OperationalProjectId", "AsOfDate")
+                        .IsUnique();
+
+                    b.HasIndex("ProjectManagerUserId", "AsOfDate");
+
+                    b.ToTable("project_schedule_progress_snapshots", (string)null);
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.ProjectScheduleRevision", b =>
                 {
                     b.Property<int>("Id")
@@ -18873,6 +18939,25 @@ namespace nihomebackend.Migrations
                         .IsRequired();
 
                     b.Navigation("OperationalProject");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ProjectScheduleProgressSnapshot", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
+                        .WithMany()
+                        .HasForeignKey("OperationalProjectId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ProjectScheduleRevision", "Revision")
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("OperationalProject");
+
+                    b.Navigation("Revision");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.ProjectScheduleRevision", b =>

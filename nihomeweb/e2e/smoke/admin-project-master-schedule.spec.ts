@@ -208,7 +208,7 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
     api,
     loginInBrowserAs,
     page,
-  }, testInfo) => {
+  }) => {
     test.slow();
     const adminToken = await login(api, TEST_USERS.superAdmin);
     const adminHeaders = { Authorization: `Bearer ${adminToken}` };
@@ -491,6 +491,14 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
       plannedEnd: "2026-06-05",
     });
     expect(insideFrame.ok(), await insideFrame.text()).toBeTruthy();
+    const otherDesignTaskTitle = "Kiểm tra mặt bằng bố trí cọc";
+    const otherDesignTask = await designTask({
+      name: otherDesignTaskTitle,
+      projectScheduleNodeId: childNode,
+      plannedStart: "2026-06-03",
+      plannedEnd: "2026-06-04",
+    });
+    expect(otherDesignTask.ok(), await otherDesignTask.text()).toBeTruthy();
 
     const outsideFrame = await designTask({
       projectScheduleNodeId: childNode,
@@ -629,18 +637,252 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
     expect(scheduleNotifications[0].body).toContain("2026-06-10");
     expect(scheduleNotifications[0].body).toContain("→");
 
-    // The rendered admin screen exposes the published revision and its WBS rows.
-    await loginInBrowserAs(page, TEST_USERS.designLead);
-    await page.goto(`/admin/operational-projects/${projectId}?tab=schedule`);
-    const masterSchedule = page.locator("#project-master-schedule");
-    await expect(masterSchedule).toBeVisible();
-    await expect(masterSchedule).toContainText("Tiến độ tổng thể");
-    await expect(masterSchedule).toContainText("Ép cọc");
-    await expect(masterSchedule).toContainText("Đã phát hành");
-    await testInfo.attach("master-schedule", {
-      body: await page.locator("#project-master-schedule").innerText(),
-      contentType: "text/plain",
+    const draft = await saveRevision(
+      api,
+      salesManagerHeaders,
+      projectId,
+      "Khách đang xem lại kế hoạch",
+      [
+        {
+          nodeId: childNode,
+          wbsCode: "1",
+          title: "Ép cọc theo kế hoạch nháp",
+          plannedStart: "2026-06-01",
+          plannedEnd: "2026-06-12",
+          sortOrder: 0,
+        },
+      ],
+    );
+    const revision3 = draft.revisions.find((revision) => revision.status === "Draft")!;
+    expect(revision3.version).toBeGreaterThan(revision2.version);
+
+    await loginInBrowserAs(page, TEST_USERS.pm);
+    const schedulePath = `/admin/operational-projects/${projectId}?tab=schedule&view=progress`;
+    await page.goto(schedulePath);
+    await expect(revisionSelect).toContainText(`v${revision2.version}`);
+    const scheduleCard = page.locator("#project-master-schedule");
+    const openLinkedWork = scheduleCard.getByRole("button", { name: "3 công việc · 1.1" });
+    const linkedWork = scheduleCard.getByRole("region", { name: "Công việc của hạng mục 1.1" });
+    const constructionTaskTitle = "Thi công ép cọc theo WBS 1.1";
+    await page.route(
+      `**${scheduleUrl(projectId)}/progress/*/items/*/work`,
+      (route) => route.fulfill({ status: 503 }),
+      { times: 1 },
+    );
+    await openLinkedWork.click();
+    await linkedWork.getByRole("button", { name: "Thử lại" }).click();
+    await linkedWork.getByRole("link", { name: constructionTaskTitle }).click();
+    await expect(
+      page.getByRole("dialog", { name: new RegExp(constructionTaskTitle) }),
+    ).toBeVisible();
+
+    await loginInBrowserAs(page, TEST_USERS.salesManager);
+    const pickRevision = async (version: number) => {
+      await revisionSelect.click();
+      await page.getByRole("option", { name: new RegExp(`^v${version} ·`) }).click();
+    };
+    const progressFilters = page.getByRole("group", { name: "Lọc hạng mục" });
+    const progressViews = page.getByRole("group", { name: "Kiểu xem" });
+    const allRows = progressFilters.getByRole("button", { name: /^Tất cả/ });
+    const unlinkedRows = progressFilters.getByRole("button", { name: /^Chưa liên kết/ });
+    const scheduleRows = scheduleCard.getByTestId("master-schedule-rows");
+    const currentWbs = scheduleRows.getByText(/Ép cọc$/);
+
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      if (width === 390) {
+        await page.route(
+          `**${schedulePath}`,
+          async (route) => {
+            const response = await route.fetch();
+            await route.fulfill({
+              response,
+              headers: { ...response.headers(), "Permissions-Policy": "fullscreen=()" },
+            });
+          },
+          { times: 1 },
+        );
+      }
+      await page.goto(schedulePath);
+      await expect(revisionSelect).toContainText(`v${revision2.version}`);
+      const view = progressViews.getByRole("button", {
+        name: width === 390 ? "Danh sách" : "Gantt",
+      });
+      await expect(view).toHaveAttribute("aria-pressed", "true");
+      await expect(currentWbs).toBeVisible();
+      const from = scheduleRows.getByLabel("Từ ngày");
+      const to = scheduleRows.getByLabel("Đến ngày");
+      await from.fill("2026-06-12");
+      await to.fill("2026-06-18");
+      await expect(scheduleRows.getByText("7 ngày", { exact: true })).toBeVisible();
+      const expand = scheduleRows.getByRole("button", { name: "Toàn màn hình" });
+      const restore = scheduleRows.getByRole("button", { name: "Thu nhỏ", exact: true });
+      await expand.click();
+      await expect(restore).toBeVisible();
+      if (width === 390) {
+        expect(await page.evaluate(() => document.fullscreenEnabled)).toBe(false);
+        await expect
+          .poll(() => revisionSelect.evaluate((el) => !!el.closest("[inert]")))
+          .toBe(true);
+        await restore.focus();
+        await page.keyboard.press("Shift+Tab");
+        await expect(scheduleRows.getByRole("button", { name: "Thu gọn tất cả" })).toBeFocused();
+        await page.keyboard.press("Tab");
+        await expect(restore).toBeFocused();
+      }
+      await expect
+        .poll(() =>
+          scheduleRows.evaluate(
+            (el) => el.clientWidth === window.innerWidth && el.clientHeight === window.innerHeight,
+          ),
+        )
+        .toBe(true);
+      await expect(view).toHaveAttribute("aria-pressed", "true");
+      await page.keyboard.press("Escape");
+      await expect(expand).toBeVisible();
+      await expect(expand).toBeFocused();
+      expect(await revisionSelect.evaluate((el) => !!el.closest("[inert]"))).toBe(false);
+      await expect(from).toHaveValue("2026-06-12");
+      await expect(currentWbs).toBeVisible();
+      if (width === 1280) {
+        await expect(scheduleRows.getByTestId("schedule-days").locator("> div")).toHaveCount(7);
+        await scheduleRows.getByTestId("schedule-days").scrollIntoViewIfNeeded();
+        await expect(scheduleRows.getByTestId("schedule-days")).toBeInViewport({ ratio: 1 });
+      }
+      await to.fill("2026-07-07");
+      await from.fill("2026-07-01");
+      await expect(scheduleRows.getByText("7 ngày", { exact: true })).toBeVisible();
+      await expect(currentWbs).toHaveCount(0);
+      await to.fill("2026-06-18");
+      await from.fill("2026-06-13");
+      await expect(currentWbs).toHaveCount(0);
+      await to.fill("2026-06-12");
+      await expect(scheduleRows.getByRole("alert")).toContainText("Khoảng ngày không hợp lệ");
+      await from.fill("2026-06-12");
+      await expect(scheduleRows.getByText("1 ngày", { exact: true })).toBeVisible();
+      await scheduleRows.getByRole("button", { name: "Xoá bộ lọc" }).click();
+      await expect(from).toHaveValue("");
+      await expect(to).toHaveValue("");
+      await openLinkedWork.click();
+      await expect(
+        linkedWork.getByText("Bạn hiện không xem được công việc liên kết nào ở hạng mục này."),
+      ).toBeVisible();
+      await expect(linkedWork.getByRole("link")).toHaveCount(0);
+      const parent = scheduleRows.getByRole("button", { name: /Phần móng và kết cấu/ });
+      await parent.click();
+      await expect(parent).toHaveAttribute("aria-expanded", "false");
+      await expect(currentWbs).toHaveCount(0);
+      await expect(openLinkedWork).toHaveCount(0);
+      await expect(linkedWork).toHaveCount(0);
+      await parent.click();
+      await expect(currentWbs).toHaveCount(1);
+      await expect(linkedWork).toBeVisible();
+      await scheduleRows.getByRole("button", { name: "Thu gọn tất cả" }).click();
+      await expect(currentWbs).toHaveCount(0);
+      await scheduleRows.getByRole("button", { name: "Mở rộng tất cả" }).click();
+      await expect(currentWbs).toHaveCount(1);
+      await expand.click();
+      await expect(linkedWork).toBeVisible();
+      await restore.click();
+      await expect(expand).toBeVisible();
+      await expect(openLinkedWork).toHaveAttribute("aria-expanded", "true");
+      await openLinkedWork.focus();
+      await page.keyboard.press("Escape");
+      await expect(openLinkedWork).toBeFocused();
+      await expect(linkedWork).toHaveCount(0);
+      await expect(openLinkedWork).toHaveAttribute("aria-expanded", "false");
+
+      await unlinkedRows.click();
+      await expect(currentWbs).toHaveCount(0);
+      await pickRevision(revision1.version);
+      await expect(progressFilters).toHaveCount(0);
+      await expect(currentWbs).toBeVisible();
+
+      await pickRevision(revision2.version);
+      await expect(allRows).toHaveAttribute("aria-pressed", "true");
+      await unlinkedRows.click();
+      await pickRevision(revision3.version);
+      await expect(progressFilters).toHaveCount(0);
+      await expect(
+        page.getByText("Ép cọc theo kế hoạch nháp", { exact: true }).first(),
+      ).toBeVisible();
+
+      const progressUrl = `**${scheduleUrl(projectId)}/progress`;
+      await page.route(progressUrl, (route) => route.fulfill({ status: 503 }));
+      const failedProgress = page.waitForResponse(
+        (response) =>
+          response.url().endsWith(`${scheduleUrl(projectId)}/progress`) &&
+          response.status() === 503,
+      );
+      await pickRevision(revision2.version);
+      await failedProgress;
+      await expect(scheduleCard.getByRole("alert")).toBeVisible();
+      await expect(progressFilters).toHaveCount(0);
+      await expect(currentWbs).toBeVisible();
+      await page.unroute(progressUrl);
+    }
+    const designTaskTitle = "Triển khai hồ sơ theo tiến độ tổng thể";
+    const detail = page.getByRole("region", { name: "Chi tiết công việc thiết kế" });
+    const allDesignTasks = page.getByRole("region", { name: "Danh sách công việc và mốc" });
+    const browserErrors: string[] = [];
+    page.on("pageerror", (error) => browserErrors.push(error.message));
+    page.on("response", (response) => {
+      const path = new URL(response.url()).pathname;
+      if (!response.ok() && /(?:master-schedule\/progress|design-schedule)/.test(path))
+        browserErrors.push(`${response.status()} ${path}`);
     });
+    await page.context().clearCookies();
+    await page.goto("/login");
+    await page.locator('input[autocomplete="username"]').fill(TEST_USERS.designLead.phoneNumber);
+    await page
+      .locator('input[autocomplete="current-password"]')
+      .fill(TEST_USERS.designLead.password);
+    await page.getByRole("button", { name: /đăng nhập|sign in/i }).click();
+    await page.waitForURL(/\/admin/);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(schedulePath);
+      await expect(scheduleCard).toContainText("Tiến độ tổng thể");
+      await expect(scheduleCard).toContainText("Đã phát hành");
+      await openLinkedWork.click();
+      await expect(openLinkedWork).toHaveAttribute("aria-expanded", "true");
+      await openLinkedWork.click();
+      await expect(linkedWork).toHaveCount(0);
+      await openLinkedWork.click();
+      await expect(linkedWork.getByRole("link").first()).toBeVisible();
+      await expect(linkedWork).toBeInViewport();
+      if (width === 390)
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        );
+      const designWork = linkedWork.getByRole("link", { name: designTaskTitle });
+      await expect(designWork).toHaveAttribute(
+        "href",
+        new RegExp(`/admin/design-projects/${designProject.id}\\?tab=schedule&taskId=\\d+$`),
+      );
+      await designWork.click();
+      await expect(detail.getByRole("article").filter({ hasText: designTaskTitle })).toBeVisible();
+      await expect(detail).toBeFocused();
+      await expect(detail.getByRole("article")).toHaveCount(1);
+      await expect(allDesignTasks).toHaveCount(0);
+      await expect(
+        page.getByRole("heading", { name: /^Công việc và thời hạn của dự án/ }),
+      ).toHaveCount(0);
+      if (width === 390) {
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        );
+        await detail.getByRole("link", { name: "Về tiến độ tổng thể" }).click();
+        await expect(revisionSelect).toContainText(`v${revision2.version}`);
+        await expect(openLinkedWork).toBeVisible();
+        continue;
+      }
+      await page.getByRole("link", { name: "Xem tất cả công việc thiết kế" }).click();
+      await expect(
+        allDesignTasks.getByRole("article").filter({ hasText: otherDesignTaskTitle }),
+      ).toBeVisible();
+    }
+    expect(browserErrors).toEqual([]);
   });
 
   test("after the upstream contract is signed only the project PM can approve", async ({ api }) => {

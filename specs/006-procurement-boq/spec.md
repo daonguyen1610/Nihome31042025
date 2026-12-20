@@ -501,7 +501,7 @@ Bên phát triển (tài khoản dungtran1109) gửi file mẫu `BMA_mau_hang_mu
 - Q: BOQ có phiên bản mới thì khối lượng cộng dồn tính thế nào? → A: Gộp theo mã hạng mục trên mọi phiên bản BOQ đã duyệt của dự án; mức trần lấy khối lượng và đơn giá của phiên bản hiện hành.
 - Q: BOQ tính bằng USD thì so đơn giá thế nào? → A: Đổi đơn giá ngân sách sang VND theo tỷ giá USD/VND ADMIN đã cấu hình.
 - Q: Hợp đồng từ trao thầu RFQ không sửa được dòng thì Chặn xử lý thế nào? → A: Chặn ngay lúc trao thầu RFQ.
-- Phạm vi phần này của #643: chỉ mức trần. Tiến độ tính theo % khối lượng, dashboard dự án và BOQ theo mẫu chủ đầu tư chờ mẫu BOQ/dự chi của NICON, giữ **Target** ở "Yêu cầu khách hàng chưa giao".
+- Phạm vi phần này của #643: chỉ mức trần. Phần "% khối lượng đã nghiệm thu" và dashboard tiến độ dự án của #644 nằm ở `specs/001-projects/spec.md` (FR-064 đến FR-071), chỉ để xem, không tính chậm hay cảnh báo. BOQ theo mẫu chủ đầu tư chờ mẫu BOQ/dự chi của NICON, giữ **Target** ở "Yêu cầu khách hàng chưa giao".
 
 ### Session 2026-12-15 (#658 B8)
 

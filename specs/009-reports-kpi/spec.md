@@ -37,6 +37,8 @@ Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 2 đ�
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["Bản ghi nguồn: công việc<br/>Đã xác nhận KPI, hồ sơ<br/>nguồn đã duyệt"] --> B["Tính phần định lượng, mặc<br/>định 70%: điểm từ 0 đến<br/>120"]
+  B --> S["Độ trễ tiến độ liên phòng:<br/>xem bản chụp đã dùng để tính kỳ"]
+  S -->|"Có quyền và thuộc phạm vi Dự án"| T["Xem tiến độ hiện tại"]
   B --> C["Người có quyền chấm KPI<br/>chấm 5 tiêu chí, mặc định<br/>30%"]
   C --> D{"Điều kiện khóa kỳ"}
   D -->|"Thiếu đánh giá, không<br/>có số liệu định lượng,<br/>khiếu nại còn mở, loại<br/>trừ chưa duyệt, thiếu<br/>mục tiêu hoặc dữ liệu<br/>nguồn lỗi"| E["Server từ chối khóa"]
@@ -201,6 +203,8 @@ Chỉ quản trị viên và BGĐ cấu hình vị trí, chỉ số, tiêu chí,
 - **FR-015** (Partial): KPI MUST có 11 vị trí và 33 chỉ số mặc định. Chỉ số chưa có nguồn MUST hiện Chưa có nguồn dữ liệu và MUST NOT tính vào điểm. 4 chỉ số chưa có nguồn: chi phí thực tế so với ngân sách, giá trị VO được chủ đầu tư duyệt, tuyển dụng đúng hạn, thời gian xử lý yêu cầu hành chính.
 - **FR-016** (Target): Hệ thống SHOULD có bảng tổng hợp cho Ban giám đốc (lead, cơ hội, hợp đồng, dự án, tiến độ thi công, tài chính, cung ứng, phễu lead, cảnh báo tiến độ), S-Curve toàn công ty, bộ lọc lưu sẵn.
 - **FR-017** (Implemented): Phần định lượng của KPI MUST NOT đếm công việc nội bộ; việc nội bộ chỉ vào phần 30% do quản lý chấm (câu 4). Không chỉ số mặc định nào dùng số công việc (`Data/Seeds/kpi/defaults.json`); số liệu `VerifiedWorkTaskCount` chỉ dùng khi quản trị viên tự thêm chỉ số.
+- **FR-019** (Implemented): Hệ thống MUST có chỉ số `ProjectScheduleDelay` (đơn vị phần trăm, trung bình) cho PM: độ chậm của tiến độ tổng liên phòng ở bản chụp cuối tháng của từng dự án, PM là người ghi trên bản chụp, tiến độ vượt kế hoạch tính 0, tháng không có bản chụp thì không có bản ghi nguồn. Chỉ số này MUST NOT tự thêm vào cấu hình KPI mặc định; ADMIN hoặc BGĐ gắn vào vị trí khi muốn dùng. Chỉ số này đo khác `SiteProgressVariance` (tiến độ S-curve của CM), nên không gắn cả hai vào cùng vị trí. Chi tiết tính: `specs/001-projects/spec.md` FR-070 (#644).
+- **FR-020** (Implemented): Bằng chứng của `ProjectScheduleDelay` MUST lưu mã bản chụp dùng để loại trừ, dự án, phiên bản, ngày chụp, % kế hoạch, % thực tế và độ trễ của kỳ tính. Kỳ cũ thiếu chi tiết vẫn hiện bằng chứng đã lưu. Hệ thống chỉ cấp link “Xem tiến độ hiện tại” cho người có quyền xem mọi Dự án hoặc là PM, người tạo hay thành viên hiện tại của Dự án, và có quyền `operations.projects.view`. Link mở bản đang phát hành.
 - **FR-018** (Open decision): Tỷ lệ 70/30 (PRD v2 mục 6, đề xuất), mục tiêu từng chỉ số và nguồn số liệu cho 4 chỉ số còn thiếu (Q-17); KPI cho trưởng bộ phận, Chủ nhiệm thiết kế, Thủ kho là đề xuất ở câu 5. Chủ sở hữu quyết định: Ban giám đốc NICON.
 
 ### Key Entities

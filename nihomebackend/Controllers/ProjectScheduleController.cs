@@ -13,7 +13,7 @@ namespace NihomeBackend.Controllers;
 [Route("api/operational-projects/{projectId:int}/master-schedule")]
 [Route("api/v1/operational-projects/{projectId:int}/master-schedule")]
 public sealed class ProjectScheduleController(IProjectScheduleService service,
-    TranslationService translations, IRequestLanguage requestLanguage,
+    IProjectScheduleProgressService progress, TranslationService translations, IRequestLanguage requestLanguage,
     IApprovalDelegationService delegations) : ControllerBase
 {
     private static readonly string[] SupportedLanguages = ["vi", "en", "zh", "ja"];
@@ -40,6 +40,28 @@ public sealed class ProjectScheduleController(IProjectScheduleService service,
             return result is null ? NotFound() : Ok(result);
         }
         catch (ProjectScheduleOperationException exception) { return StatusCode(exception.StatusCode, new { message = exception.Message }); }
+    }
+
+    /// <summary>Plan against actual for the published schedule; 404 when the caller cannot read it or none is published.</summary>
+    [HttpGet("progress")]
+    [RequirePermission("operations.projects", "view")]
+    public async Task<ActionResult<ProjectScheduleProgressResponse>> GetProgress(int projectId, CancellationToken ct)
+    {
+        var userId = UserId();
+        if (userId is null) return Unauthorized();
+        var result = await progress.GetAsync(projectId, userId.Value, ct);
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    [HttpGet("progress/{version:int}/items/{nodeId:guid}/work")]
+    [RequirePermission("operations.projects", "view")]
+    public async Task<ActionResult<IReadOnlyList<ProjectScheduleLinkedWorkResponse>>> GetProgressWork(
+        int projectId, int version, Guid nodeId, CancellationToken ct)
+    {
+        var userId = UserId();
+        if (userId is null) return Unauthorized();
+        var result = await progress.GetLinkedWorkAsync(projectId, version, nodeId, userId.Value, ct);
+        return result is null ? NotFound() : Ok(result);
     }
 
     [HttpPost("revisions")]

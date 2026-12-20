@@ -2,7 +2,7 @@ import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
 import { personOption, reachableWhen } from "@/lib/people";
 import { Link } from "react-router-dom";
 import { useUiError } from "@/hooks/useUiError";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useAppSelector } from "@/store";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
@@ -32,22 +32,37 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Textarea } from "@/components/ui/textarea";
 import { PageError, PageLoading } from "@/components/PageState";
 import { ConstructionStatusBadge } from "@/pages/admin/construction/constructionUi";
+import {
+  ScheduleActualCell,
+  ScheduleLinkedWorkList,
+  ScheduleProgressList,
+  ScheduleProgressSummary,
+  ScheduleProgressToolbar,
+  type ScheduleRowFilter,
+  type ScheduleView,
+} from "@/pages/admin/ProjectScheduleProgress";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useProjectScheduleProgress } from "@/hooks/useProjectScheduleProgress";
 import { cn } from "@/lib/utils";
 import {
   AlertTriangle,
   ChevronDown,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Diamond,
   FileUp,
+  Maximize2,
+  Minimize2,
   Plus,
   Trash2,
 } from "lucide-react";
 import {
   adminApi,
   type ProjectScheduleItemResponse,
+  type ProjectScheduleProgressRowResponse,
   type ProjectScheduleLink,
   type ProjectScheduleResponse,
   type ProjectScheduleEmailPreviewResponse,
@@ -55,11 +70,12 @@ import {
   type SaveProjectScheduleItemRequest,
 } from "@/services/adminApi";
 import { useToast } from "@/hooks/use-toast";
-import { formatDate, formatDate as formatDateInZone } from "@/lib/displaySettings";
+import { DATE_2DIGIT, formatDate } from "@/lib/displaySettings";
 import { todayIsoDate } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
 import { saveBlob } from "@/lib/boqWorkbook";
 import { extractDownloadError } from "@/lib/apiError";
+import { buildTreeRows, compareWbsCode, visibleTreeRows } from "@/lib/projectScheduleTree";
 import { groupNumber } from "@/lib/numberFormat";
 
 interface ProjectMasterScheduleProps {
@@ -81,12 +97,6 @@ interface DraftItem {
   baselineStart: string | null;
   baselineEnd: string | null;
   predecessors: ProjectScheduleLink[];
-}
-
-interface ScheduleTreeRow {
-  item: DraftItem;
-  depth: number;
-  hasChildren: boolean;
 }
 
 const DAY_MS = 86_400_000;
@@ -128,9 +138,8 @@ function localDateToday() {
 
 function dayNumber(value?: string | null): number | null {
   if (!value) return null;
-  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
-  if (!year || !month || !day) return null;
-  return Date.UTC(year, month - 1, day) / DAY_MS;
+  const utc = Date.parse(value.slice(0, 10));
+  return Number.isFinite(utc) ? utc / DAY_MS : null;
 }
 
 function durationDays(start?: string | null, end?: string | null): number | null {
@@ -138,72 +147,6 @@ function durationDays(start?: string | null, end?: string | null): number | null
   const endDay = dayNumber(end);
   if (startDay == null || endDay == null) return null;
   return Math.max(1, endDay - startDay + 1);
-}
-
-const isMilestone = (item: { plannedStart: string; plannedEnd: string }) =>
-  Boolean(item.plannedStart) && item.plannedStart === item.plannedEnd;
-
-function wbsParts(code: string): Array<string | number> {
-  return code
-    .trim()
-    .toLocaleLowerCase()
-    .split(/[.\-_/]/)
-    .filter(Boolean)
-    .map((part) => (/^\d+$/.test(part) ? Number(part) : part));
-}
-
-/** 1, 2, 3, 5 — not the string order 1, 2, 3, 5. */
-function compareWbsCode(left: string, right: string): number {
-  const a = wbsParts(left);
-  const b = wbsParts(right);
-  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
-    if (a[index] === undefined) return -1;
-    if (b[index] === undefined) return 1;
-    if (typeof a[index] === "number" && typeof b[index] === "number") {
-      const difference = (a[index] as number) - (b[index] as number);
-      if (difference !== 0) return difference;
-      continue;
-    }
-    const leftPart = String(a[index]);
-    const rightPart = String(b[index]);
-    if (leftPart !== rightPart) {
-      return leftPart.localeCompare(rightPart, undefined, { numeric: true });
-    }
-  }
-  return 0;
-}
-
-function buildTreeRows(items: DraftItem[], collapsed: Set<string>): ScheduleTreeRow[] {
-  const ids = new Set(items.map((item) => item.nodeId));
-  const children = new Map<string, DraftItem[]>();
-  for (const item of items) {
-    const parent = item.parentNodeId && ids.has(item.parentNodeId) ? item.parentNodeId : "";
-    const siblings = children.get(parent) ?? [];
-    siblings.push(item);
-    children.set(parent, siblings);
-  }
-  for (const siblings of children.values()) {
-    siblings.sort((left, right) => compareWbsCode(left.wbsCode, right.wbsCode));
-  }
-
-  const rows: ScheduleTreeRow[] = [];
-  const visited = new Set<string>();
-  const visit = (parent: string, depth: number) => {
-    for (const item of children.get(parent) ?? []) {
-      if (visited.has(item.nodeId)) continue;
-      visited.add(item.nodeId);
-      const childCount = (children.get(item.nodeId) ?? []).length;
-      rows.push({ item, depth, hasChildren: childCount > 0 });
-      if (childCount > 0 && !collapsed.has(item.nodeId)) visit(item.nodeId, depth + 1);
-    }
-  };
-  visit("", 0);
-
-  // A corrupt parent cycle must not hide rows from the person fixing it.
-  for (const item of items) {
-    if (!visited.has(item.nodeId)) rows.push({ item, depth: 0, hasChildren: false });
-  }
-  return rows;
 }
 
 function collectDescendantIds(items: DraftItem[], nodeId: string): Set<string> {
@@ -266,6 +209,72 @@ const linksLabel = (item: DraftItem, byId: Map<string, DraftItem>) =>
     .filter(Boolean)
     .join(", ");
 
+function useScheduleLinkedWork(projectId: number, version: number | undefined) {
+  const { t } = useI18n();
+  const panelId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  useEffect(() => setOpenId(null), [projectId, version]);
+
+  function close() {
+    trigger.current?.focus();
+    setOpenId(null);
+  }
+
+  function linkedWork(row: ProjectScheduleProgressRowResponse) {
+    if (!row.linkedCount) return null;
+    const expanded = openId === row.nodeId;
+    return (
+      <Button
+        ref={expanded ? trigger : undefined}
+        type="button"
+        variant="ghost"
+        size="sm"
+        aria-expanded={expanded}
+        aria-controls={expanded ? panelId : undefined}
+        onClick={() => setOpenId(expanded ? null : row.nodeId)}
+        onKeyDown={(event) => {
+          if (expanded && event.key === "Escape") {
+            event.preventDefault();
+            close();
+          }
+        }}
+        className="h-auto min-h-8 max-w-full gap-1 whitespace-normal px-1 text-start text-primary aria-expanded:bg-muted max-sm:min-h-11"
+      >
+        <span>{t("projectScheduleProgress.rowWork", { count: groupNumber(row.linkedCount) })}</span>
+        <ChevronDown className={cn("size-4", expanded && "rotate-180")} aria-hidden />
+        <span className="sr-only"> · {row.wbsCode}</span>
+      </Button>
+    );
+  }
+
+  function workPanel(row: ProjectScheduleProgressRowResponse) {
+    if (!version || openId !== row.nodeId || !row.linkedCount) return null;
+    return (
+      <div
+        id={panelId}
+        role="region"
+        aria-label={t("projectScheduleProgress.work.title", { wbs: row.wbsCode })}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            close();
+          }
+        }}
+        className="rounded-md border bg-muted/20"
+      >
+        <ScheduleLinkedWorkList
+          projectId={projectId}
+          version={version}
+          nodeId={row.nodeId}
+          linkedCount={row.linkedCount}
+        />
+      </div>
+    );
+  }
+  return { linkedWork, workPanel };
+}
+
 export const ProjectMasterSchedule = ({
   projectId,
   projectStart,
@@ -292,7 +301,7 @@ export const ProjectMasterSchedule = ({
   const formatScheduleDate = useCallback(
     (value?: string | null) => {
       if (!value) return "—";
-      return formatDateInZone(value, lang);
+      return formatDate(value, lang, DATE_2DIGIT);
     },
     [lang],
   );
@@ -316,6 +325,86 @@ export const ProjectMasterSchedule = ({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  // Phones start on the list; wider screens on the Gantt (issue #644).
+  const [view, setView] = useState<ScheduleView>(() =>
+    window.matchMedia("(min-width: 768px)").matches ? "gantt" : "list",
+  );
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [rowFilter, setRowFilter] = useState<ScheduleRowFilter>("all");
+
+  useEffect(() => {
+    setFromDate("");
+    setToDate("");
+    setRowFilter("all");
+  }, [projectId, revisionId]);
+  const rowsRef = useRef<HTMLDivElement>(null);
+  const expandRef = useRef<HTMLButtonElement>(null);
+  const [fullscreen, setFullscreen] = useState<"native" | "window" | null>(null);
+
+  useEffect(() => {
+    const syncFullscreen = () => {
+      if (document.fullscreenElement === rowsRef.current && rowsRef.current) {
+        setFullscreen("native");
+      } else {
+        setFullscreen((mode) => (mode === "native" ? null : mode));
+      }
+    };
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, []);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const button = expandRef.current;
+    // The in-window fallback covers the page but leaves its controls in the tab order.
+    const covered: HTMLElement[] = [];
+    if (fullscreen === "window") {
+      let branch: HTMLElement | null = rowsRef.current;
+      while (branch?.parentElement && branch !== document.body) {
+        for (const sibling of Array.from(branch.parentElement.children)) {
+          if (sibling instanceof HTMLElement && sibling !== branch && !sibling.inert) {
+            sibling.inert = true;
+            covered.push(sibling);
+          }
+        }
+        branch = branch.parentElement;
+      }
+    }
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        if (document.fullscreenElement === rowsRef.current && rowsRef.current) {
+          void document.exitFullscreen();
+        } else setFullscreen(null);
+      }
+    };
+    document.addEventListener("keydown", escape);
+    return () => {
+      for (const element of covered) element.inert = false;
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", escape);
+      button?.focus({ preventScroll: true });
+    };
+  }, [fullscreen]);
+
+  async function toggleFullscreen() {
+    const rows = rowsRef.current;
+    if (!rows) return;
+    if (document.fullscreenElement === rows) {
+      await document.exitFullscreen();
+    } else if (fullscreen) {
+      setFullscreen(null);
+    } else {
+      try {
+        await rows.requestFullscreen();
+      } catch {
+        // Some mobile browsers only allow fullscreen for video.
+        if (rows.isConnected) setFullscreen("window");
+      }
+    }
+  }
   const [editorOpen, setEditorOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{
     nodeId: string;
@@ -328,6 +417,9 @@ export const ProjectMasterSchedule = ({
     null,
   );
   const errorRef = useRef<HTMLDivElement>(null);
+  const openPublished = useRef(
+    new URLSearchParams(window.location.search).get("view") === "progress",
+  );
   const [emailPreview, setEmailPreview] = useState<ProjectScheduleEmailPreviewResponse | null>(
     null,
   );
@@ -346,7 +438,12 @@ export const ProjectMasterSchedule = ({
     const editableRevision = response.data.revisions.find(
       (item) => item.status === "Draft" || item.status === "Rejected",
     );
-    const selectedRevision = editableRevision ?? response.data.revisions[0];
+    // A late-schedule alert opens the version in force, not the newer draft being edited.
+    const inForce = openPublished.current
+      ? response.data.revisions.find((item) => item.id === response.data.publishedRevisionId)
+      : undefined;
+    openPublished.current = false;
+    const selectedRevision = inForce ?? editableRevision ?? response.data.revisions[0];
     setRevisionId(selectedRevision?.id ?? null);
     setItems(
       selectedRevision
@@ -390,6 +487,15 @@ export const ProjectMasterSchedule = ({
     schedule?.revisions.find((revision) => revision.id === schedule.publishedRevisionId) ?? null;
   const isSuperseded =
     selected?.status === "Published" && selected.id !== schedule?.publishedRevisionId;
+  // Plan against actual only makes sense for the version in force (issue #644).
+  const viewingPublished = selected != null && selected.id === schedule?.publishedRevisionId;
+  const {
+    progress,
+    error: progressError,
+    rowByNode: progressRows,
+  } = useProjectScheduleProgress(projectId, viewingPublished ? selected.version : null);
+  const showActual = progress != null;
+  const { linkedWork, workPanel } = useScheduleLinkedWork(projectId, progress?.revisionVersion);
   const isDirty = useMemo(() => {
     if (!selected) return items.length > 0;
     const comparable = (value: DraftItem[]) =>
@@ -432,18 +538,84 @@ export const ProjectMasterSchedule = ({
         : items,
     [items, selected],
   );
-  const treeRows = useMemo(() => buildTreeRows(viewItems, collapsed), [collapsed, viewItems]);
-  const editorRows = useMemo(() => buildTreeRows(items, collapsed), [collapsed, items]);
+  const invalidRange = Boolean(
+    (fromDate && toDate && fromDate > toDate) || fromDate.length > 10 || toDate.length > 10,
+  );
+  const rangeStart = invalidRange ? null : dayNumber(fromDate);
+  const rangeEnd = invalidRange ? null : dayNumber(toDate);
+  const rangeItems = useMemo(() => {
+    if (rangeStart == null && rangeEnd == null) return viewItems;
+    return viewItems.filter((item) => {
+      const start = dayNumber(item.plannedStart);
+      const end = dayNumber(item.plannedEnd);
+      return (
+        start != null &&
+        end != null &&
+        (rangeStart == null || end >= rangeStart) &&
+        (rangeEnd == null || start <= rangeEnd)
+      );
+    });
+  }, [viewItems, rangeStart, rangeEnd]);
+  const rangeProgress = useMemo(() => {
+    if (!progress || rangeItems === viewItems) return progress;
+    const ids = new Set(rangeItems.map((item) => item.nodeId));
+    return { ...progress, rows: progress.rows.filter((row) => ids.has(row.nodeId)) };
+  }, [progress, rangeItems, viewItems]);
+  const treeRows = useMemo(() => buildTreeRows(rangeItems), [rangeItems]);
+  const branchIds = useMemo(
+    () => treeRows.filter((row) => row.hasChildren).map((row) => row.item.nodeId),
+    [treeRows],
+  );
+  const hasCollapsedBranch = branchIds.some((id) => collapsed.has(id));
+  const showTree = !showActual || rowFilter === "all";
+  const toggleAllBranches = () => {
+    setCollapsed((current) => {
+      const next = new Set(current);
+      for (const id of branchIds) {
+        if (hasCollapsedBranch) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  };
+  // A status filter lists the matching leaf items on their own, in WBS order, without the tree.
+  const visibleRows = useMemo(
+    () =>
+      showTree
+        ? visibleTreeRows(treeRows, collapsed)
+        : treeRows
+            .filter((row) => progressRows.get(row.item.nodeId)?.status === rowFilter)
+            .map((row) => ({ ...row, depth: 1, hasChildren: false })),
+    [progressRows, rowFilter, showTree, treeRows, collapsed],
+  );
+  const listMode = showActual && view === "list";
+  const showLateItems = () => {
+    setFromDate("");
+    setToDate("");
+    setRowFilter("Delayed");
+    rowsRef.current?.focus({ preventScroll: true });
+    rowsRef.current?.scrollIntoView({
+      block: "start",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+  };
+  const editorTree = useMemo(() => (showEditor ? buildTreeRows(items) : []), [items, showEditor]);
+  const editorRows = useMemo(() => visibleTreeRows(editorTree, collapsed), [collapsed, editorTree]);
   const sortedItems = useMemo(
-    () => items.toSorted((left, right) => compareWbsCode(left.wbsCode, right.wbsCode)),
-    [items],
+    () =>
+      showEditor
+        ? items.toSorted((left, right) => compareWbsCode(left.wbsCode, right.wbsCode))
+        : [],
+    [items, showEditor],
   );
   const descendantIds = useMemo(
     () =>
       new Map(
-        items.map((item) => [item.nodeId, collectDescendantIds(items, item.nodeId)] as const),
+        editorTree.map(
+          ({ item }) => [item.nodeId, collectDescendantIds(items, item.nodeId)] as const,
+        ),
       ),
-    [items],
+    [items, editorTree],
   );
 
   const scheduleBounds = useMemo(() => {
@@ -461,7 +633,7 @@ export const ProjectMasterSchedule = ({
     };
   }, [projectEnd, projectStart, viewItems]);
   const totalDuration = durationDays(scheduleBounds.start, scheduleBounds.end);
-  const milestoneCount = viewItems.filter(isMilestone).length;
+  const milestoneCount = viewItems.filter((item) => item.isMilestone).length;
   const outsideFrameCount = useMemo(() => {
     const frameStart = dayNumber(projectStart);
     const frameEnd = dayNumber(projectEnd);
@@ -486,9 +658,17 @@ export const ProjectMasterSchedule = ({
     if (frameEnd != null) ends.push(frameEnd);
     if (starts.length === 0 || ends.length === 0) return null;
 
-    const start = Math.min(...starts);
-    const end = Math.max(...ends);
+    const start = rangeStart ?? Math.min(...starts);
+    const end = rangeEnd ?? Math.max(...ends);
+    if (end < start) return null;
     const total = Math.max(1, end - start + 1);
+    const days =
+      total <= 62
+        ? Array.from({ length: total }, (_, index) => {
+            const date = new Date((start + index) * DAY_MS);
+            return formatDate(date, lang, { day: "2-digit", month: "2-digit", timeZone: "UTC" });
+          })
+        : [];
     const months: Array<{
       key: string;
       left: number;
@@ -500,13 +680,15 @@ export const ProjectMasterSchedule = ({
     const first = new Date(start * DAY_MS);
     let year = first.getUTCFullYear();
     let month = first.getUTCMonth();
-    while (true) {
-      const monthStart = Date.UTC(year, month, 1) / DAY_MS;
-      const nextMonthStart = Date.UTC(year, month + 1, 1) / DAY_MS;
+    // A partially typed year must not create thousands of month columns.
+    const longRange = total > 3660;
+    while (!days.length && !longRange) {
+      const date = new Date(0);
+      const monthStart = date.setUTCFullYear(year, month, 1) / DAY_MS;
+      const nextMonthStart = new Date(date).setUTCMonth(month + 1) / DAY_MS;
       const visibleStart = Math.max(start, monthStart);
       const visibleEnd = Math.min(end + 1, nextMonthStart);
       if (visibleEnd > visibleStart) {
-        const date = new Date(Date.UTC(year, month, 1));
         months.push({
           key: `${year}-${month}`,
           left: ((visibleStart - start) / total) * 100,
@@ -526,6 +708,14 @@ export const ProjectMasterSchedule = ({
     // The year sits in its own band above the months so a month label never has
     // to carry four digits and get clipped in a narrow column.
     const years: Array<{ key: string; left: number; width: number; label: string }> = [];
+    if (longRange) {
+      for (let i = 0; i < 5; i++) {
+        const label = String(
+          new Date((start + Math.floor((total * i) / 5)) * DAY_MS).getUTCFullYear(),
+        );
+        years.push({ key: label, label, left: i * 20, width: 20 });
+      }
+    }
     for (const month of months) {
       const yearKey = month.key.slice(0, month.key.indexOf("-"));
       const current = years[years.length - 1];
@@ -541,6 +731,10 @@ export const ProjectMasterSchedule = ({
       start,
       total,
       months,
+      days,
+      period: [start, end]
+        .map((day) => formatDate(new Date(day * DAY_MS), lang, { ...DATE_2DIGIT, timeZone: "UTC" }))
+        .join(" – "),
       years,
       // Every month is labelled while the axis has room for it. Longer spans
       // fall back to every second or third month so labels stay readable; each
@@ -554,7 +748,7 @@ export const ProjectMasterSchedule = ({
       frameWidth:
         frameStart != null && frameEnd != null ? ((frameEnd - frameStart + 1) / total) * 100 : null,
     };
-  }, [monthLabel, projectEnd, projectStart, viewItems]);
+  }, [lang, monthLabel, projectEnd, projectStart, rangeStart, rangeEnd, viewItems]);
 
   const barStyle = useCallback(
     (item: DraftItem) => {
@@ -1396,7 +1590,7 @@ export const ProjectMasterSchedule = ({
                       </div>
                     </td>
                     <td className="whitespace-nowrap py-2 pr-2 align-middle text-xs tabular-nums text-muted-foreground">
-                      {isMilestone(item) ? t("scheduleUx.milestone") : formatDuration(duration)}
+                      {item.isMilestone ? t("scheduleUx.milestone") : formatDuration(duration)}
                     </td>
                     <td className="py-2 pl-2 align-middle">
                       <div className="flex items-center justify-end gap-1">
@@ -1591,8 +1785,8 @@ export const ProjectMasterSchedule = ({
         </AlertDialogContent>
       </AlertDialog>
 
-      <header className="flex flex-col gap-4 border-b pb-4 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start lg:gap-6">
-        <div className="min-w-0">
+      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b pb-4">
+        <div className="min-w-0 flex-[1_1_20rem]">
           <h2 className="flex items-center gap-2 text-base font-semibold">
             {t("operationalProjects.schedule.title")}
             <InfoTip>{t("scheduleUx.masterSubtitle")}</InfoTip>
@@ -1702,7 +1896,7 @@ export const ProjectMasterSchedule = ({
             {schedule.publishedRevisionId != null && has(ADMIN_PERMS.constructionTasks) && (
               <Button asChild variant="outline" className="w-full sm:w-auto">
                 <Link to={`/admin/construction/cm/schedule?projectId=${projectId}`}>
-                  {t("scheduleUx.openProgress")}
+                  {t("projectScheduleProgress.openConstruction")}
                 </Link>
               </Button>
             )}
@@ -1999,6 +2193,14 @@ export const ProjectMasterSchedule = ({
                           {formatScheduleDate(projectEnd)}
                         </p>
                       )}
+                      {progress && (
+                        <ScheduleProgressSummary progress={progress} onShowLate={showLateItems} />
+                      )}
+                      {progressError && (
+                        <p role="alert" className="text-xs text-muted-foreground">
+                          {progressError}
+                        </p>
+                      )}
                     </div>
 
                     {outsideFrameCount > 0 && (
@@ -2014,240 +2216,563 @@ export const ProjectMasterSchedule = ({
                       </div>
                     )}
 
-                    <div className="-mx-4 overflow-x-auto border-y [contain:layout] sm:mx-0">
-                      <table className="w-full min-w-[1000px] table-fixed text-sm">
-                        <caption className="sr-only">
-                          {t("operationalProjects.schedule.title")} — {t("scheduleUx.items")}:{" "}
-                          {groupNumber(viewItems.length)}
-                        </caption>
-                        <colgroup>
-                          <col className="w-[9%]" />
-                          <col className="w-[26%]" />
-                          <col className="w-[8%]" />
-                          <col className="w-[10%]" />
-                          <col className="w-[10%]" />
-                          <col className="w-[37%]" />
-                        </colgroup>
-                        <thead>
-                          <tr className="border-b text-left text-xs text-muted-foreground">
-                            <th scope="col" className="py-2 pl-3 pr-3 font-medium">
-                              {t("scheduleUx.wbs")}
-                            </th>
-                            <th scope="col" className="py-2 pl-8 pr-3 font-medium">
-                              {t("scheduleUx.workItem")}
-                            </th>
-                            <th scope="col" className="py-2 pr-3 font-medium">
-                              {t("scheduleUx.duration")}
-                            </th>
-                            <th scope="col" className="py-2 pr-3 font-medium">
-                              {t("operationalProjects.schedule.start")}
-                            </th>
-                            <th scope="col" className="py-2 pr-3 font-medium">
-                              {t("operationalProjects.schedule.end")}
-                            </th>
-                            <th scope="col" className="py-2 pl-3 font-medium">
-                              {t("scheduleUx.timeline")}
-                            </th>
-                          </tr>
-                          {timeline && (
-                            <tr className="border-b" aria-hidden>
-                              <th colSpan={5} className="p-0" />
-                              <th scope="col" className="p-0">
-                                <div className="relative h-9">
-                                  {timeline.years.map((year) => (
-                                    <div
-                                      key={year.key}
-                                      className="absolute top-0 h-4 border-l border-border/60"
-                                      style={{
-                                        left: `${year.left}%`,
-                                        width: `${year.width}%`,
-                                      }}
-                                    >
-                                      <span className="block truncate px-1 text-xs leading-4 text-muted-foreground">
-                                        {year.label}
-                                      </span>
-                                    </div>
-                                  ))}
-                                  {timeline.months.map((month, index) => {
-                                    // Partial edge columns are too narrow for a
-                                    // label; the year band still covers them.
-                                    const labelled =
-                                      (!month.partial || timeline.months.length === 1) &&
-                                      index % timeline.labelEvery === 0;
-                                    const span = Math.min(
-                                      timeline.labelEvery,
-                                      timeline.months.length - index,
-                                    );
-                                    return (
-                                      <div
-                                        key={month.key}
-                                        className="absolute bottom-0 top-4 border-l border-border/60"
-                                        style={{
-                                          left: `${month.left}%`,
-                                          width: `${month.width}%`,
-                                        }}
-                                      >
-                                        {labelled && (
-                                          <span
-                                            className="absolute inset-y-0 left-0 block truncate px-1 text-xs leading-5 text-muted-foreground"
-                                            style={{ width: `${span * 100}%` }}
-                                          >
-                                            {month.label}
-                                          </span>
-                                        )}
-                                      </div>
-                                    );
-                                  })}
-                                  {timeline.todayLeft != null && (
-                                    <span
-                                      className="absolute inset-y-0 w-px bg-info"
-                                      style={{ left: `${timeline.todayLeft}%` }}
-                                    />
-                                  )}
-                                </div>
-                              </th>
-                            </tr>
+                    <div
+                      ref={rowsRef}
+                      data-testid="master-schedule-rows"
+                      role="region"
+                      aria-label={t("scheduleUx.items")}
+                      tabIndex={-1}
+                      className={cn(
+                        "@container scroll-mt-24 space-y-2",
+                        fullscreen &&
+                          "flex h-dvh w-full flex-col overflow-auto overscroll-contain bg-card px-4 pb-4 sm:px-6",
+                        fullscreen === "window" && "fixed inset-0 z-50",
+                      )}
+                    >
+                      <div
+                        className={cn(
+                          "flex flex-wrap items-center justify-between gap-2",
+                          fullscreen && "sticky top-0 z-10 border-b bg-card py-2",
+                        )}
+                      >
+                        <span className="me-auto text-sm font-semibold max-sm:basis-full">
+                          {fullscreen
+                            ? t("operationalProjects.schedule.title")
+                            : t("scheduleUx.items")}
+                          {fullscreen && selected && ` · v${selected.version}`}
+                        </span>
+                        {showTree && branchIds.length > 0 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="max-sm:min-h-11 px-2"
+                            onClick={toggleAllBranches}
+                          >
+                            {hasCollapsedBranch ? (
+                              <ChevronsUpDown aria-hidden />
+                            ) : (
+                              <ChevronsDownUp aria-hidden />
+                            )}
+                            {t(
+                              hasCollapsedBranch
+                                ? "scheduleUx.expandItem"
+                                : "scheduleUx.collapseItem",
+                              { name: t("common.all").toLocaleLowerCase() },
+                            )}
+                          </Button>
+                        )}
+                        <Button
+                          ref={expandRef}
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="max-sm:min-h-11"
+                          aria-expanded={!!fullscreen}
+                          onClick={() => void toggleFullscreen()}
+                        >
+                          {fullscreen ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
+                          {t(
+                            fullscreen
+                              ? "emailTemplate.editor.minimize"
+                              : "emailTemplate.editor.fullscreen",
                           )}
-                        </thead>
-                        <tbody>
-                          {treeRows.map((row) => {
-                            const item = row.item;
-                            const duration = durationDays(item.plannedStart, item.plannedEnd);
-                            const bar = barStyle(item);
-                            const milestone = milestoneStyle(item);
-                            return (
-                              <tr
-                                key={item.nodeId}
-                                className={cn(
-                                  "border-b transition-colors last:border-0 hover:bg-muted/30",
-                                  row.depth === 0 && "bg-muted/30",
-                                )}
+                        </Button>
+                      </div>
+                      <div className="flex flex-wrap items-end gap-2 rounded-lg border bg-muted/20 p-2.5">
+                        <label className="min-w-0 flex-1 space-y-1 text-xs font-medium sm:flex-none">
+                          {t("surveys.filter.dateFrom")}
+                          <Input
+                            type="date"
+                            className="min-h-11 min-w-0 px-1 text-sm sm:min-h-9 sm:w-40"
+                            value={fromDate}
+                            onChange={(event) => setFromDate(event.target.value)}
+                          />
+                        </label>
+                        <label className="min-w-0 flex-1 space-y-1 text-xs font-medium sm:flex-none">
+                          {t("surveys.filter.dateTo")}
+                          <Input
+                            type="date"
+                            className="min-h-11 min-w-0 px-1 text-sm sm:min-h-9 sm:w-40"
+                            value={toDate}
+                            aria-invalid={invalidRange}
+                            onChange={(event) => setToDate(event.target.value)}
+                          />
+                        </label>
+                        <div className="flex w-full flex-wrap items-center justify-between gap-2 @min-[680px]:w-auto @min-[680px]:flex-1">
+                          {invalidRange ? (
+                            <span role="alert" className="text-sm text-destructive">
+                              {t("form.invalidDateRange")}
+                            </span>
+                          ) : (
+                            timeline && (
+                              <span
+                                role="status"
+                                className="py-2 text-xs tabular-nums text-muted-foreground"
                               >
-                                <td className="py-2 pl-3 pr-3 align-middle text-xs font-medium tabular-nums text-muted-foreground">
-                                  {item.wbsCode}
-                                </td>
-                                <td className="py-2 pr-3 align-middle">
-                                  <div
-                                    className="flex min-w-0 items-start gap-1"
-                                    style={{ paddingLeft: `${row.depth * 16}px` }}
-                                  >
-                                    {/* One 28px slot on every row keeps the
-                                        chevron, the milestone mark and plain
-                                        titles on the same left edge. */}
-                                    <span className="-mt-1 flex h-7 w-7 shrink-0 items-center justify-center">
-                                      {row.hasChildren ? (
-                                        <button
-                                          type="button"
-                                          onClick={() => toggleCollapsed(item.nodeId)}
-                                          aria-expanded={!collapsed.has(item.nodeId)}
-                                          aria-label={t(
-                                            collapsed.has(item.nodeId)
-                                              ? "scheduleUx.expandItem"
-                                              : "scheduleUx.collapseItem",
-                                            { name: displayTitle(item) },
-                                          )}
-                                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                {timeline.period} ·{" "}
+                                <strong className="text-foreground">
+                                  {formatDuration(timeline.total)}
+                                </strong>
+                              </span>
+                            )
+                          )}
+                          {(fromDate || toDate) && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                setFromDate("");
+                                setToDate("");
+                                setRowFilter("all");
+                              }}
+                            >
+                              {t("common.reset")}
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                      {rangeProgress && (
+                        <ScheduleProgressToolbar
+                          progress={rangeProgress}
+                          filter={rowFilter}
+                          onFilter={setRowFilter}
+                          view={view}
+                          onView={setView}
+                        />
+                      )}
+                      {visibleRows.length === 0 ? (
+                        <p
+                          role="status"
+                          className="border-y px-3 py-5 text-sm text-muted-foreground"
+                        >
+                          {t("common.noResults")}
+                        </p>
+                      ) : listMode ? (
+                        <ScheduleProgressList
+                          rows={visibleRows.map((row) => ({
+                            nodeId: row.item.nodeId,
+                            wbsCode: row.item.wbsCode,
+                            title: displayTitle(row.item),
+                            period: row.item.isMilestone
+                              ? formatScheduleDate(row.item.plannedStart)
+                              : `${formatScheduleDate(row.item.plannedStart)} – ${formatScheduleDate(row.item.plannedEnd)} · ${formatDuration(durationDays(row.item.plannedStart, row.item.plannedEnd))}`,
+                            depth: row.depth,
+                            hasChildren: row.hasChildren,
+                            collapsed: collapsed.has(row.item.nodeId),
+                            isMilestone: row.item.isMilestone,
+                          }))}
+                          progressRows={progressRows}
+                          linkedWork={linkedWork}
+                          workPanel={workPanel}
+                          onToggle={toggleCollapsed}
+                        />
+                      ) : (
+                        <div
+                          className={cn(
+                            "-mx-4 overflow-auto border-y [contain:layout] sm:mx-0",
+                            fullscreen ? "min-h-48 flex-1" : "max-h-[75vh]",
+                          )}
+                        >
+                          <table className="w-full min-w-[520px] table-fixed text-sm">
+                            <caption className="sr-only">
+                              {t("operationalProjects.schedule.title")} — {t("scheduleUx.items")}:{" "}
+                              {groupNumber(viewItems.length)}
+                            </caption>
+                            <colgroup>
+                              <col
+                                className={cn(
+                                  "hidden @min-[1000px]:table-column",
+                                  showActual ? "w-[8%]" : "w-[9%]",
+                                )}
+                              />
+                              <col
+                                className={
+                                  showActual
+                                    ? "w-[41%] @min-[1000px]:w-[24%]"
+                                    : "w-[45%] @min-[1000px]:w-[26%]"
+                                }
+                              />
+                              <col
+                                className={cn(
+                                  "hidden @min-[1000px]:table-column",
+                                  showActual ? "w-[7%]" : "w-[8%]",
+                                )}
+                              />
+                              <col
+                                className={cn(
+                                  "hidden @min-[1000px]:table-column",
+                                  showActual ? "w-[9%]" : "w-[10%]",
+                                )}
+                              />
+                              <col
+                                className={cn(
+                                  "hidden @min-[1000px]:table-column",
+                                  showActual ? "w-[9%]" : "w-[10%]",
+                                )}
+                              />
+                              {showActual && <col className="w-[22%] @min-[1000px]:w-[11%]" />}
+                              <col
+                                className={
+                                  showActual
+                                    ? "w-[37%] @min-[1000px]:w-[32%]"
+                                    : "w-[55%] @min-[1000px]:w-[37%]"
+                                }
+                              />
+                            </colgroup>
+                            <thead className="sticky top-0 z-[3] bg-card">
+                              <tr className="border-b text-left text-xs text-muted-foreground">
+                                <th
+                                  scope="col"
+                                  className="hidden py-2 pl-3 pr-3 font-medium @min-[1000px]:table-cell"
+                                >
+                                  {t("scheduleUx.wbs")}
+                                </th>
+                                <th
+                                  scope="col"
+                                  className="sticky left-0 z-[4] border-r bg-card py-2 pl-8 pr-3 font-medium"
+                                >
+                                  {t("scheduleUx.workItem")}
+                                </th>
+                                <th
+                                  scope="col"
+                                  className="hidden py-2 pr-3 font-medium @min-[1000px]:table-cell"
+                                >
+                                  {t("scheduleUx.duration")}
+                                </th>
+                                <th
+                                  scope="col"
+                                  className="hidden py-2 pr-3 font-medium @min-[1000px]:table-cell"
+                                >
+                                  {t("operationalProjects.schedule.start")}
+                                </th>
+                                <th
+                                  scope="col"
+                                  className="hidden py-2 pr-3 font-medium @min-[1000px]:table-cell"
+                                >
+                                  {t("operationalProjects.schedule.end")}
+                                </th>
+                                {showActual && (
+                                  <th scope="col" className="px-1.5 py-2 font-medium">
+                                    {t("projectScheduleProgress.actualVsPlan")}
+                                  </th>
+                                )}
+                                <th scope="col" className="py-2 pl-3 font-medium">
+                                  {t("scheduleUx.timeline")}
+                                </th>
+                              </tr>
+                              {timeline && (
+                                <tr className="border-b" aria-hidden>
+                                  <th colSpan={showActual ? 2 : 1} className="p-0" />
+                                  <th colSpan={4} className="hidden p-0 @min-[1000px]:table-cell" />
+                                  <th scope="col" className="p-0">
+                                    <div className="relative h-9">
+                                      {timeline.days.length ? (
+                                        <div
+                                          className="flex h-full items-stretch"
+                                          data-testid="schedule-days"
                                         >
-                                          {collapsed.has(item.nodeId) ? (
-                                            <ChevronRight className="h-4 w-4" />
-                                          ) : (
-                                            <ChevronDown className="h-4 w-4" />
-                                          )}
-                                        </button>
-                                      ) : isMilestone(item) ? (
-                                        <Diamond
-                                          className="h-3 w-3 shrink-0 text-muted-foreground"
-                                          aria-hidden
-                                        />
-                                      ) : null}
-                                    </span>
-                                    <span
-                                      className={cn(
-                                        "min-w-0 break-words",
-                                        row.depth === 0 && "font-medium",
+                                          {timeline.days.map((date, index) => (
+                                            <div
+                                              key={index}
+                                              title={date}
+                                              className="relative min-w-0 flex-1 border-l"
+                                            >
+                                              {index % Math.ceil(timeline.total / 4) === 0 &&
+                                                (timeline.total - index) * 4 >= timeline.total && (
+                                                  <span className="pointer-events-none absolute left-1 top-2 z-[1] whitespace-nowrap bg-card text-xs tabular-nums">
+                                                    {date}
+                                                  </span>
+                                                )}
+                                            </div>
+                                          ))}
+                                        </div>
+                                      ) : (
+                                        <>
+                                          {timeline.years.map((year) => (
+                                            <div
+                                              key={year.key}
+                                              className="absolute top-0 h-4 border-l border-border/60"
+                                              style={{
+                                                left: `${year.left}%`,
+                                                width: `${year.width}%`,
+                                              }}
+                                            >
+                                              <span className="block truncate px-1 text-xs leading-4 text-muted-foreground">
+                                                {year.label}
+                                              </span>
+                                            </div>
+                                          ))}
+                                          {timeline.months.map((month, index) => {
+                                            // Partial edge columns are too narrow for a
+                                            // label; the year band still covers them.
+                                            const labelled =
+                                              (!month.partial || timeline.months.length === 1) &&
+                                              index % timeline.labelEvery === 0;
+                                            const span = Math.min(
+                                              timeline.labelEvery,
+                                              timeline.months.length - index,
+                                            );
+                                            return (
+                                              <div
+                                                key={month.key}
+                                                className="absolute bottom-0 top-4 border-l border-border/60"
+                                                style={{
+                                                  left: `${month.left}%`,
+                                                  width: `${month.width}%`,
+                                                }}
+                                              >
+                                                {labelled && (
+                                                  <span
+                                                    className="absolute inset-y-0 left-0 block truncate px-1 text-xs leading-5 text-muted-foreground"
+                                                    style={{ width: `${span * 100}%` }}
+                                                  >
+                                                    {month.label}
+                                                  </span>
+                                                )}
+                                              </div>
+                                            );
+                                          })}
+                                        </>
                                       )}
-                                    >
-                                      {displayTitle(item)}
-                                    </span>
-                                  </div>
-                                </td>
-                                <td className="whitespace-nowrap py-2 pr-3 align-middle text-xs tabular-nums text-muted-foreground">
-                                  {isMilestone(item)
-                                    ? t("scheduleUx.milestone")
-                                    : formatDuration(duration)}
-                                </td>
-                                <td className="whitespace-nowrap py-2 pr-3 align-middle text-xs tabular-nums">
-                                  {formatScheduleDate(item.plannedStart)}
-                                </td>
-                                <td className="whitespace-nowrap py-2 pr-3 align-middle text-xs tabular-nums">
-                                  {formatScheduleDate(item.plannedEnd)}
-                                </td>
-                                <td className="py-2 align-middle">
-                                  {timeline ? (
-                                    <div className="relative h-8">
-                                      {timeline.frameLeft != null &&
-                                        timeline.frameWidth != null && (
-                                          <span
-                                            className="absolute inset-y-2 rounded-sm bg-muted/60"
-                                            style={{
-                                              left: `${timeline.frameLeft}%`,
-                                              width: `${timeline.frameWidth}%`,
-                                            }}
-                                            aria-hidden
-                                          />
-                                        )}
-                                      {isMilestone(item) && milestone ? (
-                                        <span
-                                          className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[1px] bg-foreground ring-2 ring-background"
-                                          style={milestone}
-                                          aria-hidden
-                                        />
-                                      ) : bar ? (
-                                        <span
-                                          className={cn(
-                                            "absolute top-1/2 h-2 -translate-y-1/2 rounded-sm",
-                                            row.hasChildren
-                                              ? "bg-foreground/30"
-                                              : "bg-foreground/55",
-                                          )}
-                                          style={{ ...bar, minWidth: "3px" }}
-                                          aria-hidden
-                                        />
-                                      ) : null}
                                       {timeline.todayLeft != null && (
                                         <span
                                           className="absolute inset-y-0 w-px bg-info"
                                           style={{ left: `${timeline.todayLeft}%` }}
-                                          aria-hidden
                                         />
                                       )}
                                     </div>
-                                  ) : (
-                                    <span className="text-xs text-muted-foreground">—</span>
-                                  )}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="h-2 w-4 rounded-sm bg-foreground/55" aria-hidden />
-                        {t("scheduleUx.duration")}
-                      </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="h-2 w-2 rotate-45 bg-foreground" aria-hidden />
-                        {t("scheduleUx.milestone")}
-                      </span>
-                      {timeline?.todayLeft != null && (
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="h-3 w-px bg-info" aria-hidden />
-                          {t("scheduleUx.today")}
-                        </span>
+                                  </th>
+                                </tr>
+                              )}
+                            </thead>
+                            <tbody>
+                              {visibleRows.map((row) => {
+                                const item = row.item;
+                                const duration = durationDays(item.plannedStart, item.plannedEnd);
+                                const bar = barStyle(item);
+                                const milestone = milestoneStyle(item);
+                                const progressRow = progressRows.get(item.nodeId);
+                                const panel = progressRow && workPanel(progressRow);
+                                return (
+                                  <Fragment key={item.nodeId}>
+                                    <tr
+                                      className={cn(
+                                        "group border-b transition-colors last:border-0 hover:bg-muted/30",
+                                        row.depth === 0 && "bg-muted",
+                                      )}
+                                    >
+                                      <td className="hidden @min-[1000px]:table-cell py-2 pl-3 pr-3 align-middle text-xs font-medium tabular-nums text-muted-foreground">
+                                        {item.wbsCode}
+                                      </td>
+                                      <td
+                                        className={cn(
+                                          "sticky left-0 z-[1] border-r py-2 pr-3 align-middle group-hover:bg-muted",
+                                          row.depth === 0 ? "bg-muted" : "bg-card",
+                                        )}
+                                      >
+                                        <div
+                                          className="flex min-w-0 items-start gap-1"
+                                          style={{ paddingLeft: `${row.depth * 16}px` }}
+                                        >
+                                          {/* One 28px slot on every row keeps the
+                                        chevron, the milestone mark and plain
+                                        titles on the same left edge. */}
+                                          <span className="-mt-1 flex h-7 w-7 shrink-0 items-center justify-center [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11">
+                                            {row.hasChildren ? (
+                                              <button
+                                                type="button"
+                                                onClick={() => toggleCollapsed(item.nodeId)}
+                                                aria-expanded={!collapsed.has(item.nodeId)}
+                                                aria-label={t(
+                                                  collapsed.has(item.nodeId)
+                                                    ? "scheduleUx.expandItem"
+                                                    : "scheduleUx.collapseItem",
+                                                  { name: displayTitle(item) },
+                                                )}
+                                                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                              >
+                                                {collapsed.has(item.nodeId) ? (
+                                                  <ChevronRight className="h-4 w-4" />
+                                                ) : (
+                                                  <ChevronDown className="h-4 w-4" />
+                                                )}
+                                              </button>
+                                            ) : item.isMilestone ? (
+                                              <Diamond
+                                                className="h-3 w-3 shrink-0 text-muted-foreground"
+                                                aria-hidden
+                                              />
+                                            ) : null}
+                                          </span>
+                                          <span
+                                            className={cn(
+                                              "min-w-0 break-words",
+                                              row.depth === 0 && "font-medium",
+                                            )}
+                                          >
+                                            <span className="me-1 text-xs tabular-nums text-muted-foreground @min-[1000px]:hidden">
+                                              {item.wbsCode}
+                                            </span>
+                                            {displayTitle(item)}
+                                          </span>
+                                        </div>
+                                        <div className="mt-1 pl-2 text-xs tabular-nums text-muted-foreground @min-[1000px]:hidden">
+                                          {formatScheduleDate(item.plannedStart)}
+                                          {!item.isMilestone &&
+                                            ` – ${formatScheduleDate(item.plannedEnd)}`}
+                                          <span className="block">
+                                            {item.isMilestone
+                                              ? t("scheduleUx.milestone")
+                                              : formatDuration(duration)}
+                                          </span>
+                                        </div>
+                                      </td>
+                                      <td className="hidden @min-[1000px]:table-cell whitespace-nowrap py-2 pr-3 align-middle text-xs tabular-nums text-muted-foreground">
+                                        {item.isMilestone
+                                          ? t("scheduleUx.milestone")
+                                          : formatDuration(duration)}
+                                      </td>
+                                      <td className="hidden @min-[1000px]:table-cell whitespace-nowrap py-2 pr-3 align-middle text-xs tabular-nums">
+                                        {formatScheduleDate(item.plannedStart)}
+                                      </td>
+                                      <td className="hidden @min-[1000px]:table-cell whitespace-nowrap py-2 pr-3 align-middle text-xs tabular-nums">
+                                        {formatScheduleDate(item.plannedEnd)}
+                                      </td>
+                                      {showActual && (
+                                        <td className="px-1.5 py-2 align-middle text-xs">
+                                          <ScheduleActualCell row={progressRow}>
+                                            {progressRow && linkedWork(progressRow)}
+                                          </ScheduleActualCell>
+                                        </td>
+                                      )}
+                                      <td className="py-2 align-middle">
+                                        {timeline ? (
+                                          <div
+                                            className="relative h-8 overflow-hidden"
+                                            style={
+                                              timeline.days.length
+                                                ? {
+                                                    backgroundImage:
+                                                      "linear-gradient(to right, hsl(var(--border)) 1px, transparent 1px)",
+                                                    backgroundSize: `${100 / timeline.total}% 100%`,
+                                                  }
+                                                : undefined
+                                            }
+                                          >
+                                            {timeline.frameLeft != null &&
+                                              timeline.frameWidth != null && (
+                                                <span
+                                                  className="absolute inset-y-2 rounded-sm bg-muted/60"
+                                                  style={{
+                                                    left: `${timeline.frameLeft}%`,
+                                                    width: `${timeline.frameWidth}%`,
+                                                  }}
+                                                  aria-hidden
+                                                />
+                                              )}
+                                            {item.isMilestone && milestone ? (
+                                              <span
+                                                className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[1px] bg-warning ring-2 ring-background"
+                                                style={milestone}
+                                                aria-hidden
+                                              />
+                                            ) : bar ? (
+                                              <span
+                                                className={cn(
+                                                  "absolute top-1/2 h-2 -translate-y-1/2 overflow-hidden rounded-sm",
+                                                  row.hasChildren
+                                                    ? "bg-info/70"
+                                                    : progressRow?.status === "Delayed"
+                                                      ? "bg-danger/25"
+                                                      : progressRow?.status === "OnTrack"
+                                                        ? "bg-success/25"
+                                                        : "bg-info/25",
+                                                )}
+                                                style={{ ...bar, minWidth: "3px" }}
+                                                aria-hidden
+                                              >
+                                                {progressRow?.actualPercent != null && (
+                                                  <span
+                                                    className={cn(
+                                                      "absolute inset-y-0 left-0",
+                                                      progressRow.status === "Delayed"
+                                                        ? "bg-danger"
+                                                        : progressRow.status === "Early"
+                                                          ? "bg-info"
+                                                          : "bg-success",
+                                                    )}
+                                                    style={{
+                                                      width: `${Math.min(Math.max(progressRow.actualPercent, 0), 100)}%`,
+                                                    }}
+                                                  />
+                                                )}
+                                              </span>
+                                            ) : null}
+                                            {timeline.todayLeft != null && (
+                                              <span
+                                                className="absolute inset-y-0 w-px bg-info"
+                                                style={{ left: `${timeline.todayLeft}%` }}
+                                                aria-hidden
+                                              />
+                                            )}
+                                          </div>
+                                        ) : (
+                                          <span className="text-xs text-muted-foreground">—</span>
+                                        )}
+                                      </td>
+                                    </tr>
+                                    {panel && (
+                                      <tr className="border-b">
+                                        <td colSpan={7} className="p-2">
+                                          {panel}
+                                        </td>
+                                      </tr>
+                                    )}
+                                  </Fragment>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
                       )}
-                      <span>{t("scheduleUx.timelineHint")}</span>
+                      {!listMode && (
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="h-2 w-4 rounded-sm bg-info/25" aria-hidden />
+                            {t("scheduleUx.duration")}
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="h-2 w-2 rotate-45 bg-warning" aria-hidden />
+                            {t("scheduleUx.milestone")}
+                          </span>
+                          {showActual &&
+                            (["OnTrack", "Early", "Delayed"] as const).map((status) => (
+                              <span key={status} className="inline-flex items-center gap-1.5">
+                                <span
+                                  className={cn(
+                                    "h-2 w-4 rounded-sm",
+                                    status === "Delayed"
+                                      ? "bg-danger"
+                                      : status === "Early"
+                                        ? "bg-info"
+                                        : "bg-success",
+                                  )}
+                                  aria-hidden
+                                />
+                                {t(`projectScheduleProgress.row.${status}`)}
+                              </span>
+                            ))}
+                          {timeline?.todayLeft != null && (
+                            <span className="inline-flex items-center gap-1.5">
+                              <span className="h-3 w-px bg-info" aria-hidden />
+                              {t("scheduleUx.today")}
+                            </span>
+                          )}
+                          <span>{t("scheduleUx.timelineHint")}</span>
+                        </div>
+                      )}
                     </div>
                   </>
                 )}

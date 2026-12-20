@@ -14,7 +14,7 @@ import {
   LockKeyhole,
   UserRoundCheck,
 } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { PageHeader } from "@/components/admin/ListLayout";
@@ -103,12 +103,27 @@ interface KpiEvidenceRecord {
   Basis: number;
   /** Permits: times the authority sent the permit back. */
   ReturnCount?: number | null;
+  ScheduleSnapshot?: {
+    ProjectId: number;
+    RevisionVersion: number;
+    AsOfDate: string;
+    PlanPercent: number;
+    ActualPercent: number;
+    DelayPercent: number;
+  } | null;
 }
 
 /** The records behind a value, by code and name, with what each one contributed. */
-const KpiEvidence = ({ item }: { item: KpiScoreResponse }) => {
-  const { t } = useI18n();
+const KpiEvidence = ({
+  item,
+  openableScheduleProjectIds,
+}: {
+  item: KpiScoreResponse;
+  openableScheduleProjectIds?: number[];
+}) => {
+  const { t, lang } = useI18n();
   const formatValue = useKpiValueFormat();
+  const points = numberFormatter({ maximumFractionDigits: 1 });
   let evidence: { Records?: KpiEvidenceRecord[]; RecordIds?: unknown[] } = {};
   try {
     evidence = JSON.parse(item.evidenceJson) ?? {};
@@ -124,17 +139,44 @@ const KpiEvidence = ({ item }: { item: KpiScoreResponse }) => {
       <ul className="mt-1 max-h-48 max-w-md space-y-1 overflow-y-auto">
         {records.map((record) => (
           <li key={`${record.Type}-${record.Id}`} className="flex justify-between gap-3">
-            <span className="min-w-0 break-words">
-              {[
-                record.Code,
-                record.Name,
-                record.ReturnCount != null
-                  ? t("permits.returnCount", { count: record.ReturnCount })
-                  : "",
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
+            <div className="min-w-0 break-words">
+              <p>
+                {[
+                  record.Code,
+                  record.Name,
+                  record.ReturnCount != null
+                    ? t("permits.returnCount", { count: record.ReturnCount })
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              {record.ScheduleSnapshot && (
+                <div className="mt-1 space-y-1 tabular-nums">
+                  <p>
+                    {t("kpi.scheduleEvidence.date", {
+                      date: formatDate(record.ScheduleSnapshot.AsOfDate, lang, DATE_2DIGIT),
+                      version: record.ScheduleSnapshot.RevisionVersion,
+                    })}
+                  </p>
+                  <p>
+                    {t("kpi.scheduleEvidence.figures", {
+                      plan: formatValue(record.ScheduleSnapshot.PlanPercent, "Percent"),
+                      actual: formatValue(record.ScheduleSnapshot.ActualPercent, "Percent"),
+                      delay: points.format(record.ScheduleSnapshot.DelayPercent),
+                    })}
+                  </p>
+                  {openableScheduleProjectIds?.includes(record.ScheduleSnapshot.ProjectId) && (
+                    <Link
+                      className="inline-block py-1 font-medium text-primary underline underline-offset-2"
+                      to={`/admin/operational-projects/${record.ScheduleSnapshot.ProjectId}?tab=schedule&view=progress`}
+                    >
+                      {t("kpi.scheduleEvidence.openCurrent")}
+                    </Link>
+                  )}
+                </div>
+              )}
+            </div>
             <span className="shrink-0">
               {item.aggregation === "Rate"
                 ? formatValue((record.Value / record.Basis) * 100, item.unit)
@@ -687,7 +729,12 @@ const KpiDashboard = () => {
                                     {item.sourceModule} · {t("kpi.version")} v
                                     {item.definitionVersion}
                                   </p>
-                                  <KpiEvidence item={item} />
+                                  <KpiEvidence
+                                    item={item}
+                                    openableScheduleProjectIds={
+                                      dashboard.openableScheduleProjectIds
+                                    }
+                                  />
                                 </details>
                               </td>
                               <td className="md:px-3 md:py-3">
