@@ -39,6 +39,7 @@ internal static class DeletionImpactResolutions
     private static readonly Dictionary<string, Target> ByKey = new(StringComparer.Ordinal)
     {
         ["operations.rfqs"] = new(project => $"/admin/procurement-control/rfqs?projectId={project}"),
+        ["operations.variationOrders"] = new(project => $"/admin/construction/variation-orders?projectId={project}"),
         ["operations.procurementApprovedBoqs"] = new(
             project => $"/admin/procurement-control?projectId={project}",
             (project, id) => $"/admin/procurement-control/projects/{project}/boq/{id}"),

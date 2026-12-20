@@ -220,6 +220,12 @@ internal static class AggregateDeletionService
             await AddSeedDeletionTombstonesAsync(
                 db, EntityTypes.OperationalProject, [project.Code], userId, ct);
         }
+        // The Project and its BOQ revisions point at each other, so the pointer is cleared in its own save first.
+        if (project.FinalProjectBoqRevisionId is not null)
+        {
+            project.FinalProjectBoqRevisionId = null;
+            await db.SaveChangesAsync(ct);
+        }
         var designProjectIds = await db.DesignProjects
             .Where(item => item.OperationalProjectId == projectId)
             .Select(item => item.Id)
@@ -334,7 +340,6 @@ internal static class AggregateDeletionService
             if (transfer.ToProjectId == projectId) transfer.ToProjectId = null;
         }
 
-        project.FinalProjectBoqRevisionId = null;
         var materialAlerts = await db.MaterialAlerts
             .Where(item => item.OperationalProjectId == projectId)
             .ToListAsync(ct);
@@ -369,10 +374,8 @@ internal static class AggregateDeletionService
                  item.Status == AccountingCorrectionStatus.Rejected))
             .ToListAsync(ct);
         db.AccountingCorrections.RemoveRange(removableCorrections);
-        var removableBoqs = await db.ProjectBoqRevisions
-            .Where(item => item.OperationalProjectId == projectId && item.Status != ProjectBoqRevisionStatus.Approved)
-            .ToListAsync(ct);
-        db.ProjectBoqRevisions.RemoveRange(removableBoqs);
+        await DeleteRfqsAsync(db, projectId, ct);
+        await DeleteBoqRevisionsAsync(db, projectId, ct);
         db.ApprovalEmails.RemoveRange(await DeletionImpactPlanner.ProjectApprovalEmails(db, projectId).ToListAsync(ct));
 
         var deletedDocuments = await db.ProjectDocuments
@@ -390,6 +393,63 @@ internal static class AggregateDeletionService
         await RemoveTranslationsAsync(db, EntityTypes.PermitChecklistItem, legalPermitIds, ct);
         await RemoveTranslationsAsync(db, EntityTypes.OperationalProject, new[] { projectId }, ct);
         db.OperationalProjects.Remove(project);
+    }
+
+    /// <summary>RFQs of a deleted Project with their bids, awards and document links; the files go with the Project documents.</summary>
+    private static async Task DeleteRfqsAsync(AppDbContext db, int projectId, CancellationToken ct)
+    {
+        var rfqs = await db.Rfqs.AsSplitQuery()
+            .Include(item => item.Lines)
+            .Include(item => item.Invitations)
+            .Include(item => item.Events)
+            .Include(item => item.Documents)
+            .Include(item => item.Bids).ThenInclude(item => item.Lines)
+            .Include(item => item.Awards).ThenInclude(item => item.Lines).ThenInclude(item => item.MaterialRequestAllocations)
+            .Where(item => item.OperationalProjectId == projectId)
+            .ToListAsync(ct);
+        foreach (var rfq in rfqs) rfq.SelectedBidId = null;
+        db.RemoveRange(rfqs.SelectMany(rfq => rfq.Awards.SelectMany(award => award.Lines.SelectMany(line => line.MaterialRequestAllocations))));
+        db.RemoveRange(rfqs.SelectMany(rfq => rfq.Awards.SelectMany(award => award.Lines)));
+        db.RemoveRange(rfqs.SelectMany(rfq => rfq.Awards));
+        db.RemoveRange(rfqs.SelectMany(rfq => rfq.Documents));
+        db.RemoveRange(rfqs.SelectMany(rfq => rfq.Bids.SelectMany(bid => bid.Lines)));
+        db.RemoveRange(rfqs.SelectMany(rfq => rfq.Bids));
+        db.RemoveRange(rfqs.SelectMany(rfq => rfq.Lines));
+        db.RemoveRange(rfqs.SelectMany(rfq => rfq.Invitations));
+        db.RemoveRange(rfqs.SelectMany(rfq => rfq.Events));
+        db.Rfqs.RemoveRange(rfqs);
+    }
+
+    /// <summary>
+    /// BOQ revisions of a deleted Project, approved ones included, with every row that points at their lines.
+    /// Quotes keep their own record and only lose the pointer to the revision.
+    /// </summary>
+    private static async Task DeleteBoqRevisionsAsync(AppDbContext db, int projectId, CancellationToken ct)
+    {
+        var revisions = await db.ProjectBoqRevisions
+            .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct);
+        var revisionIds = revisions.Select(item => item.Id).ToList();
+        var lines = await db.ProjectBoqLines.Where(item => revisionIds.Contains(item.ProjectBoqRevisionId)).ToListAsync(ct);
+        var lineIds = lines.Select(item => item.Id).ToList();
+        var contractLines = await db.ContractLines.Where(item => lineIds.Contains(item.ProjectBoqLineId)).ToListAsync(ct);
+        var contractLineIds = contractLines.Select(item => item.Id).ToList();
+        db.WarehouseReceiptLines.RemoveRange(await db.WarehouseReceiptLines
+            .Where(item => item.ContractLineId.HasValue && contractLineIds.Contains(item.ContractLineId.Value)).ToListAsync(ct));
+        db.WarehouseIssueLines.RemoveRange(await db.WarehouseIssueLines
+            .Where(item => lineIds.Contains(item.ProjectBoqLineId)).ToListAsync(ct));
+        db.MaterialRequestLines.RemoveRange(await db.MaterialRequestLines
+            .Where(item => lineIds.Contains(item.ProjectBoqLineId)).ToListAsync(ct));
+        db.ContractLines.RemoveRange(contractLines);
+        foreach (var quote in await db.Quotes
+                     .Where(item => item.ProjectBoqRevisionId.HasValue && revisionIds.Contains(item.ProjectBoqRevisionId.Value))
+                     .ToListAsync(ct))
+            quote.ProjectBoqRevisionId = null;
+        foreach (var snapshot in await db.QuoteVersionSnapshots
+                     .Where(item => item.ProjectBoqRevisionId.HasValue && revisionIds.Contains(item.ProjectBoqRevisionId.Value))
+                     .ToListAsync(ct))
+            snapshot.ProjectBoqRevisionId = null;
+        db.ProjectBoqLines.RemoveRange(lines);
+        db.ProjectBoqRevisions.RemoveRange(revisions);
     }
 
     /// <summary>Construction, acceptance, as-built and handover records of a deleted Project, with or without a source dossier (Q-16).</summary>

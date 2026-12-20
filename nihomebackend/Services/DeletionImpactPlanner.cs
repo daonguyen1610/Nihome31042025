@@ -661,7 +661,7 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "operations.hseViolationEvents", DeletionImpactActions.Delete,
             db.HseViolationEvents.Where(item => item.HseViolation.OperationalProjectId == projectId), item => item.Id,
             item => item.Type.ToString(), ct);
-        await AddAsync(items, "operations.rfqs", DeletionImpactActions.Block,
+        await AddAsync(items, "operations.rfqs", DeletionImpactActions.Delete,
             db.Rfqs.Where(item => item.OperationalProjectId == projectId), item => item.Id, item => item.Code, ct);
         await AddAsync(items, "operations.materialAlerts", DeletionImpactActions.Delete,
             db.MaterialAlerts.Where(item => item.OperationalProjectId == projectId), item => item.Id,
@@ -670,11 +670,15 @@ internal static class DeletionImpactPlanner
             db.ProjectBoqRevisions.Where(item => item.OperationalProjectId == projectId &&
                 item.Status != ProjectBoqRevisionStatus.Approved), item => item.Id,
             item => $"BOQ-{item.RevisionNumber}", ct);
-        await AddAsync(items, "operations.procurementApprovedBoqs", DeletionImpactActions.Block,
+        await AddAsync(items, "operations.procurementApprovedBoqs", DeletionImpactActions.Delete,
             db.ProjectBoqRevisions.Where(item => item.OperationalProjectId == projectId &&
                 item.Status == ProjectBoqRevisionStatus.Approved), item => item.Id,
             item => $"BOQ-{item.RevisionNumber}", ct);
-        await AddAsync(items, "operations.procurementContractLines", DeletionImpactActions.Block,
+        // Approved change orders are contract evidence and point at the BOQ, so they stay a blocker.
+        await AddAsync(items, "operations.variationOrders", DeletionImpactActions.Block,
+            db.VariationOrders.Where(item => item.OperationalProjectId == projectId), item => item.Id,
+            item => item.Title, ct);
+        await AddAsync(items, "operations.procurementContractLines", DeletionImpactActions.Delete,
             db.ContractLines.Where(item => item.Contract.OperationalProjectId == projectId), item => item.Id,
             item => item.ProjectBoqLine.ItemCode, ct);
         await AddApprovalEmailsAsync(items, "operations.scheduleEmails", ScheduleApprovalEmails(db, projectId), ct,

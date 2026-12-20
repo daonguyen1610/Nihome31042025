@@ -206,6 +206,7 @@
   {"key":"deletionImpact.item.operations.financePostedCorrections","category":"deletionImpact","vi":"Bút toán điều chỉnh đã duyệt hoặc đã đảo","en":"Approved or reversed accounting corrections","zh":"已审批或已冲销的会计更正","ja":"承認済みまたは取消仕訳済みの会計修正"},
   {"key":"deletionImpact.item.operations.legalActivations","category":"deletionImpact","vi":"Hồ sơ kích hoạt pháp lý hợp đồng","en":"Contract legal activation records","zh":"合同法律启动记录","ja":"契約法務の開始記録"},
   {"key":"deletionImpact.item.operations.legalPermits","category":"deletionImpact","vi":"Mục hồ sơ pháp lý, giấy phép","en":"Permit checklist items","zh":"许可清单项目","ja":"許認可チェック項目"},
+  {"key":"deletionImpact.item.operations.variationOrders","category":"deletionImpact","vi":"Lệnh thay đổi (VO) của dự án","en":"Project variation orders","zh":"项目变更指令","ja":"プロジェクトの変更指示"},
   {"key":"deletionImpact.item.operations.procurementApprovedBoqs","category":"deletionImpact","vi":"BOQ đã duyệt","en":"Approved BOQ revisions","zh":"已审批的BOQ版本","ja":"承認済みのBOQ版"},
   {"key":"deletionImpact.item.operations.procurementApprovedRatings","category":"deletionImpact","vi":"Đánh giá nhà cung cấp đã gửi hoặc đã duyệt","en":"Submitted or approved vendor ratings","zh":"已提交或已审批的供应商评价","ja":"提出済みまたは承認済みの業者評価"},
   {"key":"deletionImpact.item.operations.procurementCommittedRequests","category":"deletionImpact","vi":"Đề nghị vật tư đã gửi hoặc đã duyệt","en":"Submitted or approved material requests","zh":"已提交或已审批的物资申请","ja":"提出済みまたは承認済みの資材請求"},
