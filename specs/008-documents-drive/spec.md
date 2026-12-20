@@ -213,6 +213,7 @@ Thành viên dự án chỉ thấy tài liệu thuộc loại hồ sơ mình có
 - **FR-013** (Implemented): Đổi mã dự án MUST đổi tên thư mục Drive qua hàng đợi chạy lại được, không tạo thư mục mới (xem `001-projects`).
 - **FR-014** (Target): Hệ thống SHOULD đồng bộ chia sẻ nhóm trên Drive theo quyền của hệ thống.
 - **FR-015** (Open decision): Khi khách hàng dùng Drive ở sản xuất, đổi cấu trúc cây MUST theo di chuyển có duyệt, hoàn tác được, kiểm chứng tệp cũ (hiến pháp). Chủ sở hữu quyết định: chủ sản phẩm.
+- **FR-016** (Implemented): Mọi nơi liệt kê tệp đồng bộ lên Drive (tài liệu dự án, bằng chứng hồ sơ QA/QC, hồ sơ ý tưởng thiết kế) MUST dùng chung một bộ nút (`SyncedFileActions`): xem trước, tải xuống, mở Drive, kiểm tra lại, gửi lại, giữ cả hai và xóa. Nút xóa chỉ hiện với tệp tải lên tay hoặc nhập từ Drive; tệp thuộc bản ghi khác hiện giải thích "xóa tại bản ghi đó" và máy chủ vẫn từ chối xóa ở đây. Máy chủ là nơi quyết định quyền, giao diện chỉ ẩn nút. Ảnh khảo sát và tệp đính kèm trong hồ sơ thiết kế chưa dùng bộ nút này vì dữ liệu của chúng chưa trả trạng thái Drive đầy đủ (Partial).
 
 ### Key Entities
 

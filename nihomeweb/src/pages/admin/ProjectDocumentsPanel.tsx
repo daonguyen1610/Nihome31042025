@@ -1,25 +1,13 @@
 import { useUiError } from "@/hooks/useUiError";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
-import { useConfirm } from "@/components/ui/confirmation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  AlertTriangle,
-  Download,
-  ExternalLink,
-  FileText,
-  FolderOpen,
-  Loader2,
-  RefreshCcw,
-  RotateCcw,
-  Search,
-  Trash2,
-  Upload,
-} from "lucide-react";
+import { AlertTriangle, FileText, FolderOpen, Loader2, Search, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { matchesAllTerms } from "@/lib/searchMatch";
 import { groupNumber, formatFileSize } from "@/lib/numberFormat";
-import AdminFilePreview from "@/components/admin/AdminFilePreview";
+import { DocumentRecoveryButtons, SyncedFileActions } from "@/components/admin/SyncedFileActions";
+import { isLostOnDrive, useProjectDocumentActions } from "@/hooks/useProjectDocumentActions";
 import { ListTabs, type ListTab } from "@/components/admin/ListLayout";
 import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
 import { ListSkeleton, PageEmpty, PageError, PageNoMatches } from "@/components/PageState";
@@ -80,9 +68,6 @@ const syncStatusTone: Record<ProjectDocumentSyncStatus, StatusTone> = {
   Damaged: "warning",
 };
 
-const isLostOnDrive = (document: ProjectDocumentResponse) =>
-  document.syncStatus === "Missing" || document.syncStatus === "Damaged";
-
 const isProblemDocument = (document: ProjectDocumentResponse) =>
   document.syncStatus === "Failed" ||
   document.syncStatus === "Missing" ||
@@ -116,7 +101,6 @@ export default function ProjectDocumentsPanel({
   sourceOptions,
 }: Props) {
   const uiError = useUiError();
-  const confirmAction = useConfirm();
   const { t, lang } = useI18n();
   const { toast } = useToast();
   // Per-file limit from Settings; null until loaded (the server still checks).
@@ -280,27 +264,9 @@ export default function ProjectDocumentsPanel({
     setUploading(false);
   };
 
-  const mutate = async (
-    document: ProjectDocumentResponse,
-    action: "retry" | "classify" | "resolve" | "delete" | "verify",
-  ) => {
-    if (
-      action === "delete" &&
-      !(await confirmAction(
-        t("operationalProjects.documents.deleteConfirm", { name: document.originalFileName }),
-      ))
-    )
-      return;
-    if (
-      action === "resolve" &&
-      !(await confirmAction(
-        t("operationalProjects.documents.keepBothConfirm", { name: document.originalFileName }),
-        { destructive: false },
-      ))
-    )
-      return;
+  const classify = async (document: ProjectDocumentResponse) => {
     const selectedCategory = classifications[document.id];
-    if (action === "classify" && !categories.some((item) => item.value === selectedCategory)) {
+    if (!categories.some((item) => item.value === selectedCategory)) {
       toast({
         title: t("common.error"),
         description: t("operationalProjects.documents.validation.categoryRequired"),
@@ -310,57 +276,22 @@ export default function ProjectDocumentsPanel({
     }
     setBusyId(document.id);
     try {
-      if (action === "retry") await adminApi.retryProjectDocument(projectId, document.id);
-      if (action === "verify") await adminApi.verifyProjectDocument(projectId, document.id);
-      if (action === "classify")
-        await adminApi.classifyProjectDocument(projectId, document.id, selectedCategory);
-      if (action === "resolve")
-        await adminApi.resolveProjectDocumentKeepBoth(projectId, document.id);
-      if (action === "delete") await adminApi.deleteProjectDocument(projectId, document.id);
-      toast({ title: t(`operationalProjects.documents.${action}Success`) });
-      if (action === "delete") {
-        const nextDocuments = documents.filter((item) => item.id !== document.id);
-        setDocuments(nextDocuments);
-        onCountChange?.(nextDocuments.length);
-      } else {
-        await load();
-      }
+      await adminApi.classifyProjectDocument(projectId, document.id, selectedCategory);
+      toast({ title: t("operationalProjects.documents.classifySuccess") });
+      await load();
     } catch (reason) {
-      toast({
-        title: t("common.error"),
-        description: uiError(reason),
-        variant: "destructive",
-      });
+      toast({ title: t("common.error"), description: uiError(reason), variant: "destructive" });
     } finally {
       setBusyId(null);
     }
   };
 
-  const download = async (document: ProjectDocumentResponse) => {
-    setBusyId(document.id);
-    try {
-      const response = await adminApi.downloadProjectDocument(projectId, document.id);
-      const url = URL.createObjectURL(response.data);
-      const link = window.document.createElement("a");
-      link.href = url;
-      link.download = document.originalFileName;
-      link.click();
-      URL.revokeObjectURL(url);
-    } catch (reason) {
-      toast({
-        title: t("common.error"),
-        description: uiError(reason),
-        variant: "destructive",
-      });
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const canRetry = (document: ProjectDocumentResponse) =>
-    (document.syncStatus === "Missing" && Boolean(document.hasServerCopy)) ||
-    document.syncStatus === "Failed" ||
-    (document.syncStatus === "Pending" && Boolean(document.nextSyncAttemptAt));
+  const documentActions = useProjectDocumentActions(projectId, async (document, action) => {
+    if (action !== "delete") return load();
+    const nextDocuments = documents.filter((item) => item.id !== document.id);
+    setDocuments(nextDocuments);
+    onCountChange?.(nextDocuments.length);
+  });
 
   const categoryLabel = useCallback(
     (value: string) => {
@@ -503,39 +434,6 @@ export default function ProjectDocumentsPanel({
   const hasNotice = (document: ProjectDocumentResponse) =>
     Boolean(document.syncError) || isLostOnDrive(document);
 
-  const recoveryActions = (document: ProjectDocumentResponse) => (
-    <>
-      {canVerify && isLostOnDrive(document) && (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => void mutate(document, "verify")}
-          disabled={busyId === document.id}
-          aria-label={t("operationalProjects.documents.verifyAria", {
-            name: document.originalFileName,
-          })}
-        >
-          <RefreshCcw className="mr-1.5 h-4 w-4" />
-          {t("operationalProjects.documents.verify")}
-        </Button>
-      )}
-      {canManage && canRetry(document) && (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => void mutate(document, "retry")}
-          disabled={busyId === document.id}
-          aria-label={t("operationalProjects.documents.retryAria", {
-            name: document.originalFileName,
-          })}
-        >
-          <RotateCcw className="mr-1.5 h-4 w-4" />
-          {t("operationalProjects.documents.retry")}
-        </Button>
-      )}
-    </>
-  );
-
   // The reason and what to do about it, on their own full-width line.
   const notice = (document: ProjectDocumentResponse) => {
     const isError = document.syncStatus === "Missing" || document.syncStatus === "Failed";
@@ -564,7 +462,12 @@ export default function ProjectDocumentsPanel({
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-2 pl-6 sm:pl-0">
-              {recoveryActions(document)}
+              <DocumentRecoveryButtons
+                document={document}
+                controller={documentActions}
+                canManage={canManage}
+                canVerify={canVerify}
+              />
             </div>
           </div>
         )}
@@ -578,82 +481,14 @@ export default function ProjectDocumentsPanel({
   };
 
   const actions = (document: ProjectDocumentResponse, variant: "ghost" | "outline") => (
-    <div
-      className={cn(
-        "flex items-center gap-1",
-        variant === "ghost" ? "flex-nowrap [&_a]:px-2 [&_button]:px-2" : "flex-wrap",
-      )}
-      data-testid={`project-document-actions-${document.id}`}
-    >
-      {document.isDownloadable && (document.syncStatus !== "Missing" || document.hasServerCopy) && (
-        <>
-          <AdminFilePreview
-            fileName={document.originalFileName}
-            contentType={document.contentType}
-            label={t("common.previewFile")}
-            showLabel={variant === "outline"}
-            variant={variant}
-            size="sm"
-            fetchFile={() =>
-              adminApi.downloadProjectDocument(projectId, document.id).then((res) => res.data)
-            }
-          />
-          <Button
-            size="sm"
-            variant={variant}
-            onClick={() => void download(document)}
-            disabled={busyId === document.id}
-            aria-label={t("operationalProjects.documents.downloadAria", {
-              name: document.originalFileName,
-            })}
-          >
-            <Download className="mr-1.5 h-4 w-4" />
-            {t("operationalProjects.documents.download")}
-          </Button>
-        </>
-      )}
-      {document.driveWebViewLink && (
-        <Button size="sm" variant={variant} asChild>
-          <a
-            href={document.driveWebViewLink}
-            target="_blank"
-            rel="noreferrer noopener"
-            aria-label={t("operationalProjects.documents.openDriveAria", {
-              name: document.originalFileName,
-            })}
-          >
-            <ExternalLink className="mr-1.5 h-4 w-4" />
-            {t("operationalProjects.documents.openDrive")}
-          </a>
-        </Button>
-      )}
-      {!hasNotice(document) && recoveryActions(document)}
-      {canManage && document.conflictState === "PendingConfirmation" && (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => void mutate(document, "resolve")}
-          disabled={busyId === document.id}
-        >
-          {t("operationalProjects.documents.keepBoth")}
-        </Button>
-      )}
-      {canManage && document.sourceType !== "ExistingManagedFile" && (
-        <Button
-          size="sm"
-          variant={variant}
-          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-          onClick={() => void mutate(document, "delete")}
-          disabled={busyId === document.id}
-          aria-label={t("operationalProjects.documents.deleteAria", {
-            name: document.originalFileName,
-          })}
-        >
-          <Trash2 className="mr-1.5 h-4 w-4" />
-          {t("common.delete")}
-        </Button>
-      )}
-    </div>
+    <SyncedFileActions
+      document={document}
+      controller={documentActions}
+      canManage={canManage}
+      canVerify={canVerify}
+      variant={variant}
+      showRecovery={!hasNotice(document)}
+    />
   );
 
   if (membersOnly) {
@@ -957,7 +792,7 @@ export default function ProjectDocumentsPanel({
                             </Select>
                             <Button
                               variant="outline"
-                              onClick={() => void mutate(document, "classify")}
+                              onClick={() => void classify(document)}
                               disabled={busyId === document.id}
                             >
                               {t("operationalProjects.documents.classify")}
@@ -1028,7 +863,7 @@ export default function ProjectDocumentsPanel({
                                     <Button
                                       size="sm"
                                       variant="outline"
-                                      onClick={() => void mutate(document, "classify")}
+                                      onClick={() => void classify(document)}
                                       disabled={busyId === document.id}
                                     >
                                       {t("operationalProjects.documents.classify")}

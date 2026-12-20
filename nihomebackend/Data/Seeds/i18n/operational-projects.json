@@ -1056,6 +1056,14 @@
     "ja": "分類"
   },
   {
+    "key": "operationalProjects.documents.deleteAtSource",
+    "category": "operationalProjects",
+    "vi": "Tệp thuộc một bản ghi khác. Xoá tại bản ghi đó.",
+    "en": "This file belongs to another record. Delete it there.",
+    "zh": "此文件属于其他记录，请在该记录中删除。",
+    "ja": "このファイルは別のレコードに属しています。そのレコードで削除してください。"
+  },
+  {
     "key": "operationalProjects.documents.keepBoth",
     "category": "operationalProjects",
     "vi": "Giữ cả hai",

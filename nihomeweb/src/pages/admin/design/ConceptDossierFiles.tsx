@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, CircleAlert, CircleDashed, CircleMinus, Upload } from "lucide-react";
-import AdminFilePreview from "@/components/admin/AdminFilePreview";
+import { SyncedFileActions } from "@/components/admin/SyncedFileActions";
+import { useProjectDocumentActions } from "@/hooks/useProjectDocumentActions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,6 +41,10 @@ interface Props {
   optionId: number;
   revision: ConceptRevisionResponse;
   available: ProjectDocumentResponse[];
+  /** Every document of the project: an attached file shows its Drive state and actions from here. */
+  documents: ProjectDocumentResponse[];
+  /** Checking a file on Drive and sending it again need the manage permission. */
+  canManageFiles: boolean;
   editable: boolean;
   working: boolean;
   run: (action: () => Promise<unknown>) => Promise<void>;
@@ -60,11 +65,14 @@ export const ConceptDossierFiles = ({
   optionId,
   revision,
   available,
+  documents,
+  canManageFiles,
   editable,
   working,
   run,
 }: Props) => {
   const { t } = useI18n();
+  const fileActions = useProjectDocumentActions(projectId, () => run(async () => undefined));
   const prefix = `concept-${optionId}`;
   const [open, setOpen] = useState<OpenForm>(null);
   const [floorLabel, setFloorLabel] = useState("");
@@ -127,6 +135,8 @@ export const ConceptDossierFiles = ({
       setOpen(null);
     });
   };
+
+  const documentById = new Map(documents.map((item) => [item.id, item]));
 
   const rows = rowKinds.map((kind) => {
     const artifacts = revision.artifacts.filter((artifact) => artifact.kind === kind);
@@ -262,18 +272,14 @@ export const ConceptDossierFiles = ({
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <AdminFilePreview
-                            fileName={artifact.fileName}
-                            fetchFile={async () =>
-                              (
-                                await adminApi.downloadProjectDocument(
-                                  projectId,
-                                  artifact.projectDocumentId,
-                                )
-                              ).data
-                            }
-                            size="sm"
-                          />
+                          {documentById.get(artifact.projectDocumentId) ? (
+                            <SyncedFileActions
+                              document={documentById.get(artifact.projectDocumentId)!}
+                              controller={fileActions}
+                              canManage={canManageFiles}
+                              allowDelete={false}
+                            />
+                          ) : null}
                           {editable ? (
                             <Button
                               className="min-h-11"
