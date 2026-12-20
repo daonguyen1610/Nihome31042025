@@ -86,6 +86,46 @@ public class GlobalExceptionHandlerTests
     }
 
     [Fact]
+    public async Task TryHandleAsync_MapsDeadlockVictimToConflict_WithoutLeakingEfAdvice()
+    {
+        var (handler, context) = Create(aborted: false);
+        // SqlException cannot be built outside a live connection, so the inner exception
+        // carries the text SQL Server sends for error 1205.
+        var exception = new InvalidOperationException(
+            "An exception has been raised that is likely due to a transient failure. Consider enabling transient error resiliency by adding 'EnableRetryOnFailure' to the 'UseSqlServer' call.",
+            new Exception("Transaction (Process ID 55) was deadlocked on lock resources with another process and has been chosen as the deadlock victim. Rerun the transaction."));
+
+        await handler.TryHandleAsync(context, exception, CancellationToken.None);
+
+        Assert.Equal(StatusCodes.Status409Conflict, context.Response.StatusCode);
+        var body = await ReadBodyAsync(context);
+        Assert.Contains("database_deadlock", body);
+        Assert.DoesNotContain("EnableRetryOnFailure", body);
+    }
+
+    [Fact]
+    public async Task TryHandleAsync_MapsCommandTimeoutToServiceUnavailable_WithoutLeakingEfAdvice()
+    {
+        var (handler, context) = Create(aborted: false);
+        var exception = new InvalidOperationException(
+            "An exception has been raised that is likely due to a transient failure. Consider enabling transient error resiliency by adding 'EnableRetryOnFailure' to the 'UseSqlServer' call.",
+            new Exception("Execution Timeout Expired.  The timeout period elapsed prior to completion of the operation."));
+
+        await handler.TryHandleAsync(context, exception, CancellationToken.None);
+
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, context.Response.StatusCode);
+        var body = await ReadBodyAsync(context);
+        Assert.Contains("database_timeout", body);
+        Assert.DoesNotContain("EnableRetryOnFailure", body);
+    }
+
+    private static async Task<string> ReadBodyAsync(DefaultHttpContext context)
+    {
+        context.Response.Body.Position = 0;
+        return await new StreamReader(context.Response.Body, Encoding.UTF8).ReadToEndAsync();
+    }
+
+    [Fact]
     public async Task TryHandleAsync_MapsInvalidOperationToBadRequest_WhenClientStillConnected()
     {
         var (handler, context) = Create(aborted: false);

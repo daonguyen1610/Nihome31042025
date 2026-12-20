@@ -91,6 +91,14 @@ public sealed class GlobalExceptionHandler(
         {
             problem.Extensions["code"] = "idempotency_key_conflict";
         }
+        else if (status == StatusCodes.Status409Conflict && IsDeadlock(exception))
+        {
+            problem.Extensions["code"] = "database_deadlock";
+        }
+        else if (status == StatusCodes.Status503ServiceUnavailable && IsDatabaseTimeout(exception))
+        {
+            problem.Extensions["code"] = "database_timeout";
+        }
         else if (exception is UserServiceException { Error: UserServiceError.TooManySuperAdmins })
         {
             problem.Extensions["code"] = "USER_TOO_MANY_SUPER_ADMINS";
@@ -189,6 +197,18 @@ public sealed class GlobalExceptionHandler(
                 "Email already registered.",
                 emailEx.Message),
 
+            // SQL Server picked this request as the loser of a lock cycle. Nothing was saved,
+            // so a reload and a second try is safe. EF wraps it as "transient failure".
+            { } deadlock when IsDeadlock(deadlock) => (
+                StatusCodes.Status409Conflict,
+                "Database deadlock.",
+                "Dữ liệu đang được người khác cập nhật cùng lúc. Vui lòng tải lại và thử lại."),
+
+            { } timeout when IsDatabaseTimeout(timeout) => (
+                StatusCodes.Status503ServiceUnavailable,
+                "Database timeout.",
+                "Hệ thống đang bận. Vui lòng thử lại sau ít phút."),
+
             // Unique-constraint races that escape the service layer.
             DbUpdateException dbEx when IsUniqueConstraintViolation(dbEx) => (
                 StatusCodes.Status409Conflict,
@@ -245,6 +265,32 @@ public sealed class GlobalExceptionHandler(
 
             if (current.Message.Contains("Operation cancelled by user", StringComparison.OrdinalIgnoreCase) ||
                 current.Message.Contains("Error Number:3980", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // SQL error 1205. The text match covers the same failure when the SqlException is only
+    // reachable by message, as in IsClientAbort above.
+    internal static bool IsDeadlock(Exception exception) =>
+        AnyInChain(exception, error =>
+            error is Microsoft.Data.SqlClient.SqlException { Number: 1205 } ||
+            error.Message.Contains("was deadlocked on lock resources", StringComparison.OrdinalIgnoreCase));
+
+    // SQL error -2: the command ran past CommandTimeout, usually while waiting on a lock.
+    internal static bool IsDatabaseTimeout(Exception exception) =>
+        AnyInChain(exception, error =>
+            error is Microsoft.Data.SqlClient.SqlException { Number: -2 } ||
+            error.Message.Contains("Execution Timeout Expired", StringComparison.OrdinalIgnoreCase));
+
+    private static bool AnyInChain(Exception exception, Func<Exception, bool> match)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (match(current))
             {
                 return true;
             }
