@@ -75,7 +75,7 @@ internal static class DeletionImpactPlanner
         ("approvals", ["ApprovalDelegation", "ApprovalEmail"]),
     ];
 
-    private static string UserRecordGroup(string entity) =>
+    internal static string UserRecordGroup(string entity) =>
         UserRecordGroups.FirstOrDefault(group => group.Prefixes.Any(prefix =>
             entity.StartsWith(prefix, StringComparison.Ordinal))).Group ?? "other";
 
@@ -695,27 +695,28 @@ internal static class DeletionImpactPlanner
             db.CmScheduleBaselines.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.Version.ToString(), ct);
         await AddAsync(items, "operations.scheduleExtensionRequests", DeletionImpactActions.Delete,
             db.ScheduleExtensionRequests.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.Number.ToString(), ct);
-        // Customer complaints keep their history and files, so a project with tickets cannot be deleted.
-        await AddAsync(items, "operations.projectComplaints", DeletionImpactActions.Block,
+        await AddAsync(items, "operations.projectComplaints", DeletionImpactActions.Delete,
             db.ProjectComplaints.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.Number.ToString(), ct);
         await AddAsync(items, "operations.projectClosureGates", DeletionImpactActions.Delete,
             db.ProjectClosureGates.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.Gate.ToString(), ct);
-        // Equipment belongs to the company, not the Project: it goes back to the warehouse and its moves keep their history.
+        // Equipment belongs to the company, not the Project: it goes back to the warehouse, its finished moves stay and its waiting moves are cancelled.
         await AddAsync(items, "operations.equipment", DeletionImpactActions.Unlink,
             db.Equipment.Where(x => x.CurrentProjectId == projectId), x => x.Id, x => x.Code, ct);
         await AddAsync(items, "operations.equipmentTransfers", DeletionImpactActions.Unlink,
-            db.EquipmentTransfers.Where(x => x.FromProjectId == projectId || x.ToProjectId == projectId), x => x.Id, x => x.Equipment.Code, ct);
+            db.EquipmentTransfers.Where(x => (x.FromProjectId == projectId || x.ToProjectId == projectId) &&
+                x.Status != EquipmentTransferStatus.Pending), x => x.Id, x => x.Equipment.Code, ct);
+        await AddAsync(items, "operations.equipmentTransfersCancelled", DeletionImpactActions.Unlink,
+            db.EquipmentTransfers.Where(x => (x.FromProjectId == projectId || x.ToProjectId == projectId) &&
+                x.Status == EquipmentTransferStatus.Pending), x => x.Id, x => x.Equipment.Code, ct);
         await AddAsync(items, "operations.cmProgressSnapshots", DeletionImpactActions.Delete,
             db.CmProgressSnapshots.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.AsOfDate.ToString(), ct);
         await AddAsync(items, "operations.constructionResources", DeletionImpactActions.Delete,
             db.ConstructionResourceRequests.Where(item => item.OperationalProjectId == projectId),
             item => item.Id, item => item.Code, ct);
-        // The register keeps its history, so a project with shop drawing rows cannot be deleted.
-        await AddAsync(items, "operations.siteSubmittals", DeletionImpactActions.Block,
+        await AddAsync(items, "operations.siteSubmittals", DeletionImpactActions.Delete,
             db.SiteSubmittals.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.WorkItem, ct);
-        // Slips keep their rounds and files as evidence of what the owner approved, so a project with slips cannot be deleted.
-        await AddAsync(items, "operations.materialSamples", DeletionImpactActions.Block,
+        await AddAsync(items, "operations.materialSamples", DeletionImpactActions.Delete,
             db.MaterialSamples.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Name, ct);
         await AddAsync(items, "operations.procurementOpenRequests", DeletionImpactActions.Delete,
@@ -731,14 +732,35 @@ internal static class DeletionImpactPlanner
             db.WarehouseReceipts.Where(item => item.OperationalProjectId == projectId &&
                 item.Status == WarehouseLedgerStatus.Draft), item => item.Id, item => item.Code, ct);
         await AddAsync(items, "operations.procurementPostedReceipts", DeletionImpactActions.Block,
-            db.WarehouseReceipts.Where(item => item.OperationalProjectId == projectId &&
-                item.Status != WarehouseLedgerStatus.Draft), item => item.Id, item => item.Code, ct);
+            db.WarehouseReceipts.Where(item => item.Status != WarehouseLedgerStatus.Draft &&
+                (item.OperationalProjectId == projectId || item.Lines.Any(line =>
+                    line.MaterialRequestLine.MaterialRequest.OperationalProjectId == projectId ||
+                    line.MaterialRequestLine.ProjectBoqLine.ProjectBoqRevision.OperationalProjectId == projectId ||
+                    line.ContractLine != null &&
+                    line.ContractLine.ProjectBoqLine.ProjectBoqRevision.OperationalProjectId == projectId))),
+            item => item.Id, item => item.Code, ct);
+        // Draft receipts and issues of other projects keep their header but lose the lines that draw on this project.
+        await AddAsync(items, "operations.otherDraftReceiptLines", DeletionImpactActions.Delete,
+            db.WarehouseReceiptLines.Where(line => line.WarehouseReceipt.OperationalProjectId != projectId &&
+                line.WarehouseReceipt.Status == WarehouseLedgerStatus.Draft &&
+                (line.MaterialRequestLine.MaterialRequest.OperationalProjectId == projectId ||
+                 line.MaterialRequestLine.ProjectBoqLine.ProjectBoqRevision.OperationalProjectId == projectId ||
+                 line.ContractLine != null &&
+                 line.ContractLine.ProjectBoqLine.ProjectBoqRevision.OperationalProjectId == projectId)),
+            line => line.Id, line => line.WarehouseReceipt.Code, ct);
+        await AddAsync(items, "operations.otherDraftIssueLines", DeletionImpactActions.Delete,
+            db.WarehouseIssueLines.Where(line => line.WarehouseIssue.OperationalProjectId != projectId &&
+                line.WarehouseIssue.Status == WarehouseLedgerStatus.Draft &&
+                line.ProjectBoqLine.ProjectBoqRevision.OperationalProjectId == projectId),
+            line => line.Id, line => line.WarehouseIssue.Code, ct);
         await AddAsync(items, "operations.procurementDraftIssues", DeletionImpactActions.Delete,
             db.WarehouseIssues.Where(item => item.OperationalProjectId == projectId &&
                 item.Status == WarehouseLedgerStatus.Draft), item => item.Id, item => item.Code, ct);
         await AddAsync(items, "operations.procurementPostedIssues", DeletionImpactActions.Block,
-            db.WarehouseIssues.Where(item => item.OperationalProjectId == projectId &&
-                item.Status != WarehouseLedgerStatus.Draft), item => item.Id, item => item.Code, ct);
+            db.WarehouseIssues.Where(item => item.Status != WarehouseLedgerStatus.Draft &&
+                (item.OperationalProjectId == projectId || item.Lines.Any(line =>
+                    line.ProjectBoqLine.ProjectBoqRevision.OperationalProjectId == projectId))),
+            item => item.Id, item => item.Code, ct);
         await AddAsync(items, "operations.procurementDraftRatings", DeletionImpactActions.Delete,
             db.VendorRatings.Where(item => item.OperationalProjectId == projectId &&
                 (item.Status == VendorRatingStatus.Draft || item.Status == VendorRatingStatus.Rejected)), item => item.Id,
@@ -752,7 +774,8 @@ internal static class DeletionImpactPlanner
                 item.Status != PaymentRequestStatus.Approved && item.Status != PaymentRequestStatus.Paid), item => item.Id,
             item => item.Code, ct);
         await AddAsync(items, "operations.financeCommittedPayments", DeletionImpactActions.Block,
-            db.PaymentRequests.Where(item => item.Contract.OperationalProjectId == projectId &&
+            db.PaymentRequests.Where(item => (item.Contract.OperationalProjectId == projectId ||
+                    item.ConstructionQsBatch != null && item.ConstructionQsBatch.OperationalProjectId == projectId) &&
                 (item.Status == PaymentRequestStatus.Approved || item.Status == PaymentRequestStatus.Paid)), item => item.Id,
             item => item.Code, ct);
         await AddAsync(items, "operations.financeDraftCorrections", DeletionImpactActions.Delete,
@@ -824,8 +847,7 @@ internal static class DeletionImpactPlanner
 
     /// <summary>
     /// The approval emails of the project records a project delete removes: the tasks, input price offers and finance
-    /// reviews of its work packages, its BOQ revisions that are not approved and its open material requests (an approved
-    /// BOQ or a committed request blocks the delete).
+    /// reviews of its work packages, all its BOQ revisions, material requests, variation orders and closure gates.
     /// </summary>
     public static IQueryable<ApprovalEmail> ProjectApprovalEmails(AppDbContext db, int projectId)
     {
@@ -833,15 +855,16 @@ internal static class DeletionImpactPlanner
         var offerIds = db.ProcurementInputPriceOffers.Where(item => packageIds.Contains(item.WorkPackageId)).Select(item => item.Id);
         var reviewIds = db.DepartmentFinanceReviews.Where(item => packageIds.Contains(item.WorkPackageId)).Select(item => item.Id);
         var taskIds = db.DepartmentWorkTasks.Where(item => item.WorkPackage.OperationalProjectId == projectId).Select(item => item.Id);
-        var boqIds = db.ProjectBoqRevisions.Where(item => item.OperationalProjectId == projectId &&
-            item.Status != ProjectBoqRevisionStatus.Approved).Select(item => item.Id);
-        var requestIds = db.MaterialRequests.Where(item => item.OperationalProjectId == projectId &&
-            (item.Status == MaterialRequestStatus.Draft || item.Status == MaterialRequestStatus.Rejected ||
-             item.Status == MaterialRequestStatus.Cancelled)).Select(item => item.Id);
+        var boqIds = db.ProjectBoqRevisions.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
+        var requestIds = db.MaterialRequests.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
+        var orderIds = db.VariationOrders.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
+        var gateIds = db.ProjectClosureGates.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
         return db.ApprovalEmails.Where(email =>
             email.RefEntityType == WorkTaskEmails.RefType && taskIds.Contains(email.RefEntityId) ||
             email.RefEntityType == ProcurementEmails.BoqRefType && boqIds.Contains(email.RefEntityId) ||
             email.RefEntityType == ProcurementEmails.RequestRefType && requestIds.Contains(email.RefEntityId) ||
+            email.RefEntityType == VariationOrderEmails.RefType && orderIds.Contains(email.RefEntityId) ||
+            email.RefEntityType == ProjectClosureEmails.RefType && gateIds.Contains(email.RefEntityId) ||
             email.RefEntityType == EntityTypes.ProcurementInputPriceOffer && offerIds.Contains(email.RefEntityId) ||
             email.RefEntityType == EntityTypes.DepartmentFinanceReview && reviewIds.Contains(email.RefEntityId));
     }

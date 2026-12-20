@@ -6,10 +6,10 @@ namespace nihomebackend.tests.Services;
 public sealed class DeletionImpactResolutionsTests
 {
     [Theory]
-    [InlineData("operations.rfqs", 7, "/admin/procurement-control/rfqs?projectId=7")]
+    [InlineData("operations.procurementPostedIssues", 7, "/admin/procurement-control?projectId=7")]
     [InlineData("operations.procurementPostedReceipts", 7, "/admin/procurement-control?projectId=7")]
-    [InlineData("operations.projectClosureGates", 7, "/admin/operational-projects/7")]
-    [InlineData("operations.equipment", 7, "/admin/equipment")]
+    [InlineData("operations.pendingDocuments", 7, "/admin/operational-projects/7")]
+    [InlineData("operations.financeCommittedPayments", 7, "/admin/finance-control")]
     [InlineData("design.otherTeamReferences", 4, "/admin/design-projects/4")]
     [InlineData("workPackages.files", 9, "/admin/work-packages/9")]
     [InlineData("workPackages.sentQuotes", 9, "/admin/quotes")]
@@ -28,15 +28,15 @@ public sealed class DeletionImpactResolutionsTests
     {
         var items = new List<DeletionImpactPlanner.PlanItem>
         {
-            new("operations.rfqs", DeletionImpactActions.Block, ["1"], ["RFQ-1"]),
-            new("operations.equipment", DeletionImpactActions.Delete, ["2"], []),
+            new("operations.procurementPostedReceipts", DeletionImpactActions.Block, ["1"], ["PN-1"]),
+            new("operations.driveFolders", DeletionImpactActions.Unlink, ["2"], []),
         };
 
         var impact = DeletionImpactPlanner.Build("OperationalProject", 5, "PJ-1", "PJ-1", items);
 
-        Assert.Equal("/admin/procurement-control/rfqs?projectId=5",
-            impact.Items.Single(item => item.Key == "operations.rfqs").ResolutionUrl);
-        Assert.Null(impact.Items.Single(item => item.Key == "operations.equipment").ResolutionUrl);
+        Assert.Equal("/admin/procurement-control?projectId=5",
+            impact.Items.Single(item => item.Key == "operations.procurementPostedReceipts").ResolutionUrl);
+        Assert.Null(impact.Items.Single(item => item.Key == "operations.driveFolders").ResolutionUrl);
     }
 
     [Fact]
@@ -44,17 +44,17 @@ public sealed class DeletionImpactResolutionsTests
     {
         var items = new List<DeletionImpactPlanner.PlanItem>
         {
-            new("operations.procurementApprovedBoqs", DeletionImpactActions.Block, ["11", "12"], ["BOQ-1", "BOQ-2"])
+            new("operations.procurementPostedReceipts", DeletionImpactActions.Block, ["11", "12"], ["PN-1", "PN-2"])
             {
-                Records = [("11", "BOQ-1"), ("12", "BOQ-2")],
+                Records = [("11", "PN-1"), ("12", "PN-2")],
             },
         };
 
         var impact = DeletionImpactPlanner.Build("OperationalProject", 5, "PJ-1", "PJ-1", items);
 
         var links = impact.Items.Single().ResolutionLinks;
-        Assert.Equal(["/admin/procurement-control/projects/5/boq/11", "/admin/procurement-control/projects/5/boq/12"],
+        Assert.Equal(["/admin/procurement-control/projects/5/warehouse/receipt/11", "/admin/procurement-control/projects/5/warehouse/receipt/12"],
             links.Select(link => link.Url));
-        Assert.Equal(["BOQ-1", "BOQ-2"], links.Select(link => link.Label));
+        Assert.Equal(["PN-1", "PN-2"], links.Select(link => link.Label));
     }
 }

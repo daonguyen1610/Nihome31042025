@@ -248,7 +248,7 @@ public sealed class SiteSubmittalsControllerTests(NihomeWebApplicationFactory fa
     }
 
     [Fact]
-    public async Task ProjectWithRegisterRows_CannotBeDeleted()
+    public async Task ProjectWithRegisterRows_ListsThemAsDeleted()
     {
         var fixture = await SeedAsync();
         await LoginAsync("SITE_COMMANDER");
@@ -259,10 +259,10 @@ public sealed class SiteSubmittalsControllerTests(NihomeWebApplicationFactory fa
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
         var impact = await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{fixture.ProjectId}/deletion-impact"));
 
-        impact.GetProperty("canDelete").GetBoolean().Should().BeFalse();
+        impact.GetProperty("canDelete").GetBoolean().Should().BeTrue();
         impact.GetProperty("items").EnumerateArray().Should().ContainSingle(x =>
             x.GetProperty("key").GetString() == "operations.siteSubmittals" &&
-            x.GetProperty("action").GetString() == "Block" && x.GetProperty("count").GetInt32() == 1);
+            x.GetProperty("action").GetString() == "Delete" && x.GetProperty("count").GetInt32() == 1);
     }
 
     // The API takes plain dates, as the browser sends them.

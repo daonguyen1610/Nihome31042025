@@ -154,15 +154,18 @@ public sealed class HardDeleteOperationService(
         }
         catch (Exception exception) when (IsReferenceViolation(exception) && !HasDeletedAnything(operation))
         {
-            logger.LogWarning(exception, "Hard-delete operation {OperationId} cancelled: data still references the root",
-                operation.Id);
-            return await CancelAsync(operation, "hard_delete_blocked_by_dependency",
+            var blockedBy = BlockedByCode(exception);
+            logger.LogWarning(exception,
+                "Hard-delete operation {OperationId} cancelled: {ErrorCode}, data still references the root",
+                operation.Id, blockedBy);
+            return await CancelAsync(operation, blockedBy,
                 "Còn dữ liệu khác đang tham chiếu. Chưa có gì bị xoá.", ct);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             if (!operation.HasIrreversibleStep) await RestoreLocalFilesAsync(operation, ct);
-            var error = Sanitize(exception.Message);
+            // The raw message can name tables and constraints and reaches the client, so only a fixed text is stored.
+            var error = "Thao tác xoá chưa hoàn tất. Hệ thống sẽ tự thử lại; mã thao tác dùng để tra nhật ký.";
             operation.LastErrorCode = "hard_delete_processing_failed";
             operation.LastErrorMessage = error;
             operation.NextAttemptAt = operation.AttemptCount >= MaxAttempts
@@ -207,6 +210,31 @@ public sealed class HardDeleteOperationService(
         HardDeleteStateMachine.Transition(operation, HardDeleteOperationStatus.Cancelled, DateTime.UtcNow);
         await db.SaveChangesAsync(ct);
         return ToResult(operation);
+    }
+
+    /// <summary>
+    /// "hard_delete_blocked_by.{group}" names the kind of record that still points at the root, read from the table in
+    /// the database error. Only the group reaches the client; the table stays in the log.
+    /// </summary>
+    private string BlockedByCode(Exception exception)
+    {
+        var cause = exception is DbUpdateException ? exception.InnerException : exception;
+        // 547 also covers INSERT, UPDATE and CHECK conflicts, whose table is the parent, not a record that blocks.
+        var table = cause?.Message.Contains("DELETE statement", StringComparison.Ordinal) == true
+            ? ReferencingTable(cause.Message)
+            : null;
+        var entity = table is null
+            ? null
+            : db.Model.GetEntityTypes().FirstOrDefault(item => item.GetTableName() == table)?.ClrType.Name;
+        return entity is null
+            ? "hard_delete_blocked_by_dependency"
+            : $"hard_delete_blocked_by.{DeletionImpactPlanner.UserRecordGroup(entity)}";
+    }
+
+    internal static string? ReferencingTable(string? message)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(message ?? string.Empty, "table \"[^\"]*?\\.?([^\".]+)\"");
+        return match.Success ? match.Groups[1].Value : null;
     }
 
     // Set-based deletes throw the database error itself; SaveChanges wraps it.

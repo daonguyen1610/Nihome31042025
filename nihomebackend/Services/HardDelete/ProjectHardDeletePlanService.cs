@@ -68,9 +68,9 @@ public sealed class ProjectHardDeletePlanService(
         var designSidecarIds = await DesignDocumentScope.GetSidecarDocumentIdsAsync(
             db, designProjectIds, ct);
         var designSidecarIdSet = designSidecarIds.ToHashSet();
-        // Files of acceptance, as-built and handover records carry the customer, yet they go with the Project.
+        // Files of acceptance, as-built, handover and complaint records carry the customer, yet they go with the Project.
         var completionRecords = references.Where(reference => reference.SourceEntityType is
-                nameof(AcceptanceRecord) or nameof(AsBuiltDocument) or nameof(HandoverRecord))
+                nameof(AcceptanceRecord) or nameof(AsBuiltDocument) or nameof(HandoverRecord) or nameof(ProjectComplaint))
             .Select(reference => $"{reference.SourceEntityType}:{reference.SourceRecordId}")
             .ToHashSet(StringComparer.Ordinal);
         bool IsCompletionDocument(ProjectDocument document) => document.SourceRecordId.HasValue &&
@@ -243,6 +243,8 @@ public sealed class ProjectHardDeletePlanService(
                 blockers.Add($"assignment-file:{attachment.Id}");
             }
         }
+        if (includeFolders)
+            await PlanSiteFileDeletesAsync(impact.ResourceId, localDeletes, identities, blockers, ct);
         var lastCopies = directDocuments.Where(document => document.SyncStatus == ProjectDocumentSyncStatus.Missing &&
                 !string.IsNullOrWhiteSpace(document.LocalPath) && !blockedDocuments.Contains(document)).ToList();
         if (lastCopies.Count > 0)
@@ -406,6 +408,66 @@ public sealed class ProjectHardDeletePlanService(
         if (item is not null) item.ResolutionLinks = links.ToList();
     }
 
+    private const string SiteSubmittalFolder = "/files/business-documents/site-submittals/";
+    private const string MaterialSampleFolder = "/files/business-documents/material-samples/";
+
+    /// <summary>
+    /// Shop drawing submissions and material sample slips keep their files on local disk only, so they are deleted
+    /// like assignment attachments. A path that is outside its folder or shared with a record outside the Project
+    /// blocks the delete and shows in the pending files.
+    /// </summary>
+    private async Task PlanSiteFileDeletesAsync(
+        int projectId, List<HardDeleteItemDefinition> localDeletes, List<string> identities, List<string> blockers,
+        CancellationToken ct)
+    {
+        var submissions = await db.SiteSubmittalSubmissions.AsNoTracking()
+            .Where(item => item.SiteSubmittal.OperationalProjectId == projectId)
+            .OrderBy(item => item.Id).Select(item => new { item.Id, item.FilePath, item.ApprovedFilePath }).ToListAsync(ct);
+        var sampleFiles = await db.MaterialSampleFiles.AsNoTracking()
+            .Where(item => item.Round.MaterialSample.OperationalProjectId == projectId)
+            .OrderBy(item => item.Id).Select(item => new { item.Id, item.FilePath }).ToListAsync(ct);
+        var sampleRounds = await db.MaterialSampleRounds.AsNoTracking()
+            .Where(item => item.MaterialSample.OperationalProjectId == projectId && item.ConfirmationFilePath != null)
+            .OrderBy(item => item.Id).Select(item => new { item.Id, item.ConfirmationFilePath }).ToListAsync(ct);
+
+        var planned = submissions.Select(item => ("site-submittal-file", item.Id, "file", item.FilePath, SiteSubmittalFolder))
+            .Concat(submissions.Where(item => item.ApprovedFilePath != null)
+                .Select(item => ("site-submittal-file", item.Id, "approved", item.ApprovedFilePath!, SiteSubmittalFolder)))
+            .Concat(sampleFiles.Select(item => ("material-sample-file", item.Id, "file", item.FilePath, MaterialSampleFolder)))
+            .Concat(sampleRounds.Select(item => ("material-sample-file", item.Id, "confirmation", item.ConfirmationFilePath!, MaterialSampleFolder)))
+            .ToList();
+        var paths = planned.Select(item => item.Item4).ToList();
+        var sharedPaths = (await db.SiteSubmittalSubmissions.AsNoTracking()
+                .Where(item => item.SiteSubmittal.OperationalProjectId != projectId &&
+                    (paths.Contains(item.FilePath) || item.ApprovedFilePath != null && paths.Contains(item.ApprovedFilePath)))
+                .Select(item => new[] { item.FilePath, item.ApprovedFilePath }).ToListAsync(ct))
+            .Concat(await db.MaterialSampleFiles.AsNoTracking()
+                .Where(item => item.Round.MaterialSample.OperationalProjectId != projectId && paths.Contains(item.FilePath))
+                .Select(item => new[] { item.FilePath, (string?)null }).ToListAsync(ct))
+            .Concat(await db.MaterialSampleRounds.AsNoTracking()
+                .Where(item => item.MaterialSample.OperationalProjectId != projectId &&
+                    item.ConfirmationFilePath != null && paths.Contains(item.ConfirmationFilePath))
+                .Select(item => new[] { item.ConfirmationFilePath, (string?)null }).ToListAsync(ct))
+            .SelectMany(item => item).Where(item => item != null).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var (kind, id, slot, filePath, folder) in planned)
+        {
+            identities.Add($"{kind}:{id}:{slot}:{filePath}");
+            try
+            {
+                var path = files.ValidateManagedPath(filePath);
+                if (!path.StartsWith(folder, StringComparison.Ordinal) || sharedPaths.Contains(filePath))
+                    throw new HardDeleteFileException("shared_or_invalid_site_file", "Tệp không thuộc riêng phạm vi đang xóa.");
+                if (localDeletes.All(item => item.ActionIdentifier != path))
+                    localDeletes.Add(new HardDeleteItemDefinition(HardDeleteItemKind.LocalFile, path, localDeletes.Count));
+            }
+            catch (HardDeleteFileException)
+            {
+                blockers.Add($"{kind}:{id}");
+            }
+        }
+    }
+
     private static DeletionImpactLinkResponse ManualResolutionLink(
         DeletionImpactPlanner.ManagedFileReference reference) => new()
         {
@@ -420,6 +482,7 @@ public sealed class ProjectHardDeletePlanService(
                 nameof(AcceptanceRecord) => $"/admin/construction/acceptance?projectId={reference.OwnerId}",
                 nameof(AsBuiltDocument) => $"/admin/construction/asbuilt?projectId={reference.OwnerId}",
                 nameof(HandoverRecord) => $"/admin/construction/handover?projectId={reference.OwnerId}",
+                nameof(ProjectComplaint) => ProjectComplaintService.LinkPath((int)reference.SourceRecordId),
                 _ => $"/admin/design-projects/{reference.OwnerId}?tab=docs",
             },
         };

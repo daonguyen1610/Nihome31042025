@@ -603,7 +603,7 @@ Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách phải 
 5. Khiếu nại kết luận hợp lý cần chọn **Hạn hoàn thành việc cải tiến** khi đóng phiếu, và tạo **Công việc cải tiến** ngay trong phiếu (cũng hiện trong **Việc của tôi**). Người được giao ghi nguyên nhân, cách phòng ngừa, rồi ghi kết quả **Kiểm tra hiệu quả** (ví dụ: không có khiếu nại mới sau 2 mùa mưa) và bấm **Đánh dấu đã xong**; thiếu một trong ba mục chữ thì chưa đánh dấu xong được. Phiếu bảo hành không có công việc này.
 6. Khách báo lại: người được giao, hoặc người phân công, bấm **Mở lại phiếu** kèm lý do. Phiếu về **Đã giao**, lịch sử được giữ.
 
-Dự án còn phiếu khiếu nại thì không xóa được. Chưa có nhắc quá hạn và chưa đóng dự án theo số phiếu mở (cổng 7, xem [issue #529](https://github.com/daonguyen1610/Nihome31042025/issues/529)).
+Xóa dự án xóa luôn phiếu khiếu nại và tệp của phiếu. Chưa có nhắc quá hạn và chưa đóng dự án theo số phiếu mở (cổng 7, xem [issue #529](https://github.com/daonguyen1610/Nihome31042025/issues/529)).
 
 ### 3.1 CRM, Báo giá, Đấu thầu, Hợp đồng
 
@@ -1787,7 +1787,7 @@ Trạng thái: **Mở → Đang xử lý → Đã sửa → Đã xác nhận**, 
 
 Áp dụng cho mọi bản ghi gốc (dự án, khách hàng, hợp đồng, hồ sơ…). Nút **Xóa** của Dự án (ở từng hàng danh sách và ở trang chi tiết) và của hồ sơ thiết kế luôn hiện; nếu bạn chưa có quyền, bấm vào sẽ báo lý do và người cần nhờ thay vì mở hộp xóa.
 
-Mục nào đang chặn xóa có liên kết tới nơi xử lý, mở ở tab mới: với BOQ, yêu cầu vật tư, phiếu kho, khiếu nại, báo giá và vai trò, liên kết mở thẳng bản ghi đang chặn (tối đa ba); các mục khác mở trang danh sách (**Đi tới nơi xử lý**). Xóa dự án cũng xóa yêu cầu cổng đóng dự án, yêu cầu nguồn lực thi công, RFQ, mọi phiên bản BOQ (kể cả đã duyệt), dòng hợp đồng gắn với BOQ, yêu cầu vật tư, đánh giá nhà cung cấp, hồ sơ QA/QC, RFI, đợt QS và lệnh thay đổi (VO), và trả thiết bị của dự án về kho. Khiếu nại, hồ sơ trình duyệt công trường, mẫu vật liệu, sổ tài chính và phiếu kho đã ghi sổ vẫn chặn xóa. Xử lý xong, mở lại hộp xóa để kiểm tra lại. Mục chỉ gỡ được trên chính bản ghi, như trạng thái hồ sơ, không có liên kết.
+Mục nào đang chặn xóa có liên kết tới nơi xử lý, mở ở tab mới: với phiếu kho, báo giá và vai trò, liên kết mở thẳng bản ghi đang chặn (tối đa ba); các mục khác mở trang danh sách (**Đi tới nơi xử lý**). Xóa dự án cũng xóa yêu cầu cổng đóng dự án, yêu cầu nguồn lực thi công, RFQ, mọi phiên bản BOQ (kể cả đã duyệt), dòng hợp đồng gắn với BOQ, yêu cầu vật tư, đánh giá nhà cung cấp, hồ sơ QA/QC, RFI, đợt QS và lệnh thay đổi (VO), và trả thiết bị của dự án về kho. Khiếu nại, hồ sơ trình duyệt công trường và mẫu vật liệu cũng bị xóa cùng tệp của chúng. Lần điều chuyển thiết bị đang chờ bị huỷ và người nhận được báo. Hợp đồng giữ giá trị nhưng mất dòng BOQ, báo giá giữ lại nhưng mất liên kết BOQ; Nhật ký hệ thống ghi lại từng việc kèm mã dự án. Chỉ sổ tài chính (thanh toán đã chốt, bút toán đã ghi), phiếu kho đã ghi sổ (kể cả của dự án khác dùng dòng của dự án này) và tệp chưa dọn được vẫn chặn xóa. Nếu cơ sở dữ liệu vẫn từ chối, hộp xóa nói nhóm dữ liệu còn tham chiếu. Xử lý xong, mở lại hộp xóa để kiểm tra lại. Mục chỉ gỡ được trên chính bản ghi, như trạng thái hồ sơ, không có liên kết.
 
 1. Cần quyền và phạm vi phù hợp.
 2. Mở bảng ảnh hưởng mới nhất. Bảng chia ba nhóm: sẽ xóa, sẽ gỡ liên kết và giữ lại, đang chặn (phải xử lý trước).

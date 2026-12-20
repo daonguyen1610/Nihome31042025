@@ -331,14 +331,7 @@ internal static class AggregateDeletionService
             await db.ProjectClosureGates.Where(item => item.OperationalProjectId == projectId).ToListAsync(ct));
         db.ConstructionResourceRequests.RemoveRange(await db.ConstructionResourceRequests
             .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct));
-        foreach (var equipment in await db.Equipment.Where(item => item.CurrentProjectId == projectId).ToListAsync(ct))
-            equipment.CurrentProjectId = null;
-        foreach (var transfer in await db.EquipmentTransfers
-                     .Where(item => item.FromProjectId == projectId || item.ToProjectId == projectId).ToListAsync(ct))
-        {
-            if (transfer.FromProjectId == projectId) transfer.FromProjectId = null;
-            if (transfer.ToProjectId == projectId) transfer.ToProjectId = null;
-        }
+        await ReturnEquipmentAsync(db, project, userId, ct);
 
         var materialAlerts = await db.MaterialAlerts
             .Where(item => item.OperationalProjectId == projectId)
@@ -367,7 +360,8 @@ internal static class AggregateDeletionService
             .ToListAsync(ct);
         db.AccountingCorrections.RemoveRange(removableCorrections);
         await DeleteRfqsAsync(db, projectId, ct);
-        await DeleteBoqRevisionsAsync(db, projectId, ct);
+        await DeleteFeedbackRecordsAsync(db, projectId, ct);
+        await DeleteBoqRevisionsAsync(db, project, userId, ct);
         db.ApprovalEmails.RemoveRange(await DeletionImpactPlanner.ProjectApprovalEmails(db, projectId).ToListAsync(ct));
 
         await DropDocumentReferencesAsync(db, projectId, ct);
@@ -404,6 +398,82 @@ internal static class AggregateDeletionService
                      .Where(item => item.ProjectDocument != null && item.ProjectDocument.OperationalProjectId == projectId)
                      .ToListAsync(ct))
             feedback.ProjectDocumentId = null;
+    }
+
+    /// <summary>
+    /// Equipment belongs to the company, so it goes back to the warehouse. A move still waiting for the receiver is
+    /// cancelled, since confirming it later would send the machine to a place that no longer exists. Every change is
+    /// written to the audit log with the project code, because the machine card no longer shows the project.
+    /// </summary>
+    private static async Task ReturnEquipmentAsync(AppDbContext db, OperationalProject project, int? userId, CancellationToken ct)
+    {
+        var projectId = project.Id;
+        foreach (var equipment in await db.Equipment.Where(item => item.CurrentProjectId == projectId).ToListAsync(ct))
+        {
+            equipment.CurrentProjectId = null;
+            AddAudit(db, userId, "equipment.returned_to_warehouse", nameof(Equipment), equipment.Id,
+                $"Equipment {equipment.Code} returned to the warehouse because project {project.Code} was deleted.",
+                new { projectId, projectCode = project.Code });
+        }
+        foreach (var transfer in await db.EquipmentTransfers.Include(item => item.Equipment)
+                     .Where(item => item.FromProjectId == projectId || item.ToProjectId == projectId).ToListAsync(ct))
+        {
+            if (transfer.Status == EquipmentTransferStatus.Pending)
+            {
+                transfer.Status = EquipmentTransferStatus.Cancelled;
+                transfer.CancelledAt = DateTime.UtcNow;
+                EquipmentRules.AddNotice(db, transfer.ConfirmerUserId, "equipment.notice.transferCancelled",
+                    transfer.Equipment, nameof(EquipmentTransfer), transfer.Id);
+            }
+            AddAudit(db, userId, "equipment_transfer.project_unlinked", nameof(EquipmentTransfer), transfer.Id,
+                $"Move of {transfer.Equipment.Code} lost its project link because project {project.Code} was deleted.",
+                new { projectId, projectCode = project.Code, transfer.FromProjectId, transfer.ToProjectId, status = transfer.Status.ToString() });
+            if (transfer.FromProjectId == projectId) transfer.FromProjectId = null;
+            if (transfer.ToProjectId == projectId) transfer.ToProjectId = null;
+        }
+    }
+
+    /// <summary>One audit row for a link or record the delete changes without deleting its owner; saved with the delete.</summary>
+    private static void AddAudit(AppDbContext db, int? userId, string action, string resourceType, int resourceId,
+        string message, object metadata) =>
+        db.AuditLogs.Add(new AuditLog
+        {
+            AuditId = Guid.NewGuid().ToString("N"),
+            CreatedAt = DateTime.UtcNow,
+            ActorUserId = userId,
+            ActorType = userId.HasValue ? "user" : "service",
+            Action = action,
+            ResourceType = resourceType,
+            ResourceId = resourceId.ToString(),
+            Message = message,
+            Channel = "job",
+            Status = "success",
+            MetadataJson = System.Text.Json.JsonSerializer.Serialize(metadata),
+        });
+
+    /// <summary>
+    /// Customer complaints, site submittals and material samples of a deleted Project. Their files on disk are
+    /// removed by the durable file plan; here only the rows go. A task opened from a complaint outside the Project
+    /// only loses that link, and a sample's BOQ lines go before the BOQ lines they point at.
+    /// </summary>
+    private static async Task DeleteFeedbackRecordsAsync(AppDbContext db, int projectId, CancellationToken ct)
+    {
+        var complaints = await db.ProjectComplaints.Include(item => item.Files).Include(item => item.Events)
+            .Include(item => item.Improvement)
+            .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct);
+        var complaintIds = complaints.Select(item => item.Id).ToList();
+        foreach (var task in await db.DepartmentWorkTasks
+                     .Where(item => item.SourceComplaintId.HasValue && complaintIds.Contains(item.SourceComplaintId.Value) &&
+                                    item.WorkPackage.OperationalProjectId != projectId).ToListAsync(ct))
+            task.SourceComplaintId = null;
+        db.ProjectComplaints.RemoveRange(complaints);
+
+        db.SiteSubmittals.RemoveRange(await db.SiteSubmittals
+            .Include(item => item.Submissions).ThenInclude(item => item.Recipients)
+            .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct));
+        db.MaterialSamples.RemoveRange(await db.MaterialSamples.Include(item => item.BoqLines)
+            .Include(item => item.Rounds).ThenInclude(item => item.Files)
+            .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct));
     }
 
     /// <summary>Material requests of a deleted Project in any status; the receipts that drew on them are drafts, since posted ones block.</summary>
@@ -485,8 +555,9 @@ internal static class AggregateDeletionService
     /// BOQ revisions of a deleted Project, approved ones included, with every row that points at their lines.
     /// Quotes keep their own record and only lose the pointer to the revision.
     /// </summary>
-    private static async Task DeleteBoqRevisionsAsync(AppDbContext db, int projectId, CancellationToken ct)
+    private static async Task DeleteBoqRevisionsAsync(AppDbContext db, OperationalProject project, int? userId, CancellationToken ct)
     {
+        var projectId = project.Id;
         var revisions = await db.ProjectBoqRevisions
             .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct);
         var revisionIds = revisions.Select(item => item.Id).ToList();
@@ -496,21 +567,56 @@ internal static class AggregateDeletionService
         var contractLineIds = contractLines.Select(item => item.Id).ToList();
         db.WarehouseReceiptLines.RemoveRange(await db.WarehouseReceiptLines
             .Where(item => item.ContractLineId.HasValue && contractLineIds.Contains(item.ContractLineId.Value)).ToListAsync(ct));
+        db.WarehouseReceiptLines.RemoveRange(await db.WarehouseReceiptLines
+            .Where(item => lineIds.Contains(item.MaterialRequestLine.ProjectBoqLineId)).ToListAsync(ct));
         db.WarehouseIssueLines.RemoveRange(await db.WarehouseIssueLines
             .Where(item => lineIds.Contains(item.ProjectBoqLineId)).ToListAsync(ct));
         db.MaterialRequestLines.RemoveRange(await db.MaterialRequestLines
             .Where(item => lineIds.Contains(item.ProjectBoqLineId)).ToListAsync(ct));
+        AuditContractLinesRemoved(db, project, userId, contractLines, lines);
         db.ContractLines.RemoveRange(contractLines);
+        var revisionNumbers = revisions.ToDictionary(item => item.Id, item => item.RevisionNumber);
         foreach (var quote in await db.Quotes
                      .Where(item => item.ProjectBoqRevisionId.HasValue && revisionIds.Contains(item.ProjectBoqRevisionId.Value))
                      .ToListAsync(ct))
+        {
+            AddAudit(db, userId, "quote.boq_revision_unlinked", nameof(Quote), quote.Id,
+                $"Quote {quote.Code} lost its BOQ link because project {project.Code} was deleted.",
+                new { projectId, projectCode = project.Code, boqRevisionNumber = revisionNumbers[quote.ProjectBoqRevisionId!.Value] });
             quote.ProjectBoqRevisionId = null;
+        }
         foreach (var snapshot in await db.QuoteVersionSnapshots
                      .Where(item => item.ProjectBoqRevisionId.HasValue && revisionIds.Contains(item.ProjectBoqRevisionId.Value))
                      .ToListAsync(ct))
+        {
+            AddAudit(db, userId, "quote.boq_revision_unlinked", nameof(QuoteVersionSnapshot), snapshot.Id,
+                $"Quote version {snapshot.VersionNumber} lost its BOQ link because project {project.Code} was deleted.",
+                new { projectId, projectCode = project.Code, quoteId = snapshot.QuoteId, boqRevisionNumber = revisionNumbers[snapshot.ProjectBoqRevisionId!.Value] });
             snapshot.ProjectBoqRevisionId = null;
+        }
         db.ProjectBoqLines.RemoveRange(lines);
         db.ProjectBoqRevisions.RemoveRange(revisions);
+    }
+
+    /// <summary>A contract keeps its value but loses its BOQ lines, so one audit row per contract records which lines went and why.</summary>
+    private static void AuditContractLinesRemoved(AppDbContext db, OperationalProject project, int? userId,
+        List<ContractLine> contractLines, List<ProjectBoqLine> boqLines)
+    {
+        var itemCodes = boqLines.ToDictionary(item => item.Id, item => item.ItemCode);
+        foreach (var contract in contractLines.GroupBy(item => item.ContractId))
+            AddAudit(db, userId, "contract.boq_lines_removed", nameof(Contract), contract.Key,
+                $"{contract.Count()} contract lines removed because their BOQ went with project {project.Code}.",
+                new
+                {
+                    projectId = project.Id,
+                    projectCode = project.Code,
+                    lines = contract.Select(line => new
+                    {
+                        itemCode = itemCodes[line.ProjectBoqLineId],
+                        line.Quantity,
+                        unitPrice = line.NegotiatedUnitPrice,
+                    }),
+                });
     }
 
     /// <summary>Construction, acceptance, as-built and handover records of a deleted Project, with or without a source dossier (Q-16).</summary>

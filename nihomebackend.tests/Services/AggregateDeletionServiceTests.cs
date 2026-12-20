@@ -5,6 +5,7 @@ using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
+using NihomeBackend.Services.HardDelete;
 using nihomebackend.tests.Helpers;
 
 namespace nihomebackend.tests.Services;
@@ -292,6 +293,8 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         db.ProjectBoqLines.Add(line);
         var quote = new Quote { Code = "BG-1", ProjectBoqRevision = boq };
         db.Quotes.Add(quote);
+        var contract = new Contract { ContractNumber = "HD-1" };
+        db.ContractLines.Add(new ContractLine { Contract = contract, ProjectBoqLine = line, Quantity = 4, NegotiatedUnitPrice = 900 });
         var rfq = new Rfq { OperationalProjectId = project.Id, Code = "RFQ-1", SourceBoqRevision = boq };
         rfq.Lines.Add(new RfqLine { ProjectBoqLine = line });
         db.Rfqs.Add(rfq);
@@ -311,7 +314,73 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         Assert.False(await db.ProjectBoqRevisions.AnyAsync());
         Assert.False(await db.ProjectBoqLines.AnyAsync());
         Assert.Null((await db.Quotes.SingleAsync()).ProjectBoqRevisionId);
+        Assert.Contains(db.AuditLogs, item => item.Action == "contract.boq_lines_removed" &&
+            item.ResourceId == contract.Id.ToString() && item.MetadataJson!.Contains("A.01"));
+        Assert.Contains(db.AuditLogs, item => item.Action == "quote.boq_revision_unlinked" &&
+            item.ResourceId == quote.Id.ToString());
     }
+
+    [Fact]
+    public async Task DeleteOperationalProjectAsync_CancelsWaitingEquipmentMoves_AndAuditsTheReturnToTheWarehouse()
+    {
+        var (project, _) = await SeedProjectWithDossierAsync();
+        var machine = new Equipment { Code = "TB-1", Name = "May cat", CurrentProjectId = project.Id, HolderUserId = 1 };
+        db.Equipment.Add(machine);
+        await db.SaveChangesAsync();
+        db.EquipmentTransfers.AddRange(
+            new EquipmentTransfer { EquipmentId = machine.Id, FromProjectId = project.Id, Status = EquipmentTransferStatus.Pending, CreatedByUserId = 1, ConfirmerUserId = 2 },
+            new EquipmentTransfer { EquipmentId = machine.Id, ToProjectId = project.Id, Status = EquipmentTransferStatus.Confirmed, CreatedByUserId = 1, ConfirmerUserId = 2 });
+        await db.SaveChangesAsync();
+
+        var impact = await DeletionImpactPlanner.ForOperationalProjectAsync(db, project.Id, CancellationToken.None);
+        Assert.Contains(impact!.Items, item => item.Key == "operations.equipmentTransfersCancelled" && item.Count == 1);
+        Assert.Contains(impact.Items, item => item.Key == "operations.equipmentTransfers" && item.Count == 1);
+
+        await AggregateDeletionService.DeleteOperationalProjectAsync(
+            db, await db.OperationalProjects.SingleAsync(item => item.Id == project.Id), projectDocuments.Object, 7, CancellationToken.None);
+        await db.SaveChangesAsync();
+
+        Assert.Null((await db.Equipment.SingleAsync()).CurrentProjectId);
+        var transfers = await db.EquipmentTransfers.OrderBy(item => item.Id).ToListAsync();
+        Assert.Equal(EquipmentTransferStatus.Cancelled, transfers[0].Status);
+        Assert.Equal(EquipmentTransferStatus.Confirmed, transfers[1].Status);
+        Assert.All(transfers, item => Assert.True(item.FromProjectId is null && item.ToProjectId is null));
+        Assert.Contains(db.Notifications, item => item.UserId == 2 && item.Title == "equipment.notice.transferCancelled");
+        Assert.Single(db.AuditLogs.Where(item => item.Action == "equipment.returned_to_warehouse" && item.ActorUserId == 7));
+        Assert.Equal(2, db.AuditLogs.Count(item => item.Action == "equipment_transfer.project_unlinked"));
+    }
+
+    // A posted receipt of another project that drew on this project's material request is ledger data, so the delete stops.
+    [Fact]
+    public async Task OperationalProjectDeletionImpact_BlocksOnAPostedReceiptOfAnotherProjectThatUsesItsRequest()
+    {
+        var (project, _) = await SeedProjectWithDossierAsync();
+        var request = new MaterialRequest { OperationalProjectId = project.Id, Code = "MR-9", Status = MaterialRequestStatus.Approved };
+        var boqLine = new ProjectBoqLine
+        {
+            ProjectBoqRevision = new ProjectBoqRevision { OperationalProjectId = project.Id + 99, RevisionNumber = 1 },
+            ItemCode = "B.01", Description = "x", Unit = "m",
+        };
+        var requestLine = new MaterialRequestLine { MaterialRequest = request, ProjectBoqLine = boqLine };
+        db.WarehouseReceipts.Add(new WarehouseReceipt
+        {
+            OperationalProjectId = project.Id + 1, Code = "PN-9", Status = WarehouseLedgerStatus.Posted,
+            Lines = [new WarehouseReceiptLine { MaterialRequestLine = requestLine }],
+        });
+        await db.SaveChangesAsync();
+
+        var impact = await DeletionImpactPlanner.ForOperationalProjectAsync(db, project.Id, CancellationToken.None);
+
+        Assert.Contains(impact!.Items, item => item.Key == "operations.procurementPostedReceipts" &&
+            item.Action == DeletionImpactActions.Block && item.Count == 1);
+        Assert.False(impact.CanDelete);
+    }
+
+    [Theory]
+    [InlineData("The DELETE statement conflicted with the REFERENCE constraint \"FK_x\". The conflict occurred in database \"NihomeDB\", table \"dbo.design_reviews\", column 'Id'.", "design_reviews")]
+    [InlineData("no table here", null)]
+    public void ReferencingTable_ReadsTheTableOfTheForeignKeyError(string message, string? expected) =>
+        Assert.Equal(expected, HardDeleteOperationService.ReferencingTable(message));
 
     // Records the delete used to miss failed at the database (QS batches, RFIs, QA/QC dossiers) or blocked (requests, ratings, change orders).
     [Fact]
@@ -347,7 +416,7 @@ public sealed class AggregateDeletionServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task OperationalProjectDeletionImpact_BlocksOnItsComplaintTickets()
+    public async Task DeleteOperationalProjectAsync_DeletesComplaintsSubmittalsAndSamples()
     {
         var (project, _) = await SeedProjectWithDossierAsync();
         db.ProjectComplaints.Add(new ProjectComplaint
@@ -357,14 +426,36 @@ public sealed class AggregateDeletionServiceTests : IDisposable
             Content = "KhÃ¡ch bÃ¡o tháº¥m tÆ°á»ng táº§ng 2 sau mÆ°a.",
             ReceivedOn = new DateOnly(2027, 3, 1),
             CreatedByUserId = 1,
+            Files = [new ProjectComplaintFile { Path = "/files/business-documents/complaints/a.pdf", OriginalFileName = "a.pdf" }],
+        });
+        db.SiteSubmittals.Add(new SiteSubmittal
+        {
+            OperationalProjectId = project.Id,
+            WorkItem = "Shop drawing mai",
+            Submissions = [new SiteSubmittalSubmission { FilePath = "/files/business-documents/site-submittals/s.pdf" }],
+        });
+        db.MaterialSamples.Add(new MaterialSample
+        {
+            OperationalProjectId = project.Id,
+            Name = "Thep D16",
+            Rounds = [new MaterialSampleRound { ConfirmationFilePath = "/files/business-documents/material-samples/c.pdf" }],
         });
         await db.SaveChangesAsync();
 
         var impact = await DeletionImpactPlanner.ForOperationalProjectAsync(db, project.Id, CancellationToken.None);
 
-        Assert.Contains(impact!.Items, item => item.Key == "operations.projectComplaints"
-            && item.Action == DeletionImpactActions.Block && item.Count == 1);
-        Assert.False(impact.CanDelete);
+        Assert.True(impact!.CanDelete);
+        foreach (var key in new[] { "operations.projectComplaints", "operations.siteSubmittals", "operations.materialSamples" })
+            Assert.Contains(impact.Items, item => item.Key == key && item.Action == DeletionImpactActions.Delete && item.Count == 1);
+
+        await AggregateDeletionService.DeleteOperationalProjectAsync(
+            db, await db.OperationalProjects.SingleAsync(item => item.Id == project.Id), projectDocuments.Object, null,
+            CancellationToken.None, stageExternalDeletes: false);
+        await db.SaveChangesAsync();
+
+        Assert.False(await db.ProjectComplaints.AnyAsync());
+        Assert.False(await db.SiteSubmittals.AnyAsync());
+        Assert.False(await db.MaterialSamples.AnyAsync());
     }
 
     [Fact]

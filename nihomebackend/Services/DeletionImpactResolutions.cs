@@ -13,9 +13,6 @@ internal static class DeletionImpactResolutions
 
     private sealed record Target(Func<int, string> List, Func<int, string, string>? Detail = null);
 
-    private static readonly Target ProcurementControl =
-        new(project => $"/admin/procurement-control?projectId={project}");
-
     private static readonly Target FinanceControl = new(_ => "/admin/finance-control");
 
     private static readonly Target ProjectDetail = new(project => $"/admin/operational-projects/{project}");
@@ -25,8 +22,6 @@ internal static class DeletionImpactResolutions
     private static readonly Target Quotes = new(_ => "/admin/quotes", (_, id) => $"/admin/quotes/{id}");
 
     private static readonly Target Tenders = new(_ => "/admin/tenders");
-
-    private static readonly Target Equipment = new(_ => "/admin/equipment", (_, id) => $"/admin/equipment?id={id}");
 
     private static readonly Target WarehouseReceipts = new(
         project => $"/admin/procurement-control?projectId={project}",
@@ -38,28 +33,11 @@ internal static class DeletionImpactResolutions
 
     private static readonly Dictionary<string, Target> ByKey = new(StringComparer.Ordinal)
     {
-        ["operations.rfqs"] = new(project => $"/admin/procurement-control/rfqs?projectId={project}"),
-        ["operations.variationOrders"] = new(project => $"/admin/construction/variation-orders?projectId={project}"),
-        ["operations.procurementApprovedBoqs"] = new(
-            project => $"/admin/procurement-control?projectId={project}",
-            (project, id) => $"/admin/procurement-control/projects/{project}/boq/{id}"),
-        ["operations.procurementContractLines"] = ProcurementControl,
-        ["operations.procurementCommittedRequests"] = new(
-            project => $"/admin/procurement-control?projectId={project}",
-            (project, id) => $"/admin/procurement-control/projects/{project}/material-requests/{id}"),
         ["operations.procurementPostedReceipts"] = WarehouseReceipts,
         ["operations.procurementPostedIssues"] = WarehouseIssues,
-        ["operations.procurementApprovedRatings"] = ProcurementControl,
         ["operations.financeCommittedPayments"] = FinanceControl,
         ["operations.financePostedCorrections"] = FinanceControl,
-        ["operations.projectComplaints"] = new(_ => "/admin/complaints", (_, id) => $"/admin/complaints?complaintId={id}"),
-        ["operations.projectClosureGates"] = ProjectDetail,
         ["operations.pendingDocuments"] = ProjectDetail,
-        ["operations.equipment"] = Equipment,
-        ["operations.equipmentTransfers"] = new(_ => "/admin/equipment"),
-        ["operations.constructionResources"] = new(project => $"/admin/construction/bch/resource-requests?projectId={project}"),
-        ["operations.siteSubmittals"] = new(project => $"/admin/construction/site-submittals?projectId={project}"),
-        ["operations.materialSamples"] = new(project => $"/admin/construction/material-samples?projectId={project}"),
         ["design.filesPendingCleanup"] = new(design => $"/admin/design-projects/{design}"),
         ["design.otherTeamReferences"] = new(design => $"/admin/design-projects/{design}"),
         ["design.otherReportingLines"] = new(design => $"/admin/design-projects/{design}"),
