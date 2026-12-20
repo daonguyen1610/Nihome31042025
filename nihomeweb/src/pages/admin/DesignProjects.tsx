@@ -505,6 +505,9 @@ const AdminDesignProjects = () => {
   const [deleteImpactLoading, setDeleteImpactLoading] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const showDeleteBlocked = () =>
+    toast({ title: t("designProjects.delete.blocked"), variant: "destructive" });
+
   const openDelete = async (project: DesignProjectListItemResponse) => {
     setDeleting(project);
     setDeleteImpact(null);
@@ -774,31 +777,33 @@ const AdminDesignProjects = () => {
                           <dd className="font-medium">{formatDate(r.deadline, lang)}</dd>
                         </div>
                       </dl>
-                      {(canManage && open) || closable || canHardDelete ? (
-                        <div
-                          className="mt-2 flex justify-end gap-1.5"
-                          onClick={(e) => e.stopPropagation()}
+                      <div
+                        className="mt-2 flex justify-end gap-1.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {canManage && open ? (
+                          <Button variant="ghost" size="sm" onClick={() => void openEdit(r.id)}>
+                            <Pencil className="mr-1 h-3.5 w-3.5" />
+                            {t("common.edit")}
+                          </Button>
+                        ) : null}
+                        {closable ? (
+                          <Button variant="ghost" size="sm" onClick={() => openClose(r)}>
+                            <Archive className="mr-1 h-3.5 w-3.5" />
+                            {t("designProjects.close.action")}
+                          </Button>
+                        ) : null}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-disabled={!canHardDelete}
+                          className={cn(!canHardDelete && "opacity-60")}
+                          onClick={() => (canHardDelete ? void openDelete(r) : showDeleteBlocked())}
                         >
-                          {canManage && open ? (
-                            <Button variant="ghost" size="sm" onClick={() => void openEdit(r.id)}>
-                              <Pencil className="mr-1 h-3.5 w-3.5" />
-                              {t("common.edit")}
-                            </Button>
-                          ) : null}
-                          {closable ? (
-                            <Button variant="ghost" size="sm" onClick={() => openClose(r)}>
-                              <Archive className="mr-1 h-3.5 w-3.5" />
-                              {t("designProjects.close.action")}
-                            </Button>
-                          ) : null}
-                          {canHardDelete ? (
-                            <Button variant="ghost" size="sm" onClick={() => void openDelete(r)}>
-                              <Trash2 className="mr-1 h-3.5 w-3.5" />
-                              {t("designProjects.delete.action")}
-                            </Button>
-                          ) : null}
-                        </div>
-                      ) : null}
+                          <Trash2 className="mr-1 h-3.5 w-3.5" />
+                          {t("designProjects.delete.action")}
+                        </Button>
+                      </div>
                     </article>
                   );
                 })}
@@ -919,18 +924,19 @@ const AdminDesignProjects = () => {
                                   <Archive className="h-4 w-4" />
                                 </Button>
                               ) : null}
-                              {canHardDelete ? (
-                                <Button
-                                  aria-label={t("designProjects.delete.action")}
-                                  title={t("designProjects.delete.action")}
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8"
-                                  onClick={() => void openDelete(r)}
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              ) : null}
+                              <Button
+                                aria-label={t("designProjects.delete.action")}
+                                title={t("designProjects.delete.action")}
+                                variant="ghost"
+                                size="icon"
+                                aria-disabled={!canHardDelete}
+                                className={cn("h-8 w-8", !canHardDelete && "opacity-60")}
+                                onClick={() =>
+                                  canHardDelete ? void openDelete(r) : showDeleteBlocked()
+                                }
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
                             </div>
                           </td>
                         </tr>
