@@ -208,6 +208,58 @@ public sealed class ProjectDriveDeletionPlannerTests
             item.Kind is HardDeleteItemKind.DriveFile or HardDeleteItemKind.DriveFolder);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ProjectPlan_MissingDocument_GoesWithTheProjectAndWarnsAboutTheLastCopy(bool deleteDriveFiles)
+    {
+        using var db = DbContextFactory.Create();
+        var project = await SeedProjectAsync(db, "PJ-MISSING-DOC");
+        await AddDocumentAsync(db, project.Id, "/files/project-documents/missing.pdf",
+            ProjectDocumentSyncStatus.Missing, driveFileId: "gone-from-drive");
+        var plans = CreatePlans(db, deleteDriveFiles);
+
+        var plan = (await plans.ForOperationalProjectAsync(project.Id))!;
+
+        Assert.True(plan.Impact.CanDelete);
+        Assert.Contains(plan.Items, item => item.Kind == HardDeleteItemKind.LocalFile &&
+            item.ActionIdentifier == "/files/project-documents/missing.pdf");
+        var warning = Assert.Single(plan.Impact.Items, item => item.Key == "operations.missingDriveDocuments");
+        Assert.Equal(DeletionImpactActions.Delete, warning.Action);
+        Assert.Equal("missing.pdf", Assert.Single(warning.Examples));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task ProjectPlan_DamagedDocument_FollowsTheDriveSetting(bool deleteDriveFiles, bool canDelete)
+    {
+        using var db = DbContextFactory.Create();
+        var project = await SeedProjectAsync(db, "PJ-DAMAGED-DOC");
+        await AddDocumentAsync(db, project.Id, "/files/project-documents/damaged.pdf",
+            ProjectDocumentSyncStatus.Damaged, driveFileId: "drive-file");
+        var plans = CreatePlans(db, deleteDriveFiles);
+
+        var plan = (await plans.ForOperationalProjectAsync(project.Id))!;
+
+        Assert.Equal(canDelete, plan.Impact.CanDelete);
+    }
+
+    [Fact]
+    public async Task ProjectPlan_SyncedDocumentWithoutServerCopy_DoesNotBlockWhenDriveIsKept()
+    {
+        using var db = DbContextFactory.Create();
+        var project = await SeedProjectAsync(db, "PJ-NO-LOCAL");
+        await AddDocumentAsync(db, project.Id, localPath: "", ProjectDocumentSyncStatus.Synced,
+            driveFileId: "drive-file", fileName: "uploaded.pdf");
+        var plans = CreatePlans(db, deleteDriveFiles: false);
+
+        var plan = (await plans.ForOperationalProjectAsync(project.Id))!;
+
+        Assert.True(plan.Impact.CanDelete);
+        Assert.DoesNotContain(plan.Items, item => item.Kind == HardDeleteItemKind.LocalFile);
+    }
+
     [Fact]
     public async Task ProjectPlan_ProcessingDocument_BlocksEvenWhenDriveIsKept()
     {
@@ -419,13 +471,14 @@ public sealed class ProjectDriveDeletionPlannerTests
     }
 
     private static async Task AddDocumentAsync(
-        AppDbContext db, int projectId, string localPath, ProjectDocumentSyncStatus status, string? driveFileId)
+        AppDbContext db, int projectId, string localPath, ProjectDocumentSyncStatus status, string? driveFileId,
+        string? fileName = null)
     {
         db.ProjectDocuments.Add(new ProjectDocument
         {
             OperationalProjectId = projectId,
             LocalPath = localPath,
-            OriginalFileName = Path.GetFileName(localPath),
+            OriginalFileName = fileName ?? Path.GetFileName(localPath),
             ContentType = "application/pdf",
             Sha256 = new string('a', 64),
             SyncStatus = status,

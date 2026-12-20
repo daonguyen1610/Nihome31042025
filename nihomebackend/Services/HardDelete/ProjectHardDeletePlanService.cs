@@ -243,6 +243,16 @@ public sealed class ProjectHardDeletePlanService(
                 blockers.Add($"assignment-file:{attachment.Id}");
             }
         }
+        var lastCopies = directDocuments.Where(document => document.SyncStatus == ProjectDocumentSyncStatus.Missing &&
+                !string.IsNullOrWhiteSpace(document.LocalPath) && !blockedDocuments.Contains(document)).ToList();
+        if (lastCopies.Count > 0)
+            impact.Items.Add(new DeletionImpactItemResponse
+            {
+                Key = "operations.missingDriveDocuments",
+                Action = DeletionImpactActions.Delete,
+                Count = lastCopies.Count,
+                Examples = lastCopies.Select(document => document.OriginalFileName).Take(3).ToList(),
+            });
         var definitions = localDeletes.Concat(folderDeletes.Select(item =>
             item with { Sequence = item.Sequence + localDeletes.Count })).ToList();
         DeletionImpactPlanner.ApplyDurableFileEvidence(impact, identities, blockers, definitions);
@@ -291,7 +301,8 @@ public sealed class ProjectHardDeletePlanService(
 
     /// <summary>
     /// The local file of a document goes with the Project when its Drive side needs nothing: it never reached Drive,
-    /// or the setting that deletes Drive files with the web record is off. A document in flight or in conflict,
+    /// it is gone from Drive, or the setting that deletes Drive files with the web record is off.
+    /// A document in flight or in conflict,
     /// or with a Drive replica that the setting would delete, keeps blocking until it is removed at its source.
     /// </summary>
     private async Task<IReadOnlyList<ProjectDocument>> PlanDocumentFileDeletesAsync(
@@ -306,9 +317,15 @@ public sealed class ProjectHardDeletePlanService(
         var blocked = new List<ProjectDocument>();
         foreach (var document in documents)
         {
+            if (!CanDeleteWithProject(document, deleteDriveFiles))
+            {
+                blocked.Add(document);
+                continue;
+            }
+            // Sync purges the server copy of a manual upload, so only the row goes with the Project.
+            if (string.IsNullOrWhiteSpace(document.LocalPath)) continue;
             var path = files.TryValidateManagedPath(document.LocalPath);
-            if (path is null || !CanDeleteWithProject(document, deleteDriveFiles) ||
-                await IsUsedOutsideScopeAsync(path, scopeDocumentIds, scopeDesignIds, ct))
+            if (path is null || await IsUsedOutsideScopeAsync(path, scopeDocumentIds, scopeDesignIds, ct))
             {
                 blocked.Add(document);
                 continue;
@@ -323,7 +340,9 @@ public sealed class ProjectHardDeletePlanService(
         {
             ProjectDocumentSyncStatus.Pending or ProjectDocumentSyncStatus.Failed =>
                 !deleteDriveFiles || string.IsNullOrEmpty(document.DriveFileId),
-            ProjectDocumentSyncStatus.Synced => !deleteDriveFiles,
+            ProjectDocumentSyncStatus.Synced or ProjectDocumentSyncStatus.Damaged => !deleteDriveFiles,
+            // Nothing is left on Drive, and a Drive delete that finds no file counts as done.
+            ProjectDocumentSyncStatus.Missing => true,
             _ => false,
         };
 
@@ -343,12 +362,18 @@ public sealed class ProjectHardDeletePlanService(
             .Where(item => item.Survey.OperationalProjectId == projectId)
             .OrderBy(item => item.Id)
             .ToListAsync(ct);
+        // A file that is gone from Drive keeps its DriveFileId, but there is no replica left to delete.
+        var missingMediaIds = (await db.ProjectDocuments.AsNoTracking()
+            .Where(item => item.OperationalProjectId == projectId && item.SourceEntityType == EntityTypes.SurveyMedia &&
+                item.SourceRecordId.HasValue && item.SyncStatus == ProjectDocumentSyncStatus.Missing)
+            .Select(item => item.SourceRecordId!.Value).ToListAsync(ct)).ToHashSet();
         var blocked = new List<SurveyMedia>();
         foreach (var media in mediaItems)
         {
             identities.Add($"survey-media:{media.Id}:{media.RelativePath}:{media.SyncStatus}:{media.DriveFileId}");
             var path = files.TryValidateManagedPath(media.RelativePath);
-            var driveReplicaBlocks = deleteDriveFiles && !string.IsNullOrEmpty(media.DriveFileId);
+            var driveReplicaBlocks = deleteDriveFiles && !string.IsNullOrEmpty(media.DriveFileId) &&
+                !missingMediaIds.Contains(media.Id);
             if (path is null || media.SyncStatus == SurveyMediaSyncStatus.Processing || driveReplicaBlocks ||
                 await IsUsedOutsideScopeAsync(path, scopeDocumentIds, [], ct))
             {

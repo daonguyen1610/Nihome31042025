@@ -131,6 +131,7 @@
   {"key":"deletionImpact.item.operations.quotes","category":"deletionImpact","vi":"Báo giá","en":"Quotes","zh":"报价","ja":"見積"},
   {"key":"deletionImpact.item.operations.contracts","category":"deletionImpact","vi":"Hợp đồng","en":"Contracts","zh":"合同","ja":"契約"},
   {"key":"deletionImpact.item.operations.pendingDocuments","category":"deletionImpact","vi":"Tệp dự án chưa dọn xong","en":"Project files pending cleanup","zh":"待清理的项目文件","ja":"未クリーンアップのプロジェクトファイル"},
+  {"key":"deletionImpact.item.operations.missingDriveDocuments","category":"deletionImpact","vi":"Tệp không còn trên Drive (bản cuối trên máy chủ sẽ bị xóa)","en":"Files no longer on Drive (the last copy on the server will be deleted)","zh":"已不在 Drive 上的文件（服务器上的最后一份副本将被删除）","ja":"Drive に存在しないファイル（サーバー上の最後のコピーが削除されます）"},
   {"key":"deletionImpact.item.operations.driveFolders","category":"deletionImpact","vi":"Thư mục Google Drive","en":"Google Drive folders","zh":"Google Drive 文件夹","ja":"Google Drive フォルダー"},
   {"key":"deletionImpact.item.operations.surveyMedia","category":"deletionImpact","vi":"Tệp phương tiện khảo sát","en":"Survey media files","zh":"勘察媒体文件","ja":"調査メディアファイル"},
   {"key":"deletionImpact.item.operations.surveyDriveFolders","category":"deletionImpact","vi":"Thư mục Drive của khảo sát","en":"Survey Drive folders","zh":"勘察 Drive 文件夹","ja":"調査 Drive フォルダー"},

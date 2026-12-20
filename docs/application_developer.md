@@ -1008,6 +1008,9 @@ Chi tiết thêm:
   theo cách này; khi `DeleteDriveFilesOnWebDelete` tắt, tài liệu `Synced` và tài liệu
   `Pending` hoặc `Failed` có `DriveFileId` cũng vậy (Drive không bị chạm). Khi cài đặt
   bật, tài liệu có bản sao Drive vẫn chặn; tài liệu đang xử lý hoặc xung đột luôn chặn.
+  Tài liệu `Missing` (không còn trên Drive) luôn đi cùng dự án, kể cả khi bản ghi nguồn bị khóa; bảng ảnh hưởng
+  có mục `operations.missingDriveDocuments` cảnh báo bản cuối trên máy chủ sẽ bị xóa. Tài liệu `Damaged` theo
+  cài đặt như `Synced`. Tài liệu đã đồng bộ và không còn `LocalPath` (máy chủ đã dọn bản sao) chỉ xóa dòng dữ liệu.
   Tệp `SurveyMedia` của dự án (nguồn `ProjectDocumentSourceModule.Survey` không còn tính là
   tài liệu CRM độc lập) thành item `LocalFile`; tệp đang đồng bộ, là bằng chứng thi công (QA/QC, nghiệm thu khối lượng, gia hạn tiến độ, nguồn yêu cầu vật tư) hoặc có `DriveFileId`
   khi cài đặt bật thì chặn. `operations.surveyDriveFolders` thành `Unlink` khi cài đặt tắt.
