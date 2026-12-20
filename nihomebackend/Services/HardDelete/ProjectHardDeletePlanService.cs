@@ -196,6 +196,7 @@ public sealed class ProjectHardDeletePlanService(
                     catch (Exception exception) when (exception is not OperationCanceledException)
                     {
                         folderImpact.Action = DeletionImpactActions.Block;
+                        folderImpact.ResolutionUrl = DeletionImpactResolutions.For(folderImpact.Key, impact.ResourceId);
                         folderImpact.Examples = ["Kết nối Drive và dọn nội dung thư mục tại phân hệ nguồn trước khi xóa dự án."];
                         identities.Add("drive-folders:verification-blocked");
                     }
@@ -615,13 +616,21 @@ public sealed class DesignProjectHardDeleteHandler(
         AppDbContext db, IPermissionService permissions, IQueryable<int> designProjectIds,
         int userId, CancellationToken ct)
     {
-        if (await permissions.HasAsync(userId, "design.records.hard-delete", ct)) return;
+        if (await LacksRecordDeletionPermissionAsync(db, permissions, designProjectIds, userId, ct))
+            throw new HardDeleteAuthorizationException("Xóa dự án chứa hồ sơ Thiết kế cần quyền xóa vĩnh viễn hồ sơ Thiết kế.");
+    }
+
+    /// <summary>True when the dossiers hold design records and the user may not delete them.</summary>
+    internal static async Task<bool> LacksRecordDeletionPermissionAsync(
+        AppDbContext db, IPermissionService permissions, IQueryable<int> designProjectIds,
+        int userId, CancellationToken ct)
+    {
+        if (await permissions.HasAsync(userId, "design.records.hard-delete", ct)) return false;
         // Deleting a parent must not bypass the stricter child-dossier gate.
-        if (await db.ConceptOptions.AnyAsync(item => designProjectIds.Contains(item.DesignProjectId), ct) ||
+        return await db.ConceptOptions.AnyAsync(item => designProjectIds.Contains(item.DesignProjectId), ct) ||
             await db.BasicDesignDocs.AnyAsync(item => designProjectIds.Contains(item.DesignProjectId), ct) ||
             await db.ShopDrawings.AnyAsync(item => designProjectIds.Contains(item.DesignProjectId), ct) ||
-            await db.IfcReleases.AnyAsync(item => designProjectIds.Contains(item.DesignProjectId), ct))
-            throw new HardDeleteAuthorizationException("Xóa dự án chứa hồ sơ Thiết kế cần quyền xóa vĩnh viễn hồ sơ Thiết kế.");
+            await db.IfcReleases.AnyAsync(item => designProjectIds.Contains(item.DesignProjectId), ct);
     }
 
     internal static void DetachRolledBackDomainEntries(AppDbContext db)

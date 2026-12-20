@@ -312,7 +312,7 @@ public class OperationalProjectServiceTests : IDisposable
         Assert.Empty(await _db.OperationalProjectAssignments
             .Where(item => item.OperationalProjectId == project.Id).ToListAsync());
 
-        var impact = await _service.GetDeletionImpactAsync(project.Id);
+        var impact = await _service.GetDeletionImpactAsync(project.Id, _managerId);
         var removed = await _service.DeleteAsync(
             project.Id, Confirm(impact!, CrmConcurrency.Encode(project.RowVersion)), _managerId);
 
@@ -367,7 +367,7 @@ public class OperationalProjectServiceTests : IDisposable
             NullLogger<OperationalProjectService>.Instance,
             hardDelete.Plans,
             hardDelete.Operations);
-        var impact = await service.GetDeletionImpactAsync(project.Id);
+        var impact = await service.GetDeletionImpactAsync(project.Id, _managerId);
 
         var result = await service.DeleteAsync(
             project.Id, Confirm(impact!, CrmConcurrency.Encode(project.RowVersion)), user.Id);
@@ -394,8 +394,11 @@ public class OperationalProjectServiceTests : IDisposable
             hardDelete.Plans,
             hardDelete.Operations,
             permissions: permissions.Object);
-        var impact = await service.GetDeletionImpactAsync(root.Id);
+        var impact = await service.GetDeletionImpactAsync(root.Id, _managerId);
 
+        Assert.False(impact!.CanDelete);
+        Assert.Contains(impact.Items, item =>
+            item.Key == "operations.designRecordsRight" && item.Action == DeletionImpactActions.Block);
         await Assert.ThrowsAsync<HardDeleteAuthorizationException>(() => service.DeleteAsync(
             root.Id, Confirm(impact!, CrmConcurrency.Encode(root.RowVersion)), _managerId));
 
@@ -458,7 +461,7 @@ public class OperationalProjectServiceTests : IDisposable
         });
         await _db.SaveChangesAsync();
 
-        var impact = await _service.GetDeletionImpactAsync(created.Id);
+        var impact = await _service.GetDeletionImpactAsync(created.Id, _managerId);
         var removed = await _service.DeleteAsync(
             created.Id, Confirm(impact!, CrmConcurrency.Encode(project.RowVersion)), _managerId);
 

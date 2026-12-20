@@ -144,6 +144,7 @@
   {"key":"deletionImpact.item.operations.opportunities","category":"deletionImpact","vi":"Cơ hội","en":"Opportunities","zh":"商机","ja":"商談"},
   {"key":"deletionImpact.item.operations.quotes","category":"deletionImpact","vi":"Báo giá","en":"Quotes","zh":"报价","ja":"見積"},
   {"key":"deletionImpact.item.operations.contracts","category":"deletionImpact","vi":"Hợp đồng","en":"Contracts","zh":"合同","ja":"契約"},
+  {"key":"deletionImpact.item.operations.designRecordsRight","category":"deletionImpact","vi":"Bạn chưa có quyền xóa hồ sơ thiết kế của dự án (cần quyền \"Xóa vĩnh viễn hồ sơ thiết kế\")","en":"You lack the right to delete this project's design records (needs \"Permanently delete design records\")","zh":"您无权删除此项目的设计记录（需要“永久删除设计记录”权限）","ja":"このプロジェクトの設計記録を削除する権限がありません（「設計記録を完全に削除」権限が必要）"},
   {"key":"deletionImpact.item.operations.pendingDocuments","category":"deletionImpact","vi":"Tệp dự án chưa dọn xong","en":"Project files pending cleanup","zh":"待清理的项目文件","ja":"未クリーンアップのプロジェクトファイル"},
   {"key":"deletionImpact.item.operations.missingDriveDocuments","category":"deletionImpact","vi":"Tệp không còn trên Drive (bản cuối trên máy chủ sẽ bị xóa)","en":"Files no longer on Drive (the last copy on the server will be deleted)","zh":"已不在 Drive 上的文件（服务器上的最后一份副本将被删除）","ja":"Drive に存在しないファイル（サーバー上の最後のコピーが削除されます）"},
   {"key":"deletionImpact.item.operations.driveFolders","category":"deletionImpact","vi":"Thư mục Google Drive","en":"Google Drive folders","zh":"Google Drive 文件夹","ja":"Google Drive フォルダー"},

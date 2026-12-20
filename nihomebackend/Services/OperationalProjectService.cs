@@ -603,8 +603,22 @@ public class OperationalProjectService(
         return await GetAsync(id, callerUserId, canSeeAll: true, ct);
     }
 
-    public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(int id, CancellationToken ct = default) =>
-        (await hardDeletePlans.ForOperationalProjectAsync(id, ct))?.Impact;
+    public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(
+        int id,
+        int callerUserId,
+        CancellationToken ct = default)
+    {
+        var impact = (await hardDeletePlans.ForOperationalProjectAsync(id, ct))?.Impact;
+        if (impact is null || permissions is null ||
+            !await DesignProjectHardDeleteHandler.LacksRecordDeletionPermissionAsync(db, permissions,
+                db.DesignProjects.Where(item => item.OperationalProjectId == id).Select(item => item.Id), callerUserId, ct))
+            return impact;
+        // Show the missing right up front, so nobody types the code and then meets a refusal.
+        // The plan token covers the data only, so adding this caller-specific item does not change it.
+        impact.Items.Add(new DeletionImpactItemResponse { Key = "operations.designRecordsRight", Action = DeletionImpactActions.Block, Count = 1 });
+        impact.CanDelete = false;
+        return impact;
+    }
 
     public async Task<HardDeleteOperationResult?> DeleteAsync(
         int id,

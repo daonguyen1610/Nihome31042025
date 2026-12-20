@@ -352,7 +352,9 @@ public class OperationalProjectsController(
         int id,
         CancellationToken ct)
     {
-        var impact = await service.GetDeletionImpactAsync(id, ct);
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        var impact = await service.GetDeletionImpactAsync(id, userId.Value, ct);
         return impact is null ? NotFound() : Ok(impact);
     }
 

@@ -38,6 +38,7 @@ internal static class DeletionImpactResolutions
         ["operations.financeCommittedPayments"] = FinanceControl,
         ["operations.financePostedCorrections"] = FinanceControl,
         ["operations.pendingDocuments"] = ProjectDetail,
+        ["operations.driveFolders"] = ProjectDetail,
         ["design.filesPendingCleanup"] = new(design => $"/admin/design-projects/{design}"),
         ["design.otherTeamReferences"] = new(design => $"/admin/design-projects/{design}"),
         ["design.otherReportingLines"] = new(design => $"/admin/design-projects/{design}"),

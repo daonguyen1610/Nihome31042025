@@ -9,6 +9,7 @@ public sealed class DeletionImpactResolutionsTests
     [InlineData("operations.procurementPostedIssues", 7, "/admin/procurement-control?projectId=7")]
     [InlineData("operations.procurementPostedReceipts", 7, "/admin/procurement-control?projectId=7")]
     [InlineData("operations.pendingDocuments", 7, "/admin/operational-projects/7")]
+    [InlineData("operations.driveFolders", 7, "/admin/operational-projects/7")]
     [InlineData("operations.approvalEmailsPending", 7, "/admin/email-queue")]
     [InlineData("operations.scheduleEmailsInFlight", 7, "/admin/email-queue")]
     [InlineData("operations.financeCommittedPayments", 7, "/admin/finance-control")]

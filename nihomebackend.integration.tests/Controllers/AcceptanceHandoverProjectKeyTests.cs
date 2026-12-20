@@ -281,6 +281,30 @@ public class AcceptanceHandoverProjectKeyTests : IntegrationTestBase
         (await WithDbAsync(db => db.ApprovalEmails.AnyAsync(item => item.Id == emailId))).Should().BeFalse();
     }
 
+    [Fact]
+    public async Task DeleteProject_WithDesignRecords_NeedsTheDesignDeleteRight_ShownInThePreviewAndRefusedAtOnce()
+    {
+        var pmId = await UserIdOfAsync("PM");
+        var projectId = await CreateProjectAsync(pmId);
+        var (dossierId, _) = await CreateDossierAsync(pmId, projectId);
+        await WithDbAsync(async db =>
+        {
+            db.IfcReleases.Add(new IfcRelease { DesignProjectId = dossierId, ReleaseNumber = "IFC-GATE-001", Title = "Bản vẽ IFC móng" });
+            return await db.SaveChangesAsync();
+        });
+        // ADMIN holds the project delete right but not the right to delete design records.
+        await LoginAsync("ADMIN");
+
+        var impact = await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{projectId}/deletion-impact"));
+        impact.GetProperty("canDelete").GetBoolean().Should().BeFalse();
+        impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
+            item.GetProperty("key").GetString() == "operations.designRecordsRight" && item.GetProperty("action").GetString() == "Block");
+        var refused = await ConfirmProjectDeleteAsync(projectId, impact);
+        refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("DESIGN_RECORDS_DELETE_PERMISSION_REQUIRED");
+        (await WithDbAsync(db => db.OperationalProjects.AnyAsync(item => item.Id == projectId))).Should().BeTrue();
+    }
+
     private async Task<HttpResponseMessage> ConfirmProjectDeleteAsync(int projectId, JsonElement impact)
     {
         var project = await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{projectId}"));

@@ -64,6 +64,14 @@
     "ja": "プロジェクトを更新しました"
   },
   {
+    "key": "operationalProjects.error.designRecordsDeleteRight",
+    "category": "operationalProjects",
+    "vi": "Dự án này còn hồ sơ thiết kế nên cần thêm quyền \"Xóa vĩnh viễn hồ sơ thiết kế\". Hãy nhờ quản trị viên cấp quyền này cho vai trò của bạn, hoặc nhờ người đã có quyền xóa.",
+    "en": "This project still has design records, so you also need the \"Permanently delete design records\" permission. Ask an administrator to grant it to your role, or ask someone who already has it to delete the project.",
+    "zh": "此项目仍有设计记录，因此还需要“永久删除设计记录”权限。请联系管理员为您的角色授权，或请已有该权限的人员删除项目。",
+    "ja": "このプロジェクトには設計記録が残っているため、「設計記録を完全に削除」権限も必要です。管理者にロールへの付与を依頼するか、権限を持つ人に削除を依頼してください。"
+  },
+  {
     "key": "operationalProjects.delete.noPermission",
     "category": "operationalProjects",
     "vi": "Bạn chưa có quyền xóa dự án. Hãy nhờ quản trị viên cấp quyền \"Xóa vĩnh viễn dự án\" cho vai trò của bạn.",
