@@ -187,6 +187,7 @@ public class KpiDashboardResponse
     public decimal? TotalScore { get; set; }
     public decimal AvailableWeight { get; set; }
     public DateTime? LastCalculatedAt { get; set; }
+    public List<int> OpenableScheduleProjectIds { get; set; } = [];
     public List<KpiScoreResponse> Scores { get; set; } = new();
     public KpiManagerReviewResponse? ManagerReview { get; set; }
     /// <summary>Active criteria a reviewer scores now, for a period without review.</summary>

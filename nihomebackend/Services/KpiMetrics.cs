@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Constants;
 using NihomeBackend.Data;
@@ -33,7 +34,12 @@ public sealed record KpiRecord(string Type, int Id, string Code, string Name, de
     public string? ErrorCode { get; init; }
     /// <summary>Permits: how many times the authority sent the permit back.</summary>
     public int? ReturnCount { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public KpiScheduleSnapshot? ScheduleSnapshot { get; init; }
 }
+
+public sealed record KpiScheduleSnapshot(int ProjectId, int RevisionId, int RevisionVersion, DateOnly AsOfDate,
+    decimal PlanPercent, decimal ActualPercent, decimal DelayPercent);
 
 /// <param name="Records">Records that count in the month.</param>
 /// <param name="HadWork">For a sum: the person did the work, so no record means zero instead of no data.</param>
@@ -286,20 +292,30 @@ public static class KpiMetrics
                 own.ProjectManagerUserId == x.UserId))
             .Select(item => new DelaySnapshot(item.Id, item.OperationalProjectId, item.AsOfDate,
                 item.OperationalProject.Code, item.OperationalProject.Name, item.PlanPercent, item.ActualPercent,
-                item.ProjectManagerUserId))
+                item.ProjectManagerUserId)
+            {
+                ScheduleSnapshot = new KpiScheduleSnapshot(item.OperationalProjectId, item.RevisionId, item.Revision.Version,
+                    item.AsOfDate, item.PlanPercent, item.ActualPercent, item.DelayPercent),
+            })
             .ToListAsync(x.Ct);
         return LatestDelayPerProject(nameof(ProjectScheduleProgressSnapshot), rows, x.UserId);
     }
 
     private sealed record DelaySnapshot(int Id, int ProjectId, DateOnly AsOfDate, string Code, string Name,
-        decimal PlanPercent, decimal ActualPercent, int? ManagerUserId);
+        decimal PlanPercent, decimal ActualPercent, int? ManagerUserId)
+    {
+        public KpiScheduleSnapshot? ScheduleSnapshot { get; init; }
+    }
 
     private static KpiSource LatestDelayPerProject(string sourceType, List<DelaySnapshot> rows, int? manager = null) =>
         new(rows.GroupBy(item => item.ProjectId)
             .Select(group => group.OrderBy(item => item.AsOfDate).ThenBy(item => item.Id).Last())
             .Where(item => manager is null || item.ManagerUserId == manager)
             .Select(item => new KpiRecord(sourceType, item.Id, item.Code, item.Name,
-                Math.Max(item.PlanPercent - item.ActualPercent, 0m))).ToList());
+                Math.Max(item.PlanPercent - item.ActualPercent, 0m))
+            {
+                ScheduleSnapshot = item.ScheduleSnapshot,
+            }).ToList());
 
     private static Task<KpiSource> ProjectPunchDaysAsync(KpiMetricContext x) => PunchDaysAsync(x, x.Db.PunchItems
         .Where(item => item.OperationalProject.ProjectManagerUserId == x.UserId));

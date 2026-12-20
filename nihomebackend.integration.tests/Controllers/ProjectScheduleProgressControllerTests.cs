@@ -88,6 +88,30 @@ public sealed class ProjectScheduleProgressControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Linked_work_opens_the_source_task_only_for_an_authorized_reader_of_the_published_leaf()
+    {
+        var (projectId, _) = await SeedAsync();
+        var task = await WithDbAsync(db => db.DepartmentWorkTasks
+            .Where(item => item.WorkPackage.OperationalProjectId == projectId)
+            .Select(item => new { item.Id, item.WorkPackageId, item.ProjectScheduleNodeId, item.Title }).SingleAsync());
+        var path = $"/api/operational-projects/{projectId}/master-schedule/progress";
+
+        await AuthenticateAsync(WorkTaskFixture.AssigneeRole);
+        using var response = await Client.GetAsync($"{path}/1/items/{task.ProjectScheduleNodeId}/work");
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        var work = (await ReadJsonAsync(response)).EnumerateArray().Single();
+        work.GetProperty("title").GetString().Should().Be(task.Title);
+        work.GetProperty("progressPercent").GetInt32().Should().Be(40);
+        work.GetProperty("href").GetString().Should().Be($"/admin/work-packages/{task.WorkPackageId}?taskId={task.Id}");
+
+        using var stale = await Client.GetAsync($"{path}/2/items/{task.ProjectScheduleNodeId}/work");
+        stale.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await AuthenticateAsync("WAREHOUSE");
+        using var denied = await Client.GetAsync($"{path}/1/items/{task.ProjectScheduleNodeId}/work");
+        denied.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task Deleting_the_project_discloses_and_removes_the_daily_snapshots()
     {
         var (projectId, revisionId) = await SeedAsync();

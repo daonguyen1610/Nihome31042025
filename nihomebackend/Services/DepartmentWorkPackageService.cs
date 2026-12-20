@@ -100,6 +100,21 @@ public sealed partial class DepartmentWorkPackageService(
         return packages;
     }
 
+    public async Task<List<int>> VisiblePackageIdsAsync(IReadOnlyCollection<int> packageIds, int callerUserId, CancellationToken ct)
+    {
+        if (packageIds.Count == 0) return [];
+        var canViewAll = await permissions.HasAsync(callerUserId, "work.packages.view.all", ct);
+        var packages = await ApplyViewScopeAsync(db.DepartmentWorkPackages.AsNoTracking()
+            .Where(item => packageIds.Contains(item.Id)), callerUserId, canViewAll, ct);
+        var visibleIds = await packages.Select(item => item.Id).ToListAsync(ct);
+        foreach (var packageId in packageIds.Except(visibleIds).ToList())
+        {
+            if (await projectAccess.ReachesDelegatedRecordAsync(callerUserId, entry => entry.WorkPackageId == packageId, ct))
+                visibleIds.Add(packageId);
+        }
+        return visibleIds;
+    }
+
     public async Task<ContractWorkProgress> GetContractProgressAsync(int contractId, int callerUserId, bool canViewAll, CancellationToken ct = default)
     {
         var packages = await ApplyViewScopeAsync(db.DepartmentWorkPackages.AsNoTracking()

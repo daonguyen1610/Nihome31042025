@@ -31,6 +31,7 @@ import type {
   OperationalProjectCodeSuggestionResponse,
   OperationalProjectResponse,
   ProjectScheduleProgressResponse,
+  ProjectScheduleLinkedWorkResponse,
   ProjectScheduleResponse,
   SaveProjectScheduleRevisionRequest,
   ProjectScheduleImportResponse,
@@ -397,6 +398,16 @@ export const operationalProjectsApi = {
   getProjectScheduleProgress: (projectId: number, signal?: AbortSignal) =>
     api.get<ProjectScheduleProgressResponse>(
       `/operational-projects/${projectId}/master-schedule/progress`,
+      { signal },
+    ),
+  getProjectScheduleLinkedWork: (
+    projectId: number,
+    version: number,
+    nodeId: string,
+    signal: AbortSignal,
+  ) =>
+    api.get<ProjectScheduleLinkedWorkResponse[]>(
+      `/operational-projects/${projectId}/master-schedule/progress/${version}/items/${nodeId}/work`,
       { signal },
     ),
   previewProjectScheduleForAction: (

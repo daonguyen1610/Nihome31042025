@@ -53,6 +53,17 @@ public sealed class ProjectScheduleController(IProjectScheduleService service,
         return result is null ? NotFound() : Ok(result);
     }
 
+    [HttpGet("progress/{version:int}/items/{nodeId:guid}/work")]
+    [RequirePermission("operations.projects", "view")]
+    public async Task<ActionResult<IReadOnlyList<ProjectScheduleLinkedWorkResponse>>> GetProgressWork(
+        int projectId, int version, Guid nodeId, CancellationToken ct)
+    {
+        var userId = UserId();
+        if (userId is null) return Unauthorized();
+        var result = await progress.GetLinkedWorkAsync(projectId, version, nodeId, userId.Value, ct);
+        return result is null ? NotFound() : Ok(result);
+    }
+
     [HttpPost("revisions")]
     [RequirePermission("operations.projects", "manage")]
     [Idempotency("operations.projects.master-schedule.create", requireKey: true)]

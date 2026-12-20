@@ -1,15 +1,29 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { AlertTriangle, ChevronDown, ChevronRight } from "lucide-react";
 import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { InfoTip } from "@/components/ui/info-tip";
+import { useUiError } from "@/hooks/useUiError";
 import { formatDate, formatNumber } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
+  adminApi,
+  type ProjectScheduleLinkedWorkResponse,
   type ProjectScheduleProgressResponse,
   type ProjectScheduleProgressRowResponse,
   type ProjectScheduleProgressRowStatus,
 } from "@/services/adminApi";
+import { taskStatusKey } from "@/pages/admin/work-packages/workPackageFormatting";
 
 /**
  * Plan against actual for the published master schedule (issue #644). The pieces below sit inside the
@@ -212,7 +226,13 @@ export function ScheduleProgressToolbar({
 }
 
 /** The "actual" cell of a schedule row: actual over plan, then the status in words. */
-export function ScheduleActualCell({ row }: { row?: ProjectScheduleProgressRowResponse }) {
+export function ScheduleActualCell({
+  row,
+  children,
+}: {
+  row?: ProjectScheduleProgressRowResponse;
+  children?: ReactNode;
+}) {
   const { key, percent } = useProgressText();
   if (!row) return <span className="text-muted-foreground">—</span>;
   return (
@@ -222,6 +242,7 @@ export function ScheduleActualCell({ row }: { row?: ProjectScheduleProgressRowRe
         <span className="text-muted-foreground"> / {percent(row.planPercent)}</span>
       </span>
       <StatusPill tone={ROW_TONE[row.status]}>{key(`row.${row.status}`)}</StatusPill>
+      {children}
     </div>
   );
 }
@@ -241,14 +262,16 @@ export interface ScheduleListRow {
 export function ScheduleProgressList({
   rows,
   progressRows,
+  linkedWork,
   onToggle,
 }: {
   rows: ScheduleListRow[];
   progressRows: Map<string, ProjectScheduleProgressRowResponse>;
+  linkedWork: (row: ProjectScheduleProgressRowResponse) => ReactNode;
   onToggle: (nodeId: string) => void;
 }) {
   const { t } = useI18n();
-  const { key, percent, count, number } = useProgressText();
+  const { key, percent, number } = useProgressText();
   return (
     <ul className="divide-y border-y">
       {rows.map((row) => {
@@ -265,9 +288,6 @@ export function ScheduleProgressList({
                 : key(`rowGap.${progress.status}`, {
                     points: number(delay == null ? null : Math.abs(delay)),
                   }),
-              progress.linkedCount > 0
-                ? key("rowWork", { count: count(progress.linkedCount) })
-                : null,
             ].filter(Boolean)
           : [];
         return (
@@ -337,11 +357,105 @@ export function ScheduleProgressList({
               {detail.length > 0 && (
                 <p className="text-xs text-muted-foreground">{detail.join(" · ")}</p>
               )}
+              {progress && linkedWork(progress)}
               <p className="text-xs tabular-nums text-muted-foreground">{row.period}</p>
             </div>
           </li>
         );
       })}
+    </ul>
+  );
+}
+
+export function ScheduleLinkedWork({
+  projectId,
+  version,
+  row,
+}: {
+  projectId: number;
+  version: number;
+  row: ProjectScheduleProgressRowResponse;
+}) {
+  const { key, count } = useProgressText();
+  if (!row.linkedCount) return null;
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="h-auto min-h-9 p-0 text-xs [@media(pointer:coarse)]:min-h-11"
+          aria-label={key("work.title", { wbs: row.wbsCode })}
+        >
+          {key("rowWork", { count: count(row.linkedCount) })}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
+        <DialogTitle>{key("work.title", { wbs: row.wbsCode })}</DialogTitle>
+        <DialogDescription>{row.title}</DialogDescription>
+        <ScheduleLinkedWorkList projectId={projectId} version={version} nodeId={row.nodeId} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ScheduleLinkedWorkList({
+  projectId,
+  version,
+  nodeId,
+}: {
+  projectId: number;
+  version: number;
+  nodeId: string;
+}) {
+  const { t } = useI18n();
+  const { key, percent } = useProgressText();
+  const uiError = useUiError();
+  const [items, setItems] = useState<ProjectScheduleLinkedWorkResponse[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    adminApi.getProjectScheduleLinkedWork(projectId, version, nodeId, controller.signal).then(
+      ({ data }) => {
+        if (!controller.signal.aborted) setItems(data);
+      },
+      (cause: unknown) => {
+        if (!controller.signal.aborted) setError(uiError(cause));
+      },
+    );
+    return () => controller.abort();
+  }, [projectId, version, nodeId, uiError]);
+
+  if (error) return <PageError message={error} />;
+  if (!items) return <PageLoading />;
+  if (!items.length) return <PageEmpty message={key("work.empty")} />;
+  return (
+    <ul className="divide-y border-y">
+      {items.map((item) => (
+        <li key={`${item.source}-${item.id}`} className="space-y-1 py-3">
+          <Link
+            className="block break-words text-sm font-medium text-primary underline underline-offset-2"
+            to={item.href}
+          >
+            {item.title}
+          </Link>
+          <p className="break-words text-xs tabular-nums text-muted-foreground">
+            {[
+              key(`work.source.${item.source}`),
+              item.ownerName,
+              t(
+                item.source === "WorkPackage"
+                  ? taskStatusKey(item.status)
+                  : `${item.source === "Design" ? "designProjects.schedule" : "constructionTasks"}.status.${item.status}`,
+              ),
+              percent(item.progressPercent),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </li>
+      ))}
     </ul>
   );
 }

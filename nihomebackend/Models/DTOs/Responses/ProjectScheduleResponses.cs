@@ -125,3 +125,6 @@ public sealed class ProjectScheduleProgressRowResponse
     public string Status { get; set; } = string.Empty;
     public int LinkedCount { get; set; }
 }
+
+public sealed record ProjectScheduleLinkedWorkResponse(string Source, int Id, string Title, string? OwnerName,
+    int ProgressPercent, string Status, string Href);

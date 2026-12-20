@@ -628,6 +628,16 @@ export interface ProjectScheduleProgressResponse {
   rows: ProjectScheduleProgressRowResponse[];
 }
 
+export interface ProjectScheduleLinkedWorkResponse {
+  source: "WorkPackage" | "Design" | "Construction";
+  id: number;
+  title: string;
+  ownerName?: string | null;
+  progressPercent: number;
+  status: string;
+  href: string;
+}
+
 export interface SaveProjectScheduleItemRequest {
   nodeId?: string | null;
   parentNodeId?: string | null;
@@ -1240,6 +1250,7 @@ export interface KpiDashboardResponse {
   totalScore?: number | null;
   availableWeight: number;
   lastCalculatedAt?: string | null;
+  openableScheduleProjectIds?: number[];
   scores: KpiScoreResponse[];
   managerReview?: KpiManagerReviewResponse | null;
   criteria: KpiManagerCriterionResponse[];

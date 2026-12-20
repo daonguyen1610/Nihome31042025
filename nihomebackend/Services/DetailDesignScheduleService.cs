@@ -1106,6 +1106,8 @@ public sealed class DetailDesignScheduleService(
             .Where(item => item.OperationalProjectId == projectId && item.DesignProjectId == designProjectId)
             .ToListAsync(ct);
         var filtered = allTasks.AsEnumerable();
+        if (query.TaskId.HasValue)
+            filtered = filtered.Where(item => item.Id == query.TaskId);
         if (!string.IsNullOrWhiteSpace(query.Phase))
         {
             if (!Enum.TryParse<DesignSchedulePhaseCode>(query.Phase.Trim(), true, out var phaseCode) ||

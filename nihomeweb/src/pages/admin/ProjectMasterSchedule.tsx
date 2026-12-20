@@ -34,6 +34,7 @@ import { PageError, PageLoading } from "@/components/PageState";
 import { ConstructionStatusBadge } from "@/pages/admin/construction/constructionUi";
 import {
   ScheduleActualCell,
+  ScheduleLinkedWork,
   ScheduleProgressList,
   ScheduleProgressSummary,
   ScheduleProgressToolbar,
@@ -57,6 +58,7 @@ import {
 import {
   adminApi,
   type ProjectScheduleItemResponse,
+  type ProjectScheduleProgressRowResponse,
   type ProjectScheduleLink,
   type ProjectScheduleResponse,
   type ProjectScheduleEmailPreviewResponse,
@@ -330,6 +332,10 @@ export const ProjectMasterSchedule = ({
     window.matchMedia("(min-width: 768px)").matches ? "gantt" : "list",
   );
   const [rowFilter, setRowFilter] = useState<ScheduleRowFilter>("all");
+
+  useEffect(() => {
+    setRowFilter("all");
+  }, [projectId, revisionId]);
   const rowsRef = useRef<HTMLDivElement>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{
@@ -419,8 +425,12 @@ export const ProjectMasterSchedule = ({
     progress,
     error: progressError,
     rowByNode: progressRows,
-  } = useProjectScheduleProgress(projectId, viewingPublished ? selected.id : null);
+  } = useProjectScheduleProgress(projectId, viewingPublished ? selected.version : null);
   const showActual = progress != null;
+  const linkedWork = (row: ProjectScheduleProgressRowResponse) =>
+    progress && (
+      <ScheduleLinkedWork projectId={projectId} version={progress.revisionVersion} row={row} />
+    );
   const isDirty = useMemo(() => {
     if (!selected) return items.length > 0;
     const comparable = (value: DraftItem[]) =>
@@ -467,12 +477,12 @@ export const ProjectMasterSchedule = ({
   // A status filter lists the matching leaf items on their own, in WBS order, without the tree.
   const visibleRows = useMemo(
     () =>
-      rowFilter === "all"
+      !showActual || rowFilter === "all"
         ? treeRows
         : buildTreeRows(viewItems, new Set())
             .filter((row) => progressRows.get(row.item.nodeId)?.status === rowFilter)
             .map((row) => ({ ...row, depth: 1, hasChildren: false })),
-    [progressRows, rowFilter, treeRows, viewItems],
+    [progressRows, rowFilter, showActual, treeRows, viewItems],
   );
   const listMode = showActual && view === "list";
   const showLateItems = () => {
@@ -2049,7 +2059,9 @@ export const ProjectMasterSchedule = ({
                         <ScheduleProgressSummary progress={progress} onShowLate={showLateItems} />
                       )}
                       {progressError && (
-                        <p className="text-xs text-muted-foreground">{progressError}</p>
+                        <p role="alert" className="text-xs text-muted-foreground">
+                          {progressError}
+                        </p>
                       )}
                     </div>
 
@@ -2066,7 +2078,11 @@ export const ProjectMasterSchedule = ({
                       </div>
                     )}
 
-                    <div ref={rowsRef} className="scroll-mt-4 space-y-2">
+                    <div
+                      ref={rowsRef}
+                      data-testid="master-schedule-rows"
+                      className="scroll-mt-4 space-y-2"
+                    >
                       {progress && (
                         <ScheduleProgressToolbar
                           progress={progress}
@@ -2076,7 +2092,14 @@ export const ProjectMasterSchedule = ({
                           onView={setView}
                         />
                       )}
-                      {listMode ? (
+                      {visibleRows.length === 0 ? (
+                        <p
+                          role="status"
+                          className="border-y px-3 py-5 text-sm text-muted-foreground"
+                        >
+                          {t("common.noResults")}
+                        </p>
+                      ) : listMode ? (
                         <ScheduleProgressList
                           rows={visibleRows.map((row) => ({
                             nodeId: row.item.nodeId,
@@ -2089,6 +2112,7 @@ export const ProjectMasterSchedule = ({
                             isMilestone: isMilestone(row.item),
                           }))}
                           progressRows={progressRows}
+                          linkedWork={linkedWork}
                           onToggle={toggleCollapsed}
                         />
                       ) : (
@@ -2277,7 +2301,9 @@ export const ProjectMasterSchedule = ({
                                     </td>
                                     {showActual && (
                                       <td className="py-2 pr-3 align-middle text-xs">
-                                        <ScheduleActualCell row={progressRow} />
+                                        <ScheduleActualCell row={progressRow}>
+                                          {progressRow && linkedWork(progressRow)}
+                                        </ScheduleActualCell>
                                       </td>
                                     )}
                                     <td className="py-2 align-middle">

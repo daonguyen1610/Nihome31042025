@@ -8,11 +8,14 @@ import { useTaskPriorityChange } from "@/components/admin/useTaskPriorityChange"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { TaskPriority } from "@/lib/taskPriority";
 import { useUiError } from "@/hooks/useUiError";
+import { usePermissions } from "@/hooks/usePermissions";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
 import { projectMemberOption } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   CalendarClock,
   Check,
@@ -113,11 +116,17 @@ const isValidProgress = (value: string) =>
 export const DesignScheduleTab = ({ project }: Props) => {
   const uiError = useUiError();
   const { t, lang } = useI18n();
+  const { has } = usePermissions();
+  const canViewDisciplines = has(ADMIN_PERMS.masterData);
   const { toast } = useToast();
   const confirm = useConfirm();
   const currentUserId = useAppSelector((state) => state.auth.user?.userId ?? null);
   const onBehalfOf = useOnBehalfDecisions();
   const operationalProjectId = project.operationalProjectId;
+  const [searchParams] = useSearchParams();
+  const taskIdParam = Number(searchParams.get("taskId"));
+  const taskId = Number.isSafeInteger(taskIdParam) && taskIdParam > 0 ? taskIdParam : undefined;
+  const taskSection = useRef<HTMLElement>(null);
   const [schedule, setSchedule] = useState<DesignScheduleResponse | null>(null);
   const [dependencyTasks, setDependencyTasks] = useState<DesignScheduleTaskResponse[]>([]);
   const [team, setTeam] = useState<OperationalProjectTeamResponse | null>(null);
@@ -150,18 +159,18 @@ export const DesignScheduleTab = ({ project }: Props) => {
     try {
       const [scheduleResponse, allTasks, teamResponse, disciplineResponse] = await Promise.all([
         adminApi.getDesignSchedule(operationalProjectId, {
-          ...query,
+          ...(taskId ? { taskId } : query),
           designProjectId: project.id,
         }),
         loadAllScheduleTasks(operationalProjectId, project.id),
         adminApi.getOperationalProjectTeam(operationalProjectId, project.id),
-        adminApi.getMasterDataOptions("design_discipline", lang),
+        canViewDisciplines ? adminApi.getMasterDataOptions("design_discipline", lang) : null,
       ]);
       setSchedule(scheduleResponse.data);
       setDependencyTasks(allTasks);
       setTeam(teamResponse.data);
       setDepartments(scheduleResponse.data.departments ?? []);
-      setDisciplines(disciplineResponse.data ?? []);
+      setDisciplines(disciplineResponse?.data ?? []);
       // The master schedule only powers the optional WBS link picker; a
       // failure or missing schedule must not blank the design schedule.
       try {
@@ -178,11 +187,17 @@ export const DesignScheduleTab = ({ project }: Props) => {
     } finally {
       setLoading(false);
     }
-  }, [operationalProjectId, query, project.id, lang, uiError]);
+  }, [operationalProjectId, query, project.id, lang, uiError, taskId, canViewDisciplines]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!taskId || loading || !schedule) return;
+    taskSection.current?.focus({ preventScroll: true });
+    taskSection.current?.scrollIntoView({ block: "start" });
+  }, [taskId, loading, schedule]);
 
   const formatDate = (value?: string | null) => {
     if (!value) return t("designProjects.schedule.value.none");
@@ -601,7 +616,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
 
       <DesignScheduleTimeline tasks={dependencyTasks} members={team?.members ?? []} />
 
-      <section className="rounded-lg border border-border bg-card p-4">
+      <section hidden={Boolean(taskId)} className="rounded-lg border border-border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 font-semibold text-foreground">
             <Filter className="h-4 w-4 text-muted-foreground" />
@@ -779,7 +794,11 @@ export const DesignScheduleTab = ({ project }: Props) => {
         </div>
       </section>
 
-      <section className="rounded-lg border border-border bg-card">
+      <section
+        ref={taskSection}
+        tabIndex={taskId ? -1 : undefined}
+        className="scroll-mt-20 rounded-lg border border-border bg-card"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b p-4">
           <div>
             <h3 className="font-semibold text-foreground">
@@ -792,6 +811,11 @@ export const DesignScheduleTab = ({ project }: Props) => {
               {t("designProjects.schedule.tasks.approvalGuide")}
             </p>
           </div>
+          {taskId && (
+            <Button asChild variant="outline" size="sm">
+              <Link to="?tab=schedule">{t("projectScheduleProgress.work.allDesignTasks")}</Link>
+            </Button>
+          )}
           {loading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : null}
         </div>
         {error ? (
@@ -814,7 +838,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
         {!schedule.tasks.items.length ? (
           <div className="p-10 text-center text-sm text-muted-foreground">
             {t(
-              hasFilters
+              hasFilters || taskId
                 ? "designProjects.schedule.tasks.emptyFiltered"
                 : "designProjects.schedule.tasks.empty",
             )}
@@ -1096,7 +1120,10 @@ export const DesignScheduleTab = ({ project }: Props) => {
             })}
           </div>
         )}
-        <div className="flex items-center justify-between border-t p-4">
+        <div
+          hidden={Boolean(taskId)}
+          className="items-center justify-between border-t p-4 [&:not([hidden])]:flex"
+        >
           <span className="text-sm text-muted-foreground">
             {t("designProjects.schedule.pagination", { page: schedule.tasks.page, totalPages })}
           </span>

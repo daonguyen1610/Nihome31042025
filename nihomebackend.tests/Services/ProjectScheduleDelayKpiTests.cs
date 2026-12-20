@@ -78,6 +78,30 @@ public sealed class ProjectScheduleDelayKpiTests
         Assert.Empty((await LoadAsync(db, ManagerId, 2026, 8)).Records);
     }
 
+    [Fact]
+    public async Task Evidence_keeps_the_scored_snapshot_when_a_new_version_improves_next_month()
+    {
+        await using var db = CreateDb();
+        AddProject(db, 1, "PJ-A");
+        AddSnapshot(db, 1, ManagerId, new DateOnly(2026, 8, 31), plan: 100, actual: 60);
+        AddSnapshot(db, 1, ManagerId, new DateOnly(2026, 9, 1), plan: 100, actual: 100, version: 2);
+        await db.SaveChangesAsync();
+
+        var row = Assert.Single((await LoadAsync(db, ManagerId, 2026, 8)).Records);
+        var original = await db.ProjectScheduleProgressSnapshots.SingleAsync(item => item.AsOfDate.Month == 8);
+
+        Assert.Equal(original.Id, row.Id);
+        Assert.Equal(40m, row.Value);
+        Assert.NotNull(row.ScheduleSnapshot);
+        Assert.Equal(1, row.ScheduleSnapshot.ProjectId);
+        Assert.Equal(original.RevisionId, row.ScheduleSnapshot.RevisionId);
+        Assert.Equal(1, row.ScheduleSnapshot.RevisionVersion);
+        Assert.Equal(new DateOnly(2026, 8, 31), row.ScheduleSnapshot.AsOfDate);
+        Assert.Equal(100m, row.ScheduleSnapshot.PlanPercent);
+        Assert.Equal(60m, row.ScheduleSnapshot.ActualPercent);
+        Assert.Equal(40m, row.ScheduleSnapshot.DelayPercent);
+    }
+
     private static Task<KpiSource> LoadAsync(AppDbContext db, int userId, int year, int month) =>
         KpiMetrics.All["ProjectScheduleDelay"].Load!(new KpiMetricContext(db, userId, 1,
             new KpiPeriod { UserId = userId, Year = year, Month = month }, new KpiSettings(), TimeZoneInfo.Utc, default));
@@ -94,11 +118,21 @@ public sealed class ProjectScheduleDelayKpiTests
             Status = OperationalProjectStatus.Active,
         });
 
-    private static void AddSnapshot(AppDbContext db, int projectId, int managerId, DateOnly day, decimal plan, decimal actual) =>
+    private static void AddSnapshot(AppDbContext db, int projectId, int managerId, DateOnly day, decimal plan, decimal actual,
+        int version = 1)
+    {
+        var revision = db.ProjectScheduleRevisions.Local.SingleOrDefault(item =>
+            item.OperationalProjectId == projectId && item.Version == version);
+        if (revision is null)
+        {
+            revision = new ProjectScheduleRevision { OperationalProjectId = projectId, Version = version };
+            db.ProjectScheduleRevisions.Add(revision);
+        }
+
         db.ProjectScheduleProgressSnapshots.Add(new ProjectScheduleProgressSnapshot
         {
             OperationalProjectId = projectId,
-            RevisionId = 1,
+            Revision = revision,
             ProjectManagerUserId = managerId,
             AsOfDate = day,
             PlanPercent = plan,
@@ -106,6 +140,7 @@ public sealed class ProjectScheduleDelayKpiTests
             DelayPercent = plan - actual,
             RowVersion = [1],
         });
+    }
 
     private static AppDbContext CreateDb() => new(new DbContextOptionsBuilder<AppDbContext>()
         .UseInMemoryDatabase($"project-schedule-kpi-{Guid.NewGuid()}").Options);

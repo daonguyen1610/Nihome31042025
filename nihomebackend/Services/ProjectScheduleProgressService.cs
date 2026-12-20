@@ -12,6 +12,9 @@ public interface IProjectScheduleProgressService
     /// <summary>Live plan against actual; null when the caller cannot read the schedule, status NotPublished while none is published.</summary>
     Task<ProjectScheduleProgressResponse?> GetAsync(int projectId, int callerUserId, CancellationToken ct);
 
+    Task<IReadOnlyList<ProjectScheduleLinkedWorkResponse>?> GetLinkedWorkAsync(
+        int projectId, int version, Guid nodeId, int callerUserId, CancellationToken ct);
+
     /// <summary>Writes today's snapshot for an active Project and tells the PM when it turns late.</summary>
     Task CaptureAsync(int projectId, DateOnly today, CancellationToken ct);
 }
@@ -21,6 +24,7 @@ public sealed class ProjectScheduleProgressService(
     IProjectScheduleService schedules,
     IPermissionService permissions,
     IProjectAccessService projectAccess,
+    IDepartmentWorkPackageService workPackages,
     INotificationService notifications) : IProjectScheduleProgressService
 {
     public const string NotPublishedStatus = "NotPublished";
@@ -109,6 +113,93 @@ public sealed class ProjectScheduleProgressService(
         if (transaction is not null) await transaction.CommitAsync(ct);
     }
 
+    public async Task<IReadOnlyList<ProjectScheduleLinkedWorkResponse>?> GetLinkedWorkAsync(
+        int projectId, int version, Guid nodeId, int callerUserId, CancellationToken ct)
+    {
+        if (!await schedules.CanReadAsync(projectId, callerUserId, ct)) return null;
+        var publishedVersion = await db.ProjectScheduleRevisions.AsNoTracking()
+            .Where(item => item.OperationalProjectId == projectId && item.Status == ProjectScheduleRevisionStatus.Published)
+            .OrderByDescending(item => item.Version).Select(item => new
+            {
+                item.Version,
+                IsLeaf = item.Items.Any(row => row.NodeId == nodeId && !row.IsMilestone &&
+                    row.PlannedEnd >= row.PlannedStart && !item.Items.Any(child => child.ParentNodeId == nodeId)),
+            }).FirstOrDefaultAsync(ct);
+        if (publishedVersion is null || publishedVersion.Version != version || !publishedVersion.IsLeaf) return null;
+
+        var canOpenProject = await projectAccess.CanViewOperationalProjectAsync(callerUserId, projectId, ct);
+        var work = new List<ProjectScheduleLinkedWorkResponse>();
+        if (await permissions.HasAsync(callerUserId, "work.packages.view", ct))
+        {
+            var scopedTasks = DepartmentProgressTasks(projectId).Where(task => task.ProjectScheduleNodeId == nodeId);
+            if (!canOpenProject)
+            {
+                var packageIds = await scopedTasks.Select(task => task.WorkPackageId).Distinct().ToListAsync(ct);
+                var visibleIds = await workPackages.VisiblePackageIdsAsync(packageIds, callerUserId, ct);
+                scopedTasks = scopedTasks.Where(task => visibleIds.Contains(task.WorkPackageId));
+            }
+            var tasks = await scopedTasks
+                .Select(task => new
+                {
+                    task.Id,
+                    task.Title,
+                    task.WorkPackageId,
+                    task.Status,
+                    Owner = task.AssigneeUser.FullName ?? task.AssigneeUser.Email,
+                    Percent = task.Status == WorkTaskStatus.Completed || task.Status == WorkTaskStatus.Verified ? 100 : task.ProgressPercent,
+                }).ToListAsync(ct);
+            work.AddRange(tasks.Select(task => new ProjectScheduleLinkedWorkResponse("WorkPackage", task.Id,
+                task.Title, task.Owner, task.Percent, task.Status.ToString(),
+                $"/admin/work-packages/{task.WorkPackageId}?taskId={task.Id}")));
+        }
+        if (canOpenProject && await permissions.HasAsync(callerUserId, "design.projects.view", ct))
+        {
+            var scopedTasks = DesignProgressTasks(projectId).Where(task => task.ProjectScheduleNodeId == nodeId);
+            var designIds = await scopedTasks.Select(task => task.DesignProjectId).Distinct().ToListAsync(ct);
+            var directlyAccessible = await projectAccess.GetAccessibleDesignProjectIdsAsync(callerUserId, ct);
+            var visibleIds = new List<int>();
+            foreach (var designId in designIds)
+            {
+                if (directlyAccessible.Contains(designId) || await projectAccess.ReachesDelegatedRecordAsync(
+                        callerUserId, entry => entry.DesignProjectId == designId, ct))
+                    visibleIds.Add(designId);
+            }
+            var tasks = await scopedTasks.Where(task => visibleIds.Contains(task.DesignProjectId))
+                .Select(task => new
+                {
+                    task.Id,
+                    task.Name,
+                    task.DesignProjectId,
+                    task.Status,
+                    Owner = task.AssigneeMember.User.FullName ?? task.AssigneeMember.User.Email,
+                    Percent = task.Status == DesignScheduleStatus.Completed ? 100 : task.ProgressPercent,
+                }).ToListAsync(ct);
+            work.AddRange(tasks.Select(task => new ProjectScheduleLinkedWorkResponse("Design", task.Id,
+                task.Name, task.Owner, task.Percent, task.Status.ToString(),
+                $"/admin/design-projects/{task.DesignProjectId}?tab=schedule&taskId={task.Id}")));
+        }
+        if (await permissions.HasAsync(callerUserId, "construction.tasks.view", ct) &&
+            await projectAccess.CanAccessConstructionProjectsAsync(callerUserId, [projectId], ct,
+                ConstructionProjectKey.ViewAllPermission(ConstructionRecordType.ConstructionTask)) &&
+            (await projectAccess.GetAccessibleOperationalProjectIdsAsync(callerUserId, ct)).Contains(projectId))
+        {
+            var tasks = await ProjectScheduleLinkedWork.ConstructionTasks(db, projectId)
+                .Where(task => task.ProjectScheduleNodeId == nodeId)
+                .Select(task => new
+                {
+                    task.Id,
+                    task.Name,
+                    task.Status,
+                    Owner = task.Owner == null ? null : task.Owner.FullName ?? task.Owner.Email,
+                    Percent = task.Status == ConstructionTaskStatus.Completed ? 100 : task.ProgressPercent,
+                }).ToListAsync(ct);
+            work.AddRange(tasks.Select(task => new ProjectScheduleLinkedWorkResponse("Construction", task.Id,
+                task.Name, task.Owner, task.Percent, task.Status.ToString(),
+                $"/admin/construction/cm/schedule?tab=tasks&projectId={projectId}&taskId={task.Id}")));
+        }
+        return work.OrderBy(task => task.Source).ThenBy(task => task.Title).ThenBy(task => task.Id).ToList();
+    }
+
     private async Task<Loaded?> LoadAsync(int projectId, DateOnly today, CancellationToken ct)
     {
         var revision = await db.ProjectScheduleRevisions.AsNoTracking().Include(item => item.Items)
@@ -124,11 +215,9 @@ public sealed class ProjectScheduleProgressService(
 
     private async Task<List<WorkProgress>> WorkAsync(int projectId, CancellationToken ct)
     {
-        var department = await ProjectScheduleLinkedWork.DepartmentTasks(db, projectId)
-            .Where(task => task.WorkPackage.Status != WorkPackageStatus.Cancelled)
+        var department = await DepartmentProgressTasks(projectId)
             .Select(task => new { Node = task.ProjectScheduleNodeId!.Value, task.Status, task.ProgressPercent }).ToListAsync(ct);
-        var design = await ProjectScheduleLinkedWork.DesignTasks(db, projectId)
-            .Where(task => task.DesignProject.Status != DesignProjectStatus.Cancelled)
+        var design = await DesignProgressTasks(projectId)
             .Select(task => new { Node = task.ProjectScheduleNodeId!.Value, task.Status, task.ProgressPercent }).ToListAsync(ct);
         var construction = await ProjectScheduleLinkedWork.ConstructionTasks(db, projectId)
             .Select(task => new { Node = task.ProjectScheduleNodeId!.Value, task.Status, task.ProgressPercent }).ToListAsync(ct);
@@ -141,6 +230,14 @@ public sealed class ProjectScheduleProgressService(
                 row.Status == ConstructionTaskStatus.Completed ? 100 : row.ProgressPercent)))
             .ToList();
     }
+
+    private IQueryable<DepartmentWorkTask> DepartmentProgressTasks(int projectId) =>
+        ProjectScheduleLinkedWork.DepartmentTasks(db, projectId)
+            .Where(task => task.WorkPackage.Status != WorkPackageStatus.Cancelled);
+
+    private IQueryable<DesignScheduleTask> DesignProgressTasks(int projectId) =>
+        ProjectScheduleLinkedWork.DesignTasks(db, projectId)
+            .Where(task => task.DesignProject.Status != DesignProjectStatus.Cancelled);
 
     private async Task<ProjectScheduleQuantityResponse> QuantityAsync(int projectId, int callerUserId, CancellationToken ct)
     {

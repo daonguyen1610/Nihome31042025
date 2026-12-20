@@ -29,6 +29,62 @@ public class KpiIndicatorTests : IntegrationTestBase, IDisposable
     public void Dispose() => scope.Dispose();
 
     [Fact]
+    public async Task ScheduleEvidenceKeepsTheScoredSnapshotAfterTheManagerLosesProjectAccess()
+    {
+        const string code = "TEST_PROJECT_SCHEDULE_DELAY";
+        var pm = UserId("PM");
+        var positionId = await db.KpiPositionRoles.Where(role => role.RoleCode == "PM")
+            .Select(role => role.KpiPositionId).SingleAsync();
+        db.KpiDefinitions.Add(new KpiDefinition
+        {
+            Code = code,
+            KpiPositionId = positionId,
+            SourceModule = "M4",
+            MetricCode = "ProjectScheduleDelay",
+            Weight = 0.1m,
+            TargetValue = 5m,
+            EffectiveFrom = Day(8, 1),
+        });
+        var snapshot = new ProjectScheduleProgressSnapshot
+        {
+            OperationalProjectId = project.Id,
+            Revision = new ProjectScheduleRevision
+            {
+                OperationalProjectId = project.Id,
+                Version = 1,
+                Status = ProjectScheduleRevisionStatus.Published,
+            },
+            ProjectManagerUserId = pm,
+            AsOfDate = new DateOnly(2026, 8, 31),
+            PlanPercent = 100m,
+            ActualPercent = 60m,
+            DelayPercent = 40m,
+        };
+        db.ProjectScheduleProgressSnapshots.Add(snapshot);
+        await db.SaveChangesAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+
+        using var calculated = await CalculateAsync(Client, 2026, 8, pm);
+        calculated.IsSuccessStatusCode.Should().BeTrue(await calculated.Content.ReadAsStringAsync());
+        var before = await ReadJsonAsync(calculated);
+        before.GetProperty("openableScheduleProjectIds").EnumerateArray().Select(item => item.GetInt32())
+            .Should().Contain(project.Id);
+        var scoredEvidence = Score(before, code).GetProperty("evidenceJson").GetString()!;
+        using var evidence = JsonDocument.Parse(scoredEvidence);
+        var record = evidence.RootElement.GetProperty("Records").EnumerateArray().Single();
+        record.GetProperty("Id").GetInt32().Should().Be(snapshot.Id);
+        record.GetProperty("ScheduleSnapshot").GetProperty("DelayPercent").GetDecimal().Should().Be(40m);
+
+        project.ProjectManagerUserId = UserId("BGD");
+        await db.SaveChangesAsync();
+        using var history = await Client.GetAsync($"/api/kpi/dashboard?year=2026&month=8&userId={pm}");
+        history.IsSuccessStatusCode.Should().BeTrue(await history.Content.ReadAsStringAsync());
+        var after = await ReadJsonAsync(history);
+        after.GetProperty("openableScheduleProjectIds").GetArrayLength().Should().Be(0);
+        Score(after, code).GetProperty("evidenceJson").GetString().Should().Be(scoredEvidence);
+    }
+
+    [Fact]
     public async Task FirstResponse_ForALeadNobodyAnswered_CountsOnlyUntilTheMonthEnds()
     {
         // 17:00 on 31 August in Vietnam; the month ends 7 hours later.

@@ -358,5 +358,53 @@
     "en": "View construction progress",
     "zh": "查看施工进度",
     "ja": "施工進捗を見る"
+  },
+  {
+    "key": "projectScheduleProgress.work.title",
+    "category": "operationalProjects",
+    "vi": "Công việc của hạng mục {{wbs}}",
+    "en": "Work for WBS item {{wbs}}",
+    "zh": "WBS 项目 {{wbs}} 的工作",
+    "ja": "WBS 項目 {{wbs}} の作業"
+  },
+  {
+    "key": "projectScheduleProgress.work.empty",
+    "category": "operationalProjects",
+    "vi": "Bạn hiện không xem được công việc liên kết nào ở hạng mục này.",
+    "en": "There are no linked work items you can view here.",
+    "zh": "此项下没有您可以查看的关联工作。",
+    "ja": "この項目に表示できる関連作業はありません。"
+  },
+  {
+    "key": "projectScheduleProgress.work.source.WorkPackage",
+    "category": "operationalProjects",
+    "vi": "Công việc phòng ban",
+    "en": "Department work",
+    "zh": "部门工作",
+    "ja": "部門作業"
+  },
+  {
+    "key": "projectScheduleProgress.work.source.Design",
+    "category": "operationalProjects",
+    "vi": "Thiết kế",
+    "en": "Design",
+    "zh": "设计",
+    "ja": "設計"
+  },
+  {
+    "key": "projectScheduleProgress.work.source.Construction",
+    "category": "operationalProjects",
+    "vi": "Thi công",
+    "en": "Construction",
+    "zh": "施工",
+    "ja": "施工"
+  },
+  {
+    "key": "projectScheduleProgress.work.allDesignTasks",
+    "category": "operationalProjects",
+    "vi": "Xem tất cả công việc thiết kế",
+    "en": "View all design tasks",
+    "zh": "查看所有设计任务",
+    "ja": "すべての設計タスクを表示"
   }
 ]

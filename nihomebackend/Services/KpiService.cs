@@ -16,6 +16,7 @@ public sealed class KpiService(
     TranslationService translations,
     INotificationService notifications,
     IPermissionService permissions,
+    IProjectAccessService projectAccess,
     ILogger<KpiService> logger) : IKpiService
 {
     public const string ReviewPermission = "analytics.kpi.review";
@@ -537,6 +538,9 @@ public sealed class KpiService(
                 if (await MayDecideAsync(item, callerUserId, ct)) decidable.Add(item.Id);
         var complaintDeadline = ComplaintDeadline(period, settings);
         var definitionIds = snapshots.Select(item => item.KpiDefinitionId).ToList();
+        var scheduleProjectIds = snapshots.Where(item => item.SourceModule == "M4")
+            .SelectMany(item => ScheduleEvidenceProjectIds(item.EvidenceJson)).Distinct().ToList();
+        var openableScheduleProjectIds = await projectAccess.OpenableProjectIdsAsync(callerUserId, scheduleProjectIds, ct);
         var sortOrder = await db.KpiDefinitions.AsNoTracking()
             .Where(item => definitionIds.Contains(item.Id))
             .ToDictionaryAsync(item => item.Id, item => item.SortOrder, ct);
@@ -562,6 +566,7 @@ public sealed class KpiService(
             TotalScore = result.Total,
             AvailableWeight = availableWeight,
             LastCalculatedAt = snapshots.Count == 0 ? null : snapshots.Max(item => item.CalculatedAt),
+            OpenableScheduleProjectIds = openableScheduleProjectIds.Order().ToList(),
             Scores = snapshots
                 .OrderBy(item => sortOrder.GetValueOrDefault(item.KpiDefinitionId))
                 .ThenBy(item => item.DefinitionCode)
@@ -837,6 +842,19 @@ public sealed class KpiService(
     }
 
     private sealed record EvidenceRecords(List<KpiRecord>? Records);
+
+    private static IEnumerable<int> ScheduleEvidenceProjectIds(string evidenceJson)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<EvidenceRecords>(evidenceJson)?.Records?
+                .Select(record => record.ScheduleSnapshot?.ProjectId).OfType<int>() ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
 
     private static KpiExclusionResponse ExclusionResponse(KpiExclusion item, bool canDecide) => new()
     {
