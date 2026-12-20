@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
 using NihomeBackend.Models.Rbac;
-using NihomeBackend.Services;
 
 namespace NihomeBackend.Data;
 

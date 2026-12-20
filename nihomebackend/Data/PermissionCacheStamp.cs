@@ -3,12 +3,12 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using NihomeBackend.Models;
 using NihomeBackend.Models.Rbac;
 
-namespace NihomeBackend.Services;
+namespace NihomeBackend.Data;
 
 /// <summary>
-/// Marks every cached permission set stale. <see cref="Data.AppDbContext"/> calls
+/// Marks every cached permission set stale. <see cref="AppDbContext"/> calls
 /// <see cref="Invalidate"/> after a save that touched a row <c>PermissionService.GetForUserAsync</c>
-/// reads. The stamp is static so any context, including one built outside DI, evicts the cache;
+/// reads (keep <see cref="Watched"/> in step with that method). The stamp is static so any context, including one built outside DI, evicts the cache;
 /// a stamp shared by several hosts only evicts more than needed.
 /// </summary>
 public static class PermissionCacheStamp

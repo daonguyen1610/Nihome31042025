@@ -70,6 +70,50 @@ public sealed class CachedPermissionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task JoiningAProjectTeam_GrantsProjectViewAtOnce()
+    {
+        RbacSeeder.Seed(_db);
+        var role = new Role { Code = "CACHE_TEST", Name = "Cache test", IsActive = true };
+        _db.Roles.Add(role);
+        var customer = new Customer { Name = "Công ty May An Phú", Type = CustomerType.Company };
+        _db.Customers.Add(customer);
+        _db.SaveChanges();
+        var project = new OperationalProject { Code = "PJ-2026-0101", Name = "Nhà máy may An Phú", CustomerId = customer.Id };
+        _db.OperationalProjects.Add(project);
+        var user = AddUser(role.Id);
+        var cached = new CachedPermissionService(new PermissionService(_db), _memory);
+        Assert.False(await cached.HasAsync(user.Id, "operations.projects.view"));
+
+        _db.OperationalProjectMembers.Add(new OperationalProjectMember
+        {
+            OperationalProjectId = project.Id,
+            UserId = user.Id,
+            Position = "QS công trường",
+            StartedAt = DateTime.UtcNow.AddDays(-1),
+        });
+        _db.SaveChanges();
+
+        Assert.True(await cached.HasAsync(user.Id, "operations.projects.view"));
+    }
+
+    [Fact]
+    public async Task HasAsync_AnswersLikeThePlainService()
+    {
+        RbacSeeder.Seed(_db);
+        var role = new Role { Code = "CACHE_TEST", Name = "Cache test", IsActive = true };
+        _db.Roles.Add(role);
+        _db.SaveChanges();
+        _db.Grant(role, null, "crm.leads.view");
+        var user = AddUser(role.Id);
+        var plain = new PermissionService(_db);
+        var cached = new CachedPermissionService(plain, _memory);
+
+        foreach (var code in new[] { "crm.leads.view", " crm.leads.view ", "crm.leads.manage", "", "  " })
+            Assert.Equal(await plain.HasAsync(user.Id, code), await cached.HasAsync(user.Id, code));
+        Assert.Equal(await plain.HasAsync(0, "crm.leads.view"), await cached.HasAsync(0, "crm.leads.view"));
+    }
+
+    [Fact]
     public void AnEditThatCannotChangePermissions_LeavesTheCacheAlone()
     {
         RbacSeeder.Seed(_db);

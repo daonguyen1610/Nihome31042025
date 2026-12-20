@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Primitives;
+using NihomeBackend.Data;
 using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Services;
@@ -18,11 +19,8 @@ public sealed class CachedPermissionService(
     public Task<IReadOnlySet<string>> GetForUserAsync(int userId, CancellationToken ct = default) =>
         userId <= 0 ? inner.GetForUserAsync(userId, ct) : GetCachedAsync(userId, ct);
 
-    public async Task<bool> HasAsync(int userId, string permissionCode, CancellationToken ct = default)
-    {
-        if (userId <= 0 || string.IsNullOrWhiteSpace(permissionCode)) return false;
-        return (await GetForUserAsync(userId, ct)).Contains(permissionCode.Trim());
-    }
+    public Task<bool> HasAsync(int userId, string permissionCode, CancellationToken ct = default) =>
+        PermissionService.HasCodeAsync(this, userId, permissionCode, ct);
 
     public Task<IReadOnlySet<int>> FilterByRolePermissionAsync(IReadOnlyCollection<int> userIds,
         string permissionCode, CancellationToken ct = default) =>

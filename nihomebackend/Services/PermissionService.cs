@@ -42,6 +42,8 @@ public sealed class PermissionService(AppDbContext db) : IPermissionService
     private static readonly FrozenSet<string> Empty =
         FrozenSet<string>.Empty.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
+    // Every table read below must be listed in PermissionCacheStamp.Watched, or CachedPermissionService
+    // keeps serving the old answer after that table changes.
     public async Task<IReadOnlySet<string>> GetForUserAsync(int userId, CancellationToken ct = default)
     {
         if (userId <= 0) return Empty;
@@ -124,11 +126,15 @@ public sealed class PermissionService(AppDbContext db) : IPermissionService
                   member.Roles.Any(role => role.EndedAt == null &&
                       role.Scope == ProjectRoleScope.Project)))), ct);
 
-    public async Task<bool> HasAsync(int userId, string permissionCode, CancellationToken ct = default)
+    public Task<bool> HasAsync(int userId, string permissionCode, CancellationToken ct = default) =>
+        HasCodeAsync(this, userId, permissionCode, ct);
+
+    // Shared with CachedPermissionService so both answer the same way.
+    internal static async Task<bool> HasCodeAsync(
+        IPermissionService permissions, int userId, string permissionCode, CancellationToken ct)
     {
         if (userId <= 0 || string.IsNullOrWhiteSpace(permissionCode)) return false;
-        var set = await GetForUserAsync(userId, ct);
-        return set.Contains(permissionCode.Trim());
+        return (await permissions.GetForUserAsync(userId, ct)).Contains(permissionCode.Trim());
     }
 
     private sealed record RoleState(int Id, string Code, bool IsActive, bool IsSystem);
