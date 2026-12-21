@@ -56,6 +56,8 @@ public sealed class DesignReviewsController(
                 FileNameStar = content.OriginalFileName,
             }.ToString();
             await verified.WriteToAsync(Response.Body, ct);
+            ct.ThrowIfCancellationRequested();
+            audit.Log("design-review.download", "ProjectDocument", documentId.ToString(), $"Downloaded document for review #{reviewId} in project #{projectId}.");
             return new EmptyResult();
         }
         catch (ProjectDocumentConflictException exception)

@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 /// <summary>
 /// Append-only audit record. Never updated in place; removed only by retention
-/// sweep or explicit SUPER_ADMIN action (which is itself audited).
+/// sweep.
 /// </summary>
 public class AuditLog
 {

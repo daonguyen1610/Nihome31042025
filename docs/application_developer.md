@@ -3902,11 +3902,17 @@ khi mẫu số 0). Người không có `crm.opportunities.view.all` chỉ thấy
 `AuditLogsController` (`/api/audit-logs`, cần `system.audit:view`): `GET` lọc theo thời
 gian, hành động, số điện thoại người làm, IP, trạng thái, loại và mã bản ghi, mã tương quan
 và từ khóa; trang tối đa 200 dòng. `GET/PUT /config` đọc và đặt thời gian lưu
-(`SiteSettings.AuditLogRetentionMinutes`, mặc định 43200 phút là 30 ngày, 0 là không tự xóa; một tiến trình nền quét và xóa dòng quá hạn). `DELETE /{id}` và
-`DELETE ?before=&action=` (cần `system.audit:manage`, bắt buộc có ít nhất một bộ lọc) xóa
-dòng nhật ký và ghi `audit.delete` hoặc `audit.delete_range`. Khách hàng yêu cầu nhật ký
-lưu không thời hạn và không vai trò nào xóa được (N-02, chưa giao: xem
-`specs/010-platform`).
+(`SiteSettings.AuditLogRetentionMinutes`, mặc định 43.200 phút tương đương 30 ngày).
+Giá trị 0 tắt tự động xóa. Tác vụ nền quét mỗi 30 phút và xóa dòng quá hạn.
+`system.audit:manage` cho phép đặt thời hạn. Cả `DELETE /{id}` và `DELETE` theo bộ lọc
+trả 403 cho mọi tài khoản đã đăng nhập, kể cả quản trị viên. Quy tắc này cũng áp dụng cho API v1.
+
+Sau khi gửi tệp vật lý hoặc luồng IFC thành công, máy chủ đưa `file.download` vào hàng đợi.
+HTTP 206 là tải một phần. Nhật ký dùng mã mục IFC hoặc SHA-256 của tên tệp lưu trữ.
+Với ZIP hồ sơ năng lực, `capability-doc.download-zip` chỉ liệt kê mã hồ sơ có trong tệp nén.
+Các luồng ghi trực tiếp dùng sự kiện riêng theo nghiệp vụ. Cổng RFQ ghi mã thư mời
+đã xác thực, không gán cho nhân viên đang đăng nhập. Hàng đợi trong bộ nhớ có thể mất
+sự kiện khi quá tải hoặc tiến trình bị dừng đột ngột.
 
 ---
 

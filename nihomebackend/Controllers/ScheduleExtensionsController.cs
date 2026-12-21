@@ -5,6 +5,7 @@ using NihomeBackend.Authorization;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
+using NihomeBackend.Services.Audit;
 
 namespace NihomeBackend.Controllers;
 
@@ -13,7 +14,7 @@ namespace NihomeBackend.Controllers;
 [Route("api/operational-projects/{projectId:int}/construction/schedule-extensions")]
 [Route("api/v1/operational-projects/{projectId:int}/construction/schedule-extensions")]
 public sealed class ScheduleExtensionsController(IScheduleExtensionService service, IProjectAccessService access,
-    IApprovalDelegationService delegations, IProjectDocumentService documents) : ControllerBase
+    IApprovalDelegationService delegations, IProjectDocumentService documents, IAuditLogger audit) : ControllerBase
 {
     private const string Module = ScheduleExtensionService.Module;
 
@@ -49,6 +50,8 @@ public sealed class ScheduleExtensionsController(IScheduleExtensionService servi
         Response.Headers.ContentDisposition = new System.Net.Http.Headers.ContentDispositionHeaderValue("attachment")
         { FileNameStar = file.OriginalFileName }.ToString();
         await file.WriteToAsync(Response.Body, ct);
+        ct.ThrowIfCancellationRequested();
+        audit.Log("schedule-extension.download", "ProjectDocument", documentId.ToString(), $"Downloaded evidence for extension #{id} in project #{projectId}.");
         return new EmptyResult();
     }
 
