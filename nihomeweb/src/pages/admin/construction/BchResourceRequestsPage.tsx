@@ -110,6 +110,13 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
   }, [projectId, reload, t, uiError]);
 
   const selectedBoqLine = boqLines.find((line) => String(line.id) === form.projectBoqLineId);
+  const unit = form.type === "Material" ? (selectedBoqLine?.unit ?? "") : form.unit;
+  const resourceError = (cause: unknown, fallback: string) => {
+    const message = uiError(cause, fallback);
+    return message === "construction.resource.boqUnitMismatch"
+      ? t("construction.resource.boqUnitMismatch")
+      : message;
+  };
 
   const emptyForm = () => ({
     type: "Material" as ConstructionResourceType,
@@ -137,7 +144,11 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
       projectScheduleNodeId: row.projectScheduleNodeId ?? "",
       wbsCode: row.wbsCode,
       needByDate: row.needByDate.slice(0, 10),
-      quantity: String(row.quantity),
+      quantity:
+        row.type === "Material" &&
+        boqLines.some((line) => line.id === row.projectBoqLineId && line.unit !== row.unit)
+          ? ""
+          : String(row.quantity),
       unit: row.unit,
       reason: row.reason,
       projectBoqLineId: row.projectBoqLineId ? String(row.projectBoqLineId) : "",
@@ -175,7 +186,7 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
       wbsCode: selectedWbs?.wbsCode ?? editing?.wbsCode ?? "",
       needByDate: form.needByDate,
       quantity: Number(form.quantity),
-      unit: form.unit.trim(),
+      unit: unit.trim(),
       reason: form.reason.trim(),
       projectBoqLineId: form.projectBoqLineId ? Number(form.projectBoqLineId) : null,
       responsibleSiteUserId: form.responsibleSiteUserId ? Number(form.responsibleSiteUserId) : null,
@@ -202,7 +213,7 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
     } catch (cause) {
       toast({
         variant: "destructive",
-        title: uiError(cause, t("construction.resource.saveError")),
+        title: resourceError(cause, t("construction.resource.saveError")),
       });
     } finally {
       setSaving(false);
@@ -217,7 +228,7 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
     } catch (cause) {
       toast({
         variant: "destructive",
-        title: uiError(cause, t("construction.common.actionError")),
+        title: resourceError(cause, t("construction.common.actionError")),
       });
     }
   };
@@ -480,7 +491,8 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
                   id="resource-unit"
                   required
                   maxLength={50}
-                  value={form.unit}
+                  readOnly={form.type === "Material"}
+                  value={unit}
                   onChange={(e) => setForm({ ...form, unit: e.target.value })}
                 />
               </div>
@@ -491,7 +503,14 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
                     <Select
                       required
                       value={form.projectBoqLineId}
-                      onValueChange={(value) => setForm({ ...form, projectBoqLineId: value })}
+                      onValueChange={(value) => {
+                        const next = boqLines.find((line) => String(line.id) === value);
+                        setForm({
+                          ...form,
+                          projectBoqLineId: value,
+                          quantity: unit && next?.unit !== unit ? "" : form.quantity,
+                        });
+                      }}
                     >
                       <SelectTrigger id="resource-boq" data-testid="resource-boq-line">
                         <SelectValue placeholder={t("construction.resource.boqLine")} />

@@ -368,6 +368,14 @@
     "ja": "数量"
   },
   {
+    "key": "construction.resource.boqUnitMismatch",
+    "category": "construction",
+    "vi": "Đơn vị khác dòng BOQ. Hãy sửa khối lượng theo đơn vị của dòng BOQ trước khi gửi.",
+    "en": "The unit differs from the BOQ line. Edit the quantity in the BOQ unit before submitting.",
+    "zh": "单位与工程量清单不符。请按清单单位修改数量后再提交。",
+    "ja": "BOQ明細と単位が異なります。明細の単位で数量を修正してから提出してください。"
+  },
+  {
     "key": "construction.resource.unit",
     "category": "construction",
     "vi": "Đơn vị",

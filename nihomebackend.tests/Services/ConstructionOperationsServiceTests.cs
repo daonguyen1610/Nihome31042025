@@ -722,6 +722,31 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         Assert.Equal(expected, Assert.Single(await _sut.ListResourcesAsync(ProjectId, default)).BoqUsageLevel);
     }
 
+    [Fact]
+    public async Task Material_unit_must_match_boq_on_create_update_and_submit()
+    {
+        var lineId = await SeedMaterialReferencesAsync(100m);
+        var request = MaterialRequest(lineId, 10m);
+        request.Unit = "m2";
+        await Assert.ThrowsAsync<ConstructionOperationException>(
+            () => _sut.CreateResourceAsync(ProjectId, request, BchUserId, default));
+        Assert.Empty(_db.ConstructionResourceRequests);
+
+        var created = await _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 10m), BchUserId, default);
+        request.RowVersion = created.RowVersion;
+        await Assert.ThrowsAsync<ConstructionOperationException>(
+            () => _sut.UpdateResourceAsync(ProjectId, created.Id, request, BchUserId, default));
+        var draft = Assert.Single(_db.ConstructionResourceRequests);
+        Assert.Equal("kg", draft.Unit);
+
+        // A draft saved by an older client must be corrected before submission.
+        draft.Unit = "m2";
+        await _db.SaveChangesAsync();
+        await Assert.ThrowsAsync<ConstructionOperationException>(
+            () => _sut.SubmitResourceAsync(ProjectId, created.Id, created.RowVersion, BchUserId, default));
+        Assert.Equal(ConstructionReviewStatus.Draft, draft.Status);
+    }
+
     private const int ProcurementUserId = 303;
 
     private async Task<int> SeedMaterialReferencesAsync(decimal approvedQuantity)
