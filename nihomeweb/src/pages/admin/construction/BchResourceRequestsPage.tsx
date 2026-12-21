@@ -430,7 +430,13 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
                 <Select
                   value={form.type}
                   onValueChange={(value) =>
-                    setForm({ ...form, type: value as ConstructionResourceType })
+                    setForm({
+                      ...form,
+                      type: value as ConstructionResourceType,
+                      quantity: "",
+                      unit: "",
+                      projectBoqLineId: "",
+                    })
                   }
                 >
                   <SelectTrigger data-testid="resource-type">
