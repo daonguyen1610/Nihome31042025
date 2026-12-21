@@ -12,9 +12,11 @@ import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { ScheduleFrameBadge } from "@/components/admin/schedule/ScheduleFrameBadge";
 import { TimelineHeader, TodayLine } from "@/components/admin/schedule/ScheduleTimelineParts";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { DATE_2DIGIT, formatDate, todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { buildTreeRows, visibleTreeRows } from "@/lib/projectScheduleTree";
+import { matchesAllTerms } from "@/lib/searchMatch";
 import {
   barPosition,
   buildTimeline,
@@ -23,6 +25,7 @@ import {
   daysFromPixels,
   isoFromDayNumber,
   resizeEnd,
+  rowsWithAncestors,
   shiftByDays,
   type DateRange,
   type Timeline,
@@ -115,7 +118,12 @@ function Bar({
   return (
     <div
       className="absolute inset-y-0"
-      style={{ left: `${position.left}%`, width: `${position.width}%`, minWidth: "6px" }}
+      style={{
+        // A bar dragged past the axis keeps a sliver at the edge instead of vanishing.
+        left: `max(min(0px, calc(6px - ${position.width}%)), min(${position.left}%, calc(100% - 6px)))`,
+        width: `${position.width}%`,
+        minWidth: "6px",
+      }}
     >
       <button
         type="button"
@@ -168,7 +176,37 @@ function Bar({
 }
 
 /** Task bars against their master-schedule window; drag to move, drag the right edge to resize. */
-export function ScheduleGantt({ rows, emptyText, onOpen, onMove }: ScheduleGanttProps) {
+export function ScheduleGantt(props: ScheduleGanttProps) {
+  const { t } = useI18n();
+  const [search, setSearch] = useState("");
+  if (props.rows.length <= MAX_ROWS) return <GanttChart {...props} />;
+
+  const rows = search.trim()
+    ? rowsWithAncestors(props.rows, (row) =>
+        matchesAllTerms(`${row.label} ${row.meta ?? ""}`, search),
+      )
+    : props.rows;
+  return (
+    <div className="space-y-2">
+      <Input
+        className="h-9 w-full sm:w-64"
+        value={search}
+        placeholder={t("scheduleGantt.searchItems")}
+        aria-label={t("scheduleGantt.searchItems")}
+        onChange={(event) => setSearch(event.target.value)}
+      />
+      {rows.length > MAX_ROWS ? (
+        <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+          {t("scheduleGantt.tooManyRows", { count: rows.length })}
+        </p>
+      ) : (
+        <GanttChart {...props} rows={rows} emptyText={t("common.noResults")} />
+      )}
+    </div>
+  );
+}
+
+function GanttChart({ rows, emptyText, onOpen, onMove }: ScheduleGanttProps) {
   const { t, lang } = useI18n();
   const [zoom, setZoom] = useState<"fit" | "day">("fit");
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -192,13 +230,6 @@ export function ScheduleGantt({ rows, emptyText, onOpen, onMove }: ScheduleGantt
         {emptyText}
       </p>
     );
-  if (rows.length > MAX_ROWS)
-    return (
-      <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-        {t("scheduleGantt.tooManyRows", { count: rows.length })}
-      </p>
-    );
-
   const dates = rows.flatMap((row) =>
     [row.start, row.end, row.frame?.start, row.frame?.end]
       .map((value) => dayNumber(value))

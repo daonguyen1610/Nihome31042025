@@ -82,6 +82,24 @@ public static class ProjectScheduleFrame
         explanations.Any(row => row.NodeId == nodeId && row.TaskEnd >= taskEnd && row.ItemEnd <= itemEnd);
 
     /// <summary>
+    /// Orders task saves and publication of one project, so a save cannot pass against a schedule that is being
+    /// replaced. Held until the caller's transaction ends; does nothing without one or outside SQL Server.
+    /// </summary>
+    public static async Task LockAsync(AppDbContext db, int projectId, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is null ||
+            db.Database.ProviderName != "Microsoft.EntityFrameworkCore.SqlServer") return;
+        var resource = $"project-schedule-frame-{projectId}";
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DECLARE @result int;
+            EXEC @result = sys.sp_getapplock
+                @Resource = {resource}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000;
+            IF @result < 0
+                THROW 51000, 'Unable to acquire the project schedule lock.', 1;
+            """, ct);
+    }
+
+    /// <summary>
     /// Applies the rule before a save. Returns null when the project has no published schedule and the task picks
     /// no item. <paramref name="refuse"/> keeps each task kind's own error type and wording.
     /// </summary>
@@ -89,6 +107,7 @@ public static class ProjectScheduleFrame
         AppDbContext db, int projectId, string source, int? taskId, FrameInput input,
         Func<FrameRefusal, FrameWindow?, Exception> refuse, CancellationToken ct)
     {
+        await LockAsync(db, projectId, ct);
         var revision = await db.ProjectScheduleRevisions.AsNoTracking()
             .Where(row => row.OperationalProjectId == projectId && row.Status == ProjectScheduleRevisionStatus.Published)
             .OrderByDescending(row => row.Version)

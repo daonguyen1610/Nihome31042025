@@ -38,7 +38,7 @@ public interface IProjectScheduleService
 public sealed record ProjectScheduleEmailPreview(int RecipientUserId, string ToEmail, string Subject, string Body,
     IReadOnlyList<string>? CcEmails = null);
 public sealed record ProjectScheduleEmailPreviewResponse(string PreviewToken, List<ProjectScheduleEmailPreview> Emails,
-    bool EmailEnabled = true);
+    bool EmailEnabled = true, List<ScheduleFrameWarning>? LinkedTaskWarnings = null);
 
 public sealed class ProjectScheduleService(
     AppDbContext db,
@@ -310,18 +310,20 @@ public sealed class ProjectScheduleService(
         List<ProjectScheduleEmailPreview> publicationEmails = [];
         if (request.Decision == "Approve")
         {
+            await ProjectScheduleFrame.LockAsync(db, projectId, ct);
             if (await db.ProjectScheduleRevisions.AnyAsync(item => item.OperationalProjectId == projectId &&
                     item.Id != revision.Id && item.Status == ProjectScheduleRevisionStatus.Published &&
                     item.Version > revision.Version, ct))
                 throw new ProjectScheduleOperationException(
                     "Đã có phiên bản tiến độ mới hơn được phát hành. Hãy trả lại bản này thay vì phát hành.", 409);
             await ValidateLinkedTasksForPublicationAsync(projectId, revision, ct);
-            revision.PublishedFrameWarningsJson = JsonSerializer.Serialize(
-                await LinkedTaskFrameWarningsAsync(projectId, revision, ct));
+            var linkedWarnings = await LinkedTaskFrameWarningsAsync(projectId, revision, ct);
+            revision.PublishedFrameWarningsJson = JsonSerializer.Serialize(linkedWarnings);
             (publicationUsers, publicationChanges) = await GetPublicationRecipientsAsync(projectId, revision, ct);
             publicationEmails = (await mail.PreviewPublishedAsync(revision, publicationUsers, publicationChanges, callerUserId, ct))
                 .Select(ToPreview).ToList();
-            RequireEmailPreview(request.PreviewToken, projectId, revision, callerUserId, "Publish", null, publicationEmails);
+            RequireEmailPreview(request.PreviewToken, projectId, revision, callerUserId, "Publish", null, publicationEmails,
+                linkedWarnings);
         }
 
         revision.ReviewedAt = DateTime.UtcNow;
@@ -854,22 +856,25 @@ public sealed class ProjectScheduleService(
         var (users, changes) = await GetPublicationRecipientsAsync(projectId, revision, ct);
         var previews = (await mail.PreviewPublishedAsync(revision, users, changes, callerUserId, ct)).Select(ToPreview).ToList();
         return CreateEmailPreview(projectId, revision, callerUserId, action, null, previews,
-            await db.ApprovalEmailTemplates.AnyAsync(t => t.Code == ProjectScheduleNotifier.Published && t.Enabled, ct));
+            await db.ApprovalEmailTemplates.AnyAsync(t => t.Code == ProjectScheduleNotifier.Published && t.Enabled, ct),
+            await LinkedTaskFrameWarningsAsync(projectId, revision, ct));
     }
 
     private static ProjectScheduleEmailPreview ToPreview(ApprovalEmail row) => new(row.ToUserId, row.ToEmail, row.Subject, row.Body,
         JsonSerializer.Deserialize<List<string>>(row.CcEmailsJson));
 
     private ProjectScheduleEmailPreviewResponse CreateEmailPreview(int projectId, ProjectScheduleRevision revision,
-        int callerUserId, string action, int? recipientUserId, List<ProjectScheduleEmailPreview> emails, bool emailEnabled)
+        int callerUserId, string action, int? recipientUserId, List<ProjectScheduleEmailPreview> emails, bool emailEnabled,
+        List<ScheduleFrameWarning>? linkedWarnings = null)
     {
         var claim = new EmailPreviewClaim(projectId, revision.Id, callerUserId, action, recipientUserId,
-            Convert.ToBase64String(revision.RowVersion), EmailHash(emails), DateTime.UtcNow.AddMinutes(15));
-        return new(previewProtector.Protect(JsonSerializer.Serialize(claim)), emails, emailEnabled);
+            Convert.ToBase64String(revision.RowVersion), PreviewHash(emails, linkedWarnings), DateTime.UtcNow.AddMinutes(15));
+        return new(previewProtector.Protect(JsonSerializer.Serialize(claim)), emails, emailEnabled, linkedWarnings);
     }
 
     private void RequireEmailPreview(string? token, int projectId, ProjectScheduleRevision revision,
-        int callerUserId, string action, int? recipientUserId, IReadOnlyCollection<ProjectScheduleEmailPreview> emails)
+        int callerUserId, string action, int? recipientUserId, IReadOnlyCollection<ProjectScheduleEmailPreview> emails,
+        List<ScheduleFrameWarning>? linkedWarnings = null)
     {
         if (string.IsNullOrWhiteSpace(token))
             throw new ProjectScheduleOperationException("Hãy xem trước email trước khi tiếp tục.");
@@ -880,13 +885,15 @@ public sealed class ProjectScheduleService(
         if (claim is null || claim.ProjectId != projectId || claim.RevisionId != revision.Id ||
             claim.UserId != callerUserId || claim.Action != action || claim.RecipientUserId != recipientUserId ||
             claim.RowVersion != Convert.ToBase64String(revision.RowVersion) ||
-            claim.ContentHash != EmailHash(emails) || claim.ExpiresAt < DateTime.UtcNow)
-            throw new ProjectScheduleOperationException("Nội dung email hoặc người nhận đã thay đổi. Hãy xem lại email trước khi tiếp tục.", 409);
+            claim.ContentHash != PreviewHash(emails, linkedWarnings) || claim.ExpiresAt < DateTime.UtcNow)
+            throw new ProjectScheduleOperationException("Email, người nhận hoặc công việc ngoài khung đã thay đổi. Hãy xem lại trước khi tiếp tục.", 409);
     }
 
-    private static string EmailHash(IEnumerable<ProjectScheduleEmailPreview> emails) =>
+    /// <summary>What the user saw: a change to any of it asks them to look again.</summary>
+    private static string PreviewHash(IEnumerable<ProjectScheduleEmailPreview> emails,
+        List<ScheduleFrameWarning>? linkedWarnings) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(
-            emails.OrderBy(item => item.RecipientUserId)))));
+            new { Emails = emails.OrderBy(item => item.RecipientUserId), Warnings = linkedWarnings }))));
 
     private static string Truncate(string value, int maxLength) =>
         value.Length <= maxLength ? value : string.Concat(value.AsSpan(0, maxLength - 1), "…");

@@ -394,6 +394,9 @@ export const DesignScheduleTaskDialog = ({
     }
   };
 
+  /** A reason saved on its own must not carry edits the user has not saved. */
+  const unchanged = Boolean(task) && JSON.stringify(form) === JSON.stringify(designTaskForm(task!));
+
   const reloadVersion = async () => {
     const latest = await onReload();
     if (latest) {
@@ -909,6 +912,7 @@ export const DesignScheduleTaskDialog = ({
                 load={() => adminApi.getDesignScheduleTaskOverruns(operationalProjectId, task.id)}
                 version={task.rowVersion}
                 onExplain={
+                  unchanged &&
                   task.status !== "Completed" &&
                   !["Pending", "Approved"].includes(task.approvalStatus)
                     ? (reason) => void save(reason)

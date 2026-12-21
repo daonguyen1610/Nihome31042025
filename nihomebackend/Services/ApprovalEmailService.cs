@@ -1,5 +1,6 @@
 using System.Data;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -326,7 +327,10 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
         return message;
     }
 
-    /// <summary>Before sending: the recipient is still active with the same address, and a delegate's delegation is still in force.</summary>
+    /// <summary>
+    /// Before sending: the recipient is still active with the same address, and a delegate's delegation is still in
+    /// force. A CC address no active user holds any more is dropped from the email and listed as skipped.
+    /// </summary>
     private async Task<string?> RecheckAsync(ApprovalEmail message, CancellationToken ct)
     {
         if (!ApprovalEmailRecipients.HasEmail(message.ToEmail)) return ErrInvalid;
@@ -341,8 +345,34 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
                     && d.StartDate <= today && d.EndDate >= today && d.DelegateUserId == message.ToUserId, ct))
                 return ErrChanged;
         }
+        await DropStaleCcAsync(message, ct);
         return null;
     }
+
+    private async Task DropStaleCcAsync(ApprovalEmail message, CancellationToken ct)
+    {
+        var copied = JsonSerializer.Deserialize<List<string>>(message.CcEmailsJson) ?? [];
+        if (copied.Count == 0) return;
+        var held = (await db.Users.AsNoTracking().Where(u => u.IsActive && u.Email != null && copied.Contains(u.Email.Trim()))
+            .Select(u => u.Email!.Trim()).ToListAsync(ct)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var stale = copied.Where(address => !held.Contains(address)).ToList();
+        if (stale.Count == 0) return;
+
+        // The queue screen shows the skipped names; an address nobody holds is shown as it is.
+        var names = await db.Users.AsNoTracking().Where(u => u.Email != null && stale.Contains(u.Email.Trim()))
+            .Select(u => new { userId = u.Id, name = u.FullName ?? u.Email!, email = u.Email!.Trim() }).ToListAsync(ct);
+        var skipped = JsonSerializer.Deserialize<List<SkippedRecipient>>(message.SkippedCcJson) ?? [];
+        skipped.AddRange(stale.Select(address => names.FirstOrDefault(n => string.Equals(n.email, address, StringComparison.OrdinalIgnoreCase)) is { } known
+            ? new SkippedRecipient(known.userId, known.name)
+            : new SkippedRecipient(0, address)));
+        message.SkippedCcJson = JsonSerializer.Serialize(skipped);
+        message.CcEmailsJson = JsonSerializer.Serialize(copied.Except(stale));
+        logger.LogWarning("Approval email CC dropped: operation=recheck outcome=cc_skipped emailId={EmailId} count={Count}",
+            message.Id, stale.Count);
+    }
+
+    private sealed record SkippedRecipient(
+        [property: JsonPropertyName("userId")] int UserId, [property: JsonPropertyName("name")] string Name);
 
     /// <summary>A row left in Sending may or may not have been delivered, so it is not sent again without a person's choice.</summary>
     private async Task SweepStuckAsync(CancellationToken ct)

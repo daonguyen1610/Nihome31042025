@@ -76,6 +76,7 @@ import { DesignScheduleGantt } from "./DesignScheduleGantt";
 import { formatDate as formatDateInZone, DATE_2DIGIT } from "@/lib/displaySettings";
 import { InfoTip } from "@/components/ui/info-tip";
 import { ScheduleFrameBadge } from "@/components/admin/schedule/ScheduleFrameBadge";
+import { ScheduleOverrunHistory } from "@/components/admin/schedule/ScheduleOverrunHistory";
 
 interface Props {
   project: DesignProjectResponse;
@@ -1050,6 +1051,18 @@ export const DesignScheduleTab = ({ project }: Props) => {
                         )
                         .join(", ")}
                     </p>
+                  ) : null}
+                  {taskId ? (
+                    <div className="mt-3">
+                      <ScheduleOverrunHistory
+                        frame={task.scheduleFrame}
+                        source="designTask"
+                        load={() =>
+                          adminApi.getDesignScheduleTaskOverruns(operationalProjectId, task.id)
+                        }
+                        version={task.rowVersion}
+                      />
+                    </div>
                   ) : null}
                   <Progress className="mt-3 h-1.5" value={task.progressPercent} />
                   {isAssignee &&

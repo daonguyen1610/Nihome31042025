@@ -1597,7 +1597,7 @@ export const ProjectMasterSchedule = ({
           }
         }}
       >
-        <DialogContent className="max-w-3xl">
+        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {emailPreview?.emails.length === 0 && emailPreview.emailEnabled
@@ -1610,6 +1610,12 @@ export const ProjectMasterSchedule = ({
               {t("operationalProjects.schedule.email.previewGuidance")}
             </p>
           )}
+          {emailPreview?.linkedTaskWarnings?.length ? (
+            <ScheduleLinkedTaskWarnings
+              warnings={emailPreview.linkedTaskWarnings}
+              recorded={false}
+            />
+          ) : null}
           {emailPreview?.emails.length ? (
             <>
               <Label htmlFor="schedule-email-recipient">
@@ -1630,6 +1636,11 @@ export const ProjectMasterSchedule = ({
                   ))}
                 </SelectContent>
               </Select>
+              {emailPreview.emails[previewIndex]?.ccEmails?.length ? (
+                <p className="break-all text-sm text-muted-foreground">
+                  {t("approvalEmail.cc")}: {emailPreview.emails[previewIndex].ccEmails.join(", ")}
+                </p>
+              ) : null}
               <p className="text-sm font-semibold">{emailPreview.emails[previewIndex]?.subject}</p>
               <iframe
                 title={t("operationalProjects.schedule.email.previewTitle")}

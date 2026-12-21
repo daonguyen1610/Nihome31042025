@@ -62,3 +62,19 @@ test("resizing never moves the end before the start", () => {
     end: "2026-03-05",
   });
 });
+
+test("rowsWithAncestors keeps a match together with its parents, in the original order", () => {
+  const rows = [
+    { nodeId: "a", parentNodeId: "" },
+    { nodeId: "b", parentNodeId: "a" },
+    { nodeId: "c", parentNodeId: "b" },
+    { nodeId: "d", parentNodeId: "a" },
+  ];
+
+  const kept = timelineLib.rowsWithAncestors(rows, (row) => row.nodeId === "c");
+
+  assert.deepEqual(
+    kept.map((row) => row.nodeId),
+    ["a", "b", "c"],
+  );
+});

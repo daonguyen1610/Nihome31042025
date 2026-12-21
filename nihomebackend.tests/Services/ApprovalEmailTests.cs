@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NihomeBackend.Data;
@@ -264,6 +266,27 @@ public class ApprovalEmailDeliveryTests : IDisposable
         Assert.Equal((ApprovalEmail.NeedsAction, ApprovalEmailService.ErrInvalid), (invalid.Status, invalid.LastErrorCode));
         Assert.Equal((ApprovalEmail.NeedsAction, ApprovalEmailService.ErrUnknown), (stuck.Status, stuck.LastErrorCode));
         _mail.Verify(m => m.SendEmailWithCcAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CopiedPersonWhoIsLockedOrChangedAddress_IsDroppedFromTheCcAndListedAsSkipped()
+    {
+        var role = await _db.Roles.SingleAsync();
+        ApplicationUser Person(string name, string email, bool active, string phone) =>
+            new() { FullName = name, Email = email, PhoneNumber = phone, PasswordHash = "x", RoleEntity = role, IsActive = active };
+        _db.AddRange(Person("Bình", "binh@nicon.vn", true, "0900000002"), Person("Chi", "chi@nicon.vn", false, "0900000003"));
+        await _db.SaveChangesAsync();
+        var row = Queue();
+        row.CcEmailsJson = """["binh@nicon.vn","chi@nicon.vn","cu@nicon.vn"]""";
+        await _db.SaveChangesAsync();
+
+        await _sut.SendDueAsync(CancellationToken.None);
+
+        Assert.Equal((ApprovalEmail.Sent, """["binh@nicon.vn"]"""), (row.Status, row.CcEmailsJson));
+        Assert.Equal(["Chi", "cu@nicon.vn"], JsonSerializer.Deserialize<JsonElement[]>(row.SkippedCcJson)!
+            .Select(person => person.GetProperty("name").GetString()).Order(StringComparer.Ordinal));
+        _mail.Verify(m => m.SendEmailWithCcAsync("an@nicon.vn",
+            It.Is<IReadOnlyCollection<string>>(cc => cc.Single() == "binh@nicon.vn"), "s", "b", It.IsAny<CancellationToken>()), Times.Once);
     }
 
     private void Template(bool enabled)

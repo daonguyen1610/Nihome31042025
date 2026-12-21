@@ -1062,6 +1062,8 @@ Phòng ban làm chi tiết tiến độ bên trong khung của tiến độ tổ
 4. Nếu ngày kết thúc vượt mốc, hệ thống hỏi **Vì sao cần thêm thời gian?** (tối đa 500 ký tự). Huỷ thì không lưu gì. Ví dụ lý do: "Nhà máy cọc giao chậm, chờ kiểm định lô mới".
 5. PM, người lập tiến độ và trưởng nhóm hoặc Design Lead nhận thông báo trong ứng dụng. Chi tiết công việc giữ **Lịch sử giải trình tiến độ**.
 
+Gantt quá 500 dòng hiện ô tìm theo mã hoặc tên; gõ để thu hẹp. Khi phát hành tiến độ tổng, hộp xem trước email liệt kê công việc ngoài khung. Nếu danh sách đổi trước khi bạn bấm tiếp tục, hệ thống yêu cầu xem lại.
+
 Trong tab **Tiến độ thiết kế** của hồ sơ, Gantt nhóm theo giai đoạn và làm việc theo cách tương tự. Ở tiến độ tổng, chọn **Gantt** rồi bấm số công việc của một mốc để xem thanh của mọi phòng (chỉ xem). Nhãn **Vượt … ngày, cần giải trình** hoặc **Bắt đầu trước khung** nghĩa là bản tiến độ mới đã đổi khung: hãy sửa ngày, hoặc mở chi tiết công việc và bấm **Giải trình vượt tiến độ**; với nhiệm vụ thi công thì lập phiếu gia hạn tiến độ để xin thêm thời gian. Ngày nhiệm vụ chỉ nới được khi phòng kinh doanh phát hành bản tiến độ tổng mới mở rộng mốc.
 
 ### 3.2 Thiết kế

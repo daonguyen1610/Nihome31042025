@@ -437,6 +437,9 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
             return warnings.ValueKind == System.Text.Json.JsonValueKind.Null ? 0 : warnings.GetArrayLength();
         }
         (await WarningCountAsync()).Should().Be(1);
+        await AuthenticateAsync("DEPT_HEAD:CRM");
+        var seenWithWarning = await ReadJsonAsync(await Client.GetAsync(publishPreviewPath));
+        seenWithWarning.GetProperty("linkedTaskWarnings").GetArrayLength().Should().Be(1);
 
         await AuthenticateAsync("SUPER_ADMIN");
         var package = await ReadJsonAsync(await Client.GetAsync($"/api/work-packages/{packageId}"));
@@ -451,6 +454,15 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
 
         await AuthenticateAsync("DEPT_HEAD:CRM");
         (await WarningCountAsync()).Should().Be(0);
+        // The list changed after the approver looked at it, so they have to look again (FR-077).
+        using var stale = await SendJsonWithKeyAsync(HttpMethod.Post, $"{schedulePath}/revisions/{revisionId}/review",
+            new
+            {
+                decision = "Approve",
+                rowVersion = pendingVersion,
+                previewToken = seenWithWarning.GetProperty("previewToken").GetString(),
+            }, $"schedule-approve-stale-{Guid.NewGuid():N}");
+        stale.StatusCode.Should().Be(HttpStatusCode.Conflict, await stale.Content.ReadAsStringAsync());
         var freshPublishToken = (await ReadJsonAsync(await Client.GetAsync(publishPreviewPath)))
             .GetProperty("previewToken").GetString();
         using var approved = await SendJsonWithKeyAsync(HttpMethod.Post,

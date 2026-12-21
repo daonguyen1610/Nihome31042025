@@ -486,8 +486,9 @@ public sealed partial class DepartmentWorkPackageService(
             throw Error("Đầu việc Pháp lý phải được tạo cùng giấy phép qua bước Thiết lập Pháp lý.");
         if (package.Status is WorkPackageStatus.Completed or WorkPackageStatus.Cancelled)
             throw Error("Nhóm công việc đã kết thúc và không thể thêm đầu việc.");
-        var frame = await ValidateTaskAsync(package, null, request, ct);
+        // Inside the transaction, so the schedule lock it takes lasts until the task is written.
         await using var transaction = await BeginTransactionAsync(ct);
+        var frame = await ValidateTaskAsync(package, null, request, ct);
         var now = DateTime.UtcNow;
         var task = new DepartmentWorkTask
         {
@@ -551,8 +552,8 @@ public sealed partial class DepartmentWorkPackageService(
             throw Error("Đầu việc đã kết thúc và không thể chỉnh sửa nội dung phân công.");
         if (request.ParentTaskId.HasValue && request.ParentTaskId != task.ParentTaskId)
             throw Error("Không thể chuyển đầu việc sang công việc cha khác sau khi tạo.");
-        var frame = await ValidateTaskAsync(package, task, request, ct);
         await using var transaction = await BeginTransactionAsync(ct);
+        var frame = await ValidateTaskAsync(package, task, request, ct);
         CrmConcurrency.Apply(db, task, request.RowVersion);
         var assigneeChanged = task.AssigneeUserId != request.AssigneeUserId;
         task.WbsCode = request.WbsCode.Trim();

@@ -214,7 +214,7 @@ stateDiagram-v2
   Sent --> [*]
 ```
 
-Người nhận hết hoạt động hoặc đổi email, và ủy quyền bị thu hồi, được kiểm lại ngay trước khi gửi. Trạng thái Đã hủy (`Cancelled`) chỉ có ở email chép từ ba hàng đợi cũ khi chuyển dữ liệu (giai đoạn 5); worker không gửi và không gửi lại email này.
+Người nhận hết hoạt động hoặc đổi email, và ủy quyền bị thu hồi, được kiểm lại ngay trước khi gửi. Người ở CC không còn đạt thì bị loại khỏi email và ghi vào danh sách bị bỏ qua; người ở To không đạt thì email chuyển Cần xử lý. Trạng thái Đã hủy (`Cancelled`) chỉ có ở email chép từ ba hàng đợi cũ khi chuyển dữ liệu (giai đoạn 5); worker không gửi và không gửi lại email này.
 
 Bước 1 của xem xét có hai người: Pháp chế duyệt trước, rồi Kế toán, cả hai phải duyệt. Hợp đồng mua vào có chuỗi riêng theo hạn mức A (FR-024).
 

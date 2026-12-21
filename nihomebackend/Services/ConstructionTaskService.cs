@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
@@ -139,6 +140,7 @@ public partial class ConstructionTaskService(
 
         var dossier = await ConstructionProjectKey.FindDossierAsync(db, request.DesignProjectId, ct);
         var operationalProjectId = await ConstructionProjectKey.ResolveAsync(db, request.OperationalProjectId, dossier, ct);
+        await using var transaction = await BeginFrameTransactionAsync(ct);
         await ValidateProjectScheduleNodeAsync(operationalProjectId, request.ProjectScheduleNodeId,
             request.PlannedStart, request.PlannedEnd, null, ct);
 
@@ -186,6 +188,7 @@ public partial class ConstructionTaskService(
         {
             throw new ConstructionCodeConflictException();
         }
+        if (transaction is not null) await transaction.CommitAsync(ct);
 
         if (request.PredecessorTaskIds is { Count: > 0 })
         {
@@ -232,6 +235,7 @@ public partial class ConstructionTaskService(
         // Only a new owner is checked, so a task whose owner left the team can still be edited.
         if (request.OwnerUserId != entity.OwnerUserId)
             await ConstructionProjectKey.RequireAssigneeAsync(access, request.OwnerUserId, entity.OperationalProjectId, "ownerUserId", ct);
+        await using var transaction = await BeginFrameTransactionAsync(ct);
         await ValidateProjectScheduleNodeAsync(entity.OperationalProjectId, request.ProjectScheduleNodeId,
             request.PlannedStart, request.PlannedEnd, entity, ct);
 
@@ -262,6 +266,7 @@ public partial class ConstructionTaskService(
         entity.UpdatedByUserId = callerUserId;
         entity.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         logger.LogInformation("ConstructionTask {Id} updated (status={Status}, progress={Progress}%)",
             id, entity.Status, entity.ProgressPercent);
         return await GetAsync(id, ct);
@@ -654,6 +659,11 @@ public partial class ConstructionTaskService(
     private static string? TrimOrNull(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
     /// <summary>Construction work stays inside its item; an extension goes through PH-09.</summary>
+    /// <summary>Holds the schedule lock of the frame check until the task is written.</summary>
+    private async Task<IDbContextTransaction?> BeginFrameTransactionAsync(CancellationToken ct) =>
+        db.Database.IsRelational() && db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(ct) : null;
+
     private async Task ValidateProjectScheduleNodeAsync(int projectId, Guid? nodeId,
         DateOnly plannedStart, DateOnly plannedEnd, ConstructionTask? existing, CancellationToken ct) =>
         await ProjectScheduleFrame.EvaluateAsync(db, projectId, TaskPrioritySources.ConstructionTask, existing?.Id,

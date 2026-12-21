@@ -150,6 +150,21 @@ export function buildTimeline(options: {
   };
 }
 
+/** The rows that match, with the parents that keep them in their place in the tree. */
+export function rowsWithAncestors<T extends { nodeId: string; parentNodeId: string }>(
+  rows: T[],
+  matches: (row: T) => boolean,
+): T[] {
+  const byId = new Map(rows.map((row) => [row.nodeId, row]));
+  const kept = new Set<string>();
+  for (const row of rows.filter(matches))
+    for (let next: T | undefined = row; next && !kept.has(next.nodeId);) {
+      kept.add(next.nodeId);
+      next = byId.get(next.parentNodeId);
+    }
+  return rows.filter((row) => kept.has(row.nodeId));
+}
+
 /** Where an inclusive day range sits on the axis, in percent. */
 export function barPosition(timeline: Timeline, start: number, end: number) {
   return {

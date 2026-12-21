@@ -799,7 +799,7 @@ có email ở ô Đến; CC các người duyệt còn lại, người được 
 khác cho cùng việc), lời chào `recipientName` là tên các người duyệt.
 Email kết quả gửi người gửi, CC người quyết định và người đã bấm duyệt thay.
 `ApprovalEmailWorker` quét mỗi 15 giây (50 dòng): nhận dòng như hàng đợi báo giá (giao dịch Serializable, nạp lại), kiểm lại người nhận
-và ủy quyền trước khi gửi, thử lại sau 1, 5, 15, 60 phút (tối đa 5 lần) rồi `NeedsAction` kèm thông báo cho quản trị viên.
+và ủy quyền trước khi gửi (địa chỉ CC không còn thuộc người dùng đang hoạt động bị loại và ghi vào `SkippedCcJson`), thử lại sau 1, 5, 15, 60 phút (tối đa 5 lần) rồi `NeedsAction` kèm thông báo cho quản trị viên.
 `Sending` quá 10 phút thành `NeedsAction` với `EMAIL_OUTCOME_UNKNOWN`; lỗi sau khi máy chủ mail đã nhận thư có thể gửi hai lần vì
 `EmailService` không phân biệt. Mã lỗi: `RECIPIENT_EMAIL_MISSING`, `EMAIL_RECIPIENT_CHANGED`, `EMAIL_ADDRESS_INVALID`,
 `EMAIL_OUTCOME_UNKNOWN`, `EMAIL_SEND_FAILED`. Người duyệt thiếu email bị chặn lúc gửi duyệt và lúc chuyển bước
@@ -1802,7 +1802,10 @@ kèm lý do. Lịch sử ở bảng `project_schedule_overruns`, đọc qua
 Công việc trả `scheduleFrame` (`Inside`, `OverrunExplained`, `OverrunUnexplained`,
 `OutsideFrame`, `startsBeforeItem`). Revision trả `linkedTaskWarnings`: tính trực tiếp khi
 Nháp hoặc Chờ duyệt, lấy từ `PublishedFrameWarningsJson` sau khi phát hành. Thông báo trong
-ứng dụng dùng mẫu `project.schedule.overrun`.
+ứng dụng dùng mẫu `project.schedule.overrun`. Preview `action=Publish` cũng trả
+`linkedTaskWarnings` và token gắn với danh sách đó; danh sách đổi thì duyệt trả `409`.
+Lưu công việc (phòng ban, thiết kế, thi công) và phát hành cùng giữ khóa
+`project-schedule-frame-{projectId}` (`ProjectScheduleFrame.LockAsync`) trong giao dịch.
 
 Email trình, ban hành, trả lại và đổi người duyệt của tiến độ tổng xếp hàng ở
 `approval_emails` theo [6.3](#63-email-ứng-dụng) (preview `action=Submit&recipientUserId=...`
