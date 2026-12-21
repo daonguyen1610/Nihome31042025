@@ -458,7 +458,7 @@ const MaterialRequestDetailPage = () => {
             </p>
             <ResourceApprovalHistory
               entries={request.approvalHistory}
-              statusKey="procurement.status"
+              statusPrefix="procurement.status"
             />
             {request.approvalSteps?.map((step) => (
               <p key={step.order} className="text-sm text-muted-foreground">

@@ -4,16 +4,16 @@ import { useI18n } from "@/lib/i18n";
 
 export function ResourceApprovalHistory({
   entries,
-  statusKey,
+  statusPrefix,
 }: {
   entries?: ResourceApprovalHistoryItem[];
-  statusKey: "construction.status" | "procurement.status";
+  statusPrefix: "construction.status" | "procurement.status";
 }) {
   const { t } = useI18n();
   if (!entries?.length) return null;
   const statusLabel = (state: string) =>
     t(
-      `${["PendingResourceSiteCheck", "PendingResourceApproval", "ResourceReturned", "ResourceApproved", "MaterialRequestSubmitted"].includes(state) ? "construction.status" : statusKey}.${state}`,
+      `${["PendingResourceSiteCheck", "PendingResourceApproval", "ResourceReturned", "ResourceApproved", "MaterialRequestSubmitted"].includes(state) ? "construction.status" : statusPrefix}.${state}`,
     );
   return (
     <details className="rounded-md border px-3 py-2 text-sm">

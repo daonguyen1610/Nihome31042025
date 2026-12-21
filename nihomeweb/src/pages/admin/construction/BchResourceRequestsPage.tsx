@@ -438,7 +438,7 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
                   />
                   <ResourceApprovalHistory
                     entries={row.approvalHistory}
-                    statusKey="construction.status"
+                    statusPrefix="construction.status"
                   />
                   {row.approvalSteps?.map((step) => (
                     <p key={step.order} className="text-sm text-muted-foreground">
