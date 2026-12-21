@@ -78,9 +78,9 @@ export default function MaterialRequestListToolbar({
 
   return (
     <section className="space-y-3 border-y py-4" data-testid="material-request-list-toolbar">
-      <div className="grid items-end gap-3 md:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-[minmax(220px,1fr)_180px_220px_160px_160px_auto_auto]">
-        <div className="relative">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+      <div className="grid items-end gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div className="relative md:col-span-2">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             aria-label={t("common.search")}
             value={search}

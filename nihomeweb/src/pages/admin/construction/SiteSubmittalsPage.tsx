@@ -6,7 +6,6 @@ import {
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Download, FileText, Plus } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -45,16 +44,8 @@ import {
 } from "@/services/siteSubmittalsApi";
 import { ConstructionRegisterList } from "./ConstructionRegisterList";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
-
-const STATUS_TONE: Record<SiteSubmittalStatus, string> = {
-  Planned: "border-border text-muted-foreground",
-  Submitted: "border-info/40 text-info-strong",
-  ChangesRequested: "border-warning/40 text-warning-strong",
-  Approved: "border-success/40 text-success-strong",
-  Distributed: "border-success/40 text-success-strong",
-  Recalled: "border-danger/40 text-danger-strong",
-  Cancelled: "border-border text-muted-foreground",
-};
+import { SITE_SUBMITTAL_STATUS_TONE } from "./constructionStatus";
+import { ConstructionStatusBadge } from "./constructionUi";
 
 const PLAN_SOURCES: SiteSubmittalSource[] = ["Nicon", "Subcontractor"];
 const ISSUED_SOURCES: SiteSubmittalSource[] = ["Owner", "Consultant"];
@@ -225,9 +216,9 @@ function SiteSubmittalsPanel({ projectId }: { projectId: number }) {
     ) : null;
   };
   const statusBadge = (item: SiteSubmittal) => (
-    <Badge variant="outline" className={STATUS_TONE[item.status]}>
+    <ConstructionStatusBadge tone={SITE_SUBMITTAL_STATUS_TONE[item.status] ?? "muted"}>
       {t(`siteSubmittals.status.${item.status}`)}
-    </Badge>
+    </ConstructionStatusBadge>
   );
 
   return (

@@ -121,6 +121,9 @@
   {"key":"procurement.request.description","category":"procurement","vi":"Yêu cầu vật tư theo các hạng mục của BOQ đã duyệt.","en":"Request materials against approved BOQ items.","zh":"根据已批准的 BOQ 项目申请材料。","ja":"承認済みBOQ品目に基づいて資材を依頼します。"},
   {"key":"procurement.request.create","category":"procurement","vi":"Tạo yêu cầu","en":"Create request","zh":"创建申请","ja":"依頼を作成"},
   {"key":"procurement.request.requiresBoq","category":"procurement","vi":"Cần có BOQ đã duyệt trước khi tạo yêu cầu vật tư.","en":"An approved BOQ is required before creating a material request.","zh":"创建材料申请前必须有已批准的 BOQ。","ja":"資材依頼を作成する前に承認済みBOQが必要です。"},
+  {"key":"procurement.request.usage.Yellow","category":"procurement","vi":"Đã dùng ≥ 85% kể cả chờ duyệt","en":"≥ 85% used including pending","zh":"含待审批已用 ≥ 85%","ja":"承認待ちを含め使用率85%以上"},
+  {"key":"procurement.request.usage.Orange","category":"procurement","vi":"Đã dùng ≥ 95% kể cả chờ duyệt","en":"≥ 95% used including pending","zh":"含待审批已用 ≥ 95%","ja":"承認待ちを含め使用率95%以上"},
+  {"key":"procurement.request.usage.Red","category":"procurement","vi":"Vượt 100% kể cả chờ duyệt","en":"Over 100% including pending","zh":"含待审批超过100%","ja":"承認待ちを含め使用率100%超"},
   {"key":"procurement.request.remaining","category":"procurement","vi":"Còn {quantity}","en":"{quantity} remaining","zh":"剩余 {quantity}","ja":"残り {quantity}"},
   {"key":"procurement.request.empty","category":"procurement","vi":"Chưa có yêu cầu vật tư.","en":"No material requests exist.","zh":"尚无材料申请。","ja":"資材依頼はありません。"},
   {"key":"procurement.request.searchPlaceholder","category":"procurement","vi":"Tìm mã, ghi chú, nhân sự hoặc vật tư...","en":"Search code, note, user, or BOQ item...","zh":"搜索编码、备注、人员或 BOQ 项目...","ja":"コード、備考、担当者、BOQ品目を検索..."},
@@ -406,5 +409,7 @@
   {"key":"procurement.error.resourceWrongState","category":"procurement","vi":"Phiếu đã chuyển bước. Tải lại trang để xem tình trạng hiện tại.","en":"Reload the page to see the current step.","zh":"请重新加载页面查看当前步骤。","ja":"ページを再読み込みして現在のステップを確認してください。"},
   {"key":"procurement.error.resourceBoqRequired","category":"procurement","vi":"Chọn dòng BOQ được duyệt đúng loại nguồn lực và đơn vị.","en":"Choose an approved BOQ item that matches the resource and unit.","zh":"请选择与资源类型和单位匹配的已批准 BOQ 项。","ja":"リソースと単位に合う承認済み BOQ 明細を選択してください。"},
   {"key":"procurement.error.resourceBudgetRequired","category":"procurement","vi":"Bổ sung đơn giá hoặc hạn mức khối lượng BOQ trước khi gửi.","en":"Add a BOQ price or quantity limit before submitting.","zh":"请在提交前补充 BOQ 单价或数量限额。","ja":"提出前に BOQ の単価または数量上限を設定してください。"},
-  {"key":"procurement.error.resourceBoqExceeded","category":"procurement","vi":"Giảm khối lượng về trong hạn mức BOQ còn lại hoặc đề nghị VO.","en":"Reduce the quantity to the remaining BOQ allowance or request a VO.","zh":"请将数量降至 BOQ 剩余额度内，或申请变更。","ja":"数量を BOQ の残り上限まで減らすか、変更契約を申請してください。"}
+  {"key":"procurement.error.resourceBoqExceeded","category":"procurement","vi":"Giảm khối lượng về trong hạn mức BOQ còn lại hoặc đề nghị VO.","en":"Reduce the quantity to the remaining BOQ allowance or request a VO.","zh":"请将数量降至 BOQ 剩余额度内，或申请变更。","ja":"数量を BOQ の残り上限まで減らすか、変更契約を申請してください。"},
+  {"key":"procurement.register.openWorkspace","category":"procurement","vi":"Mở nghiệp vụ dự án","en":"Open project workspace","zh":"打开项目工作区","ja":"プロジェクト作業画面を開く"},
+  {"key":"procurement.register.back","category":"procurement","vi":"Về danh sách","en":"Back to list","zh":"返回列表","ja":"一覧に戻る"}
 ]

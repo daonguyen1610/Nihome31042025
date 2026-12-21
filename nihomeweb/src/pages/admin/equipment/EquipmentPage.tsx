@@ -3,7 +3,9 @@ import { useSearchParams } from "react-router-dom";
 import { Plus, Search } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { ListPagination } from "@/components/admin/ListPagination";
-import { ListPanel, ListTabs, PageHeader } from "@/components/admin/ListLayout";
+import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
+import { WorkspaceTabList, workspaceTabClass } from "@/components/admin/WorkspaceTabList";
+import { Tabs, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PersonChip } from "@/components/admin/PersonChip";
 import {
   InlineWarning,
@@ -50,7 +52,7 @@ import {
   type EquipmentDialogKind,
   type RunEquipmentAction,
 } from "./EquipmentDetailSheet";
-import { EquipmentStatusPill, OverdueBadge } from "./equipmentUi";
+import { EquipmentCode, EquipmentStatusPill, OverdueBadge } from "./equipmentUi";
 import { usePlaceLabel } from "./usePlaceLabel";
 
 const PAGE_SIZE = 25;
@@ -232,7 +234,7 @@ export default function EquipmentPage() {
 
   return (
     <AdminLayout>
-      <div className="space-y-5" data-testid="equipment-page">
+      <div className="space-y-4" data-testid="equipment-page">
         <PageHeader
           title={t("equipment.title")}
           count={list?.total}
@@ -266,143 +268,155 @@ export default function EquipmentPage() {
             }
           />
         ) : null}
-        <ListTabs<View>
-          label={t("equipment.viewsLabel")}
-          tabs={[
-            { value: "", label: t("common.all") },
-            {
-              value: "overdue",
-              label: t("equipment.tab.overdue"),
-              count: overdueCount,
-              urgent: true,
-            },
-          ]}
-          value={view}
-          onChange={(next) => {
-            setView(next);
+        <Tabs
+          value={view || "all"}
+          onValueChange={(value) => {
+            setView(value === "overdue" ? "overdue" : "");
             setPage(1);
           }}
-        />
-        <ListPanel
-          search={
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden
-              />
-              <Input
-                className="pl-9"
-                value={typed}
-                placeholder={t("equipment.search")}
-                aria-label={t("equipment.search")}
-                onChange={(event) => setTyped(event.target.value)}
-              />
-            </div>
-          }
-          filterCount={filterCount}
-          filtersOpen={filtersOpen}
-          onFiltersOpenChange={setFiltersOpen}
-          onClear={narrowed ? reset : undefined}
-          filters={
-            <>
-              <div className="space-y-1">
-                <Label htmlFor="equipment-filter-place">{t("equipment.field.place")}</Label>
-                <SearchableSelect
-                  id="equipment-filter-place"
-                  value={place}
-                  onChange={(next) => {
-                    setPlace(next);
-                    setPage(1);
-                  }}
-                  options={[
-                    { value: "", label: t("equipment.allPlaces") },
-                    { value: COMPANY, label: t("equipment.place.company") },
-                    ...places.map((x) => ({ value: String(x.id), label: `${x.code} · ${x.name}` })),
-                  ]}
-                  ariaLabel={t("equipment.field.place")}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="equipment-filter-kind">{t("equipment.field.kind")}</Label>
-                <select
-                  id="equipment-filter-kind"
-                  className={selectClass}
-                  value={kind}
-                  onChange={(event) => {
-                    setKind(event.target.value as "" | EquipmentKind);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">{t("equipment.allKinds")}</option>
-                  {EQUIPMENT_KINDS.map((value) => (
-                    <option key={value} value={value}>
-                      {t(`equipment.kind.${value}`)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="equipment-filter-status">{t("equipment.field.status")}</Label>
-                <select
-                  id="equipment-filter-status"
-                  className={selectClass}
-                  value={status}
-                  onChange={(event) => {
-                    setStatus(event.target.value as "" | EquipmentStatus);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">{t("equipment.allStatuses")}</option>
-                  {EQUIPMENT_STATUSES.map((value) => (
-                    <option key={value} value={value}>
-                      {t(`equipment.status.${value}`)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </>
-          }
-          footer={
-            list && list.total > 0 ? (
-              <ListPagination
-                page={page}
-                pageSize={PAGE_SIZE}
-                total={list.total}
-                onPageChange={setPage}
-                disabled={loading}
-              />
-            ) : undefined
-          }
         >
-          {error ? (
-            <div className="p-4">
-              <PageError message={error} onRetry={() => void load()} />
-            </div>
-          ) : loading && !list ? (
-            <PageLoading />
-          ) : items.length === 0 ? (
-            <div className="p-4">
-              {narrowed ? (
-                <PageNoMatches onClear={reset} />
+          <WorkspaceTabList
+            aria-label={t("equipment.viewsLabel")}
+            previousLabel={t("common.prev")}
+            nextLabel={t("common.next")}
+          >
+            <TabsTrigger value="all" className={workspaceTabClass}>
+              {t("common.all")}
+            </TabsTrigger>
+            <TabsTrigger value="overdue" className={workspaceTabClass}>
+              {t("equipment.tab.overdue")}
+              <span className="ml-2 tabular-nums">{overdueCount}</span>
+            </TabsTrigger>
+          </WorkspaceTabList>
+          <TabsContent value={view || "all"} className="mt-4 animate-none">
+            <ListPanel
+              search={
+                <div className="relative">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden
+                  />
+                  <Input
+                    type="search"
+                    className="pl-9 max-md:min-h-11"
+                    value={typed}
+                    placeholder={t("common.search")}
+                    aria-label={t("equipment.search")}
+                    onChange={(event) => setTyped(event.target.value)}
+                  />
+                </div>
+              }
+              filterCount={filterCount}
+              filtersOpen={filtersOpen}
+              onFiltersOpenChange={setFiltersOpen}
+              onClear={narrowed ? reset : undefined}
+              filters={
+                <>
+                  <div className="space-y-1">
+                    <Label htmlFor="equipment-filter-place">{t("equipment.field.place")}</Label>
+                    <SearchableSelect
+                      id="equipment-filter-place"
+                      value={place}
+                      onChange={(next) => {
+                        setPlace(next);
+                        setPage(1);
+                      }}
+                      options={[
+                        { value: "", label: t("equipment.allPlaces") },
+                        { value: COMPANY, label: t("equipment.place.company") },
+                        ...places.map((x) => ({
+                          value: String(x.id),
+                          label: `${x.code} · ${x.name}`,
+                        })),
+                      ]}
+                      ariaLabel={t("equipment.field.place")}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="equipment-filter-kind">{t("equipment.field.kind")}</Label>
+                    <select
+                      id="equipment-filter-kind"
+                      className={selectClass}
+                      value={kind}
+                      onChange={(event) => {
+                        setKind(event.target.value as "" | EquipmentKind);
+                        setPage(1);
+                      }}
+                    >
+                      <option value="">{t("equipment.allKinds")}</option>
+                      {EQUIPMENT_KINDS.map((value) => (
+                        <option key={value} value={value}>
+                          {t(`equipment.kind.${value}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="equipment-filter-status">{t("equipment.field.status")}</Label>
+                    <select
+                      id="equipment-filter-status"
+                      className={selectClass}
+                      value={status}
+                      onChange={(event) => {
+                        setStatus(event.target.value as "" | EquipmentStatus);
+                        setPage(1);
+                      }}
+                    >
+                      <option value="">{t("equipment.allStatuses")}</option>
+                      {EQUIPMENT_STATUSES.map((value) => (
+                        <option key={value} value={value}>
+                          {t(`equipment.status.${value}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </>
+              }
+              footer={
+                list && list.total > 0 ? (
+                  <ListPagination
+                    page={page}
+                    pageSize={PAGE_SIZE}
+                    total={list.total}
+                    onPageChange={setPage}
+                    disabled={loading}
+                  />
+                ) : undefined
+              }
+            >
+              {error ? (
+                <div className="p-4">
+                  <PageError message={error} onRetry={() => void load()} />
+                </div>
+              ) : loading && !list ? (
+                <PageLoading />
+              ) : items.length === 0 ? (
+                <div className="p-4">
+                  {narrowed ? (
+                    <PageNoMatches onClear={reset} />
+                  ) : (
+                    <PageEmpty
+                      message={t(canManage ? "equipment.emptyManage" : "equipment.empty")}
+                    />
+                  )}
+                </div>
               ) : (
-                <PageEmpty message={t(canManage ? "equipment.emptyManage" : "equipment.empty")} />
+                <ul className={cn("divide-y", loading && "opacity-60")}>
+                  {items.map((item) => (
+                    <EquipmentRow
+                      key={item.id}
+                      item={item}
+                      place={placeLabel(item.place)}
+                      lang={lang}
+                      current={item.id === selectedId}
+                      onSelect={() => setSelectedId(item.id)}
+                    />
+                  ))}
+                </ul>
               )}
-            </div>
-          ) : (
-            <ul className={cn("divide-y", loading && "opacity-60")}>
-              {items.map((item) => (
-                <EquipmentRow
-                  key={item.id}
-                  item={item}
-                  place={placeLabel(item.place)}
-                  lang={lang}
-                  current={item.id === selectedId}
-                  onSelect={() => setSelectedId(item.id)}
-                />
-              ))}
-            </ul>
-          )}
-        </ListPanel>
+            </ListPanel>
+          </TabsContent>
+        </Tabs>
       </div>
 
       <EquipmentDetailSheet
@@ -613,9 +627,7 @@ function EquipmentRow({
       >
         <span className="min-w-0 space-y-1.5">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-warning-strong">
-              {item.code}
-            </span>
+            <EquipmentCode code={item.code} />
             <span className="text-xs text-muted-foreground">
               {t(`equipment.kind.${item.kind}`)}
             </span>

@@ -1,5 +1,9 @@
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
-import type { MaterialAlertSeverity, MaterialAlertStatus } from "@/services/adminApi";
+import type {
+  MaterialRequestBoqLineOptionResponse,
+  MaterialAlertSeverity,
+  MaterialAlertStatus,
+} from "@/services/adminApi";
 import { type PersonIdentity } from "@/lib/people";
 import { type ReactNode } from "react";
 import { Check, Plus, Send, Trash2, X } from "lucide-react";
@@ -41,7 +45,7 @@ export const procurementTabs = [
 
 /** One page holds at most six tabs, so planning and control sit apart from buying and receiving. */
 export const procurementTabGroups = {
-  control: ["ifc", "resources", "alerts", "boq", "requests"],
+  control: ["boq", "requests", "resources", "alerts", "ifc"],
   execution: ["contracts", "warehouse", "ratings"],
 } as const;
 export type ProcurementGroup = keyof typeof procurementTabGroups;
@@ -106,3 +110,10 @@ export const alertSeverityClass: Record<MaterialAlertSeverity, string> = {
 };
 
 export type Translate = (key: string, params?: Record<string, string | number>) => string;
+
+export function materialBoqLabel(line: MaterialRequestBoqLineOptionResponse, t: Translate) {
+  const level = line.boqUsageLevel;
+  const balance = t("procurement.request.remaining", { quantity: line.remainingQuantity });
+  const usage = level && level !== "Normal" ? t(`procurement.request.usage.${level}`) : "";
+  return [line.itemCode, line.description, balance, usage].filter(Boolean).join(" · ");
+}

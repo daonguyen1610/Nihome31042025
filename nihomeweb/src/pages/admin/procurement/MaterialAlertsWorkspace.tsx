@@ -1,7 +1,7 @@
 import { getUiError } from "@/lib/apiError";
 import { personOption, type PersonIdentity } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Download, Eye, RefreshCw, Search, TriangleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -43,7 +43,6 @@ interface MaterialAlertsWorkspaceProps {
   formatNumber: (value: number) => string;
   refreshToken: number;
   canManage: boolean;
-  onTotalChange: (total: number) => void;
 }
 
 const MaterialAlertsWorkspace = ({
@@ -54,7 +53,6 @@ const MaterialAlertsWorkspace = ({
   formatNumber,
   refreshToken,
   canManage,
-  onTotalChange,
 }: MaterialAlertsWorkspaceProps) => {
   const [rows, setRows] = useState<MaterialAlertResponse[]>([]);
   const [counts, setCounts] = useState<Partial<Record<MaterialAlertStatus, number>>>({});
@@ -104,25 +102,28 @@ const MaterialAlertsWorkspace = ({
     [assignee, page, search, severity, sortBy, sortDirection, status, type],
   );
 
+  const [evaluationVersion, setEvaluationVersion] = useState(0);
+  const latestLoad = useRef(0);
   const load = useCallback(async () => {
+    const loadId = ++latestLoad.current;
     setLoading(true);
     setError(null);
     try {
       const { data } = await adminApi.listMaterialAlerts(projectId, parameters());
+      if (latestLoad.current !== loadId) return;
       setRows(data.items);
       setCounts(data.statusCounts);
       setTotal(data.total);
-      onTotalChange((data.statusCounts.Open ?? 0) + (data.statusCounts.Acknowledged ?? 0));
     } catch (reason) {
-      setError(getUiError(reason, t));
+      if (latestLoad.current === loadId) setError(getUiError(reason, t));
     } finally {
-      setLoading(false);
+      if (latestLoad.current === loadId) setLoading(false);
     }
-  }, [onTotalChange, parameters, projectId, t]);
+  }, [parameters, projectId, t]);
 
   useEffect(() => {
     void load();
-  }, [load, refreshToken]);
+  }, [load, refreshToken, evaluationVersion]);
 
   const exportRows = async () => {
     setExporting(true);
@@ -175,7 +176,7 @@ const MaterialAlertsWorkspace = ({
     setError(null);
     try {
       await adminApi.evaluateMaterialAlerts(projectId);
-      await load();
+      setEvaluationVersion((value) => value + 1);
     } catch (reason) {
       setError(getUiError(reason, t));
     } finally {

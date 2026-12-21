@@ -552,3 +552,87 @@ test("resource search and filters reset the server page and keep the project opt
   ).toHaveCount(0);
   await expect(search).toHaveValue("");
 });
+
+test("shop drawing register pairs each status label with its construction tone", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  await loginInBrowserAs(page, TEST_USERS.superAdmin);
+  const tones = {
+    Planned: "muted",
+    Submitted: "info",
+    ChangesRequested: "warning",
+    Approved: "success",
+    Distributed: "success",
+    Recalled: "danger",
+    Cancelled: "muted",
+  };
+  const items = Object.keys(tones).map((status, index) => ({
+    id: index + 1,
+    code: String(index + 1),
+    title: "Shop drawing",
+    projectId: 1,
+    projectCode: "PJ-SAMPLE-001",
+    projectName: "Nhà phố Nguyễn Văn An",
+    status,
+  }));
+  await page.route("**/construction/registers/siteSubmittals?*", (route) =>
+    route.fulfill({
+      json: {
+        items,
+        page: 1,
+        pageSize: 20,
+        total: items.length,
+        statusOptions: Object.keys(tones),
+      },
+    }),
+  );
+  await page.goto("/admin/construction/site-submittals");
+  const labels = page.getByTestId("construction-register-siteSubmittals").locator(".status-pill");
+  await expect(labels).toHaveCount(items.length);
+  for (const [index, tone] of Object.values(tones).entries()) {
+    await expect(labels.nth(index)).toHaveClass(new RegExp("chip-" + tone));
+    await expect(labels.nth(index)).toHaveText(/\S/);
+  }
+});
+
+test("construction registers use the workflow tone for each status", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  await loginInBrowserAs(page, TEST_USERS.superAdmin);
+  for (const [path, register, status, tone] of [
+    ["bch/operations?tab=rollingPlan", "rollingPlan", "open", "info"],
+    ["bch/qa-qc?tab=dossiers", "dossiers", "OwnerAccepted", "success"],
+    ["bch/qa-qc?tab=hse", "hse", "Remediated", "indigo"],
+    ["rfis", "rfis", "Answered", "warning"],
+    ["variation-orders", "variationOrders", "Checked", "warning"],
+    ["schedule-extensions", "scheduleExtensions", "Returned", "danger"],
+    ["material-samples", "materialSamples", "Passed", "success"],
+    ["cm/contracts", "contracts", "Signed", "info"],
+  ]) {
+    await page.route("**/construction/registers/" + register + "?*", (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            {
+              id: 1,
+              projectId: 1,
+              projectCode: "PJ-SAMPLE-001",
+              projectName: "Nhà phố Nguyễn Văn An",
+              status,
+            },
+          ],
+          page: 1,
+          pageSize: 20,
+          total: 1,
+          statusOptions: [status],
+        },
+      }),
+    );
+    await page.goto("/admin/construction/" + path);
+    const label = page.getByTestId("construction-register-" + register).locator(".status-pill");
+    await expect(label).toHaveClass(new RegExp("chip-" + tone));
+    await expect(label).toHaveText(/\S/);
+  }
+});

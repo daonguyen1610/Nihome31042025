@@ -24,6 +24,7 @@ import {
   type EquipmentTransfer,
 } from "@/services/equipmentApi";
 import {
+  EquipmentCode,
   EquipmentStatusPill,
   OverdueBadge,
   RequestStatusPill,
@@ -253,9 +254,7 @@ function Detail({
     <div className="space-y-5">
       <SheetHeader className="text-left">
         <SheetTitle className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pr-7">
-          <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-warning-strong">
-            {item.code}
-          </span>
+          <EquipmentCode code={item.code} />
           <EquipmentStatusPill status={item.status} />
           <OverdueBadge item={item} />
         </SheetTitle>

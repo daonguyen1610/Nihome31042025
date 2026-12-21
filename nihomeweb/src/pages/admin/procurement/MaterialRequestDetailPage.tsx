@@ -1,3 +1,4 @@
+import { BoqUsageIndicator } from "@/components/admin/BoqUsageIndicator";
 import { ResourceApprovalHistory } from "@/components/admin/ResourceApprovalHistory";
 import { ResourceApprovalDialog } from "@/components/admin/ResourceApprovalDialog";
 import type { QuoteApprovalChainStep } from "@/services/admin/types/quotes";
@@ -57,7 +58,7 @@ import {
 } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
 import { InfoTip } from "@/components/ui/info-tip";
-import { statusClass } from "./components/procurementValues";
+import { materialBoqLabel, statusClass } from "./components/procurementValues";
 
 type UserOption = PersonIdentity & { userId: number; userName: string };
 type RequestLineDraft = MaterialRequestUpsertRequest["lines"][number] & { draftId: string };
@@ -212,6 +213,7 @@ const MaterialRequestDetailPage = () => {
           unit: line.unit,
           approvedQuantity: line.boqApprovedQuantity,
           remainingQuantity: line.boqRemainingQuantity,
+          boqUsageLevel: line.boqUsageLevel ?? undefined,
         });
       }
     }
@@ -635,6 +637,7 @@ const MaterialRequestDetailPage = () => {
                     <h3 className="break-words font-semibold">{line.itemCode}</h3>
                     <p className="mt-1 break-words text-sm text-muted-foreground">
                       {line.description}
+                      <BoqUsageIndicator level={line.boqUsageLevel} />
                     </p>
                   </div>
                   <Badge variant="outline" className="shrink-0">
@@ -687,7 +690,10 @@ const MaterialRequestDetailPage = () => {
                 {request.lines.map((line) => (
                   <tr className="border-b" key={line.id}>
                     <td className="px-3 py-3 font-medium">{line.itemCode}</td>
-                    <td className="px-3 py-3">{line.description}</td>
+                    <td className="px-3 py-3">
+                      {line.description}
+                      <BoqUsageIndicator level={line.boqUsageLevel} />
+                    </td>
                     <td className="px-3 py-3">{line.unit}</td>
                     <td className="px-3 py-3 text-right">
                       {number.format(line.requestedQuantity)}
@@ -1045,14 +1051,13 @@ const RequestEditForm = ({
                 )
               }
             >
-              <SelectTrigger>
+              <SelectTrigger className="h-auto min-h-9 text-left [&>span]:line-clamp-none [&>span]:break-words">
                 <SelectValue placeholder={t("procurement.lookup.boqLinePlaceholder")} />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="max-w-[calc(100vw-2rem)] break-words">
                 {boqLines.map((option) => (
                   <SelectItem value={String(option.id)} key={option.id}>
-                    {option.itemCode} · {option.description} ·{" "}
-                    {t("procurement.request.remaining", { quantity: option.remainingQuantity })}
+                    {materialBoqLabel(option, t)}
                   </SelectItem>
                 ))}
               </SelectContent>

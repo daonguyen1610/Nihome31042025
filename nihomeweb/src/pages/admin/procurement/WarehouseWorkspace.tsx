@@ -254,7 +254,8 @@ const WarehouseWorkspace = ({
           <Input
             className="h-11 pl-9 sm:h-10"
             aria-label={t("procurement.warehouse.search")}
-            placeholder={t("procurement.warehouse.searchPlaceholder")}
+            placeholder={t("procurement.warehouse.search")}
+            title={t("procurement.warehouse.searchPlaceholder")}
             value={search}
             onChange={(event) => onSearch(event.target.value)}
           />

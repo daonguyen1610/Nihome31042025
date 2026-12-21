@@ -1,3 +1,4 @@
+import { BoqUsageIndicator } from "@/components/admin/BoqUsageIndicator";
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { BoqLineDetailView } from "@/components/admin/BoqLineDetailView";
@@ -56,6 +57,7 @@ export function BoqLinesView({ lines, sheetOrder = [], currency }: Props) {
                   <h3 className="break-words text-sm font-semibold">{line.itemCode}</h3>
                   <p className="mt-0.5 break-words text-sm text-muted-foreground">
                     {line.description}
+                    <BoqUsageIndicator level={line.boqUsageLevel} />
                   </p>
                 </div>
                 <Badge variant="outline" className="shrink-0">
@@ -117,6 +119,7 @@ export function BoqLinesView({ lines, sheetOrder = [], currency }: Props) {
                   <td className="whitespace-nowrap px-4 py-2.5 font-medium">{line.itemCode}</td>
                   <td className="px-3 py-2.5">
                     {line.description}
+                    <BoqUsageIndicator level={line.boqUsageLevel} />
                     <BoqLineDetailView detail={line.detail} currency={currency} />
                   </td>
                   <td className="px-3 py-2.5 text-muted-foreground">{line.unit}</td>

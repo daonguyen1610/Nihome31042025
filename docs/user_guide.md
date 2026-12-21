@@ -236,7 +236,7 @@ Ngày 19/11/2026 NICON trả lời phần lớn câu hỏi của đội lập tr
 2. Q-05: mã dự án `PJ-yyyy-nnnn`, số thứ tự đặt lại mỗi năm; chỉ Quản trị hệ thống đổi mã, chỉ trước cổng 3, bắt buộc ghi lý do.
 3. Q-06: người nhận trình nội bộ chỉ xem và bình luận; chỉ Chủ nhiệm thiết kế ghi nhận quyết định của khách. Nguồn là họp 03/10/2026 (QĐ-17), không phải câu trả lời 19/11.
 4. Q-11: nhập tiến độ từ XML của MS Project hoặc mẫu Excel, gồm cấp công việc, mốc, quan hệ FS/SS/FF/SF kèm lag và baseline; không nhập tài nguyên và chi phí, không đọc trực tiếp `.mpp`.
-5. Ngưỡng BOQ trên dòng BOQ: câu trả lời ghi Vàng từ 85%, Cam từ 95%, Đỏ trên 100%; code đặt Đỏ từ 100%. Việc chặn chỉ từ chối khối lượng vượt phần hạn mức còn lại, nên dòng đúng 100% hiện Đỏ nhưng chưa bị chặn. Ở MR của Cung ứng, phần đã tính để chặn chỉ gồm MR đã duyệt, chưa gồm MR đang chờ duyệt như câu trả lời. Thông báo theo từng mức và bước QS ghi dự báo ở mức Cam chưa kiểm chứng.
+5. Ngưỡng BOQ trên dòng BOQ là Vàng từ 85%, Cam từ 95% đến hết 100%, Đỏ khi vượt 100%.
 
 **Đã trả lời, chưa giao hết:**
 
@@ -1727,7 +1727,7 @@ Xác nhận cung ứng không duyệt QS hay thanh toán, không tạo đề ngh
 
 **Chưa triển khai (mục tiêu):**
 
-- Thông báo theo từng mức BOQ (Vàng 85%, Cam 95%, Đỏ 100%) tới CHT, QS, PM, Phòng CM, bước QS ghi dự báo ở mức Cam, và mức Vàng, Cam trên yêu cầu vật tư của Cung ứng. Hiện chỉ màn yêu cầu nguồn lực của BCH hiện các mức; phần vượt hạn mức bị chặn ở cả hai nơi.
+- Thông báo theo từng mức BOQ tới CHT, QS, PM, Mua hàng và Phòng CM, bước QS ghi dự báo ở mức Cam và cách tách phần vượt để chờ VO.
 - Cảnh báo đỏ khi chậm quá 5% so với S-Curve, có thể tái lập.
 - Điều kiện thanh toán đầu vào: hợp đồng đầu vào đã ký + phiếu nhập kho hợp lệ (khi có vật tư) + QS đầu vào đã duyệt = đủ điều kiện để Kế toán xem xét. Đủ điều kiện không có nghĩa tự thanh toán; bằng chứng thiếu, lệch, bị đảo hoặc thay thế sẽ chặn. Ma trận chứng từ cho 4 loại gói và các khoản tạm ứng/đề nghị trước nhận hàng chờ FA/CM chốt.
 - Ba cổng mobile cho BCH, làm việc offline, mẫu ISO theo loại dự án, tự chuẩn bị khi ký hợp đồng.
@@ -2018,7 +2018,7 @@ flowchart TD
   F --> H["Người duyệt thấy đúng bản<br/>đã ghi lúc gửi"]
 ```
 
-Các màn hình theo dự án nằm trong **Cung ứng**: chọn Dự án rồi chọn tab. **Kiểm soát cung ứng** có các tab IFC, Máy và nhân công đã duyệt, Cảnh báo vật tư, Phiên bản BOQ và Yêu cầu vật tư. **Thực hiện mua hàng** có các tab Dòng hợp đồng, Nhập / xuất kho và Đánh giá nhà cung cấp. Liên kết cũ có `?tab=` tự chuyển sang đúng trang.
+Trong **Cung ứng**, RFQ & So sánh giá, Kiểm soát cung ứng và Thực hiện mua hàng mở danh sách của mọi dự án bạn có quyền xem. Chọn dự án ngay cạnh ô tìm kiếm hoặc mở bộ lọc để chọn trạng thái. Chọn mã hồ sơ để xem chi tiết. Sau khi lọc một dự án, nút **Mở nghiệp vụ dự án** đưa bạn tới các thao tác tạo, sửa hoặc xử lý theo quyền. **Kiểm soát cung ứng** có các tab IFC, Máy và nhân công đã duyệt, Cảnh báo vật tư, Phiên bản BOQ và Yêu cầu vật tư. **Thực hiện mua hàng** có các tab Dòng hợp đồng, Nhập / xuất kho và Đánh giá nhà cung cấp. Liên kết cũ có `?tab=` tự chuyển sang đúng trang.
 
 #### 3.5.1 Nhà cung cấp / Thầu phụ
 
@@ -2058,6 +2058,8 @@ Từ 13/11/2026, Cung ứng upload BOQ trong nhóm công việc yêu cầu giá 
 Kỹ sư công trường lập yêu cầu theo BOQ, ghi khối lượng và ngày cần; văn phòng duyệt.
 
 Mở **Kiểm soát cung ứng**, chọn dự án, tab **Yêu cầu vật tư**. Danh sách luôn giới hạn trong dự án đã chọn. Tìm theo mã, ghi chú, người được giao, hạng mục BOQ; lọc trạng thái, người phụ trách cung ứng, ngày cần (bấm để đổi chiều sắp xếp); xuất CSV theo cùng bộ lọc. Mỗi dòng hiện người yêu cầu, người phụ trách công trường, người phụ trách cung ứng, ngày cần, khối lượng yêu cầu, khối lượng đã nhận qua phiếu nhập đã ghi sổ, hạn mức BOQ còn lại.
+
+Xem cảnh báo trên danh sách và chi tiết yêu cầu vật tư, trong ô chọn vật tư khi tạo hoặc sửa phiếu và trên từng dòng BOQ hiện hành. Cảnh báo tính cả yêu cầu chờ Chỉ huy trưởng kiểm tra, yêu cầu chờ duyệt và khối lượng máy hoặc nhân công đã giữ chỗ trên cùng dòng BOQ. Số còn lại chỉ trừ khối lượng đã duyệt. Ví dụ, nếu BOQ là 100, đã duyệt 50 và đang chờ 45, danh sách hiển thị còn 50 và mức dùng từ 95%. Bản nháp chưa tính vào mức dùng.
 
 **Xem chi tiết** ghi ngay dưới mã yêu cầu bước tiếp theo (đang chờ ai làm gì), rồi người phụ trách, giá trị theo BOQ, ghi chú nếu có, bảng vật tư với hạn mức BOQ và phần còn lại, các hợp đồng của dự án và lịch sử trạng thái.
 

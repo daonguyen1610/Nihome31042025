@@ -13,6 +13,8 @@ import {
   OPERATIONAL_PROJECT_STATUSES,
   type OperationalProjectStatus,
 } from "@/services/admin/types/operationalProjects";
+import { contractStatusTone } from "@/lib/contractStatus";
+import { operationalProjectStatusTone } from "@/lib/operationalProjectStatus";
 import { ConstructionListPanel } from "./ConstructionListPanel";
 import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
 import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
@@ -20,9 +22,18 @@ import {
   emptyConstructionListFilters,
   type ConstructionListFilters,
 } from "./useConstructionProjectPage";
-import { REVIEW_STATUS_TONE } from "./constructionStatus";
+import {
+  HSE_STATUS_TONE,
+  MATERIAL_SAMPLE_STATUS_TONE,
+  QA_QC_STATUS_TONE,
+  RFI_STATUS_TONE,
+  SCHEDULE_EXTENSION_STATUS_TONE,
+  VARIATION_ORDER_STATUS_TONE,
+  REVIEW_STATUS_TONE,
+  SITE_SUBMITTAL_STATUS_TONE,
+  type StatusTone,
+} from "./constructionStatus";
 import { ConstructionStatusBadge } from "./constructionUi";
-import type { ConstructionResourceRequestResponse } from "@/services/adminApi";
 
 const statusPrefixes = {
   resources: "construction.status",
@@ -53,6 +64,21 @@ const recordParams: Partial<Record<Register, string>> = {
 };
 
 export type Register = keyof typeof statusPrefixes;
+
+const registerTones: Record<Register, Partial<Record<string, StatusTone>>> = {
+  resources: REVIEW_STATUS_TONE,
+  qs: REVIEW_STATUS_TONE,
+  siteSubmittals: SITE_SUBMITTAL_STATUS_TONE,
+  rollingPlan: { open: "info", closed: "muted" },
+  dossiers: QA_QC_STATUS_TONE,
+  hse: HSE_STATUS_TONE,
+  rfis: RFI_STATUS_TONE,
+  variationOrders: VARIATION_ORDER_STATUS_TONE,
+  scheduleExtensions: SCHEDULE_EXTENSION_STATUS_TONE,
+  materialSamples: MATERIAL_SAMPLE_STATUS_TONE,
+  projects: operationalProjectStatusTone,
+  contracts: contractStatusTone,
+};
 
 interface RegisterItem {
   id: number;
@@ -286,13 +312,7 @@ export function ConstructionRegisterList({
                   <td role="cell" className="md:px-4 md:py-3">
                     {row.status && (
                       <ConstructionStatusBadge
-                        tone={
-                          register === "resources" || register === "qs"
-                            ? (REVIEW_STATUS_TONE[
-                                row.status as ConstructionResourceRequestResponse["status"]
-                              ] ?? "muted")
-                            : "muted"
-                        }
+                        tone={registerTones[register][row.status] ?? "muted"}
                       >
                         {t(`${statusPrefixes[register]}.${row.status}`)}
                       </ConstructionStatusBadge>

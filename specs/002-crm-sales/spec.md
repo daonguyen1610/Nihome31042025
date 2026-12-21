@@ -30,7 +30,7 @@
 | Chuyển luồng duyệt báo giá của cài đặt hiện có sang luồng hai bước | Implemented | Migration `ConvertQuoteApprovalFlowToTwoSteps` chuyển luồng mặc định cũ chưa sửa; luồng ADMIN đã sửa giữ nguyên; FR-031 |
 | Đấu thầu: 6 bước, checklist, kế hoạch, dự toán, nộp, kết quả, tỷ lệ trúng | Implemented | Cổng 2 (Trưởng bộ phận Kinh doanh kiểm tra, rồi BGĐ duyệt) và ngưỡng biên lợi nhuận chặn nộp thầu: FR-012, issue #615 (K3) |
 | Khảo sát: ảnh, video, điều kiện, PDF, thông báo lịch | Implemented | |
-| Hợp đồng: vòng đời đầy đủ, phụ lục, đợt thanh toán, nhắc gia hạn, tái ký | Implemented | |
+| Hợp đồng: vòng đời đầy đủ, phụ lục, đợt thanh toán, nhắc gia hạn, tái ký | Implemented | CRM, CM và Cung ứng dùng cùng màu cho từng trạng thái hợp đồng. |
 | Xem xét hợp đồng bán ra trước khi ký (Pháp chế và Kế toán, TBP Kinh doanh, BGĐ) | Implemented | Quyết định 02/12/2026 |
 | Bước duyệt hợp đồng mua vào theo hạn mức (TBP Cung ứng, PM hoặc BGĐ) | Implemented | Quyết định 09/12/2026 |
 | Tiến độ tổng dự án: phiên bản, duyệt, nhập MS Project XML và Excel | Implemented | Mô tả ở `001-projects` |

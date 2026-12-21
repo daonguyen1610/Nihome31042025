@@ -291,6 +291,8 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<RollingPlanWorker>();
         services.AddScoped<ConstructionProcurementService>();
         services.AddScoped<IProcurementService, ProcurementService>();
+        services.AddScoped<IProcurementRegisterService, ProcurementRegisterService>();
+
         services.AddScoped<RfqService>();
         services.AddScoped<RfqIdempotencyGuard>();
         services.AddHostedService<RfqOverdueWorker>();
