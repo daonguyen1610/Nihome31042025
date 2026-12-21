@@ -13,7 +13,8 @@ import {
   OPERATIONAL_PROJECT_STATUSES,
   type OperationalProjectStatus,
 } from "@/services/admin/types/operationalProjects";
-import { ConstructionListPanel, emptyConstructionListFilters } from "./ConstructionListPanel";
+import { ConstructionListPanel } from "./ConstructionListPanel";
+import { emptyConstructionListFilters } from "./useConstructionProjectPage";
 import { REVIEW_STATUS_TONE } from "./constructionStatus";
 import { ConstructionStatusBadge } from "./constructionUi";
 import type { ConstructionResourceRequestResponse } from "@/services/adminApi";

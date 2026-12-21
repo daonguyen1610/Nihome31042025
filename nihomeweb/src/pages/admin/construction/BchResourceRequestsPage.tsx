@@ -1,8 +1,9 @@
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { ConstructionListPanel, emptyConstructionListFilters } from "./ConstructionListPanel";
+import { ConstructionListPanel } from "./ConstructionListPanel";
 import { ListPagination } from "@/components/admin/ListPagination";
 import {
   constructionProjectPageSize,
+  emptyConstructionListFilters,
   useConstructionProjectPage,
 } from "./useConstructionProjectPage";
 import { ResourceApprovalHistory } from "@/components/admin/ResourceApprovalHistory";

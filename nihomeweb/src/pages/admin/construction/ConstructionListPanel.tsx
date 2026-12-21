@@ -12,17 +12,10 @@ import {
 } from "@/components/ui/select";
 import { useI18n } from "@/lib/i18n";
 
-export interface ConstructionListFilters {
-  search: string;
-  status: string;
-  resourceType: string;
-}
-
-export const emptyConstructionListFilters: ConstructionListFilters = {
-  search: "",
-  status: "",
-  resourceType: "",
-};
+import {
+  emptyConstructionListFilters,
+  type ConstructionListFilters,
+} from "./useConstructionProjectPage";
 
 export function ConstructionListPanel({
   filters,

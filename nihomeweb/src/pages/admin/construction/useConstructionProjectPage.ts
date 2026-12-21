@@ -11,3 +11,15 @@ export function useConstructionProjectPage(recordParam: string) {
   const readTotal = useCallback((count: unknown) => setTotal(Number(count) || 0), []);
   return { page, setPage, total, readTotal, recordId };
 }
+
+export interface ConstructionListFilters {
+  search: string;
+  status: string;
+  resourceType: string;
+}
+
+export const emptyConstructionListFilters: ConstructionListFilters = {
+  search: "",
+  status: "",
+  resourceType: "",
+};
