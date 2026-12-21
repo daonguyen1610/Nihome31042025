@@ -56,6 +56,23 @@ const registers = {
 } as const;
 
 type Register = keyof typeof registers;
+
+export function ProcurementTabList({ tabs, title }: { tabs: readonly Register[]; title: string }) {
+  const { t } = useI18n();
+  return (
+    <WorkspaceTabList
+      aria-label={title}
+      previousLabel={t("common.prev")}
+      nextLabel={t("common.next")}
+    >
+      {tabs.map((tab) => (
+        <TabsTrigger key={tab} value={tab} className={workspaceTabClass}>
+          {t(registers[tab][0])}
+        </TabsTrigger>
+      ))}
+    </WorkspaceTabList>
+  );
+}
 type Group = ProcurementGroup | "rfqs";
 
 interface Row {
@@ -190,17 +207,7 @@ export function ProcurementRegister({ group }: { group: Group }) {
             setParams(next, { replace: true });
           }}
         >
-          <WorkspaceTabList
-            aria-label={title}
-            previousLabel={t("common.prev")}
-            nextLabel={t("common.next")}
-          >
-            {tabs.map((tab) => (
-              <TabsTrigger key={tab} value={tab} className={workspaceTabClass}>
-                {t(registers[tab][0])}
-              </TabsTrigger>
-            ))}
-          </WorkspaceTabList>
+          <ProcurementTabList tabs={tabs} title={title} />
           {tabs.map((tab) => (
             <TabsContent key={tab} value={tab} className="mt-4 animate-none">
               {active === tab && <RegisterList register={tab} />}

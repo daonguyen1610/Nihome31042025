@@ -227,10 +227,17 @@ test("BOQ list filters, sorts, paginates, and exports within the selected projec
     },
   );
 
+  const unrelatedLoads: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (/\/procurement(?:\/(?:material-requests|warehouse-transactions|buyers))?$/.test(path))
+      unrelatedLoads.push(path);
+  });
   await page.goto(`${baseURL}/admin/procurement-control?projectId=${projectId}&tab=boq`, {
     waitUntil: "networkidle",
   });
 
+  expect(unrelatedLoads).toEqual([]);
   const createButton = page.getByRole("button", {
     name: /Tạo phiên bản BOQ|Create BOQ revision|创建 BOQ 版本|BOQ改訂を作成/i,
   });
@@ -250,8 +257,23 @@ test("BOQ list filters, sorts, paginates, and exports within the selected projec
   await page.getByRole("button", { name: /Sau|Next|下一页|次へ/i }).click();
   await expect(table.getByText("R1", { exact: true })).toBeVisible();
 
+  const delayed = /boq-revisions\?.*search=MAT-11/;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(delayed, async (route) => {
+    await gate;
+    await route.fallback();
+  });
+  const oldRequest = page.waitForRequest(delayed);
+  await page.locator("#boq-search").fill("MAT-11");
+  await oldRequest;
   await page.locator("#boq-search").fill("MAT-12");
   await expect(table.getByRole("cell", { name: /^R12(?:\s|$)/ })).toBeVisible();
+  const oldResponse = page.waitForResponse(delayed);
+  release();
+  await (await oldResponse).finished();
   await expect(table.getByRole("cell", { name: "R11", exact: true })).toHaveCount(0);
 
   await page.locator("#boq-search").fill("");

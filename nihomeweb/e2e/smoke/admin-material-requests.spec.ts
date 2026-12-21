@@ -332,7 +332,10 @@ test("material request list filters and exports within the selected project on m
       requiredTo: "2026-09-20",
     });
 
-  await page.getByRole("button", { name: "Next" }).click();
+  await page
+    .getByTestId("material-request-list-toolbar")
+    .getByRole("button", { name: "Next" })
+    .click();
   await expect.poll(() => listQueries.at(-1)?.searchParams.get("page")).toBe("2");
 
   const downloadPromise = page.waitForEvent("download");
@@ -341,10 +344,9 @@ test("material request list filters and exports within the selected project on m
   expect(download.suggestedFilename()).toContain(`material-requests-project-${projectId}`);
 
   const requestsBeforeRefresh = listQueries.length;
-  const workspaceRequestsBeforeRefresh = workspaceRequests;
   await page.getByRole("button", { name: "Refresh data" }).click();
   await expect.poll(() => listQueries.length).toBeGreaterThan(requestsBeforeRefresh);
-  await expect.poll(() => workspaceRequests).toBeGreaterThan(workspaceRequestsBeforeRefresh);
+  expect(workspaceRequests).toBe(0);
   expect(Object.fromEntries(listQueries.at(-1)?.searchParams ?? [])).toMatchObject({
     search: "cement",
     status: "Submitted",

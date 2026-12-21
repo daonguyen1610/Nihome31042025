@@ -14,6 +14,8 @@ Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), gi�
 
 RFQ & So sánh giá, Kiểm soát cung ứng và Thực hiện mua hàng mặc định mở danh sách trên tất cả dự án thuộc phạm vi người dùng. Máy chủ áp dụng quyền, từ khóa, dự án và trạng thái trước khi đếm và lấy từng trang. Chọn hồ sơ để mở chi tiết hoặc vào nghiệp vụ của dự án (Implemented).
 
+Trong một dự án, Kiểm soát cung ứng và Thực hiện mua hàng chỉ tải danh sách và dữ liệu hỗ trợ cho thẻ đang mở. Khi đổi thẻ hoặc bộ lọc, trang bỏ qua kết quả cũ đến muộn. Thứ tự và tên thẻ giữ nguyên khi mở dự án (Implemented).
+
 ## Trạng thái giao hàng
 
 | Thành phần | Trạng thái | Ghi chú |
