@@ -18,7 +18,16 @@ public sealed class VariationOrdersController(IVariationOrderService service, IP
     private const string Module = "construction.variation-orders";
 
     [HttpGet, RequirePermission(Module, "view")]
-    public Task<IActionResult> List(int projectId, CancellationToken ct) => Run(projectId, _ => service.ListAsync(projectId, ct));
+    public Task<IActionResult> List(int projectId, CancellationToken ct, [FromQuery] int? page = null, [FromQuery] int? recordId = null) =>
+        Run(projectId, async _ =>
+        {
+            var pagination = page.HasValue || recordId.HasValue
+                ? new ConstructionProjectPage { Number = page ?? 1, Id = recordId } : null;
+            var items = await service.ListAsync(projectId, ct, pagination);
+            if (pagination is not null)
+                Response.Headers["X-Total-Count"] = pagination.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return items;
+        });
 
     [HttpGet("references"), RequirePermission(Module, "view")]
     public Task<IActionResult> References(int projectId, CancellationToken ct) => Run(projectId, _ => service.GetReferencesAsync(projectId, ct));

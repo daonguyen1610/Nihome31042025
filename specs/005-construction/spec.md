@@ -12,6 +12,10 @@
 
 Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện khởi công, vận hành công trường của BCH (nhật ký, đề xuất nguồn lực, RFI), chất lượng (QA/QC, nghiệm thu từng phần, punchlist, hoàn công), HSE, QS hai chiều, bàn giao. Hợp đồng kỹ thuật bắt buộc là mục 13 của `docs/application_developer.md` và phần Module 4 của hiến pháp. Nhà cung cấp, hợp đồng đầu vào, thanh toán và VO ở `006` và `007`. Module 4 chỉ tham chiếu bằng mã ổn định, không chép dữ liệu gốc.
 
+### Danh sách Thi công, BCH và CM
+
+- **Implemented**: Mở danh sách Thi công, BCH và CM trên mọi dự án người dùng có quyền xem. Dự án là bộ lọc tùy chọn. Máy chủ áp dụng quyền truy cập, tìm kiếm và bộ lọc trước khi đếm và phân trang. Mỗi yêu cầu chỉ tải trang đang xem. Mở hồ sơ giữ đúng dự án và quy trình hiện có. Người dùng vào dự án cụ thể khi lập hồ sơ hoặc làm việc với tiến độ chi tiết.
+
 ## Trạng thái giao hàng
 
 | Thành phần | Trạng thái | Ghi chú |

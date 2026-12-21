@@ -24,7 +24,7 @@ public interface IPermitDesignTaskService
     Task NotifyAsync(DepartmentWorkTask task, CancellationToken ct);
 
     Task<IReadOnlyList<RfiResponderOption>> DesignTeamAsync(int permitId, CancellationToken ct);
-    Task<IReadOnlyList<PermitDesignQueueItem>> ListQueueAsync(int userId, CancellationToken ct);
+    Task<IReadOnlyList<PermitDesignQueueItem>> ListQueueAsync(int userId, CancellationToken ct, ConstructionProjectPage? page = null);
     Task AssignAsync(int taskId, int designerUserId, string? rowVersion, int userId, CancellationToken ct);
 }
 
@@ -137,8 +137,9 @@ public sealed class PermitDesignTaskService(
         await AnswerersOfProjectAsync(await db.PermitChecklistItems.AsNoTracking().Where(x => x.Id == permitId)
             .Select(x => x.OperationalProjectId).SingleOrDefaultAsync(ct), ct);
 
-    public async Task<IReadOnlyList<PermitDesignQueueItem>> ListQueueAsync(int userId, CancellationToken ct) =>
-        (await db.DepartmentWorkTasks.AsNoTracking()
+    public async Task<IReadOnlyList<PermitDesignQueueItem>> ListQueueAsync(int userId, CancellationToken ct, ConstructionProjectPage? page = null)
+    {
+        var query = db.DepartmentWorkTasks.AsNoTracking()
             .Where(x => x.AssigneeUserId == userId && x.AwaitingAssignment && x.SourcePermitId != null &&
                 x.Status != WorkTaskStatus.Completed && x.Status != WorkTaskStatus.Verified && x.Status != WorkTaskStatus.Cancelled)
             .OrderBy(x => x.PlannedEnd).ThenBy(x => x.Id)
@@ -153,11 +154,11 @@ public sealed class PermitDesignTaskService(
                 x.Description,
                 x.PlannedEnd,
                 x.RowVersion,
-            })
-            .ToListAsync(ct))
-        .Select(x => new PermitDesignQueueItem(x.Id, x.WorkPackageId, x.ProjectId, x.Code, x.Name, x.Title, x.Description,
-            DateTime.SpecifyKind(x.PlannedEnd, DateTimeKind.Utc), CrmConcurrency.Encode(x.RowVersion)))
-        .ToList();
+            });
+        var items = page is null ? await query.ToListAsync(ct) : await page.ReadAsync(query, ct);
+        return items.Select(x => new PermitDesignQueueItem(x.Id, x.WorkPackageId, x.ProjectId, x.Code, x.Name, x.Title, x.Description,
+            DateTime.SpecifyKind(x.PlannedEnd, DateTimeKind.Utc), CrmConcurrency.Encode(x.RowVersion))).ToList();
+    }
 
     public async Task AssignAsync(int taskId, int designerUserId, string? rowVersion, int userId, CancellationToken ct)
     {

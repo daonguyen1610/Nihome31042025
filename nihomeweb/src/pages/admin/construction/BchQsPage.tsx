@@ -1,4 +1,5 @@
 import { useI18n } from "@/lib/i18n";
+import { ConstructionRegisterList } from "./ConstructionRegisterList";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
 import { QsBatchesPanel } from "./QsWorkspacePage";
 
@@ -12,9 +13,13 @@ export function BchQsPage() {
       testId="qs-page"
       touchFriendly
     >
-      {({ projectId: operationalProjectId }) => (
-        <QsBatchesPanel projectId={operationalProjectId} scope="execute" />
-      )}
+      {({ projectId, browse }) =>
+        browse || projectId == null ? (
+          <ConstructionRegisterList key={projectId} register="qs" projectId={projectId} />
+        ) : (
+          <QsBatchesPanel projectId={projectId} scope="execute" />
+        )
+      }
     </ConstructionWorkspaceShell>
   );
 }

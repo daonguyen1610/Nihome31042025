@@ -2,20 +2,6 @@ interface ProjectOption {
   id: number;
 }
 
-export function selectAccessibleProjectId(
-  requestedProjectId: number,
-  projects: ProjectOption[],
-): number | null {
-  if (
-    Number.isInteger(requestedProjectId) &&
-    requestedProjectId > 0 &&
-    projects.some((project) => project.id === requestedProjectId)
-  ) {
-    return requestedProjectId;
-  }
-  return projects[0]?.id ?? null;
-}
-
 interface DelegatedQueueItem {
   linkUrl: string;
   projectCode?: string | null;

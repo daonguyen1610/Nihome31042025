@@ -1,4 +1,4 @@
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, loginToken, test, TEST_USERS } from "../fixtures/auth";
 
 test("BCH resource workspace renders the assigned project on mobile", async ({
   page,
@@ -74,7 +74,9 @@ test("BCH resource workspace renders the assigned project on mobile", async ({
       }),
   );
   await page.route(
-    new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/construction/resource-requests$`),
+    new RegExp(
+      `/api/(?:v1/)?operational-projects/${projectId}/construction/resource-requests(?:[?]|$)`,
+    ),
     (route) =>
       route.fulfill({
         status: 200,
@@ -124,7 +126,7 @@ test("BCH resource workspace renders the assigned project on mobile", async ({
       }),
   );
 
-  await page.goto(`${appUrl}/admin/construction/bch/resource-requests`, {
+  await page.goto(`${appUrl}/admin/construction/bch/resource-requests?projectId=${projectId}`, {
     waitUntil: "networkidle",
   });
 
@@ -283,7 +285,9 @@ test("BCH QA/QC form sends a type for each evidence document on mobile", async (
       }),
   );
   await page.route(
-    new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/construction/qa-qc/dossiers$`),
+    new RegExp(
+      `/api/(?:v1/)?operational-projects/${projectId}/construction/qa-qc/dossiers(?:[?]|$)`,
+    ),
     async (route) => {
       if (route.request().method() === "POST") {
         const body = route.request().postDataJSON();
@@ -318,7 +322,9 @@ test("BCH QA/QC form sends a type for each evidence document on mobile", async (
     },
   );
 
-  await page.goto(`${appUrl}/admin/construction/bch/qa-qc`, { waitUntil: "networkidle" });
+  await page.goto(`${appUrl}/admin/construction/bch/qa-qc?projectId=${projectId}`, {
+    waitUntil: "networkidle",
+  });
   await expect(page.getByTestId("qa-qc-page")).toBeVisible();
   await page.getByRole("button", { name: "Kiểm tra bê tông móng" }).click();
   const detail = page.getByTestId("qa-qc-detail");
@@ -351,4 +357,90 @@ test("BCH QA/QC form sends a type for each evidence document on mobile", async (
       wbsCode: "WBS-FOUNDATION-01",
     });
   expect(errors).toEqual([]);
+});
+
+test("BCH loads all projects by default and sends pagination and project filters to the API", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginInBrowserAs(page, TEST_USERS.superAdmin);
+  const projectId = 190003;
+  const project = { id: projectId, code: "PJ-LIST-PAGE", name: "NICON pagination" };
+  await page.route(/\/api\/(?:v1\/)?operational-projects\?.*/, (route) =>
+    route.fulfill({ json: { items: [project], page: 1, pageSize: 20, total: 1 } }),
+  );
+  await page.route(new RegExp(`/api/(?:v1/)?operational-projects/${projectId}$`), (route) =>
+    route.fulfill({ json: { ...project, designProjects: [] } }),
+  );
+  const requests: { page: number; projectId: string | null }[] = [];
+  await page.route(/\/api\/(?:v1\/)?construction\/registers\/resources\?/, (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const pageNumber = Number(params.get("page"));
+    const selectedProject = params.get("projectId");
+    requests.push({ page: pageNumber, projectId: selectedProject });
+    return route.fulfill({
+      json: {
+        page: pageNumber,
+        pageSize: 20,
+        total: selectedProject ? 1 : 21,
+        items: [
+          {
+            id: pageNumber,
+            projectId,
+            projectCode: project.code,
+            projectName: project.name,
+            code: pageNumber === 1 ? "RR-FIRST" : "RR-SECOND",
+          },
+        ],
+      },
+    });
+  });
+
+  await page.goto("/admin/construction/bch/operations");
+  await expect(page.getByRole("link", { name: "RR-FIRST" })).toBeVisible();
+  await expect(page).not.toHaveURL(/projectId=/);
+  await page.getByTestId("pagination-next").click();
+  await expect(page.getByRole("link", { name: "RR-SECOND" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "RR-FIRST" })).toHaveCount(0);
+
+  await page.getByTestId("bch-resource-page-project").click();
+  await page.getByRole("option", { name: /PJ-LIST-PAGE/ }).click();
+  await expect(page.getByRole("link", { name: "RR-FIRST" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "RR-FIRST" })).toHaveAttribute(
+    "href",
+    new RegExp(`\\?projectId=${projectId}&resourceId=1$`),
+  );
+  expect(requests).toEqual([
+    { page: 1, projectId: null },
+    { page: 2, projectId: null },
+    { page: 1, projectId: String(projectId) },
+  ]);
+});
+
+test("construction register search and pagination execute on the live API", async ({ request }) => {
+  const token = await loginToken(request, TEST_USERS.superAdmin);
+  const headers = { Authorization: `Bearer ${token}` };
+  for (const register of [
+    "resources",
+    "rollingPlan",
+    "dossiers",
+    "qs",
+    "hse",
+    "rfis",
+    "variationOrders",
+    "scheduleExtensions",
+    "materialSamples",
+    "siteSubmittals",
+    "contracts",
+  ]) {
+    const response = await request.get(`/api/construction/registers/${register}`, {
+      headers,
+      params: { page: 1, pageSize: 1, search: "PJ" },
+    });
+    expect(response.status(), `${register}: ${await response.text()}`).toBe(200);
+    const result = await response.json();
+    expect(result.pageSize).toBe(1);
+    expect(result.items.length).toBeLessThanOrEqual(1);
+  }
 });

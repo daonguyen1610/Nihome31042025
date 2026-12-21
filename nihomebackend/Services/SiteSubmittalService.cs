@@ -37,7 +37,7 @@ public static class SiteSubmittalCodes
 /// </summary>
 public interface ISiteSubmittalService
 {
-    Task<IReadOnlyList<SiteSubmittalResponse>> ListAsync(int projectId, CancellationToken ct);
+    Task<IReadOnlyList<SiteSubmittalResponse>> ListAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null);
     Task<SiteSubmittalResponse?> GetAsync(int projectId, int id, CancellationToken ct);
     Task<IReadOnlyList<SiteSubmittalMemberOption>> GetMembersAsync(int projectId, CancellationToken ct);
     Task<SiteSubmittalResponse> CreateAsync(int projectId, SiteSubmittalCreateRequest request, int userId, CancellationToken ct);
@@ -65,10 +65,13 @@ public sealed class SiteSubmittalService(
     public const string RecalledTemplate = "construction.siteSubmittal.recalled";
     public const string ViewPermission = "construction.shop-drawings.view";
 
-    public async Task<IReadOnlyList<SiteSubmittalResponse>> ListAsync(int projectId, CancellationToken ct)
+    public async Task<IReadOnlyList<SiteSubmittalResponse>> ListAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null)
     {
-        var items = await Query().AsNoTracking().Where(x => x.OperationalProjectId == projectId)
-            .OrderBy(x => x.Number).ToListAsync(ct);
+        var query = Query().AsNoTracking().Where(x => x.OperationalProjectId == projectId)
+            ;
+        if (page?.Id is int id) query = query.Where(x => x.Id == id);
+        var ordered = query.OrderBy(x => x.Number);
+        var items = page is null ? await ordered.ToListAsync(ct) : await page.ReadAsync(ordered, ct);
         var today = await TodayAsync(ct);
         var names = await RecallerNamesAsync(items, ct);
         return items.Select(x => Map(x, today, names)).ToList();

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NihomeBackend.Authorization;
 using NihomeBackend.Constants;
+using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Services;
 using NihomeBackend.Services.Audit;
@@ -36,7 +37,17 @@ public sealed class ConstructionOperationsController(
     { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return Run(projectId, uid => service.StartAsync(projectId, request.RowVersion, uid, ct)); }
 
     [HttpGet("resource-requests"), RequirePermission("construction.resource-request", "view")]
-    public Task<IActionResult> Resources(int projectId, CancellationToken ct) => Run(projectId, uid => service.ListResourcesAsync(projectId, ct, uid));
+    public Task<IActionResult> Resources(int projectId, CancellationToken ct, [FromQuery] int? page = null,
+        [FromQuery] int? recordId = null, [FromQuery] int? contractId = null) =>
+        Run(projectId, async uid =>
+        {
+            var pagination = page.HasValue || recordId.HasValue || contractId.HasValue
+                ? new ConstructionProjectPage { Number = page ?? 1, Id = recordId, ContractId = contractId } : null;
+            var items = await service.ListResourcesAsync(projectId, ct, uid, pagination);
+            if (pagination is not null)
+                Response.Headers["X-Total-Count"] = pagination.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return items;
+        });
     [HttpGet("resource-references"), RequirePermission("construction.resource-request", "view")]
     public Task<IActionResult> ResourceReferences(int projectId, CancellationToken ct) =>
         Run(projectId, uid => service.GetResourceReferencesAsync(projectId, ct));
@@ -110,7 +121,17 @@ public sealed class ConstructionOperationsController(
         Run(projectId, async uid => await DeleteAsync(projectId, id, "construction.qa-qc.template.delete", EntityTypes.QaQcTemplate,
             () => service.DeleteTemplateAsync(id, request, ct)));
     [HttpGet("qa-qc/dossiers"), RequirePermission("construction.qa-qc", "view")]
-    public Task<IActionResult> Dossiers(int projectId, CancellationToken ct) => Run(projectId, uid => service.ListDossiersAsync(projectId, ct));
+    public Task<IActionResult> Dossiers(int projectId, CancellationToken ct, [FromQuery] int? page = null,
+        [FromQuery] int? recordId = null, [FromQuery] int? contractId = null) =>
+        Run(projectId, async uid =>
+        {
+            var pagination = page.HasValue || recordId.HasValue || contractId.HasValue
+                ? new ConstructionProjectPage { Number = page ?? 1, Id = recordId, ContractId = contractId } : null;
+            var items = await service.ListDossiersAsync(projectId, ct, pagination);
+            if (pagination is not null)
+                Response.Headers["X-Total-Count"] = pagination.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return items;
+        });
     [HttpGet("qa-qc/dossiers/{id:int}"), RequirePermission("construction.qa-qc", "view")]
     public Task<IActionResult> Dossier(int projectId, int id, CancellationToken ct) => Run(projectId, uid => service.GetDossierAsync(projectId, id, ct));
     [HttpGet("qa-qc/dossiers/{id:int}/deletion-impact"), RequirePermission("construction.qa-qc", "view")]
@@ -144,7 +165,26 @@ public sealed class ConstructionOperationsController(
     { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return Run(projectId, uid => acceptance.RecordOwnerResultAsync(projectId, id, request, uid, ct)); }
 
     [HttpGet("qs-batches"), RequirePermission("construction.qs", "view")]
-    public Task<IActionResult> Qs(int projectId, CancellationToken ct) => Run(projectId, uid => service.ListQsAsync(projectId, ct));
+    public Task<IActionResult> Qs(int projectId, CancellationToken ct, [FromQuery] int? page = null,
+        [FromQuery] int? recordId = null, [FromQuery] int? contractId = null,
+        [FromQuery] ConstructionQsDirection? predecessorDirection = null, [FromQuery] string? search = null) =>
+        Run(projectId, async uid =>
+        {
+            var pagination = page.HasValue || recordId.HasValue || contractId.HasValue || predecessorDirection.HasValue
+                ? new ConstructionProjectPage
+                {
+                    Number = page ?? 1,
+                    Id = recordId,
+                    ContractId = contractId,
+                    PredecessorDirection = predecessorDirection,
+                    Search = search,
+                }
+                : null;
+            var items = await service.ListQsAsync(projectId, ct, pagination);
+            if (pagination is not null)
+                Response.Headers["X-Total-Count"] = pagination.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return items;
+        });
     [HttpGet("qs-references"), RequirePermission("construction.qs", "view")]
     public Task<IActionResult> QsReferences(int projectId, CancellationToken ct) =>
         Run(projectId, uid => service.GetQsReferencesAsync(projectId, ct));

@@ -27,7 +27,7 @@ public static class RollingPlanCodes
 /// <summary>The two-week look-ahead plan of a Project's site team (spec 005, User Story 10).</summary>
 public interface IRollingPlanService
 {
-    Task<List<RollingPlanSummaryResponse>> ListAsync(int projectId, CancellationToken ct);
+    Task<List<RollingPlanSummaryResponse>> ListAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null);
     /// <summary>Suggested lines for a week; without <paramref name="weekStart"/> the current week of the site time zone.</summary>
     Task<RollingPlanPrefillResponse> PrefillAsync(int projectId, DateOnly? weekStart, CancellationToken ct);
     Task<RollingPlanResponse?> GetAsync(int projectId, int id, CancellationToken ct);

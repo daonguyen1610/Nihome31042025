@@ -37,7 +37,7 @@ public static class MaterialSampleCodes
 /// </summary>
 public interface IMaterialSampleService
 {
-    Task<IReadOnlyList<MaterialSampleResponse>> ListAsync(int projectId, CancellationToken ct);
+    Task<IReadOnlyList<MaterialSampleResponse>> ListAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null);
     Task<MaterialSampleResponse?> GetAsync(int projectId, int id, CancellationToken ct);
     Task<IReadOnlyList<MaterialSampleBoqLineOption>> GetBoqLinesAsync(int projectId, CancellationToken ct);
     Task<MaterialSampleResponse> CreateAsync(int projectId, MaterialSampleUpsertRequest request, int userId, CancellationToken ct);
@@ -63,10 +63,13 @@ public sealed class MaterialSampleService(
         UsageLocationMax = 300, CancelReasonMax = 500, ResultCommentMax = 2000, FileNameMax = 260, ContentTypeMax = 200;
     private const string DateFormat = "yyyy-MM-dd";
 
-    public async Task<IReadOnlyList<MaterialSampleResponse>> ListAsync(int projectId, CancellationToken ct)
+    public async Task<IReadOnlyList<MaterialSampleResponse>> ListAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null)
     {
-        var items = await Query().AsNoTracking().Where(x => x.OperationalProjectId == projectId)
-            .OrderByDescending(x => x.Number).ToListAsync(ct);
+        var query = Query().AsNoTracking().Where(x => x.OperationalProjectId == projectId)
+            ;
+        if (page?.Id is int id) query = query.Where(x => x.Id == id);
+        var ordered = query.OrderByDescending(x => x.Number);
+        var items = page is null ? await ordered.ToListAsync(ct) : await page.ReadAsync(ordered, ct);
         var today = await TodayAsync(ct);
         return items.Select(x => Map(x, today)).ToList();
     }

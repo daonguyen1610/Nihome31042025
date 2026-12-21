@@ -19,8 +19,15 @@ public sealed class RfiQueueController(IRfiService service) : ControllerBase
     private const string Module = "construction.rfis";
 
     [HttpGet, RequirePermission(Module, "view")]
-    public async Task<IActionResult> List(CancellationToken ct) =>
-        UserId is int userId ? Ok(await service.ListQueueAsync(userId, ct)) : Unauthorized();
+    public async Task<IActionResult> List(CancellationToken ct, [FromQuery] int? page = null)
+    {
+        if (UserId is not int userId) return Unauthorized();
+        var pagination = page.HasValue ? new ConstructionProjectPage { Number = page.Value } : null;
+        var items = await service.ListQueueAsync(userId, ct, pagination);
+        if (pagination is not null)
+            Response.Headers["X-Total-Count"] = pagination.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return Ok(items);
+    }
 
     [HttpGet("designers"), RequirePermission(Module, "view")]
     public async Task<IActionResult> Designers(CancellationToken ct) => Ok(await service.GetDesignersAsync(ct));

@@ -1,7 +1,6 @@
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
-import { collectLookupPages } from "@/lib/pagination";
 import ConstructionStatTile from "./ConstructionStatTile";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -82,7 +81,7 @@ import {
   type AsBuiltDocumentResponse,
   type AsBuiltStatus,
   type CreateAsBuiltDocumentRequest,
-  type DesignProjectListItemResponse,
+  type DesignProjectResponse,
   type UpdateAsBuiltDocumentRequest,
 } from "@/services/adminApi";
 import { formatDateTime as formatDateTimeInZone } from "@/lib/displaySettings";
@@ -121,7 +120,7 @@ export function AsBuiltDocumentsPanel({
   const canManage = has(ADMIN_PERMS.constructionAsBuiltManage);
   const canApprove = scope === "review" && has(ADMIN_PERMS.constructionAsBuiltApprove);
 
-  const [projects, setProjects] = useState<DesignProjectListItemResponse[]>([]);
+  const [projects, setProjects] = useState<DesignProjectResponse[]>([]);
   const projectId = designProjectId ?? undefined;
   const [category, setCategory] = useState<AsBuiltCategory | "">("");
   const [status, setStatus] = useState<AsBuiltStatus | "">("");
@@ -183,8 +182,8 @@ export function AsBuiltDocumentsPanel({
     (async () => {
       try {
         const [projectsRes, categoriesRes] = await Promise.all([
-          canReadDossiers
-            ? collectLookupPages((page) => adminApi.listDesignProjects({ pageSize: 200, page }))
+          canReadDossiers && operationalProjectId == null && projectId != null
+            ? adminApi.getDesignProject(projectId).then(({ data }) => ({ data: { items: [data] } }))
             : Promise.resolve({ data: { items: [] } }),
           adminApi.getAsBuiltDocumentCategories(true),
         ]);
@@ -199,7 +198,7 @@ export function AsBuiltDocumentsPanel({
     return () => {
       cancelled = true;
     };
-  }, [canReadDossiers]);
+  }, [canReadDossiers, operationalProjectId, projectId]);
 
   const startListRequest = useRequestGuard();
   const load = useCallback(async () => {
@@ -583,7 +582,17 @@ export function AsBuiltDocumentsPanel({
               {t("common.refresh")}
             </Button>
             {canManage && (
-              <Button size="sm" onClick={openCreate} data-testid="asbuilt-new">
+              <Button
+                size="sm"
+                onClick={openCreate}
+                disabled={operationalProjectId == null && projectId == null}
+                title={
+                  operationalProjectId == null && projectId == null
+                    ? t("construction.common.selectProject")
+                    : undefined
+                }
+                data-testid="asbuilt-new"
+              >
                 <Plus className="mr-2 h-4 w-4" />
                 {t("asbuilt.action.new")}
               </Button>
@@ -756,6 +765,12 @@ export function AsBuiltDocumentsPanel({
                   variant="outline"
                   size="sm"
                   onClick={openCreate}
+                  disabled={operationalProjectId == null && projectId == null}
+                  title={
+                    operationalProjectId == null && projectId == null
+                      ? t("construction.common.selectProject")
+                      : undefined
+                  }
                   data-testid="asbuilt-empty-new"
                 >
                   <Plus className="mr-2 h-4 w-4" />

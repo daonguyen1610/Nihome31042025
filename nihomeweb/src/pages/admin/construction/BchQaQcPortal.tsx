@@ -5,6 +5,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
 import { AcceptanceRecordsPanel } from "./AcceptanceRecordsPage";
+import { ConstructionRegisterList } from "./ConstructionRegisterList";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
 import { HseViolationsPanel } from "./HseViolationsPage";
 import { PunchListPanel } from "./PunchListPage";
@@ -48,7 +49,7 @@ export function BchQaQcPortal() {
       testId="qa-qc-page"
       touchFriendly
     >
-      {({ projectId: operationalProjectId, designProjectId, designProjects }) => {
+      {({ projectId: operationalProjectId, designProjectId, designProjects, browse }) => {
         const effectiveDesignProjectId = designProjectId ?? designProjects[0]?.id ?? null;
         return (
           <Tabs value={active} onValueChange={changeTab} className="space-y-4">
@@ -61,7 +62,15 @@ export function BchQaQcPortal() {
             </ScrollableTabsList>
             {has(ADMIN_PERMS.constructionQaQc) && (
               <TabsContent value="dossiers">
-                <QaQcDossiersPanel projectId={operationalProjectId} scope="execute" />
+                {browse || operationalProjectId == null ? (
+                  <ConstructionRegisterList
+                    key={operationalProjectId}
+                    register="dossiers"
+                    projectId={operationalProjectId}
+                  />
+                ) : (
+                  <QaQcDossiersPanel projectId={operationalProjectId} scope="execute" />
+                )}
               </TabsContent>
             )}
             {has(ADMIN_PERMS.constructionPunch) && (
@@ -86,7 +95,15 @@ export function BchQaQcPortal() {
             )}
             {has(ADMIN_PERMS.constructionHse) && (
               <TabsContent value="hse">
-                <HseViolationsPanel projectId={operationalProjectId} scope="execute" />
+                {browse || operationalProjectId == null ? (
+                  <ConstructionRegisterList
+                    key={operationalProjectId}
+                    register="hse"
+                    projectId={operationalProjectId}
+                  />
+                ) : (
+                  <HseViolationsPanel projectId={operationalProjectId} scope="execute" />
+                )}
               </TabsContent>
             )}
           </Tabs>

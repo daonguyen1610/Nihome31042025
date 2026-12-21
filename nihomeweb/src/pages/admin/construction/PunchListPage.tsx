@@ -664,7 +664,17 @@ export const PunchListPanel = ({
               {t("common.refresh")}
             </Button>
             {canManage && (
-              <Button size="sm" onClick={openCreate} data-testid="punch-new">
+              <Button
+                size="sm"
+                onClick={openCreate}
+                disabled={operationalProjectId == null && designProjectId == null}
+                title={
+                  operationalProjectId == null && designProjectId == null
+                    ? t("construction.common.selectProject")
+                    : undefined
+                }
+                data-testid="punch-new"
+              >
                 <ShieldAlert className="mr-2 h-4 w-4" />
                 {t("punch.new")}
               </Button>
@@ -826,6 +836,12 @@ export const PunchListPanel = ({
                   variant="outline"
                   size="sm"
                   onClick={openCreate}
+                  disabled={operationalProjectId == null && designProjectId == null}
+                  title={
+                    operationalProjectId == null && designProjectId == null
+                      ? t("construction.common.selectProject")
+                      : undefined
+                  }
                   data-testid="punch-empty-new"
                 >
                   <ShieldAlert className="mr-2 h-4 w-4" />

@@ -1,3 +1,8 @@
+import { ListPagination } from "@/components/admin/ListPagination";
+import {
+  constructionProjectPageSize,
+  useConstructionProjectPage,
+} from "./useConstructionProjectPage";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -99,6 +104,7 @@ export function QaQcDossiersPanel({
   >([]);
   const [ifcLoading, setIfcLoading] = useState(false);
   const [rows, setRows] = useState<QaQcDossierResponse[]>([]);
+  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("dossierId");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -132,12 +138,13 @@ export function QaQcDossiersPanel({
     setError(null);
     void Promise.all([
       adminApi.listQaQcTemplates(projectId),
-      adminApi.listQaQcDossiers(projectId),
+      adminApi.listQaQcDossiers(projectId, { page, recordId }),
       adminApi.listProjectDocuments(projectId),
     ])
       .then(([templateResponse, dossierResponse, documentResponse]) => {
         if (!active) return;
         setTemplates(templateResponse.data);
+        readTotal(dossierResponse.headers["x-total-count"]);
         setRows(dossierResponse.data);
         setDocuments(documentResponse.data);
       })
@@ -146,7 +153,7 @@ export function QaQcDossiersPanel({
     return () => {
       active = false;
     };
-  }, [projectId, reload, templatesVersion, t, uiError]);
+  }, [page, recordId, readTotal, projectId, reload, templatesVersion, t, uiError]);
 
   useEffect(() => {
     let active = true;
@@ -429,6 +436,15 @@ export function QaQcDossiersPanel({
 
   return (
     <>
+      {!recordId && (
+        <ListPagination
+          page={page}
+          pageSize={constructionProjectPageSize}
+          total={total}
+          onPageChange={setPage}
+          disabled={loading}
+        />
+      )}
       <section className="space-y-4">
         <div className="flex flex-col gap-2 rounded-xl border border-border/80 bg-card p-3.5 text-sm sm:flex-row sm:items-center sm:justify-between erp-surface">
           <div className="space-y-1">

@@ -1,3 +1,8 @@
+import { ListPagination } from "@/components/admin/ListPagination";
+import {
+  constructionProjectPageSize,
+  useConstructionProjectPage,
+} from "./useConstructionProjectPage";
 import { ResourceApprovalHistory } from "@/components/admin/ResourceApprovalHistory";
 import { ResourceApprovalDialog } from "@/components/admin/ResourceApprovalDialog";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -76,6 +81,7 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
   const [approvalBusy, setApprovalBusy] = useState(false);
   const [approvalError, setApprovalError] = useState<string | null>(null);
   const [rows, setRows] = useState<ConstructionResourceRequestResponse[]>([]);
+  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("resourceId");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -109,11 +115,12 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
     setLoading(true);
     setError(null);
     void Promise.all([
-      adminApi.listConstructionResourceRequests(projectId),
+      adminApi.listConstructionResourceRequests(projectId, { page, recordId }),
       adminApi.getConstructionResourceReferenceData(projectId),
     ])
       .then(([requests, references]) => {
         if (!active) return;
+        readTotal(requests.headers["x-total-count"]);
         setRows(requests.data);
         setSiteUsers(references.data.siteUsers);
         setProcurementUsers(references.data.procurementUsers);
@@ -124,7 +131,7 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
     return () => {
       active = false;
     };
-  }, [projectId, reload, t, uiError]);
+  }, [page, recordId, readTotal, projectId, reload, t, uiError]);
 
   const selectedBoqLine = boqLines.find((line) => String(line.id) === form.projectBoqLineId);
   const unit = selectedBoqLine?.unit ?? (form.type === "Material" ? "" : form.unit);
@@ -332,6 +339,15 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
 
   return (
     <>
+      {!recordId && (
+        <ListPagination
+          page={page}
+          pageSize={constructionProjectPageSize}
+          total={total}
+          onPageChange={setPage}
+          disabled={loading}
+        />
+      )}
       <section className="space-y-4">
         {canManage && rows.length > 0 && (
           <div className="flex flex-wrap items-center justify-end gap-2">

@@ -1,3 +1,4 @@
+import type { ConstructionProjectPageParams } from "@/services/constructionProjectPage";
 import api from "@/lib/api";
 import { postIdempotent } from "@/services/admin/helpers";
 
@@ -88,13 +89,15 @@ export interface RfiDraft {
 const base = (projectId: number) => `/operational-projects/${projectId}/construction/rfis`;
 
 export const rfisApi = {
-  list: (projectId: number) => api.get<Rfi[]>(base(projectId)),
+  list: (projectId: number, params?: ConstructionProjectPageParams) =>
+    api.get<Rfi[]>(base(projectId), { params }),
   responders: (projectId: number) => api.get<RfiResponders>(`${base(projectId)}/responders`),
-  queue: () => api.get<RfiQueueItem[]>("/rfi-queue"),
+  queue: (page?: number) => api.get<RfiQueueItem[]>("/rfi-queue", { params: { page } }),
   designers: () => api.get<RfiResponder[]>("/rfi-queue/designers"),
   assign: (id: number, userId: number, rowVersion: string) =>
     postIdempotent<Rfi>(`/rfi-queue/${id}/assign`, { userId, rowVersion }),
-  permitDesignQueue: () => api.get<PermitDesignQueueItem[]>("/permit-design-queue"),
+  permitDesignQueue: (page?: number) =>
+    api.get<PermitDesignQueueItem[]>("/permit-design-queue", { params: { page } }),
   assignPermitDesign: (taskId: number, userId: number, rowVersion: string) =>
     postIdempotent<void>(`/permit-design-queue/${taskId}/assign`, { userId, rowVersion }),
   /** PH-08: the register as form TC-CB-M16, also filed in the project documents (Drive 05_ThiCong). */

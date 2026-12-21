@@ -1,3 +1,4 @@
+import type { ConstructionProjectPageParams } from "@/services/constructionProjectPage";
 import api, { withIdempotencyKey } from "@/lib/api";
 import { randomId } from "@/lib/randomId";
 import { postIdempotent } from "@/services/admin/helpers";
@@ -97,7 +98,8 @@ const base = (projectId: number) =>
 const at = (projectId: number, id: number) => `${base(projectId)}/${id}`;
 
 export const siteSubmittalsApi = {
-  list: (projectId: number) => api.get<SiteSubmittal[]>(base(projectId)),
+  list: (projectId: number, params?: ConstructionProjectPageParams) =>
+    api.get<SiteSubmittal[]>(base(projectId), { params }),
   members: (projectId: number) => api.get<SiteSubmittalMember[]>(`${base(projectId)}/members`),
   create: (projectId: number, plan: SiteSubmittalPlan) =>
     postIdempotent<SiteSubmittal>(base(projectId), plan),

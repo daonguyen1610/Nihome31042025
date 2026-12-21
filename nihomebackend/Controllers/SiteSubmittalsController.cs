@@ -17,7 +17,16 @@ public sealed class SiteSubmittalsController(
     private const string Module = "construction.shop-drawings";
 
     [HttpGet, RequirePermission(Module, "view")]
-    public Task<IActionResult> List(int projectId, CancellationToken ct) => Run(projectId, _ => service.ListAsync(projectId, ct));
+    public Task<IActionResult> List(int projectId, CancellationToken ct, [FromQuery] int? page = null, [FromQuery] int? recordId = null) =>
+        Run(projectId, async _ =>
+        {
+            var pagination = page.HasValue || recordId.HasValue
+                ? new ConstructionProjectPage { Number = page ?? 1, Id = recordId } : null;
+            var items = await service.ListAsync(projectId, ct, pagination);
+            if (pagination is not null)
+                Response.Headers["X-Total-Count"] = pagination.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return items;
+        });
 
     [HttpGet("members"), RequirePermission(Module, "view")]
     public Task<IActionResult> Members(int projectId, CancellationToken ct) => Run(projectId, _ => service.GetMembersAsync(projectId, ct));

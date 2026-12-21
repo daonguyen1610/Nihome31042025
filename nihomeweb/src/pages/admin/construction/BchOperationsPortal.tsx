@@ -5,6 +5,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
 import { ResourceRequestsPanel } from "./BchResourceRequestsPage";
+import { ConstructionRegisterList } from "./ConstructionRegisterList";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
 import { RollingPlanPanel } from "./RollingPlanPanel";
 import { SiteDiaryPanel } from "./SiteDiaryPage";
@@ -44,7 +45,7 @@ export function BchOperationsPortal() {
       testId="bch-resource-page"
       touchFriendly
     >
-      {({ projectId: operationalProjectId, designProjectId }) => {
+      {({ projectId: operationalProjectId, designProjectId, browse }) => {
         return (
           <Tabs value={active} onValueChange={changeTab} className="space-y-4">
             <ScrollableTabsList previousLabel={t("common.prev")} nextLabel={t("common.next")}>
@@ -58,7 +59,15 @@ export function BchOperationsPortal() {
             </ScrollableTabsList>
             {canResources && (
               <TabsContent value="resources">
-                <ResourceRequestsPanel projectId={operationalProjectId} scope="execute" />
+                {browse || operationalProjectId == null ? (
+                  <ConstructionRegisterList
+                    key={operationalProjectId}
+                    register="resources"
+                    projectId={operationalProjectId}
+                  />
+                ) : (
+                  <ResourceRequestsPanel projectId={operationalProjectId} scope="execute" />
+                )}
               </TabsContent>
             )}
             {canDiary && (
@@ -71,7 +80,15 @@ export function BchOperationsPortal() {
             )}
             {canRollingPlan && (
               <TabsContent value="rollingPlan">
-                <RollingPlanPanel projectId={operationalProjectId} />
+                {browse || operationalProjectId == null ? (
+                  <ConstructionRegisterList
+                    key={operationalProjectId}
+                    register="rollingPlan"
+                    projectId={operationalProjectId}
+                  />
+                ) : (
+                  <RollingPlanPanel projectId={operationalProjectId} />
+                )}
               </TabsContent>
             )}
           </Tabs>

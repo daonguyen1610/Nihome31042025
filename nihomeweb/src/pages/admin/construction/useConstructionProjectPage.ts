@@ -1,0 +1,13 @@
+import { useCallback, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+
+export const constructionProjectPageSize = 20;
+
+export function useConstructionProjectPage(recordParam: string) {
+  const [params] = useSearchParams();
+  const recordId = Number(params.get(recordParam)) || undefined;
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const readTotal = useCallback((count: unknown) => setTotal(Number(count) || 0), []);
+  return { page, setPage, total, readTotal, recordId };
+}

@@ -1,0 +1,242 @@
+using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Data;
+using NihomeBackend.Models;
+
+namespace NihomeBackend.Services;
+
+public sealed class ConstructionRegisterQuery
+{
+    public int? ProjectId { get; init; }
+    public string? Search { get; init; }
+    public int Page { get; init; } = 1;
+    public int PageSize { get; init; } = 20;
+}
+
+public sealed record ConstructionRegisterItem(int Id, int ProjectId, string ProjectCode, string ProjectName,
+    string? Code, string? Title, string? Status, DateTime UpdatedAt, DateOnly? WeekStart = null);
+
+public sealed record ConstructionContractTotal(ContractDirection Direction, string Currency, int Count, decimal Amount);
+
+public sealed record ConstructionRegisterPage(IReadOnlyList<ConstructionRegisterItem> Items, int Total, int Page, int PageSize,
+    IReadOnlyList<ConstructionContractTotal>? ContractTotals = null);
+
+public interface IConstructionRegisterService
+{
+    Task<ConstructionRegisterPage?> ListAsync(string register, ConstructionRegisterQuery parameters,
+        int userId, CancellationToken ct);
+}
+
+public sealed class ConstructionRegisterService(
+    AppDbContext db,
+    IPermissionService permissions,
+    IProjectAccessService access) : IConstructionRegisterService
+{
+    private static readonly IReadOnlyDictionary<string, string> ViewPermissions = new Dictionary<string, string>
+    {
+        ["resources"] = "construction.resource-request.view",
+        ["rollingPlan"] = "construction.rolling-plans.view",
+        ["dossiers"] = "construction.qa-qc.view",
+        ["qs"] = "construction.qs.view",
+        ["hse"] = "construction.hse.view",
+        ["rfis"] = "construction.rfis.view",
+        ["variationOrders"] = "construction.variation-orders.view",
+        ["scheduleExtensions"] = "construction.schedule-extensions.view",
+        ["materialSamples"] = "construction.material-samples.view",
+        ["siteSubmittals"] = "construction.shop-drawings.view",
+        ["contracts"] = "crm.contracts.view",
+    };
+
+    public async Task<ConstructionRegisterPage?> ListAsync(string register, ConstructionRegisterQuery parameters,
+        int userId, CancellationToken ct)
+    {
+        if (!ViewPermissions.TryGetValue(register, out var permission) ||
+            !await permissions.HasAsync(userId, permission, ct))
+            return null;
+
+        var projects = await access.HasAdministrativeBypassAsync(userId, ct)
+            ? db.OperationalProjects.AsQueryable()
+            : ProjectAccessService.TeamProjects(db, userId);
+        if (parameters.ProjectId is int projectId)
+            projects = projects.Where(project => project.Id == projectId);
+
+        var rows = from item in GetRegister(register)
+                   join project in projects.AsNoTracking() on item.ProjectId equals project.Id
+                   select new { item, project };
+
+        if (!string.IsNullOrWhiteSpace(parameters.Search))
+        {
+            var term = parameters.Search.Trim();
+            rows = rows.Where(row =>
+                row.project.Code.Contains(term) || row.project.Name.Contains(term) ||
+                (row.item.Code != null && row.item.Code.Contains(term)) ||
+                (row.item.Title != null && row.item.Title.Contains(term)));
+        }
+
+        var total = await rows.CountAsync(ct);
+        var pageSize = Math.Clamp(parameters.PageSize, 1, 100);
+        var page = Math.Clamp(parameters.Page, 1, total == 0 ? 1 : (total - 1) / pageSize + 1);
+        var items = await rows.OrderByDescending(row => row.item.UpdatedAt)
+            .ThenByDescending(row => row.item.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(row => new ConstructionRegisterItem(row.item.Id, row.item.ProjectId,
+                row.project.Code, row.project.Name, row.item.Code, row.item.Title, row.item.Status, row.item.UpdatedAt, row.item.WeekStart))
+            .ToListAsync(ct);
+
+        var contractTotals = register == "contracts" ? await GetContractTotalsAsync(projects, ct) : null;
+        return new ConstructionRegisterPage(items, total, page, pageSize, contractTotals);
+    }
+
+    private async Task<IReadOnlyList<ConstructionContractTotal>> GetContractTotalsAsync(
+        IQueryable<OperationalProject> projects, CancellationToken ct)
+    {
+        var committed = from contract in db.Contracts.AsNoTracking()
+                        join project in projects on contract.OperationalProjectId equals (int?)project.Id
+                        where contract.Status != ContractStatus.Draft && contract.Status != ContractStatus.Cancelled
+                        select contract;
+        var totals = await committed.GroupBy(contract => new { contract.Direction, contract.Currency })
+            .Select(group => new ConstructionContractTotal(group.Key.Direction, group.Key.Currency,
+                group.Count(), group.Sum(contract => contract.Value))).ToListAsync(ct);
+        var adjustments = await (from appendix in db.ContractAppendices.AsNoTracking()
+                                 join contract in committed on appendix.ContractId equals contract.Id
+                                 where appendix.Status == ContractAppendixStatus.Approved
+                                 group appendix by new { contract.Direction, contract.Currency } into amounts
+                                 select new
+                                 {
+                                     amounts.Key.Direction,
+                                     amounts.Key.Currency,
+                                     Delta = amounts.Sum(appendix => appendix.ValueDelta),
+                                 })
+            .ToDictionaryAsync(row => (row.Direction, row.Currency), row => row.Delta, ct);
+        return totals.Select(row => row with
+        {
+            Amount = row.Amount + adjustments.GetValueOrDefault((row.Direction, row.Currency)),
+        }).ToList();
+    }
+
+    private IQueryable<RegisterRow> GetRegister(string register) => register switch
+    {
+        "resources" => db.ConstructionResourceRequests.AsNoTracking().Select(row => new RegisterRow
+        {
+            Id = row.Id,
+            ProjectId = row.OperationalProjectId,
+            Code = row.Code,
+            Title = row.Reason,
+            Status = row.Status.ToString(),
+            UpdatedAt = row.UpdatedAt,
+            WeekStart = null,
+        }),
+        "rollingPlan" => db.RollingPlans.AsNoTracking().Select(row => new RegisterRow
+        {
+            Id = row.Id,
+            ProjectId = row.OperationalProjectId,
+            Code = null,
+            Title = null,
+            WeekStart = row.WeekStart,
+            Status = row.FrozenAt.HasValue ? "closed" : "open",
+            UpdatedAt = row.UpdatedAt,
+        }),
+        "dossiers" => db.QaQcDossiers.AsNoTracking().Select(row => new RegisterRow
+        {
+            Id = row.Id,
+            ProjectId = row.OperationalProjectId,
+            Code = row.Code,
+            Title = row.Title,
+            Status = row.Status.ToString(),
+            UpdatedAt = row.UpdatedAt,
+            WeekStart = null,
+        }),
+        "qs" => db.ConstructionQsBatches.AsNoTracking().Select(row => new RegisterRow
+        {
+            Id = row.Id,
+            ProjectId = row.OperationalProjectId,
+            Code = row.Code,
+            Title = row.Description,
+            Status = row.Status.ToString(),
+            UpdatedAt = row.UpdatedAt,
+            WeekStart = null,
+        }),
+        "hse" => db.HseViolations.AsNoTracking().Select(row => new RegisterRow
+        {
+            Id = row.Id,
+            ProjectId = row.OperationalProjectId,
+            Code = row.Code,
+            Title = row.Description,
+            Status = row.Status.ToString(),
+            UpdatedAt = row.UpdatedAt,
+            WeekStart = null,
+        }),
+        "rfis" => db.Rfis.AsNoTracking().Select(row => new RegisterRow
+        {
+            Id = row.Id,
+            ProjectId = row.OperationalProjectId,
+            Code = "RFI-" + (row.Number < 10 ? "0" : "") + row.Number,
+            Title = row.Subject,
+            Status = row.Status.ToString(),
+            UpdatedAt = row.UpdatedAt,
+            WeekStart = null,
+        }),
+        "variationOrders" => db.VariationOrders.AsNoTracking().Select(row => new RegisterRow
+        {
+            Id = row.Id,
+            ProjectId = row.OperationalProjectId,
+            Code = "VO-" + (row.Number < 10 ? "0" : "") + row.Number,
+            Title = row.Title,
+            Status = row.Status.ToString(),
+            UpdatedAt = row.UpdatedAt,
+            WeekStart = null,
+        }),
+        "scheduleExtensions" => db.ScheduleExtensionRequests.AsNoTracking().Select(row => new RegisterRow
+        {
+            Id = row.Id,
+            ProjectId = row.OperationalProjectId,
+            Code = "GH-" + (row.Number < 10 ? "0" : "") + row.Number,
+            Title = row.ConstructionTask.Name,
+            Status = row.Status.ToString(),
+            UpdatedAt = row.UpdatedAt,
+            WeekStart = null,
+        }),
+        "materialSamples" => db.MaterialSamples.AsNoTracking().Select(row => new RegisterRow
+        {
+            Id = row.Id,
+            ProjectId = row.OperationalProjectId,
+            Code = "MV-" + (row.Number < 10 ? "0" : "") + row.Number,
+            Title = row.Name,
+            Status = row.Status.ToString(),
+            UpdatedAt = row.UpdatedAt,
+            WeekStart = null,
+        }),
+        "siteSubmittals" => db.SiteSubmittals.AsNoTracking().Select(row => new RegisterRow
+        {
+            Id = row.Id,
+            ProjectId = row.OperationalProjectId,
+            Code = row.Number.ToString(),
+            Title = row.WorkItem,
+            Status = row.Status.ToString(),
+            UpdatedAt = row.UpdatedAt,
+            WeekStart = null,
+        }),
+        "contracts" => db.Contracts.AsNoTracking().Where(row => row.OperationalProjectId != null)
+            .Select(row => new RegisterRow
+            {
+                Id = row.Id,
+                ProjectId = row.OperationalProjectId!.Value,
+                Code = row.ContractNumber,
+                Title = row.Customer.Name,
+                Status = row.Status.ToString(),
+                UpdatedAt = row.UpdatedAt,
+                WeekStart = null,
+            }),
+        _ => throw new ArgumentOutOfRangeException(nameof(register)),
+    };
+
+    private sealed class RegisterRow
+    {
+        public int Id { get; init; }
+        public int ProjectId { get; init; }
+        public string? Code { get; init; }
+        public string? Title { get; init; }
+        public string? Status { get; init; }
+        public DateTime UpdatedAt { get; init; }
+        public DateOnly? WeekStart { get; init; }
+    }
+}

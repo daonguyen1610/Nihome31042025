@@ -10,6 +10,7 @@ import { useI18n } from "@/lib/i18n";
 import { AcceptanceRecordsPanel } from "./AcceptanceRecordsPage";
 import { AsBuiltDocumentsPanel } from "./AsBuiltDocumentsPage";
 import { CmContractsPanel } from "./CmContractsPanel";
+import { ConstructionRegisterList } from "./ConstructionRegisterList";
 import { CmPreparationSection } from "./CmPreparationSection";
 import { CmScheduleWorkspace } from "./CmScheduleWorkspace";
 import { ConstructionTasksPanel } from "./ConstructionTasksPage";
@@ -104,10 +105,22 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
     );
 
   if (area === "contracts") {
-    return <CmContractsPanel projectId={scope.projectId} />;
+    return scope.browse || scope.projectId == null ? (
+      <ConstructionRegisterList
+        key={scope.projectId}
+        register="contracts"
+        projectId={scope.projectId}
+      />
+    ) : (
+      <CmContractsPanel projectId={scope.projectId} />
+    );
   }
   if (area === "safety") {
-    return <HseViolationsPanel projectId={scope.projectId} scope="review" />;
+    return scope.browse || scope.projectId == null ? (
+      <ConstructionRegisterList key={scope.projectId} register="hse" projectId={scope.projectId} />
+    ) : (
+      <HseViolationsPanel projectId={scope.projectId} scope="review" />
+    );
   }
 
   const showDesignProjectPicker = scope.designProjects.length > 1 && area === "quality";
@@ -143,9 +156,19 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
           <>
             {tabs.some((tab) => tab.value === "plan") && (
               <TabsContent value="plan" className="space-y-5">
-                <CmScheduleWorkspace key={scope.projectId} projectId={scope.projectId} standalone />
-                {has(ADMIN_PERMS.constructionCmPreparation) && (
-                  <CmPreparationSection projectId={scope.projectId} />
+                {scope.projectId == null ? (
+                  <ConstructionRegisterList register="projects" />
+                ) : (
+                  <>
+                    <CmScheduleWorkspace
+                      key={scope.projectId}
+                      projectId={scope.projectId}
+                      standalone
+                    />
+                    {has(ADMIN_PERMS.constructionCmPreparation) && (
+                      <CmPreparationSection projectId={scope.projectId} />
+                    )}
+                  </>
                 )}
               </TabsContent>
             )}
@@ -175,12 +198,28 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
           <>
             {tabs.some((tab) => tab.value === "resources") && (
               <TabsContent value="resources">
-                <ResourceRequestsPanel projectId={scope.projectId} scope="review" />
+                {scope.browse || scope.projectId == null ? (
+                  <ConstructionRegisterList
+                    key={scope.projectId}
+                    register="resources"
+                    projectId={scope.projectId}
+                  />
+                ) : (
+                  <ResourceRequestsPanel projectId={scope.projectId} scope="review" />
+                )}
               </TabsContent>
             )}
             {tabs.some((tab) => tab.value === "qs") && (
               <TabsContent value="qs">
-                <QsBatchesPanel projectId={scope.projectId} scope="review" />
+                {scope.browse || scope.projectId == null ? (
+                  <ConstructionRegisterList
+                    key={scope.projectId}
+                    register="qs"
+                    projectId={scope.projectId}
+                  />
+                ) : (
+                  <QsBatchesPanel projectId={scope.projectId} scope="review" />
+                )}
               </TabsContent>
             )}
           </>
@@ -190,16 +229,26 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
           <>
             {tabs.some((tab) => tab.value === "dossiers") && (
               <TabsContent value="dossiers" className="space-y-6">
-                <QaQcDossiersPanel
-                  projectId={scope.projectId}
-                  scope="review"
-                  templatesVersion={qaQcTemplatesVersion}
-                />
-                {has(ADMIN_PERMS.constructionQaQcTemplateManage) && (
-                  <QaQcTemplatesSection
+                {scope.browse || scope.projectId == null ? (
+                  <ConstructionRegisterList
+                    key={scope.projectId}
+                    register="dossiers"
                     projectId={scope.projectId}
-                    onChanged={() => setQaQcTemplatesVersion((value) => value + 1)}
                   />
+                ) : (
+                  <>
+                    <QaQcDossiersPanel
+                      projectId={scope.projectId}
+                      scope="review"
+                      templatesVersion={qaQcTemplatesVersion}
+                    />
+                    {has(ADMIN_PERMS.constructionQaQcTemplateManage) && (
+                      <QaQcTemplatesSection
+                        projectId={scope.projectId}
+                        onChanged={() => setQaQcTemplatesVersion((value) => value + 1)}
+                      />
+                    )}
+                  </>
                 )}
               </TabsContent>
             )}

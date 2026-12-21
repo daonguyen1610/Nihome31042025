@@ -1,3 +1,4 @@
+import type { ConstructionProjectPageParams } from "@/services/constructionProjectPage";
 import type { QuoteApprovalChainStep } from "./types/quotes";
 import type { TaskPriorityChangeResponse } from "@/services/admin/types/taskPriority";
 import type { TaskPriority } from "@/lib/taskPriority";
@@ -519,9 +520,10 @@ export const operationalProjectsApi = {
         },
       },
     ),
-  listConstructionResourceRequests: (projectId: number) =>
+  listConstructionResourceRequests: (projectId: number, params?: ConstructionProjectPageParams) =>
     api.get<ConstructionResourceRequestResponse[]>(
       `/operational-projects/${projectId}/construction/resource-requests`,
+      { params },
     ),
   listConstructionProcurement: (projectId: number, params?: { type?: string; state?: string }) =>
     api.get<ConstructionProcurementResponse[]>(
@@ -658,9 +660,10 @@ export const operationalProjectsApi = {
       headers: withIdempotencyKey(randomId()).headers,
       data: body,
     }),
-  listQaQcDossiers: (projectId: number) =>
+  listQaQcDossiers: (projectId: number, params?: ConstructionProjectPageParams) =>
     api.get<QaQcDossierResponse[]>(
       `/operational-projects/${projectId}/construction/qa-qc/dossiers`,
+      { params },
     ),
   createQaQcDossier: (projectId: number, body: CreateQaQcDossierRequest) =>
     postIdempotent<QaQcDossierResponse>(
@@ -724,9 +727,10 @@ export const operationalProjectsApi = {
       `/operational-projects/${projectId}/construction/qa-qc/dossiers/${id}/owner-result`,
       { ...body, rowVersion },
     ),
-  listConstructionQsBatches: (projectId: number) =>
+  listConstructionQsBatches: (projectId: number, params?: ConstructionProjectPageParams) =>
     api.get<ConstructionQsBatchResponse[]>(
       `/operational-projects/${projectId}/construction/qs-batches`,
+      { params },
     ),
   getConstructionQsReferenceData: (projectId: number) =>
     api.get<ConstructionQsReferenceDataResponse>(

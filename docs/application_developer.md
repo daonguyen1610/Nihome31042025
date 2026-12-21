@@ -3199,15 +3199,17 @@ Menu Thi công chia theo vai trò; mỗi màn thuộc đúng một mục menu.
 | | `/admin/construction/cm/safety` | HSE |
 | | `/admin/construction/cm/contracts` | Hợp đồng |
 
-- Mọi trang bọc trong `ConstructionWorkspaceShell`: giữ `?projectId` trên URL (mặc định
-  dự án đầu tiên), tải dự án và truyền `{ projectId, designProjectId, designProjects }`.
-  Đầu trang là `PageHeader` (mô tả trang nằm trong popover sau nút thông tin, khoá `list.pageHelp`), rồi thanh dự án `components/admin/ProjectBar.tsx`: bộ chọn
-  dự án, trạng thái (cùng nhãn và màu với trang Dự án vận hành), khách hàng và quản lý từ
-  breakpoint `sm`. Kiểm soát cung ứng (`procurement-project`) và RFQ (`rfq-project`) dùng
-  cùng thanh này; nút làm mới của Kiểm soát cung ứng nằm cạnh bộ chọn.
-  Resource, QA/QC, QS lưu theo Operational Project; nhật ký, punch list, nghiệm thu, hoàn
-  công, bàn giao, task thi công lưu theo Design Project (`?designProjectId`, có bộ chọn
-  khi dự án có nhiều luồng thiết kế).
+- `ConstructionWorkspaceShell` mặc định hiện danh sách trên mọi dự án người dùng được xem.
+  Bộ chọn dùng trang đầu của `GET /api/operational-projects` theo từ khóa. Mở URL có
+  `projectId` tải chi tiết dự án đó trực tiếp. `browse=1` giữ danh sách theo bộ lọc dự án,
+  còn liên kết từ một dòng mở màn hình xử lý của hồ sơ.
+- `GET /api/construction/registers/{register}` trả `items`, `total`, `page` và `pageSize`.
+  Hỗ trợ `projectId`, `search`, `page` và `pageSize` tối đa 100. Server kiểm quyền xem
+  phân hệ và phạm vi dự án trước khi đếm và lấy trang. Nhiệm vụ, nhật ký, punchlist,
+  nghiệm thu, hoàn công và bàn giao dùng API danh sách riêng đã có phân trang.
+- API sổ theo dự án giữ dạng mảng cho các lời gọi cũ. Gửi `page` để lấy 20 dòng và
+  đọc tổng từ `X-Total-Count`. Với liên kết hồ sơ, gửi `recordId` để lấy bản ghi cần mở
+  trong đúng dự án. API tạo và duyệt vẫn dùng ngữ cảnh và quyền hiện có.
 - Panel nhận `scope: "execute" | "review"` (`constructionScope.ts`). Scope là ngữ cảnh
   portal, không phải gate quản lý: `useConstructionActions` cho `canManage` khi có quyền
   `manage`/`create` của module hoặc, ở scope review, quyền giám sát `cm-review`;

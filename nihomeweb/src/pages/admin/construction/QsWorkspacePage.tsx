@@ -1,3 +1,8 @@
+import { ListPagination } from "@/components/admin/ListPagination";
+import {
+  constructionProjectPageSize,
+  useConstructionProjectPage,
+} from "./useConstructionProjectPage";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -23,6 +28,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { MoneyInput } from "@/components/ui/money-input";
 import {
   Select,
@@ -75,9 +82,7 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
   const contractFilter =
     Number.isInteger(requestedContract) && requestedContract > 0 ? requestedContract : null;
   const [rows, setRows] = useState<ConstructionQsBatchResponse[]>([]);
-  const visibleRows = rows.filter(
-    (row) => contractFilter == null || row.contractId === contractFilter,
-  );
+  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("batchId");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -113,19 +118,78 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
     lines: [emptyLine()],
   });
 
+  const [predecessors, setPredecessors] = useState<ConstructionQsBatchResponse[]>([]);
+  const [predecessorSearch, setPredecessorSearch] = useState("");
+  const predecessorTerm = useDebouncedValue(predecessorSearch);
+  const [loadedPredecessor, setLoadedPredecessor] = useState<ConstructionQsBatchResponse | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (!open || form.adjustmentKind === "Original") return;
+    let active = true;
+    void adminApi
+      .listConstructionQsBatches(projectId, {
+        page: 1,
+        predecessorDirection: form.direction,
+        search: predecessorTerm.trim() || undefined,
+      })
+      .then(({ data }) => {
+        if (active) setPredecessors(data);
+      })
+      .catch(() => {
+        if (active) setPredecessors([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [form.adjustmentKind, form.direction, open, predecessorTerm, projectId]);
+
+  useEffect(() => {
+    const id = Number(form.predecessorBatchId);
+    if (!open || !id) return;
+    let active = true;
+    void adminApi
+      .listConstructionQsBatches(projectId, { page: 1, recordId: id })
+      .then(({ data }) => {
+        if (active) setLoadedPredecessor(data[0] ?? null);
+      })
+      .catch(() => {
+        if (active) setLoadedPredecessor(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [form.predecessorBatchId, open, projectId]);
+
+  const selectedPredecessor =
+    loadedPredecessor?.id === Number(form.predecessorBatchId) ? loadedPredecessor : null;
+  const predecessorOptions =
+    selectedPredecessor && !predecessors.some((row) => row.id === selectedPredecessor.id)
+      ? [selectedPredecessor, ...predecessors]
+      : predecessors;
+
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError(null);
     void adminApi
-      .listConstructionQsBatches(projectId)
-      .then(({ data }) => active && setRows(data))
+      .listConstructionQsBatches(projectId, {
+        page,
+        recordId,
+        contractId: contractFilter ?? undefined,
+      })
+      .then(({ data, headers }) => {
+        if (!active) return;
+        readTotal(headers["x-total-count"]);
+        setRows(data);
+      })
       .catch((cause) => active && setError(uiError(cause, t("construction.qs.loadError"))))
       .finally(() => active && setLoading(false));
     return () => {
       active = false;
     };
-  }, [projectId, reload, t, uiError]);
+  }, [page, recordId, readTotal, contractFilter, projectId, reload, t, uiError]);
 
   useEffect(() => {
     let active = true;
@@ -174,11 +238,13 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
     lines: [emptyLine()],
   });
   const openCreate = () => {
+    setPredecessorSearch("");
     setEditing(null);
     setForm(emptyForm());
     setOpen(true);
   };
   const openEdit = (row: ConstructionQsBatchResponse) => {
+    setPredecessorSearch("");
     setEditing(row);
     setForm({
       direction: row.direction,
@@ -311,6 +377,15 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
 
   return (
     <>
+      {!recordId && (
+        <ListPagination
+          page={page}
+          pageSize={constructionProjectPageSize}
+          total={total}
+          onPageChange={setPage}
+          disabled={loading}
+        />
+      )}
       <section className="space-y-4">
         {contractFilter != null && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 p-3 text-sm">
@@ -349,7 +424,7 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
           <PageLoading />
         ) : error ? (
           <PageError message={error} onRetry={() => setReload((value) => value + 1)} />
-        ) : visibleRows.length === 0 ? (
+        ) : rows.length === 0 ? (
           <PageEmpty
             message={t(contractFilter != null ? "common.noResults" : "construction.qs.empty")}
             action={
@@ -365,7 +440,7 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
           />
         ) : (
           <div className="grid gap-3.5 lg:grid-cols-2">
-            {visibleRows.map((row) => (
+            {rows.map((row) => (
               <article
                 ref={scrollToSource}
                 id={`qs-${row.id}`}
@@ -552,11 +627,24 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
               {form.adjustmentKind !== "Original" && (
                 <div className="space-y-1.5">
                   <Label htmlFor="qs-predecessor">{t("construction.qs.predecessor")}</Label>
-                  <Select
+                  <SearchableSelect
+                    id="qs-predecessor"
+                    data-testid="qs-predecessor"
                     required
                     value={form.predecessorBatchId}
-                    onValueChange={(value) => {
-                      const predecessor = rows.find((row) => row.id === Number(value));
+                    placeholder={t("construction.qs.predecessor")}
+                    searchPlaceholder={t("common.search")}
+                    searchValue={predecessorSearch}
+                    onSearchValueChange={setPredecessorSearch}
+                    shouldFilter={false}
+                    options={predecessorOptions.map((row) => ({
+                      value: String(row.id),
+                      label: `${row.code} · ${formatNumber(row.certifiedAmount)}`,
+                    }))}
+                    onChange={(value) => {
+                      const predecessor = predecessorOptions.find(
+                        (row) => row.id === Number(value),
+                      );
                       const matchingWbs = predecessor?.projectScheduleNodeId
                         ? wbsItems.find((item) => item.nodeId === predecessor.projectScheduleNodeId)
                         : wbsItems.find(
@@ -571,25 +659,7 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
                         wbsCode: matchingWbs?.wbsCode ?? predecessor?.wbsCode ?? form.wbsCode,
                       });
                     }}
-                  >
-                    <SelectTrigger id="qs-predecessor" data-testid="qs-predecessor">
-                      <SelectValue placeholder={t("construction.qs.predecessor")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {rows
-                        .filter(
-                          (row) =>
-                            row.direction === form.direction &&
-                            row.status === "CmApproved" &&
-                            row.recordState === "Active",
-                        )
-                        .map((row) => (
-                          <SelectItem key={row.id} value={String(row.id)}>
-                            {row.code} · {formatNumber(row.certifiedAmount)}
-                          </SelectItem>
-                        ))}
-                    </SelectContent>
-                  </Select>
+                  />
                 </div>
               )}
               <div className="space-y-1.5">

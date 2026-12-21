@@ -558,7 +558,17 @@ export const SiteDiaryPanel = ({
               {t("common.refresh")}
             </Button>
             {canManage && (
-              <Button size="sm" onClick={openCreate} data-testid="diary-new">
+              <Button
+                size="sm"
+                onClick={openCreate}
+                disabled={operationalProjectId == null && designProjectId == null}
+                title={
+                  operationalProjectId == null && designProjectId == null
+                    ? t("construction.common.selectProject")
+                    : undefined
+                }
+                data-testid="diary-new"
+              >
                 <ClipboardList className="mr-2 h-4 w-4" />
                 {t("siteDiary.new")}
               </Button>
@@ -717,6 +727,12 @@ export const SiteDiaryPanel = ({
                   variant="outline"
                   size="sm"
                   onClick={openCreate}
+                  disabled={operationalProjectId == null && designProjectId == null}
+                  title={
+                    operationalProjectId == null && designProjectId == null
+                      ? t("construction.common.selectProject")
+                      : undefined
+                  }
                   data-testid="diary-empty-new"
                 >
                   <ClipboardList className="mr-2 h-4 w-4" />
