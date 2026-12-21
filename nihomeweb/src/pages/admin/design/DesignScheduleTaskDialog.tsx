@@ -49,6 +49,9 @@ import {
   type UpsertDesignScheduleTaskRequest,
 } from "@/services/adminApi";
 import { canApproveDesignTask } from "@/lib/designApprovers";
+import { ScheduleOverrunHistory } from "@/components/admin/schedule/ScheduleOverrunHistory";
+import { useScheduleOverrunPrompt } from "@/components/admin/schedule/useScheduleOverrunPrompt";
+import { designTaskRequestFrom } from "./designTaskRequest";
 
 interface Props {
   operationalProjectId: number;
@@ -61,6 +64,8 @@ interface Props {
   /** The user assigned as Design Lead of the dossier, who can approve without a team role. */
   designLeadUserId?: number | null;
   initialPhaseId?: number;
+  /** The master-schedule item a new task starts under. */
+  initialNodeId?: string;
   /** Sum of task weights already used in each phase (whole schedule). */
   taskWeightTotals: Map<number, number>;
   task: DesignScheduleTaskResponse | null;
@@ -104,6 +109,11 @@ interface TaskForm extends UpsertDesignScheduleTaskRequest {
   phaseId: number;
 }
 
+const designTaskForm = (task: DesignScheduleTaskResponse): TaskForm => ({
+  phaseId: task.phaseId,
+  ...designTaskRequestFrom(task),
+});
+
 const emptyForm = (phaseId: number): TaskForm => ({
   phaseId,
   code: "",
@@ -132,35 +142,6 @@ const emptyForm = (phaseId: number): TaskForm => ({
   ccMemberIds: [],
 });
 
-const taskForm = (task: DesignScheduleTaskResponse): TaskForm => ({
-  phaseId: task.phaseId,
-  code: task.code,
-  name: task.name,
-  description: task.description ?? null,
-  departmentCode: task.departmentCode,
-  disciplineCode: task.disciplineCode ?? null,
-  assigneeMemberId: task.assigneeMemberId,
-  approverMemberId: task.approverMemberId,
-  parentTaskId: task.parentTaskId ?? null,
-  projectScheduleNodeId: task.projectScheduleNodeId ?? null,
-  resourceSummary: task.resourceSummary ?? null,
-  vendorId: task.vendorId ?? null,
-  downstreamContractId: task.downstreamContractId ?? null,
-  isCritical: task.isCritical,
-  isMilestone: task.isMilestone,
-  plannedStart: task.plannedStart.slice(0, 10),
-  plannedEnd: task.plannedEnd.slice(0, 10),
-  actualStart: task.actualStart?.slice(0, 10) ?? null,
-  actualEnd: task.actualEnd?.slice(0, 10) ?? null,
-  status: task.status,
-  progressPercent: task.progressPercent,
-  priority: task.priority,
-  weight: task.weight,
-  predecessorTaskIds: task.predecessorTaskIds,
-  ccMemberIds: task.ccMemberIds,
-  rowVersion: task.rowVersion,
-});
-
 export const DesignScheduleTaskDialog = ({
   operationalProjectId,
   phases,
@@ -171,6 +152,7 @@ export const DesignScheduleTaskDialog = ({
   members,
   designLeadUserId,
   initialPhaseId,
+  initialNodeId,
   taskWeightTotals,
   task,
   open,
@@ -222,13 +204,28 @@ export const DesignScheduleTaskDialog = ({
     // Most tasks in a design schedule belong to the design department.
     if (departments.some((department) => department.code === DESIGN_DEPARTMENT))
       blank.departmentCode = DESIGN_DEPARTMENT;
-    setForm(task ? taskForm(task) : blank);
+    const item = masterScheduleItems.find((row) => row.nodeId === initialNodeId);
+    if (item) {
+      blank.projectScheduleNodeId = item.nodeId;
+      blank.plannedStart = item.plannedStart.slice(0, 10);
+      blank.plannedEnd = item.plannedEnd.slice(0, 10);
+    }
+    setForm(task ? designTaskForm(task) : blank);
     setError(null);
     setConflict(false);
     setAttempted(false);
     setBaseStatus(task?.status ?? "NotStarted");
     idempotencyKey.current = newIdempotencyKey();
-  }, [open, task, initialPhaseId, phases, departments, taskWeightTotals]);
+  }, [
+    open,
+    task,
+    initialPhaseId,
+    initialNodeId,
+    masterScheduleItems,
+    phases,
+    departments,
+    taskWeightTotals,
+  ]);
 
   // An approver who cannot get the email leaves the list, so the old choice must not stay selected unseen.
   useEffect(() => {
@@ -309,10 +306,12 @@ export const DesignScheduleTaskDialog = ({
     const milestone = masterScheduleItems.find(
       (item) => item.nodeId === form.projectScheduleNodeId,
     );
-    if (
-      milestone &&
-      (form.plannedStart < milestone.plannedStart || form.plannedEnd > milestone.plannedEnd)
-    )
+    // Only the start is blocked here, and only when this save moves it; a late end asks for a reason.
+    const startMoved =
+      !task ||
+      task.projectScheduleNodeId !== form.projectScheduleNodeId ||
+      form.plannedStart < task.plannedStart.slice(0, 10);
+    if (milestone && startMoved && form.plannedStart < milestone.plannedStart)
       return fail("plannedStart", "designProjects.schedule.validation.masterScheduleDates", {
         wbs: milestone.wbsCode,
       });
@@ -358,7 +357,8 @@ export const DesignScheduleTaskDialog = ({
       </p>
     ) : null;
 
-  const save = async () => {
+  const overrun = useScheduleOverrunPrompt();
+  const save = async (explanation?: string) => {
     setAttempted(true);
     const validationError = validate();
     if (validationError) {
@@ -379,20 +379,25 @@ export const DesignScheduleTaskDialog = ({
       name: values.name.trim(),
     };
     try {
-      if (task)
-        await adminApi.updateDesignScheduleTask(
-          operationalProjectId,
-          task.id,
-          request,
-          idempotencyKey.current,
-        );
-      else
-        await adminApi.createDesignScheduleTask(
+      const saved = await overrun.withReason(async (scheduleOverrunReason) => {
+        // A second attempt carries a different body, so it needs its own key.
+        if (scheduleOverrunReason) idempotencyKey.current = newIdempotencyKey();
+        const body = { ...request, scheduleOverrunReason: scheduleOverrunReason ?? explanation };
+        if (task)
+          return adminApi.updateDesignScheduleTask(
+            operationalProjectId,
+            task.id,
+            body,
+            idempotencyKey.current,
+          );
+        return adminApi.createDesignScheduleTask(
           operationalProjectId,
           phaseId,
-          request,
+          body,
           idempotencyKey.current,
         );
+      });
+      if (!saved) return;
       idempotencyKey.current = newIdempotencyKey();
       onOpenChange(false);
       await onSaved();
@@ -407,10 +412,13 @@ export const DesignScheduleTaskDialog = ({
     }
   };
 
+  /** A reason saved on its own must not carry edits the user has not saved. */
+  const unchanged = Boolean(task) && JSON.stringify(form) === JSON.stringify(designTaskForm(task!));
+
   const reloadVersion = async () => {
     const latest = await onReload();
     if (latest) {
-      setForm(taskForm(latest));
+      setForm(designTaskForm(latest));
       setBaseStatus(latest.status);
       setConflict(false);
       setError(t("designProjects.schedule.conflictReloaded"));
@@ -916,6 +924,23 @@ export const DesignScheduleTaskDialog = ({
           )}
           {task && (
             <div className="sm:col-span-2">
+              <ScheduleOverrunHistory
+                frame={task.scheduleFrame}
+                source="designTask"
+                load={() => adminApi.getDesignScheduleTaskOverruns(operationalProjectId, task.id)}
+                version={task.rowVersion}
+                onExplain={
+                  unchanged &&
+                  task.status !== "Completed" &&
+                  !["Pending", "Approved"].includes(task.approvalStatus)
+                    ? (reason) => void save(reason)
+                    : undefined
+                }
+              />
+            </div>
+          )}
+          {task && (
+            <div className="sm:col-span-2">
               <TaskPriorityHistory
                 load={() =>
                   adminApi.getDesignScheduleTaskPriorityHistory(operationalProjectId, task.id)
@@ -1018,6 +1043,7 @@ export const DesignScheduleTaskDialog = ({
             {t(task ? "common.save" : "designProjects.schedule.taskDialog.create")}
           </Button>
         </DialogFooter>
+        {overrun.dialog}
       </DialogContent>
     </Dialog>
   );

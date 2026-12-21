@@ -118,6 +118,7 @@ public interface IDetailDesignScheduleService
     Task<DesignScheduleTaskResponse?> CreateTaskAsync(int projectId, int phaseId, UpsertDesignScheduleTaskRequest request, int callerUserId, CancellationToken ct);
     Task<DesignScheduleTaskResponse?> UpdateTaskAsync(int projectId, int taskId, UpsertDesignScheduleTaskRequest request, int callerUserId, CancellationToken ct);
     Task<IReadOnlyList<TaskPriorityChangeResponse>?> GetTaskPriorityHistoryAsync(int projectId, int taskId, int callerUserId, CancellationToken ct);
+    Task<IReadOnlyList<ScheduleOverrunResponse>?> GetTaskScheduleOverrunsAsync(int projectId, int taskId, int callerUserId, CancellationToken ct);
     Task<DesignScheduleTaskResponse?> SetTaskPriorityAsync(int projectId, int taskId, SetTaskPriorityRequest request, int callerUserId, CancellationToken ct);
     Task<DesignScheduleTaskResponse?> UpdateTaskProgressAsync(int projectId, int taskId, UpdateDesignScheduleTaskProgressRequest request, int callerUserId, CancellationToken ct);
     Task<DesignScheduleTaskResponse?> CompleteTaskAsync(int projectId, int taskId, string rowVersion, int callerUserId, CancellationToken ct);
@@ -324,7 +325,7 @@ public sealed class DetailDesignScheduleService(
         await EnsureCanManageFlowAsync(projectId, phase.DesignProjectId, callerUserId, ct);
         if (string.IsNullOrWhiteSpace(request.Code))
             request.Code = await NextTaskCodeAsync(projectId, phase.DesignProjectId, phase.Code, ct);
-        var status = await ValidateTaskAsync(projectId, phase.DesignProjectId, null, request, ct);
+        var (status, frame) = await ValidateTaskAsync(projectId, phase.DesignProjectId, null, request, ct);
         var predecessorIds = NormalizePredecessors(request.PredecessorTaskIds);
         var ccMemberIds = NormalizeMemberIds(request.CcMemberIds);
         await ValidatePredecessorScopeAsync(projectId, predecessorIds, ct, phase.DesignProjectId);
@@ -367,11 +368,14 @@ public sealed class DetailDesignScheduleService(
         await db.SaveChangesAsync(ct);
         await ReplaceDependenciesAsync(task, predecessorIds, ct);
         ReplaceCcMembers(task, ccMemberIds);
+        var overrun = await ProjectScheduleFrame.RecordAsync(
+            db, frame, projectId, TaskPrioritySources.DesignTask, task.Id, callerUserId, ct);
         await db.SaveChangesAsync(ct);
         var response = await MapTaskAsync(task.Id, ct);
         await AddHistoryAsync(task, "Task", task.Id, "Created", callerUserId, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         await NotifyAssigneeAsync(task, callerUserId, projectId, ct);
+        await NotifyOverrunAsync(overrun, task, callerUserId, ct);
         return response;
     }
 
@@ -393,7 +397,7 @@ public sealed class DetailDesignScheduleService(
             throw new DesignScheduleOperationException(
                 "Đầu việc đang chờ duyệt hoặc đã duyệt không được sửa nội dung.");
         if (string.IsNullOrWhiteSpace(request.Code)) request.Code = task.Code;
-        var status = await ValidateTaskAsync(projectId, task.DesignProjectId, taskId, request, ct);
+        var (status, frame) = await ValidateTaskAsync(projectId, task.DesignProjectId, task, request, ct);
         DesignScheduleRules.ValidateTransition(task.Status, status);
         var predecessorIds = NormalizePredecessors(request.PredecessorTaskIds);
         var ccMemberIds = NormalizeMemberIds(request.CcMemberIds);
@@ -428,11 +432,14 @@ public sealed class DetailDesignScheduleService(
         task.UpdatedByUserId = callerUserId;
         await ReplaceDependenciesAsync(task, predecessorIds, ct);
         ReplaceCcMembers(task, ccMemberIds);
+        var overrun = await ProjectScheduleFrame.RecordAsync(
+            db, frame, projectId, TaskPrioritySources.DesignTask, task.Id, callerUserId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         var response = await MapTaskAsync(task.Id, ct);
         await AddHistoryAsync(task, "Task", task.Id, "Updated", callerUserId, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         if (reassigned) await NotifyAssigneeAsync(task, callerUserId, projectId, ct);
+        await NotifyOverrunAsync(overrun, task, callerUserId, ct);
         return response;
     }
 
@@ -474,16 +481,25 @@ public sealed class DetailDesignScheduleService(
     }
 
     public async Task<IReadOnlyList<TaskPriorityChangeResponse>?> GetTaskPriorityHistoryAsync(
-        int projectId, int taskId, int callerUserId, CancellationToken ct)
+        int projectId, int taskId, int callerUserId, CancellationToken ct) =>
+        await CanViewTaskHistoryAsync(projectId, taskId, callerUserId, ct)
+            ? await TaskPriorityHistory.ListAsync(db, TaskPrioritySources.DesignTask, taskId, ct)
+            : null;
+
+    public async Task<IReadOnlyList<ScheduleOverrunResponse>?> GetTaskScheduleOverrunsAsync(
+        int projectId, int taskId, int callerUserId, CancellationToken ct) =>
+        await CanViewTaskHistoryAsync(projectId, taskId, callerUserId, ct)
+            ? await ProjectScheduleFrame.ListAsync(db, TaskPrioritySources.DesignTask, taskId, ct)
+            : null;
+
+    private async Task<bool> CanViewTaskHistoryAsync(int projectId, int taskId, int callerUserId, CancellationToken ct)
     {
         var dossierId = await db.DesignScheduleTasks.AsNoTracking()
             .Where(item => item.Id == taskId && item.OperationalProjectId == projectId)
             .Select(item => (int?)item.DesignProjectId).SingleOrDefaultAsync(ct);
-        if (dossierId is null ||
-            !await access.CanViewOperationalProjectAsync(callerUserId, projectId, ct) ||
-            !await access.CanViewDesignProjectAsync(callerUserId, dossierId.Value, ct))
-            return null;
-        return await TaskPriorityHistory.ListAsync(db, TaskPrioritySources.DesignTask, taskId, ct);
+        return dossierId is not null &&
+            await access.CanViewOperationalProjectAsync(callerUserId, projectId, ct) &&
+            await access.CanViewDesignProjectAsync(callerUserId, dossierId.Value, ct);
     }
 
     private static TaskPriority ReadPriority(string? value, TaskPriority current) =>
@@ -749,13 +765,14 @@ public sealed class DetailDesignScheduleService(
                 "Người duyệt phải còn được phân công Design Lead của Dự án hoặc bộ môn.");
     }
 
-    private async Task<DesignScheduleStatus> ValidateTaskAsync(
+    private async Task<(DesignScheduleStatus Status, FrameEvaluation? Frame)> ValidateTaskAsync(
         int projectId,
         int designProjectId,
-        int? taskId,
+        DesignScheduleTask? existing,
         UpsertDesignScheduleTaskRequest request,
         CancellationToken ct)
     {
+        var taskId = existing?.Id;
         if (string.IsNullOrWhiteSpace(request.Name))
             throw new DesignScheduleOperationException("Tên công việc là bắt buộc.");
         var status = DesignScheduleRules.ParseStatus(request.Status);
@@ -767,7 +784,6 @@ public sealed class DetailDesignScheduleService(
         DesignScheduleRules.ValidateDatesAndStatus(plannedStart, plannedEnd,
             request.ActualStart, request.ActualEnd, status, request.ProgressPercent, request.Weight,
             request.IsMilestone);
-        await ValidateProjectScheduleNodeAsync(projectId, request.ProjectScheduleNodeId, plannedStart, plannedEnd, ct);
         var department = NormalizeDepartmentCode(request.DepartmentCode);
         if (!await db.RoleGroups.AsNoTracking().AnyAsync(group =>
                 group.IsActive && group.Code.ToUpper() == department, ct))
@@ -850,27 +866,30 @@ public sealed class DetailDesignScheduleService(
                 item.DesignProjectId == designProjectId &&
                 item.Id != taskId, ct))
             throw new DesignScheduleOperationException("Mã công việc đã tồn tại trong lịch thiết kế.");
-        return status;
+        // Last, so nobody types an overrun reason for a save that another rule refuses anyway.
+        var frame = await ProjectScheduleFrame.EvaluateAsync(db, projectId, TaskPrioritySources.DesignTask, taskId,
+            new FrameInput(request.ProjectScheduleNodeId, plannedStart, plannedEnd, existing?.ProjectScheduleNodeId,
+                existing?.PlannedStart, existing?.PlannedEnd, Reason: request.ScheduleOverrunReason),
+            FrameRefused, ct);
+        return (status, frame);
     }
 
-    private async Task ValidateProjectScheduleNodeAsync(
-        int projectId, Guid? nodeId, DateOnly plannedStart, DateOnly plannedEnd, CancellationToken ct)
-    {
-        var publishedRevisionId = await db.ProjectScheduleRevisions.AsNoTracking().Where(item =>
-                item.OperationalProjectId == projectId && item.Status == ProjectScheduleRevisionStatus.Published)
-            .OrderByDescending(item => item.Version).Select(item => (int?)item.Id).FirstOrDefaultAsync(ct);
-        if (!publishedRevisionId.HasValue)
+    private static DesignScheduleOperationException FrameRefused(FrameRefusal refusal, FrameWindow? frame) =>
+        new(refusal switch
         {
-            if (nodeId.HasValue) throw new DesignScheduleOperationException("Chưa có tiến độ tổng thể đã phát hành để liên kết đầu việc.");
-            return;
-        }
-        if (!nodeId.HasValue)
-            throw new DesignScheduleOperationException("Cần liên kết đầu việc với một mốc WBS trong tiến độ tổng thể đã phát hành.");
-        var item = await db.ProjectScheduleItems.AsNoTracking().SingleOrDefaultAsync(entry =>
-            entry.RevisionId == publishedRevisionId.Value && entry.NodeId == nodeId.Value, ct);
-        if (item is null) throw new DesignScheduleOperationException("Mốc WBS đã bị gỡ khỏi tiến độ tổng thể hiện hành. Chọn lại mốc đang phát hành.");
-        if (plannedStart < item.PlannedStart || plannedEnd > item.PlannedEnd)
-            throw new DesignScheduleOperationException($"Ngày của đầu việc phải nằm trong khung WBS {item.WbsCode} ({item.PlannedStart:yyyy-MM-dd} đến {item.PlannedEnd:yyyy-MM-dd}).");
+            FrameRefusal.NoPublishedSchedule => "Chưa có tiến độ tổng thể đã phát hành để liên kết đầu việc.",
+            FrameRefusal.NodeRequired => "Cần liên kết đầu việc với một mốc WBS trong tiến độ tổng thể đã phát hành.",
+            FrameRefusal.NodeNotPublished => "Mốc WBS đã bị gỡ khỏi tiến độ tổng thể hiện hành. Chọn lại mốc đang phát hành.",
+            _ => $"Ngày bắt đầu của đầu việc không được trước ngày bắt đầu của WBS {frame!.WbsCode} ({frame.ItemStart:yyyy-MM-dd}).",
+        });
+
+    private async Task NotifyOverrunAsync(
+        ProjectScheduleOverrun? overrun, DesignScheduleTask task, int actorUserId, CancellationToken ct)
+    {
+        if (overrun is null) return;
+        var leadUserId = await db.DesignProjects.AsNoTracking().Where(item => item.Id == task.DesignProjectId)
+            .Select(item => item.DesignLeadUserId).SingleOrDefaultAsync(ct);
+        await ProjectScheduleFrame.NotifyAsync(db, notifications, logger, overrun, task.Name, leadUserId, actorUserId, ct);
     }
 
     private async Task ReplaceDependenciesAsync(
@@ -1178,6 +1197,11 @@ public sealed class DetailDesignScheduleService(
                 LabelKey = group.LabelKey,
             })
             .ToListAsync(ct);
+        var items = skip >= ordered.Count
+            ? []
+            : ordered.Skip((int)skip).Take(query.PageSize).ToList();
+        var mapped = items.Select(task => MapTask(task, today)).ToList();
+        await AttachFramesAsync(projectId, designProjectId, items, mapped, ct);
         return new DesignScheduleResponse
         {
             OperationalProjectId = projectId,
@@ -1194,10 +1218,7 @@ public sealed class DetailDesignScheduleService(
                 Page = query.Page,
                 PageSize = query.PageSize,
                 TotalCount = ordered.Count,
-                Items = skip >= ordered.Count
-                    ? []
-                    : ordered.Skip((int)skip).Take(query.PageSize)
-                        .Select(task => MapTask(task, today)).ToList(),
+                Items = mapped,
             },
         };
     }
@@ -1216,13 +1237,31 @@ public sealed class DetailDesignScheduleService(
         }, DateOnly.FromDateTime(DateTime.UtcNow));
     }
 
-    private async Task<DesignScheduleTaskResponse> MapTaskAsync(int taskId, CancellationToken ct) =>
-        MapTask(await db.DesignScheduleTasks.AsNoTracking().Include(item => item.Phase)
+    private async Task<DesignScheduleTaskResponse> MapTaskAsync(int taskId, CancellationToken ct)
+    {
+        var task = await db.DesignScheduleTasks.AsNoTracking().Include(item => item.Phase)
             .Include(item => item.Predecessors).Include(item => item.Successors)
             .Include(item => item.CcMembers)
             .Include(item => item.Vendor).Include(item => item.DownstreamContract)
-            .SingleAsync(item => item.Id == taskId, ct),
-            DateOnly.FromDateTime(DateTime.UtcNow));
+            .SingleAsync(item => item.Id == taskId, ct);
+        var response = MapTask(task, DateOnly.FromDateTime(DateTime.UtcNow));
+        await AttachFramesAsync(task.OperationalProjectId, task.DesignProjectId, [task], [response], ct);
+        return response;
+    }
+
+    private async Task AttachFramesAsync(
+        int projectId, int designProjectId, IReadOnlyList<DesignScheduleTask> tasks,
+        IReadOnlyList<DesignScheduleTaskResponse> responses, CancellationToken ct)
+    {
+        var dossier = await db.DesignProjects.AsNoTracking().Where(item => item.Id == designProjectId)
+            .Select(item => item.Status).SingleOrDefaultAsync(ct);
+        var rows = tasks.Where(task => task.ProjectScheduleNodeId.HasValue)
+            .Select(task => new FrameRow(task.Id, projectId, task.ProjectScheduleNodeId!.Value, task.PlannedStart,
+                task.PlannedEnd, ProjectScheduleLinkedWork.IsOpen(task.Status, task.ApprovalStatus, dossier)))
+            .ToList();
+        var states = await ProjectScheduleFrame.StatesAsync(db, TaskPrioritySources.DesignTask, rows, ct);
+        foreach (var response in responses) response.ScheduleFrame = states.GetValueOrDefault(response.Id);
+    }
 
     private static DesignSchedulePhaseResponse MapPhase(
         DesignSchedulePhase phase,

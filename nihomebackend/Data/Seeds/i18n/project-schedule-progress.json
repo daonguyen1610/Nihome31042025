@@ -430,5 +430,365 @@
     "en": "Back to master schedule",
     "zh": "返回总体进度",
     "ja": "全体工程に戻る"
+  },
+  {
+    "key": "scheduleGantt.title",
+    "category": "operationalProjects",
+    "vi": "Gantt tiến độ",
+    "en": "Schedule Gantt",
+    "zh": "进度甘特图",
+    "ja": "工程ガントチャート"
+  },
+  {
+    "key": "scheduleGantt.view.list",
+    "category": "operationalProjects",
+    "vi": "Danh sách",
+    "en": "List",
+    "zh": "列表",
+    "ja": "一覧"
+  },
+  {
+    "key": "scheduleGantt.view.gantt",
+    "category": "operationalProjects",
+    "vi": "Gantt",
+    "en": "Gantt",
+    "zh": "甘特图",
+    "ja": "ガント"
+  },
+  {
+    "key": "scheduleGantt.legend.frame",
+    "category": "operationalProjects",
+    "vi": "Khung tiến độ tổng",
+    "en": "Master schedule window",
+    "zh": "总体进度范围",
+    "ja": "全体工程の期間"
+  },
+  {
+    "key": "scheduleGantt.zoom.fit",
+    "category": "operationalProjects",
+    "vi": "Vừa màn hình",
+    "en": "Fit to width",
+    "zh": "适应宽度",
+    "ja": "幅に合わせる"
+  },
+  {
+    "key": "scheduleGantt.zoom.day",
+    "category": "operationalProjects",
+    "vi": "Theo ngày",
+    "en": "Day by day",
+    "zh": "按天",
+    "ja": "日単位"
+  },
+  {
+    "key": "scheduleGantt.zoomHint",
+    "category": "operationalProjects",
+    "vi": "Ngày đang rất hẹp. Chọn Theo ngày để kéo chính xác.",
+    "en": "Days are very narrow. Choose Day by day to drag precisely.",
+    "zh": "日期列很窄。选择“按天”可精确拖动。",
+    "ja": "日付の幅が狭いため、正確にドラッグするには「日単位」を選んでください。"
+  },
+  {
+    "key": "scheduleGantt.dragHint",
+    "category": "operationalProjects",
+    "vi": "Kéo thanh để dời ngày, kéo mép phải để đổi ngày kết thúc.",
+    "en": "Drag a bar to move it, drag its right edge to change the end date.",
+    "zh": "拖动条形可移动日期，拖动右边缘可更改结束日期。",
+    "ja": "バーをドラッグして移動し、右端をドラッグして終了日を変更します。"
+  },
+  {
+    "key": "scheduleGantt.readOnlyMobile",
+    "category": "operationalProjects",
+    "vi": "Trên điện thoại chỉ xem được. Chạm vào thanh để sửa ngày.",
+    "en": "View only on a phone. Tap a bar to edit its dates.",
+    "zh": "手机上只能查看。点击条形可修改日期。",
+    "ja": "スマートフォンでは閲覧のみです。バーをタップして日付を編集します。"
+  },
+  {
+    "key": "scheduleGantt.resize",
+    "category": "operationalProjects",
+    "vi": "Đổi ngày kết thúc của {name}",
+    "en": "Change the end date of {name}",
+    "zh": "更改 {name} 的结束日期",
+    "ja": "{name} の終了日を変更"
+  },
+  {
+    "key": "scheduleGantt.movedTo",
+    "category": "operationalProjects",
+    "vi": "{name}: từ {start} đến {end}",
+    "en": "{name}: {start} to {end}",
+    "zh": "{name}：{start} 至 {end}",
+    "ja": "{name}：{start} ～ {end}"
+  },
+  {
+    "key": "scheduleGantt.saved",
+    "category": "operationalProjects",
+    "vi": "Đã lưu ngày mới",
+    "en": "New dates saved",
+    "zh": "已保存新日期",
+    "ja": "新しい日付を保存しました"
+  },
+  {
+    "key": "scheduleGantt.showAllItems",
+    "category": "operationalProjects",
+    "vi": "Hiện toàn bộ tiến độ tổng",
+    "en": "Show the whole master schedule",
+    "zh": "显示完整总体进度",
+    "ja": "全体工程をすべて表示"
+  },
+  {
+    "key": "scheduleGantt.searchItems",
+    "category": "operationalProjects",
+    "vi": "Tìm theo mã hoặc tên",
+    "en": "Search by code or name",
+    "zh": "按编号或名称搜索",
+    "ja": "コードまたは名称で検索"
+  },
+  {
+    "key": "scheduleGantt.addTask",
+    "category": "operationalProjects",
+    "vi": "Thêm công việc",
+    "en": "Add task",
+    "zh": "添加任务",
+    "ja": "タスクを追加"
+  },
+  {
+    "key": "scheduleGantt.tooManyRows",
+    "category": "operationalProjects",
+    "vi": "Có {count} dòng. Hãy lọc bớt để xem Gantt.",
+    "en": "{count} rows. Narrow the filter to see the Gantt.",
+    "zh": "共 {count} 行。请缩小筛选范围以查看甘特图。",
+    "ja": "{count} 行あります。ガントを表示するには絞り込んでください。"
+  },
+  {
+    "key": "scheduleGantt.noScheduleAccess",
+    "category": "operationalProjects",
+    "vi": "Bạn không xem được tiến độ tổng của dự án nên không thấy khung ngày.",
+    "en": "You cannot view this project's master schedule, so date windows are hidden.",
+    "zh": "您无权查看该项目的总体进度，因此不显示日期范围。",
+    "ja": "このプロジェクトの全体工程を閲覧できないため、期間は表示されません。"
+  },
+  {
+    "key": "scheduleGantt.empty",
+    "category": "operationalProjects",
+    "vi": "Chưa có công việc gắn vào tiến độ tổng. Bật Hiện toàn bộ tiến độ tổng để chọn mục và thêm công việc.",
+    "en": "No task is linked to the master schedule yet. Turn on Show the whole master schedule to pick an item and add a task.",
+    "zh": "尚无任务关联到总体进度。打开“显示完整总体进度”选择项目并添加任务。",
+    "ja": "全体工程に紐づくタスクはまだありません。「全体工程をすべて表示」をオンにして項目を選び、タスクを追加してください。"
+  },
+  {
+    "key": "scheduleFrame.state.OverrunExplained",
+    "category": "operationalProjects",
+    "vi": "Vượt {days} ngày, đã giải trình",
+    "en": "{days} day(s) over, explained",
+    "zh": "超期 {days} 天，已说明",
+    "ja": "{days} 日超過、理由あり"
+  },
+  {
+    "key": "scheduleFrame.state.OverrunUnexplained",
+    "category": "operationalProjects",
+    "vi": "Vượt {days} ngày, cần giải trình",
+    "en": "{days} day(s) over, needs a reason",
+    "zh": "超期 {days} 天，需说明",
+    "ja": "{days} 日超過、理由が必要"
+  },
+  {
+    "key": "scheduleFrame.state.OutsideFrame",
+    "category": "operationalProjects",
+    "vi": "Vượt {days} ngày ngoài khung",
+    "en": "{days} day(s) outside the window",
+    "zh": "超出范围 {days} 天",
+    "ja": "期間を {days} 日超過"
+  },
+  {
+    "key": "scheduleFrame.startsBeforeItem",
+    "category": "operationalProjects",
+    "vi": "Bắt đầu trước khung",
+    "en": "Starts before the window",
+    "zh": "开始早于范围",
+    "ja": "期間より前に開始"
+  },
+  {
+    "key": "scheduleFrame.window",
+    "category": "operationalProjects",
+    "vi": "Mục {wbs}: {start} đến {end}",
+    "en": "Item {wbs}: {start} to {end}",
+    "zh": "项目 {wbs}：{start} 至 {end}",
+    "ja": "項目 {wbs}：{start} ～ {end}"
+  },
+  {
+    "key": "scheduleFrame.nextStep.workTask",
+    "category": "operationalProjects",
+    "vi": "Tiến độ tổng đã đổi khung. Hãy sửa ngày cho vào khung, hoặc bấm Giải trình vượt tiến độ.",
+    "en": "The master schedule window changed. Move the dates inside it, or choose Explain the schedule overrun.",
+    "zh": "总体进度范围已变更。请将日期调整到范围内，或点击“说明进度超期”填写原因。",
+    "ja": "全体工程の期間が変わりました。日付を期間内に直すか、「工程超過の理由」から理由を入力してください。"
+  },
+  {
+    "key": "scheduleFrame.nextStep.designTask",
+    "category": "operationalProjects",
+    "vi": "Tiến độ tổng đã đổi khung. Hãy sửa ngày cho vào khung, hoặc bấm Giải trình vượt tiến độ.",
+    "en": "The master schedule window changed. Move the dates inside it, or choose Explain the schedule overrun.",
+    "zh": "总体进度范围已变更。请将日期调整到范围内，或点击“说明进度超期”填写原因。",
+    "ja": "全体工程の期間が変わりました。日付を期間内に直すか、「工程超過の理由」から理由を入力してください。"
+  },
+  {
+    "key": "scheduleFrame.nextStep.constructionTask",
+    "category": "operationalProjects",
+    "vi": "Tiến độ tổng đã đổi khung. Hãy sửa ngày cho vào khung. Cần thêm thời gian thì lập phiếu gia hạn và chờ bản tiến độ tổng mới.",
+    "en": "The master schedule window changed. Move the dates inside it. To get more time, raise a schedule extension request and wait for a new master schedule version.",
+    "zh": "总体进度范围已变更。请将日期调整到范围内。如需更多时间，请提交进度延期申请并等待新版总体进度。",
+    "ja": "全体工程の期間が変わりました。日付を期間内に直してください。期間の延長が必要な場合は、工期延長申請を作成し、新しい全体工程の版をお待ちください。"
+  },
+  {
+    "key": "scheduleFrame.source.WorkTask",
+    "category": "operationalProjects",
+    "vi": "Công việc phòng ban",
+    "en": "Department task",
+    "zh": "部门任务",
+    "ja": "部門タスク"
+  },
+  {
+    "key": "scheduleFrame.source.DesignTask",
+    "category": "operationalProjects",
+    "vi": "Công việc thiết kế",
+    "en": "Design task",
+    "zh": "设计任务",
+    "ja": "設計タスク"
+  },
+  {
+    "key": "scheduleFrame.source.ConstructionTask",
+    "category": "operationalProjects",
+    "vi": "Công việc thi công",
+    "en": "Construction task",
+    "zh": "施工任务",
+    "ja": "施工タスク"
+  },
+  {
+    "key": "scheduleOverrun.dialogTitle",
+    "category": "operationalProjects",
+    "vi": "Giải trình vượt tiến độ",
+    "en": "Explain the schedule overrun",
+    "zh": "说明进度超期",
+    "ja": "工程超過の理由"
+  },
+  {
+    "key": "scheduleOverrun.reasonLabel",
+    "category": "operationalProjects",
+    "vi": "Vì sao cần thêm thời gian?",
+    "en": "Why is more time needed?",
+    "zh": "为什么需要更多时间？",
+    "ja": "時間が追加で必要な理由"
+  },
+  {
+    "key": "scheduleOverrun.reasonPlaceholder",
+    "category": "operationalProjects",
+    "vi": "Ví dụ: chờ khách duyệt mẫu vật liệu",
+    "en": "For example: waiting for the client to approve material samples",
+    "zh": "例如：等待客户确认材料样品",
+    "ja": "例：お客様の材料サンプル承認待ち"
+  },
+  {
+    "key": "scheduleOverrun.confirm",
+    "category": "operationalProjects",
+    "vi": "Lưu kèm giải trình",
+    "en": "Save with reason",
+    "zh": "附原因保存",
+    "ja": "理由を付けて保存"
+  },
+  {
+    "key": "scheduleOverrun.details",
+    "category": "operationalProjects",
+    "vi": "Mục {wbs} kết thúc ngày {itemEnd}. Ngày mới {taskEnd} vượt {days} ngày. PM và người lập tiến độ sẽ được báo.",
+    "en": "Item {wbs} ends on {itemEnd}. The new date {taskEnd} is {days} day(s) over. The project manager and the schedule author are notified.",
+    "zh": "项目 {wbs} 于 {itemEnd} 结束。新日期 {taskEnd} 超出 {days} 天。项目经理和进度编制人将收到通知。",
+    "ja": "項目 {wbs} の終了日は {itemEnd} です。新しい日付 {taskEnd} は {days} 日超過します。PM と工程作成者に通知されます。"
+  },
+  {
+    "key": "scheduleOverrun.contractWarning",
+    "category": "operationalProjects",
+    "vi": "Ngày này cũng vượt hạn hợp đồng {days} ngày.",
+    "en": "This date is also {days} day(s) past the contract deadline.",
+    "zh": "该日期还超出合同期限 {days} 天。",
+    "ja": "この日付は契約期限も {days} 日超過します。"
+  },
+  {
+    "key": "scheduleOverrun.error.reasonRequired",
+    "category": "operationalProjects",
+    "vi": "Công việc kết thúc sau mục WBS {wbsCode} (hạn {itemEnd}) {daysOver} ngày. Hãy nhập lý do.",
+    "en": "The task ends {daysOver} day(s) after WBS item {wbsCode} (due {itemEnd}). Enter a reason.",
+    "zh": "任务比 WBS 项 {wbsCode}（期限 {itemEnd}）晚 {daysOver} 天。请填写原因。",
+    "ja": "タスクの終了が WBS 項目 {wbsCode}（期限 {itemEnd}）より {daysOver} 日遅れます。理由を入力してください。"
+  },
+  {
+    "key": "scheduleOverrun.history.title",
+    "category": "operationalProjects",
+    "vi": "Lịch sử giải trình tiến độ",
+    "en": "Schedule overrun history",
+    "zh": "进度超期说明记录",
+    "ja": "工程超過の理由履歴"
+  },
+  {
+    "key": "scheduleOverrun.history.loadFailed",
+    "category": "operationalProjects",
+    "vi": "Không tải được lịch sử giải trình",
+    "en": "Could not load the explanation history",
+    "zh": "无法加载说明记录",
+    "ja": "理由履歴を読み込めませんでした"
+  },
+  {
+    "key": "scheduleOverrun.history.row",
+    "category": "operationalProjects",
+    "vi": "Mục {wbs} (hạn {itemEnd}): kết thúc {taskEnd}, vượt {days} ngày",
+    "en": "Item {wbs} (due {itemEnd}): ends {taskEnd}, {days} day(s) over",
+    "zh": "项目 {wbs}（期限 {itemEnd}）：结束 {taskEnd}，超 {days} 天",
+    "ja": "項目 {wbs}（期限 {itemEnd}）：終了 {taskEnd}、{days} 日超過"
+  },
+  {
+    "key": "scheduleOverrun.publishWarnings.title",
+    "category": "operationalProjects",
+    "vi": "{count} công việc đang mở nằm ngoài khung của bản này",
+    "en": "{count} open task(s) fall outside this version",
+    "zh": "有 {count} 个未完成任务超出本版本范围",
+    "ja": "未完了のタスク {count} 件がこの版の期間外です"
+  },
+  {
+    "key": "scheduleOverrun.publishWarnings.snapshot",
+    "category": "operationalProjects",
+    "vi": "Danh sách ghi lại lúc phát hành",
+    "en": "Recorded at publication",
+    "zh": "发布时记录",
+    "ja": "公開時の記録"
+  },
+  {
+    "key": "scheduleOverrun.publishWarnings.row",
+    "category": "operationalProjects",
+    "vi": "{wbs} · {source} · {task}: {start} đến {end}",
+    "en": "{wbs} · {source} · {task}: {start} to {end}",
+    "zh": "{wbs} · {source} · {task}：{start} 至 {end}",
+    "ja": "{wbs} · {source} · {task}：{start} ～ {end}"
+  },
+  {
+    "key": "scheduleOverrun.counts.overrun",
+    "category": "operationalProjects",
+    "vi": "{count} công việc vượt khung",
+    "en": "{count} task(s) over the window",
+    "zh": "{count} 个任务超期",
+    "ja": "{count} 件が期間超過"
+  },
+  {
+    "key": "scheduleOverrun.counts.needsAction",
+    "category": "operationalProjects",
+    "vi": "{count} công việc cần xử lý",
+    "en": "{count} task(s) need action",
+    "zh": "{count} 个任务需处理",
+    "ja": "{count} 件が対応待ち"
+  },
+  {
+    "key": "scheduleOverrun.counts.row",
+    "category": "operationalProjects",
+    "vi": "{count} vượt khung",
+    "en": "{count} over",
+    "zh": "{count} 个超期",
+    "ja": "{count} 件超過"
   }
 ]

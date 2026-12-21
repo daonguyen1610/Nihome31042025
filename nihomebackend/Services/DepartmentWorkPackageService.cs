@@ -69,12 +69,14 @@ public sealed partial class DepartmentWorkPackageService(
         var callerGroupId = await UserRoleGroupIdAsync(callerUserId, ct);
         var departmentManager = await permissions.HasAsync(callerUserId, ManagePermission, ct);
         var clock = await DisplayClockAsync(ct);
+        var items = rows.Select(item => MapPackage(item, callerUserId, admin, callerGroupId, departmentManager, clock)).ToList();
+        await AttachFramesAsync(rows, items, ct);
         return new DepartmentWorkPackageListResponse
         {
             Page = page,
             PageSize = pageSize,
             TotalCount = total,
-            Items = rows.Select(item => MapPackage(item, callerUserId, admin, callerGroupId, departmentManager, clock)).ToList(),
+            Items = items,
         };
     }
 
@@ -146,6 +148,7 @@ public sealed partial class DepartmentWorkPackageService(
         var callerGroupId = await UserRoleGroupIdAsync(callerUserId, ct);
         var departmentManager = await permissions.HasAsync(callerUserId, ManagePermission, ct);
         var response = MapPackage(item, callerUserId, admin, callerGroupId, departmentManager, await DisplayClockAsync(ct));
+        await AttachFramesAsync([item], [response], ct);
         if (item.Purpose == WorkPackagePurpose.ProcurementInputPricing)
             response.BoqWorkbooks = await ListBoqWorkbooksAsync(id, ct);
         // Decide buttons show only for the approver the sender chose (the
@@ -483,8 +486,9 @@ public sealed partial class DepartmentWorkPackageService(
             throw Error("Đầu việc Pháp lý phải được tạo cùng giấy phép qua bước Thiết lập Pháp lý.");
         if (package.Status is WorkPackageStatus.Completed or WorkPackageStatus.Cancelled)
             throw Error("Nhóm công việc đã kết thúc và không thể thêm đầu việc.");
-        await ValidateTaskAsync(package, null, request, ct);
+        // Inside the transaction, so the schedule lock it takes lasts until the task is written.
         await using var transaction = await BeginTransactionAsync(ct);
+        var frame = await ValidateTaskAsync(package, null, request, ct);
         var now = DateTime.UtcNow;
         var task = new DepartmentWorkTask
         {
@@ -510,6 +514,9 @@ public sealed partial class DepartmentWorkPackageService(
         TouchPackage(package, callerUserId, now);
         db.DepartmentWorkTasks.Add(task);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        // The history row needs the task id, so it is added after the first save, in the same transaction.
+        var overrun = await RecordOverrunAsync(package, frame, task.Id, callerUserId, ct);
+        if (overrun is not null) await CrmConcurrency.SaveChangesAsync(db, ct);
         if (task.ParentTaskId.HasValue)
         {
             await RollupParentTasksAsync(packageId, task.ParentTaskId.Value, callerUserId, ct);
@@ -519,6 +526,8 @@ public sealed partial class DepartmentWorkPackageService(
         await AddHistoryAsync(packageId, "Task", task.Id, "Created", response, callerUserId, ct);
         await CommitAsync(transaction, ct);
         await NotifyTaskAssignedAsync(package, task, ct);
+        await ProjectScheduleFrame.NotifyAsync(
+            db, notifications, logger, overrun, task.Title, package.LeadUserId, callerUserId, ct);
         return response;
     }
 
@@ -543,8 +552,8 @@ public sealed partial class DepartmentWorkPackageService(
             throw Error("Đầu việc đã kết thúc và không thể chỉnh sửa nội dung phân công.");
         if (request.ParentTaskId.HasValue && request.ParentTaskId != task.ParentTaskId)
             throw Error("Không thể chuyển đầu việc sang công việc cha khác sau khi tạo.");
-        await ValidateTaskAsync(package, taskId, request, ct);
         await using var transaction = await BeginTransactionAsync(ct);
+        var frame = await ValidateTaskAsync(package, task, request, ct);
         CrmConcurrency.Apply(db, task, request.RowVersion);
         var assigneeChanged = task.AssigneeUserId != request.AssigneeUserId;
         task.WbsCode = request.WbsCode.Trim();
@@ -563,11 +572,14 @@ public sealed partial class DepartmentWorkPackageService(
         task.UpdatedByUserId = callerUserId;
         SyncTaskLinks(task, request);
         TouchPackage(package, callerUserId, DateTime.UtcNow);
+        var overrun = await RecordOverrunAsync(package, frame, task.Id, callerUserId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         var response = await LoadTaskAsync(task.Id, callerUserId, await IsAdministratorAsync(callerUserId, ct), ct);
         await AddHistoryAsync(packageId, "Task", task.Id, "Updated", response, callerUserId, ct);
         await CommitAsync(transaction, ct);
         if (assigneeChanged) await NotifyTaskAssignedAsync(package, task, ct);
+        await ProjectScheduleFrame.NotifyAsync(
+            db, notifications, logger, overrun, task.Title, package.LeadUserId, callerUserId, ct);
         return response;
     }
 
@@ -616,6 +628,14 @@ public sealed partial class DepartmentWorkPackageService(
         var package = await GetAsync(packageId, callerUserId, canViewAll, ct);
         if (package is null || package.Tasks.All(task => task.Id != taskId)) return null;
         return await TaskPriorityHistory.ListAsync(db, TaskPrioritySources.WorkTask, taskId, ct);
+    }
+
+    public async Task<IReadOnlyList<ScheduleOverrunResponse>?> GetTaskScheduleOverrunsAsync(
+        int packageId, int taskId, int callerUserId, bool canViewAll, CancellationToken ct = default)
+    {
+        var package = await GetAsync(packageId, callerUserId, canViewAll, ct);
+        if (package is null || package.Tasks.All(task => task.Id != taskId)) return null;
+        return await ProjectScheduleFrame.ListAsync(db, TaskPrioritySources.WorkTask, taskId, ct);
     }
 
     private static TaskPriority ReadPriority(string? value, TaskPriority current) =>
@@ -1071,12 +1091,13 @@ public sealed partial class DepartmentWorkPackageService(
         await permissions.HasAsync(callerUserId, AssignPermission, ct) &&
         await projectAccess.CanViewOperationalProjectAsync(callerUserId, projectId, ct);
 
-    private async Task ValidateTaskAsync(
+    private async Task<FrameEvaluation?> ValidateTaskAsync(
         DepartmentWorkPackage package,
-        int? taskId,
+        DepartmentWorkTask? existing,
         UpsertDepartmentWorkTaskRequest request,
         CancellationToken ct)
     {
+        var taskId = existing?.Id;
         await EnsureTenderIsMutableAsync(package, ct);
         if (!taskId.HasValue && request.ParentTaskId.HasValue)
         {
@@ -1104,12 +1125,6 @@ public sealed partial class DepartmentWorkPackageService(
         }
         if (request.PlannedEnd < request.PlannedStart)
             throw Error("Ngày kết thúc đầu việc không được trước ngày bắt đầu.");
-        if (package.OperationalProjectId.HasValue)
-            await ValidateProjectScheduleNodeAsync(package.OperationalProjectId.Value, request.ProjectScheduleNodeId,
-                DateOnly.FromDateTime(AsUtcDate(request.PlannedStart)),
-                DateOnly.FromDateTime(AsUtcDate(request.PlannedEnd)), ct);
-        else if (request.ProjectScheduleNodeId.HasValue)
-            throw Error("Chỉ đầu việc thuộc dự án mới được liên kết với mốc WBS của tiến độ tổng thể.");
         if (request.ApproverUserId == request.AssigneeUserId)
             throw Error("Người duyệt phải khác người phụ trách đầu việc.");
         // Nobody is defaulted to the confirmer: the requester picks one. Only a task its own assigner
@@ -1186,27 +1201,39 @@ public sealed partial class DepartmentWorkPackageService(
         }
         if (taskId.HasValue && await CreatesDependencyCycleAsync(taskId.Value, predecessorIds, ct))
             throw Error("Quan hệ công tác trước tạo thành vòng lặp không hợp lệ.");
+        // Last, so nobody types an overrun reason for a save that another rule refuses anyway.
+        FrameEvaluation? frame = null;
+        if (package.OperationalProjectId.HasValue)
+            frame = await ProjectScheduleFrame.EvaluateAsync(db, package.OperationalProjectId.Value,
+                TaskPrioritySources.WorkTask, taskId,
+                new FrameInput(request.ProjectScheduleNodeId,
+                    DateOnly.FromDateTime(AsUtcDate(request.PlannedStart)),
+                    DateOnly.FromDateTime(AsUtcDate(request.PlannedEnd)),
+                    existing?.ProjectScheduleNodeId,
+                    existing is null ? null : DateOnly.FromDateTime(existing.PlannedStart),
+                    existing is null ? null : DateOnly.FromDateTime(existing.PlannedEnd),
+                    Reason: request.ScheduleOverrunReason),
+                FrameRefused, ct);
+        else if (request.ProjectScheduleNodeId.HasValue)
+            throw Error("Chỉ đầu việc thuộc dự án mới được liên kết với mốc WBS của tiến độ tổng thể.");
+        return frame;
     }
 
-    private async Task ValidateProjectScheduleNodeAsync(
-        int projectId, Guid? nodeId, DateOnly plannedStart, DateOnly plannedEnd, CancellationToken ct)
-    {
-        var publishedRevisionId = await db.ProjectScheduleRevisions.AsNoTracking().Where(item =>
-                item.OperationalProjectId == projectId && item.Status == ProjectScheduleRevisionStatus.Published)
-            .OrderByDescending(item => item.Version).Select(item => (int?)item.Id).FirstOrDefaultAsync(ct);
-        if (!publishedRevisionId.HasValue)
+    private DepartmentWorkPackageOperationException FrameRefused(FrameRefusal refusal, FrameWindow? frame) =>
+        Error(refusal switch
         {
-            if (nodeId.HasValue) throw Error("Chưa có tiến độ tổng thể đã phát hành để liên kết đầu việc.");
-            return;
-        }
-        if (!nodeId.HasValue)
-            throw Error("Cần liên kết đầu việc với một mốc WBS trong tiến độ tổng thể đã phát hành.");
-        var item = await db.ProjectScheduleItems.AsNoTracking().SingleOrDefaultAsync(entry =>
-            entry.RevisionId == publishedRevisionId.Value && entry.NodeId == nodeId.Value, ct);
-        if (item is null) throw Error("Mốc WBS đã bị gỡ khỏi tiến độ tổng thể hiện hành. Chọn lại mốc đang phát hành.");
-        if (plannedStart < item.PlannedStart || plannedEnd > item.PlannedEnd)
-            throw Error($"Ngày của đầu việc phải nằm trong khung WBS {item.WbsCode} ({item.PlannedStart:yyyy-MM-dd} đến {item.PlannedEnd:yyyy-MM-dd}).");
-    }
+            FrameRefusal.NoPublishedSchedule => "Chưa có tiến độ tổng thể đã phát hành để liên kết đầu việc.",
+            FrameRefusal.NodeRequired => "Cần liên kết đầu việc với một mốc WBS trong tiến độ tổng thể đã phát hành.",
+            FrameRefusal.NodeNotPublished => "Mốc WBS đã bị gỡ khỏi tiến độ tổng thể hiện hành. Chọn lại mốc đang phát hành.",
+            _ => $"Ngày bắt đầu của đầu việc không được trước ngày bắt đầu của WBS {frame!.WbsCode} ({frame.ItemStart:yyyy-MM-dd}).",
+        });
+
+    private async Task<ProjectScheduleOverrun?> RecordOverrunAsync(
+        DepartmentWorkPackage package, FrameEvaluation? frame, int taskId, int callerUserId, CancellationToken ct) =>
+        package.OperationalProjectId is { } projectId
+            ? await ProjectScheduleFrame.RecordAsync(
+                db, frame, projectId, TaskPrioritySources.WorkTask, taskId, callerUserId, ct)
+            : null;
 
     private static int ResolveTaskDepartmentRoleGroupId(
         DepartmentWorkPackage package,
@@ -1571,8 +1598,10 @@ public sealed partial class DepartmentWorkPackageService(
     {
         var callerGroupId = await UserRoleGroupIdAsync(callerUserId, ct);
         var departmentManager = await permissions.HasAsync(callerUserId, ManagePermission, ct);
-        return MapPackage(await BaseQuery().SingleAsync(item => item.Id == id, ct), callerUserId, admin,
-            callerGroupId, departmentManager, await DisplayClockAsync(ct));
+        var package = await BaseQuery().SingleAsync(item => item.Id == id, ct);
+        var response = MapPackage(package, callerUserId, admin, callerGroupId, departmentManager, await DisplayClockAsync(ct));
+        await AttachFramesAsync([package], [response], ct);
+        return response;
     }
 
     private async Task<DepartmentWorkTaskResponse> LoadTaskAsync(int taskId, int callerUserId, bool admin, CancellationToken ct)
@@ -1597,9 +1626,32 @@ public sealed partial class DepartmentWorkPackageService(
         var isProjectManager = task.WorkPackage.OperationalProjectId.HasValue &&
             await db.OperationalProjects.AsNoTracking().AnyAsync(project =>
                 project.Id == task.WorkPackage.OperationalProjectId && project.ProjectManagerUserId == callerUserId, ct);
-        return MapTask(task, callerUserId, admin, callerGroupId, isProjectManager,
+        var response = MapTask(task, callerUserId, admin, callerGroupId, isProjectManager,
             task.WorkPackage.LeadUserId, hasSubtasks, await DisplayClockAsync(ct), taskStatuses,
             GetHierarchyRelatedTaskIds(task.Id, hierarchy), ancestorsWithDisabledSubtree.Contains(task.Id));
+        var states = await ProjectScheduleFrame.StatesAsync(db, TaskPrioritySources.WorkTask,
+            FrameRows(task.WorkPackage, [task]), ct);
+        response.ScheduleFrame = states.GetValueOrDefault(task.Id);
+        return response;
+    }
+
+    private static List<FrameRow> FrameRows(DepartmentWorkPackage package, IEnumerable<DepartmentWorkTask> tasks) =>
+        package.OperationalProjectId is { } projectId
+            ? tasks.Where(task => task.ProjectScheduleNodeId.HasValue)
+                .Select(task => new FrameRow(task.Id, projectId, task.ProjectScheduleNodeId!.Value,
+                    DateOnly.FromDateTime(task.PlannedStart), DateOnly.FromDateTime(task.PlannedEnd),
+                    ProjectScheduleLinkedWork.IsOpen(task.Status, package.Status)))
+                .ToList()
+            : [];
+
+    private async Task AttachFramesAsync(
+        IReadOnlyList<DepartmentWorkPackage> packages, IReadOnlyList<DepartmentWorkPackageResponse> responses,
+        CancellationToken ct)
+    {
+        var states = await ProjectScheduleFrame.StatesAsync(db, TaskPrioritySources.WorkTask,
+            packages.SelectMany(package => FrameRows(package, package.Tasks)).ToList(), ct);
+        foreach (var task in responses.SelectMany(response => response.Tasks))
+            task.ScheduleFrame = states.GetValueOrDefault(task.Id);
     }
 
     /// <summary>

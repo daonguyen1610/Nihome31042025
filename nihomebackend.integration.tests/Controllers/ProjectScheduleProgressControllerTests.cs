@@ -128,6 +128,20 @@ public sealed class ProjectScheduleProgressControllerTests : IntegrationTestBase
                 ThresholdPercent = 5,
                 IsDelayed = true,
             });
+            db.ProjectScheduleOverruns.Add(new ProjectScheduleOverrun
+            {
+                OperationalProjectId = projectId,
+                Source = "WorkTask",
+                TaskId = 1,
+                NodeId = Guid.NewGuid(),
+                RevisionVersion = 1,
+                WbsCode = "1.1",
+                ItemEnd = new DateOnly(2026, 1, 11),
+                TaskEnd = new DateOnly(2026, 1, 20),
+                DaysOver = 9,
+                Reason = "Chờ vật tư",
+                RecordedByName = "Trưởng bộ phận",
+            });
             await db.SaveChangesAsync();
         });
         await AuthenticateAsync("SUPER_ADMIN");
@@ -137,6 +151,8 @@ public sealed class ProjectScheduleProgressControllerTests : IntegrationTestBase
         impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
             item.GetProperty("key").GetString() == "operations.projectScheduleProgressSnapshots" &&
             item.GetProperty("count").GetInt32() == 1);
+        impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
+            item.GetProperty("key").GetString() == "operations.projectScheduleOverruns");
         var rowVersion = await WithDbAsync(db => db.OperationalProjects.Where(item => item.Id == projectId)
             .Select(item => Convert.ToBase64String(item.RowVersion)).SingleAsync());
         using var deleted = await Client.SendAsync(new HttpRequestMessage(HttpMethod.Delete, path)

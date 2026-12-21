@@ -310,6 +310,8 @@ internal static class AggregateDeletionService
             .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct);
         var projectScheduleNodes = await db.ProjectScheduleNodes
             .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct);
+        db.ProjectScheduleOverruns.RemoveRange(await db.ProjectScheduleOverruns
+            .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct));
         db.ProjectScheduleItems.RemoveRange(await db.ProjectScheduleItems
             .Where(item => item.Revision.OperationalProjectId == projectId).ToListAsync(ct));
         db.ProjectScheduleRevisions.RemoveRange(projectScheduleRevisions);

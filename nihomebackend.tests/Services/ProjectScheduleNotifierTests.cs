@@ -75,13 +75,14 @@ public sealed class ProjectScheduleNotifierTests : IDisposable
     }
 
     [Fact]
-    public async Task Reassigned_GoesToTheOldApprover_CopyingTheAuthor()
+    public async Task Reassigned_GoesToTheOldApproverAlone()
     {
         await notifier.QueueReassignedAsync(revision, approver.Id, author.Id, default);
         await db.SaveChangesAsync();
         var notice = await db.ApprovalEmails.SingleAsync();
         Assert.Equal((ProjectScheduleNotifier.Reassigned, approver.Id), (notice.TemplateCode, notice.ToUserId));
-        Assert.Equal([author.Email!], JsonSerializer.Deserialize<string[]>(notice.CcEmailsJson));
+        // The author is already copied on the new approver's request.
+        Assert.Equal("[]", notice.CcEmailsJson);
     }
 
     [Fact]
@@ -107,8 +108,7 @@ public sealed class ProjectScheduleNotifierTests : IDisposable
 
         var notice = await db.ApprovalEmails.SingleAsync(e => e.TemplateCode == ProjectScheduleNotifier.Reassigned);
         Assert.Equal(approver.Id, notice.ToUserId);
-        Assert.Equal(new[] { author.Email!, other.Email! }.Order(),
-            JsonSerializer.Deserialize<string[]>(notice.CcEmailsJson)!.Order());
+        Assert.Equal([other.Email!], JsonSerializer.Deserialize<string[]>(notice.CcEmailsJson)!);
     }
 
     [Fact]
@@ -123,16 +123,17 @@ public sealed class ProjectScheduleNotifierTests : IDisposable
     }
 
     [Fact]
-    public async Task Published_OneEmailPerFollowerWithEmail_AsPreviewed_WithoutCc()
+    public async Task Published_OneEmailToTheSender_CopyingThePublisherAndTheFollowers()
     {
         int[] followers = [author.Id, other.Id, noEmail.Id];
-        var previews = await notifier.PreviewPublishedAsync(revision, followers, "1 · Móng", approver.Id, default);
+        var preview = Assert.Single(await notifier.PreviewPublishedAsync(revision, followers, "1 · Móng", approver.Id, default));
         await notifier.QueuePublishedAsync(revision, followers, "1 · Móng", approver.Id, default);
         await db.SaveChangesAsync();
-        var queued = await db.ApprovalEmails.OrderBy(e => e.ToUserId).ToListAsync();
-        Assert.Equal(new[] { author.Id, other.Id }, queued.Select(e => e.ToUserId));
-        Assert.All(queued, e => Assert.Equal("[]", e.CcEmailsJson));
-        Assert.Equal(previews.OrderBy(e => e.ToUserId).Select(e => e.Body), queued.Select(e => e.Body));
+        var queued = await db.ApprovalEmails.SingleAsync();
+        Assert.Equal(author.Id, queued.ToUserId);
+        Assert.Equal(new[] { approver.Email!, other.Email! }.Order(),
+            JsonSerializer.Deserialize<string[]>(queued.CcEmailsJson)!.Order());
+        Assert.Equal((preview.Body, preview.CcEmailsJson), (queued.Body, queued.CcEmailsJson));
     }
 
     [Fact]

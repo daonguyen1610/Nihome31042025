@@ -406,6 +406,12 @@
       "adminDescription": "Tell the project manager and the sender of the published schedule when the cross-department progress turns late. Variables: projectCode, plan, actual, delay, threshold."
     },
     {
+      "code": "project.schedule.overrun",
+      "module": "operations.projects",
+      "channel": "InApp",
+      "adminDescription": "Tell the project manager, the schedule author and the team lead when a task is saved to end after its master schedule item. Variables: projectCode, wbsCode, taskTitle, daysOver, taskEnd, itemEnd, reason, actorName."
+    },
+    {
       "code": "crm.lead.response-due",
       "module": "crm.leads",
       "channel": "InApp",

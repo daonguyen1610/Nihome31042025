@@ -127,6 +127,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<DepartmentWorkPackageParticipantGroup> DepartmentWorkPackageParticipantGroups => Set<DepartmentWorkPackageParticipantGroup>();
     public DbSet<DepartmentWorkTask> DepartmentWorkTasks => Set<DepartmentWorkTask>();
     public DbSet<TaskPriorityChange> TaskPriorityChanges => Set<TaskPriorityChange>();
+    public DbSet<ProjectScheduleOverrun> ProjectScheduleOverruns => Set<ProjectScheduleOverrun>();
     public DbSet<DailyWorkReport> DailyWorkReports => Set<DailyWorkReport>();
     public DbSet<ApprovalDelegation> ApprovalDelegations => Set<ApprovalDelegation>();
     public DbSet<ApprovalDelegationUse> ApprovalDelegationUses => Set<ApprovalDelegationUse>();
@@ -2833,6 +2834,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(item => item.Reason).HasMaxLength(TaskPriorityRules.MaxReasonLength).IsRequired();
             b.Property(item => item.ChangedByName).HasMaxLength(200).IsRequired();
             b.HasIndex(item => new { item.Source, item.TaskId });
+        });
+
+        modelBuilder.Entity<ProjectScheduleOverrun>(b =>
+        {
+            b.ToTable("project_schedule_overruns");
+            b.HasKey(item => item.Id);
+            b.Property(item => item.Source).HasMaxLength(20).IsRequired();
+            b.Property(item => item.WbsCode).HasMaxLength(80).IsRequired();
+            b.Property(item => item.Reason).HasMaxLength(ProjectScheduleOverrun.MaxReasonLength).IsRequired();
+            b.Property(item => item.RecordedByName).HasMaxLength(200).IsRequired();
+            b.HasOne(item => item.OperationalProject).WithMany().HasForeignKey(item => item.OperationalProjectId)
+                .OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(item => new { item.Source, item.TaskId });
+            b.HasIndex(item => new { item.OperationalProjectId, item.NodeId });
         });
 
         modelBuilder.Entity<DepartmentWorkTask>(b =>

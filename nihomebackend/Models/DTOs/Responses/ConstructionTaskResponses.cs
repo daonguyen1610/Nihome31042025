@@ -3,6 +3,8 @@ namespace NihomeBackend.Models.DTOs.Responses;
 /// <summary>Wire shape returned for a single <c>ConstructionTask</c>.</summary>
 public class ConstructionTaskResponse
 {
+    /// <summary>Null when the task is closed or picks no item.</summary>
+    public ScheduleFrameResponse? ScheduleFrame { get; set; }
     public int Id { get; set; }
     public int OperationalProjectId { get; set; }
     public string? OperationalProjectCode { get; set; }

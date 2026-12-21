@@ -172,6 +172,17 @@ public sealed class DetailDesignScheduleController(
         return changes is null ? NotFound() : Ok(changes);
     }
 
+    [HttpGet("tasks/{taskId:int}/schedule-overruns")]
+    [RequirePermission("operations.projects", "view")]
+    public async Task<ActionResult<IReadOnlyList<ScheduleOverrunResponse>>> GetTaskScheduleOverruns(
+        int projectId, int taskId, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        var rows = await service.GetTaskScheduleOverrunsAsync(projectId, taskId, userId.Value, ct);
+        return rows is null ? NotFound() : Ok(rows);
+    }
+
     [HttpPut("tasks/{taskId:int}/priority")]
     [RequirePermission("operations.projects", "view")]
     [Idempotency("operations.projects.design-schedule.tasks.priority", requireKey: true)]

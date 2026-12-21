@@ -863,6 +863,45 @@ public sealed class DetailDesignScheduleControllerTests : IntegrationTestBase
             (item.Action == "Started" || item.Action == "ProgressUpdated")))).Should().Be(2);
     }
 
+    [Fact]
+    public async Task TaskEndingAfterItsMasterItem_NeedsAReasonAndKeepsHistory()
+    {
+        var fixture = await CreateFixtureAsync("DEPT_HEAD:DESIGN");
+        var authorId = await UserIdAsync("ARCHITECT");
+        var nodeId = await WithDbAsync(db => ScheduleFrameFixture.PublishAsync(
+            db, fixture.ProjectId, authorId, new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 2)));
+        await AuthenticateAsync("DEPT_HEAD:DESIGN");
+        using var initialized = await InitializeAsync(fixture.ProjectId, InitializePayload());
+        initialized.StatusCode.Should().Be(HttpStatusCode.OK, await initialized.Content.ReadAsStringAsync());
+        var phaseId = await PhaseIdAsync(fixture.ProjectId, "Concept");
+        var path = $"/api/operational-projects/{fixture.ProjectId}/design-schedule";
+        object Body(string? reason)
+        {
+            var body = JsonSerializer.SerializeToNode(
+                TaskPayload("FRAME-001", fixture.MemberId, 0), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+            body["projectScheduleNodeId"] = nodeId;
+            body["scheduleOverrunReason"] = reason;
+            return body;
+        }
+
+        using var refused = await SendJsonWithKeyAsync(HttpMethod.Post, $"{path}/phases/{phaseId}/tasks",
+            Body(null), $"frame-refused-{Guid.NewGuid():N}");
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest, await refused.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("SCHEDULE_OVERRUN_REASON_REQUIRED");
+        using var created = await SendJsonWithKeyAsync(HttpMethod.Post, $"{path}/phases/{phaseId}/tasks",
+            Body("Chủ đầu tư đổi mặt bằng"), $"frame-created-{Guid.NewGuid():N}");
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+
+        var task = await GetTaskAsync(fixture.ProjectId, "FRAME-001");
+        var history = await ReadJsonAsync(await Client.GetAsync($"{path}/tasks/{task.Id}/schedule-overruns"));
+        history.EnumerateArray().Should().ContainSingle()
+            .Which.GetProperty("daysOver").GetInt32().Should().Be(1);
+
+        await AuthenticateAsync("SALE");
+        (await Client.GetAsync($"{path}/tasks/{task.Id}/schedule-overruns")).StatusCode
+            .Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.Forbidden);
+    }
+
     private Task AuthenticateAsync(string roleCode) => AuthTestHelper.AuthenticateAsync(
         Client, client => AuthTestHelper.LoginAsRoleAsync(client, roleCode));
 

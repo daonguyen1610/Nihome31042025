@@ -76,7 +76,7 @@ public class ContractAppendixEmailTests : IDisposable
     }
 
     [Fact]
-    public async Task Submit_IsOneEmailToTheSender_CopyingEveryApprover()
+    public async Task Submit_IsOneEmailToAnApprover_CopyingTheOtherAndTheSender()
     {
         var voId = await DraftAsync();
 
@@ -84,8 +84,10 @@ public class ContractAppendixEmailTests : IDisposable
 
         var rows = await _db.ApprovalEmails.AsNoTracking().Where(e => e.TemplateCode == ContractAppendixEmails.Requested).ToListAsync();
         var row = Assert.Single(rows);
-        Assert.Equal(_sender, row.ToUserId);
-        Assert.Equal(["duyet@nicon.vn", "pheduyet@nicon.vn"], JsonSerializer.Deserialize<string[]>(row.CcEmailsJson)!.Order());
+        Assert.NotEqual(_sender, row.ToUserId);
+        var copied = JsonSerializer.Deserialize<string[]>(row.CcEmailsJson)!;
+        Assert.Equal(["duyet@nicon.vn", "pheduyet@nicon.vn"], new[] { row.ToEmail, copied[0] }.Order());
+        Assert.Equal((await _db.Users.FindAsync(_sender))!.Email, copied[^1]);
         Assert.Equal("ContractAppendix", row.RefEntityType);
         Assert.Equal(voId, row.RefEntityId);
         Assert.Contains("Tran Duyet, Le Phe Duyet", row.Body);

@@ -284,6 +284,17 @@ public sealed class DepartmentWorkPackagesController(
         return changes is null ? NotFound() : Ok(changes);
     }
 
+    [HttpGet("{id:int}/tasks/{taskId:int}/schedule-overruns")]
+    [RequirePermission("work.packages", "view")]
+    public async Task<ActionResult<IReadOnlyList<ScheduleOverrunResponse>>> GetTaskScheduleOverruns(
+        int id, int taskId, CancellationToken ct)
+    {
+        var scope = await ScopeAsync(ct);
+        if (scope is null) return Unauthorized();
+        var rows = await service.GetTaskScheduleOverrunsAsync(id, taskId, scope.Value.UserId, scope.Value.CanViewAll, ct);
+        return rows is null ? NotFound() : Ok(rows);
+    }
+
     [HttpPut("{id:int}/tasks/{taskId:int}/priority")]
     [RequirePermission("work.packages", "view")]
     [Idempotency("work.packages.tasks.priority", requireKey: true)]

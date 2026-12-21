@@ -27,15 +27,17 @@ public static class ApprovalEmailRecipients
 
     /// <summary>
     /// One email when several people may decide (everyone who holds the step's permission, or the recipients of a design
-    /// review): it goes to the submitter and the CC copies every approver, their delegates and the flow's own CC list.
-    /// A submitter without a valid email cannot receive it, so the first approver who has one takes the To line instead.
+    /// review): the first approver with a valid email is on the To line; the CC copies the other approvers, their
+    /// delegates, the flow's own CC list and the submitter, unless the submitter already gets an email for this event.
     /// </summary>
     public static ApprovalEmailRecipient ForGroupRequest(ApprovalEmailPerson submitter, IEnumerable<ApprovalEmailPerson> approvers,
-        IEnumerable<ApprovalEmailPerson> delegates, IReadOnlySet<int> authorIds, IEnumerable<ApprovalEmailPerson>? flowCc = null)
+        IEnumerable<ApprovalEmailPerson> delegates, IReadOnlySet<int> authorIds, IEnumerable<ApprovalEmailPerson>? flowCc = null,
+        bool copySubmitter = true)
     {
         var asked = approvers.DistinctBy(p => p.Id).ToList();
-        var to = HasEmail(submitter.Email) ? submitter : asked.FirstOrDefault(p => HasEmail(p.Email)) ?? submitter;
-        var copied = asked.Concat(MayDecide(delegates, authorIds)).Concat(flowCc ?? []).Append(submitter)
+        var to = asked.FirstOrDefault(p => HasEmail(p.Email)) ?? submitter;
+        var copied = asked.Concat(MayDecide(delegates, authorIds)).Concat(flowCc ?? [])
+            .Concat(copySubmitter ? [submitter] : [])
             .Where(p => p.Id != to.Id).DistinctBy(p => p.Id);
         var (cc, skipped) = Split(copied);
         return new(to, cc, skipped);

@@ -72,9 +72,11 @@ import {
 } from "@/services/adminApi";
 import { DesignSchedulePhaseDialog } from "./DesignSchedulePhaseDialog";
 import { DesignScheduleTaskDialog } from "./DesignScheduleTaskDialog";
-import { DesignScheduleTimeline } from "./DesignScheduleTimeline";
+import { DesignScheduleGantt } from "./DesignScheduleGantt";
 import { formatDate as formatDateInZone, DATE_2DIGIT } from "@/lib/displaySettings";
 import { InfoTip } from "@/components/ui/info-tip";
+import { ScheduleFrameBadge } from "@/components/admin/schedule/ScheduleFrameBadge";
+import { ScheduleOverrunHistory } from "@/components/admin/schedule/ScheduleOverrunHistory";
 
 interface Props {
   project: DesignProjectResponse;
@@ -124,7 +126,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
   const currentUserId = useAppSelector((state) => state.auth.user?.userId ?? null);
   const onBehalfOf = useOnBehalfDecisions();
   const operationalProjectId = project.operationalProjectId;
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const taskIdParam = Number(searchParams.get("taskId"));
   const taskId = Number.isSafeInteger(taskIdParam) && taskIdParam > 0 ? taskIdParam : undefined;
   const taskSection = useRef<HTMLElement>(null);
@@ -142,6 +144,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
   const [editingTask, setEditingTask] = useState<DesignScheduleTaskResponse | null>(null);
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [initialPhaseId, setInitialPhaseId] = useState<number | undefined>();
+  const [initialNodeId, setInitialNodeId] = useState<string | undefined>();
   const [busyTaskId, setBusyTaskId] = useState<number | null>(null);
   // The assignee has no Edit dialog, so the card opens the priority history on its own.
   const [historyTask, setHistoryTask] = useState<DesignScheduleTaskResponse | null>(null);
@@ -268,15 +271,25 @@ export const DesignScheduleTab = ({ project }: Props) => {
   const updateQuery = (patch: Partial<DesignScheduleQuery>) =>
     setQuery((current) => ({ ...current, ...patch, page: patch.page ?? 1, pageSize: PAGE_SIZE }));
   const clearFilters = () => setQuery({ page: 1, pageSize: PAGE_SIZE });
-  const openCreateTask = (phaseId?: number) => {
+  const openCreateTask = (phaseId?: number, itemNodeId?: string) => {
     setEditingTask(null);
     setInitialPhaseId(phaseId);
+    setInitialNodeId(itemNodeId);
     setTaskDialogOpen(true);
   };
   const openEditTask = (task: DesignScheduleTaskResponse) => {
     setEditingTask(task);
+    setInitialNodeId(undefined);
     setInitialPhaseId(task.phaseId);
     setTaskDialogOpen(true);
+  };
+  /** A bar opens the edit dialog, or the single-task view when the task cannot be edited. */
+  const openGanttTask = (task: DesignScheduleTaskResponse) => {
+    if (schedule?.canManage && !["Pending", "Approved"].includes(task.approvalStatus))
+      return openEditTask(task);
+    const next = new URLSearchParams(searchParams);
+    next.set("taskId", String(task.id));
+    setSearchParams(next);
   };
   const reloadPhaseVersion = async () => {
     if (!editingPhase) return undefined;
@@ -619,7 +632,19 @@ export const DesignScheduleTab = ({ project }: Props) => {
         ))}
       </section>
 
-      {!taskId && <DesignScheduleTimeline tasks={dependencyTasks} members={team?.members ?? []} />}
+      {!taskId && (
+        <DesignScheduleGantt
+          operationalProjectId={operationalProjectId}
+          phases={schedule.phases}
+          tasks={dependencyTasks}
+          members={team?.members ?? []}
+          items={masterScheduleItems}
+          canEdit={schedule.canManage}
+          onOpenTask={openGanttTask}
+          onAddTask={schedule.canManage ? openCreateTask : undefined}
+          onSaved={load}
+        />
+      )}
 
       <section hidden={Boolean(taskId)} className="rounded-lg border border-border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -919,6 +944,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
                         ) : (
                           <TaskPriorityBadge priority={task.priority} />
                         )}
+                        <ScheduleFrameBadge frame={task.scheduleFrame} />
                         <Button
                           type="button"
                           variant="ghost"
@@ -1028,6 +1054,18 @@ export const DesignScheduleTab = ({ project }: Props) => {
                         )
                         .join(", ")}
                     </p>
+                  ) : null}
+                  {taskId ? (
+                    <div className="mt-3">
+                      <ScheduleOverrunHistory
+                        frame={task.scheduleFrame}
+                        source="designTask"
+                        load={() =>
+                          adminApi.getDesignScheduleTaskOverruns(operationalProjectId, task.id)
+                        }
+                        version={task.rowVersion}
+                      />
+                    </div>
                   ) : null}
                   <Progress className="mt-3 h-1.5" value={task.progressPercent} />
                   {isAssignee &&
@@ -1234,6 +1272,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
         members={team?.members ?? []}
         designLeadUserId={project.designLeadUserId}
         initialPhaseId={initialPhaseId}
+        initialNodeId={initialNodeId}
         taskWeightTotals={weightTotals}
         task={editingTask}
         open={taskDialogOpen}

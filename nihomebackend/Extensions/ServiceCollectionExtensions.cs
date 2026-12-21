@@ -27,6 +27,7 @@ public static class ServiceCollectionExtensions
                 options.Filters.Add<PermissionAuthorizationFilter>();
                 // Files sent beforehand in resumable chunks reach any upload endpoint as form files.
                 options.Filters.Add<UploadSessionFormFilter>();
+                options.Filters.Add<LockedApproverFilter>();
                 options.Filters.Add<Services.Audit.FileDownloadAuditFilter>();
             })
             .AddJsonOptions(options =>

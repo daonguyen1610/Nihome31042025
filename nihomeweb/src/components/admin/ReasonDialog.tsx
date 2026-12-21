@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,6 +16,9 @@ export function ReasonDialog({
   title,
   confirmLabel,
   placeholder,
+  description,
+  label,
+  maxLength,
   onCancel,
   onConfirm,
 }: {
@@ -24,6 +27,11 @@ export function ReasonDialog({
   confirmLabel: string;
   /** An example of a good reason. */
   placeholder?: string;
+  /** What happened and what the reason is for, above the field. */
+  description?: ReactNode;
+  /** The question the field answers; the title names the field when there is none. */
+  label?: string;
+  maxLength?: number;
   onCancel: () => void;
   onConfirm: (reason: string) => void;
 }) {
@@ -40,6 +48,8 @@ export function ReasonDialog({
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
+            // The dialog is portalled but React still bubbles submit to a form that opened it.
+            event.stopPropagation();
             if (!reason.trim()) return;
             onConfirm(reason);
             setReason("");
@@ -48,8 +58,11 @@ export function ReasonDialog({
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
           </DialogHeader>
+          {description}
+          {label && <p className="text-sm font-medium text-foreground">{label}</p>}
           <Textarea
-            aria-label={title}
+            aria-label={label ?? title}
+            maxLength={maxLength}
             value={reason}
             placeholder={placeholder}
             onChange={(event) => setReason(event.target.value)}

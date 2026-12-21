@@ -236,9 +236,11 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
         await SubmitAsync(projectId, revisionId, headId, pending.GetProperty("rowVersion").GetString()!);
 
         var emails = await EmailsAsync(revisionId);
+        // Each person gets one email: the old approver the notice, the new one the request that copies the author.
         emails.Should().ContainSingle(e => e.TemplateCode == ProjectScheduleNotifier.Reassigned && e.ToUserId == firstApproverId)
+            .Which.CcEmailsJson.Should().Be("[]");
+        emails.Should().ContainSingle(e => e.TemplateCode == ProjectScheduleNotifier.Requested && e.ToUserId == headId)
             .Which.CcEmailsJson.Should().Contain(TestDataSeeder.BusinessRoleEmail("SALE"));
-        emails.Should().ContainSingle(e => e.TemplateCode == ProjectScheduleNotifier.Requested && e.ToUserId == headId);
 
         await AuthenticateAsync("DEPT_HEAD:CRM");
         var current = (await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{projectId}/master-schedule")))
@@ -393,7 +395,7 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Publishing_IgnoresDisabledDepartmentTasksButStillBlocksOnActiveOnes()
+    public async Task Publishing_WarnsAboutActiveDepartmentTasksOutsideTheFrameAndIgnoresDisabledOnes()
     {
         var projectId = await CreateProjectAsync(await UserIdAsync("PM"));
         var approverId = await UserIdAsync("DEPT_HEAD:CRM");
@@ -426,20 +428,18 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
         var pendingVersion = (await ReadJsonAsync(submitted)).GetProperty("revisions")[0]
             .GetProperty("rowVersion").GetString();
 
+        var schedulePath = $"/api/operational-projects/{projectId}/master-schedule";
+        var publishPreviewPath = $"{schedulePath}/revisions/{revisionId}/email-preview?action=Publish";
+        async Task<int> WarningCountAsync()
+        {
+            var warnings = (await ReadJsonAsync(await Client.GetAsync(schedulePath))).GetProperty("revisions")[0]
+                .GetProperty("linkedTaskWarnings");
+            return warnings.ValueKind == System.Text.Json.JsonValueKind.Null ? 0 : warnings.GetArrayLength();
+        }
+        (await WarningCountAsync()).Should().Be(1);
         await AuthenticateAsync("DEPT_HEAD:CRM");
-        var publishPreviewPath =
-            $"/api/operational-projects/{projectId}/master-schedule/revisions/{revisionId}/email-preview?action=Publish";
-        var publishToken = (await ReadJsonAsync(await Client.GetAsync(publishPreviewPath)))
-            .GetProperty("previewToken").GetString();
-        using var blocked = await SendJsonWithKeyAsync(HttpMethod.Post,
-            $"/api/operational-projects/{projectId}/master-schedule/revisions/{revisionId}/review",
-            new { decision = "Approve", rowVersion = pendingVersion, previewToken = publishToken },
-            $"schedule-approve-linked-{Guid.NewGuid():N}");
-        blocked.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await blocked.Content.ReadAsStringAsync()).Should().Contain("ngoài khung hạng mục");
-        (await WithDbAsync(db => db.ProjectScheduleRevisions.AsNoTracking()
-                .SingleAsync(item => item.Id == revisionId))).Status
-            .Should().Be(ProjectScheduleRevisionStatus.PendingApproval);
+        var seenWithWarning = await ReadJsonAsync(await Client.GetAsync(publishPreviewPath));
+        seenWithWarning.GetProperty("linkedTaskWarnings").GetArrayLength().Should().Be(1);
 
         await AuthenticateAsync("SUPER_ADMIN");
         var package = await ReadJsonAsync(await Client.GetAsync($"/api/work-packages/{packageId}"));
@@ -453,6 +453,16 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
             await disabled.Content.ReadAsStringAsync());
 
         await AuthenticateAsync("DEPT_HEAD:CRM");
+        (await WarningCountAsync()).Should().Be(0);
+        // The list changed after the approver looked at it, so they have to look again (FR-077).
+        using var stale = await SendJsonWithKeyAsync(HttpMethod.Post, $"{schedulePath}/revisions/{revisionId}/review",
+            new
+            {
+                decision = "Approve",
+                rowVersion = pendingVersion,
+                previewToken = seenWithWarning.GetProperty("previewToken").GetString(),
+            }, $"schedule-approve-stale-{Guid.NewGuid():N}");
+        stale.StatusCode.Should().Be(HttpStatusCode.Conflict, await stale.Content.ReadAsStringAsync());
         var freshPublishToken = (await ReadJsonAsync(await Client.GetAsync(publishPreviewPath)))
             .GetProperty("previewToken").GetString();
         using var approved = await SendJsonWithKeyAsync(HttpMethod.Post,
@@ -460,7 +470,7 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
             new
             {
                 decision = "Approve",
-                comment = "Đã xử lý công việc phòng ban liên kết",
+                comment = "Đã vô hiệu công việc phòng ban không còn làm",
                 rowVersion = pendingVersion,
                 previewToken = freshPublishToken,
             }, $"schedule-approve-after-disable-{Guid.NewGuid():N}");
@@ -551,6 +561,62 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
         var form = new MultipartFormDataContent();
         form.Add(new ByteArrayContent(content), "file", fileName);
         return Client.PostAsync($"/api/operational-projects/{projectId}/master-schedule/import", form);
+    }
+
+    [Fact]
+    public async Task PublishingAShrunkItem_WarnsAboutOpenWorkOutsideItAndKeepsTheList()
+    {
+        var projectId = await CreateProjectAsync(await UserIdAsync("PM"));
+        var (saleId, headId) = (await UserIdAsync("SALE"), await UserIdAsync("DEPT_HEAD:CRM"));
+        var nodeId = await WithDbAsync(async db =>
+        {
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = projectId,
+                UserId = saleId,
+                Position = "Kinh doanh",
+                StartedAt = DateTime.UtcNow.AddDays(-1),
+            });
+            return await ScheduleFrameFixture.PublishAsync(
+                db, projectId, saleId, new DateOnly(2026, 5, 1), new DateOnly(2026, 5, 31));
+        });
+        await SeedLinkedDepartmentTaskAsync(projectId, nodeId);
+        var path = $"/api/operational-projects/{projectId}/master-schedule/revisions";
+        await AuthenticateAsync("SALE");
+
+        using var createdResponse = await SendJsonWithKeyAsync(HttpMethod.Post, path, new
+        {
+            changeReason = "Rút ngắn hạng mục ép cọc",
+            items = new[] { Item("1.1", "Ép cọc", "2026-05-10", "2026-05-20", null, nodeId) },
+        }, $"schedule-shrink-{Guid.NewGuid():N}");
+        createdResponse.StatusCode.Should().Be(HttpStatusCode.OK, await createdResponse.Content.ReadAsStringAsync());
+        var draft = (await ReadJsonAsync(createdResponse)).GetProperty("revisions").EnumerateArray()
+            .Single(item => item.GetProperty("status").GetString() == "Draft");
+        draft.GetProperty("linkedTaskWarnings").GetArrayLength().Should().Be(1);
+        var revisionId = draft.GetProperty("id").GetInt32();
+        var submitted = await SubmitAsync(projectId, revisionId, headId, draft.GetProperty("rowVersion").GetString()!);
+
+        await AuthenticateAsync("DEPT_HEAD:CRM");
+        var previewToken = (await ReadJsonAsync(await Client.GetAsync($"{path}/{revisionId}/email-preview?action=Publish")))
+            .GetProperty("previewToken").GetString();
+        using var approved = await SendJsonWithKeyAsync(HttpMethod.Post, $"{path}/{revisionId}/review",
+            new { decision = "Approve", rowVersion = submitted.GetProperty("rowVersion").GetString(), previewToken },
+            $"schedule-approve-shrink-{Guid.NewGuid():N}");
+
+        approved.StatusCode.Should().Be(HttpStatusCode.OK, await approved.Content.ReadAsStringAsync());
+        var warning = (await ReadJsonAsync(approved)).GetProperty("revisions").EnumerateArray()
+            .Single(item => item.GetProperty("id").GetInt32() == revisionId)
+            .GetProperty("linkedTaskWarnings").EnumerateArray().Single();
+        warning.GetProperty("startsBeforeItem").GetBoolean().Should().BeTrue();
+        warning.GetProperty("endsAfterItem").GetBoolean().Should().BeTrue();
+        (await WithDbAsync(db => db.ProjectScheduleRevisions.AsNoTracking().SingleAsync(item => item.Id == revisionId)))
+            .PublishedFrameWarningsJson.Should().NotBeNullOrEmpty();
+
+        // The list names every department's tasks, so a reader who neither writes nor decides gets none.
+        await AuthenticateAsync("PM");
+        var seenByPm = (await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{projectId}/master-schedule")))
+            .GetProperty("revisions").EnumerateArray().Single(item => item.GetProperty("id").GetInt32() == revisionId);
+        seenByPm.GetProperty("linkedTaskWarnings").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null);
     }
 
     private Task<List<ApprovalEmail>> EmailsAsync(int revisionId) => WithDbAsync(db => db.ApprovalEmails.AsNoTracking()

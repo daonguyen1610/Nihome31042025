@@ -64,11 +64,12 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
         var (preparer, pm, bgd) = (created.GetProperty("preparedByUserId").GetInt32(), checkedVo.GetProperty("checkedByUserId").GetInt32(),
             approved.GetProperty("approvedByUserId").GetInt32());
         var checkRequest = emails.Should().ContainSingle(x => x.TemplateCode == VariationOrderEmails.CheckRequested).Subject;
-        checkRequest.ToUserId.Should().Be(preparer, "one email goes to the preparer, copying the checkers");
-        (await WithDbAsync(db => UsersReachedAsync(db, [checkRequest]))).Should().Contain(pm);
+        checkRequest.ToUserId.Should().NotBe(preparer, "one email goes to the checkers, copying the preparer");
+        (await WithDbAsync(db => UsersReachedAsync(db, [checkRequest]))).Should().Contain([pm, preparer]);
         var decisionRequest = emails.Should().ContainSingle(x => x.TemplateCode == VariationOrderEmails.DecisionRequested).Subject;
         var decisionReached = await WithDbAsync(db => UsersReachedAsync(db, [decisionRequest]));
-        decisionReached.Should().Contain(bgd).And.NotContain(pm);
+        // The preparer already has the check result, so the request does not copy them.
+        decisionReached.Should().Contain(bgd).And.NotContain(pm).And.NotContain(preparer);
         emails.Where(x => x.TemplateCode is VariationOrderEmails.Checked or VariationOrderEmails.Approved)
             .Select(x => x.ToUserId).Should().Equal(preparer, preparer);
         (await WithDbAsync(db => db.ApprovalEmails.AsNoTracking().AnyAsync(x =>

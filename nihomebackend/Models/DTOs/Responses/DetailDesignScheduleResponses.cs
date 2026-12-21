@@ -39,6 +39,8 @@ public sealed class DesignSchedulePhaseResponse
 
 public sealed class DesignScheduleTaskResponse
 {
+    /// <summary>Null when the task is closed or picks no item.</summary>
+    public ScheduleFrameResponse? ScheduleFrame { get; set; }
     public int Id { get; set; }
     public int PhaseId { get; set; }
     public string PhaseCode { get; set; } = string.Empty;

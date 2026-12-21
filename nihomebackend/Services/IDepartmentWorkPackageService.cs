@@ -37,6 +37,7 @@ public interface IDepartmentWorkPackageService
     Task<DepartmentWorkTaskResponse> AddTaskAsync(int packageId, UpsertDepartmentWorkTaskRequest request, int callerUserId, CancellationToken ct = default);
     Task<DepartmentWorkTaskResponse?> UpdateTaskAsync(int packageId, int taskId, UpsertDepartmentWorkTaskRequest request, int callerUserId, CancellationToken ct = default);
     Task<IReadOnlyList<TaskPriorityChangeResponse>?> GetTaskPriorityHistoryAsync(int packageId, int taskId, int callerUserId, bool canViewAll, CancellationToken ct = default);
+    Task<IReadOnlyList<ScheduleOverrunResponse>?> GetTaskScheduleOverrunsAsync(int packageId, int taskId, int callerUserId, bool canViewAll, CancellationToken ct = default);
     Task<DepartmentWorkTaskResponse?> SetTaskPriorityAsync(int packageId, int taskId, SetTaskPriorityRequest request, int callerUserId, CancellationToken ct = default);
     Task<DepartmentWorkTaskResponse?> UpdateProgressAsync(int packageId, int taskId, UpdateDepartmentWorkTaskProgressRequest request, int callerUserId, CancellationToken ct = default);
     Task<DepartmentWorkTaskResponse?> VerifyTaskAsync(int packageId, int taskId, VerifyDepartmentWorkTaskRequest request, int callerUserId, CancellationToken ct = default, int? actedByUserId = null);

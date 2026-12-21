@@ -62,6 +62,10 @@ public sealed class UpdateDepartmentWorkPackageRequest : IConcurrencyRequest
 
 public sealed class UpsertDepartmentWorkTaskRequest : IConcurrencyRequest
 {
+    /// <summary>Why the task may end after its master-schedule item (FR-073).</summary>
+    [MaxLength(NihomeBackend.Models.ProjectScheduleOverrun.MaxReasonLength, ErrorMessage = "Lý do vượt tiến độ tối đa 500 ký tự.")]
+    public string? ScheduleOverrunReason { get; set; }
+
     [Range(1, int.MaxValue)]
     public int? ParentTaskId { get; set; }
 
