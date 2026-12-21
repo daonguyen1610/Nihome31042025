@@ -136,6 +136,13 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     {
         var query = db.ConstructionResourceRequests.AsNoTracking().Where(x => x.OperationalProjectId == projectId);
         if (page?.Id is int id) query = query.Where(x => x.Id == id);
+        else
+        {
+            if (page?.ResourceType is ConstructionResourceType type) query = query.Where(x => x.Type == type);
+            if (page?.ResourceStatus is ConstructionReviewStatus status) query = query.Where(x => x.Status == status);
+            if (page?.Search?.Trim() is { Length: > 0 } term)
+                query = query.Where(x => x.Code.Contains(term) || x.Reason.Contains(term));
+        }
         if (page?.ContractId is int contractId) query = query.Where(x => x.ProcurementContractId == contractId);
         var ordered = query.OrderByDescending(x => x.Id);
         var items = page is null ? await ordered.ToListAsync(ct) : await page.ReadAsync(ordered, ct);

@@ -38,11 +38,23 @@ public sealed class ConstructionOperationsController(
 
     [HttpGet("resource-requests"), RequirePermission("construction.resource-request", "view")]
     public Task<IActionResult> Resources(int projectId, CancellationToken ct, [FromQuery] int? page = null,
-        [FromQuery] int? recordId = null, [FromQuery] int? contractId = null) =>
+        [FromQuery] int? recordId = null, [FromQuery] int? contractId = null, [FromQuery] string? search = null,
+        [FromQuery] ConstructionReviewStatus? status = null, [FromQuery] ConstructionResourceType? resourceType = null) =>
         Run(projectId, async uid =>
         {
-            var pagination = page.HasValue || recordId.HasValue || contractId.HasValue
-                ? new ConstructionProjectPage { Number = page ?? 1, Id = recordId, ContractId = contractId } : null;
+            var paginate = page.HasValue || recordId.HasValue || contractId.HasValue ||
+                search is not null || status.HasValue || resourceType.HasValue;
+            var pagination = paginate
+                ? new ConstructionProjectPage
+                {
+                    Number = page ?? 1,
+                    Id = recordId,
+                    ContractId = contractId,
+                    Search = search,
+                    ResourceStatus = status,
+                    ResourceType = resourceType,
+                }
+                : null;
             var items = await service.ListResourcesAsync(projectId, ct, uid, pagination);
             if (pagination is not null)
                 Response.Headers["X-Total-Count"] = pagination.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);

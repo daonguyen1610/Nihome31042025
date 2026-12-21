@@ -442,5 +442,47 @@ test("construction register search and pagination execute on the live API", asyn
     const result = await response.json();
     expect(result.pageSize).toBe(1);
     expect(result.items.length).toBeLessThanOrEqual(1);
+    const status = result.statusOptions[0];
+    const filtered = await request.get(`/api/construction/registers/${register}`, {
+      headers,
+      params: { page: 1, pageSize: 1, search: "PJ", status },
+    });
+    expect(filtered.status(), `${register}: ${await filtered.text()}`).toBe(200);
+    const rows = (await filtered.json()).items as { status: string }[];
+    expect(rows.every((row) => row.status === status)).toBe(true);
   }
+});
+
+test("resource search and filters reset the server page and keep the project optional", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  await loginInBrowserAs(page, TEST_USERS.qs);
+  await page.goto("/admin/construction/bch/operations");
+  const register = page.getByTestId("construction-register-resources");
+  const search = register.getByRole("searchbox");
+  await search.fill("RR-");
+  await register.getByRole("button", { name: /^(Bộ lọc|Filters)$/i }).click();
+  const type = register.getByRole("combobox", { name: /Loại nguồn lực|Resource type/i });
+  await type.click();
+  const next = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname.endsWith("/construction/registers/resources") &&
+      url.searchParams.get("resourceType") === "Equipment" &&
+      url.searchParams.get("search") === "RR-"
+    );
+  });
+  await page.getByRole("option", { name: /Máy móc|Equipment/i }).click();
+  const filtered = await next;
+  expect(filtered.ok()).toBe(true);
+  const params = new URL(filtered.url()).searchParams;
+  expect(params.get("page")).toBe("1");
+  expect(params.has("projectId")).toBe(false);
+  await expect(search).toHaveValue("RR-");
+  await register.getByRole("button", { name: /Bỏ bộ lọc|Xóa bộ lọc|Clear filters/i }).click();
+  await expect(
+    register.getByRole("button", { name: /Bỏ bộ lọc|Xóa bộ lọc|Clear filters/i }),
+  ).toHaveCount(0);
+  await expect(search).toHaveValue("");
 });

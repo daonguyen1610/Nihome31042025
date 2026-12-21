@@ -8,6 +8,8 @@ public sealed class ConstructionRegisterQuery
 {
     public int? ProjectId { get; init; }
     public string? Search { get; init; }
+    public string? Status { get; init; }
+    public ConstructionResourceType? ResourceType { get; init; }
     public int Page { get; init; } = 1;
     public int PageSize { get; init; } = 20;
 }
@@ -18,7 +20,7 @@ public sealed record ConstructionRegisterItem(int Id, int ProjectId, string Proj
 public sealed record ConstructionContractTotal(ContractDirection Direction, string Currency, int Count, decimal Amount);
 
 public sealed record ConstructionRegisterPage(IReadOnlyList<ConstructionRegisterItem> Items, int Total, int Page, int PageSize,
-    IReadOnlyList<ConstructionContractTotal>? ContractTotals = null);
+    IReadOnlyList<ConstructionContractTotal>? ContractTotals = null, IReadOnlyList<string>? StatusOptions = null);
 
 public interface IConstructionRegisterService
 {
@@ -59,7 +61,7 @@ public sealed class ConstructionRegisterService(
         if (parameters.ProjectId is int projectId)
             projects = projects.Where(project => project.Id == projectId);
 
-        var rows = from item in GetRegister(register)
+        var rows = from item in GetRegister(register, parameters.ResourceType)
                    join project in projects.AsNoTracking() on item.ProjectId equals project.Id
                    select new { item, project };
 
@@ -70,6 +72,14 @@ public sealed class ConstructionRegisterService(
                 row.project.Code.Contains(term) || row.project.Name.Contains(term) ||
                 (row.item.Code != null && row.item.Code.Contains(term)) ||
                 (row.item.Title != null && row.item.Title.Contains(term)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(parameters.Status))
+        {
+            var statusValue = StatusValue(register, parameters.Status);
+            rows = statusValue.HasValue
+                ? rows.Where(row => row.item.StatusValue == statusValue.Value)
+                : rows.Where(_ => false);
         }
 
         var total = await rows.CountAsync(ct);
@@ -83,7 +93,7 @@ public sealed class ConstructionRegisterService(
             .ToListAsync(ct);
 
         var contractTotals = register == "contracts" ? await GetContractTotalsAsync(projects, ct) : null;
-        return new ConstructionRegisterPage(items, total, page, pageSize, contractTotals);
+        return new ConstructionRegisterPage(items, total, page, pageSize, contractTotals, StatusOptions(register));
     }
 
     private async Task<IReadOnlyList<ConstructionContractTotal>> GetContractTotalsAsync(
@@ -113,18 +123,54 @@ public sealed class ConstructionRegisterService(
         }).ToList();
     }
 
-    private IQueryable<RegisterRow> GetRegister(string register) => register switch
+    private static string[] StatusOptions(string register) => register switch
     {
-        "resources" => db.ConstructionResourceRequests.AsNoTracking().Select(row => new RegisterRow
-        {
-            Id = row.Id,
-            ProjectId = row.OperationalProjectId,
-            Code = row.Code,
-            Title = row.Reason,
-            Status = row.Status.ToString(),
-            UpdatedAt = row.UpdatedAt,
-            WeekStart = null,
-        }),
+        "resources" => Enum.GetNames<ConstructionReviewStatus>(),
+        "rollingPlan" => ["open", "closed"],
+        "dossiers" => Enum.GetNames<QaQcDossierStatus>(),
+        "qs" => ["Draft", "PendingCmReview", "CmApproved", "CmRejected"],
+        "hse" => Enum.GetNames<HseViolationStatus>(),
+        "rfis" => Enum.GetNames<RfiStatus>(),
+        "variationOrders" => Enum.GetNames<VariationOrderStatus>(),
+        "scheduleExtensions" => Enum.GetNames<ScheduleExtensionStatus>(),
+        "materialSamples" => Enum.GetNames<MaterialSampleStatus>(),
+        "siteSubmittals" => Enum.GetNames<SiteSubmittalStatus>(),
+        "contracts" => Enum.GetNames<ContractStatus>(),
+        _ => [],
+    };
+
+    private static int? StatusValue(string register, string status) => register switch
+    {
+        "resources" or "qs" => StatusValue<ConstructionReviewStatus>(status),
+        "rollingPlan" => status switch { "open" => 0, "closed" => 1, _ => null },
+        "dossiers" => StatusValue<QaQcDossierStatus>(status),
+        "hse" => StatusValue<HseViolationStatus>(status),
+        "rfis" => StatusValue<RfiStatus>(status),
+        "variationOrders" => StatusValue<VariationOrderStatus>(status),
+        "scheduleExtensions" => StatusValue<ScheduleExtensionStatus>(status),
+        "materialSamples" => StatusValue<MaterialSampleStatus>(status),
+        "siteSubmittals" => StatusValue<SiteSubmittalStatus>(status),
+        "contracts" => StatusValue<ContractStatus>(status),
+        _ => null,
+    };
+
+    private static int? StatusValue<T>(string status) where T : struct, Enum =>
+        Enum.TryParse<T>(status, out var value) && Enum.IsDefined(value) ? Convert.ToInt32(value) : null;
+
+    private IQueryable<RegisterRow> GetRegister(string register, ConstructionResourceType? resourceType) => register switch
+    {
+        "resources" => db.ConstructionResourceRequests.AsNoTracking()
+            .Where(row => resourceType == null || row.Type == resourceType).Select(row => new RegisterRow
+            {
+                Id = row.Id,
+                ProjectId = row.OperationalProjectId,
+                Code = row.Code,
+                Title = row.Reason,
+                Status = row.Status.ToString(),
+                StatusValue = (int)row.Status,
+                UpdatedAt = row.UpdatedAt,
+                WeekStart = null,
+            }),
         "rollingPlan" => db.RollingPlans.AsNoTracking().Select(row => new RegisterRow
         {
             Id = row.Id,
@@ -133,6 +179,7 @@ public sealed class ConstructionRegisterService(
             Title = null,
             WeekStart = row.WeekStart,
             Status = row.FrozenAt.HasValue ? "closed" : "open",
+            StatusValue = row.FrozenAt.HasValue ? 1 : 0,
             UpdatedAt = row.UpdatedAt,
         }),
         "dossiers" => db.QaQcDossiers.AsNoTracking().Select(row => new RegisterRow
@@ -142,6 +189,7 @@ public sealed class ConstructionRegisterService(
             Code = row.Code,
             Title = row.Title,
             Status = row.Status.ToString(),
+            StatusValue = (int)row.Status,
             UpdatedAt = row.UpdatedAt,
             WeekStart = null,
         }),
@@ -152,6 +200,7 @@ public sealed class ConstructionRegisterService(
             Code = row.Code,
             Title = row.Description,
             Status = row.Status.ToString(),
+            StatusValue = (int)row.Status,
             UpdatedAt = row.UpdatedAt,
             WeekStart = null,
         }),
@@ -162,6 +211,7 @@ public sealed class ConstructionRegisterService(
             Code = row.Code,
             Title = row.Description,
             Status = row.Status.ToString(),
+            StatusValue = (int)row.Status,
             UpdatedAt = row.UpdatedAt,
             WeekStart = null,
         }),
@@ -172,6 +222,7 @@ public sealed class ConstructionRegisterService(
             Code = "RFI-" + (row.Number < 10 ? "0" : "") + row.Number,
             Title = row.Subject,
             Status = row.Status.ToString(),
+            StatusValue = (int)row.Status,
             UpdatedAt = row.UpdatedAt,
             WeekStart = null,
         }),
@@ -182,6 +233,7 @@ public sealed class ConstructionRegisterService(
             Code = "VO-" + (row.Number < 10 ? "0" : "") + row.Number,
             Title = row.Title,
             Status = row.Status.ToString(),
+            StatusValue = (int)row.Status,
             UpdatedAt = row.UpdatedAt,
             WeekStart = null,
         }),
@@ -192,6 +244,7 @@ public sealed class ConstructionRegisterService(
             Code = "GH-" + (row.Number < 10 ? "0" : "") + row.Number,
             Title = row.ConstructionTask.Name,
             Status = row.Status.ToString(),
+            StatusValue = (int)row.Status,
             UpdatedAt = row.UpdatedAt,
             WeekStart = null,
         }),
@@ -202,6 +255,7 @@ public sealed class ConstructionRegisterService(
             Code = "MV-" + (row.Number < 10 ? "0" : "") + row.Number,
             Title = row.Name,
             Status = row.Status.ToString(),
+            StatusValue = (int)row.Status,
             UpdatedAt = row.UpdatedAt,
             WeekStart = null,
         }),
@@ -212,6 +266,7 @@ public sealed class ConstructionRegisterService(
             Code = row.Number.ToString(),
             Title = row.WorkItem,
             Status = row.Status.ToString(),
+            StatusValue = (int)row.Status,
             UpdatedAt = row.UpdatedAt,
             WeekStart = null,
         }),
@@ -223,6 +278,7 @@ public sealed class ConstructionRegisterService(
                 Code = row.ContractNumber,
                 Title = row.Customer.Name,
                 Status = row.Status.ToString(),
+                StatusValue = (int)row.Status,
                 UpdatedAt = row.UpdatedAt,
                 WeekStart = null,
             }),
@@ -236,6 +292,7 @@ public sealed class ConstructionRegisterService(
         public string? Code { get; init; }
         public string? Title { get; init; }
         public string? Status { get; init; }
+        public int StatusValue { get; init; }
         public DateTime UpdatedAt { get; init; }
         public DateOnly? WeekStart { get; init; }
     }

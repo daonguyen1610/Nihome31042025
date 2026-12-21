@@ -4,4 +4,6 @@ export interface ConstructionProjectPageParams {
   contractId?: number;
   predecessorDirection?: "Upstream" | "Downstream";
   search?: string;
+  status?: string;
+  resourceType?: string;
 }

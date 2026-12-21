@@ -4,8 +4,7 @@ import AdminLayout from "@/components/layout/AdminLayout";
 import { PageError, PageLoading } from "@/components/PageState";
 import { PageHeader } from "@/components/admin/ListLayout";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { SearchableSelect } from "@/components/ui/searchable-select";
+import { ProjectBar } from "@/components/admin/ProjectBar";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useUiError } from "@/hooks/useUiError";
 import { useI18n } from "@/lib/i18n";
@@ -56,7 +55,7 @@ export function ConstructionWorkspaceShell({
   const [reload, setReload] = useState(0);
   const [selection, setSelection] = useState<{
     id: number;
-    label: string;
+    project: Parameters<typeof ProjectBar>[0]["projects"][number];
     scope: ConstructionProjectScope | null;
     error?: string;
   } | null>(null);
@@ -94,7 +93,7 @@ export function ConstructionWorkspaceShell({
         if (!active) return;
         setSelection({
           id: projectId,
-          label: `${data.code} · ${data.name}`,
+          project: data,
           scope: {
             projectId,
             browse: false,
@@ -114,9 +113,13 @@ export function ConstructionWorkspaceShell({
         const delegated = delegatedProjectFrom(waiting.data.items, projectId);
         setSelection({
           id: projectId,
-          label: delegated
-            ? `${delegated.code} · ${t("delegation.onBehalfOf", { name: delegated.approverName })}`
-            : String(projectId),
+          project: {
+            id: projectId,
+            code: delegated?.code ?? "",
+            name: delegated
+              ? t("delegation.onBehalfOf", { name: delegated.approverName })
+              : String(projectId),
+          },
           scope: delegated ? { ...allProjects, projectId, browse: false } : null,
           error: delegated ? undefined : uiError(cause, t("construction.common.projectsLoadError")),
         });
@@ -126,15 +129,10 @@ export function ConstructionWorkspaceShell({
     };
   }, [projectId, reload, t, uiError]);
 
-  const allProjectsLabel = t("siteDiary.filter.allProjects");
-  const options = [
-    { value: "all", label: allProjectsLabel },
-    ...projects.map(({ id, code, name }) => ({ value: String(id), label: `${code} · ${name}` })),
-  ];
   const selected = selection?.id === projectId ? selection : null;
-  if (selected && !options.some(({ value }) => value === String(selected.id))) {
-    options.push({ value: String(selected.id), label: selected.label });
-  }
+  const projectOptions = selected
+    ? [selected.project, ...projects.filter((project) => project.id !== selected.id)]
+    : projects;
 
   const recordKeys = [
     "id",
@@ -157,62 +155,45 @@ export function ConstructionWorkspaceShell({
     <AdminLayout>
       <div className={cn("space-y-5", touchFriendly && "construction-touch")} data-testid={testId}>
         <PageHeader title={title} description={description} />
-        <div className="max-w-md space-y-1.5">
-          <Label htmlFor={`${testId}-project`}>{t("construction.common.operationalProject")}</Label>
-          <SearchableSelect
-            id={`${testId}-project`}
-            data-testid={`${testId}-project`}
-            value={projectId == null ? "all" : String(projectId)}
-            options={options}
-            placeholder={t("construction.common.selectProject")}
-            searchPlaceholder={t("common.search")}
-            searchValue={search}
-            onSearchValueChange={setSearch}
-            shouldFilter={false}
-            loading={lookupLoading || search !== term}
-            onChange={(value) => {
-              setSearch("");
-              setSearchParams((current) => {
-                const next = new URLSearchParams(current);
-                if (value === "all") {
-                  next.delete("projectId");
-                  next.delete("browse");
-                } else {
-                  next.set("projectId", value);
-                  next.set("browse", "1");
-                }
-                for (const key of [
-                  "designProjectId",
-                  "contractId",
-                  "voId",
-                  "id",
-                  "rfiId",
-                  "requestId",
-                  "resourceId",
-                  "dossierId",
-                  "batchId",
-                  "planId",
-                  "violationId",
-                ]) {
-                  next.delete(key);
-                }
-                return next;
-              });
-            }}
+        <ProjectBar
+          id={`${testId}-project`}
+          testId={`${testId}-project`}
+          label={t("construction.common.operationalProject")}
+          placeholder={t("construction.common.selectProject")}
+          allProjectsLabel={t("siteDiary.filter.allProjects")}
+          projects={projectOptions}
+          selectedProjectId={projectId}
+          search={{ value: search, onChange: setSearch, loading: lookupLoading || search !== term }}
+          onChange={(value) => {
+            setSearch("");
+            setSearchParams((current) => {
+              const next = new URLSearchParams(current);
+              if (value === "all") {
+                next.delete("projectId");
+                next.delete("browse");
+              } else {
+                next.set("projectId", value);
+                next.set("browse", "1");
+              }
+              for (const key of ["designProjectId", "contractId", ...recordKeys]) next.delete(key);
+              return next;
+            });
+          }}
+          actions={
+            selected?.scope && recordKeys.some((key) => searchParams.has(key)) ? (
+              <Button variant="outline" asChild>
+                <Link to={`?${backToList.toString()}`}>{t("common.back")}</Link>
+              </Button>
+            ) : undefined
+          }
+        />
+        {lookupError && (
+          <PageError
+            message={t("construction.common.projectsLoadError")}
+            onRetry={() => setReload((value) => value + 1)}
           />
-          {lookupError && (
-            <PageError
-              message={t("construction.common.projectsLoadError")}
-              onRetry={() => setReload((value) => value + 1)}
-            />
-          )}
-        </div>
-
-        {selected?.scope && recordKeys.some((key) => searchParams.has(key)) && (
-          <Button variant="outline" asChild>
-            <Link to={`?${backToList.toString()}`}>{t("common.back")}</Link>
-          </Button>
         )}
+
         {projectId == null ? (
           children(allProjects)
         ) : selected?.scope ? (

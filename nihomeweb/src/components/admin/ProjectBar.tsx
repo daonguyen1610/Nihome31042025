@@ -8,6 +8,11 @@ import { useI18n } from "@/lib/i18n";
 import { operationalProjectStatusClass } from "@/lib/operationalProjectStatus";
 import type { OperationalProjectListItemResponse } from "@/services/adminApi";
 
+type ProjectBarItem = Pick<OperationalProjectListItemResponse, "id" | "code" | "name"> &
+  Partial<
+    Pick<OperationalProjectListItemResponse, "customerName" | "projectManagerName" | "status">
+  >;
+
 /**
  * The project frame of a project workspace (DESIGN.md, "Project workspace"): the one project
  * selector with the project's status on its label row and, from `sm`, the customer and manager.
@@ -23,17 +28,21 @@ export function ProjectBar({
   onChange,
   disabled,
   actions,
+  allProjectsLabel,
+  search,
 }: {
   id: string;
   testId?: string;
   label: string;
   placeholder: string;
-  projects: OperationalProjectListItemResponse[];
+  projects: ProjectBarItem[];
   selectedProjectId: number | null;
   onChange: (projectId: string) => void;
   disabled?: boolean;
   /** Page-level buttons such as a refresh, kept at the end of the bar. */
   actions?: ReactNode;
+  allProjectsLabel?: string;
+  search?: { value: string; onChange: (value: string) => void; loading: boolean };
 }) {
   const { t } = useI18n();
   const selectedProject = projects.find((project) => project.id === selectedProjectId);
@@ -64,12 +73,26 @@ export function ProjectBar({
               id={id}
               data-testid={testId}
               ariaLabel={label}
-              value={selectedProjectId == null ? "" : String(selectedProjectId)}
+              value={
+                selectedProjectId == null
+                  ? allProjectsLabel
+                    ? "all"
+                    : ""
+                  : String(selectedProjectId)
+              }
               onChange={onChange}
-              options={projects.map((project) => ({
-                value: String(project.id),
-                label: `${project.code} · ${project.name}`,
-              }))}
+              options={[
+                ...(allProjectsLabel ? [{ value: "all", label: allProjectsLabel }] : []),
+                ...projects.map((project) => ({
+                  value: String(project.id),
+                  label: project.code ? `${project.code} · ${project.name}` : project.name,
+                })),
+              ]}
+              searchValue={search?.value}
+              onSearchValueChange={search?.onChange}
+              shouldFilter={!search}
+              loading={search?.loading}
+              loadingText={t("common.loading")}
               placeholder={placeholder}
               searchPlaceholder={t("common.search")}
               disabled={disabled}

@@ -36,7 +36,8 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
                 {
                     OperationalProjectId = projectId,
                     Code = $"RR-REGISTER-{index}",
-                    Type = ConstructionResourceType.Equipment,
+                    Type = index == 2 ? ConstructionResourceType.Labour : ConstructionResourceType.Equipment,
+                    Status = index == 2 ? ConstructionReviewStatus.ResourceApproved : ConstructionReviewStatus.Draft,
                     Reason = marker,
                     Quantity = 1m,
                     Unit = "set",
@@ -62,6 +63,21 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         secondPage.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ReadJsonAsync(secondPage)).GetProperty("items")[0].GetProperty("projectId").GetInt32()
             .Should().Be(first.ProjectId);
+
+        using var filteredPage = await Client.GetAsync($"{url}&status=Draft&resourceType=Equipment");
+        filteredPage.StatusCode.Should().Be(HttpStatusCode.OK);
+        var filtered = await ReadJsonAsync(filteredPage);
+        filtered.GetProperty("total").GetInt32().Should().Be(1);
+        var recordId = filtered.GetProperty("items")[0].GetProperty("id").GetInt32();
+        filtered.GetProperty("items")[0].GetProperty("projectId").GetInt32().Should().Be(first.ProjectId);
+
+        var projectEndpoint = $"/api/operational-projects/{first.ProjectId}/construction/resource-requests";
+        using var excluded = await Client.GetAsync($"{projectEndpoint}?page=1&status=ResourceApproved&resourceType=Labour");
+        excluded.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ReadJsonAsync(excluded)).GetArrayLength().Should().Be(0);
+        using var direct = await Client.GetAsync($"{projectEndpoint}?recordId={recordId}&status=ResourceApproved&resourceType=Labour");
+        direct.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ReadJsonAsync(direct))[0].GetProperty("id").GetInt32().Should().Be(recordId);
 
         using var hiddenPage = await Client.GetAsync($"{url}&projectId={hidden.ProjectId}");
         hiddenPage.StatusCode.Should().Be(HttpStatusCode.OK);

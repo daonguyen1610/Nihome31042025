@@ -2496,5 +2496,7 @@
   {"key":"construction.status.ResourceApproved","category":"construction","vi":"Đã duyệt chi","en":"Spending approved","zh":"支出已批准","ja":"支出承認済み"},
   {"key":"construction.status.MaterialRequestSubmitted","category":"construction","vi":"Đã chuyển MR sang duyệt chi","en":"Material request sent for spending approval","zh":"材料申请已提交支出审批","ja":"資材依頼を支出承認へ送信済み"},
   {"key":"construction.resource.submittedAmount","category":"construction","vi":"Giá trị lúc gửi {{amount}} ₫","en":"Submitted amount {{amount}} VND","zh":"提交金额 {{amount}} 越南盾","ja":"提出時の金額 {{amount}} VND"},
-  {"key":"construction.resource.submittedWithoutPrice","category":"construction","vi":"Dòng BOQ chưa có giá. Giá trị duyệt tạm tính 0.","en":"The BOQ line has no price. Approval uses zero for this line.","zh":"该 BOQ 项无单价，审批金额按 0 计算。","ja":"BOQ 明細に単価が未設定のため、承認額は 0 として計算します。"}
+  {"key":"construction.resource.submittedWithoutPrice","category":"construction","vi":"Dòng BOQ chưa có giá. Giá trị duyệt tạm tính 0.","en":"The BOQ line has no price. Approval uses zero for this line.","zh":"该 BOQ 项无单价，审批金额按 0 计算。","ja":"BOQ 明細に単価が未設定のため、承認額は 0 として計算します。"},
+  {"key":"construction.common.record","category":"construction","vi":"Hồ sơ","en":"Record","zh":"记录","ja":"記録"},
+  {"key":"construction.common.emptyFiltered","category":"construction","vi":"Không có hồ sơ khớp bộ lọc.","en":"No records match these filters.","zh":"没有符合筛选条件的记录。","ja":"条件に一致する記録がありません。"}
 ]

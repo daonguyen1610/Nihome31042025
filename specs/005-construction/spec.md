@@ -15,6 +15,7 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 ### Danh sách Thi công, BCH và CM
 
 - **Implemented**: Mở danh sách Thi công, BCH và CM trên mọi dự án người dùng có quyền xem. Dự án là bộ lọc tùy chọn. Máy chủ áp dụng quyền truy cập, tìm kiếm và bộ lọc trước khi đếm và phân trang. Mỗi yêu cầu chỉ tải trang đang xem. Mở hồ sơ giữ đúng dự án và quy trình hiện có. Người dùng vào dự án cụ thể khi lập hồ sơ hoặc làm việc với tiến độ chi tiết.
+- **Implemented**: Dùng cùng thanh dự án và bảng danh sách ở chế độ tất cả dự án hoặc một dự án. Ô tìm kiếm và bộ lọc trạng thái áp dụng trên toàn bộ kết quả ở máy chủ. Đề xuất nguồn lực lọc thêm theo loại. Đổi bộ lọc về trang đầu.
 
 ## Trạng thái giao hàng
 
@@ -48,6 +49,16 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 ## Sơ đồ luồng
 
 Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 6, User Story 10, FR-003 đến FR-017 và FR-051 đến FR-058. Khi hành vi đổi, sửa sơ đồ cùng PR.
+
+### Tìm và lọc hồ sơ
+
+```mermaid
+flowchart LR
+  A["Mở danh sách"] --> B["Hiện hồ sơ thuộc các dự án được xem"]
+  B --> C["Tìm hoặc chọn bộ lọc"]
+  C --> D["Máy chủ lọc, đếm rồi trả trang đầu"]
+  D --> E["Chuyển trang hoặc mở hồ sơ"]
+```
 
 ### Hai giai đoạn: chuẩn bị rồi thi công
 

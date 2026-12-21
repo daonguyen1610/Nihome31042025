@@ -10,6 +10,8 @@ public sealed class ConstructionProjectPage
     public int? ContractId { get; init; }
     public ConstructionQsDirection? PredecessorDirection { get; init; }
     public string? Search { get; init; }
+    public ConstructionReviewStatus? ResourceStatus { get; init; }
+    public ConstructionResourceType? ResourceType { get; init; }
     public int Total { get; private set; }
     public int Page => Math.Clamp(Number, 1, Total == 0 ? 1 : (Total - 1) / Size + 1);
     public const int Size = 20;

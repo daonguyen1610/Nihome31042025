@@ -3203,12 +3203,14 @@ Menu Thi công chia theo vai trò; mỗi màn thuộc đúng một mục menu.
   Bộ chọn dùng trang đầu của `GET /api/operational-projects` theo từ khóa. Mở URL có
   `projectId` tải chi tiết dự án đó trực tiếp. `browse=1` giữ danh sách theo bộ lọc dự án,
   còn liên kết từ một dòng mở màn hình xử lý của hồ sơ.
-- `GET /api/construction/registers/{register}` trả `items`, `total`, `page` và `pageSize`.
-  Hỗ trợ `projectId`, `search`, `page` và `pageSize` tối đa 100. Server kiểm quyền xem
+- `GET /api/construction/registers/{register}` trả `items`, `total`, `page`, `pageSize` và `statusOptions`.
+  Hỗ trợ `projectId`, `search`, `status`, `page` và `pageSize` tối đa 100. Sổ nguồn lực
+  nhận thêm `resourceType`. Tổng giá trị cam kết của hợp đồng dùng phạm vi dự án. Server kiểm quyền xem
   phân hệ và phạm vi dự án trước khi đếm và lấy trang. Nhiệm vụ, nhật ký, punchlist,
   nghiệm thu, hoàn công và bàn giao dùng API danh sách riêng đã có phân trang.
 - API sổ theo dự án giữ dạng mảng cho các lời gọi cũ. Gửi `page` để lấy 20 dòng và
-  đọc tổng từ `X-Total-Count`. Với liên kết hồ sơ, gửi `recordId` để lấy bản ghi cần mở
+  đọc tổng từ `X-Total-Count`. Danh sách nguồn lực trong dự án nhận thêm `search`, `status`
+  và `resourceType`. Với liên kết hồ sơ, gửi `recordId` để lấy bản ghi cần mở
   trong đúng dự án. API tạo và duyệt vẫn dùng ngữ cảnh và quyền hiện có.
 - Panel nhận `scope: "execute" | "review"` (`constructionScope.ts`). Scope là ngữ cảnh
   portal, không phải gate quản lý: `useConstructionActions` cho `canManage` khi có quyền

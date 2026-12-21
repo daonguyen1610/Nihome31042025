@@ -1,3 +1,5 @@
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { ConstructionListPanel, emptyConstructionListFilters } from "./ConstructionListPanel";
 import { ListPagination } from "@/components/admin/ListPagination";
 import {
   constructionProjectPageSize,
@@ -80,6 +82,8 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
   const [approverIds, setApproverIds] = useState<Record<number, number>>({});
   const [approvalBusy, setApprovalBusy] = useState(false);
   const [approvalError, setApprovalError] = useState<string | null>(null);
+  const [listFilters, setListFilters] = useState(emptyConstructionListFilters);
+  const settledSearch = useDebouncedValue(listFilters.search.trim());
   const [rows, setRows] = useState<ConstructionResourceRequestResponse[]>([]);
   const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("resourceId");
   const [loading, setLoading] = useState(false);
@@ -88,6 +92,9 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ConstructionResourceRequestResponse | null>(null);
   const [saving, setSaving] = useState(false);
+  const [referencesLoading, setReferencesLoading] = useState(canManage);
+  const [referencesError, setReferencesError] = useState<string | null>(null);
+  const canOpenForm = canManage && !referencesLoading && !referencesError;
   const [siteUsers, setSiteUsers] = useState<UserOption[]>([]);
   const [procurementUsers, setProcurementUsers] = useState<UserOption[]>([]);
   const [boqLines, setBoqLines] = useState<BoqLineOption[]>([]);
@@ -114,24 +121,60 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
     let active = true;
     setLoading(true);
     setError(null);
-    void Promise.all([
-      adminApi.listConstructionResourceRequests(projectId, { page, recordId }),
-      adminApi.getConstructionResourceReferenceData(projectId),
-    ])
-      .then(([requests, references]) => {
+    void adminApi
+      .listConstructionResourceRequests(projectId, {
+        page,
+        recordId,
+        search: settledSearch || undefined,
+        status: listFilters.status || undefined,
+        resourceType: listFilters.resourceType || undefined,
+      })
+      .then((response) => {
         if (!active) return;
-        readTotal(requests.headers["x-total-count"]);
-        setRows(requests.data);
-        setSiteUsers(references.data.siteUsers);
-        setProcurementUsers(references.data.procurementUsers);
-        setBoqLines(references.data.boqLines);
+        readTotal(response.headers["x-total-count"]);
+        setRows(response.data);
       })
       .catch((cause) => active && setError(uiError(cause, t("construction.resource.loadError"))))
       .finally(() => active && setLoading(false));
     return () => {
       active = false;
     };
-  }, [page, recordId, readTotal, projectId, reload, t, uiError]);
+  }, [
+    page,
+    recordId,
+    readTotal,
+    projectId,
+    reload,
+    t,
+    uiError,
+    settledSearch,
+    listFilters.status,
+    listFilters.resourceType,
+  ]);
+
+  useEffect(() => {
+    if (!canManage) return;
+    let active = true;
+    setReferencesLoading(true);
+    setReferencesError(null);
+    void adminApi
+      .getConstructionResourceReferenceData(projectId)
+      .then(({ data }) => {
+        if (!active) return;
+        setSiteUsers(data.siteUsers);
+        setProcurementUsers(data.procurementUsers);
+        setBoqLines(data.boqLines);
+      })
+      .catch((cause) => {
+        if (active) setReferencesError(uiError(cause, t("construction.resource.loadError")));
+      })
+      .finally(() => {
+        if (active) setReferencesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [canManage, projectId, reload, t, uiError]);
 
   const selectedBoqLine = boqLines.find((line) => String(line.id) === form.projectBoqLineId);
   const unit = selectedBoqLine?.unit ?? (form.type === "Material" ? "" : form.unit);
@@ -337,229 +380,248 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
     }
   };
 
+  const resourceList = (
+    <>
+      {referencesError && (
+        <PageError message={referencesError} onRetry={() => setReload((value) => value + 1)} />
+      )}
+      {loading ? (
+        <PageLoading />
+      ) : error ? (
+        <PageError message={error} onRetry={() => setReload((value) => value + 1)} />
+      ) : rows.length === 0 ? (
+        <PageEmpty
+          message={t(
+            listFilters.search || listFilters.status || listFilters.resourceType
+              ? "construction.common.emptyFiltered"
+              : "construction.resource.empty",
+          )}
+        />
+      ) : (
+        <div className="overflow-hidden">
+          <div
+            className="hidden border-b border-border/80 bg-workspace/65 px-4 py-2.5 text-xs font-medium text-muted-foreground lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-3"
+            aria-hidden
+          >
+            <span>{t("construction.resource.reason")}</span>
+            <span>{t("construction.common.wbs")}</span>
+            <span>{t("construction.resource.needBy")}</span>
+            <span>{t("construction.resource.quantity")}</span>
+            <span>{t("construction.resource.handoff")}</span>
+            <span className="text-right">{t("common.status")}</span>
+          </div>
+          <div className="divide-y divide-border/80">
+            {rows.map((row) => (
+              <article
+                key={row.id}
+                className="space-y-2.5 px-4 py-3 transition-colors hover:bg-workspace/45"
+                data-testid={`resource-row-${row.id}`}
+              >
+                <div className="grid gap-2.5 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1fr)] lg:items-center lg:gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="rounded-md border border-warning/30 bg-warning-soft px-1.5 py-0.5 font-mono text-[11px] font-semibold text-warning-strong">
+                        {row.code}
+                      </p>
+                      <span className="rounded-md border border-border/70 bg-muted/50 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                        {t(`construction.resource.type.${row.type}`)}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[13px] text-foreground/90">{row.reason}</p>
+                  </div>
+                  <div className="min-w-0 text-xs">
+                    <span className="text-muted-foreground lg:hidden">
+                      {t("construction.common.wbs")}:{" "}
+                    </span>
+                    <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
+                      {row.wbsCode}
+                    </span>
+                  </div>
+                  <div className="whitespace-nowrap text-xs tabular-nums">
+                    <span className="text-muted-foreground lg:hidden">
+                      {t("construction.resource.needBy")}:{" "}
+                    </span>
+                    <span>{formatDate(row.needByDate, lang)}</span>
+                  </div>
+                  <div className="whitespace-nowrap text-xs font-medium tabular-nums">
+                    <span className="font-normal text-muted-foreground lg:hidden">
+                      {t("construction.resource.quantity")}:{" "}
+                    </span>
+                    <span>
+                      {formatNumber(row.quantity)} {row.unit}
+                    </span>
+                  </div>
+                  <div className="min-w-0 text-xs text-muted-foreground">
+                    <span className="lg:hidden">{t("construction.resource.handoff")}: </span>
+                    <span>
+                      {t(
+                        `construction.handoff.${row.suppliedAt ? "Supplied" : row.procurementContractId ? "ContractLinked" : row.handoffStatus}`,
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1 lg:justify-end">
+                    <ConstructionStatusBadge tone={REVIEW_STATUS_TONE[row.status]}>
+                      {t(`construction.status.${row.status}`)}
+                    </ConstructionStatusBadge>
+                    {row.boqUsageLevel && row.boqUsageLevel !== "Normal" && (
+                      <ConstructionStatusBadge tone={BOQ_USAGE_TONE[row.boqUsageLevel]}>
+                        {row.boqUsageLevel === "Red"
+                          ? t("construction.resource.boqUsage.OverLimit")
+                          : t(`construction.resource.boqUsage.${row.boqUsageLevel}`)}
+                      </ConstructionStatusBadge>
+                    )}
+                  </div>
+                </div>
+                <MaterialSampleWarnings
+                  projectId={projectId}
+                  lines={[{ warnings: row.materialSampleWarnings }]}
+                />
+                <ResourceApprovalHistory
+                  entries={row.approvalHistory}
+                  statusPrefix="construction.status"
+                />
+                {row.approvalSteps?.map((step) => (
+                  <p key={step.order} className="text-sm text-muted-foreground">
+                    {step.name} · {step.approverName}
+                  </p>
+                ))}
+                {row.cmDecisionReason && (
+                  <p className="text-sm text-muted-foreground">{row.cmDecisionReason}</p>
+                )}
+                {row.submittedAmount != null && (
+                  <p className="text-sm text-muted-foreground">
+                    {t("construction.resource.submittedAmount", {
+                      amount: formatNumber(row.submittedAmount),
+                    })}
+                    {row.submittedWithoutPrice && (
+                      <span className="ml-2 font-medium">
+                        {t("construction.resource.submittedWithoutPrice")}
+                      </span>
+                    )}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {["Draft", "ResourceReturned", "CmRejected"].includes(row.status) &&
+                    canManage && (
+                      <>
+                        <Button
+                          size="sm"
+                          disabled={row.createdByUserId !== currentUserId || approvalBusy}
+                          onClick={() => void openSubmit(row)}
+                          data-testid={`resource-submit-${row.id}`}
+                        >
+                          <Send className="mr-2 h-3.5 w-3.5" />
+                          {t("construction.common.submit")}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={!canOpenForm || !canEditRow(row.createdByUserId)}
+                          onClick={() => openEdit(row)}
+                        >
+                          <Pencil className="mr-2 h-3.5 w-3.5" />
+                          {t("common.edit")}
+                        </Button>
+                        {!canEditRow(row.createdByUserId) && <BlockedNote reason="notCreator" />}
+                      </>
+                    )}
+                  {(row.status === "Draft" || row.status === "CmRejected") &&
+                    canDeleteRow(row.createdByUserId) && (
+                      <ConstructionDeletionControl
+                        rowVersion={row.rowVersion}
+                        getImpact={() =>
+                          adminApi.getConstructionResourceRequestDeletionImpact(projectId, row.id)
+                        }
+                        deleteRecord={(request) =>
+                          adminApi.deleteConstructionResourceRequest(projectId, row.id, request)
+                        }
+                        onDeleted={() => setReload((value) => value + 1)}
+                      />
+                    )}
+                  <ConstructionReviewActions
+                    allowed={Boolean(row.canSiteCheck || row.canReturnFromSiteCheck)}
+                    allowApprove={Boolean(row.canSiteCheck)}
+                    allowOwnReturn={Boolean(row.canReturnFromSiteCheck)}
+                    status={row.status}
+                    pendingStatus="PendingResourceSiteCheck"
+                    createdByUserId={row.createdByUserId}
+                    lastEditedByUserId={row.lastEditedByUserId}
+                    step="site"
+                    onDecide={(approved, reason) => review(row, "site-check", approved, reason)}
+                  />
+                  <ConstructionReviewActions
+                    allowed={Boolean(row.canWithdrawFromApproval && canManage)}
+                    allowApprove={false}
+                    allowOwnReturn
+                    returnLabelKey="procurement.request.withdraw"
+                    status={row.status}
+                    pendingStatus="PendingResourceApproval"
+                    createdByUserId={row.createdByUserId}
+                    onDecide={(_, reason) => review(row, "site-check", false, reason)}
+                  />
+                  <ConstructionReviewActions
+                    allowed={
+                      canApproveResource && row.approvalSteps?.[1]?.approverUserId === currentUserId
+                    }
+                    status={row.status}
+                    pendingStatus="PendingResourceApproval"
+                    createdByUserId={row.createdByUserId}
+                    lastEditedByUserId={row.lastEditedByUserId}
+                    onDecide={(approved, reason) => review(row, "decision", approved, reason)}
+                  />
+                  <ConstructionReviewActions
+                    allowed={canApprove}
+                    status={row.status}
+                    createdByUserId={row.createdByUserId}
+                    lastEditedByUserId={row.lastEditedByUserId}
+                    onDecide={(approved, reason) => decide(row, approved, reason)}
+                  />
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  );
+
   return (
     <>
-      {!recordId && (
-        <ListPagination
-          page={page}
-          pageSize={constructionProjectPageSize}
-          total={total}
-          onPageChange={setPage}
-          disabled={loading}
-        />
+      {recordId ? (
+        <section className="erp-surface overflow-hidden rounded-xl border border-border/85 bg-card">
+          {resourceList}
+        </section>
+      ) : (
+        <ConstructionListPanel
+          filters={listFilters}
+          onChange={(next) => {
+            setPage(1);
+            setListFilters(next);
+          }}
+          statuses={Object.keys(REVIEW_STATUS_TONE)}
+          statusPrefix="construction.status"
+          resourceTypes={["Material", "Equipment", "Labour"]}
+          tools={
+            canManage && (
+              <Button onClick={openCreate} disabled={!canOpenForm} data-testid="resource-new">
+                <Plus className="mr-2 h-4 w-4" />
+                {t("construction.resource.new")}
+              </Button>
+            )
+          }
+          footer={
+            <ListPagination
+              page={page}
+              pageSize={constructionProjectPageSize}
+              total={total}
+              onPageChange={setPage}
+              disabled={loading}
+            />
+          }
+        >
+          {resourceList}
+        </ConstructionListPanel>
       )}
-      <section className="space-y-4">
-        {canManage && rows.length > 0 && (
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button onClick={openCreate} data-testid="resource-new">
-              <Plus className="mr-2 h-4 w-4" />
-              {t("construction.resource.new")}
-            </Button>
-          </div>
-        )}
-        {loading ? (
-          <PageLoading />
-        ) : error ? (
-          <PageError message={error} onRetry={() => setReload((value) => value + 1)} />
-        ) : rows.length === 0 ? (
-          <PageEmpty
-            message={t("construction.resource.empty")}
-            action={
-              canManage && (
-                <Button variant="outline" onClick={openCreate} data-testid="resource-empty-new">
-                  <Plus className="mr-2 h-4 w-4" />
-                  {t("construction.resource.new")}
-                </Button>
-              )
-            }
-          />
-        ) : (
-          <div className="overflow-hidden rounded-xl border border-border/90 bg-card erp-surface">
-            <div
-              className="hidden border-b border-border/80 bg-workspace/65 px-4 py-2.5 text-xs font-medium text-muted-foreground lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-3"
-              aria-hidden
-            >
-              <span>{t("construction.resource.reason")}</span>
-              <span>{t("construction.common.wbs")}</span>
-              <span>{t("construction.resource.needBy")}</span>
-              <span>{t("construction.resource.quantity")}</span>
-              <span>{t("construction.resource.handoff")}</span>
-              <span className="text-right">{t("common.status")}</span>
-            </div>
-            <div className="divide-y divide-border/80">
-              {rows.map((row) => (
-                <article
-                  key={row.id}
-                  className="space-y-2.5 px-4 py-3 transition-colors hover:bg-workspace/45"
-                  data-testid={`resource-row-${row.id}`}
-                >
-                  <div className="grid gap-2.5 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1fr)] lg:items-center lg:gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="rounded-md border border-warning/30 bg-warning-soft px-1.5 py-0.5 font-mono text-[11px] font-semibold text-warning-strong">
-                          {row.code}
-                        </p>
-                        <span className="rounded-md border border-border/70 bg-muted/50 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                          {t(`construction.resource.type.${row.type}`)}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-[13px] text-foreground/90">{row.reason}</p>
-                    </div>
-                    <div className="min-w-0 text-xs">
-                      <span className="text-muted-foreground lg:hidden">
-                        {t("construction.common.wbs")}:{" "}
-                      </span>
-                      <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
-                        {row.wbsCode}
-                      </span>
-                    </div>
-                    <div className="whitespace-nowrap text-xs tabular-nums">
-                      <span className="text-muted-foreground lg:hidden">
-                        {t("construction.resource.needBy")}:{" "}
-                      </span>
-                      <span>{formatDate(row.needByDate, lang)}</span>
-                    </div>
-                    <div className="whitespace-nowrap text-xs font-medium tabular-nums">
-                      <span className="font-normal text-muted-foreground lg:hidden">
-                        {t("construction.resource.quantity")}:{" "}
-                      </span>
-                      <span>
-                        {formatNumber(row.quantity)} {row.unit}
-                      </span>
-                    </div>
-                    <div className="min-w-0 text-xs text-muted-foreground">
-                      <span className="lg:hidden">{t("construction.resource.handoff")}: </span>
-                      <span>
-                        {t(
-                          `construction.handoff.${row.suppliedAt ? "Supplied" : row.procurementContractId ? "ContractLinked" : row.handoffStatus}`,
-                        )}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-1 lg:justify-end">
-                      <ConstructionStatusBadge tone={REVIEW_STATUS_TONE[row.status]}>
-                        {t(`construction.status.${row.status}`)}
-                      </ConstructionStatusBadge>
-                      {row.boqUsageLevel && row.boqUsageLevel !== "Normal" && (
-                        <ConstructionStatusBadge tone={BOQ_USAGE_TONE[row.boqUsageLevel]}>
-                          {row.boqUsageLevel === "Red"
-                            ? t("construction.resource.boqUsage.OverLimit")
-                            : t(`construction.resource.boqUsage.${row.boqUsageLevel}`)}
-                        </ConstructionStatusBadge>
-                      )}
-                    </div>
-                  </div>
-                  <MaterialSampleWarnings
-                    projectId={projectId}
-                    lines={[{ warnings: row.materialSampleWarnings }]}
-                  />
-                  <ResourceApprovalHistory
-                    entries={row.approvalHistory}
-                    statusPrefix="construction.status"
-                  />
-                  {row.approvalSteps?.map((step) => (
-                    <p key={step.order} className="text-sm text-muted-foreground">
-                      {step.name} · {step.approverName}
-                    </p>
-                  ))}
-                  {row.cmDecisionReason && (
-                    <p className="text-sm text-muted-foreground">{row.cmDecisionReason}</p>
-                  )}
-                  {row.submittedAmount != null && (
-                    <p className="text-sm text-muted-foreground">
-                      {t("construction.resource.submittedAmount", {
-                        amount: formatNumber(row.submittedAmount),
-                      })}
-                      {row.submittedWithoutPrice && (
-                        <span className="ml-2 font-medium">
-                          {t("construction.resource.submittedWithoutPrice")}
-                        </span>
-                      )}
-                    </p>
-                  )}
-                  <div className="flex flex-wrap items-center gap-2">
-                    {["Draft", "ResourceReturned", "CmRejected"].includes(row.status) &&
-                      canManage && (
-                        <>
-                          <Button
-                            size="sm"
-                            disabled={row.createdByUserId !== currentUserId || approvalBusy}
-                            onClick={() => void openSubmit(row)}
-                            data-testid={`resource-submit-${row.id}`}
-                          >
-                            <Send className="mr-2 h-3.5 w-3.5" />
-                            {t("construction.common.submit")}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={!canEditRow(row.createdByUserId)}
-                            onClick={() => openEdit(row)}
-                          >
-                            <Pencil className="mr-2 h-3.5 w-3.5" />
-                            {t("common.edit")}
-                          </Button>
-                          {!canEditRow(row.createdByUserId) && <BlockedNote reason="notCreator" />}
-                        </>
-                      )}
-                    {(row.status === "Draft" || row.status === "CmRejected") &&
-                      canDeleteRow(row.createdByUserId) && (
-                        <ConstructionDeletionControl
-                          rowVersion={row.rowVersion}
-                          getImpact={() =>
-                            adminApi.getConstructionResourceRequestDeletionImpact(projectId, row.id)
-                          }
-                          deleteRecord={(request) =>
-                            adminApi.deleteConstructionResourceRequest(projectId, row.id, request)
-                          }
-                          onDeleted={() => setReload((value) => value + 1)}
-                        />
-                      )}
-                    <ConstructionReviewActions
-                      allowed={Boolean(row.canSiteCheck || row.canReturnFromSiteCheck)}
-                      allowApprove={Boolean(row.canSiteCheck)}
-                      allowOwnReturn={Boolean(row.canReturnFromSiteCheck)}
-                      status={row.status}
-                      pendingStatus="PendingResourceSiteCheck"
-                      createdByUserId={row.createdByUserId}
-                      lastEditedByUserId={row.lastEditedByUserId}
-                      step="site"
-                      onDecide={(approved, reason) => review(row, "site-check", approved, reason)}
-                    />
-                    <ConstructionReviewActions
-                      allowed={Boolean(row.canWithdrawFromApproval && canManage)}
-                      allowApprove={false}
-                      allowOwnReturn
-                      returnLabelKey="procurement.request.withdraw"
-                      status={row.status}
-                      pendingStatus="PendingResourceApproval"
-                      createdByUserId={row.createdByUserId}
-                      onDecide={(_, reason) => review(row, "site-check", false, reason)}
-                    />
-                    <ConstructionReviewActions
-                      allowed={
-                        canApproveResource &&
-                        row.approvalSteps?.[1]?.approverUserId === currentUserId
-                      }
-                      status={row.status}
-                      pendingStatus="PendingResourceApproval"
-                      createdByUserId={row.createdByUserId}
-                      lastEditedByUserId={row.lastEditedByUserId}
-                      onDecide={(approved, reason) => review(row, "decision", approved, reason)}
-                    />
-                    <ConstructionReviewActions
-                      allowed={canApprove}
-                      status={row.status}
-                      createdByUserId={row.createdByUserId}
-                      lastEditedByUserId={row.lastEditedByUserId}
-                      onDecide={(approved, reason) => decide(row, approved, reason)}
-                    />
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
-        )}
-      </section>
       <ResourceApprovalDialog
         approvalCandidates={approvalCandidates}
         approverIds={approverIds}

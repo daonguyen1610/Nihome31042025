@@ -3,13 +3,20 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useUiError } from "@/hooks/useUiError";
 import api from "@/lib/api";
 import { formatDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { adminApi } from "@/services/adminApi";
+import {
+  OPERATIONAL_PROJECT_STATUSES,
+  type OperationalProjectStatus,
+} from "@/services/admin/types/operationalProjects";
+import { ConstructionListPanel, emptyConstructionListFilters } from "./ConstructionListPanel";
+import { REVIEW_STATUS_TONE } from "./constructionStatus";
+import { ConstructionStatusBadge } from "./constructionUi";
+import type { ConstructionResourceRequestResponse } from "@/services/adminApi";
 
 const statusPrefixes = {
   resources: "construction.status",
@@ -58,6 +65,7 @@ interface RegisterPage {
   total: number;
   page: number;
   pageSize: number;
+  statusOptions?: string[];
 }
 
 const pageSize = 20;
@@ -72,8 +80,8 @@ export function ConstructionRegisterList({
   const { t, lang } = useI18n();
   const uiError = useUiError();
   const [params] = useSearchParams();
-  const [search, setSearch] = useState("");
-  const term = useDebouncedValue(search.trim());
+  const [filters, setFilters] = useState(emptyConstructionListFilters);
+  const term = useDebouncedValue(filters.search.trim());
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<RegisterPage | null>(null);
   const [loading, setLoading] = useState(true);
@@ -82,16 +90,28 @@ export function ConstructionRegisterList({
 
   useEffect(() => {
     const controller = new AbortController();
-    const query = { page, pageSize, search: term || undefined };
+    const query = {
+      page,
+      pageSize,
+      search: term || undefined,
+      status: filters.status || undefined,
+    };
     const run = async () => {
       if (register !== "projects") {
         const { data } = await api.get<RegisterPage>(`/construction/registers/${register}`, {
-          params: { ...query, projectId: projectId ?? undefined },
+          params: {
+            ...query,
+            projectId: projectId ?? undefined,
+            resourceType: filters.resourceType || undefined,
+          },
           signal: controller.signal,
         });
         return data;
       }
-      const { data } = await adminApi.listOperationalProjects(query);
+      const { data } = await adminApi.listOperationalProjects({
+        ...query,
+        status: query.status as OperationalProjectStatus | undefined,
+      });
       return {
         ...data,
         items: data.items.map(({ id, code, name, status, updatedAt }) => ({
@@ -121,7 +141,7 @@ export function ConstructionRegisterList({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [page, projectId, register, reload, t, term, uiError]);
+  }, [page, projectId, register, reload, t, term, filters.status, filters.resourceType, uiError]);
 
   function workspaceLink(id: number, recordId?: number) {
     const next = new URLSearchParams(params);
@@ -132,74 +152,131 @@ export function ConstructionRegisterList({
     return `?${next.toString()}`;
   }
 
+  const recordLabel = t("construction.common.record");
+  const projectLabel = t("construction.common.operationalProject");
+
+  function recordTitle(row: RegisterItem) {
+    if (row.weekStart) return formatDate(row.weekStart, lang, { timeZone: "UTC" });
+    return [row.code, row.title].filter(Boolean).join(" · ") || row.projectName;
+  }
+
   return (
-    <section className="space-y-4" data-testid={`construction-register-${register}`}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          type="search"
-          value={search}
-          onChange={(event) => {
-            setPage(1);
-            setSearch(event.target.value);
-          }}
-          aria-label={t("common.search")}
-          placeholder={t("common.search")}
-          className="w-full sm:max-w-xs"
-        />
-        {projectId != null && (
-          <Button variant="outline" asChild>
-            <Link to={workspaceLink(projectId)}>{t("construction.common.openWorkspace")}</Link>
-          </Button>
+    <div data-testid={`construction-register-${register}`}>
+      <ConstructionListPanel
+        filters={filters}
+        onChange={(next) => {
+          setPage(1);
+          setFilters(next);
+        }}
+        statuses={
+          register === "projects" ? OPERATIONAL_PROJECT_STATUSES : (result?.statusOptions ?? [])
+        }
+        statusPrefix={statusPrefixes[register]}
+        resourceTypes={register === "resources" ? ["Material", "Equipment", "Labour"] : undefined}
+        tools={
+          projectId != null && (
+            <Button size="sm" variant="outline" asChild>
+              <Link to={workspaceLink(projectId)}>{t("construction.common.openWorkspace")}</Link>
+            </Button>
+          )
+        }
+        footer={
+          result && (
+            <ListPagination
+              page={result.page}
+              pageSize={result.pageSize}
+              total={result.total}
+              onPageChange={setPage}
+              disabled={loading}
+            />
+          )
+        }
+      >
+        {loading ? (
+          <PageLoading />
+        ) : error ? (
+          <PageError message={error} onRetry={() => setReload((value) => value + 1)} />
+        ) : result?.items.length ? (
+          <table role="table" aria-label={recordLabel} className="block w-full text-sm md:table">
+            <thead className="hidden border-b bg-workspace/65 text-left text-xs text-muted-foreground md:table-header-group">
+              <tr>
+                <th scope="col" className="px-4 py-2.5">
+                  {recordLabel}
+                </th>
+                <th scope="col" className="px-4 py-2.5">
+                  {projectLabel}
+                </th>
+                <th scope="col" className="px-4 py-2.5">
+                  {t("common.status")}
+                </th>
+                <th scope="col" className="px-4 py-2.5 text-right">
+                  {t("operationalProjects.field.updatedAt")}
+                </th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup" className="block divide-y divide-border/80 md:table-row-group">
+              {result.items.map((row) => (
+                <tr
+                  role="row"
+                  key={row.id}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] gap-1 px-4 py-3 hover:bg-workspace/45 md:table-row"
+                >
+                  <td role="cell" className="col-span-2 min-w-0 break-words md:px-4 md:py-3">
+                    <Link
+                      to={
+                        register === "contracts"
+                          ? `/admin/contracts/${row.id}`
+                          : workspaceLink(row.projectId, row.id)
+                      }
+                      className="inline-block min-h-6 font-medium text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:underline"
+                    >
+                      {recordTitle(row)}
+                    </Link>
+                  </td>
+                  <td
+                    role="cell"
+                    className="col-span-2 min-w-0 break-words text-xs text-muted-foreground md:px-4 md:py-3 md:text-sm"
+                  >
+                    {row.projectCode}
+                    {register !== "projects" ? ` · ${row.projectName}` : ""}
+                  </td>
+                  <td role="cell" className="md:px-4 md:py-3">
+                    {row.status && (
+                      <ConstructionStatusBadge
+                        tone={
+                          register === "resources" || register === "qs"
+                            ? (REVIEW_STATUS_TONE[
+                                row.status as ConstructionResourceRequestResponse["status"]
+                              ] ?? "muted")
+                            : "muted"
+                        }
+                      >
+                        {t(`${statusPrefixes[register]}.${row.status}`)}
+                      </ConstructionStatusBadge>
+                    )}
+                  </td>
+                  <td
+                    role="cell"
+                    className="whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground md:px-4 md:py-3"
+                  >
+                    {row.updatedAt && (
+                      <time dateTime={row.updatedAt}>{formatDate(row.updatedAt, lang)}</time>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <PageEmpty
+            message={t(
+              filters.search || filters.status || filters.resourceType
+                ? "construction.common.emptyFiltered"
+                : "common.noResults",
+            )}
+          />
         )}
-      </div>
-      {loading ? (
-        <PageLoading />
-      ) : error ? (
-        <PageError message={error} onRetry={() => setReload((value) => value + 1)} />
-      ) : result?.items.length ? (
-        <ul className="divide-y rounded-xl border bg-card">
-          {result.items.map((row) => (
-            <li
-              key={row.id}
-              className="grid gap-1 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center sm:gap-4"
-            >
-              <Link
-                to={
-                  register === "contracts"
-                    ? `/admin/contracts/${row.id}`
-                    : workspaceLink(row.projectId, row.id)
-                }
-                className="min-w-0 break-words font-medium text-primary hover:underline"
-              >
-                {row.weekStart
-                  ? formatDate(row.weekStart, lang, { timeZone: "UTC" })
-                  : [row.code, row.title].filter(Boolean).join(" · ") || row.projectName}
-              </Link>
-              <span className="break-words text-sm text-muted-foreground">
-                {row.projectCode}
-                {register !== "projects" ? ` · ${row.projectName}` : ""}
-              </span>
-              <div className="flex flex-wrap gap-2 text-sm text-muted-foreground">
-                {row.status && <span>{t(`${statusPrefixes[register]}.${row.status}`)}</span>}
-                {row.updatedAt && (
-                  <time dateTime={row.updatedAt}>{formatDate(row.updatedAt, lang)}</time>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <PageEmpty message={t("common.noResults")} />
-      )}
-      {result && (
-        <ListPagination
-          page={result.page}
-          pageSize={result.pageSize}
-          total={result.total}
-          onPageChange={setPage}
-          disabled={loading}
-        />
-      )}
-    </section>
+      </ConstructionListPanel>
+    </div>
   );
 }
