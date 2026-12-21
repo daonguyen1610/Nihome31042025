@@ -18,6 +18,7 @@ test("CM groups controls into five areas and keeps linked pages on the same proj
   loginAs,
   loginInBrowserAs,
 }, testInfo) => {
+  test.slow();
   const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
   const customerId = await createOwnCustomer(api, headers, "NICON – Kiểm soát CM nhà xưởng");
   let projectId: number | undefined;

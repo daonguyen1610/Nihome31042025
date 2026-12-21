@@ -1,4 +1,5 @@
 import { expect, loginToken, test, TEST_USERS } from "../fixtures/auth";
+import { seedMaterialRequestSiteManager } from "../fixtures/resourceApproval";
 import { execSql } from "../fixtures/db";
 
 // Ủy quyền duyệt: the project PM hands approvals to a second PM for today, Cung ứng sends a material
@@ -37,6 +38,17 @@ test("a delegate approves a material request for the away PM and the history say
     .map(Number);
   expect(projectId, "a seeded project of the PM with an approved BOQ").toBeGreaterThan(0);
 
+  const [pmId, siteManagerId] = execSql(
+    `SET NOCOUNT ON;
+     SELECT CONCAT(p.ProjectManagerUserId, ',', u.Id)
+     FROM operational_projects p CROSS JOIN users u
+     WHERE p.Id = ${projectId} AND u.PhoneNumber = N'${TEST_USERS.siteCommander.phoneNumber}';`,
+  )
+    .trim()
+    .split(",")
+    .map(Number);
+  seedMaterialRequestSiteManager(projectId, siteManagerId, pmId);
+
   await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
   await loginInBrowserAs(page, TEST_USERS.pm);
   await page.goto("/admin/approval-delegations");
@@ -63,9 +75,18 @@ test("a delegate approves a material request for the away PM and the history say
   const draft = await created.json();
   const submitted = await api.post(`${base}/${draft.id}/submit`, {
     headers: { ...auth(procurementToken), "Idempotency-Key": crypto.randomUUID() },
-    data: { rowVersion: draft.rowVersion },
+    data: { rowVersion: draft.rowVersion, approverUserIds: [siteManagerId, pmId] },
   });
   expect(submitted.status(), await submitted.text()).toBe(200);
+  const pending = await submitted.json();
+  expect(pending.status).toBe("PendingSiteCheck");
+  const checker = await loginToken(api, TEST_USERS.siteCommander);
+  const checkedAtSite = await api.post(`${base}/${draft.id}/site-check`, {
+    headers: { ...auth(checker), "Idempotency-Key": crypto.randomUUID() },
+    data: { approved: true, rowVersion: pending.rowVersion },
+  });
+  expect(checkedAtSite.status(), await checkedAtSite.text()).toBe(200);
+  expect((await checkedAtSite.json()).status).toBe("Submitted");
 
   await page.context().clearCookies();
   await loginInBrowserAs(page, TEST_USERS.pm2);
