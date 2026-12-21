@@ -368,6 +368,14 @@
     "ja": "数量"
   },
   {
+    "key": "construction.resource.boqUnitMismatch",
+    "category": "construction",
+    "vi": "Đơn vị khác dòng BOQ. Hãy sửa khối lượng theo đơn vị của dòng BOQ trước khi gửi.",
+    "en": "The unit differs from the BOQ line. Edit the quantity in the BOQ unit before submitting.",
+    "zh": "单位与工程量清单不符。请按清单单位修改数量后再提交。",
+    "ja": "BOQ明細と単位が異なります。明細の単位で数量を修正してから提出してください。"
+  },
+  {
     "key": "construction.resource.unit",
     "category": "construction",
     "vi": "Đơn vị",
@@ -424,12 +432,12 @@
     "ja": "BOQ ≥ 95%：QS予測が必要"
   },
   {
-    "key": "construction.resource.boqUsage.Red",
+    "key": "construction.resource.boqUsage.OverLimit",
     "category": "construction",
-    "vi": "Chạm 100% BOQ",
-    "en": "BOQ 100% reached",
-    "zh": "已达BOQ 100%",
-    "ja": "BOQ 100%到達"
+    "vi": "Vượt hạn mức BOQ",
+    "en": "BOQ limit exceeded",
+    "zh": "超出BOQ限额",
+    "ja": "BOQ上限超過"
   },
   {
     "key": "construction.resource.handoff",

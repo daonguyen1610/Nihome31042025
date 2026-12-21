@@ -193,10 +193,14 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         return BoqLineage.Fold(procurement.Concat(site).Select(x => (x.ProjectBoqLineId, x.Quantity)), lineage);
     }
 
-    private async Task EnsureWithinBoqLimitAsync(ConstructionResourceType type, int? boqLineId, decimal quantity, CancellationToken ct)
+    private async Task EnsureWithinBoqLimitAsync(ConstructionResourceType type, int? boqLineId, decimal quantity, string unit, CancellationToken ct)
     {
         if (type != ConstructionResourceType.Material || boqLineId is not int lineId) return;
-        var approved = await db.ProjectBoqLines.AsNoTracking().Where(x => x.Id == lineId).Select(x => x.ApprovedQuantity).SingleAsync(ct);
+        var line = await db.ProjectBoqLines.AsNoTracking().Where(x => x.Id == lineId)
+            .Select(x => new { x.ApprovedQuantity, x.Unit }).SingleAsync(ct);
+        if (!string.Equals(unit.Trim(), line.Unit.Trim(), StringComparison.Ordinal))
+            throw new ConstructionOperationException("construction.resource.boqUnitMismatch");
+        var approved = line.ApprovedQuantity;
         var committed = (await CommittedBoqQuantitiesAsync([lineId], ct)).GetValueOrDefault(lineId);
         if (committed + quantity > approved)
             throw new ConstructionOperationException(
@@ -313,7 +317,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         if (item is null) return null;
         if (item.Status == ConstructionReviewStatus.PendingCmReview) return Map(item);
         EnsureDraftOwner(item.Status, item.CreatedByUserId, userId, supervisor);
-        await EnsureWithinBoqLimitAsync(item.Type, item.ProjectBoqLineId, item.Quantity, ct);
+        await EnsureWithinBoqLimitAsync(item.Type, item.ProjectBoqLineId, item.Quantity, item.Unit, ct);
         CrmConcurrency.Apply(db, item, rowVersion); item.Status = ConstructionReviewStatus.PendingCmReview; item.SubmittedAt = DateTime.UtcNow; item.UpdatedAt = DateTime.UtcNow;
         await CrmConcurrency.SaveChangesAsync(db, ct); return Map(item);
     }
@@ -627,7 +631,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             (request.ResponsibleSiteUserId is null || request.AssignedProcurementUserId is null))
             throw new ConstructionOperationException("Yêu cầu vật tư phải có người phụ trách tại công trường và người mua hàng được phân công.");
         if (request.ProjectBoqLineId is not null && !await db.ProjectBoqLines.AnyAsync(x => x.Id == request.ProjectBoqLineId && x.ProjectBoqRevision.OperationalProjectId == projectId && x.ProjectBoqRevision.Status == ProjectBoqRevisionStatus.Approved, ct)) throw new ConstructionOperationException("Dòng BOQ phải thuộc một phiên bản BOQ dự án đã được duyệt.");
-        await EnsureWithinBoqLimitAsync(request.Type, request.ProjectBoqLineId, request.Quantity, ct);
+        await EnsureWithinBoqLimitAsync(request.Type, request.ProjectBoqLineId, request.Quantity, request.Unit, ct);
         if (request.ResponsibleSiteUserId is int siteUserId &&
             !await IsActiveProjectUserAsync(projectId, siteUserId, ct))
             throw new ConstructionOperationException("Người phụ trách tại công trường phải là thành viên đang hoạt động của dự án.");
