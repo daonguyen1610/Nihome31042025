@@ -82,6 +82,7 @@ export function WorkPackageList({ state }: { state: ListState }) {
     kind,
     kindFromPath,
     search,
+    setSearch,
     updateFilter,
     setParams,
     filtersOpen,
@@ -158,7 +159,7 @@ export function WorkPackageList({ state }: { state: ListState }) {
             <Input
               id="wp-search"
               value={search}
-              onChange={(event) => updateFilter("search", event.target.value)}
+              onChange={(event) => setSearch(event.target.value)}
               placeholder={t("workPackages.search")}
               className="pl-9"
             />
@@ -169,11 +170,13 @@ export function WorkPackageList({ state }: { state: ListState }) {
         onFiltersOpenChange={setFiltersOpen}
         onClear={
           narrowed
-            ? () =>
+            ? () => {
+                setSearch("");
                 setParams({
                   ...(kindFromPath || kind === "Project" ? {} : { kind }),
                   ...(view === "cards" ? { view } : {}),
-                })
+                });
+              }
             : undefined
         }
         tools={

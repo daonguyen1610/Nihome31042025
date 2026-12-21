@@ -37,6 +37,7 @@ export interface PunchItemResponse {
   verifiedByName?: string | null;
   note?: string | null;
   isOverdue: boolean;
+  overdueDays?: number;
   createdAt: string;
   updatedAt: string;
 }

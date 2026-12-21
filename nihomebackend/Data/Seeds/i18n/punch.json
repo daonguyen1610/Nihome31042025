@@ -47,6 +47,7 @@
   { "key": "punch.status.Fixed", "category": "punch", "vi": "Đã sửa", "en": "Fixed", "zh": "已修复", "ja": "修正済" },
   { "key": "punch.status.Verified", "category": "punch", "vi": "Đã xác nhận", "en": "Verified", "zh": "已验证", "ja": "検証済" },
   { "key": "punch.status.Cancelled", "category": "punch", "vi": "Đã huỷ", "en": "Cancelled", "zh": "已取消", "ja": "取消" },
+  { "key": "punch.status.overdueDays", "category": "punch", "vi": "Trễ {count} ngày", "en": "Days overdue: {count}", "zh": "已逾期 {count} 天", "ja": "期限を{count}日超過" },
   { "key": "punch.status.Overdue", "category": "punch", "vi": "Trễ hạn", "en": "Overdue", "zh": "已延期", "ja": "期限超過" },
 
   { "key": "punch.action.startProgress", "category": "punch", "vi": "Bắt đầu xử lý", "en": "Start work", "zh": "开始处理", "ja": "対応開始" },

@@ -514,9 +514,10 @@ public class PunchItemService(
         VerifiedByUserId = pi.VerifiedByUserId,
         VerifiedByName = pi.VerifiedBy?.FullName,
         Note = pi.Note,
-        IsOverdue = pi.Deadline.HasValue && pi.Deadline < today
-                    && pi.Status != PunchStatus.Verified
-                    && pi.Status != PunchStatus.Cancelled,
+        OverdueDays = pi.Deadline is { } deadline && deadline < today
+            && pi.Status is not (PunchStatus.Verified or PunchStatus.Cancelled)
+            ? today.DayNumber - deadline.DayNumber
+            : 0,
         CreatedAt = pi.CreatedAt,
         UpdatedAt = pi.UpdatedAt,
     };

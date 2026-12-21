@@ -50,6 +50,7 @@ test("work-package quick typing sends one settled search request", async ({
     return url.pathname === "/api/work-packages" && url.searchParams.get("search") === "Nicon";
   });
   await input.pressSequentially("Nicon", { delay: 30 });
+  await expect(input).toHaveValue("Nicon");
   expect((await result).ok()).toBeTruthy();
   await expect(input).toBeFocused();
   expect(requests).toEqual(["Nicon"]);

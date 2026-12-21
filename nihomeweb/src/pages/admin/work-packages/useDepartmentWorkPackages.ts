@@ -8,7 +8,6 @@ import { newPriceLine } from "./workPackageFormatting";
 import { money, verifyTaskTextKeys } from "./workPackageFormatting";
 import { Field, ChoiceGrid, ReviewCheck, PriceOfferDialog, Summary } from "./WorkPackageControls";
 import { taskKpiState } from "./taskKpi";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useConfirm } from "@/components/ui/confirmation";
 import { mergePeople, personOption, reachableWhen } from "@/lib/people";
@@ -192,8 +191,16 @@ export function useDepartmentWorkPackages() {
   const [options, setOptions] = useState(emptyOptions);
   const [projects, setProjects] = useState<OperationalProjectListItemResponse[]>([]);
   const [projectSchedule, setProjectSchedule] = useState<ProjectScheduleResponse | null>(null);
-  const search = params.get("search") ?? "";
-  const settledSearch = useDebouncedValue(search);
+  // Router transitions can lag behind keystrokes. Keep the input synchronous
+  // and publish only the settled value to the URL and the list query.
+  const settledSearch = params.get("search") ?? "";
+  const [search, setSearch] = useState(settledSearch);
+  const publishedSearch = useRef<string | null>(null);
+  useEffect(() => {
+    // A delayed URL update must not replace text typed since we sent it.
+    if (publishedSearch.current !== settledSearch) setSearch(settledSearch);
+    publishedSearch.current = null;
+  }, [settledSearch]);
   const departmentFilter = params.get("departmentId") ?? "";
   const statusFilter = params.get("status") ?? "";
   const purposeFilter = params.get("purpose") ?? "";
@@ -229,18 +236,29 @@ export function useDepartmentWorkPackages() {
       { replace: true },
     );
   };
-  const updateFilter = (key: string, value: string) => {
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        if (value) next.set(key, value);
-        else next.delete(key);
-        next.delete("page");
-        return next;
-      },
-      { replace: true },
-    );
-  };
+  const updateFilter = useCallback(
+    (key: string, value: string) => {
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          if (value) next.set(key, value);
+          else next.delete(key);
+          next.delete("page");
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setParams],
+  );
+  useEffect(() => {
+    if (packageId || search === settledSearch) return;
+    const timer = window.setTimeout(() => {
+      publishedSearch.current = search;
+      updateFilter("search", search);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [packageId, search, settledSearch, updateFilter]);
   const requestSequence = useRef(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -1761,6 +1779,7 @@ export function useDepartmentWorkPackages() {
     projects,
     projectSchedule,
     search,
+    setSearch,
     departmentFilter,
     statusFilter,
     purposeFilter,
