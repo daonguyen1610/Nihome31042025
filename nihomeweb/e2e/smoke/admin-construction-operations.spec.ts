@@ -595,3 +595,44 @@ test("shop drawing register pairs each status label with its construction tone",
     await expect(labels.nth(index)).toHaveText(/\S/);
   }
 });
+
+test("construction registers use the workflow tone for each status", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  await loginInBrowserAs(page, TEST_USERS.superAdmin);
+  for (const [path, register, status, tone] of [
+    ["bch/operations?tab=rollingPlan", "rollingPlan", "open", "info"],
+    ["bch/qa-qc?tab=dossiers", "dossiers", "OwnerAccepted", "success"],
+    ["bch/qa-qc?tab=hse", "hse", "Remediated", "indigo"],
+    ["rfis", "rfis", "Answered", "warning"],
+    ["variation-orders", "variationOrders", "Checked", "warning"],
+    ["schedule-extensions", "scheduleExtensions", "Returned", "danger"],
+    ["material-samples", "materialSamples", "Passed", "success"],
+    ["cm/contracts", "contracts", "Signed", "info"],
+  ]) {
+    await page.route("**/construction/registers/" + register + "?*", (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            {
+              id: 1,
+              projectId: 1,
+              projectCode: "PJ-SAMPLE-001",
+              projectName: "Nhà phố Nguyễn Văn An",
+              status,
+            },
+          ],
+          page: 1,
+          pageSize: 20,
+          total: 1,
+          statusOptions: [status],
+        },
+      }),
+    );
+    await page.goto("/admin/construction/" + path);
+    const label = page.getByTestId("construction-register-" + register).locator(".status-pill");
+    await expect(label).toHaveClass(new RegExp("chip-" + tone));
+    await expect(label).toHaveText(/\S/);
+  }
+});

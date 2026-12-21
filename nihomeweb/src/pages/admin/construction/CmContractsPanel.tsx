@@ -1,3 +1,5 @@
+import { contractStatusTone } from "@/lib/contractStatus";
+import { ConstructionStatusBadge } from "./constructionUi";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -175,7 +177,11 @@ export function CmContractsPanel({ projectId }: { projectId: number }) {
                     <td className="px-4 py-3 text-muted-foreground">
                       {t(`contracts.direction.${row.direction}`)}
                     </td>
-                    <td className="px-4 py-3">{t(`contracts.status.${row.status}`)}</td>
+                    <td className="px-4 py-3">
+                      <ConstructionStatusBadge tone={contractStatusTone[row.status] ?? "muted"}>
+                        {t(`contracts.status.${row.status}`)}
+                      </ConstructionStatusBadge>
+                    </td>
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-muted-foreground">
                       {row.signedDate ? formatDate(row.signedDate, lang, { timeZone: "UTC" }) : "—"}
                     </td>

@@ -52,7 +52,7 @@ import {
   type EquipmentDialogKind,
   type RunEquipmentAction,
 } from "./EquipmentDetailSheet";
-import { EquipmentStatusPill, OverdueBadge } from "./equipmentUi";
+import { EquipmentCode, EquipmentStatusPill, OverdueBadge } from "./equipmentUi";
 import { usePlaceLabel } from "./usePlaceLabel";
 
 const PAGE_SIZE = 25;
@@ -627,9 +627,7 @@ function EquipmentRow({
       >
         <span className="min-w-0 space-y-1.5">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-warning-strong">
-              {item.code}
-            </span>
+            <EquipmentCode code={item.code} />
             <span className="text-xs text-muted-foreground">
               {t(`equipment.kind.${item.kind}`)}
             </span>

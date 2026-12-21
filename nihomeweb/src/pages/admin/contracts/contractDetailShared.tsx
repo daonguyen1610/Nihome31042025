@@ -16,18 +16,6 @@ import { groupNumber } from "@/lib/numberFormat";
 
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 
-export const STATUS_STYLES: Record<ContractStatus, string> = {
-  Draft: STATUS_TONE_CLASSES.neutral,
-  UnderReview: STATUS_TONE_CLASSES.info,
-  Approved: STATUS_TONE_CLASSES.success,
-  Signed: STATUS_TONE_CLASSES.info,
-  InProgress: STATUS_TONE_CLASSES.warning,
-  OnHold: STATUS_TONE_CLASSES.warning,
-  Settled: STATUS_TONE_CLASSES.success,
-  Liquidated: STATUS_TONE_CLASSES.neutral,
-  Cancelled: STATUS_TONE_CLASSES.neutral,
-};
-
 export const VO_STATUS_STYLES: Record<ContractAppendixStatus, string> = {
   Draft: STATUS_TONE_CLASSES.neutral,
   Submitted: STATUS_TONE_CLASSES.warning,

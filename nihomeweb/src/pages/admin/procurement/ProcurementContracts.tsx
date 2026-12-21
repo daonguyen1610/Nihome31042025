@@ -1,3 +1,4 @@
+import { contractStatusClass as CONTRACT_STATUS_CLASS } from "@/lib/contractStatus";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -8,15 +9,6 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { formatMoney } from "@/lib/displaySettings";
 import type { ContractResponse } from "@/services/adminApi";
-
-const CONTRACT_STATUS_CLASS: Record<string, string> = {
-  Draft: STATUS_TONE_CLASSES.neutral,
-  UnderReview: STATUS_TONE_CLASSES.warning,
-  Signed: STATUS_TONE_CLASSES.success,
-  InProgress: STATUS_TONE_CLASSES.info,
-  Completed: STATUS_TONE_CLASSES.success,
-  Cancelled: STATUS_TONE_CLASSES.danger,
-};
 
 export default function ProcurementContracts({
   projectId,

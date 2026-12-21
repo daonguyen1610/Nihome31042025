@@ -6,7 +6,6 @@ import {
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Download, Plus } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -37,14 +36,10 @@ import { useI18n } from "@/lib/i18n";
 import { rowAction } from "@/lib/utils";
 import { useAppSelector } from "@/store";
 import { rfisApi, type Rfi, type RfiDraft, type RfiResponders } from "@/services/rfisApi";
+import { RFI_STATUS_TONE } from "./constructionStatus";
+import { ConstructionStatusBadge } from "./constructionUi";
 import { ConstructionRegisterList } from "./ConstructionRegisterList";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
-
-const STATUS_TONE: Record<Rfi["status"], string> = {
-  Open: "border-info/40 text-info-strong",
-  Answered: "border-warning/40 text-warning-strong",
-  Closed: "border-success/40 text-success-strong",
-};
 
 /** Yêu cầu cung cấp thông tin (RFI, NICON PH-08): the TC-M16 register of a project. */
 export function RfisPage() {
@@ -257,9 +252,9 @@ function RfisPanel({ projectId }: { projectId: number }) {
                     {item.answeredAt ? formatDate(item.answeredAt, lang) : "—"}
                   </td>
                   <td className="px-4 py-3">
-                    <Badge variant="outline" className={STATUS_TONE[item.status]}>
+                    <ConstructionStatusBadge tone={RFI_STATUS_TONE[item.status] ?? "muted"}>
                       {statusLabel(item)}
-                    </Badge>
+                    </ConstructionStatusBadge>
                   </td>
                 </tr>
               ))}
@@ -288,9 +283,9 @@ function RfisPanel({ projectId }: { projectId: number }) {
                 })}
               </p>
             </div>
-            <Badge variant="outline" className={STATUS_TONE[selected.status]}>
+            <ConstructionStatusBadge tone={RFI_STATUS_TONE[selected.status] ?? "muted"}>
               {statusLabel(selected)}
-            </Badge>
+            </ConstructionStatusBadge>
           </div>
           <ol className="space-y-2">
             {selected.entries.map((entry) => (

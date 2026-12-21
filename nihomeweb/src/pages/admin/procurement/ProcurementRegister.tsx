@@ -1,3 +1,4 @@
+import { contractStatusTone } from "@/lib/contractStatus";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
@@ -124,6 +125,7 @@ function detailLink(register: Register, row: Row) {
   }
 }
 
+const contractTones: Partial<Record<string, StatusTone>> = contractStatusTone;
 const tones: Partial<Record<string, StatusTone>> = {
   Draft: "neutral",
   Approved: "success",
@@ -383,7 +385,11 @@ function RegisterList({ register }: { register: Register }) {
                   {row.projectCode} · {row.projectName}
                 </span>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <StatusPill tone={tones[row.status] ?? "neutral"}>
+                  <StatusPill
+                    tone={
+                      (register === "contracts" ? contractTones : tones)[row.status] ?? "neutral"
+                    }
+                  >
                     {t(`${registers[register][1]}.${row.status}`)}
                   </StatusPill>
                   <time

@@ -6,7 +6,6 @@ import {
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FileText, Plus } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -45,17 +44,10 @@ import {
   type MaterialSampleRound,
   type MaterialSampleStatus,
 } from "@/services/materialSamplesApi";
+import { MATERIAL_SAMPLE_STATUS_TONE } from "./constructionStatus";
+import { ConstructionStatusBadge } from "./constructionUi";
 import { ConstructionRegisterList } from "./ConstructionRegisterList";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
-
-const STATUS_TONE: Record<MaterialSampleStatus, string> = {
-  Draft: "border-border text-muted-foreground",
-  Submitted: "border-info/40 text-info-strong",
-  Passed: "border-success/40 text-success-strong",
-  PassedWithComments: "border-warning/40 text-warning-strong",
-  Failed: "border-danger/40 text-danger-strong",
-  Cancelled: "border-border text-muted-foreground",
-};
 
 const RESULTS: MaterialSampleResult[] = ["Passed", "PassedWithComments", "Failed"];
 const RECIPIENTS: MaterialSampleRecipient[] = ["Owner", "Consultant"];
@@ -206,9 +198,9 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
   const date = (value: string | null) =>
     value ? formatDate(value, lang, { timeZone: "UTC" }) : "—";
   const statusBadge = (item: MaterialSample) => (
-    <Badge variant="outline" className={STATUS_TONE[item.status]}>
+    <ConstructionStatusBadge tone={MATERIAL_SAMPLE_STATUS_TONE[item.status] ?? "muted"}>
       {t(`materialSamples.status.${item.status}`)}
-    </Badge>
+    </ConstructionStatusBadge>
   );
 
   return (

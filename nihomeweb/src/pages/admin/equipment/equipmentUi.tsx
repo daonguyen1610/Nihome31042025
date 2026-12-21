@@ -26,6 +26,14 @@ const REQUEST_TONE: Record<EquipmentRequestStatus, StatusTone> = {
   Cancelled: "muted",
 };
 
+export function EquipmentCode({ code }: { code: string }) {
+  return (
+    <span className="rounded-md border border-info/30 bg-info-soft px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-info-strong">
+      {code}
+    </span>
+  );
+}
+
 export function EquipmentStatusPill({ status }: { status: EquipmentStatus }) {
   const { t } = useI18n();
   return <StatusPill tone={EQUIPMENT_TONE[status]}>{t(`equipment.status.${status}`)}</StatusPill>;

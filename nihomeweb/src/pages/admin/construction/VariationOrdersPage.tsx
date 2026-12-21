@@ -44,16 +44,10 @@ import {
   type VariationOrderLineDraft,
   type VariationOrderReferences,
 } from "@/services/variationOrdersApi";
+import { VARIATION_ORDER_STATUS_TONE } from "./constructionStatus";
+import { ConstructionStatusBadge } from "./constructionUi";
 import { ConstructionRegisterList } from "./ConstructionRegisterList";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
-
-const STATUS_TONE: Record<VariationOrder["status"], string> = {
-  Draft: "border-border text-muted-foreground",
-  Submitted: "border-info/40 text-info-strong",
-  Checked: "border-warning/40 text-warning-strong",
-  Approved: "border-success/40 text-success-strong",
-  Returned: "border-danger/40 text-danger-strong",
-};
 
 /** Phát sinh (VO, NICON PH-05 / M-10): CHT/QS lập → Phòng CM kiểm tra → PM ≤ B / BGĐ > B. */
 export function VariationOrdersPage() {
@@ -251,9 +245,11 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
                       : "—"}
                   </td>
                   <td className="px-4 py-3">
-                    <Badge variant="outline" className={STATUS_TONE[item.status]}>
+                    <ConstructionStatusBadge
+                      tone={VARIATION_ORDER_STATUS_TONE[item.status] ?? "muted"}
+                    >
                       {t(`variationOrders.status.${item.status}`)}
-                    </Badge>
+                    </ConstructionStatusBadge>
                   </td>
                 </tr>
               ))}
@@ -277,9 +273,9 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">{selected.reason}</p>
             </div>
-            <Badge variant="outline" className={STATUS_TONE[selected.status]}>
+            <ConstructionStatusBadge tone={VARIATION_ORDER_STATUS_TONE[selected.status] ?? "muted"}>
               {t(`variationOrders.status.${selected.status}`)}
-            </Badge>
+            </ConstructionStatusBadge>
           </div>
           <dl className="grid gap-3 rounded-lg border border-border/60 bg-workspace/40 p-3.5 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>
