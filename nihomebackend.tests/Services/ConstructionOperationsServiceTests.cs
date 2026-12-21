@@ -646,7 +646,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     public async Task Material_resource_request_up_to_boq_limit_is_saved_and_marked_orange()
     {
         var lineId = await SeedMaterialReferencesAsync(100m);
-        SeedApprovedMaterialRequest(lineId, 60m);
+        SeedMaterialRequest(lineId, 60m);
 
         await _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 40m), BchUserId, default);
 
@@ -658,7 +658,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     public async Task Material_resource_request_beyond_remaining_boq_is_blocked()
     {
         var lineId = await SeedMaterialReferencesAsync(100m);
-        SeedApprovedMaterialRequest(lineId, 60m);
+        SeedMaterialRequest(lineId, 60m);
 
         var error = await Assert.ThrowsAsync<ConstructionOperationException>(
             () => _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 40.5m), BchUserId, default));
@@ -673,7 +673,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         var lineId = await SeedMaterialReferencesAsync(100m);
         var created = await _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 95m), BchUserId, default);
         Assert.Equal(BoqUsageLevel.Orange, Assert.Single(await _sut.ListResourcesAsync(ProjectId, default)).BoqUsageLevel);
-        SeedApprovedMaterialRequest(lineId, 10m);
+        SeedMaterialRequest(lineId, 10m);
         Assert.Equal(BoqUsageLevel.Red, Assert.Single(await _sut.ListResourcesAsync(ProjectId, default)).BoqUsageLevel);
 
         await Assert.ThrowsAsync<ConstructionOperationException>(
@@ -697,6 +697,29 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         var levels = (await _sut.ListResourcesAsync(ProjectId, default)).ToDictionary(x => x.Quantity, x => x.BoqUsageLevel);
         Assert.Equal(BoqUsageLevel.Normal, levels[60m]); // its own 60, not 120
         Assert.Equal(BoqUsageLevel.Yellow, levels[30m]); // 60 pending + 30 draft = 90%
+    }
+
+    [Theory]
+    [InlineData(MaterialRequestStatus.Approved, BoqUsageLevel.Orange)]
+    [InlineData(MaterialRequestStatus.Rejected, BoqUsageLevel.Normal)]
+    [InlineData(MaterialRequestStatus.Cancelled, BoqUsageLevel.Normal)]
+    public async Task Pending_site_request_tracks_direct_mr_status_once(MaterialRequestStatus next, BoqUsageLevel expected)
+    {
+        var lineId = await SeedMaterialReferencesAsync(100m);
+        SeedMaterialRequest(lineId, 60m, MaterialRequestStatus.Submitted);
+        var site = await _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 40m), BchUserId, default);
+        await _sut.SubmitResourceAsync(ProjectId, site.Id, site.RowVersion, BchUserId, default);
+        // Retry the same submission after a lost response.
+        await _sut.SubmitResourceAsync(ProjectId, site.Id, site.RowVersion, BchUserId, default);
+
+        // The direct MR and pending site request together use exactly 100%.
+        Assert.Equal(BoqUsageLevel.Orange, Assert.Single(await _sut.ListResourcesAsync(ProjectId, default)).BoqUsageLevel);
+        await Assert.ThrowsAsync<ConstructionOperationException>(
+            () => _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 1m), BchUserId, default));
+
+        _db.MaterialRequests.Single().Status = next;
+        await _db.SaveChangesAsync();
+        Assert.Equal(expected, Assert.Single(await _sut.ListResourcesAsync(ProjectId, default)).BoqUsageLevel);
     }
 
     private const int ProcurementUserId = 303;
@@ -766,13 +789,13 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         return revision.Lines[0].Id;
     }
 
-    private void SeedApprovedMaterialRequest(int boqLineId, decimal quantity)
+    private void SeedMaterialRequest(int boqLineId, decimal quantity, MaterialRequestStatus status = MaterialRequestStatus.Approved)
     {
         _db.MaterialRequests.Add(new MaterialRequest
         {
             OperationalProjectId = ProjectId,
             Code = $"MR-{quantity}",
-            Status = MaterialRequestStatus.Approved,
+            Status = status,
             SiteRequesterUserId = BchUserId,
             ResponsibleSiteUserId = BchUserId,
             AssignedProcurementUserId = ProcurementUserId,
