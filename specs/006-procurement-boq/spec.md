@@ -271,7 +271,7 @@ Cung ứng phát RFQ từ dòng BOQ đã duyệt, nhà cung cấp báo giá qua 
 
 ---
 
-### Kiểm tra yêu cầu vật tư (Implemented, fork #2)
+### Kiểm tra yêu cầu vật tư (Implemented, [issue #737](https://github.com/daonguyen1610/Nihome31042025/issues/737))
 
 Phiếu mới hoặc gửi lại MUST có bước Chỉ huy trưởng kiểm tra. Phiếu trực tiếp thực hiện bước này trong MR. Phiếu từ đề xuất BCH thực hiện ở phiếu gốc và ghi liên kết khi tạo MR. Kiểm tra đạt chuyển đến người duyệt chi theo hạn mức A đã ghi lúc gửi. Trả về yêu cầu lý do để người lập sửa và gửi lại. Phiếu đã gửi giữ luồng tại lần gửi đó.
 
