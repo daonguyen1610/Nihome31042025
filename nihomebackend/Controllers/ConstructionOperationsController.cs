@@ -36,7 +36,7 @@ public sealed class ConstructionOperationsController(
     { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return Run(projectId, uid => service.StartAsync(projectId, request.RowVersion, uid, ct)); }
 
     [HttpGet("resource-requests"), RequirePermission("construction.resource-request", "view")]
-    public Task<IActionResult> Resources(int projectId, CancellationToken ct) => Run(projectId, uid => service.ListResourcesAsync(projectId, ct));
+    public Task<IActionResult> Resources(int projectId, CancellationToken ct) => Run(projectId, uid => service.ListResourcesAsync(projectId, ct, uid));
     [HttpGet("resource-references"), RequirePermission("construction.resource-request", "view")]
     public Task<IActionResult> ResourceReferences(int projectId, CancellationToken ct) =>
         Run(projectId, uid => service.GetResourceReferencesAsync(projectId, ct));
@@ -53,12 +53,44 @@ public sealed class ConstructionOperationsController(
     { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return RunManage(projectId, "construction.resource-request", (uid, supervisor) => service.UpdateResourceAsync(projectId, id, request, uid, ct, supervisor)); }
     [HttpPost("resource-requests/{id:int}/submit"), RequirePermission("construction.resource-request", "view"), Idempotency("construction.resource-request.submit", requireKey: true)]
     public Task<IActionResult> SubmitResource(int projectId, int id, ProcurementTransitionRequest request, CancellationToken ct)
-    { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return RunManage(projectId, "construction.resource-request", (uid, supervisor) => service.SubmitResourceAsync(projectId, id, request.RowVersion, uid, ct, supervisor)); }
+    { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return RunManage(projectId, "construction.resource-request", (uid, supervisor) => service.SubmitResourceForSiteCheckAsync(projectId, id, request, uid, ct)); }
     [HttpDelete("resource-requests/{id:int}"), RequirePermission("construction.resource-request", "view"), Idempotency("construction.resource-request.delete", requireKey: true)]
     public Task<IActionResult> DeleteResource(int projectId, int id, ConfirmDeletionRequest request, CancellationToken ct) =>
         RunManage(projectId, "construction.resource-request", async (uid, _) =>
             await DeleteAsync(projectId, id, "construction.resource-request.delete", EntityTypes.ConstructionResourceRequest,
                 () => service.DeleteResourceAsync(projectId, id, request, uid, ct, false)));
+    [HttpGet("resource-requests/{id:int}/approval-candidates"), RequirePermission("construction.resource-request", "view")]
+    public Task<IActionResult> ResourceApprovalCandidates(int projectId, int id, CancellationToken ct) =>
+        RunManage(projectId, "construction.resource-request", (uid, _) => service.ResourceApprovalCandidatesAsync(projectId, id, uid, ct));
+
+    [HttpPost("resource-requests/{id:int}/site-check"), RequirePermission("construction.resource-request", "view")]
+    [Idempotency("construction.resource-request.site-check", requireKey: true)]
+    public Task<IActionResult> CheckResource(int projectId, int id, ProcurementDecisionRequest request, CancellationToken ct) =>
+        ReviewResourceAsync(projectId, id, request, true, ct);
+
+    [HttpPost("resource-requests/{id:int}/decision"), RequirePermission("construction.resource-request", "approve")]
+    [RequirePermission("construction.resource-request", "view")]
+    [Idempotency("construction.resource-request.decision", requireKey: true)]
+    public Task<IActionResult> DecideResourceApproval(int projectId, int id, ProcurementDecisionRequest request, CancellationToken ct) =>
+        ReviewResourceAsync(projectId, id, request, false, ct);
+
+    private Task<IActionResult> ReviewResourceAsync(int projectId, int id, ProcurementDecisionRequest request, bool siteCheck, CancellationToken ct)
+    {
+        request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+        return Run(projectId, async uid =>
+        {
+            var result = await service.ReviewResourceApprovalAsync(projectId, id, request, uid, siteCheck, ct);
+            if (result is not null)
+                audit.Log(new AuditEvent
+                {
+                    Action = siteCheck ? "construction.resource-request.site-check" : "construction.resource-request.decision",
+                    ResourceType = EntityTypes.ConstructionResourceRequest,
+                    ResourceId = id.ToString(),
+                    Metadata = new { projectId, request.Approved, request.Reason, result.Status },
+                });
+            return result;
+        });
+    }
     [HttpPost("resource-requests/{id:int}/cm-decision"), RequirePermission("construction.resource-request", "cm-review"), Idempotency("construction.resource-request.cm-decision", requireKey: true)]
     public Task<IActionResult> DecideResource(int projectId, int id, CmDecisionRequest request, CancellationToken ct)
     { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return Run(projectId, uid => service.DecideResourceAsync(projectId, id, request, uid, ct)); }
@@ -145,6 +177,7 @@ public sealed class ConstructionOperationsController(
         if (!await access.CanViewOperationalProjectAsync(userId, projectId, HttpContext.RequestAborted)) return NotFound();
         try { var value = await action(userId); if (value is null) return NotFound(); return created ? StatusCode(StatusCodes.Status201Created, value) : Ok(value); }
         catch (ConstructionOperationException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (ProcurementOperationException ex) { return BadRequest(new { code = ex.Code, message = ex.Message, @params = ex.Values }); }
         catch (QaQcAcceptanceException ex) { return BadRequest(new { code = ex.Code, field = ex.Field, message = ex.Message }); }
         catch (DeletionPlanChangedException ex) { return Conflict(new { message = ex.Message }); }
     }
@@ -182,6 +215,7 @@ public sealed class ConstructionOperationsController(
         if (!supervisor && !await permissions.HasAsync(userId, $"{module}.create", ct)) return Forbid();
         try { var value = await action(userId, supervisor); if (value is null) return NotFound(); return created ? StatusCode(StatusCodes.Status201Created, value) : Ok(value); }
         catch (ConstructionOperationException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (ProcurementOperationException ex) { return BadRequest(new { code = ex.Code, message = ex.Message, @params = ex.Values }); }
         catch (QaQcAcceptanceException ex) { return BadRequest(new { code = ex.Code, field = ex.Field, message = ex.Message }); }
         catch (DeletionPlanChangedException ex) { return Conflict(new { message = ex.Message }); }
     }

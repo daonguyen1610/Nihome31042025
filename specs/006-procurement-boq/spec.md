@@ -160,21 +160,17 @@ Dự án chưa có BOQ đã duyệt thì không tạo được RFQ. Vật tư c�
 ### Yêu cầu vật tư và hạn mức A
 
 ```mermaid
-%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Lập MR: PM, Cung ứng,<br/>Trưởng bộ phận Cung ứng,<br/>hoặc tạo từ đề xuất BCH đã<br/>được Phòng CM duyệt"] --> B{"Khối lượng vượt hạn mức<br/>BOQ còn lại?"}
-  B -->|"Có"| C["Server từ chối khi lưu"]
-  B -->|"Không"| D["Trình duyệt: hạn mức A ghi<br/>vào yêu cầu lúc trình"]
-  D --> E{"Giá trị vượt hạn mức A?"}
-  E -->|"Không, hoặc A để trống"| F["PM của dự án duyệt"]
-  E -->|"Vượt"| G["Chỉ Ban giám đốc duyệt"]
-  F --> H["Đã duyệt"]
-  G --> H
-  H --> I["Đáp ứng một phần hoặc Đã<br/>đáp ứng"]
-  D --> J["Từ chối hoặc Đã huỷ, cần<br/>lý do"]
+  A["MR trực tiếp gửi mới hoặc gửi lại"] --> B["Chờ Chỉ huy trưởng kiểm tra"]
+  B -->|Trả về có lý do| A
+  B -->|Đạt| C["Chờ người đã chọn duyệt chi theo A"]
+  D["Đề xuất BCH đã qua Chỉ huy trưởng"] --> C
+  E["MR đã gửi theo luồng cũ"] --> F["Duyệt theo quy tắc cũ"]
+  C -->|Đạt| G["Đáp ứng theo phiếu nhập kho"]
+  F -->|Đạt| G
 ```
 
-Người yêu cầu không tự duyệt MR; Cung ứng không duyệt MR; Admin duyệt được vì giữ quyền duyệt vượt hạn mức A.
+Máy chủ chốt hạn mức A và người xử lý lúc trình. Chỉ huy trưởng và người duyệt không tự duyệt phiếu của mình. Phiếu vượt khối lượng BOQ còn lại bị chặn khi gửi hoặc duyệt. Khi chưa có A, luồng trong hạn mức áp dụng.
 
 ### Phiếu kho và cảnh báo vật tư
 
@@ -275,7 +271,13 @@ Cung ứng phát RFQ từ dòng BOQ đã duyệt, nhà cung cấp báo giá qua 
 
 ---
 
+### Kiểm tra yêu cầu vật tư (Implemented, fork #2)
+
+Phiếu mới hoặc gửi lại MUST có bước Chỉ huy trưởng kiểm tra. Phiếu trực tiếp thực hiện bước này trong MR. Phiếu từ đề xuất BCH thực hiện ở phiếu gốc và ghi liên kết khi tạo MR. Kiểm tra đạt chuyển đến người duyệt chi theo hạn mức A đã ghi lúc gửi. Trả về yêu cầu lý do để người lập sửa và gửi lại. Phiếu đã gửi giữ luồng tại lần gửi đó.
+
 ### User Story 4 - Yêu cầu vật tư và hạn mức A (Priority: P1)
+
+Các trường hợp dưới đây mô tả cơ chế duyệt chi và giới hạn BOQ. Phiếu mới phải qua bước kiểm tra ở mục trước. Phiếu đã gửi theo luồng cũ giữ bước CM đã bắt đầu và quy tắc duyệt chi lúc gửi.
 
 CHT, KS QA/QC hoặc QS công trường lập đề xuất vật tư; sau khi Phòng CM duyệt, hệ thống tạo MR. PM, Cung ứng hoặc Trưởng bộ phận Cung ứng cũng lập MR trực tiếp. PM của dự án hoặc Ban giám đốc duyệt theo hạn mức A.
 

@@ -800,6 +800,14 @@
     "ja": "プロジェクトBOQ：却下、提出者へ"
   },
   {
+    "key": "approvalEmail.materialRequest.siteCheckRequested",
+    "category": "emailTemplates",
+    "vi": "Mời Chỉ huy trưởng kiểm tra yêu cầu vật tư",
+    "en": "Request a site check of a material request",
+    "zh": "请现场负责人核查材料申请",
+    "ja": "資材依頼の現場確認を依頼"
+  },
+  {
     "key": "approvalEmail.materialRequest.requested",
     "category": "emailTemplates",
     "vi": "Duyệt yêu cầu vật tư: gửi người duyệt",

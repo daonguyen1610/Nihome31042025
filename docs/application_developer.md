@@ -2505,15 +2505,22 @@ tổng, để người chỉ có quyền MR chọn đúng hạng mục mà khôn
 tiết `/{id}` trả dấu thời gian/người theo vòng đời, bằng chứng hạn mức và ngữ cảnh
 Customer/Project/Contract tối thiểu (không có giá trị hợp đồng).
 
-- Vòng đời `Draft → Submitted → Approved | Rejected`; Approved chuyển
-  `PartiallyFulfilled`/`Fulfilled` chỉ qua phiếu nhập kho posted. Chỉ người yêu cầu
-  sửa Draft. Bản ghi chưa kết thúc huỷ được với lý do ≥ 3 ký tự.
-- Create/update từ chối hạng mục trùng, ngày cần trong quá khứ, user ngoài dự án,
-  người được giao không thuộc Cung ứng, revision BOQ cũ, khối lượng ≤ 0 và vượt hạn mức
-  còn lại. Duyệt kiểm lại hạn mức trong transaction serializable.
-- Trình báo người phụ trách cung ứng, quyết định báo người yêu cầu, huỷ báo bên còn
-  lại. UI chi tiết:
-  `/admin/procurement-control/projects/{projectId}/material-requests/{requestId}`.
+- Với MR trực tiếp, `GET /{id}/approval-candidates` trả hai bước và danh sách người có
+  thể xử lý. `POST /{id}/submit` nhận hai `approverUserIds` theo thứ tự kiểm tra rồi duyệt chi
+  cùng mã phiên bản. Máy chủ lưu giá trị, hạn mức A và người được chọn lúc gửi.
+- `PendingSiteCheck` chỉ chuyển `Submitted` khi Chỉ huy trưởng đã chọn xác nhận qua
+  `POST /{id}/site-check`. Người có quyền trả hoặc người lập rút phiếu phải ghi lý do.
+  Cả hai đường chuyển sang `ReturnedForRevision`. Mở chi tiết để đọc các lần gửi,
+  quyết định và lý do trước đó. Phiếu đã trình trước khi nâng cấp giữ quy tắc duyệt cũ.
+- Đề xuất BCH có các tuyến `approval-candidates`, `submit`, `site-check` và `decision`
+  dưới `/construction/resource-requests/{id}`. Vật tư đã kiểm tra tạo MR một lần trong
+  giao dịch của phiếu gốc. Máy và nhân công đã duyệt xuất hiện ở Cung ứng để gắn hợp đồng.
+- Các tuyến ghi dùng mã phiên bản và khóa idempotency. Máy chủ kiểm tra quyền dự án, quyền
+  của từng bước và khối lượng BOQ trước khi chuyển. Phiếu vật tư đã duyệt chỉ chuyển
+  `PartiallyFulfilled` hoặc `Fulfilled` qua phiếu nhập đã ghi sổ.
+- Migration thêm trường có thể để trống cho dữ liệu hiện có. Sao lưu trước khi triển khai.
+  Sau khi có phiếu theo luồng mới, migration chặn downgrade để giữ người duyệt và lịch sử.
+  Dùng bản sửa tiến hoặc khôi phục bản sao trước triển khai theo quy trình dữ liệu.
 
 ### 11.3 Nhập/xuất kho
 

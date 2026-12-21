@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
+using NihomeBackend.Data;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -111,7 +112,7 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
 
         if (contractType == ContractType.Supply)
         {
-            await LoginAsync("PM");
+            await LoginAsync("PROCUREMENT");
             materialRequest = await PostAsync(procurement + "/material-requests", new
             {
                 responsibleSiteUserId = fixture.PmId,
@@ -121,9 +122,12 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
                 lines = new[] { new { projectBoqLineId = boqLineId, requestedQuantity = 10m } },
             });
             var requestPath = procurement + $"/material-requests/{Id(materialRequest.Value)}";
-            materialRequest = await MoveAsync(requestPath, materialRequest.Value, "submit");
-            // The PM raised this request, so BGĐ approves it (the PM never approves their own request).
-            await LoginAsync("BGD");
+            materialRequest = await PostAsync(requestPath + "/submit",
+                new { rowVersion = Version(materialRequest.Value), approverUserIds = new[] { fixture.SiteCommanderId, fixture.PmId } });
+            materialRequest.Value.GetProperty("status").GetString().Should().Be("PendingSiteCheck");
+            await LoginAsync("SITE_COMMANDER");
+            materialRequest = await PostAsync(requestPath + "/site-check", new { approved = true, rowVersion = Version(materialRequest.Value) });
+            await LoginAsync("PM");
             materialRequest = await PostAsync(requestPath + "/decision", new { approved = true, rowVersion = Version(materialRequest.Value) });
             materialRequestLineId = Id(materialRequest.Value.GetProperty("lines")[0]);
         }
@@ -595,12 +599,12 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
         return previous;
     });
 
-    private sealed record Foundation(int ProjectId, int CustomerId, int ProcurementId, int PmId, int WarehouseId, int AccountantId, int BgdId, int VendorId, int OtherVendorId);
+    private sealed record Foundation(int ProjectId, int CustomerId, int ProcurementId, int PmId, int WarehouseId, int AccountantId, int BgdId, int VendorId, int OtherVendorId, int SiteCommanderId);
 
     private Task<Foundation> SeedFoundationAsync(VendorType vendorType = VendorType.Supplier) => WithDbAsync(async db =>
     {
         var users = new Dictionary<string, int>();
-        foreach (var role in new[] { "PROCUREMENT", "PM", "WAREHOUSE", "ACCOUNTANT", "BGD" })
+        foreach (var role in new[] { "PROCUREMENT", "PM", "WAREHOUSE", "ACCOUNTANT", "BGD", "SITE_COMMANDER" })
             users[role] = (await db.Users.SingleAsync(x => x.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode[role])).Id;
         var customer = new Customer
         {
@@ -629,7 +633,7 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
         db.OperationalProjects.Add(project);
         db.Vendors.AddRange(vendors);
         await db.SaveChangesAsync();
-        foreach (var role in new[] { "PROCUREMENT", "WAREHOUSE" })
+        foreach (var role in new[] { "PROCUREMENT", "WAREHOUSE", "SITE_COMMANDER" })
             db.OperationalProjectMembers.Add(new OperationalProjectMember
             {
                 OperationalProjectId = project.Id,
@@ -639,8 +643,16 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
                 CreatedByUserId = users["PM"],
                 UpdatedByUserId = users["PM"],
             });
+        db.CmScheduleBaselines.Add(new CmScheduleBaseline
+        {
+            OperationalProjectId = project.Id,
+            Status = "Published",
+            Version = 1,
+            SiteManagerUserId = users["SITE_COMMANDER"],
+        });
+        WorkflowConfigSeeder.Seed(db);
         await db.SaveChangesAsync();
-        return new Foundation(project.Id, customer.Id, users["PROCUREMENT"], users["PM"], users["WAREHOUSE"], users["ACCOUNTANT"], users["BGD"], vendors[0].Id, vendors[1].Id);
+        return new Foundation(project.Id, customer.Id, users["PROCUREMENT"], users["PM"], users["WAREHOUSE"], users["ACCOUNTANT"], users["BGD"], vendors[0].Id, vendors[1].Id, users["SITE_COMMANDER"]);
     });
 
     private static object Receipt(Foundation fixture, int requestLineId, int contractLineId, decimal quantity) => new

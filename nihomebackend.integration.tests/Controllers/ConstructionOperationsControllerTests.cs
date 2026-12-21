@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
+using NihomeBackend.Data;
+using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -44,51 +46,140 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
-    [Fact]
-    public async Task ResourceRequest_CreateReplaySubmitAndCmApproval_PreservesSingleRecord()
+    [Theory]
+    [InlineData("Equipment")]
+    [InlineData("Labour")]
+    [InlineData("Material")]
+    public async Task ResourceRequest_SiteCheckThenFinalApproval_CreatesOneHandoff(string type)
     {
         var fixture = await CreateProjectAsync();
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
+        var (commander, buyer, lineId) = await SeedResourceApprovalAsync(fixture.ProjectId, fixture.PmUserId);
         var key = Guid.NewGuid().ToString("N");
-        var payload = ValidEquipmentRequest(fixture.WbsNodeId);
-
-        using var first = await SendAsync(
-            HttpMethod.Post,
-            $"/api/operational-projects/{fixture.ProjectId}/construction/resource-requests",
-            payload,
-            key);
-        using var replay = await SendAsync(
-            HttpMethod.Post,
-            $"/api/operational-projects/{fixture.ProjectId}/construction/resource-requests",
-            payload,
-            key);
-        first.StatusCode.Should().Be(HttpStatusCode.Created);
+        var path = $"/api/operational-projects/{fixture.ProjectId}/construction/resource-requests";
+        var payload = new
+        {
+            type,
+            projectScheduleNodeId = fixture.WbsNodeId,
+            wbsCode = "user-entered-value",
+            needByDate = DateTime.UtcNow.AddDays(14),
+            quantity = 2m,
+            unit = "set",
+            reason = "Approved structural resource plan",
+            projectBoqLineId = lineId,
+            responsibleSiteUserId = commander,
+            assignedProcurementUserId = buyer,
+        };
+        using var first = await SendAsync(HttpMethod.Post, path, payload, key);
+        using var replay = await SendAsync(HttpMethod.Post, path, payload, key);
+        first.StatusCode.Should().Be(HttpStatusCode.Created, await first.Content.ReadAsStringAsync());
         replay.StatusCode.Should().Be(HttpStatusCode.Created);
         var created = await ReadJsonAsync(first);
-        var replayed = await ReadJsonAsync(replay);
-        replayed.GetProperty("id").GetInt32().Should().Be(created.GetProperty("id").GetInt32());
+        var createdId = created.GetProperty("id").GetInt32();
+        (await ReadJsonAsync(replay)).GetProperty("id").GetInt32().Should().Be(createdId);
         created.GetProperty("projectScheduleNodeId").GetGuid().Should().Be(fixture.WbsNodeId);
         created.GetProperty("wbsCode").GetString().Should().Be("WBS-STR-01");
 
-        var submitted = await TransitionAsync(fixture.ProjectId, created, "submit");
-        submitted.GetProperty("status").GetString().Should().Be("PendingCmReview");
+        var requestPath = $"{path}/{createdId}";
+        using var submission = await SendAsync(HttpMethod.Post, $"{requestPath}/submit",
+            new { rowVersion = created.GetProperty("rowVersion").GetString(), approverUserIds = new[] { commander, fixture.PmUserId } });
+        submission.StatusCode.Should().Be(HttpStatusCode.OK, await submission.Content.ReadAsStringAsync());
+        var submitted = await ReadJsonAsync(submission);
+        submitted.GetProperty("status").GetString().Should().Be("PendingResourceSiteCheck");
+        submitted.GetProperty("submittedAmount").GetDecimal().Should().Be(2_000_000m);
+        var siteDecision = new { approved = true, rowVersion = submitted.GetProperty("rowVersion").GetString() };
+        using (var denied = await SendAsync(HttpMethod.Post, $"{requestPath}/site-check", siteDecision))
+            denied.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_COMMANDER"));
+        var siteKey = Guid.NewGuid().ToString("N");
+        using var siteResult = await SendAsync(HttpMethod.Post, $"{requestPath}/site-check", siteDecision, siteKey);
+        siteResult.StatusCode.Should().Be(HttpStatusCode.OK, await siteResult.Content.ReadAsStringAsync());
+        using var siteReplay = await SendAsync(HttpMethod.Post, $"{requestPath}/site-check", siteDecision, siteKey);
+        siteReplay.StatusCode.Should().Be(HttpStatusCode.OK);
+        var reviewed = await ReadJsonAsync(siteResult);
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
-        using var approvedResponse = await SendAsync(
-            HttpMethod.Post,
-            $"/api/operational-projects/{fixture.ProjectId}/construction/resource-requests/{created.GetProperty("id").GetInt32()}/cm-decision",
-            new
+        if (type == "Material")
+        {
+            reviewed.GetProperty("status").GetString().Should().Be("MaterialRequestSubmitted");
+            var requestId = reviewed.GetProperty("handoffEntityId").GetInt32();
+            var mr = await WithDbAsync(db => db.MaterialRequests.SingleAsync(x => x.OperationalProjectId == fixture.ProjectId));
+            mr.Id.Should().Be(requestId);
+            mr.Status.Should().Be(MaterialRequestStatus.Submitted);
+            mr.SubmittedAmount.Should().Be(2_000_000m);
+            var procurementPath = $"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests/{requestId}/decision";
+            using var final = await SendAsync(HttpMethod.Post, procurementPath, new
             {
                 approved = true,
-                reason = "Resource plan and construction schedule verified",
-                rowVersion = submitted.GetProperty("rowVersion").GetString(),
+                rowVersion = CrmConcurrency.Encode(mr.RowVersion),
             });
-        approvedResponse.EnsureSuccessStatusCode();
-        var approved = await ReadJsonAsync(approvedResponse);
-        approved.GetProperty("status").GetString().Should().Be("CmApproved");
-        approved.GetProperty("handoffStatus").GetString().Should().Be("ReadyForProcurementAndFinance");
+            final.StatusCode.Should().Be(HttpStatusCode.OK, await final.Content.ReadAsStringAsync());
+        }
+        else
+        {
+            reviewed.GetProperty("status").GetString().Should().Be("PendingResourceApproval");
+            reviewed.GetProperty("handoffStatus").GetString().Should().Be("NotReady");
+            using var final = await SendAsync(HttpMethod.Post, $"{requestPath}/decision",
+                new { approved = true, rowVersion = reviewed.GetProperty("rowVersion").GetString() });
+            final.StatusCode.Should().Be(HttpStatusCode.OK, await final.Content.ReadAsStringAsync());
+            var approved = await ReadJsonAsync(final);
+            approved.GetProperty("status").GetString().Should().Be("ResourceApproved");
+            approved.GetProperty("handoffStatus").GetString().Should().Be("ReadyForProcurementAndFinance");
+        }
         (await WithDbAsync(db => db.ConstructionResourceRequests.CountAsync(x => x.OperationalProjectId == fixture.ProjectId)))
             .Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ResourceRequest_AuthorCanWithdrawAfterSiteCheck_WhenFinalApproverCannotAct()
+    {
+        var fixture = await CreateProjectAsync();
+        var (commander, _, lineId) = await SeedResourceApprovalAsync(fixture.ProjectId, fixture.PmUserId);
+        var requestInfo = await WithDbAsync(async db =>
+        {
+            var requester = await PendingApprovalFixture.UserIdAsync(db, "SITE_QS");
+            var row = new ConstructionResourceRequest
+            {
+                OperationalProjectId = fixture.ProjectId,
+                Code = "RR-WITHDRAW",
+                Type = ConstructionResourceType.Equipment,
+                Status = ConstructionReviewStatus.PendingResourceApproval,
+                ProjectBoqLineId = lineId,
+                Quantity = 2m,
+                Unit = "set",
+                CreatedByUserId = requester,
+                LastEditedByUserId = requester,
+                ApprovalStepsJson = QuoteApprovalChain.Write([
+                    new(1, "Check", "", 24, commander, "Site", DateTime.UtcNow, DateTime.UtcNow),
+                    new(2, "Approve", "", 48, fixture.PmUserId, "PM", DateTime.UtcNow, null),
+                ]),
+            };
+            db.ConstructionResourceRequests.Add(row);
+            var pm = await db.Users.SingleAsync(x => x.Id == fixture.PmUserId);
+            pm.IsActive = false;
+            await db.SaveChangesAsync();
+            return (row.Id, RowVersion: CrmConcurrency.Encode(row.RowVersion));
+        });
+        try
+        {
+            await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
+            using var response = await SendAsync(HttpMethod.Post,
+                $"/api/operational-projects/{fixture.ProjectId}/construction/resource-requests/{requestInfo.Id}/site-check",
+                new { approved = false, reason = "Select an active approver", rowVersion = requestInfo.RowVersion });
+            response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+            var row = await ReadJsonAsync(response);
+            row.GetProperty("status").GetString().Should().Be("ResourceReturned");
+            row.GetProperty("approvalHistory")[0].GetProperty("reason").GetString().Should().Be("Select an active approver");
+        }
+        finally
+        {
+            await WithDbAsync(async db =>
+            {
+                var pm = await db.Users.SingleAsync(x => x.Id == fixture.PmUserId);
+                pm.IsActive = true;
+                await db.SaveChangesAsync();
+            });
+        }
     }
 
     [Fact]
@@ -184,8 +275,14 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
                 rowVersion = created.GetProperty("rowVersion").GetString(),
             });
         updateResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var updated = await ReadJsonAsync(updateResponse);
-        var submitted = await TransitionAsync(fixture.ProjectId, updated, "submit");
+        var legacyVersion = await WithDbAsync(async db =>
+        {
+            var row = await db.ConstructionResourceRequests.SingleAsync(x => x.Id == created.GetProperty("id").GetInt32());
+            row.Status = ConstructionReviewStatus.PendingCmReview;
+            row.SubmittedAt = DateTime.UtcNow.AddDays(-1);
+            await db.SaveChangesAsync();
+            return CrmConcurrency.Encode(row.RowVersion);
+        });
 
         using var decisionResponse = await SendAsync(
             HttpMethod.Post,
@@ -194,7 +291,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
             {
                 approved = true,
                 reason = "The same CM reviewer must not approve their own correction",
-                rowVersion = submitted.GetProperty("rowVersion").GetString(),
+                rowVersion = legacyVersion,
             });
 
         decisionResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -442,18 +539,41 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         reason = "Tower cranes required by the approved structural resource plan",
     };
 
-    private async Task<System.Text.Json.JsonElement> TransitionAsync(
-        int projectId,
-        System.Text.Json.JsonElement row,
-        string action)
+    private Task<(int Commander, int Buyer, int LineId)> SeedResourceApprovalAsync(int projectId, int pm) => WithDbAsync(async db =>
     {
-        using var response = await SendAsync(
-            HttpMethod.Post,
-            $"/api/operational-projects/{projectId}/construction/resource-requests/{row.GetProperty("id").GetInt32()}/{action}",
-            new { rowVersion = row.GetProperty("rowVersion").GetString() });
-        response.EnsureSuccessStatusCode();
-        return await ReadJsonAsync(response);
-    }
+        var commander = await PendingApprovalFixture.UserIdAsync(db, "SITE_COMMANDER");
+        var buyer = await PendingApprovalFixture.UserIdAsync(db, "PROCUREMENT");
+        db.OperationalProjectMembers.AddRange(new[] { commander, buyer }.Select(id => new OperationalProjectMember
+        {
+            OperationalProjectId = projectId,
+            UserId = id,
+            Position = "Project team",
+            StartedAt = DateTime.UtcNow.AddMinutes(-1),
+            CreatedByUserId = pm,
+            UpdatedByUserId = pm,
+        }));
+        db.CmScheduleBaselines.Add(new CmScheduleBaseline
+        {
+            OperationalProjectId = projectId,
+            SiteManagerUserId = commander,
+            Status = "Published",
+            Version = 1,
+        });
+        var revision = new ProjectBoqRevision
+        {
+            OperationalProjectId = projectId,
+            RevisionNumber = 1,
+            Status = ProjectBoqRevisionStatus.Approved,
+            ApprovedAt = DateTime.UtcNow,
+            PreparedByUserId = pm,
+            Lines = [new ProjectBoqLine { ItemCode = "RESOURCE", Description = "Site resource", Unit = "set",
+                ApprovedQuantity = 10m, BudgetUnitPrice = 1_000_000m }],
+        };
+        db.ProjectBoqRevisions.Add(revision);
+        WorkflowConfigSeeder.Seed(db);
+        await db.SaveChangesAsync();
+        return (commander, buyer, revision.Lines[0].Id);
+    });
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object payload, string? key = null)
     {

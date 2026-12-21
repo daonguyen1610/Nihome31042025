@@ -304,7 +304,7 @@ test("material request list filters and exports within the selected project on m
     assignedProcurementUserId: request.assignedProcurementUserId,
     lines: [{ projectBoqLineId: request.lines[0].projectBoqLineId, requestedQuantity: 30 }],
   });
-  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByRole("dialog", { name: "Create material request" })).toBeHidden();
   expect(warnings).toEqual([]);
   await page.getByPlaceholder("Search code, note, user, or BOQ item...").fill("cement");
   await page.getByRole("combobox", { name: "Status" }).click();
@@ -584,6 +584,28 @@ test("material request detail edits safely and completes its workflow", async ({
   );
   await page.route(
     new RegExp(
+      `/api/(?:v1/)?operational-projects/${projectId}/procurement/material-requests/${requestId}/approval-candidates$`,
+    ),
+    (route) =>
+      route.fulfill({
+        json: [
+          {
+            order: 1,
+            name: "Chỉ huy trưởng kiểm tra",
+            slaHours: 24,
+            candidates: [{ id: 8, name: "Chỉ huy trưởng thử nghiệm" }],
+          },
+          {
+            order: 2,
+            name: "Ban Giám đốc duyệt",
+            slaHours: 48,
+            candidates: [{ id: 9, name: "Người duyệt thử nghiệm" }],
+          },
+        ],
+      }),
+  );
+  await page.route(
+    new RegExp(
       `/api/(?:v1/)?operational-projects/${projectId}/procurement/material-requests/${requestId}/submit$`,
     ),
     async (route) => {
@@ -731,6 +753,12 @@ test("material request detail edits safely and completes its workflow", async ({
   await expect(page.getByRole("cell", { name: "30", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: /Trình duyệt|Submit|提交|提出/i }).click();
+  const approvers = page.getByRole("dialog");
+  await approvers.getByLabel("Chỉ huy trưởng kiểm tra").click();
+  await page.getByRole("option", { name: "Chỉ huy trưởng thử nghiệm" }).click();
+  await approvers.getByLabel("Ban Giám đốc duyệt").click();
+  await page.getByRole("option", { name: "Người duyệt thử nghiệm" }).click();
+  await approvers.getByRole("button", { name: /Trình duyệt|Submit|提交|提出/i }).click();
   await expect(page.getByText(/Đã trình|Submitted|已提交|提出済み/i).first()).toBeVisible();
   // The person who raised the request does not decide it.
   await expect(page.getByRole("button", { name: /Phê duyệt|Approve|批准|承認/i })).toHaveCount(0);

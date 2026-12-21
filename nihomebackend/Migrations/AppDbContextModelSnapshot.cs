@@ -2222,6 +2222,16 @@ namespace nihomebackend.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ApprovalHistoryJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("ApprovalLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("ApprovalStepsJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int?>("AssignedProcurementUserId")
                         .HasColumnType("int");
 
@@ -2299,8 +2309,18 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<decimal?>("SubmittedAmount")
+                        .HasPrecision(24, 4)
+                        .HasColumnType("decimal(24,4)");
+
                     b.Property<DateTime?>("SubmittedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<int?>("SubmittedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("SubmittedWithoutPrice")
+                        .HasColumnType("bit");
 
                     b.Property<DateTime?>("SuppliedAt")
                         .HasColumnType("datetime2");
@@ -7652,9 +7672,15 @@ namespace nihomebackend.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ApprovalHistoryJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<decimal?>("ApprovalLimit")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("ApprovalStepsJson")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime?>("ApprovedAt")
                         .HasColumnType("datetime2");
@@ -7718,6 +7744,10 @@ namespace nihomebackend.Migrations
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
+
+                    b.Property<decimal?>("SubmittedAmount")
+                        .HasPrecision(24, 4)
+                        .HasColumnType("decimal(24,4)");
 
                     b.Property<DateTime?>("SubmittedAt")
                         .HasColumnType("datetime2");

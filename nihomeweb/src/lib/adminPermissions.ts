@@ -168,6 +168,7 @@ export const ADMIN_PERMS = {
   constructionCmPreparationStart: "construction.cm-preparation.start",
   constructionResourceRequests: "construction.resource-request.view",
   constructionResourceRequestsCreate: "construction.resource-request.create",
+  constructionResourceRequestsApprove: "construction.resource-request.approve",
   constructionResourceRequestsReview: "construction.resource-request.cm-review",
   constructionQaQc: "construction.qa-qc.view",
   constructionQaQcCreate: "construction.qa-qc.create",

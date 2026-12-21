@@ -1,3 +1,4 @@
+import type { QuoteApprovalStep } from "./quotes";
 import type { ContractDirection, ContractType } from "./operationalProjects";
 import type { ContractStatus } from "./contracts";
 import type { MaterialSampleWarning } from "@/services/materialSamplesApi";
@@ -237,9 +238,20 @@ export interface MaterialRequestResponse {
   lines: MaterialRequestLineResponse[];
 }
 
+export interface ResourceApprovalHistoryItem {
+  userId: number;
+  state: string;
+  reason?: string | null;
+  at: string;
+}
+
 export interface MaterialRequestDetailResponse extends MaterialRequestResponse {
   /** The caller may decide: the project's PM (within limit A) or BGĐ, and not the requester. */
   canDecide?: boolean;
+  canSiteCheck?: boolean;
+  canReturnFromSiteCheck?: boolean;
+  approvalSteps?: QuoteApprovalStep[];
+  approvalHistory?: ResourceApprovalHistoryItem[];
   operationalProjectCode: string;
   operationalProjectName: string;
   customerId: number;

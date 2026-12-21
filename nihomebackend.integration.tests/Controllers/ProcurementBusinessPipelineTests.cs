@@ -138,7 +138,7 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
         var signedContract = await ReadJsonAsync(contractSigned);
         signedContract.GetProperty("status").GetString().Should().Be("Signed");
 
-        await LoginAsRoleAsync("PM");
+        await LoginAsRoleAsync("PROCUREMENT");
         var requestCreated = await SendAsync(HttpMethod.Post,
             $"/api/operational-projects/{context.ProjectId}/procurement/material-requests",
             new
@@ -155,22 +155,24 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
         var requestLineId = requestDraft.GetProperty("lines")[0].GetProperty("id").GetInt32();
         var requestSubmitted = await SendAsync(HttpMethod.Post,
             $"/api/operational-projects/{context.ProjectId}/procurement/material-requests/{requestId}/submit",
-            new { }, rowVersion: requestDraft.GetProperty("rowVersion").GetString());
+            new { approverUserIds = new[] { context.SiteCommanderUserId, context.ProjectManagerUserId } },
+            rowVersion: requestDraft.GetProperty("rowVersion").GetString());
         requestSubmitted.StatusCode.Should().Be(HttpStatusCode.OK, await requestSubmitted.Content.ReadAsStringAsync());
-        var submittedRequest = await ReadJsonAsync(requestSubmitted);
-
-        // The PM raised the request, so BGĐ approves it; Cung ứng carries it out.
-        await LoginAsRoleAsync("BGD");
-        var boardUserId = await WithDbAsync(db => db.Users.AsNoTracking()
-            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["BGD"])
-            .Select(user => user.Id).SingleAsync());
+        var awaitingCheck = await ReadJsonAsync(requestSubmitted);
+        await LoginAsRoleAsync("SITE_COMMANDER");
+        var checkedAtSite = await SendAsync(HttpMethod.Post,
+            $"/api/operational-projects/{context.ProjectId}/procurement/material-requests/{requestId}/site-check",
+            new { approved = true }, rowVersion: awaitingCheck.GetProperty("rowVersion").GetString());
+        checkedAtSite.StatusCode.Should().Be(HttpStatusCode.OK, await checkedAtSite.Content.ReadAsStringAsync());
+        var submittedRequest = await ReadJsonAsync(checkedAtSite);
+        await LoginAsRoleAsync("PM");
         var requestApproved = await SendAsync(HttpMethod.Post,
             $"/api/operational-projects/{context.ProjectId}/procurement/material-requests/{requestId}/decision",
             new { approved = true }, rowVersion: submittedRequest.GetProperty("rowVersion").GetString());
         requestApproved.StatusCode.Should().Be(HttpStatusCode.OK, await requestApproved.Content.ReadAsStringAsync());
         (await ReadJsonAsync(requestApproved)).GetProperty("status").GetString().Should().Be("Approved");
         (await WithDbAsync(db => db.Notifications.AsNoTracking().AnyAsync(item =>
-            item.UserId == context.ProjectManagerUserId &&
+            item.UserId == context.ProcurementUserId &&
             item.TemplateCode == "procurement.material-request.approved" &&
             item.RefEntityId == requestId))).Should().BeTrue();
         await LoginAsRoleAsync("PROCUREMENT");
@@ -330,8 +332,8 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
 
         await WaitForAuditAsync([
             ("proc.boq.create", "ProjectBoqRevision", boqId, context.SuperAdminUserId),
-            ("proc.material-request.create", "MaterialRequest", requestId, context.ProjectManagerUserId),
-            ("proc.material-request.decision", "MaterialRequest", requestId, boardUserId),
+            ("proc.material-request.create", "MaterialRequest", requestId, context.ProcurementUserId),
+            ("proc.material-request.decision", "MaterialRequest", requestId, context.ProjectManagerUserId),
             ("proc.contract-line.create", "ContractLine", contractLineId, context.ProcurementUserId),
             ("proc.receipt.create", "WarehouseReceipt", receiptId, context.WarehouseUserId),
             ("proc.receipt.post", "WarehouseReceipt", receiptId, context.WarehouseUserId),
@@ -398,6 +400,14 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
             NewProjectMember(project.Id, procurementUserId, "PROCUREMENT", projectManagerUserId),
             NewProjectMember(project.Id, warehouseUserId, "WAREHOUSE", projectManagerUserId),
             NewProjectMember(project.Id, siteCommanderUserId, "SITE_COMMANDER", projectManagerUserId));
+        db.CmScheduleBaselines.Add(new CmScheduleBaseline
+        {
+            OperationalProjectId = project.Id,
+            SiteManagerUserId = siteCommanderUserId,
+            Status = "Published",
+            Version = 1,
+        });
+        WorkflowConfigSeeder.Seed(db);
         // Targets are empty by default; the administrator sets them before scores can be computed.
         var cost = await db.KpiDefinitions.SingleAsync(item => item.Code == "PROCUREMENT_COST");
         cost.TargetValue = 5m;

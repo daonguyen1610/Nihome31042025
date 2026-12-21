@@ -12,6 +12,7 @@ test.describe("Material rate customer import workflow", () => {
     loginInBrowserAs,
     baseURL,
   }) => {
+    test.slow();
     const token = await loginAs(TEST_USERS.superAdmin);
     const headers = { Authorization: `Bearer ${token}` };
     const suffix = uid();

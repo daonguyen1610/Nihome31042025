@@ -479,21 +479,8 @@ public sealed class VariationOrderService(
         return row is null ? null : (row.Id, row.RevisionNumber);
     }
 
-    private async Task<Dictionary<int, decimal>> CommittedAsync(List<int> lineIds, CancellationToken ct)
-    {
-        var lineage = await BoqLineage.SameItemLinesAsync(db, lineIds, ct);
-        var ids = lineage.Keys.ToList();
-        var rows = await db.MaterialRequestLines.AsNoTracking()
-            .Where(x => ids.Contains(x.ProjectBoqLineId) &&
-                (x.MaterialRequest.Status == MaterialRequestStatus.Submitted ||
-                 x.MaterialRequest.Status == MaterialRequestStatus.Approved ||
-                 x.MaterialRequest.Status == MaterialRequestStatus.PartiallyFulfilled ||
-                 x.MaterialRequest.Status == MaterialRequestStatus.Fulfilled))
-            .GroupBy(x => x.ProjectBoqLineId)
-            .Select(group => new { group.Key, Quantity = group.Sum(x => x.RequestedQuantity) })
-            .ToListAsync(ct);
-        return BoqLineage.Fold(rows.Select(x => (x.Key, x.Quantity)), lineage);
-    }
+    private Task<Dictionary<int, decimal>> CommittedAsync(List<int> lineIds, CancellationToken ct) =>
+        ResourceBoqCommitments.ReadAsync(db, lineIds, ct);
 
     private Task<int?> ProjectManagerAsync(int projectId, CancellationToken ct) =>
         db.OperationalProjects.AsNoTracking().Where(x => x.Id == projectId)

@@ -1,3 +1,4 @@
+import type { QuoteApprovalChainStep } from "./types/quotes";
 import type { TaskPriorityChangeResponse } from "@/services/admin/types/taskPriority";
 import type { TaskPriority } from "@/lib/taskPriority";
 import api from "@/lib/api";
@@ -597,10 +598,31 @@ export const operationalProjectsApi = {
       headers: withIdempotencyKey(randomId()).headers,
       data: body,
     }),
-  submitConstructionResourceRequest: (projectId: number, id: number, rowVersion: string) =>
+  constructionResourceApprovalCandidates: (projectId: number, id: number) =>
+    api.get<QuoteApprovalChainStep[]>(
+      `/operational-projects/${projectId}/construction/resource-requests/${id}/approval-candidates`,
+    ),
+  submitConstructionResourceRequest: (
+    projectId: number,
+    id: number,
+    rowVersion: string,
+    approverUserIds: number[],
+  ) =>
     postIdempotent<ConstructionResourceRequestResponse>(
       `/operational-projects/${projectId}/construction/resource-requests/${id}/submit`,
-      { rowVersion },
+      { rowVersion, approverUserIds },
+    ),
+  reviewConstructionResourceApproval: (
+    projectId: number,
+    id: number,
+    rowVersion: string,
+    stage: "site-check" | "decision",
+    approved: boolean,
+    reason: string,
+  ) =>
+    postIdempotent<ConstructionResourceRequestResponse>(
+      `/operational-projects/${projectId}/construction/resource-requests/${id}/${stage}`,
+      { approved, reason: reason || undefined, rowVersion },
     ),
   decideConstructionResourceRequest: (
     projectId: number,

@@ -107,20 +107,20 @@ Dòng chậm là dòng có độ lệch âm lớn hơn ngưỡng. Công việc c
 ### Đề xuất nguồn lực
 
 ```mermaid
-%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["BCH lập đề xuất: vật tư,<br/>máy hoặc nhân công"] --> B["Gửi"]
-  B --> C{"Vật tư vượt khối lượng BOQ<br/>còn lại?"}
-  C -->|"Có"| D["Chặn đến khi có VO được<br/>duyệt"]
-  D --> B
-  C -->|"Không"| E["Phòng CM duyệt, người lập<br/>không tự duyệt"]
-  E --> F{"Loại đề xuất"}
-  F -->|"Vật tư"| G["Tạo và gửi MR: luồng PM<br/>hoặc Ban giám đốc theo hạn<br/>mức"]
-  F -->|"Máy, nhân công"| H["Chuyển Cung ứng ký hợp<br/>đồng đầu vào, Tài chính<br/>thanh toán"]
-  H --> I["Xác nhận cung ứng: không<br/>tạo duyệt QS hay đề nghị<br/>thanh toán"]
+  A["Gửi mới hoặc gửi lại"] --> B["Chọn Chỉ huy trưởng và người duyệt theo A"]
+  B --> C{"Chỉ huy trưởng xác nhận?"}
+  C -->|Trả về| A
+  C -->|Vật tư đạt| D["Tạo MR chờ duyệt chi"]
+  C -->|Máy hoặc nhân công đạt| E["Chờ PM hoặc Ban giám đốc duyệt chi"]
+  E -->|Trả về| A
+  E -->|Đạt| F["Chuyển Cung ứng để gắn hợp đồng"]
+  G["Phiếu đã gửi trước khi đổi luồng"] --> H["Phòng CM duyệt theo luồng cũ"]
+  H --> D
+  H --> F
 ```
 
-Đề xuất vượt hạn mức hoặc ngoài kế hoạch cần CM duyệt cấp 2 trước khi chuyển Cung ứng. Một đề xuất gắn đúng một hợp đồng đầu vào.
+Hệ thống lưu giá trị và hạn mức A lúc gửi. Phiếu đã gửi giữ luồng cũ đến khi kết thúc hoặc được trả về cho lần gửi mới. Một đề xuất máy hoặc nhân công đã duyệt gắn một hợp đồng đầu vào.
 
 ### Nhật ký công trường
 
@@ -353,6 +353,8 @@ BCH ghi nhật ký, lập biên bản nghiệm thu từng phần và punchlist. 
 
 ### User Story 4 - Đề xuất nguồn lực và chuyển Cung ứng (Priority: P1)
 
+Hành vi CM trong mục này mô tả phiếu đã gửi theo luồng cũ. Với lần gửi mới hoặc gửi lại, áp dụng FR-023a.
+
 BCH đề xuất vật tư, máy, nhân công. Vật tư đi qua MR theo BOQ hợp đồng. Máy và nhân công qua CM duyệt, Cung ứng ký hợp đồng, Tài chính thanh toán.
 
 **Why this priority**: kiểm soát chi phí theo ngân sách và hạn mức.
@@ -520,7 +522,7 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
 - **FR-009** (Implemented): Punchlist MUST có trạng thái Mở, Đang xử lý, Đã sửa, Đã xác nhận, Đã huỷ, cờ Trễ hạn, số lần mở lại. Máy chủ tính số ngày trễ (`overdueDays`) bằng ngày hiện tại theo UTC trừ ngày đến hạn. Lỗi Đã sửa vẫn tính trễ trong khi chờ xác nhận. Lỗi Đã xác nhận, Đã huỷ, chưa đến hạn, đến hạn hôm nay hoặc không có hạn trả về 0. CM và BCH thấy số ngày trên nhãn Trễ hạn khi giá trị lớn hơn 0.
 - **FR-010** (Partial): QA/QC MUST ghi bằng chứng bằng mã tài liệu dự án đang hoạt động, phân loại: biên bản nghiệm thu, mẫu, kết quả thí nghiệm, chứng chỉ vật liệu, nhật ký công trường, khác. Checklist bắt buộc theo loại dự án chưa có. Hệ thống nạp sẵn 19 mẫu nghiệm thu nội bộ BB-07 (mã `BB07-I010-01` đến `19`, từ biểu mẫu TC-M28 `I010-01` đến `I010-19`) đã phát hành ở mọi môi trường, chọn tự do; Phòng CM sửa bằng phiên bản mới, khởi động lại không ghi đè hay nhân đôi (issue #520). Mẫu lấy từ biểu mẫu TC-M28, mỗi file Excel một mẫu theo loại công việc; nội dung chép đúng biểu mẫu, không tự thêm hạng mục hay tiêu chí đạt. Tên mẫu có đủ tiếng Việt, Anh, Trung, Nhật. Việc nạp chỉ thêm mẫu còn thiếu theo mã. Hồ sơ QA/QC giữ ảnh chụp mẫu (`TemplateSnapshotJson`) nên không đổi khi mẫu đổi.
 - **FR-011** (Implemented): QA/QC, HSE, Punchlist, nhật ký, QS Upstream và QS Downstream MUST là các bản ghi riêng, mỗi bản ghi có liên kết dự án và WBS, vòng đời, người chịu trách nhiệm, bằng chứng, thời điểm và kiểm soát đồng thời.
-- **FR-012** (Implemented): Đề xuất nguồn lực MUST có loại vật tư, máy, nhân công. Mọi đề xuất đã gửi MUST qua Phòng CM duyệt (quyền `construction.resource-request.cm-review`), người lập không tự duyệt. Đề xuất vật tư vượt khối lượng BOQ còn lại MUST bị chặn khi gửi cho đến khi có VO được duyệt. Phòng CM duyệt đề xuất vật tư thì hệ thống tạo và gửi MR; MR đi luồng PM hoặc Ban giám đốc theo hạn mức A (`006-procurement-boq`). Máy và nhân công sau Phòng CM chuyển thẳng Cung ứng.
+- **FR-012** (Implemented): Đề xuất nguồn lực MUST có loại vật tư, máy, nhân công. Phiếu đã gửi theo luồng cũ MUST qua Phòng CM duyệt (quyền `construction.resource-request.cm-review`), người lập không tự duyệt. Đề xuất vật tư vượt khối lượng BOQ còn lại MUST bị chặn khi gửi cho đến khi có VO được duyệt. Phòng CM duyệt đề xuất vật tư thì hệ thống tạo và gửi MR; MR đi luồng PM hoặc Ban giám đốc theo hạn mức A (`006-procurement-boq`). Máy và nhân công sau Phòng CM chuyển thẳng Cung ứng.
 - **FR-013** (Implemented): Xác nhận cung ứng máy hoặc nhân công MUST yêu cầu hợp đồng đầu vào đã ký hoặc đang thực hiện và một tài liệu bằng chứng, không tạo duyệt QS hay thanh toán.
 - **FR-014** (Implemented): Mọi lần chuyển trạng thái MUST ghi người, thời điểm, ý kiến và phiên bản được xem. Dự án, khu vực và tab MUST giữ trên URL.
 - **FR-015** (Implemented): Hồ sơ bàn giao MUST có Bản nháp, Sẵn sàng bàn giao, Đã bàn giao, Mở lại, Đã huỷ, và điều kiện sẵn sàng như User Story 5. Quyền bàn giao MUST tách thành mở màn hình, xem và xuất mọi dự án, tạo sửa xóa trong phạm vi, sửa mọi dự án, hoàn tất.
@@ -532,6 +534,7 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
 - **FR-020** (Partial): Yêu cầu nguồn lực vật tư của BCH MUST hiện mức dùng BOQ của dòng (Vàng, Cam, Đỏ) và MUST chặn phần vượt hạn mức còn lại cho đến khi có VO được duyệt. Quy tắc ngưỡng, cách tính, phần đã giao và khoảng trống ghi ở `006-procurement-boq` FR-019.
 - **FR-021** (Partial): Điều kiện thanh toán đầu vào (hợp đồng đầu vào đã ký, phiếu nhập kho hợp lệ khi có vật tư, QS đầu vào đã duyệt) SHOULD chuyển hồ sơ cho Kế toán xem xét, không tự thanh toán. Đã giao: đề nghị thanh toán chỉ gắn QS đầu vào đã được Phòng CM duyệt và còn hiệu lực; QS bị thay thế thì đề nghị phải tạo revision. Khoảng trống: chưa bắt buộc phiếu nhập kho và hợp đồng đã ký (xem `007-finance` FR-012).
 - **FR-022** (Target): Màn hình BCH SHOULD ưu tiên mobile cho mạng yếu, có thử lại an toàn và làm việc offline. Màn hình CM ưu tiên desktop.
+- **FR-023a** (Implemented, fork #2 và #3): Hồ sơ nguồn lực gửi mới hoặc gửi lại MUST qua Chỉ huy trưởng trước bước duyệt theo hạn mức A. Phiếu đã gửi MUST hoàn tất theo luồng tại lúc gửi. Chỉ huy trưởng phải có quyền kiểm tra và còn trong đội dự án. Khi trả về, MUST có lý do, thời điểm và người kiểm tra. Người lập sửa và gửi lại. Người lập hoặc gửi không tự kiểm tra hay duyệt. Với máy và nhân công, tính khối lượng nhân đơn giá ngân sách từ dòng BOQ được duyệt, đúng dự án và đơn vị. Áp dụng ngoại lệ 006 FR-047 chỉ khi dòng được phép thiếu giá và có giới hạn khối lượng BOQ. Hồ sơ chưa có căn cứ tính thì vẫn lưu nháp. Chốt giá trị và hạn mức lúc gửi. PM duyệt trong hạn mức, BGĐ duyệt khi vượt A. Chỉ lần duyệt cuối chuyển cho Cung ứng.
 - **FR-023** (Partial): Ma trận duyệt câu 12 (Góp ý lập trình v2 (19/11/2026)), tối đa 3 bước: MR do KS hiện trường lập, CHT kiểm tra, PM duyệt nếu không quá hạn mức A, Ban giám đốc nếu quá A; QA/QC do KS QA/QC lập, CHT kiểm tra, Phòng CM duyệt; HSE do CHT hoặc KS hiện trường lập, Phòng CM xác nhận và đóng; đợt QS với chủ đầu tư do QS lập, Phòng CM kiểm tra, PM duyệt rồi gửi chủ đầu tư; QS thầu phụ do QS lập, Phòng CM kiểm tra, PM duyệt; VO do CHT hoặc QS lập, Phòng CM kiểm tra, PM nếu không quá B, Ban giám đốc nếu quá B.
   - Đã giao: VO đúng ba bước (`VariationOrderService`). MR: BCH lập đề xuất, Phòng CM duyệt, rồi PM hoặc Ban giám đốc theo hạn mức A. QA/QC: KS QA/QC lập, CHT kiểm tra, Phòng CM duyệt, rồi mời CĐT (`QaQcAcceptanceService`, `FR-044` đến `FR-050`).
   - Khoảng trống: MR chưa có bước CHT kiểm tra. QS chưa có PM duyệt. HSE do PM xác nhận (`construction.hse.confirm`), Trưởng bộ phận Thi công chỉ đóng.

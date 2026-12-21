@@ -120,6 +120,9 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
 
         if (Wants(PendingApprovalSources.BoqRevision)) entries.AddRange(await BoqRevisionsAsync(userId, ct));
         if (Wants(PendingApprovalSources.MaterialRequest)) entries.AddRange(await MaterialRequestsAsync(userId, ct));
+        if (Wants(PendingApprovalSources.MaterialRequestSiteCheck)) entries.AddRange(await MaterialSiteChecksAsync(userId, ct));
+        if (Wants(PendingApprovalSources.ResourceRequestSiteCheck)) entries.AddRange(await ResourceRequestStepsAsync(userId, true, ct));
+        if (Wants(PendingApprovalSources.ResourceRequestApproval)) entries.AddRange(await ResourceRequestStepsAsync(userId, false, ct));
         if (Wants(PendingApprovalSources.VariationOrderCheck)) entries.AddRange(await VariationOrderChecksAsync(userId, ct));
         if (Wants(PendingApprovalSources.VariationOrder)) entries.AddRange(await VariationOrderDecisionsAsync(userId, ct));
         if (Wants(PendingApprovalSources.ScheduleExtension)) entries.AddRange(await ScheduleExtensionDecisionsAsync(userId, ct));
@@ -610,7 +613,8 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         var board = await permissions.HasAsync(userId, ApprovalDecisionRules.OverLimitPermission, ct);
         var waiting = await db.MaterialRequests.AsNoTracking()
             .Where(request => request.Status == MaterialRequestStatus.Submitted
-                && (board || request.OperationalProject.ProjectManagerUserId == userId && !request.RequiresBoardApproval))
+                && (request.ApprovalStepsJson != null || board ||
+                    request.OperationalProject.ProjectManagerUserId == userId && !request.RequiresBoardApproval))
             .Select(request => new
             {
                 request.Id,
@@ -622,10 +626,13 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 request.SubmittedAt,
                 request.SiteRequesterUserId,
                 request.RequiresBoardApproval,
+                request.ApprovalStepsJson,
             }).ToListAsync(ct);
         return waiting
-            .Where(request => ApprovalDecisionRules.ProjectRecordDecisionBlockOf(request.ProjectManagerUserId, board,
-                request.SiteRequesterUserId, null, request.RequiresBoardApproval, userId) == ProjectRecordDecisionBlock.None)
+            .Where(request => request.ApprovalStepsJson is null
+                ? ApprovalDecisionRules.ProjectRecordDecisionBlockOf(request.ProjectManagerUserId, board,
+                    request.SiteRequesterUserId, null, request.RequiresBoardApproval, userId) == ProjectRecordDecisionBlock.None
+                : (!request.RequiresBoardApproval || board) && QuoteApprovalChain.Read(request.ApprovalStepsJson).ElementAtOrDefault(1)?.ApproverUserId == userId)
             .Select(request => new Entry(new PendingApprovalItemResponse
             {
                 Source = PendingApprovalSources.MaterialRequest,
@@ -639,6 +646,88 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             {
                 ProjectId = request.OperationalProjectId,
             }).ToList();
+    }
+
+    private async Task<List<Entry>> MaterialSiteChecksAsync(int userId, CancellationToken ct)
+    {
+        if (!await permissions.HasAsync(userId, "proc.material-requests.view", ct) ||
+            !await permissions.HasAsync(userId, "proc.material-requests.site-check", ct)) return [];
+        var waiting = await db.MaterialRequests.AsNoTracking()
+            .Where(request => request.Status == MaterialRequestStatus.PendingSiteCheck && request.SiteRequesterUserId != userId)
+            .Select(request => new
+            {
+                request.Id,
+                request.Code,
+                request.SubmittedAt,
+                request.SiteRequesterUserId,
+                request.OperationalProjectId,
+                ProjectCode = request.OperationalProject.Code,
+                ProjectName = request.OperationalProject.Name,
+            }).ToListAsync(ct);
+        var mine = new List<Entry>();
+        foreach (var project in waiting.GroupBy(x => x.OperationalProjectId))
+        {
+            if (await QaQcAcceptanceService.SiteManagerOfAsync(db, project.Key, ct) != userId) continue;
+            mine.AddRange(project.Select(request => new Entry(new PendingApprovalItemResponse
+            {
+                Source = PendingApprovalSources.MaterialRequestSiteCheck,
+                Id = request.Id,
+                Code = request.Code,
+                Title = request.ProjectName,
+                ProjectCode = request.ProjectCode,
+                SubmittedAt = request.SubmittedAt,
+                LinkUrl = $"/admin/procurement-control/projects/{request.OperationalProjectId}/material-requests/{request.Id}",
+            }, request.SiteRequesterUserId)
+            { ProjectId = request.OperationalProjectId }));
+        }
+        return mine;
+    }
+
+    private async Task<List<Entry>> ResourceRequestStepsAsync(int userId, bool check, CancellationToken ct)
+    {
+        var permission = check ? "construction.resource-request.site-check" : "construction.resource-request.approve";
+        if (!await permissions.HasAsync(userId, "construction.resource-request.view", ct) ||
+            !await permissions.HasAsync(userId, permission, ct)) return [];
+        var status = check ? ConstructionReviewStatus.PendingResourceSiteCheck : ConstructionReviewStatus.PendingResourceApproval;
+        var waiting = await db.ConstructionResourceRequests.AsNoTracking()
+            .Where(x => x.Status == status && x.CreatedByUserId != userId && x.LastEditedByUserId != userId)
+            .Select(x => new
+            {
+                x.Id,
+                x.OperationalProjectId,
+                x.Code,
+                x.SubmittedAt,
+                x.CreatedByUserId,
+                x.ApprovalStepsJson,
+                x.SubmittedAmount,
+                x.ApprovalLimit,
+                x.OperationalProject.Name,
+                ProjectCode = x.OperationalProject.Code,
+            }).ToListAsync(ct);
+        var overLimit = !check && await permissions.HasAsync(userId, ApprovalDecisionRules.OverLimitPermission, ct);
+        var mine = new List<Entry>();
+        foreach (var project in waiting.GroupBy(x => x.OperationalProjectId))
+        {
+            if (check && await QaQcAcceptanceService.SiteManagerOfAsync(db, project.Key, ct) != userId) continue;
+            foreach (var row in project)
+            {
+                var step = QuoteApprovalChain.Read(row.ApprovalStepsJson).ElementAtOrDefault(check ? 0 : 1);
+                if (!check && (step?.ApproverUserId != userId || row.SubmittedAmount > row.ApprovalLimit && !overLimit)) continue;
+                mine.Add(new Entry(new PendingApprovalItemResponse
+                {
+                    Source = check ? PendingApprovalSources.ResourceRequestSiteCheck : PendingApprovalSources.ResourceRequestApproval,
+                    Id = row.Id,
+                    Title = row.Name,
+                    Code = row.Code,
+                    ProjectCode = row.ProjectCode,
+                    StepName = step?.Name,
+                    SubmittedAt = step?.StartedAt ?? row.SubmittedAt,
+                    LinkUrl = $"/admin/construction/bch/resource-requests?projectId={row.OperationalProjectId}",
+                }, row.CreatedByUserId)
+                { ProjectId = row.OperationalProjectId });
+            }
+        }
+        return mine;
     }
 
     /// <summary>Variation order waiting for Phòng CM to check it (the cm-review right), except for its preparer.</summary>

@@ -1933,6 +1933,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasKey(item => item.Id);
             b.Property(item => item.Code).HasMaxLength(60).IsRequired();
             b.Property(item => item.ApprovalLimit).HasPrecision(18, 2);
+            b.Property(item => item.SubmittedAmount).HasPrecision(24, 4);
             b.Property(item => item.Status).HasConversion<string>().HasMaxLength(30);
             b.Property(item => item.Note).HasMaxLength(2000);
             b.Property(item => item.DecisionReason).HasMaxLength(2000);
@@ -2299,6 +2300,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(x => x.WbsCode).HasMaxLength(100).IsRequired(); b.Property(x => x.Quantity).HasPrecision(18, 6);
             b.Property(x => x.Unit).HasMaxLength(50).IsRequired(); b.Property(x => x.Reason).HasMaxLength(2000).IsRequired();
             b.Property(x => x.CmDecisionReason).HasMaxLength(2000); b.Property(x => x.HandoffEntityType).HasMaxLength(100);
+            b.Property(x => x.ApprovalLimit).HasPrecision(18, 2);
+            b.Property(x => x.SubmittedAmount).HasPrecision(24, 4);
             b.HasOne(x => x.ProcurementContract).WithMany().HasForeignKey(x => x.ProcurementContractId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne(x => x.SupplyDocument).WithMany().HasForeignKey(x => x.SupplyDocumentId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.SuppliedByUserId).OnDelete(DeleteBehavior.NoAction);

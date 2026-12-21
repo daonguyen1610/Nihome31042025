@@ -2,6 +2,50 @@
   "_comment": "Default approval workflow definitions for GD2 modules. Loaded once at startup by WorkflowConfigSeeder. Adding entries here is idempotent — existing DB rows are never overwritten so admin edits made through /admin/workflows are preserved on reboot. Runtime routing of real records through these chains is out of NIH-225 scope.",
   "workflows": [
     {
+      "module": "proc.material-requests",
+      "action": "approve-within-limit",
+      "name": "Yêu cầu vật tư trong hạn mức A",
+      "sortOrder": 91,
+      "isActive": true,
+      "steps": [
+        { "order": 1, "name": "Chỉ huy trưởng kiểm tra", "approverRoles": ["SITE_COMMANDER"], "slaHours": 24 },
+        { "order": 2, "name": "PM duyệt", "approverRoles": ["PM"], "slaHours": 48 }
+      ]
+    },
+    {
+      "module": "proc.material-requests",
+      "action": "approve-over-limit",
+      "name": "Yêu cầu vật tư vượt hạn mức A",
+      "sortOrder": 92,
+      "isActive": true,
+      "steps": [
+        { "order": 1, "name": "Chỉ huy trưởng kiểm tra", "approverRoles": ["SITE_COMMANDER"], "slaHours": 24 },
+        { "order": 2, "name": "Ban Giám đốc duyệt", "approverRoles": ["BGD"], "slaHours": 48 }
+      ]
+    },
+    {
+      "module": "construction.resource-request",
+      "action": "approve-within-limit",
+      "name": "Đề xuất nguồn lực trong hạn mức A",
+      "sortOrder": 93,
+      "isActive": true,
+      "steps": [
+        { "order": 1, "name": "Chỉ huy trưởng kiểm tra", "approverRoles": ["SITE_COMMANDER"], "slaHours": 24 },
+        { "order": 2, "name": "PM duyệt", "approverRoles": ["PM"], "slaHours": 48 }
+      ]
+    },
+    {
+      "module": "construction.resource-request",
+      "action": "approve-over-limit",
+      "name": "Đề xuất nguồn lực vượt hạn mức A",
+      "sortOrder": 94,
+      "isActive": true,
+      "steps": [
+        { "order": 1, "name": "Chỉ huy trưởng kiểm tra", "approverRoles": ["SITE_COMMANDER"], "slaHours": 24 },
+        { "order": 2, "name": "Ban Giám đốc duyệt", "approverRoles": ["BGD"], "slaHours": 48 }
+      ]
+    },
+    {
       "module": "quotes",
       "action": "approve",
       "name": "Duyệt báo giá",

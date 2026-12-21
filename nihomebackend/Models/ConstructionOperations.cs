@@ -63,6 +63,12 @@ public sealed class ConstructionResourceRequest : IConcurrencyTracked
     public int? ProjectBoqLineId { get; set; }
     public int? ResponsibleSiteUserId { get; set; }
     public int? AssignedProcurementUserId { get; set; }
+    public string? ApprovalStepsJson { get; set; }
+    public string? ApprovalHistoryJson { get; set; }
+    public decimal? SubmittedAmount { get; set; }
+    public decimal? ApprovalLimit { get; set; }
+    public int? SubmittedByUserId { get; set; }
+    public bool SubmittedWithoutPrice { get; set; }
     public DateTime? SubmittedAt { get; set; }
     public int CreatedByUserId { get; set; }
     public int LastEditedByUserId { get; set; }
@@ -97,7 +103,11 @@ public sealed class ConstructionResourceHandoffEvent
     public int ActorUserId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
-public enum ConstructionReviewStatus { Draft, PendingCmReview, CmApproved, CmRejected }
+public enum ConstructionReviewStatus
+{
+    Draft, PendingCmReview, CmApproved, CmRejected,
+    PendingResourceSiteCheck, PendingResourceApproval, ResourceReturned, ResourceApproved, MaterialRequestSubmitted,
+}
 public enum ConstructionHandoffStatus { NotReady, ReadyForProcurementAndFinance, MaterialRequestCreated }
 
 /// <summary>The state a QA/QC template version shows in the deletion plan.</summary>

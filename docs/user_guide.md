@@ -1505,18 +1505,20 @@ flowchart TD
 *Đề xuất nguồn lực*
 
 ```mermaid
-%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["BCH lập đề xuất: vật tư,<br/>máy hoặc nhân công"] --> B["Gửi"]
-  B --> C{"Vật tư vượt khối lượng BOQ<br/>còn lại?"}
-  C -->|"Có"| D["Chặn đến khi có VO được<br/>duyệt"]
-  D --> B
-  C -->|"Không"| E["Phòng CM duyệt, người lập<br/>không tự duyệt"]
-  E --> F{"Loại đề xuất"}
-  F -->|"Vật tư"| G["Tạo và gửi MR: luồng PM<br/>hoặc Ban giám đốc theo hạn<br/>mức"]
-  F -->|"Máy, nhân công"| H["Chuyển Cung ứng ký hợp<br/>đồng đầu vào, Tài chính<br/>thanh toán"]
-  H --> I["Xác nhận cung ứng: không<br/>tạo duyệt QS hay đề nghị<br/>thanh toán"]
+  A["Gửi mới hoặc gửi lại"] --> B["Chọn Chỉ huy trưởng và người duyệt theo A"]
+  B --> C{"Chỉ huy trưởng xác nhận?"}
+  C -->|Trả về| A
+  C -->|Vật tư đạt| D["Tạo MR chờ duyệt chi"]
+  C -->|Máy hoặc nhân công đạt| E["Chờ PM hoặc Ban giám đốc duyệt chi"]
+  E -->|Trả về| A
+  E -->|Đạt| F["Chuyển Cung ứng để gắn hợp đồng"]
+  G["Phiếu đã gửi trước khi đổi luồng"] --> H["Phòng CM duyệt theo luồng cũ"]
+  H --> D
+  H --> F
 ```
+
+Hệ thống lưu giá trị và hạn mức A lúc gửi. Phiếu đã gửi giữ luồng cũ đến khi kết thúc hoặc được trả về cho lần gửi mới. Một đề xuất máy hoặc nhân công đã duyệt gắn một hợp đồng đầu vào.
 
 *Nhật ký công trường*
 
@@ -2062,11 +2064,16 @@ Mở **Kiểm soát cung ứng**, chọn dự án, tab **Yêu cầu vật tư**.
 | Trạng thái | Ý nghĩa |
 |---|---|
 | Nháp | Người yêu cầu sửa được; lỗi không làm mất dữ liệu đã nhập |
-| Đã trình | Chờ PM của dự án hoặc BGĐ duyệt; khóa sửa. Người yêu cầu không tự duyệt; nút Phê duyệt / Từ chối chỉ hiện cho PM của dự án và người có quyền **Duyệt vượt hạn mức A** (mặc định BGĐ và Admin). Yêu cầu vượt hạn mức A thì chỉ người có quyền này duyệt |
+| Chờ Chỉ huy trưởng kiểm tra | Chỉ huy trưởng đã chọn xác nhận hoặc trả phiếu kèm lý do |
+| Trả về chỉnh sửa | Người lập xem lý do, sửa và chọn lại người xử lý khi gửi |
+| Đã trình | Chờ người đã chọn duyệt chi. Phiếu cũ giữ quy tắc tại lúc gửi |
 | Đã duyệt / Từ chối | Đã quyết định; khóa sửa |
 | Đáp ứng một phần / Đã đáp ứng | Theo hàng đã nhận |
 
-**Hạn mức A.** Giá trị của yêu cầu vật tư là khối lượng yêu cầu nhân đơn giá BOQ, cộng các dòng (trước VAT). Dòng BOQ chưa có đơn giá tính 0; trang chi tiết nêu số dòng đó dưới giá trị yêu cầu, và hạn mức A không đổi vì giá thật được duyệt ở hợp đồng mua vào. Khi bấm **Trình duyệt**, hệ thống so giá trị này với hạn mức A mà Admin đặt ở **Cài đặt → Hạn mức duyệt yêu cầu vật tư (A)**. Không vượt thì PM của dự án hoặc BGĐ duyệt. Vượt thì chỉ BGĐ duyệt, trang chi tiết hiện nhãn "Vượt hạn mức A · BGĐ duyệt" và yêu cầu chỉ vào tab Chờ tôi duyệt của BGĐ. Khi trình, người duyệt nhận thông báo: PM của dự án nếu không vượt, mọi thành viên BGĐ nếu vượt. Hạn mức được ghi vào yêu cầu lúc trình, nên đổi hạn mức sau đó không làm đổi người duyệt của yêu cầu đã trình. Để trống hạn mức thì PM duyệt mọi yêu cầu.
+**Trình duyệt.** Chọn Chỉ huy trưởng và người duyệt chi. PM duyệt trong hoặc bằng hạn mức A. Ban Giám đốc duyệt phần vượt A. Chỉ huy trưởng nhận yêu cầu kiểm tra trước. Khi xác nhận đạt, hệ thống thông báo người duyệt chi đã chọn. Người lập có thể rút phiếu đang chờ kiểm tra bằng cách nhập lý do.
+
+**Hạn mức A.** Hệ thống tính số lượng nhân đơn giá BOQ rồi cộng các dòng trước VAT. Dòng được phép thiếu giá tính 0 và được đánh dấu trên màn hình. Hạn mức Admin cài trong **Cài đặt → Hạn mức duyệt yêu cầu vật tư (A)** được lưu cùng giá trị phiếu lúc trình. Nếu để trống hạn mức, chọn PM duyệt. Với máy và nhân công, chọn dòng BOQ được duyệt và đúng đơn vị. Hồ sơ thiếu căn cứ định giá có thể lưu nháp.
+
 | Đã huỷ | Hủy kèm lý do (từ trạng thái chưa kết thúc) |
 
 Khi tạo: chọn người trong dự án, ngày cần trong tương lai, hạng mục không trùng trong BOQ hiện hành, khối lượng không vượt hạn mức còn lại. Người phụ trách cung ứng và người yêu cầu nhận thông báo khi trách nhiệm thay đổi. Người ngoài dự án không thấy bản ghi; nút tạo/gửi/duyệt chỉ hiện khi có quyền.

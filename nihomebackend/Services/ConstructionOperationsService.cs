@@ -3,6 +3,7 @@ using System.Data;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
@@ -19,12 +20,15 @@ public interface IConstructionOperationsService
     Task<ConstructionPreparationResponse> UpsertPreparationAsync(int projectId, UpsertConstructionPreparationRequest request, int userId, CancellationToken ct);
     Task<ConstructionPreparationResponse> EvaluateReadinessAsync(int projectId, string rowVersion, int userId, CancellationToken ct);
     Task<ConstructionPreparationResponse> StartAsync(int projectId, string rowVersion, int userId, CancellationToken ct);
-    Task<List<ConstructionResourceRequestResponse>> ListResourcesAsync(int projectId, CancellationToken ct);
+    Task<List<ConstructionResourceRequestResponse>> ListResourcesAsync(int projectId, CancellationToken ct, int? caller = null);
     Task<ConstructionResourceReferenceDataResponse> GetResourceReferencesAsync(int projectId, CancellationToken ct);
     Task<ConstructionResourceRequestResponse?> GetResourceAsync(int projectId, int id, CancellationToken ct);
     Task<DeletionImpactResponse?> GetResourceDeletionImpactAsync(int projectId, int id, int userId, bool supervisor, CancellationToken ct);
     Task<ConstructionResourceRequestResponse> CreateResourceAsync(int projectId, UpsertConstructionResourceRequest request, int userId, CancellationToken ct);
     Task<ConstructionResourceRequestResponse?> UpdateResourceAsync(int projectId, int id, UpsertConstructionResourceRequest request, int userId, CancellationToken ct, bool supervisor = false);
+    Task<IReadOnlyList<QuoteApprovalChainStepResponse>?> ResourceApprovalCandidatesAsync(int projectId, int id, int userId, CancellationToken ct);
+    Task<ConstructionResourceRequestResponse?> SubmitResourceForSiteCheckAsync(int projectId, int id, ProcurementTransitionRequest request, int userId, CancellationToken ct);
+    Task<ConstructionResourceRequestResponse?> ReviewResourceApprovalAsync(int projectId, int id, ProcurementDecisionRequest request, int userId, bool siteCheck, CancellationToken ct);
     Task<ConstructionResourceRequestResponse?> SubmitResourceAsync(int projectId, int id, string rowVersion, int userId, CancellationToken ct, bool supervisor = false);
     Task<bool> DeleteResourceAsync(int projectId, int id, ConfirmDeletionRequest request, int userId, CancellationToken ct, bool supervisor = false);
     Task<ConstructionResourceRequestResponse?> DecideResourceAsync(int projectId, int id, CmDecisionRequest request, int userId, CancellationToken ct);
@@ -50,7 +54,8 @@ public interface IConstructionOperationsService
     Task<ConstructionQsBatchResponse?> DecideQsAsync(int projectId, int id, CmDecisionRequest request, int userId, CancellationToken ct);
 }
 
-public sealed class ConstructionOperationsService(AppDbContext db, IProcurementService procurement, IPermissionService permissions)
+public sealed class ConstructionOperationsService(AppDbContext db, IProcurementService procurement, IPermissionService permissions,
+    INotificationService? notifications = null, ILogger<ConstructionOperationsService>? logger = null)
     : IConstructionOperationsService
 {
     public async Task<ConstructionPreparationResponse?> GetPreparationAsync(int projectId, CancellationToken ct)
@@ -127,16 +132,17 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         return Map(item, missing)!;
     }
 
-    public async Task<List<ConstructionResourceRequestResponse>> ListResourcesAsync(int projectId, CancellationToken ct)
+    public async Task<List<ConstructionResourceRequestResponse>> ListResourcesAsync(int projectId, CancellationToken ct, int? caller = null)
     {
         var items = await db.ConstructionResourceRequests.AsNoTracking().Where(x => x.OperationalProjectId == projectId).OrderByDescending(x => x.Id).ToListAsync(ct);
         // Level shows where an open material request would take its BOQ line once approved.
         var open = items.Where(x => x.Type == ConstructionResourceType.Material && x.ProjectBoqLineId.HasValue &&
-            x.Status is ConstructionReviewStatus.Draft or ConstructionReviewStatus.PendingCmReview).ToList();
+            x.Status is ConstructionReviewStatus.Draft or ConstructionReviewStatus.PendingCmReview or
+                ConstructionReviewStatus.PendingResourceSiteCheck).ToList();
         var lineIds = open.Select(x => x.ProjectBoqLineId!.Value).Distinct().ToList();
         var approved = await db.ProjectBoqLines.AsNoTracking().Where(x => lineIds.Contains(x.Id))
             .ToDictionaryAsync(x => x.Id, x => x.ApprovedQuantity, ct);
-        var committed = await CommittedBoqQuantitiesAsync(lineIds, ct);
+        var committed = await ResourceBoqCommitments.ReadAsync(db, lineIds, ct);
         var levels = open.ToDictionary(x => x.Id, x => BoqLimitRules.Classify(
             approved.GetValueOrDefault(x.ProjectBoqLineId!.Value),
             // A pending request is already in the committed total; only a draft adds its own quantity.
@@ -144,10 +150,23 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             (x.Status == ConstructionReviewStatus.Draft ? x.Quantity : 0m)));
         // FR-041: every material request with a BOQ line shows the warning, whatever its status.
         var warnings = await SampleWarningsAsync(projectId, items.Where(x => x.Type == ConstructionResourceType.Material).ToList(), ct);
-        return items.Select(x => Map(x) with
+        var currentSiteManager = caller.HasValue && await permissions.HasAsync(caller.Value, "construction.resource-request.site-check", ct)
+            ? await QaQcAcceptanceService.SiteManagerOfAsync(db, projectId, ct) : null;
+        return items.Select(x =>
         {
-            BoqUsageLevel = levels.TryGetValue(x.Id, out var level) ? level : null,
-            MaterialSampleWarnings = warnings.GetValueOrDefault(x.Id),
+            var item = Map(x);
+            var canActAtSite = caller.HasValue && caller == currentSiteManager &&
+                x.CreatedByUserId != caller && x.LastEditedByUserId != caller;
+            return item with
+            {
+                BoqUsageLevel = levels.TryGetValue(x.Id, out var level) ? level : null,
+                MaterialSampleWarnings = warnings.GetValueOrDefault(x.Id),
+                CanSiteCheck = x.Status == ConstructionReviewStatus.PendingResourceSiteCheck && canActAtSite &&
+                    item.ApprovalSteps?.FirstOrDefault()?.ApproverUserId == caller,
+                CanReturnFromSiteCheck = x.Status == ConstructionReviewStatus.PendingResourceSiteCheck &&
+                    (canActAtSite || x.CreatedByUserId == caller),
+                CanWithdrawFromApproval = x.Status == ConstructionReviewStatus.PendingResourceApproval && x.CreatedByUserId == caller,
+            };
         }).ToList();
     }
 
@@ -168,32 +187,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             .ToDictionary(x => x.Id, x => (IReadOnlyList<MaterialSampleWarning>)found[x.Key]);
     }
 
-    // NICON answer 9: usage = approved + pending MRs on the line. Pending means material requests
-    // submitted to procurement and BCH material requests waiting for CM; drafts don't count.
-    private async Task<Dictionary<int, decimal>> CommittedBoqQuantitiesAsync(List<int> lineIds, CancellationToken ct)
-    {
-        // M-10: requests raised on an earlier BOQ revision still count for the same item.
-        var lineage = await BoqLineage.SameItemLinesAsync(db, lineIds, ct);
-        var sameItemIds = lineage.Keys.ToList();
-        var procurement = await db.MaterialRequestLines.AsNoTracking()
-            .Where(x => sameItemIds.Contains(x.ProjectBoqLineId) &&
-                (x.MaterialRequest.Status == MaterialRequestStatus.Submitted ||
-                 x.MaterialRequest.Status == MaterialRequestStatus.Approved ||
-                 x.MaterialRequest.Status == MaterialRequestStatus.PartiallyFulfilled ||
-                 x.MaterialRequest.Status == MaterialRequestStatus.Fulfilled))
-            .GroupBy(x => x.ProjectBoqLineId)
-            .Select(group => new { ProjectBoqLineId = group.Key, Quantity = group.Sum(x => x.RequestedQuantity) })
-            .ToListAsync(ct);
-        var site = await db.ConstructionResourceRequests.AsNoTracking()
-            .Where(x => x.Type == ConstructionResourceType.Material && x.ProjectBoqLineId.HasValue &&
-                sameItemIds.Contains(x.ProjectBoqLineId.Value) && x.Status == ConstructionReviewStatus.PendingCmReview)
-            .GroupBy(x => x.ProjectBoqLineId!.Value)
-            .Select(group => new { ProjectBoqLineId = group.Key, Quantity = group.Sum(x => x.Quantity) })
-            .ToListAsync(ct);
-        return BoqLineage.Fold(procurement.Concat(site).Select(x => (x.ProjectBoqLineId, x.Quantity)), lineage);
-    }
-
-    private async Task EnsureWithinBoqLimitAsync(ConstructionResourceType type, int? boqLineId, decimal quantity, string unit, CancellationToken ct)
+    private async Task EnsureWithinBoqLimitAsync(ConstructionResourceType type, int? boqLineId, decimal quantity, string unit, CancellationToken ct, int? excludeResourceRequestId = null)
     {
         if (type != ConstructionResourceType.Material || boqLineId is not int lineId) return;
         var line = await db.ProjectBoqLines.AsNoTracking().Where(x => x.Id == lineId)
@@ -201,7 +195,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         if (!string.Equals(unit.Trim(), line.Unit.Trim(), StringComparison.Ordinal))
             throw new ConstructionOperationException("construction.resource.boqUnitMismatch");
         var approved = line.ApprovedQuantity;
-        var committed = (await CommittedBoqQuantitiesAsync([lineId], ct)).GetValueOrDefault(lineId);
+        var committed = (await ResourceBoqCommitments.ReadAsync(db, [lineId], ct, excludeResourceRequestId)).GetValueOrDefault(lineId);
         if (committed + quantity > approved)
             throw new ConstructionOperationException(
                 $"Số lượng yêu cầu vượt hạn mức BOQ còn lại ({Math.Max(approved - committed, 0m):#,##0.######}). Phần vượt bị chặn cho tới khi có phát sinh (VO) được duyệt cập nhật BOQ.");
@@ -227,7 +221,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
                 .Select(x => new { x.Id, x.ItemCode, x.Description, x.Unit, x.ApprovedQuantity })
                 .ToListAsync(ct);
             var lineIds = lines.Select(x => x.Id).ToList();
-            var committed = await CommittedBoqQuantitiesAsync(lineIds, ct);
+            var committed = await ResourceBoqCommitments.ReadAsync(db, lineIds, ct);
             boqLines.AddRange(lines.Select(x => new ConstructionResourceBoqLineReferenceResponse(
                 x.Id, x.ItemCode, x.Description, x.Unit, x.ApprovedQuantity,
                 Math.Max(x.ApprovedQuantity - committed.GetValueOrDefault(x.Id), 0m))));
@@ -304,11 +298,202 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     {
         var item = await db.ConstructionResourceRequests.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (item is null) return null;
-        EnsureDraftOwner(item.Status, item.CreatedByUserId, userId, supervisor);
+        if (item.Status is ConstructionReviewStatus.ResourceReturned or ConstructionReviewStatus.CmRejected)
+            EnsureResourceCanSubmit(item, userId);
+        else
+            EnsureDraftOwner(item.Status, item.CreatedByUserId, userId, supervisor);
         request.WbsCode = await ResolveWbsCodeAsync(projectId, request.ProjectScheduleNodeId,
             item.ProjectScheduleNodeId, item.WbsCode, true, ct);
         await ValidateResource(projectId, request, ct); CrmConcurrency.Apply(db, item, request.RowVersion); Apply(item, request); item.LastEditedByUserId = userId;
         await CrmConcurrency.SaveChangesAsync(db, ct); return Map(item);
+    }
+
+    public async Task<IReadOnlyList<QuoteApprovalChainStepResponse>?> ResourceApprovalCandidatesAsync(
+        int projectId, int id, int userId, CancellationToken ct)
+    {
+        var row = await db.ConstructionResourceRequests.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id && x.CreatedByUserId == userId, ct);
+        if (row is null) return null;
+        EnsureResourceCanSubmit(row, userId);
+        var valuation = await ResourceValuationAsync(row, ct);
+        return await ResourceCandidatesAsync(row, valuation.OverLimit, ct);
+    }
+
+    public async Task<ConstructionResourceRequestResponse?> SubmitResourceForSiteCheckAsync(
+        int projectId, int id, ProcurementTransitionRequest request, int userId, CancellationToken ct)
+    {
+        await using var tx = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
+        var row = await db.ConstructionResourceRequests.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
+        if (row is null) return null;
+        if (row.CreatedByUserId == userId &&
+            row.Status is ConstructionReviewStatus.PendingCmReview or ConstructionReviewStatus.PendingResourceSiteCheck)
+            return Map(row);
+
+        EnsureResourceCanSubmit(row, userId);
+        CrmConcurrency.Apply(db, row, request.RowVersion!);
+        var valuation = await ResourceValuationAsync(row, ct);
+        var options = await ResourceCandidatesAsync(row, valuation.OverLimit, ct);
+        var now = DateTime.UtcNow;
+        var approval = ResourceApprovalChain.Pick(options, request.ApproverUserIds ?? [], now);
+        row.SubmittedAmount = valuation.Amount;
+        row.ApprovalLimit = valuation.Limit;
+        row.SubmittedWithoutPrice = valuation.Unpriced;
+        row.SubmittedByUserId = userId;
+        row.ApprovalStepsJson = QuoteApprovalChain.Write(approval);
+        row.Status = ConstructionReviewStatus.PendingResourceSiteCheck;
+        row.ApprovalHistoryJson = ResourceApprovalChain.Record(row.ApprovalHistoryJson, userId, row.Status.ToString(), null, now);
+        row.SubmittedAt = now;
+        row.UpdatedAt = now;
+        row.CmDecisionReason = null;
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (tx is not null) await tx.CommitAsync(ct);
+        await NotifyResourceAsync(row, userId, approval[0].ApproverUserId);
+        return Map(row);
+    }
+
+    public async Task<ConstructionResourceRequestResponse?> ReviewResourceApprovalAsync(
+        int projectId, int id, ProcurementDecisionRequest request, int userId, bool siteCheck, CancellationToken ct)
+    {
+        await using var tx = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
+        var row = await db.ConstructionResourceRequests.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
+        if (row is null) return null;
+        var steps = QuoteApprovalChain.Read(row.ApprovalStepsJson);
+        var expected = siteCheck ? ConstructionReviewStatus.PendingResourceSiteCheck : ConstructionReviewStatus.PendingResourceApproval;
+        var withdraw = siteCheck && !request.Approved && row.CreatedByUserId == userId &&
+            await permissions.HasAsync(userId, "construction.resource-request.create", ct);
+        var withdrawingFinal = withdraw && row.Status == ConstructionReviewStatus.PendingResourceApproval;
+        if (steps.Count != 2 || row.Status != expected && !withdrawingFinal)
+            throw new ProcurementOperationException("Phiếu không còn ở bước này.", "RESOURCE_APPROVAL_WRONG_STATE");
+        if (siteCheck)
+        {
+            var checker = row.CreatedByUserId != userId && row.LastEditedByUserId != userId &&
+                await QaQcAcceptanceService.SiteManagerOfAsync(db, projectId, ct) == userId &&
+                await permissions.HasAsync(userId, "construction.resource-request.site-check", ct);
+            if (!withdraw && (!checker || request.Approved && steps[0].ApproverUserId != userId))
+                throw new ProcurementOperationException("Phiếu cần đúng Chỉ huy trưởng đã chọn để xác nhận.",
+                    "RESOURCE_APPROVAL_WRONG_SITE_CHECKER");
+        }
+        else if (row.Type == ConstructionResourceType.Material || row.CreatedByUserId == userId ||
+            steps[1].ApproverUserId != userId ||
+            !await ResourceApprovalChain.MayDecideAsync(db, permissions, ResourceApprovalChain.ConstructionModule,
+                projectId, userId, row.SubmittedAmount > row.ApprovalLimit, ct))
+            throw new ProcurementOperationException("Chỉ người được chọn mới có thể duyệt phiếu.",
+                "RESOURCE_APPROVAL_WRONG_DECIDER");
+
+        if (!request.Approved && string.IsNullOrWhiteSpace(request.Reason))
+            throw new ProcurementOperationException("Nhập lý do trả phiếu.", "RESOURCE_APPROVAL_RETURN_REASON_REQUIRED");
+
+        CrmConcurrency.Apply(db, row, request.RowVersion!);
+        var now = DateTime.UtcNow;
+        row.UpdatedAt = now;
+        row.CmDecisionReason = request.Reason?.Trim();
+        if (!request.Approved)
+        {
+            row.Status = ConstructionReviewStatus.ResourceReturned;
+        }
+        else if (siteCheck)
+        {
+            await ResourceValuationAsync(row, ct, reserve: true);
+            var finalModule = row.Type == ConstructionResourceType.Material
+                ? ResourceApprovalChain.MaterialModule : ResourceApprovalChain.ConstructionModule;
+            if (!await ResourceApprovalChain.MayDecideAsync(db, permissions, finalModule, projectId,
+                steps[1].ApproverUserId, row.SubmittedAmount > row.ApprovalLimit, ct))
+                throw new ProcurementOperationException("Người duyệt chi đã chọn thiếu quyền. Trả phiếu để người lập chọn lại.",
+                    "RESOURCE_APPROVAL_DECIDER_INVALID");
+            steps[0] = steps[0] with { DecidedAt = now };
+            steps[1] = steps[1] with { StartedAt = now };
+            row.ApprovalStepsJson = QuoteApprovalChain.Write(steps);
+            if (row.Type == ConstructionResourceType.Material)
+            {
+                row.Status = ConstructionReviewStatus.MaterialRequestSubmitted;
+                row.ApprovalHistoryJson = ResourceApprovalChain.Record(
+                    row.ApprovalHistoryJson, userId, row.Status.ToString(), row.CmDecisionReason, now);
+                await CrmConcurrency.SaveChangesAsync(db, ct);
+                await CreateResourceHandoff(row, userId, ct);
+            }
+            else
+            {
+                row.Status = ConstructionReviewStatus.PendingResourceApproval;
+            }
+        }
+        else
+        {
+            await ResourceValuationAsync(row, ct, reserve: true);
+            steps[1] = steps[1] with { DecidedAt = now };
+            row.ApprovalStepsJson = QuoteApprovalChain.Write(steps);
+            row.Status = ConstructionReviewStatus.ResourceApproved;
+            await CreateResourceHandoff(row, userId, ct);
+        }
+        if (row.Status != ConstructionReviewStatus.MaterialRequestSubmitted)
+            row.ApprovalHistoryJson = ResourceApprovalChain.Record(
+                row.ApprovalHistoryJson, userId, row.Status.ToString(), row.CmDecisionReason, now);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (tx is not null) await tx.CommitAsync(ct);
+        var recipient = request.Approved && siteCheck ? steps[1].ApproverUserId : row.CreatedByUserId;
+        await NotifyResourceAsync(row, userId, recipient);
+        return Map(row);
+    }
+
+    private async Task NotifyResourceAsync(ConstructionResourceRequest row, int actor, int recipient)
+    {
+        if (notifications is null || actor == recipient) return;
+        var link = row.Status == ConstructionReviewStatus.MaterialRequestSubmitted && row.HandoffEntityId.HasValue
+            ? $"/admin/procurement-control/projects/{row.OperationalProjectId}/material-requests/{row.HandoffEntityId}"
+            : $"/admin/construction/bch/resource-requests?projectId={row.OperationalProjectId}";
+        try
+        {
+            await notifications.NotifyFromTemplateAsync(recipient, "construction.resource-request.changed",
+                new Dictionary<string, string> { ["requestCode"] = row.Code },
+                EntityTypes.ConstructionResourceRequest, row.Id, link);
+        }
+        catch (Exception ex)
+        {
+            logger?.LogWarning(ex, "Could not notify user {UserId} for resource request {RequestId}", recipient, row.Id);
+        }
+    }
+
+    private static void EnsureResourceCanSubmit(ConstructionResourceRequest row, int userId)
+    {
+        if (row.CreatedByUserId != userId ||
+            row.Status is not (ConstructionReviewStatus.Draft or ConstructionReviewStatus.ResourceReturned or ConstructionReviewStatus.CmRejected))
+            throw new ProcurementOperationException("Chỉ người lập có thể gửi phiếu nháp hoặc phiếu đã trả về.",
+                "RESOURCE_APPROVAL_NOT_EDITABLE");
+    }
+
+    private Task<IReadOnlyList<QuoteApprovalChainStepResponse>> ResourceCandidatesAsync(
+        ConstructionResourceRequest row, bool overLimit, CancellationToken ct) =>
+        ResourceApprovalChain.CandidatesAsync(db, permissions, ResourceApprovalChain.ConstructionModule,
+            row.OperationalProjectId, overLimit, [row.CreatedByUserId, row.LastEditedByUserId], ct,
+            row.Type == ConstructionResourceType.Material ? ResourceApprovalChain.MaterialModule : null);
+
+    private async Task<(decimal Amount, decimal? Limit, bool OverLimit, bool Unpriced)> ResourceValuationAsync(
+        ConstructionResourceRequest row, CancellationToken ct, bool reserve = false)
+    {
+        var revisionId = await db.ProjectBoqRevisions.AsNoTracking()
+            .Where(x => x.OperationalProjectId == row.OperationalProjectId && x.Status == ProjectBoqRevisionStatus.Approved)
+            .OrderByDescending(x => x.ApprovedAt).ThenByDescending(x => x.RevisionNumber)
+            .Select(x => (int?)x.Id).FirstOrDefaultAsync(ct);
+        var line = await db.ProjectBoqLines.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == row.ProjectBoqLineId && x.ProjectBoqRevisionId == revisionId, ct);
+        if (line is null || !string.Equals(line.Unit.Trim(), row.Unit.Trim(), StringComparison.OrdinalIgnoreCase) ||
+            (row.Type != ConstructionResourceType.Material && line.IsMaterial == true))
+            throw new ProcurementOperationException("Chọn dòng BOQ hiện hành đúng loại nguồn lực và đơn vị trước khi gửi.",
+                "RESOURCE_APPROVAL_BOQ_REQUIRED");
+        var unitPrice = line.BudgetUnitPrice;
+        var unpriced = unitPrice <= 0;
+        if (unpriced && (line.ApprovedQuantity <= 0 || row.Type != ConstructionResourceType.Material && !line.PriceMissing))
+            throw new ProcurementOperationException("Dòng BOQ chưa có đơn giá hoặc giới hạn khối lượng phù hợp.",
+                "RESOURCE_APPROVAL_BUDGET_REQUIRED");
+
+        var committed = await ResourceBoqCommitments.ReadAsync(db, [line.Id], ct, excludeResourceRequestId: row.Id);
+        if (committed.GetValueOrDefault(line.Id) + row.Quantity > line.ApprovedQuantity)
+            throw new ProcurementOperationException("Đề xuất vượt khối lượng còn lại của dòng BOQ.",
+                "RESOURCE_APPROVAL_BOQ_EXCEEDED");
+        var limit = reserve ? row.ApprovalLimit : await SiteSettingsService.GetProcurementApprovalLimitAsync(db, ct);
+        var amount = ResourceApprovalChain.Amount(row.Quantity * Math.Max(0, unitPrice));
+        return (amount, limit, limit.HasValue && amount > limit.Value, unpriced);
     }
 
     public async Task<ConstructionResourceRequestResponse?> SubmitResourceAsync(int projectId, int id, string rowVersion, int userId, CancellationToken ct, bool supervisor = false)
@@ -572,12 +757,15 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             ResponsibleSiteUserId = item.ResponsibleSiteUserId.Value,
             AssignedProcurementUserId = item.AssignedProcurementUserId.Value,
             RequiredAt = item.NeedByDate,
-            Note = $"CM-approved resource request {item.Code}: {item.Reason}",
+            Note = $"{item.Code}: {item.Reason}",
             Lines = [new MaterialRequestLineRequest { ProjectBoqLineId = item.ProjectBoqLineId.Value, RequestedQuantity = item.Quantity }],
         }, item.CreatedByUserId, ct);
-        await procurement.SubmitMaterialRequestAsync(item.OperationalProjectId, created.Id,
-            new ProcurementTransitionRequest { RowVersion = created.RowVersion, Reason = $"CM approval by user #{cmUserId}." },
-            item.CreatedByUserId, ct);
+        if (item.Status == ConstructionReviewStatus.MaterialRequestSubmitted)
+            await procurement.TransferCheckedConstructionMaterialRequestAsync(item, created.Id, ct);
+        else
+            await procurement.SubmitLegacyConstructionMaterialRequestAsync(item.OperationalProjectId, created.Id,
+                new ProcurementTransitionRequest { RowVersion = created.RowVersion, Reason = $"CM approval by user #{cmUserId}." },
+                item.CreatedByUserId, ct);
         item.HandoffEntityType = "MaterialRequest"; item.HandoffEntityId = created.Id; item.HandoffStatus = ConstructionHandoffStatus.MaterialRequestCreated;
     }
 
@@ -999,7 +1187,13 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     private IQueryable<QaQcDossier> Dossiers() => db.QaQcDossiers.Include(x => x.Evidence).Include(x => x.Reviews).ThenInclude(x => x.Actor);
     private IQueryable<ConstructionQsBatch> Qs() => db.ConstructionQsBatches.Include(x => x.Lines).Include(x => x.Evidence);
     private static ConstructionPreparationResponse? Map(ConstructionPreparation? x, IReadOnlyList<string>? missing = null) => x is null ? null : new(x.Id, x.OperationalProjectId, x.Version, x.Status, x.WbsBaselineReference, x.ScheduleBaselineReference, x.SCurveBaselineReference, x.BchOrganizationReference, x.ResourcePlanReference, x.BudgetBaselineReference, x.WbsBaselineDocumentId, x.ScheduleBaselineDocumentId, x.SCurveBaselineDocumentId, x.BchOrganizationDocumentId, x.ResourcePlanDocumentId, x.BudgetBaselineDocumentId, x.BudgetBaselineLocked, x.SiteHandoverRequired, x.SiteHandoverComplete, x.MethodStatementRequired, x.MethodStatementApproved, x.HsePlanRequired, x.HsePlanApproved, x.SiteHandoverDocumentId, x.MethodStatementDocumentId, x.HsePlanDocumentId, x.QualityPlanDocumentId, missing ?? [], x.ReadinessSnapshotJson, CrmConcurrency.Encode(x.RowVersion));
-    private static ConstructionResourceRequestResponse Map(ConstructionResourceRequest x) => new(x.Id, x.Code, x.Type, x.Status, x.WbsCode, x.NeedByDate, x.Quantity, x.Unit, x.Reason, x.ProjectBoqLineId, x.ResponsibleSiteUserId, x.AssignedProcurementUserId, x.CreatedByUserId, x.LastEditedByUserId, x.CmDecisionReason, x.HandoffEntityType, x.HandoffEntityId, x.HandoffStatus, CrmConcurrency.Encode(x.RowVersion), x.ProcurementContractId, x.SuppliedAt, x.SuppliedByUserId, x.SupplyDocumentId, x.ProjectScheduleNodeId);
+    private static ConstructionResourceRequestResponse Map(ConstructionResourceRequest x) => new(x.Id, x.Code, x.Type, x.Status, x.WbsCode, x.NeedByDate, x.Quantity, x.Unit, x.Reason, x.ProjectBoqLineId, x.ResponsibleSiteUserId, x.AssignedProcurementUserId, x.CreatedByUserId, x.LastEditedByUserId, x.CmDecisionReason, x.HandoffEntityType, x.HandoffEntityId, x.HandoffStatus, CrmConcurrency.Encode(x.RowVersion), x.ProcurementContractId, x.SuppliedAt, x.SuppliedByUserId, x.SupplyDocumentId, x.ProjectScheduleNodeId,
+        ApprovalSteps: QuoteApprovalChain.MapSteps(x.ApprovalStepsJson,
+            x.Status is ConstructionReviewStatus.PendingResourceSiteCheck or ConstructionReviewStatus.PendingResourceApproval,
+            x.Status == ConstructionReviewStatus.PendingResourceSiteCheck ? 0 : 1),
+        SubmittedAmount: x.SubmittedAmount, ApprovalLimit: x.ApprovalLimit,
+        SubmittedWithoutPrice: x.SubmittedWithoutPrice, SubmittedByUserId: x.SubmittedByUserId,
+        ApprovalHistory: ResourceApprovalChain.History(x.ApprovalHistoryJson));
     private static QaQcTemplateResponse Map(QaQcTemplate x) => new(x.Id, x.Code, x.Version, x.NameVi, x.Name, x.NameZh, x.NameJa, x.SchemaJson, x.IsPublished, CrmConcurrency.Encode(x.RowVersion));
     private static QaQcDossierResponse? Map(QaQcDossier? x) => x is null ? null : new(x.Id, x.Code, x.QaQcTemplateId, x.TemplateVersion, x.TemplateSnapshotJson, x.IfcReleaseId, x.ChecklistResultsJson, x.WbsCode, x.Title, x.Status, x.CreatedByUserId, x.LastEditedByUserId, x.Evidence.Select(e => e.ProjectDocumentId).ToList(), x.CmDecisionReason, CrmConcurrency.Encode(x.RowVersion), x.Evidence.Select(e => new QaQcEvidenceResponse(e.ProjectDocumentId, e.EvidenceType)).ToList(), x.ProjectScheduleNodeId,
         x.OwnerInvitedDate, x.Reviews.OrderBy(r => r.At).ThenBy(r => r.Id).Select(r => new QaQcReviewResponse(r.Id, r.Action, r.ActorUserId, r.Actor.FullName ?? r.Actor.Email, r.At, r.EventDate, r.Comment, r.SignedDocumentId)).ToList());

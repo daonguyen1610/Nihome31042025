@@ -645,8 +645,8 @@ public sealed class ProcurementService(
         var entity = await db.MaterialRequests.Include(item => item.Lines)
             .SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
         if (entity is null) return null;
-        if (entity.Status != MaterialRequestStatus.Draft)
-            throw new ProcurementOperationException("Chỉ được sửa yêu cầu vật tư ở trạng thái Nháp.");
+        if (entity.Status is not (MaterialRequestStatus.Draft or MaterialRequestStatus.ReturnedForRevision))
+            throw new ProcurementOperationException("Chỉ được sửa yêu cầu vật tư ở trạng thái Nháp hoặc Trả về.");
         if (entity.SiteRequesterUserId != userId)
             throw new ProcurementOperationException("Chỉ người yêu cầu tại công trường được sửa bản nháp này.");
         await ValidateMaterialRequestAsync(projectId, request, ct);
@@ -659,30 +659,202 @@ public sealed class ProcurementService(
         return await GetRequestAsync(projectId, id, ct);
     }
 
-    public async Task<MaterialRequestResponse?> SubmitMaterialRequestAsync(
-        int projectId, int id, ProcurementTransitionRequest request, int userId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<QuoteApprovalChainStepResponse>?> GetMaterialRequestApprovalCandidatesAsync(
+        int projectId, int id, int userId, CancellationToken ct = default)
     {
         await EnsureProjectAsync(projectId, mutable: true, ct);
+        var request = await db.MaterialRequests.AsNoTracking().Include(x => x.Lines).ThenInclude(x => x.ProjectBoqLine)
+            .SingleOrDefaultAsync(x => x.Id == id && x.OperationalProjectId == projectId && x.SiteRequesterUserId == userId, ct);
+        if (request is null) return null;
+        if (request.Status is not (MaterialRequestStatus.Draft or MaterialRequestStatus.ReturnedForRevision))
+            throw new ProcurementOperationException("Chỉ chọn người duyệt cho phiếu nháp hoặc phiếu đã trả về.",
+                "RESOURCE_APPROVAL_NOT_EDITABLE");
+        var limit = await SiteSettingsService.GetProcurementApprovalLimitAsync(db, ct);
+        return await ResourceApprovalChain.CandidatesAsync(db, permissions, ResourceApprovalChain.MaterialModule, projectId,
+            limit.HasValue && ResourceApprovalChain.Amount(RequestedAmount(request)) > limit.Value, [userId], ct);
+    }
+
+    public Task<MaterialRequestResponse?> SubmitMaterialRequestAsync(
+        int projectId, int id, ProcurementTransitionRequest request, int userId, CancellationToken ct = default) =>
+        SubmitMaterialRequestAsync(projectId, id, request, userId, legacyConstructionSubmission: false, ct);
+
+    public Task<MaterialRequestResponse?> SubmitLegacyConstructionMaterialRequestAsync(
+        int projectId, int id, ProcurementTransitionRequest request, int userId, CancellationToken ct = default) =>
+        SubmitMaterialRequestAsync(projectId, id, request, userId, legacyConstructionSubmission: true, ct);
+
+    public async Task<MaterialRequestResponse?> TransferCheckedConstructionMaterialRequestAsync(
+        ConstructionResourceRequest source, int materialRequestId, CancellationToken ct)
+    {
+        var entity = await db.MaterialRequests.Include(x => x.Lines).ThenInclude(x => x.ProjectBoqLine)
+            .SingleOrDefaultAsync(x => x.Id == materialRequestId && x.OperationalProjectId == source.OperationalProjectId, ct);
+        if (entity is null) return null;
+        var steps = QuoteApprovalChain.Read(source.ApprovalStepsJson);
+        if (source.Status != ConstructionReviewStatus.MaterialRequestSubmitted || steps.Count != 2 ||
+            steps[0].DecidedAt is null || source.Type != ConstructionResourceType.Material ||
+            entity.Status != MaterialRequestStatus.Draft || entity.SiteRequesterUserId != source.CreatedByUserId)
+            throw new ProcurementOperationException("Chỉ chuyển đề xuất vật tư đã được xác nhận sang duyệt chi.",
+                "RESOURCE_APPROVAL_WRONG_SITE_CHECKER");
+        entity.ApprovalStepsJson = source.ApprovalStepsJson;
+        entity.ApprovalHistoryJson = source.ApprovalHistoryJson;
+        entity.ApprovalLimit = source.ApprovalLimit;
+        entity.SubmittedAmount = source.SubmittedAmount;
+        entity.RequiresBoardApproval = entity.ApprovalLimit.HasValue && entity.SubmittedAmount > entity.ApprovalLimit;
+        entity.SubmittedAt = source.SubmittedAt;
+        entity.UpdatedAt = DateTime.UtcNow;
+        await EnsureBoqAllowanceAsync(entity, ct, includePending: true);
+        if (!await CanDecideMaterialRequestAsync(entity, steps[1].ApproverUserId, ct))
+            throw new ProcurementOperationException("Người duyệt chi đã chọn thiếu quyền. Trả phiếu để người lập chọn lại.",
+                "RESOURCE_APPROVAL_DECIDER_INVALID");
+        await PrepareMaterialDecisionAsync(entity, ct);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        return await GetRequestAsync(entity.OperationalProjectId, entity.Id, ct);
+    }
+
+    private async Task<MaterialRequestResponse?> SubmitMaterialRequestAsync(
+        int projectId, int id, ProcurementTransitionRequest request, int userId, bool legacyConstructionSubmission, CancellationToken ct)
+    {
+        await EnsureProjectAsync(projectId, mutable: true, ct);
+        await using var transaction = await BeginSerializableAsync(ct);
         var entity = await db.MaterialRequests.Include(item => item.Lines).ThenInclude(line => line.ProjectBoqLine)
             .SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
         if (entity is null) return null;
-        if (entity.Status == MaterialRequestStatus.Submitted) return await GetRequestAsync(projectId, id, ct);
-        if (entity.Status != MaterialRequestStatus.Draft || entity.SiteRequesterUserId != userId)
-            throw new ProcurementOperationException("Chỉ người yêu cầu được gửi yêu cầu vật tư đang ở trạng thái Nháp.");
+        if (entity.SiteRequesterUserId != userId ||
+            entity.Status is not (MaterialRequestStatus.Draft or MaterialRequestStatus.ReturnedForRevision or
+                MaterialRequestStatus.PendingSiteCheck or MaterialRequestStatus.Submitted))
+            throw new ProcurementOperationException("Chỉ người yêu cầu được gửi phiếu nháp hoặc phiếu đã trả về.",
+                "RESOURCE_APPROVAL_NOT_EDITABLE");
+        if (entity.Status is MaterialRequestStatus.PendingSiteCheck or MaterialRequestStatus.Submitted)
+            return await GetRequestAsync(projectId, id, ct);
+
         CrmConcurrency.Apply(db, entity, request.RowVersion);
-        // Limit A is read when the request is sent, so a later change of the limit does not move it.
         var limit = await SiteSettingsService.GetProcurementApprovalLimitAsync(db, ct);
+        var amount = legacyConstructionSubmission ? RequestedAmount(entity) : ResourceApprovalChain.Amount(RequestedAmount(entity));
+        var now = DateTime.UtcNow;
         entity.ApprovalLimit = limit;
-        entity.RequiresBoardApproval = limit.HasValue && RequestedAmount(entity) > limit.Value;
-        if (approvalEmails is not null) await approvalEmails.EnsureRequestDecidersAsync(entity, ct);
-        entity.Status = MaterialRequestStatus.Submitted;
-        entity.SubmittedAt = DateTime.UtcNow;
-        entity.UpdatedAt = DateTime.UtcNow;
-        if (approvalEmails is not null) await approvalEmails.EnqueueRequestRequestsAsync(entity, ct);
-        await CrmConcurrency.SaveChangesAsync(db, ct);
-        await NotifyMaterialRequestAsync(entity, userId, MaterialRequestSubmittedTemplate, entity.AssignedProcurementUserId, ct);
-        await NotifyMaterialRequestDecidersAsync(entity, userId, ct);
+        entity.RequiresBoardApproval = limit.HasValue && amount > limit.Value;
+        entity.SubmittedAt = now;
+        entity.UpdatedAt = now;
+        entity.DecisionReason = null;
+        entity.RejectedAt = null;
+        entity.RejectedByUserId = null;
+
+        if (legacyConstructionSubmission)
+        {
+            await PrepareMaterialDecisionAsync(entity, ct);
+            await CrmConcurrency.SaveChangesAsync(db, ct);
+            if (transaction is not null) await transaction.CommitAsync(ct);
+            await NotifyMaterialRequestAsync(entity, userId, MaterialRequestSubmittedTemplate, entity.AssignedProcurementUserId, ct);
+            await NotifyMaterialRequestDecidersAsync(entity, userId, ct);
+        }
+        else
+        {
+            if (entity.RequiredAt <= now)
+                throw new ProcurementOperationException("Ngày cần vật tư phải ở tương lai.", "MATERIAL_REQUEST_NEED_DATE_PAST");
+            await EnsureBoqAllowanceAsync(entity, ct, includePending: true);
+            var steps = await ResourceApprovalChain.CandidatesAsync(db, permissions, ResourceApprovalChain.MaterialModule,
+                projectId, entity.RequiresBoardApproval, [userId], ct);
+            var snapshot = ResourceApprovalChain.Pick(steps, request.ApproverUserIds ?? [], now);
+            entity.ApprovalStepsJson = QuoteApprovalChain.Write(snapshot);
+            entity.SubmittedAmount = amount;
+            entity.Status = MaterialRequestStatus.PendingSiteCheck;
+            entity.ApprovalHistoryJson = ResourceApprovalChain.Record(
+                entity.ApprovalHistoryJson, userId, entity.Status.ToString(), null, now);
+            if (approvalEmails is not null)
+            {
+                await approvalEmails.EnsureRequestDecidersAsync(entity, ct);
+                await approvalEmails.EnqueueSiteCheckAsync(entity, snapshot[0].ApproverUserId, ct);
+            }
+            await CrmConcurrency.SaveChangesAsync(db, ct);
+            if (transaction is not null) await transaction.CommitAsync(ct);
+            await NotifyMaterialRequestAsync(entity, userId, MaterialRequestSubmittedTemplate, snapshot[0].ApproverUserId, ct);
+        }
         return await GetRequestAsync(projectId, id, ct);
+    }
+
+    public async Task<(bool Check, bool Return)> MaterialSiteCheckAccessAsync(
+        int projectId, int id, int userId, CancellationToken ct)
+    {
+        var request = await db.MaterialRequests.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == id && x.OperationalProjectId == projectId, ct);
+        return request is null ? (false, false) : await MaterialSiteCheckAccessAsync(request, userId, ct);
+    }
+
+    private async Task<(bool Check, bool Return)> MaterialSiteCheckAccessAsync(
+        MaterialRequest request, int userId, CancellationToken ct)
+    {
+        if (request.Status != MaterialRequestStatus.PendingSiteCheck) return (false, false);
+        if (request.SiteRequesterUserId == userId)
+            return (false, await permissions.HasAsync(userId, "proc.material-requests.manage", ct));
+        if (await QaQcAcceptanceService.SiteManagerOfAsync(db, request.OperationalProjectId, ct) != userId ||
+            !await permissions.HasAsync(userId, "proc.material-requests.site-check", ct))
+            return (false, false);
+        var steps = QuoteApprovalChain.Read(request.ApprovalStepsJson);
+        var selected = steps.Count == 2 && steps[0].ApproverUserId == userId;
+        return (selected, true);
+    }
+
+    public async Task<MaterialRequestResponse?> CheckMaterialRequestAtSiteAsync(
+        int projectId, int id, ProcurementDecisionRequest request, int userId, CancellationToken ct)
+    {
+        await EnsureProjectAsync(projectId, mutable: true, ct);
+        await using var transaction = await BeginSerializableAsync(ct);
+        var entity = await db.MaterialRequests.Include(x => x.Lines).ThenInclude(x => x.ProjectBoqLine)
+            .SingleOrDefaultAsync(x => x.Id == id && x.OperationalProjectId == projectId, ct);
+        if (entity is null) return null;
+        var access = await MaterialSiteCheckAccessAsync(entity, userId, ct);
+        if (request.Approved ? !access.Check : !access.Return)
+            throw new ProcurementOperationException("Phiếu cần đúng Chỉ huy trưởng đã được chọn để xác nhận.",
+                "RESOURCE_APPROVAL_WRONG_SITE_CHECKER");
+        if (!request.Approved && string.IsNullOrWhiteSpace(request.Reason))
+            throw new ProcurementOperationException("Nhập lý do trả phiếu hoặc rút phiếu về.",
+                "RESOURCE_APPROVAL_RETURN_REASON_REQUIRED");
+        CrmConcurrency.Apply(db, entity, request.RowVersion);
+        var steps = QuoteApprovalChain.Read(entity.ApprovalStepsJson);
+        var now = DateTime.UtcNow;
+        entity.UpdatedAt = now;
+        entity.DecisionReason = TrimOrNull(request.Reason);
+        if (request.Approved)
+        {
+            await EnsureBoqAllowanceAsync(entity, ct, includePending: true);
+            if (!await CanDecideMaterialRequestAsync(entity, steps[1].ApproverUserId, ct))
+                throw new ProcurementOperationException("Người duyệt chi đã chọn thiếu quyền. Trả phiếu để người lập chọn lại.",
+                    "RESOURCE_APPROVAL_DECIDER_INVALID");
+            steps[0] = steps[0] with { DecidedAt = now };
+            steps[1] = steps[1] with { StartedAt = now };
+            entity.ApprovalStepsJson = QuoteApprovalChain.Write(steps);
+            await PrepareMaterialDecisionAsync(entity, ct);
+        }
+        else
+        {
+            entity.Status = MaterialRequestStatus.ReturnedForRevision;
+            entity.RejectedAt = now;
+            entity.RejectedByUserId = userId;
+        }
+
+        entity.ApprovalHistoryJson = ResourceApprovalChain.Record(
+            entity.ApprovalHistoryJson, userId, entity.Status.ToString(), entity.DecisionReason, now);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        await NotifyMaterialRequestAsync(entity, userId,
+            request.Approved ? MaterialRequestSubmittedTemplate : MaterialRequestRejectedTemplate,
+            request.Approved ? steps[1].ApproverUserId : entity.SiteRequesterUserId, ct);
+        return await GetRequestAsync(projectId, id, ct);
+    }
+
+    private async Task PrepareMaterialDecisionAsync(MaterialRequest entity, CancellationToken ct)
+    {
+        entity.Status = MaterialRequestStatus.Submitted;
+        if (approvalEmails is null) return;
+        await approvalEmails.EnsureRequestDecidersAsync(entity, ct);
+        await approvalEmails.EnqueueRequestRequestsAsync(entity, ct);
+    }
+
+    private async Task<bool> CanDecideMaterialRequestAsync(MaterialRequest entity, int userId, CancellationToken ct)
+    {
+        var steps = QuoteApprovalChain.Read(entity.ApprovalStepsJson);
+        return steps.Count == 2 && steps[1].ApproverUserId == userId && entity.SiteRequesterUserId != userId &&
+            await ResourceApprovalChain.MayDecideAsync(db, permissions, ResourceApprovalChain.MaterialModule,
+                entity.OperationalProjectId, userId, entity.RequiresBoardApproval, ct);
     }
 
     /// <summary>
@@ -732,18 +904,31 @@ public sealed class ProcurementService(
             .SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
         if (entity is null) return null;
         // Only the requester sends a material request, so the requester is also its sender.
-        await EnsureProjectRecordDeciderAsync(projectId, entity.SiteRequesterUserId, null, entity.RequiresBoardApproval,
-            userId, ct);
+        if (entity.ApprovalStepsJson is null)
+            await EnsureProjectRecordDeciderAsync(projectId, entity.SiteRequesterUserId, null, entity.RequiresBoardApproval,
+                userId, ct);
+        else if (actedByUserId == entity.SiteRequesterUserId || !await CanDecideMaterialRequestAsync(entity, userId, ct))
+            throw new ProcurementOperationException("Chỉ người đã được chọn hoặc người được ủy quyền hợp lệ mới được duyệt phiếu.",
+                "RESOURCE_APPROVAL_WRONG_DECIDER");
         var target = request.Approved ? MaterialRequestStatus.Approved : MaterialRequestStatus.Rejected;
         if (entity.Status == target) return await GetRequestAsync(projectId, id, ct);
         if (entity.Status != MaterialRequestStatus.Submitted)
             throw new ProcurementOperationException("Chỉ yêu cầu vật tư đã gửi mới có thể được phê duyệt hoặc từ chối.");
         if (!request.Approved && string.IsNullOrWhiteSpace(request.Reason))
             throw new ProcurementOperationException("Lý do từ chối yêu cầu vật tư là bắt buộc.");
-        if (request.Approved) await EnsureBoqAllowanceAsync(entity, ct);
+        if (request.Approved) await EnsureBoqAllowanceAsync(entity, ct, includePending: entity.ApprovalStepsJson is not null);
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         var now = DateTime.UtcNow;
+        var approvalSteps = QuoteApprovalChain.Read(entity.ApprovalStepsJson);
+        if (approvalSteps.Count == 2 && request.Approved)
+        {
+            approvalSteps[1] = approvalSteps[1] with { DecidedAt = now };
+            entity.ApprovalStepsJson = QuoteApprovalChain.Write(approvalSteps);
+        }
         entity.Status = target;
+        if (approvalSteps.Count == 2)
+            entity.ApprovalHistoryJson = ResourceApprovalChain.Record(
+                entity.ApprovalHistoryJson, actedByUserId ?? userId, entity.Status.ToString(), TrimOrNull(request.Reason), now);
         entity.ApprovedAt = request.Approved ? now : null;
         entity.ApprovedByUserId = request.Approved ? userId : null;
         entity.RejectedAt = request.Approved ? null : now;
@@ -1512,13 +1697,15 @@ public sealed class ProcurementService(
         }).ToList();
     }
 
-    private async Task EnsureBoqAllowanceAsync(MaterialRequest request, CancellationToken ct)
+    private async Task EnsureBoqAllowanceAsync(MaterialRequest request, CancellationToken ct, bool includePending = false)
     {
         var currentRevisionId = await CurrentApprovedRevisionIdAsync(request.OperationalProjectId, ct);
         if (!currentRevisionId.HasValue || request.Lines.Any(item => item.ProjectBoqLine.ProjectBoqRevisionId != currentRevisionId))
             throw new ProcurementOperationException("Yêu cầu phải được đối chiếu lại với phiên bản BOQ đang được duyệt.");
-        var allowance = await ApprovedCommitmentsAsync(
-            request.Lines.Select(item => item.ProjectBoqLineId).ToList(), request.Id, ct);
+        var lineIds = request.Lines.Select(item => item.ProjectBoqLineId).ToList();
+        var allowance = includePending
+            ? await ResourceBoqCommitments.ReadAsync(db, lineIds, ct, excludeMaterialRequestId: request.Id)
+            : await ApprovedCommitmentsAsync(lineIds, request.Id, ct);
         foreach (var line in request.Lines)
         {
             var committed = allowance.GetValueOrDefault(line.ProjectBoqLineId);
@@ -2145,7 +2332,7 @@ public sealed class ProcurementService(
             SubmittedAt = item.SubmittedAt,
             SubmittedByUserId = item.SubmittedAt.HasValue ? item.SiteRequesterUserId : null,
             SubmittedByName = item.SubmittedAt.HasValue ? item.SiteRequester.FullName : null,
-            RequestedAmount = RequestedAmount(item),
+            RequestedAmount = item.SubmittedAmount ?? RequestedAmount(item),
             UnpricedLineCount = item.Lines.Count(line => line.ProjectBoqLine.PriceMissing || line.ProjectBoqLine.BudgetUnitPrice <= 0),
             ApprovalLimit = item.ApprovalLimit,
             RequiresBoardApproval = item.RequiresBoardApproval,
@@ -2202,6 +2389,10 @@ public sealed class ProcurementService(
             SubmittedByName = source.SubmittedByName,
             RequestedAmount = source.RequestedAmount,
             UnpricedLineCount = source.UnpricedLineCount,
+            ApprovalHistory = ResourceApprovalChain.History(item.ApprovalHistoryJson),
+            ApprovalSteps = QuoteApprovalChain.MapSteps(item.ApprovalStepsJson,
+                item.Status is MaterialRequestStatus.PendingSiteCheck or MaterialRequestStatus.Submitted,
+                item.Status == MaterialRequestStatus.PendingSiteCheck ? 0 : 1),
             ApprovalLimit = source.ApprovalLimit,
             RequiresBoardApproval = source.RequiresBoardApproval,
             ApprovedAt = source.ApprovedAt,
