@@ -471,6 +471,10 @@ test("BOQ register browses all projects and sends filters and pagination to the 
   await expect(
     page.getByTestId("procurement-register").getByRole("link", { name: "R1" }),
   ).toHaveAttribute("href", `/admin/procurement-control/projects/${projectId}/boq/720001`);
+  const headers = page.getByTestId("procurement-register").getByRole("columnheader");
+  await expect(headers).toHaveCount(4);
+  await expect(headers.first()).toHaveText(/Mã BOQ|BOQ code/i);
+  await expect(headers.nth(1)).toHaveText(/Dự án vận hành|Operational project/i);
   expect(requests[0].has("projectId")).toBe(false);
   await page.getByTestId("pagination-next").click();
   await expect(

@@ -1,7 +1,8 @@
 import { useContext, useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { ListPagination } from "@/components/admin/ListPagination";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { ProjectRegisterTable } from "@/components/admin/ProjectRegisterTable";
+import { PageError, PageLoading } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useUiError } from "@/hooks/useUiError";
@@ -205,9 +206,6 @@ export function ConstructionRegisterList({
     return `?${next.toString()}`;
   }
 
-  const recordLabel = t("construction.common.record");
-  const projectLabel = t("construction.common.operationalProject");
-
   function recordTitle(row: RegisterItem) {
     if (row.weekStart) return formatDate(row.weekStart, lang, { timeZone: "UTC" });
     return [row.code, row.title].filter(Boolean).join(" · ") || row.projectName;
@@ -253,86 +251,42 @@ export function ConstructionRegisterList({
           <PageLoading />
         ) : error ? (
           <PageError message={error} onRetry={() => setReload((value) => value + 1)} />
-        ) : result?.items.length ? (
-          <table role="table" aria-label={recordLabel} className="block w-full text-sm md:table">
-            <thead className="hidden border-b bg-workspace/65 text-left text-xs text-muted-foreground md:table-header-group">
-              <tr>
-                <th scope="col" className="px-4 py-2.5">
-                  {recordLabel}
-                </th>
-                <th scope="col" className="px-4 py-2.5">
-                  {projectLabel}
-                </th>
-                <th scope="col" className="px-4 py-2.5">
-                  {t("common.status")}
-                </th>
-                <th scope="col" className="px-4 py-2.5 text-right">
-                  {t("operationalProjects.field.updatedAt")}
-                </th>
-              </tr>
-            </thead>
-            <tbody role="rowgroup" className="block divide-y divide-border/80 md:table-row-group">
-              {result.items.map((row) => (
-                <tr
-                  role="row"
-                  key={row.id}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] gap-1 px-4 py-3 hover:bg-workspace/45 md:table-row"
-                >
-                  <td role="cell" className="col-span-2 min-w-0 break-words md:px-4 md:py-3">
-                    <Link
-                      to={
-                        register === "contracts"
-                          ? `/admin/contracts/${row.id}`
-                          : workspaceLink(row.projectId, row.id)
-                      }
-                      state={
-                        register === "resources"
-                          ? {
-                              constructionList: {
-                                register,
-                                filters,
-                                page: result.page,
-                                search: location.search,
-                              },
-                            }
-                          : undefined
-                      }
-                      className="inline-block min-h-6 font-medium text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:underline"
-                    >
-                      {recordTitle(row)}
-                    </Link>
-                  </td>
-                  <td
-                    role="cell"
-                    className="col-span-2 min-w-0 break-words text-xs text-muted-foreground md:px-4 md:py-3 md:text-sm"
-                  >
-                    {row.projectCode}
-                    {register !== "projects" ? ` · ${row.projectName}` : ""}
-                  </td>
-                  <td role="cell" className="md:px-4 md:py-3">
-                    {row.status && (
-                      <ConstructionStatusBadge
-                        tone={registerTones[register][row.status] ?? "muted"}
-                      >
-                        {t(`${statusPrefixes[register]}.${row.status}`)}
-                      </ConstructionStatusBadge>
-                    )}
-                  </td>
-                  <td
-                    role="cell"
-                    className="whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground md:px-4 md:py-3"
-                  >
-                    {row.updatedAt && (
-                      <time dateTime={row.updatedAt}>{formatDate(row.updatedAt, lang)}</time>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         ) : (
-          <PageEmpty
-            message={t(
+          <ProjectRegisterTable
+            register={register}
+            rows={result?.items ?? []}
+            record={(row) => (
+              <Link
+                to={
+                  register === "contracts"
+                    ? `/admin/contracts/${row.id}`
+                    : workspaceLink(row.projectId, row.id)
+                }
+                state={
+                  register === "resources"
+                    ? {
+                        constructionList: {
+                          register,
+                          filters,
+                          page: result.page,
+                          search: location.search,
+                        },
+                      }
+                    : undefined
+                }
+                className="inline-block min-h-6 font-medium text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:underline"
+              >
+                {recordTitle(row)}
+              </Link>
+            )}
+            status={(row) =>
+              row.status && (
+                <ConstructionStatusBadge tone={registerTones[register][row.status] ?? "muted"}>
+                  {t(`${statusPrefixes[register]}.${row.status}`)}
+                </ConstructionStatusBadge>
+              )
+            }
+            emptyMessage={t(
               projectId != null || filters.search || filters.status || filters.resourceType
                 ? "construction.common.emptyFiltered"
                 : "common.noResults",
