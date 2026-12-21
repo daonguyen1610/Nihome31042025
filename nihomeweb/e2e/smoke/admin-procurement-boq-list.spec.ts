@@ -381,6 +381,17 @@ test("BOQ detail keeps project context and safely edits a draft", async ({
   await expect.poll(() => updatePayload).not.toBeNull();
   await expect(page.locator("#boq-edit-code-1")).toHaveCount(0);
   await expect(page.getByRole("cell", { name: "MAT-NEW" })).toBeVisible();
+  const total = page.getByTestId("boq-revision-total");
+  const beforeFilter = await total.innerText();
+  const added = page.getByRole("row").filter({ hasText: "MAT-NEW" });
+  const share = added.getByTestId("boq-budget-share");
+  await expect(share).toContainText("50%");
+  const originalShare = await share.innerText();
+  await page.getByTestId("boq-line-search").fill("MAT-NEW");
+  await expect(page.getByRole("cell", { name: "MAT-1", exact: true })).toHaveCount(0);
+  await expect(total).toHaveText(beforeFilter);
+  expect(await share.innerText()).toBe(originalShare);
+  await page.getByTestId("boq-line-search").clear();
 
   await page.route(/\/api\/(?:v1\/)?users\/me\/permissions$/, (route) =>
     route.fulfill({
