@@ -22,6 +22,15 @@ public sealed class ApprovalEmailMissingException(IReadOnlyList<(int UserId, str
     public IReadOnlyList<(int UserId, string Name)> People { get; } = people;
 }
 
+/// <summary>The person an email goes To is locked, so nothing is sent and the sender picks someone else (decision 21/12/2026).</summary>
+public sealed class ApprovalRecipientLockedException(IReadOnlyList<(int UserId, string Name)> people)
+    : ContractValidationException(
+        $"Chưa gửi được vì tài khoản {string.Join(", ", people.Select(p => p.Name))} đã bị khoá. Hãy chọn người khác.",
+        "APPROVAL_RECIPIENT_LOCKED")
+{
+    public IReadOnlyList<(int UserId, string Name)> People { get; } = people;
+}
+
 /// <summary>Nobody may decide the step, so it cannot be sent (FR-042, decision 10/12/2026). Names the missing role by its translation key.</summary>
 public sealed class ApprovalNoDeciderException(string roleLabelKey, string roleName)
     : ContractValidationException(
@@ -41,6 +50,12 @@ public static class ApprovalEmailErrors
             code = missing.Code,
             message = missing.Message,
             people = missing.People.Select(person => new { userId = person.UserId, name = person.Name }),
+        },
+        ApprovalRecipientLockedException locked => new
+        {
+            code = locked.Code,
+            message = locked.Message,
+            people = locked.People.Select(person => new { userId = person.UserId, name = person.Name }),
         },
         ApprovalNoDeciderException none => new
         {
@@ -80,18 +95,30 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
         return users.Where(u => !ApprovalEmailRecipients.HasEmail(u.Email)).Select(u => (u.Id, u.FullName ?? u.Email)).ToList();
     }
 
+    /// <summary>Locked accounts among <paramref name="userIds"/>.</summary>
+    public async Task<List<(int UserId, string Name)>> LockedAsync(IEnumerable<int> userIds, CancellationToken ct)
+    {
+        var ids = userIds.Distinct().ToList();
+        var users = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id) && !u.IsActive)
+            .Select(u => new { u.Id, u.FullName, u.Email }).ToListAsync(ct);
+        return users.Select(u => (u.Id, u.FullName ?? u.Email)).ToList();
+    }
+
     /// <summary>Whether the email of <paramref name="code"/> is sent; a switched-off or missing template queues nothing.</summary>
     public Task<bool> IsEnabledAsync(string code, CancellationToken ct) =>
         db.ApprovalEmailTemplates.AsNoTracking().AnyAsync(t => t.Code == code && t.Enabled, ct);
 
     /// <summary>
-    /// Stops a send when one of the people has no valid email, naming them (FR-042). An email ADMIN switched off
+    /// Stops a send when one of the people is locked or has no valid email, naming them (FR-042). An email ADMIN switched off
     /// is never sent, so it never blocks the step (decision 11/12/2026).
     /// </summary>
     public async Task EnsureReachableAsync(string code, IEnumerable<int> userIds, CancellationToken ct)
     {
         if (!await IsEnabledAsync(code, ct)) return;
-        var missing = await WithoutEmailAsync(userIds, ct);
+        var people = userIds.ToList();
+        var locked = await LockedAsync(people, ct);
+        if (locked.Count > 0) throw new ApprovalRecipientLockedException(locked);
+        var missing = await WithoutEmailAsync(people, ct);
         if (missing.Count > 0) throw new ApprovalEmailMissingException(missing);
     }
 

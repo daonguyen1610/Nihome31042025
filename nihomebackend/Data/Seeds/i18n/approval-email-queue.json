@@ -640,6 +640,14 @@
     "ja": "送信できません：{names} に有効なメールアドレスがありません。管理者にユーザー情報へ追加してもらい、もう一度お試しください。"
   },
   {
+    "key": "approvalEmail.error.locked",
+    "category": "emailTemplates",
+    "vi": "Chưa gửi được vì tài khoản {names} đã bị khoá. Hãy chọn người khác.",
+    "en": "Not sent: the account of {names} is locked. Choose someone else.",
+    "zh": "未发送：{names} 的账户已被锁定。请选择其他人。",
+    "ja": "送信できません。{names} のアカウントはロックされています。別の人を選んでください。"
+  },
+  {
     "key": "approvalQueue.page.title",
     "category": "emailTemplates",
     "vi": "Hàng đợi email",

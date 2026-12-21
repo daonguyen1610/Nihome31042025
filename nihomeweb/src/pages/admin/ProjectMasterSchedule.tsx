@@ -968,6 +968,16 @@ export const ProjectMasterSchedule = ({
     if (saved) setToastSuccess("operationalProjects.schedule.saved");
   };
 
+  const showSendError = async (reason: unknown) => {
+    setError(uiError(reason, t("common.error")));
+    const code = (reason as { response?: { data?: { code?: string } } }).response?.data?.code;
+    if (code !== "APPROVAL_RECIPIENT_LOCKED") return;
+    // The locked person leaves the list, so the sender has to pick someone else.
+    const response = await adminApi.getProjectSchedule(projectId);
+    setSchedule(response.data);
+    setApproverId("");
+  };
+
   const sendForApproval = async (target: ProjectScheduleRevisionResponse, previewToken: string) => {
     setBusy(true);
     setError(null);
@@ -984,7 +994,7 @@ export const ProjectMasterSchedule = ({
       setEditorOpen(false);
       toast({ title: t("operationalProjects.schedule.submitted") });
     } catch (reason) {
-      setError(uiError(reason, t("common.error")));
+      await showSendError(reason);
     } finally {
       setBusy(false);
     }
@@ -1008,7 +1018,7 @@ export const ProjectMasterSchedule = ({
       setPreviewIndex(0);
       setPendingEmailAction(() => next);
     } catch (reason) {
-      setError(uiError(reason, t("common.error")));
+      await showSendError(reason);
     } finally {
       setBusy(false);
     }

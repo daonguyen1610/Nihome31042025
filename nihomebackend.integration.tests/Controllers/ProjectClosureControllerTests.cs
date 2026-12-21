@@ -71,6 +71,35 @@ public sealed class ProjectClosureControllerTests(NihomeWebApplicationFactory fa
     }
 
     [Fact]
+    public async Task SubmitToALockedApprover_IsRefusedNamingThemAndStoresNothing()
+    {
+        var (projectId, bgdUserId) = await SeedAsync(handedOver: true);
+        var path = $"/api/operational-projects/{projectId}/closure";
+        async Task SetActiveAsync(bool active) => await WithDbAsync(async db =>
+        {
+            (await db.Users.SingleAsync(x => x.Id == bgdUserId)).IsActive = active;
+            await db.SaveChangesAsync();
+            return true;
+        });
+        await LoginAsync("PM");
+        await SetActiveAsync(false);
+        try
+        {
+            using var refused = await PostAsync($"{path}/submit", new { approverUserId = bgdUserId });
+
+            refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var body = await ReadJsonAsync(refused);
+            body.GetProperty("code").GetString().Should().Be("APPROVAL_RECIPIENT_LOCKED");
+            body.GetProperty("people").EnumerateArray().Select(x => x.GetProperty("userId").GetInt32()).Should().Equal(bgdUserId);
+            (await WithDbAsync(db => db.ProjectClosureGates.CountAsync(x => x.OperationalProjectId == projectId))).Should().Be(0);
+        }
+        finally
+        {
+            await SetActiveAsync(true);
+        }
+    }
+
+    [Fact]
     public async Task SubmitToAnApproverWithoutAnEmail_IsRefusedNamingThemAndStoresNothing()
     {
         var (projectId, bgdUserId) = await SeedAsync(handedOver: true);
