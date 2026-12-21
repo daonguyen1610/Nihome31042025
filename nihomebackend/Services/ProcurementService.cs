@@ -100,7 +100,9 @@ public sealed class ProcurementService(
             .OrderByDescending(item => item.RevisionNumber).ToListAsync(ct);
         var requests = await RequestQuery().Where(item => item.OperationalProjectId == projectId)
             .OrderByDescending(item => item.CreatedAt).ToListAsync(ct);
-        var requestQuantities = await GetMaterialRequestQuantitiesAsync(requests, ct);
+        var currentBoq = await GetMaterialRequestBoqContextAsync(projectId, ct);
+        var levels = currentBoq?.Lines.ToDictionary(line => line.Id, line => line.BoqUsageLevel);
+        var requestQuantities = await GetMaterialRequestQuantitiesAsync(requests, currentBoq, ct);
         var contractLines = await ContractLineQuery().Where(item => item.Contract.OperationalProjectId == projectId)
             .OrderByDescending(item => item.Id).ToListAsync(ct);
         var receipts = await ReceiptQuery().Where(item => item.OperationalProjectId == projectId)
@@ -113,7 +115,7 @@ public sealed class ProcurementService(
         await AddSampleWarningsAsync(materialRequests, ct);
         return new ProcurementWorkspaceResponse
         {
-            BoqRevisions = boq.Select(item => MapBoq(item, finalRevisionId)).ToList(),
+            BoqRevisions = boq.Select(item => MapBoq(item, finalRevisionId, levels)).ToList(),
             MaterialRequests = materialRequests,
             ContractLines = contractLines.Select(MapContractLine).ToList(),
             Receipts = receipts.Select(MapReceipt).ToList(),
@@ -182,7 +184,10 @@ public sealed class ProcurementService(
             .Skip((parameters.Page - 1) * parameters.PageSize)
             .Take(parameters.PageSize)
             .ToListAsync(ct);
-        var quantities = await GetMaterialRequestQuantitiesAsync(items, ct);
+        var currentBoq = await GetMaterialRequestBoqContextAsync(projectId, ct);
+        var quantities = await GetMaterialRequestQuantitiesAsync(items, currentBoq, ct);
+        // A reduction to zero can still warn on a saved MR but cannot be selected for a new one.
+        currentBoq?.Lines.RemoveAll(line => !BoqLimitRules.IsSelectable(line.ApprovedQuantity));
         var mapped = items.Select(item => MapRequest(item, quantities)).ToList();
         await AddSampleWarningsAsync(mapped, ct);
         return new MaterialRequestListResponse
@@ -191,7 +196,7 @@ public sealed class ProcurementService(
             Page = parameters.Page,
             PageSize = parameters.PageSize,
             Items = mapped,
-            CurrentApprovedBoq = await GetMaterialRequestBoqContextAsync(projectId, ct),
+            CurrentApprovedBoq = currentBoq,
         };
     }
 
@@ -201,7 +206,8 @@ public sealed class ProcurementService(
         await EnsureProjectAsync(projectId, mutable: false, ct);
         var request = await RequestQuery().SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
         if (request is null) return null;
-        var quantities = await GetMaterialRequestQuantitiesAsync([request], ct);
+        var currentBoq = await GetMaterialRequestBoqContextAsync(projectId, ct, request);
+        var quantities = await GetMaterialRequestQuantitiesAsync([request], currentBoq, ct);
         var response = MapRequestDetail(request, quantities);
         await AddSampleWarningsAsync([response], ct);
         var project = await db.OperationalProjects.AsNoTracking()
@@ -235,8 +241,10 @@ public sealed class ProcurementService(
 
     private async Task<MaterialRequestBoqContextResponse?> GetMaterialRequestBoqContextAsync(
         int projectId,
-        CancellationToken ct)
+        CancellationToken ct, MaterialRequest? request = null)
     {
+        var allItems = request is null;
+        var itemCodes = request?.Lines.Select(line => line.ProjectBoqLine.ItemCode).ToList() ?? [];
         var revision = await db.ProjectBoqRevisions.AsNoTracking()
             .Where(item => item.OperationalProjectId == projectId && item.Status == ProjectBoqRevisionStatus.Approved)
             .OrderByDescending(item => item.ApprovedAt)
@@ -245,34 +253,39 @@ public sealed class ProcurementService(
             {
                 item.Id,
                 item.RevisionNumber,
-                Lines = item.Lines.AsQueryable().Where(BoqLimitRules.Selectable).OrderBy(line => line.SortOrder).Select(line => new
-                {
-                    line.Id,
-                    line.ItemCode,
-                    line.Description,
-                    line.Unit,
-                    line.ApprovedQuantity,
-                }).ToList(),
+                Lines = item.Lines.AsQueryable()
+                    .Where(line => allItems || itemCodes.Contains(line.ItemCode))
+                    .OrderBy(line => line.SortOrder).Select(line => new
+                    {
+                        line.Id,
+                        line.ItemCode,
+                        line.Description,
+                        line.Unit,
+                        line.ApprovedQuantity,
+                    }).ToList(),
             })
             .FirstOrDefaultAsync(ct);
         if (revision is null) return null;
 
         var lineIds = revision.Lines.Select(line => line.Id).ToList();
         var committed = await ApprovedCommitmentsAsync(lineIds, null, ct);
+        var usage = await ResourceBoqCommitments.ReadAsync(db, lineIds, ct);
 
         return new MaterialRequestBoqContextResponse
         {
             RevisionId = revision.Id,
             RevisionNumber = revision.RevisionNumber,
-            Lines = revision.Lines.Select(line => new MaterialRequestBoqLineOptionResponse
-            {
-                Id = line.Id,
-                ItemCode = line.ItemCode,
-                Description = line.Description,
-                Unit = line.Unit,
-                ApprovedQuantity = line.ApprovedQuantity,
-                RemainingQuantity = Math.Max(line.ApprovedQuantity - committed.GetValueOrDefault(line.Id), 0m),
-            }).ToList(),
+            Lines = revision.Lines.Where(line => BoqLimitRules.IsSelectable(line.ApprovedQuantity) || usage.GetValueOrDefault(line.Id) > 0m)
+                .Select(line => new MaterialRequestBoqLineOptionResponse
+                {
+                    Id = line.Id,
+                    ItemCode = line.ItemCode,
+                    Description = line.Description,
+                    Unit = line.Unit,
+                    ApprovedQuantity = line.ApprovedQuantity,
+                    RemainingQuantity = Math.Max(line.ApprovedQuantity - committed.GetValueOrDefault(line.Id), 0m),
+                    BoqUsageLevel = BoqLimitRules.Classify(line.ApprovedQuantity, usage.GetValueOrDefault(line.Id)),
+                }).ToList(),
         };
     }
 
@@ -2178,13 +2191,23 @@ public sealed class ProcurementService(
         var finalId = await db.OperationalProjects.AsNoTracking().Where(item => item.Id == projectId)
             .Select(item => item.FinalProjectBoqRevisionId).SingleAsync(ct);
         var item = await BoqQuery().SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
-        return item is null ? null : MapBoq(item, finalId);
+        if (item is null) return null;
+        var response = MapBoq(item, finalId);
+        if (item.Status == ProjectBoqRevisionStatus.Approved && id == await CurrentApprovedRevisionIdAsync(projectId, ct))
+        {
+            var ids = item.Lines.Select(line => line.Id).ToList();
+            var usage = await ResourceBoqCommitments.ReadAsync(db, ids, ct);
+            foreach (var line in response.Lines.Where(line => BoqLimitRules.IsSelectable(line.ApprovedQuantity) || usage.GetValueOrDefault(line.Id) > 0m))
+                line.BoqUsageLevel = BoqLimitRules.Classify(line.ApprovedQuantity, usage.GetValueOrDefault(line.Id));
+        }
+        return response;
     }
     private async Task<MaterialRequestResponse?> GetRequestAsync(int projectId, int id, CancellationToken ct)
     {
         var item = await RequestQuery().SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
         if (item is null) return null;
-        var quantities = await GetMaterialRequestQuantitiesAsync([item], ct);
+        var currentBoq = await GetMaterialRequestBoqContextAsync(projectId, ct, item);
+        var quantities = await GetMaterialRequestQuantitiesAsync([item], currentBoq, ct);
         var mapped = MapRequest(item, quantities);
         await AddSampleWarningsAsync([mapped], ct);
         return mapped;
@@ -2221,7 +2244,7 @@ public sealed class ProcurementService(
         return item is null ? null : MapRating(item);
     }
 
-    private static ProjectBoqRevisionResponse MapBoq(ProjectBoqRevision item, int? finalId) => new()
+    private static ProjectBoqRevisionResponse MapBoq(ProjectBoqRevision item, int? finalId, IReadOnlyDictionary<int, BoqUsageLevel>? levels = null) => new()
     {
         Id = item.Id,
         OperationalProjectId = item.OperationalProjectId,
@@ -2258,6 +2281,7 @@ public sealed class ProcurementService(
         }).ToList(),
         Lines = item.Lines.Select(line => new ProjectBoqLineResponse
         {
+            BoqUsageLevel = levels != null && levels.TryGetValue(line.Id, out var level) ? level : null,
             Id = line.Id,
             ItemCode = line.ItemCode,
             Description = line.Description,
@@ -2274,12 +2298,13 @@ public sealed class ProcurementService(
         }).ToList(),
     };
 
-    private async Task<Dictionary<int, (decimal Received, decimal Approved, decimal Remaining)>> GetMaterialRequestQuantitiesAsync(
+    private async Task<Dictionary<int, (decimal Received, decimal Approved, decimal Remaining, BoqUsageLevel? Level)>> GetMaterialRequestQuantitiesAsync(
         IReadOnlyCollection<MaterialRequest> requests,
+        MaterialRequestBoqContextResponse? currentBoq,
         CancellationToken ct)
     {
         var lineIds = requests.SelectMany(item => item.Lines).Select(line => line.Id).ToList();
-        var boqLineIds = requests.SelectMany(item => item.Lines).Select(line => line.ProjectBoqLineId).Distinct().ToList();
+        var currentLines = currentBoq?.Lines.ToDictionary(line => line.ItemCode, StringComparer.OrdinalIgnoreCase);
         var received = await db.WarehouseReceiptLines.AsNoTracking()
             .Where(line => lineIds.Contains(line.MaterialRequestLineId) &&
                 (line.WarehouseReceipt.Status == WarehouseLedgerStatus.Posted ||
@@ -2292,30 +2317,22 @@ public sealed class ProcurementService(
                     ? -line.ReceivedQuantity
                     : line.ReceivedQuantity),
             }).ToDictionaryAsync(item => item.LineId, item => item.Quantity, ct);
-        var committed = await db.MaterialRequestLines.AsNoTracking()
-            .Where(line => boqLineIds.Contains(line.ProjectBoqLineId) &&
-                (line.MaterialRequest.Status == MaterialRequestStatus.Approved ||
-                 line.MaterialRequest.Status == MaterialRequestStatus.PartiallyFulfilled ||
-                 line.MaterialRequest.Status == MaterialRequestStatus.Fulfilled))
-            .GroupBy(line => line.ProjectBoqLineId)
-            .Select(group => new { BoqLineId = group.Key, Quantity = group.Sum(line => line.RequestedQuantity) })
-            .ToDictionaryAsync(item => item.BoqLineId, item => item.Quantity, ct);
-
         return requests.SelectMany(item => item.Lines).ToDictionary(
             line => line.Id,
             line =>
             {
-                var approved = line.ProjectBoqLine.ApprovedQuantity;
+                var current = currentLines?.GetValueOrDefault(line.ProjectBoqLine.ItemCode);
                 return (
                     received.GetValueOrDefault(line.Id),
-                    approved,
-                    Math.Max(approved - committed.GetValueOrDefault(line.ProjectBoqLineId), 0m));
+                    current?.ApprovedQuantity ?? line.ProjectBoqLine.ApprovedQuantity,
+                    current?.RemainingQuantity ?? 0m,
+                    current?.BoqUsageLevel);
             });
     }
 
     private static MaterialRequestResponse MapRequest(
         MaterialRequest item,
-        IReadOnlyDictionary<int, (decimal Received, decimal Approved, decimal Remaining)> quantities) => new()
+        IReadOnlyDictionary<int, (decimal Received, decimal Approved, decimal Remaining, BoqUsageLevel? Level)> quantities) => new()
         {
             Id = item.Id,
             OperationalProjectId = item.OperationalProjectId,
@@ -2359,6 +2376,7 @@ public sealed class ProcurementService(
                 ReceivedQuantity = quantities.GetValueOrDefault(line.Id).Received,
                 BoqApprovedQuantity = quantities.GetValueOrDefault(line.Id).Approved,
                 BoqRemainingQuantity = quantities.GetValueOrDefault(line.Id).Remaining,
+                BoqUsageLevel = quantities.GetValueOrDefault(line.Id).Level,
             }).ToList(),
         };
 
@@ -2367,7 +2385,7 @@ public sealed class ProcurementService(
 
     private static MaterialRequestDetailResponse MapRequestDetail(
         MaterialRequest item,
-        IReadOnlyDictionary<int, (decimal Received, decimal Approved, decimal Remaining)> quantities)
+        IReadOnlyDictionary<int, (decimal Received, decimal Approved, decimal Remaining, BoqUsageLevel? Level)> quantities)
     {
         var source = MapRequest(item, quantities);
         return new MaterialRequestDetailResponse

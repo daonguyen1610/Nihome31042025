@@ -1,3 +1,5 @@
+using Moq;
+using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Models;
 using nihomebackend.tests.Helpers;
@@ -78,5 +80,69 @@ public class ResourceApprovalChainTests
         Assert.Equal(9, (await ResourceBoqCommitments.ReadAsync(db, [line.Id], default))[line.Id]);
         Assert.Equal(6, (await ResourceBoqCommitments.ReadAsync(db, [line.Id], default, excludeResourceRequestId: machine.Id))[line.Id]);
         Assert.Equal(5, (await ResourceBoqCommitments.ReadAsync(db, [line.Id], default, excludeMaterialRequestId: mr.Id))[line.Id]);
+    }
+
+    [Theory]
+    [InlineData(14.99, BoqUsageLevel.Normal)]
+    [InlineData(15, BoqUsageLevel.Yellow)]
+    [InlineData(25, BoqUsageLevel.Orange)]
+    [InlineData(30, BoqUsageLevel.Orange)]
+    [InlineData(30.01, BoqUsageLevel.Red)]
+    public async Task MrPicker_CountsSiteChecksAcrossRevisions_AndKeepsTheApprovedBalance(
+        decimal pending, BoqUsageLevel expected)
+    {
+        await using var db = DbContextFactory.Create();
+        ProjectBoqLine AddLine(int project, int version, decimal quantity)
+        {
+            var revision = new ProjectBoqRevision
+            {
+                OperationalProjectId = project,
+                RevisionNumber = version,
+                Status = ProjectBoqRevisionStatus.Approved,
+                ApprovedAt = DateTime.UnixEpoch.AddDays(version),
+            };
+            var line = new ProjectBoqLine { ProjectBoqRevision = revision, ItemCode = "STEEL", Unit = "kg", ApprovedQuantity = quantity };
+            db.ProjectBoqLines.Add(line);
+            return line;
+        }
+
+        db.OperationalProjects.AddRange(
+            new OperationalProject { Id = 1, Code = "P1", Name = "Site 1", ProjectManagerUserId = 1 },
+            new OperationalProject { Id = 2, Code = "P2", Name = "Site 2", ProjectManagerUserId = 2 });
+        var previous = AddLine(1, 1, 80);
+        var current = AddLine(1, 2, 100);
+        var other = AddLine(2, 1, 100);
+        await db.SaveChangesAsync();
+
+        void Request(ProjectBoqLine line, decimal quantity, MaterialRequestStatus status) =>
+            db.MaterialRequests.Add(new MaterialRequest
+            {
+                OperationalProjectId = line.ProjectBoqRevision.OperationalProjectId,
+                Status = status,
+                Lines = [new MaterialRequestLine { ProjectBoqLine = line, RequestedQuantity = quantity }]
+            });
+        Request(previous, 50, MaterialRequestStatus.Approved);
+        Request(previous, 10, MaterialRequestStatus.Submitted);
+        Request(current, pending, MaterialRequestStatus.PendingSiteCheck);
+        Request(current, 40, MaterialRequestStatus.ReturnedForRevision);
+        Request(current, 50, MaterialRequestStatus.Draft);
+        Request(other, 60, MaterialRequestStatus.Submitted);
+        db.ConstructionResourceRequests.Add(new ConstructionResourceRequest
+        {
+            OperationalProjectId = 1,
+            ProjectBoqLineId = current.Id,
+            Type = ConstructionResourceType.Material,
+            Quantity = 10,
+            Status = ConstructionReviewStatus.PendingResourceSiteCheck
+        });
+        await db.SaveChangesAsync();
+
+        var service = new ProcurementService(db, Mock.Of<INotificationService>(), Mock.Of<IMaterialAlertService>(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<ProcurementService>.Instance, Mock.Of<IPermissionService>());
+        var list = await service.ListMaterialRequestsAsync(1, new MaterialRequestListParams { Status = MaterialRequestStatus.Fulfilled });
+        var option = Assert.Single(list.CurrentApprovedBoq!.Lines);
+        Assert.Equal(current.Id, option.Id);
+        Assert.Equal(expected, option.BoqUsageLevel);
+        Assert.Equal(50m, option.RemainingQuantity);
     }
 }

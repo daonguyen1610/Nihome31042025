@@ -83,6 +83,7 @@ public sealed class ProjectBoqSheetResponse
 
 public sealed class ProjectBoqLineResponse
 {
+    public BoqUsageLevel? BoqUsageLevel { get; set; }
     public int Id { get; set; }
     public string ItemCode { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
@@ -189,10 +190,12 @@ public sealed class MaterialRequestBoqLineOptionResponse
     public string Unit { get; set; } = string.Empty;
     public decimal ApprovedQuantity { get; set; }
     public decimal RemainingQuantity { get; set; }
+    public BoqUsageLevel BoqUsageLevel { get; set; }
 }
 
 public sealed class MaterialRequestLineResponse
 {
+    public BoqUsageLevel? BoqUsageLevel { get; set; }
     public int Id { get; set; }
     public int ProjectBoqLineId { get; set; }
     public string ItemCode { get; set; } = string.Empty;

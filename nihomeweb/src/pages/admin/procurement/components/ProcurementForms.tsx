@@ -15,6 +15,7 @@ import { formatNumber } from "@/lib/displaySettings";
 import { Textarea } from "@/components/ui/textarea";
 import {
   type ContractResponse,
+  type MaterialRequestBoqLineOptionResponse,
   type ProcurementContractLineResponse,
   type ProjectBoqLineResponse,
 } from "@/services/adminApi";
@@ -26,6 +27,7 @@ import {
   emptyBoqLine,
   RequestLineDraft,
   emptyRequestLine,
+  materialBoqLabel,
   ReceiptLineDraft,
   emptyReceiptLine,
   IssueLineDraft,
@@ -259,7 +261,7 @@ export const RequestForm = ({
   setLines: React.Dispatch<React.SetStateAction<RequestLineDraft[]>>;
   users: UserOption[];
   procurementUsers: UserOption[];
-  boqLines: Array<{ id: number; itemCode: string; description: string; remainingQuantity: number }>;
+  boqLines: MaterialRequestBoqLineOptionResponse[];
   t: Translate;
 }) => (
   <div className="space-y-4">
@@ -308,7 +310,7 @@ export const RequestForm = ({
       setLines={setLines}
       choices={boqLines.map((line) => ({
         id: line.id,
-        label: `${line.itemCode} · ${line.description} · ${t("procurement.request.remaining", { quantity: line.remainingQuantity })}`,
+        label: materialBoqLabel(line, t),
       }))}
       idKey="projectBoqLineId"
       quantityKey="requestedQuantity"
@@ -774,10 +776,10 @@ export const DynamicChoiceLines = <
               )
             }
           >
-            <SelectTrigger>
+            <SelectTrigger className="h-auto min-h-9 text-left [&>span]:line-clamp-none [&>span]:break-words">
               <SelectValue placeholder={t("procurement.lookup.boqLinePlaceholder")} />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="max-w-[calc(100vw-2rem)] break-words">
               {choices.map((choice) => (
                 <SelectItem value={String(choice.id)} key={choice.id}>
                   {choice.label}

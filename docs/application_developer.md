@@ -2453,18 +2453,15 @@ VAT; tổng làm tròn 2 chữ số away from zero. Server từ chối dòng thi
 trống, khối lượng ≤ 0, giá âm, phần trăm ngoài 0–100, giá trị vượt `decimal(18,*)`.
 Snapshot phiên bản giữ bộ dòng nguồn sau khi sửa.
 
-Mức dùng BOQ tính ở server bằng `BoqLimitRules.Classify`: Vàng từ 85%, Cam từ 95%, Đỏ
-từ 100% (hoặc hạn mức 0) của khối lượng đã duyệt. Mức dùng là khối lượng MR đã gửi hoặc
-đã duyệt cộng yêu cầu BCH đang chờ CM, gộp qua các phiên bản BOQ của cùng mục
-(`BoqLineage`); bản nháp chỉ cộng vào dòng của chính nó. `ConstructionOperationsService`
-trả `BoqUsageLevel` cho yêu cầu nguồn lực của BCH. Kiểm tra cứng từ chối phần vượt hạn
-mức còn lại ở yêu cầu BCH và ở MR của Cung ứng. Hai ngưỡng 85% và 95% là hằng số, chưa
-cấu hình được qua ADMIN (Principle III): cần quyết định giữ hằng số hay đưa vào cài đặt.
-Lệch với câu trả lời 19/11 (câu 9): câu trả lời ghi Đỏ trên 100%, code đặt Đỏ từ 100%; kiểm tra
-cứng chỉ từ chối khối lượng vượt phần còn lại; `ProcurementService.ApprovedCommitmentsAsync`
-chỉ cộng MR đã duyệt, đã nhận một phần và đã nhận đủ, không cộng MR đang chờ duyệt.
-Chưa có: `BoqUsageLevel` trên MR của Cung ứng, thông báo theo mức, bước QS ghi dự báo ở
-mức Cam.
+Máy chủ dùng `BoqLimitRules.Classify` để xếp mức theo khối lượng của dòng BOQ
+hiện hành. Vàng từ 85%, Cam từ 95% đến hết 100%, Đỏ khi vượt 100%. Dòng có
+hạn mức không dương cũng thuộc mức Đỏ và không được chọn khi lập phiếu.
+`ResourceBoqCommitments` gộp khối lượng đã giữ qua các phiên bản theo dự án
+và mã vật tư. Đề xuất BCH nháp chỉ cộng thêm số lượng của chính nó khi xem
+mức trên đề xuất đó. Cảnh báo xuất hiện khi chọn dòng BOQ, trên phiếu đã lưu và trên BOQ hiện hành.
+Xem cách tính số còn lại ở mục 11. Hai ngưỡng 85% và 95% chưa cấu hình được
+qua ADMIN. Chưa có thông báo theo mức, bước QS ghi dự báo hoặc cách tách phần
+vượt hạn mức để chờ VO.
 
 ---
 
@@ -2499,9 +2496,19 @@ claim được. UI: `/admin/vendors`, `/admin/vendors/:id`; CSV lấy mọi tran
 `requiredFrom`, `requiredTo`, `sortBy`, `sortDirection`, `page`, `pageSize` (≤100);
 khoảng ngày ngược bị từ chối. Mỗi dòng có khối lượng yêu cầu, đã nhận ròng (phiếu
 nhập posted và hoàn), khối lượng BOQ duyệt và còn lại (tính theo các trạng thái đã
-cam kết Approved, PartiallyFulfilled, Fulfilled). `currentApprovedBoq` chỉ trả số
-revision, định danh vật tư, đơn vị, khối lượng duyệt và còn lại, không có đơn giá hay
-tổng, để người chỉ có quyền MR chọn đúng hạng mục mà không cần `proc.boq.view`. Chi
+cam kết Approved, PartiallyFulfilled, Fulfilled). `currentApprovedBoq.lines[].boqUsageLevel`
+trả Normal, Yellow, Orange hoặc Red theo FR-019. Mức dùng theo `ResourceBoqCommitments`,
+gồm MR đã duyệt, MR `PendingSiteCheck`, `Submitted` và khối lượng BCH đã giữ
+trên cùng dòng BOQ trong dự án qua các phiên bản. Khi đề xuất vật tư chuyển
+thành MR, chỉ tính MR. Cùng mã ở dự án khác không ảnh hưởng đến mức dùng.
+Danh sách và chi tiết MR trả `lines[].boqUsageLevel` theo cùng mã vật tư trên BOQ
+hiện hành, kể cả phiếu lập trước VO. Nếu mã đã bỏ,
+phiếu cũ giữ hạn mức gốc, số còn lại bằng 0 và mức dùng để trống.
+Nếu hạn mức giảm về 0 và còn cam kết, MR và BOQ hiện hành báo Đỏ.
+Ô chọn vật tư chỉ liệt kê dòng có hạn mức dương.
+Bộ lọc danh sách MR không thay đổi mức dùng. `remainingQuantity` vẫn chỉ trừ phần
+đã duyệt. Người có quyền MR chọn được hạng mục mà không cần `proc.boq.view`.
+Phản hồi không thêm đơn giá hay tổng tiền. Chi
 tiết `/{id}` trả dấu thời gian/người theo vòng đời, bằng chứng hạn mức và ngữ cảnh
 Customer/Project/Contract tối thiểu (không có giá trị hợp đồng).
 

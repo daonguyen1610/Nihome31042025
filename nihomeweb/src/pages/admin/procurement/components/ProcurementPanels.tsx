@@ -1,3 +1,4 @@
+import { BoqUsageIndicator } from "@/components/admin/BoqUsageIndicator";
 import { type ReactNode } from "react";
 import { Eye, PackageCheck, PackageMinus, Plus, Star } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -291,6 +292,7 @@ export const RequestPanel = ({
                             {t("procurement.field.boqRemainingQuantity")}:{" "}
                             {number.format(line.boqRemainingQuantity)}
                           </span>
+                          <BoqUsageIndicator level={line.boqUsageLevel} />
                         </p>
                       ))}
                     </div>
@@ -368,6 +370,7 @@ export const RequestPanel = ({
                       {number.format(line.receivedQuantity)} ·{" "}
                       {t("procurement.field.boqRemainingQuantity")}:{" "}
                       {number.format(line.boqRemainingQuantity)}
+                      <BoqUsageIndicator level={line.boqUsageLevel} />
                     </span>
                   ))}
                 </span>
