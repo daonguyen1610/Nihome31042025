@@ -1064,7 +1064,7 @@ Phòng ban làm chi tiết tiến độ bên trong khung của tiến độ tổ
 
 Gantt quá 500 dòng hiện ô tìm theo mã hoặc tên; gõ để thu hẹp. Khi phát hành tiến độ tổng, hộp xem trước email liệt kê công việc ngoài khung. Nếu danh sách đổi trước khi bạn bấm tiếp tục, hệ thống yêu cầu xem lại.
 
-Trong tab **Tiến độ thiết kế** của hồ sơ, Gantt nhóm theo giai đoạn và làm việc theo cách tương tự. Ở tiến độ tổng, chọn **Gantt** rồi bấm số công việc của một mốc để xem thanh của mọi phòng (chỉ xem). Nhãn **Vượt … ngày, cần giải trình** hoặc **Bắt đầu trước khung** nghĩa là bản tiến độ mới đã đổi khung: hãy sửa ngày, hoặc mở chi tiết công việc và bấm **Giải trình vượt tiến độ**; với nhiệm vụ thi công thì lập phiếu gia hạn tiến độ để xin thêm thời gian. Ngày nhiệm vụ chỉ nới được khi phòng kinh doanh phát hành bản tiến độ tổng mới mở rộng mốc.
+Trong tab **Tiến độ thiết kế** của hồ sơ, Gantt cũng xếp nhiệm vụ dưới mốc WBS của tiến độ tổng và làm việc theo cách tương tự; tên giai đoạn nằm dưới tên nhiệm vụ. Dự án chưa phát hành tiến độ tổng thì nhóm theo giai đoạn. Hai Gantt này dùng cùng cột (Mã WBS, hạng mục, thời lượng, bắt đầu, kết thúc), màu và chú giải với tiến độ tổng, nên đọc như một bảng. Ở tiến độ tổng, chọn **Gantt** rồi bấm số công việc của một mốc để xem thanh của mọi phòng (chỉ xem). Nhãn **Vượt … ngày, cần giải trình** hoặc **Bắt đầu trước khung** nghĩa là bản tiến độ mới đã đổi khung: hãy sửa ngày, hoặc mở chi tiết công việc và bấm **Giải trình vượt tiến độ**; với nhiệm vụ thi công thì lập phiếu gia hạn tiến độ để xin thêm thời gian. Ngày nhiệm vụ chỉ nới được khi phòng kinh doanh phát hành bản tiến độ tổng mới mở rộng mốc.
 
 ### 3.2 Thiết kế
 

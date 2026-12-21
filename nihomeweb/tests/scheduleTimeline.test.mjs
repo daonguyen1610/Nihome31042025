@@ -10,8 +10,15 @@ const compiled = ts.transpileModule(source, {
 const timelineLib = await import(
   `data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`
 );
-const { barPosition, buildTimeline, dayNumber, daysFromPixels, resizeEnd, shiftByDays } =
-  timelineLib;
+const {
+  barPosition,
+  buildTimeline,
+  dayNumber,
+  daysFromPixels,
+  durationDays,
+  resizeEnd,
+  shiftByDays,
+} = timelineLib;
 
 const format = { day: (date) => date.toISOString().slice(8, 10), month: () => "m" };
 
@@ -77,4 +84,10 @@ test("rowsWithAncestors keeps a match together with its parents, in the original
     kept.map((row) => row.nodeId),
     ["a", "b", "c"],
   );
+});
+
+test("duration counts both ends and is null without dates", () => {
+  assert.equal(durationDays("2026-06-01", "2026-06-12"), 12);
+  assert.equal(durationDays("2026-06-01", "2026-06-01"), 1);
+  assert.equal(durationDays("2026-06-01", null), null);
 });

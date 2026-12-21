@@ -54,6 +54,14 @@ export function dayNumber(iso: string | null | undefined): number | null {
   return Number.isNaN(time) ? null : time / DAY_MS;
 }
 
+/** Inclusive days from start to end, at least one; null without both dates. */
+export function durationDays(start?: string | null, end?: string | null): number | null {
+  const startDay = dayNumber(start);
+  const endDay = dayNumber(end);
+  if (startDay == null || endDay == null) return null;
+  return Math.max(1, endDay - startDay + 1);
+}
+
 export function isoFromDayNumber(day: number): string {
   return new Date(day * DAY_MS).toISOString().slice(0, 10);
 }

@@ -72,7 +72,13 @@ import {
 } from "@/services/adminApi";
 import { TimelineHeader, TodayLine } from "@/components/admin/schedule/ScheduleTimelineParts";
 import { ScheduleLinkedTaskWarnings } from "@/components/admin/schedule/ScheduleLinkedTaskWarnings";
-import { buildTimeline, dayGridStyle, dayNumber, type Timeline } from "@/lib/scheduleTimeline";
+import {
+  buildTimeline,
+  dayGridStyle,
+  dayNumber,
+  durationDays,
+  type Timeline,
+} from "@/lib/scheduleTimeline";
 import { useToast } from "@/hooks/use-toast";
 import { DATE_2DIGIT, formatDate } from "@/lib/displaySettings";
 import { todayIsoDate } from "@/lib/displaySettings";
@@ -138,13 +144,6 @@ const SCHEDULE_STATUS_TONE = {
 
 function localDateToday() {
   return todayIsoDate();
-}
-
-function durationDays(start?: string | null, end?: string | null): number | null {
-  const startDay = dayNumber(start);
-  const endDay = dayNumber(end);
-  if (startDay == null || endDay == null) return null;
-  return Math.max(1, endDay - startDay + 1);
 }
 
 function collectDescendantIds(items: DraftItem[], nodeId: string): Set<string> {

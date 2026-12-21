@@ -144,6 +144,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
   const [editingTask, setEditingTask] = useState<DesignScheduleTaskResponse | null>(null);
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [initialPhaseId, setInitialPhaseId] = useState<number | undefined>();
+  const [initialNodeId, setInitialNodeId] = useState<string | undefined>();
   const [busyTaskId, setBusyTaskId] = useState<number | null>(null);
   // The assignee has no Edit dialog, so the card opens the priority history on its own.
   const [historyTask, setHistoryTask] = useState<DesignScheduleTaskResponse | null>(null);
@@ -270,13 +271,15 @@ export const DesignScheduleTab = ({ project }: Props) => {
   const updateQuery = (patch: Partial<DesignScheduleQuery>) =>
     setQuery((current) => ({ ...current, ...patch, page: patch.page ?? 1, pageSize: PAGE_SIZE }));
   const clearFilters = () => setQuery({ page: 1, pageSize: PAGE_SIZE });
-  const openCreateTask = (phaseId?: number) => {
+  const openCreateTask = (phaseId?: number, itemNodeId?: string) => {
     setEditingTask(null);
     setInitialPhaseId(phaseId);
+    setInitialNodeId(itemNodeId);
     setTaskDialogOpen(true);
   };
   const openEditTask = (task: DesignScheduleTaskResponse) => {
     setEditingTask(task);
+    setInitialNodeId(undefined);
     setInitialPhaseId(task.phaseId);
     setTaskDialogOpen(true);
   };
@@ -1269,6 +1272,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
         members={team?.members ?? []}
         designLeadUserId={project.designLeadUserId}
         initialPhaseId={initialPhaseId}
+        initialNodeId={initialNodeId}
         taskWeightTotals={weightTotals}
         task={editingTask}
         open={taskDialogOpen}

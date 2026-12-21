@@ -27,7 +27,7 @@ export function TimelineHeader({ timeline }: { timeline: Timeline }) {
           {timeline.years.map((year) => (
             <div
               key={year.key}
-              className="absolute top-0 h-4 border-l border-border/60"
+              className="absolute top-0 h-4 overflow-x-clip border-l border-border/60"
               style={{ left: `${year.left}%`, width: `${year.width}%` }}
             >
               <span className={cn(STICKY_LABEL, "leading-4")}>{year.label}</span>
@@ -41,7 +41,7 @@ export function TimelineHeader({ timeline }: { timeline: Timeline }) {
             return (
               <div
                 key={month.key}
-                className="absolute bottom-0 top-4 border-l border-border/60"
+                className="absolute bottom-0 top-4 overflow-x-clip border-l border-border/60"
                 style={{ left: `${month.left}%`, width: `${month.width}%` }}
               >
                 {labelled && (

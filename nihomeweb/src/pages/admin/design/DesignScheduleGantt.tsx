@@ -1,3 +1,7 @@
+import {
+  MasterScheduleGantt,
+  type LinkedGanttRow,
+} from "@/components/admin/schedule/MasterScheduleGantt";
 import { ScheduleGantt, type GanttRow } from "@/components/admin/schedule/ScheduleGantt";
 import { useScheduleOverrunPrompt } from "@/components/admin/schedule/useScheduleOverrunPrompt";
 import { useToast } from "@/hooks/use-toast";
@@ -16,9 +20,13 @@ import { designTaskRequestFrom } from "./designTaskRequest";
 
 const phaseRow = (phaseId: number) => `phase:${phaseId}`;
 const taskRow = (taskId: number) => `task:${taskId}`;
+const taskIdOf = (rowId: string) => Number(rowId.slice("task:".length));
 const day = (value: string) => value.slice(0, 10);
 
-/** The dossier's design tasks grouped by phase, each against its master-schedule item. */
+/**
+ * The dossier's design tasks under the items of the published master schedule. Without one they are
+ * grouped by design phase.
+ */
 export function DesignScheduleGantt({
   operationalProjectId,
   phases,
@@ -38,7 +46,7 @@ export function DesignScheduleGantt({
   items: ProjectScheduleItemResponse[];
   canEdit: boolean;
   onOpenTask: (task: DesignScheduleTaskResponse) => void;
-  onAddTask?: (phaseId: number) => void;
+  onAddTask?: (phaseId?: number, itemNodeId?: string) => void;
   onSaved: () => Promise<void>;
 }) {
   const { t } = useI18n();
@@ -46,7 +54,6 @@ export function DesignScheduleGantt({
   const uiError = useUiError();
   const overrun = useScheduleOverrunPrompt();
 
-  const itemById = new Map(items.map((item) => [item.nodeId, item]));
   const memberById = new Map(members.map((member) => [member.id, member]));
   const taskById = new Map(tasks.map((task) => [task.id, task]));
 
@@ -67,18 +74,18 @@ export function DesignScheduleGantt({
       onAdd: onAddTask ? () => onAddTask(phase.id) : undefined,
     };
   });
-  const taskRows: GanttRow[] = tasks.map((task) => {
-    const item = task.projectScheduleNodeId ? itemById.get(task.projectScheduleNodeId) : undefined;
-    const parent = task.parentTaskId ? taskById.get(task.parentTaskId) : undefined;
+  const underItems = items.length > 0;
+  const taskRows: LinkedGanttRow[] = tasks.map((task) => {
     const after = task.predecessorTaskIds.map((id) => taskById.get(id)?.code ?? `#${id}`);
     return {
       nodeId: taskRow(task.id),
-      parentNodeId:
-        parent && parent.phaseId === task.phaseId ? taskRow(parent.id) : phaseRow(task.phaseId),
+      itemNodeId: task.projectScheduleNodeId,
+      parentRowId: task.parentTaskId ? taskRow(task.parentTaskId) : null,
       wbsCode: task.code,
       kind: task.isMilestone ? "milestone" : "task",
-      label: `${task.code} · ${task.name}`,
+      label: task.name,
       meta: [
+        underItems && t(`designProjects.stage.${task.phaseCode}`),
         memberById.get(task.assigneeMemberId)?.userName,
         after.length && `${t("designProjects.schedule.timeline.after")} ${after.join(", ")}`,
       ]
@@ -86,7 +93,6 @@ export function DesignScheduleGantt({
         .join(" · "),
       start: task.plannedStart,
       end: task.plannedEnd,
-      frame: item ? { start: day(item.plannedStart), end: day(item.plannedEnd) } : null,
       scheduleFrame: task.scheduleFrame,
       progressPercent: task.progressPercent,
       overdue: task.overdue,
@@ -97,6 +103,19 @@ export function DesignScheduleGantt({
         !["Pending", "Approved"].includes(task.approvalStatus),
     };
   });
+  // Without a published schedule the phases are the only breakdown there is.
+  const phaseGroupedRows: GanttRow[] = taskRows.map(
+    ({ itemNodeId: _item, parentRowId, ...row }) => {
+      const task = taskById.get(taskIdOf(row.nodeId))!;
+      const parent = task.parentTaskId ? taskById.get(task.parentTaskId) : undefined;
+      return {
+        ...row,
+        parentNodeId:
+          parentRowId && parent?.phaseId === task.phaseId ? parentRowId : phaseRow(task.phaseId),
+        frame: null,
+      };
+    },
+  );
 
   const move = async (task: DesignScheduleTaskResponse, range: DateRange) => {
     const body = {
@@ -125,20 +144,34 @@ export function DesignScheduleGantt({
     }
   };
 
+  const open = (row: GanttRow) => {
+    const task = taskById.get(taskIdOf(row.nodeId));
+    if (task) onOpenTask(task);
+  };
+  const drag = async (row: GanttRow, range: DateRange) => {
+    const task = taskById.get(taskIdOf(row.nodeId));
+    return task ? move(task, range) : false;
+  };
+
   return (
     <>
-      <ScheduleGantt
-        rows={tasks.length ? [...phaseRows, ...taskRows] : []}
-        emptyText={t("designProjects.schedule.timeline.empty")}
-        onOpen={(row) => {
-          const task = taskById.get(Number(row.nodeId.slice("task:".length)));
-          if (task) onOpenTask(task);
-        }}
-        onMove={async (row, range) => {
-          const task = taskById.get(Number(row.nodeId.slice("task:".length)));
-          return task ? move(task, range) : false;
-        }}
-      />
+      {underItems ? (
+        <MasterScheduleGantt
+          items={items}
+          tasks={taskRows}
+          emptyText={t("designProjects.schedule.timeline.empty")}
+          onOpen={open}
+          onAddTask={onAddTask ? (item) => onAddTask(undefined, item.nodeId) : undefined}
+          onMove={drag}
+        />
+      ) : (
+        <ScheduleGantt
+          rows={tasks.length ? [...phaseRows, ...phaseGroupedRows] : []}
+          emptyText={t("designProjects.schedule.timeline.empty")}
+          onOpen={open}
+          onMove={drag}
+        />
+      )}
       {overrun.dialog}
     </>
   );

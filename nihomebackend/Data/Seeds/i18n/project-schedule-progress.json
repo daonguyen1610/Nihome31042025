@@ -464,14 +464,6 @@
     "ja": "全体工程の期間"
   },
   {
-    "key": "scheduleGantt.legend.today",
-    "category": "operationalProjects",
-    "vi": "Hôm nay",
-    "en": "Today",
-    "zh": "今天",
-    "ja": "今日"
-  },
-  {
     "key": "scheduleGantt.zoom.fit",
     "category": "operationalProjects",
     "vi": "Vừa màn hình",
@@ -582,14 +574,6 @@
     "en": "No task is linked to the master schedule yet. Turn on Show the whole master schedule to pick an item and add a task.",
     "zh": "尚无任务关联到总体进度。打开“显示完整总体进度”选择项目并添加任务。",
     "ja": "全体工程に紐づくタスクはまだありません。「全体工程をすべて表示」をオンにして項目を選び、タスクを追加してください。"
-  },
-  {
-    "key": "scheduleGantt.column.name",
-    "category": "operationalProjects",
-    "vi": "Công việc",
-    "en": "Task",
-    "zh": "任务",
-    "ja": "タスク"
   },
   {
     "key": "scheduleFrame.state.OverrunExplained",

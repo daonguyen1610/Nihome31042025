@@ -8,7 +8,7 @@ import {
   type DragEndEvent,
   type DragMoveEvent,
 } from "@dnd-kit/core";
-import { ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { ChevronDown, ChevronRight, Diamond, Plus } from "lucide-react";
 import { ScheduleFrameBadge } from "@/components/admin/schedule/ScheduleFrameBadge";
 import { TimelineHeader, TodayLine } from "@/components/admin/schedule/ScheduleTimelineParts";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import {
   dayGridStyle,
   dayNumber,
   daysFromPixels,
+  durationDays,
   isoFromDayNumber,
   resizeEnd,
   rowsWithAncestors,
@@ -42,6 +43,10 @@ const DRAG_THRESHOLD_PIXELS = 4;
 /** Dragging needs a mouse-like pointer and room; phones view and tap. */
 const DRAG_MEDIA = "(pointer: fine) and (min-width: 768px)";
 const SILENT = () => undefined;
+/** Same row layout as the master schedule table: WBS, work item, duration, start, finish, timeline. */
+const COLUMNS =
+  "grid grid-cols-[var(--gantt-name)_1fr] @min-[1000px]:grid-cols-[6rem_var(--gantt-name)_5rem_5.5rem_5.5rem_1fr]";
+const WIDE_CELL = "hidden px-2 py-2 text-xs tabular-nums text-muted-foreground @min-[1000px]:block";
 
 export interface GanttRow {
   nodeId: string;
@@ -49,6 +54,9 @@ export interface GanttRow {
   parentNodeId: string;
   wbsCode: string;
   kind: "group" | "task" | "milestone";
+  /** A master-schedule milestone shown as a group row. */
+  isMilestone?: boolean;
+  /** The title; the WBS code has its own column. */
   label: string;
   /** Owner, predecessors and the like, under the label. */
   meta?: string;
@@ -117,7 +125,7 @@ function Bar({
   const explained = row.scheduleFrame?.overrunState === "OverrunExplained";
   return (
     <div
-      className="absolute inset-y-0"
+      className="group absolute inset-y-0"
       style={{
         // A bar dragged past the axis keeps a sliver at the edge instead of vanishing.
         left: `max(min(0px, calc(6px - ${position.width}%)), min(${position.left}%, calc(100% - 6px)))`,
@@ -138,12 +146,12 @@ function Bar({
         )}
       >
         {milestone ? (
-          <span className="size-3 rotate-45 rounded-[1px] bg-warning ring-2 ring-background" />
+          <span className="size-2.5 rotate-45 rounded-[1px] bg-warning" />
         ) : (
           <span
             className={cn(
-              "relative block h-4 w-full overflow-hidden rounded-sm",
-              row.overdue ? "bg-danger/35" : "bg-info/30",
+              "relative block h-2 w-full overflow-hidden rounded-sm",
+              row.overdue ? "bg-danger/25" : "bg-info/25",
             )}
           >
             <span
@@ -167,7 +175,7 @@ function Bar({
           ref={resize.setNodeRef}
           {...resize.listeners}
           title={resizeLabel}
-          className="absolute inset-y-2 -right-1 w-2.5 cursor-ew-resize rounded-sm border-r-2 border-foreground/50"
+          className="absolute top-1/2 h-4 -translate-y-1/2 -right-1 w-2.5 cursor-ew-resize rounded-sm border-r-2 border-foreground/50 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
           aria-hidden
         />
       )}
@@ -183,7 +191,7 @@ export function ScheduleGantt(props: ScheduleGanttProps) {
 
   const rows = search.trim()
     ? rowsWithAncestors(props.rows, (row) =>
-        matchesAllTerms(`${row.label} ${row.meta ?? ""}`, search),
+        matchesAllTerms(`${row.wbsCode} ${row.label} ${row.meta ?? ""}`, search),
       )
     : props.rows;
   return (
@@ -203,6 +211,36 @@ export function ScheduleGantt(props: ScheduleGanttProps) {
         <GanttChart {...props} rows={rows} emptyText={t("common.noResults")} />
       )}
     </div>
+  );
+}
+
+/** The bar of a master-schedule item or phase, drawn as the master schedule draws it. */
+function SummaryBar({
+  position,
+  milestone,
+  solid,
+}: {
+  position: { left: number; width: number };
+  milestone: boolean;
+  solid: boolean;
+}) {
+  if (milestone)
+    return (
+      <span
+        className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[1px] bg-warning"
+        style={{ left: `${position.left + position.width / 2}%` }}
+        aria-hidden
+      />
+    );
+  return (
+    <span
+      className={cn(
+        "absolute top-1/2 h-2 -translate-y-1/2 rounded-sm",
+        solid ? "bg-info/70" : "bg-info/25",
+      )}
+      style={{ left: `${position.left}%`, width: `${position.width}%`, minWidth: "3px" }}
+      aria-hidden
+    />
   );
 }
 
@@ -255,6 +293,15 @@ function GanttChart({ rows, emptyText, onOpen, onMove }: ScheduleGanttProps) {
   const tooFine =
     zoom === "fit" && trackWidth > 0 && trackWidth / timeline.total < MIN_FIT_DAY_PIXELS;
   const day = (value: string) => formatDate(value, lang, DATE_2DIGIT);
+  const duration = (range: DateRange | null) => {
+    const days = range && durationDays(range.start, range.end);
+    if (!days) return "—";
+    return t(days === 1 ? "scheduleUx.day" : "scheduleUx.days", { count: days });
+  };
+  // Items with sub-items draw a solid summary bar, as in the master schedule.
+  const summaryIds = new Set(
+    rows.filter((row) => row.kind === "group").map((row) => row.parentNodeId),
+  );
 
   const rangeAfter = (event: DragMoveEvent | DragEndEvent) => {
     const [mode, ...rest] = String(event.active.id).split(":");
@@ -286,11 +333,10 @@ function GanttChart({ rows, emptyText, onOpen, onMove }: ScheduleGanttProps) {
 
   const shown = preview ?? saving;
   const shownRow = shown && byId.get(shown.nodeId);
-  const columns = "grid grid-cols-[var(--gantt-name)_1fr]";
-  const nameCell = "sticky left-0 z-10 min-w-0 border-r border-border bg-card px-2 py-1";
+  const nameCell = "sticky left-0 z-10 min-w-0 border-r border-border px-2 py-2";
 
   return (
-    <section aria-label={t("scheduleGantt.title")} className="space-y-2">
+    <section aria-label={t("scheduleGantt.title")} className="@container space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-1">
           {(["fit", "day"] as const).map((value) => (
@@ -306,16 +352,6 @@ function GanttChart({ rows, emptyText, onOpen, onMove }: ScheduleGanttProps) {
             </Button>
           ))}
         </div>
-        <ul className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-          <li className="flex items-center gap-1.5">
-            <span className="h-2.5 w-4 rounded-sm bg-muted-foreground/20" aria-hidden />
-            {t("scheduleGantt.legend.frame")}
-          </li>
-          <li className="flex items-center gap-1.5">
-            <span className="h-3 w-px bg-info" aria-hidden />
-            {t("scheduleGantt.legend.today")}
-          </li>
-        </ul>
       </div>
       {onMove && canDragAny && (
         <p className="text-xs text-muted-foreground">
@@ -353,7 +389,7 @@ function GanttChart({ rows, emptyText, onOpen, onMove }: ScheduleGanttProps) {
         onDragEnd={(event) => void onDragEnd(event)}
       >
         <div
-          className="overflow-x-auto rounded-lg border border-border bg-card [--gantt-name:clamp(11rem,32vw,20rem)]"
+          className="overflow-x-auto rounded-lg border border-border bg-card [--gantt-fixed:0rem] [--gantt-name:clamp(11rem,32vw,20rem)] @min-[1000px]:[--gantt-fixed:22rem]"
           tabIndex={0}
           role="region"
           aria-label={t("scheduleGantt.title")}
@@ -361,14 +397,23 @@ function GanttChart({ rows, emptyText, onOpen, onMove }: ScheduleGanttProps) {
           <div
             style={
               zoom === "day"
-                ? { width: `calc(var(--gantt-name) + ${timeline.total * DAY_ZOOM_PIXELS}px)` }
+                ? {
+                    width: `calc(var(--gantt-name) + var(--gantt-fixed) + ${timeline.total * DAY_ZOOM_PIXELS}px)`,
+                  }
                 : undefined
             }
           >
-            <div className={cn(columns, "border-b border-border")}>
-              <div className={cn(nameCell, "text-xs font-medium text-muted-foreground")}>
-                {t("scheduleGantt.column.name")}
-              </div>
+            <div
+              className={cn(
+                COLUMNS,
+                "border-b border-border text-xs font-medium text-muted-foreground",
+              )}
+            >
+              <div className={WIDE_CELL}>{t("scheduleUx.wbs")}</div>
+              <div className={cn(nameCell, "bg-card pl-9")}>{t("scheduleUx.workItem")}</div>
+              <div className={WIDE_CELL}>{t("scheduleUx.duration")}</div>
+              <div className={WIDE_CELL}>{t("operationalProjects.schedule.start")}</div>
+              <div className={WIDE_CELL}>{t("operationalProjects.schedule.end")}</div>
               <div ref={measureTrack} className="min-w-0">
                 <TimelineHeader timeline={timeline} />
                 {zoom === "day" && (
@@ -399,45 +444,57 @@ function GanttChart({ rows, emptyText, onOpen, onMove }: ScheduleGanttProps) {
                   ? barPosition(timeline, frameStart, frameEnd)
                   : null;
               const label = range
-                ? `${row.label}: ${day(range.start)} – ${day(range.end)}`
+                ? `${row.wbsCode} · ${row.label}: ${day(range.start)} – ${day(range.end)}`
                 : row.label;
+              const title = `${row.wbsCode} · ${row.label}`;
+              const top = depth === 0 && row.kind === "group" ? "bg-muted" : "bg-card";
               return (
                 <div
                   key={row.nodeId}
-                  className={cn(
-                    columns,
-                    "border-b border-border/60 last:border-0",
-                    row.kind === "group" && "bg-muted/30",
-                  )}
+                  className={cn(COLUMNS, "border-b border-border/60 last:border-0", top)}
                 >
-                  <div className={nameCell} style={{ paddingLeft: `${0.5 + depth * 0.75}rem` }}>
-                    <div className="flex items-start gap-1">
-                      {hasChildren ? (
-                        <button
-                          type="button"
-                          className="mt-0.5 shrink-0 rounded text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-                          aria-expanded={!collapsed.has(row.nodeId)}
-                          aria-label={row.label}
-                          onClick={() => toggle(row.nodeId)}
-                        >
-                          {collapsed.has(row.nodeId) ? (
-                            <ChevronRight className="size-4" />
-                          ) : (
-                            <ChevronDown className="size-4" />
-                          )}
-                        </button>
-                      ) : (
-                        <span className="w-4 shrink-0" />
-                      )}
-                      <div className="min-w-0 flex-1">
+                  <div className={cn(WIDE_CELL, "break-words font-medium")}>{row.wbsCode}</div>
+                  <div className={cn(nameCell, top)}>
+                    <div
+                      className="flex min-w-0 items-start gap-1"
+                      style={{ paddingLeft: `${depth * 16}px` }}
+                    >
+                      <span className="-mt-1 flex size-7 shrink-0 items-center justify-center">
+                        {hasChildren ? (
+                          <button
+                            type="button"
+                            className="inline-flex size-7 items-center justify-center rounded text-muted-foreground focus-visible:outline focus-visible:outline-2"
+                            aria-expanded={!collapsed.has(row.nodeId)}
+                            aria-label={t(
+                              collapsed.has(row.nodeId)
+                                ? "scheduleUx.expandItem"
+                                : "scheduleUx.collapseItem",
+                              { name: row.label },
+                            )}
+                            onClick={() => toggle(row.nodeId)}
+                          >
+                            {collapsed.has(row.nodeId) ? (
+                              <ChevronRight className="size-4" />
+                            ) : (
+                              <ChevronDown className="size-4" />
+                            )}
+                          </button>
+                        ) : row.isMilestone || row.kind === "milestone" ? (
+                          <Diamond className="size-3 text-muted-foreground" aria-hidden />
+                        ) : null}
+                      </span>
+                      <div className="min-w-0 flex-1 text-sm leading-snug">
+                        <span className="me-1 text-xs tabular-nums text-muted-foreground @min-[1000px]:hidden">
+                          {row.wbsCode}
+                        </span>
                         {row.kind === "group" ? (
-                          <p className="break-words text-sm font-semibold leading-snug">
+                          <span className={cn("break-words", depth === 0 && "font-medium")}>
                             {row.label}
-                          </p>
+                          </span>
                         ) : (
                           <button
                             type="button"
-                            className="break-words text-left text-sm leading-snug underline-offset-2 hover:underline focus-visible:underline"
+                            className="break-words text-left underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2"
                             onClick={() => onOpen(row)}
                           >
                             {row.label}
@@ -447,9 +504,10 @@ function GanttChart({ rows, emptyText, onOpen, onMove }: ScheduleGanttProps) {
                           <p className="break-words text-xs text-muted-foreground">{row.meta}</p>
                         )}
                         {range && (
-                          <p className="text-xs tabular-nums text-muted-foreground">
+                          <p className="text-xs tabular-nums text-muted-foreground @min-[1000px]:hidden">
                             <span className="whitespace-nowrap">{day(range.start)} –</span>{" "}
                             <span className="whitespace-nowrap">{day(range.end)}</span>
+                            <span className="block">{duration(range)}</span>
                           </p>
                         )}
                         <ScheduleFrameBadge frame={row.scheduleFrame} />
@@ -460,7 +518,7 @@ function GanttChart({ rows, emptyText, onOpen, onMove }: ScheduleGanttProps) {
                           size="icon"
                           variant="ghost"
                           className="size-7 shrink-0"
-                          aria-label={`${t("scheduleGantt.addTask")}: ${row.label}`}
+                          aria-label={`${t("scheduleGantt.addTask")}: ${title}`}
                           title={t("scheduleGantt.addTask")}
                           onClick={row.onAdd}
                         >
@@ -469,15 +527,37 @@ function GanttChart({ rows, emptyText, onOpen, onMove }: ScheduleGanttProps) {
                       )}
                     </div>
                   </div>
+                  <div className={cn(WIDE_CELL, "whitespace-nowrap")}>
+                    {row.isMilestone || row.kind === "milestone"
+                      ? t("scheduleUx.milestone")
+                      : duration(range)}
+                  </div>
+                  <div className={cn(WIDE_CELL, "whitespace-nowrap")}>
+                    {range ? day(range.start) : "—"}
+                  </div>
+                  <div className={cn(WIDE_CELL, "whitespace-nowrap")}>
+                    {range ? day(range.end) : "—"}
+                  </div>
                   <div
                     className="relative min-h-10 min-w-0 overflow-hidden"
                     style={dayGridStyle(timeline, zoom === "day")}
                   >
-                    {band && (
+                    {band && row.kind !== "group" && (
                       <span
-                        className="absolute inset-y-1 rounded-sm bg-muted-foreground/15"
+                        className="absolute inset-y-2 rounded-sm bg-muted"
                         style={{ left: `${band.left}%`, width: `${band.width}%` }}
                         aria-hidden
+                      />
+                    )}
+                    {row.kind === "group" && range && (
+                      <SummaryBar
+                        position={barPosition(
+                          timeline,
+                          dayNumber(range.start)!,
+                          dayNumber(range.end)!,
+                        )}
+                        milestone={Boolean(row.isMilestone)}
+                        solid={summaryIds.has(row.nodeId)}
                       />
                     )}
                     {range && row.kind !== "group" && (
@@ -499,6 +579,24 @@ function GanttChart({ rows, emptyText, onOpen, onMove }: ScheduleGanttProps) {
           </div>
         </div>
       </DndContext>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-4 rounded-sm bg-info/25" aria-hidden />
+          {t("scheduleUx.duration")}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="size-2 rotate-45 bg-warning" aria-hidden />
+          {t("scheduleUx.milestone")}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-4 rounded-sm bg-muted" aria-hidden />
+          {t("scheduleGantt.legend.frame")}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-px bg-info" aria-hidden />
+          {t("scheduleUx.today")}
+        </span>
+      </div>
     </section>
   );
 }

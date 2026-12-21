@@ -64,6 +64,8 @@ interface Props {
   /** The user assigned as Design Lead of the dossier, who can approve without a team role. */
   designLeadUserId?: number | null;
   initialPhaseId?: number;
+  /** The master-schedule item a new task starts under. */
+  initialNodeId?: string;
   /** Sum of task weights already used in each phase (whole schedule). */
   taskWeightTotals: Map<number, number>;
   task: DesignScheduleTaskResponse | null;
@@ -150,6 +152,7 @@ export const DesignScheduleTaskDialog = ({
   members,
   designLeadUserId,
   initialPhaseId,
+  initialNodeId,
   taskWeightTotals,
   task,
   open,
@@ -201,13 +204,28 @@ export const DesignScheduleTaskDialog = ({
     // Most tasks in a design schedule belong to the design department.
     if (departments.some((department) => department.code === DESIGN_DEPARTMENT))
       blank.departmentCode = DESIGN_DEPARTMENT;
+    const item = masterScheduleItems.find((row) => row.nodeId === initialNodeId);
+    if (item) {
+      blank.projectScheduleNodeId = item.nodeId;
+      blank.plannedStart = item.plannedStart.slice(0, 10);
+      blank.plannedEnd = item.plannedEnd.slice(0, 10);
+    }
     setForm(task ? designTaskForm(task) : blank);
     setError(null);
     setConflict(false);
     setAttempted(false);
     setBaseStatus(task?.status ?? "NotStarted");
     idempotencyKey.current = newIdempotencyKey();
-  }, [open, task, initialPhaseId, phases, departments, taskWeightTotals]);
+  }, [
+    open,
+    task,
+    initialPhaseId,
+    initialNodeId,
+    masterScheduleItems,
+    phases,
+    departments,
+    taskWeightTotals,
+  ]);
 
   // An approver who cannot get the email leaves the list, so the old choice must not stay selected unseen.
   useEffect(() => {
