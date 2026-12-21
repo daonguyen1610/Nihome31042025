@@ -1,3 +1,5 @@
+import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
+import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { useAppSelector } from "@/store";
 import {
   TaskPriorityBadge,
@@ -16,12 +18,11 @@ import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { useConstructionAssignees } from "@/hooks/useConstructionAssignees";
-import { collectLookupPages } from "@/lib/pagination";
 import StatTile from "./ConstructionStatTile";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope, FieldControl } from "@/components/ui/field-scope";
 import { personOption, type PersonIdentity } from "@/lib/people";
-import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, Fragment } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
@@ -229,6 +230,7 @@ export function ConstructionTasksPanel({
   scope = "review",
 }: DesignProjectScopeProps) {
   const uiError = useUiError();
+  const projectFilter = useContext(ConstructionProjectFilterContext);
   const { t, lang } = useI18n();
   const { toast } = useToast();
   const { has } = usePermissions();
@@ -282,6 +284,9 @@ export function ConstructionTasksPanel({
    * the user has an active status/search filter.
    */
   const [detailSiblings, setDetailSiblings] = useState<ConstructionTaskResponse[]>([]);
+  const [predecessorSearch, setPredecessorSearch] = useState("");
+  const predecessorTerm = useDebouncedValue(predecessorSearch);
+  const [predecessorLabels, setPredecessorLabels] = useState<Record<number, string>>({});
   const [detailSaving, setDetailSaving] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
 
@@ -480,6 +485,7 @@ export function ConstructionTasksPanel({
       .map((u) => personOption(u, t));
 
   const resetFilters = () => {
+    if (projectFilter?.projectId != null) projectFilter.select("all");
     setStatus("");
     setOwnerUserId(null);
     setSearch("");
@@ -551,27 +557,45 @@ export function ConstructionTasksPanel({
   };
 
   // -------- detail / edit --------
-  const openDetail = useCallback(async (row: ConstructionTaskResponse) => {
+  const openDetail = useCallback((row: ConstructionTaskResponse) => {
     setDetail(row);
     setDetailForm(editFormFrom(row));
     setDetailPreds(row.predecessors.map((p) => p.predecessorTaskId));
+    setPredecessorLabels(
+      Object.fromEntries(
+        row.predecessors.map((p) => [
+          p.predecessorTaskId,
+          [p.predecessorTaskCode, p.predecessorTaskName].filter(Boolean).join(" — ") ||
+            String(p.predecessorTaskId),
+        ]),
+      ),
+    );
+    setDetailSiblings([]);
+    setPredecessorSearch("");
     setDetailError(null);
-    // Pull the whole project’s task set for the predecessor picker
-    // (independent of the current filter/pagination). Fire-and-forget
-    // — the picker falls back to the visible rows while it loads.
-    try {
-      const { data } = await collectLookupPages((page) =>
-        adminApi.listConstructionTasks({
-          operationalProjectId: row.operationalProjectId,
-          pageSize: 200,
-          page,
-        }),
-      );
-      setDetailSiblings(data.items ?? []);
-    } catch {
-      setDetailSiblings([]);
-    }
   }, []);
+
+  const detailProjectId = detail?.operationalProjectId;
+  useEffect(() => {
+    if (detailProjectId == null || !canManage) return;
+    let active = true;
+    void adminApi
+      .listConstructionTasks({
+        operationalProjectId: detailProjectId,
+        search: predecessorTerm.trim() || undefined,
+        page: 1,
+        pageSize: 20,
+      })
+      .then(({ data }) => {
+        if (active) setDetailSiblings(data.items ?? []);
+      })
+      .catch(() => {
+        if (active) setDetailSiblings([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [canManage, detailProjectId, predecessorTerm]);
 
   useEffect(() => {
     if (requestedTaskId == null || openedTaskIdRef.current === requestedTaskId) return;
@@ -789,6 +813,7 @@ export function ConstructionTasksPanel({
 
   // -------- render helpers --------
   const hasActiveFilter =
+    projectFilter?.projectId != null ||
     status !== "" ||
     ownerUserId != null ||
     search.trim().length > 0 ||
@@ -799,14 +824,12 @@ export function ConstructionTasksPanel({
 
   const predecessorOptions = useMemo(() => {
     if (!detail) return [] as { value: string; label: string }[];
-    // Prefer the freshly-loaded sibling pool so we include tasks that
-    // are outside the current filter/page. Fall back to `rows` while
-    // the sibling fetch is in flight.
-    const pool = detailSiblings.length > 0 ? detailSiblings : rows;
-    return pool
-      .filter((r) => r.operationalProjectId === detail.operationalProjectId && r.id !== detail.id)
-      .map((r) => ({ value: String(r.id), label: `${r.taskCode} — ${r.name}` }));
-  }, [detail, detailSiblings, rows]);
+    const options = new Map(detailPreds.map((id) => [id, predecessorLabels[id] ?? String(id)]));
+    for (const row of detailSiblings) {
+      if (row.id !== detail.id) options.set(row.id, `${row.taskCode} — ${row.name}`);
+    }
+    return Array.from(options, ([id, label]) => ({ value: String(id), label }));
+  }, [detail, detailPreds, detailSiblings, predecessorLabels]);
 
   const ganttData = useMemo(() => buildGantt(rows), [rows]);
 
@@ -824,14 +847,6 @@ export function ConstructionTasksPanel({
       <ScheduleFrameBadge frame={row.scheduleFrame} />
     </div>
   );
-
-  if (operationalProjectId == null && designProjectId == null) {
-    return (
-      <div data-testid="construction-tasks-no-project">
-        <PageEmpty message={t("construction.tasks.chooseProject")} />
-      </div>
-    );
-  }
 
   return (
     <>
@@ -856,7 +871,18 @@ export function ConstructionTasksPanel({
               {t("common.refresh")}
             </Button>
             {canManage && (
-              <Button type="button" size="sm" onClick={openCreate} data-testid="construction-new">
+              <Button
+                type="button"
+                size="sm"
+                onClick={openCreate}
+                disabled={operationalProjectId == null && designProjectId == null}
+                title={
+                  operationalProjectId == null && designProjectId == null
+                    ? t("construction.common.selectProject")
+                    : undefined
+                }
+                data-testid="construction-new"
+              >
                 <Plus className="mr-2 h-4 w-4" />
                 {t("constructionTasks.new")}
               </Button>
@@ -957,6 +983,7 @@ export function ConstructionTasksPanel({
                 <Input value="—" disabled />
               )}
             </FieldScope>
+            <ConstructionProjectFilter onChange={() => setPage(1)} />
             <FieldScope>
               <Label className="text-xs text-muted-foreground">
                 {t("constructionTasks.filter.search")}
@@ -1025,6 +1052,12 @@ export function ConstructionTasksPanel({
                   type="button"
                   size="sm"
                   onClick={openCreate}
+                  disabled={operationalProjectId == null && designProjectId == null}
+                  title={
+                    operationalProjectId == null && designProjectId == null
+                      ? t("construction.common.selectProject")
+                      : undefined
+                  }
                   data-testid="construction-empty-new"
                 >
                   <Plus className="mr-2 h-4 w-4" />
@@ -1636,6 +1669,15 @@ export function ConstructionTasksPanel({
                     <p className="text-xs text-muted-foreground">
                       {t("constructionTasks.detail.selectPredecessors")}
                     </p>
+                    {canManage && (
+                      <Input
+                        type="search"
+                        value={predecessorSearch}
+                        onChange={(event) => setPredecessorSearch(event.target.value)}
+                        aria-label={t("common.search")}
+                        placeholder={t("common.search")}
+                      />
+                    )}
                     <div className="mt-2 max-h-40 overflow-auto rounded-md border border-border p-2">
                       {predecessorOptions.length === 0 ? (
                         <div className="text-xs text-muted-foreground">
@@ -1655,6 +1697,11 @@ export function ConstructionTasksPanel({
                                   checked={checked}
                                   onCheckedChange={(v) => {
                                     if (!canManage) return;
+                                    if (v)
+                                      setPredecessorLabels((previous) => ({
+                                        ...previous,
+                                        [id]: opt.label,
+                                      }));
                                     setDetailPreds((prev) =>
                                       v ? [...prev, id] : prev.filter((x) => x !== id),
                                     );

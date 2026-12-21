@@ -1,3 +1,8 @@
+import { ListPagination } from "@/components/admin/ListPagination";
+import {
+  constructionProjectPageSize,
+  useConstructionProjectPage,
+} from "./useConstructionProjectPage";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Download, FileText, Plus } from "lucide-react";
@@ -38,6 +43,7 @@ import {
   type SiteSubmittalSource,
   type SiteSubmittalStatus,
 } from "@/services/siteSubmittalsApi";
+import { ConstructionRegisterList } from "./ConstructionRegisterList";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
 
 const STATUS_TONE: Record<SiteSubmittalStatus, string> = {
@@ -96,7 +102,13 @@ export function SiteSubmittalsPage() {
       testId="site-submittals-page"
       touchFriendly
     >
-      {({ projectId }) => <SiteSubmittalsPanel key={projectId} projectId={projectId} />}
+      {({ projectId, browse }) =>
+        browse || projectId == null ? (
+          <ConstructionRegisterList register="siteSubmittals" projectId={projectId} />
+        ) : (
+          <SiteSubmittalsPanel key={projectId} projectId={projectId} />
+        )
+      }
     </ConstructionWorkspaceShell>
   );
 }
@@ -117,14 +129,16 @@ function SiteSubmittalsPanel({ projectId }: { projectId: number }) {
   const [actionError, setActionError] = useState<string | null>(null);
   const canManage = has(ADMIN_PERMS.shopDrawingsManage);
 
+  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("id");
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const [list, people] = await Promise.all([
-        siteSubmittalsApi.list(projectId),
+        siteSubmittalsApi.list(projectId, { page, recordId }),
         siteSubmittalsApi.members(projectId),
       ]);
+      readTotal(list.headers["x-total-count"]);
       setItems(list.data);
       setMembers(people.data);
     } catch (cause) {
@@ -132,7 +146,7 @@ function SiteSubmittalsPanel({ projectId }: { projectId: number }) {
     } finally {
       setLoading(false);
     }
-  }, [projectId, uiError]);
+  }, [page, recordId, readTotal, projectId, uiError]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -218,6 +232,15 @@ function SiteSubmittalsPanel({ projectId }: { projectId: number }) {
 
   return (
     <div className="space-y-4" data-testid="site-submittals">
+      {!recordId && (
+        <ListPagination
+          page={page}
+          pageSize={constructionProjectPageSize}
+          total={total}
+          onPageChange={setPage}
+          disabled={loading}
+        />
+      )}
       <div className="erp-surface flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-indigo/50 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-foreground/85">{t("siteSubmittals.flow")}</p>
         {canManage ? (

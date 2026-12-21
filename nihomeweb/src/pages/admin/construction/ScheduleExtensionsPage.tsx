@@ -1,3 +1,8 @@
+import { ListPagination } from "@/components/admin/ListPagination";
+import {
+  constructionProjectPageSize,
+  useConstructionProjectPage,
+} from "./useConstructionProjectPage";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
@@ -45,6 +50,7 @@ import {
   type ScheduleExtensionDraft,
   type ScheduleExtensionReferences,
 } from "@/services/scheduleExtensionsApi";
+import { ConstructionRegisterList } from "./ConstructionRegisterList";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
 
 const STATUS_TONE: Record<ScheduleExtension["status"], string> = {
@@ -73,7 +79,13 @@ export function ScheduleExtensionsPage() {
       testId="schedule-extensions-page"
       touchFriendly
     >
-      {({ projectId }) => <ScheduleExtensionsPanel key={projectId} projectId={projectId} />}
+      {({ projectId, browse }) =>
+        browse || projectId == null ? (
+          <ConstructionRegisterList register="scheduleExtensions" projectId={projectId} />
+        ) : (
+          <ScheduleExtensionsPanel key={projectId} projectId={projectId} />
+        )
+      }
     </ConstructionWorkspaceShell>
   );
 }
@@ -100,14 +112,16 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
   const [actionError, setActionError] = useState<string | null>(null);
   const onBehalfOf = useOnBehalfDecisions();
 
+  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("requestId");
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const [list, refs] = await Promise.all([
-        scheduleExtensionsApi.list(projectId),
+        scheduleExtensionsApi.list(projectId, { page, recordId }),
         scheduleExtensionsApi.references(projectId),
       ]);
+      readTotal(list.headers["x-total-count"]);
       setItems(list.data);
       setReferences(refs.data);
     } catch (cause) {
@@ -115,7 +129,7 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
     } finally {
       setLoading(false);
     }
-  }, [projectId, uiError]);
+  }, [page, recordId, readTotal, projectId, uiError]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -158,6 +172,15 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
 
   return (
     <div className="space-y-4" data-testid="schedule-extensions">
+      {!recordId && (
+        <ListPagination
+          page={page}
+          pageSize={constructionProjectPageSize}
+          total={total}
+          onPageChange={setPage}
+          disabled={loading}
+        />
+      )}
       <div className="flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-warning/50 bg-card p-4 sm:flex-row sm:items-start sm:justify-between erp-surface">
         <div className="space-y-1.5 text-sm text-muted-foreground">
           <p className="text-foreground/85">{t("scheduleExtension.flow")}</p>

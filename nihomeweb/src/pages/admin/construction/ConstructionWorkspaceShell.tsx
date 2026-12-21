@@ -1,19 +1,22 @@
-import { useUiError } from "@/hooks/useUiError";
-import { collectLookupPages } from "@/lib/pagination";
-import { ReactNode, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { type ReactNode, useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { cn } from "@/lib/utils";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { PageError, PageLoading } from "@/components/PageState";
 import { PageHeader } from "@/components/admin/ListLayout";
+import { Button } from "@/components/ui/button";
 import { ProjectBar } from "@/components/admin/ProjectBar";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useUiError } from "@/hooks/useUiError";
 import { useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { adminApi, type OperationalProjectListItemResponse } from "@/services/adminApi";
 import { myWorkApi } from "@/services/admin/myWorkApi";
-import { delegatedProjectFrom, selectAccessibleProjectId } from "./constructionProjectSelection";
+import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
+import { delegatedProjectFrom } from "./constructionProjectSelection";
 
 export interface ConstructionProjectScope {
-  projectId: number;
+  projectId: number | null;
+  browse: boolean;
   designProjectId: number | null;
   designProjects: { id: number; projectCode: string; name: string }[];
 }
@@ -24,28 +27,15 @@ interface ConstructionWorkspaceShellProps {
   children: (scope: ConstructionProjectScope) => ReactNode;
   testId: string;
   touchFriendly?: boolean;
+  recordView?: (scope: ConstructionProjectScope, projectLabel: string) => ReactNode;
 }
 
-type ShellProject = OperationalProjectListItemResponse & { delegated?: boolean };
-
-/**
- * The project list holds only the user's own projects. A delegate opening a linked record of
- * someone else's project gets its code from their approval queue instead.
- */
-async function findDelegatedProject(
-  projectId: number,
-  onBehalfLabel: (name: string) => string,
-): Promise<ShellProject | null> {
-  const { data } = await myWorkApi.approvals().catch(() => ({ data: { items: [] } }));
-  const found = delegatedProjectFrom(data.items, projectId);
-  if (!found) return null;
-  return {
-    id: found.id,
-    code: found.code,
-    name: onBehalfLabel(found.approverName),
-    delegated: true,
-  } as ShellProject;
-}
+const allProjects: ConstructionProjectScope = {
+  projectId: null,
+  browse: true,
+  designProjectId: null,
+  designProjects: [],
+};
 
 export function ConstructionWorkspaceShell({
   title,
@@ -53,133 +43,216 @@ export function ConstructionWorkspaceShell({
   children,
   testId,
   touchFriendly,
+  recordView,
 }: ConstructionWorkspaceShellProps) {
   const uiError = useUiError();
   const { t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
-  const requestedProjectId = Number(searchParams.get("projectId"));
-  const [projects, setProjects] = useState<ShellProject[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [scope, setScope] = useState<ConstructionProjectScope | null>(null);
-  const [scopeError, setScopeError] = useState<string | null>(null);
+  const requestedId = Number(searchParams.get("projectId"));
+  const projectId = Number.isSafeInteger(requestedId) && requestedId > 0 ? requestedId : null;
+  const [search, setSearch] = useState("");
+  const term = useDebouncedValue(search);
+  const [projects, setProjects] = useState<OperationalProjectListItemResponse[]>([]);
+  const [lookupLoading, setLookupLoading] = useState(true);
+  const [lookupError, setLookupError] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [selection, setSelection] = useState<{
+    id: number;
+    project: Parameters<typeof ProjectBar>[0]["projects"][number];
+    scope: ConstructionProjectScope | null;
+    error?: string;
+  } | null>(null);
 
-  const selectedProjectId = selectAccessibleProjectId(requestedProjectId, projects);
-  const delegatedOnly = projects.find((project) => project.id === selectedProjectId)?.delegated;
+  const showsRecord = Boolean(recordView && projectId != null);
 
   useEffect(() => {
+    if (showsRecord) return;
     let active = true;
-    setLoading(true);
-    setError(null);
-    void collectLookupPages((page) => adminApi.listOperationalProjects({ pageSize: 200, page }))
-      .then(async ({ data }) => {
-        const items = [...data.items];
-        if (requestedProjectId > 0 && !items.some((item) => item.id === requestedProjectId)) {
-          const waiting = await findDelegatedProject(requestedProjectId, (name) =>
-            t("delegation.onBehalfOf", { name }),
-          );
-          if (waiting) items.push(waiting);
-        }
-        if (!active) return;
-        setProjects(items);
-        const next = selectAccessibleProjectId(requestedProjectId, items);
-        if (next != null && next !== requestedProjectId) {
-          setSearchParams(
-            (current) => {
-              const params = new URLSearchParams(current);
-              params.set("projectId", String(next));
-              return params;
-            },
-            { replace: true },
-          );
-        }
+    setLookupLoading(true);
+    setLookupError(false);
+    void adminApi
+      .listOperationalProjects({ page: 1, pageSize: 20, search: term.trim() || undefined })
+      .then(({ data }) => {
+        if (active) setProjects(data.items ?? []);
       })
-      .catch((cause) => {
-        if (active) setError(uiError(cause, t("construction.common.projectsLoadError")));
+      .catch(() => {
+        if (active) {
+          setProjects([]);
+          setLookupError(true);
+        }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) setLookupLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [reloadKey, requestedProjectId, setSearchParams, t, uiError]);
+  }, [reload, term, showsRecord]);
 
   useEffect(() => {
-    if (selectedProjectId == null) {
-      setScope(null);
-      return;
-    }
-    // A delegate may not read the project itself, only the records waiting for a decision.
-    if (delegatedOnly) {
-      setScope({ projectId: selectedProjectId, designProjectId: null, designProjects: [] });
-      return;
-    }
+    if (projectId == null) return;
     let active = true;
-    setScope(null);
-    setScopeError(null);
+    setSelection(null);
     void adminApi
-      .getOperationalProject(selectedProjectId)
+      .getOperationalProject(projectId)
       .then(({ data }) => {
         if (!active) return;
-        setScope({
-          projectId: selectedProjectId,
-          designProjectId: data.designProjectId ?? null,
-          designProjects: (data.designProjects ?? []).map((project) => ({
-            id: project.id,
-            projectCode: project.projectCode,
-            name: project.name,
-          })),
+        setSelection({
+          id: projectId,
+          project: data,
+          scope: {
+            projectId,
+            browse: false,
+            designProjectId: data.designProjectId ?? null,
+            designProjects: (data.designProjects ?? []).map(({ id, projectCode, name }) => ({
+              id,
+              projectCode,
+              name,
+            })),
+          },
         });
       })
-      .catch((cause) => {
-        if (active) setScopeError(uiError(cause, t("construction.common.projectsLoadError")));
+      .catch(async (cause: unknown) => {
+        // An approval link also reaches projects a delegate cannot open directly.
+        const waiting = await myWorkApi.approvals().catch(() => ({ data: { items: [] } }));
+        if (!active) return;
+        const delegated = delegatedProjectFrom(waiting.data.items, projectId);
+        setSelection({
+          id: projectId,
+          project: {
+            id: projectId,
+            code: delegated?.code ?? "",
+            name: delegated
+              ? t("delegation.onBehalfOf", { name: delegated.approverName })
+              : String(projectId),
+          },
+          scope: delegated ? { ...allProjects, projectId, browse: false } : null,
+          error: delegated ? undefined : uiError(cause, t("construction.common.projectsLoadError")),
+        });
       });
     return () => {
       active = false;
     };
-  }, [reloadKey, selectedProjectId, delegatedOnly, t, uiError]);
+  }, [projectId, reload, t, uiError]);
+
+  const selected = selection?.id === projectId ? selection : null;
+  const projectOptions = selected
+    ? [selected.project, ...projects.filter((project) => project.id !== selected.id)]
+    : projects;
+
+  const recordKeys = [
+    "id",
+    "rfiId",
+    "voId",
+    "requestId",
+    "resourceId",
+    "dossierId",
+    "batchId",
+    "planId",
+    "violationId",
+  ];
+  const backToList = new URLSearchParams(searchParams);
+  for (const key of recordKeys) {
+    backToList.delete(key);
+  }
+  backToList.set("browse", "1");
+
+  const browse = projectId == null || searchParams.get("browse") === "1";
+  const projectPickerId = `${testId}-project`;
+  const pickerSearch = {
+    value: search,
+    onChange: setSearch,
+    loading: lookupLoading || search !== term,
+  };
+
+  function selectProject(value: string) {
+    setSearch("");
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value === "all") {
+        next.delete("projectId");
+        next.delete("browse");
+      } else {
+        next.set("projectId", value);
+        next.set("browse", "1");
+      }
+      for (const key of ["designProjectId", "contractId", ...recordKeys]) next.delete(key);
+      return next;
+    });
+  }
+
+  if (recordView && projectId != null) {
+    return (
+      <AdminLayout>
+        {selected?.scope ? (
+          recordView(
+            selected.scope,
+            [selected.project.code, selected.project.name].filter(Boolean).join(" · "),
+          )
+        ) : selected?.error ? (
+          <PageError message={selected.error} onRetry={() => setReload((value) => value + 1)} />
+        ) : (
+          <PageLoading />
+        )}
+      </AdminLayout>
+    );
+  }
 
   return (
     <AdminLayout>
       <div className={cn("space-y-5", touchFriendly && "construction-touch")} data-testid={testId}>
         <PageHeader title={title} description={description} />
-        <ProjectBar
-          id={`${testId}-project`}
-          testId={`${testId}-project`}
-          label={t("construction.common.operationalProject")}
-          placeholder={t("construction.common.selectProject")}
-          projects={projects}
-          selectedProjectId={selectedProjectId}
-          onChange={(value) =>
-            setSearchParams((current) => {
-              const next = new URLSearchParams(current);
-              next.set("projectId", value);
-              next.delete("designProjectId");
-              // These filters point at records under the project being
-              // left behind, so they would hide the new project's rows.
-              next.delete("contractId");
-              next.delete("voId");
-              return next;
-            })
-          }
-          disabled={loading || projects.length === 0}
-        />
+        {!browse && (
+          <ProjectBar
+            id={projectPickerId}
+            testId={projectPickerId}
+            label={t("construction.common.operationalProject")}
+            placeholder={t("construction.common.selectProject")}
+            allProjectsLabel={t("siteDiary.filter.allProjects")}
+            projects={projectOptions}
+            selectedProjectId={projectId}
+            search={pickerSearch}
+            onChange={selectProject}
+            actions={
+              selected?.scope && recordKeys.some((key) => searchParams.has(key)) ? (
+                <Button variant="outline" asChild>
+                  <Link to={`?${backToList.toString()}`}>{t("common.back")}</Link>
+                </Button>
+              ) : undefined
+            }
+          />
+        )}
+        {lookupError && (
+          <PageError
+            message={t("construction.common.projectsLoadError")}
+            onRetry={() => setReload((value) => value + 1)}
+          />
+        )}
 
-        {loading ? (
+        {browse ? (
+          <ConstructionProjectFilterContext.Provider
+            value={{
+              projectId,
+              projects: projectOptions,
+              search,
+              setSearch,
+              select: selectProject,
+              loading: pickerSearch.loading,
+              testId: projectPickerId,
+            }}
+          >
+            {selected?.error && (
+              <PageError message={selected.error} onRetry={() => setReload((value) => value + 1)} />
+            )}
+            {children({ ...(selected?.scope ?? allProjects), projectId, browse })}
+          </ConstructionProjectFilterContext.Provider>
+        ) : selected?.scope ? (
+          children(selected.scope)
+        ) : selected?.error ? (
+          <PageError message={selected.error} onRetry={() => setReload((value) => value + 1)} />
+        ) : (
           <PageLoading />
-        ) : error ? (
-          <PageError message={error} onRetry={() => setReloadKey((value) => value + 1)} />
-        ) : projects.length === 0 ? (
-          <PageEmpty message={t("construction.common.noProjects")} />
-        ) : selectedProjectId == null || (!scope && !scopeError) ? (
-          <PageLoading />
-        ) : scopeError ? (
-          <PageError message={scopeError} onRetry={() => setReloadKey((value) => value + 1)} />
-        ) : scope ? (
-          children(scope)
-        ) : null}
+        )}
       </div>
     </AdminLayout>
   );

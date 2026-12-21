@@ -1,3 +1,5 @@
+import { ListPagination } from "@/components/admin/ListPagination";
+import { constructionProjectPageSize } from "./useConstructionProjectPage";
 import { useCallback, useEffect, useState } from "react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { Button } from "@/components/ui/button";
@@ -36,6 +38,10 @@ export function RfiQueuePage() {
   const [choice, setChoice] = useState<Record<number, number>>({});
   const [tasks, setTasks] = useState<PermitDesignQueueItem[]>([]);
   const [taskChoice, setTaskChoice] = useState<Record<number, number>>({});
+  const [rfiPage, setRfiPage] = useState(1);
+  const [taskPage, setTaskPage] = useState(1);
+  const [rfiTotal, setRfiTotal] = useState(0);
+  const [taskTotal, setTaskTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -46,10 +52,12 @@ export function RfiQueuePage() {
     setError(null);
     try {
       const [queue, people, permitTasks] = await Promise.all([
-        rfisApi.queue(),
+        rfisApi.queue(rfiPage),
         rfisApi.designers(),
-        rfisApi.permitDesignQueue(),
+        rfisApi.permitDesignQueue(taskPage),
       ]);
+      setRfiTotal(Number(queue.headers["x-total-count"]) || 0);
+      setTaskTotal(Number(permitTasks.headers["x-total-count"]) || 0);
       setItems(queue.data);
       setDesigners(people.data);
       setTasks(permitTasks.data);
@@ -58,7 +66,7 @@ export function RfiQueuePage() {
     } finally {
       setLoading(false);
     }
-  }, [uiError]);
+  }, [rfiPage, taskPage, uiError]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -70,7 +78,7 @@ export function RfiQueuePage() {
     setActionError(null);
     try {
       await rfisApi.assign(item.id, userId, item.rowVersion);
-      setItems((rows) => rows.filter((x) => x.id !== item.id));
+      await load();
       toast({ title: t("rfis.queue.assigned") });
     } catch (cause) {
       setActionError(uiError(cause));
@@ -86,7 +94,7 @@ export function RfiQueuePage() {
     setActionError(null);
     try {
       await rfisApi.assignPermitDesign(item.taskId, userId, item.rowVersion);
-      setTasks((rows) => rows.filter((x) => x.taskId !== item.taskId));
+      await load();
       toast({ title: t("rfis.queue.taskAssigned") });
     } catch (cause) {
       setActionError(uiError(cause));
@@ -168,6 +176,12 @@ export function RfiQueuePage() {
                   ))}
                 </ul>
               )}
+              <ListPagination
+                page={rfiPage}
+                pageSize={constructionProjectPageSize}
+                total={rfiTotal}
+                onPageChange={setRfiPage}
+              />
             </section>
             <section className="space-y-3">
               <h2 className="text-base font-semibold">{t("rfis.queue.taskTitle")}</h2>
@@ -235,6 +249,12 @@ export function RfiQueuePage() {
                   ))}
                 </ul>
               )}
+              <ListPagination
+                page={taskPage}
+                pageSize={constructionProjectPageSize}
+                total={taskTotal}
+                onPageChange={setTaskPage}
+              />
             </section>
           </>
         )}

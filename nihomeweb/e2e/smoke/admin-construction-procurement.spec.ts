@@ -87,7 +87,7 @@ async function prepare(
         ],
         total: 1,
         page: 1,
-        pageSize: 200,
+        pageSize: 20,
       };
     else if (path === "/api/operational-projects/501/team") json = { members: [], assignments: [] };
     else if (path === "/api/contracts") json = { items: [], total: 0 };
@@ -257,7 +257,7 @@ test("CM source drill-down hydrates a project outside the first project page", a
       json: {
         items:
           pageNumber === 1
-            ? Array.from({ length: 200 }, (_, index) => ({
+            ? Array.from({ length: 20 }, (_, index) => ({
                 id: index + 1,
                 code: `PJ-FIRST-${index + 1}`,
                 name: `Assigned project ${index + 1}`,
@@ -268,7 +268,7 @@ test("CM source drill-down hydrates a project outside the first project page", a
               ],
         total: 201,
         page: pageNumber,
-        pageSize: 200,
+        pageSize: 20,
       },
     });
   });
@@ -287,7 +287,7 @@ test("CM source drill-down hydrates a project outside the first project page", a
   });
   await page.goto(`${baseURL}/admin/construction/bch/qa-qc?projectId=501`);
   await expect(page.getByTestId("qa-qc-page-project")).toContainText("PJ-ANPHU");
-  expect([...new Set(projectPages)]).toEqual([1, 2]);
+  expect([...new Set(projectPages)]).toEqual([1]);
   expect(hydrated).toBe(true);
 });
 

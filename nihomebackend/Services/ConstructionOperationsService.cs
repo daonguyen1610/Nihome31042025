@@ -20,7 +20,7 @@ public interface IConstructionOperationsService
     Task<ConstructionPreparationResponse> UpsertPreparationAsync(int projectId, UpsertConstructionPreparationRequest request, int userId, CancellationToken ct);
     Task<ConstructionPreparationResponse> EvaluateReadinessAsync(int projectId, string rowVersion, int userId, CancellationToken ct);
     Task<ConstructionPreparationResponse> StartAsync(int projectId, string rowVersion, int userId, CancellationToken ct);
-    Task<List<ConstructionResourceRequestResponse>> ListResourcesAsync(int projectId, CancellationToken ct, int? caller = null);
+    Task<List<ConstructionResourceRequestResponse>> ListResourcesAsync(int projectId, CancellationToken ct, int? caller = null, ConstructionProjectPage? page = null);
     Task<ConstructionResourceReferenceDataResponse> GetResourceReferencesAsync(int projectId, CancellationToken ct);
     Task<ConstructionResourceRequestResponse?> GetResourceAsync(int projectId, int id, CancellationToken ct);
     Task<DeletionImpactResponse?> GetResourceDeletionImpactAsync(int projectId, int id, int userId, bool supervisor, CancellationToken ct);
@@ -37,13 +37,13 @@ public interface IConstructionOperationsService
     Task<QaQcTemplateResponse?> PublishTemplateAsync(int id, string rowVersion, CancellationToken ct);
     Task<DeletionImpactResponse?> GetTemplateDeletionImpactAsync(int id, CancellationToken ct);
     Task<bool> DeleteTemplateAsync(int id, ConfirmDeletionRequest request, CancellationToken ct);
-    Task<List<QaQcDossierResponse>> ListDossiersAsync(int projectId, CancellationToken ct);
+    Task<List<QaQcDossierResponse>> ListDossiersAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null);
     Task<QaQcDossierResponse?> GetDossierAsync(int projectId, int id, CancellationToken ct);
     Task<DeletionImpactResponse?> GetDossierDeletionImpactAsync(int projectId, int id, int userId, bool supervisor, CancellationToken ct);
     Task<QaQcDossierResponse> CreateDossierAsync(int projectId, CreateQaQcDossierRequest request, int userId, CancellationToken ct);
     Task<QaQcDossierResponse?> UpdateDossierAsync(int projectId, int id, CreateQaQcDossierRequest request, string rowVersion, int userId, CancellationToken ct, bool supervisor = false);
     Task<bool> DeleteDossierAsync(int projectId, int id, ConfirmDeletionRequest request, int userId, CancellationToken ct, bool supervisor = false);
-    Task<List<ConstructionQsBatchResponse>> ListQsAsync(int projectId, CancellationToken ct);
+    Task<List<ConstructionQsBatchResponse>> ListQsAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null);
     Task<ConstructionQsReferenceDataResponse> GetQsReferencesAsync(int projectId, CancellationToken ct);
     Task<ConstructionQsBatchResponse?> GetQsAsync(int projectId, int id, CancellationToken ct);
     Task<DeletionImpactResponse?> GetQsDeletionImpactAsync(int projectId, int id, int userId, bool supervisor, CancellationToken ct);
@@ -132,9 +132,20 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         return Map(item, missing)!;
     }
 
-    public async Task<List<ConstructionResourceRequestResponse>> ListResourcesAsync(int projectId, CancellationToken ct, int? caller = null)
+    public async Task<List<ConstructionResourceRequestResponse>> ListResourcesAsync(int projectId, CancellationToken ct, int? caller = null, ConstructionProjectPage? page = null)
     {
-        var items = await db.ConstructionResourceRequests.AsNoTracking().Where(x => x.OperationalProjectId == projectId).OrderByDescending(x => x.Id).ToListAsync(ct);
+        var query = db.ConstructionResourceRequests.AsNoTracking().Where(x => x.OperationalProjectId == projectId);
+        if (page?.Id is int id) query = query.Where(x => x.Id == id);
+        else
+        {
+            if (page?.ResourceType is ConstructionResourceType type) query = query.Where(x => x.Type == type);
+            if (page?.ResourceStatus is ConstructionReviewStatus status) query = query.Where(x => x.Status == status);
+            if (page?.Search?.Trim() is { Length: > 0 } term)
+                query = query.Where(x => x.Code.Contains(term) || x.Reason.Contains(term));
+        }
+        if (page?.ContractId is int contractId) query = query.Where(x => x.ProcurementContractId == contractId);
+        var ordered = query.OrderByDescending(x => x.Id);
+        var items = page is null ? await ordered.ToListAsync(ct) : await page.ReadAsync(ordered, ct);
         // Level shows where an open material request would take its BOQ line once approved.
         var open = items.Where(x => x.Type == ConstructionResourceType.Material && x.ProjectBoqLineId.HasValue &&
             x.Status is ConstructionReviewStatus.Draft or ConstructionReviewStatus.PendingCmReview or
@@ -581,7 +592,14 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return true;
     }
-    public async Task<List<QaQcDossierResponse>> ListDossiersAsync(int projectId, CancellationToken ct) => (await Dossiers().AsNoTracking().Where(x => x.OperationalProjectId == projectId).OrderByDescending(x => x.Id).ToListAsync(ct)).Select(x => Map(x)!).ToList();
+    public async Task<List<QaQcDossierResponse>> ListDossiersAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null)
+    {
+        var query = Dossiers().AsNoTracking().Where(x => x.OperationalProjectId == projectId);
+        if (page?.Id is int id) query = query.Where(x => x.Id == id);
+        var ordered = query.OrderByDescending(x => x.Id);
+        var items = page is null ? await ordered.ToListAsync(ct) : await page.ReadAsync(ordered, ct);
+        return items.Select(x => Map(x)!).ToList();
+    }
     public async Task<QaQcDossierResponse?> GetDossierAsync(int projectId, int id, CancellationToken ct) => Map(await Dossiers().AsNoTracking().SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct));
     public async Task<DeletionImpactResponse?> GetDossierDeletionImpactAsync(int projectId, int id, int userId, bool supervisor, CancellationToken ct)
     {
@@ -638,7 +656,20 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         return true;
     }
 
-    public async Task<List<ConstructionQsBatchResponse>> ListQsAsync(int projectId, CancellationToken ct) => (await Qs().AsNoTracking().Where(x => x.OperationalProjectId == projectId).OrderByDescending(x => x.Id).ToListAsync(ct)).Select(x => Map(x)!).ToList();
+    public async Task<List<ConstructionQsBatchResponse>> ListQsAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null)
+    {
+        var query = Qs().AsNoTracking().Where(x => x.OperationalProjectId == projectId);
+        if (page?.Id is int id) query = query.Where(x => x.Id == id);
+        if (page?.ContractId is int contractId) query = query.Where(x => x.ContractId == contractId);
+        if (page?.PredecessorDirection is ConstructionQsDirection direction)
+            query = query.Where(x => x.Direction == direction && x.Status == ConstructionReviewStatus.CmApproved &&
+                x.RecordState == ConstructionQsRecordState.Active);
+        if (page?.Search?.Trim() is { Length: > 0 } term)
+            query = query.Where(x => x.Code.Contains(term));
+        var ordered = query.OrderByDescending(x => x.Id);
+        var items = page is null ? await ordered.ToListAsync(ct) : await page.ReadAsync(ordered, ct);
+        return items.Select(x => Map(x)!).ToList();
+    }
     public async Task<ConstructionQsReferenceDataResponse> GetQsReferencesAsync(int projectId, CancellationToken ct)
     {
         var contracts = await db.Contracts.AsNoTracking()

@@ -12,6 +12,12 @@
 
 Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện khởi công, vận hành công trường của BCH (nhật ký, đề xuất nguồn lực, RFI), chất lượng (QA/QC, nghiệm thu từng phần, punchlist, hoàn công), HSE, QS hai chiều, bàn giao. Hợp đồng kỹ thuật bắt buộc là mục 13 của `docs/application_developer.md` và phần Module 4 của hiến pháp. Nhà cung cấp, hợp đồng đầu vào, thanh toán và VO ở `006` và `007`. Module 4 chỉ tham chiếu bằng mã ổn định, không chép dữ liệu gốc.
 
+### Danh sách Thi công, BCH và CM
+
+- **Implemented**: Mở danh sách Thi công, BCH và CM trên mọi dự án người dùng có quyền xem. Dự án là bộ lọc tùy chọn. Máy chủ áp dụng quyền truy cập, tìm kiếm và bộ lọc trước khi đếm và phân trang. Mỗi yêu cầu chỉ tải trang đang xem. Mở hồ sơ giữ đúng dự án và quy trình hiện có. Người dùng vào dự án cụ thể khi lập hồ sơ hoặc làm việc với tiến độ chi tiết.
+- **Implemented**: Danh sách mặc định hiển thị **Tất cả dự án**. Chọn **Dự án** cạnh ô tìm kiếm. Máy chủ áp dụng đồng thời dự án, từ khóa và trạng thái. Đề xuất nguồn lực lọc thêm theo loại. Đổi dự án giữ các bộ lọc khác và quay về trang đầu. Thanh thông tin dự án dùng khi mở khu vực làm việc của dự án.
+- **Implemented**: Đề xuất nguồn lực mở trang chi tiết từ danh sách BCH và CM. Trang có mã, lý do, tình trạng, dữ liệu cần và lịch sử duyệt của hồ sơ. Người dùng quay lại danh sách theo dự án và thao tác theo quyền hiện hành.
+
 ## Trạng thái giao hàng
 
 | Thành phần | Trạng thái | Ghi chú |
@@ -44,6 +50,19 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 ## Sơ đồ luồng
 
 Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 6, User Story 10, FR-003 đến FR-017 và FR-051 đến FR-058. Khi hành vi đổi, sửa sơ đồ cùng PR.
+
+### Tìm và lọc hồ sơ
+
+```mermaid
+flowchart LR
+  A["Mở danh sách"] --> B["Hiện hồ sơ thuộc các dự án được xem"]
+  B --> C["Nhập từ khóa hoặc lọc dự án và trạng thái"]
+  C --> D["Máy chủ lọc, đếm rồi trả trang đầu"]
+  D --> E["Chuyển trang"]
+  D --> F["Mở hồ sơ"]
+  F --> G["Chi tiết đề xuất nguồn lực và thao tác theo quyền"]
+  G --> D
+```
 
 ### Hai giai đoạn: chuẩn bị rồi thi công
 

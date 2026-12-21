@@ -1,3 +1,4 @@
+import type { ConstructionProjectPageParams } from "@/services/constructionProjectPage";
 import api, { withIdempotencyKey } from "@/lib/api";
 
 export type MaterialSampleStatus =
@@ -109,7 +110,8 @@ const at = (projectId: number, id: number) => `${base(projectId)}/${id}`;
  * dropped connection never records the answer twice.
  */
 export const materialSamplesApi = {
-  list: (projectId: number) => api.get<MaterialSample[]>(base(projectId)),
+  list: (projectId: number, params?: ConstructionProjectPageParams) =>
+    api.get<MaterialSample[]>(base(projectId), { params }),
   boqLines: (projectId: number) =>
     api.get<MaterialSampleBoqLineOption[]>(`${base(projectId)}/boq-lines`),
   create: (projectId: number, details: MaterialSampleDetails, idempotencyKey: string) =>

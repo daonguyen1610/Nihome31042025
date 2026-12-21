@@ -2120,5 +2120,6 @@
     "en": "Complaints and warranty",
     "zh": "投诉与保修",
     "ja": "クレームと保証"
-  }
+  },
+  {"key":"construction.common.openWorkspace","category":"construction","vi":"Mở trang làm việc của dự án","en":"Open project workspace","zh":"打开项目工作区","ja":"プロジェクトの作業画面を開く"}
 ]

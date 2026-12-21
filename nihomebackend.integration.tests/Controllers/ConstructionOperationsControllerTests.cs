@@ -19,6 +19,72 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task ResourceRegister_PaginatesMatchingRowsAcrossAccessibleProjects()
+    {
+        var first = await CreateProjectAsync();
+        var second = await CreateProjectAsync();
+        var hidden = await CreateProjectAsync();
+        var marker = $"register-{Guid.NewGuid():N}";
+        await WithDbAsync(async db =>
+        {
+            var outsideTeam = await db.OperationalProjectMembers
+                .SingleAsync(member => member.OperationalProjectId == hidden.ProjectId);
+            db.OperationalProjectMembers.Remove(outsideTeam);
+            foreach (var (projectId, index) in new[] { (first.ProjectId, 1), (second.ProjectId, 2), (hidden.ProjectId, 3) })
+            {
+                db.ConstructionResourceRequests.Add(new ConstructionResourceRequest
+                {
+                    OperationalProjectId = projectId,
+                    Code = $"RR-REGISTER-{index}",
+                    Type = index == 2 ? ConstructionResourceType.Labour : ConstructionResourceType.Equipment,
+                    Status = index == 2 ? ConstructionReviewStatus.ResourceApproved : ConstructionReviewStatus.Draft,
+                    Reason = marker,
+                    Quantity = 1m,
+                    Unit = "set",
+                    CreatedByUserId = first.PmUserId,
+                    LastEditedByUserId = first.PmUserId,
+                    NeedByDate = DateTime.UtcNow.AddDays(14),
+                    UpdatedAt = DateTime.UtcNow.AddMinutes(index),
+                });
+            }
+            await db.SaveChangesAsync();
+            return true;
+        });
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
+        var url = $"/api/construction/registers/resources?search={marker}&pageSize=1";
+        using var firstPage = await Client.GetAsync($"{url}&page=1");
+        firstPage.StatusCode.Should().Be(HttpStatusCode.OK);
+        var page = await ReadJsonAsync(firstPage);
+        page.GetProperty("total").GetInt32().Should().Be(2);
+        page.GetProperty("items").GetArrayLength().Should().Be(1);
+        page.GetProperty("items")[0].GetProperty("projectId").GetInt32().Should().Be(second.ProjectId);
+
+        using var secondPage = await Client.GetAsync($"{url}&page=2");
+        secondPage.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ReadJsonAsync(secondPage)).GetProperty("items")[0].GetProperty("projectId").GetInt32()
+            .Should().Be(first.ProjectId);
+
+        using var filteredPage = await Client.GetAsync($"{url}&status=Draft&resourceType=Equipment");
+        filteredPage.StatusCode.Should().Be(HttpStatusCode.OK);
+        var filtered = await ReadJsonAsync(filteredPage);
+        filtered.GetProperty("total").GetInt32().Should().Be(1);
+        var recordId = filtered.GetProperty("items")[0].GetProperty("id").GetInt32();
+        filtered.GetProperty("items")[0].GetProperty("projectId").GetInt32().Should().Be(first.ProjectId);
+
+        var projectEndpoint = $"/api/operational-projects/{first.ProjectId}/construction/resource-requests";
+        using var excluded = await Client.GetAsync($"{projectEndpoint}?page=1&status=ResourceApproved&resourceType=Labour");
+        excluded.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ReadJsonAsync(excluded)).GetArrayLength().Should().Be(0);
+        using var direct = await Client.GetAsync($"{projectEndpoint}?recordId={recordId}&status=ResourceApproved&resourceType=Labour");
+        direct.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ReadJsonAsync(direct))[0].GetProperty("id").GetInt32().Should().Be(recordId);
+
+        using var hiddenPage = await Client.GetAsync($"{url}&projectId={hidden.ProjectId}");
+        hiddenPage.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ReadJsonAsync(hiddenPage)).GetProperty("total").GetInt32().Should().Be(0);
+    }
+
+    [Fact]
     public async Task ResourceReferences_ProjectQsCanReadWithoutProcurementPermission()
     {
         var fixture = await CreateProjectAsync();

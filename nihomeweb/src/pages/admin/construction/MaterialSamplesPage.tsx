@@ -1,3 +1,8 @@
+import { ListPagination } from "@/components/admin/ListPagination";
+import {
+  constructionProjectPageSize,
+  useConstructionProjectPage,
+} from "./useConstructionProjectPage";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FileText, Plus } from "lucide-react";
@@ -40,6 +45,7 @@ import {
   type MaterialSampleRound,
   type MaterialSampleStatus,
 } from "@/services/materialSamplesApi";
+import { ConstructionRegisterList } from "./ConstructionRegisterList";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
 
 const STATUS_TONE: Record<MaterialSampleStatus, string> = {
@@ -98,7 +104,13 @@ export function MaterialSamplesPage() {
       testId="material-samples-page"
       touchFriendly
     >
-      {({ projectId }) => <MaterialSamplesPanel key={projectId} projectId={projectId} />}
+      {({ projectId, browse }) =>
+        browse || projectId == null ? (
+          <ConstructionRegisterList register="materialSamples" projectId={projectId} />
+        ) : (
+          <MaterialSamplesPanel key={projectId} projectId={projectId} />
+        )
+      }
     </ConstructionWorkspaceShell>
   );
 }
@@ -119,18 +131,20 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
   const [actionError, setActionError] = useState<string | null>(null);
   const canManage = has(ADMIN_PERMS.materialSamplesManage);
 
+  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("id");
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const list = await materialSamplesApi.list(projectId);
+      const list = await materialSamplesApi.list(projectId, { page, recordId });
+      readTotal(list.headers["x-total-count"]);
       setItems(list.data);
     } catch (cause) {
       setError(uiError(cause));
     } finally {
       setLoading(false);
     }
-  }, [projectId, uiError]);
+  }, [page, recordId, readTotal, projectId, uiError]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -199,6 +213,15 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
 
   return (
     <div className="space-y-4" data-testid="material-samples">
+      {!recordId && (
+        <ListPagination
+          page={page}
+          pageSize={constructionProjectPageSize}
+          total={total}
+          onPageChange={setPage}
+          disabled={loading}
+        />
+      )}
       {canManage ? (
         <div className="flex justify-end">
           <Button onClick={() => setStep("create")} disabled={busy}>

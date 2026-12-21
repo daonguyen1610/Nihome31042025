@@ -1,3 +1,8 @@
+import { ListPagination } from "@/components/admin/ListPagination";
+import {
+  constructionProjectPageSize,
+  useConstructionProjectPage,
+} from "./useConstructionProjectPage";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FilePlus2, Plus, Trash2 } from "lucide-react";
@@ -39,6 +44,7 @@ import {
   type VariationOrderLineDraft,
   type VariationOrderReferences,
 } from "@/services/variationOrdersApi";
+import { ConstructionRegisterList } from "./ConstructionRegisterList";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
 
 const STATUS_TONE: Record<VariationOrder["status"], string> = {
@@ -59,7 +65,13 @@ export function VariationOrdersPage() {
       testId="variation-orders-page"
       touchFriendly
     >
-      {({ projectId }) => <VariationOrdersPanel key={projectId} projectId={projectId} />}
+      {({ projectId, browse }) =>
+        browse || projectId == null ? (
+          <ConstructionRegisterList register="variationOrders" projectId={projectId} />
+        ) : (
+          <VariationOrdersPanel key={projectId} projectId={projectId} />
+        )
+      }
     </ConstructionWorkspaceShell>
   );
 }
@@ -87,14 +99,16 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("voId");
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const [list, refs] = await Promise.all([
-        variationOrdersApi.list(projectId),
+        variationOrdersApi.list(projectId, { page, recordId }),
         variationOrdersApi.references(projectId),
       ]);
+      readTotal(list.headers["x-total-count"]);
       setItems(list.data);
       setReferences(refs.data);
     } catch (cause) {
@@ -102,7 +116,7 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
     } finally {
       setLoading(false);
     }
-  }, [projectId, uiError]);
+  }, [page, recordId, readTotal, projectId, uiError]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -152,6 +166,15 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
   const limit = references?.approvalLimit;
   return (
     <div className="space-y-4" data-testid="variation-orders">
+      {!recordId && (
+        <ListPagination
+          page={page}
+          pageSize={constructionProjectPageSize}
+          total={total}
+          onPageChange={setPage}
+          disabled={loading}
+        />
+      )}
       <div className="flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-warning/50 bg-card p-4 sm:flex-row sm:items-start sm:justify-between erp-surface">
         <div className="space-y-1.5 text-sm text-muted-foreground">
           <p className="text-foreground/85">{t("variationOrders.flow")}</p>

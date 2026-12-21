@@ -1,3 +1,4 @@
+import type { ConstructionProjectPageParams } from "@/services/constructionProjectPage";
 import api, { withIfMatch } from "@/lib/api";
 import { postIdempotent } from "@/services/admin/helpers";
 
@@ -91,7 +92,8 @@ const base = (projectId: number) =>
   `/operational-projects/${projectId}/construction/variation-orders`;
 
 export const variationOrdersApi = {
-  list: (projectId: number) => api.get<VariationOrder[]>(base(projectId)),
+  list: (projectId: number, params?: ConstructionProjectPageParams) =>
+    api.get<VariationOrder[]>(base(projectId), { params }),
   references: (projectId: number) =>
     api.get<VariationOrderReferences>(`${base(projectId)}/references`),
   create: (projectId: number, draft: VariationOrderDraft) =>

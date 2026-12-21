@@ -1,3 +1,4 @@
+import type { ConstructionProjectPageParams } from "@/services/constructionProjectPage";
 import api, { withIfMatch } from "@/lib/api";
 import { postIdempotent } from "@/services/admin/helpers";
 
@@ -62,7 +63,8 @@ const base = (projectId: number) =>
   `/operational-projects/${projectId}/construction/schedule-extensions`;
 
 export const scheduleExtensionsApi = {
-  list: (projectId: number) => api.get<ScheduleExtension[]>(base(projectId)),
+  list: (projectId: number, params?: ConstructionProjectPageParams) =>
+    api.get<ScheduleExtension[]>(base(projectId), { params }),
   references: (projectId: number) =>
     api.get<ScheduleExtensionReferences>(`${base(projectId)}/references`),
   evidence: (projectId: number, id: number, documentId: number) =>

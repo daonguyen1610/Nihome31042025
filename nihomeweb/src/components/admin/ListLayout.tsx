@@ -212,6 +212,7 @@ export function statusTabs<T extends string>(
  */
 export function ListPanel({
   search,
+  searchClassName,
   filters,
   filterCount,
   filtersOpen,
@@ -222,6 +223,7 @@ export function ListPanel({
   footer,
 }: {
   search: ReactNode;
+  searchClassName?: string;
   filters: ReactNode;
   /** Filters in effect besides the search box and the quick views. */
   filterCount: number;
@@ -237,7 +239,7 @@ export function ListPanel({
   return (
     <section className="erp-surface overflow-hidden rounded-xl border border-border/85 bg-card">
       <div className="flex flex-wrap items-center gap-2 border-b border-border/80 bg-workspace/70 px-3.5 py-2.5">
-        <div className="min-w-0 flex-1 basis-56 sm:max-w-md">{search}</div>
+        <div className={cn("min-w-0 flex-1 basis-56 sm:max-w-md", searchClassName)}>{search}</div>
         <Button
           type="button"
           variant="outline"

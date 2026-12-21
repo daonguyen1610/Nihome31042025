@@ -1,3 +1,5 @@
+import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
+import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { useUiError } from "@/hooks/useUiError";
 import { useAppSelector } from "@/store";
 import { getUiError } from "@/lib/apiError";
@@ -5,7 +7,7 @@ import { useRequestGuard } from "@/hooks/useRequestGuard";
 import StatTile from "./ConstructionStatTile";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -162,6 +164,7 @@ export const SiteDiaryPanel = ({
   scope,
 }: DesignProjectScopeProps) => {
   const uiError = useUiError();
+  const projectFilter = useContext(ConstructionProjectFilterContext);
   const { t, lang } = useI18n();
   const { toast } = useToast();
   const { has } = usePermissions();
@@ -303,9 +306,15 @@ export const SiteDiaryPanel = ({
   );
 
   const hasActiveFilter =
-    status !== "" || weatherCode !== "" || dateFrom !== "" || dateTo !== "" || search.trim() !== "";
+    projectFilter?.projectId != null ||
+    status !== "" ||
+    weatherCode !== "" ||
+    dateFrom !== "" ||
+    dateTo !== "" ||
+    search.trim() !== "";
 
   const resetFilters = () => {
+    if (projectFilter?.projectId != null) projectFilter.select("all");
     setStatus("");
     setWeatherCode("");
     setDateFrom("");
@@ -558,7 +567,17 @@ export const SiteDiaryPanel = ({
               {t("common.refresh")}
             </Button>
             {canManage && (
-              <Button size="sm" onClick={openCreate} data-testid="diary-new">
+              <Button
+                size="sm"
+                onClick={openCreate}
+                disabled={operationalProjectId == null && designProjectId == null}
+                title={
+                  operationalProjectId == null && designProjectId == null
+                    ? t("construction.common.selectProject")
+                    : undefined
+                }
+                data-testid="diary-new"
+              >
                 <ClipboardList className="mr-2 h-4 w-4" />
                 {t("siteDiary.new")}
               </Button>
@@ -638,6 +657,7 @@ export const SiteDiaryPanel = ({
                 </SelectContent>
               </Select>
             </FieldScope>
+            <ConstructionProjectFilter onChange={() => setPage(1)} />
             <FieldScope>
               <Label className="text-xs text-muted-foreground">
                 {t("siteDiary.filter.search")}
@@ -717,6 +737,12 @@ export const SiteDiaryPanel = ({
                   variant="outline"
                   size="sm"
                   onClick={openCreate}
+                  disabled={operationalProjectId == null && designProjectId == null}
+                  title={
+                    operationalProjectId == null && designProjectId == null
+                      ? t("construction.common.selectProject")
+                      : undefined
+                  }
                   data-testid="diary-empty-new"
                 >
                   <ClipboardList className="mr-2 h-4 w-4" />

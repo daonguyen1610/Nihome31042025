@@ -1,3 +1,4 @@
+import type { ConstructionProjectPageParams } from "@/services/constructionProjectPage";
 import api, { withIdempotencyKey } from "@/lib/api";
 
 export interface RollingPlanSummary {
@@ -91,7 +92,8 @@ export interface RollingPlanLineInput {
 const base = (projectId: number) => `/operational-projects/${projectId}/construction/rolling-plans`;
 
 export const rollingPlansApi = {
-  list: (projectId: number) => api.get<RollingPlanSummary[]>(base(projectId)),
+  list: (projectId: number, params?: ConstructionProjectPageParams) =>
+    api.get<RollingPlanSummary[]>(base(projectId), { params }),
   /** Without a week, the server picks the current week of the site time zone. */
   prefill: (projectId: number, weekStart?: string) =>
     api.get<RollingPlanPrefill>(`${base(projectId)}/prefill`, { params: { weekStart } }),

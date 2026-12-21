@@ -1,3 +1,8 @@
+import { ListPagination } from "@/components/admin/ListPagination";
+import {
+  constructionProjectPageSize,
+  useConstructionProjectPage,
+} from "./useConstructionProjectPage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Ban, CheckCircle2, CircleDashed, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -142,12 +147,14 @@ export function RollingPlanPanel({ projectId }: { projectId: number }) {
     [projectId, uiError],
   );
 
+  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("planId");
   const load = useCallback(
     async (select?: number) => {
       setLoading(true);
       setError(null);
       try {
-        const { data } = await rollingPlansApi.list(projectId);
+        const { data, headers } = await rollingPlansApi.list(projectId, { page, recordId });
+        readTotal(headers["x-total-count"]);
         setSummaries(data);
         const target = select ?? data.find((x) => !x.isClosed)?.id ?? data[0]?.id;
         if (target) await open(target);
@@ -158,11 +165,11 @@ export function RollingPlanPanel({ projectId }: { projectId: number }) {
         setLoading(false);
       }
     },
-    [projectId, uiError, open],
+    [page, recordId, readTotal, projectId, uiError, open],
   );
   useEffect(() => {
-    void load();
-  }, [load]);
+    void load(recordId);
+  }, [load, recordId]);
 
   async function startNew() {
     setActionError(null);
@@ -322,6 +329,15 @@ export function RollingPlanPanel({ projectId }: { projectId: number }) {
 
   return (
     <div className="space-y-5" data-testid="rolling-plans">
+      {!recordId && (
+        <ListPagination
+          page={page}
+          pageSize={constructionProjectPageSize}
+          total={total}
+          onPageChange={setPage}
+          disabled={loading}
+        />
+      )}
       {editor ? (
         <PlanEditor
           editor={editor}

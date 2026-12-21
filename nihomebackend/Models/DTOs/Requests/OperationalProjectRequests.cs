@@ -74,6 +74,7 @@ public sealed class RenameOperationalProjectRequest : IConcurrencyRequest
 
 public class OperationalProjectListParams
 {
+    public int? ProjectId { get; set; }
     public int? CustomerId { get; set; }
     public int? ProjectManagerUserId { get; set; }
     public OperationalProjectStatus? Status { get; set; }

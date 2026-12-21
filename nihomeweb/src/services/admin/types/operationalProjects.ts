@@ -1413,6 +1413,7 @@ export interface OperationalProjectListResponse {
 }
 
 export interface OperationalProjectListParams {
+  projectId?: number;
   customerId?: number;
   projectManagerUserId?: number;
   status?: OperationalProjectStatus;

@@ -10,17 +10,9 @@ const source = await readFile(
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { delegatedProjectFrom, selectAccessibleProjectId, selectDesignProjectId } = await import(
+const { delegatedProjectFrom, selectDesignProjectId } = await import(
   "data:text/javascript;base64," + Buffer.from(compiled).toString("base64")
 );
-
-test("a stale operational-project URL falls back to an accessible project", () => {
-  assert.equal(selectAccessibleProjectId(7128, [{ id: 24 }, { id: 31 }]), 24);
-});
-
-test("an accessible operational-project URL remains selected", () => {
-  assert.equal(selectAccessibleProjectId(31, [{ id: 24 }, { id: 31 }]), 31);
-});
 
 test("a design project from another operational project is rejected", () => {
   assert.equal(selectDesignProjectId(900, 42, [{ id: 41 }, { id: 42 }]), 42);
