@@ -36,7 +36,9 @@ Cấu trúc chung: một Khách hàng có nhiều Dự án, một Dự án có n
 | Số tháng bảo hành trên hợp đồng bán ra và cổng 6: bàn giao và quyết toán (PM trình, người giữ quyền duyệt) | Implemented | Issue #529; User Story 10; FR-052 đến FR-056 |
 | Cổng 7: đóng dự án theo hạn bảo hành, công nợ và khiếu nại; mở lại dự án; nhắc trước khi hết bảo hành | Implemented | Issue #529; User Story 10; FR-057 đến FR-061 |
 | Tab Chờ tôi duyệt cho biên bản nghiệm thu, nhật ký, giấy phép, đề nghị thanh toán, hoàn công, bản vẽ thi công | Target | |
-| Gantt kéo thả, trình dựng luồng duyệt | Target | Cần ước lượng riêng |
+| Tiến độ con trong khung tiến độ tổng: Gantt của nhóm công việc và tab Tiến độ thiết kế, giải trình khi vượt khung | Implemented | User Story 7; FR-073 đến FR-081. Quyết định ủy quyền 21/12/2026, chờ NICON xác nhận. |
+| Gantt kéo thả | Partial | Nhóm công việc và thiết kế đã giao (FR-081). Nhiệm vụ thi công và tiến độ tổng chưa kéo được. |
+| Trình dựng luồng duyệt kéo thả | Target | Cần ước lượng riêng |
 
 ## Sơ đồ luồng
 
@@ -134,7 +136,7 @@ flowchart TD
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Người giữ quyền lập (mặc định Kinh doanh) lập bản nháp: nhập tay,<br/>MS Project XML hoặc Excel"] --> B["Gửi duyệt: xem trước email<br/>từng người nhận"]
+  A["Người giữ quyền lập (mặc định Kinh doanh) lập bản nháp: nhập tay,<br/>MS Project XML hoặc Excel"] --> B["Gửi duyệt: xem trước email"]
   B --> C{"Dự án đã có hợp đồng đầu<br/>ra ngoài Bản nháp và Đã<br/>huỷ?"}
   C -->|"Chưa"| D["Người có quyền duyệt tiến<br/>độ trước hợp đồng"]
   C -->|"Rồi"| E["PM của dự án duyệt"]
@@ -164,6 +166,24 @@ flowchart TD
   C --> H["Mỗi ngày lưu một bản chụp<br/>của Dự án đang thực hiện"]
   H --> I["KPI Độ trễ tiến độ liên phòng<br/>của PM lấy bản chụp cuối tháng"]
   D --> F
+```
+
+### Tiến độ con trong khung tiến độ tổng (Implemented)
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Phòng mở Gantt của nhóm công việc<br/>hoặc tab Tiến độ thiết kế"] --> B["Thêm công việc vào mục WBS<br/>đã phát hành, hoặc sửa ngày, kéo thanh"]
+  B --> C{"Ngày mới so với khung của mục"}
+  C -->|"Trong khung"| S["Lưu"]
+  C -->|"Tạo mới, đổi mục hoặc dời ngày bắt đầu sớm hơn,<br/>mà ngày đó trước khung"| R["Server từ chối, thanh về chỗ cũ"]
+  C -->|"Ngoài khung nhưng không đổi mục,<br/>không dời ngày ra xa khung hơn"| S
+  C -->|"Tạo mới, đổi mục hoặc kết thúc muộn hơn,<br/>mà sau khung và chưa được giải trình phủ"| D["Hộp giải trình: mục, ngày, số ngày vượt,<br/>vượt hạn hợp đồng"]
+  D -->|"Huỷ"| K["Không lưu, thanh về chỗ cũ"]
+  D -->|"Nhập lý do"| E["Lưu ngày và dòng giải trình,<br/>thông báo PM, người lập tiến độ, trưởng nhóm hoặc Design Lead"]
+  P["Bản tiến độ mới thu ngắn hoặc dời mục"] --> W["Cảnh báo khi gửi duyệt và khi duyệt,<br/>lưu danh sách lúc phát hành"]
+  W --> N["Công việc đang mở hiện nhãn<br/>cần sửa ngày hoặc giải trình"]
+  P -->|"Mục có công việc bị gỡ"| X["Chặn phát hành"]
 ```
 
 ## User Scenarios & Testing
@@ -284,7 +304,7 @@ Người giữ quyền lập tiến độ (mặc định Kinh doanh) lập tiế
 
 **Why this priority**: là khung ngày chung cho công việc phòng ban, thiết kế và thi công.
 
-**Independent Test**: lập nháp, nhập từ MS Project XML và Excel, gửi duyệt, phát hành, rồi thử đổi ngày công việc ra ngoài mốc.
+**Independent Test**: lập nháp, nhập từ MS Project XML và Excel, gửi duyệt, phát hành. Sau đó kéo một công việc phòng ban kết thúc sau mốc và nhập lý do.
 
 **Acceptance Scenarios**:
 
@@ -292,9 +312,9 @@ Người giữ quyền lập tiến độ (mặc định Kinh doanh) lập tiế
 2. **Given** phiên bản phát hành trước, **Then** vẫn hiệu lực đến khi bản mới được duyệt. Trả lại cần lý do.
 3. **Given** tệp MS Project XML quá 10 MB hoặc quá 500 công việc, hoặc dòng Excel sai, **When** nhập, **Then** server từ chối và chưa lưu gì. Lỗi Excel báo theo số dòng.
 4. **Given** mã WBS trùng trong cùng phiên bản (không phân biệt hoa thường) hoặc quá 80 ký tự, **Then** server từ chối.
-5. **Given** công việc liên kết bị lệch ra ngoài ngày WBS mới, hoặc mốc nó tham chiếu bị xóa, **When** phát hành, **Then** server từ chối.
+5. **Given** công việc liên kết bị lệch ra ngoài ngày WBS mới, **When** phát hành, **Then** bản vẫn phát hành, màn hình gửi duyệt và duyệt liệt kê công việc đó và server lưu danh sách (FR-077). **Given** mốc đang được công việc tham chiếu bị xóa, **Then** server từ chối.
 6. **Given** phát hành bản mới, **Then** người thực hiện bị ảnh hưởng nhận thông báo kèm ngày mới. Lịch phòng ban không tự đổi ngày.
-7. **Given** gửi duyệt hoặc phát hành, **Then** có xem trước email thực tế của từng người nhận. Đổi người nhận, nội dung, hoặc quá 15 phút thì xem trước lại.
+7. **Given** gửi duyệt hoặc phát hành, **Then** có xem trước email thực tế sẽ gửi; phát hành chỉ có một email, người gửi duyệt ở To, người phát hành và người theo dõi ở CC. Đổi người nhận, nội dung, hoặc quá 15 phút thì xem trước lại.
 8. **Given** email lỗi, **Then** gửi lại tự động qua hàng đợi email duyệt chung. Lỗi lần thứ 5 chuyển Cần xử lý (`NeedsAction`), người có quyền cài đặt hệ thống nhận cảnh báo và bấm Gửi lại ở Hàng đợi email (`/admin/email-queue`) (issue #571 giai đoạn 5).
 
 ### User Story 11 - Tiến độ liên phòng và bảng điều khiển Dự án (Priority: P2)
@@ -387,6 +407,22 @@ Dự án chỉ đóng khi đã bàn giao và quyết toán, hết hạn bảo h�
 
 ## Clarifications
 
+### Session 2026-12-21 (tiến độ con trong khung tiến độ tổng)
+
+Yêu cầu của chủ sở hữu: phòng ban chọn mục trong tiến độ tổng, tạo công việc chi tiết hơn, không được quá thời gian của mục, nếu quá thì cảnh báo và phải giải trình. Chủ sở hữu giao cho Opus quyết định các câu còn lại. Mọi dòng dưới đây là **quyết định ủy quyền 21/12/2026, chờ NICON xác nhận**.
+
+- D1: đầu việc phòng ban và công việc thiết kế được kết thúc sau mốc khi có lý do, không cần duyệt. Quyết định này đảo lời "không được vượt" trong biên bản 31/10/2026; yêu cầu ngày 21/12/2026 mới hơn.
+- D2, D9: bản tiến độ mới thu ngắn mục vẫn phát hành; server cảnh báo và lưu danh sách công việc nằm ngoài khung.
+- D3: chỉ chặn ngày bắt đầu khi lần lưu đưa nó sớm hơn, đổi mục hoặc tạo mới.
+- D3b (Open decision, Ban giám đốc NICON): KPI đúng hạn vẫn so với ngày kết thúc của công việc.
+- D4: lần lưu không đổi mục và không đổi ngày không bị chặn vì khung.
+- D5: việc tính trùng công việc cha và con trong % của hạng mục (FR-065) làm ở issue riêng.
+- D6: nhiệm vụ thi công giữ khung cứng và gia hạn bằng phiếu PH-09.
+- D7, D12, D14: Gantt nhóm công việc và Gantt thiết kế xếp công việc dưới mục WBS của tiến độ tổng (chưa có bản phát hành thì Gantt thiết kế nhóm theo giai đoạn); Gantt tiến độ tổng hiện thanh chỉ xem của mọi phòng.
+- D8, D13, D15: dòng giải trình ghi cùng giao dịch với công việc; giao diện gửi lưu trước, chỉ hỏi lý do khi server yêu cầu.
+- D10: chưa thêm dữ liệu seed cho tiến độ tổng.
+- D11: công việc bị bản mới đẩy ra ngoài chỉ hiện nhãn, không chặn.
+
 ### Session 2026-12-20 (issue #644)
 
 Chủ sở hữu đã trả lời một câu trong issue (18/12/2026): Kinh doanh lập tiến độ tổng ở Dự án. Ngày 20/12/2026 chủ sở hữu giao cho Opus quyết định thay các câu còn lại và làm không hỏi lại. Các quyết định dưới đây là quyết định ủy quyền đó, đang **chờ NICON xác nhận**, và PR ghi rõ để NICON xem lại.
@@ -465,7 +501,7 @@ Chủ sở hữu đã trả lời một câu trong issue (18/12/2026): Kinh doan
 - **FR-016** (Implemented): Chờ tôi duyệt MUST liệt kê các loại hồ sơ: báo giá, đánh giá Cổng 1, xác nhận công việc, xem xét hợp đồng, phụ lục, chuyển bước gói thầu, giá đầu vào, rà soát Tài chính và Kế toán, BOQ, yêu cầu vật tư, phát sinh, tiến độ thi công và tổng thể, đầu việc thiết kế, hồ sơ thiết kế cần góp ý. Hồ sơ do chính người dùng lập MUST NOT hiện.
 - **FR-017** (Implemented): Ủy quyền duyệt MUST theo các ràng buộc ở User Story 5. Server MUST giữ hạn mức của người ủy quyền khi người nhận duyệt.
 - **FR-018** (Implemented): Báo cáo ngày MUST bắt buộc kế hoạch ngày mai, chỉ cho ngày hôm nay, và MUST NOT đổi tiến độ công việc. Người gửi MUST thuộc một phòng ban. Quyền nhận xét MUST là quyền riêng (`work.daily-reports.review`), mặc định cấp cho Trưởng bộ phận của mọi phòng, Chủ nhiệm thiết kế, PM và Admin; Trưởng bộ phận chỉ xem báo cáo của phòng mình.
-- **FR-019** (Implemented): Tiến độ tổng dự án MUST theo phiên bản, duyệt rồi phát hành, không ghi đè bản đã phát hành. Công việc phòng ban, tiến độ thiết kế, công việc thi công, đề xuất nguồn lực, QA/QC và đợt QS MUST chọn mốc WBS đã phát hành, ngày kế hoạch nằm trong ngày của mốc. Mã WBS MUST bắt buộc, tối đa 80 ký tự, không trùng trong phiên bản. Người lập bản nháp MUST là người giữ cả hai quyền `operations.projects.manage` và `crm.opportunities.manage` (mặc định Kinh doanh), không phải PM (chủ sở hữu chốt 18/12/2026, issue #644; đã giao từ trước, chỉ sửa lời mô tả).
+- **FR-019** (Implemented): Tiến độ tổng dự án MUST theo phiên bản, duyệt rồi phát hành, không ghi đè bản đã phát hành. Công việc phòng ban, công việc thiết kế, nhiệm vụ thi công, đề xuất nguồn lực, QA/QC và đợt QS do người dùng tạo hoặc sửa qua biểu mẫu MUST chọn mốc WBS đã phát hành khi Dự án có bản đã phát hành. Đầu việc hệ thống tự tạo (khiếu nại, giấy phép, pháp lý, kế hoạch thầu) chưa có mốc cho tới lần sửa đầu tiên. Lần lưu tạo mới, đổi mốc hoặc đưa ngày bắt đầu sớm hơn MUST có ngày bắt đầu không trước mốc. Ngày kết thúc của đầu việc phòng ban và công việc thiết kế theo FR-073; của nhiệm vụ thi công MUST nằm trong mốc khi lần lưu tạo mới, đổi mốc hoặc đổi ngày. Đề xuất nguồn lực, QA/QC và đợt QS MUST có ngày nằm trong mốc. Lần lưu không đổi mốc và không đổi ngày MUST NOT bị chặn vì khung. Mã WBS MUST bắt buộc, tối đa 80 ký tự, không trùng trong phiên bản. Người lập bản nháp MUST là người giữ cả hai quyền `operations.projects.manage` và `crm.opportunities.manage` (mặc định Kinh doanh), không phải PM (chủ sở hữu chốt 18/12/2026, issue #644; đã giao từ trước, chỉ sửa lời mô tả).
 - **FR-020** (Target): Chờ tôi duyệt MUST mở rộng cho biên bản nghiệm thu, nhật ký công trường, giấy phép, đề nghị thanh toán, hồ sơ hoàn công, bản vẽ thi công.
 - **FR-021** (Partial): Mã dự án MUST theo dạng `PJ-yyyy-nnnn`: `nnnn` đặt lại từ 0001 mỗi năm, không chứa loại hợp đồng; chỉ Quản trị hệ thống đổi mã, chỉ trước cổng 3, bắt buộc ghi lý do (câu 2, `docs/Nicon/MoMs/2026-11-19/Gop_y_lap_trinh_v2_NICON_Management_System.md`). Đã giao: mã đề xuất theo dạng này và quy tắc đổi mã (`OperationalProjectCodeAllocator`, `OperationalProjectService`). Mã cấp khi cơ hội qua cổng 1 (câu 1; quyết định 09/12/2026): chuyển Lead thành Cơ hội cấp mã tạm `TMP-yyyy-nnnn` (`LeadService`), bước duyệt cuối của Cổng 1 đổi sang `PJ-yyyy-nnnn` của năm duyệt và ghi lý do vào lịch sử đổi mã (`OperationalProjectCodeAllocator.IssueGateOneCodeAsync`). Khoảng trống: mã nhập tay không bị ép theo dạng `PJ-yyyy-nnnn` (FR-002).
 - **FR-022** (Implemented): Tiến độ tổng dự án MUST nhập được từ tệp XML của MS Project hoặc mẫu Excel của hệ thống: cấp công việc, mã WBS, tên, ngày, mốc, quan hệ FS/SS/FF/SF kèm lag và baseline. Hệ thống MUST NOT nhập tài nguyên và chi phí và không đọc trực tiếp tệp `.mpp` (câu 11; `MsProjectXmlImporter`, `MasterScheduleExcelImporter`, tối đa 10 MB và 500 công việc mỗi lần nhập).
@@ -510,6 +546,15 @@ Chủ sở hữu đã trả lời một câu trong issue (18/12/2026): Kinh doan
 - **FR-071** (Implemented): Kế hoạch so với thực tế MUST hiện ngay trong thẻ "Tiến độ tổng thể" của màn hình Dự án (không thêm trang hay phần riêng), khi đang xem bản đã phát hành. Phía trên bảng hiện một dải số: % kế hoạch, % thực tế, độ trễ kèm chữ Sớm hoặc Trễ, % khối lượng (chỉ người có `construction.qs.view`), cảnh báo đỏ khi trễ vượt ngưỡng, và các ghi chú (ngày so với hợp đồng, số hạng mục đã liên kết, số công việc chưa tính, ngưỡng đang dùng). Bảng tiến độ tổng có thêm cột "Thực tế" (% thực tế và chữ trạng thái Chậm, Đúng tiến độ, Sớm hoặc Chưa liên kết; hạng mục cha và mốc hiện gạch ngang), và thanh Gantt của hạng mục lá được tô phần % thực tế (đỏ khi Chậm). Cột "Thực tế" hiện % thực tế trên % kế hoạch của hạng mục. Khi trễ, cảnh báo đỏ nêu số điểm phần trăm, phạm vi tính (số hạng mục đã liên kết trên tổng, số còn lại chưa tính) và có nút "Xem hạng mục chậm" để lọc các hạng mục chậm. Trên bảng có bộ lọc Tất cả, Chậm, Chưa liên kết (kèm số lượng) và công tắc Danh sách hoặc Gantt; điện thoại mở bằng Danh sách, màn hình rộng mở bằng Gantt. Danh sách hiện mỗi hạng mục thành một dòng gồm tên, chữ trạng thái, thanh tiến độ, kế hoạch, thực tế, độ lệch (điểm), số công việc và ngày, nên không phải kéo ngang. Gantt cố định tiêu đề bảng và cột tên hạng mục khi cuộn. Thu gọn hạng mục cha ẩn mọi cấp con và công việc đang mở bên dưới. Mở lại giữ trạng thái từng nhánh con. Khi xem cây, có thể thu gọn hoặc mở rộng tất cả hạng mục trong khoảng ngày. Nút thu gọn đủ lớn để bấm trên màn hình cảm ứng. Phần tô chỉ minh họa; ý nghĩa vẫn nằm ở số và chữ trạng thái bên cạnh. Bản chưa phát hành hoặc bản cũ chỉ hiện cây WBS. Bộ lọc về Tất cả khi đổi Dự án hoặc phiên bản. Khi tải số liệu tiến độ lỗi, cây WBS vẫn hiện. API `GET /api/operational-projects/{projectId}/master-schedule/progress` MUST dùng cùng quy tắc xem với tiến độ tổng (`CanReadAsync`) và đòi thêm quyền `operations.projects.view` (thiếu quyền thì 403, kể cả người còn liên quan đến Dự án), không thêm quyền mới ngoài `construction.qs.view` cho phần khối lượng, và trả 404 khi người gọi không xem được, hoặc 200 với trạng thái `NotPublished` khi Dự án chưa có bản đã phát hành (để trang không ghi lỗi 404 cho trạng thái bình thường). Mọi chữ MUST có đủ bốn ngôn ngữ (Việt, Anh, Trung, Nhật), số theo hiến pháp (1,000 và 1,500.5), dùng được ở 390 px.
 - **FR-071a** (Implemented): Lọc theo ngày kế hoạch, tính cả hai đầu khoảng. Giữ hạng mục giao với khoảng chọn, kết hợp bộ lọc trạng thái và đặt lại khi đổi dự án hoặc phiên bản. Gantt hiển thị vạch ngày cho khoảng tối đa 62 ngày, theo tháng cho khoảng dài hơn và theo năm khi vượt 3.660 ngày. Giữ ngày gốc, thời lượng và số liệu tổng dự án. Màu thanh thực tế đi kèm chữ trạng thái. Người xem có thể mở toàn màn hình và thu nhỏ bằng nút hoặc phím Escape. Giữ kiểu xem, bộ lọc và dòng công việc đang mở.
 - **FR-072** (Implemented): Khi chọn số công việc liên kết của một hạng mục lá đang phát hành, người xem MUST thấy tên, người phụ trách, trạng thái và % hoàn thành của các công việc được phép xem. Danh sách mở ngay dưới hạng mục. Mở hạng mục khác sẽ thu gọn danh sách trước. Bấm vào dòng công việc để mở đúng chi tiết đầu việc phòng ban, thiết kế hoặc thi công. Khi mở một công việc thiết kế từ tiến độ tổng, trang chọn đúng công việc và có link trở về tiến độ tổng hoặc mở danh sách công việc thiết kế. Server kiểm tra quyền xem và phạm vi của từng hồ sơ nguồn. Bản cũ và bản nháp chỉ hiện WBS. Bản chụp KPI chỉ lưu số tổng theo FR-069.
+- **FR-073** (Implemented): Với đầu việc phòng ban và công việc thiết kế, server MUST đòi lý do (không trống, tối đa 500 ký tự) khi cả hai điều đúng: (a) sau lần lưu, công việc kết thúc sau mục và không có giải trình phủ; (b) lần lưu là tạo mới, đổi mục, hoặc đưa ngày kết thúc muộn hơn. Giải trình phủ là một dòng đã ghi cho đúng công việc và mục đó, với ngày kết thúc mục không muộn hơn hiện tại và ngày kết thúc công việc không sớm hơn. Thiếu lý do thì server trả 400 mã `SCHEDULE_OVERRUN_REASON_REQUIRED` và không lưu gì. Lý do gửi kèm khi (a) đúng MUST được ghi thành một dòng; khi (a) sai thì bỏ qua.
+- **FR-074** (Implemented): Mỗi dòng giải trình mới MUST gửi thông báo trong ứng dụng cho PM của Dự án, người gửi duyệt bản tiến độ đang phát hành (trống thì người tạo) và trưởng nhóm (đầu việc phòng ban) hoặc Design Lead (công việc thiết kế), bỏ người làm và người không hoạt động. Không gửi email. Lý do trong thông báo cắt ở 300 ký tự.
+- **FR-075** (Implemented): Chi tiết công việc MUST hiện lịch sử giải trình, mới nhất ở trên: mục, ngày kết thúc của mục lúc đó, ngày mới, số ngày vượt, lý do, người ghi, thời điểm. Lịch sử MUST còn khi công việc bị xóa. Xóa vĩnh viễn Dự án MUST liệt kê và xóa lịch sử này.
+- **FR-076** (Implemented): Ngày kết thúc mới sau khung hợp đồng (FR-026) thì hộp giải trình MUST hiện số ngày vượt hạn hợp đồng. Không chặn.
+- **FR-077** (Implemented): Khi phát hành, server MUST lưu vào bản tiến độ, trong cùng giao dịch, danh sách công việc đang mở nằm ngoài khung mới. Trước khi phát hành, màn hình gửi duyệt và duyệt MUST hiện danh sách đó tính trực tiếp. Danh sách nêu công việc của mọi phòng, nên server MUST chỉ trả nó cho người lập tiến độ, người duyệt và người được ủy quyền duyệt. Mục có công việc bị gỡ vẫn chặn phát hành (409). Hộp xác nhận phát hành MUST hiện danh sách này; danh sách đổi sau khi xem thì server từ chối (409) để người duyệt xem lại. Phát hành và lưu công việc của cùng Dự án MUST chạy lần lượt, không xen nhau.
+- **FR-078** (Implemented): Công việc đang mở kết thúc sau mục hoặc bắt đầu trước mục MUST hiện nhãn ở danh sách, Gantt và chi tiết; chi tiết MUST nói khung hiện tại, có nút "Giải trình vượt tiến độ" cho người có quyền sửa (lưu lý do mà không đổi ngày; nhiệm vụ thiết kế ẩn nút khi biểu mẫu còn thay đổi chưa lưu, vì bước Lưu sẽ hỏi lý do) và nói việc cần làm (sửa ngày, giải trình, với nhiệm vụ thi công thì lập phiếu gia hạn PH-09 để xin thêm thời gian, ngày chỉ nới được khi bản tiến độ tổng mới mở rộng mục). Tiến độ tổng MUST hiện số công việc kết thúc sau mục và số cần xử lý. Công việc bắt đầu trước mục chỉ tính vào số cần xử lý.
+- **FR-079** (Implemented): Chi tiết nhóm công việc và tab Tiến độ thiết kế MUST có Gantt cùng bố cục với bảng tiến độ tổng: cột Mã WBS, hạng mục, thời lượng, bắt đầu, kết thúc và trục thời gian (khung dưới 1000 px thì mã và ngày nằm dưới tên), thanh, màu và chú giải giống nhau. Khi có bản phát hành, công việc nằm dưới mục WBS của tiến độ tổng; Gantt thiết kế ghi thêm tên giai đoạn dưới tên nhiệm vụ. Công việc không gắn mục nằm ở cấp gốc. Mặc định chỉ hiện mục WBS có đầu việc của nhóm cùng mục cha; bật công tắc "Hiện toàn bộ tiến độ tổng" thì hiện cả cây và ô tìm. Hạng mục lá có nút thêm công việc hoặc nhiệm vụ thiết kế, mục và ngày điền sẵn. Biểu mẫu thêm đầu việc con MUST điền sẵn mục của cha. Người không xem được tiến độ tổng vẫn thấy đầu việc. Gantt quá 500 dòng MUST có ô tìm để thu hẹp; kết quả giữ dòng cha.
+- **FR-080** (Implemented): Ở chế độ Gantt của tiến độ tổng, mở một hạng mục lá MUST hiện công việc gắn vào của cả ba nguồn thành thanh chỉ xem, theo quyền xem của FR-072. Không kéo thả trong tiến độ tổng.
+- **FR-081** (Implemented): Kéo thả chỉ có ở Gantt của nhóm công việc và tab Tiến độ thiết kế, màn hình từ 768 px có con trỏ chính là chuột hoặc bút (không phải cảm ứng), cho người có quyền sửa. Điện thoại và cảm ứng chỉ xem, chạm thanh để mở công việc. Thanh khớp theo ngày; server từ chối thì thanh về chỗ cũ và hiện lời của server. Công việc đã xong, đang chờ duyệt hoặc đã duyệt không kéo được.
 
 ### Key Entities
 

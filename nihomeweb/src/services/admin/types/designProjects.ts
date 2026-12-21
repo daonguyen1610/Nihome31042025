@@ -1,3 +1,4 @@
+import type { ScheduleFrameResponse } from "./operationalProjects";
 import type { TaskPriority } from "@/lib/taskPriority";
 export type DesignProjectStage = "Concept" | "BasicDesign" | "ShopDrawing" | "Completed";
 
@@ -170,6 +171,7 @@ export interface UpsertDesignScheduleTaskRequest extends UpsertDesignSchedulePha
   ccMemberIds: number[];
   priority?: TaskPriority;
   priorityReason?: string;
+  scheduleOverrunReason?: string;
 }
 
 export interface DesignScheduleQuery {
@@ -244,6 +246,7 @@ export interface DesignScheduleTaskResponse {
   reviewComment?: string | null;
   rowVersion: string;
   priority: TaskPriority;
+  scheduleFrame?: ScheduleFrameResponse | null;
 }
 
 export interface DesignScheduleOutsourceOptionResponse {

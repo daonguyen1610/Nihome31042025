@@ -42,6 +42,10 @@ public sealed class UpsertDesignSchedulePhaseRequest
 
 public sealed class UpsertDesignScheduleTaskRequest
 {
+    /// <summary>Why the task may end after its master-schedule item (FR-073).</summary>
+    [MaxLength(NihomeBackend.Models.ProjectScheduleOverrun.MaxReasonLength, ErrorMessage = "Lý do vượt tiến độ tối đa 500 ký tự.")]
+    public string? ScheduleOverrunReason { get; set; }
+
     /// <summary>Optional: left empty, a new task is numbered in its phase and an edit keeps its code.</summary>
     [MaxLength(80)]
     public string Code { get; set; } = string.Empty;

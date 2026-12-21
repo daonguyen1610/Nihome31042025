@@ -1,3 +1,4 @@
+import type { ScheduleFrameResponse } from "./operationalProjects";
 import type { TaskPriority } from "@/lib/taskPriority";
 export interface ConstructionDrawingResponse {
   ifcReleaseItemId: number;
@@ -66,6 +67,7 @@ export interface ConstructionTaskResponse {
   createdAt: string;
   updatedAt: string;
   priority: TaskPriority;
+  scheduleFrame?: ScheduleFrameResponse | null;
 }
 
 export interface ConstructionTaskListResponse {

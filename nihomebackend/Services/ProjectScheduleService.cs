@@ -38,7 +38,7 @@ public interface IProjectScheduleService
 public sealed record ProjectScheduleEmailPreview(int RecipientUserId, string ToEmail, string Subject, string Body,
     IReadOnlyList<string>? CcEmails = null);
 public sealed record ProjectScheduleEmailPreviewResponse(string PreviewToken, List<ProjectScheduleEmailPreview> Emails,
-    bool EmailEnabled = true);
+    bool EmailEnabled = true, List<ScheduleFrameWarning>? LinkedTaskWarnings = null);
 
 public sealed class ProjectScheduleService(
     AppDbContext db,
@@ -310,16 +310,20 @@ public sealed class ProjectScheduleService(
         List<ProjectScheduleEmailPreview> publicationEmails = [];
         if (request.Decision == "Approve")
         {
+            await ProjectScheduleFrame.LockAsync(db, projectId, ct);
             if (await db.ProjectScheduleRevisions.AnyAsync(item => item.OperationalProjectId == projectId &&
                     item.Id != revision.Id && item.Status == ProjectScheduleRevisionStatus.Published &&
                     item.Version > revision.Version, ct))
                 throw new ProjectScheduleOperationException(
                     "Đã có phiên bản tiến độ mới hơn được phát hành. Hãy trả lại bản này thay vì phát hành.", 409);
             await ValidateLinkedTasksForPublicationAsync(projectId, revision, ct);
+            var linkedWarnings = await LinkedTaskFrameWarningsAsync(projectId, revision, ct);
+            revision.PublishedFrameWarningsJson = JsonSerializer.Serialize(linkedWarnings);
             (publicationUsers, publicationChanges) = await GetPublicationRecipientsAsync(projectId, revision, ct);
             publicationEmails = (await mail.PreviewPublishedAsync(revision, publicationUsers, publicationChanges, callerUserId, ct))
                 .Select(ToPreview).ToList();
-            RequireEmailPreview(request.PreviewToken, projectId, revision, callerUserId, "Publish", null, publicationEmails);
+            RequireEmailPreview(request.PreviewToken, projectId, revision, callerUserId, "Publish", null, publicationEmails,
+                linkedWarnings);
         }
 
         revision.ReviewedAt = DateTime.UtcNow;
@@ -563,43 +567,7 @@ public sealed class ProjectScheduleService(
     private async Task ValidateLinkedTasksForPublicationAsync(
         int projectId, ProjectScheduleRevision revision, CancellationToken ct)
     {
-        var tasks = new List<ProjectScheduleLinkedTask>();
-        var departmentTasks = await ProjectScheduleLinkedWork.DepartmentTasks(db, projectId)
-            .Select(task => new
-            {
-                task.WbsCode,
-                task.Title,
-                NodeId = task.ProjectScheduleNodeId!.Value,
-                task.PlannedStart,
-                task.PlannedEnd,
-            }).ToListAsync(ct);
-        tasks.AddRange(departmentTasks.Select(task => new ProjectScheduleLinkedTask(
-            "công việc phòng ban", $"{task.WbsCode} · {task.Title}", task.NodeId,
-            DateOnly.FromDateTime(task.PlannedStart), DateOnly.FromDateTime(task.PlannedEnd))));
-
-        var designTasks = await ProjectScheduleLinkedWork.DesignTasks(db, projectId)
-            .Select(task => new
-            {
-                task.Code,
-                task.Name,
-                NodeId = task.ProjectScheduleNodeId!.Value,
-                task.PlannedStart,
-                task.PlannedEnd
-            }).ToListAsync(ct);
-        tasks.AddRange(designTasks.Select(task => new ProjectScheduleLinkedTask(
-            "công việc Thiết kế", $"{task.Code} · {task.Name}", task.NodeId, task.PlannedStart, task.PlannedEnd)));
-
-        var constructionTasks = await ProjectScheduleLinkedWork.ConstructionTasks(db, projectId)
-            .Select(task => new
-            {
-                task.TaskCode,
-                task.Name,
-                NodeId = task.ProjectScheduleNodeId!.Value,
-                task.PlannedStart,
-                task.PlannedEnd
-            }).ToListAsync(ct);
-        tasks.AddRange(constructionTasks.Select(task => new ProjectScheduleLinkedTask(
-            "công việc Thi công", $"{task.TaskCode} · {task.Name}", task.NodeId, task.PlannedStart, task.PlannedEnd)));
+        var tasks = await ScheduledTasksAsync(projectId, ct);
 
         var resourceRequests = await db.ConstructionResourceRequests.AsNoTracking()
             .Where(item => item.OperationalProjectId == projectId && item.ProjectScheduleNodeId.HasValue)
@@ -624,6 +592,83 @@ public sealed class ProjectScheduleService(
             "hồ sơ khối lượng QS", item.Code, item.NodeId, null, null)));
 
         ProjectSchedulePublicationValidator.Validate(revision, tasks);
+    }
+
+    /// <summary>The open work of the three task kinds that is outside its item in this version (FR-077).</summary>
+    private async Task<List<ScheduleFrameWarning>> LinkedTaskFrameWarningsAsync(
+        int projectId, ProjectScheduleRevision revision, CancellationToken ct)
+    {
+        var items = revision.Items.ToDictionary(item => item.NodeId);
+        var warnings = new List<ScheduleFrameWarning>();
+        foreach (var task in await ScheduledTasksAsync(projectId, ct))
+        {
+            if (!task.IsOpen || !items.TryGetValue(task.NodeId, out var item)) continue;
+            var startsBefore = task.PlannedStart < item.PlannedStart;
+            var endsAfter = task.PlannedEnd > item.PlannedEnd;
+            if (!startsBefore && !endsAfter) continue;
+            warnings.Add(new ScheduleFrameWarning(task.SourceCode!, task.TaskId, task.Reference,
+                item.WbsCode, task.PlannedStart!.Value, task.PlannedEnd!.Value, item.PlannedStart, item.PlannedEnd,
+                startsBefore, endsAfter));
+        }
+        return warnings.OrderBy(warning => warning.WbsCode, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(warning => warning.Reference, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private async Task<List<ProjectScheduleLinkedTask>> ScheduledTasksAsync(int projectId, CancellationToken ct)
+    {
+        var tasks = new List<ProjectScheduleLinkedTask>();
+        var departmentTasks = await ProjectScheduleLinkedWork.DepartmentTasks(db, projectId)
+            .Select(task => new
+            {
+                task.Id,
+                task.WbsCode,
+                task.Title,
+                task.Status,
+                PackageStatus = task.WorkPackage.Status,
+                NodeId = task.ProjectScheduleNodeId!.Value,
+                task.PlannedStart,
+                task.PlannedEnd,
+            }).ToListAsync(ct);
+        tasks.AddRange(departmentTasks.Select(task => new ProjectScheduleLinkedTask(
+            "công việc phòng ban", $"{task.WbsCode} · {task.Title}", task.NodeId,
+            DateOnly.FromDateTime(task.PlannedStart), DateOnly.FromDateTime(task.PlannedEnd),
+            TaskPrioritySources.WorkTask, task.Id,
+            ProjectScheduleLinkedWork.IsOpen(task.Status, task.PackageStatus))));
+
+        var designTasks = await ProjectScheduleLinkedWork.DesignTasks(db, projectId)
+            .Select(task => new
+            {
+                task.Id,
+                task.Code,
+                task.Name,
+                task.Status,
+                task.ApprovalStatus,
+                DossierStatus = task.DesignProject.Status,
+                NodeId = task.ProjectScheduleNodeId!.Value,
+                task.PlannedStart,
+                task.PlannedEnd
+            }).ToListAsync(ct);
+        tasks.AddRange(designTasks.Select(task => new ProjectScheduleLinkedTask(
+            "công việc Thiết kế", $"{task.Code} · {task.Name}", task.NodeId, task.PlannedStart, task.PlannedEnd,
+            TaskPrioritySources.DesignTask, task.Id,
+            ProjectScheduleLinkedWork.IsOpen(task.Status, task.ApprovalStatus, task.DossierStatus))));
+
+        var constructionTasks = await ProjectScheduleLinkedWork.ConstructionTasks(db, projectId)
+            .Select(task => new
+            {
+                task.Id,
+                task.TaskCode,
+                task.Name,
+                task.Status,
+                NodeId = task.ProjectScheduleNodeId!.Value,
+                task.PlannedStart,
+                task.PlannedEnd
+            }).ToListAsync(ct);
+        tasks.AddRange(constructionTasks.Select(task => new ProjectScheduleLinkedTask(
+            "công việc Thi công", $"{task.TaskCode} · {task.Name}", task.NodeId, task.PlannedStart, task.PlannedEnd,
+            TaskPrioritySources.ConstructionTask, task.Id,
+            ProjectScheduleLinkedWork.IsOpen(task.Status))));
+        return tasks;
     }
 
     public async Task<bool> CanReadAsync(int projectId, int callerUserId, CancellationToken ct)
@@ -670,6 +715,25 @@ public sealed class ProjectScheduleService(
                 .Select(ApproverOf).ToListAsync(ct)
             : await db.Users.AsNoTracking().Where(user => scheduleApproverIds.Contains(user.Id))
                 .OrderBy(user => user.FullName).Select(ApproverOf).ToListAsync(ct);
+        // Draft and pending versions show the live list; a published one shows what was true when it was published.
+        var linkedTaskWarnings = new Dictionary<int, List<ScheduleFrameWarning>?>();
+        foreach (var item in revisions)
+        {
+            // It names every department's tasks, so only the authors and the deciders receive it (FR-077).
+            var seesWarnings = includeUnpublished || item.ApproverUserId == callerUserId ||
+                includePending && item.Status == ProjectScheduleRevisionStatus.PendingApproval;
+            if (!seesWarnings)
+            {
+                linkedTaskWarnings[item.Id] = null;
+                continue;
+            }
+            linkedTaskWarnings[item.Id] = item.Status is ProjectScheduleRevisionStatus.Draft
+                    or ProjectScheduleRevisionStatus.PendingApproval
+                ? await LinkedTaskFrameWarningsAsync(projectId, item, ct)
+                : item.PublishedFrameWarningsJson is null
+                    ? null
+                    : JsonSerializer.Deserialize<List<ScheduleFrameWarning>>(item.PublishedFrameWarningsJson);
+        }
         return new ProjectScheduleResponse
         {
             OperationalProjectId = projectId,
@@ -692,6 +756,7 @@ public sealed class ProjectScheduleService(
                 ReviewComment = item.ReviewComment,
                 PublishedAt = item.PublishedAt,
                 RowVersion = Convert.ToBase64String(item.RowVersion),
+                LinkedTaskWarnings = linkedTaskWarnings[item.Id],
                 Items = item.Items.OrderBy(value => value.SortOrder).ThenBy(value => value.WbsCode).Select(value => new ProjectScheduleItemResponse
                 {
                     NodeId = value.NodeId,
@@ -791,22 +856,25 @@ public sealed class ProjectScheduleService(
         var (users, changes) = await GetPublicationRecipientsAsync(projectId, revision, ct);
         var previews = (await mail.PreviewPublishedAsync(revision, users, changes, callerUserId, ct)).Select(ToPreview).ToList();
         return CreateEmailPreview(projectId, revision, callerUserId, action, null, previews,
-            await db.ApprovalEmailTemplates.AnyAsync(t => t.Code == ProjectScheduleNotifier.Published && t.Enabled, ct));
+            await db.ApprovalEmailTemplates.AnyAsync(t => t.Code == ProjectScheduleNotifier.Published && t.Enabled, ct),
+            await LinkedTaskFrameWarningsAsync(projectId, revision, ct));
     }
 
     private static ProjectScheduleEmailPreview ToPreview(ApprovalEmail row) => new(row.ToUserId, row.ToEmail, row.Subject, row.Body,
         JsonSerializer.Deserialize<List<string>>(row.CcEmailsJson));
 
     private ProjectScheduleEmailPreviewResponse CreateEmailPreview(int projectId, ProjectScheduleRevision revision,
-        int callerUserId, string action, int? recipientUserId, List<ProjectScheduleEmailPreview> emails, bool emailEnabled)
+        int callerUserId, string action, int? recipientUserId, List<ProjectScheduleEmailPreview> emails, bool emailEnabled,
+        List<ScheduleFrameWarning>? linkedWarnings = null)
     {
         var claim = new EmailPreviewClaim(projectId, revision.Id, callerUserId, action, recipientUserId,
-            Convert.ToBase64String(revision.RowVersion), EmailHash(emails), DateTime.UtcNow.AddMinutes(15));
-        return new(previewProtector.Protect(JsonSerializer.Serialize(claim)), emails, emailEnabled);
+            Convert.ToBase64String(revision.RowVersion), PreviewHash(emails, linkedWarnings), DateTime.UtcNow.AddMinutes(15));
+        return new(previewProtector.Protect(JsonSerializer.Serialize(claim)), emails, emailEnabled, linkedWarnings);
     }
 
     private void RequireEmailPreview(string? token, int projectId, ProjectScheduleRevision revision,
-        int callerUserId, string action, int? recipientUserId, IReadOnlyCollection<ProjectScheduleEmailPreview> emails)
+        int callerUserId, string action, int? recipientUserId, IReadOnlyCollection<ProjectScheduleEmailPreview> emails,
+        List<ScheduleFrameWarning>? linkedWarnings = null)
     {
         if (string.IsNullOrWhiteSpace(token))
             throw new ProjectScheduleOperationException("Hãy xem trước email trước khi tiếp tục.");
@@ -817,13 +885,15 @@ public sealed class ProjectScheduleService(
         if (claim is null || claim.ProjectId != projectId || claim.RevisionId != revision.Id ||
             claim.UserId != callerUserId || claim.Action != action || claim.RecipientUserId != recipientUserId ||
             claim.RowVersion != Convert.ToBase64String(revision.RowVersion) ||
-            claim.ContentHash != EmailHash(emails) || claim.ExpiresAt < DateTime.UtcNow)
-            throw new ProjectScheduleOperationException("Nội dung email hoặc người nhận đã thay đổi. Hãy xem lại email trước khi tiếp tục.", 409);
+            claim.ContentHash != PreviewHash(emails, linkedWarnings) || claim.ExpiresAt < DateTime.UtcNow)
+            throw new ProjectScheduleOperationException("Email, người nhận hoặc công việc ngoài khung đã thay đổi. Hãy xem lại trước khi tiếp tục.", 409);
     }
 
-    private static string EmailHash(IEnumerable<ProjectScheduleEmailPreview> emails) =>
+    /// <summary>What the user saw: a change to any of it asks them to look again.</summary>
+    private static string PreviewHash(IEnumerable<ProjectScheduleEmailPreview> emails,
+        List<ScheduleFrameWarning>? linkedWarnings) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(
-            emails.OrderBy(item => item.RecipientUserId)))));
+            new { Emails = emails.OrderBy(item => item.RecipientUserId), Warnings = linkedWarnings }))));
 
     private static string Truncate(string value, int maxLength) =>
         value.Length <= maxLength ? value : string.Concat(value.AsSpan(0, maxLength - 1), "…");

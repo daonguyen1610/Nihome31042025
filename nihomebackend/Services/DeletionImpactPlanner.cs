@@ -644,6 +644,9 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "operations.projectScheduleNodes", DeletionImpactActions.Delete,
             db.ProjectScheduleNodes.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Id.ToString(), ct);
+        await AddAsync(items, "operations.projectScheduleOverruns", DeletionImpactActions.Delete,
+            db.ProjectScheduleOverruns.Where(item => item.OperationalProjectId == projectId), item => item.Id,
+            item => item.WbsCode, ct);
         await AddAsync(items, "operations.workPackages", DeletionImpactActions.Delete,
             db.DepartmentWorkPackages.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Code, ct);

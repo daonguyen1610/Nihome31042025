@@ -20,19 +20,14 @@ public sealed class ProjectSchedulePublicationValidatorTests
     }
 
     [Fact]
-    public void Validate_rejects_task_outside_revised_milestone_window()
+    public void Validate_accepts_work_outside_a_revised_window_because_it_is_only_warned_about()
     {
         var nodeId = Guid.NewGuid();
         var revision = Revision(nodeId, new DateOnly(2026, 6, 10), End);
         var linkedTask = new ProjectScheduleLinkedTask(
             "công việc phòng ban", "1.1 · Ép cọc", nodeId, Start, new DateOnly(2026, 6, 20));
 
-        var error = Assert.Throws<ProjectScheduleOperationException>(
-            () => ProjectSchedulePublicationValidator.Validate(revision, [linkedTask]));
-
-        Assert.Equal(409, error.StatusCode);
-        Assert.Contains("1.1 · Ép cọc", error.Message);
-        Assert.Contains("nằm ngoài khung hạng mục", error.Message);
+        ProjectSchedulePublicationValidator.Validate(revision, [linkedTask]);
     }
 
     [Fact]

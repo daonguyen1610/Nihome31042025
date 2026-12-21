@@ -13,6 +13,7 @@ type Translate = (key: string, params?: Record<string, string | number>) => stri
  * table every error path uses.
  */
 const CODED_ERRORS: Record<string, string> = {
+  SCHEDULE_OVERRUN_REASON_REQUIRED: "scheduleOverrun.error.reasonRequired",
   PAYMENT_BATCH_RUN_CHANGED: "finance.batch.error.runChanged",
   PAYMENT_BATCH_CUTOFF_NOT_PASSED: "finance.batch.error.cutoffNotPassed",
   PAYMENT_BATCH_EMPTY: "finance.batch.error.empty",
@@ -95,6 +96,7 @@ const CODED_ERRORS: Record<string, string> = {
   ROLLING_PLAN_CAUSE_NOT_ALLOWED: "rollingPlans.error.causeNotAllowed",
   ROLLING_PLAN_LINE_LOCKED: "rollingPlans.error.lineLocked",
   APPROVAL_EMAIL_MISSING: "approvalEmail.error.missing",
+  APPROVAL_RECIPIENT_LOCKED: "approvalEmail.error.locked",
   APPROVAL_NO_DECIDER: "approvalEmail.error.noDecider",
   CONSTRUCTION_TASK_IN_ROLLING_PLAN: "rollingPlans.error.taskInRollingPlan",
   DESIGN_PROJECT_NOT_VIEWABLE: "construction.error.dossierNotViewable",
@@ -210,7 +212,11 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
     if (typeof value === "string" || typeof value === "number") params[name] = value;
   if (Array.isArray(raw.drawingCodes)) params.drawingCodes = raw.drawingCodes.join(", ");
   // The people a step cannot reach by email travel beside the code, not under params.
-  if (data.code === "APPROVAL_EMAIL_MISSING" && "people" in data && Array.isArray(data.people))
+  if (
+    /^APPROVAL_(EMAIL_MISSING|RECIPIENT_LOCKED)$/.test(data.code) &&
+    "people" in data &&
+    Array.isArray(data.people)
+  )
     params.names = data.people.map((person: { name?: string }) => person.name ?? "").join(", ");
   // A role is named by its translation key, so it reads in the user's language.
   if (typeof raw.roleLabelKey === "string") params.role = t(raw.roleLabelKey);

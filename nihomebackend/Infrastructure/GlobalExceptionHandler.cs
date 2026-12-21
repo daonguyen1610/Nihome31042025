@@ -87,6 +87,11 @@ public sealed class GlobalExceptionHandler(
         {
             problem.Extensions["code"] = "crm_concurrency_token_invalid";
         }
+        else if (exception is ProjectScheduleOverrunException overrunEx)
+        {
+            problem.Extensions["code"] = ProjectScheduleOverrunException.Code;
+            problem.Extensions["params"] = overrunEx.Params;
+        }
         else if (exception is IdempotencyConflictException)
         {
             problem.Extensions["code"] = "idempotency_key_conflict";
@@ -149,6 +154,11 @@ public sealed class GlobalExceptionHandler(
                 StatusCodes.Status409Conflict,
                 "Concurrent update conflict.",
                 "The record changed. Reload it before trying again."),
+
+            ProjectScheduleOverrunException overrunEx => (
+                StatusCodes.Status400BadRequest,
+                "Schedule overrun reason required.",
+                overrunEx.Message),
 
             IdempotencyConflictException idempotencyEx => (
                 StatusCodes.Status409Conflict,

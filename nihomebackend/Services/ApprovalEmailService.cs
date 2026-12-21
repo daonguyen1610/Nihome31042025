@@ -1,5 +1,6 @@
 using System.Data;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -17,6 +18,15 @@ public sealed class ApprovalEmailMissingException(IReadOnlyList<(int UserId, str
     : ContractValidationException(
         $"Chưa gửi được vì {string.Join(", ", people.Select(p => p.Name))} chưa có email hợp lệ. Nhờ quản trị viên bổ sung email trong hồ sơ người dùng rồi thử lại.",
         "APPROVAL_EMAIL_MISSING")
+{
+    public IReadOnlyList<(int UserId, string Name)> People { get; } = people;
+}
+
+/// <summary>The person an email goes To is locked, so nothing is sent and the sender picks someone else (decision 21/12/2026).</summary>
+public sealed class ApprovalRecipientLockedException(IReadOnlyList<(int UserId, string Name)> people)
+    : ContractValidationException(
+        $"Chưa gửi được vì tài khoản {string.Join(", ", people.Select(p => p.Name))} đã bị khoá. Hãy chọn người khác.",
+        "APPROVAL_RECIPIENT_LOCKED")
 {
     public IReadOnlyList<(int UserId, string Name)> People { get; } = people;
 }
@@ -40,6 +50,12 @@ public static class ApprovalEmailErrors
             code = missing.Code,
             message = missing.Message,
             people = missing.People.Select(person => new { userId = person.UserId, name = person.Name }),
+        },
+        ApprovalRecipientLockedException locked => new
+        {
+            code = locked.Code,
+            message = locked.Message,
+            people = locked.People.Select(person => new { userId = person.UserId, name = person.Name }),
         },
         ApprovalNoDeciderException none => new
         {
@@ -79,18 +95,30 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
         return users.Where(u => !ApprovalEmailRecipients.HasEmail(u.Email)).Select(u => (u.Id, u.FullName ?? u.Email)).ToList();
     }
 
+    /// <summary>Locked accounts among <paramref name="userIds"/>.</summary>
+    public async Task<List<(int UserId, string Name)>> LockedAsync(IEnumerable<int> userIds, CancellationToken ct)
+    {
+        var ids = userIds.Distinct().ToList();
+        var users = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id) && !u.IsActive)
+            .Select(u => new { u.Id, u.FullName, u.Email }).ToListAsync(ct);
+        return users.Select(u => (u.Id, u.FullName ?? u.Email)).ToList();
+    }
+
     /// <summary>Whether the email of <paramref name="code"/> is sent; a switched-off or missing template queues nothing.</summary>
     public Task<bool> IsEnabledAsync(string code, CancellationToken ct) =>
         db.ApprovalEmailTemplates.AsNoTracking().AnyAsync(t => t.Code == code && t.Enabled, ct);
 
     /// <summary>
-    /// Stops a send when one of the people has no valid email, naming them (FR-042). An email ADMIN switched off
+    /// Stops a send when one of the people is locked or has no valid email, naming them (FR-042). An email ADMIN switched off
     /// is never sent, so it never blocks the step (decision 11/12/2026).
     /// </summary>
     public async Task EnsureReachableAsync(string code, IEnumerable<int> userIds, CancellationToken ct)
     {
         if (!await IsEnabledAsync(code, ct)) return;
-        var missing = await WithoutEmailAsync(userIds, ct);
+        var people = userIds.ToList();
+        var locked = await LockedAsync(people, ct);
+        if (locked.Count > 0) throw new ApprovalRecipientLockedException(locked);
+        var missing = await WithoutEmailAsync(people, ct);
         if (missing.Count > 0) throw new ApprovalEmailMissingException(missing);
     }
 
@@ -134,19 +162,19 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
     }
 
     /// <summary>
-    /// Adds one request row for several approvers (everyone who may decide the step): it goes to the submitter and copies
-    /// every approver and their delegates. Saves nothing: the flow's own save commits it.
+    /// Adds one request row for several approvers (everyone who may decide the step): it goes to the first of them and
+    /// copies the others, their delegates and the submitter. Saves nothing: the flow's own save commits it.
     /// </summary>
     public async Task EnqueueGroupRequestAsync(string code, string refType, int refId, IReadOnlyCollection<int> approverIds,
         int submitterId, IReadOnlySet<int> authorIds, Dictionary<string, string> values, string link, CancellationToken ct,
-        IReadOnlyCollection<int>? flowCcIds = null)
+        IReadOnlyCollection<int>? flowCcIds = null, bool copySubmitter = true)
     {
         if (approverIds.Count == 0 || await LoadAsync(code, ct) is not { } loaded) return;
         var delegateIds = await DelegateIdsAsync(approverIds, loaded.Definition.Source, ct);
         var people = await PeopleAsync([submitterId, .. approverIds, .. delegateIds, .. flowCcIds ?? []], ct);
         var asked = approverIds.Select(id => people[id]).ToList();
         var recipient = ApprovalEmailRecipients.ForGroupRequest(people[submitterId], asked,
-            delegateIds.Select(id => people[id]), authorIds, (flowCcIds ?? []).Select(id => people[id]));
+            delegateIds.Select(id => people[id]), authorIds, (flowCcIds ?? []).Select(id => people[id]), copySubmitter);
         values["recipientName"] = string.Join(", ", asked.Select(person => person.Name));
         db.ApprovalEmails.Add(Row(loaded, recipient, ApprovalEmailKinds.Request, refType, refId, values, link));
     }
@@ -326,7 +354,10 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
         return message;
     }
 
-    /// <summary>Before sending: the recipient is still active with the same address, and a delegate's delegation is still in force.</summary>
+    /// <summary>
+    /// Before sending: the recipient is still active with the same address, and a delegate's delegation is still in
+    /// force. A CC address no active user holds any more is dropped from the email and listed as skipped.
+    /// </summary>
     private async Task<string?> RecheckAsync(ApprovalEmail message, CancellationToken ct)
     {
         if (!ApprovalEmailRecipients.HasEmail(message.ToEmail)) return ErrInvalid;
@@ -341,8 +372,34 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
                     && d.StartDate <= today && d.EndDate >= today && d.DelegateUserId == message.ToUserId, ct))
                 return ErrChanged;
         }
+        await DropStaleCcAsync(message, ct);
         return null;
     }
+
+    private async Task DropStaleCcAsync(ApprovalEmail message, CancellationToken ct)
+    {
+        var copied = JsonSerializer.Deserialize<List<string>>(message.CcEmailsJson) ?? [];
+        if (copied.Count == 0) return;
+        var held = (await db.Users.AsNoTracking().Where(u => u.IsActive && u.Email != null && copied.Contains(u.Email.Trim()))
+            .Select(u => u.Email!.Trim()).ToListAsync(ct)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var stale = copied.Where(address => !held.Contains(address)).ToList();
+        if (stale.Count == 0) return;
+
+        // The queue screen shows the skipped names; an address nobody holds is shown as it is.
+        var names = await db.Users.AsNoTracking().Where(u => u.Email != null && stale.Contains(u.Email.Trim()))
+            .Select(u => new { userId = u.Id, name = u.FullName ?? u.Email!, email = u.Email!.Trim() }).ToListAsync(ct);
+        var skipped = JsonSerializer.Deserialize<List<SkippedRecipient>>(message.SkippedCcJson) ?? [];
+        skipped.AddRange(stale.Select(address => names.FirstOrDefault(n => string.Equals(n.email, address, StringComparison.OrdinalIgnoreCase)) is { } known
+            ? new SkippedRecipient(known.userId, known.name)
+            : new SkippedRecipient(0, address)));
+        message.SkippedCcJson = JsonSerializer.Serialize(skipped);
+        message.CcEmailsJson = JsonSerializer.Serialize(copied.Except(stale));
+        logger.LogWarning("Approval email CC dropped: operation=recheck outcome=cc_skipped emailId={EmailId} count={Count}",
+            message.Id, stale.Count);
+    }
+
+    private sealed record SkippedRecipient(
+        [property: JsonPropertyName("userId")] int UserId, [property: JsonPropertyName("name")] string Name);
 
     /// <summary>A row left in Sending may or may not have been delivered, so it is not sent again without a person's choice.</summary>
     private async Task SweepStuckAsync(CancellationToken ct)

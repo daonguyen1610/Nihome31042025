@@ -41,6 +41,9 @@ public sealed class ProjectScheduleProgressService(
         if (loaded is null) return new ProjectScheduleProgressResponse { AsOfDate = today, Status = NotPublishedStatus };
 
         var progress = loaded.Progress;
+        var states = await FrameStatesAsync(projectId, ct);
+        var overruns = states.Where(entry => entry.State.OverrunState != ProjectScheduleFrame.Inside).ToList();
+        var overrunsByNode = overruns.ToLookup(entry => entry.NodeId);
         return new ProjectScheduleProgressResponse
         {
             AsOfDate = today,
@@ -55,6 +58,9 @@ public sealed class ProjectScheduleProgressService(
             Status = progress.Status.ToString(),
             Quantity = await QuantityAsync(projectId, callerUserId, ct),
             Contract = await ContractAsync(projectId, loaded.Revision, ct),
+            OverrunTaskCount = overruns.Count,
+            NeedsActionCount = states.Count(entry => entry.State.StartsBeforeItem ||
+                entry.State.OverrunState is ProjectScheduleFrame.Unexplained or ProjectScheduleFrame.OutsideFrame),
             Rows = progress.Leaves.OrderBy(row => row.PlannedStart).ThenBy(row => row.WbsCode, StringComparer.OrdinalIgnoreCase)
                 .Select(row => new ProjectScheduleProgressRowResponse
                 {
@@ -68,6 +74,7 @@ public sealed class ProjectScheduleProgressService(
                     DelayPercent = row.DelayPercent,
                     Status = row.Status.ToString(),
                     LinkedCount = row.LinkedCount,
+                    OverrunCount = overrunsByNode[row.NodeId].Count(),
                 }).ToList(),
         };
     }
@@ -145,12 +152,22 @@ public sealed class ProjectScheduleProgressService(
                     task.Title,
                     task.WorkPackageId,
                     task.Status,
+                    task.PlannedStart,
+                    task.PlannedEnd,
+                    ParentId = task.ParentTaskId,
+                    PackageStatus = task.WorkPackage.Status,
                     Owner = task.AssigneeUser.FullName ?? task.AssigneeUser.Email,
                     Percent = task.Status == WorkTaskStatus.Completed || task.Status == WorkTaskStatus.Verified ? 100 : task.ProgressPercent,
                 }).ToListAsync(ct);
+            var states = await ProjectScheduleFrame.StatesAsync(db, TaskPrioritySources.WorkTask, tasks.Select(task =>
+                new FrameRow(task.Id, projectId, nodeId, DateOnly.FromDateTime(task.PlannedStart),
+                    DateOnly.FromDateTime(task.PlannedEnd),
+                    ProjectScheduleLinkedWork.IsOpen(task.Status, task.PackageStatus))).ToList(), ct);
             work.AddRange(tasks.Select(task => new ProjectScheduleLinkedWorkResponse("WorkPackage", task.Id,
                 task.Title, task.Owner, task.Percent, task.Status.ToString(),
-                $"/admin/work-packages/{task.WorkPackageId}?taskId={task.Id}")));
+                $"/admin/work-packages/{task.WorkPackageId}?taskId={task.Id}",
+                DateOnly.FromDateTime(task.PlannedStart), DateOnly.FromDateTime(task.PlannedEnd), task.ParentId,
+                states.GetValueOrDefault(task.Id))));
         }
         if (canOpenProject && await permissions.HasAsync(callerUserId, "design.projects.view", ct))
         {
@@ -171,12 +188,21 @@ public sealed class ProjectScheduleProgressService(
                     task.Name,
                     task.DesignProjectId,
                     task.Status,
+                    task.ApprovalStatus,
+                    DossierStatus = task.DesignProject.Status,
+                    task.PlannedStart,
+                    task.PlannedEnd,
+                    ParentId = task.ParentTaskId,
                     Owner = task.AssigneeMember.User.FullName ?? task.AssigneeMember.User.Email,
                     Percent = task.Status == DesignScheduleStatus.Completed ? 100 : task.ProgressPercent,
                 }).ToListAsync(ct);
+            var states = await ProjectScheduleFrame.StatesAsync(db, TaskPrioritySources.DesignTask, tasks.Select(task =>
+                new FrameRow(task.Id, projectId, nodeId, task.PlannedStart, task.PlannedEnd,
+                    ProjectScheduleLinkedWork.IsOpen(task.Status, task.ApprovalStatus, task.DossierStatus))).ToList(), ct);
             work.AddRange(tasks.Select(task => new ProjectScheduleLinkedWorkResponse("Design", task.Id,
                 task.Name, task.Owner, task.Percent, task.Status.ToString(),
-                $"/admin/design-projects/{task.DesignProjectId}?tab=schedule&taskId={task.Id}")));
+                $"/admin/design-projects/{task.DesignProjectId}?tab=schedule&taskId={task.Id}",
+                task.PlannedStart, task.PlannedEnd, task.ParentId, states.GetValueOrDefault(task.Id))));
         }
         if (await permissions.HasAsync(callerUserId, "construction.tasks.view", ct) &&
             await projectAccess.CanAccessConstructionProjectsAsync(callerUserId, [projectId], ct,
@@ -190,12 +216,18 @@ public sealed class ProjectScheduleProgressService(
                     task.Id,
                     task.Name,
                     task.Status,
+                    task.PlannedStart,
+                    task.PlannedEnd,
                     Owner = task.Owner == null ? null : task.Owner.FullName ?? task.Owner.Email,
                     Percent = task.Status == ConstructionTaskStatus.Completed ? 100 : task.ProgressPercent,
                 }).ToListAsync(ct);
+            var states = await ProjectScheduleFrame.StatesAsync(db, TaskPrioritySources.ConstructionTask,
+                tasks.Select(task => new FrameRow(task.Id, projectId, nodeId, task.PlannedStart, task.PlannedEnd,
+                    ProjectScheduleLinkedWork.IsOpen(task.Status))).ToList(), ct);
             work.AddRange(tasks.Select(task => new ProjectScheduleLinkedWorkResponse("Construction", task.Id,
                 task.Name, task.Owner, task.Percent, task.Status.ToString(),
-                $"/admin/construction/cm/schedule?tab=tasks&projectId={projectId}&taskId={task.Id}")));
+                $"/admin/construction/cm/schedule?tab=tasks&projectId={projectId}&taskId={task.Id}",
+                task.PlannedStart, task.PlannedEnd, null, states.GetValueOrDefault(task.Id))));
         }
         return work.OrderBy(task => task.Source).ThenBy(task => task.Title).ThenBy(task => task.Id).ToList();
     }
@@ -229,6 +261,58 @@ public sealed class ProjectScheduleProgressService(
             .Concat(construction.Select(row => new WorkProgress(row.Node,
                 row.Status == ConstructionTaskStatus.Completed ? 100 : row.ProgressPercent)))
             .ToList();
+    }
+
+    /// <summary>The frame state of every open linked task, for the counts.</summary>
+    private async Task<List<(Guid NodeId, ScheduleFrameResponse State)>> FrameStatesAsync(int projectId, CancellationToken ct)
+    {
+        var department = (await DepartmentProgressTasks(projectId).Select(task => new
+        {
+            task.Id,
+            Node = task.ProjectScheduleNodeId!.Value,
+            task.Status,
+            task.PlannedStart,
+            task.PlannedEnd,
+            PackageStatus = task.WorkPackage.Status,
+        }).ToListAsync(ct))
+            .Select(task => new FrameRow(task.Id, projectId, task.Node, DateOnly.FromDateTime(task.PlannedStart),
+                DateOnly.FromDateTime(task.PlannedEnd),
+                ProjectScheduleLinkedWork.IsOpen(task.Status, task.PackageStatus))).ToList();
+        var design = (await DesignProgressTasks(projectId).Select(task => new
+        {
+            task.Id,
+            Node = task.ProjectScheduleNodeId!.Value,
+            task.Status,
+            task.ApprovalStatus,
+            task.PlannedStart,
+            task.PlannedEnd,
+            DossierStatus = task.DesignProject.Status,
+        }).ToListAsync(ct))
+            .Select(task => new FrameRow(task.Id, projectId, task.Node, task.PlannedStart, task.PlannedEnd,
+                ProjectScheduleLinkedWork.IsOpen(task.Status, task.ApprovalStatus, task.DossierStatus))).ToList();
+        var construction = (await ProjectScheduleLinkedWork.ConstructionTasks(db, projectId).Select(task => new
+        {
+            task.Id,
+            Node = task.ProjectScheduleNodeId!.Value,
+            task.Status,
+            task.PlannedStart,
+            task.PlannedEnd,
+        }).ToListAsync(ct))
+            .Select(task => new FrameRow(task.Id, projectId, task.Node, task.PlannedStart, task.PlannedEnd,
+                ProjectScheduleLinkedWork.IsOpen(task.Status))).ToList();
+
+        var result = new List<(Guid, ScheduleFrameResponse)>();
+        foreach (var (source, rows) in new[]
+                 {
+                     (TaskPrioritySources.WorkTask, department), (TaskPrioritySources.DesignTask, design),
+                     (TaskPrioritySources.ConstructionTask, construction),
+                 })
+        {
+            var states = await ProjectScheduleFrame.StatesAsync(db, source, rows, ct);
+            result.AddRange(rows.Where(row => states.ContainsKey(row.TaskId))
+                .Select(row => (row.NodeId, states[row.TaskId])));
+        }
+        return result;
     }
 
     private IQueryable<DepartmentWorkTask> DepartmentProgressTasks(int projectId) =>

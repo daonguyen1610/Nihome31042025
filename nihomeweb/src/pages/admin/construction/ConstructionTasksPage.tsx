@@ -97,6 +97,8 @@ import {
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone, todayIsoDate } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
+import { needsScheduleAction } from "@/lib/scheduleFrame";
+import { ScheduleFrameBadge } from "@/components/admin/schedule/ScheduleFrameBadge";
 
 const CONSTRUCTION_STATUSES: ConstructionTaskStatus[] = [
   "Planned",
@@ -625,7 +627,13 @@ export function ConstructionTasksPanel({
     const detailMilestone = detailScheduleItems.find(
       (item) => item.nodeId === detailForm.projectScheduleNodeId,
     );
+    // A save that keeps the item and dates is never blocked by a window that moved later.
+    const scheduleChanged =
+      detailForm.projectScheduleNodeId !== (detail.projectScheduleNodeId ?? "") ||
+      detailForm.plannedStart !== detail.plannedStart.slice(0, 10) ||
+      detailForm.plannedEnd !== detail.plannedEnd.slice(0, 10);
     if (
+      scheduleChanged &&
       detailMilestone &&
       (detailForm.plannedStart < detailMilestone.plannedStart ||
         detailForm.plannedEnd > detailMilestone.plannedEnd)
@@ -813,6 +821,7 @@ export function ConstructionTasksPanel({
         </ConstructionStatusBadge>
       )}
       <TaskPriorityBadge priority={row.priority} />
+      <ScheduleFrameBadge frame={row.scheduleFrame} />
     </div>
   );
 
@@ -1483,6 +1492,16 @@ export function ConstructionTasksPanel({
                         setDetailForm((f) => f && { ...f, priorityReason })
                       }
                     />
+                  )}
+                  {detail.scheduleFrame && needsScheduleAction(detail.scheduleFrame) && (
+                    <p role="alert" className="text-sm text-destructive">
+                      {t("scheduleFrame.window", {
+                        wbs: detail.scheduleFrame.wbsCode,
+                        start: formatDate(detail.scheduleFrame.itemStart, lang),
+                        end: formatDate(detail.scheduleFrame.itemEnd, lang),
+                      })}
+                      . {t("scheduleFrame.nextStep.constructionTask")}
+                    </p>
                   )}
                   <TaskPriorityHistory
                     load={() => adminApi.getConstructionTaskPriorityHistory(detail.id)}

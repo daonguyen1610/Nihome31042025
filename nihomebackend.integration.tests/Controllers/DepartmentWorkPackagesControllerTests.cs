@@ -1481,6 +1481,85 @@ public sealed class DepartmentWorkPackagesControllerTests(NihomeWebApplicationFa
         (await WithDbAsync(db => db.DepartmentWorkPackages.AnyAsync(item => item.Id == id))).Should().BeTrue();
     }
 
+    [Fact]
+    public async Task TaskEndingAfterItsMasterItem_NeedsAReason_KeepsHistoryAndNotifies()
+    {
+        var seed = await SeedProjectScopeAsync();
+        Task<int> UserAsync(string roleCode) => WithDbAsync(db => db.Users
+            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode[roleCode])
+            .Select(user => user.Id).SingleAsync());
+        var (headId, managerId, saleId) = (await UserAsync("DEPT_HEAD:PROCUREMENT"), await UserAsync("PM"), await UserAsync("SALE"));
+        var (packageId, nodeId) = await WithDbAsync(async db =>
+        {
+            (await db.OperationalProjects.SingleAsync(item => item.Id == seed.ProjectId)).ProjectManagerUserId = managerId;
+            var node = await ScheduleFrameFixture.PublishAsync(
+                db, seed.ProjectId, saleId, new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 20));
+            var package = new DepartmentWorkPackage
+            {
+                Code = $"WP-FRAME-{Guid.NewGuid():N}"[..24],
+                Name = "Cung ứng cọc móng",
+                OperationalProjectId = seed.ProjectId,
+                DepartmentRoleGroupId = seed.DepartmentGroupId,
+                LeadUserId = headId,
+                Status = WorkPackageStatus.Active,
+                CreatedByUserId = headId,
+                UpdatedByUserId = headId,
+            };
+            db.DepartmentWorkPackages.Add(package);
+            await db.SaveChangesAsync();
+            return (package.Id, node);
+        });
+        object Body(string end, string? reason, string? rowVersion = null) => new
+        {
+            wbsCode = "SUP-01",
+            title = "Giao cọc bê tông",
+            assigneeUserId = seed.DepartmentStaffId,
+            approverUserId = seed.DepartmentLeadId,
+            projectScheduleNodeId = nodeId,
+            plannedStart = "2026-11-05T00:00:00Z",
+            plannedEnd = end,
+            scheduleOverrunReason = reason,
+            rowVersion,
+        };
+        var tasksPath = $"/api/work-packages/{packageId}/tasks";
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:PROCUREMENT"));
+
+        var refused = await SendAsync(HttpMethod.Post, tasksPath, Body("2026-11-25T00:00:00Z", null));
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest, await refused.Content.ReadAsStringAsync());
+        var error = await ReadJsonAsync(refused);
+        error.GetProperty("code").GetString().Should().Be("SCHEDULE_OVERRUN_REASON_REQUIRED");
+        error.GetProperty("params").GetProperty("daysOver").GetInt32().Should().Be(5);
+        (await WithDbAsync(db => db.DepartmentWorkTasks.AnyAsync(item => item.WorkPackageId == packageId))).Should().BeFalse();
+
+        var created = await SendAsync(HttpMethod.Post, tasksPath, Body("2026-11-25T00:00:00Z", "Nhà máy cọc giao chậm"));
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        var task = await ReadJsonAsync(created);
+        var taskId = task.GetProperty("id").GetInt32();
+        task.GetProperty("scheduleFrame").GetProperty("overrunState").GetString().Should().Be("OverrunExplained");
+
+        var rowVersion = task.GetProperty("rowVersion").GetString();
+        var unexplained = await SendAsync(HttpMethod.Put, $"{tasksPath}/{taskId}",
+            Body("2026-11-28T00:00:00Z", null, rowVersion), rowVersion);
+        unexplained.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var tooLong = await SendAsync(HttpMethod.Put, $"{tasksPath}/{taskId}",
+            Body("2026-11-28T00:00:00Z", new string('a', 501), rowVersion), rowVersion);
+        tooLong.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var extended = await SendAsync(HttpMethod.Put, $"{tasksPath}/{taskId}",
+            Body("2026-11-28T00:00:00Z", "Chờ kiểm định lô cọc", rowVersion), rowVersion);
+        extended.StatusCode.Should().Be(HttpStatusCode.OK, await extended.Content.ReadAsStringAsync());
+
+        var history = await ReadJsonAsync(await Client.GetAsync($"{tasksPath}/{taskId}/schedule-overruns"));
+        history.EnumerateArray().Select(row => row.GetProperty("daysOver").GetInt32()).Should().Equal(8, 5);
+        var notified = await WithDbAsync(db => db.Notifications
+            .Where(item => item.TemplateCode == "project.schedule.overrun" && item.RefEntityId == seed.ProjectId)
+            .Select(item => item.UserId).ToListAsync());
+        notified.Should().Contain([managerId, saleId]).And.NotContain(headId);
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ARCHITECT"));
+        (await Client.GetAsync($"{tasksPath}/{taskId}/schedule-overruns")).StatusCode
+            .Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.Forbidden);
+    }
+
     private Task<int> SeedLifecyclePackageAsync((int ProjectId, int DepartmentGroupId, int DepartmentLeadId, int DepartmentStaffId, int KpiDefinitionId) seed, WorkPackageStatus status) => WithDbAsync(async db =>
     {
         var admin = await db.Users.Where(item => item.RoleEntity != null && item.RoleEntity.Code == "SUPER_ADMIN").Select(item => item.Id).SingleAsync();

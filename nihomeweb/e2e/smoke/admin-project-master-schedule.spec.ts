@@ -505,8 +505,12 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
       plannedStart: "2026-06-08",
       plannedEnd: "2026-06-15",
     });
+    // A design task may end after its item only with a written reason.
     expect(outsideFrame.status()).toBe(400);
-    expect(await outsideFrame.text()).toContain("nằm trong khung WBS 1.1");
+    expect(await outsideFrame.json()).toMatchObject({
+      code: "SCHEDULE_OVERRUN_REASON_REQUIRED",
+      params: { wbsCode: "1.1", daysOver: 5 },
+    });
 
     const constructionInside = await api.post("/api/construction-tasks", {
       headers: adminHeaders,
@@ -621,7 +625,7 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
       plannedEnd: "2026-06-14",
     });
     expect(staleFrame.status()).toBe(400);
-    expect(await staleFrame.text()).toContain("2026-06-12");
+    expect(await staleFrame.json()).toMatchObject({ params: { itemEnd: "2026-06-12" } });
 
     const notifications = await expectJson<Array<{ templateCode?: string; body?: string }>>(
       await api.get("/api/notifications?take=50", {
@@ -662,7 +666,11 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
     await expect(revisionSelect).toContainText(`v${revision2.version}`);
     const scheduleCard = page.locator("#project-master-schedule");
     const openLinkedWork = scheduleCard.getByRole("button", { name: "3 công việc · 1.1" });
-    const linkedWork = scheduleCard.getByRole("region", { name: "Công việc của hạng mục 1.1" });
+    // A panel in the list view, a row group under the item in the Gantt view.
+    const linkedWorkName = { name: "Công việc của hạng mục 1.1" };
+    const linkedWork = scheduleCard
+      .getByRole("region", linkedWorkName)
+      .or(scheduleCard.getByRole("rowgroup", linkedWorkName));
     const constructionTaskTitle = "Thi công ép cọc theo WBS 1.1";
     await page.route(
       `**${scheduleUrl(projectId)}/progress/*/items/*/work`,
@@ -883,6 +891,34 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
       ).toBeVisible();
     }
     expect(browserErrors).toEqual([]);
+
+    // Dragging a design task past its master-schedule item asks why; cancelling keeps the old dates.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/admin/design-projects/${designProject.id}/coordination?tab=schedule`);
+    await page.getByRole("button", { name: "Theo ngày" }).click();
+    const bar = page.getByRole("button", { name: new RegExp(`${designTaskTitle}: `) });
+    const handle = page.getByTitle(new RegExp(`^Đổi ngày kết thúc của .*${designTaskTitle}$`));
+    const dragEndByDays = async (days: number) => {
+      await handle.scrollIntoViewIfNeeded();
+      const grip = (await handle.boundingBox())!;
+      // The task runs 02/06 to 05/06, so its bar is four days wide.
+      const dayWidth = (await bar.boundingBox())!.width / 4;
+      const y = grip.y + grip.height / 2;
+      await page.mouse.move(grip.x + grip.width / 2, y);
+      await page.mouse.down();
+      await page.mouse.move(grip.x + grip.width / 2 + dayWidth * days, y, { steps: 8 });
+      await page.mouse.up();
+    };
+    const reason = page.getByRole("dialog", { name: "Giải trình vượt tiến độ" });
+    await dragEndByDays(10);
+    await expect(reason).toContainText("vượt 3 ngày");
+    await reason.getByRole("button", { name: "Huỷ" }).click();
+    await expect(bar).toHaveAccessibleName(/02\/06\/2026 – 05\/06\/2026$/);
+    await dragEndByDays(10);
+    await reason.getByRole("textbox").fill("Khách đổi phương án, cần thêm một vòng triển khai");
+    await reason.getByRole("button", { name: "Lưu kèm giải trình" }).click();
+    await expect(bar).toHaveAccessibleName(/02\/06\/2026 – 15\/06\/2026$/);
+    await expect(page.getByText("Vượt 3 ngày, đã giải trình").first()).toBeVisible();
   });
 
   test("after the upstream contract is signed only the project PM can approve", async ({ api }) => {

@@ -1,3 +1,4 @@
+import type { ScheduleFrameWarning } from "@/services/admin/types/operationalProjects";
 import type { ContentItem } from "@/services/contentApi";
 
 export interface UpsertActivityRequest {
@@ -312,9 +313,12 @@ export interface ProjectScheduleEmailPreview {
   toEmail: string;
   subject: string;
   body: string;
+  ccEmails?: string[] | null;
 }
 
 export interface ProjectScheduleEmailPreviewResponse {
+  /** Open tasks outside their item, shown before publishing. */
+  linkedTaskWarnings?: ScheduleFrameWarning[] | null;
   previewToken: string;
   emails: ProjectScheduleEmailPreview[];
   /** False when ADMIN turned this email off: the action still goes ahead, without an email. */

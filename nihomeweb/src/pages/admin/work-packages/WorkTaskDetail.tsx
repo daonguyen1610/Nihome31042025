@@ -15,6 +15,7 @@ import type {
 import { taskPath } from "./taskPath";
 import { taskStatusKey } from "./workPackageFormatting";
 import { TaskPriorityBadge, TaskPrioritySelect } from "@/components/admin/TaskPriority";
+import { ScheduleOverrunHistory } from "@/components/admin/schedule/ScheduleOverrunHistory";
 import { TaskPriorityHistory } from "@/components/admin/TaskPriorityHistory";
 import type { TaskPriority } from "@/lib/taskPriority";
 
@@ -30,6 +31,7 @@ type Props = {
   attachmentsOpen: boolean;
   onOpenAttachments: () => void;
   onPriorityChange: (priority: TaskPriority) => void;
+  onExplainOverrun?: (reason: string) => void;
 };
 
 /** Content of the task dialog. */
@@ -42,6 +44,7 @@ export function WorkTaskDetail({
   attachmentsOpen,
   onOpenAttachments,
   onPriorityChange,
+  onExplainOverrun,
 }: Props) {
   const location = useLocation();
   if (!task)
@@ -148,6 +151,13 @@ export function WorkTaskDetail({
       {related("workPackages.taskDetail.parent", parent ? [parent] : [])}
       {related("workPackages.taskDetail.subtasks", subtasks)}
       {related("workPackages.taskDetail.predecessors", predecessors)}
+      <ScheduleOverrunHistory
+        frame={task.scheduleFrame}
+        source="workTask"
+        load={() => adminApi.getWorkTaskScheduleOverruns(detail.id, task.id)}
+        version={task.rowVersion}
+        onExplain={onExplainOverrun}
+      />
       <TaskPriorityHistory
         load={() => adminApi.getWorkTaskPriorityHistory(detail.id, task.id)}
         version={task.rowVersion}

@@ -51,13 +51,13 @@ public sealed class ProjectScheduleNotifier(AppDbContext db, ApprovalEmailServic
             new HashSet<int> { authorId }, values, link, ct);
     }
 
-    /// <summary>The old approver and the delegates who got their request no longer need to decide; the author who moved the schedule is copied.</summary>
+    /// <summary>The old approver and the delegates who got their request no longer need to decide; the author is not copied, because the new approver's request already copies them.</summary>
     public async Task QueueReassignedAsync(ProjectScheduleRevision revision, int oldApproverId, int authorId, CancellationToken ct)
     {
         if (Link(revision) is not { } link) return;
         var values = await ValuesAsync(revision, "Tiến độ tổng thể đã chuyển người duyệt khác", "", authorId, ct);
         var delegates = await Emails.RequestDelegatesAsync(Requested, RefType, revision.Id, oldApproverId, ct);
-        await Emails.EnqueueResultAsync(Reassigned, RefType, revision.Id, oldApproverId, [authorId], values, link, ct, delegates);
+        await Emails.EnqueueResultAsync(Reassigned, RefType, revision.Id, oldApproverId, [], values, link, ct, delegates);
     }
 
     /// <summary>The rejection goes to the author, copying the approver and a delegate who pressed the button.</summary>
@@ -70,17 +70,18 @@ public sealed class ProjectScheduleNotifier(AppDbContext db, ApprovalEmailServic
         await EnqueueResultAsync(Rejected, RefType, revision.Id, AuthorOf(revision), approverId, actedByUserId, values, link, ct);
     }
 
-    /// <summary>One publication email per follower with a valid email, as it will be queued; people without email are skipped.</summary>
+    /// <summary>
+    /// The publication email as it will be queued: one for the event, to the person who sent the schedule, copying the
+    /// approver and the followers. Empty when the email is switched off.
+    /// </summary>
     public async Task<List<ApprovalEmail>> PreviewPublishedAsync(ProjectScheduleRevision revision, IEnumerable<int> followers,
         string changes, int publisherId, CancellationToken ct)
     {
-        var rows = new List<ApprovalEmail>();
-        if (Link(revision) is not { } link) return rows;
+        if (Link(revision) is not { } link) return [];
         var values = await ValuesAsync(revision, PublishedEvent, changes, publisherId, ct);
-        foreach (var follower in await ReachableAsync(followers, ct))
-            if (await Emails.PreviewResultAsync(Published, RefType, revision.Id, follower, [], values, link, ct) is { } row)
-                rows.Add(row);
-        return rows;
+        var row = await Emails.PreviewResultAsync(Published, RefType, revision.Id, AuthorOf(revision), [publisherId],
+            values, link, ct, await ReachableAsync(followers, ct));
+        return row is null ? [] : [row];
     }
 
     public async Task QueuePublishedAsync(ProjectScheduleRevision revision, IEnumerable<int> followers, string changes,
@@ -88,8 +89,8 @@ public sealed class ProjectScheduleNotifier(AppDbContext db, ApprovalEmailServic
     {
         if (Link(revision) is not { } link) return;
         var values = await ValuesAsync(revision, PublishedEvent, changes, publisherId, ct);
-        foreach (var follower in await ReachableAsync(followers, ct))
-            await Emails.EnqueueResultAsync(Published, RefType, revision.Id, follower, [], values, link, ct);
+        await Emails.EnqueueResultAsync(Published, RefType, revision.Id, AuthorOf(revision), [publisherId], values, link, ct,
+            await ReachableAsync(followers, ct));
     }
 
     /// <summary>Who sent the schedule; one sent before the sender was stored goes to its creator.</summary>

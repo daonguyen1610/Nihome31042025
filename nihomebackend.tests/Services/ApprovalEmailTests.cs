@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NihomeBackend.Data;
@@ -70,13 +72,13 @@ public class ApprovalEmailRecipientsTests
     }
 
     [Fact]
-    public void GroupRequest_IsOneEmailToTheSubmitter_CopyingEveryApproverAndDelegate()
+    public void GroupRequest_IsOneEmailToTheFirstApprover_CopyingTheOthersTheDelegatesAndTheSubmitter()
     {
         var row = ApprovalEmailRecipients.ForGroupRequest(P(9), [P(1), P(2), P(1)], [P(5), P(6, active: false)],
             new HashSet<int> { 9 }, [P(7)]);
 
-        Assert.Equal(9, row.To.Id);
-        Assert.Equal([1, 2, 5, 7], row.Cc.Select(p => p.Id));
+        Assert.Equal(1, row.To.Id);
+        Assert.Equal([2, 5, 7, 9], row.Cc.Select(p => p.Id));
     }
 
     [Fact]
@@ -84,18 +86,20 @@ public class ApprovalEmailRecipientsTests
     {
         var row = ApprovalEmailRecipients.ForGroupRequest(P(9), [P(1), P(2, "")], [], new HashSet<int> { 9 });
 
-        Assert.Equal([1], row.Cc.Select(p => p.Id));
+        Assert.Equal(1, row.To.Id);
+        Assert.Equal([9], row.Cc.Select(p => p.Id));
         Assert.Equal([2], row.SkippedCc.Select(p => p.Id));
     }
 
     [Fact]
-    public void GroupRequest_MovesToTheFirstApproverWithEmail_WhenTheSubmitterHasNone()
+    public void GroupRequest_LeavesOutASubmitterWhoAlreadyGetsAnEmailForTheEvent()
     {
-        var row = ApprovalEmailRecipients.ForGroupRequest(P(9, ""), [P(1, ""), P(2), P(3)], [], new HashSet<int> { 9 });
+        var row = ApprovalEmailRecipients.ForGroupRequest(P(9), [P(1, ""), P(2), P(3)], [], new HashSet<int> { 9 },
+            copySubmitter: false);
 
         Assert.Equal(2, row.To.Id);
         Assert.Equal([3], row.Cc.Select(p => p.Id));
-        Assert.Equal([1, 9], row.SkippedCc.Select(p => p.Id).Order());
+        Assert.Equal([1], row.SkippedCc.Select(p => p.Id));
     }
 
     [Fact]
@@ -262,6 +266,27 @@ public class ApprovalEmailDeliveryTests : IDisposable
         Assert.Equal((ApprovalEmail.NeedsAction, ApprovalEmailService.ErrInvalid), (invalid.Status, invalid.LastErrorCode));
         Assert.Equal((ApprovalEmail.NeedsAction, ApprovalEmailService.ErrUnknown), (stuck.Status, stuck.LastErrorCode));
         _mail.Verify(m => m.SendEmailWithCcAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CopiedPersonWhoIsLockedOrChangedAddress_IsDroppedFromTheCcAndListedAsSkipped()
+    {
+        var role = await _db.Roles.SingleAsync();
+        ApplicationUser Person(string name, string email, bool active, string phone) =>
+            new() { FullName = name, Email = email, PhoneNumber = phone, PasswordHash = "x", RoleEntity = role, IsActive = active };
+        _db.AddRange(Person("Bình", "binh@nicon.vn", true, "0900000002"), Person("Chi", "chi@nicon.vn", false, "0900000003"));
+        await _db.SaveChangesAsync();
+        var row = Queue();
+        row.CcEmailsJson = """["binh@nicon.vn","chi@nicon.vn","cu@nicon.vn"]""";
+        await _db.SaveChangesAsync();
+
+        await _sut.SendDueAsync(CancellationToken.None);
+
+        Assert.Equal((ApprovalEmail.Sent, """["binh@nicon.vn"]"""), (row.Status, row.CcEmailsJson));
+        Assert.Equal(["Chi", "cu@nicon.vn"], JsonSerializer.Deserialize<JsonElement[]>(row.SkippedCcJson)!
+            .Select(person => person.GetProperty("name").GetString()).Order(StringComparer.Ordinal));
+        _mail.Verify(m => m.SendEmailWithCcAsync("an@nicon.vn",
+            It.Is<IReadOnlyCollection<string>>(cc => cc.Single() == "binh@nicon.vn"), "s", "b", It.IsAny<CancellationToken>()), Times.Once);
     }
 
     private void Template(bool enabled)

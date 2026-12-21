@@ -93,6 +93,10 @@ import {
   type WorkPackagePurpose,
   type WorkPackageStatus,
 } from "@/services/adminApi";
+import { useScheduleOverrunPrompt } from "@/components/admin/schedule/useScheduleOverrunPrompt";
+import { workTaskRequestFrom } from "./workTaskRequest";
+import type { DateRange } from "@/lib/scheduleTimeline";
+import type { ProjectScheduleItemResponse } from "@/services/admin/types/operationalProjects";
 
 const dateValue = (value?: string | null) => value?.slice(0, 10) ?? "";
 function suggestTaskWbsCode(tasks: DepartmentWorkTaskResponse[], parentTaskId: number | null) {
@@ -861,30 +865,18 @@ export function useDepartmentWorkPackages() {
       setSaving(false);
     }
   };
-  const openTask = (task?: DepartmentWorkTaskResponse, parent?: DepartmentWorkTaskResponse) => {
+  const openTask = (
+    task?: DepartmentWorkTaskResponse,
+    parent?: DepartmentWorkTaskResponse,
+    item?: ProjectScheduleItemResponse,
+  ) => {
     setTaskEditing(task ?? null);
     setKpiEnabled(Boolean(task?.kpiDefinitionId));
     setTaskFiles([]);
     taskFileKeys.current.clear();
     setTaskForm(
       task
-        ? {
-            parentTaskId: task.parentTaskId ?? null,
-            wbsCode: task.wbsCode,
-            title: task.title,
-            description: task.description ?? "",
-            departmentRoleGroupId: task.departmentRoleGroupId,
-            assigneeUserId: task.assigneeUserId,
-            approverUserId: task.approverUserId ?? null,
-            kpiDefinitionId: task.kpiDefinitionId ?? null,
-            projectScheduleNodeId: task.projectScheduleNodeId ?? null,
-            priority: task.priority,
-            plannedStart: dateValue(task.plannedStart),
-            plannedEnd: dateValue(task.plannedEnd),
-            ccUserIds: task.ccUserIds,
-            predecessorTaskIds: task.predecessorTaskIds,
-            rowVersion: task.rowVersion,
-          }
+        ? workTaskRequestFrom(task)
         : {
             parentTaskId: parent?.id ?? null,
             wbsCode: suggestTaskWbsCode(detail?.tasks ?? [], parent?.id ?? null),
@@ -895,10 +887,13 @@ export function useDepartmentWorkPackages() {
             assigneeUserId: 0,
             approverUserId: null,
             kpiDefinitionId: null,
-            projectScheduleNodeId: null,
+            // A subtask starts on its parent's master-schedule item.
+            projectScheduleNodeId: item?.nodeId ?? parent?.projectScheduleNodeId ?? null,
             priority: DEFAULT_TASK_PRIORITY,
-            plannedStart: dateValue(parent?.plannedStart ?? detail?.plannedStart),
-            plannedEnd: dateValue(parent?.plannedEnd ?? detail?.plannedEnd),
+            plannedStart: dateValue(
+              item?.plannedStart ?? parent?.plannedStart ?? detail?.plannedStart,
+            ),
+            plannedEnd: dateValue(item?.plannedEnd ?? parent?.plannedEnd ?? detail?.plannedEnd),
             ccUserIds: [],
             predecessorTaskIds: [],
           },
@@ -1134,6 +1129,7 @@ export function useDepartmentWorkPackages() {
       toast({ variant: "destructive", title: uiError(cause, t("workPackages.error.save")) });
     }
   };
+  const overrun = useScheduleOverrunPrompt();
   const saveTask = async () => {
     if (
       !detail ||
@@ -1186,10 +1182,12 @@ export function useDepartmentWorkPackages() {
       toast({ variant: "destructive", title: t("workPackages.validation.masterWbsRequired") });
       return;
     }
-    if (
-      frameNode &&
-      (taskForm.plannedStart < frameNode.plannedStart || taskForm.plannedEnd > frameNode.plannedEnd)
-    ) {
+    // Only the start is blocked here, and only when this save moves it; a late end asks for a reason.
+    const startMoved =
+      !taskEditing ||
+      taskEditing.projectScheduleNodeId !== taskForm.projectScheduleNodeId ||
+      taskForm.plannedStart < taskEditing.plannedStart.slice(0, 10);
+    if (frameNode && startMoved && taskForm.plannedStart < frameNode.plannedStart) {
       toast({
         variant: "destructive",
         title: t("workPackages.validation.masterWbsDates", { wbs: frameNode.wbsCode }),
@@ -1204,9 +1202,14 @@ export function useDepartmentWorkPackages() {
       plannedEnd: apiDate(taskForm.plannedEnd),
     };
     try {
-      const saved = taskEditing
-        ? (await adminApi.updateWorkTask(detail.id, taskEditing.id, body, newIdempotencyKey())).data
-        : (await adminApi.addWorkTask(detail.id, body, newIdempotencyKey())).data;
+      const saved = await overrun.withReason(async (scheduleOverrunReason) => {
+        const request = { ...body, scheduleOverrunReason };
+        return taskEditing
+          ? (await adminApi.updateWorkTask(detail.id, taskEditing.id, request, newIdempotencyKey()))
+              .data
+          : (await adminApi.addWorkTask(detail.id, request, newIdempotencyKey())).data;
+      });
+      if (!saved) return;
       const uploads = await uploadTaskFiles(saved.id, taskFiles);
       setTaskFiles(uploads.failed);
       if (uploads.error) {
@@ -1228,6 +1231,36 @@ export function useDepartmentWorkPackages() {
       });
     } finally {
       setSaving(false);
+    }
+  };
+  /**
+   * Saves dates from a Gantt drag, or an overrun reason on unchanged dates; false leaves the bar where it was.
+   */
+  const moveTask = async (task: DepartmentWorkTaskResponse, range: DateRange, reason?: string) => {
+    if (!detail) return false;
+    const body = {
+      ...workTaskRequestFrom(task),
+      plannedStart: apiDate(range.start),
+      plannedEnd: apiDate(range.end),
+    };
+    try {
+      const saved = await overrun.withReason((scheduleOverrunReason) =>
+        adminApi.updateWorkTask(
+          detail.id,
+          task.id,
+          { ...body, scheduleOverrunReason: scheduleOverrunReason ?? reason },
+          newIdempotencyKey(),
+        ),
+      );
+      if (!saved) return false;
+      toast({ title: t("scheduleGantt.saved") });
+      await load();
+      return true;
+    } catch (cause) {
+      toast({ variant: "destructive", title: uiError(cause, t("workPackages.error.save")) });
+      // A stale row would make every later drag of this bar fail too.
+      await load();
+      return false;
     }
   };
   const transitionPackage = async (status: WorkPackageStatus) => {
@@ -1749,6 +1782,8 @@ export function useDepartmentWorkPackages() {
     await run?.(reason);
   };
   return {
+    overrunDialog: overrun.dialog,
+    moveTask,
     canConfirm,
     LIST_PAGE_SIZE,
     view,
