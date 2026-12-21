@@ -607,6 +607,11 @@ export const PunchListPanel = ({
   };
 
   // ---- render helpers ----
+  const overdueLabel = (row: PunchItemResponse) =>
+    row.overdueDays
+      ? t("punch.status.overdueDays").replace("{count}", groupNumber(row.overdueDays))
+      : t("punch.status.Overdue");
+
   const renderBadges = (row: PunchItemResponse) => (
     <div className="flex flex-wrap items-center gap-1">
       <ConstructionStatusBadge tone={PUNCH_SEVERITY_TONE[row.severity]}>
@@ -617,7 +622,7 @@ export const PunchListPanel = ({
       </ConstructionStatusBadge>
       {row.isOverdue && (
         <ConstructionStatusBadge tone={OVERDUE_TONE}>
-          {t("punch.status.Overdue")}
+          {overdueLabel(row)}
         </ConstructionStatusBadge>
       )}
     </div>
@@ -997,7 +1002,7 @@ export const PunchListPanel = ({
                             </ConstructionStatusBadge>
                             {row.isOverdue && (
                               <ConstructionStatusBadge tone={OVERDUE_TONE}>
-                                {t("punch.status.Overdue")}
+                                {overdueLabel(row)}
                               </ConstructionStatusBadge>
                             )}
                           </div>

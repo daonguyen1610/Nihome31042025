@@ -37,7 +37,8 @@ public class PunchItemResponse
     public string? Note { get; set; }
 
     /// <summary>Server-computed: Deadline &lt; today &amp; not Verified/Cancelled.</summary>
-    public bool IsOverdue { get; set; }
+    public bool IsOverdue => OverdueDays > 0;
+    public int OverdueDays { get; set; }
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

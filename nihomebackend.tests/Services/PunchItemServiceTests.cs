@@ -223,6 +223,33 @@ public class PunchItemServiceTests : IDisposable
         await Assert.ThrowsAsync<PunchItemOperationException>(() => _sut.BulkDeleteAsync(Array.Empty<int>()));
     }
 
+    [Theory]
+    [InlineData(PunchStatus.Open, -3, 3)]
+    [InlineData(PunchStatus.InProgress, -2, 2)]
+    [InlineData(PunchStatus.Fixed, -1, 1)]
+    [InlineData(PunchStatus.Verified, -1, 0)]
+    [InlineData(PunchStatus.Cancelled, -1, 0)]
+    [InlineData(PunchStatus.Open, 0, 0)]
+    [InlineData(PunchStatus.Open, 1, 0)]
+    [InlineData(PunchStatus.Open, null, 0)]
+    public async Task Overdue_days_match_detail_filter_and_count(PunchStatus status, int? offset, int expectedDays)
+    {
+        var created = await _sut.CreateAsync(Req(), _userId);
+        var item = await _db.PunchItems.SingleAsync(p => p.Id == created.Id);
+        item.Status = status;
+        item.Deadline = offset.HasValue ? DateOnly.FromDateTime(DateTime.UtcNow).AddDays(offset.Value) : null;
+        await _db.SaveChangesAsync();
+
+        var detail = await _sut.GetAsync(item.Id);
+        Assert.NotNull(detail);
+        Assert.Equal(expectedDays, detail.OverdueDays);
+        Assert.Equal(expectedDays > 0, detail.IsOverdue);
+        var overdue = await _sut.ListAsync(new PunchItemListParams { OverdueOnly = true });
+        Assert.Equal(expectedDays > 0 ? 1 : 0, overdue.OverdueCount);
+        Assert.Equal(overdue.OverdueCount, overdue.Items.Count);
+        if (expectedDays > 0) Assert.Equal(expectedDays, Assert.Single(overdue.Items).OverdueDays);
+    }
+
     [Fact]
     public async Task ListAsync_flags_overdue_and_filters()
     {
