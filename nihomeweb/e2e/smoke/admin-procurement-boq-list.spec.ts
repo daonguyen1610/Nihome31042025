@@ -381,6 +381,17 @@ test("BOQ detail keeps project context and safely edits a draft", async ({
   await expect.poll(() => updatePayload).not.toBeNull();
   await expect(page.locator("#boq-edit-code-1")).toHaveCount(0);
   await expect(page.getByRole("cell", { name: "MAT-NEW" })).toBeVisible();
+  const total = page.getByTestId("boq-revision-total");
+  const beforeFilter = await total.innerText();
+  const added = page.getByRole("row").filter({ hasText: "MAT-NEW" });
+  const share = added.getByTestId("boq-budget-share");
+  await expect(share).toContainText("50%");
+  const originalShare = await share.innerText();
+  await page.getByTestId("boq-line-search").fill("MAT-NEW");
+  await expect(page.getByRole("cell", { name: "MAT-1", exact: true })).toHaveCount(0);
+  await expect(total).toHaveText(beforeFilter);
+  expect(await share.innerText()).toBe(originalShare);
+  await page.getByTestId("boq-line-search").clear();
 
   await page.route(/\/api\/(?:v1\/)?users\/me\/permissions$/, (route) =>
     route.fulfill({
@@ -460,6 +471,10 @@ test("BOQ register browses all projects and sends filters and pagination to the 
   await expect(
     page.getByTestId("procurement-register").getByRole("link", { name: "R1" }),
   ).toHaveAttribute("href", `/admin/procurement-control/projects/${projectId}/boq/720001`);
+  const headers = page.getByTestId("procurement-register").getByRole("columnheader");
+  await expect(headers).toHaveCount(4);
+  await expect(headers.first()).toHaveText(/Mã BOQ|BOQ code/i);
+  await expect(headers.nth(1)).toHaveText(/Dự án vận hành|Operational project/i);
   expect(requests[0].has("projectId")).toBe(false);
   await page.getByTestId("pagination-next").click();
   await expect(

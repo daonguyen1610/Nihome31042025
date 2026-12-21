@@ -14,6 +14,12 @@ Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), gi�
 
 RFQ & So sánh giá, Kiểm soát cung ứng và Thực hiện mua hàng mặc định mở danh sách trên tất cả dự án thuộc phạm vi người dùng. Máy chủ áp dụng quyền, từ khóa, dự án và trạng thái trước khi đếm và lấy từng trang. Chọn hồ sơ để mở chi tiết hoặc vào nghiệp vụ của dự án (Implemented).
 
+Chi tiết BOQ hiển thị tổng dự toán, trạng thái và số dòng của phiên bản. Tìm theo mã hoặc mô tả giữ nguyên tổng dự toán. Tỷ trọng của dòng có giá tính theo tổng phiên bản, kể cả khi tìm kiếm hoặc đổi sheet. Ẩn tỷ trọng nếu tổng không dương hoặc dòng chưa có giá (Implemented).
+
+Kiểm soát cung ứng dùng chung cách hiển thị mã, dự án, trạng thái và ngày cập nhật trên năm thẻ. Danh sách yêu cầu cho phép lọc cả phiếu chờ Chỉ huy trưởng kiểm tra và phiếu bị trả về để sửa. Chi tiết yêu cầu vật tư ưu tiên giá trị, hạn cần và người phụ trách. Tìm theo mã hoặc mô tả trong phiếu giữ nguyên giá trị và số dòng của phiếu. Cảnh báo hiển thị mức chênh lệch và trạng thái xử lý. Người dùng chọn lại trạng thái đang lọc để xem tất cả. Máy và nhân công, hồ sơ IFC hiển thị trạng thái bên cạnh mã hồ sơ (Implemented).
+
+**Implemented**: Danh sách liên dự án ghi rõ mã hoặc tên hồ sơ theo từng loại, dự án vận hành, trạng thái và ngày tương ứng. Điện thoại hiển thị nhãn ngay cạnh dữ liệu. Bảng trên máy tính giữ tiêu đề kể cả khi không có kết quả. Danh sách máy tách nơi đang giữ và người giữ thành hai cột.
+
 Trong một dự án, Kiểm soát cung ứng và Thực hiện mua hàng chỉ tải danh sách và dữ liệu hỗ trợ cho thẻ đang mở. Khi đổi thẻ hoặc bộ lọc, trang bỏ qua kết quả cũ đến muộn. Thứ tự và tên thẻ giữ nguyên khi mở dự án (Implemented).
 
 ## Trạng thái giao hàng

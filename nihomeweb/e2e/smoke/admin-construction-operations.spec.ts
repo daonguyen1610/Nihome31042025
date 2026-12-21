@@ -431,6 +431,9 @@ test("BCH loads all projects by default and sends pagination and project filters
 
   await page.goto("/admin/construction/bch/operations");
   await expect(page.getByRole("link", { name: "RR-FIRST" })).toBeVisible();
+  const firstRow = page.getByTestId("construction-register-resources").locator("tbody tr").first();
+  await expect(firstRow.getByText(/Mã đề xuất nguồn lực|Resource request code/i)).toBeVisible();
+  await expect(firstRow.getByText(/Dự án vận hành|Operational project/i)).toBeVisible();
   await expect(page).not.toHaveURL(/projectId=/);
   await page.getByTestId("pagination-next").click();
   await expect(page.getByRole("link", { name: "RR-SECOND" })).toBeVisible();

@@ -1,3 +1,4 @@
+import { ControlCode } from "./ControlRecord";
 import { BoqUsageIndicator } from "@/components/admin/BoqUsageIndicator";
 import { type ReactNode } from "react";
 import { Eye, PackageCheck, PackageMinus, Plus, Star } from "lucide-react";
@@ -90,9 +91,7 @@ export const BoqPanel = ({
               {rows.map((row) => (
                 <tr className="transition-colors hover:bg-info-soft" key={row.id}>
                   <td className="px-3.5 py-3 font-medium">
-                    <span className="inline-flex items-center rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-semibold text-warning-strong">
-                      R{row.revisionNumber}
-                    </span>
+                    <ControlCode code={`R${row.revisionNumber}`} />
                     {row.isFinal && (
                       <Badge className="ml-2" variant="secondary">
                         {t("procurement.boq.final")}
@@ -267,8 +266,10 @@ export const RequestPanel = ({
           >
             <>
               {rows.map((row) => (
-                <tr className="border-b" key={row.id}>
-                  <td className="px-3 py-3 font-medium">{row.code}</td>
+                <tr className="border-b last:border-0 hover:bg-workspace" key={row.id}>
+                  <td className="px-3 py-3 font-medium">
+                    <ControlCode code={row.code} />
+                  </td>
                   <td className="px-3 py-3">{status(row.status)}</td>
                   <td className="px-3 py-3">{formatDate(row.requiredAt)}</td>
                   <td className="px-3 py-3">

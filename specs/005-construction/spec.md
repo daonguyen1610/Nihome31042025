@@ -16,6 +16,7 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 
 - **Implemented**: Các sổ Thi công, BCH và CM hiển thị nhãn trạng thái bằng chữ và màu theo từng nghiệp vụ.
 - **Implemented**: Mở danh sách Thi công, BCH và CM trên mọi dự án người dùng có quyền xem. Dự án là bộ lọc tùy chọn. Máy chủ áp dụng quyền truy cập, tìm kiếm và bộ lọc trước khi đếm và phân trang. Mỗi yêu cầu chỉ tải trang đang xem. Mở hồ sơ giữ đúng dự án và quy trình hiện có. Người dùng vào dự án cụ thể khi lập hồ sơ hoặc làm việc với tiến độ chi tiết.
+- **Implemented**: Danh sách liên dự án ghi rõ mã hoặc tên hồ sơ theo từng loại, dự án vận hành, trạng thái và ngày tương ứng. Điện thoại hiển thị nhãn ngay cạnh dữ liệu. Bảng trên máy tính giữ tiêu đề kể cả khi không có kết quả.
 - **Implemented**: Danh sách mặc định hiển thị **Tất cả dự án**. Chọn **Dự án** cạnh ô tìm kiếm. Máy chủ áp dụng đồng thời dự án, từ khóa và trạng thái. Đề xuất nguồn lực lọc thêm theo loại. Đổi dự án giữ các bộ lọc khác và quay về trang đầu. Thanh thông tin dự án dùng khi mở khu vực làm việc của dự án.
 - **Implemented**: Đề xuất nguồn lực mở trang chi tiết từ danh sách BCH và CM. Trang có mã, lý do, tình trạng, dữ liệu cần và lịch sử duyệt của hồ sơ. Người dùng quay lại danh sách theo dự án và thao tác theo quyền hiện hành.
 

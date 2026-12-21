@@ -848,6 +848,32 @@ export function ConstructionTasksPanel({
     </div>
   );
 
+  const emptyList = rows.length === 0 && (
+    <PageEmpty
+      message={t(hasActiveFilter ? "constructionTasks.emptyFiltered" : "constructionTasks.empty")}
+      action={
+        canManage &&
+        !hasActiveFilter && (
+          <Button
+            type="button"
+            size="sm"
+            onClick={openCreate}
+            disabled={operationalProjectId == null && designProjectId == null}
+            title={
+              operationalProjectId == null && designProjectId == null
+                ? t("construction.common.selectProject")
+                : undefined
+            }
+            data-testid="construction-empty-new"
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            {t("constructionTasks.new")}
+          </Button>
+        )
+      }
+    />
+  );
+
   return (
     <>
       <div className="space-y-6" data-testid="construction-tasks-page">
@@ -1040,32 +1066,6 @@ export function ConstructionTasksPanel({
           <PageLoading />
         ) : error ? (
           <PageError message={error} onRetry={() => void fetchList()} />
-        ) : rows.length === 0 ? (
-          <PageEmpty
-            message={t(
-              hasActiveFilter ? "constructionTasks.emptyFiltered" : "constructionTasks.empty",
-            )}
-            action={
-              canManage &&
-              !hasActiveFilter && (
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={openCreate}
-                  disabled={operationalProjectId == null && designProjectId == null}
-                  title={
-                    operationalProjectId == null && designProjectId == null
-                      ? t("construction.common.selectProject")
-                      : undefined
-                  }
-                  data-testid="construction-empty-new"
-                >
-                  <Plus className="mr-2 h-4 w-4" />
-                  {t("constructionTasks.new")}
-                </Button>
-              )
-            }
-          />
         ) : view === "list" ? (
           <>
             {/* Mobile cards (< md) — desktop table drops the important
@@ -1108,6 +1108,12 @@ export function ConstructionTasksPanel({
                       <div className="mt-1 line-clamp-2 text-base font-semibold text-foreground">
                         {row.name}
                       </div>
+                      <p className="mt-1 break-words text-xs text-muted-foreground">
+                        {t("register.column.project")} ·{" "}
+                        {[row.operationalProjectCode, row.operationalProjectName]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
                     </div>
                     {canManage && (
                       <div onClick={(e) => e.stopPropagation()} role="presentation">
@@ -1183,6 +1189,7 @@ export function ConstructionTasksPanel({
                         <th className="w-8 px-3 py-3">
                           <Checkbox
                             aria-label={t("constructionTasks.action.selectAll")}
+                            disabled={rows.length === 0}
                             checked={rows.length > 0 && selected.size === rows.length}
                             onCheckedChange={(v) => toggleSelectAll(!!v)}
                             data-testid="construction-select-all"
@@ -1191,12 +1198,13 @@ export function ConstructionTasksPanel({
                       )}
                       <th className="px-3 py-3">{t("constructionTasks.field.taskCode")}</th>
                       <th className="px-3 py-3">{t("constructionTasks.field.name")}</th>
+                      <th className="px-3 py-3">{t("register.column.project")}</th>
                       <th className="px-3 py-3">{t("constructionTasks.field.status")}</th>
                       <th className="px-3 py-3">{t("constructionTasks.field.progress")}</th>
                       <th className="px-3 py-3">{t("constructionTasks.field.plannedStart")}</th>
                       <th className="px-3 py-3">{t("constructionTasks.field.plannedEnd")}</th>
                       <th className="px-3 py-3">{t("constructionTasks.field.owner")}</th>
-                      <th className="px-3 py-3" />
+                      <th className="px-3 py-3 text-right">{t("common.actions")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/70">
@@ -1242,6 +1250,12 @@ export function ConstructionTasksPanel({
                             </div>
                           )}
                         </td>
+                        <td className="min-w-40 px-3 py-3">
+                          <div className="font-mono text-xs">{row.operationalProjectCode}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {row.operationalProjectName}
+                          </div>
+                        </td>
                         <td className="px-3 py-3">{renderStatusBadge(row)}</td>
                         <td className="px-3 py-3">
                           <div className="flex items-center gap-2">
@@ -1282,16 +1296,18 @@ export function ConstructionTasksPanel({
                 </table>
               </div>
             </div>
-            <ListPagination
-              page={page}
-              pageSize={pageSize}
-              total={total}
-              onPageChange={setPage}
-              disabled={loading}
-            />
+            {emptyList || (
+              <ListPagination
+                page={page}
+                pageSize={pageSize}
+                total={total}
+                onPageChange={setPage}
+                disabled={loading}
+              />
+            )}
           </>
         ) : (
-          <GanttChart data={ganttData} lang={lang} t={t} onOpen={openDetail} />
+          emptyList || <GanttChart data={ganttData} lang={lang} t={t} onOpen={openDetail} />
         )}
 
         {priorityChange.reasonDialog}

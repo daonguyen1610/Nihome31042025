@@ -1,4 +1,4 @@
-import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
+import { STATUS_TONE_CLASSES, type StatusTone } from "@/components/admin/StatusPill";
 import type {
   MaterialRequestBoqLineOptionResponse,
   MaterialAlertSeverity,
@@ -86,6 +86,8 @@ export const apiDateTime = (value: string) => new Date(value).toISOString();
 
 export const statusClass: Record<string, string> = {
   Draft: STATUS_TONE_CLASSES.neutral,
+  PendingSiteCheck: STATUS_TONE_CLASSES.warning,
+  ReturnedForRevision: STATUS_TONE_CLASSES.warning,
   Submitted: STATUS_TONE_CLASSES.info,
   Approved: STATUS_TONE_CLASSES.success,
   TenderApproved: STATUS_TONE_CLASSES.success,
@@ -98,10 +100,16 @@ export const statusClass: Record<string, string> = {
   Superseded: STATUS_TONE_CLASSES.muted,
 };
 
+export const alertStatusTone = {
+  Open: "danger",
+  Acknowledged: "warning",
+  Resolved: "success",
+} as const satisfies Record<MaterialAlertStatus, StatusTone>;
+
 export const alertStatusClass: Record<MaterialAlertStatus, string> = {
-  Open: STATUS_TONE_CLASSES.danger,
-  Acknowledged: STATUS_TONE_CLASSES.warning,
-  Resolved: STATUS_TONE_CLASSES.success,
+  Open: STATUS_TONE_CLASSES[alertStatusTone.Open],
+  Acknowledged: STATUS_TONE_CLASSES[alertStatusTone.Acknowledged],
+  Resolved: STATUS_TONE_CLASSES[alertStatusTone.Resolved],
 };
 
 export const alertSeverityClass: Record<MaterialAlertSeverity, string> = {

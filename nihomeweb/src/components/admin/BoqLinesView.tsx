@@ -1,12 +1,12 @@
 import { BoqUsageIndicator } from "@/components/admin/BoqUsageIndicator";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Search } from "lucide-react";
 import { BoqLineDetailView } from "@/components/admin/BoqLineDetailView";
 import { BoqSheetTabs } from "@/components/admin/BoqSheetTabs";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { groupBoqLinesBySheet, MIN_SHEET_TABS } from "@/lib/boqSheets";
-import { formatMoney } from "@/lib/displaySettings";
+import { formatMoney, numberFormatter } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
 import { matchesAllTerms } from "@/lib/searchMatch";
@@ -21,17 +21,42 @@ interface Props {
   lines: ProjectBoqLineResponse[];
   sheetOrder?: string[];
   currency: string;
+  title?: ReactNode;
+  revisionTotal?: number;
 }
 
 // The lines of one BOQ revision: one tab per Excel sheet when the lines come from two or more
 // sheets, a search box over the visible tab, and a scroll frame so a long BOQ never stretches the
 // page. Used by the BOQ detail page and the project page.
-export function BoqLinesView({ lines, sheetOrder = [], currency }: Props) {
+export function BoqLinesView({ lines, sheetOrder = [], currency, title, revisionTotal }: Props) {
   const { t } = useI18n();
   const [search, setSearch] = useState("");
   const groups = groupBoqLinesBySheet(lines, sheetOrder);
   const money = (value: number) => formatMoney(value, currency);
   const missing = t("boqWorkbook.missingPrices");
+
+  const percentFormat = numberFormatter({ style: "percent", maximumFractionDigits: 1 });
+  const budgetShare = (line: ProjectBoqLineResponse) => {
+    if (!revisionTotal || revisionTotal <= 0 || line.priceMissing) return null;
+    const share = line.amount / revisionTotal;
+    return (
+      <span
+        data-testid="boq-budget-share"
+        className="mt-1 flex items-center justify-end gap-2 text-xs font-normal tabular-nums text-muted-foreground"
+      >
+        {share >= 0 && share <= 1 && (
+          <span aria-hidden className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
+            <span
+              className="block h-full rounded-full bg-info"
+              style={{ width: share * 100 + "%" }}
+            />
+          </span>
+        )}
+        <span className="sr-only">{t("procurement.field.total")} </span>
+        {percentFormat.format(share)}
+      </span>
+    );
+  };
 
   const renderLines = (tabLines: ProjectBoqLineResponse[]) => {
     const visible = search.trim()
@@ -45,16 +70,18 @@ export function BoqLinesView({ lines, sheetOrder = [], currency }: Props) {
       );
     return (
       <>
-        <div className="grid gap-2 p-3 xl:hidden">
+        <div className="divide-y xl:hidden">
           {visible.map((line) => (
             <article
-              className="rounded-lg border bg-card p-3"
+              className="min-w-0 bg-card p-4"
               data-testid={`boq-line-card-${line.id}`}
               key={line.id}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h3 className="break-words text-sm font-semibold">{line.itemCode}</h3>
+                  <h3 className="break-words font-mono text-sm font-semibold text-info-strong">
+                    {line.itemCode}
+                  </h3>
                   <p className="mt-0.5 break-words text-sm text-muted-foreground">
                     {line.description}
                     <BoqUsageIndicator level={line.boqUsageLevel} />
@@ -83,10 +110,11 @@ export function BoqLinesView({ lines, sheetOrder = [], currency }: Props) {
                     )}
                   </dd>
                 </div>
-                <div className="col-span-2 border-t pt-2">
+                <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 border-t pt-2">
                   <dt className="text-xs text-muted-foreground">{t("procurement.field.total")}</dt>
-                  <dd className="font-medium tabular-nums">
+                  <dd className="text-right font-semibold tabular-nums">
                     {line.priceMissing ? "—" : money(line.amount)}
+                    {budgetShare(line)}
                   </dd>
                 </div>
               </dl>
@@ -96,7 +124,7 @@ export function BoqLinesView({ lines, sheetOrder = [], currency }: Props) {
         </div>
         <div className="hidden max-h-[70vh] overflow-auto xl:block">
           <table className="w-full min-w-[760px] text-sm">
-            <thead className="sticky top-0 z-10 bg-card">
+            <thead className="sticky top-0 z-10 bg-workspace">
               <tr className="border-b text-left text-xs text-muted-foreground">
                 <th className="px-4 py-3 font-medium">{t("procurement.field.itemCode")}</th>
                 <th className="px-3 py-3 font-medium">{t("procurement.field.description")}</th>
@@ -116,7 +144,11 @@ export function BoqLinesView({ lines, sheetOrder = [], currency }: Props) {
                   key={line.id}
                   className="border-b transition-colors last:border-0 hover:bg-muted/40"
                 >
-                  <td className="whitespace-nowrap px-4 py-2.5 font-medium">{line.itemCode}</td>
+                  <td className="whitespace-nowrap px-4 py-3">
+                    <span className="rounded-md border border-info/25 bg-info-soft px-2 py-1 font-mono text-xs font-medium text-info-strong">
+                      {line.itemCode}
+                    </span>
+                  </td>
                   <td className="px-3 py-2.5">
                     {line.description}
                     <BoqUsageIndicator level={line.boqUsageLevel} />
@@ -133,8 +165,9 @@ export function BoqLinesView({ lines, sheetOrder = [], currency }: Props) {
                       money(line.budgetUnitPrice)
                     )}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-medium tabular-nums">
+                  <td className="px-4 py-2.5 text-right font-semibold tabular-nums">
                     {line.priceMissing ? "—" : money(line.amount)}
+                    {budgetShare(line)}
                   </td>
                 </tr>
               ))}
@@ -145,25 +178,50 @@ export function BoqLinesView({ lines, sheetOrder = [], currency }: Props) {
     );
   };
 
+  const heading = title && (
+    <div className="flex flex-wrap items-center gap-2">
+      {title}
+      <span className="text-sm tabular-nums text-muted-foreground">
+        <span className="sr-only">{t("procurement.field.lines")}</span>({groupNumber(lines.length)})
+      </span>
+    </div>
+  );
   if (lines.length === 0)
-    return <p className="text-sm text-muted-foreground">{t("boqWorkbook.noLines")}</p>;
-  return (
-    <div className="space-y-3">
-      <div className="relative max-w-sm">
-        <Search
-          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder={t("common.search")}
-          aria-label={t("common.search")}
-          className="pl-9"
-          data-testid="boq-line-search"
-        />
+    return (
+      <div className={title ? "space-y-3 p-4" : undefined}>
+        {heading}
+        <p className="text-sm text-muted-foreground">{t("boqWorkbook.noLines")}</p>
       </div>
-      <div className="overflow-hidden rounded-xl border border-border/80 bg-card">
+    );
+  return (
+    <div className={title ? undefined : "space-y-3"}>
+      <div className={title ? "flex flex-wrap items-center justify-between gap-3 p-4" : undefined}>
+        {heading}
+        <div className="relative w-full sm:max-w-sm">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={
+              title
+                ? [t("procurement.field.itemCode"), t("procurement.field.description")].join(" · ")
+                : t("common.search")
+            }
+            aria-label={t("common.search")}
+            className="pl-9 pointer-coarse:h-11"
+            data-testid="boq-line-search"
+          />
+        </div>
+      </div>
+      <div
+        className={
+          title ? "border-t" : "overflow-hidden rounded-xl border border-border/80 bg-card"
+        }
+      >
         {groups.length >= MIN_SHEET_TABS ? (
           <BoqSheetTabs groups={groups} lines={lines} formatTotal={money}>
             {renderLines}

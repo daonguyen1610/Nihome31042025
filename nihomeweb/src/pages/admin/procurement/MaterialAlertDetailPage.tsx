@@ -1,7 +1,9 @@
+import { ControlBack, ControlCode, ControlProject } from "./components/ControlRecord";
+import { contractStatusClass } from "@/lib/contractStatus";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, CheckCircle2, ExternalLink, History, TriangleAlert } from "lucide-react";
+import { CheckCircle2, ExternalLink, History, TriangleAlert } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageError, PageLoading } from "@/components/PageState";
@@ -155,32 +157,25 @@ const MaterialAlertDetailPage = () => {
 
   return (
     <AdminLayout>
-      <div className="space-y-6">
-        <nav
-          aria-label={t("procurement.alerts.detail.context")}
-          className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
-        >
-          <span>{alert.customerName}</span>
-          <span aria-hidden="true">/</span>
-          <span>
-            {alert.operationalProjectCode} · {alert.operationalProjectName}
-          </span>
-          <span aria-hidden="true">/</span>
-          <span className="font-medium text-foreground">{alert.code}</span>
-        </nav>
-
-        <header className="flex flex-col gap-4 border-b pb-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0">
-            <Button asChild variant="ghost" size="sm" className="mb-2 -ml-3">
-              <Link to={`/admin/procurement-control?projectId=${projectId}&tab=alerts`}>
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                {t("common.back")}
-              </Link>
-            </Button>
+      <div className="min-w-0 space-y-5">
+        <ControlBack
+          to={`/admin/procurement-control?projectId=${projectId}&tab=alerts`}
+          label={t("procurement.alerts.detail.context")}
+          customer={alert.customerName}
+        />
+        <header className="erp-surface flex flex-col gap-4 rounded-xl border bg-card p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <TriangleAlert className="h-6 w-6 text-warning-strong" aria-hidden="true" />
-              <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-                {alert.code} · {alert.itemCode}
+              <TriangleAlert
+                className={
+                  alert.severity === "Critical"
+                    ? "h-5 w-5 text-danger-strong"
+                    : "h-5 w-5 text-warning-strong"
+                }
+                aria-hidden="true"
+              />
+              <h1 className="min-w-0 break-words text-xl font-semibold tracking-tight sm:text-2xl">
+                <ControlCode code={alert.code} /> {alert.itemCode}
               </h1>
               <Badge variant="outline" className={severityClass[alert.severity]}>
                 {t(`procurement.alerts.severity.${alert.severity}`)}
@@ -189,7 +184,13 @@ const MaterialAlertDetailPage = () => {
                 {t(`procurement.alerts.status.${alert.status}`)}
               </Badge>
             </div>
-            <p className="mt-2 max-w-3xl text-sm text-muted-foreground">{alert.description}</p>
+            <ControlProject
+              code={alert.operationalProjectCode}
+              name={alert.operationalProjectName}
+            />
+            <p className="max-w-3xl break-words text-sm text-muted-foreground">
+              {alert.description}
+            </p>
           </div>
           {canAcknowledge && (
             <Button
@@ -204,13 +205,19 @@ const MaterialAlertDetailPage = () => {
           )}
         </header>
 
-        <section aria-labelledby="alert-risk-heading" className="border-y py-5">
+        <section
+          aria-labelledby="alert-risk-heading"
+          className="erp-surface rounded-xl border bg-card p-4 sm:p-5"
+        >
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <p className="text-sm font-medium text-muted-foreground">
                 {t(`procurement.alerts.type.${alert.type}`)}
               </p>
-              <h2 id="alert-risk-heading" className="mt-1 text-xl font-semibold">
+              <h2
+                id="alert-risk-heading"
+                className="mt-1 text-2xl font-semibold tracking-tight tabular-nums"
+              >
                 {t("procurement.alerts.detail.variance", {
                   value: number.format(alert.varianceQuantity),
                   unit: alert.unit,
@@ -240,8 +247,11 @@ const MaterialAlertDetailPage = () => {
           </dl>
         </section>
 
-        <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.7fr)]">
-          <section aria-labelledby="alert-accountability-heading" className="space-y-4">
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.7fr)]">
+          <section
+            aria-labelledby="alert-accountability-heading"
+            className="erp-surface min-w-0 space-y-4 rounded-xl border bg-card p-4 sm:p-5"
+          >
             <div>
               <h2
                 id="alert-accountability-heading"
@@ -291,9 +301,7 @@ const MaterialAlertDetailPage = () => {
               </h2>
             </div>
             {alert.contracts.length === 0 ? (
-              <p className="border-y py-4 text-sm text-muted-foreground">
-                {t("procurement.alerts.noContracts")}
-              </p>
+              <p className="text-sm text-muted-foreground">{t("procurement.alerts.noContracts")}</p>
             ) : (
               <div className="divide-y border-y">
                 {alert.contracts.map((contract) => (
@@ -311,7 +319,9 @@ const MaterialAlertDetailPage = () => {
                       <Badge variant="outline">
                         {t(`contracts.direction.${contract.direction}`)}
                       </Badge>
-                      <Badge variant="outline">{t(`contracts.status.${contract.status}`)}</Badge>
+                      <Badge variant="outline" className={contractStatusClass[contract.status]}>
+                        {t(`contracts.status.${contract.status}`)}
+                      </Badge>
                     </div>
                   </div>
                 ))}
@@ -319,25 +329,35 @@ const MaterialAlertDetailPage = () => {
             )}
           </section>
 
-          <section aria-labelledby="alert-history-heading" className="space-y-4">
+          <section
+            aria-labelledby="alert-history-heading"
+            className="erp-surface min-w-0 space-y-4 rounded-xl border bg-card p-4 sm:p-5"
+          >
             <div>
               <h2
                 id="alert-history-heading"
                 className="flex items-center gap-2 text-lg font-semibold"
               >
-                <History className="h-5 w-5" />
+                <History className="h-5 w-5 text-info-strong" />
                 {t("procurement.alerts.history")}
                 <InfoTip>{t("procurement.alerts.historyHint")}</InfoTip>
               </h2>
             </div>
-            <ol className="border-y">
+            <ol className="pl-1">
               {alert.events.length === 0 ? (
                 <li className="py-4 text-sm text-muted-foreground">
                   {t("procurement.alerts.noHistory")}
                 </li>
               ) : (
                 alert.events.map((event) => (
-                  <li key={event.id} className="border-b py-4 last:border-b-0">
+                  <li
+                    key={event.id}
+                    className="relative border-l pl-4 pb-4 last:border-transparent last:pb-0"
+                  >
+                    <span
+                      aria-hidden
+                      className="absolute -left-1 top-1.5 h-2 w-2 rounded-full bg-info ring-4 ring-card"
+                    />
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="font-medium">{t(`procurement.alerts.event.${event.type}`)}</p>
                       <time className="text-xs text-muted-foreground">

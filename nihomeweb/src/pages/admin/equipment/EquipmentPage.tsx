@@ -384,6 +384,21 @@ export default function EquipmentPage() {
                 ) : undefined
               }
             >
+              {!error && (
+                <div
+                  className={cn(
+                    "hidden border-b bg-workspace px-4 py-3 text-xs font-medium text-muted-foreground",
+                    equipmentGrid,
+                  )}
+                >
+                  <span>
+                    {t("equipment.field.code")} · {t("equipment.field.name")}
+                  </span>
+                  <span>{t("equipment.field.place")}</span>
+                  <span>{t("equipment.field.holder")}</span>
+                  <span className="text-right">{t("equipment.field.status")}</span>
+                </div>
+              )}
               {error ? (
                 <div className="p-4">
                   <PageError message={error} onRetry={() => void load()} />
@@ -595,6 +610,9 @@ export default function EquipmentPage() {
 }
 
 /** One machine: its code and name first, where it is and who holds it, then its status and next due day. */
+const equipmentGrid =
+  "md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1.4fr)] md:items-center md:gap-4";
+
 function EquipmentRow({
   item,
   place,
@@ -621,7 +639,8 @@ function EquipmentRow({
         aria-current={current ? "true" : undefined}
         onClick={onSelect}
         className={cn(
-          "flex w-full flex-col gap-2.5 p-4 text-left transition-[background-color,box-shadow] duration-150 hover:bg-info-soft hover:shadow-[inset_2.5px_0_0_hsl(var(--brand)/0.7)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11 sm:flex-row sm:items-start sm:justify-between sm:gap-4",
+          "flex w-full flex-col gap-2.5 p-4 text-left transition-[background-color,box-shadow] duration-150 hover:bg-info-soft hover:shadow-[inset_2.5px_0_0_hsl(var(--brand)/0.7)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
+          equipmentGrid,
           current && "bg-info-soft shadow-[inset_3px_0_0_hsl(var(--brand))]",
         )}
       >
@@ -635,13 +654,21 @@ function EquipmentRow({
           <span className="line-clamp-2 text-sm font-medium text-foreground sm:line-clamp-1">
             {item.name}
           </span>
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-            <span>{place}</span>
-            <span>·</span>
-            <PersonChip name={item.holderName} size="xs" />
-          </span>
         </span>
-        <span className="flex shrink-0 flex-col items-start gap-1 text-left sm:items-end sm:text-right">
+        <span className="min-w-0 break-words text-sm text-muted-foreground">
+          <span className="mr-2 text-xs md:hidden">{t("equipment.field.place")}</span>
+          {place}
+        </span>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="text-xs text-muted-foreground md:hidden">
+            {t("equipment.field.holder")}
+          </span>
+          <PersonChip name={item.holderName} size="xs" />
+        </span>
+        <span className="flex min-w-0 flex-col items-start gap-1 text-left md:items-end md:text-right">
+          <span className="text-xs text-muted-foreground md:hidden">
+            {t("equipment.field.status")}
+          </span>
           <span className="flex flex-wrap justify-end gap-1">
             <EquipmentStatusPill status={item.status} />
             <OverdueBadge item={item} />

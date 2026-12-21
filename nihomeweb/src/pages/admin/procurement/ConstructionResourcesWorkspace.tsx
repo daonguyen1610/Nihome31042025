@@ -1,3 +1,5 @@
+import { StatusPill } from "@/components/admin/StatusPill";
+import { ControlCode } from "./components/ControlRecord";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -94,7 +96,7 @@ function DraftContract({ projectId, onCreated }: { projectId: number; onCreated:
   }
   return (
     <section
-      className="erp-surface space-y-3 rounded-xl border border-t-[3px] border-t-warning/50 bg-card p-5"
+      className="erp-surface space-y-3 rounded-xl border bg-card p-4 sm:p-5"
       data-testid="construction-contract-draft"
     >
       <h3 className="font-semibold flex items-center gap-2">
@@ -222,47 +224,73 @@ export default function ConstructionResourcesWorkspace({ projectId }: { projectI
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
   return (
     <section className="space-y-4" data-testid="construction-procurement">
-      <div className="flex flex-wrap items-center gap-3">
-        <Select value={type} onValueChange={setType}>
-          <SelectTrigger className="w-52" aria-label={t("construction.handoff.type")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t("construction.handoff.all")}</SelectItem>
-            <SelectItem value="Equipment">
-              {t("construction.resourceRequests.equipment")}
-            </SelectItem>
-            <SelectItem value="Labour">{t("construction.resourceRequests.labour")}</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={state} onValueChange={setState}>
-          <SelectTrigger className="w-52" aria-label={t("construction.handoff.state")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t("construction.handoff.all")}</SelectItem>
-            {["AwaitingContract", "ContractLinked", "Supplied"].map((value) => (
-              <SelectItem key={value} value={value}>
-                {t(`construction.handoff.${value}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button variant="outline" onClick={refresh}>
-          {t("common.refresh")}
-        </Button>
-        {has(ADMIN_PERMS.contractsManage) && (
-          <Button asChild variant="outline">
-            <Link to={`/admin/contracts?direction=Downstream&projectId=${projectId}`}>
-              {t("construction.handoff.openContracts")}
-            </Link>
-          </Button>
-        )}
-        {canManage && has(ADMIN_PERMS.contracts) && (
-          <Button onClick={() => setCreating((value) => !value)}>
-            {t("construction.handoff.createDraft")}
-          </Button>
-        )}
+      <div className="erp-surface space-y-3 rounded-xl border bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-base font-semibold">
+            {t("construction.handoff.title")}
+            <InfoTip>{t("construction.handoff.boundary")}</InfoTip>
+          </h2>
+          {has(ADMIN_PERMS.operationalProjects) && (
+            <Button asChild variant="link" className="px-0">
+              <Link to={`/admin/operational-projects/${projectId}`}>
+                {t("construction.handoff.projectDocuments")}
+              </Link>
+            </Button>
+          )}
+        </div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-[13rem_13rem]">
+            <div className="min-w-0 space-y-1.5">
+              <Label htmlFor="supply-kind" className="text-xs text-muted-foreground">
+                {t("construction.handoff.type")}
+              </Label>
+              <Select value={type} onValueChange={setType}>
+                <SelectTrigger id="supply-kind" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t("construction.handoff.all")}</SelectItem>
+                  <SelectItem value="Equipment">
+                    {t("construction.resourceRequests.equipment")}
+                  </SelectItem>
+                  <SelectItem value="Labour">
+                    {t("construction.resourceRequests.labour")}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="min-w-0 space-y-1.5">
+              <Label htmlFor="supply-state" className="text-xs text-muted-foreground">
+                {t("construction.handoff.state")}
+              </Label>
+              <Select value={state} onValueChange={setState}>
+                <SelectTrigger id="supply-state" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t("construction.handoff.all")}</SelectItem>
+                  {["AwaitingContract", "ContractLinked", "Supplied"].map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {t(`construction.handoff.${value}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          {has(ADMIN_PERMS.contractsManage) && (
+            <Button asChild variant="outline">
+              <Link to={`/admin/contracts?direction=Downstream&projectId=${projectId}`}>
+                {t("construction.handoff.openContracts")}
+              </Link>
+            </Button>
+          )}
+          {canManage && has(ADMIN_PERMS.contracts) && (
+            <Button onClick={() => setCreating((value) => !value)}>
+              {t("construction.handoff.createDraft")}
+            </Button>
+          )}
+        </div>
       </div>
       {creating && (
         <DraftContract
@@ -273,14 +301,6 @@ export default function ConstructionResourcesWorkspace({ projectId }: { projectI
             refresh();
           }}
         />
-      )}
-      <p className="text-sm text-muted-foreground">{t("construction.handoff.boundary")}</p>
-      {has(ADMIN_PERMS.operationalProjects) && (
-        <Button asChild variant="link">
-          <Link to={`/admin/operational-projects/${projectId}`}>
-            {t("construction.handoff.projectDocuments")}
-          </Link>
-        </Button>
       )}
       {loading ? (
         <PageLoading />
@@ -351,31 +371,21 @@ function ResourceCard({
   const date = (value: string) => formatDateTime(value, lang, DATE_TIME_2DIGIT);
   return (
     <article
-      className="erp-surface erp-surface-interactive space-y-3 rounded-xl border border-t-[3px] border-t-warning/50 bg-card p-5"
+      className="erp-surface space-y-3 rounded-xl border bg-card p-4 sm:p-5"
       data-testid={`construction-procurement-${row.id}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex flex-wrap items-center gap-2 font-semibold">
-          <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-semibold text-warning-strong">
-            {row.code}
-          </span>
+          <ControlCode code={row.code} />
           <span className="rounded border border-border bg-workspace px-1.5 py-0.5 font-mono text-xs font-medium text-foreground">
             {row.wbsCode}
           </span>
         </h3>
-        <span
-          className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-            row.suppliedAt
-              ? "border-success/30 bg-success-soft text-success-strong"
-              : row.contractId
-                ? "border-info/30 bg-info-soft text-info-strong"
-                : "border-warning/30 bg-warning-soft text-warning-strong"
-          }`}
-        >
+        <StatusPill tone={row.suppliedAt ? "success" : row.contractId ? "info" : "warning"}>
           {t(
             `construction.handoff.${row.suppliedAt ? "Supplied" : row.contractId ? "ContractLinked" : "AwaitingContract"}`,
           )}
-        </span>
+        </StatusPill>
       </div>
       <p className="text-sm font-medium text-foreground">
         {t(
@@ -407,8 +417,8 @@ function ResourceCard({
         </p>
       )}
       {canManage && !row.suppliedAt && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-2">
+        <div className="grid gap-4 border-t pt-4 sm:grid-cols-2">
+          <div className="min-w-0 space-y-2">
             <Label htmlFor={`resource-contract-${row.id}`}>
               {t("construction.handoff.contract")}
             </Label>
@@ -431,7 +441,7 @@ function ResourceCard({
               {t("construction.handoff.link")}
             </Button>
           </div>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <Label htmlFor={`resource-document-${row.id}`}>
               {t("construction.handoff.document")}
             </Label>
@@ -464,8 +474,10 @@ function ResourceCard({
           </Button>
         </div>
       )}
-      <details>
-        <summary className="cursor-pointer text-sm">{t("construction.handoff.history")}</summary>
+      <details className="border-t pt-3">
+        <summary className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground">
+          {t("construction.handoff.history")}
+        </summary>
         <ul className="mt-2 space-y-1 text-sm">
           {row.history.map((event) => (
             <li key={event.id}>
