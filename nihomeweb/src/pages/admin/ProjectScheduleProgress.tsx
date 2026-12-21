@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, ChevronDown, ChevronRight, Diamond } from "lucide-react";
 import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
@@ -6,7 +6,10 @@ import { Button } from "@/components/ui/button";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { InfoTip } from "@/components/ui/info-tip";
 import { useUiError } from "@/hooks/useUiError";
-import { formatDate, formatNumber } from "@/lib/displaySettings";
+import { ScheduleFrameBadge } from "@/components/admin/schedule/ScheduleFrameBadge";
+import { TodayLine } from "@/components/admin/schedule/ScheduleTimelineParts";
+import { barPosition, dayNumber, type Timeline } from "@/lib/scheduleTimeline";
+import { DATE_2DIGIT, formatDate, formatNumber } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
@@ -180,6 +183,7 @@ export function ScheduleProgressToolbar({
   onView: (view: ScheduleView) => void;
 }) {
   const { key, count } = useProgressText();
+  const { t } = useI18n();
   const late = progress.rows.filter((row) => row.status === "Delayed").length;
   const unlinked = progress.rows.filter((row) => row.status === "Unlinked").length;
   const chips: { value: ScheduleRowFilter; label: string }[] = [
@@ -217,6 +221,18 @@ export function ScheduleProgressToolbar({
     <div className="flex flex-wrap items-center justify-between gap-2">
       {group(key("filter.label"), chips, filter, (value) => onFilter(value as ScheduleRowFilter))}
       {group(key("view.label"), views, view, (value) => onView(value as ScheduleView))}
+      {(progress.overrunTaskCount > 0 || progress.needsActionCount > 0) && (
+        <p className="basis-full text-sm text-destructive">
+          {[
+            progress.overrunTaskCount > 0 &&
+              t("scheduleOverrun.counts.overrun", { count: progress.overrunTaskCount }),
+            progress.needsActionCount > 0 &&
+              t("scheduleOverrun.counts.needsAction", { count: progress.needsActionCount }),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
     </div>
   );
 }
@@ -230,6 +246,7 @@ export function ScheduleActualCell({
   children?: ReactNode;
 }) {
   const { key, percent } = useProgressText();
+  const { t } = useI18n();
   if (!row) return <span className="text-muted-foreground">—</span>;
   return (
     <div className="flex flex-col items-start gap-1">
@@ -238,6 +255,11 @@ export function ScheduleActualCell({
         <span className="text-muted-foreground"> / {percent(row.planPercent)}</span>
       </span>
       <StatusPill tone={ROW_TONE[row.status]}>{key(`row.${row.status}`)}</StatusPill>
+      {row.overrunCount > 0 && (
+        <span className="text-xs text-destructive">
+          {t("scheduleOverrun.counts.row", { count: row.overrunCount })}
+        </span>
+      )}
       {children}
     </div>
   );
@@ -385,19 +407,7 @@ export function ScheduleProgressList({
   );
 }
 
-export function ScheduleLinkedWorkList({
-  projectId,
-  version,
-  nodeId,
-  linkedCount,
-}: {
-  projectId: number;
-  version: number;
-  nodeId: string;
-  linkedCount: number;
-}) {
-  const { t } = useI18n();
-  const { key, percent, count } = useProgressText();
+function useLinkedWork(projectId: number, version: number, nodeId: string) {
   const uiError = useUiError();
   const [items, setItems] = useState<ProjectScheduleLinkedWorkResponse[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -414,16 +424,174 @@ export function ScheduleLinkedWorkList({
     );
     return () => controller.abort();
   }, [projectId, version, nodeId, uiError, attempt]);
-
-  const listRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (items || error) listRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [items, error]);
-
   const retry = () => {
     setError(null);
     setAttempt((previous) => previous + 1);
   };
+  return { items, error, retry };
+}
+
+/** Linked work opens under its item, often below the fold. */
+function useRevealWhenLoaded<T extends HTMLElement>(loaded: boolean) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    if (loaded) ref.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [loaded]);
+  return ref;
+}
+
+/** "Source · owner · status" of one linked task. */
+function useLinkedWorkMeta() {
+  const { t } = useI18n();
+  const { key } = useProgressText();
+  return (item: ProjectScheduleLinkedWorkResponse) =>
+    [
+      key(`work.source.${item.source}`),
+      item.ownerName,
+      t(
+        item.source === "WorkPackage"
+          ? taskStatusKey(item.status)
+          : `${item.source === "Design" ? "designProjects.schedule" : "constructionTasks"}.status.${item.status}`,
+      ),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+}
+
+/** The linked tasks of one item as read-only bars on the master schedule's own axis. */
+export function ScheduleLinkedWorkBars({
+  id,
+  projectId,
+  version,
+  nodeId,
+  itemStart,
+  itemEnd,
+  timeline,
+  labelSpan,
+  label,
+  onClose,
+}: {
+  id: string;
+  projectId: number;
+  version: number;
+  nodeId: string;
+  itemStart: string;
+  itemEnd: string;
+  timeline: Timeline;
+  /** Columns the task name takes before the hidden wide-screen ones. */
+  labelSpan: number;
+  label: string;
+  onClose: () => void;
+}) {
+  const { lang } = useI18n();
+  const meta = useLinkedWorkMeta();
+  const { key, percent } = useProgressText();
+  const { items, error, retry } = useLinkedWork(projectId, version, nodeId);
+  const bodyRef = useRevealWhenLoaded<HTMLTableSectionElement>(Boolean(items || error));
+  const from = dayNumber(itemStart);
+  const to = dayNumber(itemEnd);
+  const band = from != null && to != null ? barPosition(timeline, from, to) : null;
+  const closeOnEscape = (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    onClose();
+  };
+
+  const body = { id, ref: bodyRef, "aria-label": label, onKeyDown: closeOnEscape };
+  if (error || !items || items.length === 0)
+    return (
+      <tbody {...body}>
+        <tr className="border-b">
+          <td colSpan={7} className="p-2">
+            {error ? (
+              <PageError message={error} onRetry={retry} />
+            ) : !items ? (
+              <PageLoading />
+            ) : (
+              <PageEmpty message={key("work.empty")} />
+            )}
+          </td>
+        </tr>
+      </tbody>
+    );
+  return (
+    <tbody {...body}>
+      {items.map((item) => {
+        const start = dayNumber(item.plannedStart);
+        const end = dayNumber(item.plannedEnd);
+        const bar = start != null && end != null ? barPosition(timeline, start, end) : null;
+        const late = to != null && end != null && start != null && end > to;
+        return (
+          <tr key={`${item.source}-${item.id}`} className="border-b bg-muted/20 text-xs">
+            <td colSpan={labelSpan} className="py-1.5 pl-8 pr-3 align-middle">
+              <Link
+                className="break-words font-medium text-foreground underline-offset-2 hover:underline focus-visible:underline"
+                to={item.href}
+              >
+                {item.title}
+              </Link>
+              <p className="break-words text-muted-foreground">
+                {meta(item)} · {percent(item.progressPercent)}
+              </p>
+              {item.plannedStart && item.plannedEnd && (
+                <p className="tabular-nums text-muted-foreground">
+                  {formatDate(item.plannedStart, lang, DATE_2DIGIT)} –{" "}
+                  {formatDate(item.plannedEnd, lang, DATE_2DIGIT)}
+                </p>
+              )}
+              <ScheduleFrameBadge frame={item.scheduleFrame} />
+            </td>
+            <td colSpan={4} className="hidden @min-[1000px]:table-cell" />
+            <td className="py-1.5 align-middle">
+              <div className="relative h-6 overflow-hidden" aria-hidden>
+                {band && (
+                  <span
+                    className="absolute inset-y-0 rounded-sm bg-muted-foreground/15"
+                    style={{ left: `${band.left}%`, width: `${band.width}%` }}
+                  />
+                )}
+                {bar && (
+                  <span
+                    className={cn(
+                      "absolute top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-sm",
+                      late ? "bg-danger/35" : "bg-info/30",
+                    )}
+                    style={{ left: `${bar.left}%`, width: `${bar.width}%`, minWidth: "3px" }}
+                  >
+                    <span
+                      className={cn("absolute inset-y-0 left-0", late ? "bg-danger" : "bg-info")}
+                      style={{ width: `${Math.min(Math.max(item.progressPercent, 0), 100)}%` }}
+                    />
+                  </span>
+                )}
+                <TodayLine timeline={timeline} />
+              </div>
+            </td>
+          </tr>
+        );
+      })}
+    </tbody>
+  );
+}
+
+export function ScheduleLinkedWorkList({
+  projectId,
+  version,
+  nodeId,
+  linkedCount,
+}: {
+  projectId: number;
+  version: number;
+  nodeId: string;
+  linkedCount: number;
+}) {
+  const { lang } = useI18n();
+  const { key, percent, count } = useProgressText();
+  const { items, error, retry } = useLinkedWork(projectId, version, nodeId);
+  const meta = useLinkedWorkMeta();
+
+  const listRef = useRevealWhenLoaded<HTMLDivElement>(Boolean(items || error));
+
   const loadedLabel = items?.length ? key("rowWork", { count: count(items.length) }) : "";
   return (
     <div ref={listRef} className="max-h-[min(40dvh,20rem)] overflow-y-auto">
@@ -455,18 +623,15 @@ export function ScheduleLinkedWorkList({
                       {item.title}
                     </p>
                     <p className="break-words text-xs leading-relaxed text-muted-foreground">
-                      {[
-                        key(`work.source.${item.source}`),
-                        item.ownerName,
-                        t(
-                          item.source === "WorkPackage"
-                            ? taskStatusKey(item.status)
-                            : `${item.source === "Design" ? "designProjects.schedule" : "constructionTasks"}.status.${item.status}`,
-                        ),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
+                      {meta(item)}
                     </p>
+                    {item.plannedStart && item.plannedEnd && (
+                      <p className="text-xs tabular-nums text-muted-foreground">
+                        {formatDate(item.plannedStart, lang, DATE_2DIGIT)} –{" "}
+                        {formatDate(item.plannedEnd, lang, DATE_2DIGIT)}
+                      </p>
+                    )}
+                    <ScheduleFrameBadge frame={item.scheduleFrame} />
                   </div>
                   <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
                     <span className="sr-only">{key("actual")} </span>

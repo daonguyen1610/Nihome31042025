@@ -1,3 +1,4 @@
+import type { ScheduleOverrunResponse } from "./types/operationalProjects";
 import type { TaskPriorityChangeResponse } from "@/services/admin/types/taskPriority";
 import type { TaskPriority } from "@/lib/taskPriority";
 import api from "@/lib/api";
@@ -214,6 +215,12 @@ export const designApi = {
     api
       .get<TaskPriorityChangeResponse[]>(
         `/operational-projects/${projectId}/design-schedule/tasks/${taskId}/priority-history`,
+      )
+      .then((response) => response.data),
+  getDesignScheduleTaskOverruns: (projectId: number, taskId: number) =>
+    api
+      .get<ScheduleOverrunResponse[]>(
+        `/operational-projects/${projectId}/design-schedule/tasks/${taskId}/schedule-overruns`,
       )
       .then((response) => response.data),
   completeDesignScheduleTask: (

@@ -10846,6 +10846,73 @@ namespace nihomebackend.Migrations
                     b.ToTable("project_schedule_nodes", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.ProjectScheduleOverrun", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("DaysOver")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("ItemEnd")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("NodeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("OperationalProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("PreviousTaskEnd")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RecordedByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("RecordedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RevisionVersion")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateOnly>("TaskEnd")
+                        .HasColumnType("date");
+
+                    b.Property<int>("TaskId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("WbsCode")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OperationalProjectId", "NodeId");
+
+                    b.HasIndex("Source", "TaskId");
+
+                    b.ToTable("project_schedule_overruns", (string)null);
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.ProjectScheduleProgressSnapshot", b =>
                 {
                     b.Property<int>("Id")
@@ -10938,6 +11005,9 @@ namespace nihomebackend.Migrations
 
                     b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("PublishedFrameWarningsJson")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("ReviewComment")
                         .HasMaxLength(2000)
@@ -18934,6 +19004,17 @@ namespace nihomebackend.Migrations
                 {
                     b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
                         .WithMany("ScheduleNodes")
+                        .HasForeignKey("OperationalProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("OperationalProject");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ProjectScheduleOverrun", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
+                        .WithMany()
                         .HasForeignKey("OperationalProjectId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();

@@ -116,6 +116,8 @@ import {
 } from "@/services/adminApi";
 import { WorkPackageList } from "./work-packages/WorkPackageList";
 import { InfoTip } from "@/components/ui/info-tip";
+import { ScheduleFrameBadge } from "@/components/admin/schedule/ScheduleFrameBadge";
+import { WorkPackageGantt } from "./work-packages/WorkPackageGantt";
 
 // Completed waits for the independent confirmation, so it reads as waiting (DESIGN.md status tones).
 const WORK_TASK_STATUS_TONE: Record<string, StatusTone> = {
@@ -425,6 +427,8 @@ const DepartmentWorkPackages = () => {
     disableTask,
     restoreTask,
     saveTask,
+    overrunDialog,
+    moveTask,
     transitionPackage,
     progressTask,
     cancelTask,
@@ -480,10 +484,13 @@ const DepartmentWorkPackages = () => {
     packageId: number;
     value: TaskPriorityFilterValue;
   }>({ packageId: 0, value: "all" });
+  const [taskView, setTaskView] = useState<"list" | "gantt">("list");
   const priorityChange = useTaskPriorityChange<DepartmentWorkTaskResponse>(
     (task, priority, reason) => changeTaskPriority(task, priority, reason),
   );
-  if (loading && packageId && !(taskId && detail?.id === Number(packageId)))
+  // A reload after a drag keeps the Gantt on screen, so its zoom and filter survive.
+  const keepOnReload = Boolean(taskId) || taskView === "gantt";
+  if (loading && packageId && !(keepOnReload && detail?.id === Number(packageId)))
     return (
       <AdminLayout>
         <PageLoading />
@@ -503,6 +510,18 @@ const DepartmentWorkPackages = () => {
   const shownTasks = shownIds
     ? orderedTasks.filter(({ task }) => shownIds.has(task.id))
     : orderedTasks;
+  const publishedItems =
+    projectSchedule?.revisions.find(
+      (revision) => revision.id === projectSchedule.publishedRevisionId,
+    )?.items ?? [];
+  const canChangeTasks = Boolean(
+    canAssign && detail?.canAssignTasks && !["Completed", "Cancelled"].includes(detail.status),
+  );
+  const openTaskDialog = (id: number) => {
+    const next = new URLSearchParams(params);
+    next.set("taskId", String(id));
+    setSearchParams(next, { state: { ...location.state, taskOpened: true } });
+  };
   const closeTask = () => {
     // Opened from this page: step back, so Back does not show the same page twice.
     if (location.state?.taskOpened) return navigate(-1);
@@ -585,6 +604,7 @@ const DepartmentWorkPackages = () => {
                   </Link>
                 </h3>
               )}
+              <ScheduleFrameBadge frame={task.scheduleFrame} />
               {!inDialog && <TaskPriorityBadge priority={task.priority} />}
               <span className="inline-flex items-center gap-2">
                 <StatusPill tone={WORK_TASK_STATUS_TONE[task.status] ?? "neutral"}>
@@ -1364,7 +1384,23 @@ const DepartmentWorkPackages = () => {
                     <InfoTip>{t("workPackages.tasks.helpCollaborators")}</InfoTip>
                   </h2>
                 </div>
-                <span className="text-sm font-medium">{detail.progressPercent}%</span>
+                <div className="flex items-center gap-3">
+                  <div className="flex gap-1">
+                    {(["list", "gantt"] as const).map((value) => (
+                      <Button
+                        key={value}
+                        type="button"
+                        size="sm"
+                        variant={taskView === value ? "secondary" : "ghost"}
+                        aria-pressed={taskView === value}
+                        onClick={() => setTaskView(value)}
+                      >
+                        {t(`scheduleGantt.view.${value}`)}
+                      </Button>
+                    ))}
+                  </div>
+                  <span className="text-sm font-medium">{detail.progressPercent}%</span>
+                </div>
               </div>
               <div className="p-4">
                 <Progress value={detail.progressPercent} />
@@ -1377,19 +1413,36 @@ const DepartmentWorkPackages = () => {
                   className="justify-end border-t px-4 py-2"
                 />
               )}
-              <div className="divide-y">
-                {shownTasks.map(({ task, depth }) => renderTask(task, depth))}
-                {detail.tasks.length > 0 && shownTasks.length === 0 && (
-                  <p className="p-6 text-center text-sm text-muted-foreground">
-                    {t("taskPriority.noMatch")}
-                  </p>
-                )}
-                {detail.tasks.length === 0 && (
-                  <div className="p-10 text-center text-sm text-muted-foreground">
-                    {t("workPackages.tasks.emptyAssigner")}
-                  </div>
-                )}
-              </div>
+              {taskView === "gantt" && (
+                <WorkPackageGantt
+                  tasks={shownTasks.map(({ task }) => task)}
+                  items={publishedItems}
+                  scheduleHidden={Boolean(detail.operationalProjectId) && !projectSchedule}
+                  canEdit={canChangeTasks}
+                  onOpenTask={openTaskDialog}
+                  onAddTask={
+                    canChangeTasks && detail.purpose !== "LegalPermitting"
+                      ? (item) => openTask(undefined, undefined, item)
+                      : undefined
+                  }
+                  onMoveTask={moveTask}
+                />
+              )}
+              {taskView === "list" && (
+                <div className="divide-y">
+                  {shownTasks.map(({ task, depth }) => renderTask(task, depth))}
+                  {detail.tasks.length > 0 && shownTasks.length === 0 && (
+                    <p className="p-6 text-center text-sm text-muted-foreground">
+                      {t("taskPriority.noMatch")}
+                    </p>
+                  )}
+                  {detail.tasks.length === 0 && (
+                    <div className="p-10 text-center text-sm text-muted-foreground">
+                      {t("workPackages.tasks.emptyAssigner")}
+                    </div>
+                  )}
+                </div>
+              )}
             </section>
 
             {approvalDeliveries.length > 0 && (
@@ -1474,6 +1527,21 @@ const DepartmentWorkPackages = () => {
               summary={openedTask && renderTask(openedTask, 0, true)}
               onPriorityChange={(priority) =>
                 openedTask && priorityChange.request(openedTask, priority)
+              }
+              onExplainOverrun={
+                openedTask &&
+                canChangeTasks &&
+                ["Planned", "InProgress"].includes(openedTask.status)
+                  ? (reason) =>
+                      void moveTask(
+                        openedTask,
+                        {
+                          start: openedTask.plannedStart.slice(0, 10),
+                          end: openedTask.plannedEnd.slice(0, 10),
+                        },
+                        reason,
+                      )
+                  : undefined
               }
               attachmentsOpen={attachmentsOpen}
               onOpenAttachments={() => openedTask && void openAttachments(openedTask)}
@@ -2260,6 +2328,8 @@ const DepartmentWorkPackages = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {overrunDialog}
 
       <Dialog open={attachmentsOpen} onOpenChange={setAttachmentsOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">

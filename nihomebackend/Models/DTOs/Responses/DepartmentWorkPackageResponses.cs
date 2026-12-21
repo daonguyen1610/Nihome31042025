@@ -120,6 +120,8 @@ public sealed class FinanceReviewResponse
 
 public sealed class DepartmentWorkTaskResponse
 {
+    /// <summary>Null when the task is closed or picks no item.</summary>
+    public ScheduleFrameResponse? ScheduleFrame { get; set; }
     public int Id { get; set; }
     public int WorkPackageId { get; set; }
     public int? ParentTaskId { get; set; }

@@ -13,6 +13,7 @@ type Translate = (key: string, params?: Record<string, string | number>) => stri
  * table every error path uses.
  */
 const CODED_ERRORS: Record<string, string> = {
+  SCHEDULE_OVERRUN_REASON_REQUIRED: "scheduleOverrun.error.reasonRequired",
   PAYMENT_BATCH_RUN_CHANGED: "finance.batch.error.runChanged",
   PAYMENT_BATCH_CUTOFF_NOT_PASSED: "finance.batch.error.cutoffNotPassed",
   PAYMENT_BATCH_EMPTY: "finance.batch.error.empty",

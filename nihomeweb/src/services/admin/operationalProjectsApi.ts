@@ -20,6 +20,7 @@ import type {
   UpdateDepartmentWorkPackageRequest,
   UpsertDepartmentWorkTaskRequest,
   DepartmentWorkTaskResponse,
+  ScheduleOverrunResponse,
   DepartmentWorkTaskAttachmentResponse,
   WorkTaskStatus,
   UpsertInputPriceOfferRequest,
@@ -248,6 +249,12 @@ export const operationalProjectsApi = {
     api
       .get<TaskPriorityChangeResponse[]>(
         `/work-packages/${packageId}/tasks/${taskId}/priority-history`,
+      )
+      .then((response) => response.data),
+  getWorkTaskScheduleOverruns: (packageId: number, taskId: number) =>
+    api
+      .get<ScheduleOverrunResponse[]>(
+        `/work-packages/${packageId}/tasks/${taskId}/schedule-overruns`,
       )
       .then((response) => response.data),
   verifyWorkTask: (packageId: number, taskId: number, rowVersion: string, idempotencyKey: string) =>

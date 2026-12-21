@@ -40,6 +40,11 @@ public sealed class ProjectScheduleRevisionResponse
     public List<ProjectScheduleItemResponse> Items { get; set; } = new();
     /// <summary>Items outside the contract frame. A warning only: it never blocks submit.</summary>
     public List<ProjectScheduleFrameWarningResponse> FrameWarnings { get; set; } = new();
+    /// <summary>
+    /// Open tasks outside their item (FR-077): read live for a draft or pending version, from the publication
+    /// snapshot for a published one. Null when an older version has no snapshot.
+    /// </summary>
+    public List<NihomeBackend.Services.ScheduleFrameWarning>? LinkedTaskWarnings { get; set; }
 }
 
 public sealed class ProjectScheduleItemResponse
@@ -93,6 +98,10 @@ public sealed class ProjectScheduleProgressResponse
     public ProjectScheduleQuantityResponse Quantity { get; set; } = new();
     public ProjectScheduleContractComparisonResponse Contract { get; set; } = new();
     public List<ProjectScheduleProgressRowResponse> Rows { get; set; } = new();
+    /// <summary>Open tasks that end after their item.</summary>
+    public int OverrunTaskCount { get; set; }
+    /// <summary>Open tasks that still need a date change or an explanation.</summary>
+    public int NeedsActionCount { get; set; }
 }
 
 public sealed class ProjectScheduleQuantityResponse
@@ -124,7 +133,36 @@ public sealed class ProjectScheduleProgressRowResponse
     /// <summary>Unlinked, Early, OnTrack or Delayed.</summary>
     public string Status { get; set; } = string.Empty;
     public int LinkedCount { get; set; }
+    public int OverrunCount { get; set; }
 }
 
 public sealed record ProjectScheduleLinkedWorkResponse(string Source, int Id, string Title, string? OwnerName,
-    int ProgressPercent, string Status, string Href);
+    int ProgressPercent, string Status, string Href, DateOnly? PlannedStart = null, DateOnly? PlannedEnd = null,
+    int? ParentId = null, ScheduleFrameResponse? ScheduleFrame = null);
+
+/// <summary>Where an open task sits against its master-schedule item.</summary>
+public sealed class ScheduleFrameResponse
+{
+    public string WbsCode { get; set; } = string.Empty;
+    public DateOnly ItemStart { get; set; }
+    public DateOnly ItemEnd { get; set; }
+    public bool StartsBeforeItem { get; set; }
+    /// <summary>Inside, OverrunExplained, OverrunUnexplained or OutsideFrame.</summary>
+    public string OverrunState { get; set; } = string.Empty;
+    public int DaysOver { get; set; }
+    public string? LastReason { get; set; }
+}
+
+public sealed class ScheduleOverrunResponse
+{
+    public long Id { get; set; }
+    public string WbsCode { get; set; } = string.Empty;
+    public int RevisionVersion { get; set; }
+    public DateOnly ItemEnd { get; set; }
+    public DateOnly? PreviousTaskEnd { get; set; }
+    public DateOnly TaskEnd { get; set; }
+    public int DaysOver { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public string RecordedByName { get; set; } = string.Empty;
+    public DateTime RecordedAt { get; set; }
+}

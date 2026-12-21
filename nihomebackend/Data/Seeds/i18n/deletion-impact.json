@@ -192,6 +192,7 @@
   {"key":"deletionImpact.item.operations.projectScheduleRevisions","category":"deletionImpact","vi":"Các phiên bản tiến độ tổng thể","en":"Master schedule revisions","zh":"总体进度版本","ja":"全体工程の改訂"},
   {"key":"deletionImpact.item.operations.projectScheduleItems","category":"deletionImpact","vi":"Các mốc WBS tiến độ tổng thể","en":"Master schedule WBS items","zh":"总体进度 WBS 项","ja":"全体工程 WBS 項目"},
   {"key":"deletionImpact.item.operations.projectScheduleNodes","category":"deletionImpact","vi":"Danh tính liên kết các mốc WBS","en":"Master schedule WBS link identities","zh":"总体进度 WBS 关联标识","ja":"全体工程 WBS リンク ID"},
+  {"key":"deletionImpact.item.operations.projectScheduleOverruns","category":"deletionImpact","vi":"Lịch sử giải trình vượt tiến độ","en":"Schedule overrun explanations","zh":"进度超期说明记录","ja":"工程超過の理由履歴"},
   {"key":"deletionImpact.item.operations.assignmentAttachments","category":"deletionImpact","vi":"Tệp đính kèm phân công công việc","en":"Project assignment attachments","zh":"项目任务附件","ja":"プロジェクト作業割当の添付ファイル"},
   {"key":"deletionImpact.item.workTasks.descendants","category":"deletionImpact","vi":"Công việc cha và các công việc con","en":"Parent task and subtasks","zh":"父任务及其子任务","ja":"親タスクと子タスク"},
   {"key":"deletionImpact.item.workTasks.attachmentFiles","category":"deletionImpact","vi":"Tệp đính kèm","en":"Attachments","zh":"附件","ja":"添付ファイル"},

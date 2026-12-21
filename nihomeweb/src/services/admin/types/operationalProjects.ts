@@ -81,6 +81,7 @@ export interface DepartmentWorkTaskResponse {
   isOverdue: boolean;
   overdueDays?: number | null;
   rowVersion: string;
+  scheduleFrame?: ScheduleFrameResponse | null;
 }
 
 export interface DepartmentWorkTaskAttachmentResponse {
@@ -327,6 +328,8 @@ export interface UpsertDepartmentWorkTaskRequest {
   ccUserIds: number[];
   predecessorTaskIds: number[];
   rowVersion?: string;
+  /** Why the task may end after its master-schedule item. */
+  scheduleOverrunReason?: string;
 }
 
 export type DeletionImpactAction = "Delete" | "Unlink" | "Block";
@@ -551,6 +554,47 @@ export interface ProjectScheduleImportResponse {
   warnings: { code: string; wbs: string; value?: string | null }[];
 }
 
+export type ScheduleOverrunState =
+  "Inside" | "OverrunExplained" | "OverrunUnexplained" | "OutsideFrame";
+
+/** Where an open task sits against its master-schedule item. */
+export interface ScheduleFrameResponse {
+  wbsCode: string;
+  itemStart: string;
+  itemEnd: string;
+  startsBeforeItem: boolean;
+  overrunState: ScheduleOverrunState;
+  daysOver: number;
+  lastReason?: string | null;
+}
+
+export interface ScheduleOverrunResponse {
+  id: number;
+  wbsCode: string;
+  revisionVersion: number;
+  itemEnd: string;
+  previousTaskEnd?: string | null;
+  taskEnd: string;
+  daysOver: number;
+  reason: string;
+  recordedByName: string;
+  recordedAt: string;
+}
+
+export interface ScheduleFrameWarning {
+  source: "WorkTask" | "DesignTask" | "ConstructionTask";
+  taskId: number;
+  /** Code and name of the task, as one label. */
+  reference: string;
+  wbsCode: string;
+  taskStart: string;
+  taskEnd: string;
+  itemStart: string;
+  itemEnd: string;
+  startsBeforeItem: boolean;
+  endsAfterItem: boolean;
+}
+
 export interface ProjectScheduleRevisionResponse {
   id: number;
   version: number;
@@ -567,6 +611,8 @@ export interface ProjectScheduleRevisionResponse {
   items: ProjectScheduleItemResponse[];
   /** Items outside the contract frame; a warning only. */
   frameWarnings?: Array<{ wbsCode: string; title: string; daysEarly: number; daysLate: number }>;
+  /** Open tasks outside their item; null when an older published version has no record. */
+  linkedTaskWarnings?: ScheduleFrameWarning[] | null;
 }
 
 export interface ProjectScheduleResponse {
@@ -602,6 +648,7 @@ export interface ProjectScheduleProgressRowResponse {
   delayPercent?: number | null;
   status: ProjectScheduleProgressRowStatus;
   linkedCount: number;
+  overrunCount: number;
 }
 
 export interface ProjectScheduleProgressResponse {
@@ -626,6 +673,8 @@ export interface ProjectScheduleProgressResponse {
     daysDifference?: number | null;
   };
   rows: ProjectScheduleProgressRowResponse[];
+  overrunTaskCount: number;
+  needsActionCount: number;
 }
 
 export interface ProjectScheduleLinkedWorkResponse {
@@ -636,6 +685,10 @@ export interface ProjectScheduleLinkedWorkResponse {
   progressPercent: number;
   status: string;
   href: string;
+  plannedStart?: string | null;
+  plannedEnd?: string | null;
+  parentId?: number | null;
+  scheduleFrame?: ScheduleFrameResponse | null;
 }
 
 export interface SaveProjectScheduleItemRequest {

@@ -349,7 +349,7 @@ flowchart TD
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["PM lập bản nháp: nhập tay,<br/>MS Project XML hoặc Excel"] --> B["Gửi duyệt: xem trước email<br/>từng người nhận"]
+  A["PM lập bản nháp: nhập tay,<br/>MS Project XML hoặc Excel"] --> B["Gửi duyệt: xem trước email"]
   B --> C{"Dự án đã có hợp đồng đầu<br/>ra ngoài Bản nháp và Đã<br/>huỷ?"}
   C -->|"Chưa"| D["Người có quyền duyệt tiến<br/>độ trước hợp đồng"]
   C -->|"Rồi"| E["PM của dự án duyệt"]
@@ -1037,8 +1037,8 @@ Trong chi tiết Dự án, Kinh doanh lập tiến độ tổng dạng WBS các 
 - **Nhập từ Excel.** Không dùng MS Project thì bấm **Tải mẫu Excel tiến độ** (tiêu đề cột theo ngôn ngữ đang dùng), điền sheet đầu tiên từ dòng 3, mỗi dòng một hạng mục: Mã WBS, Hạng mục/công việc, WBS cha (để trống thì theo mã WBS, 1.2 thuộc 1), Bắt đầu và Kết thúc (ô ngày hoặc chữ dd/mm/yyyy; số trơn như 2026 bị báo sai, không bị hiểu thành ngày), Mốc (ghi x), Công việc trước (ví dụ `1.1 FS+2; 1.2 SS`), Baseline bắt đầu/kết thúc (cả hai hoặc không). Bấm **Nhập từ Excel (.xlsx)**. Dòng nào sai hệ thống báo theo số dòng, bằng ngôn ngữ đang dùng, và chưa có gì thay đổi; đúng hết thì các hạng mục đang soạn được thay như khi nhập XML, kiểm tra rồi lưu và gửi duyệt. Sheet Hướng dẫn trong tệp có giải thích và ví dụ.
 - **Cảnh báo ngoài khung hợp đồng.** Nếu hạng mục bắt đầu trước ngày bắt đầu sớm nhất hoặc kết thúc sau ngày kết thúc muộn nhất của các hợp đồng đã ký (xem [3.0](#30-dự-án)), trang tiến độ hiện khung màu vàng liệt kê hạng mục và số ngày vượt. Người lập và người duyệt cùng thấy. Đây chỉ là cảnh báo: vẫn lưu, gửi duyệt và phát hành được. Dự án chưa có hợp đồng đã ký không có cảnh báo. Cảnh báo cập nhật sau khi bấm **Lưu thay đổi**.
 - Khi thêm hạng mục, hệ thống gợi ý mã WBS theo thứ tự trong cây; người lập sửa được trước khi gửi duyệt. Mã bắt buộc, tối đa 80 ký tự, không trùng trong cùng phiên bản (không phân biệt hoa thường). Đổi mã không tạo hạng mục mới; lịch sử giữ mã cũ. Quy tắc mã WBS chuẩn và mẫu WBS theo loại dự án còn chờ NICON chốt.
-- Sau khi phát hành, công việc phòng ban, tiến độ thiết kế và công việc Gantt thi công chọn được mốc WBS. Ngày kế hoạch phải nằm trong ngày của mốc. Đề xuất nguồn lực, hồ sơ QA/QC và đợt QS cũng chọn một hạng mục của tiến độ đã phát hành. Lịch phòng ban không tự đổi ngày khi tiến độ tổng đổi.
-- Không phát hành được nếu một công việc liên kết bị lệch ra ngoài ngày WBS mới, hoặc mốc nó tham chiếu bị xóa.
+- Sau khi phát hành, công việc phòng ban, công việc thiết kế và nhiệm vụ thi công chọn một mốc WBS. Ngày bắt đầu không được trước mốc. Nhiệm vụ thi công, đề xuất nguồn lực, hồ sơ QA/QC và đợt QS phải nằm trong ngày của mốc. Đầu việc phòng ban và công việc thiết kế được kết thúc sau mốc nếu có lý do (xem [Tiến độ con trong khung](#3181-tiến-độ-con-trong-khung)). Lịch phòng ban không tự đổi ngày khi tiến độ tổng đổi.
+- Không phát hành được nếu mốc đang được công việc tham chiếu bị xóa. Nếu bản mới thu ngắn hoặc dời mốc làm công việc đang mở nằm ngoài khung, bản vẫn phát hành được: khối **công việc đang mở nằm ngoài khung** liệt kê chúng khi gửi duyệt và khi duyệt, và bản đã phát hành giữ danh sách ghi lại lúc đó.
 - Khi phiên bản phát hành thay đổi, người thực hiện bị ảnh hưởng nhận thông báo kèm ngày mới; quản lý dự án và phòng ban rà lại ngày công việc. Email thay đổi có đủ phần chênh lệch WBS.
 - **Tiến độ liên phòng.** Sau khi phát hành, thẻ **Tiến độ tổng thể** trong chi tiết Dự án so kế hoạch với thực tế: một dải số phía trên bảng, cột **Thực tế** trong bảng và phần tô trên thanh Gantt. Khi dự án chậm, bấm **Xem hạng mục chậm** để chỉ xem các hạng mục chậm; dùng nút **Tất cả / Chậm / Chưa liên kết** để lọc và **Danh sách / Gantt** để đổi kiểu xem. Trên điện thoại, danh sách mở sẵn và mỗi hạng mục hiện đủ kế hoạch, thực tế và độ lệch mà không phải kéo ngang. Kế hoạch là phần việc lẽ ra đã xong tới hôm nay, tính theo ngày của từng hạng mục lá. Thực tế là trung bình tiến độ công việc mà phòng ban, thiết kế và thi công đã liên kết vào hạng mục đó; công việc Hủy hoặc Vô hiệu không tính, công việc Xong tính 100%. Hạng mục chưa có công việc liên kết hiện **Chưa liên kết** và không vào tổng, nên phòng ban cần chọn hạng mục tiến độ tổng khi tạo công việc. Công việc gắn vào mốc hoặc hạng mục cha chưa được tính; hệ thống nhắc số lượng để chuyển sang hạng mục lá.
   - Chọn **Từ ngày** và **Đến ngày** để xem các hạng mục có ít nhất một ngày trong khoảng đã chọn. Số ngày tính cả hai đầu. Chọn tối đa 62 ngày để xem vạch từng ngày trên Gantt. Ngày và thời lượng trên từng dòng vẫn theo kế hoạch gốc.
@@ -1049,8 +1049,20 @@ Trong chi tiết Dự án, Kinh doanh lập tiến độ tổng dạng WBS các 
   - Dòng so với hạn hợp đồng cho biết tiến độ tổng kết thúc sớm hay trễ bao nhiêu ngày so với ngày kết thúc muộn nhất của các hợp đồng đã ký. Đây là chênh lệch ngày kế hoạch, không phải dự báo.
   - Ô **Khối lượng đã nghiệm thu** chỉ hiện cho người có quyền xem QS của dự án. Số này so khối lượng CM đã duyệt trong các đợt QS thu tiền với BOQ hợp đồng hiện hành đã duyệt, khớp theo mã và đơn vị. Ví dụ, QS duyệt 300 trong 1,000 m³ thì ô nghiệm thu hiện 30%. Công việc liên kết đạt 60% với kế hoạch 80% thì tiến độ chậm 20 điểm phần trăm. Cảnh báo và KPI dùng độ trễ theo công việc.
   - Trong kỳ KPI, mở **Bằng chứng** của chỉ tiêu độ trễ tiến độ liên phòng để xem ngày chụp, phiên bản và số liệu đã dùng để tính kỳ. **Xem tiến độ hiện tại** mở bản đang phát hành nếu bạn có quyền và thuộc phạm vi Dự án.
-- Trước khi gửi duyệt hoặc phát hành, xem email thực tế của từng người nhận rồi chọn **Tiếp tục**. Đổi người nhận/nội dung, hoặc quá 15 phút, phải xem trước lại.
+- Trước khi gửi duyệt hoặc phát hành, xem email thực tế sẽ gửi rồi chọn **Tiếp tục**. Mỗi lần phát hành chỉ có một email, một người theo dõi ở To và những người còn lại ở CC. Đổi người nhận/nội dung, hoặc quá 15 phút, phải xem trước lại.
 - Email đi qua hàng đợi email duyệt chung. Email lỗi được gửi lại tự động; lỗi lần thứ 5 chuyển **Cần xử lý**, quản trị viên nhận cảnh báo và bấm **Gửi lại** ở **Hàng đợi email** (`/admin/email-queue`), xem [12.2](#122-mẫu-email-và-email-gửi-duyệt). Danh sách người duyệt chỉ cho chọn người có email hợp lệ; người thiếu email được nêu tên bên dưới để nhờ quản trị viên bổ sung. Mẫu email sửa ở `/admin/email-templates`, mục **Tiến độ tổng thể**: chọn từng email (gửi duyệt, phát hành, trả lại, đổi người duyệt).
+
+##### 3.1.8.1 Tiến độ con trong khung
+
+Phòng ban làm chi tiết tiến độ bên trong khung của tiến độ tổng.
+
+1. Mở nhóm công việc của dự án, chọn **Gantt** ở phần công việc. Gantt hiện các mốc WBS đã có đầu việc của nhóm. Bật **Hiện toàn bộ tiến độ tổng** để tìm mốc khác.
+2. Bấm **+** ở mốc lá để thêm công việc; mốc và ngày được điền sẵn. Công việc con nhận mốc của công việc cha.
+3. Kéo thanh để dời ngày, kéo mép phải để đổi ngày kết thúc. Kéo thả cần chuột hoặc bút trên màn hình từ 768 px. Trên điện thoại, chạm vào thanh để mở công việc và sửa ngày.
+4. Nếu ngày kết thúc vượt mốc, hệ thống hỏi **Vì sao cần thêm thời gian?** (tối đa 500 ký tự). Huỷ thì không lưu gì. Ví dụ lý do: "Nhà máy cọc giao chậm, chờ kiểm định lô mới".
+5. PM, người lập tiến độ và trưởng nhóm hoặc Design Lead nhận thông báo trong ứng dụng. Chi tiết công việc giữ **Lịch sử giải trình tiến độ**.
+
+Trong tab **Tiến độ thiết kế** của hồ sơ, Gantt nhóm theo giai đoạn và làm việc theo cách tương tự. Ở tiến độ tổng, chọn **Gantt** rồi bấm số công việc của một mốc để xem thanh của mọi phòng (chỉ xem). Nhãn **Vượt … ngày, cần giải trình** hoặc **Bắt đầu trước khung** nghĩa là bản tiến độ mới đã đổi khung: hãy sửa ngày, hoặc mở chi tiết công việc và bấm **Giải trình vượt tiến độ**; với nhiệm vụ thi công thì lập phiếu gia hạn tiến độ để xin thêm thời gian. Ngày nhiệm vụ chỉ nới được khi phòng kinh doanh phát hành bản tiến độ tổng mới mở rộng mốc.
 
 ### 3.2 Thiết kế
 

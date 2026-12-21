@@ -1789,9 +1789,24 @@ regex hay template cố định. Resource request, QA/QC, QS lưu `projectSchedu
 revision đã ban hành mới nhất; server lấy mã từ revision, bỏ mã client gửi; không ban hành
 revision bỏ node đang được dùng. Dữ liệu cũ chỉ được link khi mã khớp đúng một node.
 
+**Công việc trong khung tiến độ tổng.** `ProjectScheduleFrame` là nơi duy nhất quyết định:
+ngày bắt đầu mới sớm hơn mốc bị từ chối; kết thúc sau mốc của đầu việc phòng ban và công việc
+thiết kế cần `scheduleOverrunReason` (≤ 500) trong `POST`/`PUT` công việc; nhiệm vụ thi công,
+đề xuất nguồn lực, QA/QC và QS giữ khung cứng. Thiếu lý do trả `400` với
+`code = SCHEDULE_OVERRUN_REASON_REQUIRED` và
+`params = { wbsCode, itemEnd, taskEnd, daysOver, contractDaysOver }`; client gửi lại cùng thân
+kèm lý do. Lịch sử ở bảng `project_schedule_overruns`, đọc qua
+`GET /api/work-packages/{id}/tasks/{taskId}/schedule-overruns` và
+`GET /api/operational-projects/{id}/design-schedule/tasks/{taskId}/schedule-overruns`.
+Công việc trả `scheduleFrame` (`Inside`, `OverrunExplained`, `OverrunUnexplained`,
+`OutsideFrame`, `startsBeforeItem`). Revision trả `linkedTaskWarnings`: tính trực tiếp khi
+Nháp hoặc Chờ duyệt, lấy từ `PublishedFrameWarningsJson` sau khi phát hành. Thông báo trong
+ứng dụng dùng mẫu `project.schedule.overrun`.
+
 Email trình, ban hành, trả lại và đổi người duyệt của tiến độ tổng xếp hàng ở
 `approval_emails` theo [6.3](#63-email-ứng-dụng) (preview `action=Submit&recipientUserId=...`
-hoặc `action=Publish`; `Reject` không cần), mã `project-schedule.*`. Email lỗi theo hàng
+hoặc `action=Publish`; `Reject` không cần), mã `project-schedule.*`. Mỗi lần phát hành chỉ xếp một email: một người theo dõi ở To,
+những người còn lại ở CC. Email lỗi theo hàng
 đợi chung: thử lại sau 1, 5, 15, 60 phút, rồi `NeedsAction` và **Gửi lại** ở
 `/admin/email-queue`. Màn kiểm tra email tiến độ của từng dự án và API
 `emails/needs-review`, `resolve` đã bỏ.

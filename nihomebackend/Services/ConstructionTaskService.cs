@@ -104,7 +104,7 @@ public partial class ConstructionTaskService(
             Total = total,
             Page = page,
             PageSize = pageSize,
-            Items = rows.Select(r => Map(r, today)).ToList(),
+            Items = await MapWithFramesAsync(rows, today, ct),
             StatusCounts = statusCounts,
             OverdueCount = overdueCount,
         };
@@ -120,7 +120,9 @@ public partial class ConstructionTaskService(
             .Include(t => t.Predecessors)
                 .ThenInclude(pd => pd.PredecessorTask)
             .FirstOrDefaultAsync(t => t.Id == id, ct);
-        return entity is null ? null : Map(entity, DateOnly.FromDateTime(DateTime.UtcNow));
+        return entity is null
+            ? null
+            : (await MapWithFramesAsync([entity], DateOnly.FromDateTime(DateTime.UtcNow), ct))[0];
     }
 
     public async Task<ConstructionTaskResponse> CreateAsync(CreateConstructionTaskRequest request, int callerUserId, CancellationToken ct = default)
@@ -138,7 +140,7 @@ public partial class ConstructionTaskService(
         var dossier = await ConstructionProjectKey.FindDossierAsync(db, request.DesignProjectId, ct);
         var operationalProjectId = await ConstructionProjectKey.ResolveAsync(db, request.OperationalProjectId, dossier, ct);
         await ValidateProjectScheduleNodeAsync(operationalProjectId, request.ProjectScheduleNodeId,
-            request.PlannedStart, request.PlannedEnd, ct);
+            request.PlannedStart, request.PlannedEnd, null, ct);
 
         if (request.OwnerUserId.HasValue &&
             !await db.Users.AnyAsync(u => u.Id == request.OwnerUserId.Value, ct))
@@ -231,7 +233,7 @@ public partial class ConstructionTaskService(
         if (request.OwnerUserId != entity.OwnerUserId)
             await ConstructionProjectKey.RequireAssigneeAsync(access, request.OwnerUserId, entity.OperationalProjectId, "ownerUserId", ct);
         await ValidateProjectScheduleNodeAsync(entity.OperationalProjectId, request.ProjectScheduleNodeId,
-            request.PlannedStart, request.PlannedEnd, ct);
+            request.PlannedStart, request.PlannedEnd, entity, ct);
 
         var progressChanged = entity.ProgressPercent != request.ProgressPercent;
         if (progressChanged) await EnsureProgressReporterAsync(entity.Id, callerUserId, ct);
@@ -651,27 +653,34 @@ public partial class ConstructionTaskService(
 
     private static string? TrimOrNull(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
+    /// <summary>Construction work stays inside its item; an extension goes through PH-09.</summary>
     private async Task ValidateProjectScheduleNodeAsync(int projectId, Guid? nodeId,
-        DateOnly plannedStart, DateOnly plannedEnd, CancellationToken ct)
+        DateOnly plannedStart, DateOnly plannedEnd, ConstructionTask? existing, CancellationToken ct) =>
+        await ProjectScheduleFrame.EvaluateAsync(db, projectId, TaskPrioritySources.ConstructionTask, existing?.Id,
+            new FrameInput(nodeId, plannedStart, plannedEnd, existing?.ProjectScheduleNodeId,
+                existing?.PlannedStart, existing?.PlannedEnd, AllowOverrun: false),
+            (refusal, frame) => new ConstructionTaskOperationException(refusal switch
+            {
+                FrameRefusal.NoPublishedSchedule => "Chưa có tiến độ tổng thể đã phát hành để liên kết đầu việc.",
+                FrameRefusal.NodeRequired => "Cần liên kết đầu việc thi công với mốc WBS đang phát hành.",
+                FrameRefusal.NodeNotPublished => "Mốc WBS không còn trong tiến độ đang phát hành. Hãy chọn lại mốc hiện hành.",
+                _ => $"Ngày thi công phải nằm trong khung WBS {frame!.WbsCode} ({frame.ItemStart:yyyy-MM-dd} đến {frame.ItemEnd:yyyy-MM-dd}).",
+            }), ct);
+
+    private async Task<List<ConstructionTaskResponse>> MapWithFramesAsync(
+        IReadOnlyList<ConstructionTask> tasks, DateOnly today, CancellationToken ct)
     {
-        var revisionId = await db.ProjectScheduleRevisions.AsNoTracking().Where(item =>
-                item.OperationalProjectId == projectId && item.Status == ProjectScheduleRevisionStatus.Published)
-            .OrderByDescending(item => item.Version).Select(item => (int?)item.Id).FirstOrDefaultAsync(ct);
-        if (!revisionId.HasValue)
+        var rows = tasks.Where(task => task.ProjectScheduleNodeId.HasValue)
+            .Select(task => new FrameRow(task.Id, task.OperationalProjectId, task.ProjectScheduleNodeId!.Value,
+                task.PlannedStart, task.PlannedEnd, ProjectScheduleLinkedWork.IsOpen(task.Status)))
+            .ToList();
+        var states = await ProjectScheduleFrame.StatesAsync(db, TaskPrioritySources.ConstructionTask, rows, ct);
+        return tasks.Select(task =>
         {
-            if (nodeId.HasValue)
-                throw new ConstructionTaskOperationException("Chưa có tiến độ tổng thể đã phát hành để liên kết đầu việc.");
-            return;
-        }
-        if (!nodeId.HasValue)
-            throw new ConstructionTaskOperationException("Cần liên kết đầu việc thi công với mốc WBS đang phát hành.");
-        var item = await db.ProjectScheduleItems.AsNoTracking().SingleOrDefaultAsync(entry =>
-            entry.RevisionId == revisionId.Value && entry.NodeId == nodeId.Value, ct);
-        if (item is null)
-            throw new ConstructionTaskOperationException("Mốc WBS không còn trong tiến độ đang phát hành. Hãy chọn lại mốc hiện hành.");
-        if (plannedStart < item.PlannedStart || plannedEnd > item.PlannedEnd)
-            throw new ConstructionTaskOperationException(
-                $"Ngày thi công phải nằm trong khung WBS {item.WbsCode} ({item.PlannedStart:yyyy-MM-dd} đến {item.PlannedEnd:yyyy-MM-dd}).");
+            var response = Map(task, today);
+            response.ScheduleFrame = states.GetValueOrDefault(task.Id);
+            return response;
+        }).ToList();
     }
 
     private static ConstructionTaskResponse Map(ConstructionTask t, DateOnly today) => new()

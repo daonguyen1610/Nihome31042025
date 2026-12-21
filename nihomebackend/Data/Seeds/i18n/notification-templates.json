@@ -434,6 +434,22 @@
     "ja": "計画 {{plan}}%、実績 {{actual}}%、遅れ {{delay}}%（しきい値 {{threshold}}%）。プロジェクトの「部門横断の進捗」タブで遅れた項目を確認してください。"
   },
   {
+    "key": "notification.project.schedule.overrun.title",
+    "category": "notification",
+    "vi": "Công việc vượt tiến độ tổng của dự án {{projectCode}}",
+    "en": "A task overruns the master schedule of project {{projectCode}}",
+    "zh": "项目 {{projectCode}} 有任务超出总体进度",
+    "ja": "プロジェクト {{projectCode}} のタスクが全体工程を超過しています"
+  },
+  {
+    "key": "notification.project.schedule.overrun.body",
+    "category": "notification",
+    "vi": "{{actorName}}: \"{{taskTitle}}\" kết thúc ngày {{taskEnd}}, vượt {{daysOver}} ngày so với mục WBS {{wbsCode}} (hạn {{itemEnd}}). Lý do: {{reason}}",
+    "en": "{{actorName}}: \"{{taskTitle}}\" ends on {{taskEnd}}, {{daysOver}} day(s) after WBS item {{wbsCode}} (due {{itemEnd}}). Reason: {{reason}}",
+    "zh": "{{actorName}}：“{{taskTitle}}”将于 {{taskEnd}} 结束，比 WBS 项 {{wbsCode}}（期限 {{itemEnd}}）晚 {{daysOver}} 天。原因：{{reason}}",
+    "ja": "{{actorName}}：「{{taskTitle}}」の終了は {{taskEnd}} で、WBS 項目 {{wbsCode}}（期限 {{itemEnd}}）より {{daysOver}} 日遅れます。理由：{{reason}}"
+  },
+  {
     "key": "notification.crm.lead.response-due.title",
     "category": "notification",
     "vi": "Lead đến hạn phản hồi",

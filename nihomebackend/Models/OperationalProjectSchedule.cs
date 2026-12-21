@@ -26,6 +26,8 @@ public sealed class ProjectScheduleRevision : IConcurrencyTracked
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public int CreatedByUserId { get; set; }
     public DateTime? PublishedAt { get; set; }
+    /// <summary>JSON list of the open tasks outside their item when this version was published (FR-077).</summary>
+    public string? PublishedFrameWarningsJson { get; set; }
     public byte[] RowVersion { get; set; } = [];
     public List<ProjectScheduleItem> Items { get; set; } = new();
 }
