@@ -49,15 +49,40 @@ const AREA_GUIDE: Record<CmArea, string> = {
 export function CmAreaPage({ area }: { area: CmArea }) {
   const { t } = useI18n();
   const { has } = usePermissions();
+  const [searchParams] = useSearchParams();
   const siteOnly =
     area === "schedule" &&
     !has(ADMIN_PERMS.constructionCmPreparation) &&
     !has(ADMIN_PERMS.constructionTasksManage);
 
+  const resourceId = Number(searchParams.get("resourceId"));
+  const showsResource =
+    area === "commercial" &&
+    has(ADMIN_PERMS.constructionResourceRequests) &&
+    Number.isSafeInteger(resourceId) &&
+    resourceId > 0;
+  const backParams = new URLSearchParams(searchParams);
+  backParams.delete("resourceId");
+  backParams.set("tab", "resources");
+  backParams.set("browse", "1");
+
   return (
     <ConstructionWorkspaceShell
       title={t(AREA_LABEL[area])}
       description={t(siteOnly ? "cmAreas.scheduleGuideSite" : AREA_GUIDE[area])}
+      recordView={
+        showsResource
+          ? ({ projectId }, projectLabel) =>
+              projectId != null && (
+                <ResourceRequestsPanel
+                  key={projectId + "-" + resourceId}
+                  projectId={projectId}
+                  scope="review"
+                  detail={{ backUrl: `?${backParams.toString()}`, projectLabel }}
+                />
+              )
+          : undefined
+      }
       testId={`cm-${area}-page`}
     >
       {(scope) => <CmAreaContent area={area} scope={scope} />}

@@ -397,12 +397,55 @@ test("BCH loads all projects by default and sends pagination and project filters
     });
   });
 
+  await page.route(
+    new RegExp(
+      `/api/(?:v1/)?operational-projects/${projectId}/construction/resource-requests(?:[?]|$)`,
+    ),
+    (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      expect(query.get("recordId")).toBe("2");
+      return route.fulfill({
+        json: [
+          {
+            id: 2,
+            code: "RR-SECOND",
+            type: "Equipment",
+            reason: "Detail reason",
+            wbsCode: "WBS-01",
+            needByDate: "2027-01-01",
+            quantity: 2,
+            unit: "set",
+            status: "Draft",
+            handoffStatus: "NotReady",
+            createdByUserId: -1,
+            lastEditedByUserId: -1,
+          },
+        ],
+      });
+    },
+  );
+  await page.route(
+    new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/construction/resource-references$`),
+    (route) => route.fulfill({ json: { siteUsers: [], procurementUsers: [], boqLines: [] } }),
+  );
+
   await page.goto("/admin/construction/bch/operations");
   await expect(page.getByRole("link", { name: "RR-FIRST" })).toBeVisible();
   await expect(page).not.toHaveURL(/projectId=/);
   await page.getByTestId("pagination-next").click();
   await expect(page.getByRole("link", { name: "RR-SECOND" })).toBeVisible();
   await expect(page.getByRole("link", { name: "RR-FIRST" })).toHaveCount(0);
+
+  await page.getByRole("link", { name: "RR-SECOND" }).click();
+  await expect(
+    page
+      .getByTestId("construction-resource-detail")
+      .getByRole("heading", { name: /RR-SECOND.*Detail reason/ }),
+  ).toBeVisible();
+  await expect(page.getByTestId("bch-resource-page-project")).toHaveCount(0);
+  await page.getByRole("link", { name: /PJ-LIST-PAGE/ }).click();
+  await expect(page.getByRole("link", { name: "RR-SECOND" })).toBeVisible();
+  await expect(page).not.toHaveURL(/projectId=/);
 
   await page.getByTestId("bch-resource-page-project").click();
   await page.getByRole("option", { name: /PJ-LIST-PAGE/ }).click();
@@ -413,6 +456,7 @@ test("BCH loads all projects by default and sends pagination and project filters
   );
   expect(requests).toEqual([
     { page: 1, projectId: null },
+    { page: 2, projectId: null },
     { page: 2, projectId: null },
     { page: 1, projectId: String(projectId) },
   ]);

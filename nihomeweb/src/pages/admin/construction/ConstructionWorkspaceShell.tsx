@@ -26,6 +26,7 @@ interface ConstructionWorkspaceShellProps {
   children: (scope: ConstructionProjectScope) => ReactNode;
   testId: string;
   touchFriendly?: boolean;
+  recordView?: (scope: ConstructionProjectScope, projectLabel: string) => ReactNode;
 }
 
 const allProjects: ConstructionProjectScope = {
@@ -41,6 +42,7 @@ export function ConstructionWorkspaceShell({
   children,
   testId,
   touchFriendly,
+  recordView,
 }: ConstructionWorkspaceShellProps) {
   const uiError = useUiError();
   const { t } = useI18n();
@@ -60,7 +62,10 @@ export function ConstructionWorkspaceShell({
     error?: string;
   } | null>(null);
 
+  const showsRecord = Boolean(recordView && projectId != null);
+
   useEffect(() => {
+    if (showsRecord) return;
     let active = true;
     setLookupLoading(true);
     setLookupError(false);
@@ -81,7 +86,7 @@ export function ConstructionWorkspaceShell({
     return () => {
       active = false;
     };
-  }, [reload, term]);
+  }, [reload, term, showsRecord]);
 
   useEffect(() => {
     if (projectId == null) return;
@@ -150,6 +155,23 @@ export function ConstructionWorkspaceShell({
     backToList.delete(key);
   }
   backToList.set("browse", "1");
+
+  if (recordView && projectId != null) {
+    return (
+      <AdminLayout>
+        {selected?.scope ? (
+          recordView(
+            selected.scope,
+            [selected.project.code, selected.project.name].filter(Boolean).join(" · "),
+          )
+        ) : selected?.error ? (
+          <PageError message={selected.error} onRetry={() => setReload((value) => value + 1)} />
+        ) : (
+          <PageLoading />
+        )}
+      </AdminLayout>
+    );
+  }
 
   return (
     <AdminLayout>

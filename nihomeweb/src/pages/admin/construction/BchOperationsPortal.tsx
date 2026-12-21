@@ -38,10 +38,30 @@ export function BchOperationsPortal() {
       { replace: true },
     );
 
+  const resourceId = Number(searchParams.get("resourceId"));
+  const showsResource = canResources && Number.isSafeInteger(resourceId) && resourceId > 0;
+  const backParams = new URLSearchParams(searchParams);
+  backParams.delete("resourceId");
+  backParams.set("tab", "resources");
+  backParams.set("browse", "1");
+
   return (
     <ConstructionWorkspaceShell
       title={t("construction.bch.operations.title")}
       description={t("construction.bch.operations.description")}
+      recordView={
+        showsResource
+          ? ({ projectId }, projectLabel) =>
+              projectId != null && (
+                <ResourceRequestsPanel
+                  key={projectId + "-" + resourceId}
+                  projectId={projectId}
+                  scope="execute"
+                  detail={{ backUrl: `?${backParams.toString()}`, projectLabel }}
+                />
+              )
+          : undefined
+      }
       testId="bch-resource-page"
       touchFriendly
     >

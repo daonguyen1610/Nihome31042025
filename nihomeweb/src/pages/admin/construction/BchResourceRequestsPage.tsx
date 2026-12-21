@@ -1,9 +1,11 @@
+import { Link, useLocation } from "react-router-dom";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { ConstructionListPanel } from "./ConstructionListPanel";
 import { ListPagination } from "@/components/admin/ListPagination";
 import {
   constructionProjectPageSize,
   emptyConstructionListFilters,
+  type ConstructionListFilters,
   useConstructionProjectPage,
 } from "./useConstructionProjectPage";
 import { ResourceApprovalHistory } from "@/components/admin/ResourceApprovalHistory";
@@ -16,7 +18,7 @@ import { FieldScope } from "@/components/ui/field-scope";
 import { FormEvent, useEffect, useState } from "react";
 import { personOption, type PersonIdentity } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { Boxes, Pencil, Plus, Send } from "lucide-react";
+import { ArrowLeft, Boxes, Pencil, Plus, Send } from "lucide-react";
 import { ConstructionReviewActions } from "./ConstructionReviewActions";
 import { ConstructionDeletionControl } from "./ConstructionDeletionControl";
 import { type ScopeProps, useConstructionActions } from "./constructionScope";
@@ -61,7 +63,12 @@ const TYPES: ConstructionResourceType[] = ["Material", "Equipment", "Labour"];
 type UserOption = PersonIdentity & { userId: number; userName: string };
 type BoqLineOption = ConstructionResourceReferenceDataResponse["boqLines"][number];
 
-export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopeProps) {
+export function ResourceRequestsPanel({
+  projectId,
+  scope = "execute",
+  detail,
+}: ScopeProps & { detail?: { backUrl: string; projectLabel: string } }) {
+  const location = useLocation();
   const uiError = useUiError();
   const { t, lang } = useI18n();
   const { toast } = useToast();
@@ -83,11 +90,25 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
   const [approverIds, setApproverIds] = useState<Record<number, number>>({});
   const [approvalBusy, setApprovalBusy] = useState(false);
   const [approvalError, setApprovalError] = useState<string | null>(null);
-  const [listFilters, setListFilters] = useState(emptyConstructionListFilters);
+  const returnState = (
+    location.state as {
+      constructionList?: {
+        search: string;
+        register?: string;
+        filters?: ConstructionListFilters;
+        page?: number;
+      };
+    } | null
+  )?.constructionList;
+  const restored = returnState?.register === "resourceWorkspace" ? returnState : undefined;
+  const [listFilters, setListFilters] = useState(restored?.filters ?? emptyConstructionListFilters);
   const settledSearch = useDebouncedValue(listFilters.search.trim());
   const [rows, setRows] = useState<ConstructionResourceRequestResponse[]>([]);
-  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("resourceId");
-  const [loading, setLoading] = useState(false);
+  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage(
+    "resourceId",
+    restored?.page,
+  );
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [open, setOpen] = useState(false);
@@ -381,6 +402,138 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
     }
   };
 
+  function recordLink(id: number) {
+    const params = new URLSearchParams(location.search);
+    params.set("projectId", String(projectId));
+    params.set("resourceId", String(id));
+    return `?${params.toString()}`;
+  }
+
+  const renderStatus = (row: ConstructionResourceRequestResponse) => (
+    <ConstructionStatusBadge tone={REVIEW_STATUS_TONE[row.status]}>
+      {t(`construction.status.${row.status}`)}
+    </ConstructionStatusBadge>
+  );
+
+  const renderBoqStatus = (row: ConstructionResourceRequestResponse) => (
+    <>
+      {row.boqUsageLevel && row.boqUsageLevel !== "Normal" && (
+        <ConstructionStatusBadge tone={BOQ_USAGE_TONE[row.boqUsageLevel]}>
+          {row.boqUsageLevel === "Red"
+            ? t("construction.resource.boqUsage.OverLimit")
+            : t(`construction.resource.boqUsage.${row.boqUsageLevel}`)}
+        </ConstructionStatusBadge>
+      )}
+    </>
+  );
+
+  const renderHistory = (row: ConstructionResourceRequestResponse) => (
+    <div className="space-y-2">
+      <MaterialSampleWarnings
+        projectId={projectId}
+        lines={[{ warnings: row.materialSampleWarnings }]}
+      />
+      <ResourceApprovalHistory entries={row.approvalHistory} statusPrefix="construction.status" />
+      {row.approvalSteps?.map((step) => (
+        <p key={step.order} className="text-sm text-muted-foreground">
+          {step.name} · {step.approverName}
+        </p>
+      ))}
+      {row.cmDecisionReason && (
+        <p className="text-sm text-muted-foreground">{row.cmDecisionReason}</p>
+      )}
+      {row.submittedAmount != null && (
+        <p className="text-sm text-muted-foreground">
+          {t("construction.resource.submittedAmount", {
+            amount: formatNumber(row.submittedAmount),
+          })}
+          {row.submittedWithoutPrice && (
+            <span className="ml-2 font-medium">
+              {t("construction.resource.submittedWithoutPrice")}
+            </span>
+          )}
+        </p>
+      )}
+    </div>
+  );
+
+  const renderActions = (row: ConstructionResourceRequestResponse) => (
+    <div className="flex flex-wrap items-center gap-2">
+      {["Draft", "ResourceReturned", "CmRejected"].includes(row.status) && canManage && (
+        <>
+          <Button
+            size="sm"
+            disabled={row.createdByUserId !== currentUserId || approvalBusy}
+            onClick={() => void openSubmit(row)}
+            data-testid={`resource-submit-${row.id}`}
+          >
+            <Send className="mr-2 h-3.5 w-3.5" />
+            {t("construction.common.submit")}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!canOpenForm || !canEditRow(row.createdByUserId)}
+            onClick={() => openEdit(row)}
+          >
+            <Pencil className="mr-2 h-3.5 w-3.5" />
+            {t("common.edit")}
+          </Button>
+          {!canEditRow(row.createdByUserId) && <BlockedNote reason="notCreator" />}
+        </>
+      )}
+      {(row.status === "Draft" || row.status === "CmRejected") &&
+        canDeleteRow(row.createdByUserId) && (
+          <ConstructionDeletionControl
+            rowVersion={row.rowVersion}
+            getImpact={() =>
+              adminApi.getConstructionResourceRequestDeletionImpact(projectId, row.id)
+            }
+            deleteRecord={(request) =>
+              adminApi.deleteConstructionResourceRequest(projectId, row.id, request)
+            }
+            onDeleted={() => setReload((value) => value + 1)}
+          />
+        )}
+      <ConstructionReviewActions
+        allowed={Boolean(row.canSiteCheck || row.canReturnFromSiteCheck)}
+        allowApprove={Boolean(row.canSiteCheck)}
+        allowOwnReturn={Boolean(row.canReturnFromSiteCheck)}
+        status={row.status}
+        pendingStatus="PendingResourceSiteCheck"
+        createdByUserId={row.createdByUserId}
+        lastEditedByUserId={row.lastEditedByUserId}
+        step="site"
+        onDecide={(approved, reason) => review(row, "site-check", approved, reason)}
+      />
+      <ConstructionReviewActions
+        allowed={Boolean(row.canWithdrawFromApproval && canManage)}
+        allowApprove={false}
+        allowOwnReturn
+        returnLabelKey="procurement.request.withdraw"
+        status={row.status}
+        pendingStatus="PendingResourceApproval"
+        createdByUserId={row.createdByUserId}
+        onDecide={(_, reason) => review(row, "site-check", false, reason)}
+      />
+      <ConstructionReviewActions
+        allowed={canApproveResource && row.approvalSteps?.[1]?.approverUserId === currentUserId}
+        status={row.status}
+        pendingStatus="PendingResourceApproval"
+        createdByUserId={row.createdByUserId}
+        lastEditedByUserId={row.lastEditedByUserId}
+        onDecide={(approved, reason) => review(row, "decision", approved, reason)}
+      />
+      <ConstructionReviewActions
+        allowed={canApprove}
+        status={row.status}
+        createdByUserId={row.createdByUserId}
+        lastEditedByUserId={row.lastEditedByUserId}
+        onDecide={(approved, reason) => decide(row, approved, reason)}
+      />
+    </div>
+  );
+
   const resourceList = (
     <>
       {referencesError && (
@@ -421,9 +574,20 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
                 <div className="grid gap-2.5 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1fr)] lg:items-center lg:gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="rounded-md border border-warning/30 bg-warning-soft px-1.5 py-0.5 font-mono text-[11px] font-semibold text-warning-strong">
+                      <Link
+                        to={recordLink(row.id)}
+                        state={{
+                          constructionList: {
+                            register: "resourceWorkspace",
+                            search: location.search,
+                            filters: listFilters,
+                            page,
+                          },
+                        }}
+                        className="rounded-md border border-warning/30 bg-warning-soft px-1.5 py-0.5 font-mono text-[11px] font-semibold text-warning-strong underline-offset-2 hover:underline"
+                      >
                         {row.code}
-                      </p>
+                      </Link>
                       <span className="rounded-md border border-border/70 bg-muted/50 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
                         {t(`construction.resource.type.${row.type}`)}
                       </span>
@@ -461,123 +625,12 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-1 lg:justify-end">
-                    <ConstructionStatusBadge tone={REVIEW_STATUS_TONE[row.status]}>
-                      {t(`construction.status.${row.status}`)}
-                    </ConstructionStatusBadge>
-                    {row.boqUsageLevel && row.boqUsageLevel !== "Normal" && (
-                      <ConstructionStatusBadge tone={BOQ_USAGE_TONE[row.boqUsageLevel]}>
-                        {row.boqUsageLevel === "Red"
-                          ? t("construction.resource.boqUsage.OverLimit")
-                          : t(`construction.resource.boqUsage.${row.boqUsageLevel}`)}
-                      </ConstructionStatusBadge>
-                    )}
+                    {renderStatus(row)}
+                    {renderBoqStatus(row)}
                   </div>
                 </div>
-                <MaterialSampleWarnings
-                  projectId={projectId}
-                  lines={[{ warnings: row.materialSampleWarnings }]}
-                />
-                <ResourceApprovalHistory
-                  entries={row.approvalHistory}
-                  statusPrefix="construction.status"
-                />
-                {row.approvalSteps?.map((step) => (
-                  <p key={step.order} className="text-sm text-muted-foreground">
-                    {step.name} · {step.approverName}
-                  </p>
-                ))}
-                {row.cmDecisionReason && (
-                  <p className="text-sm text-muted-foreground">{row.cmDecisionReason}</p>
-                )}
-                {row.submittedAmount != null && (
-                  <p className="text-sm text-muted-foreground">
-                    {t("construction.resource.submittedAmount", {
-                      amount: formatNumber(row.submittedAmount),
-                    })}
-                    {row.submittedWithoutPrice && (
-                      <span className="ml-2 font-medium">
-                        {t("construction.resource.submittedWithoutPrice")}
-                      </span>
-                    )}
-                  </p>
-                )}
-                <div className="flex flex-wrap items-center gap-2">
-                  {["Draft", "ResourceReturned", "CmRejected"].includes(row.status) &&
-                    canManage && (
-                      <>
-                        <Button
-                          size="sm"
-                          disabled={row.createdByUserId !== currentUserId || approvalBusy}
-                          onClick={() => void openSubmit(row)}
-                          data-testid={`resource-submit-${row.id}`}
-                        >
-                          <Send className="mr-2 h-3.5 w-3.5" />
-                          {t("construction.common.submit")}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={!canOpenForm || !canEditRow(row.createdByUserId)}
-                          onClick={() => openEdit(row)}
-                        >
-                          <Pencil className="mr-2 h-3.5 w-3.5" />
-                          {t("common.edit")}
-                        </Button>
-                        {!canEditRow(row.createdByUserId) && <BlockedNote reason="notCreator" />}
-                      </>
-                    )}
-                  {(row.status === "Draft" || row.status === "CmRejected") &&
-                    canDeleteRow(row.createdByUserId) && (
-                      <ConstructionDeletionControl
-                        rowVersion={row.rowVersion}
-                        getImpact={() =>
-                          adminApi.getConstructionResourceRequestDeletionImpact(projectId, row.id)
-                        }
-                        deleteRecord={(request) =>
-                          adminApi.deleteConstructionResourceRequest(projectId, row.id, request)
-                        }
-                        onDeleted={() => setReload((value) => value + 1)}
-                      />
-                    )}
-                  <ConstructionReviewActions
-                    allowed={Boolean(row.canSiteCheck || row.canReturnFromSiteCheck)}
-                    allowApprove={Boolean(row.canSiteCheck)}
-                    allowOwnReturn={Boolean(row.canReturnFromSiteCheck)}
-                    status={row.status}
-                    pendingStatus="PendingResourceSiteCheck"
-                    createdByUserId={row.createdByUserId}
-                    lastEditedByUserId={row.lastEditedByUserId}
-                    step="site"
-                    onDecide={(approved, reason) => review(row, "site-check", approved, reason)}
-                  />
-                  <ConstructionReviewActions
-                    allowed={Boolean(row.canWithdrawFromApproval && canManage)}
-                    allowApprove={false}
-                    allowOwnReturn
-                    returnLabelKey="procurement.request.withdraw"
-                    status={row.status}
-                    pendingStatus="PendingResourceApproval"
-                    createdByUserId={row.createdByUserId}
-                    onDecide={(_, reason) => review(row, "site-check", false, reason)}
-                  />
-                  <ConstructionReviewActions
-                    allowed={
-                      canApproveResource && row.approvalSteps?.[1]?.approverUserId === currentUserId
-                    }
-                    status={row.status}
-                    pendingStatus="PendingResourceApproval"
-                    createdByUserId={row.createdByUserId}
-                    lastEditedByUserId={row.lastEditedByUserId}
-                    onDecide={(approved, reason) => review(row, "decision", approved, reason)}
-                  />
-                  <ConstructionReviewActions
-                    allowed={canApprove}
-                    status={row.status}
-                    createdByUserId={row.createdByUserId}
-                    lastEditedByUserId={row.lastEditedByUserId}
-                    onDecide={(approved, reason) => decide(row, approved, reason)}
-                  />
-                </div>
+                {renderHistory(row)}
+                {renderActions(row)}
               </article>
             ))}
           </div>
@@ -586,12 +639,82 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
     </>
   );
 
+  const row = rows[0];
+  const detailContent = detail && (
+    <div className="space-y-4" data-testid="construction-resource-detail">
+      <section className="erp-surface space-y-4 rounded-xl border border-t-[3px] border-t-warning bg-card p-4 sm:p-5">
+        <Link
+          to={returnState ? { search: returnState.search } : detail.backUrl}
+          state={returnState ? location.state : undefined}
+          className="inline-flex min-h-9 items-center gap-2 text-sm text-muted-foreground underline-offset-4 hover:underline"
+        >
+          <ArrowLeft aria-hidden className="h-4 w-4 shrink-0" />
+          {t("common.back")} · {detail.projectLabel}
+        </Link>
+        {row && !loading && !error && (
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="flex flex-wrap items-baseline gap-2 break-words text-xl font-semibold">
+                <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-1 font-mono text-sm text-warning-strong">
+                  {row.code}
+                </span>
+                {row.reason}
+              </h1>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {renderStatus(row)}
+                {renderBoqStatus(row)}
+              </div>
+            </div>
+            {renderActions(row)}
+          </div>
+        )}
+      </section>
+      {referencesError && (
+        <PageError message={referencesError} onRetry={() => setReload((value) => value + 1)} />
+      )}
+      {loading ? (
+        <PageLoading />
+      ) : error ? (
+        <PageError message={error} onRetry={() => setReload((value) => value + 1)} />
+      ) : row ? (
+        <>
+          <dl className="erp-surface grid grid-cols-2 gap-4 rounded-xl border bg-card p-4 sm:grid-cols-3 xl:grid-cols-5">
+            {[
+              [t("construction.resource.type"), t(`construction.resource.type.${row.type}`)],
+              [t("construction.common.wbs"), row.wbsCode],
+              [t("construction.resource.needBy"), formatDate(row.needByDate, lang)],
+              [t("construction.resource.quantity"), `${formatNumber(row.quantity)} ${row.unit}`],
+              [
+                t("construction.resource.handoff"),
+                t(
+                  `construction.handoff.${row.suppliedAt ? "Supplied" : row.procurementContractId ? "ContractLinked" : row.handoffStatus}`,
+                ),
+              ],
+            ].map(([label, value]) => (
+              <div key={label} className="min-w-0">
+                <dt className="text-xs text-muted-foreground">{label}</dt>
+                <dd className="mt-1 break-words text-sm font-medium">{value || "—"}</dd>
+              </div>
+            ))}
+          </dl>
+          {Boolean(
+            row.materialSampleWarnings?.length ||
+            row.approvalHistory?.length ||
+            row.approvalSteps?.length ||
+            row.cmDecisionReason ||
+            row.submittedAmount != null,
+          ) && <div className="rounded-xl border bg-card p-4">{renderHistory(row)}</div>}
+        </>
+      ) : (
+        <PageEmpty message={t("common.err.notFoundOrNoAccess")} />
+      )}
+    </div>
+  );
+
   return (
     <>
-      {recordId ? (
-        <section className="erp-surface overflow-hidden rounded-xl border border-border/85 bg-card">
-          {resourceList}
-        </section>
+      {detail ? (
+        detailContent
       ) : (
         <ConstructionListPanel
           filters={listFilters}

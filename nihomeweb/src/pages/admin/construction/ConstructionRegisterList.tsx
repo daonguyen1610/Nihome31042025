@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,10 @@ import {
   type OperationalProjectStatus,
 } from "@/services/admin/types/operationalProjects";
 import { ConstructionListPanel } from "./ConstructionListPanel";
-import { emptyConstructionListFilters } from "./useConstructionProjectPage";
+import {
+  emptyConstructionListFilters,
+  type ConstructionListFilters,
+} from "./useConstructionProjectPage";
 import { REVIEW_STATUS_TONE } from "./constructionStatus";
 import { ConstructionStatusBadge } from "./constructionUi";
 import type { ConstructionResourceRequestResponse } from "@/services/adminApi";
@@ -81,9 +84,21 @@ export function ConstructionRegisterList({
   const { t, lang } = useI18n();
   const uiError = useUiError();
   const [params] = useSearchParams();
-  const [filters, setFilters] = useState(emptyConstructionListFilters);
+  const location = useLocation();
+  const restored = (
+    location.state as {
+      constructionList?: {
+        register: Register;
+        filters: ConstructionListFilters;
+        page: number;
+        search: string;
+      };
+    } | null
+  )?.constructionList;
+  const restoredList = restored?.register === register ? restored : undefined;
+  const [filters, setFilters] = useState(restoredList?.filters ?? emptyConstructionListFilters);
   const term = useDebouncedValue(filters.search.trim());
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(restoredList?.page ?? 1);
   const [result, setResult] = useState<RegisterPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -228,6 +243,18 @@ export function ConstructionRegisterList({
                         register === "contracts"
                           ? `/admin/contracts/${row.id}`
                           : workspaceLink(row.projectId, row.id)
+                      }
+                      state={
+                        register === "resources"
+                          ? {
+                              constructionList: {
+                                register,
+                                filters,
+                                page: result.page,
+                                search: location.search,
+                              },
+                            }
+                          : undefined
                       }
                       className="inline-block min-h-6 font-medium text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:underline"
                     >
