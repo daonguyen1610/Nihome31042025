@@ -737,6 +737,8 @@ public class OperationalProjectService(
             item.OperationalProjectId == projectId &&
             (item.Status == MaterialRequestStatus.Draft ||
              item.Status == MaterialRequestStatus.Submitted ||
+             item.Status == MaterialRequestStatus.PendingSiteCheck ||
+             item.Status == MaterialRequestStatus.ReturnedForRevision ||
              item.Status == MaterialRequestStatus.Approved ||
              item.Status == MaterialRequestStatus.PartiallyFulfilled), ct))
         {

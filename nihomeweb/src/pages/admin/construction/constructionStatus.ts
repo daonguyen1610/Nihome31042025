@@ -3,7 +3,7 @@ import type {
   AsBuiltStatus,
   BoqUsageLevel,
   ConstructionTaskStatus,
-  ConstructionWorkflowStatus,
+  ConstructionResourceRequestResponse,
   HandoverStatus,
   HseViolationSeverity,
   HseViolationStatus,
@@ -37,12 +37,18 @@ export const STATUS_SURFACE_CLASS: Record<StatusTone, string> = {
   danger: "chip-danger",
 };
 
-export const REVIEW_STATUS_TONE: Record<ConstructionWorkflowStatus, StatusTone> = {
-  Draft: "muted",
-  PendingCmReview: "info",
-  CmApproved: "success",
-  CmRejected: "danger",
-};
+export const REVIEW_STATUS_TONE: Record<ConstructionResourceRequestResponse["status"], StatusTone> =
+  {
+    Draft: "muted",
+    PendingCmReview: "info",
+    CmApproved: "success",
+    CmRejected: "danger",
+    PendingResourceSiteCheck: "info",
+    PendingResourceApproval: "indigo",
+    ResourceReturned: "warning",
+    ResourceApproved: "success",
+    MaterialRequestSubmitted: "indigo",
+  };
 
 export const QA_QC_STATUS_TONE: Record<QaQcDossierStatus, StatusTone> = {
   Draft: "muted",

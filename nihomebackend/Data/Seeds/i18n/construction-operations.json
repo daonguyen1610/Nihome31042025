@@ -2489,5 +2489,12 @@
     "en": "The file is not on the system yet, so it cannot be previewed or downloaded.",
     "zh": "文件尚未在系统中，暂时无法预览或下载。",
     "ja": "ファイルがまだシステムにないため、プレビューもダウンロードもできません。"
-  }
+  },
+  {"key":"construction.status.PendingResourceSiteCheck","category":"construction","vi":"Chờ Chỉ huy trưởng kiểm tra","en":"Awaiting site check","zh":"等待现场负责人核查","ja":"現場責任者の確認待ち"},
+  {"key":"construction.status.PendingResourceApproval","category":"construction","vi":"Chờ duyệt chi","en":"Awaiting spending approval","zh":"等待支出审批","ja":"支出承認待ち"},
+  {"key":"construction.status.ResourceReturned","category":"construction","vi":"Trả về chỉnh sửa","en":"Returned for revision","zh":"退回修改","ja":"修正のため差し戻し"},
+  {"key":"construction.status.ResourceApproved","category":"construction","vi":"Đã duyệt chi","en":"Spending approved","zh":"支出已批准","ja":"支出承認済み"},
+  {"key":"construction.status.MaterialRequestSubmitted","category":"construction","vi":"Đã chuyển MR sang duyệt chi","en":"Material request sent for spending approval","zh":"材料申请已提交支出审批","ja":"資材依頼を支出承認へ送信済み"},
+  {"key":"construction.resource.submittedAmount","category":"construction","vi":"Giá trị lúc gửi {{amount}} ₫","en":"Submitted amount {{amount}} VND","zh":"提交金额 {{amount}} 越南盾","ja":"提出時の金額 {{amount}} VND"},
+  {"key":"construction.resource.submittedWithoutPrice","category":"construction","vi":"Dòng BOQ chưa có giá. Giá trị duyệt tạm tính 0.","en":"The BOQ line has no price. Approval uses zero for this line.","zh":"该 BOQ 项无单价，审批金额按 0 计算。","ja":"BOQ 明細に単価が未設定のため、承認額は 0 として計算します。"}
 ]

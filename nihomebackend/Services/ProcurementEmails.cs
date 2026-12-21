@@ -21,6 +21,7 @@ public sealed class ProcurementEmails(AppDbContext db, ApprovalEmailService emai
     public const string BoqRejected = "boq-revision.rejected";
     public const string RequestRefType = EntityTypes.MaterialRequest;
     public const string RequestRequested = "material-request.requested";
+    public const string SiteCheckRequested = "material-request.site-check-requested";
     public const string RequestApproved = "material-request.approved";
     public const string RequestRejected = "material-request.rejected";
     public const string RequestCancelled = "material-request.cancelled";
@@ -58,6 +59,16 @@ public sealed class ProcurementEmails(AppDbContext db, ApprovalEmailService emai
                 ? "thành viên Ban Giám đốc có quyền duyệt yêu cầu vật tư (vượt hạn mức A)"
                 : "PM dự án hoặc thành viên Ban Giám đốc có quyền duyệt yêu cầu vật tư", ct);
 
+    public async Task EnqueueSiteCheckAsync(MaterialRequest request, int checker, CancellationToken ct)
+    {
+        await Emails.EnsureReachableAsync(SiteCheckRequested, [checker], ct);
+        if (await RequestContextAsync(request, ct) is not { } context) return;
+        var sender = request.SiteRequesterUserId;
+        var values = RequestValues(request, context, await Emails.NameOfAsync(sender, ct), null);
+        await Emails.EnqueueRequestAsync(SiteCheckRequested, RequestRefType, request.Id, checker, sender,
+            new HashSet<int> { sender }, values, context.Link, ct);
+    }
+
     public async Task EnqueueRequestRequestsAsync(MaterialRequest request, CancellationToken ct)
     {
         if (await RequestContextAsync(request, ct) is not { } context) return;
@@ -94,9 +105,13 @@ public sealed class ProcurementEmails(AppDbContext db, ApprovalEmailService emai
         await DeciderIdsAsync(revision.OperationalProjectId, BoqApprovePermission, revision.PreparedByUserId, submitterId,
             false, ct);
 
-    private async Task<List<int>> RequestDeciderIdsAsync(MaterialRequest request, CancellationToken ct) =>
-        await DeciderIdsAsync(request.OperationalProjectId, RequestApprovePermission, request.SiteRequesterUserId, null,
+    private async Task<List<int>> RequestDeciderIdsAsync(MaterialRequest request, CancellationToken ct)
+    {
+        var steps = QuoteApprovalChain.Read(request.ApprovalStepsJson);
+        if (steps.Count == 2) return [steps[1].ApproverUserId];
+        return await DeciderIdsAsync(request.OperationalProjectId, RequestApprovePermission, request.SiteRequesterUserId, null,
             request.RequiresBoardApproval, ct);
+    }
 
     /// <summary>Active holders of the right who pass <see cref="ApprovalDecisionRules.ProjectRecordDecisionBlockOf"/>.</summary>
     private async Task<List<int>> DeciderIdsAsync(int projectId, string permission, int authorId, int? submitterId,

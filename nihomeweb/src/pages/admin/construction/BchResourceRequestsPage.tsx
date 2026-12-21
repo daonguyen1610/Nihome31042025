@@ -1,3 +1,7 @@
+import { ResourceApprovalHistory } from "@/components/admin/ResourceApprovalHistory";
+import { ResourceApprovalDialog } from "@/components/admin/ResourceApprovalDialog";
+import { usePermissions } from "@/hooks/usePermissions";
+import type { QuoteApprovalChainStep } from "@/services/admin/types/quotes";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -53,11 +57,24 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
   const uiError = useUiError();
   const { t, lang } = useI18n();
   const { toast } = useToast();
-  const { canManage, canApprove, canEditRow, canDeleteRow } = useConstructionActions(scope, {
-    manage: ADMIN_PERMS.constructionResourceRequestsCreate,
-    supervisor: ADMIN_PERMS.constructionResourceRequestsReview,
-    approve: ADMIN_PERMS.constructionResourceRequestsReview,
-  });
+  const { canManage, canApprove, canEditRow, canDeleteRow, currentUserId } = useConstructionActions(
+    scope,
+    {
+      manage: ADMIN_PERMS.constructionResourceRequestsCreate,
+      supervisor: ADMIN_PERMS.constructionResourceRequestsReview,
+      approve: ADMIN_PERMS.constructionResourceRequestsReview,
+    },
+  );
+  const { has } = usePermissions();
+  const canApproveResource = has(ADMIN_PERMS.constructionResourceRequestsApprove);
+  const [resourceSubmission, setResourceSubmission] =
+    useState<ConstructionResourceRequestResponse | null>(null);
+  const [approvalCandidates, setApprovalCandidates] = useState<QuoteApprovalChainStep[] | null>(
+    null,
+  );
+  const [approverIds, setApproverIds] = useState<Record<number, number>>({});
+  const [approvalBusy, setApprovalBusy] = useState(false);
+  const [approvalError, setApprovalError] = useState<string | null>(null);
   const [rows, setRows] = useState<ConstructionResourceRequestResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,7 +127,7 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
   }, [projectId, reload, t, uiError]);
 
   const selectedBoqLine = boqLines.find((line) => String(line.id) === form.projectBoqLineId);
-  const unit = form.type === "Material" ? (selectedBoqLine?.unit ?? "") : form.unit;
+  const unit = selectedBoqLine?.unit ?? (form.type === "Material" ? "" : form.unit);
   const resourceError = (cause: unknown, fallback: string) => {
     const message = uiError(cause, fallback);
     return message === "construction.resource.boqUnitMismatch"
@@ -220,16 +237,71 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
     }
   };
 
-  const submit = async (row: ConstructionResourceRequestResponse) => {
+  const openSubmit = async (row: ConstructionResourceRequestResponse) => {
+    setApprovalBusy(true);
     try {
-      await adminApi.submitConstructionResourceRequest(projectId, row.id, row.rowVersion);
-      setReload((value) => value + 1);
-      toast({ title: t("construction.common.submitted") });
+      const { data } = await adminApi.constructionResourceApprovalCandidates(projectId, row.id);
+      setResourceSubmission(row);
+      setApprovalCandidates(data);
+      setApproverIds({});
+      setApprovalError(null);
     } catch (cause) {
       toast({
         variant: "destructive",
         title: resourceError(cause, t("construction.common.actionError")),
       });
+    } finally {
+      setApprovalBusy(false);
+    }
+  };
+
+  const submit = async () => {
+    if (!resourceSubmission || !approvalCandidates) return;
+    setApprovalBusy(true);
+    try {
+      await adminApi.submitConstructionResourceRequest(
+        projectId,
+        resourceSubmission.id,
+        resourceSubmission.rowVersion,
+        approvalCandidates.map((step) => approverIds[step.order]),
+      );
+      setApprovalCandidates(null);
+      setResourceSubmission(null);
+      setReload((value) => value + 1);
+      toast({ title: t("construction.status.PendingResourceSiteCheck") });
+    } catch (cause) {
+      setApprovalError(resourceError(cause, t("construction.common.actionError")));
+    } finally {
+      setApprovalBusy(false);
+    }
+  };
+
+  const review = async (
+    row: ConstructionResourceRequestResponse,
+    stage: "site-check" | "decision",
+    approved: boolean,
+    reason: string,
+  ) => {
+    try {
+      await adminApi.reviewConstructionResourceApproval(
+        projectId,
+        row.id,
+        row.rowVersion,
+        stage,
+        approved,
+        reason,
+      );
+      setReload((value) => value + 1);
+      toast({
+        title: t(approved ? "construction.common.updated" : "procurement.request.returned"),
+      });
+      return true;
+    } catch (cause) {
+      toast({
+        variant: "destructive",
+        title: resourceError(cause, t("construction.common.actionError")),
+      });
+      return false;
     }
   };
 
@@ -364,30 +436,55 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
                     projectId={projectId}
                     lines={[{ warnings: row.materialSampleWarnings }]}
                   />
+                  <ResourceApprovalHistory
+                    entries={row.approvalHistory}
+                    statusKey="construction.status"
+                  />
+                  {row.approvalSteps?.map((step) => (
+                    <p key={step.order} className="text-sm text-muted-foreground">
+                      {step.name} · {step.approverName}
+                    </p>
+                  ))}
+                  {row.cmDecisionReason && (
+                    <p className="text-sm text-muted-foreground">{row.cmDecisionReason}</p>
+                  )}
+                  {row.submittedAmount != null && (
+                    <p className="text-sm text-muted-foreground">
+                      {t("construction.resource.submittedAmount", {
+                        amount: formatNumber(row.submittedAmount),
+                      })}
+                      {row.submittedWithoutPrice && (
+                        <span className="ml-2 font-medium">
+                          {t("construction.resource.submittedWithoutPrice")}
+                        </span>
+                      )}
+                    </p>
+                  )}
                   <div className="flex flex-wrap items-center gap-2">
-                    {row.status === "Draft" && canManage && (
-                      <>
-                        <Button
-                          size="sm"
-                          disabled={!canEditRow(row.createdByUserId)}
-                          onClick={() => void submit(row)}
-                          data-testid={`resource-submit-${row.id}`}
-                        >
-                          <Send className="mr-2 h-3.5 w-3.5" />
-                          {t("construction.common.submit")}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={!canEditRow(row.createdByUserId)}
-                          onClick={() => openEdit(row)}
-                        >
-                          <Pencil className="mr-2 h-3.5 w-3.5" />
-                          {t("common.edit")}
-                        </Button>
-                        {!canEditRow(row.createdByUserId) && <BlockedNote reason="notCreator" />}
-                      </>
-                    )}
+                    {["Draft", "ResourceReturned", "CmRejected"].includes(row.status) &&
+                      canManage && (
+                        <>
+                          <Button
+                            size="sm"
+                            disabled={row.createdByUserId !== currentUserId || approvalBusy}
+                            onClick={() => void openSubmit(row)}
+                            data-testid={`resource-submit-${row.id}`}
+                          >
+                            <Send className="mr-2 h-3.5 w-3.5" />
+                            {t("construction.common.submit")}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={!canEditRow(row.createdByUserId)}
+                            onClick={() => openEdit(row)}
+                          >
+                            <Pencil className="mr-2 h-3.5 w-3.5" />
+                            {t("common.edit")}
+                          </Button>
+                          {!canEditRow(row.createdByUserId) && <BlockedNote reason="notCreator" />}
+                        </>
+                      )}
                     {(row.status === "Draft" || row.status === "CmRejected") &&
                       canDeleteRow(row.createdByUserId) && (
                         <ConstructionDeletionControl
@@ -402,6 +499,38 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
                         />
                       )}
                     <ConstructionReviewActions
+                      allowed={Boolean(row.canSiteCheck || row.canReturnFromSiteCheck)}
+                      allowApprove={Boolean(row.canSiteCheck)}
+                      allowOwnReturn={Boolean(row.canReturnFromSiteCheck)}
+                      status={row.status}
+                      pendingStatus="PendingResourceSiteCheck"
+                      createdByUserId={row.createdByUserId}
+                      lastEditedByUserId={row.lastEditedByUserId}
+                      step="site"
+                      onDecide={(approved, reason) => review(row, "site-check", approved, reason)}
+                    />
+                    <ConstructionReviewActions
+                      allowed={Boolean(row.canWithdrawFromApproval && canManage)}
+                      allowApprove={false}
+                      allowOwnReturn
+                      returnLabelKey="procurement.request.withdraw"
+                      status={row.status}
+                      pendingStatus="PendingResourceApproval"
+                      createdByUserId={row.createdByUserId}
+                      onDecide={(_, reason) => review(row, "site-check", false, reason)}
+                    />
+                    <ConstructionReviewActions
+                      allowed={
+                        canApproveResource &&
+                        row.approvalSteps?.[1]?.approverUserId === currentUserId
+                      }
+                      status={row.status}
+                      pendingStatus="PendingResourceApproval"
+                      createdByUserId={row.createdByUserId}
+                      lastEditedByUserId={row.lastEditedByUserId}
+                      onDecide={(approved, reason) => review(row, "decision", approved, reason)}
+                    />
+                    <ConstructionReviewActions
                       allowed={canApprove}
                       status={row.status}
                       createdByUserId={row.createdByUserId}
@@ -415,6 +544,15 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
           </div>
         )}
       </section>
+      <ResourceApprovalDialog
+        approvalCandidates={approvalCandidates}
+        approverIds={approverIds}
+        setApproverIds={setApproverIds}
+        submit={() => void submit()}
+        busy={approvalBusy}
+        onClose={() => setApprovalCandidates(null)}
+        formError={approvalError}
+      />
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
           <form onSubmit={save} className="space-y-4">
@@ -497,60 +635,60 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
                   id="resource-unit"
                   required
                   maxLength={50}
-                  readOnly={form.type === "Material"}
+                  readOnly={form.type === "Material" || Boolean(selectedBoqLine)}
                   value={unit}
                   onChange={(e) => setForm({ ...form, unit: e.target.value })}
                 />
               </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="resource-boq">{t("construction.resource.boqLine")}</Label>
+                <Select
+                  required={form.type === "Material"}
+                  value={form.projectBoqLineId}
+                  onValueChange={(value) => {
+                    const next = boqLines.find((line) => String(line.id) === value);
+                    setForm({
+                      ...form,
+                      projectBoqLineId: value,
+                      quantity: unit && next?.unit !== unit ? "" : form.quantity,
+                    });
+                  }}
+                >
+                  <SelectTrigger id="resource-boq" data-testid="resource-boq-line">
+                    <SelectValue placeholder={t("construction.resource.boqLine")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {boqLines.map((line) => (
+                      <SelectItem key={line.id} value={String(line.id)}>
+                        {line.itemCode} · {line.description}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {form.type === "Material" && selectedBoqLine && (
+                  <p
+                    className={
+                      Number(form.quantity) > selectedBoqLine.remainingQuantity
+                        ? "text-sm text-destructive"
+                        : "text-sm text-muted-foreground"
+                    }
+                    data-testid="resource-boq-remaining"
+                  >
+                    {t(
+                      Number(form.quantity) > selectedBoqLine.remainingQuantity
+                        ? "construction.resource.boqExceeded"
+                        : "construction.resource.boqRemaining",
+                      {
+                        remaining: formatNumber(selectedBoqLine.remainingQuantity),
+                        approved: formatNumber(selectedBoqLine.approvedQuantity),
+                        unit: selectedBoqLine.unit,
+                      },
+                    )}
+                  </p>
+                )}
+              </div>
               {form.type === "Material" && (
                 <>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="resource-boq">{t("construction.resource.boqLine")}</Label>
-                    <Select
-                      required
-                      value={form.projectBoqLineId}
-                      onValueChange={(value) => {
-                        const next = boqLines.find((line) => String(line.id) === value);
-                        setForm({
-                          ...form,
-                          projectBoqLineId: value,
-                          quantity: unit && next?.unit !== unit ? "" : form.quantity,
-                        });
-                      }}
-                    >
-                      <SelectTrigger id="resource-boq" data-testid="resource-boq-line">
-                        <SelectValue placeholder={t("construction.resource.boqLine")} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {boqLines.map((line) => (
-                          <SelectItem key={line.id} value={String(line.id)}>
-                            {line.itemCode} · {line.description}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {selectedBoqLine && (
-                      <p
-                        className={
-                          Number(form.quantity) > selectedBoqLine.remainingQuantity
-                            ? "text-sm text-destructive"
-                            : "text-sm text-muted-foreground"
-                        }
-                        data-testid="resource-boq-remaining"
-                      >
-                        {t(
-                          Number(form.quantity) > selectedBoqLine.remainingQuantity
-                            ? "construction.resource.boqExceeded"
-                            : "construction.resource.boqRemaining",
-                          {
-                            remaining: formatNumber(selectedBoqLine.remainingQuantity),
-                            approved: formatNumber(selectedBoqLine.approvedQuantity),
-                            unit: selectedBoqLine.unit,
-                          },
-                        )}
-                      </p>
-                    )}
-                  </div>
                   <UserSelect
                     id="resource-site-user"
                     label={t("procurement.field.responsibleSite")}

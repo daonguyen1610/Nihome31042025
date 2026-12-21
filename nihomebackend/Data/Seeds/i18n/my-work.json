@@ -111,6 +111,7 @@
   {"key":"myWork.approvals.source.VariationOrderCheck","category":"my-work","vi":"Phát sinh chờ Phòng CM kiểm tra","en":"Variation orders to check","zh":"待CM部门检查的变更","ja":"CM部の確認待ち変更"},
   {"key":"myWork.approvals.source.ScheduleExtension","category":"my-work","vi":"Phiếu gia hạn tiến độ chờ duyệt","en":"Schedule extension requests to approve","zh":"待批准的进度延期申请","ja":"承認待ちの工程延長申請"},
   {"key":"myWork.approvals.source.VariationOrder","category":"my-work","vi":"Phát sinh chờ phê duyệt","en":"Variation orders to approve","zh":"待批准的变更","ja":"承認待ち変更"},
+  {"key":"myWork.approvals.source.MaterialRequestSiteCheck","category":"my-work","vi":"Yêu cầu vật tư chờ kiểm tra","en":"Material request awaiting site check","zh":"等待现场核查的材料申请","ja":"現場確認待ちの資材依頼"},
   {"key":"myWork.approvals.source.QaQcSiteCheck","category":"my-work","vi":"Hồ sơ QA/QC chờ Chỉ huy trưởng kiểm tra","en":"QA/QC dossiers to check on site","zh":"待现场指挥长检查的质检档案","ja":"現場所長の確認待ちQA/QC書類"},
   {"key":"myWork.approvals.source.QaQcCmReview","category":"my-work","vi":"Hồ sơ QA/QC chờ Phòng CM duyệt","en":"QA/QC dossiers to approve (CM)","zh":"待CM部门批准的质检档案","ja":"CM部の承認待ちQA/QC書類"},
   {"key":"myWork.approvals.source.DesignTask","category":"my-work","vi":"Đầu việc thiết kế","en":"Design tasks","zh":"设计任务","ja":"設計タスク"},
@@ -202,5 +203,7 @@
   {"key":"myWork.plan.goTo","category":"my-work","vi":"Đi tới ngày","en":"Go to date","zh":"跳到日期","ja":"日付へ移動"},
   {"key":"myWork.board.hint","category":"my-work","vi":"Kéo thẻ sang cột khác, hoặc bấm nút chuyển cột trên thẻ. Việc giao cho người khác nằm ở Chờ xác nhận đến khi người giao xác nhận, kể cả việc bạn giao: khi đó bạn là người xác nhận. Việc bạn tự giao cho mình thì vào thẳng Xong. Thẻ không quay lại được cột Mới.","en":"Drag a card to another column, or use the move button on the card. Work given to someone else waits in Awaiting confirmation until the assigner confirms it; for work you gave, you confirm it. Work you gave yourself goes straight to Done. A card cannot go back to New.","zh":"将卡片拖到另一列，或点击卡片上的移动按钮。分配给他人的工作会留在“待确认”，直到分配人确认；您分配的工作由您确认。您分配给自己的工作直接进入“完成”。卡片不能移回“新建”。","ja":"カードを別の列へドラッグするか、カードの移動ボタンを押します。他の人に割り当てた仕事は、割り当てた人が確認するまで「確認待ち」に残ります。自分が割り当てた仕事は自分が確認します。自分で自分に割り当てた仕事はそのまま「完了」に入ります。カードは「新規」に戻せません。"},
   {"key":"myWork.approvals.source.IfcRelease","category":"my-work","vi":"Phát hành IFC","en":"IFC release","zh":"IFC 发布","ja":"IFC発行"},
-  {"key":"myWork.board.howTo","category":"my-work","vi":"Cách chuyển việc giữa các cột","en":"How to move work between columns","zh":"如何在列之间移动工作","ja":"列間で仕事を移動する方法"}
+  {"key":"myWork.board.howTo","category":"my-work","vi":"Cách chuyển việc giữa các cột","en":"How to move work between columns","zh":"如何在列之间移动工作","ja":"列間で仕事を移動する方法"},
+  {"key":"myWork.approvals.source.ResourceRequestSiteCheck","category":"my-work","vi":"Đề xuất nguồn lực chờ kiểm tra","en":"Resource request awaiting site check","zh":"资源申请等待现场核查","ja":"現場確認待ちのリソース申請"},
+  {"key":"myWork.approvals.source.ResourceRequestApproval","category":"my-work","vi":"Đề xuất nguồn lực chờ duyệt chi","en":"Resource request awaiting spending approval","zh":"资源申请等待支出审批","ja":"支出承認待ちのリソース申請"}
 ]

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NihomeBackend.Authorization;
 using NihomeBackend.Constants;
+using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
@@ -143,8 +144,12 @@ public sealed class ProcurementController(
         if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
         var result = await service.GetMaterialRequestAsync(projectId, id, ct);
         if (result is null) return NotFound();
-        result.CanDecide = await service.MayDecideProjectRecordAsync(projectId, result.SiteRequesterUserId, null,
-            result.RequiresBoardApproval, userId.Value, ct);
+        result.CanDecide = result.ApprovalSteps.Count == 2
+            ? result.Status == nameof(MaterialRequestStatus.Submitted) && result.ApprovalSteps[1].ApproverUserId == userId.Value
+            : await service.MayDecideProjectRecordAsync(projectId, result.SiteRequesterUserId, null,
+                result.RequiresBoardApproval, userId.Value, ct);
+        (result.CanSiteCheck, result.CanReturnFromSiteCheck) =
+            await service.MaterialSiteCheckAccessAsync(projectId, id, userId.Value, ct);
         return Ok(result);
     }
 
@@ -221,12 +226,43 @@ public sealed class ProcurementController(
             service.UpdateMaterialRequestAsync(projectId, id, request, userId, ct), ct);
     }
 
+    [HttpGet("material-requests/{id:int}/approval-candidates")]
+    [RequirePermission("proc.material-requests", "view")]
+    [RequirePermission("proc.material-requests", "manage")]
+    public async Task<ActionResult<IReadOnlyList<QuoteApprovalChainStepResponse>>> MaterialRequestApprovalCandidates(
+        int projectId, int id, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
+        try
+        {
+            var result = await service.GetMaterialRequestApprovalCandidatesAsync(projectId, id, userId.Value, ct);
+            return result is null ? NotFound() : Ok(result);
+        }
+        catch (ProcurementOperationException exception)
+        {
+            return BadRequest(new { code = exception.Code, message = exception.Message, @params = exception.Values });
+        }
+    }
+
     [HttpPost("material-requests/{id:int}/submit")]
     [RequirePermission("proc.material-requests", "manage")]
     [Idempotency("proc.material-requests.submit", requireKey: true)]
     public Task<ActionResult<MaterialRequestResponse>> SubmitRequest(
         int projectId, int id, [FromBody] ProcurementTransitionRequest request, CancellationToken ct) =>
         TransitionRequest(projectId, id, request, "submit", ct);
+
+    [HttpPost("material-requests/{id:int}/site-check")]
+    [RequirePermission("proc.material-requests", "view")]
+    [Idempotency("proc.material-requests.site-check", requireKey: true)]
+    public Task<ActionResult<MaterialRequestResponse>> CheckMaterialRequestAtSite(
+        int projectId, int id, [FromBody] ProcurementDecisionRequest request, CancellationToken ct)
+    {
+        request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+        return ExecuteNullable(projectId, id, EntityTypes.MaterialRequest, "proc.material-request.site-check", userId =>
+            service.CheckMaterialRequestAtSiteAsync(projectId, id, request, userId, ct), ct);
+    }
 
     [HttpPost("material-requests/{id:int}/decision")]
     [RequirePermission("proc.material-requests", "approve")]

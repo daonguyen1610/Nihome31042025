@@ -1,3 +1,6 @@
+import { ResourceApprovalHistory } from "@/components/admin/ResourceApprovalHistory";
+import { ResourceApprovalDialog } from "@/components/admin/ResourceApprovalDialog";
+import type { QuoteApprovalChainStep } from "@/services/admin/types/quotes";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -58,7 +61,7 @@ import { statusClass } from "./components/procurementValues";
 
 type UserOption = PersonIdentity & { userId: number; userName: string };
 type RequestLineDraft = MaterialRequestUpsertRequest["lines"][number] & { draftId: string };
-type Decision = { approved: boolean } | null;
+type Decision = { approved: boolean; siteCheck?: boolean } | null;
 
 const toLocalDateTime = (value: string) => {
   const date = new Date(value);
@@ -89,6 +92,10 @@ const MaterialRequestDetailPage = () => {
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
+  const [approvalCandidates, setApprovalCandidates] = useState<QuoteApprovalChainStep[] | null>(
+    null,
+  );
+  const [approverIds, setApproverIds] = useState<Record<number, number>>({});
   const [decision, setDecision] = useState<Decision>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -248,7 +255,9 @@ const MaterialRequestDetailPage = () => {
       setRequest((current) => (current ? { ...current, ...response.data } : null));
       setEditOpen(false);
       setDecision(null);
+      setApprovalCandidates(null);
       setCancelOpen(false);
+      void load();
       setReason("");
       toast({ title: t(successKey) });
     } catch (actionError) {
@@ -284,12 +293,29 @@ const MaterialRequestDetailPage = () => {
     );
   };
 
-  const submit = () =>
-    request &&
+  const openSubmit = async () => {
+    setBusy(true);
+    setFormError(null);
+    try {
+      const { data } = await adminApi.materialRequestApprovalCandidates(projectId, requestId);
+      setApproverIds({});
+      setApprovalCandidates(data);
+    } catch (error) {
+      toast({ title: t("common.error"), description: uiError(error), variant: "destructive" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submit = () => {
+    if (!request || !approvalCandidates) return;
+    const picks = approvalCandidates.map((step) => approverIds[step.order]);
+    if (picks.some((id) => !id) || new Set(picks).size !== picks.length) return;
     void runAction(
-      () => adminApi.submitMaterialRequest(projectId, request.id, request.rowVersion),
+      () => adminApi.submitMaterialRequest(projectId, request.id, request.rowVersion, picks),
       "procurement.success.requestSubmitted",
     );
+  };
 
   const decide = () => {
     if (!request || decision == null) return;
@@ -299,14 +325,20 @@ const MaterialRequestDetailPage = () => {
     }
     void runAction(
       () =>
-        adminApi.decideMaterialRequest(
+        (decision.siteCheck ? adminApi.siteCheckMaterialRequest : adminApi.decideMaterialRequest)(
           projectId,
           request.id,
           decision.approved,
           request.rowVersion,
           reason.trim() || undefined,
         ),
-      decision.approved ? "procurement.success.approved" : "procurement.success.rejected",
+      decision.siteCheck
+        ? decision.approved
+          ? "procurement.request.siteChecked"
+          : "procurement.request.returned"
+        : decision.approved
+          ? "procurement.success.approved"
+          : "procurement.success.rejected",
     );
   };
 
@@ -342,7 +374,9 @@ const MaterialRequestDetailPage = () => {
     );
 
   const editable =
-    canManage && request.status === "Draft" && currentUser?.userId === request.siteRequesterUserId;
+    canManage &&
+    ["Draft", "ReturnedForRevision"].includes(request.status) &&
+    currentUser?.userId === request.siteRequesterUserId;
   const submittable = editable;
   const cancellable = canManage && !["Fulfilled", "Rejected", "Cancelled"].includes(request.status);
   const decideOnBehalfOf = onBehalfOf("MaterialRequest", request.id);
@@ -422,6 +456,15 @@ const MaterialRequestDetailPage = () => {
             <p className="mt-1 text-sm text-muted-foreground">
               {t(`procurement.request.detail.next.${nextStepKey}`)}
             </p>
+            <ResourceApprovalHistory
+              entries={request.approvalHistory}
+              statusKey="procurement.status"
+            />
+            {request.approvalSteps?.map((step) => (
+              <p key={step.order} className="text-sm text-muted-foreground">
+                {step.name} · {step.approverName}
+              </p>
+            ))}
           </div>
           <div className="flex flex-wrap gap-2">
             {editable && (
@@ -431,9 +474,39 @@ const MaterialRequestDetailPage = () => {
               </Button>
             )}
             {submittable && (
-              <Button onClick={submit} disabled={busy}>
+              <Button onClick={() => void openSubmit()} disabled={busy}>
                 <Send className="mr-2 h-4 w-4" />
                 {t("procurement.action.submit")}
+              </Button>
+            )}
+            {request.canSiteCheck && request.status === "PendingSiteCheck" && (
+              <Button
+                onClick={() => {
+                  setReason("");
+                  setFormError(null);
+                  setDecision({ approved: true, siteCheck: true });
+                }}
+                disabled={busy}
+              >
+                <Check className="mr-2 h-4 w-4" />
+                {t("procurement.request.siteCheck")}
+              </Button>
+            )}
+            {request.canReturnFromSiteCheck && request.status === "PendingSiteCheck" && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setReason("");
+                  setFormError(null);
+                  setDecision({ approved: false, siteCheck: true });
+                }}
+                disabled={busy}
+              >
+                {t(
+                  currentUser?.userId === request.siteRequesterUserId
+                    ? "procurement.request.withdraw"
+                    : "procurement.request.return",
+                )}
               </Button>
             )}
             {canApprove &&
@@ -741,6 +814,16 @@ const MaterialRequestDetailPage = () => {
         </DialogContent>
       </Dialog>
 
+      <ResourceApprovalDialog
+        approvalCandidates={approvalCandidates}
+        approverIds={approverIds}
+        setApproverIds={setApproverIds}
+        submit={submit}
+        busy={busy}
+        onClose={() => setApprovalCandidates(null)}
+        formError={formError}
+      />
+
       <Dialog
         open={decision != null}
         onOpenChange={(open) => {
@@ -751,9 +834,13 @@ const MaterialRequestDetailPage = () => {
           <DialogHeader>
             <DialogTitle>
               {t(
-                decision?.approved
-                  ? "procurement.decision.approveTitle"
-                  : "procurement.decision.rejectTitle",
+                decision?.siteCheck
+                  ? decision.approved
+                    ? "procurement.request.siteCheck"
+                    : "procurement.request.return"
+                  : decision?.approved
+                    ? "procurement.decision.approveTitle"
+                    : "procurement.decision.rejectTitle",
               )}
             </DialogTitle>
             <DialogDescription>{t("procurement.decision.description")}</DialogDescription>
@@ -776,7 +863,13 @@ const MaterialRequestDetailPage = () => {
               {busy
                 ? t("common.saving")
                 : t(
-                    decision?.approved ? "procurement.action.approve" : "procurement.action.reject",
+                    decision?.siteCheck
+                      ? decision.approved
+                        ? "procurement.request.siteCheck"
+                        : "procurement.request.return"
+                      : decision?.approved
+                        ? "procurement.action.approve"
+                        : "procurement.action.reject",
                   )}
             </Button>
           </DialogFooter>

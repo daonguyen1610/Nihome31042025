@@ -146,6 +146,9 @@ public sealed class MaterialRequest : IConcurrencyTracked
     public decimal? ApprovalLimit { get; set; }
     /// <summary>The request was above limit A when sent, so only BGĐ decides it.</summary>
     public bool RequiresBoardApproval { get; set; }
+    public string? ApprovalStepsJson { get; set; }
+    public string? ApprovalHistoryJson { get; set; }
+    public decimal? SubmittedAmount { get; set; }
     public DateTime? ApprovedAt { get; set; }
     public int? ApprovedByUserId { get; set; }
     public ApplicationUser? ApprovedBy { get; set; }
@@ -312,6 +315,8 @@ public enum MaterialRequestStatus
     PartiallyFulfilled = 4,
     Fulfilled = 5,
     Cancelled = 6,
+    PendingSiteCheck = 7,
+    ReturnedForRevision = 8,
 }
 
 public enum WarehouseLedgerStatus

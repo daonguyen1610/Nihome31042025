@@ -22,7 +22,11 @@ public sealed record ConstructionResourceRequestResponse(
     string? HandoffEntityType, long? HandoffEntityId, ConstructionHandoffStatus HandoffStatus,
     string RowVersion, int? ProcurementContractId = null, DateTime? SuppliedAt = null,
     int? SuppliedByUserId = null, long? SupplyDocumentId = null, Guid? ProjectScheduleNodeId = null,
-    BoqUsageLevel? BoqUsageLevel = null, IReadOnlyList<MaterialSampleWarning>? MaterialSampleWarnings = null);
+    BoqUsageLevel? BoqUsageLevel = null, IReadOnlyList<MaterialSampleWarning>? MaterialSampleWarnings = null,
+    IReadOnlyList<QuoteApprovalStepResponse>? ApprovalSteps = null, decimal? SubmittedAmount = null,
+    decimal? ApprovalLimit = null, bool SubmittedWithoutPrice = false, int? SubmittedByUserId = null,
+    bool CanSiteCheck = false, bool CanReturnFromSiteCheck = false, bool CanWithdrawFromApproval = false,
+    IReadOnlyList<ResourceApprovalHistoryItem>? ApprovalHistory = null);
 
 public sealed record ConstructionResourceReferenceDataResponse(
     IReadOnlyList<ConstructionResourceBoqLineReferenceResponse> BoqLines,

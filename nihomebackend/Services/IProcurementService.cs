@@ -1,3 +1,4 @@
+using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 
@@ -30,6 +31,11 @@ public interface IProcurementService
     Task<ProjectBoqRevisionResponse?> ConvertTenderBoqToContractAsync(int projectId, int id, ProjectBoqContractRequest request, int userId, CancellationToken ct = default);
     Task<MaterialRequestResponse> CreateMaterialRequestAsync(int projectId, MaterialRequestUpsertRequest request, int userId, CancellationToken ct = default);
     Task<MaterialRequestResponse?> UpdateMaterialRequestAsync(int projectId, int id, MaterialRequestUpsertRequest request, int userId, CancellationToken ct = default);
+    Task<IReadOnlyList<QuoteApprovalChainStepResponse>?> GetMaterialRequestApprovalCandidatesAsync(int projectId, int id, int userId, CancellationToken ct = default);
+    Task<MaterialRequestResponse?> TransferCheckedConstructionMaterialRequestAsync(ConstructionResourceRequest source, int materialRequestId, CancellationToken ct);
+    Task<MaterialRequestResponse?> SubmitLegacyConstructionMaterialRequestAsync(int projectId, int id, ProcurementTransitionRequest request, int userId, CancellationToken ct = default);
+    Task<MaterialRequestResponse?> CheckMaterialRequestAtSiteAsync(int projectId, int id, ProcurementDecisionRequest request, int userId, CancellationToken ct);
+    Task<(bool Check, bool Return)> MaterialSiteCheckAccessAsync(int projectId, int id, int userId, CancellationToken ct);
     Task<MaterialRequestResponse?> SubmitMaterialRequestAsync(int projectId, int id, ProcurementTransitionRequest request, int userId, CancellationToken ct = default);
     Task<MaterialRequestResponse?> DecideMaterialRequestAsync(int projectId, int id, ProcurementDecisionRequest request, int userId, CancellationToken ct = default, int? actedByUserId = null);
     Task<MaterialRequestResponse?> CancelMaterialRequestAsync(int projectId, int id, ProcurementTransitionRequest request, int userId, CancellationToken ct = default);

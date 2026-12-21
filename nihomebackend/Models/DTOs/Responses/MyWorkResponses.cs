@@ -103,6 +103,9 @@ public static class PendingApprovalSources
     public const string TaskConfirmation = "TaskConfirmation";
     public const string BoqRevision = "BoqRevision";
     public const string MaterialRequest = "MaterialRequest";
+    public const string MaterialRequestSiteCheck = "MaterialRequestSiteCheck";
+    public const string ResourceRequestSiteCheck = "ResourceRequestSiteCheck";
+    public const string ResourceRequestApproval = "ResourceRequestApproval";
     public const string VariationOrderCheck = "VariationOrderCheck";
     public const string VariationOrder = "VariationOrder";
     public const string ScheduleExtension = "ScheduleExtension";

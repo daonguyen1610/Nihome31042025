@@ -938,12 +938,14 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
   };
 
   const submit = (kind: DecisionKind, record: { id: number; rowVersion: string }) => {
+    if (kind === "request") {
+      navigate(`/admin/procurement-control/projects/${projectId}/material-requests/${record.id}`);
+      return;
+    }
     const operation =
       kind === "boq"
         ? () => adminApi.submitProjectBoqRevision(projectId, record.id, record.rowVersion)
-        : kind === "request"
-          ? () => adminApi.submitMaterialRequest(projectId, record.id, record.rowVersion)
-          : () => adminApi.submitVendorRating(projectId, record.id, record.rowVersion);
+        : () => adminApi.submitVendorRating(projectId, record.id, record.rowVersion);
     void runMutation(operation, `procurement.success.${kind}Submitted`, false);
   };
 

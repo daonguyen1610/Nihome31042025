@@ -148,6 +148,7 @@
     { "module": "proc.boq", "action": "manage" },
     { "module": "proc.boq", "action": "approve" },
     { "module": "proc.material-requests", "action": "view" },
+    { "module": "proc.material-requests", "action": "site-check" },
     { "module": "proc.material-requests", "action": "manage" },
     { "module": "proc.material-requests", "action": "approve" },
     { "module": "approval.material-requests", "action": "over-limit" },
@@ -231,6 +232,8 @@
     { "module": "proc.resource-requests", "action": "view" },
     { "module": "proc.resource-requests", "action": "manage" },
     { "module": "construction.resource-request", "action": "view" },
+    { "module": "construction.resource-request", "action": "site-check" },
+    { "module": "construction.resource-request", "action": "approve" },
     { "module": "construction.resource-request", "action": "create" },
     { "module": "construction.resource-request", "action": "cm-review" },
     { "module": "construction.qa-qc", "action": "view" },
@@ -534,7 +537,7 @@
     },
 
     "PM": {
-      "patterns": ["proc.equipment.view",
+      "patterns": ["construction.resource-request.view", "construction.resource-request.approve", "proc.equipment.view",
         "finance.payment-demands.view",
         "work.daily-reports.review",
         "analytics.kpi.exclusions.approve",
@@ -592,7 +595,8 @@
         "construction.punch.view", "construction.punch.manage",
         "construction.hse.view", "construction.hse.manage",
         "construction.acceptance.view", "construction.acceptance.manage",
-        "construction.resource-request.view", "construction.resource-request.create",
+        "construction.resource-request.view", "construction.resource-request.create", "construction.resource-request.site-check",
+        "proc.material-requests.view", "proc.material-requests.site-check",
         "construction.qa-qc.view", "construction.qa-qc.create", "construction.qa-qc.site-check",
         "construction.qs.view", "construction.qs.create", "construction.variation-orders.view", "construction.variation-orders.create",
         "construction.schedule-extensions.view", "construction.schedule-extensions.create",
@@ -724,7 +728,7 @@
       "patterns": ["dashboard.view", "content.projects.view", "processes.view", "master-data.view", "workflow.view", "operations.projects.view", "operations.complaints.view", "work.packages.view", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "crm.quotes.view", "crm.tenders.view", "crm.contracts.view", "proc.vendors.*", "proc.boq.view", "proc.boq.manage", "design.basic.view", "design.shop.view", "profile.me.*", "operations.complaints.create"]
     },
     "BGD": {
-      "patterns": ["operations.complaints.view.all", "operations.complaints.assign", "operations.closure.approve", "analytics.kpi.exclusions.approve-any", "approval.material-requests.over-limit", "dashboard.view", "**.view", "**.view.all", "analytics.kpi.manage", "analytics.kpi.export", "analytics.kpi.review", "analytics.kpi.exclusions.approve", "reports.projects.export", "proc.rfqs.award", "proc.rfqs.export", "crm.tenders.approve-estimate", "crm.quotes.approve", "proc.boq.approve", "proc.material-requests.approve", "construction.variation-orders.approve", "construction.variation-orders.approve-over-limit", "proc.vendor-ratings.approve", "finance.payments.approve", "finance.periods.close", "finance.corrections.approve", "finance.corrections.reverse", "design.records.hard-delete", "design.reviews.receive", "system.audit.view", "profile.me.*", "operations.complaints.create"]
+      "patterns": ["construction.resource-request.view", "construction.resource-request.approve", "operations.complaints.view.all", "operations.complaints.assign", "operations.closure.approve", "analytics.kpi.exclusions.approve-any", "approval.material-requests.over-limit", "dashboard.view", "**.view", "**.view.all", "analytics.kpi.manage", "analytics.kpi.export", "analytics.kpi.review", "analytics.kpi.exclusions.approve", "reports.projects.export", "proc.rfqs.award", "proc.rfqs.export", "crm.tenders.approve-estimate", "crm.quotes.approve", "proc.boq.approve", "proc.material-requests.approve", "construction.variation-orders.approve", "construction.variation-orders.approve-over-limit", "proc.vendor-ratings.approve", "finance.payments.approve", "finance.periods.close", "finance.corrections.approve", "finance.corrections.reverse", "design.records.hard-delete", "design.reviews.receive", "system.audit.view", "profile.me.*", "operations.complaints.create"]
     }
   }
 }

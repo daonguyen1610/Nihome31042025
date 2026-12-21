@@ -1,3 +1,4 @@
+import type { QuoteApprovalChainStep } from "./types/quotes";
 import type { TaskPriorityChangeResponse } from "@/services/admin/types/taskPriority";
 import type { TaskPriority } from "@/lib/taskPriority";
 import type { PersonIdentity } from "@/lib/people";
@@ -442,10 +443,30 @@ export const constructionApi = {
         },
       },
     ),
-  submitMaterialRequest: (projectId: number, id: number, rowVersion: string) =>
+  materialRequestApprovalCandidates: (projectId: number, id: number) =>
+    api.get<QuoteApprovalChainStep[]>(
+      `/operational-projects/${projectId}/procurement/material-requests/${id}/approval-candidates`,
+    ),
+  submitMaterialRequest: (
+    projectId: number,
+    id: number,
+    rowVersion: string,
+    approverUserIds: number[],
+  ) =>
     postIdempotent<MaterialRequestResponse>(
       `/operational-projects/${projectId}/procurement/material-requests/${id}/submit`,
-      { rowVersion },
+      { rowVersion, approverUserIds },
+    ),
+  siteCheckMaterialRequest: (
+    projectId: number,
+    id: number,
+    approved: boolean,
+    rowVersion: string,
+    reason?: string,
+  ) =>
+    postIdempotent<MaterialRequestResponse>(
+      `/operational-projects/${projectId}/procurement/material-requests/${id}/site-check`,
+      { approved, rowVersion, reason },
     ),
   decideMaterialRequest: (
     projectId: number,
