@@ -15,9 +15,11 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Services;
+using NihomeBackend.Services.Audit;
 using NihomeBackend.Services.GoogleDrive;
 using nihomebackend.Migrations;
 
@@ -42,7 +44,7 @@ public sealed class OperationalProjectDocumentsControllerTests(
         var financial = await AddDocumentAsync(projectId, ProjectDocumentCategory.FinanceContracts);
         var outsideProjectId = await CreateProjectAsync();
         var outside = await AddDocumentAsync(outsideProjectId, category);
-        var memberId = await WithDbAsync(async db =>
+        var (memberId, actorId) = await WithDbAsync(async db =>
         {
             var userId = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode[role])
                 .Select(user => user.Id).SingleAsync();
@@ -57,7 +59,7 @@ public sealed class OperationalProjectDocumentsControllerTests(
             };
             db.Add(member);
             await db.SaveChangesAsync();
-            return member.Id;
+            return (member.Id, member.UserId);
         });
         await AuthenticateAsAsync(role);
         (await Client.GetAsync($"/api/operational-projects/{projectId}")).StatusCode.Should().Be(HttpStatusCode.OK);
@@ -65,6 +67,7 @@ public sealed class OperationalProjectDocumentsControllerTests(
         list.StatusCode.Should().Be(HttpStatusCode.OK, await list.Content.ReadAsStringAsync());
         (await ReadJsonAsync(list)).EnumerateArray().Select(item => item.GetProperty("id").GetInt64())
             .Should().Equal(allowed.Id);
+        factory.ReadDownloads();
         using var download = await Client.GetAsync($"/api/operational-projects/{projectId}/documents/{allowed.Id}/content");
         download.StatusCode.Should().Be(HttpStatusCode.OK);
         (await download.Content.ReadAsByteArrayAsync()).Should().Equal(PdfBytes);
@@ -83,6 +86,13 @@ public sealed class OperationalProjectDocumentsControllerTests(
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await Client.GetAsync($"/api/operational-projects/{projectId}/documents/{allowed.Id}/content"))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var entry = factory.ReadDownloads().Should().ContainSingle().Subject;
+        entry.ActorUserId.Should().Be(actorId);
+        entry.ResourceType.Should().Be(EntityTypes.ProjectDocument);
+        entry.ResourceId.Should().Be(allowed.Id.ToString());
+        entry.Status.Should().Be(AuditStatus.Success);
+        entry.Message.Should().Contain($"project #{projectId} ");
         (await LoadDocumentAsync(allowed.Id)).DeletedAt.Should().BeNull();
     }
 
@@ -1219,6 +1229,16 @@ public sealed class OperationalProjectDocumentsWebApplicationFactory : NihomeWeb
     private readonly string databasePath = Path.Combine(
         Path.GetTempPath(), $"nihome-project-documents-{Guid.NewGuid():N}.db");
     private readonly InMemoryGoogleDriveAdapter driveAdapter = new();
+    private readonly AuditLogQueue testQueue = new();
+
+    public List<AuditLogEntry> ReadDownloads()
+    {
+        var entries = new List<AuditLogEntry>();
+        while (testQueue.Channel.Reader.TryRead(out var entry))
+            if (entry.Action == "project-document.download") entries.Add(entry);
+        return entries;
+    }
+
 
     public GoogleDriveOptions DriveOptions { get; } = new()
     { Enabled = true, InstanceId = "integration-tests", RootFolderId = "root" };
@@ -1240,6 +1260,10 @@ public sealed class OperationalProjectDocumentsWebApplicationFactory : NihomeWeb
                 descriptor.ImplementationType == typeof(ProjectDriveSyncService)).ToList())
                 services.Remove(descriptor);
             var driveOptions = DriveOptions;
+            // Isolate this fixture from the background audit writer.
+            services.RemoveAll<IAuditLogger>();
+            services.AddScoped<IAuditLogger>(provider =>
+                ActivatorUtilities.CreateInstance<AuditLogger>(provider, testQueue));
             services.RemoveAll<IGoogleDriveSettingsStore>();
             services.AddSingleton<IGoogleDriveSettingsStore>(new ConfiguredSettingsStore(driveOptions));
             services.RemoveAll<IGoogleDriveAdapter>();
