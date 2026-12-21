@@ -20,9 +20,12 @@ import {
   emptyConstructionListFilters,
   type ConstructionListFilters,
 } from "./useConstructionProjectPage";
-import { REVIEW_STATUS_TONE } from "./constructionStatus";
+import {
+  REVIEW_STATUS_TONE,
+  SITE_SUBMITTAL_STATUS_TONE,
+  type StatusTone,
+} from "./constructionStatus";
 import { ConstructionStatusBadge } from "./constructionUi";
-import type { ConstructionResourceRequestResponse } from "@/services/adminApi";
 
 const statusPrefixes = {
   resources: "construction.status",
@@ -53,6 +56,12 @@ const recordParams: Partial<Record<Register, string>> = {
 };
 
 export type Register = keyof typeof statusPrefixes;
+
+const registerTones: Partial<Record<Register, Partial<Record<string, StatusTone>>>> = {
+  resources: REVIEW_STATUS_TONE,
+  qs: REVIEW_STATUS_TONE,
+  siteSubmittals: SITE_SUBMITTAL_STATUS_TONE,
+};
 
 interface RegisterItem {
   id: number;
@@ -286,13 +295,7 @@ export function ConstructionRegisterList({
                   <td role="cell" className="md:px-4 md:py-3">
                     {row.status && (
                       <ConstructionStatusBadge
-                        tone={
-                          register === "resources" || register === "qs"
-                            ? (REVIEW_STATUS_TONE[
-                                row.status as ConstructionResourceRequestResponse["status"]
-                              ] ?? "muted")
-                            : "muted"
-                        }
+                        tone={registerTones[register]?.[row.status] ?? "muted"}
                       >
                         {t(`${statusPrefixes[register]}.${row.status}`)}
                       </ConstructionStatusBadge>

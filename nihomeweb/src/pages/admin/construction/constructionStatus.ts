@@ -1,3 +1,4 @@
+import type { SiteSubmittalStatus } from "@/services/siteSubmittalsApi";
 import type {
   AcceptanceStatus,
   AsBuiltStatus,
@@ -49,6 +50,16 @@ export const REVIEW_STATUS_TONE: Record<ConstructionResourceRequestResponse["sta
     ResourceApproved: "success",
     MaterialRequestSubmitted: "indigo",
   };
+
+export const SITE_SUBMITTAL_STATUS_TONE: Record<SiteSubmittalStatus, StatusTone> = {
+  Planned: "muted",
+  Submitted: "info",
+  ChangesRequested: "warning",
+  Approved: "success",
+  Distributed: "success",
+  Recalled: "danger",
+  Cancelled: "muted",
+};
 
 export const QA_QC_STATUS_TONE: Record<QaQcDossierStatus, StatusTone> = {
   Draft: "muted",
