@@ -2061,6 +2061,8 @@ Mở **Kiểm soát cung ứng**, chọn dự án, tab **Yêu cầu vật tư**.
 
 Xem cảnh báo trên danh sách và chi tiết yêu cầu vật tư, trong ô chọn vật tư khi tạo hoặc sửa phiếu và trên từng dòng BOQ hiện hành. Cảnh báo tính cả yêu cầu chờ Chỉ huy trưởng kiểm tra, yêu cầu chờ duyệt và khối lượng máy hoặc nhân công đã giữ chỗ trên cùng dòng BOQ. Số còn lại chỉ trừ khối lượng đã duyệt. Ví dụ, nếu BOQ là 100, đã duyệt 50 và đang chờ 45, danh sách hiển thị còn 50 và mức dùng từ 95%. Bản nháp chưa tính vào mức dùng.
 
+Nếu nhiều người cùng trình phiếu, hệ thống kiểm tra lại phần còn dùng được khi đến lượt từng phiếu. Ví dụ, còn 10 kg thì hai phiếu xin 5 kg đều trình được. Nếu mỗi phiếu xin 10 kg, phiếu trình sau vẫn là bản nháp. Hãy xem lại số lượng và hạn mức trước khi trình lại.
+
 **Xem chi tiết** ghi ngay dưới mã yêu cầu bước tiếp theo (đang chờ ai làm gì), rồi người phụ trách, giá trị theo BOQ, ghi chú nếu có, bảng vật tư với hạn mức BOQ và phần còn lại, các hợp đồng của dự án và lịch sử trạng thái.
 
 | Trạng thái | Ý nghĩa |

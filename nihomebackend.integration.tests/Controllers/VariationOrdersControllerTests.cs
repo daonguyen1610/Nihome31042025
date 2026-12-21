@@ -91,6 +91,41 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
         concrete.GetProperty("approvedQuantity").GetDecimal().Should().Be(14m);
     }
 
+    [Fact]
+    public async Task BoardReturnsVo_LeavesTheOriginalTenUnitsAvailableWithoutTheExtraTwo()
+    {
+        var fixture = await SeedAsync();
+        var project = $"/api/operational-projects/{fixture.ProjectId}/construction";
+        var path = $"{project}/variation-orders";
+        await LoginAsync("SITE_COMMANDER");
+        var created = await ReadJsonAsync(await PostAsync(path, new
+        {
+            contractId = fixture.ContractId,
+            title = "Bổ sung bê tông móng",
+            reason = "Điều chỉnh khối lượng tại công trường",
+            lines = new[] { new { projectBoqLineId = fixture.LineId, quantityDelta = 2m } },
+        }, HttpStatusCode.Created));
+        var item = $"{path}/{created.GetProperty("id").GetInt32()}";
+        var submitted = await ReadJsonAsync(await PostAsync($"{item}/submit", new { rowVersion = Version(created) }));
+
+        await LoginAsync("PM");
+        var checkedVo = await ReadJsonAsync(await PostAsync($"{item}/cm-check",
+            new { approved = true, rowVersion = Version(submitted) }));
+        await LoginAsync("BGD");
+        var returned = await ReadJsonAsync(await PostAsync($"{item}/decision",
+            new { approved = false, reason = "Chưa chấp thuận phần phát sinh", rowVersion = Version(checkedVo) }));
+        returned.GetProperty("status").GetString().Should().Be("Returned");
+
+        await LoginAsync("SITE_COMMANDER");
+        var references = await ReadJsonAsync(await Client.GetAsync($"{project}/resource-references"));
+        var line = references.GetProperty("boqLines").EnumerateArray().Single();
+        line.GetProperty("id").GetInt32().Should().Be(fixture.LineId);
+        line.GetProperty("approvedQuantity").GetDecimal().Should().Be(10m);
+        line.GetProperty("remainingQuantity").GetDecimal().Should().Be(10m);
+        (await WithDbAsync(db => db.ProjectBoqRevisions.CountAsync(x => x.OperationalProjectId == fixture.ProjectId)))
+            .Should().Be(1);
+    }
+
     private static string Version(JsonElement json) => json.GetProperty("rowVersion").GetString()!;
 
     private async Task<HttpResponseMessage> PostAsync(string url, object body, HttpStatusCode expected = HttpStatusCode.OK)

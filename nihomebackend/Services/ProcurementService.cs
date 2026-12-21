@@ -728,6 +728,10 @@ public sealed class ProcurementService(
     {
         await EnsureProjectAsync(projectId, mutable: true, ct);
         await using var transaction = await BeginSerializableAsync(ct);
+        // Two submissions can read each other's drafts and deadlock when both reserve the same BOQ.
+        if (db.Database.IsSqlServer())
+            await AcquireTransactionLockAsync($"procurement:mr-submit:{projectId}",
+                "Dự án đang xử lý yêu cầu vật tư khác. Vui lòng tải lại và thử lại.", ct);
         var entity = await db.MaterialRequests.Include(item => item.Lines).ThenInclude(line => line.ProjectBoqLine)
             .SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
         if (entity is null) return null;
@@ -2068,20 +2072,8 @@ public sealed class ProcurementService(
             // shared ranges cannot deadlock with another ledger root/line write.
             // This deliberately trades cross-project warehouse write throughput
             // for atomic stock checks; other procurement mutations are unaffected.
-            var resource = "warehouse:ledger-mutation";
-            var result = new SqlParameter("@lockResult", SqlDbType.Int)
-            {
-                Direction = ParameterDirection.Output,
-            };
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
-                EXEC {result} = sys.sp_getapplock
-                    @Resource = {resource},
-                    @LockMode = 'Exclusive',
-                    @LockOwner = 'Transaction',
-                    @LockTimeout = 15000;
-                """, ct);
-            if ((int)result.Value < 0)
-                throw new CrmConcurrencyException("Warehouse transactions are busy. Reload and retry the operation.");
+            await AcquireTransactionLockAsync("warehouse:ledger-mutation",
+                "Warehouse transactions are busy. Reload and retry the operation.", ct);
             return transaction;
         }
         catch
@@ -2089,6 +2081,23 @@ public sealed class ProcurementService(
             await transaction.DisposeAsync();
             throw;
         }
+    }
+
+    private async Task AcquireTransactionLockAsync(string resource, string busyMessage, CancellationToken ct)
+    {
+        var result = new SqlParameter("@lockResult", SqlDbType.Int)
+        {
+            Direction = ParameterDirection.Output,
+        };
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            EXEC {result} = sys.sp_getapplock
+                @Resource = {resource},
+                @LockMode = 'Exclusive',
+                @LockOwner = 'Transaction',
+                @LockTimeout = 15000;
+            """, ct);
+        if ((int)result.Value < 0)
+            throw new CrmConcurrencyException(busyMessage);
     }
 
     private async Task<IDbContextTransaction?> BeginSerializableAsync(CancellationToken ct) =>
