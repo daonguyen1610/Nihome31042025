@@ -312,6 +312,8 @@ test("material request list filters and exports within the selected project on m
   expect(warnings).toEqual([]);
   await page.getByPlaceholder("Search code, note, user, or BOQ item...").fill("cement");
   await page.getByRole("combobox", { name: "Status" }).click();
+  await expect(page.getByRole("option", { name: "Awaiting site check" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Returned for revision" })).toBeVisible();
   await page.getByRole("option", { name: "Submitted" }).click();
   const ownerFilter = page.getByRole("combobox", { name: "Procurement owner" });
   await ownerFilter.click();
@@ -739,6 +741,16 @@ test("material request detail edits safely and completes its workflow", async ({
   ).toContainText("NICON");
   await expect(page.getByRole("link", { name: "HD-CUSTOMER-0180" })).toBeVisible();
   await expect(page.getByRole("link", { name: "PO-SUPPLIER-0180" })).toBeVisible();
+
+  const lineSearch = page.getByTestId("request-line-search");
+  const amount = page.getByTestId("request-total");
+  const before = await amount.innerText();
+  await lineSearch.fill("no-such-material");
+  await expect(page.getByText("MAT-CEMENT", { exact: true })).toHaveCount(0);
+  await expect(amount).toHaveText(before);
+  await lineSearch.fill("cement");
+  await expect(page.getByText("MAT-CEMENT", { exact: true }).first()).toBeAttached();
+  await lineSearch.clear();
 
   await page.getByRole("button", { name: /Sửa|Edit|编辑|編集/i }).click();
   const quantity = page.locator("#request-detail-quantity-0");

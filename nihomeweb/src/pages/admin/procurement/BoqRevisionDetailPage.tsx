@@ -1,14 +1,13 @@
+import { ControlBack, ControlProject } from "./components/ControlRecord";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { collectLookupPages } from "@/lib/pagination";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useEffect, useState } from "react";
 import {
-  ArrowLeft,
   History,
   FolderOpen,
   CheckCircle2,
-  ChevronRight,
   Check,
   Download,
   Edit3,
@@ -384,20 +383,11 @@ const BoqRevisionDetailPage = () => {
   return (
     <AdminLayout>
       <div className="min-w-0 space-y-5">
-        <nav
-          aria-label={t("procurement.boq.detail.context")}
-          className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"
-        >
-          <Link
-            to="/admin/procurement-control?tab=boq"
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-md font-medium text-foreground hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden />
-            {t("common.back")}
-          </Link>
-          <ChevronRight aria-hidden className="h-4 w-4" />
-          <span className="break-words">{project.customerName}</span>
-        </nav>
+        <ControlBack
+          to="/admin/procurement-control?tab=boq"
+          label={t("procurement.boq.detail.context")}
+          customer={project.customerName}
+        />
         <header className="erp-surface overflow-hidden rounded-xl border border-border bg-card">
           <div className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0 space-y-2">
@@ -415,12 +405,7 @@ const BoqRevisionDetailPage = () => {
                   </span>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="rounded-md border border-info/30 bg-info-soft px-2 py-0.5 font-mono text-xs font-medium text-info-strong">
-                  {project.code}
-                </span>
-                <span className="break-words text-muted-foreground">{project.name}</span>
-              </div>
+              <ControlProject code={project.code} name={project.name} />
               {sent && unpricedCount > 0 && (
                 <p className="mt-1 text-sm text-warning-strong" data-testid="boq-unpriced-note">
                   {t("boqWorkbook.unpriced.approverNote", { count: groupNumber(unpricedCount) })}

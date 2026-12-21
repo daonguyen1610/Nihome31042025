@@ -1,3 +1,5 @@
+import { StatusPill } from "@/components/admin/StatusPill";
+import { ControlCode } from "./components/ControlRecord";
 import { extractDownloadError } from "@/lib/apiError";
 import { useCallback, useEffect, useState } from "react";
 import { adminApi, type ProcurementIfcPacket } from "@/services/adminApi";
@@ -36,7 +38,11 @@ export function ProcurementIfcInbox({ projectId }: { projectId: number }) {
         }
       })
       .catch((cause) => {
-        if (active) setError(uiError(cause));
+        if (active) {
+          setRows([]);
+          setTotal(0);
+          setError(uiError(cause));
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -66,7 +72,7 @@ export function ProcurementIfcInbox({ projectId }: { projectId: number }) {
   }
   return (
     <section className="space-y-4" data-testid="procurement-ifc-inbox">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="erp-surface flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
         <div>
           <h2 className="text-base font-semibold flex items-center gap-2">
             {t("procurement.ifc.title")}
@@ -80,22 +86,20 @@ export function ProcurementIfcInbox({ projectId }: { projectId: number }) {
       {error && <PageError message={error} onRetry={refresh} />}
       {loading ? (
         <PageLoading />
-      ) : rows.length === 0 ? (
+      ) : error && !rows.length ? null : rows.length === 0 ? (
         <PageEmpty message={t("procurement.ifc.empty")} />
       ) : (
         <ul className="space-y-4">
           {rows.map((row) => (
             <li
               key={row.recipientId}
-              className="erp-surface erp-surface-interactive space-y-3 rounded-xl border border-t-[3px] border-t-warning/50 bg-card p-5"
+              className="erp-surface space-y-3 rounded-xl border bg-card p-4 sm:p-5"
               data-testid={`procurement-ifc-${row.recipientId}`}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-semibold text-warning-strong">
-                      {row.releaseNumber}
-                    </span>
+                    <ControlCode code={row.releaseNumber} />
                     <span className="rounded border border-indigo/30 bg-indigo/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo">
                       {row.dossierCode}
                     </span>
@@ -107,23 +111,17 @@ export function ProcurementIfcInbox({ projectId }: { projectId: number }) {
                     {row.releaseDate ? formatDateTime(row.releaseDate, lang) : "—"}
                   </p>
                 </div>
-                <span
-                  className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-                    row.acknowledgedAt
-                      ? "border-success/30 bg-success-soft text-success-strong"
-                      : "border-warning/30 bg-warning-soft text-warning-strong"
-                  }`}
-                >
+                <StatusPill tone={row.acknowledgedAt ? "success" : "warning"}>
                   {row.acknowledgedAt
                     ? t("procurement.ifc.received")
                     : t("procurement.ifc.pending")}
-                </span>
+                </StatusPill>
               </div>
-              <ul className="space-y-2 rounded-lg border border-border/60 bg-workspace/40 p-3">
+              <ul className="divide-y border-y">
                 {row.drawings.map((drawing) => (
                   <li
                     key={drawing.itemId}
-                    className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                    className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
                   >
                     <span className="min-w-0 break-words">
                       <span className="font-mono text-xs font-semibold text-info-strong">

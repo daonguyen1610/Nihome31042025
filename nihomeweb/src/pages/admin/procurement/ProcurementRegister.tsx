@@ -1,3 +1,4 @@
+import { ControlCode } from "./components/ControlRecord";
 import { contractStatusTone } from "@/lib/contractStatus";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -23,6 +24,7 @@ import { ConstructionProjectFilter } from "@/pages/admin/construction/Constructi
 import { ConstructionProjectFilterContext } from "@/pages/admin/construction/constructionProjectFilterContext";
 import { emptyConstructionListFilters } from "@/pages/admin/construction/useConstructionProjectPage";
 import {
+  alertStatusTone,
   procurementGroupPath,
   procurementTabGroups,
   type ProcurementGroup,
@@ -134,10 +136,11 @@ const tones: Partial<Record<string, StatusTone>> = {
   TenderApproved: "success",
   Resolved: "success",
   Fulfilled: "success",
-  PartiallyFulfilled: "info",
+  PartiallyFulfilled: "warning",
   InProgress: "info",
   UnderReview: "warning",
   AwaitingContract: "warning",
+  ContractLinked: "info",
   Acknowledged: "info",
   Rejected: "danger",
   Open: "warning",
@@ -234,6 +237,9 @@ function RegisterList({ register }: { register: Register }) {
   const [projectSearch, setProjectSearch] = useState("");
   const term = useDebouncedValue(typed.trim());
   const lookupTerm = useDebouncedValue(projectSearch.trim());
+  const registerTones: Partial<Record<string, StatusTone>> =
+    register === "contracts" ? contractTones : register === "alerts" ? alertStatusTone : tones;
+  const isControl = procurementTabGroups.control.some((tab) => tab === register);
   const canList = register !== "contracts" || has(ADMIN_PERMS.contracts);
 
   useEffect(() => {
@@ -359,6 +365,66 @@ function RegisterList({ register }: { register: Register }) {
           <PageError message={uiError(list.error)} onRetry={() => void list.refetch()} />
         ) : !list.data?.items.length ? (
           <PageEmpty message={t("common.noResults")} />
+        ) : isControl ? (
+          <table
+            data-testid="procurement-register"
+            className="block w-full text-left text-sm lg:table lg:table-fixed"
+          >
+            <thead className="hidden border-b bg-workspace text-xs text-muted-foreground lg:table-header-group">
+              <tr>
+                <th className="px-4 py-3 font-medium">{t(registers[register][0])}</th>
+                <th className="w-1/3 px-4 py-3 font-medium">{t("procurement.project.label")}</th>
+                <th className="w-48 px-4 py-3 font-medium">{t("procurement.field.status")}</th>
+                <th className="w-40 px-4 py-3 text-right font-medium">
+                  {t(
+                    register === "ifc"
+                      ? "ifcRelease.field.releaseDate"
+                      : "procurement.boq.detail.lastUpdated",
+                  )}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="block divide-y lg:table-row-group">
+              {list.data.items.map((row) => (
+                <tr
+                  key={row.id}
+                  className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-3 hover:bg-workspace focus-within:bg-info-soft lg:table-row"
+                >
+                  <td className="col-span-2 min-w-0 lg:px-4 lg:py-3">
+                    <Link
+                      to={detailLink(register, row)}
+                      aria-label={[row.code, row.title, row.projectCode]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      className="flex flex-wrap items-center gap-2 font-medium after:absolute after:inset-0 focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <ControlCode code={row.code} />
+                      {row.title && (
+                        <span className="line-clamp-2 min-w-0 break-words">{row.title}</span>
+                      )}
+                    </Link>
+                  </td>
+                  <td className="col-span-2 min-w-0 break-words text-xs text-muted-foreground lg:px-4 lg:py-3 lg:text-sm">
+                    <span className="font-mono text-xs font-medium text-foreground">
+                      {row.projectCode}
+                    </span>{" "}
+                    · {row.projectName}
+                  </td>
+                  <td className="lg:px-4 lg:py-3">
+                    <StatusPill
+                      className="max-w-full whitespace-normal"
+                      tone={registerTones[row.status] ?? "neutral"}
+                    >
+                      {t(`${registers[register][1]}.${row.status}`)}
+                    </StatusPill>
+                  </td>
+                  <td className="text-right text-xs tabular-nums text-muted-foreground lg:px-4 lg:py-3">
+                    <time dateTime={row.updatedAt}>{formatDate(row.updatedAt, lang)}</time>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         ) : (
           <ul className="divide-y divide-border" data-testid="procurement-register">
             {list.data.items.map((row) => (
@@ -385,11 +451,7 @@ function RegisterList({ register }: { register: Register }) {
                   {row.projectCode} · {row.projectName}
                 </span>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <StatusPill
-                    tone={
-                      (register === "contracts" ? contractTones : tones)[row.status] ?? "neutral"
-                    }
-                  >
+                  <StatusPill tone={registerTones[row.status] ?? "neutral"}>
                     {t(`${registers[register][1]}.${row.status}`)}
                   </StatusPill>
                   <time
