@@ -20,9 +20,14 @@ export function ConstructionProjectFilter({
   const all = t("siteDiary.filter.allProjects");
   return (
     <div className="min-w-0 space-y-1.5">
-      {!compact && <Label htmlFor={id}>{label}</Label>}
+      {!compact && (
+        <Label className="text-xs text-muted-foreground" htmlFor={id}>
+          {label}
+        </Label>
+      )}
       <SearchableSelect
         id={id}
+        className="h-auto min-h-9 whitespace-normal py-1.5 max-md:min-h-11 [&>span>span]:whitespace-normal [&>span>span]:break-words"
         data-testid={filter.testId}
         ariaLabel={label}
         value={filter.projectId?.toString() ?? "all"}
@@ -42,7 +47,7 @@ export function ConstructionProjectFilter({
         shouldFilter={false}
         loading={filter.loading}
         loadingText={t("common.loading")}
-        placeholder={all}
+        placeholder={filter.projectId == null ? all : t("common.loading")}
         searchPlaceholder={t("common.search")}
       />
     </div>

@@ -100,7 +100,9 @@ export function ConstructionRegisterList({
   )?.constructionList;
   const restoredList = restored?.register === register ? restored : undefined;
   const [filters, setFilters] = useState(restoredList?.filters ?? emptyConstructionListFilters);
-  const term = useDebouncedValue(filters.search.trim());
+  const search = filters.search.trim();
+  const debouncedSearch = useDebouncedValue(search);
+  const term = search ? debouncedSearch : "";
   const [page, setPage] = useState(restoredList?.page ?? 1);
   const [previousProjectId, setPreviousProjectId] = useState(projectId);
   if (projectId !== previousProjectId) {

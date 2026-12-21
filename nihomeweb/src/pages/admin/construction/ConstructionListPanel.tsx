@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, startTransition, useId, useState } from "react";
 import { Search } from "lucide-react";
 import { ListPanel } from "@/components/admin/ListLayout";
 import { Input } from "@/components/ui/input";
@@ -50,8 +50,14 @@ export function ConstructionListPanel({
 
   return (
     <ListPanel
+      searchClassName={projectFilter ? "basis-full sm:basis-96 sm:max-w-2xl" : undefined}
       search={
-        <div className={cn("grid gap-2", projectFilter && "grid-cols-1 sm:grid-cols-2")}>
+        <div
+          className={cn(
+            "grid gap-2",
+            projectFilter && "grid-cols-1 items-center sm:grid-cols-[2fr_3fr]",
+          )}
+        >
           <div className="relative">
             <Search
               aria-hidden
@@ -59,7 +65,7 @@ export function ConstructionListPanel({
             />
             <Input
               type="search"
-              className="pl-8"
+              className="pl-8 max-md:min-h-11"
               aria-label={t("common.search")}
               placeholder={t("common.search")}
               value={filters.search}
@@ -75,8 +81,11 @@ export function ConstructionListPanel({
       onClear={
         filters.search || filterCount
           ? () => {
-              onChange(emptyConstructionListFilters);
-              clearProject?.();
+              // Keep the URL and local filters in the same router transition.
+              startTransition(() => {
+                onChange(emptyConstructionListFilters);
+                clearProject?.();
+              });
             }
           : undefined
       }

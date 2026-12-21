@@ -464,9 +464,23 @@ test("BCH loads all projects by default and sends pagination and project filters
     { page: 1, projectId: String(projectId) },
   ]);
   await expect(projectFilter).toContainText("PJ-LIST-PAGE");
+  const search = register.getByRole("searchbox");
+  const searched = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname.endsWith("/registers/resources") && url.searchParams.get("search") === "RR";
+  });
+  await search.fill("RR");
+  await searched;
+  const reset = page.waitForRequest((request) =>
+    new URL(request.url()).pathname.endsWith("/registers/resources"),
+  );
   await register.getByRole("button", { name: /Bỏ bộ lọc|Xóa bộ lọc|Clear filters/i }).click();
   await expect(projectFilter).toContainText(/Tất cả dự án|All projects/i);
   await expect(page).not.toHaveURL(/projectId=/);
+  const params = new URL((await reset).url()).searchParams;
+  expect(params.has("search")).toBe(false);
+  expect(params.has("projectId")).toBe(false);
+  await expect(search).toHaveValue("");
   await expect.poll(() => requests.at(-1)).toEqual({ page: 1, projectId: null });
 });
 
