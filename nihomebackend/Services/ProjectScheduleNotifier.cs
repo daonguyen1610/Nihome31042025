@@ -70,26 +70,33 @@ public sealed class ProjectScheduleNotifier(AppDbContext db, ApprovalEmailServic
         await EnqueueResultAsync(Rejected, RefType, revision.Id, AuthorOf(revision), approverId, actedByUserId, values, link, ct);
     }
 
-    /// <summary>One publication email per follower with a valid email, as it will be queued; people without email are skipped.</summary>
+    /// <summary>
+    /// The publication email as it will be queued: one for the event, to the first follower with a valid email and
+    /// copying the others. Empty when nobody can receive it or the email is switched off.
+    /// </summary>
     public async Task<List<ApprovalEmail>> PreviewPublishedAsync(ProjectScheduleRevision revision, IEnumerable<int> followers,
         string changes, int publisherId, CancellationToken ct)
     {
-        var rows = new List<ApprovalEmail>();
-        if (Link(revision) is not { } link) return rows;
-        var values = await ValuesAsync(revision, PublishedEvent, changes, publisherId, ct);
-        foreach (var follower in await ReachableAsync(followers, ct))
-            if (await Emails.PreviewResultAsync(Published, RefType, revision.Id, follower, [], values, link, ct) is { } row)
-                rows.Add(row);
-        return rows;
+        if (await PublishedMessageAsync(revision, followers, changes, publisherId, ct) is not var (to, cc, values, link)) return [];
+        return await Emails.PreviewResultAsync(Published, RefType, revision.Id, to, cc, values, link, ct) is { } row ? [row] : [];
     }
 
     public async Task QueuePublishedAsync(ProjectScheduleRevision revision, IEnumerable<int> followers, string changes,
         int publisherId, CancellationToken ct)
     {
-        if (Link(revision) is not { } link) return;
+        if (await PublishedMessageAsync(revision, followers, changes, publisherId, ct) is not var (to, cc, values, link)) return;
+        await Emails.EnqueueResultAsync(Published, RefType, revision.Id, to, cc, values, link, ct);
+    }
+
+    private async Task<(int To, List<int> Cc, Dictionary<string, string> Values, string Link)?> PublishedMessageAsync(
+        ProjectScheduleRevision revision, IEnumerable<int> followers, string changes, int publisherId, CancellationToken ct)
+    {
+        if (Link(revision) is not { } link || await ReachableAsync(followers, ct) is not [var to, .. var cc]) return null;
         var values = await ValuesAsync(revision, PublishedEvent, changes, publisherId, ct);
-        foreach (var follower in await ReachableAsync(followers, ct))
-            await Emails.EnqueueResultAsync(Published, RefType, revision.Id, follower, [], values, link, ct);
+        var names = new List<string>();
+        foreach (var id in cc.Prepend(to)) names.Add(await Emails.NameOfAsync(id, ct));
+        values["recipientName"] = string.Join(", ", names);
+        return (to, cc, values, link);
     }
 
     /// <summary>Who sent the schedule; one sent before the sender was stored goes to its creator.</summary>

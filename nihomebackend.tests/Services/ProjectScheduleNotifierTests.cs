@@ -123,16 +123,17 @@ public sealed class ProjectScheduleNotifierTests : IDisposable
     }
 
     [Fact]
-    public async Task Published_OneEmailPerFollowerWithEmail_AsPreviewed_WithoutCc()
+    public async Task Published_OneEmailForTheEvent_AsPreviewed_CopyingTheOtherFollowers()
     {
         int[] followers = [author.Id, other.Id, noEmail.Id];
-        var previews = await notifier.PreviewPublishedAsync(revision, followers, "1 · Móng", approver.Id, default);
+        var preview = Assert.Single(await notifier.PreviewPublishedAsync(revision, followers, "1 · Móng", approver.Id, default));
         await notifier.QueuePublishedAsync(revision, followers, "1 · Móng", approver.Id, default);
         await db.SaveChangesAsync();
-        var queued = await db.ApprovalEmails.OrderBy(e => e.ToUserId).ToListAsync();
-        Assert.Equal(new[] { author.Id, other.Id }, queued.Select(e => e.ToUserId));
-        Assert.All(queued, e => Assert.Equal("[]", e.CcEmailsJson));
-        Assert.Equal(previews.OrderBy(e => e.ToUserId).Select(e => e.Body), queued.Select(e => e.Body));
+        var queued = await db.ApprovalEmails.SingleAsync();
+        Assert.Equal(author.Id, queued.ToUserId);
+        Assert.Equal([other.Email!], JsonSerializer.Deserialize<string[]>(queued.CcEmailsJson)!);
+        Assert.Contains(WebUtility.HtmlEncode(other.FullName), queued.Body);
+        Assert.Equal((preview.Body, preview.CcEmailsJson), (queued.Body, queued.CcEmailsJson));
     }
 
     [Fact]
