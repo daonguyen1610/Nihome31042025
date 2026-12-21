@@ -80,11 +80,7 @@ export function BchOperationsPortal() {
             {canResources && (
               <TabsContent value="resources">
                 {browse || operationalProjectId == null ? (
-                  <ConstructionRegisterList
-                    key={operationalProjectId}
-                    register="resources"
-                    projectId={operationalProjectId}
-                  />
+                  <ConstructionRegisterList register="resources" projectId={operationalProjectId} />
                 ) : (
                   <ResourceRequestsPanel projectId={operationalProjectId} scope="execute" />
                 )}
@@ -102,7 +98,6 @@ export function BchOperationsPortal() {
               <TabsContent value="rollingPlan">
                 {browse || operationalProjectId == null ? (
                   <ConstructionRegisterList
-                    key={operationalProjectId}
                     register="rollingPlan"
                     projectId={operationalProjectId}
                   />

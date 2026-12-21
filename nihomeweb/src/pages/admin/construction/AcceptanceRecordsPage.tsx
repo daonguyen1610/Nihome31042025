@@ -1,3 +1,5 @@
+import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
+import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { useUiError } from "@/hooks/useUiError";
 import { useAppSelector } from "@/store";
 import { getUiError } from "@/lib/apiError";
@@ -5,7 +7,7 @@ import { useRequestGuard } from "@/hooks/useRequestGuard";
 import ConstructionStatTile from "./ConstructionStatTile";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -155,6 +157,7 @@ export function AcceptanceRecordsPanel({
   scope = "execute",
 }: DesignProjectScopeProps) {
   const uiError = useUiError();
+  const projectFilter = useContext(ConstructionProjectFilterContext);
   const { t } = useI18n();
   const { toast } = useToast();
   const { has } = usePermissions();
@@ -172,7 +175,15 @@ export function AcceptanceRecordsPanel({
   // Q-16: records belong to the Project; a source dossier is optional.
   const canCreate = operationalProjectId != null || projectId != null;
   const [createDossierId, setCreateDossierId] = useState<number | null>(null);
-  const [taskId, setTaskId] = useState<number | undefined>();
+  const [taskFilter, setTaskFilter] = useState<{
+    taskId: number;
+    projectId?: number | null;
+    designProjectId?: number;
+  }>();
+  const taskId =
+    taskFilter?.projectId === operationalProjectId && taskFilter?.designProjectId === projectId
+      ? taskFilter?.taskId
+      : undefined;
   const [responsibleUserId, setResponsibleUserId] = useState<number | undefined>();
   const [acceptanceFrom, setAcceptanceFrom] = useState("");
   const [acceptanceTo, setAcceptanceTo] = useState("");
@@ -687,6 +698,7 @@ export function AcceptanceRecordsPanel({
   ];
 
   const hasActiveFilters = Boolean(
+    projectFilter?.projectId ||
     taskId ||
     responsibleUserId ||
     acceptanceFrom ||
@@ -697,8 +709,10 @@ export function AcceptanceRecordsPanel({
     overdueOnly,
   );
 
-  const clearFilters = useCallback(() => {
-    setTaskId(undefined);
+  const clearFilters = () => {
+    if (projectFilter?.projectId != null) projectFilter.select("all");
+    setTaskFilter(undefined);
+    setTaskSearch("");
     setResponsibleUserId(undefined);
     setAcceptanceFrom("");
     setAcceptanceTo("");
@@ -706,7 +720,8 @@ export function AcceptanceRecordsPanel({
     setSearch("");
     setOpenOnly(false);
     setOverdueOnly(false);
-  }, []);
+    setPage(1);
+  };
 
   const rowClickable = useCallback(
     (r: AcceptanceRecordResponse) => ({
@@ -776,7 +791,15 @@ export function AcceptanceRecordsPanel({
                 shouldFilter={false}
                 onChange={(value) => {
                   rememberTask(value);
-                  setTaskId(value ? Number(value) : undefined);
+                  setTaskFilter(
+                    value
+                      ? {
+                          taskId: Number(value),
+                          projectId: operationalProjectId,
+                          designProjectId: projectId,
+                        }
+                      : undefined,
+                  );
                   setPage(1);
                 }}
                 placeholder={t("acceptance.filter.task.all")}
@@ -819,6 +842,13 @@ export function AcceptanceRecordsPanel({
                 </SelectContent>
               </Select>
             </FieldScope>
+            <ConstructionProjectFilter
+              onChange={() => {
+                setTaskFilter(undefined);
+                setTaskSearch("");
+                setPage(1);
+              }}
+            />
             <FieldScope>
               <Label>{t("acceptance.filter.search")}</Label>
               <div className="relative">

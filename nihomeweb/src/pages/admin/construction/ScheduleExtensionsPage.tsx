@@ -81,11 +81,7 @@ export function ScheduleExtensionsPage() {
     >
       {({ projectId, browse }) =>
         browse || projectId == null ? (
-          <ConstructionRegisterList
-            key={projectId}
-            register="scheduleExtensions"
-            projectId={projectId}
-          />
+          <ConstructionRegisterList register="scheduleExtensions" projectId={projectId} />
         ) : (
           <ScheduleExtensionsPanel key={projectId} projectId={projectId} />
         )

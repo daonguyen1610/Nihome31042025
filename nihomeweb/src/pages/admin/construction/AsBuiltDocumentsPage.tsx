@@ -1,10 +1,12 @@
+import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
+import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
 import ConstructionStatTile from "./ConstructionStatTile";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
   Download,
@@ -113,6 +115,7 @@ export function AsBuiltDocumentsPanel({
   scope = "review",
 }: DesignProjectScopeProps) {
   const uiError = useUiError();
+  const projectFilter = useContext(ConstructionProjectFilterContext);
   const { t, lang } = useI18n();
   const { toast } = useToast();
   const { has } = usePermissions();
@@ -626,7 +629,7 @@ export function AsBuiltDocumentsPanel({
           <div
             className={`grid grid-cols-1 gap-3 ${operationalProjectId == null ? "md:grid-cols-5" : "md:grid-cols-4"} [&>div]:min-w-0`}
           >
-            {operationalProjectId == null && (
+            {operationalProjectId == null && !projectFilter && (
               <FieldScope>
                 <Label>{t("asbuilt.field.project")}</Label>
                 <Input value={projects.find((p) => p.id === projectId)?.name ?? "—"} readOnly />
@@ -678,6 +681,7 @@ export function AsBuiltDocumentsPanel({
                 </SelectContent>
               </Select>
             </FieldScope>
+            <ConstructionProjectFilter onChange={() => setPage(1)} />
             <FieldScope>
               <Label>{t("asbuilt.filter.search")}</Label>
               <div className="relative">

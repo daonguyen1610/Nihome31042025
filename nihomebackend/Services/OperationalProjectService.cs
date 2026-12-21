@@ -56,6 +56,10 @@ public class OperationalProjectService(
                 project.ProjectManagerUserId == parameters.ProjectManagerUserId.Value);
         }
 
+        if (parameters.ProjectId is int projectId)
+        {
+            query = query.Where(project => project.Id == projectId);
+        }
         if (parameters.CustomerId.HasValue)
         {
             query = query.Where(project => project.CustomerId == parameters.CustomerId.Value);

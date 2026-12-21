@@ -104,11 +104,7 @@ export function SiteSubmittalsPage() {
     >
       {({ projectId, browse }) =>
         browse || projectId == null ? (
-          <ConstructionRegisterList
-            key={projectId}
-            register="siteSubmittals"
-            projectId={projectId}
-          />
+          <ConstructionRegisterList register="siteSubmittals" projectId={projectId} />
         ) : (
           <SiteSubmittalsPanel key={projectId} projectId={projectId} />
         )

@@ -131,18 +131,14 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
 
   if (area === "contracts") {
     return scope.browse || scope.projectId == null ? (
-      <ConstructionRegisterList
-        key={scope.projectId}
-        register="contracts"
-        projectId={scope.projectId}
-      />
+      <ConstructionRegisterList register="contracts" projectId={scope.projectId} />
     ) : (
       <CmContractsPanel projectId={scope.projectId} />
     );
   }
   if (area === "safety") {
     return scope.browse || scope.projectId == null ? (
-      <ConstructionRegisterList key={scope.projectId} register="hse" projectId={scope.projectId} />
+      <ConstructionRegisterList register="hse" projectId={scope.projectId} />
     ) : (
       <HseViolationsPanel projectId={scope.projectId} scope="review" />
     );
@@ -181,8 +177,8 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
           <>
             {tabs.some((tab) => tab.value === "plan") && (
               <TabsContent value="plan" className="space-y-5">
-                {scope.projectId == null ? (
-                  <ConstructionRegisterList register="projects" />
+                {scope.browse || scope.projectId == null ? (
+                  <ConstructionRegisterList register="projects" projectId={scope.projectId} />
                 ) : (
                   <>
                     <CmScheduleWorkspace
@@ -224,11 +220,7 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
             {tabs.some((tab) => tab.value === "resources") && (
               <TabsContent value="resources">
                 {scope.browse || scope.projectId == null ? (
-                  <ConstructionRegisterList
-                    key={scope.projectId}
-                    register="resources"
-                    projectId={scope.projectId}
-                  />
+                  <ConstructionRegisterList register="resources" projectId={scope.projectId} />
                 ) : (
                   <ResourceRequestsPanel projectId={scope.projectId} scope="review" />
                 )}
@@ -237,11 +229,7 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
             {tabs.some((tab) => tab.value === "qs") && (
               <TabsContent value="qs">
                 {scope.browse || scope.projectId == null ? (
-                  <ConstructionRegisterList
-                    key={scope.projectId}
-                    register="qs"
-                    projectId={scope.projectId}
-                  />
+                  <ConstructionRegisterList register="qs" projectId={scope.projectId} />
                 ) : (
                   <QsBatchesPanel projectId={scope.projectId} scope="review" />
                 )}
@@ -255,11 +243,7 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
             {tabs.some((tab) => tab.value === "dossiers") && (
               <TabsContent value="dossiers" className="space-y-6">
                 {scope.browse || scope.projectId == null ? (
-                  <ConstructionRegisterList
-                    key={scope.projectId}
-                    register="dossiers"
-                    projectId={scope.projectId}
-                  />
+                  <ConstructionRegisterList register="dossiers" projectId={scope.projectId} />
                 ) : (
                   <>
                     <QaQcDossiersPanel

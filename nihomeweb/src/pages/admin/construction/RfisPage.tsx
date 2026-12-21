@@ -58,7 +58,7 @@ export function RfisPage() {
     >
       {({ projectId, browse }) =>
         browse || projectId == null ? (
-          <ConstructionRegisterList key={projectId} register="rfis" projectId={projectId} />
+          <ConstructionRegisterList register="rfis" projectId={projectId} />
         ) : (
           <RfisPanel key={projectId} projectId={projectId} />
         )

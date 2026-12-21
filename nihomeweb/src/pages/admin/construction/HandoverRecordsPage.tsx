@@ -1,3 +1,5 @@
+import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
+import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { useUiError } from "@/hooks/useUiError";
 import { useConstructionAssignees } from "@/hooks/useConstructionAssignees";
 import { getUiError } from "@/lib/apiError";
@@ -6,7 +8,7 @@ import { useRequestGuard } from "@/hooks/useRequestGuard";
 import ConstructionStatTile from "./ConstructionStatTile";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { personOption } from "@/lib/people";
 import type { SearchableSelectOption } from "@/components/ui/searchable-select";
 import {
@@ -148,6 +150,7 @@ export function HandoverRecordsPanel({
   scope = "review",
 }: DesignProjectScopeProps) {
   const uiError = useUiError();
+  const projectFilter = useContext(ConstructionProjectFilterContext);
   const { t } = useI18n();
   const { toast } = useToast();
   const { has } = usePermissions();
@@ -761,7 +764,7 @@ export function HandoverRecordsPanel({
 
         <section className="erp-surface space-y-4 rounded-xl border bg-card p-4">
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {operationalProjectId == null && (
+            {operationalProjectId == null && !projectFilter && (
               <FieldScope className="space-y-1.5">
                 <Label>{t("handover.field.project")}</Label>
                 <Input
@@ -851,6 +854,7 @@ export function HandoverRecordsPanel({
                 }}
               />
             </FieldScope>
+            <ConstructionProjectFilter onChange={() => setPage(1)} />
             <FieldScope className="space-y-1.5 md:col-span-2">
               <Label>{t("handover.filter.search")}</Label>
               <div className="relative">

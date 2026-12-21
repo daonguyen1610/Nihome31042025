@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
@@ -14,6 +14,8 @@ import {
   type OperationalProjectStatus,
 } from "@/services/admin/types/operationalProjects";
 import { ConstructionListPanel } from "./ConstructionListPanel";
+import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
+import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import {
   emptyConstructionListFilters,
   type ConstructionListFilters,
@@ -85,6 +87,7 @@ export function ConstructionRegisterList({
   const uiError = useUiError();
   const [params] = useSearchParams();
   const location = useLocation();
+  const projectFilter = useContext(ConstructionProjectFilterContext);
   const restored = (
     location.state as {
       constructionList?: {
@@ -99,6 +102,11 @@ export function ConstructionRegisterList({
   const [filters, setFilters] = useState(restoredList?.filters ?? emptyConstructionListFilters);
   const term = useDebouncedValue(filters.search.trim());
   const [page, setPage] = useState(restoredList?.page ?? 1);
+  const [previousProjectId, setPreviousProjectId] = useState(projectId);
+  if (projectId !== previousProjectId) {
+    setPreviousProjectId(projectId);
+    setPage(1);
+  }
   const [result, setResult] = useState<RegisterPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -126,6 +134,7 @@ export function ConstructionRegisterList({
       }
       const { data } = await adminApi.listOperationalProjects({
         ...query,
+        projectId: projectId ?? undefined,
         status: query.status as OperationalProjectStatus | undefined,
       });
       return {
@@ -189,6 +198,10 @@ export function ConstructionRegisterList({
         }
         statusPrefix={statusPrefixes[register]}
         resourceTypes={register === "resources" ? ["Material", "Equipment", "Labour"] : undefined}
+        projectFilter={<ConstructionProjectFilter compact />}
+        clearProject={
+          projectId != null && projectFilter ? () => projectFilter.select("all") : undefined
+        }
         tools={
           projectId != null && (
             <Button size="sm" variant="outline" asChild>
@@ -298,7 +311,7 @@ export function ConstructionRegisterList({
         ) : (
           <PageEmpty
             message={t(
-              filters.search || filters.status || filters.resourceType
+              projectId != null || filters.search || filters.status || filters.resourceType
                 ? "construction.common.emptyFiltered"
                 : "common.noResults",
             )}

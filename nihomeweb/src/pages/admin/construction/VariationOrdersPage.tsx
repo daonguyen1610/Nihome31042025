@@ -67,11 +67,7 @@ export function VariationOrdersPage() {
     >
       {({ projectId, browse }) =>
         browse || projectId == null ? (
-          <ConstructionRegisterList
-            key={projectId}
-            register="variationOrders"
-            projectId={projectId}
-          />
+          <ConstructionRegisterList register="variationOrders" projectId={projectId} />
         ) : (
           <VariationOrdersPanel key={projectId} projectId={projectId} />
         )

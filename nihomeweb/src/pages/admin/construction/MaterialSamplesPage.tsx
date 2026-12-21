@@ -106,11 +106,7 @@ export function MaterialSamplesPage() {
     >
       {({ projectId, browse }) =>
         browse || projectId == null ? (
-          <ConstructionRegisterList
-            key={projectId}
-            register="materialSamples"
-            projectId={projectId}
-          />
+          <ConstructionRegisterList register="materialSamples" projectId={projectId} />
         ) : (
           <MaterialSamplesPanel key={projectId} projectId={projectId} />
         )

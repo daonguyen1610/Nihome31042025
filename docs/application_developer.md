@@ -3200,9 +3200,11 @@ Menu Thi công chia theo vai trò; mỗi màn thuộc đúng một mục menu.
 | | `/admin/construction/cm/contracts` | Hợp đồng |
 
 - `ConstructionWorkspaceShell` mặc định hiện danh sách trên mọi dự án người dùng được xem.
-  Bộ chọn dùng trang đầu của `GET /api/operational-projects` theo từ khóa. Mở URL có
-  `projectId` tải chi tiết dự án đó trực tiếp. `browse=1` giữ danh sách theo bộ lọc dự án,
-  còn liên kết từ một dòng mở màn hình xử lý của hồ sơ.
+  Bộ chọn cạnh ô tìm kiếm dùng trang đầu của `GET /api/operational-projects` theo từ khóa.
+  URL có `projectId` và `browse=1` giữ chế độ danh sách. Sổ tiến độ CM gửi `projectId`
+  tùy chọn đến `GET /api/operational-projects`. Máy chủ lọc theo mã định danh, quyền
+  truy cập và các điều kiện tìm kiếm trước khi đếm và lấy trang. Liên kết từ một dòng
+  mở màn hình xử lý của hồ sơ.
 - `GET /api/construction/registers/{register}` trả `items`, `total`, `page`, `pageSize` và `statusOptions`.
   Hỗ trợ `projectId`, `search`, `status`, `page` và `pageSize` tối đa 100. Sổ nguồn lực
   nhận thêm `resourceType`. Tổng giá trị cam kết của hợp đồng dùng phạm vi dự án. Server kiểm quyền xem

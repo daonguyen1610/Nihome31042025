@@ -447,7 +447,10 @@ test("BCH loads all projects by default and sends pagination and project filters
   await expect(page.getByRole("link", { name: "RR-SECOND" })).toBeVisible();
   await expect(page).not.toHaveURL(/projectId=/);
 
-  await page.getByTestId("bch-resource-page-project").click();
+  const register = page.getByTestId("construction-register-resources");
+  const projectFilter = register.getByTestId("bch-resource-page-project");
+  await expect(projectFilter).toContainText(/Tất cả dự án|All projects/i);
+  await projectFilter.click();
   await page.getByRole("option", { name: /PJ-LIST-PAGE/ }).click();
   await expect(page.getByRole("link", { name: "RR-FIRST" })).toBeVisible();
   await expect(page.getByRole("link", { name: "RR-FIRST" })).toHaveAttribute(
@@ -460,6 +463,11 @@ test("BCH loads all projects by default and sends pagination and project filters
     { page: 2, projectId: null },
     { page: 1, projectId: String(projectId) },
   ]);
+  await expect(projectFilter).toContainText("PJ-LIST-PAGE");
+  await register.getByRole("button", { name: /Bỏ bộ lọc|Xóa bộ lọc|Clear filters/i }).click();
+  await expect(projectFilter).toContainText(/Tất cả dự án|All projects/i);
+  await expect(page).not.toHaveURL(/projectId=/);
+  await expect.poll(() => requests.at(-1)).toEqual({ page: 1, projectId: null });
 });
 
 test("construction register search and pagination execute on the live API", async ({ request }) => {

@@ -1,3 +1,5 @@
+import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
+import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { useAppSelector } from "@/store";
 import {
   TaskPriorityBadge,
@@ -20,7 +22,7 @@ import StatTile from "./ConstructionStatTile";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope, FieldControl } from "@/components/ui/field-scope";
 import { personOption, type PersonIdentity } from "@/lib/people";
-import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, Fragment } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
@@ -228,6 +230,7 @@ export function ConstructionTasksPanel({
   scope = "review",
 }: DesignProjectScopeProps) {
   const uiError = useUiError();
+  const projectFilter = useContext(ConstructionProjectFilterContext);
   const { t, lang } = useI18n();
   const { toast } = useToast();
   const { has } = usePermissions();
@@ -482,6 +485,7 @@ export function ConstructionTasksPanel({
       .map((u) => personOption(u, t));
 
   const resetFilters = () => {
+    if (projectFilter?.projectId != null) projectFilter.select("all");
     setStatus("");
     setOwnerUserId(null);
     setSearch("");
@@ -809,6 +813,7 @@ export function ConstructionTasksPanel({
 
   // -------- render helpers --------
   const hasActiveFilter =
+    projectFilter?.projectId != null ||
     status !== "" ||
     ownerUserId != null ||
     search.trim().length > 0 ||
@@ -978,6 +983,7 @@ export function ConstructionTasksPanel({
                 <Input value="—" disabled />
               )}
             </FieldScope>
+            <ConstructionProjectFilter onChange={() => setPage(1)} />
             <FieldScope>
               <Label className="text-xs text-muted-foreground">
                 {t("constructionTasks.filter.search")}

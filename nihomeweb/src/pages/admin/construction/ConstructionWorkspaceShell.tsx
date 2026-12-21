@@ -11,6 +11,7 @@ import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { adminApi, type OperationalProjectListItemResponse } from "@/services/adminApi";
 import { myWorkApi } from "@/services/admin/myWorkApi";
+import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { delegatedProjectFrom } from "./constructionProjectSelection";
 
 export interface ConstructionProjectScope {
@@ -156,6 +157,30 @@ export function ConstructionWorkspaceShell({
   }
   backToList.set("browse", "1");
 
+  const browse = projectId == null || searchParams.get("browse") === "1";
+  const projectPickerId = `${testId}-project`;
+  const pickerSearch = {
+    value: search,
+    onChange: setSearch,
+    loading: lookupLoading || search !== term,
+  };
+
+  function selectProject(value: string) {
+    setSearch("");
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value === "all") {
+        next.delete("projectId");
+        next.delete("browse");
+      } else {
+        next.set("projectId", value);
+        next.set("browse", "1");
+      }
+      for (const key of ["designProjectId", "contractId", ...recordKeys]) next.delete(key);
+      return next;
+    });
+  }
+
   if (recordView && projectId != null) {
     return (
       <AdminLayout>
@@ -177,38 +202,26 @@ export function ConstructionWorkspaceShell({
     <AdminLayout>
       <div className={cn("space-y-5", touchFriendly && "construction-touch")} data-testid={testId}>
         <PageHeader title={title} description={description} />
-        <ProjectBar
-          id={`${testId}-project`}
-          testId={`${testId}-project`}
-          label={t("construction.common.operationalProject")}
-          placeholder={t("construction.common.selectProject")}
-          allProjectsLabel={t("siteDiary.filter.allProjects")}
-          projects={projectOptions}
-          selectedProjectId={projectId}
-          search={{ value: search, onChange: setSearch, loading: lookupLoading || search !== term }}
-          onChange={(value) => {
-            setSearch("");
-            setSearchParams((current) => {
-              const next = new URLSearchParams(current);
-              if (value === "all") {
-                next.delete("projectId");
-                next.delete("browse");
-              } else {
-                next.set("projectId", value);
-                next.set("browse", "1");
-              }
-              for (const key of ["designProjectId", "contractId", ...recordKeys]) next.delete(key);
-              return next;
-            });
-          }}
-          actions={
-            selected?.scope && recordKeys.some((key) => searchParams.has(key)) ? (
-              <Button variant="outline" asChild>
-                <Link to={`?${backToList.toString()}`}>{t("common.back")}</Link>
-              </Button>
-            ) : undefined
-          }
-        />
+        {!browse && (
+          <ProjectBar
+            id={projectPickerId}
+            testId={projectPickerId}
+            label={t("construction.common.operationalProject")}
+            placeholder={t("construction.common.selectProject")}
+            allProjectsLabel={t("siteDiary.filter.allProjects")}
+            projects={projectOptions}
+            selectedProjectId={projectId}
+            search={pickerSearch}
+            onChange={selectProject}
+            actions={
+              selected?.scope && recordKeys.some((key) => searchParams.has(key)) ? (
+                <Button variant="outline" asChild>
+                  <Link to={`?${backToList.toString()}`}>{t("common.back")}</Link>
+                </Button>
+              ) : undefined
+            }
+          />
+        )}
         {lookupError && (
           <PageError
             message={t("construction.common.projectsLoadError")}
@@ -216,10 +229,25 @@ export function ConstructionWorkspaceShell({
           />
         )}
 
-        {projectId == null ? (
-          children(allProjects)
+        {browse ? (
+          <ConstructionProjectFilterContext.Provider
+            value={{
+              projectId,
+              projects: projectOptions,
+              search,
+              setSearch,
+              select: selectProject,
+              loading: pickerSearch.loading,
+              testId: projectPickerId,
+            }}
+          >
+            {selected?.error && (
+              <PageError message={selected.error} onRetry={() => setReload((value) => value + 1)} />
+            )}
+            {children({ ...(selected?.scope ?? allProjects), projectId, browse })}
+          </ConstructionProjectFilterContext.Provider>
         ) : selected?.scope ? (
-          children({ ...selected.scope, browse: searchParams.get("browse") === "1" })
+          children(selected.scope)
         ) : selected?.error ? (
           <PageError message={selected.error} onRetry={() => setReload((value) => value + 1)} />
         ) : (

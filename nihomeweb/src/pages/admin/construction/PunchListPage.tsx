@@ -1,3 +1,5 @@
+import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
+import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
@@ -6,7 +8,7 @@ import StatTile from "./ConstructionStatTile";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
 import { personOption, type PersonIdentity } from "@/lib/people";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -161,6 +163,7 @@ export const PunchListPanel = ({
   scope = "execute",
 }: DesignProjectScopeProps) => {
   const uiError = useUiError();
+  const projectFilter = useContext(ConstructionProjectFilterContext);
   const { t, lang } = useI18n();
   const { toast } = useToast();
   const { has } = usePermissions();
@@ -331,6 +334,7 @@ export const PunchListPanel = ({
       .map((u) => personOption(u, t));
 
   const hasActiveFilter =
+    projectFilter?.projectId != null ||
     status !== "" ||
     severity !== "" ||
     assigneeUserId != null ||
@@ -339,6 +343,7 @@ export const PunchListPanel = ({
     search.trim() !== "";
 
   const resetFilters = () => {
+    if (projectFilter?.projectId != null) projectFilter.select("all");
     setStatus("");
     setSeverity("");
     setAssigneeUserId(null);
@@ -769,6 +774,7 @@ export const PunchListPanel = ({
             )}
           </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-2 [&>div]:min-w-0">
+            <ConstructionProjectFilter onChange={() => setPage(1)} />
             <FieldScope>
               <Label className="text-xs text-muted-foreground">{t("punch.filter.search")}</Label>
               <div className="relative">

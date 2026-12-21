@@ -15,7 +15,7 @@ export function BchQsPage() {
     >
       {({ projectId, browse }) =>
         browse || projectId == null ? (
-          <ConstructionRegisterList key={projectId} register="qs" projectId={projectId} />
+          <ConstructionRegisterList register="qs" projectId={projectId} />
         ) : (
           <QsBatchesPanel projectId={projectId} scope="execute" />
         )

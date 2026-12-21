@@ -63,11 +63,7 @@ export function BchQaQcPortal() {
             {has(ADMIN_PERMS.constructionQaQc) && (
               <TabsContent value="dossiers">
                 {browse || operationalProjectId == null ? (
-                  <ConstructionRegisterList
-                    key={operationalProjectId}
-                    register="dossiers"
-                    projectId={operationalProjectId}
-                  />
+                  <ConstructionRegisterList register="dossiers" projectId={operationalProjectId} />
                 ) : (
                   <QaQcDossiersPanel projectId={operationalProjectId} scope="execute" />
                 )}
@@ -96,11 +92,7 @@ export function BchQaQcPortal() {
             {has(ADMIN_PERMS.constructionHse) && (
               <TabsContent value="hse">
                 {browse || operationalProjectId == null ? (
-                  <ConstructionRegisterList
-                    key={operationalProjectId}
-                    register="hse"
-                    projectId={operationalProjectId}
-                  />
+                  <ConstructionRegisterList register="hse" projectId={operationalProjectId} />
                 ) : (
                   <HseViolationsPanel projectId={operationalProjectId} scope="execute" />
                 )}

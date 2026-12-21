@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 import {
   emptyConstructionListFilters,
@@ -23,6 +24,8 @@ export function ConstructionListPanel({
   statuses,
   statusPrefix,
   resourceTypes,
+  projectFilter,
+  clearProject,
   tools,
   footer,
   children,
@@ -32,37 +35,50 @@ export function ConstructionListPanel({
   statuses: readonly string[];
   statusPrefix: string;
   resourceTypes?: readonly string[];
+  projectFilter?: ReactNode;
+  clearProject?: () => void;
   tools?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useI18n();
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const filterCount = Number(Boolean(filters.status)) + Number(Boolean(filters.resourceType));
+  const filterCount =
+    Number(Boolean(filters.status)) +
+    Number(Boolean(filters.resourceType)) +
+    Number(Boolean(clearProject));
 
   return (
     <ListPanel
       search={
-        <div className="relative">
-          <Search
-            aria-hidden
-            className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            type="search"
-            className="pl-8"
-            aria-label={t("common.search")}
-            placeholder={t("common.search")}
-            value={filters.search}
-            onChange={(event) => onChange({ ...filters, search: event.target.value })}
-          />
+        <div className={cn("grid gap-2", projectFilter && "grid-cols-1 sm:grid-cols-2")}>
+          <div className="relative">
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              type="search"
+              className="pl-8"
+              aria-label={t("common.search")}
+              placeholder={t("common.search")}
+              value={filters.search}
+              onChange={(event) => onChange({ ...filters, search: event.target.value })}
+            />
+          </div>
+          {projectFilter}
         </div>
       }
       filterCount={filterCount}
       filtersOpen={filtersOpen}
       onFiltersOpenChange={setFiltersOpen}
       onClear={
-        filters.search || filterCount ? () => onChange(emptyConstructionListFilters) : undefined
+        filters.search || filterCount
+          ? () => {
+              onChange(emptyConstructionListFilters);
+              clearProject?.();
+            }
+          : undefined
       }
       filters={
         <>
