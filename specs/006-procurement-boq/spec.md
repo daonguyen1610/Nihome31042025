@@ -12,6 +12,8 @@
 
 Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), giá đầu vào của báo giá, RFQ và so sánh giá, trao thầu, yêu cầu vật tư (MR), kho, cảnh báo vật tư, máy móc và thiết bị (lý lịch máy, điều chuyển, sửa chữa, bảo trì), nhận IFC phía Cung ứng. Màn hình theo dự án nằm ở **Cung ứng, Kiểm soát cung ứng**. Báo giá đầu ra ở `002-crm-sales`. Thanh toán ở `007-finance`. Yêu cầu máy và nhân công ở `005-construction`.
 
+RFQ & So sánh giá, Kiểm soát cung ứng và Thực hiện mua hàng mặc định mở danh sách trên tất cả dự án thuộc phạm vi người dùng. Máy chủ áp dụng quyền, từ khóa, dự án và trạng thái trước khi đếm và lấy từng trang. Chọn hồ sơ để mở chi tiết hoặc vào nghiệp vụ của dự án (Implemented).
+
 ## Trạng thái giao hàng
 
 | Thành phần | Trạng thái | Ghi chú |

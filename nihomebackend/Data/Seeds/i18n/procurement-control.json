@@ -409,5 +409,7 @@
   {"key":"procurement.error.resourceWrongState","category":"procurement","vi":"Phiếu đã chuyển bước. Tải lại trang để xem tình trạng hiện tại.","en":"Reload the page to see the current step.","zh":"请重新加载页面查看当前步骤。","ja":"ページを再読み込みして現在のステップを確認してください。"},
   {"key":"procurement.error.resourceBoqRequired","category":"procurement","vi":"Chọn dòng BOQ được duyệt đúng loại nguồn lực và đơn vị.","en":"Choose an approved BOQ item that matches the resource and unit.","zh":"请选择与资源类型和单位匹配的已批准 BOQ 项。","ja":"リソースと単位に合う承認済み BOQ 明細を選択してください。"},
   {"key":"procurement.error.resourceBudgetRequired","category":"procurement","vi":"Bổ sung đơn giá hoặc hạn mức khối lượng BOQ trước khi gửi.","en":"Add a BOQ price or quantity limit before submitting.","zh":"请在提交前补充 BOQ 单价或数量限额。","ja":"提出前に BOQ の単価または数量上限を設定してください。"},
-  {"key":"procurement.error.resourceBoqExceeded","category":"procurement","vi":"Giảm khối lượng về trong hạn mức BOQ còn lại hoặc đề nghị VO.","en":"Reduce the quantity to the remaining BOQ allowance or request a VO.","zh":"请将数量降至 BOQ 剩余额度内，或申请变更。","ja":"数量を BOQ の残り上限まで減らすか、変更契約を申請してください。"}
+  {"key":"procurement.error.resourceBoqExceeded","category":"procurement","vi":"Giảm khối lượng về trong hạn mức BOQ còn lại hoặc đề nghị VO.","en":"Reduce the quantity to the remaining BOQ allowance or request a VO.","zh":"请将数量降至 BOQ 剩余额度内，或申请变更。","ja":"数量を BOQ の残り上限まで減らすか、変更契約を申請してください。"},
+  {"key":"procurement.register.openWorkspace","category":"procurement","vi":"Mở nghiệp vụ dự án","en":"Open project workspace","zh":"打开项目工作区","ja":"プロジェクト作業画面を開く"},
+  {"key":"procurement.register.back","category":"procurement","vi":"Về danh sách","en":"Back to list","zh":"返回列表","ja":"一覧に戻る"}
 ]

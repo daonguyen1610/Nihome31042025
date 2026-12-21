@@ -383,6 +383,42 @@ public class ProcurementControllerTests : IntegrationTestBase
             $"/api/operational-projects/{projectId}/procurement/material-requests" +
             "?search=MATCH&status=Submitted&sortBy=requiredAt&sortDirection=asc&page=1&pageSize=1"));
         ascending.GetProperty("items")[0].GetProperty("code").GetString().Should().Be("MR-MATCH-01");
+
+        var scopedRegister = await ReadJsonAsync(await Client.GetAsync(
+            $"/api/procurement/registers/requests?search=MATCH&status=Submitted&projectId={projectId}&pageSize=1"));
+        scopedRegister.GetProperty("total").GetInt32().Should().Be(2);
+        scopedRegister.GetProperty("items").EnumerateArray().Should().OnlyContain(row =>
+            row.GetProperty("projectId").GetInt32() == projectId);
+    }
+
+    [Theory]
+    [InlineData("rfqs")]
+    [InlineData("boq")]
+    [InlineData("requests")]
+    [InlineData("alerts")]
+    [InlineData("resources")]
+    [InlineData("ifc")]
+    [InlineData("contracts")]
+    [InlineData("warehouse")]
+    [InlineData("ratings")]
+    public async Task Register_List_ReadsOnePage(string register)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
+
+        using var response = await Client.GetAsync($"/api/procurement/registers/{register}?page=1&pageSize=1");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await ReadJsonAsync(response);
+        body.GetProperty("pageSize").GetInt32().Should().Be(1);
+        body.GetProperty("items").GetArrayLength().Should().BeLessThanOrEqualTo(1);
+    }
+
+    [Fact]
+    public async Task Register_List_DeniesUsersWithoutRegisterPermission()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ARCHITECT"));
+
+        using var response = await Client.GetAsync("/api/procurement/registers/requests");
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]

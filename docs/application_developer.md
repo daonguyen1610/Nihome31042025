@@ -2467,6 +2467,13 @@ vượt hạn mức để chờ VO.
 
 ## 11. Cung ứng: nhà cung cấp, MR, kho, cảnh báo, RFQ, IFC
 
+`GET /api/procurement/registers/{register}` trả về một trang danh sách liên dự án cho
+`rfqs`, `boq`, `requests`, `alerts`, `resources`, `ifc`, `contracts`, `warehouse`
+và `ratings`. Bộ lọc gồm `projectId`, `search`, `status`, `page` và `pageSize`.
+Máy chủ áp dụng quyền và bộ lọc trước khi đếm bản ghi, sắp theo thời điểm cập nhật
+và lấy trang. Danh sách IFC chỉ trả bản phát hành gửi đến người dùng còn trong
+nhóm dự án. Các API nghiệp vụ theo dự án tiếp tục phục vụ chi tiết và thao tác.
+
 ### 11.1 Nhà cung cấp
 
 Bảng `procurement_vendors` lưu nhà cung cấp và thầu phụ. Mã vendor được trim và viết

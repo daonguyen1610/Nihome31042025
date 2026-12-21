@@ -227,9 +227,9 @@ test("BOQ list filters, sorts, paginates, and exports within the selected projec
     },
   );
 
-  await page.goto(`${baseURL}/admin/procurement-control`, { waitUntil: "networkidle" });
-  await page.locator("#procurement-project").click();
-  await page.getByRole("option", { name: /PJ-BOQ-001/ }).click();
+  await page.goto(`${baseURL}/admin/procurement-control?projectId=${projectId}&tab=boq`, {
+    waitUntil: "networkidle",
+  });
 
   const createButton = page.getByRole("button", {
     name: /Tạo phiên bản BOQ|Create BOQ revision|创建 BOQ 版本|BOQ改訂を作成/i,
@@ -399,4 +399,51 @@ test("BOQ detail keeps project context and safely edits a draft", async ({
       ),
     ).toBe(true);
   }
+});
+
+test("BOQ register browses all projects and sends filters and pagination to the server", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  await loginInBrowserAs(page, TEST_USERS.superAdmin);
+  const requests: URLSearchParams[] = [];
+  await page.route(/\/api\/(?:v1\/)?procurement\/registers\/boq\?/, async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    requests.push(query);
+    const pageNumber = Number(query.get("page"));
+    await route.fulfill({
+      json: {
+        items: [
+          {
+            id: 720001,
+            projectId,
+            projectCode: "PJ-BOQ-001",
+            projectName: "BOQ Project",
+            code: pageNumber === 2 ? "R2" : "R1",
+            status: "Approved",
+            updatedAt: "2026-09-01T00:00:00Z",
+          },
+        ],
+        total: 21,
+        page: pageNumber,
+        pageSize: 20,
+        statusOptions: ["Approved"],
+      },
+    });
+  });
+
+  await page.goto("/admin/procurement-control?tab=boq");
+  const project = page.getByTestId("procurement-project-filter");
+  await expect(project).toContainText(/Tất cả dự án|All projects|所有项目|すべてのプロジェクト/i);
+  await expect(
+    page.getByTestId("procurement-register").getByRole("link", { name: "R1" }),
+  ).toHaveAttribute("href", `/admin/procurement-control/projects/${projectId}/boq/720001`);
+  expect(requests[0].has("projectId")).toBe(false);
+  await page.getByTestId("pagination-next").click();
+  await expect(
+    page.getByTestId("procurement-register").getByRole("link", { name: "R2" }),
+  ).toBeVisible();
+  await page.getByRole("searchbox").fill("R1");
+  await expect.poll(() => requests.at(-1)?.get("search")).toBe("R1");
+  expect(requests.at(-1)?.get("page")).toBe("1");
 });

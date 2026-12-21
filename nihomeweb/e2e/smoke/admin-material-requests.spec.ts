@@ -258,10 +258,9 @@ test("material request list filters and exports within the selected project on m
     },
   );
 
-  await page.goto(`${appUrl}/admin/procurement-control`, { waitUntil: "networkidle" });
-  await page.getByRole("combobox").first().click();
-  await expect(page.getByRole("option", { name: "PJ-0181 · Second Page Project" })).toBeVisible();
-  await page.getByRole("option", { name: "PJ-0180 · Foundation Project" }).click();
+  await page.goto(`${appUrl}/admin/procurement-control?projectId=${projectId}`, {
+    waitUntil: "networkidle",
+  });
   await page.getByRole("tab", { name: /Material requests/ }).click();
   expect(new URL(page.url()).searchParams.get("projectId")).toBe(String(projectId));
   expect(new URL(page.url()).searchParams.get("tab")).toBe("requests");
@@ -467,9 +466,9 @@ test("MR-only user creates from limited BOQ context without BOQ access", async (
       }),
   );
 
-  await page.goto(`${appUrl}/admin/procurement-control`, { waitUntil: "networkidle" });
-  await page.locator("#procurement-project").click();
-  await page.getByRole("option", { name: "PJ-0180 · Foundation Project" }).click();
+  await page.goto(`${appUrl}/admin/procurement-control?projectId=${projectId}`, {
+    waitUntil: "networkidle",
+  });
 
   await expect(
     page.getByRole("tab", { name: /Yêu cầu vật tư|Material requests|材料申请|資材依頼/i }),

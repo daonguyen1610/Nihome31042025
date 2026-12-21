@@ -45,7 +45,7 @@ export const procurementTabs = [
 
 /** One page holds at most six tabs, so planning and control sit apart from buying and receiving. */
 export const procurementTabGroups = {
-  control: ["ifc", "resources", "alerts", "boq", "requests"],
+  control: ["boq", "requests", "resources", "alerts", "ifc"],
   execution: ["contracts", "warehouse", "ratings"],
 } as const;
 export type ProcurementGroup = keyof typeof procurementTabGroups;
