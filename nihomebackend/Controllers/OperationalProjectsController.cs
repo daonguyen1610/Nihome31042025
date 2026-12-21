@@ -433,6 +433,7 @@ public class OperationalProjectsController(
                 FileNameStar = content.OriginalFileName,
             }.ToString();
             await content.WriteToAsync(Response.Body, ct);
+            ct.ThrowIfCancellationRequested();
             AuditDocument("project-document.download", id, documentId, "downloaded");
             return new EmptyResult();
         }

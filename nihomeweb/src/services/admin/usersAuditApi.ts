@@ -10,7 +10,6 @@ import type {
   RoleCatalogResponse,
   ListAuditLogParams,
   AuditLogPage,
-  DeleteAuditRangeParams,
   AuditConfigDto,
 } from "./types/usersAudit";
 import type {
@@ -80,13 +79,6 @@ export const usersAuditApi = {
     if (params.correlationId) query.append("correlationId", params.correlationId);
     if (params.search) query.append("search", params.search);
     return api.get<AuditLogPage>(`/audit-logs?${query}`);
-  },
-  deleteAuditLog: (id: number) => api.delete(`/audit-logs/${id}`),
-  deleteAuditLogRange: (params: DeleteAuditRangeParams) => {
-    const query = new URLSearchParams();
-    if (params.before) query.append("before", params.before);
-    if (params.action) query.append("action", params.action);
-    return api.delete<{ deleted: number }>(`/audit-logs?${query}`);
   },
   getAuditConfig: () => api.get<AuditConfigDto>("/audit-logs/config"),
   updateAuditConfig: (data: AuditConfigDto) => api.put<AuditConfigDto>("/audit-logs/config", data),

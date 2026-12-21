@@ -123,8 +123,3 @@ export interface ListAuditLogParams {
   correlationId?: string;
   search?: string;
 }
-
-export interface DeleteAuditRangeParams {
-  before?: string;
-  action?: string;
-}

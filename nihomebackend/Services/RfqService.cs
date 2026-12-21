@@ -316,7 +316,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             packageDocuments, invitation.Rfq.DueAt >= DateTime.UtcNow);
     }
 
-    public async Task<ProjectDocumentDownload?> DownloadPortalDocumentAsync(string token, long documentId,
+    public async Task<(ProjectDocumentDownload File, int InvitationId)?> DownloadPortalDocumentAsync(string token, long documentId,
         CancellationToken ct)
     {
         var hash = HashPortalToken(token);
@@ -326,8 +326,9 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             invitation.Rfq.Status != RfqStatus.Issued ||
             !await db.RfqDocuments.AsNoTracking().AnyAsync(x => x.RfqId == invitation.RfqId &&
                 x.RfqBidId == null && x.ProjectDocument.SourceSlot != AwardEvidenceSlot && x.ProjectDocumentId == documentId, ct)) return null;
-        return await documents.DownloadAsync(invitation.Rfq.OperationalProjectId, documentId,
+        var file = await documents.DownloadAsync(invitation.Rfq.OperationalProjectId, documentId,
             invitation.Rfq.OwnerUserId, canSeeAll: true, ct);
+        return file is null ? null : (file, invitation.Id);
     }
 
     public async Task<VendorPortalRfqResponse?> SubmitPortalBidAsync(string token,

@@ -48,7 +48,7 @@ public sealed class AuditLogger(
             if (ctx is not null)
             {
                 var user = ctx.User;
-                if (user?.Identity?.IsAuthenticated == true)
+                if (!evt.SuppressUserIdentity && user?.Identity?.IsAuthenticated == true)
                 {
                     var uidStr = user.FindFirst("uid")?.Value
                                  ?? user.FindFirst(ClaimTypes.NameIdentifier)?.Value;

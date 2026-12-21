@@ -71,6 +71,7 @@ public sealed class AuditEvent
     public string Channel { get; set; } = "http";
     public object? OldValue { get; set; }
     public object? NewValue { get; set; }
+    public bool SuppressUserIdentity { get; set; }
     public object? Metadata { get; set; }
 }
 

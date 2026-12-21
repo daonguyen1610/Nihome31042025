@@ -39,6 +39,19 @@ Xác thực và phiên, vai trò và phân quyền, nhóm phòng ban, luồng du
 
 Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 6. Khi hành vi đổi, sửa sơ đồ cùng PR.
 
+### Nhật ký hoạt động
+
+```mermaid
+flowchart TD
+  A["Tải tệp nghiệp vụ"] --> B{"Đã gửi thành công?"}
+  B -->|Có| C["Đưa sự kiện vào hàng đợi"]
+  B -->|Không| D["Không ghi tải thành công"]
+  E["Người dùng yêu cầu xóa nhật ký"] --> F["Từ chối xóa thủ công"]
+  G["Tác vụ định kỳ"] --> H{"Thời hạn lưu lớn hơn 0?"}
+  H -->|Có| I["Xóa các dòng quá hạn"]
+  H -->|Không| J["Giữ toàn bộ nhật ký"]
+```
+
 ### Máy chủ kiểm tra mọi yêu cầu
 
 ```mermaid
@@ -272,7 +285,8 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 - **FR-014** (Implemented): Xác thực email, số điện thoại MUST dùng `ContactValidation` ở backend và `validation.ts` ở frontend, không thêm regex song song (hiến pháp, Validation).
 - **FR-015** (Implemented): Website công khai MUST có các trang ở mục 6 của user guide, chọn ngôn ngữ ở thanh điều hướng, nội dung mỗi loại có slug duy nhất và thứ tự hiển thị. Media MUST lưu theo đường dẫn tương đối với máy chủ, không đặt cứng `localhost` hay máy chủ triển khai.
 - **FR-016** (Implemented): Tuyển dụng MUST có vị trí (bật tắt, cấp `junior`, `mid`, `senior`), hồ sơ ứng tuyển và trạng thái `new`, `interview`, `hired`, `rejected`. Liên hệ MUST có trả lời gửi email và đánh dấu đã trả lời không gửi.
-- **FR-017** (Partial): Nhật ký thao tác MUST xem được và lọc được. Khi API nội dung tài liệu dự án ghi xong tệp vào phản hồi, máy chủ gửi sự kiện `project-document.download` kèm người tải, mã dự án và mã tài liệu vào hàng đợi nhật ký. Yêu cầu bị từ chối hoặc ghi tệp thất bại không tạo sự kiện thành công. Các đường tải khác chưa được kiểm tra đầy đủ.
+- **FR-017** (Partial): Nhật ký thao tác MUST xem được và lọc được. Khi API nội dung tài liệu dự án ghi xong tệp vào phản hồi, máy chủ gửi sự kiện `project-document.download` kèm người tải, mã dự án và mã tài liệu vào hàng đợi nhật ký. Yêu cầu bị từ chối hoặc ghi tệp thất bại không tạo sự kiện thành công. Đường tải khác còn cần kiểm tra.
+- **FR-017a** (Implemented): Đưa một sự kiện vào hàng đợi sau khi máy chủ ghi xong phản hồi tải tệp nghiệp vụ, gồm mã tệp an toàn, người thao tác và thời điểm. Với HTTP 206 ghi rõ tải một phần. Không ghi nội dung, đường dẫn, tên tệp, mã truy cập hay chuỗi truy vấn. Từ chối, hủy hoặc lỗi ghi không được tính thành công. Phạm vi gồm tệp vật lý, ZIP hồ sơ năng lực, luồng IFC và tài liệu dự án qua thẩm tra thiết kế, gia hạn tiến độ và RFQ. Với ZIP, chỉ ghi mã hồ sơ đã đưa vào tệp nén. Tải qua cổng nhà cung cấp ghi mã thư mời hợp lệ và không gán cho tài khoản nhân viên. Phân biệt tệp cùng hồ sơ bằng mã tệp hoặc dấu vân tay của tên lưu trữ. Hàng đợi trong bộ nhớ có thể mất sự kiện khi đầy hoặc khi tiến trình bị dừng. Báo cáo tạo theo yêu cầu và tệp tĩnh công khai ngoài phạm vi này.
 - **FR-018** (Partial): Dữ liệu chuẩn MUST gồm các danh mục đang dùng (trạng thái, nguồn lead, `lead_segment`, `business_sector`, loại hợp đồng, loại vật tư, mẫu checklist, `kpi_exclusion_reason`). Chưa phủ mọi danh mục.
 - **FR-019** (Target): Hệ thống SHOULD có trình dựng luồng duyệt kéo thả, ma trận duyệt thống nhất, tìm kiếm toàn hệ thống, bộ lọc lưu sẵn, mẫu theo dự án.
 - **FR-020** (Implemented): Nhóm phòng ban MUST khớp sơ đồ ở mục 2 của Bộ quy trình ISO lần 2 (câu 5): Cung ứng là nhóm riêng, Pháp lý thuộc nhóm Quản lý dự án và Kỹ thuật thi công (nhóm Construction trong seed).
@@ -334,7 +348,7 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 Nguồn: `Gop_y_lap_trinh_v2` giai đoạn 1 trong `docs/Nicon/MoMs/2026-11-19/`.
 
 - **Target**: Đăng nhập bằng tài khoản Google Workspace công ty và xác thực 2 lớp cho Admin và Ban giám đốc (N-04). Tắt tự đăng ký đã giao (commit `1b50f277`); code chưa có đăng nhập Google và 2 lớp.
-- **Target**: Nhật ký hoạt động lưu không thời hạn, không vai trò nào xóa được, ghi đúng người thực hiện (N-02). Code còn xoá một dòng, xoá theo ngày hoặc thao tác (`DELETE /api/audit-logs`, quyền `system.audit:manage`) và tự xoá theo `AuditLogRetentionMinutes` (mặc định 30 ngày).
+- **Implemented**: N-02 theo [issue #1](https://github.com/dungtran1109/Nihome31042025/issues/1), quyết định ngày 21/12/2026. Không người dùng nào được xóa nhật ký thủ công, kể cả quản trị. Chặn cả xóa một dòng lẫn xóa theo bộ lọc. Tác vụ tự động tiếp tục dọn nhật ký theo `AuditLogRetentionMinutes` hiện hành (mặc định 43.200 phút, 0 là không tự xóa). Giữ quyền xem và quyền đặt thời hạn như cũ.
 - **Target**: Danh mục 35 biểu mẫu có mã, phiên bản, ngày hiệu lực, xuất PDF hoặc Word có mã biểu mẫu và mã PJ ở chân trang (M-14, M-15).
 - **Target**: Người dùng nghiệp vụ không thấy menu website; dashboard điều hành tách khỏi số liệu website (N-13).
 - Chờ Ban giám đốc chốt: hạn mức A, B, C; tỷ lệ KPI; ngưỡng biên lợi nhuận cổng 2; giờ nhắc báo cáo; ngày khóa KPI.

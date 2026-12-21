@@ -151,35 +151,11 @@ public class AuditLogsController(
 
     [HttpDelete("{id:long}")]
     [RequirePermission("system.audit", "manage")]
-    public async Task<IActionResult> Delete(long id, CancellationToken ct = default)
-    {
-        var deleted = await db.AuditLogs.Where(a => a.Id == id).ExecuteDeleteAsync(ct);
-        if (deleted == 0) return NotFound();
-        audit.Log("audit.delete", "AuditLog", id.ToString(), $"Deleted audit log entry {id}");
-        return NoContent();
-    }
+    public IActionResult Delete(long id) => StatusCode(403, new { code = "AUDIT_MANUAL_DELETE_DISABLED" });
 
     [HttpDelete]
     [RequirePermission("system.audit", "manage")]
-    public async Task<ActionResult<object>> DeleteRange(
-        [FromQuery] DateTime? before,
-        [FromQuery] string? action,
-        CancellationToken ct = default)
-    {
-        var q = db.AuditLogs.AsQueryable();
-        if (before.HasValue) q = q.Where(a => a.CreatedAt < before.Value);
-        if (!string.IsNullOrWhiteSpace(action)) q = q.Where(a => a.Action == action);
-
-        if (!before.HasValue && string.IsNullOrWhiteSpace(action))
-        {
-            return BadRequest(new { message = "Provide 'before' or 'action' filter." });
-        }
-
-        var deleted = await q.ExecuteDeleteAsync(ct);
-        audit.Log("audit.delete_range", "AuditLog", null,
-            $"Deleted {deleted} audit entries (before={before:o}, action={action})");
-        return Ok(new { deleted });
-    }
+    public IActionResult DeleteRange() => StatusCode(403, new { code = "AUDIT_MANUAL_DELETE_DISABLED" });
 
     [HttpGet("config")]
     public async Task<ActionResult<AuditConfigDto>> GetConfig(CancellationToken ct = default)
