@@ -621,9 +621,7 @@ export const PunchListPanel = ({
         {t(`punch.status.${row.status}`)}
       </ConstructionStatusBadge>
       {row.isOverdue && (
-        <ConstructionStatusBadge tone={OVERDUE_TONE}>
-          {overdueLabel(row)}
-        </ConstructionStatusBadge>
+        <ConstructionStatusBadge tone={OVERDUE_TONE}>{overdueLabel(row)}</ConstructionStatusBadge>
       )}
     </div>
   );
