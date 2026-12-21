@@ -236,9 +236,11 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
         await SubmitAsync(projectId, revisionId, headId, pending.GetProperty("rowVersion").GetString()!);
 
         var emails = await EmailsAsync(revisionId);
+        // Each person gets one email: the old approver the notice, the new one the request that copies the author.
         emails.Should().ContainSingle(e => e.TemplateCode == ProjectScheduleNotifier.Reassigned && e.ToUserId == firstApproverId)
+            .Which.CcEmailsJson.Should().Be("[]");
+        emails.Should().ContainSingle(e => e.TemplateCode == ProjectScheduleNotifier.Requested && e.ToUserId == headId)
             .Which.CcEmailsJson.Should().Contain(TestDataSeeder.BusinessRoleEmail("SALE"));
-        emails.Should().ContainSingle(e => e.TemplateCode == ProjectScheduleNotifier.Requested && e.ToUserId == headId);
 
         await AuthenticateAsync("DEPT_HEAD:CRM");
         var current = (await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{projectId}/master-schedule")))

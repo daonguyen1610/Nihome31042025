@@ -794,8 +794,9 @@ giữ công tắc `Enabled` và `SubjectVi`/`BodyVi` (`RowVersion` chống ghi �
 (`Pending`, `Sending`, `Sent`, `NeedsAction`; `Cancelled` chỉ có ở dòng chép từ hàng đợi cũ, worker không gửi và `resend` không nhận), tham chiếu hồ sơ bằng `RefEntityType` và `RefEntityId`, không có khóa ngoại.
 `ApprovalEmailRecipients` chọn người nhận, luôn một email cho mỗi lần gửi duyệt. `ForRequest` (một người duyệt): người duyệt ở ô Đến;
 CC người gửi, CC của luồng và mọi người được ủy quyền còn hiệu lực (không phải tác giả hồ sơ, có email hợp lệ). `ForGroupRequest` (nhiều người duyệt:
-BOQ, yêu cầu vật tư, VO, phụ lục hợp đồng, hồ sơ thiết kế trình nội bộ; gọi qua `ApprovalEmailService.EnqueueGroupRequestAsync`): người gửi ở ô Đến;
-CC mọi người duyệt và người được ủy quyền của họ, lời chào `recipientName` là tên các người duyệt. Người gửi thiếu email thì người duyệt đầu tiên có email nhận ô Đến.
+BOQ, yêu cầu vật tư, VO, phụ lục hợp đồng, hồ sơ thiết kế trình nội bộ; gọi qua `ApprovalEmailService.EnqueueGroupRequestAsync`): người duyệt đầu tiên
+có email ở ô Đến; CC các người duyệt còn lại, người được ủy quyền và người gửi (`copySubmitter: false` khi người gửi đã nhận email
+khác cho cùng việc), lời chào `recipientName` là tên các người duyệt.
 Email kết quả gửi người gửi, CC người quyết định và người đã bấm duyệt thay.
 `ApprovalEmailWorker` quét mỗi 15 giây (50 dòng): nhận dòng như hàng đợi báo giá (giao dịch Serializable, nạp lại), kiểm lại người nhận
 và ủy quyền trước khi gửi, thử lại sau 1, 5, 15, 60 phút (tối đa 5 lần) rồi `NeedsAction` kèm thông báo cho quản trị viên.
@@ -1805,8 +1806,8 @@ Nháp hoặc Chờ duyệt, lấy từ `PublishedFrameWarningsJson` sau khi phá
 
 Email trình, ban hành, trả lại và đổi người duyệt của tiến độ tổng xếp hàng ở
 `approval_emails` theo [6.3](#63-email-ứng-dụng) (preview `action=Submit&recipientUserId=...`
-hoặc `action=Publish`; `Reject` không cần), mã `project-schedule.*`. Mỗi lần phát hành chỉ xếp một email: một người theo dõi ở To,
-những người còn lại ở CC. Email lỗi theo hàng
+hoặc `action=Publish`; `Reject` không cần), mã `project-schedule.*`. Mỗi lần phát hành chỉ xếp một email: người gửi duyệt ở To, người
+phát hành và người theo dõi ở CC. Email lỗi theo hàng
 đợi chung: thử lại sau 1, 5, 15, 60 phút, rồi `NeedsAction` và **Gửi lại** ở
 `/admin/email-queue`. Màn kiểm tra email tiến độ của từng dự án và API
 `emails/needs-review`, `resolve` đã bỏ.

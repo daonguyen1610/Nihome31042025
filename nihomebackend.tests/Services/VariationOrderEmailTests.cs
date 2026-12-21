@@ -54,18 +54,21 @@ public sealed class VariationOrderEmailTests : IDisposable
     public void Dispose() => _db.Dispose();
 
     [Fact]
-    public async Task Submit_IsOneEmailToThePreparer_CopyingEveryCmCheckerButThePreparer()
+    public async Task Submit_IsOneEmailToTheCmChecker_CopyingThePreparer()
     {
         var vo = await SubmittedAsync();
 
         var rows = await RowsAsync(VariationOrderEmails.CheckRequested);
         var row = Assert.Single(rows);
-        Assert.Equal(Qs, row.ToUserId);
-        Assert.Equal(["cm@nicon.vn"], JsonSerializer.Deserialize<string[]>(row.CcEmailsJson));
+        Assert.Equal("cm@nicon.vn", row.ToEmail);
+        Assert.Equal([(await _db.Users.FindAsync(Qs))!.Email!], JsonSerializer.Deserialize<string[]>(row.CcEmailsJson)!);
         Assert.Equal(VariationOrderEmails.RefType, row.RefEntityType);
         Assert.Equal(vo.Id, row.RefEntityId);
         Assert.Contains($"voId={vo.Id}", row.Body);
     }
+
+    private static string[] Recipients(NihomeBackend.Models.ApprovalEmail row) =>
+        [row.ToEmail, .. JsonSerializer.Deserialize<string[]>(row.CcEmailsJson)!];
 
     [Fact]
     public async Task CheckPass_TellsThePreparerAndCopiesOnlyThePmOfTheProjectAndTheBoard()
@@ -78,8 +81,8 @@ public sealed class VariationOrderEmailTests : IDisposable
         Assert.Equal(Qs, Assert.Single(await RowsAsync(VariationOrderEmails.Checked)).ToUserId);
         // OtherPm holds the right but is not the PM of this project, so the server would refuse them.
         var request = Assert.Single(await RowsAsync(VariationOrderEmails.DecisionRequested));
-        Assert.Equal(Qs, request.ToUserId);
-        Assert.Equal(["bgd@nicon.vn", "pm@nicon.vn"], JsonSerializer.Deserialize<string[]>(request.CcEmailsJson)!.Order());
+        // The preparer already has the check result, so the request reaches only the two deciders.
+        Assert.Equal(["bgd@nicon.vn", "pm@nicon.vn"], Recipients(request).Order());
     }
 
     [Fact]
@@ -102,8 +105,8 @@ public sealed class VariationOrderEmailTests : IDisposable
         await _sut.CheckAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Cm, default);
 
         var request = Assert.Single(await RowsAsync(VariationOrderEmails.DecisionRequested));
-        Assert.Contains("bgd@nicon.vn", request.CcEmailsJson);
-        Assert.Contains("deputy@nicon.vn", request.CcEmailsJson);
+        Assert.Contains("bgd@nicon.vn", Recipients(request));
+        Assert.Contains("deputy@nicon.vn", Recipients(request));
     }
 
     [Fact]

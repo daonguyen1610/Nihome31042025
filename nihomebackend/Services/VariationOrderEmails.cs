@@ -41,7 +41,10 @@ public sealed class VariationOrderEmails(AppDbContext db, ApprovalEmailService e
             order.PreparedByUserId, new HashSet<int> { order.PreparedByUserId }, values, context.Link, ct);
     }
 
-    /// <summary>The check pass: the preparer learns it passed, and the deciders get the request from the checker.</summary>
+    /// <summary>
+    /// The check pass: the preparer learns it passed, and the deciders get the request from the checker. The request does
+    /// not copy the preparer, who already has the first email.
+    /// </summary>
     public async Task EnqueueCheckedAsync(VariationOrder order, int checkerId, int? actedByUserId, CancellationToken ct)
     {
         if (await ContextAsync(order, ct) is not { } context) return;
@@ -50,7 +53,7 @@ public sealed class VariationOrderEmails(AppDbContext db, ApprovalEmailService e
         var values = Values(order, context, await Emails.NameOfAsync(actedByUserId ?? checkerId, ct), null);
         var authors = new HashSet<int> { order.PreparedByUserId, checkerId };
         await Emails.EnqueueGroupRequestAsync(DecisionRequested, RefType, order.Id, await DeciderIdsAsync(order, ct),
-            order.PreparedByUserId, authors, values, context.Link, ct);
+            order.PreparedByUserId, authors, values, context.Link, ct, copySubmitter: false);
     }
 
     /// <summary>The result of either step goes to the preparer; a decision also copies the checker.</summary>

@@ -685,7 +685,7 @@ public sealed class DesignReviewServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ApprovalEmails_AreOneEmailToTheManagerCopyingTheRecipients_AndTheReturnCarriesTheReason()
+    public async Task ApprovalEmails_AreOneEmailPerStep_AndTheReturnCarriesTheReason()
     {
         var created = await CreateReviewAsync();
         await service.SubmitInternalAsync(projectId, created.Id, "", managerId, default);
@@ -695,8 +695,10 @@ public sealed class DesignReviewServiceTests : IDisposable
         var emails = db.ApprovalEmails.AsNoTracking().OrderBy(item => item.Id).ToList();
         Assert.Equal([DesignReviewEmails.Requested, DesignReviewEmails.Returned],
             emails.Select(item => item.TemplateCode));
-        Assert.All(emails, item => Assert.Equal(managerId, item.ToUserId));
-        Assert.All(emails, item => Assert.Contains((db.Users.Find(recipientId))!.Email!, item.CcEmailsJson));
+        // The request goes to the recipients; the internal return goes back to the manager.
+        Assert.Equal([recipientId, managerId], emails.Select(item => item.ToUserId));
+        Assert.Contains(db.Users.Find(managerId)!.Email!, emails[0].CcEmailsJson);
+        Assert.Contains(db.Users.Find(recipientId)!.Email!, emails[1].CcEmailsJson);
         Assert.Contains("Cần bổ sung phối cảnh", emails[1].Body);
     }
 
@@ -711,9 +713,11 @@ public sealed class DesignReviewServiceTests : IDisposable
         await service.SubmitInternalAsync(projectId, created.Id, "", managerId, default);
 
         var email = await db.ApprovalEmails.AsNoTracking().SingleAsync(item => item.TemplateCode == DesignReviewEmails.Requested);
-        Assert.Equal(managerId, email.ToUserId);
+        Assert.NotEqual(managerId, email.ToUserId);
+        var copied = JsonSerializer.Deserialize<string[]>(email.CcEmailsJson)!;
         Assert.Equal(["design.lead@example.test", "sales.reviewer@example.test"],
-            JsonSerializer.Deserialize<string[]>(email.CcEmailsJson)!.Order());
+            new[] { email.ToEmail, copied[0] }.Order());
+        Assert.Equal((await db.Users.FindAsync(managerId))!.Email, copied[^1]);
     }
 
     [Fact]

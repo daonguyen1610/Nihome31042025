@@ -134,19 +134,19 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
     }
 
     /// <summary>
-    /// Adds one request row for several approvers (everyone who may decide the step): it goes to the submitter and copies
-    /// every approver and their delegates. Saves nothing: the flow's own save commits it.
+    /// Adds one request row for several approvers (everyone who may decide the step): it goes to the first of them and
+    /// copies the others, their delegates and the submitter. Saves nothing: the flow's own save commits it.
     /// </summary>
     public async Task EnqueueGroupRequestAsync(string code, string refType, int refId, IReadOnlyCollection<int> approverIds,
         int submitterId, IReadOnlySet<int> authorIds, Dictionary<string, string> values, string link, CancellationToken ct,
-        IReadOnlyCollection<int>? flowCcIds = null)
+        IReadOnlyCollection<int>? flowCcIds = null, bool copySubmitter = true)
     {
         if (approverIds.Count == 0 || await LoadAsync(code, ct) is not { } loaded) return;
         var delegateIds = await DelegateIdsAsync(approverIds, loaded.Definition.Source, ct);
         var people = await PeopleAsync([submitterId, .. approverIds, .. delegateIds, .. flowCcIds ?? []], ct);
         var asked = approverIds.Select(id => people[id]).ToList();
         var recipient = ApprovalEmailRecipients.ForGroupRequest(people[submitterId], asked,
-            delegateIds.Select(id => people[id]), authorIds, (flowCcIds ?? []).Select(id => people[id]));
+            delegateIds.Select(id => people[id]), authorIds, (flowCcIds ?? []).Select(id => people[id]), copySubmitter);
         values["recipientName"] = string.Join(", ", asked.Select(person => person.Name));
         db.ApprovalEmails.Add(Row(loaded, recipient, ApprovalEmailKinds.Request, refType, refId, values, link));
     }

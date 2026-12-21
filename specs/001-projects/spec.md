@@ -314,7 +314,7 @@ Người giữ quyền lập tiến độ (mặc định Kinh doanh) lập tiế
 4. **Given** mã WBS trùng trong cùng phiên bản (không phân biệt hoa thường) hoặc quá 80 ký tự, **Then** server từ chối.
 5. **Given** công việc liên kết bị lệch ra ngoài ngày WBS mới, **When** phát hành, **Then** bản vẫn phát hành, màn hình gửi duyệt và duyệt liệt kê công việc đó và server lưu danh sách (FR-077). **Given** mốc đang được công việc tham chiếu bị xóa, **Then** server từ chối.
 6. **Given** phát hành bản mới, **Then** người thực hiện bị ảnh hưởng nhận thông báo kèm ngày mới. Lịch phòng ban không tự đổi ngày.
-7. **Given** gửi duyệt hoặc phát hành, **Then** có xem trước email thực tế sẽ gửi; phát hành chỉ có một email, một người theo dõi ở To, những người còn lại ở CC. Đổi người nhận, nội dung, hoặc quá 15 phút thì xem trước lại.
+7. **Given** gửi duyệt hoặc phát hành, **Then** có xem trước email thực tế sẽ gửi; phát hành chỉ có một email, người gửi duyệt ở To, người phát hành và người theo dõi ở CC. Đổi người nhận, nội dung, hoặc quá 15 phút thì xem trước lại.
 8. **Given** email lỗi, **Then** gửi lại tự động qua hàng đợi email duyệt chung. Lỗi lần thứ 5 chuyển Cần xử lý (`NeedsAction`), người có quyền cài đặt hệ thống nhận cảnh báo và bấm Gửi lại ở Hàng đợi email (`/admin/email-queue`) (issue #571 giai đoạn 5).
 
 ### User Story 11 - Tiến độ liên phòng và bảng điều khiển Dự án (Priority: P2)
