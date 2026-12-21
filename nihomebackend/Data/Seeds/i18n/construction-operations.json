@@ -424,12 +424,12 @@
     "ja": "BOQ ≥ 95%：QS予測が必要"
   },
   {
-    "key": "construction.resource.boqUsage.Red",
+    "key": "construction.resource.boqUsage.OverLimit",
     "category": "construction",
-    "vi": "Chạm 100% BOQ",
-    "en": "BOQ 100% reached",
-    "zh": "已达BOQ 100%",
-    "ja": "BOQ 100%到達"
+    "vi": "Vượt hạn mức BOQ",
+    "en": "BOQ limit exceeded",
+    "zh": "超出BOQ限额",
+    "ja": "BOQ上限超過"
   },
   {
     "key": "construction.resource.handoff",

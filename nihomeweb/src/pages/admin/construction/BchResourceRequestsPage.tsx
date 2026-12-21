@@ -342,7 +342,9 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
                       </ConstructionStatusBadge>
                       {row.boqUsageLevel && row.boqUsageLevel !== "Normal" && (
                         <ConstructionStatusBadge tone={BOQ_USAGE_TONE[row.boqUsageLevel]}>
-                          {t(`construction.resource.boqUsage.${row.boqUsageLevel}`)}
+                          {row.boqUsageLevel === "Red"
+                            ? t("construction.resource.boqUsage.OverLimit")
+                            : t(`construction.resource.boqUsage.${row.boqUsageLevel}`)}
                         </ConstructionStatusBadge>
                       )}
                     </div>

@@ -636,13 +636,14 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     [InlineData(94.99, BoqUsageLevel.Yellow)]
     [InlineData(95, BoqUsageLevel.Orange)]
     [InlineData(99.99, BoqUsageLevel.Orange)]
-    [InlineData(100, BoqUsageLevel.Red)]
+    [InlineData(100, BoqUsageLevel.Orange)]
+    [InlineData(100.01, BoqUsageLevel.Red)]
     [InlineData(120, BoqUsageLevel.Red)]
     public void Boq_usage_level_follows_85_95_100_thresholds(decimal used, BoqUsageLevel expected) =>
         Assert.Equal(expected, BoqLimitRules.Classify(100m, used));
 
     [Fact]
-    public async Task Material_resource_request_up_to_boq_limit_is_saved_and_marked_red()
+    public async Task Material_resource_request_up_to_boq_limit_is_saved_and_marked_orange()
     {
         var lineId = await SeedMaterialReferencesAsync(100m);
         SeedApprovedMaterialRequest(lineId, 60m);
@@ -650,7 +651,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         await _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 40m), BchUserId, default);
 
         var row = Assert.Single(await _sut.ListResourcesAsync(ProjectId, default));
-        Assert.Equal(BoqUsageLevel.Red, row.BoqUsageLevel);
+        Assert.Equal(BoqUsageLevel.Orange, row.BoqUsageLevel);
     }
 
     [Fact]
@@ -673,6 +674,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         var created = await _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 95m), BchUserId, default);
         Assert.Equal(BoqUsageLevel.Orange, Assert.Single(await _sut.ListResourcesAsync(ProjectId, default)).BoqUsageLevel);
         SeedApprovedMaterialRequest(lineId, 10m);
+        Assert.Equal(BoqUsageLevel.Red, Assert.Single(await _sut.ListResourcesAsync(ProjectId, default)).BoqUsageLevel);
 
         await Assert.ThrowsAsync<ConstructionOperationException>(
             () => _sut.SubmitResourceAsync(ProjectId, created.Id, created.RowVersion, BchUserId, default));
