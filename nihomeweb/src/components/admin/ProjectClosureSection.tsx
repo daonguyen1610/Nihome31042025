@@ -165,7 +165,13 @@ export function ProjectClosureSection({
       <ul className="mt-1 list-disc space-y-1 pl-5">
         {missing.map((item) => (
           <li key={`${item.code}-${item.reference ?? ""}`}>
-            {t(`projectClosure.missing.${item.code}`, { ref: item.reference ?? "" })}{" "}
+            {t(`projectClosure.missing.${item.code}`, {
+              // The warranty item refers to a date, the others to a record code.
+              ref:
+                item.code === "warrantyNotOver" && item.reference
+                  ? formatDate(item.reference)
+                  : (item.reference ?? ""),
+            })}{" "}
             {item.linkUrl && (
               <Link
                 className="font-medium text-primary underline underline-offset-4 hover:text-primary/80"
