@@ -283,7 +283,7 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         var body = await ReadJsonAsync(response);
         body.GetProperty("code").GetString().Should().Be("PAYMENT_OVER_CONTRACT_QS");
         body.GetProperty("params").GetProperty("batch").GetString().Should().StartWith("QS-PAY-");
-        body.GetProperty("params").GetProperty("lines").GetString().Should().StartWith("QS-PAY-");
+        body.GetProperty("params").GetProperty("lines").GetString().Should().Be("500 VND");
     }
 
     [Fact]

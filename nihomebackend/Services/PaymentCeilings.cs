@@ -73,9 +73,9 @@ public static class PaymentCeilings
         // Name what the linked QS measured beyond the contract, so the reader knows which appendix is missing.
         else if (Measure(others, planned).Excess > 0 && await LinkedQsExcessAsync(db, request, ct) is var (batch, over))
             EnsureWithin(others, planned, "PAYMENT_OVER_CONTRACT_QS", batch.Code, v =>
-                $"{OverContract(v)} Đợt QS liên kết {v["batch"]} vượt hợp đồng; dòng vượt, tính theo hợp đồng gốc chưa gồm phụ lục: {v["lines"]}. " +
+                $"{OverContract(v)} Đợt QS liên kết {v["batch"]}; phần QS vượt hợp đồng: {v["lines"]}. " +
                 "Cần phụ lục hợp đồng được duyệt cho phần vượt, hoặc từ chối, hủy đề nghị.",
-                Describe(over, batch.Code));
+                Describe(over));
         else
             EnsureWithin(others, planned, "PAYMENT_OVER_CONTRACT", null, v =>
                 $"{OverContract(v)} Cần phụ lục hợp đồng được duyệt cho phần vượt, hoặc từ chối, hủy đề nghị.");
@@ -182,12 +182,15 @@ public static class PaymentCeilings
         $"Đề nghị {v["request"]} làm tổng thanh toán của hợp đồng {v["contract"]} vượt giá trị hợp đồng và phụ lục đã duyệt " +
         $"{v["excess"]} {v["currency"]} (trần {v["ceiling"]}, đã tính {v["counted"]}).";
 
-    /// <summary>The first three lines over the contract; the batch code when no line can be named.</summary>
-    private static string Describe(QsContractExcess excess, string batchCode) =>
+    /// <summary>
+    /// The first three lines over the original contract lines (appendices have none, and the text says so); the
+    /// excess amount when no line can be named.
+    /// </summary>
+    private static string Describe(QsContractExcess excess) =>
         excess.Lines.Count > 0
             ? string.Join("; ", excess.Lines.Take(3).Select(x =>
                 $"{x.ItemCode} {Shown(x.Quantity)} {x.Unit} = {Shown(x.Amount)} {excess.Currency}"))
-            : batchCode;
+            : $"{Shown(excess.Amount)} {excess.Currency}";
 
     private static string Shown(decimal value) => value.ToString("#,##0.##", CultureInfo.InvariantCulture);
 }

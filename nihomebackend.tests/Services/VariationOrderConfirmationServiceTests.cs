@@ -27,7 +27,8 @@ public sealed class VariationOrderConfirmationServiceTests : IDisposable
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(() =>
             {
-                _db.ProjectDocuments.Add(new ProjectDocument
+                // A second upload of the same test reuses the row.
+                if (_db.ProjectDocuments.Find(DocumentId) is null) _db.ProjectDocuments.Add(new ProjectDocument
                 {
                     Id = DocumentId,
                     OperationalProjectId = ProjectId,

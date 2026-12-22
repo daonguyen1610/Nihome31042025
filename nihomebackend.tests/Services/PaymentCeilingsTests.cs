@@ -111,7 +111,7 @@ public sealed class PaymentCeilingsTests : IDisposable
     }
 
     [Fact]
-    public async Task APaymentOnAQs_WithoutContractLines_NamesTheBatch()
+    public async Task APaymentOnAQs_WithoutContractLines_NamesTheExcessAmount()
     {
         await SeedContractAsync(1000m);
         await AddQsAsync(1, 1500m, lines: Concrete(15m));
@@ -120,7 +120,7 @@ public sealed class PaymentCeilingsTests : IDisposable
         var refused = await Assert.ThrowsAsync<FinanceOperationException>(() =>
             PaymentCeilings.EnsureAsync(_db, request, PaymentCeilings.CountedAtValidation, default));
 
-        Assert.Equal("QS-1", refused.Values!["lines"]);
+        Assert.Equal("500 VND", refused.Values!["lines"]);
     }
 
     [Fact]
@@ -237,6 +237,8 @@ public sealed class PaymentCeilingsTests : IDisposable
         await AddQsAsync(1, 100m, kind: kind);
         var batch = await _db.ConstructionQsBatches.FindAsync(1);
         batch!.IsActiveLineage = true;
+        batch.OperationalProjectId = 3;
+        (await _db.Contracts.FindAsync(ContractId))!.OperationalProjectId = 3;
         await _db.SaveChangesAsync();
 
         Assert.Equal(allowed, await FinanceService.IsPaymentQsValidAsync(_db, 1, ContractId, default));
