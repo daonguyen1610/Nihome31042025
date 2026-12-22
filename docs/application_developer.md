@@ -2535,6 +2535,9 @@ Customer/Project/Contract tối thiểu (không có giá trị hợp đồng).
 - Với MR trực tiếp, `GET /{id}/approval-candidates` trả hai bước và danh sách người có
   thể xử lý. `POST /{id}/submit` nhận hai `approverUserIds` theo thứ tự kiểm tra rồi duyệt chi
   cùng mã phiên bản. Máy chủ lưu giá trị, hạn mức A và người được chọn lúc gửi.
+- Khi trình MR trên SQL Server, giao dịch lấy khóa `procurement:mr-submit:{projectId}`
+  trước khi đọc phiếu. Các lượt trình trong một dự án lần lượt kiểm tra lượng đã giữ.
+  Khóa tự nhả khi giao dịch kết thúc. Nếu hết thời gian chờ 15 giây, API trả 409.
 - `PendingSiteCheck` chỉ chuyển `Submitted` khi Chỉ huy trưởng đã chọn xác nhận qua
   `POST /{id}/site-check`. Người có quyền trả hoặc người lập rút phiếu phải ghi lý do.
   Cả hai đường chuyển sang `ReturnedForRevision`. Mở chi tiết để đọc các lần gửi,

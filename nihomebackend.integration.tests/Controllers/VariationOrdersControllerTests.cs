@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Services;
 
@@ -90,6 +91,114 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
         var concrete = site.GetProperty("boqLines").EnumerateArray().Single();
         concrete.GetProperty("approvedQuantity").GetDecimal().Should().Be(14m);
     }
+
+    [Fact]
+    public async Task PendingAndReturnedVo_DoNotReleaseTwoMoreUnitsForProcurement()
+    {
+        var fixture = await SeedAsync();
+        var (buyer, commander, pm) = await PrepareProcurementAsync(fixture.ProjectId);
+        var project = $"/api/operational-projects/{fixture.ProjectId}/construction";
+        var path = $"{project}/variation-orders";
+        await LoginAsync("SITE_COMMANDER");
+        var created = await ReadJsonAsync(await PostAsync(path, new
+        {
+            contractId = fixture.ContractId,
+            title = "Bổ sung bê tông móng",
+            reason = "Điều chỉnh khối lượng tại công trường",
+            lines = new[] { new { projectBoqLineId = fixture.LineId, quantityDelta = 2m } },
+        }, HttpStatusCode.Created));
+        var item = $"{path}/{created.GetProperty("id").GetInt32()}";
+        var submitted = await ReadJsonAsync(await PostAsync($"{item}/submit", new { rowVersion = Version(created) }));
+
+        await LoginAsync("PM");
+        var checkedVo = await ReadJsonAsync(await PostAsync($"{item}/cm-check",
+            new { approved = true, rowVersion = Version(submitted) }));
+
+        var requests = $"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests";
+        async Task<JsonElement> DraftAsync(decimal quantity) =>
+            await ReadJsonAsync(await PostAsync(requests, new
+            {
+                responsibleSiteUserId = commander,
+                assignedProcurementUserId = buyer,
+                requiredAt = DateTime.UtcNow.AddDays(5),
+                lines = new[] { new { projectBoqLineId = fixture.LineId, requestedQuantity = quantity } }
+            }, HttpStatusCode.Created));
+        Task<HttpResponseMessage> SubmitAsync(JsonElement draft, HttpStatusCode expected) =>
+            PostAsync($"{requests}/{draft.GetProperty("id").GetInt32()}/submit",
+                new { rowVersion = Version(draft), approverUserIds = new[] { commander, pm } }, expected);
+
+        async Task CheckDraftAsync(JsonElement draft)
+        {
+            using var response = await Client.GetAsync($"{requests}/{draft.GetProperty("id").GetInt32()}");
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            var saved = await ReadJsonAsync(response);
+            saved.GetProperty("status").GetString().Should().Be("Draft");
+            Version(saved).Should().Be(Version(draft));
+        }
+
+        await LoginAsync("PROCUREMENT");
+        var withinLimit = await DraftAsync(10m);
+        var extra = await DraftAsync(2m);
+        await LoginAsync("SITE_COMMANDER");
+        using var forbidden = await SubmitAsync(withinLimit, HttpStatusCode.Forbidden);
+
+        await LoginAsync("PROCUREMENT");
+        await CheckDraftAsync(withinLimit);
+        using var accepted = await SubmitAsync(withinLimit, HttpStatusCode.OK);
+        var pending = await ReadJsonAsync(accepted);
+        pending.GetProperty("status").GetString().Should().Be("PendingSiteCheck");
+        async Task CheckExcessAsync()
+        {
+            using var response = await SubmitAsync(extra, HttpStatusCode.BadRequest);
+            var error = await ReadJsonAsync(response);
+            error.GetProperty("message").GetString().Should().Contain("vượt hạn mức còn lại").And.Contain("CONCRETE");
+            await CheckDraftAsync(extra);
+        }
+        await CheckExcessAsync();
+
+        await LoginAsync("BGD");
+        var returned = await ReadJsonAsync(await PostAsync($"{item}/decision",
+            new { approved = false, reason = "Chưa chấp thuận phần phát sinh", rowVersion = Version(checkedVo) }));
+        returned.GetProperty("status").GetString().Should().Be("Returned");
+
+        await LoginAsync("PROCUREMENT");
+        await CheckExcessAsync();
+
+        await LoginAsync("SITE_COMMANDER");
+        var references = await ReadJsonAsync(await Client.GetAsync($"{project}/resource-references"));
+        var line = references.GetProperty("boqLines").EnumerateArray().Single();
+        line.GetProperty("id").GetInt32().Should().Be(fixture.LineId);
+        line.GetProperty("approvedQuantity").GetDecimal().Should().Be(10m);
+        line.GetProperty("remainingQuantity").GetDecimal().Should().Be(0m, "the first MR still reserves ten units");
+        (await WithDbAsync(db => db.ProjectBoqRevisions.CountAsync(x => x.OperationalProjectId == fixture.ProjectId)))
+            .Should().Be(1);
+    }
+
+    private Task<(int Buyer, int Commander, int Pm)> PrepareProcurementAsync(int projectId) => WithDbAsync(async db =>
+    {
+        var buyer = await PendingApprovalFixture.UserIdAsync(db, "PROCUREMENT");
+        var commander = await PendingApprovalFixture.UserIdAsync(db, "SITE_COMMANDER");
+        var pm = await PendingApprovalFixture.UserIdAsync(db, "PM");
+        db.OperationalProjectMembers.Add(new OperationalProjectMember
+        {
+            OperationalProjectId = projectId,
+            UserId = buyer,
+            Position = "Project team",
+            StartedAt = DateTime.UtcNow.AddMinutes(-1),
+            CreatedByUserId = pm,
+            UpdatedByUserId = pm
+        });
+        db.CmScheduleBaselines.Add(new CmScheduleBaseline
+        {
+            OperationalProjectId = projectId,
+            SiteManagerUserId = commander,
+            Status = "Published",
+            Version = 1
+        });
+        WorkflowConfigSeeder.Seed(db);
+        await db.SaveChangesAsync();
+        return (buyer, commander, pm);
+    });
 
     private static string Version(JsonElement json) => json.GetProperty("rowVersion").GetString()!;
 
