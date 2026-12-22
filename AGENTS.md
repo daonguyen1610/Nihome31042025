@@ -14,7 +14,7 @@ Read the relevant sections of `.specify/memory/constitution.md` and `CLAUDE.md` 
 
 ## Agent-specific notes
 
-- Skip Claude-Code-only controls in `CLAUDE.md` (`/model`, `/effort`, the Sonnet/Opus step table, `.claude/settings.json` plugin installs, `/reload-plugins` and `.claude/hooks/ensure-tools.mjs`).
+- Skip Claude-Code-only controls in `CLAUDE.md` (`/model`, `/effort`, the Sonnet 5.6/Opus 5.6 step table, `.claude/settings.json` plugin installs, `/reload-plugins` and `.claude/hooks/ensure-tools.mjs`).
 - Project skills in `.claude/skills/` are loaded through `.agents/skills.json`. Load every skill that applies before acting (`ponytail`, `plain-writing`, `speckit-*`, `senior-business-analyst`, `business-functional-qa`, `senior-designer`, `design-taste-frontend`, `architecture-design`).
 - For codebase navigation when `graphify-out/graph.json` exists, query via the `graphify` MCP tools or `graphify query` before broad greps. Run `graphify update .` after editing code.
 - For mandatory live UI tests, use the built-in browser agent or Chrome DevTools MCP against the running Docker Compose app (`http://localhost:5043`).
@@ -51,7 +51,7 @@ When `claude` is installed and has available quota, Antigravity can invoke Claud
 ### Strengths split in this repository
 
 - **Antigravity leads:** end-to-end feature delivery with Orchestrator (Gemini 4 Neon/Carbon planner plus Gemini 4 Hydrogen executor), large-context codebase edits, Docker and npm checks, `graphify` and `context7` MCP lookups, parallel subagents or workflows, and mandatory live UI testing (built-in browser subagent and Chrome DevTools MCP for desktop and 390px flows, console, network, accessibility and LCP).
-- **Claude CLI (`claude -p`) leads:** independent second-opinion reviews using a different model family (Claude Opus/Sonnet), reusing the repository's read-only review agents in `.claude/agents/` (`spec-plan-reviewer` and `architecture-reviewer`), and Claude-only plugins in `.claude/settings.json` (`unslop`, `impeccable`, `mattpocock-skills`) when requested.
+- **Claude CLI (`claude -p`) leads:** independent second-opinion reviews using a different model family (Claude Opus 5.6/Sonnet 5.6), reusing the repository's read-only review agents in `.claude/agents/` (`spec-plan-reviewer` and `architecture-reviewer`), and Claude-only plugins in `.claude/settings.json` (`unslop`, `impeccable`, `mattpocock-skills`) when requested.
 
 ### When Antigravity calls Claude CLI automatically
 

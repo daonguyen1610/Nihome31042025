@@ -164,18 +164,21 @@ test("execution panel handles restricted, empty, retry and translated source pre
     await route.fulfill({
       json: {
         items: projects,
-        total: projects.length,
+        total: 2,
         page: 1,
         pageSize: 20,
       },
     });
   });
-  await page.route(/\/api\/(?:v1\/)?operational-projects\/\d+$/, (route) => {
-    const id = Number(new URL(route.request().url()).pathname.split("/").pop());
-    const project = projects.find((item) => item.id === id);
-    if (!project) return route.fallback();
-    return route.fulfill({ json: { ...project, designProjectId: null, designProjects: [] } });
-  });
+  await page.route(/\/api\/(?:v1\/)?operational-projects\/\d+$/, (route) =>
+    route.fulfill({
+      json: {
+        ...projects.find((project) => route.request().url().endsWith(`/${project.id}`)),
+        designProjectId: null,
+        designProjects: [],
+      },
+    }),
+  );
   await page.route("**/construction/qs-references", (route) =>
     route.fulfill({ json: { contracts: [], approvedBoqRevisions: [] } }),
   );
@@ -238,6 +241,7 @@ test("execution panel handles restricted, empty, retry and translated source pre
   expect(sourceQuery.get("contractId")).toBe(String(contract.id));
   await expect(page.getByTestId("qs-row-92")).toHaveAttribute("data-scrolled-to-source", "true");
   await expect(page.getByTestId("qs-row-92")).toBeInViewport();
+  await expect(page.getByTestId("qs-page-project")).toContainText("PJ-FACTORY");
   await page.getByTestId("qs-page-project").click();
   await page.getByRole("option", { name: /PJ-WAREHOUSE/ }).click();
   const warehouse = page.getByTestId("construction-register-qs").getByRole("link", {

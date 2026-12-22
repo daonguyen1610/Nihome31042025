@@ -58,9 +58,10 @@ const ServiceDetail = () => {
   return (
     <Layout>
       {/* Hero */}
-      <section className="relative pt-28 lg:pt-36 pb-14 lg:pb-16 bg-surface overflow-hidden">
+      <section className="relative pt-28 lg:pt-36 pb-14 lg:pb-16 bg-gradient-soft overflow-hidden">
         <div className="absolute inset-0 bg-gradient-mesh opacity-45" />
-
+        <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-primary/15 blur-3xl" />
+        <div className="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-secondary/20 blur-3xl" />
         <div className="container-custom relative">
           <Link
             to="/services"
@@ -87,7 +88,7 @@ const ServiceDetail = () => {
               </div>
             </div>
 
-            <aside className="bg-card/95 rounded-xl border border-border p-6 shadow-xl">
+            <aside className="bg-card/95 rounded-3xl border border-border p-6 shadow-xl">
               <p className="text-xs uppercase tracking-[0.2em] font-bold text-primary mb-4">
                 {svc.shortTitle}
               </p>
@@ -113,7 +114,7 @@ const ServiceDetail = () => {
       {/* Intro */}
       <section className="py-14 lg:py-18 bg-background">
         <div className="container-custom max-w-5xl">
-          <div className="rounded-xl border border-border bg-card p-6 lg:p-8">
+          <div className="rounded-3xl border border-border bg-card p-6 lg:p-8">
             <RichText text={svc.intro} className="text-lg lg:text-xl text-foreground/85" />
           </div>
 
@@ -185,9 +186,9 @@ const ServiceDetail = () => {
       <section className="pb-20 bg-background">
         <div className="container-custom max-w-5xl space-y-7 lg:space-y-8">
           {(Array.isArray(svc.sections) ? svc.sections : []).map((sec, i) => (
-            <div key={i} className="bg-card rounded-xl border border-border p-6 lg:p-8">
+            <div key={i} className="bg-card rounded-3xl border border-border p-6 lg:p-8">
               <div className="flex items-center gap-3.5 mb-5">
-                <span className="w-10 h-10 rounded-xl bg-surface-dark text-white font-display font-extrabold flex items-center justify-center shrink-0">
+                <span className="w-10 h-10 rounded-xl bg-gradient-primary text-white font-display font-extrabold flex items-center justify-center shadow-glow shrink-0">
                   {String(i + 1).padStart(2, "0")}
                 </span>
                 <h2 className="font-display text-2xl lg:text-[30px] font-extrabold leading-tight tracking-tight">
@@ -222,7 +223,7 @@ const ServiceDetail = () => {
               <Link
                 key={o.slug}
                 to={`/services/${o.slug}`}
-                className="group card-hover bg-card rounded-xl border border-border p-7"
+                className="group card-hover bg-card rounded-3xl border border-border p-7"
               >
                 <p className="eyebrow text-primary mb-4">{o.shortTitle}</p>
                 <h3 className="font-display text-xl font-extrabold leading-tight mb-3 group-hover:text-primary transition-colors">

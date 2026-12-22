@@ -5,6 +5,62 @@ namespace nihomebackend.tests.Services;
 
 public class KpiScoringTests
 {
+    [Fact]
+    public void LockedPeriod_KeepsFrozenShareAndCountsOnlyAvailableScoresIncludingZero()
+    {
+        var period = new KpiPeriod
+        {
+            Status = KpiPeriodStatus.Locked,
+            QuantitativeSharePercent = 100,
+            ScoreSnapshots =
+            [
+                new() { Status = KpiScoreStatus.Available, DefinitionWeight = 1m, Score = 0m },
+                new() { Status = KpiScoreStatus.Available, DefinitionWeight = 1m, Score = 80m },
+                new() { Status = KpiScoreStatus.SourceUnavailable, DefinitionWeight = 2m },
+                new() { Status = KpiScoreStatus.MissingData, DefinitionWeight = 2m },
+            ],
+        };
+
+        var result = KpiPeriodRules.Evaluate(period, null, new KpiSettings { QuantitativeSharePercent = 60 });
+
+        Assert.Equal(100, result.Share);
+        Assert.Equal(40m, result.Quantitative);
+        Assert.Equal(40m, result.Total);
+    }
+
+    [Theory]
+    [InlineData("PmActualCostToBudgetRate")]
+    [InlineData("VariationApprovedValueRate")]
+    [InlineData("RecruitmentOnTimeRate")]
+    [InlineData("AdminRequestHandlingDays")]
+    public void PendingSources_DoNotContributeAnArtificialZero(string code)
+    {
+        var metric = KpiMetrics.All[code];
+        Assert.Null(metric.Load);
+
+        var result = KpiCalculator.Measure(metric.Aggregation, null);
+
+        Assert.Equal(KpiScoreStatus.SourceUnavailable, result.Status);
+        Assert.Equal(KpiCalculator.Reasons.SourceNotBuilt, result.ReasonCode);
+        Assert.Null(result.RawValue);
+    }
+
+    [Theory]
+    [InlineData(KpiAggregation.Rate)]
+    [InlineData(KpiAggregation.Average)]
+    public void EmptyPeriodAndMeasuredZero_HaveDifferentResults(KpiAggregation aggregation)
+    {
+        var empty = KpiCalculator.Measure(aggregation, new KpiSource([]));
+        var zero = KpiCalculator.Measure(aggregation, new KpiSource([new KpiRecord("Request", 1, "R1", "Request", 0m)]));
+
+        Assert.Equal(KpiScoreStatus.MissingData, empty.Status);
+        Assert.Equal(KpiCalculator.Reasons.NoRecords, empty.ReasonCode);
+        Assert.Null(empty.RawValue);
+        Assert.Equal(KpiScoreStatus.Available, zero.Status);
+        Assert.Null(zero.ReasonCode);
+        Assert.Equal(0m, zero.RawValue);
+    }
+
     [Theory]
     [InlineData(30, 30, 100)]
     [InlineData(15, 30, 50)]

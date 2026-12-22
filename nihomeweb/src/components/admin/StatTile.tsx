@@ -73,30 +73,30 @@ export function StatTile({
           <span className="flex min-w-0 items-center gap-2">
             <span
               className={cn(
-                "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset",
+                "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset transition-transform duration-150 ease-out group-hover:scale-[1.05]",
                 style.iconBg,
               )}
             >
               <Icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
             </span>
-            <span className="break-words text-sm font-medium text-muted-foreground transition-colors group-hover:text-foreground">
+            <span className="truncate text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground">
               {label}
             </span>
           </span>
           <ChevronRight
-            className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
+            className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
             aria-hidden
           />
         </span>
         <div className="mt-3">
           <div className="flex flex-wrap items-baseline gap-2">
-            <span className="break-words text-2xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-3xl">
+            <span className="break-words text-2xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[1.7rem]">
               {typeof value === "number" ? groupNumber(value) : value}
             </span>
             {clamped !== null && (
               <span
                 className={cn(
-                  "inline-flex items-center rounded-full border px-1.5 py-0.5 font-mono text-xs font-semibold leading-none tabular-nums",
+                  "inline-flex items-center rounded-full border px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none tabular-nums",
                   style.pill,
                 )}
               >
@@ -107,7 +107,7 @@ export function StatTile({
           {clamped !== null && (
             <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
               <div
-                className={cn("h-full rounded-full", style.bar)}
+                className={cn("h-full rounded-full transition-[width] duration-300", style.bar)}
                 style={{ width: `${clamped}%` }}
               />
             </div>
@@ -121,7 +121,7 @@ export function StatTile({
     <Link
       to={to}
       className={cn(
-        "erp-surface erp-surface-interactive group flex flex-col justify-between rounded-xl border border-border/80 border-t-[3px] bg-card px-4 py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        "erp-surface erp-surface-interactive group flex flex-col justify-between rounded-xl border border-border/80 border-t-[3px] bg-card px-4 py-3.5 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         style.borderTop,
       )}
     >
@@ -129,32 +129,32 @@ export function StatTile({
         <span className="flex min-w-0 items-center gap-2.5">
           <span
             className={cn(
-              "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset ",
+              "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset transition-transform duration-150 ease-out group-hover:scale-[1.06]",
               style.iconBg,
             )}
           >
             <Icon className="h-4 w-4" strokeWidth={2} aria-hidden />
           </span>
-          <span className="break-words text-sm font-semibold text-muted-foreground">{label}</span>
+          <span className="truncate text-xs font-semibold text-muted-foreground">{label}</span>
         </span>
         <ArrowUpRight
-          className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
+          className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
           aria-hidden
         />
       </span>
       <div className="mt-3">
-        <span className="block break-words text-2xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-3xl">
+        <span className="block break-words text-2xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[1.75rem]">
           {typeof value === "number" ? groupNumber(value) : value}
         </span>
         {clamped !== null && (
           <div className="mt-2.5 flex items-center gap-2">
             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
               <div
-                className={cn("h-full rounded-full", style.bar)}
+                className={cn("h-full rounded-full transition-[width] duration-300", style.bar)}
                 style={{ width: `${clamped}%` }}
               />
             </div>
-            <span className="font-mono text-xs font-semibold tabular-nums text-muted-foreground">
+            <span className="font-mono text-[11px] font-semibold tabular-nums text-muted-foreground">
               {Math.round(clamped)}%
             </span>
           </div>

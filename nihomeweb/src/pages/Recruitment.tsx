@@ -215,7 +215,7 @@ const Recruitment = () => {
         <div className="container-custom">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {[culture1, culture2, culture3].map((img, i) => (
-              <div key={i} className="image-zoom aspect-[4/3] rounded-xl overflow-hidden">
+              <div key={i} className="image-zoom aspect-[4/3] rounded-3xl overflow-hidden">
                 <img src={img} alt="" loading="lazy" className="w-full h-full object-cover" />
               </div>
             ))}
@@ -235,8 +235,8 @@ const Recruitment = () => {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {benefits.map((b, i) => (
-              <div key={i} className="bg-card border border-border rounded-xl p-7 hover-lift">
-                <div className="w-14 h-14 rounded-2xl bg-surface-dark text-white flex items-center justify-center mb-5">
+              <div key={i} className="bg-card border border-border rounded-3xl p-7 hover-lift">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-primary text-white flex items-center justify-center mb-5 shadow-glow">
                   <b.icon className="w-6 h-6" strokeWidth={1.75} />
                 </div>
                 <h3 className="font-display text-xl font-extrabold mb-2">{b.title}</h3>
@@ -284,7 +284,7 @@ const Recruitment = () => {
                     className={[
                       "group bg-card border rounded-2xl p-5 lg:p-6 flex flex-col gap-5 transition",
                       selectedPositionId === position.id
-                        ? "border-primary"
+                        ? "border-primary shadow-glow"
                         : "border-border hover-lift",
                     ].join(" ")}
                   >
@@ -339,7 +339,7 @@ const Recruitment = () => {
 
               <div
                 id="apply-form"
-                className="bg-card border border-border rounded-xl p-6 lg:p-7 sticky top-24"
+                className="bg-card border border-border rounded-3xl p-6 lg:p-7 sticky top-24"
               >
                 <p className="eyebrow text-primary mb-4">{t("rec.form.eyebrow")}</p>
                 <h3 className="font-display text-2xl font-extrabold mb-2">

@@ -1,4 +1,3 @@
-import { formatContentDate } from "@/lib/contentDate";
 import { Link, useParams } from "react-router-dom";
 import { useMemo, useState } from "react";
 import { ArrowLeft, Calendar, Grid3X3, List, Tag } from "lucide-react";
@@ -54,7 +53,7 @@ const NewsDetail = () => {
   return (
     <Layout>
       {/* Hero */}
-      <section className="relative pt-32 lg:pt-40 pb-12 bg-surface">
+      <section className="relative pt-32 lg:pt-40 pb-12 bg-gradient-soft">
         <div className="container-custom">
           <Link
             to="/news"
@@ -67,7 +66,7 @@ const NewsDetail = () => {
               {resolveCategoryLabel(item.newsCategoryId, item.category, categoriesById, lang)}
             </span>
             <span className="text-xs uppercase tracking-wider text-muted-foreground font-bold flex items-center gap-1.5">
-              <Calendar className="w-3 h-3" /> {formatContentDate(item.date ?? "")}
+              <Calendar className="w-3 h-3" /> {item.date}
             </span>
           </div>
           <h1 className="font-display text-4xl md:text-5xl lg:text-6xl font-extrabold leading-[1.05] tracking-tight max-w-4xl text-balance">
@@ -79,7 +78,7 @@ const NewsDetail = () => {
       {/* Image */}
       <section className="bg-background pb-12">
         <div className="container-custom">
-          <div className="rounded-xl overflow-hidden aspect-[16/9] bg-muted">
+          <div className="rounded-3xl overflow-hidden aspect-[16/9] bg-muted">
             <img src={item.imageUrl} alt={item.title} className="w-full h-full object-cover" />
           </div>
         </div>
@@ -133,8 +132,8 @@ const NewsDetail = () => {
                   onClick={() => setSelectedImage(g)}
                   className={
                     galleryMode === "grid"
-                      ? "image-zoom rounded-xl overflow-hidden aspect-[4/3] bg-muted w-full text-left"
-                      : "image-zoom rounded-xl overflow-hidden aspect-video bg-muted w-full text-left"
+                      ? "image-zoom rounded-3xl overflow-hidden aspect-[4/3] bg-muted w-full text-left"
+                      : "image-zoom rounded-3xl overflow-hidden aspect-video bg-muted w-full text-left"
                   }
                 >
                   <img
@@ -178,7 +177,7 @@ const NewsDetail = () => {
                 <Link
                   key={n.id}
                   to={`/news/${n.slug}`}
-                  className="group card-hover bg-card rounded-xl overflow-hidden border border-border"
+                  className="group card-hover bg-card rounded-3xl overflow-hidden border border-border"
                 >
                   <div className="image-zoom aspect-[4/3] bg-muted">
                     <img

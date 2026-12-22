@@ -16,4 +16,4 @@ Check against the constitution (`.specify/memory/constitution.md`), the module s
 - The data model, contracts and validation rules are complete: presence, format, length, range, permissions, concurrency, history.
 - The plan is the smallest complete change and names its tests at the lowest layer that proves the behavior.
 
-Report findings by severity (critical, major, minor), each with the file, the line and the fix. The Revise step (Sonnet, high effort) applies them.
+Report findings by severity (critical, major, minor), each with the file, the line and the fix. The Revise step (Sonnet 5.6, high effort) applies them.

@@ -30,22 +30,3 @@ export function formatContentDate(raw: string): string {
     : -1;
   return words && month >= 0 ? `${pad(words[1])}/${pad(month + 1)}/${words[3]}` : raw;
 }
-
-/** Group dated posts by calendar month, keeping the most recent twelve populated months. */
-export function recentPostMonths(posts: readonly { date: string }[]) {
-  const buckets = new Map<string, number>();
-  for (const { date } of posts) {
-    if (!date) continue;
-    const match = formatContentDate(date).match(/^\d{1,2}\/(\d{1,2})\/(\d{4})$/);
-    if (!match || Number(match[1]) < 1 || Number(match[1]) > 12) continue;
-    const key = `${match[2]}-${pad(match[1])}`;
-    buckets.set(key, (buckets.get(key) ?? 0) + 1);
-  }
-  return Array.from(buckets.keys())
-    .sort()
-    .slice(-12)
-    .map((key) => ({
-      month: key.split("-").reverse().join("/"),
-      count: buckets.get(key)!,
-    }));
-}

@@ -171,10 +171,20 @@ const MyProfile = () => {
 
       {/* Profile Identity Hero */}
       <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_12px_-4px_rgba(15,23,42,0.08)]">
-        <div className="p-5 sm:px-6">
+        <div className="h-20 bg-gradient-to-r from-[#0F172A] via-[#1B3156] to-[#2563EB] relative">
+          <div
+            className="absolute inset-0 opacity-20"
+            style={{
+              backgroundImage: "radial-gradient(rgba(255,255,255,0.6) 1px, transparent 1px)",
+              backgroundSize: "18px 18px",
+            }}
+            aria-hidden
+          />
+        </div>
+        <div className="px-5 pb-5 pt-3 sm:px-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-start gap-4">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-surface-dark text-lg font-bold text-white">
+              <div className="relative z-10 -mt-10 flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2563EB] to-[#4F46E5] text-lg font-bold text-white shadow-md ring-4 ring-card">
                 {initials}
               </div>
               <div className="min-w-0">
@@ -561,7 +571,7 @@ const DocumentsCard = () => {
             className="hidden"
             onChange={handleSelect}
           />
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-surface-dark text-white shadow-md">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-[#2563EB] to-[#4F46E5] text-white shadow-md">
             <Upload className="h-5 w-5" />
           </div>
           <p className="text-sm font-semibold text-foreground">
