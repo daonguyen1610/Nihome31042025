@@ -37,6 +37,7 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 | Punchlist | Partial | CM và BCH lọc theo hạn, xem số ngày trễ trên từng lỗi. Chưa có ảnh, video và ghim lỗi trên mặt bằng |
 | Vi phạm HSE | Partial | Ma trận duyệt và ủy quyền BCH, CM chưa chốt |
 | QS hai chiều (đầu ra và đầu vào) | Partial | Chưa có điều kiện thanh toán theo QS hai chiều |
+| Khối lượng chờ VO trên đợt QS đầu ra (#743) | Target | FR-025, FR-025a, FR-025b |
 | Hồ sơ hoàn công | Partial | Chưa tự tổng hợp bản vẽ hoàn công, xuất gói |
 | Bàn giao, sẵn sàng bàn giao | Partial | Chưa có hồ sơ ba phần, cổng bàn giao đầy đủ |
 | RFI theo TC-M16, hàng chờ phân người | Implemented | |
@@ -311,6 +312,20 @@ stateDiagram-v2
     approved --> [*]
 ```
 
+### Đợt QS đầu ra và khối lượng chờ VO
+
+Target (#743).
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["QS nhập khối lượng đo<br/>được và lưu đợt đầu ra"] --> B{"Trong khối lượng BOQ còn<br/>được gửi CĐT?"}
+  B -->|"Phần trong"| C["Vào đợt, tính giá trị xác<br/>nhận"]
+  B -->|"Phần vượt"| D["Khối lượng chờ VO, không<br/>tính tiền"]
+  C --> E["Gửi Phòng CM, server kiểm<br/>lại"]
+  D --> F["CĐT xác nhận VO, QS lập<br/>đợt mới cho phần này"]
+```
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Chuẩn bị và gate khởi công (Priority: P1)
@@ -398,7 +413,7 @@ QS công trường lập đợt nghiệm thu khối lượng đầu ra (với C�
 
 **Why this priority**: đầu ra sinh mốc phải thu, đầu vào sinh đề nghị thanh toán.
 
-**Independent Test**: lập QS mỗi chiều, duyệt, thay thế, rồi kiểm tra các điều kiện sẵn sàng bàn giao.
+**Independent Test**: lập QS mỗi chiều, duyệt, thay thế, rồi kiểm tra các điều kiện sẵn sàng bàn giao. Với đợt đầu ra, thử đúng bằng BOQ, vượt một đơn vị, cộng dồn hai đợt, VO trước và sau khi CĐT xác nhận.
 
 **Acceptance Scenarios**:
 
@@ -408,6 +423,10 @@ QS công trường lập đợt nghiệm thu khối lượng đầu ra (với C�
 4. **Given** thiếu nghiệm thu từng phần đã duyệt, danh mục hoàn công bắt buộc chưa cấu hình hoặc chưa duyệt hết, còn punchlist chưa xử lý, chạy thử chưa xong, hoặc checklist chưa xong, **When** chuyển Sẵn sàng bàn giao, **Then** server từ chối.
 5. **Given** Hoàn tất bàn giao, **When** không có người ký hoặc không có quyền hoàn tất, **Then** server từ chối.
 6. **Given** màn hình cũ, **When** lưu bàn giao, **Then** server trả xung đột đồng thời.
+7. **Given** (Target) BOQ đã duyệt 500 tấn thép, chưa có đợt nào, **When** QS lưu đợt đầu ra 600 tấn, **Then** đợt gửi 500 tấn, 100 tấn ghi "Khối lượng chờ VO", giá trị xác nhận tính trên 500 tấn.
+8. **Given** (Target) đợt trước đã gửi 500 trên 500 tấn, **When** đợt mới nhập 1 tấn, **Then** 1 tấn chờ VO và đợt không gửi được khi không còn dòng nào có khối lượng gửi.
+9. **Given** (Target) VO tăng 100 tấn đã được duyệt nội bộ, chưa có xác nhận của CĐT, **Then** đợt đầu ra vẫn chỉ gửi được 500 tấn. **When** VO ghi xác nhận của CĐT, **Then** đợt mới gửi được 100 tấn.
+10. **Given** (Target) đợt bị thay thế hoặc đảo, **Then** khối lượng của đợt cũ không còn tính vào phần đã gửi.
 
 ---
 
@@ -520,6 +539,7 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
 - Tài liệu bằng chứng QA/QC phải có sẵn trong Tài liệu dự án và chỉ xuất hiện một lần trong một hồ sơ. Hệ thống không đoán loại từ tên tệp.
 - Bản vẽ thi công liên kết tối đa 200 bản vẽ IFC đã phát hành cùng dự án. Chưa có tự thay revision: bản IFC Hết hiệu lực khi có Rev mới (`003-design` FR-031 đến FR-037, issue #512, Partial) không còn chọn được, công việc đang gắn hiện nhãn và nút chuyển sang Rev mới.
 - Xác nhận cung ứng không thay duyệt QS hay thanh toán.
+- (Target) Hai người cùng gửi hai đợt đầu ra trên cùng hạng mục: server chỉ cho đợt còn đủ mức, đợt kia phải lưu lại để tách.
 - Mất kết nối: BCH cần thử lại an toàn, gửi trùng không tạo bản ghi trùng (hiến pháp). Màn hình hiện chưa lưu thao tác offline để đồng bộ sau.
 - Dòng BOQ của phiếu nhận dạng theo mã hạng mục trong dự án, như yêu cầu vật tư (`BoqLineage`). Khi BOQ thi công có phiên bản mới được duyệt, phiếu vẫn tính cho cùng hạng mục.
 - Một dòng BOQ có nhiều phiếu thì chỉ cần một phiếu Đạt hoặc Đạt có ý kiến là hết cảnh báo.
@@ -560,7 +580,9 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
   - Đã giao: VO đúng ba bước (`VariationOrderService`). MR: BCH lập đề xuất, Phòng CM duyệt, rồi PM hoặc Ban giám đốc theo hạn mức A. QA/QC: KS QA/QC lập, CHT kiểm tra, Phòng CM duyệt, rồi mời CĐT (`QaQcAcceptanceService`, `FR-044` đến `FR-050`).
   - Khoảng trống: MR chưa có bước CHT kiểm tra. QS chưa có PM duyệt. HSE do PM xác nhận (`construction.hse.confirm`), Trưởng bộ phận Thi công chỉ đóng.
 - **FR-024** (Open decision): Giá trị hạn mức A và B, danh mục QA/QC bắt buộc theo loại dự án. Chủ sở hữu quyết định: Ban giám đốc NICON.
-- **FR-025** (Target): Đợt QS gửi chủ đầu tư MUST NOT đưa khối lượng vượt BOQ khi chưa có VO được chủ đầu tư xác nhận; phần đó vào mục Khối lượng chờ VO (câu 10). Code chưa so dòng QS với BOQ.
+- **FR-025** (Target, #743): Đợt QS gửi chủ đầu tư MUST NOT đưa khối lượng vượt BOQ khi chưa có VO được chủ đầu tư xác nhận (câu 10). Khối lượng được gửi của một mã hạng mục là khối lượng trên BOQ đã duyệt hiện hành, trừ khối lượng tăng của các VO Đã duyệt chưa có xác nhận của CĐT (`007-finance` FR-038), trừ tiếp khối lượng đã nằm trong các đợt đầu ra khác của Dự án đang Chờ Phòng CM hoặc Đã duyệt còn hiệu lực. Đợt đảo và đợt đã bị thay thế hoặc đảo không tính. VO không đổi giá với CĐT không bao giờ mở thêm khối lượng. So khối lượng, không so tiền. [NEEDS CLARIFICATION: VO nội bộ (không đổi giá với CĐT) không mở khối lượng gửi CĐT có đúng không?]
+- **FR-025a** (Target, #743): QS nhập khối lượng đo được. Khi lưu, server MUST tách mỗi dòng: phần trong mức là khối lượng gửi, phần vượt là "Khối lượng chờ VO", vẫn được lưu và hiện trên đợt. Giá trị xác nhận chỉ tính khối lượng gửi. Đợt không còn khối lượng gửi nào không lưu được. Khi gửi Phòng CM và khi Phòng CM duyệt, server MUST kiểm lại; mức còn lại không đủ thì từ chối và nêu mã hạng mục, khối lượng vượt, căn cứ thiếu (VO được CĐT xác nhận). Đợt đã duyệt giữ nguyên số chờ VO; sau khi VO được xác nhận, QS lập đợt mới cho phần đó.
+- **FR-025b** (Target, #743): Chỉ kiểm đợt đầu ra của hợp đồng có thi công (không phải hợp đồng chỉ thiết kế, xin phép, thiết kế và xin phép, tư vấn) khi Dự án có BOQ đã duyệt có dòng. Dòng QS ghép với BOQ theo mã hạng mục; mã không có trong BOQ thì toàn bộ chờ VO; đơn vị khác đơn vị trên BOQ thì server từ chối. Đợt đảo phải giống đợt trước nên không tách. Đợt đầu vào (thầu phụ) ghi đúng khối lượng đo được, không kiểm theo quy tắc này.
 - **FR-026** (Open decision): Câu 11 (19/11) đặt trọng số mặc định của công việc theo giá trị BOQ đã liên kết (chưa liên kết thì theo thời lượng), Phòng CM chỉnh tay. Quyết định 09/11/2026 và code (`CmScheduleService`) dùng trọng số Phòng CM nhập tay. Chủ sở hữu quyết định: NICON.
 - **FR-027** (Implemented): Phiếu gia hạn tiến độ (PH-09, PRD v2 mục 3, issue #519): chi tiết ở FR-064 đến FR-068. Tiến độ cuốn chiếu 2 tuần nằm ở FR-051 đến FR-058.
 - **FR-028** (Partial): Danh sách chọn bản vẽ của công việc thi công MUST chỉ gồm bản IFC đã phát hành và còn hiệu lực. Công việc chưa hoàn thành đang gắn bản Hết hiệu lực MUST hiện nhãn **Hết hiệu lực** và nút chuyển sang Rev mới, không tự đổi liên kết, và việc chuyển MUST ghi người và thời điểm. Công việc đã hoàn thành giữ nguyên liên kết. Chi tiết và thông báo ở `003-design` FR-034, FR-035 (issue #512, M-05).
