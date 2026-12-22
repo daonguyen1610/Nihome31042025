@@ -197,6 +197,7 @@ public sealed class BoqExcessTests
             new ApplicationUser { Id = manager, IsActive = true, PhoneNumber = "0900000001" },
             new ApplicationUser { Id = member, IsActive = true, PhoneNumber = "0900000002" });
         db.ProjectBoqLines.Add(new() { Id = 1, ProjectBoqRevisionId = 3, ItemCode = "STEEL", Unit = "tan" });
+        db.NotificationTemplates.Add(new() { Code = BoqLimitNotices.RedTemplate });
         await db.SaveChangesAsync();
         var permissions = new Mock<IPermissionService>();
         permissions.Setup(x => x.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
@@ -221,8 +222,10 @@ public sealed class BoqExcessTests
         Assert.Equal([manager], told);
     }
 
-    [Fact]
-    public async Task A_reviewer_outside_the_project_gets_no_notice_and_nobody_gets_a_link_they_cannot_open()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_reviewer_outside_the_project_gets_no_notice_and_nobody_gets_a_link_they_cannot_open(bool templateOn)
     {
         using var db = DbContextFactory.Create();
         const int manager = 1, outsider = 2;
@@ -231,6 +234,7 @@ public sealed class BoqExcessTests
             new ApplicationUser { Id = manager, IsActive = true, PhoneNumber = "0900000001" },
             new ApplicationUser { Id = outsider, IsActive = true, PhoneNumber = "0900000002" });
         db.ProjectBoqLines.Add(new() { Id = 1, ProjectBoqRevisionId = 3, ItemCode = "STEEL", Unit = "tan" });
+        db.NotificationTemplates.Add(new() { Code = BoqLimitNotices.RedTemplate, IsActive = templateOn });
         // A membership that is ending no longer opens the project, so it gets no code either.
         db.OperationalProjectMembers.Add(new OperationalProjectMember
         {
@@ -256,6 +260,13 @@ public sealed class BoqExcessTests
 
         var told = await BoqLimitNotices.SendRedAsync(db, permissions.Object, notifications.Object, null, 5,
             EntityTypes.MaterialRequest, 9, "MR-9", [1], "/request", "request.view");
+
+        // A switched-off template tells nobody, so the Orange notice is not suppressed.
+        if (!templateOn)
+        {
+            Assert.Empty(told);
+            return;
+        }
 
         Assert.Equal([manager], told);
         var call = Assert.Single(notifications.Invocations,
