@@ -1,4 +1,3 @@
-import { formatContentDate } from "@/lib/contentDate";
 import { Link, useParams } from "react-router-dom";
 import { useMemo, useState } from "react";
 import { ArrowLeft, ArrowUpRight, Calendar, Grid3X3, List, User } from "lucide-react";
@@ -78,7 +77,7 @@ const ActivityDetail = () => {
           </h1>
           <div className="mt-6 flex items-center gap-5 text-white/80 text-sm">
             <span className="flex items-center gap-1.5">
-              <Calendar className="w-4 h-4" /> {formatContentDate(a.date ?? "")}
+              <Calendar className="w-4 h-4" /> {a.date}
             </span>
             {a.author && (
               <span className="flex items-center gap-1.5">
@@ -140,8 +139,8 @@ const ActivityDetail = () => {
                   onClick={() => setSelectedImage(g)}
                   className={
                     galleryMode === "grid"
-                      ? "image-zoom rounded-xl overflow-hidden aspect-[4/3] bg-muted w-full text-left"
-                      : "image-zoom rounded-xl overflow-hidden aspect-video bg-muted w-full text-left"
+                      ? "image-zoom rounded-3xl overflow-hidden aspect-[4/3] bg-muted w-full text-left"
+                      : "image-zoom rounded-3xl overflow-hidden aspect-video bg-muted w-full text-left"
                   }
                 >
                   <img
@@ -190,7 +189,7 @@ const ActivityDetail = () => {
               <Link
                 key={r.id}
                 to={`/activities/${r.slug}`}
-                className="group card-hover bg-card rounded-xl overflow-hidden border border-border"
+                className="group card-hover bg-card rounded-3xl overflow-hidden border border-border"
               >
                 <div className="image-zoom aspect-[4/3] bg-muted">
                   <img
@@ -202,7 +201,7 @@ const ActivityDetail = () => {
                 </div>
                 <div className="p-5">
                   <p className="text-xs uppercase tracking-wider text-muted-foreground font-bold mb-1.5">
-                    {formatContentDate(r.date ?? "")}
+                    {r.date}
                   </p>
                   <h3 className="font-display text-lg font-extrabold group-hover:text-primary transition-colors line-clamp-2">
                     {r.title}

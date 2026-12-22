@@ -261,35 +261,52 @@
     color: hsl(var(--primary));
   }
 
-  .public-field {
-    @apply w-full rounded-lg border border-input bg-card px-3 py-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm;
-  }
-  .public-filter {
-    @apply min-h-11 rounded-lg border px-2 sm:px-3 py-2 text-sm font-medium transition-colors;
-  }
+  /* Buttons / pills */
   .btn-gradient {
     background: var(--gradient-primary);
-    background-image:
-      linear-gradient(hsl(var(--surface-dark) / 0.35), hsl(var(--surface-dark) / 0.35)),
-      var(--gradient-primary);
+    box-shadow: var(--shadow-glow);
+    transition: all 0.3s var(--transition-smooth);
   }
   .btn-gradient:hover {
-    background: hsl(var(--primary));
+    transform: translateY(-2px);
+    box-shadow: 0 12px 32px -4px hsl(354 84% 57% / 0.55);
   }
   .btn-pill {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg font-semibold transition-colors;
+    @apply inline-flex items-center justify-center gap-2 rounded-full font-bold tracking-wide transition-all;
   }
-  .card-hover,
+
+  /* Cards */
+  .card-hover {
+    transition:
+      transform var(--transition-base),
+      box-shadow var(--transition-base);
+  }
+  .card-hover:hover {
+    transform: translateY(-6px);
+    box-shadow: var(--shadow-elegant);
+  }
+
   .hover-lift {
-    @apply transition-colors;
+    transition:
+      transform var(--transition-base),
+      box-shadow var(--transition-base);
   }
-  .card-hover:is(:hover, :focus-visible),
-  .hover-lift:is(a, button):hover {
-    @apply border-primary;
+  .hover-lift:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-elegant);
   }
+
+  /* Image zoom */
   .image-zoom {
     overflow: hidden;
   }
+  .image-zoom img {
+    transition: transform 700ms var(--transition-smooth);
+  }
+  .image-zoom:hover img {
+    transform: scale(1.06);
+  }
+
   /* Underline link */
   .link-underline {
     position: relative;

@@ -179,7 +179,7 @@ export default function VendorRfqPortal() {
     );
 
   return (
-    <main className="min-h-screen bg-workspace px-4 py-8 text-foreground sm:px-6">
+    <main className="min-h-screen bg-[linear-gradient(135deg,#f8fafc_0%,#fff7ed_100%)] px-4 py-8 text-foreground sm:px-6">
       <div className="mx-auto max-w-5xl">
         <header className="border-b border-input pb-6">
           <div className="flex items-center gap-3 text-amber-700">

@@ -185,7 +185,11 @@ const Profile = () => {
 
   return (
     <Layout>
-      <PageHeader title={t("profilePage.title")} description={t("profilePage.desc")} />
+      <PageHeader
+        eyebrow={t("profilePage.eyebrow")}
+        title={t("profilePage.title")}
+        description={t("profilePage.desc")}
+      />
 
       {/* Anchor nav */}
       <nav className="sticky top-[80px] z-30 bg-background/85 backdrop-blur-xl border-b border-border">
@@ -205,7 +209,7 @@ const Profile = () => {
       {/* About / Vision */}
       <Section id="about">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-20 items-start">
-          <div className="lg:col-span-7 image-zoom rounded-xl overflow-hidden">
+          <div className="lg:col-span-7 image-zoom rounded-3xl overflow-hidden">
             {aboutMain?.imageUrl ? (
               <img
                 src={aboutMain.imageUrl}
@@ -237,7 +241,7 @@ const Profile = () => {
           {stats.map((s, i) => (
             <div
               key={`${s.iconKey ?? "calendar"}-${s.num}-${s.label}-${i}`}
-              className="bg-card border border-border rounded-xl p-7 text-center hover-lift"
+              className="bg-card border border-border rounded-3xl p-7 text-center hover-lift"
             >
               {(() => {
                 const Icon =
@@ -269,8 +273,8 @@ const Profile = () => {
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {values.map((v, i) => (
-            <div key={i} className="bg-card border border-border rounded-xl p-7 hover-lift">
-              <div className="w-14 h-14 rounded-2xl bg-surface-dark text-white flex items-center justify-center mb-5">
+            <div key={i} className="bg-card border border-border rounded-3xl p-7 hover-lift">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-primary text-white flex items-center justify-center mb-5 shadow-glow">
                 {(() => {
                   const Icon =
                     ABOUT_ICON_META[
@@ -307,8 +311,8 @@ const Profile = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {businessLines.map((b, i) => (
-            <div key={i} className="bg-card rounded-xl border border-border p-7 hover-lift">
-              <div className="w-12 h-12 rounded-2xl bg-surface text-primary flex items-center justify-center mb-5">
+            <div key={i} className="bg-card rounded-3xl border border-border p-7 hover-lift">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-soft text-primary flex items-center justify-center mb-5">
                 {(() => {
                   const Icon =
                     ABOUT_ICON_META[
@@ -340,7 +344,7 @@ const Profile = () => {
         {(companyChartUrl || siteChartUrl) && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-10">
             {companyChartUrl && (
-              <div className="bg-card border border-border rounded-xl p-6">
+              <div className="bg-card border border-border rounded-3xl p-6">
                 <h3 className="font-display text-xl font-extrabold mb-5">
                   {t("profilePage.org.companyChart")}
                 </h3>
@@ -353,7 +357,7 @@ const Profile = () => {
               </div>
             )}
             {siteChartUrl && (
-              <div className="bg-card border border-border rounded-xl p-6">
+              <div className="bg-card border border-border rounded-3xl p-6">
                 <h3 className="font-display text-xl font-extrabold mb-5">
                   {t("profilePage.org.siteChart")}
                 </h3>
@@ -370,7 +374,7 @@ const Profile = () => {
 
         {(boardMembers.length > 0 || directors.length > 0) && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-card border border-border rounded-xl p-8">
+            <div className="bg-card border border-border rounded-3xl p-8">
               <h3 className="font-display text-xl font-extrabold mb-6 inline-flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-primary" /> {t("profilePage.org.board")}
               </h3>
@@ -385,7 +389,7 @@ const Profile = () => {
                 ))}
               </ul>
             </div>
-            <div className="bg-card border border-border rounded-xl p-8">
+            <div className="bg-card border border-border rounded-3xl p-8">
               <h3 className="font-display text-xl font-extrabold mb-6 inline-flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-accent-orange" />{" "}
                 {t("profilePage.org.exec")}
@@ -419,7 +423,7 @@ const Profile = () => {
               <img
                 src={timelineMain.imageUrl}
                 alt=""
-                className="mt-10 rounded-xl w-full hover-lift"
+                className="mt-10 rounded-3xl w-full hover-lift"
                 loading="lazy"
               />
             ) : null}
@@ -429,7 +433,7 @@ const Profile = () => {
             <div className="space-y-10">
               {milestones.map((m, i) => (
                 <div key={i} className="relative pl-12 lg:pl-20">
-                  <div className="absolute left-0 top-1 w-9 h-9 rounded-lg bg-surface-dark text-white flex items-center justify-center lg:w-12 lg:h-12">
+                  <div className="absolute left-0 top-1 w-9 h-9 rounded-full bg-gradient-primary text-white flex items-center justify-center shadow-glow lg:w-12 lg:h-12">
                     <span className="text-[10px] font-extrabold tracking-wider lg:text-xs">
                       {m.year}
                     </span>
@@ -455,10 +459,10 @@ const Profile = () => {
           {certifications.map((c, i) => (
             <div
               key={i}
-              className={`bg-surface rounded-xl border border-border p-6 text-center hover-lift${c.imageUrl ? " cursor-pointer" : ""}`}
+              className={`bg-gradient-soft rounded-3xl border border-border p-6 text-center hover-lift${c.imageUrl ? " cursor-pointer" : ""}`}
               onClick={() => c.imageUrl && setCertLightbox(resolveUrl(c.imageUrl))}
             >
-              <div className="w-14 h-14 rounded-lg bg-surface-dark text-white flex items-center justify-center mx-auto mb-4">
+              <div className="w-14 h-14 rounded-full bg-gradient-primary text-white flex items-center justify-center mx-auto mb-4 shadow-glow">
                 <Award className="w-7 h-7" strokeWidth={1.5} />
               </div>
               <h3 className="font-display text-base font-extrabold mb-1 leading-tight">{c.name}</h3>
@@ -497,7 +501,7 @@ const Profile = () => {
                 download
                 className="flex items-center gap-5 bg-card rounded-2xl border border-border p-5 hover-lift group"
               >
-                <span className="w-12 h-12 rounded-xl bg-surface text-primary flex items-center justify-center shrink-0">
+                <span className="w-12 h-12 rounded-xl bg-gradient-soft text-primary flex items-center justify-center shrink-0">
                   <FileText className="w-6 h-6" strokeWidth={1.75} />
                 </span>
                 <div className="flex-1 min-w-0">

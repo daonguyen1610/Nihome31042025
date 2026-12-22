@@ -932,7 +932,6 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       .sort((a, b) => b.to.length - a.to.length);
     const current = matches[0];
     const crumbs: { label: string; to?: string }[] = [{ label: t("nav.dashboard"), to: "/admin" }];
-    if (location.pathname === "/my-profile") return [...crumbs, { label: t("nav.myProfile") }];
     if (!current) return crumbs;
     if (current.to === "/admin") return crumbs;
     if (current.groupLabel) crumbs.push({ label: current.groupLabel });
@@ -1011,15 +1010,20 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         aria-label={effectiveCollapsed ? item.label : undefined}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "relative flex items-center gap-2.5 rounded-lg text-[13px] font-medium transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 pointer-coarse:min-h-11",
+          "relative flex items-center gap-2.5 rounded-lg text-[13px] font-medium transition-[background-color,color,transform,box-shadow] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 pointer-coarse:min-h-11",
           effectiveCollapsed ? "px-2.5 py-2 justify-center" : "px-2.5 py-1.5",
           active
-            ? "bg-brand font-semibold text-white"
+            ? "bg-white/[0.12] font-semibold text-white ring-1 ring-inset ring-white/[0.14] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-r-full before:bg-[#EF4444]"
             : "text-slate-300/85 hover:bg-white/[0.07] hover:text-white",
+          !active && !effectiveCollapsed && "hover:translate-x-[2px]",
         )}
       >
         <item.icon
-          className={cn("h-4 w-4 shrink-0 transition-colors", active ? "text-white" : iconTint)}
+          className={cn(
+            "h-4 w-4 shrink-0 transition-colors",
+            active ? iconTint : iconTint,
+            active && "brightness-125",
+          )}
           strokeWidth={active ? 2.15 : 1.75}
           aria-hidden
         />
@@ -1053,7 +1057,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         aria-modal={!isDesktop && open ? true : undefined}
         aria-label={t("nav.dashboard")}
         className={cn(
-          "fixed lg:sticky top-0 left-0 z-40 h-dvh transition-[transform,visibility] duration-200 ease-[var(--transition-smooth)] lg:transition-none bg-[hsl(var(--admin-sidebar))] text-[hsl(var(--admin-sidebar-text))] border-r border-border flex flex-col",
+          "fixed lg:sticky top-0 left-0 z-40 h-dvh transition-[transform,width,visibility] duration-200 ease-out bg-gradient-to-b from-[#0F172A] via-[#131F38] to-[#0D1526] text-slate-200 border-r border-slate-800/80 shadow-[4px_0_24px_-8px_rgba(15,23,42,0.35)] flex flex-col",
           effectiveCollapsed ? "lg:w-16" : "lg:w-64",
           "w-64",
           open ? "translate-x-0" : "-translate-x-full max-lg:invisible lg:translate-x-0",
@@ -1159,7 +1163,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
                     id={`admin-nav-group-${g.id}`}
                     aria-hidden={!isOpen}
                     className={cn(
-                      "grid transition-[grid-template-rows,opacity] duration-200 ease-[var(--transition-smooth)]",
+                      "grid transition-[grid-template-rows,opacity] duration-200 ease-out",
                       isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
                     )}
                   >
@@ -1208,13 +1212,15 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="fixed inset-0 z-30 bg-surface-dark/50 transition-opacity duration-200 lg:hidden"
+          className="fixed inset-0 z-30 bg-slate-950/45 backdrop-blur-[2px] transition-opacity duration-200 lg:hidden"
           aria-label={t("nav.closeSidebar")}
         />
       )}
 
+      {/* Main — Crisp luminous white topbar + airy porcelain canvas */}
       <div className="flex-1 min-w-0 flex flex-col bg-workspace">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-border bg-card px-2 sm:gap-3 sm:px-5 lg:px-6">
+        {/* Compact 52px global topbar modeled after Attio / Midday / Jobber */}
+        <header className="sticky top-0 z-20 flex h-[52px] items-center gap-2 border-b border-border/85 bg-white/95 px-4 backdrop-blur-md sm:gap-3 sm:px-5 lg:px-6">
           <button
             ref={menuButtonRef}
             type="button"
@@ -1238,10 +1244,10 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             )}
           </button>
 
-          <span className="truncate text-sm font-semibold md:hidden">{pageName}</span>
+          {/* Breadcrumb */}
           <nav
             aria-label="breadcrumb"
-            className="hidden md:flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground"
+            className="hidden md:flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground"
           >
             {breadcrumb.map((c, i) => {
               const isLast = i === breadcrumb.length - 1;
@@ -1271,18 +1277,18 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             })}
           </nav>
 
-          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+          <div className="ml-auto flex items-center gap-2 sm:gap-2.5">
             <button
               type="button"
               onClick={() => setJumpOpen(true)}
               aria-label={t("nav.findPage")}
-              className="inline-flex h-9 pointer-coarse:min-w-11 pointer-coarse:h-11 justify-center items-center gap-2 rounded-lg border border-border/90 bg-workspace px-2.5 text-sm text-muted-foreground transition-[border-color,background-color,color] duration-150 hover:border-slate-300 hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-56"
+              className="inline-flex h-8 pointer-coarse:h-11 items-center gap-2 rounded-lg border border-border/90 bg-slate-50/85 px-2.5 text-[12.5px] text-slate-500 transition-[border-color,background-color,color] duration-150 hover:border-slate-300 hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-56"
             >
-              <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+              <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
               <span className="hidden lg:inline flex-1 text-left truncate">
                 {t("nav.findPage")}
               </span>
-              <kbd className="hidden xl:inline-flex items-center rounded border border-border/80 bg-white px-1.5 py-0.5 font-mono text-xs font-medium text-muted-foreground">
+              <kbd className="hidden xl:inline-flex items-center rounded border border-border/80 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-500">
                 Ctrl K
               </kbd>
             </button>
@@ -1292,23 +1298,26 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg p-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="group flex items-center gap-2 pl-2 md:border-l md:border-slate-200 rounded-full md:rounded-lg p-1 hover:bg-slate-100/90 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
                   aria-label={t("nav.userMenu")}
                 >
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-dark text-sm font-semibold text-white">
-                    {user?.fullName?.trim().charAt(0).toUpperCase() || (
-                      <UserIcon className="size-4" />
-                    )}
-                  </span>
-                  <span className="hidden max-w-36 truncate text-sm font-medium xl:block">
-                    {user?.fullName}
-                  </span>
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#2563EB] to-[#4F46E5] text-white shadow-sm ring-2 ring-transparent transition-[box-shadow,transform] duration-150 group-hover:ring-blue-200 group-hover:scale-[1.03] flex items-center justify-center font-semibold text-xs">
+                    {user?.fullName?.[0]?.toUpperCase() ?? "A"}
+                  </div>
+                  <div className="hidden md:block text-xs text-left">
+                    <p className="font-semibold leading-tight text-foreground">
+                      {user?.fullName ?? "Admin"}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {user?.email ?? "admin@nicon.vn"}
+                    </p>
+                  </div>
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64">
-                <DropdownMenuLabel className="break-words font-normal">
-                  <p className="text-sm font-medium">{user?.fullName || t("nav.myProfile")}</p>
-                  {user?.email && <p className="text-xs text-muted-foreground">{user.email}</p>}
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="font-normal">
+                  <p className="text-sm font-medium">{user?.fullName ?? "Admin"}</p>
+                  <p className="text-xs text-muted-foreground">{user?.email ?? "admin@nicon.vn"}</p>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>

@@ -17,7 +17,7 @@ const Forbidden = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-workspace p-6">
+    <div className="flex min-h-screen items-center justify-center bg-muted px-6">
       <div className="max-w-md text-center">
         <h1 className="mb-4 text-4xl font-bold">403</h1>
         <p className="mb-2 text-xl font-semibold text-foreground">{t("forbidden.title")}</p>

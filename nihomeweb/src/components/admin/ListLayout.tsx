@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Columns3, Info, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -53,23 +53,22 @@ export function PageHeader({
   description?: string;
   actions?: ReactNode;
 }) {
+  const { t } = useI18n();
   return (
-    <header className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+    <header className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
         <h1 className="text-xl font-semibold tracking-tight sm:text-2xl text-foreground">
           {title}
         </h1>
         {/* The count sits beside the heading, so the heading is still just the page's name. */}
         {count !== undefined && (
-          <span className="font-mono text-sm font-medium tabular-nums text-muted-foreground">
+          <span className="inline-flex items-center rounded-md border border-border bg-workspace/80 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
             {groupNumber(count)}
           </span>
         )}
         {description && <HelpButton>{description}</HelpButton>}
       </div>
-      {actions && (
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>
-      )}
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }
@@ -111,7 +110,7 @@ export function ListTabs<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(tab.value)}
             className={cn(
-              "flex shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-sm font-medium transition-[color,background-color,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
+              "flex shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-[13px] font-medium transition-[color,background-color,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
               active
                 ? "border-brand font-semibold text-foreground"
                 : "border-transparent text-muted-foreground hover:bg-muted/45 hover:text-foreground",
@@ -121,7 +120,7 @@ export function ListTabs<T extends string>({
             {tab.count !== undefined && (
               <span
                 className={cn(
-                  "rounded-md px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums leading-4",
+                  "rounded-md px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums leading-4",
                   tab.urgent && tab.count > 0
                     ? "bg-danger-soft text-danger-strong"
                     : active
@@ -170,7 +169,7 @@ export function PageTabs<T extends string>({
             data-testid={tab.testId}
             // The page renders the panel itself, so there is no tab panel to point at.
             aria-controls={undefined}
-            className="min-h-9 pointer-coarse:min-h-11 shrink-0 rounded-none rounded-t-md border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground ring-offset-0 transition-[color,background-color,border-color] duration-150 hover:bg-muted/45 hover:text-foreground focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=active]:border-brand data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-none"
+            className="min-h-9 pointer-coarse:min-h-11 shrink-0 rounded-none rounded-t-md border-b-2 border-transparent px-3 py-2 text-[13px] text-muted-foreground ring-offset-0 transition-[color,background-color,border-color] duration-150 hover:bg-muted/45 hover:text-foreground focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=active]:border-brand data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-none"
           >
             {tab.label}
           </TabsTrigger>
@@ -237,15 +236,10 @@ export function ListPanel({
   footer?: ReactNode;
 }) {
   const { t } = useI18n();
-  const filterId = useId();
   return (
     <section className="erp-surface overflow-hidden rounded-xl border border-border/85 bg-card">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border/80 bg-card px-4 py-3">
-        <div
-          className={cn("min-w-0 basis-full sm:flex-1 sm:basis-56 sm:max-w-md", searchClassName)}
-        >
-          {search}
-        </div>
+      <div className="flex flex-wrap items-center gap-2 border-b border-border/80 bg-workspace/70 px-3.5 py-2.5">
+        <div className={cn("min-w-0 flex-1 basis-56 sm:max-w-md", searchClassName)}>{search}</div>
         <Button
           type="button"
           variant="outline"
@@ -255,13 +249,12 @@ export function ListPanel({
               "border-info/50 bg-info-soft text-info-strong hover:bg-info-soft hover:text-info-strong",
           )}
           aria-expanded={filtersOpen}
-          aria-controls={filtersOpen ? filterId : undefined}
           onClick={() => onFiltersOpenChange(!filtersOpen)}
         >
           <SlidersHorizontal />
           {t("list.filters")}
           {filterCount > 0 && (
-            <span className="rounded-md bg-info px-1.5 font-mono text-xs leading-4 text-white tabular-nums">
+            <span className="rounded-md bg-info px-1.5 font-mono text-[11px] leading-4 text-white tabular-nums">
               {groupNumber(filterCount)}
             </span>
           )}
@@ -279,10 +272,7 @@ export function ListPanel({
         {tools && <div className="ml-auto flex items-center gap-2">{tools}</div>}
       </div>
       {filtersOpen && (
-        <div
-          id={filterId}
-          className="animate-erp-reveal grid gap-3 border-b border-border/80 bg-workspace px-4 py-4 sm:grid-cols-2 lg:grid-cols-4"
-        >
+        <div className="animate-erp-reveal grid gap-3 border-b border-border/80 bg-workspace/45 px-4 py-3.5 sm:grid-cols-2 lg:grid-cols-4">
           {filters}
         </div>
       )}

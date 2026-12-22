@@ -1,5 +1,14 @@
 import { Link } from "react-router-dom";
-import { Mail, Phone, MapPin, ArrowUpRight } from "lucide-react";
+import {
+  Facebook,
+  Youtube,
+  Instagram,
+  Linkedin,
+  Mail,
+  Phone,
+  MapPin,
+  ArrowUpRight,
+} from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import logoNicon from "@/assets/logo-nicon.png";
 
@@ -17,8 +26,11 @@ const Footer = () => {
 
   return (
     <footer className="bg-surface-dark text-surface-dark-foreground relative overflow-hidden">
-      <div className="container-custom relative py-12 lg:py-16">
-        <div className="mb-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center pb-12 border-b border-white/10">
+      <div className="absolute -top-32 -right-32 w-96 h-96 rounded-full bg-primary/20 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-32 -left-32 w-96 h-96 rounded-full bg-accent-orange/15 blur-3xl pointer-events-none" />
+
+      <div className="container-custom relative py-20 lg:py-24">
+        <div className="mb-16 lg:mb-20 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center pb-12 border-b border-white/10">
           <div className="lg:col-span-7">
             <h3 className="font-display text-3xl md:text-4xl lg:text-5xl font-bold leading-[1.1] text-balance">
               {t("contact.form.title")}
@@ -26,7 +38,7 @@ const Footer = () => {
           </div>
           <Link
             to="/contact"
-            className="lg:col-span-5 lg:justify-self-end bg-card text-foreground px-6 py-3 rounded-lg text-sm font-bold inline-flex items-center justify-center gap-2"
+            className="lg:col-span-5 btn-gradient text-white px-6 py-3 rounded-full text-sm font-bold inline-flex items-center justify-center gap-2"
           >
             {t("site.nav.contact")} <ArrowUpRight className="w-4 h-4" />
           </Link>
@@ -44,6 +56,23 @@ const Footer = () => {
             <p className="text-white/70 text-base leading-relaxed max-w-md mb-8">
               {t("footer.brand.desc")}
             </p>
+            <div className="flex items-center gap-3">
+              {[
+                { Icon: Facebook, label: "Facebook" },
+                { Icon: Youtube, label: "Youtube" },
+                { Icon: Instagram, label: "Instagram" },
+                { Icon: Linkedin, label: "LinkedIn" },
+              ].map(({ Icon, label }) => (
+                <a
+                  key={label}
+                  href="#"
+                  aria-label={label}
+                  className="w-14 h-14 rounded-2xl border-2 border-white/20 bg-card/10 flex items-center justify-center hover:bg-gradient-primary hover:border-transparent hover:scale-110 hover:shadow-glow transition-all"
+                >
+                  <Icon className="w-6 h-6" strokeWidth={2} />
+                </a>
+              ))}
+            </div>
           </div>
 
           <div className="lg:col-span-3">
@@ -71,13 +100,13 @@ const Footer = () => {
             </h4>
             <ul className="space-y-4 text-white/80">
               <li className="flex items-start gap-3">
-                <span className="w-9 h-9 rounded-full bg-white/10 text-white flex items-center justify-center shrink-0">
+                <span className="w-9 h-9 rounded-full bg-primary/15 text-primary flex items-center justify-center shrink-0">
                   <MapPin className="w-4 h-4" />
                 </span>
                 <span className="pt-1.5">{t("footer.address")}</span>
               </li>
               <li className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-full bg-white/10 text-white flex items-center justify-center shrink-0">
+                <span className="w-9 h-9 rounded-full bg-primary/15 text-primary flex items-center justify-center shrink-0">
                   <Phone className="w-4 h-4" />
                 </span>
                 <a href="tel:0909450266" className="hover:text-primary transition-colors">
@@ -85,7 +114,7 @@ const Footer = () => {
                 </a>
               </li>
               <li className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-full bg-white/10 text-white flex items-center justify-center shrink-0">
+                <span className="w-9 h-9 rounded-full bg-primary/15 text-primary flex items-center justify-center shrink-0">
                   <Mail className="w-4 h-4" />
                 </span>
                 <a href="mailto:sale@nicon.vn" className="hover:text-primary transition-colors">
