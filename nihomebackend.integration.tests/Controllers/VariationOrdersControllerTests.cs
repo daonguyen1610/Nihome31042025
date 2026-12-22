@@ -146,6 +146,11 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
         using var forbidden = await SubmitAsync(withinLimit, HttpStatusCode.Forbidden);
         using (var preview = await Client.GetAsync($"{requests}/{withinLimit.GetProperty("id").GetInt32()}/boq-excess"))
             preview.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound);
+        // Holding every permission is not enough: the request belongs to the person who raised it.
+        await LoginAsync("ADMIN");
+        using (var preview = await Client.GetAsync($"{requests}/{withinLimit.GetProperty("id").GetInt32()}/boq-excess"))
+            preview.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound);
+        await LoginAsync("SITE_COMMANDER");
 
         await LoginAsync("PROCUREMENT");
         await CheckDraftAsync(withinLimit);

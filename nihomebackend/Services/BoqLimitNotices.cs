@@ -85,26 +85,31 @@ public static class BoqLimitNotices
             foreach (var reviewer in await permissions.ActiveHoldersAsync(db, CmReviewPermission, ct))
                 if (await access.CanViewOperationalProjectAsync(reviewer, projectId, ct)) reviewers.Add(reviewer);
             var recipients = audience.SiteTeam.Union(audience.Escalation).Union(reviewers).ToHashSet();
+            // shortcut: check then insert, as for the levels above; two sends for one request in the same instant may both go.
             var sent = await db.Notifications.AsNoTracking()
                 .Where(x => x.TemplateCode == RedTemplate && x.RefEntityType == refEntityType && x.RefEntityId == refEntityId)
                 .Select(x => x.UserId)
                 .ToListAsync(ct);
             var due = recipients.Except(sent).ToList();
             if (due.Count == 0) return recipients;
-            var codes = await db.ProjectBoqLines.AsNoTracking().Where(x => boqLineIds.Contains(x.Id))
-                .OrderBy(x => x.ItemCode).Select(x => x.ItemCode).ToListAsync(ct);
+            var lines = await db.ProjectBoqLines.AsNoTracking().Where(x => boqLineIds.Contains(x.Id))
+                .OrderBy(x => x.ItemCode).Select(x => new { x.ItemCode, x.ProjectBoqRevisionId }).ToListAsync(ct);
             var data = new Dictionary<string, string>
             {
                 ["projectCode"] = audience.ProjectCode,
                 ["requestCode"] = requestCode,
-                ["itemCodes"] = string.Join(", ", codes),
+                ["itemCodes"] = string.Join(", ", lines.Select(x => x.ItemCode)),
             };
-            // Someone who cannot open the request lands on the variation orders instead of a refusal.
+            // Each person gets a page they can open: the request, else the variation orders, else the BOQ.
             var viewers = await permissions.FilterByRolePermissionAsync(due, viewPermission, ct);
+            var others = due.Except(viewers).ToList();
+            var variationViewers = await permissions.FilterByRolePermissionAsync(others, VariationViewPermission, ct);
             var links = new (IEnumerable<int> Users, string Url)[]
             {
                 (viewers, url),
-                (due.Except(viewers), $"/admin/construction/variation-orders?projectId={projectId}"),
+                (variationViewers, $"/admin/construction/variation-orders?projectId={projectId}"),
+                (others.Except(variationViewers),
+                    $"/admin/procurement-control/projects/{projectId}/boq/{lines.FirstOrDefault()?.ProjectBoqRevisionId}"),
             };
             foreach (var (users, link) in links)
                 await notifications.NotifyManyFromTemplateAsync(users.ToList(), RedTemplate, data,

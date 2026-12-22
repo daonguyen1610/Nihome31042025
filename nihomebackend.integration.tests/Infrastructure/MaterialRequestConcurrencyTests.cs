@@ -19,6 +19,7 @@ public sealed class MaterialRequestConcurrencyTests
     [SqlEvidenceTheory]
     [InlineData(10, 1)]
     [InlineData(5, 2)]
+    [InlineData(6, 1)]
     public async Task TwoSubmissionsForTheLastTenUnits_ReserveOnlyWhatFits(int quantity, int accepted)
     {
         var connection = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("NICON_SQL_TEST_CONNECTION"))
@@ -74,7 +75,7 @@ public sealed class MaterialRequestConcurrencyTests
             var winner = drafts[Array.IndexOf(results, HttpStatusCode.OK)];
             (await Submit(winner)).Should().Be(HttpStatusCode.OK);
             (await db.MaterialRequestLines.Where(x => x.MaterialRequest.Status == MaterialRequestStatus.PendingSiteCheck)
-                .SumAsync(x => x.RequestedQuantity)).Should().Be(10m);
+                .SumAsync(x => x.RequestedQuantity)).Should().Be(quantity * accepted);
         }
         finally
         {

@@ -86,24 +86,27 @@ public sealed class BoqExcessTests
         db.Users.AddRange(
             new ApplicationUser { Id = manager, IsActive = true, PhoneNumber = "0900000001" },
             new ApplicationUser { Id = outsider, IsActive = true, PhoneNumber = "0900000002" });
+        db.ProjectBoqLines.Add(new() { Id = 1, ProjectBoqRevisionId = 3, ItemCode = "STEEL", Unit = "tan" });
         await db.SaveChangesAsync();
         var permissions = new Mock<IPermissionService>();
         permissions.Setup(x => x.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
                 BoqLimitNotices.CmReviewPermission, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new HashSet<int> { manager, outsider });
-        foreach (var code in new[] { BoqLimitNotices.SiteTeamPermission, ProcurementService.BuyerPermission, "request.view" })
+        foreach (var code in new[] { BoqLimitNotices.SiteTeamPermission, ProcurementService.BuyerPermission,
+                     BoqLimitNotices.VariationViewPermission, "request.view" })
             permissions.Setup(x => x.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
                     code, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new HashSet<int>());
         var notifications = new Mock<INotificationService>();
 
         var told = await BoqLimitNotices.SendRedAsync(db, permissions.Object, notifications.Object, null, 5,
-            EntityTypes.MaterialRequest, 9, "MR-9", [], "/request", "request.view");
+            EntityTypes.MaterialRequest, 9, "MR-9", [1], "/request", "request.view");
 
         Assert.Equal([manager], told);
         var call = Assert.Single(notifications.Invocations,
             x => x.Method.Name == nameof(INotificationService.NotifyManyFromTemplateAsync) &&
                 ((IEnumerable<int>)x.Arguments[0]).Any());
-        Assert.Contains("/admin/construction/variation-orders?projectId=5", call.Arguments);
+        // Cannot open the request nor the variation orders: the BOQ page is left.
+        Assert.Contains("/admin/procurement-control/projects/5/boq/3", call.Arguments);
     }
 }

@@ -678,7 +678,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         var rows = await ReadJsonAsync(await Client.GetAsync($"{item}/boq-excess"));
         rows.EnumerateArray().Single().GetProperty("sent").GetDecimal().Should().Be(10m);
         // Only the person who may submit the request sees its split.
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PROCUREMENT"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_COMMANDER"));
         using (var preview = await Client.GetAsync($"{item}/boq-excess"))
             preview.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound);
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
@@ -713,7 +713,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         // The need date passed while it waited: it has to be entered again.
         await WithDbAsync(async db =>
         {
-            (await db.ConstructionResourceRequests.SingleAsync(x => x.Id == waiting.Id)).NeedByDate = DateTime.UtcNow.AddDays(-2);
+            (await db.ConstructionResourceRequests.SingleAsync(x => x.Id == waiting.Id)).NeedByDate = DateTime.UtcNow.Date;
             return await db.SaveChangesAsync();
         });
         using var late = await SendAsync(HttpMethod.Post, $"{path}/{waiting.Id}/submit",

@@ -383,7 +383,8 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
 
         EnsureResourceCanSubmit(row, userId);
         // #740: a request can wait weeks for its variation order, so its need date may be gone by now.
-        if (BoqExcess.WaitingSource(row.ApprovalHistoryJson) is not null && row.NeedByDate.Date < DateTime.UtcNow.Date)
+        // Same rule as the material request the site check creates from it.
+        if (BoqExcess.WaitingSource(row.ApprovalHistoryJson) is not null && row.NeedByDate <= DateTime.UtcNow)
             throw new ConstructionOperationException(NeedByDateInPast);
         CrmConcurrency.Apply(db, row, request.RowVersion!);
         var now = DateTime.UtcNow;
