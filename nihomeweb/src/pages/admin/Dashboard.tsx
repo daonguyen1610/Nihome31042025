@@ -1,4 +1,3 @@
-import { formatContentDate, recentPostMonths } from "@/lib/contentDate";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { FileText, Building2, Briefcase, ArrowUpRight, Plus, Users } from "lucide-react";
@@ -14,10 +13,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
-
+import { getCurrentUser } from "@/lib/auth";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
-import { ListSkeleton, PageEmpty, PageError, InlineWarning } from "@/components/PageState";
+import { ListSkeleton, PageEmpty } from "@/components/PageState";
 import { PageHeader } from "@/components/admin/ListLayout";
 import { StatTile } from "@/components/admin/StatTile";
 import { AttentionPanel } from "@/components/admin/AttentionPanel";
@@ -26,15 +25,11 @@ import { useActivities, useProjects, useJobPositions } from "@/hooks/useContentA
 
 const Dashboard = () => {
   const { t } = useI18n();
-
+  const user = getCurrentUser();
   const { has } = usePermissions();
-  const { data: activities, error: activitiesError, refetch: retryActivities } = useActivities();
-  const { data: projects, error: projectsError, refetch: retryProjects } = useProjects();
-  const {
-    data: jobPositions,
-    error: jobPositionsError,
-    refetch: retryJobPositions,
-  } = useJobPositions();
+  const { data: activities } = useActivities();
+  const { data: projects } = useProjects();
+  const { data: jobPositions } = useJobPositions();
 
   const totalPosts = (activities ?? []).length;
   const ongoingProjects = (projects ?? []).filter((p) => p.status === "ongoing").length;
@@ -47,7 +42,33 @@ const Dashboard = () => {
 
   const recentPosts = (activities ?? []).slice(0, 5);
 
-  const postsOverTime = useMemo(() => recentPostMonths(activities ?? []), [activities]);
+  const postsOverTime = useMemo(() => {
+    const buckets = new Map<string, number>();
+
+    (activities ?? []).forEach((activity) => {
+      if (!activity.date) return;
+      const parts = activity.date.split(".");
+      if (parts.length < 3) return;
+
+      const month = parts[1];
+      const year = parts[2];
+      if (!month || !year) return;
+
+      const key = `${month}/${year}`;
+      buckets.set(key, (buckets.get(key) ?? 0) + 1);
+    });
+
+    const entries = Array.from(buckets.entries()).map(([month, count]) => ({ month, count }));
+    entries.sort((a, b) => {
+      const [aMonth, aYear] = a.month.split("/");
+      const [bMonth, bYear] = b.month.split("/");
+      const aDate = new Date(Number(aYear), Number(aMonth) - 1, 1).getTime();
+      const bDate = new Date(Number(bYear), Number(bMonth) - 1, 1).getTime();
+      return aDate - bDate;
+    });
+
+    return entries.slice(-12);
+  }, [activities]);
 
   const canActivities = has(ADMIN_PERMS.activities);
   const canProjects = has(ADMIN_PERMS.projects);
@@ -185,7 +206,7 @@ const Dashboard = () => {
       <div className="space-y-5">
         <PageHeader
           title={t("dash.overview")}
-
+          description={`${t("dash.welcome")}, ${user?.name ?? "Admin"}`}
           actions={
             <>
               {canOperationalProjects && (
@@ -205,6 +226,17 @@ const Dashboard = () => {
             </>
           }
         />
+
+        {stats.length > 0 && (
+          <section
+            aria-label={t("dash.overview")}
+            className={`erp-surface grid overflow-hidden rounded-xl border border-border/85 bg-card divide-y divide-border/75 sm:divide-x sm:divide-y-0 ${statsGridClass}`}
+          >
+            {stats.map((s) => (
+              <StatTile key={s.label} {...s} variant="strip" value={s.value ?? "—"} />
+            ))}
+          </section>
+        )}
 
         {(showAttention || showFunnel) && (
           <div
@@ -227,20 +259,6 @@ const Dashboard = () => {
           </div>
         )}
 
-        {stats.length > 0 && (
-          <section
-            aria-label={t("dash.overview")}
-            className={`erp-surface grid overflow-hidden rounded-xl border border-border/85 bg-card divide-y divide-border/75 sm:divide-x sm:divide-y-0 ${statsGridClass}`}
-          >
-            {stats.map((s) => (
-              <StatTile key={s.label} {...s} variant="strip" value={s.value ?? "—"} />
-            ))}
-          </section>
-        )}
-
-        {canRecruitment && jobPositionsError && (
-          <InlineWarning message={jobPositionsError} onRetry={retryJobPositions} />
-        )}
         {/* Charts row */}
         {(canActivities || canProjects) && (
           <div
@@ -269,9 +287,7 @@ const Dashboard = () => {
                   )}
                 </div>
                 <div className="p-4 sm:p-5">
-                  {activitiesError ? (
-                    <PageError message={activitiesError} onRetry={retryActivities} />
-                  ) : !activities ? (
+                  {!activities ? (
                     <ListSkeleton rows={4} />
                   ) : postsOverTime.length === 0 ? (
                     <PageEmpty message={t("common.noData")} />
@@ -316,9 +332,7 @@ const Dashboard = () => {
                   )}
                 </div>
                 <div className="p-4 sm:p-5">
-                  {projectsError ? (
-                    <PageError message={projectsError} onRetry={retryProjects} />
-                  ) : !projects ? (
+                  {!projects ? (
                     <ListSkeleton rows={4} />
                   ) : projectStatusData.length === 0 ? (
                     <PageEmpty message={t("common.noData")} />
@@ -381,9 +395,7 @@ const Dashboard = () => {
                   </Link>
                 </div>
                 <div className="p-4 sm:p-5">
-                  {activitiesError ? (
-                    <PageError message={activitiesError} onRetry={retryActivities} />
-                  ) : !activities ? (
+                  {!activities ? (
                     <ListSkeleton rows={4} />
                   ) : recentPosts.length === 0 ? (
                     <PageEmpty message={t("common.noData")} />
@@ -407,7 +419,7 @@ const Dashboard = () => {
                               {p.title}
                             </p>
                             <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
-                              {formatContentDate(p.date ?? "")} · {p.category}
+                              {p.date} · {p.category}
                             </p>
                           </div>
                         </Link>

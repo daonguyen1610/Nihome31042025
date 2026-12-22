@@ -48,7 +48,7 @@ export function ProjectRegisterTable<T extends ProjectRow>({
           <th scope="col" className="px-4 py-3 font-medium">
             {labels[0]}
           </th>
-          <th scope="col" className="w-1/3 px-4 py-3 font-medium">
+          <th scope="col" className="w-2/5 px-4 py-3 font-medium">
             {labels[1]}
           </th>
           <th scope="col" className="w-1/5 px-4 py-3 font-medium">
@@ -71,9 +71,9 @@ export function ProjectRegisterTable<T extends ProjectRow>({
           <tr
             role="row"
             key={`${row.kind ?? register}-${row.id}`}
-            className="relative grid grid-cols-[minmax(0,1fr)_auto] gap-3 px-4 py-4 hover:bg-workspace focus-within:bg-info-soft md:table-row"
+            className="relative grid grid-cols-[minmax(0,1fr)_auto] gap-3 px-4 py-3 hover:bg-workspace focus-within:bg-info-soft md:table-row"
           >
-            <td role="cell" className="col-span-2 min-w-0 [overflow-wrap:anywhere] md:px-4 md:py-3">
+            <td role="cell" className="col-span-2 min-w-0 break-words md:px-4 md:py-3">
               <span className="mb-1 block text-xs text-muted-foreground md:hidden">
                 {labels[0]}
               </span>
@@ -81,15 +81,15 @@ export function ProjectRegisterTable<T extends ProjectRow>({
             </td>
             <td
               role="cell"
-              className="col-span-2 min-w-0 [overflow-wrap:anywhere] text-muted-foreground md:px-4 md:py-3"
+              className="col-span-2 min-w-0 break-words text-muted-foreground md:px-4 md:py-3"
             >
               <span className="mb-1 block text-xs md:hidden">{labels[1]}</span>
-              <span className="block font-mono text-xs font-medium text-muted-foreground">
+              <span className="font-mono text-xs font-medium text-foreground">
                 {row.projectCode}
               </span>
-              {!projects && <span className="mt-1 block text-foreground">{row.projectName}</span>}
+              {!projects && ` · ${row.projectName}`}
             </td>
-            <td role="cell" className="min-w-0 [overflow-wrap:anywhere] md:px-4 md:py-3">
+            <td role="cell" className="min-w-0 break-words md:px-4 md:py-3">
               <span className="mb-1 block text-xs text-muted-foreground md:hidden">
                 {labels[2]}
               </span>
@@ -97,7 +97,7 @@ export function ProjectRegisterTable<T extends ProjectRow>({
             </td>
             <td
               role="cell"
-              className="text-right text-sm tabular-nums text-muted-foreground md:px-4 md:py-3"
+              className="text-right text-xs tabular-nums text-muted-foreground md:px-4 md:py-3"
             >
               <span className="mb-1 block md:hidden">{labels[3]}</span>
               {row.updatedAt && (

@@ -1,8 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
-import AuthLayout from "@/components/auth/AuthLayout";
-import { Input } from "@/components/ui/input";
+import { Phone, Lock, ArrowRight } from "lucide-react";
+import Layout from "@/components/layout/Layout";
 import { useToast } from "@/hooks/use-toast";
 import { useI18n, translateError } from "@/lib/i18n";
 import { isAdminRole } from "@/lib/auth";
@@ -45,56 +44,71 @@ const Login = () => {
   };
 
   return (
-    <AuthLayout>
-      <h1 className="font-display text-3xl md:text-4xl font-bold mb-4 tracking-tight">
-        {t("auth.login.titleA")} <span className="text-foreground">{t("auth.login.titleB")}</span>
-      </h1>
-      <p className="text-muted-foreground text-sm mb-8">{t("auth.login.desc")}</p>
+    <Layout>
+      <section className="min-h-screen pt-32 pb-20 bg-gradient-soft relative overflow-hidden">
+        <div className="absolute -top-40 -right-40 w-[500px] h-[500px] bg-primary/15 rounded-full blur-3xl" />
+        <div className="absolute -bottom-40 -left-40 w-[500px] h-[500px] bg-accent-orange/15 rounded-full blur-3xl" />
 
-      <form onSubmit={submit} className="space-y-4">
-        <label className="grid gap-2 text-sm font-medium">
-          {t("auth.phoneWithEmail")}
-          <Input
-            required
-            type="text"
-            autoComplete="username"
-            value={identifier}
-            onChange={(e) => setIdentifier(e.target.value)}
-            className="h-11 font-normal md:text-sm"
-          />
-        </label>
-        <label className="grid gap-2 text-sm font-medium">
-          {t("auth.password")}
-          <Input
-            required
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="h-11 font-normal md:text-sm"
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={loading}
-          className="btn-pill btn-gradient text-white w-full py-3.5 text-sm disabled:opacity-60"
-        >
-          {loading ? (
-            t("auth.processing")
-          ) : (
-            <>
-              {t("auth.login.btn")} <ArrowRight className="w-4 h-4" />
-            </>
-          )}
-        </button>
-      </form>
+        <div className="container-custom relative">
+          <div className="max-w-md mx-auto bg-card border border-border rounded-3xl p-8 lg:p-10 shadow-elegant">
+            <p className="eyebrow text-primary mb-5 justify-center">{t("auth.login.eyebrow")}</p>
+            <h1 className="font-display text-3xl md:text-4xl font-extrabold text-center mb-3 tracking-tight">
+              {t("auth.login.titleA")}{" "}
+              <span className="text-gradient-primary">{t("auth.login.titleB")}</span>
+            </h1>
+            <p className="text-center text-muted-foreground text-sm mb-8">{t("auth.login.desc")}</p>
 
-      <div className="text-center mt-4">
-        <Link to="/forgot-password" className="text-sm text-primary link-underline">
-          {t("auth.login.forgot")}
-        </Link>
-      </div>
-    </AuthLayout>
+            <form onSubmit={submit} className="space-y-4">
+              <div className="relative">
+                <Phone className="w-4 h-4 absolute left-5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  aria-label={t("auth.phoneWithEmail")}
+                  required
+                  type="text"
+                  autoComplete="username"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder={t("auth.phoneWithEmail")}
+                  className="w-full bg-secondary rounded-full pl-12 pr-5 py-3.5 text-sm border border-transparent focus:border-primary focus:bg-background outline-none transition"
+                />
+              </div>
+              <div className="relative">
+                <Lock className="w-4 h-4 absolute left-5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  aria-label={t("auth.password")}
+                  required
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={t("auth.password")}
+                  className="w-full bg-secondary rounded-full pl-12 pr-5 py-3.5 text-sm border border-transparent focus:border-primary focus:bg-background outline-none transition"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loading}
+                className="btn-pill btn-gradient text-white w-full py-3.5 text-sm uppercase tracking-wider disabled:opacity-60"
+              >
+                {loading ? (
+                  t("auth.processing")
+                ) : (
+                  <>
+                    {t("auth.login.btn")} <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div className="text-center mt-4">
+              <Link to="/forgot-password" className="text-sm text-primary link-underline">
+                {t("auth.login.forgot")}
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+    </Layout>
   );
 };
 

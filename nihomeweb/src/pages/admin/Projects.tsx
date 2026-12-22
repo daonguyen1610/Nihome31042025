@@ -1,4 +1,3 @@
-import ProjectImage from "@/components/ProjectImage";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Outlet } from "react-router-dom";
 import { Plus, MapPin, Maximize2, Edit, Trash2, Eye, Search } from "lucide-react";
@@ -280,10 +279,15 @@ const AdminProjects = () => {
                   </div>
                   <Link
                     to={`/admin/projects/${p.slug}`}
-                    aria-label={p.name}
-                    className="relative grid place-items-center aspect-[16/10] overflow-hidden bg-muted"
+                    className="relative block aspect-[16/10] overflow-hidden bg-muted"
                   >
-                    <ProjectImage project={p} />
+                    <img
+                      loading="lazy"
+                      decoding="async"
+                      src={p.imageUrl}
+                      alt={p.name}
+                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                    />
                     <Badge
                       variant="outline"
                       className={cn(
@@ -306,10 +310,10 @@ const AdminProjects = () => {
                         lang,
                       );
                       return label ? (
-                        <p className="mb-1 text-xs font-semibold text-primary">{label}</p>
+                        <p className="mb-1 text-[11px] font-semibold text-primary">{label}</p>
                       ) : null;
                     })()}
-                    <h3 className="mb-2 line-clamp-2 text-base font-semibold text-foreground">
+                    <h3 className="mb-2 line-clamp-1 text-base font-semibold text-foreground">
                       {p.name}
                     </h3>
                     <div className="mb-3 space-y-1 text-xs text-muted-foreground">

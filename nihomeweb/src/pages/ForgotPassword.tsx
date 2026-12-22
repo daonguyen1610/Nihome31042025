@@ -1,8 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
-import AuthLayout from "@/components/auth/AuthLayout";
-import { Input } from "@/components/ui/input";
+import { Phone, Lock, ArrowRight, KeyRound } from "lucide-react";
+import Layout from "@/components/layout/Layout";
 import OtpResendButton from "@/components/auth/OtpResendButton";
 import { useToast } from "@/hooks/use-toast";
 import { useI18n, translateError } from "@/lib/i18n";
@@ -103,135 +102,158 @@ const ForgotPassword = () => {
     return false;
   };
 
+  const cardClass =
+    "max-w-md mx-auto bg-card border border-border rounded-3xl p-8 lg:p-10 shadow-elegant";
+  const inputClass =
+    "w-full bg-secondary rounded-full pl-12 pr-5 py-3.5 text-sm border border-transparent focus:border-primary focus:bg-background outline-none transition";
+
   return (
-    <AuthLayout>
-      {step === "done" ? (
-        <div>
-          <h1 className="font-display text-3xl font-bold mb-4 tracking-tight">
-            {t("auth.forgot.doneTitle")}
-          </h1>
-          <p className="text-muted-foreground text-sm mb-8">{t("auth.forgot.doneDesc")}</p>
-          <button
-            onClick={() => navigate("/login")}
-            className="btn-pill btn-gradient text-white w-full py-3.5 text-sm "
-          >
-            {t("auth.login.btn")} <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
-      ) : step === "newPassword" ? (
-        <div>
-          <h1 className="font-display text-3xl font-bold mb-4 tracking-tight">
-            {t("auth.forgot.newPwdTitle")}
-          </h1>
-          <form onSubmit={submitNewPassword} className="space-y-4">
-            <label className="grid gap-2 text-sm font-medium">
-              {t("auth.forgot.newPwd")}
-              <Input
-                required
-                type="password"
-                autoComplete="new-password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                minLength={6}
-                className="h-11 font-normal md:text-sm"
+    <Layout>
+      <section className="min-h-screen pt-32 pb-20 bg-gradient-soft relative overflow-hidden">
+        <div className="absolute -top-40 -right-40 w-[500px] h-[500px] bg-primary/15 rounded-full blur-3xl" />
+        <div className="absolute -bottom-40 -left-40 w-[500px] h-[500px] bg-accent-orange/15 rounded-full blur-3xl" />
+
+        <div className="container-custom relative">
+          {step === "done" ? (
+            <div className={cardClass}>
+              <h1 className="font-display text-3xl font-extrabold text-center mb-3 tracking-tight">
+                {t("auth.forgot.doneTitle")}
+              </h1>
+              <p className="text-center text-muted-foreground text-sm mb-8">
+                {t("auth.forgot.doneDesc")}
+              </p>
+              <button
+                onClick={() => navigate("/login")}
+                className="btn-pill btn-gradient text-white w-full py-3.5 text-sm uppercase tracking-wider"
+              >
+                {t("auth.login.btn")} <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          ) : step === "newPassword" ? (
+            <div className={cardClass}>
+              <p className="eyebrow text-primary mb-5 justify-center">{t("auth.forgot.eyebrow")}</p>
+              <h1 className="font-display text-3xl font-extrabold text-center mb-3 tracking-tight">
+                {t("auth.forgot.newPwdTitle")}
+              </h1>
+              <form onSubmit={submitNewPassword} className="space-y-4">
+                <div className="relative">
+                  <Lock className="w-4 h-4 absolute left-5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    aria-label={t("auth.forgot.newPwd")}
+                    required
+                    type="password"
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder={t("auth.forgot.newPwd")}
+                    minLength={6}
+                    className={inputClass}
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="btn-pill btn-gradient text-white w-full py-3.5 text-sm uppercase tracking-wider disabled:opacity-60"
+                >
+                  {loading ? (
+                    t("auth.processing")
+                  ) : (
+                    <>
+                      {t("auth.forgot.resetBtn")} <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+              </form>
+            </div>
+          ) : step === "otp" ? (
+            <div className={cardClass}>
+              <p className="eyebrow text-primary mb-5 justify-center">{t("auth.otp.eyebrow")}</p>
+              <h1 className="font-display text-3xl font-extrabold text-center mb-3 tracking-tight">
+                {t("auth.otp.title")}
+              </h1>
+              <p className="text-center text-muted-foreground text-sm mb-8">
+                {t("auth.otp.desc")} <span className="font-bold">{otpEmail ?? identifier}</span>
+              </p>
+              <form onSubmit={submitOtp} className="space-y-4">
+                <div className="relative">
+                  <KeyRound className="w-4 h-4 absolute left-5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    aria-label={t("a11yUi.otpCode")}
+                    required
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value)}
+                    placeholder={t("auth.otp.placeholder")}
+                    maxLength={6}
+                    className={`${inputClass} text-center tracking-[0.3em] font-mono text-lg`}
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="btn-pill btn-gradient text-white w-full py-3.5 text-sm uppercase tracking-wider disabled:opacity-60"
+                >
+                  {loading ? (
+                    t("auth.processing")
+                  ) : (
+                    <>
+                      {t("auth.otp.verify")} <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+              </form>
+              <OtpResendButton
+                countdownEnabled={step === "otp"}
+                loading={loading}
+                onResend={handleResend}
               />
-            </label>
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-pill btn-gradient text-white w-full py-3.5 text-sm disabled:opacity-60"
-            >
-              {loading ? (
-                t("auth.processing")
-              ) : (
-                <>
-                  {t("auth.forgot.resetBtn")} <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </form>
+            </div>
+          ) : (
+            <div className={cardClass}>
+              <p className="eyebrow text-primary mb-5 justify-center">{t("auth.forgot.eyebrow")}</p>
+              <h1 className="font-display text-3xl md:text-4xl font-extrabold text-center mb-3 tracking-tight">
+                {t("auth.forgot.title")}
+              </h1>
+              <p className="text-center text-muted-foreground text-sm mb-8">
+                {t("auth.forgot.desc")}
+              </p>
+              <form onSubmit={submitIdentifier} className="space-y-4">
+                <div className="relative">
+                  <Phone className="w-4 h-4 absolute left-5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    aria-label={t("auth.phoneWithEmail")}
+                    required
+                    type="text"
+                    autoComplete="username"
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                    placeholder={t("auth.phoneWithEmail")}
+                    className={inputClass}
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="btn-pill btn-gradient text-white w-full py-3.5 text-sm uppercase tracking-wider disabled:opacity-60"
+                >
+                  {loading ? (
+                    t("auth.processing")
+                  ) : (
+                    <>
+                      {t("auth.forgot.btn")} <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+              </form>
+              <div className="text-center mt-6 pt-6 border-t border-border">
+                <Link to="/login" className="text-sm font-bold text-primary link-underline">
+                  {t("auth.forgot.backLogin")}
+                </Link>
+              </div>
+            </div>
+          )}
         </div>
-      ) : step === "otp" ? (
-        <div>
-          <h1 className="font-display text-3xl font-bold mb-4 tracking-tight">
-            {t("auth.otp.title")}
-          </h1>
-          <p className="text-muted-foreground text-sm mb-8">
-            {t("auth.otp.desc")} <span className="font-bold">{otpEmail ?? identifier}</span>
-          </p>
-          <form onSubmit={submitOtp} className="space-y-4">
-            <label className="grid gap-2 text-sm font-medium">
-              {t("a11yUi.otpCode")}
-              <Input
-                required
-                value={otpCode}
-                onChange={(e) => setOtpCode(e.target.value)}
-                maxLength={6}
-                autoComplete="one-time-code"
-                inputMode="numeric"
-                className="h-11 font-normal md:text-sm font-mono tracking-widest"
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-pill btn-gradient text-white w-full py-3.5 text-sm disabled:opacity-60"
-            >
-              {loading ? (
-                t("auth.processing")
-              ) : (
-                <>
-                  {t("auth.otp.verify")} <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </form>
-          <OtpResendButton
-            countdownEnabled={step === "otp"}
-            loading={loading}
-            onResend={handleResend}
-          />
-        </div>
-      ) : (
-        <div>
-          <h1 className="font-display text-3xl md:text-4xl font-bold mb-4 tracking-tight">
-            {t("auth.forgot.title")}
-          </h1>
-          <p className="text-muted-foreground text-sm mb-8">{t("auth.forgot.desc")}</p>
-          <form onSubmit={submitIdentifier} className="space-y-4">
-            <label className="grid gap-2 text-sm font-medium">
-              {t("auth.phoneWithEmail")}
-              <Input
-                required
-                type="text"
-                autoComplete="username"
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                className="h-11 font-normal md:text-sm"
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-pill btn-gradient text-white w-full py-3.5 text-sm disabled:opacity-60"
-            >
-              {loading ? (
-                t("auth.processing")
-              ) : (
-                <>
-                  {t("auth.forgot.btn")} <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </form>
-          <div className="text-center mt-6 pt-6 border-t border-border">
-            <Link to="/login" className="text-sm font-bold text-primary link-underline">
-              {t("auth.forgot.backLogin")}
-            </Link>
-          </div>
-        </div>
-      )}
-    </AuthLayout>
+      </section>
+    </Layout>
   );
 };
 
