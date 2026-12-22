@@ -54,7 +54,7 @@ public sealed class QaQcSiteCheckRequest : IConcurrencyRequest
     public string? RowVersion { get; set; }
 }
 
-/// <summary>The day the owner (CĐT) or consultant (TVGS) was invited, as yyyy-MM-dd.</summary>
+/// <summary>The day the owner or supervision consultant was invited, as yyyy-MM-dd.</summary>
 public sealed class QaQcOwnerInviteRequest : IConcurrencyRequest
 {
     [Required] public string InvitedDate { get; set; } = string.Empty;

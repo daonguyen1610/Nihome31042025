@@ -1,7 +1,7 @@
 namespace NihomeBackend.Models;
 
 /// <summary>
-/// A slip asking the owner (CĐT) or the consultant (TVGS) to approve the sample of one material
+/// A slip asking the owner or the supervision consultant to approve the sample of one material
 /// (NICON PH-06, form TC-M06) before it is bought. Each round of a slip keeps its own files, result
 /// and a snapshot of the material data, so editing a failed slip never rewrites an earlier round.
 /// </summary>

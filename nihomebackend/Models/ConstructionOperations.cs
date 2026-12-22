@@ -156,7 +156,7 @@ public sealed class QaQcDossier : IConcurrencyTracked
     public int? CmReviewedByUserId { get; set; }
     public DateTime? CmReviewedAt { get; set; }
     public string? CmDecisionReason { get; set; }
-    /// <summary>Day the owner (CĐT) or consultant (TVGS) was invited, once the dossier passed internally.</summary>
+    /// <summary>Day the owner or supervision consultant was invited, once the dossier passed internally.</summary>
     public DateTime? OwnerInvitedDate { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

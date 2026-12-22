@@ -135,7 +135,7 @@ flowchart TD
   F --> G
   G -->|"Trả lại kèm lý do"| A
   G -->|"Duyệt"| H["Đã duyệt: tạo phiên bản<br/>BOQ mới, BOQ cũ cộng phát<br/>sinh"]
-  H --> I{"VO đổi giá với CĐT?"}
+  H --> I{"VO đổi giá với chủ đầu tư?"}
   I -->|"Có"| J["Tạo phụ lục hợp đồng Đã<br/>gửi duyệt, chỉ cộng vào<br/>giá trị hiện tại khi được<br/>duyệt"]
   I -->|"Không, VO nội bộ"| K["Không có phụ lục, không<br/>mở khối lượng cho đợt QS<br/>đầu ra"]
   J --> N["Chưa có xác nhận của chủ đầu tư"]
@@ -218,7 +218,7 @@ CHT hoặc QS lập VO, Phòng CM kiểm tra, PM hoặc BGĐ phê duyệt theo h
 
 **Why this priority**: VO không được sửa ngầm baseline hay BOQ gốc.
 
-**Independent Test**: lập VO dưới và trên hạn mức B, thay đổi giá với CĐT, duyệt, kiểm tra BOQ mới và phụ lục.
+**Independent Test**: lập VO dưới và trên hạn mức B, thay đổi giá với chủ đầu tư, duyệt, kiểm tra BOQ mới và phụ lục.
 
 **Acceptance Scenarios**:
 
@@ -227,7 +227,7 @@ CHT hoặc QS lập VO, Phòng CM kiểm tra, PM hoặc BGĐ phê duyệt theo h
 3. **Given** PM của dự án khác, người lập hoặc người kiểm tra, **When** duyệt, **Then** server từ chối.
 4. **Given** VO bị trả lại, **Then** người lập sửa và gửi lại. Trả lại cần lý do.
 5. **Given** VO được duyệt, **Then** tạo phiên bản BOQ mới đã duyệt bằng BOQ cũ cộng phát sinh. Khối lượng đã yêu cầu trên BOQ cũ vẫn tính cho cùng hạng mục.
-6. **Given** VO đổi giá với CĐT, **Then** tạo phụ lục hợp đồng ở trạng thái Đã gửi duyệt. Phụ lục chỉ cộng vào giá trị hiện tại sau khi được duyệt. Phụ lục do người có quyền xem mọi hợp đồng (`crm.contracts.view.all`: Ban giám đốc, Trưởng bộ phận Kinh doanh) duyệt; người lập VO không duyệt phụ lục này.
+6. **Given** VO đổi giá với chủ đầu tư, **Then** tạo phụ lục hợp đồng ở trạng thái Đã gửi duyệt. Phụ lục chỉ cộng vào giá trị hiện tại sau khi được duyệt. Phụ lục do người có quyền xem mọi hợp đồng (`crm.contracts.view.all`: Ban giám đốc, Trưởng bộ phận Kinh doanh) duyệt; người lập VO không duyệt phụ lục này.
 7. **Given** BOQ có phiên bản mới sau khi lập VO, **Then** người duyệt trả lại để người lập cập nhật.
 8. **Given** VO nội bộ, **Then** không có phụ lục.
 9. **Given** VO Đã duyệt có đổi giá với chủ đầu tư, **When** người có quyền lập VO ghi ngày chủ đầu tư xác nhận kèm bản đã ký, **Then** VO hiện ngày, tệp và người ghi.
@@ -293,7 +293,7 @@ Kế toán phụ trách nhận thông báo khi đợt thu của hợp đồng đ
 - **FR-005** (Implemented): Khi QS đã gắn bị thay thế, hệ thống MUST dừng kiểm tra, duyệt và chi. Revision MUST giữ bản trước, tài liệu và số hóa đơn, và MUST cần lý do.
 - **FR-006** (Implemented): VO MUST thuộc đúng một hợp đồng. VO công trường MUST có Nháp, Chờ Phòng CM, Đã kiểm tra, Đã duyệt, Bị trả lại; phụ lục hợp đồng có Nháp, Đã gửi duyệt, Đã duyệt, Từ chối. Chỉ VO và phụ lục Đã duyệt MUST làm đổi giá trị hiện tại.
 - **FR-007** (Implemented): VO từ công trường MUST theo ma trận: CHT hoặc QS lập, Phòng CM kiểm tra, PM của dự án (trong hạn mức B) hoặc BGĐ (mọi VO) phê duyệt. Hạn mức B MUST đọc từ **Cài đặt, Hạn mức duyệt phát sinh (B)** (VND, trước VAT), do ADMIN nhập (hiến pháp, Principle III). Giá trị so với B là trị tuyệt đối của tổng ròng (tăng trừ giảm) theo đơn giá trước VAT; bằng B thì PM duyệt.
-- **FR-008** (Implemented): Duyệt VO MUST tạo phiên bản BOQ mới đã duyệt. VO đổi giá với CĐT MUST tạo phụ lục Đã gửi duyệt. Phụ lục MUST chỉ cộng vào giá trị hiện tại sau khi được duyệt. VO MUST NOT sửa ngầm baseline hay BOQ gốc.
+- **FR-008** (Implemented): Duyệt VO MUST tạo phiên bản BOQ mới đã duyệt. VO đổi giá với chủ đầu tư MUST tạo phụ lục Đã gửi duyệt. Phụ lục MUST chỉ cộng vào giá trị hiện tại sau khi được duyệt. VO MUST NOT sửa ngầm baseline hay BOQ gốc.
 - **FR-009** (Implemented): Người gửi một phụ lục MUST NOT duyệt hoặc từ chối phụ lục đó.
 - **FR-010** (Implemented): Kế toán MUST chỉnh lịch thu và chi, kế toán phụ trách, trạng thái đề nghị, ngày thu hoặc chi thực tế. Kế toán MUST NOT sửa thông tin chính, trạng thái pháp lý, tài liệu, VO nếu thiếu quyền CRM tương ứng.
 - **FR-011** (Partial): Kỳ kế toán MUST có Đang mở, Đang đóng, Đã đóng. Số đã khóa MUST sửa bằng bút toán điều chỉnh hoặc đảo, không sửa trực tiếp. Đã giao: ba trạng thái kỳ; bút toán điều chỉnh chỉ lập cho kỳ Đã đóng; người lập, người gửi và kế toán phụ trách không tự duyệt; đảo bút toán đã duyệt. Khoảng trống: đóng kỳ chưa khóa số liệu hợp đồng, đợt thanh toán và đề nghị thuộc kỳ đó.
