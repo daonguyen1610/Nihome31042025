@@ -215,6 +215,18 @@
       "adminDescription": "Chỉ huy trưởng, QS, PM và người mua hàng được báo khi một dòng BOQ dùng từ 95%."
     },
     {
+      "code": "procurement.boq-limit.red",
+      "module": "procurement.boq",
+      "channel": "InApp",
+      "adminDescription": "Chỉ huy trưởng, QS, PM, người mua hàng và Phòng CM được báo khi một phần yêu cầu vật tư vượt BOQ và phải chờ phát sinh."
+    },
+    {
+      "code": "procurement.boq-limit.released",
+      "module": "procurement.boq",
+      "channel": "InApp",
+      "adminDescription": "Người lập phiếu chờ phát sinh được báo khi phát sinh được duyệt làm tăng khối lượng BOQ của phiếu."
+    },
+    {
       "code": "work-package.assigned",
       "module": "work.packages",
       "channel": "InApp",

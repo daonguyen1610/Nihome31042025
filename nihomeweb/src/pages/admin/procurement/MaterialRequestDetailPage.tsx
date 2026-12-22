@@ -3,8 +3,9 @@ import { matchesAllTerms } from "@/lib/searchMatch";
 import { contractStatusClass } from "@/lib/contractStatus";
 import { BoqUsageIndicator } from "@/components/admin/BoqUsageIndicator";
 import { ResourceApprovalHistory } from "@/components/admin/ResourceApprovalHistory";
-import { ResourceApprovalDialog } from "@/components/admin/ResourceApprovalDialog";
-import type { QuoteApprovalChainStep } from "@/services/admin/types/quotes";
+import { ResourceSubmissionDialogs } from "@/components/admin/ResourceSubmissionDialogs";
+import { WaitingForVariationBadge } from "@/components/admin/WaitingForVariationBadge";
+import { useResourceSubmission } from "@/hooks/useResourceSubmission";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -78,6 +79,8 @@ type UserOption = PersonIdentity & { userId: number; userName: string };
 type RequestLineDraft = MaterialRequestUpsertRequest["lines"][number] & { draftId: string };
 type Decision = { approved: boolean; siteCheck?: boolean } | null;
 
+const EDITABLE_STATUSES = ["Draft", "ReturnedForRevision"];
+
 const toLocalDateTime = (value: string) => {
   const date = new Date(value);
   date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
@@ -109,10 +112,6 @@ const MaterialRequestDetailPage = () => {
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
-  const [approvalCandidates, setApprovalCandidates] = useState<QuoteApprovalChainStep[] | null>(
-    null,
-  );
-  const [approverIds, setApproverIds] = useState<Record<number, number>>({});
   const [decision, setDecision] = useState<Decision>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -251,11 +250,7 @@ const MaterialRequestDetailPage = () => {
     }
     for (const line of lines) {
       const option = lineOptions.find((item) => item.id === line.projectBoqLineId);
-      if (
-        !option ||
-        line.requestedQuantity <= 0 ||
-        line.requestedQuantity > option.remainingQuantity
-      ) {
+      if (!option || line.requestedQuantity <= 0) {
         return t("procurement.validation.requestAllowance");
       }
     }
@@ -273,7 +268,6 @@ const MaterialRequestDetailPage = () => {
       setRequest((current) => (current ? { ...current, ...response.data } : null));
       setEditOpen(false);
       setDecision(null);
-      setApprovalCandidates(null);
       setCancelOpen(false);
       void load();
       setReason("");
@@ -311,28 +305,36 @@ const MaterialRequestDetailPage = () => {
     );
   };
 
-  const openSubmit = async () => {
-    setBusy(true);
-    setFormError(null);
-    try {
-      const { data } = await adminApi.materialRequestApprovalCandidates(projectId, requestId);
-      setApproverIds({});
-      setApprovalCandidates(data);
-    } catch (error) {
-      toast({ title: t("common.error"), description: uiError(error), variant: "destructive" });
-    } finally {
-      setBusy(false);
-    }
-  };
+  const submission = useResourceSubmission<MaterialRequestResponse>({
+    editableStatuses: EDITABLE_STATUSES,
+    successKey: "procurement.success.requestSubmitted",
+    errorMessage: uiError,
+    onSuccess: (response) => {
+      setRequest((current) => (current ? { ...current, ...response } : null));
+      void load();
+    },
+  });
 
-  const submit = () => {
-    if (!request || !approvalCandidates) return;
-    const picks = approvalCandidates.map((step) => approverIds[step.order]);
-    if (picks.some((id) => !id) || new Set(picks).size !== picks.length) return;
-    void runAction(
-      () => adminApi.submitMaterialRequest(projectId, request.id, request.rowVersion, picks),
-      "procurement.success.requestSubmitted",
-    );
+  const openSubmit = () => {
+    if (!request) return;
+    void submission.open({
+      lineCount: request.lines.length,
+      preview: () => adminApi.materialRequestBoqExcess(projectId, request.id),
+      candidates: () => adminApi.materialRequestApprovalCandidates(projectId, request.id),
+      sentLessThanRequested: (response) =>
+        request.lines.some((line) => {
+          const sentLine = response.lines.find(({ id }) => id === line.id);
+          return !sentLine || sentLine.requestedQuantity < line.requestedQuantity;
+        }),
+      submit: (approvers, confirmed) =>
+        adminApi.submitMaterialRequest(
+          projectId,
+          request.id,
+          request.rowVersion,
+          approvers,
+          confirmed,
+        ),
+    });
   };
 
   const decide = () => {
@@ -393,7 +395,7 @@ const MaterialRequestDetailPage = () => {
 
   const editable =
     canManage &&
-    ["Draft", "ReturnedForRevision"].includes(request.status) &&
+    EDITABLE_STATUSES.includes(request.status) &&
     currentUser?.userId === request.siteRequesterUserId;
   const submittable = editable;
   const cancellable = canManage && !["Fulfilled", "Rejected", "Cancelled"].includes(request.status);
@@ -465,6 +467,9 @@ const MaterialRequestDetailPage = () => {
                 <Badge variant="outline" className={statusClass[request.status] ?? ""}>
                   {t(`procurement.status.${request.status}`)}
                 </Badge>
+                {request.waitingForVariation && (
+                  <WaitingForVariationBadge sourceCode={request.waitingSourceCode} />
+                )}
                 {request.requiresBoardApproval && (
                   <Badge variant="outline">{t("procurement.request.boardApproval")}</Badge>
                 )}
@@ -517,7 +522,7 @@ const MaterialRequestDetailPage = () => {
                 </Button>
               )}
               {submittable && (
-                <Button onClick={() => void openSubmit()} disabled={busy}>
+                <Button onClick={openSubmit} disabled={busy || submission.busy}>
                   <Send className="mr-2 h-4 w-4" />
                   {t("procurement.action.submit")}
                 </Button>
@@ -908,15 +913,7 @@ const MaterialRequestDetailPage = () => {
         </DialogContent>
       </Dialog>
 
-      <ResourceApprovalDialog
-        approvalCandidates={approvalCandidates}
-        approverIds={approverIds}
-        setApproverIds={setApproverIds}
-        submit={submit}
-        busy={busy}
-        onClose={() => setApprovalCandidates(null)}
-        formError={formError}
-      />
+      <ResourceSubmissionDialogs {...submission.dialog} />
 
       <Dialog
         open={decision != null}
@@ -1186,6 +1183,15 @@ const RequestEditForm = ({
               <Trash2 className="h-4 w-4 text-destructive" />
             </Button>
           </div>
+          {boqLines.some(
+            (option) =>
+              option.id === line.projectBoqLineId &&
+              line.requestedQuantity > option.remainingQuantity,
+          ) && (
+            <p className="text-sm text-warning-strong sm:col-span-full">
+              {t("procurement.boqExcess.lineWarning")}
+            </p>
+          )}
         </div>
       ))}
     </div>

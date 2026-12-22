@@ -14,6 +14,9 @@ public static class BoqLimitNotices
 {
     public const string YellowTemplate = "procurement.boq-limit.yellow";
     public const string OrangeTemplate = "procurement.boq-limit.orange";
+    public const string RedTemplate = "procurement.boq-limit.red";
+    public const string ReleasedTemplate = "procurement.boq-limit.released";
+    public const string CmReviewPermission = "construction.variation-orders.cm-review";
     public const string SiteTeamPermission = "construction.variation-orders.create";
     public const string VariationViewPermission = "construction.variation-orders.view";
 
@@ -21,7 +24,7 @@ public static class BoqLimitNotices
 
     /// <summary>Call after the request is committed. A failed notice is logged and never fails the submit.</summary>
     public static async Task SendAsync(AppDbContext db, IPermissionService permissions, INotificationService notifications,
-        ILogger? logger, int projectId, IEnumerable<int> boqLineIds)
+        ILogger? logger, int projectId, IEnumerable<int> boqLineIds, IReadOnlySet<int>? toldRed = null)
     {
         // The request is already committed: a client that disconnects must not cancel the notice.
         var ct = CancellationToken.None;
@@ -52,6 +55,8 @@ public static class BoqLimitNotices
                 recipients.ExceptWith(sent
                     .Where(x => x.RefEntityId == line.Id && (x.TemplateCode == template || x.TemplateCode == OrangeTemplate))
                     .Select(x => x.UserId));
+                // Someone just told that a request waits for a VO does not also need "almost used up".
+                if (template == OrangeTemplate && toldRed is not null) recipients.ExceptWith(toldRed);
                 if (recipients.Count == 0) continue;
                 await NotifyAsync(permissions, notifications, projectId, audience.ProjectCode, line, used, template!, recipients, ct);
             }
@@ -59,6 +64,65 @@ public static class BoqLimitNotices
         catch (Exception exception)
         {
             logger?.LogWarning(exception, "BOQ limit notice failed for project {ProjectId}.", projectId);
+        }
+    }
+
+    /// <summary>
+    /// #740: part of a request has to wait for a variation order. Each person hears it once per waiting request.
+    /// Call after the request is committed. Returns everyone who has been told.
+    /// </summary>
+    public static async Task<HashSet<int>> SendRedAsync(AppDbContext db, IPermissionService permissions,
+        INotificationService notifications, ILogger? logger, int projectId, string refEntityType, int refEntityId,
+        string requestCode, IReadOnlyCollection<int> boqLineIds, string url)
+    {
+        var ct = CancellationToken.None;
+        try
+        {
+            var audience = await ReadAudienceAsync(db, permissions, projectId, ct);
+            var reviewers = await permissions.ActiveHoldersAsync(db, CmReviewPermission, ct);
+            var recipients = audience.SiteTeam.Union(audience.Escalation).Union(reviewers).ToHashSet();
+            var sent = await db.Notifications.AsNoTracking()
+                .Where(x => x.TemplateCode == RedTemplate && x.RefEntityType == refEntityType && x.RefEntityId == refEntityId)
+                .Select(x => x.UserId)
+                .ToListAsync(ct);
+            var due = recipients.Except(sent).ToList();
+            if (due.Count == 0) return recipients;
+            var codes = await db.ProjectBoqLines.AsNoTracking().Where(x => boqLineIds.Contains(x.Id))
+                .OrderBy(x => x.ItemCode).Select(x => x.ItemCode).ToListAsync(ct);
+            await notifications.NotifyManyFromTemplateAsync(due, RedTemplate,
+                new Dictionary<string, string>
+                {
+                    ["projectCode"] = audience.ProjectCode,
+                    ["requestCode"] = requestCode,
+                    ["itemCodes"] = string.Join(", ", codes),
+                },
+                refEntityType, refEntityId, url);
+            return recipients;
+        }
+        catch (Exception exception)
+        {
+            logger?.LogWarning(exception, "BOQ excess notice failed for request {RequestCode}.", requestCode);
+            return [];
+        }
+    }
+
+    /// <summary>#740: tells the creators of waiting requests that a variation order was approved. Call after commit.</summary>
+    public static async Task SendReleasedAsync(AppDbContext db, INotificationService notifications, ILogger? logger,
+        int projectId, IReadOnlyCollection<BoqExcess.Released> released)
+    {
+        if (released.Count == 0) return;
+        try
+        {
+            var projectCode = await db.OperationalProjects.AsNoTracking().Where(x => x.Id == projectId)
+                .Select(x => x.Code).SingleAsync(CancellationToken.None);
+            foreach (var request in released)
+                await notifications.NotifyFromTemplateAsync(request.CreatorUserId, ReleasedTemplate,
+                    new Dictionary<string, string> { ["projectCode"] = projectCode, ["requestCode"] = request.Code },
+                    refEntityType: request.EntityType, refEntityId: request.EntityId, linkUrl: request.Url);
+        }
+        catch (Exception exception)
+        {
+            logger?.LogWarning(exception, "BOQ released notice failed for project {ProjectId}.", projectId);
         }
     }
 

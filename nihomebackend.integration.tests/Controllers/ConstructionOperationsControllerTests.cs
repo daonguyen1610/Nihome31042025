@@ -638,6 +638,74 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         notices.Where(x => x.TemplateCode != "procurement.boq-limit.yellow").Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task MaterialProposalOverTheBoq_IsSplit_AndEquipmentStaysBlocked()
+    {
+        var fixture = await CreateProjectAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
+        var (commander, buyer, lineId) = await SeedResourceApprovalAsync(fixture.ProjectId, fixture.PmUserId);
+        var path = $"/api/operational-projects/{fixture.ProjectId}/construction/resource-requests";
+        var approvers = new[] { commander, fixture.PmUserId };
+        async Task<System.Text.Json.JsonElement> CreateAsync(string type)
+        {
+            using var created = await SendAsync(HttpMethod.Post, path, new
+            {
+                type,
+                projectScheduleNodeId = fixture.WbsNodeId,
+                wbsCode = "WBS-STR-01",
+                needByDate = DateTime.UtcNow.AddDays(14),
+                quantity = 12m,
+                unit = "set",
+                reason = "Two more than the BOQ",
+                projectBoqLineId = lineId,
+                responsibleSiteUserId = commander,
+                assignedProcurementUserId = buyer,
+            });
+            created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+            return await ReadJsonAsync(created);
+        }
+
+        var equipment = await CreateAsync("Equipment");
+        using (var refused = await SendAsync(HttpMethod.Post, $"{path}/{equipment.GetProperty("id").GetInt32()}/submit",
+            new { rowVersion = equipment.GetProperty("rowVersion").GetString(), approverUserIds = approvers }))
+        {
+            refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await refused.Content.ReadAsStringAsync()).Should().Contain("RESOURCE_APPROVAL_BOQ_EXCEEDED");
+        }
+
+        var draft = await CreateAsync("Material");
+        var item = $"{path}/{draft.GetProperty("id").GetInt32()}";
+        var rows = await ReadJsonAsync(await Client.GetAsync($"{item}/boq-excess"));
+        rows.EnumerateArray().Single().GetProperty("sent").GetDecimal().Should().Be(10m);
+        using (var unconfirmed = await SendAsync(HttpMethod.Post, $"{item}/submit",
+            new { rowVersion = draft.GetProperty("rowVersion").GetString(), approverUserIds = approvers }))
+        {
+            unconfirmed.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await unconfirmed.Content.ReadAsStringAsync()).Should().Contain("BOQ_EXCESS_CONFIRM_REQUIRED");
+        }
+
+        using var submission = await SendAsync(HttpMethod.Post, $"{item}/submit", new
+        {
+            rowVersion = draft.GetProperty("rowVersion").GetString(),
+            approverUserIds = approvers,
+            confirmedBoqSplit = new[] { new { boqLineId = lineId, sent = 10m } },
+        });
+        submission.StatusCode.Should().Be(HttpStatusCode.OK, await submission.Content.ReadAsStringAsync());
+        var sent = await ReadJsonAsync(submission);
+        sent.GetProperty("status").GetString().Should().Be("PendingResourceSiteCheck");
+        sent.GetProperty("quantity").GetDecimal().Should().Be(10m);
+        sent.GetProperty("submittedAmount").GetDecimal().Should().Be(10_000_000m);
+        var waiting = await WithDbAsync(db => db.ConstructionResourceRequests.AsNoTracking()
+            .SingleAsync(x => x.OperationalProjectId == fixture.ProjectId && x.Type == ConstructionResourceType.Material &&
+                x.Id != draft.GetProperty("id").GetInt32()));
+        waiting.Quantity.Should().Be(2m);
+        waiting.Status.Should().Be(ConstructionReviewStatus.Draft);
+        var red = await WithDbAsync(db => db.Notifications.AsNoTracking()
+            .Where(x => x.TemplateCode == "procurement.boq-limit.red" && x.RefEntityId == waiting.Id)
+            .Select(x => x.UserId).ToListAsync());
+        red.Should().Contain([commander, buyer, fixture.PmUserId]).And.OnlyHaveUniqueItems();
+    }
+
     private Task<(int Commander, int Buyer, int LineId)> SeedResourceApprovalAsync(int projectId, int pm) => WithDbAsync(async db =>
     {
         var commander = await PendingApprovalFixture.UserIdAsync(db, "SITE_COMMANDER");

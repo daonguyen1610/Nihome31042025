@@ -82,6 +82,10 @@ public sealed class ConstructionOperationsController(
         RunManage(projectId, "construction.resource-request", async (uid, _) =>
             await DeleteAsync(projectId, id, "construction.resource-request.delete", EntityTypes.ConstructionResourceRequest,
                 () => service.DeleteResourceAsync(projectId, id, request, uid, ct, false)));
+    [HttpGet("resource-requests/{id:int}/boq-excess"), RequirePermission("construction.resource-request", "view")]
+    public Task<IActionResult> ResourceBoqExcess(int projectId, int id, CancellationToken ct) =>
+        RunManage(projectId, "construction.resource-request", (uid, _) => service.GetResourceBoqExcessAsync(projectId, id, uid, ct));
+
     [HttpGet("resource-requests/{id:int}/approval-candidates"), RequirePermission("construction.resource-request", "view")]
     public Task<IActionResult> ResourceApprovalCandidates(int projectId, int id, CancellationToken ct) =>
         RunManage(projectId, "construction.resource-request", (uid, _) => service.ResourceApprovalCandidatesAsync(projectId, id, uid, ct));

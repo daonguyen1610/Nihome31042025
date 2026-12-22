@@ -92,8 +92,10 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
         concrete.GetProperty("approvedQuantity").GetDecimal().Should().Be(14m);
     }
 
-    [Fact]
-    public async Task PendingAndReturnedVo_DoNotReleaseTwoMoreUnitsForProcurement()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MaterialOverTheBoq_WaitsForTheVo_AndGoesOnOnceItIsApproved(bool approveVo)
     {
         var fixture = await SeedAsync();
         var (buyer, commander, pm) = await PrepareProcurementAsync(fixture.ProjectId);
@@ -137,32 +139,71 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
         }
 
         await LoginAsync("PROCUREMENT");
-        var withinLimit = await DraftAsync(10m);
+        var withinLimit = await DraftAsync(11m);
         var extra = await DraftAsync(2m);
         await LoginAsync("SITE_COMMANDER");
         using var forbidden = await SubmitAsync(withinLimit, HttpStatusCode.Forbidden);
 
         await LoginAsync("PROCUREMENT");
         await CheckDraftAsync(withinLimit);
-        using var accepted = await SubmitAsync(withinLimit, HttpStatusCode.OK);
+        using var accepted = await PostAsync($"{requests}/{withinLimit.GetProperty("id").GetInt32()}/submit", new
+        {
+            rowVersion = Version(withinLimit),
+            approverUserIds = new[] { commander, pm },
+            confirmedBoqSplit = new[] { new { boqLineId = fixture.LineId, sent = 10m } },
+        });
         var pending = await ReadJsonAsync(accepted);
         pending.GetProperty("status").GetString().Should().Be("PendingSiteCheck");
-        async Task CheckExcessAsync()
+        // Nothing is left of the line: the whole request waits, and stays a draft.
+        using (var unconfirmed = await SubmitAsync(extra, HttpStatusCode.BadRequest))
+            (await ReadJsonAsync(unconfirmed)).GetProperty("code").GetString().Should().Be(BoqExcess.ConfirmRequiredCode);
+        await CheckDraftAsync(extra);
+        var extraPath = $"{requests}/{extra.GetProperty("id").GetInt32()}";
+        using (var held = await PostAsync($"{extraPath}/submit", new
         {
-            using var response = await SubmitAsync(extra, HttpStatusCode.BadRequest);
-            var error = await ReadJsonAsync(response);
-            error.GetProperty("message").GetString().Should().Contain("vượt hạn mức còn lại").And.Contain("CONCRETE");
-            await CheckDraftAsync(extra);
+            rowVersion = Version(extra),
+            confirmedBoqSplit = new[] { new { boqLineId = fixture.LineId, sent = 0m } },
+        }))
+        {
+            extra = await ReadJsonAsync(held);
+            extra.GetProperty("status").GetString().Should().Be("Draft");
+            extra.GetProperty("waitingForVariation").GetBoolean().Should().BeTrue();
         }
-        await CheckExcessAsync();
 
         await LoginAsync("BGD");
+        if (approveVo)
+        {
+            var approved = await ReadJsonAsync(await PostAsync($"{item}/decision",
+                new { approved = true, rowVersion = Version(checkedVo) }));
+            var revisionId = approved.GetProperty("resultBoqRevisionId").GetInt32();
+            var newLine = await WithDbAsync(db => db.ProjectBoqLines.AsNoTracking()
+                .Where(x => x.ProjectBoqRevisionId == revisionId && x.ItemCode == "CONCRETE").Select(x => x.Id).SingleAsync());
+            (await WithDbAsync(db => db.Notifications.AsNoTracking().AnyAsync(x =>
+                x.UserId == buyer && x.TemplateCode == BoqLimitNotices.ReleasedTemplate &&
+                x.RefEntityId == extra.GetProperty("id").GetInt32()))).Should().BeTrue();
+
+            // Both requests moved to the new BOQ: no line has to be picked again.
+            await LoginAsync("SITE_COMMANDER");
+            var original = await ReadJsonAsync(await Client.GetAsync($"{requests}/{pending.GetProperty("id").GetInt32()}"));
+            original.GetProperty("lines")[0].GetProperty("projectBoqLineId").GetInt32().Should().Be(newLine);
+            (await PostAsync($"{requests}/{pending.GetProperty("id").GetInt32()}/site-check",
+                new { approved = true, rowVersion = Version(original) })).Dispose();
+            await LoginAsync("PROCUREMENT");
+            var released = await ReadJsonAsync(await Client.GetAsync(extraPath));
+            released.GetProperty("lines")[0].GetProperty("projectBoqLineId").GetInt32().Should().Be(newLine);
+            using var resubmitted = await SubmitAsync(released, HttpStatusCode.OK);
+            var sent = await ReadJsonAsync(resubmitted);
+            sent.GetProperty("status").GetString().Should().Be("PendingSiteCheck");
+            sent.GetProperty("waitingForVariation").GetBoolean().Should().BeFalse();
+            return;
+        }
         var returned = await ReadJsonAsync(await PostAsync($"{item}/decision",
             new { approved = false, reason = "Chưa chấp thuận phần phát sinh", rowVersion = Version(checkedVo) }));
         returned.GetProperty("status").GetString().Should().Be("Returned");
 
         await LoginAsync("PROCUREMENT");
-        await CheckExcessAsync();
+        using (var stillWaiting = await SubmitAsync(extra, HttpStatusCode.BadRequest))
+            (await ReadJsonAsync(stillWaiting)).GetProperty("code").GetString().Should().Be(BoqExcess.ConfirmRequiredCode);
 
         await LoginAsync("SITE_COMMANDER");
         var references = await ReadJsonAsync(await Client.GetAsync($"{project}/resource-references"));

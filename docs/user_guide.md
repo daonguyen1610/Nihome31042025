@@ -1748,7 +1748,7 @@ Xác nhận cung ứng không duyệt QS hay thanh toán, không tạo đề ngh
 
 **Chưa triển khai (mục tiêu):**
 
-- Thông báo theo từng mức BOQ tới CHT, QS, PM, Mua hàng và Phòng CM, bước QS ghi dự báo ở mức Cam và cách tách phần vượt để chờ VO.
+- Thông báo theo từng mức BOQ tới CHT, QS, PM, Mua hàng và Phòng CM, bước QS ghi dự báo ở mức Cam.
 - Cảnh báo đỏ khi chậm quá 5% so với S-Curve, có thể tái lập.
 - Điều kiện thanh toán đầu vào: hợp đồng đầu vào đã ký + phiếu nhập kho hợp lệ (khi có vật tư) + QS đầu vào đã duyệt = đủ điều kiện để Kế toán xem xét. Đủ điều kiện không có nghĩa tự thanh toán; bằng chứng thiếu, lệch, bị đảo hoặc thay thế sẽ chặn. Ma trận chứng từ cho 4 loại gói và các khoản tạm ứng/đề nghị trước nhận hàng chờ FA/CM chốt.
 - Ba cổng mobile cho BCH, làm việc offline, mẫu ISO theo loại dự án, tự chuẩn bị khi ký hợp đồng.
@@ -1930,8 +1930,9 @@ flowchart TD
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Lập MR: PM, Cung ứng,<br/>Trưởng bộ phận Cung ứng,<br/>hoặc tạo từ đề xuất BCH đã<br/>được Phòng CM duyệt"] --> B{"Khối lượng vượt hạn mức<br/>BOQ còn lại?"}
-  B -->|"Có"| C["Server từ chối khi lưu"]
+  A["Lập MR: PM, Cung ứng,<br/>Trưởng bộ phận Cung ứng,<br/>hoặc tạo từ đề xuất BCH đã<br/>được Phòng CM duyệt"] --> B{"Khi trình: khối lượng vượt<br/>hạn mức BOQ còn lại?"}
+  B -->|"Có: xác nhận số"| C["Phần vượt thành phiếu<br/>Chờ VO"]
+  B -->|"Có: phần trong BOQ"| D
   B -->|"Không"| D["Trình duyệt: hạn mức A ghi<br/>vào yêu cầu lúc trình"]
   D --> E{"Giá trị vượt hạn mức A?"}
   E -->|"Không, hoặc A để trống"| F["PM của dự án duyệt"]
@@ -2087,7 +2088,7 @@ Mở **Kiểm soát cung ứng**, chọn dự án, tab **Yêu cầu vật tư**.
 
 Xem cảnh báo trên danh sách và chi tiết yêu cầu vật tư, trong ô chọn vật tư khi tạo hoặc sửa phiếu và trên từng dòng BOQ hiện hành. Cảnh báo tính cả yêu cầu chờ Chỉ huy trưởng kiểm tra, yêu cầu chờ duyệt và khối lượng máy hoặc nhân công đã giữ chỗ trên cùng dòng BOQ. Số còn lại chỉ trừ khối lượng đã duyệt. Ví dụ, nếu BOQ là 100, đã duyệt 50 và đang chờ 45, danh sách hiển thị còn 50 và mức dùng từ 95%. Bản nháp chưa tính vào mức dùng.
 
-Khi trình phiếu làm một dòng BOQ đạt từ 85%, Chỉ huy trưởng và QS công trường của dự án nhận thông báo. Từ 95%, PM và người mua hàng của dự án cũng nhận. Mỗi người chỉ nhận một lần cho mỗi dòng và mỗi mức, và nhận lại sau khi phát sinh (VO) được duyệt.
+Khi trình phiếu làm một dòng BOQ đạt từ 85%, Chỉ huy trưởng và QS công trường của dự án nhận thông báo. Từ 95%, PM và người mua hàng của dự án cũng nhận. Mỗi người chỉ nhận một lần cho mỗi dòng và mỗi mức, và nhận lại sau khi phát sinh (VO) được duyệt. Khi một phần phiếu phải chờ VO, Chỉ huy trưởng, QS, PM, người mua hàng và Phòng CM nhận thông báo mức Đỏ, một lần cho mỗi phiếu chờ.
 
 Nếu nhiều người cùng trình phiếu, hệ thống kiểm tra lại phần còn dùng được khi đến lượt từng phiếu. Ví dụ, còn 10 kg thì hai phiếu xin 5 kg đều trình được. Nếu mỗi phiếu xin 10 kg, phiếu trình sau vẫn là bản nháp. Hãy xem lại số lượng và hạn mức trước khi trình lại.
 
@@ -2108,7 +2109,9 @@ Nếu nhiều người cùng trình phiếu, hệ thống kiểm tra lại phầ
 
 | Đã huỷ | Hủy kèm lý do (từ trạng thái chưa kết thúc) |
 
-Khi tạo: chọn người trong dự án, ngày cần trong tương lai, hạng mục không trùng trong BOQ hiện hành, khối lượng không vượt hạn mức còn lại. Người phụ trách cung ứng và người yêu cầu nhận thông báo khi trách nhiệm thay đổi. Người ngoài dự án không thấy bản ghi; nút tạo/gửi/duyệt chỉ hiện khi có quyền.
+Khi tạo: chọn người trong dự án, ngày cần trong tương lai, hạng mục không trùng trong BOQ hiện hành, dòng BOQ có khối lượng lớn hơn 0. Khối lượng vượt hạn mức còn lại vẫn lưu được.
+
+**Vượt BOQ.** Khi bấm trình một phiếu vật tư có dòng vượt phần còn lại, hệ thống liệt kê từng dòng: khối lượng gửi ngay và khối lượng chờ VO. Bấm xác nhận thì phần trong BOQ đi tiếp luồng duyệt, phần vượt thành một phiếu Nháp mang nhãn **Chờ VO**. Nếu không dòng nào còn hạn mức, phiếu chưa được gửi và mang nhãn Chờ VO. Khi VO được duyệt và làm tăng khối lượng, người lập nhận thông báo; mở phiếu, chọn người duyệt và trình lại. Máy và nhân công vượt hạn mức vẫn bị chặn cả phiếu. Người phụ trách cung ứng và người yêu cầu nhận thông báo khi trách nhiệm thay đổi. Người ngoài dự án không thấy bản ghi; nút tạo/gửi/duyệt chỉ hiện khi có quyền.
 
 #### 3.5.5 Kho và cấp phát vật tư
 

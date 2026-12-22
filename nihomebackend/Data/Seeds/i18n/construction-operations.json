@@ -410,10 +410,10 @@
   {
     "key": "construction.resource.boqExceeded",
     "category": "construction",
-    "vi": "Vượt hạn mức BOQ: chỉ còn {remaining} / {approved} {unit}. Phần vượt bị chặn cho tới khi có phát sinh (VO) được duyệt.",
-    "en": "Over the BOQ limit: only {remaining} of {approved} {unit} left. The excess is blocked until an approved variation order (VO).",
-    "zh": "超出BOQ限额：仅剩 {remaining} / {approved} {unit}。超出部分在变更单（VO）获批前被阻止。",
-    "ja": "BOQ上限超過：残り {remaining} / {approved} {unit} のみ。超過分は承認済みの変更指示（VO）まで登録できません。"
+    "vi": "BOQ còn {remaining} / {approved} {unit}. Phần vượt sẽ chờ phát sinh (VO) được duyệt.",
+    "en": "{remaining} of {approved} {unit} left in the BOQ. The excess will wait for an approved variation order (VO).",
+    "zh": "BOQ 剩余 {remaining} / {approved} {unit}。超出部分将等待变更单（VO）获批。",
+    "ja": "BOQ の残量は {remaining} / {approved} {unit} です。超過分は変更指示（VO）の承認待ちになります。"
   },
   {
     "key": "construction.resource.boqUsage.Yellow",

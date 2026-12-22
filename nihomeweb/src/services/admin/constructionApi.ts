@@ -1,4 +1,5 @@
 import type { QuoteApprovalChainStep } from "./types/quotes";
+import type { BoqExcessRow, ConfirmedBoqSplit } from "./types/procurement";
 import type { TaskPriorityChangeResponse } from "@/services/admin/types/taskPriority";
 import type { TaskPriority } from "@/lib/taskPriority";
 import type { PersonIdentity } from "@/lib/people";
@@ -447,15 +448,20 @@ export const constructionApi = {
     api.get<QuoteApprovalChainStep[]>(
       `/operational-projects/${projectId}/procurement/material-requests/${id}/approval-candidates`,
     ),
+  materialRequestBoqExcess: (projectId: number, id: number) =>
+    api.get<BoqExcessRow[]>(
+      `/operational-projects/${projectId}/procurement/material-requests/${id}/boq-excess`,
+    ),
   submitMaterialRequest: (
     projectId: number,
     id: number,
     rowVersion: string,
-    approverUserIds: number[],
+    approverUserIds?: number[],
+    confirmedBoqSplit?: ConfirmedBoqSplit,
   ) =>
     postIdempotent<MaterialRequestResponse>(
       `/operational-projects/${projectId}/procurement/material-requests/${id}/submit`,
-      { rowVersion, approverUserIds },
+      { rowVersion, approverUserIds, confirmedBoqSplit },
     ),
   siteCheckMaterialRequest: (
     projectId: number,

@@ -9,9 +9,10 @@ import {
   useConstructionProjectPage,
 } from "./useConstructionProjectPage";
 import { ResourceApprovalHistory } from "@/components/admin/ResourceApprovalHistory";
-import { ResourceApprovalDialog } from "@/components/admin/ResourceApprovalDialog";
+import { ResourceSubmissionDialogs } from "@/components/admin/ResourceSubmissionDialogs";
+import { WaitingForVariationBadge } from "@/components/admin/WaitingForVariationBadge";
 import { usePermissions } from "@/hooks/usePermissions";
-import type { QuoteApprovalChainStep } from "@/services/admin/types/quotes";
+import { useResourceSubmission } from "@/hooks/useResourceSubmission";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -60,6 +61,7 @@ import {
 import { formatDate, formatNumber } from "@/lib/displaySettings";
 
 const TYPES: ConstructionResourceType[] = ["Material", "Equipment", "Labour"];
+const EDITABLE_STATUSES = ["Draft", "ResourceReturned", "CmRejected"];
 type UserOption = PersonIdentity & { userId: number; userName: string };
 type BoqLineOption = ConstructionResourceReferenceDataResponse["boqLines"][number];
 
@@ -82,14 +84,6 @@ export function ResourceRequestsPanel({
   );
   const { has } = usePermissions();
   const canApproveResource = has(ADMIN_PERMS.constructionResourceRequestsApprove);
-  const [resourceSubmission, setResourceSubmission] =
-    useState<ConstructionResourceRequestResponse | null>(null);
-  const [approvalCandidates, setApprovalCandidates] = useState<QuoteApprovalChainStep[] | null>(
-    null,
-  );
-  const [approverIds, setApproverIds] = useState<Record<number, number>>({});
-  const [approvalBusy, setApprovalBusy] = useState(false);
-  const [approvalError, setApprovalError] = useState<string | null>(null);
   const returnState = (
     location.state as {
       constructionList?: {
@@ -309,43 +303,31 @@ export function ResourceRequestsPanel({
     }
   };
 
-  const openSubmit = async (row: ConstructionResourceRequestResponse) => {
-    setApprovalBusy(true);
-    try {
-      const { data } = await adminApi.constructionResourceApprovalCandidates(projectId, row.id);
-      setResourceSubmission(row);
-      setApprovalCandidates(data);
-      setApproverIds({});
-      setApprovalError(null);
-    } catch (cause) {
-      toast({
-        variant: "destructive",
-        title: resourceError(cause, t("construction.common.actionError")),
-      });
-    } finally {
-      setApprovalBusy(false);
-    }
-  };
+  const submission = useResourceSubmission<ConstructionResourceRequestResponse>({
+    editableStatuses: EDITABLE_STATUSES,
+    successKey: "construction.status.PendingResourceSiteCheck",
+    errorMessage: (cause) => resourceError(cause, t("construction.common.actionError")),
+    onSuccess: () => setReload((value) => value + 1),
+  });
 
-  const submit = async () => {
-    if (!resourceSubmission || !approvalCandidates) return;
-    setApprovalBusy(true);
-    try {
-      await adminApi.submitConstructionResourceRequest(
-        projectId,
-        resourceSubmission.id,
-        resourceSubmission.rowVersion,
-        approvalCandidates.map((step) => approverIds[step.order]),
-      );
-      setApprovalCandidates(null);
-      setResourceSubmission(null);
-      setReload((value) => value + 1);
-      toast({ title: t("construction.status.PendingResourceSiteCheck") });
-    } catch (cause) {
-      setApprovalError(resourceError(cause, t("construction.common.actionError")));
-    } finally {
-      setApprovalBusy(false);
-    }
+  const openSubmit = (row: ConstructionResourceRequestResponse) => {
+    void submission.open({
+      lineCount: 1,
+      preview:
+        row.type === "Material"
+          ? () => adminApi.constructionResourceBoqExcess(projectId, row.id)
+          : undefined,
+      candidates: () => adminApi.constructionResourceApprovalCandidates(projectId, row.id),
+      sentLessThanRequested: (response) => response.quantity < row.quantity,
+      submit: (approvers, confirmed) =>
+        adminApi.submitConstructionResourceRequest(
+          projectId,
+          row.id,
+          row.rowVersion,
+          approvers,
+          confirmed,
+        ),
+    });
   };
 
   const review = async (
@@ -410,9 +392,12 @@ export function ResourceRequestsPanel({
   }
 
   const renderStatus = (row: ConstructionResourceRequestResponse) => (
-    <ConstructionStatusBadge tone={REVIEW_STATUS_TONE[row.status]}>
-      {t(`construction.status.${row.status}`)}
-    </ConstructionStatusBadge>
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <ConstructionStatusBadge tone={REVIEW_STATUS_TONE[row.status]}>
+        {t(`construction.status.${row.status}`)}
+      </ConstructionStatusBadge>
+      {row.waitingForVariation && <WaitingForVariationBadge sourceCode={row.waitingSourceCode} />}
+    </span>
   );
 
   const renderBoqStatus = (row: ConstructionResourceRequestResponse) => (
@@ -459,12 +444,12 @@ export function ResourceRequestsPanel({
 
   const renderActions = (row: ConstructionResourceRequestResponse) => (
     <div className="flex flex-wrap items-center gap-2">
-      {["Draft", "ResourceReturned", "CmRejected"].includes(row.status) && canManage && (
+      {EDITABLE_STATUSES.includes(row.status) && canManage && (
         <>
           <Button
             size="sm"
-            disabled={row.createdByUserId !== currentUserId || approvalBusy}
-            onClick={() => void openSubmit(row)}
+            disabled={row.createdByUserId !== currentUserId || submission.busy}
+            onClick={() => openSubmit(row)}
             data-testid={`resource-submit-${row.id}`}
           >
             <Send className="mr-2 h-3.5 w-3.5" />
@@ -746,15 +731,7 @@ export function ResourceRequestsPanel({
           {resourceList}
         </ConstructionListPanel>
       )}
-      <ResourceApprovalDialog
-        approvalCandidates={approvalCandidates}
-        approverIds={approverIds}
-        setApproverIds={setApproverIds}
-        submit={() => void submit()}
-        busy={approvalBusy}
-        onClose={() => setApprovalCandidates(null)}
-        formError={approvalError}
-      />
+      <ResourceSubmissionDialogs {...submission.dialog} />
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
           <form onSubmit={save} className="space-y-4">
@@ -871,7 +848,7 @@ export function ResourceRequestsPanel({
                   <p
                     className={
                       Number(form.quantity) > selectedBoqLine.remainingQuantity
-                        ? "text-sm text-destructive"
+                        ? "text-sm text-warning-strong"
                         : "text-sm text-muted-foreground"
                     }
                     data-testid="resource-boq-remaining"

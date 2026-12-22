@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Infrastructure;
 
@@ -55,8 +56,9 @@ public sealed class MaterialRequestConcurrencyTests
                 if (response.StatusCode == HttpStatusCode.BadRequest)
                 {
                     var error = await response.Content.ReadFromJsonAsync<JsonElement>();
-                    error.TryGetProperty("message", out var message).Should().BeTrue("the BOQ check should reject the excess");
-                    message.GetString().Should().Contain("vượt hạn mức còn lại").And.Contain("STEEL");
+                    // #740: the second request sees the reservation and is asked to confirm the split.
+                    error.GetProperty("code").GetString().Should().Be(BoqExcess.ConfirmRequiredCode);
+                    error.GetProperty("params").GetProperty("rows")[0].GetProperty("itemCode").GetString().Should().Be("STEEL");
                 }
                 return response.StatusCode;
             }

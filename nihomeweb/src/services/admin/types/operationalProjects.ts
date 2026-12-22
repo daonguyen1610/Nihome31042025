@@ -751,6 +751,8 @@ export interface ConstructionProcurementResponse {
 }
 
 export interface ConstructionResourceRequestResponse {
+  waitingForVariation: boolean;
+  waitingSourceCode: string | null;
   id: number;
   code: string;
   type: ConstructionResourceType;
