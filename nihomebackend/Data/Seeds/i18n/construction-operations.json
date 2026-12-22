@@ -2532,6 +2532,30 @@
     "ja": "{item}：請求 {billable} {unit}、VO 待ち {pending} {unit}"
   },
   {
+    "key": "construction.qs.contractExcess",
+    "category": "construction",
+    "vi": "Vượt hợp đồng mua vào và phụ lục đã duyệt {amount} {currency}. Khối lượng thực tế vẫn được duyệt; phần vượt chỉ được chi khi có phụ lục được duyệt.",
+    "en": "Over the purchase contract and approved appendices by {amount} {currency}. The measured quantity can still be approved; the excess is paid only with an approved appendix.",
+    "zh": "超出采购合同及已批准附录 {amount} {currency}。实际工程量仍可批准；超出部分须有已批准的附录才能支付。",
+    "ja": "発注契約と承認済み付属書を {amount} {currency} 超えています。実測数量は承認できますが、超過分は付属書の承認後にのみ支払えます。"
+  },
+  {
+    "key": "construction.qs.contractExcessSettled",
+    "category": "construction",
+    "vi": "Vượt giá trị quyết toán của hợp đồng mua vào {amount} {currency}. Khối lượng thực tế vẫn được duyệt; hợp đồng đã quyết toán nên phụ lục không mở thêm được và phần vượt không chi được.",
+    "en": "Over the settlement value of the purchase contract by {amount} {currency}. The measured quantity can still be approved; the contract is settled, so no appendix can raise the limit and the excess cannot be paid.",
+    "zh": "超出采购合同结算价 {amount} {currency}。实际工程量仍可批准；合同已结算，附录无法提高上限，超出部分不能支付。",
+    "ja": "発注契約の精算額を {amount} {currency} 超えています。実測数量は承認できますが、契約は精算済みのため付属書で上限を上げられず、超過分は支払えません。"
+  },
+  {
+    "key": "construction.qs.contractExcessLine",
+    "category": "construction",
+    "vi": "{item}: vượt khối lượng hợp đồng gốc (chưa tính phụ lục) {quantity} {unit} = {amount} {currency}",
+    "en": "{item}: {quantity} {unit} over the original contract quantity (before appendices) = {amount} {currency}",
+    "zh": "{item}：超出原合同数量（未计附录）{quantity} {unit} = {amount} {currency}",
+    "ja": "{item}：当初契約数量（付属書を除く）を {quantity} {unit} 超過 = {amount} {currency}"
+  },
+  {
     "key": "construction.qs.noBoqCheck",
     "category": "construction",
     "vi": "Dự án chưa có BOQ hợp đồng có dòng (BOQ giữ dạng file hoặc chưa có) nên không kiểm được khối lượng vượt.",

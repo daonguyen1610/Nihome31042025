@@ -218,6 +218,14 @@
     "ja": "支払申請 {request} により契約 {contract} の支払総額が契約額と承認済み付属書の合計を {excess} {currency} 超えます（上限 {ceiling}、計上済み {counted} {currency}）。超過分の付属書を承認するか、申請を却下または取消してください。"
   },
   {
+    "key": "financeControl.error.PAYMENT_OVER_CONTRACT_QS",
+    "category": "financeControl",
+    "vi": "Đề nghị {request} làm tổng thanh toán của hợp đồng {contract} vượt giá trị hợp đồng và phụ lục đã duyệt {excess} {currency} (trần {ceiling}, đã tính {counted} {currency}). Đợt QS liên kết {batch} vượt hợp đồng; dòng vượt, tính theo hợp đồng gốc chưa gồm phụ lục: {lines}. Cần phụ lục hợp đồng được duyệt cho phần vượt, hoặc từ chối, hủy đề nghị.",
+    "en": "Request {request} takes payments on contract {contract} {excess} {currency} over the contract value plus approved appendices (limit {ceiling}, already counted {counted} {currency}). Linked QS batch {batch} is over the contract; lines over, against the original contract before appendices: {lines}. Get an appendix approved for the excess, or reject or cancel the request.",
+    "zh": "付款申请 {request} 使合同 {contract} 的付款总额超出合同及已批准附录金额 {excess} {currency}（上限 {ceiling}，已计 {counted} {currency}）。关联 QS 批次 {batch} 超出合同；超出行（按原合同计算，未计附录）：{lines}。请为超出部分取得已批准的附录，或驳回、取消该申请。",
+    "ja": "支払申請 {request} により契約 {contract} の支払総額が契約額と承認済み付属書の合計を {excess} {currency} 超えます（上限 {ceiling}、計上済み {counted} {currency}）。関連 QS {batch} は契約を超えています。超過行（付属書を除く当初契約との比較）：{lines}。超過分の付属書を承認するか、申請を却下または取消してください。"
+  },
+  {
     "key": "financeControl.error.PAYMENT_OVER_SETTLEMENT",
     "category": "financeControl",
     "vi": "Đề nghị {request} làm tổng thanh toán của hợp đồng {contract} vượt giá trị quyết toán {excess} {currency} (trần {ceiling}, đã tính {counted} {currency}). Hợp đồng đã quyết toán nên thêm phụ lục không mở được. Hãy từ chối hoặc hủy đề nghị.",

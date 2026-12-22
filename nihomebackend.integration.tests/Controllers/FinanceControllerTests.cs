@@ -232,6 +232,15 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         var submitted = await TransitionAsync("payment-requests", await CreatePaymentAsync(fixture), "submit");
         var id = submitted.GetProperty("id").GetInt32();
 
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALE"));
+        foreach (var action in new[] { "validate", "pay" })
+        {
+            using var forbidden = await SendAsync(HttpMethod.Post, $"/api/finance/payment-requests/{id}/{action}",
+                new { rowVersion = submitted.GetProperty("rowVersion").GetString() });
+            forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ACCOUNTANT"));
+
         using var response = await SendAsync(HttpMethod.Post, $"/api/finance/payment-requests/{id}/validate",
             new { rowVersion = submitted.GetProperty("rowVersion").GetString() });
 
@@ -241,6 +250,40 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         body.GetProperty("params").GetProperty("excess").GetString().Should().Be("500");
         (await WithDbAsync(db => db.PaymentRequests.AsNoTracking().SingleAsync(x => x.Id == id)))
             .Status.Should().Be(PaymentRequestStatus.UnderValidation);
+    }
+
+    [Fact]
+    public async Task APaymentOnAQsOverItsContract_IsRefusedWithItsParams_WhileTheQsListWarns()
+    {
+        var fixture = await CreateFixtureAsync();
+        await WithDbAsync(async db =>
+        {
+            (await db.Contracts.SingleAsync(x => x.Id == fixture.ContractId)).Value = 500m;
+            return await db.SaveChangesAsync();
+        });
+        var qsId = await CreateApprovedDownstreamQsAsync(fixture);
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        using var list = await Client.GetAsync($"/api/operational-projects/{fixture.ProjectId}/construction/qs-batches");
+        list.StatusCode.Should().Be(HttpStatusCode.OK);
+        var excess = (await ReadJsonAsync(list))[0].GetProperty("contractExcess");
+        excess.GetProperty("amount").GetDecimal().Should().Be(500m);
+        excess.GetProperty("settled").GetBoolean().Should().BeFalse();
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ACCOUNTANT"));
+        using var created = await SendAsync(HttpMethod.Post, "/api/finance/payment-requests",
+            ValidPayment(fixture.ContractId, fixture.VendorId, fixture.AccountantId, qsBatchId: qsId));
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var submitted = await TransitionAsync("payment-requests", await ReadJsonAsync(created), "submit");
+        using var response = await SendAsync(HttpMethod.Post,
+            $"/api/finance/payment-requests/{submitted.GetProperty("id").GetInt32()}/validate",
+            new { rowVersion = submitted.GetProperty("rowVersion").GetString() });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var body = await ReadJsonAsync(response);
+        body.GetProperty("code").GetString().Should().Be("PAYMENT_OVER_CONTRACT_QS");
+        body.GetProperty("params").GetProperty("batch").GetString().Should().StartWith("QS-PAY-");
+        body.GetProperty("params").GetProperty("lines").GetString().Should().StartWith("QS-PAY-");
     }
 
     [Fact]

@@ -2278,6 +2278,10 @@ Nếu QS đã gắn bị thay thế, việc kiểm tra, duyệt và chi dừng l
 
 **Xuất Excel** tải bảng tổng hợp đợt. Người được chọn không duyệt được nữa thì người có quyền khóa đợt bấm **Đổi người duyệt**. Đề nghị đã duyệt trước khi có đợt chi vẫn ghi chi như cũ.
 
+**Đợt QS đầu vào vượt hợp đồng mua vào.** Đợt vẫn lưu, gửi và được Phòng CM duyệt theo khối lượng thực
+tế. Thẻ đợt hiện số tiền vượt và các dòng vượt. Phần vượt chỉ được chi khi phụ lục hợp đồng được duyệt.
+Hợp đồng đã quyết toán ở giá trị thấp hơn thì phụ lục không mở thêm được và phần vượt không chi được.
+
 **Trần thanh toán.** Hệ thống từ chối đề nghị làm tổng thanh toán vượt trần, và kiểm ở ba lúc: kế toán
 kiểm tra, người duyệt chi duyệt trong đợt, kế toán ghi đã chi. Trần là giá trị hợp đồng cộng phụ lục đã
 duyệt; giá trị quyết toán thấp hơn số đó thì trần là giá trị quyết toán. Đề nghị có gắn đợt QS đầu vào còn không được

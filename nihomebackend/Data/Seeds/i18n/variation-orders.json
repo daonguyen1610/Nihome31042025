@@ -18,7 +18,7 @@
   {
     "key": "variationOrders.description",
     "category": "variationOrders",
-    "vi": "Phát sinh, thay đổi so với hợp đồng hoặc thiết kế (PH-05). Duyệt xong tự cập nhật BOQ; phát sinh đổi giá với CĐT có thêm phụ lục hợp đồng.",
+    "vi": "Phát sinh, thay đổi so với hợp đồng hoặc thiết kế (PH-05). Duyệt xong tự cập nhật BOQ; phát sinh đổi giá với chủ đầu tư có thêm phụ lục hợp đồng.",
     "en": "Changes against the contract or design (PH-05). Approval updates the BOQ; a change in the price with the client also adds a contract appendix.",
     "zh": "相对合同或设计的变更 (PH-05)。批准后自动更新BOQ；改变对业主价格的变更另生成合同附录。",
     "ja": "契約または設計からの変更 (PH-05)。承認するとBOQを更新します。施主への価格が変わる場合は契約付属書も作成します。"
@@ -570,7 +570,7 @@
   {
     "key": "variationOrders.approvedInternal",
     "category": "variationOrders",
-    "vi": "Đã tạo BOQ #{revision}. Phát sinh nội bộ, không đổi giá với CĐT nên không lập phụ lục hợp đồng.",
+    "vi": "Đã tạo BOQ #{revision}. Phát sinh nội bộ, không đổi giá với chủ đầu tư nên không lập phụ lục hợp đồng.",
     "en": "BOQ #{revision} was created. This is an internal change with no price change for the client, so no contract appendix.",
     "zh": "已生成BOQ #{revision}。此为内部变更，不改变对业主的价格，因此不生成合同附录。",
     "ja": "BOQ #{revision}を作成しました。施主への価格変更がない社内変更のため、契約付属書は作成しません。"
@@ -578,7 +578,7 @@
   {
     "key": "variationOrders.field.changesContractPrice",
     "category": "variationOrders",
-    "vi": "Thay đổi giá với CĐT (lập phụ lục hợp đồng)",
+    "vi": "Thay đổi giá với chủ đầu tư (lập phụ lục hợp đồng)",
     "en": "Changes the price with the client (contract appendix)",
     "zh": "改变对业主的价格（生成合同附录）",
     "ja": "施主への価格を変更（契約付属書を作成）"
@@ -634,7 +634,7 @@
   {
     "key": "variationOrders.priceImpact",
     "category": "variationOrders",
-    "vi": "Giá với CĐT",
+    "vi": "Giá với chủ đầu tư",
     "en": "Price with the client",
     "zh": "对业主价格",
     "ja": "施主への価格"

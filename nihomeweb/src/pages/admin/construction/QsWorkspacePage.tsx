@@ -536,6 +536,37 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
                       ))}
                   </ul>
                 )}
+                {row.contractExcess && (
+                  <div
+                    className="rounded-md border border-warning/30 bg-warning-soft p-2 text-sm text-warning-strong"
+                    data-testid={`qs-contract-excess-${row.id}`}
+                  >
+                    <p>
+                      {t(
+                        row.contractExcess.settled
+                          ? "construction.qs.contractExcessSettled"
+                          : "construction.qs.contractExcess",
+                        {
+                          amount: formatNumber(row.contractExcess.amount),
+                          currency: row.contractExcess.currency,
+                        },
+                      )}
+                    </p>
+                    <ul>
+                      {row.contractExcess.lines.map((line) => (
+                        <li key={`${line.itemCode}-${line.unit}`}>
+                          {t("construction.qs.contractExcessLine", {
+                            item: line.itemCode,
+                            quantity: formatNumber(line.quantity),
+                            unit: line.unit,
+                            amount: formatNumber(line.amount),
+                            currency: row.contractExcess!.currency,
+                          })}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 {row.boqCheckAvailable === false && (
                   <p className="text-xs text-muted-foreground">{t("construction.qs.noBoqCheck")}</p>
                 )}

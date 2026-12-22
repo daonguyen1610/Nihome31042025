@@ -99,6 +99,34 @@ public sealed class VariationOrderConfirmationServiceTests : IDisposable
         Assert.NotNull(order.ClientConfirmedOn);
     }
 
+    [Fact]
+    public async Task RecordingAgain_ReplacesTheDate_AndKeepsBothAuditRows()
+    {
+        var order = await AddOrderAsync();
+        await _sut.RecordAsync(ProjectId, order.Id, Signed(), Yesterday().AddDays(-3), RowVersion, UserId, default);
+
+        await _sut.RecordAsync(ProjectId, order.Id, Signed(), Yesterday(), RowVersion, UserId, default);
+
+        Assert.Equal(Yesterday(), order.ClientConfirmedOn);
+        Assert.Equal(2, await _db.AuditLogs.CountAsync());
+    }
+
+    [Theory]
+    [InlineData(OperationalProjectStatus.Completed)]
+    [InlineData(OperationalProjectStatus.Cancelled)]
+    public async Task Record_IsRefused_OnAClosedProject(OperationalProjectStatus status)
+    {
+        var order = await AddOrderAsync();
+        _db.OperationalProjects.Add(new OperationalProject { Id = ProjectId, Status = status });
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.RecordAsync(ProjectId, order.Id, Signed(), Yesterday(), RowVersion, UserId, default));
+
+        Assert.Equal("VO_CONFIRMATION_PROJECT_CLOSED", error.Code);
+        Assert.Null(order.ClientConfirmedOn);
+    }
+
     private async Task<VariationOrder> AddOrderAsync(
         VariationOrderStatus status = VariationOrderStatus.Approved, bool changesPrice = true)
     {

@@ -961,6 +961,14 @@ export interface ConstructionQsBatchResponse {
   lines: ConstructionQsBatchLineResponse[];
   /** False when no contract BOQ has lines to check against; null when the rule does not apply. */
   boqCheckAvailable?: boolean | null;
+  /** A downstream batch past its purchase contract and approved appendices: a warning, not a block. */
+  contractExcess?: {
+    amount: number;
+    currency: string;
+    lines: Array<{ itemCode: string; unit: string; quantity: number; amount: number }>;
+    /** The settlement value is the ceiling: no appendix can raise it. */
+    settled: boolean;
+  } | null;
   evidenceDocumentIds: number[];
   status: ConstructionWorkflowStatus;
   createdByUserId: number;

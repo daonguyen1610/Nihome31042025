@@ -1283,7 +1283,10 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     private async Task<ConstructionQsBatchResponse> MapQsAsync(ConstructionQsBatch item, CancellationToken ct) =>
         (await MapQsAsync(item.OperationalProjectId, [item], ct))[0];
 
-    /// <summary>Adds whether a contract BOQ exists to check an upstream batch against; null when the rule does not apply.</summary>
+    /// <summary>
+    /// Adds whether a contract BOQ exists to check an upstream batch against (null when the rule does not apply) and
+    /// how far a downstream batch passes its purchase contract.
+    /// </summary>
     private async Task<List<ConstructionQsBatchResponse>> MapQsAsync(int projectId, List<ConstructionQsBatch> items, CancellationToken ct)
     {
         var contractIds = items.Select(x => x.ContractId).Distinct().ToList();
@@ -1294,6 +1297,12 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         var hasBoq = new Dictionary<int, bool>();
         foreach (var contractId in items.Where(Applies).Select(x => x.ContractId).Distinct())
             hasBoq[contractId] = await QsBoqAllowance.BaselineIdAsync(db, projectId, contractId, ct) is not null;
-        return items.Select(x => Map(x)! with { BoqCheckAvailable = Applies(x) ? hasBoq[x.ContractId] : null }).ToList();
+        var excess = await PaymentCeilings.QsContractExcessAsync(db,
+            items.Where(x => x.Direction == ConstructionQsDirection.Downstream).Select(x => x.ContractId).Distinct().ToList(), ct);
+        return items.Select(x => Map(x)! with
+        {
+            BoqCheckAvailable = Applies(x) ? hasBoq[x.ContractId] : null,
+            ContractExcess = excess(x),
+        }).ToList();
     }
 }

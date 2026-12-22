@@ -1598,6 +1598,9 @@ finance có scope cần là thành viên dự án (hoặc PM/người tạo);
   `PAYMENT_OVER_QS`, `PAYMENT_OVER_QS_CONTRACT`, với `params` `request`, `contract` (hoặc `batch`), `excess`,
   `ceiling`, `counted`, `currency`. Bị từ chối thì trạng thái không đổi. Deadlock trả `409`
   `CONCURRENT_UPDATE_RETRY`.
+  Request vượt giá trị hợp đồng, gắn đợt QS mà chính đợt đó vượt hợp đồng, trả `PAYMENT_OVER_CONTRACT_QS`, thêm `batch` và `lines` (tối đa ba dòng
+  vượt, không có dòng thì là mã đợt). Response đợt QS đầu vào có `contractExcess` (`amount`, `currency`,
+  `lines`, `settled`) khi tổng QS đã duyệt cộng đợt đó vượt trần hợp đồng; chỉ là cảnh báo, không chặn gửi hay duyệt.
 
 #### Đợt chi tuần (HD-03, issue #526)
 

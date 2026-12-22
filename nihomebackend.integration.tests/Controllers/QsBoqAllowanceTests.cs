@@ -46,6 +46,15 @@ public sealed class QsBoqAllowanceTests(NihomeWebApplicationFactory factory) : I
         var submitted = await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{construction}/qs-batches/{id}/submit",
             new { rowVersion = updated.GetProperty("rowVersion").GetString() }));
         submitted.GetProperty("status").GetString().Should().Be("PendingCmReview");
+
+        // The QS author holds neither the CM review nor, for Phòng CM, the right to withdraw a confirmation.
+        using (var decision = await SendAsync(HttpMethod.Post, $"{construction}/qs-batches/{id}/cm-decision",
+            new { approved = true, reason = "Đạt", rowVersion = submitted.GetProperty("rowVersion").GetString() }))
+            decision.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        await LoginAsync("PM");
+        using (var withdrawal = await SendAsync(HttpMethod.Delete, confirmation,
+            new { reason = "Ghi nhầm", rowVersion = order.GetProperty("rowVersion").GetString() }))
+            withdrawal.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     private static object QsBody(Fixture fixture, string? rowVersion = null) => new

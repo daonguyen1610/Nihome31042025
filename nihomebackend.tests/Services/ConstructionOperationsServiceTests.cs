@@ -1199,6 +1199,27 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         return request;
     }
 
+    [Fact]
+    public async Task Qs_downstream_over_its_purchase_contract_is_still_approved_with_a_warning()
+    {
+        await SeedDownstreamContractAsync();
+        var atCeiling = QsRequest();
+        atCeiling.CertifiedAmount = 10_000m;
+        atCeiling.Lines[0].UnitPrice = 1000m;
+        var over = QsRequest();
+
+        var first = await _sut.CreateQsAsync(ProjectId, atCeiling, BchUserId, default);
+        Assert.Null(first.ContractExcess);
+        var submitted = await _sut.SubmitQsAsync(ProjectId, first.Id, first.RowVersion, BchUserId, default);
+        await _sut.DecideQsAsync(ProjectId, first.Id, new CmDecisionRequest { Approved = true, Reason = "Đạt", RowVersion = submitted!.RowVersion }, CmUserId, default);
+        var second = await _sut.CreateQsAsync(ProjectId, over, BchUserId, default);
+        submitted = await _sut.SubmitQsAsync(ProjectId, second.Id, second.RowVersion, BchUserId, default);
+        var approved = await _sut.DecideQsAsync(ProjectId, second.Id, new CmDecisionRequest { Approved = true, Reason = "Đạt", RowVersion = submitted!.RowVersion }, CmUserId, default);
+
+        Assert.Equal(ConstructionReviewStatus.CmApproved, approved!.Status);
+        Assert.Equal(1000m, approved.ContractExcess!.Amount);
+    }
+
     private async Task SeedDownstreamContractAsync()
     {
         _db.Contracts.Add(new Contract
