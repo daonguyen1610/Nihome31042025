@@ -1,3 +1,4 @@
+import { formatContentDate } from "@/lib/contentDate";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Search, Calendar } from "lucide-react";
@@ -7,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { useActivities, useActivityCategories } from "@/hooks/useContentApi";
 import { resolveCategoryLabel } from "@/lib/category";
-import { PageLoading, PageError, PageEmpty } from "@/components/PageState";
+import { PageLoading, PageError, PageEmpty, PageNoMatches } from "@/components/PageState";
 
 const Activities = () => {
   const { t, lang } = useI18n();
@@ -46,23 +47,20 @@ const Activities = () => {
 
   return (
     <Layout>
-      <PageHeader
-        eyebrow={t("actPage.eyebrow")}
-        title={t("actPage.title")}
-        description={t("actPage.desc")}
-      />
+      <PageHeader title={t("actPage.title")} description={t("actPage.desc")} />
 
       {/* Filter */}
-      <section className="py-10 bg-background border-b border-border">
+      <section className="py-5 bg-background border-b border-border">
         <div className="container-custom flex flex-col lg:flex-row lg:items-center gap-5 justify-between">
           <div className="flex flex-wrap gap-2">
             <button
+              aria-pressed={isAll}
               onClick={() => setCatId("all")}
               className={cn(
-                "btn-pill px-5 py-2.5 text-xs uppercase tracking-wider border transition-all",
+                "public-filter",
                 isAll
-                  ? "btn-gradient text-white border-transparent"
-                  : "bg-secondary border-border text-foreground/70 hover:text-foreground",
+                  ? "border-primary text-primary bg-brand-soft"
+                  : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted",
               )}
             >
               {ALL}
@@ -70,38 +68,47 @@ const Activities = () => {
             {sourceCategoryIds.map((id) => (
               <button
                 key={id}
+                aria-pressed={!isAll && catId === id}
                 onClick={() => setCatId(id)}
                 className={cn(
-                  "btn-pill px-5 py-2.5 text-xs uppercase tracking-wider border transition-all",
+                  "public-filter",
                   !isAll && catId === id
-                    ? "btn-gradient text-white border-transparent"
-                    : "bg-secondary border-border text-foreground/70 hover:text-foreground",
+                    ? "border-primary text-primary bg-brand-soft"
+                    : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted",
                 )}
               >
                 {resolveCategoryLabel(id, undefined, categoriesById, lang)}
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2 bg-secondary rounded-full px-5 py-2.5 w-full lg:w-80 border border-border">
+          <div className="flex items-center gap-2 bg-card rounded-lg px-3 min-h-11 w-full lg:w-80 shrink-0 border border-input focus-within:ring-2 focus-within:ring-ring">
             <Search className="w-4 h-4 text-muted-foreground shrink-0" />
             <input
               aria-label={t("common.search")}
+              type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={t("newsPage.searchPh")}
-              className="bg-transparent text-sm focus:outline-none flex-1"
+              className="min-w-0 bg-transparent text-base md:text-sm focus:outline-none flex-1"
             />
           </div>
         </div>
       </section>
 
       {/* Content */}
-      <section className="py-16 lg:py-20 bg-background">
+      <section className="py-8 lg:py-12 bg-background">
         <div className="container-custom">
           {loading ? (
             <PageLoading />
           ) : error ? (
             <PageError message={error} onRetry={refetch} />
+          ) : filtered.length === 0 && (q || !isAll) ? (
+            <PageNoMatches
+              onClear={() => {
+                setQ("");
+                setCatId("all");
+              }}
+            />
           ) : filtered.length === 0 ? (
             <PageEmpty message={t("actPage.empty")} />
           ) : (
@@ -109,7 +116,7 @@ const Activities = () => {
               {featured && (
                 <Link
                   to={`/activities/${featured.slug}`}
-                  className="group grid grid-cols-1 lg:grid-cols-2 gap-8 mb-16 card-hover bg-card border border-border rounded-3xl overflow-hidden"
+                  className="group grid grid-cols-1 lg:grid-cols-2 gap-8 mb-16 card-hover bg-card border border-border rounded-xl overflow-hidden"
                 >
                   <div className="image-zoom aspect-[4/3] lg:aspect-auto bg-muted">
                     <img
@@ -130,7 +137,7 @@ const Activities = () => {
                         )}
                       </span>
                       <span className="text-xs uppercase tracking-wider text-muted-foreground font-bold flex items-center gap-1.5">
-                        <Calendar className="w-3 h-3" /> {featured.date}
+                        <Calendar className="w-3 h-3" /> {formatContentDate(featured.date ?? "")}
                       </span>
                     </div>
                     <h2 className="font-display text-3xl lg:text-4xl font-extrabold leading-tight tracking-tight mb-5 group-hover:text-primary transition-colors text-balance">
@@ -149,7 +156,7 @@ const Activities = () => {
                   <Link
                     key={a.id}
                     to={`/activities/${a.slug}`}
-                    className="group card-hover bg-card rounded-3xl overflow-hidden border border-border"
+                    className="group card-hover bg-card rounded-xl overflow-hidden border border-border"
                   >
                     <div className="image-zoom aspect-[4/3] bg-muted relative">
                       <img
@@ -164,7 +171,7 @@ const Activities = () => {
                     </div>
                     <div className="p-6">
                       <p className="text-xs uppercase tracking-wider text-muted-foreground font-bold mb-2">
-                        {a.date}
+                        {formatContentDate(a.date ?? "")}
                       </p>
                       <h3 className="font-display text-lg font-extrabold leading-tight mb-2 group-hover:text-primary transition-colors line-clamp-2">
                         {a.title}

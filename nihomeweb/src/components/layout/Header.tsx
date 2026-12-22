@@ -1,6 +1,6 @@
-import { useState, useEffect, useMemo } from "react";
+import { useRef, useState, useEffect, useMemo } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { Menu, X, Search, User, LogOut, LayoutDashboard } from "lucide-react";
+import { Menu, X, User, LogOut, LayoutDashboard } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isAdminRole } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
@@ -38,6 +38,7 @@ const Header = () => {
   );
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   const location = useLocation();
 
   useEffect(() => {
@@ -54,11 +55,15 @@ const Header = () => {
 
   return (
     <header
+      onKeyDown={(event) => {
+        if (open && event.key === "Escape") {
+          setOpen(false);
+          toggle.current?.focus();
+        }
+      }}
       className={cn(
-        "fixed top-0 left-0 right-0 z-50 transition-all duration-500",
-        transparent
-          ? "bg-transparent"
-          : "bg-background/85 backdrop-blur-xl border-b border-border/60 shadow-soft",
+        "fixed top-0 left-0 right-0 z-50 transition-colors duration-150",
+        transparent ? "bg-transparent" : "bg-background border-b border-border",
       )}
     >
       <div className="container-custom">
@@ -69,21 +74,13 @@ const Header = () => {
               src={logoNicon}
               alt="NICON - Partner of Development"
               className={cn(
-                "h-10 2xl:h-14 w-auto object-contain transition-all duration-500",
+                "h-10 2xl:h-14 w-auto object-contain transition-colors duration-150",
                 transparent && "brightness-0 invert",
               )}
             />
           </Link>
 
-          {/* Desktop nav — pill style */}
-          <nav
-            className={cn(
-              "hidden 2xl:flex items-center gap-0.5 rounded-full transition-all duration-500 px-1.5 min-w-0 flex-shrink",
-              transparent
-                ? "bg-card/10 backdrop-blur-md border border-white/15"
-                : "bg-secondary border border-border",
-            )}
-          >
+          <nav className="hidden xl:flex items-center gap-1 min-w-0">
             {nav.map((item) => (
               <NavLink
                 key={item.to}
@@ -91,12 +88,14 @@ const Header = () => {
                 end={item.to === "/"}
                 className={({ isActive }) =>
                   cn(
-                    "px-2.5 2xl:px-4 py-2 text-[13px] 2xl:text-sm font-semibold rounded-full transition-all whitespace-nowrap",
+                    "px-2 py-3 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap",
                     isActive
-                      ? "bg-primary text-primary-foreground shadow-glow"
+                      ? transparent
+                        ? "text-white border-white"
+                        : "text-primary border-primary"
                       : transparent
-                        ? "text-white/85 hover:text-white hover:bg-card/10"
-                        : "text-foreground/75 hover:text-foreground hover:bg-background",
+                        ? "border-transparent text-white hover:border-white/60"
+                        : "border-transparent text-muted-foreground hover:text-foreground",
                   )
                 }
               >
@@ -106,26 +105,15 @@ const Header = () => {
           </nav>
 
           {/* Right utilities */}
-          <div className="hidden 2xl:flex items-center gap-2 shrink-0">
-            <button
-              aria-label={t("site.nav.search")}
-              className={cn(
-                "hidden 2xl:flex w-9 h-9 rounded-full items-center justify-center transition-colors",
-                transparent
-                  ? "text-white/85 hover:text-white hover:bg-card/10"
-                  : "text-foreground/70 hover:text-foreground hover:bg-secondary",
-              )}
-            >
-              <Search className="w-4 h-4" />
-            </button>
+          <div className="hidden xl:flex items-center gap-2 shrink-0">
             <LanguageToggle variant={transparent ? "dark" : "light"} />
             {authUser ? (
               <DropdownMenu>
                 <DropdownMenuTrigger
                   className={cn(
-                    "flex items-center gap-1.5 pl-2.5 pr-3 2xl:pl-3 2xl:pr-4 py-2 rounded-full text-[11px] 2xl:text-xs uppercase tracking-wider font-bold transition-all whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                    "flex items-center gap-1.5 pl-2.5 pr-3 2xl:pl-3 2xl:pr-4 py-2 rounded-lg text-[11px] 2xl:text-xs uppercase tracking-wider font-bold transition-all whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-primary",
                     transparent
-                      ? "bg-card text-foreground hover:shadow-glow"
+                      ? "bg-card text-foreground hover:bg-muted"
                       : "bg-foreground text-background hover:bg-primary",
                   )}
                 >
@@ -175,9 +163,9 @@ const Header = () => {
               <Link
                 to="/login"
                 className={cn(
-                  "px-3 2xl:px-5 py-2 rounded-full text-[11px] 2xl:text-xs uppercase tracking-wider font-bold transition-all whitespace-nowrap",
+                  "px-3 2xl:px-5 py-2 rounded-lg text-[11px] 2xl:text-xs uppercase tracking-wider font-bold transition-all whitespace-nowrap",
                   transparent
-                    ? "bg-card text-foreground hover:shadow-glow"
+                    ? "bg-card text-foreground hover:bg-muted"
                     : "btn-gradient text-white",
                 )}
               >
@@ -188,9 +176,12 @@ const Header = () => {
 
           {/* Mobile toggle */}
           <button
+            ref={toggle}
+            aria-controls="site-menu"
+            aria-expanded={open}
             onClick={() => setOpen(!open)}
             className={cn(
-              "2xl:hidden w-10 h-10 rounded-full flex items-center justify-center transition-colors",
+              "xl:hidden w-11 h-11 rounded-lg flex items-center justify-center transition-colors",
               transparent ? "bg-card/10 text-white" : "bg-secondary text-foreground",
             )}
             aria-label="Menu"
@@ -202,15 +193,15 @@ const Header = () => {
 
       {/* Mobile menu */}
       <div
-        className={cn(
-          "2xl:hidden overflow-hidden transition-all duration-500 bg-background border-t border-border",
-          open ? "max-h-screen" : "max-h-0",
-        )}
+        id="site-menu"
+        hidden={!open}
+        className="xl:hidden max-h-[calc(100dvh-5rem)] lg:max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain bg-background border-y border-border"
       >
         <nav className="container-custom py-6 flex flex-col gap-1">
           {nav.map((item) => (
             <NavLink
               key={item.to}
+              onClick={() => setOpen(false)}
               to={item.to}
               end={item.to === "/"}
               className={({ isActive }) =>
@@ -231,7 +222,7 @@ const Header = () => {
               <div className="flex items-center gap-2">
                 <Link
                   to={isAdmin ? "/admin" : "/my-profile"}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-full text-xs uppercase tracking-wider font-bold whitespace-nowrap bg-foreground text-background hover:bg-primary transition-all"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs uppercase tracking-wider font-bold whitespace-nowrap bg-foreground text-background hover:bg-primary transition-all"
                 >
                   <User className="w-3.5 h-3.5" />
                   {isAdmin ? "Admin" : authUser.fullName}
@@ -243,7 +234,7 @@ const Header = () => {
                     void dispatch(logoutThunk());
                   }}
                   aria-label={t("profile.logout") || "Đăng xuất"}
-                  className="w-10 h-10 rounded-full flex items-center justify-center bg-secondary text-foreground hover:bg-destructive hover:text-destructive-foreground transition-colors"
+                  className="w-11 h-11 rounded-lg flex items-center justify-center bg-secondary text-foreground hover:bg-destructive hover:text-destructive-foreground transition-colors"
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
@@ -251,7 +242,7 @@ const Header = () => {
             ) : (
               <Link
                 to="/login"
-                className="px-5 py-2 rounded-full text-xs uppercase tracking-wider font-bold whitespace-nowrap btn-gradient text-white"
+                className="px-5 py-2 rounded-lg text-xs uppercase tracking-wider font-bold whitespace-nowrap btn-gradient text-white"
               >
                 {t("site.nav.login")}
               </Link>

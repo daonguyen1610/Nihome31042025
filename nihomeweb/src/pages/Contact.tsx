@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import Layout from "@/components/layout/Layout";
 import PageHeader from "@/components/PageHeader";
-import { MapPin, Phone, Mail, Clock, Send, Facebook, Linkedin, Youtube } from "lucide-react";
+import { MapPin, Phone, Mail, Clock, Send } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useI18n } from "@/lib/i18n";
 import { contentApi } from "@/services/contentApi";
@@ -65,17 +65,13 @@ const Contact = () => {
 
   return (
     <Layout>
-      <PageHeader
-        eyebrow={t("contact.eyebrow")}
-        title={t("contact.title")}
-        description={t("contact.desc")}
-      />
+      <PageHeader title={t("contact.title")} description={t("contact.desc")} />
 
-      <section className="py-16 lg:py-20 bg-background">
+      <section className="py-8 lg:py-12 bg-background">
         <div className="container-custom grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16">
           {/* Form */}
           <div className="lg:col-span-7">
-            <div className="bg-card border border-border rounded-3xl p-8 lg:p-10 shadow-card">
+            <div className="bg-card border border-border rounded-xl p-8 lg:p-10 shadow-card">
               <p className="eyebrow text-primary mb-6">{t("contact.form.eyebrow")}</p>
               <h2 className="font-display text-3xl md:text-4xl font-extrabold mb-8 tracking-tight">
                 {t("contact.form.title")}
@@ -94,7 +90,7 @@ const Contact = () => {
                       required
                       value={form.name}
                       onChange={(e) => setForm({ ...form, name: e.target.value })}
-                      className="w-full bg-secondary rounded-2xl px-5 py-3.5 text-sm border border-transparent focus:border-primary focus:bg-background outline-none transition"
+                      className="public-field"
                       placeholder={t("contact.form.namePh")}
                     />
                   </div>
@@ -111,7 +107,7 @@ const Contact = () => {
                       autoComplete="tel"
                       value={form.phone}
                       onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                      className="w-full bg-secondary rounded-2xl px-5 py-3.5 text-sm border border-transparent focus:border-primary focus:bg-background outline-none transition"
+                      className="public-field"
                       placeholder="0123 456 789"
                     />
                   </div>
@@ -129,7 +125,7 @@ const Contact = () => {
                     type="email"
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
-                    className="w-full bg-secondary rounded-2xl px-5 py-3.5 text-sm border border-transparent focus:border-primary focus:bg-background outline-none transition"
+                    className="public-field"
                     placeholder={t("contact.form.emailPh")}
                   />
                 </div>
@@ -144,7 +140,7 @@ const Contact = () => {
                     id="contact-subject"
                     value={form.subject}
                     onChange={(e) => setForm({ ...form, subject: e.target.value })}
-                    className="w-full bg-secondary rounded-2xl px-5 py-3.5 text-sm border border-transparent focus:border-primary focus:bg-background outline-none transition"
+                    className="public-field"
                   >
                     <option value="">{t("contact.form.subjectPh")}</option>
                     <option>{t("contact.form.subj1")}</option>
@@ -167,7 +163,7 @@ const Contact = () => {
                     rows={5}
                     value={form.message}
                     onChange={(e) => setForm({ ...form, message: e.target.value })}
-                    className="w-full bg-secondary rounded-2xl px-5 py-3.5 text-sm border border-transparent focus:border-primary focus:bg-background outline-none transition resize-none"
+                    className="public-field resize-none"
                     placeholder={t("contact.form.messagePh")}
                   />
                 </div>
@@ -191,7 +187,7 @@ const Contact = () => {
           {/* Info */}
           <aside className="lg:col-span-5 space-y-6">
             {offices.map((o, i) => (
-              <div key={i} className="bg-card border border-border rounded-3xl p-7 hover-lift">
+              <div key={i} className="bg-card border border-border rounded-xl p-7 hover-lift">
                 <h3 className="font-display text-xl font-extrabold mb-5">{o.city}</h3>
                 <div className="space-y-3 text-sm">
                   <p className="flex gap-3 text-foreground/80">
@@ -207,25 +203,13 @@ const Contact = () => {
               </div>
             ))}
 
-            <div className="bg-gradient-primary text-white rounded-3xl p-7 relative overflow-hidden">
-              <div className="absolute -top-10 -right-10 w-40 h-40 bg-card/10 rounded-full" />
+            <div className="bg-surface-dark text-white rounded-xl p-7 relative overflow-hidden">
               <Clock className="w-7 h-7 mb-4" strokeWidth={1.5} />
               <h3 className="font-display text-xl font-extrabold mb-2">
                 {t("contact.hours.title")}
               </h3>
               <p className="text-white/90 text-sm">{t("contact.hours.weekday")}</p>
               <p className="text-white/90 text-sm">{t("contact.hours.sat")}</p>
-              <div className="flex gap-3 mt-5 relative z-10">
-                {[Facebook, Linkedin, Youtube].map((Icon, i) => (
-                  <a
-                    key={i}
-                    href="#"
-                    className="w-10 h-10 rounded-full bg-card/15 backdrop-blur hover:bg-card hover:text-primary flex items-center justify-center transition"
-                  >
-                    <Icon className="w-4 h-4" />
-                  </a>
-                ))}
-              </div>
             </div>
           </aside>
         </div>
@@ -235,7 +219,7 @@ const Contact = () => {
       {mapUrl && (
         <section className="pb-20 bg-background">
           <div className="container-custom">
-            <div className="aspect-[21/9] rounded-3xl overflow-hidden border border-border">
+            <div className="aspect-[21/9] rounded-xl overflow-hidden border border-border">
               <iframe
                 title="NICON map"
                 src={mapUrl}

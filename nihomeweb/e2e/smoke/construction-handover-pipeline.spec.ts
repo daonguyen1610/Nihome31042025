@@ -38,12 +38,13 @@ test("PM and Design deliver completed site works and a verified dossier to the c
     data: { name: projectName, customerId, projectManagerUserId: pm.id },
   });
   expect(operational.status(), await operational.text()).toBe(201);
+  const operationalProjectId = (await operational.json()).id as number;
   const project = await api.post("/api/design-projects", {
     headers,
     data: {
       name: projectName,
       customerId,
-      operationalProjectId: (await operational.json()).id,
+      operationalProjectId,
       projectManagerUserId: pm.id,
       designLeadUserId: design.id,
     },
@@ -51,12 +52,12 @@ test("PM and Design deliver completed site works and a verified dossier to the c
   expect(project.status(), await project.text()).toBe(201);
   const projectId = (await project.json()).id as number;
   // The diary opens once BB-04 is attached to the start conditions.
-  await attachSiteHandover(api, headers, (await operational.json()).id as number);
+  await attachSiteHandover(api, headers, operationalProjectId);
   // Site diaries are visible to the Project team only, so the commander joins it (fixture only).
   await addProjectMember(
     api,
     headers,
-    (await operational.json()).id as number,
+    operationalProjectId,
     TEST_USERS.siteCommander,
     "SiteEngineer",
     "Chỉ huy trưởng",
@@ -65,7 +66,7 @@ test("PM and Design deliver completed site works and a verified dossier to the c
   await addProjectMember(
     api,
     headers,
-    (await operational.json()).id as number,
+    operationalProjectId,
     TEST_USERS.design,
     "Architect",
     "Kiến trúc sư",
@@ -85,9 +86,10 @@ test("PM and Design deliver completed site works and a verified dossier to the c
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   async function openProjectPage(route: string) {
-    await page.goto(`/admin/construction/${route}`, { waitUntil: "networkidle" });
-    await page.getByRole("combobox").first().click();
-    await page.getByRole("option", { name: new RegExp(projectName) }).click();
+    const [path, query] = route.split("?");
+    const params = new URLSearchParams(query);
+    params.set("projectId", String(operationalProjectId));
+    await page.goto(`/admin/construction/${path}?${params}`, { waitUntil: "networkidle" });
   }
   async function mutate(
     path: string,
