@@ -273,7 +273,7 @@
   {"key":"procurement.validation.duplicateItemCode","category":"procurement","vi":"Mã vật tư phải duy nhất trong một phiên bản BOQ.","en":"Item codes must be unique within a BOQ revision.","zh":"同一 BOQ 版本中的物料编码必须唯一。","ja":"BOQ改訂内の品目コードは一意である必要があります。"},
   {"key":"procurement.validation.request","category":"procurement","vi":"Chọn nhân sự, thời điểm cần và ít nhất một hạng mục có số lượng lớn hơn 0.","en":"Choose users, a required time, and at least one item with quantity greater than zero.","zh":"请选择人员、需求时间以及至少一项数量大于零的物料。","ja":"担当者、必要日時、数量が0より大きい品目を1件以上選択してください。"},
   {"key":"procurement.validation.requestLines","category":"procurement","vi":"Mỗi hạng mục BOQ chỉ được chọn một lần và phải có số lượng hợp lệ.","en":"Each BOQ item may be selected once and must have a valid quantity.","zh":"每个 BOQ 项目只能选择一次且数量必须有效。","ja":"各BOQ品目は1回のみ選択でき、有効な数量が必要です。"},
-  {"key":"procurement.validation.requestAllowance","category":"procurement","vi":"Chọn hạng mục BOQ và nhập khối lượng lớn hơn 0.","en":"Select a BOQ item and enter a quantity greater than zero.","zh":"请选择 BOQ 项目并输入大于零的数量。","ja":"BOQ の項目を選び、0より大きい数量を入力してください。"},
+  {"key":"procurement.validation.requestLine","category":"procurement","vi":"Chọn hạng mục BOQ và nhập khối lượng lớn hơn 0.","en":"Select a BOQ item and enter a quantity greater than zero.","zh":"请选择 BOQ 项目并输入大于零的数量。","ja":"BOQ の項目を選び、0より大きい数量を入力してください。"},
   {
     "key": "procurement.boqExcess.lineWarning",
     "category": "procurement",

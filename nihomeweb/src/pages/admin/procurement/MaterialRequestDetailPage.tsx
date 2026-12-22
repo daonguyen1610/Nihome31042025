@@ -251,7 +251,7 @@ const MaterialRequestDetailPage = () => {
     for (const line of lines) {
       const option = lineOptions.find((item) => item.id === line.projectBoqLineId);
       if (!option || line.requestedQuantity <= 0) {
-        return t("procurement.validation.requestAllowance");
+        return t("procurement.validation.requestLine");
       }
     }
     return null;

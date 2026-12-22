@@ -855,7 +855,7 @@ export function ResourceRequestsPanel({
                   >
                     {t(
                       Number(form.quantity) > selectedBoqLine.remainingQuantity
-                        ? "construction.resource.boqExceeded"
+                        ? "construction.resource.boqWaitsForVo"
                         : "construction.resource.boqRemaining",
                       {
                         remaining: formatNumber(selectedBoqLine.remainingQuantity),

@@ -827,7 +827,7 @@ function ProcurementWorkspace({
         (line) => !requestBoqLines.some((item) => item.id === line.projectBoqLineId),
       )
     ) {
-      setFormError(t("procurement.validation.requestAllowance"));
+      setFormError(t("procurement.validation.requestLine"));
       return;
     }
     void runMutation(
