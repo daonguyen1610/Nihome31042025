@@ -342,7 +342,10 @@ flowchart TD
     E --> F{"Quyết định"}
     F -- "Trả lại kèm lý do" --> G["PM sửa rồi trình lại"]
     G --> D
-    F -- "Duyệt" --> H["Dự án chuyển Hoàn thành<br/>cùng giao dịch"]
+    F -- "Duyệt" --> J{"Kiểm lại điều kiện"}
+    J -- "Không còn đủ" --> K["Đề nghị vẫn chờ, hiện mục<br/>thiếu, khóa nút Duyệt"]
+    K --> E
+    J -- "Đủ" --> H["Dự án chuyển Hoàn thành<br/>cùng giao dịch"]
     H --> I["Người giữ quyền duyệt cổng<br/>mở lại kèm lý do"]
     I --> A
 ```
