@@ -151,6 +151,10 @@ test("execution panel handles restricted, empty, retry and translated source pre
   );
   const projectA = contract.operationalProjectId;
   const projectB = projectA + 100000;
+  const projects = [
+    { id: projectA, code: "PJ-FACTORY", name: "Factory construction" },
+    { id: projectB, code: "PJ-WAREHOUSE", name: "Warehouse construction" },
+  ];
   let releaseProjects!: () => void;
   const projectsReady = new Promise<void>((resolve) => {
     releaseProjects = resolve;
@@ -159,25 +163,19 @@ test("execution panel handles restricted, empty, retry and translated source pre
     await projectsReady;
     await route.fulfill({
       json: {
-        items: [
-          { id: projectA, code: "PJ-FACTORY", name: "Factory construction" },
-          { id: projectB, code: "PJ-WAREHOUSE", name: "Warehouse construction" },
-        ],
-        total: 2,
+        items: projects,
+        total: projects.length,
         page: 1,
         pageSize: 20,
       },
     });
   });
-  await page.route(/\/api\/(?:v1\/)?operational-projects\/\d+$/, (route) =>
-    route.fulfill({
-      json: {
-        id: Number(new URL(route.request().url()).pathname.split("/").pop()),
-        designProjectId: null,
-        designProjects: [],
-      },
-    }),
-  );
+  await page.route(/\/api\/(?:v1\/)?operational-projects\/\d+$/, (route) => {
+    const id = Number(new URL(route.request().url()).pathname.split("/").pop());
+    const project = projects.find((item) => item.id === id);
+    if (!project) return route.fallback();
+    return route.fulfill({ json: { ...project, designProjectId: null, designProjects: [] } });
+  });
   await page.route("**/construction/qs-references", (route) =>
     route.fulfill({ json: { contracts: [], approvedBoqRevisions: [] } }),
   );
