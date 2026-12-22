@@ -232,7 +232,14 @@
   {"key":"workPackages.action.disableTask","category":"work-packages","vi":"Vô hiệu hóa","en":"Disable","zh":"停用","ja":"無効にする"},
   {"key":"workPackages.action.restoreTask","category":"work-packages","vi":"Khôi phục","en":"Restore","zh":"恢复","ja":"復元"},
   {"key":"workPackages.action.permanentlyDeleteTask","category":"work-packages","vi":"Xóa vĩnh viễn","en":"Delete permanently","zh":"永久删除","ja":"完全に削除"},
-  {"key":"workPackages.confirm.disableTask","category":"work-packages","vi":"Vô hiệu hóa “{title}” và các công việc con? Có thể khôi phục cả cây trong vòng 30 ngày.","en":"Disable “{title}” and its subtasks? The entire tree can be restored within 30 days.","zh":"停用“{title}”及其子任务？可在30天内恢复整棵任务树。","ja":"「{title}」とサブタスクを無効にしますか？30日以内ならツリー全体を復元できます。"},
+  {
+    "key": "workPackages.confirm.disableTaskRetention",
+    "category": "work-packages",
+    "vi": "Vô hiệu hóa “{title}” và các công việc con? Có thể khôi phục cả nhóm trước hạn trong cài đặt.",
+    "en": "Disable “{title}” and its subtasks? You can restore them together within the period set in Settings.",
+    "zh": "停用“{title}”及其子任务？可在设置规定的期限内一并恢复。",
+    "ja": "「{title}」とサブタスクを無効にしますか？設定された期限内にまとめて復元できます。"
+  },
   {"key":"workPackages.confirm.restoreTask","category":"work-packages","vi":"Khôi phục “{title}” và các công việc con về trạng thái trước khi vô hiệu hóa?","en":"Restore “{title}” and its subtasks to their previous statuses?","zh":"将“{title}”及其子任务恢复到停用前的状态？","ja":"「{title}」とサブタスクを無効化前の状態に戻しますか？"},
   {"key":"workPackages.error.subtaskConfirmationRequired","category":"work-packages","vi":"Hãy xác nhận trước khi hoàn thành công việc cha và các công việc con.","en":"Confirm before completing the parent task and its subtasks.","zh":"请先确认是否完成父任务及其子任务。","ja":"親タスクとサブタスクを完了する前に確認してください。"},
   {"key":"workPackages.error.hierarchyDependency","category":"work-packages","vi":"Không thể chọn công việc cha hoặc công việc con làm công việc tiền nhiệm. Hãy chọn một công việc khác.","en":"A parent or subtask cannot be a prerequisite. Choose another task.","zh":"父任务或子任务不能设为前置任务，请选择其他任务。","ja":"親タスクやサブタスクを先行タスクには設定できません。別のタスクを選択してください。"},
@@ -268,5 +275,13 @@
   {"key":"workPackages.view.board","category":"work-packages","vi":"Kanban","en":"Kanban","zh":"看板","ja":"カンバン"},
   {"key":"workPackages.view.cards","category":"work-packages","vi":"Thẻ","en":"Cards","zh":"卡片","ja":"カード"},
   {"key":"workPackages.board.label","category":"work-packages","vi":"Nhóm công việc theo trạng thái, kéo ngang để xem hết cột","en":"Work packages by status, scroll sideways to see every column","zh":"按状态分列的工作包，可横向滚动查看所有列","ja":"状態別の作業パッケージ。横にスクロールしてすべての列を表示"},
-  {"key":"workPackages.board.emptyColumn","category":"work-packages","vi":"Không có nhóm công việc.","en":"No work packages.","zh":"没有工作包。","ja":"作業パッケージはありません。"}
+  {"key":"workPackages.board.emptyColumn","category":"work-packages","vi":"Không có nhóm công việc.","en":"No work packages.","zh":"没有工作包。","ja":"作業パッケージはありません。"},
+  {
+    "key": "workPackages.task.restoreDeadline",
+    "category": "work-packages",
+    "vi": "Hạn khôi phục: {date}",
+    "en": "Restore by: {date}",
+    "zh": "恢复期限：{date}",
+    "ja": "復元期限：{date}"
+  }
 ]

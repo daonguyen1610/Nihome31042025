@@ -61,6 +61,8 @@ public static class RbacSeeder
             permission.Module == PeopleDirectoryModule && permission.Action == "view");
         var contentTranslationIsNew = !db.Permissions.Any(permission =>
             permission.Module == EntityTypes.PermissionModule);
+        var diaryArchiveIsNew = !db.Permissions.Any(permission =>
+            permission.Module == DiaryModule && permission.Action == "archive");
 
         SeedPermissions(db, catalog);
         RemoveRetiredApprovalPermissions(db, catalog);
@@ -79,7 +81,45 @@ public static class RbacSeeder
         if (peopleDirectoryIsNew) GrantToAllStaff(db, PeopleDirectoryModule, "view");
         // Owner decision 2026-12-13: every position translates content.
         if (contentTranslationIsNew) GrantToAllStaff(db, EntityTypes.PermissionModule, "view", "manage");
+        // Whoever could delete a diary yesterday, by any grant, may archive and restore it (010-platform FR-027).
+        if (diaryArchiveIsNew) CopyGrants(db, DiaryModule, "manage", "archive", "restore");
         BackfillUserRoleEntityIds(db);
+    }
+
+    private const string DiaryModule = "construction.diary";
+
+    /// <summary>
+    /// Gives new actions of a module to every live role, department and group grant of an existing action.
+    /// Runs once. A role whose defaults also list the new action gets it back from the grow-only pass.
+    /// </summary>
+    private static void CopyGrants(AppDbContext db, string module, string source, params string[] actions)
+    {
+        var sourceId = db.Permissions.Where(item => item.Module == module && item.Action == source)
+            .Select(item => item.Id).SingleOrDefault();
+        var targetIds = db.Permissions.Where(item => item.Module == module && actions.Contains(item.Action))
+            .Select(item => item.Id).ToList();
+        var now = DateTime.UtcNow;
+        var roleGrants = db.RolePermissions.Where(item => item.PermissionId == sourceId)
+            .Select(item => new { item.RoleId, item.RoleGroupId }).ToList();
+        var groupIds = db.RoleGroupPermissions.Where(item => item.PermissionId == sourceId)
+            .Select(item => item.RoleGroupId).ToList();
+        foreach (var targetId in targetIds)
+        {
+            foreach (var grant in roleGrants)
+                if (!db.RolePermissions.Any(item => item.RoleId == grant.RoleId && item.PermissionId == targetId &&
+                        item.RoleGroupId == grant.RoleGroupId))
+                    db.RolePermissions.Add(new RolePermission
+                    {
+                        RoleId = grant.RoleId,
+                        RoleGroupId = grant.RoleGroupId,
+                        PermissionId = targetId,
+                        CreatedAt = now,
+                    });
+            foreach (var groupId in groupIds)
+                if (!db.RoleGroupPermissions.Any(item => item.RoleGroupId == groupId && item.PermissionId == targetId))
+                    db.RoleGroupPermissions.Add(new RoleGroupPermission { RoleGroupId = groupId, PermissionId = targetId, CreatedAt = now });
+        }
+        db.SaveChanges();
     }
 
     private const string PeopleDirectoryModule = "people.directory";

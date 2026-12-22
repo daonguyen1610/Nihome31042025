@@ -160,7 +160,7 @@ function isCalendarValue(value: DateInput): boolean {
  * Parse a backend value. Date-only strings are calendar values, and bare
  * date-times are UTC (the API serializes UTC instants without an offset).
  */
-function toDate(value: Exclude<DateInput, null | undefined>): Date | null {
+export function toDate(value: Exclude<DateInput, null | undefined>): Date | null {
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
   if (typeof value === "number") {
     const fromNumber = new Date(value);

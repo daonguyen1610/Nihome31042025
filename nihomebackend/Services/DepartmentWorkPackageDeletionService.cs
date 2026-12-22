@@ -48,6 +48,7 @@ public sealed partial class DepartmentWorkPackageService
         var affected = new[] { task }.Concat(descendants).ToList();
         CrmConcurrency.Apply(db, task, rowVersion);
         var now = DateTime.UtcNow;
+        var restoreUntil = now.AddDays(await SiteSettingsService.GetArchiveRetentionDaysAsync(db, ct));
         if (taskEmails is not null)
             foreach (var item in affected.Where(item => item.Status == WorkTaskStatus.Completed && AwaitsApprover(item, tasks)))
                 await taskEmails.EnqueueWithdrawnAsync(item, callerUserId, ct);
@@ -56,6 +57,7 @@ public sealed partial class DepartmentWorkPackageService
             item.StatusBeforeDisabled = item.Status;
             item.Status = WorkTaskStatus.Disabled;
             item.DisabledAt = now;
+            item.RestoreUntil = restoreUntil;
             item.DisabledByUserId = callerUserId;
             item.DisabledRootTaskId = taskId;
             item.UpdatedAt = now;
@@ -92,8 +94,8 @@ public sealed partial class DepartmentWorkPackageService
         if (task.Status != WorkTaskStatus.Disabled || task.DisabledRootTaskId != taskId ||
             !task.DisabledAt.HasValue || !task.StatusBeforeDisabled.HasValue)
             throw Error("Chỉ có thể khôi phục cây công việc Disabled từ đầu cây.");
-        if (task.DisabledAt.Value.AddDays(30) <= DateTime.UtcNow)
-            throw Error("Thời hạn khôi phục 30 ngày đã hết. Cây công việc sẽ được xóa tự động.");
+        if (task.RestoreUntil <= DateTime.UtcNow)
+            throw Error("Thời hạn khôi phục đã hết. Cây công việc sẽ được xóa tự động.");
         if (task.WorkPackage.Status is WorkPackageStatus.Completed or WorkPackageStatus.Cancelled)
             throw Error("Không thể khôi phục đầu việc trong nhóm đã kết thúc.");
 
@@ -112,6 +114,7 @@ public sealed partial class DepartmentWorkPackageService
         {
             entry.Task.Status = entry.PreviousStatus ?? WorkTaskStatus.Planned;
             entry.Task.DisabledAt = null;
+            entry.Task.RestoreUntil = null;
             entry.Task.DisabledByUserId = null;
             entry.Task.DisabledRootTaskId = null;
             entry.Task.StatusBeforeDisabled = null;
@@ -209,23 +212,22 @@ public sealed partial class DepartmentWorkPackageService
     {
         if (utcNow.Kind != DateTimeKind.Utc)
             throw new ArgumentException("Purge time must be expressed in UTC.", nameof(utcNow));
-        var cutoff = utcNow.AddDays(-30);
         var dueRoots = await db.DepartmentWorkTasks.AsNoTracking()
             .Where(item => item.Status == WorkTaskStatus.Disabled && item.DisabledRootTaskId == item.Id &&
-                item.DisabledAt <= cutoff)
-            .OrderBy(item => item.DisabledAt).ThenBy(item => item.Id)
+                item.RestoreUntil <= utcNow)
+            .OrderBy(item => item.RestoreUntil).ThenBy(item => item.Id)
             .Select(item => new { item.WorkPackageId, item.Id })
             .Take(20).ToListAsync(ct);
         var purged = 0;
         foreach (var root in dueRoots)
         {
-            if (await PurgeExpiredTaskTreeAsync(root.WorkPackageId, root.Id, cutoff, utcNow, ct)) purged++;
+            if (await PurgeExpiredTaskTreeAsync(root.WorkPackageId, root.Id, utcNow, ct)) purged++;
         }
         return purged;
     }
 
     private async Task<bool> PurgeExpiredTaskTreeAsync(
-        int packageId, int taskId, DateTime cutoff, DateTime utcNow, CancellationToken ct)
+        int packageId, int taskId, DateTime utcNow, CancellationToken ct)
     {
         await using var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
@@ -233,7 +235,7 @@ public sealed partial class DepartmentWorkPackageService
             .Where(item => item.WorkPackageId == packageId).ToListAsync(ct);
         var root = tasks.SingleOrDefault(item => item.Id == taskId);
         if (root is null || root.Status != WorkTaskStatus.Disabled || root.DisabledRootTaskId != taskId ||
-            !root.DisabledAt.HasValue || root.DisabledAt.Value > cutoff) return false;
+            root.RestoreUntil is not { } deadline || deadline > utcNow) return false;
         var descendants = GetTaskDescendants(taskId, tasks);
         if (descendants.Any(item => item.Status != WorkTaskStatus.Disabled || item.DisabledRootTaskId != taskId))
             return false;
@@ -283,7 +285,7 @@ public sealed partial class DepartmentWorkPackageService
                 RootTask = root.WbsCode + " · " + root.Title,
                 DescendantCount = descendants.Count,
                 DisabledAt = root.DisabledAt,
-                RetentionDays = 30
+                RetentionDays = (int)Math.Round((root.RestoreUntil!.Value - root.DisabledAt!.Value).TotalDays)
             },
             root.DisabledByUserId ?? root.UpdatedByUserId, ct);
         if (root.ParentTaskId.HasValue)

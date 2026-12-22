@@ -3958,6 +3958,9 @@ namespace nihomebackend.Migrations
                     b.Property<Guid?>("ProjectScheduleNodeId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("RestoreUntil")
+                        .HasColumnType("datetime2");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -4033,7 +4036,7 @@ namespace nihomebackend.Migrations
 
                     b.HasIndex("AssigneeUserId", "Status", "PlannedEnd");
 
-                    b.HasIndex("Status", "DisabledAt", "DisabledRootTaskId");
+                    b.HasIndex("Status", "RestoreUntil", "DisabledRootTaskId");
 
                     b.HasIndex("WorkPackageId", "DepartmentRoleGroupId", "Status");
 
@@ -4043,7 +4046,7 @@ namespace nihomebackend.Migrations
 
                             t.HasCheckConstraint("CK_department_work_tasks_dates", "[PlannedEnd] >= [PlannedStart]");
 
-                            t.HasCheckConstraint("CK_department_work_tasks_disabled_metadata", "([Status] = 'Disabled' AND [DisabledAt] IS NOT NULL AND [DisabledByUserId] IS NOT NULL AND [DisabledRootTaskId] IS NOT NULL AND [StatusBeforeDisabled] IS NOT NULL) OR ([Status] <> 'Disabled' AND [DisabledAt] IS NULL AND [DisabledByUserId] IS NULL AND [DisabledRootTaskId] IS NULL AND [StatusBeforeDisabled] IS NULL)");
+                            t.HasCheckConstraint("CK_department_work_tasks_disabled_metadata", "([Status] = 'Disabled' AND [DisabledAt] IS NOT NULL AND [RestoreUntil] IS NOT NULL AND [DisabledByUserId] IS NOT NULL AND [DisabledRootTaskId] IS NOT NULL AND [StatusBeforeDisabled] IS NOT NULL) OR ([Status] <> 'Disabled' AND [DisabledAt] IS NULL AND [RestoreUntil] IS NULL AND [DisabledByUserId] IS NULL AND [DisabledRootTaskId] IS NULL AND [StatusBeforeDisabled] IS NULL)");
 
                             t.HasCheckConstraint("CK_department_work_tasks_progress", "[ProgressPercent] >= 0 AND [ProgressPercent] <= 100");
                         });
@@ -13344,6 +13347,17 @@ namespace nihomebackend.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ArchiveReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ArchivedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("ConfirmedAt")
                         .HasColumnType("datetime2");
 
@@ -13393,8 +13407,12 @@ namespace nihomebackend.Migrations
                     b.Property<int>("OperationalProjectId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("RestoreUntil")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Status")
                         .IsRequired()
+                        .IsConcurrencyToken()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
@@ -13426,6 +13444,8 @@ namespace nihomebackend.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ArchivedByUserId");
+
                     b.HasIndex("ConfirmedByUserId");
 
                     b.HasIndex("DesignProjectId");
@@ -13437,7 +13457,8 @@ namespace nihomebackend.Migrations
                     b.HasIndex("SubmittedByUserId");
 
                     b.HasIndex("OperationalProjectId", "DiaryDate")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[ArchivedAt] IS NULL");
 
                     b.ToTable("site_diaries", (string)null);
                 });
@@ -13452,6 +13473,9 @@ namespace nihomebackend.Migrations
 
                     b.Property<string>("Address")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("ArchiveRetentionDays")
+                        .HasColumnType("int");
 
                     b.Property<int>("AuditLogRetentionMinutes")
                         .HasColumnType("int");
@@ -19874,6 +19898,11 @@ namespace nihomebackend.Migrations
 
             modelBuilder.Entity("NihomeBackend.Models.SiteDiary", b =>
                 {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "ArchivedBy")
+                        .WithMany()
+                        .HasForeignKey("ArchivedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "ConfirmedBy")
                         .WithMany()
                         .HasForeignKey("ConfirmedByUserId")
@@ -19894,6 +19923,8 @@ namespace nihomebackend.Migrations
                         .WithMany()
                         .HasForeignKey("SubmittedByUserId")
                         .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("ArchivedBy");
 
                     b.Navigation("ConfirmedBy");
 

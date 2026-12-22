@@ -2895,14 +2895,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(item => new { item.WorkPackageId, item.DepartmentRoleGroupId, item.Status });
             b.HasIndex(item => new { item.AssigneeUserId, item.Status, item.PlannedEnd });
             b.HasIndex(item => new { item.KpiDefinitionId, item.VerifiedAt });
-            b.HasIndex(item => new { item.Status, item.DisabledAt, item.DisabledRootTaskId });
+            b.HasIndex(item => new { item.Status, item.RestoreUntil, item.DisabledRootTaskId });
             b.ToTable(table =>
             {
                 table.HasCheckConstraint("CK_department_work_tasks_dates", "[PlannedEnd] >= [PlannedStart]");
                 table.HasCheckConstraint("CK_department_work_tasks_progress", "[ProgressPercent] >= 0 AND [ProgressPercent] <= 100");
                 table.HasCheckConstraint("CK_department_work_tasks_approver", "[ApproverUserId] IS NULL OR [ApproverUserId] <> [AssigneeUserId]");
                 table.HasCheckConstraint("CK_department_work_tasks_disabled_metadata",
-                    "([Status] = 'Disabled' AND [DisabledAt] IS NOT NULL AND [DisabledByUserId] IS NOT NULL AND [DisabledRootTaskId] IS NOT NULL AND [StatusBeforeDisabled] IS NOT NULL) OR ([Status] <> 'Disabled' AND [DisabledAt] IS NULL AND [DisabledByUserId] IS NULL AND [DisabledRootTaskId] IS NULL AND [StatusBeforeDisabled] IS NULL)");
+                    "([Status] = 'Disabled' AND [DisabledAt] IS NOT NULL AND [RestoreUntil] IS NOT NULL AND [DisabledByUserId] IS NOT NULL AND [DisabledRootTaskId] IS NOT NULL AND [StatusBeforeDisabled] IS NOT NULL) OR ([Status] <> 'Disabled' AND [DisabledAt] IS NULL AND [RestoreUntil] IS NULL AND [DisabledByUserId] IS NULL AND [DisabledRootTaskId] IS NULL AND [StatusBeforeDisabled] IS NULL)");
             });
         });
 
@@ -3798,6 +3798,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(d => d.Incidents).HasMaxLength(2000);
             b.Property(d => d.Note).HasMaxLength(2000);
             b.Property(d => d.Status).HasConversion<string>().HasMaxLength(30);
+            b.Property(d => d.ArchiveReason).HasMaxLength(500);
+            // Status decides who may archive, so a submit that lands first must fail the archive.
+            b.Property(d => d.Status).IsConcurrencyToken();
+            // A submit or confirm that loaded the row before it was archived must not save over it.
+            b.Property(d => d.ArchivedAt).IsConcurrencyToken();
+            b.HasOne(d => d.ArchivedBy)
+                .WithMany()
+                .HasForeignKey(d => d.ArchivedByUserId)
+                .OnDelete(DeleteBehavior.NoAction);
 
             b.HasOne(d => d.DesignProject)
                 .WithMany()
@@ -3816,7 +3825,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(x => x.OperationalProjectId);
             b.HasIndex(d => d.DesignProjectId);
-            b.HasIndex(d => new { d.OperationalProjectId, d.DiaryDate }).IsUnique();
+            b.HasIndex(d => new { d.OperationalProjectId, d.DiaryDate }).IsUnique().HasFilter("[ArchivedAt] IS NULL");
             b.HasIndex(d => d.Status);
         });
 

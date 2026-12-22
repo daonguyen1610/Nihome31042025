@@ -1782,8 +1782,29 @@ Mở **Ban chỉ huy công trường → Vận hành công trường → Nhật 
 | Nháp | Sửa được |
 | Đã gửi | Chờ xác nhận |
 | Đã xác nhận | Đã xác nhận |
+| Đã lưu trữ | Chỉ xem. Có thể khôi phục trước hạn. |
 
-Người lập hoặc người gửi nhật ký không tự xác nhận được, nên nút Xác nhận không hiện với họ. PM khác hoặc Phòng CM xác nhận ở **Phòng CM → Tiến độ → Nhật ký**. Muốn sửa nhật ký Đã gửi hoặc Đã xác nhận thì mở lại về Nháp. Người có quyền quản lý xóa vĩnh viễn được nhật ký ở mọi trạng thái (xóa từng cái hoặc nhiều cái); luôn có xác nhận và không hoàn tác được. Tải ảnh từ camera trên mobile chưa có.
+Người lập hoặc người gửi nhật ký không tự xác nhận được. PM khác hoặc Phòng CM
+xác nhận ở **Phòng CM → Tiến độ → Nhật ký**. Muốn sửa nhật ký Đã gửi hoặc Đã xác nhận,
+mở lại về Nháp. Tải ảnh từ camera trên mobile chưa có.
+
+Người có quyền lưu trữ có thể chọn **Lưu trữ nhật ký** hoặc chọn
+nhiều dòng và bấm **Lưu trữ nhật ký đã chọn**. Nhập lý do từ 3 đến 500 ký tự.
+Dòng chuyển từ **Đang dùng** sang **Lưu trữ**, có nhãn **Đã lưu trữ**, lý do và hạn khôi phục.
+
+Nhật ký Nháp chỉ cần quyền lưu trữ hoặc khôi phục. Nhật ký Đã gửi hoặc Đã xác nhận
+cần thêm quyền xác nhận nhật ký. Theo mặc định, vai trò quản lý nhật ký được lưu trữ và
+khôi phục; chỉ Quản trị viên và Quản trị cấp cao được xóa vĩnh viễn.
+
+Mở chi tiết trong **Lưu trữ** để khôi phục hoặc xóa vĩnh viễn nếu có quyền tương ứng.
+**Khôi phục nhật ký** đưa bản ghi về trạng thái cũ. Nếu dự án đã có nhật ký đang dùng
+cho cùng ngày, hãy lưu trữ bản đó trước. Hết hạn thì nhật ký chỉ còn để xem hoặc xóa
+vĩnh viễn. Chọn **Xoá vĩnh viễn**, xem các dữ liệu bị ảnh hưởng rồi nhập đúng mã xác nhận.
+
+Trong **Cài đặt → Giới hạn và duyệt**, người có quyền quản lý cài đặt có thể đổi
+**Thời hạn khôi phục** từ 1 đến 365 ngày, mặc định 30 ngày. Thay đổi áp dụng cho
+nhật ký lưu trữ và đầu việc phòng ban bị vô hiệu hóa sau khi lưu cài đặt. Nhật ký
+hết hạn vẫn nằm trong danh sách lưu trữ.
 
 #### 3.4.3 Nghiệm thu từng phần
 
@@ -2803,7 +2824,15 @@ Mỗi người dùng có một phòng ban. Vai trò thuộc một nhóm thì ph�
 | Dự án | Tạo Dự án: người có cả quyền quản lý Cơ hội và quản lý Dự án. Sửa, chuyển trạng thái: người tạo/quản lý dự án. Đổi mã: chỉ Quản trị hệ thống, trước khi ký hợp đồng. Người chuyển Lead thành Cơ hội là người tạo dự án tự sinh |
 | Nhóm công việc | Tạo nhóm theo dự án: người phụ trách Cơ hội, người lập gói thầu, PM dự án, người có quyền phân công nhóm công việc và xem được dự án, hoặc quản trị viên. Giao việc: trưởng phòng nhận việc. Cập nhật tiến độ: thành viên phòng nhận việc hoặc PM dự án, khi nhóm đang thực hiện. Xác nhận: người xác nhận độc lập. Vô hiệu hóa, khôi phục hoặc xóa vĩnh viễn: người có quyền thao tác trong phạm vi task |
 
-**Vô hiệu hóa đầu việc.** Chọn **Vô hiệu hóa** để chuyển đầu việc và các công việc con sang trạng thái Disabled. Hệ thống lưu trạng thái trước đó; người có quyền có thể khôi phục cả cây trong 30 ngày khi nhóm và gói thầu nguồn (nếu có) chưa kết thúc. Vô hiệu hóa không đổi trạng thái và tiến độ của công việc cha. Đầu việc đã vô hiệu hóa không còn chặn phát hành tiến độ tổng và không nhận email thay đổi tiến độ. Sau 30 ngày, hệ thống tự xóa vĩnh viễn cây sau khi dọn tệp đính kèm. Muốn xóa sớm, mở cây đã Disabled, xem ảnh hưởng và xác nhận **Xóa vĩnh viễn**; tệp đính kèm bị xóa cùng cây. Khi hệ thống tự xóa sau 30 ngày, nếu xóa tệp chưa thành công thì giữ đầu việc để thử lại.
+**Vô hiệu hóa đầu việc.** Chọn **Vô hiệu hóa** để chuyển đầu việc và các công việc con
+sang trạng thái Disabled. Người có quyền có thể khôi phục trạng thái trước đó cho cả
+nhóm đầu việc trước hạn, nếu nhóm công việc và gói thầu nguồn (nếu có) chưa kết thúc.
+Hệ thống lấy số ngày từ **Thời hạn khôi phục** tại lúc vô hiệu hóa. Vô hiệu hóa giữ nguyên
+trạng thái và tiến độ của công việc cha. Đầu việc đã vô hiệu hóa không còn chặn phát hành
+tiến độ tổng và không nhận email thay đổi tiến độ. Hết hạn, hệ thống dọn tệp đính kèm và
+tự xóa vĩnh viễn đầu việc cùng các công việc con. Nếu dọn tệp chưa xong, hệ thống giữ
+đầu việc để thử lại. Muốn xóa sớm, mở đầu việc đã vô hiệu hóa, xem ảnh hưởng và xác nhận
+**Xóa vĩnh viễn**. Tệp đính kèm cũng bị xóa.
 | Báo giá | Kinh doanh tạo/sửa trong phạm vi cơ hội của mình; duyệt và gửi khách là quyền riêng |
 | Hợp đồng | Xem theo người phụ trách hoặc theo quyền xem toàn bộ. Chăm sóc khách hàng, email nhắc, tái ký: người quản lý hợp đồng và là người phụ trách (hoặc xem toàn bộ). Quyền Tài chính hay thành viên dự án không cho ghi chăm sóc hay gửi email nhắc |
 | Thiết kế | Đội ngũ: người phụ trách hồ sơ. Duyệt công việc: đúng người duyệt được giao. Trình nội bộ: người được chỉ định chỉ xem và góp ý. Chốt phương án, phát hành IFC, quyết định khách: không suy ra từ quyền Xem/Tạo/Sửa/Xóa trên hồ sơ |

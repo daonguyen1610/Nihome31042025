@@ -16,6 +16,8 @@ public class SiteDiaryListParams
     public DateOnly? DateTo { get; set; }
     /// <summary>Matches work-performed / incidents / materials text.</summary>
     public string? Search { get; set; }
+    /// <summary>True lists the archived diaries instead of the active ones.</summary>
+    public bool Archived { get; set; }
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 50;
 }
@@ -56,7 +58,13 @@ public class UpdateSiteDiaryRequest
     public string? Note { get; set; }
 }
 
-public class BulkDeleteSiteDiariesRequest
+public class BulkArchiveSiteDiariesRequest
 {
     public List<int> Ids { get; set; } = new();
+    public string Reason { get; set; } = string.Empty;
+}
+
+public class ArchiveSiteDiaryRequest
+{
+    public string Reason { get; set; } = string.Empty;
 }

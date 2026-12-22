@@ -189,6 +189,8 @@ public class DepartmentWorkTask : IConcurrencyTracked
     public int? VerifiedByUserId { get; set; }
     public ApplicationUser? VerifiedByUser { get; set; }
     public DateTime? DisabledAt { get; set; }
+    /// <summary>Set with <see cref="DisabledAt"/> from the retention setting of that day.</summary>
+    public DateTime? RestoreUntil { get; set; }
     public int? DisabledByUserId { get; set; }
     public int? DisabledRootTaskId { get; set; }
     public WorkTaskStatus? StatusBeforeDisabled { get; set; }

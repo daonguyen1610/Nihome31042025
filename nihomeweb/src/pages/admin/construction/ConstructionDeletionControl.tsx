@@ -12,6 +12,7 @@ interface ConstructionDeletionControlProps {
   getImpact: () => Promise<{ data: DeletionImpactResponse }>;
   deleteRecord: (request: ConfirmDeletionRequest) => Promise<unknown>;
   onDeleted: () => void;
+  label?: string;
   disabled?: boolean;
 }
 
@@ -20,6 +21,7 @@ export function ConstructionDeletionControl({
   getImpact,
   deleteRecord,
   onDeleted,
+  label,
   disabled,
 }: ConstructionDeletionControlProps) {
   const { t } = useI18n();
@@ -55,7 +57,7 @@ export function ConstructionDeletionControl({
         onClick={() => void showImpact()}
       >
         <Trash2 className="mr-2 h-4 w-4" />
-        {t("common.delete")}
+        {label ?? t("common.delete")}
       </Button>
       <DeletionImpactDialog
         open={open}
