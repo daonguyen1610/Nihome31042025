@@ -154,10 +154,23 @@ stateDiagram-v2
   DaGui --> DaXacNhan: Người xác nhận khác<br/>người lập và người gửi
   DaGui --> Nhap: Mở lại
   DaXacNhan --> Nhap: Mở lại
+  Nhap --> LuuTru: Lưu trữ kèm lý do
+  DaGui --> LuuTru: Lưu trữ kèm lý do
+  DaXacNhan --> LuuTru: Lưu trữ kèm lý do
+  LuuTru --> Nhap: Khôi phục bản Nháp
+  LuuTru --> DaGui: Khôi phục bản Đã gửi
+  LuuTru --> DaXacNhan: Khôi phục bản Đã xác nhận
+  LuuTru --> [*]: Xem ảnh hưởng và nhập mã để xóa vĩnh viễn
+
+  note right of LuuTru
+    Khôi phục trước hạn khi ngày chưa có nhật ký đang dùng.
+    Hết hạn vẫn giữ bản đã lưu trữ.
+  end note
 
   state "Nháp" as Nhap
   state "Đã gửi" as DaGui
   state "Đã xác nhận" as DaXacNhan
+  state "Đã lưu trữ" as LuuTru
 ```
 
 ### Biên bản nghiệm thu từng phần
@@ -544,7 +557,7 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
 ### Edge Cases
 
 - Nhật ký đã gửi hoặc đã xác nhận chỉ sửa sau khi mở lại về Nháp.
-- Chỉ xóa hẳn bản nháp và bản bị từ chối. Hồ sơ đã duyệt hoặc đóng đổi bằng thao tác trạng thái. Người có quyền xóa nhật ký ở mọi trạng thái cần xác nhận, không hoàn tác.
+- Chỉ xóa hẳn bản nháp và bản bị từ chối. Hồ sơ đã duyệt hoặc đóng đổi bằng thao tác trạng thái. Riêng nhật ký công trường dùng lưu trữ và khôi phục (FR-070).
 - Bản nháp hoặc dữ liệu chưa đồng bộ không tính là bằng chứng duyệt hay KPI.
 - CM tạo được hồ sơ thay BCH và sửa, gửi, xóa được bản nháp hoặc bản bị từ chối của BCH nếu có quyền duyệt của phân hệ.
 - Liên kết trong hồ sơ bàn giao chỉ nhận HTTP(S) hoặc đường dẫn nội bộ bắt đầu bằng `/`. Liên kết khác chỉ hiện dạng chữ.
@@ -573,6 +586,7 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
 - **FR-005a** (Implemented): Nhiệm vụ thi công gắn mốc tiến độ tổng giữ khung cứng theo FR-019 của `001-projects`; muốn thêm thời gian thì lập phiếu gia hạn (FR-065). Phiếu đã duyệt không đổi ngày nhiệm vụ (FR-067): ngày chỉ nới được khi bản tiến độ tổng mới mở rộng mốc. Khi bản tiến độ mới đẩy nhiệm vụ ra ngoài mốc, chi tiết nhiệm vụ hiện lời nhắc, và lần lưu không đổi mốc và ngày không bị chặn.
 - **FR-006** (Implemented): Mỗi snapshot tiến độ MUST lưu đầu vào, phiên bản baseline và ngưỡng để tính lại. Ngưỡng mặc định 5 điểm (quyết định 24/10/2026), ADMIN đổi được ở `SiteSettings.CmScheduleDelayThresholdPercent`; chậm lớn hơn ngưỡng mới cảnh báo đỏ (hiến pháp, Principle III).
 - **FR-007** (Implemented): Nhật ký công trường MUST có Nháp, Đã gửi, Đã xác nhận. Người lập hoặc người gửi MUST NOT xác nhận. Server MUST từ chối nhật ký đầu tiên của dự án chưa có BB-04 còn hiệu lực trong Điều kiện khởi công, mã lỗi `SITE_DIARY_HANDOVER_REQUIRED`, kể cả qua API; chỉ cần BB-04, không cần đủ các điều kiện khác. Dự án đã có nhật ký vẫn ghi tiếp. Thông báo từ chối có mã ổn định, nói thiếu BB-04 và dẫn tới mục Điều kiện khởi công; không có bản ghi nhật ký nào được lưu. Tài liệu BB-04 đã xóa hoặc đang chờ xóa không tính. Hai người cùng tạo nhật ký đầu tiên khi chưa có BB-04 đều bị từ chối.
+- **FR-070** (Implemented): Nhật ký công trường ở mọi trạng thái được lưu trữ kèm lý do và khôi phục (`010-platform` FR-022, FR-027, FR-028). Bản đã lưu trữ không sửa, gửi, duyệt hay mở lại được, không xuất hiện trong danh sách mặc định, và không tính là "dự án đã có nhật ký" khi xét BB-04 (FR-007). Khôi phục đưa về đúng trạng thái cũ và không xét lại BB-04. Cùng dự án và ngày được lập nhật ký mới; khi đó khôi phục bản cũ bị từ chối (`SITE_DIARY_RESTORE_DATE_TAKEN`). Xóa vĩnh viễn chỉ áp dụng cho bản đã lưu trữ, theo xem ảnh hưởng, mã xác nhận và token kế hoạch. Quyết định ủy quyền ngày 22/12/2026 cho các điểm BB-04 và trùng ngày, chờ NICON xác nhận.
 - **FR-008** (Implemented): Biên bản nghiệm thu từng phần MUST có Bản nháp, Chờ duyệt, Đã duyệt, Bị từ chối, Đã huỷ. Người duyệt MUST là PM, Design Manager, Trưởng bộ phận Thiết kế hoặc Trưởng bộ phận Thi công và khác người lập, người gửi.
 - **FR-009** (Implemented): Punchlist MUST có trạng thái Mở, Đang xử lý, Đã sửa, Đã xác nhận, Đã huỷ, cờ Trễ hạn, số lần mở lại. Máy chủ tính số ngày trễ (`overdueDays`) bằng ngày hiện tại theo UTC trừ ngày đến hạn. Lỗi Đã sửa vẫn tính trễ trong khi chờ xác nhận. Lỗi Đã xác nhận, Đã huỷ, chưa đến hạn, đến hạn hôm nay hoặc không có hạn trả về 0. CM và BCH thấy số ngày trên nhãn Trễ hạn khi giá trị lớn hơn 0.
 - **FR-010** (Partial): QA/QC MUST ghi bằng chứng bằng mã tài liệu dự án đang hoạt động, phân loại: biên bản nghiệm thu, mẫu, kết quả thí nghiệm, chứng chỉ vật liệu, nhật ký công trường, khác. Checklist bắt buộc theo loại dự án chưa có. Hệ thống nạp sẵn 19 mẫu nghiệm thu nội bộ BB-07 (mã `BB07-I010-01` đến `19`, từ biểu mẫu TC-M28 `I010-01` đến `I010-19`) đã phát hành ở mọi môi trường, chọn tự do; Phòng CM sửa bằng phiên bản mới, khởi động lại không ghi đè hay nhân đôi (issue #520). Mẫu lấy từ biểu mẫu TC-M28, mỗi file Excel một mẫu theo loại công việc; nội dung chép đúng biểu mẫu, không tự thêm hạng mục hay tiêu chí đạt. Tên mẫu có đủ tiếng Việt, Anh, Trung, Nhật. Việc nạp chỉ thêm mẫu còn thiếu theo mã. Hồ sơ QA/QC giữ ảnh chụp mẫu (`TemplateSnapshotJson`) nên không đổi khi mẫu đổi.

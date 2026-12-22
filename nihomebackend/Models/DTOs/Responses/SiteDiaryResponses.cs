@@ -42,6 +42,10 @@ public class SiteDiaryResponse
     public int? CreatedByUserId { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+    public DateTime? ArchivedAt { get; set; }
+    public string? ArchivedByName { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
 }
 
 public class SiteDiaryListResponse
@@ -54,14 +58,14 @@ public class SiteDiaryListResponse
     public Dictionary<string, int> StatusCounts { get; set; } = new();
 }
 
-public class SiteDiaryBulkDeleteResponse
+public class SiteDiaryBulkArchiveResponse
 {
     public int Requested { get; set; }
-    public int Deleted { get; set; }
-    public List<SiteDiaryBulkDeleteFailure> Failures { get; set; } = new();
+    public List<int> ArchivedIds { get; set; } = new();
+    public List<SiteDiaryBulkArchiveFailure> Failures { get; set; } = new();
 }
 
-public class SiteDiaryBulkDeleteFailure
+public class SiteDiaryBulkArchiveFailure
 {
     public int Id { get; set; }
     public string Message { get; set; } = string.Empty;

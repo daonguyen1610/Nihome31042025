@@ -828,6 +828,20 @@ internal static class DeletionImpactPlanner
             project.Code, items);
     }
 
+    /// <summary>An archived site diary owns only its translations. The project is loaded by the caller.</summary>
+    public static async Task<DeletionImpactResponse> ForSiteDiaryAsync(AppDbContext db, SiteDiary diary, CancellationToken ct)
+    {
+        var items = new List<PlanItem>();
+        await AddTranslationsAsync(items, db, EntityTypes.SiteDiary,
+            db.SiteDiaries.Where(x => x.Id == diary.Id).Select(x => x.Id), ct, "construction.diary.translations");
+        var code = $"{diary.OperationalProject.Code} {diary.DiaryDate:yyyy-MM-dd}";
+        var impact = Build("construction.siteDiary", diary.Id, code, code, items);
+        // A restore and a new archive make an open preview stale.
+        impact.PlanToken = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+            $"{impact.PlanToken}:{diary.ArchivedAt?.Ticks}:{diary.Status}"))).ToLowerInvariant();
+        return impact;
+    }
+
     private static Task AddTranslationsAsync(
         List<PlanItem> items,
         AppDbContext db,

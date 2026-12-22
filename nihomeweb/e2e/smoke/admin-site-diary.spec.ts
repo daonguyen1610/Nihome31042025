@@ -16,8 +16,8 @@ import { attachSiteHandover } from "../fixtures/siteHandover";
  *   2. The site commander opens the BCH diary page, creates a diary in the
  *      "New diary" dialog and submits it from the detail sheet. The BCH page has
  *      no review actions and the commander cannot confirm through the API.
- *   3. The PM confirms it from the CM review scope, then reopens it to Draft.
- *   5. SALE role is bounced from the endpoints (no perms).
+ *   3. The PM confirms it, archives and restores it, then reopens it to Draft.
+ *   4. SALE role is blocked from the endpoints.
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -26,7 +26,7 @@ test.describe("NIH-142 — Site Diary (real-user flow)", () => {
   // Team membership grants design view rights; end it so later specs see the seeded roles.
   test.afterEach(endAddedProjectMembers);
 
-  test("the site commander submits a diary; the PM confirms and reopens it", async ({
+  test("the PM confirms, archives, restores and reopens a submitted diary", async ({
     page,
     api,
     loginAs,
@@ -129,7 +129,7 @@ test.describe("NIH-142 — Site Diary (real-user flow)", () => {
     const row = page.locator('[data-testid^="diary-row-"]').filter({ hasText: workText });
     await expect(row).toBeVisible();
 
-    // ---------- 4. Confirm → Reopen via the detail sheet ----------
+    // Confirm from the detail sheet.
     await row.locator('[data-testid^="diary-view-"]').click();
     const actionDialog = page.getByRole("alertdialog");
     const confirmAction = actionDialog.getByTestId("diary-action-confirm");
@@ -156,7 +156,31 @@ test.describe("NIH-142 — Site Diary (real-user flow)", () => {
     };
     await expect.poll(statusOf, { timeout: 5_000 }).toBe("Confirmed");
 
-    // Reopen — must appear only for confirm-permission holders.
+    // Archive the confirmed diary and check the read-only archived view.
+    await page.getByTestId("diary-detail-archive").click();
+    const archiveDialog = page.getByRole("dialog").filter({
+      has: page.getByTestId("diary-archive-confirm"),
+    });
+    const archiveConfirm = archiveDialog.getByTestId("diary-archive-confirm");
+    await expect(archiveConfirm).toBeDisabled();
+    const reason = "E2E archive and restore";
+    await archiveDialog.locator("#diary-archive-reason").fill(reason);
+    await archiveConfirm.click();
+    await expect(archiveDialog).toBeHidden();
+    await expect(row).toHaveCount(0);
+
+    await page.getByTestId("diary-archived-view").click();
+    await expect(row).toContainText(reason);
+    await row.getByTestId(`diary-view-${diaryId}`).click();
+    await expect(page.getByTestId("diary-reopen")).toHaveCount(0);
+    await page.getByTestId("diary-restore").click();
+    await confirmAction.click();
+    await expect(row).toHaveCount(0);
+    await expect.poll(statusOf, { timeout: 5_000 }).toBe("Confirmed");
+
+    // Reopen the restored diary to Draft.
+    await page.getByTestId("diary-active-view").click();
+    await row.getByTestId(`diary-view-${diaryId}`).click();
     await page.getByTestId("diary-reopen").click();
     await expect(confirmAction).toBeVisible();
     await Promise.all([

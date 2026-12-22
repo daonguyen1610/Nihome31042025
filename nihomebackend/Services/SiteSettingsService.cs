@@ -160,6 +160,25 @@ public class SiteSettingsService(AppDbContext db)
         return days;
     }
 
+    public static async Task<int> GetArchiveRetentionDaysAsync(AppDbContext db, CancellationToken ct) =>
+        await db.SiteSettings.AsNoTracking().Select(settings => (int?)settings.ArchiveRetentionDays).FirstOrDefaultAsync(ct)
+        ?? SiteSettings.DefaultArchiveRetentionDays;
+
+    public async Task<int> GetArchiveRetentionDaysAsync(CancellationToken ct) => await GetArchiveRetentionDaysAsync(db, ct);
+
+    public async Task<int> UpdateArchiveRetentionDaysAsync(int days, CancellationToken ct)
+    {
+        if (days < 1 || days > SiteSettings.MaxArchiveRetentionDays)
+            throw new SiteSettingsValidationException("ARCHIVE_RETENTION_DAYS_INVALID", "days",
+                $"Số ngày được khôi phục phải là số nguyên từ 1 đến {SiteSettings.MaxArchiveRetentionDays}, ví dụ 30.",
+                new { max = SiteSettings.MaxArchiveRetentionDays });
+        var settings = await db.SiteSettings.FirstAsync(ct);
+        settings.ArchiveRetentionDays = days;
+        settings.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return days;
+    }
+
     public static async Task<int> GetEquipmentReminderDaysAsync(AppDbContext db, CancellationToken ct) =>
         await db.SiteSettings.AsNoTracking().Select(settings => (int?)settings.EquipmentReminderDays).FirstOrDefaultAsync(ct) ?? SiteSettings.DefaultEquipmentReminderDays;
 

@@ -2200,6 +2200,54 @@
     "ja": "提出済み日誌を週次・月次レポートの根拠として確認するか、編集のため下書きに戻します。"
   },
   {
+    "key": "rbac.perm.construction.diary.archive.label",
+    "category": "rbac",
+    "vi": "Lưu trữ nhật ký công trường",
+    "en": "Archive site diary",
+    "zh": "归档施工日志",
+    "ja": "現場日誌をアーカイブ"
+  },
+  {
+    "key": "rbac.perm.construction.diary.archive.description",
+    "category": "rbac",
+    "vi": "Chuyển nhật ký vào lưu trữ kèm lý do. Nhật ký được giữ lại và khôi phục được.",
+    "en": "Moves a diary to the archive with a reason. The diary is kept and can be restored.",
+    "zh": "填写原因后将日志归档。日志会保留并可恢复。",
+    "ja": "理由を記入して日誌をアーカイブします。日誌は保持され、復元できます。"
+  },
+  {
+    "key": "rbac.perm.construction.diary.restore.label",
+    "category": "rbac",
+    "vi": "Khôi phục nhật ký công trường",
+    "en": "Restore site diary",
+    "zh": "恢复施工日志",
+    "ja": "現場日誌を復元"
+  },
+  {
+    "key": "rbac.perm.construction.diary.restore.description",
+    "category": "rbac",
+    "vi": "Đưa nhật ký đã lưu trữ trở lại, khi còn trong thời hạn khôi phục.",
+    "en": "Brings an archived diary back while its restore period lasts.",
+    "zh": "在恢复期限内将已归档的日志恢复。",
+    "ja": "復元期限内にアーカイブ済みの日誌を元に戻します。"
+  },
+  {
+    "key": "rbac.perm.construction.diary.purge.label",
+    "category": "rbac",
+    "vi": "Xóa vĩnh viễn nhật ký công trường",
+    "en": "Permanently delete site diary",
+    "zh": "永久删除施工日志",
+    "ja": "現場日誌を完全に削除"
+  },
+  {
+    "key": "rbac.perm.construction.diary.purge.description",
+    "category": "rbac",
+    "vi": "Xóa hẳn một nhật ký đã lưu trữ. Không hoàn tác được.",
+    "en": "Deletes an archived diary for good. This cannot be undone.",
+    "zh": "彻底删除已归档的日志，无法撤销。",
+    "ja": "アーカイブ済みの日誌を完全に削除します。元に戻せません。"
+  },
+  {
     "key": "rbac.perm.construction.punch.view.label",
     "category": "rbac",
     "vi": "Xem danh sách lỗi cần khắc phục",

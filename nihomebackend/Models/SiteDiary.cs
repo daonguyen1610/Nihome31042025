@@ -65,6 +65,13 @@ public class SiteDiary
     public int? ConfirmedByUserId { get; set; }
     public ApplicationUser? ConfirmedBy { get; set; }
 
+    // --- Archive (010-platform FR-022). An archived diary is kept, hidden from lists and not editable. ---
+    public DateTime? ArchivedAt { get; set; }
+    public int? ArchivedByUserId { get; set; }
+    public ApplicationUser? ArchivedBy { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+
     // --- Audit ---
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public int? CreatedByUserId { get; set; }

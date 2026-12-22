@@ -1100,7 +1100,7 @@ export function useDepartmentWorkPackages() {
   const disableTask = async (task: DepartmentWorkTaskResponse) => {
     if (
       !detail ||
-      !(await confirmAction(t("workPackages.confirm.disableTask", { title: task.title }), {
+      !(await confirmAction(t("workPackages.confirm.disableTaskRetention", { title: task.title }), {
         destructive: false,
         confirmLabel: t("workPackages.action.disableTask"),
       }))

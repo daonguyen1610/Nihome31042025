@@ -87,6 +87,22 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
         public int Days { get; set; }
     }
 
+    public sealed class ArchiveRetentionRequest
+    {
+        public int Days { get; set; }
+    }
+
+    [HttpGet("archive-retention"), Authorize, RequirePermission("system.settings", "view")]
+    public async Task<IActionResult> ArchiveRetention(CancellationToken ct) =>
+        Ok(new { days = await svc.GetArchiveRetentionDaysAsync(ct), max = SiteSettings.MaxArchiveRetentionDays });
+
+    [HttpPut("archive-retention"), Authorize, RequirePermission("system.settings", "manage")]
+    public async Task<IActionResult> UpdateArchiveRetention([FromBody] ArchiveRetentionRequest request, CancellationToken ct)
+    {
+        try { return Ok(new { days = await svc.UpdateArchiveRetentionDaysAsync(request.Days, ct), max = SiteSettings.MaxArchiveRetentionDays }); }
+        catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
+    }
+
     [HttpGet("equipment-reminder"), Authorize, RequirePermission("system.settings", "view")]
     public async Task<IActionResult> EquipmentReminder(CancellationToken ct) =>
         Ok(new { days = await svc.GetEquipmentReminderDaysAsync(ct), max = SiteSettings.MaxEquipmentReminderDays });

@@ -8,7 +8,7 @@ namespace NihomeBackend.IntegrationTests.Controllers;
 /// <summary>
 /// End-to-end coverage for <c>SiteDiariesController</c> (NIH-142):
 /// RBAC gates (view / manage / confirm), CRUD lifecycle, one-per-day
-/// guard, Draft → Submitted → Confirmed workflow and bulk delete.
+/// guard, Draft → Submitted → Confirmed workflow, archive, restore and permanent delete.
 /// </summary>
 public class SiteDiariesControllerTests : IntegrationTestBase
 {
@@ -217,46 +217,102 @@ public class SiteDiariesControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Delete_RemovesDiariesInEveryStatus()
+    public async Task ArchiveAndRestore_KeepTheStatus_AndOnlyAdminDeletesPermanently()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_COMMANDER"));
         var projectId = await CreateProjectAsync();
-        var draftId = await CreateDiaryAsync(projectId, "2026-07-15");
-        var submittedId = await CreateDiaryAsync(projectId, "2026-07-16");
-        var confirmedId = await CreateDiaryAsync(projectId, "2026-07-17");
-        (await Client.PostAsync($"/api/site-diaries/{submittedId}/submit", null)).EnsureSuccessStatusCode();
-        (await Client.PostAsync($"/api/site-diaries/{confirmedId}/submit", null)).EnsureSuccessStatusCode();
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
-        (await Client.PostAsync($"/api/site-diaries/{confirmedId}/confirm", null)).EnsureSuccessStatusCode();
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_COMMANDER"));
+        var id = await CreateDiaryAsync(projectId, "2026-07-15");
+        (await Client.PostAsync($"/api/site-diaries/{id}/submit", null)).EnsureSuccessStatusCode();
 
-        (await Client.DeleteAsync($"/api/site-diaries/{draftId}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await Client.GetAsync($"/api/site-diaries/{draftId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await Client.DeleteAsync($"/api/site-diaries/{submittedId}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await Client.GetAsync($"/api/site-diaries/{submittedId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await Client.DeleteAsync($"/api/site-diaries/{confirmedId}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await Client.GetAsync($"/api/site-diaries/{confirmedId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await Client.PostAsJsonAsync($"/api/site-diaries/{id}/archive", new { reason = "" }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Client.PostAsJsonAsync($"/api/site-diaries/{id}/archive", new { reason = "Nhập nhầm ngày" }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var archived = await ReadJsonAsync(await Client.GetAsync($"/api/site-diaries/{id}"));
+        archived.GetProperty("status").GetString().Should().Be("Submitted");
+        archived.GetProperty("archiveReason").GetString().Should().Be("Nhập nhầm ngày");
+        (await Client.PostAsync($"/api/site-diaries/{id}/submit", null)).IsSuccessStatusCode.Should().BeFalse();
+        (await Client.DeleteAsync($"/api/site-diaries/{id}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Client.GetAsync($"/api/site-diaries/{id}/deletion-impact")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        (await Client.PostAsync($"/api/site-diaries/{id}/restore", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Client.PostAsJsonAsync($"/api/site-diaries/{id}/archive", new { reason = "Nhập nhầm ngày" }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ADMIN"));
+        var impact = await ReadJsonAsync(await Client.GetAsync($"/api/site-diaries/{id}/deletion-impact"));
+        var request = new HttpRequestMessage(HttpMethod.Delete, $"/api/site-diaries/{id}")
+        {
+            Content = JsonContent.Create(new
+            {
+                planToken = impact.GetProperty("planToken").GetString(),
+                confirmation = impact.GetProperty("requiredConfirmation").GetString(),
+            }),
+        };
+        (await Client.SendAsync(request)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Client.GetAsync($"/api/site-diaries/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        // The audit log is written by a background worker.
+        string[] actions = [];
+        for (var attempt = 0; attempt < 50 && actions.Length < 4; attempt++)
+        {
+            await Task.Delay(100);
+            actions = await WithDbAsync(db => db.AuditLogs
+                .Where(log => log.ResourceId == id.ToString() && (log.Action == "site-diary.archive" ||
+                    log.Action == "site-diary.restore" || log.Action == "site-diary.purge"))
+                .OrderBy(log => log.Id).Select(log => log.Action).ToArrayAsync());
+        }
+        actions.Should().Equal("site-diary.archive", "site-diary.restore", "site-diary.archive", "site-diary.purge");
     }
 
     [Fact]
-    public async Task BulkDelete_DeletesAllStatusesAndReportsMissingRows()
+    public async Task Archive_AsViewOnlyRole_IsForbidden()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_COMMANDER"));
+        var id = await CreateDiaryAsync(await CreateProjectAsync(), "2026-07-18");
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "BGD"));
+
+        (await Client.PostAsJsonAsync($"/api/site-diaries/{id}/archive", new { reason = "Không được phép" }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Client.PostAsync($"/api/site-diaries/{id}/restore", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task BulkArchive_ArchivesAllStatusesAndReportsMissingRows()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_COMMANDER"));
         var projectId = await CreateProjectAsync();
         var a = await CreateDiaryAsync(projectId, "2026-07-06");
         var b = await CreateDiaryAsync(projectId, "2026-07-07");
-        var c = await CreateDiaryAsync(projectId, "2026-07-08");
         (await Client.PostAsync($"/api/site-diaries/{b}/submit", null)).EnsureSuccessStatusCode();
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ADMIN"));
 
-        var res = await Client.PostAsJsonAsync("/api/site-diaries/bulk-delete", new
+        var res = await Client.PostAsJsonAsync("/api/site-diaries/bulk-archive", new
         {
-            ids = new[] { a, b, c, 999_999 },
+            ids = new[] { a, b, 999_999 },
+            reason = "Dọn dữ liệu thử",
         });
         res.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await ReadJsonAsync(res);
-        body.GetProperty("requested").GetInt32().Should().Be(4);
-        body.GetProperty("deleted").GetInt32().Should().Be(3);
+        body.GetProperty("requested").GetInt32().Should().Be(3);
+        body.GetProperty("archivedIds").GetArrayLength().Should().Be(2);
         body.GetProperty("failures").GetArrayLength().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ArchiveRetention_IsAValidatedAdminSetting()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_COMMANDER"));
+        (await Client.PutAsJsonAsync("/api/site-settings/archive-retention", new { days = 10 }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ADMIN"));
+        (await Client.PutAsJsonAsync("/api/site-settings/archive-retention", new { days = 0 }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Client.PutAsJsonAsync("/api/site-settings/archive-retention", new { days = 366 }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Client.PutAsJsonAsync("/api/site-settings/archive-retention", new { days = 30 }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]

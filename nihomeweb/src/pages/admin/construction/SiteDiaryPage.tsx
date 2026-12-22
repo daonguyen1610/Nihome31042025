@@ -2,14 +2,15 @@ import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
 import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { useUiError } from "@/hooks/useUiError";
 import { useAppSelector } from "@/store";
-import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
 import StatTile from "./ConstructionStatTile";
+import { ConstructionDeletionControl } from "./ConstructionDeletionControl";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  Archive,
   CheckCircle2,
   CircleDot,
   ClipboardList,
@@ -19,7 +20,6 @@ import {
   RefreshCcw,
   Search,
   Send,
-  Trash2,
   Users,
 } from "lucide-react";
 import { type DesignProjectScopeProps } from "./constructionScope";
@@ -28,7 +28,6 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
-import { extractApiError } from "@/lib/apiError";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { PageEmpty, PageLoading, PageError } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
@@ -86,12 +85,17 @@ import {
   formatDate as formatDateInZone,
   formatDateTime as formatDateTimeInZone,
   todayIsoDate,
+  toDate,
 } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 
 const DIARY_STATUSES: SiteDiaryStatus[] = ["Draft", "Submitted", "Confirmed"];
 
-type ConfirmKind = "submit" | "confirm" | "reopen" | "delete" | null;
+type ConfirmKind = "submit" | "confirm" | "reopen" | "restore" | null;
+
+const archiveReasonMaxLength = 500;
+const restoreDeadline = (row: SiteDiaryResponse) =>
+  (row.restoreUntil && toDate(row.restoreUntil)?.getTime()) || 0;
 
 const todayIso = () => todayIsoDate();
 
@@ -169,6 +173,9 @@ export const SiteDiaryPanel = ({
   const { toast } = useToast();
   const { has } = usePermissions();
   const canManage = has(ADMIN_PERMS.constructionDiaryManage);
+  const canArchive = has(ADMIN_PERMS.constructionDiaryArchive);
+  const canRestore = has(ADMIN_PERMS.constructionDiaryRestore);
+  const canPurge = has(ADMIN_PERMS.constructionDiaryPurge);
   const canConfirm = scope === "review" && has(ADMIN_PERMS.constructionDiaryConfirm);
   const currentUserId = useAppSelector((state) => state.auth.user?.userId);
   // The author or submitter of a diary does not confirm it; the server refuses that too.
@@ -184,6 +191,8 @@ export const SiteDiaryPanel = ({
   const [error, setError] = useState<string | null>(null);
 
   // filters
+  const [archived, setArchived] = useState(false);
+  const canSelect = canArchive && !archived;
   const [status, setStatus] = useState<SiteDiaryStatus | "">("");
   const [weatherCode, setWeatherCode] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -195,8 +204,14 @@ export const SiteDiaryPanel = ({
 
   // selection
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
-  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState<SiteDiaryResponse | number[] | null>(null);
+  const [archiveReason, setArchiveReason] = useState("");
+  const [archiving, setArchiving] = useState(false);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
+  const [archiveFailures, setArchiveFailures] = useState<number[]>([]);
+  const trimmedReason = archiveReason.trim();
+  const validArchiveReason =
+    trimmedReason.length >= 3 && trimmedReason.length <= archiveReasonMaxLength;
 
   // dialogs
   const [creating, setCreating] = useState(false);
@@ -218,6 +233,7 @@ export const SiteDiaryPanel = ({
     row: null,
   });
   const [actionBusy, setActionBusy] = useState(false);
+  const detailCanBeRestored = !!detail && restoreDeadline(detail) > Date.now();
 
   // lookups
   const [weatherOptions, setWeatherOptions] = useState<MasterDataOption[]>([]);
@@ -243,7 +259,7 @@ export const SiteDiaryPanel = ({
     setLoading(true);
     setError(null);
     try {
-      const params: SiteDiaryListParams = { page, pageSize };
+      const params: SiteDiaryListParams = { page, pageSize, archived };
       // One diary a day per Project, whichever design dossier it came from.
       if (operationalProjectId != null) params.operationalProjectId = operationalProjectId;
       else if (designProjectId != null) params.designProjectId = designProjectId;
@@ -254,6 +270,11 @@ export const SiteDiaryPanel = ({
       if (settledSearch.trim()) params.search = settledSearch.trim();
       const { data } = await adminApi.listSiteDiaries(params);
       if (!isCurrent()) return;
+      const lastPage = Math.max(1, Math.ceil(data.total / pageSize));
+      if (page > lastPage) {
+        setPage(lastPage);
+        return;
+      }
       setRows(data.items ?? []);
       setTotal(data.total ?? 0);
       setStatusCounts(data.statusCounts ?? {});
@@ -279,6 +300,7 @@ export const SiteDiaryPanel = ({
   }, [
     startListRequest,
     page,
+    archived,
     operationalProjectId,
     designProjectId,
     status,
@@ -390,10 +412,11 @@ export const SiteDiaryPanel = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail?.id]);
 
-  const canEditDetail = canManage && detailMode === "edit" && detail?.status === "Draft";
+  const canEditDetail =
+    canManage && detailMode === "edit" && detail?.status === "Draft" && !detail.archivedAt;
 
   const submitDetail = async () => {
-    if (!detail || !detailForm) return;
+    if (!detail || !detailForm || !canEditDetail) return;
     setDetailError(null);
     if (!detailForm.weatherCode) {
       setDetailError(t("siteDiary.form.weatherRequired"));
@@ -430,10 +453,10 @@ export const SiteDiaryPanel = ({
     }
   };
 
-  // ---- workflow actions (submit / confirm / reopen / delete single) ----
+  // ---- workflow actions ----
   const runAction = async () => {
     const { kind, row } = confirmAction;
-    if (!kind || !row) return;
+    if (!kind || !row || actionBusy) return;
     setActionBusy(true);
     try {
       let updated: SiteDiaryResponse | null = null;
@@ -449,9 +472,9 @@ export const SiteDiaryPanel = ({
         const { data } = await adminApi.reopenSiteDiary(row.id);
         updated = data;
         toast({ title: t("siteDiary.reopened") });
-      } else if (kind === "delete") {
-        await adminApi.deleteSiteDiary(row.id);
-        toast({ title: t("siteDiary.deleted") });
+      } else if (kind === "restore") {
+        await adminApi.restoreSiteDiary(row.id);
+        toast({ title: t("siteDiary.restored") });
         if (detail?.id === row.id) closeDetail();
       }
       if (updated && detail?.id === updated.id) setDetail(updated);
@@ -468,7 +491,7 @@ export const SiteDiaryPanel = ({
     }
   };
 
-  // ---- bulk delete ----
+  // ---- archive ----
   const toggleSelect = (id: number, checked: boolean) => {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -481,49 +504,60 @@ export const SiteDiaryPanel = ({
     if (checked) setSelected(new Set(rows.map((row) => row.id)));
     else setSelected(new Set());
   };
-  const submitBulkDelete = async () => {
-    if (selected.size === 0) return;
-    setBulkDeleting(true);
+  const openArchive = (target: SiteDiaryResponse | number[]) => {
+    setArchiveTarget(target);
+    setArchiveReason("");
+    setArchiveError(null);
+    setArchiveFailures([]);
+  };
+
+  const submitArchive = async () => {
+    if (!archiveTarget || !canSelect || !validArchiveReason || archiving) return;
+    setArchiveError(null);
+    setArchiving(true);
     try {
-      const { data } = await adminApi.bulkDeleteSiteDiaries({ ids: Array.from(selected) });
-      toast({
-        title: t("siteDiary.bulkDeleted")
-          .replace("{deleted}", groupNumber(data.deleted))
-          .replace("{requested}", groupNumber(data.requested)),
-      });
-      if (data.failures.length > 0) {
-        const MAX_SHOWN = 3;
-        const shown = data.failures
-          .slice(0, MAX_SHOWN)
-          .map((f) => `#${f.id}: ${f.message}`)
-          .join(" · ");
-        const rest = data.failures.length - MAX_SHOWN;
-        toast({
-          title: t("common.warning"),
-          description: rest > 0 ? `${shown} … (+${rest})` : shown,
-          variant: "destructive",
+      if (Array.isArray(archiveTarget)) {
+        const { data } = await adminApi.bulkArchiveSiteDiaries({
+          ids: archiveTarget,
+          reason: trimmedReason,
         });
+        toast({
+          title: t("siteDiary.bulkArchived", {
+            archived: groupNumber(data.archivedIds.length),
+            requested: groupNumber(data.requested),
+          }),
+        });
+        setArchiveFailures(data.failures.map(({ id }) => id));
+      } else {
+        await adminApi.archiveSiteDiary(archiveTarget.id, trimmedReason);
+        toast({ title: t("siteDiary.archived") });
+        if (detail?.id === archiveTarget.id) closeDetail();
       }
-      setConfirmBulkDelete(false);
+      setArchiveTarget(null);
       setSelected(new Set());
       await fetchList();
     } catch (err) {
-      toast({
-        title: t("common.error"),
-        description: uiError(err),
-        variant: "destructive",
-      });
+      setArchiveError(uiError(err));
     } finally {
-      setBulkDeleting(false);
+      setArchiving(false);
     }
   };
 
   // ---- render helpers ----
   const renderStatusBadge = (row: SiteDiaryResponse) => (
-    <ConstructionStatusBadge tone={DIARY_STATUS_TONE[row.status]}>
-      {t(`siteDiary.status.${row.status}`)}
+    <ConstructionStatusBadge tone={row.archivedAt ? "muted" : DIARY_STATUS_TONE[row.status]}>
+      {t(row.archivedAt ? "siteDiary.status.archived" : `siteDiary.status.${row.status}`)}
     </ConstructionStatusBadge>
   );
+
+  const renderArchiveInfo = (row: SiteDiaryResponse) =>
+    row.archivedAt && (
+      <div className="mt-1 max-w-xs space-y-1 break-words text-xs text-muted-foreground">
+        <p>{t("siteDiary.archiveReasonValue", { reason: row.archiveReason ?? "" })}</p>
+        <p>{t("siteDiary.restoreUntil", { date: formatDateTime(row.restoreUntil, lang) })}</p>
+        {restoreDeadline(row) <= Date.now() && <p>{t("siteDiary.error.restoreExpired")}</p>}
+      </div>
+    );
 
   const renderConfirmMessage = () => {
     const { kind, row } = confirmAction;
@@ -536,8 +570,8 @@ export const SiteDiaryPanel = ({
         return t("siteDiary.confirmConfirm").replace("{date}", date);
       case "reopen":
         return t("siteDiary.confirmReopen").replace("{date}", date);
-      case "delete":
-        return t("siteDiary.confirmDelete").replace("{date}", date);
+      case "restore":
+        return t("siteDiary.confirmRestore", { date });
       default:
         return "";
     }
@@ -550,8 +584,8 @@ export const SiteDiaryPanel = ({
         return t("siteDiary.action.confirm");
       case "reopen":
         return t("siteDiary.action.reopen");
-      case "delete":
-        return t("siteDiary.action.delete");
+      case "restore":
+        return t("siteDiary.action.restore");
       default:
         return "";
     }
@@ -559,8 +593,9 @@ export const SiteDiaryPanel = ({
 
   const emptyList = rows.length === 0 && (
     <PageEmpty
-      message={t("siteDiary.empty")}
+      message={t(archived ? "siteDiary.emptyArchived" : "siteDiary.empty")}
       action={
+        !archived &&
         canManage && (
           <Button
             variant="outline"
@@ -585,13 +620,33 @@ export const SiteDiaryPanel = ({
   return (
     <>
       <div className="space-y-6" data-testid="site-diary-page">
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-2">
+            {[false, true].map((viewArchived) => (
+              <Button
+                key={String(viewArchived)}
+                variant={archived === viewArchived ? "secondary" : "ghost"}
+                size="sm"
+                aria-pressed={archived === viewArchived}
+                onClick={() => {
+                  if (archived === viewArchived) return;
+                  setArchived(viewArchived);
+                  setPage(1);
+                  setSelected(new Set());
+                  setArchiveFailures([]);
+                }}
+                data-testid={viewArchived ? "diary-archived-view" : "diary-active-view"}
+              >
+                {t(viewArchived ? "siteDiary.viewArchived" : "siteDiary.viewActive")}
+              </Button>
+            ))}
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => void fetchList()}>
               <RefreshCcw className="mr-2 h-4 w-4" />
               {t("common.refresh")}
             </Button>
-            {canManage && (
+            {!archived && canManage && (
               <Button
                 size="sm"
                 onClick={openCreate}
@@ -733,20 +788,28 @@ export const SiteDiaryPanel = ({
                 {t("common.reset")}
               </Button>
             )}
-            {canManage && selected.size > 0 && (
+            {canSelect && !loading && !error && selected.size > 0 && (
               <Button
-                variant="destructiveOutline"
+                variant="outline"
                 size="sm"
-                onClick={() => setConfirmBulkDelete(true)}
+                onClick={() => openArchive(Array.from(selected))}
                 className="ml-auto"
-                data-testid="diary-bulk-delete"
+                data-testid="diary-bulk-archive"
               >
-                <Trash2 className="mr-2 h-4 w-4" />
-                {t("siteDiary.action.bulkDelete")} ({groupNumber(selected.size)})
+                <Archive className="mr-2 h-4 w-4" />
+                {t("siteDiary.action.bulkArchive")} ({groupNumber(selected.size)})
               </Button>
             )}
           </div>
         </div>
+
+        {archiveFailures.length > 0 && (
+          <ul className="space-y-1 rounded-lg border bg-card p-3 text-sm" role="status">
+            {archiveFailures.map((id) => (
+              <li key={id}>{t("siteDiary.bulkArchiveUnavailable", { id })}</li>
+            ))}
+          </ul>
+        )}
 
         {/* body */}
         {loading ? (
@@ -760,7 +823,10 @@ export const SiteDiaryPanel = ({
               {rows.map((row) => (
                 <article
                   key={`m-${row.id}`}
-                  className="erp-surface erp-surface-interactive rounded-xl border border-border bg-card p-4"
+                  className={cn(
+                    "erp-surface erp-surface-interactive rounded-xl border border-border p-4",
+                    row.archivedAt ? "bg-muted" : "bg-card",
+                  )}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
@@ -771,7 +837,7 @@ export const SiteDiaryPanel = ({
                         {formatDate(row.diaryDate, lang)}
                       </div>
                     </div>
-                    {canManage ? (
+                    {canSelect ? (
                       <div>
                         <Checkbox
                           checked={selected.has(row.id)}
@@ -793,6 +859,7 @@ export const SiteDiaryPanel = ({
                       {groupNumber(row.headcountTotal)}
                     </span>
                   </div>
+                  {renderArchiveInfo(row)}
                   <div className="mt-2 line-clamp-3 text-sm text-foreground">
                     {row.workPerformed}
                   </div>
@@ -812,34 +879,27 @@ export const SiteDiaryPanel = ({
                       <Eye className="mr-1 h-4 w-4" />
                       {t("common.view")}
                     </Button>
-                    {canManage ? (
-                      <>
-                        <span
-                          title={
-                            row.status !== "Draft" ? t("siteDiary.action.draftOnly") : undefined
-                          }
-                        >
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            disabled={row.status !== "Draft"}
-                            onClick={() => openDetail(row, "edit")}
-                          >
-                            <Pencil className="mr-1 h-4 w-4" />
-                            {t("common.edit")}
-                          </Button>
-                        </span>
+                    {canManage && !row.archivedAt && (
+                      <span
+                        title={row.status !== "Draft" ? t("siteDiary.action.draftOnly") : undefined}
+                      >
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="text-destructive hover:text-destructive"
-                          onClick={() => setConfirmAction({ kind: "delete", row })}
+                          disabled={row.status !== "Draft"}
+                          onClick={() => openDetail(row, "edit")}
                         >
-                          <Trash2 className="mr-1 h-4 w-4" />
-                          {t("common.delete")}
+                          <Pencil className="mr-1 h-4 w-4" />
+                          {t("common.edit")}
                         </Button>
-                      </>
-                    ) : null}
+                      </span>
+                    )}
+                    {canArchive && !row.archivedAt && (
+                      <Button variant="ghost" size="sm" onClick={() => openArchive(row)}>
+                        <Archive className="mr-1 h-4 w-4" />
+                        {t("siteDiary.action.archive")}
+                      </Button>
+                    )}
                   </div>
                 </article>
               ))}
@@ -851,7 +911,7 @@ export const SiteDiaryPanel = ({
                 <table className="min-w-full divide-y divide-border text-sm">
                   <thead className="sticky top-0 z-10 bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
                     <tr>
-                      {canManage && (
+                      {canSelect && (
                         <th className="w-8 px-3 py-3">
                           <Checkbox
                             aria-label={t("siteDiary.action.selectAll")}
@@ -875,10 +935,13 @@ export const SiteDiaryPanel = ({
                     {rows.map((row) => (
                       <tr
                         key={row.id}
-                        className="group transition-colors hover:bg-info-soft"
+                        className={cn(
+                          "group transition-colors",
+                          row.archivedAt ? "bg-muted" : "hover:bg-info-soft",
+                        )}
                         data-testid={`diary-row-${row.id}`}
                       >
-                        {canManage && (
+                        {canSelect && (
                           <td className="px-3 py-3">
                             <Checkbox
                               checked={selected.has(row.id)}
@@ -924,7 +987,10 @@ export const SiteDiaryPanel = ({
                             </div>
                           )}
                         </td>
-                        <td className="px-3 py-3">{renderStatusBadge(row)}</td>
+                        <td className="px-3 py-3">
+                          {renderStatusBadge(row)}
+                          {renderArchiveInfo(row)}
+                        </td>
                         <td className="px-3 py-3">
                           <div className="row-actions-reveal flex justify-end gap-1">
                             <Button
@@ -937,41 +1003,40 @@ export const SiteDiaryPanel = ({
                             >
                               <Eye className="h-4 w-4" />
                             </Button>
-                            {canManage ? (
-                              <>
-                                <span
-                                  title={
-                                    row.status !== "Draft"
-                                      ? t("siteDiary.action.draftOnly")
-                                      : undefined
-                                  }
-                                >
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    disabled={row.status !== "Draft"}
-                                    aria-label={
-                                      row.status === "Draft"
-                                        ? t("common.edit")
-                                        : t("siteDiary.action.draftOnly")
-                                    }
-                                    onClick={() => openDetail(row, "edit")}
-                                  >
-                                    <Pencil className="h-4 w-4" />
-                                  </Button>
-                                </span>
+                            {canManage && !row.archivedAt && (
+                              <span
+                                title={
+                                  row.status !== "Draft"
+                                    ? t("siteDiary.action.draftOnly")
+                                    : undefined
+                                }
+                              >
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  title={t("common.delete")}
-                                  aria-label={t("common.delete")}
-                                  className="text-destructive hover:text-destructive"
-                                  onClick={() => setConfirmAction({ kind: "delete", row })}
+                                  disabled={row.status !== "Draft"}
+                                  aria-label={
+                                    row.status === "Draft"
+                                      ? t("common.edit")
+                                      : t("siteDiary.action.draftOnly")
+                                  }
+                                  onClick={() => openDetail(row, "edit")}
                                 >
-                                  <Trash2 className="h-4 w-4" />
+                                  <Pencil className="h-4 w-4" />
                                 </Button>
-                              </>
-                            ) : null}
+                              </span>
+                            )}
+                            {canArchive && !row.archivedAt && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                title={t("siteDiary.action.archive")}
+                                aria-label={t("siteDiary.action.archive")}
+                                onClick={() => openArchive(row)}
+                              >
+                                <Archive className="h-4 w-4" />
+                              </Button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1141,6 +1206,7 @@ export const SiteDiaryPanel = ({
                   <div className="flex flex-wrap items-center gap-2">
                     {renderStatusBadge(detail)}
                   </div>
+                  {renderArchiveInfo(detail)}
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <FieldScope>
@@ -1291,18 +1357,40 @@ export const SiteDiaryPanel = ({
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                     <div className="flex flex-wrap gap-2">
-                      {canManage ? (
+                      {canArchive && !detail.archivedAt && (
                         <Button
-                          variant="destructiveOutline"
+                          variant="outline"
                           size="sm"
-                          onClick={() => setConfirmAction({ kind: "delete", row: detail })}
-                          data-testid="diary-detail-delete"
+                          onClick={() => openArchive(detail)}
+                          data-testid="diary-detail-archive"
                         >
-                          <Trash2 className="mr-2 h-4 w-4" />
-                          {t("siteDiary.action.delete")}
+                          <Archive className="mr-2 h-4 w-4" />
+                          {t("siteDiary.action.archive")}
                         </Button>
-                      ) : null}
-                      {canManage && detail.status === "Draft" && (
+                      )}
+                      {canRestore && detail.archivedAt && detailCanBeRestored && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setConfirmAction({ kind: "restore", row: detail })}
+                          data-testid="diary-restore"
+                        >
+                          {t("siteDiary.action.restore")}
+                        </Button>
+                      )}
+                      {canPurge && detail.archivedAt && (
+                        <ConstructionDeletionControl
+                          rowVersion=""
+                          label={t("deletionImpact.confirm")}
+                          getImpact={() => adminApi.getSiteDiaryDeletionImpact(detail.id)}
+                          deleteRecord={(request) => adminApi.purgeSiteDiary(detail.id, request)}
+                          onDeleted={() => {
+                            closeDetail();
+                            void fetchList();
+                          }}
+                        />
+                      )}
+                      {canManage && !detail.archivedAt && detail.status === "Draft" && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -1313,7 +1401,7 @@ export const SiteDiaryPanel = ({
                           {t("siteDiary.action.submit")}
                         </Button>
                       )}
-                      {canConfirm && detail.status === "Submitted" && (
+                      {canConfirm && !detail.archivedAt && detail.status === "Submitted" && (
                         <>
                           <Button
                             variant="outline"
@@ -1328,7 +1416,7 @@ export const SiteDiaryPanel = ({
                           {isOwnDiary(detail) && <BlockedNote reason="ownRecord" />}
                         </>
                       )}
-                      {canConfirm && detail.status !== "Draft" && (
+                      {canConfirm && !detail.archivedAt && detail.status !== "Draft" && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -1343,7 +1431,7 @@ export const SiteDiaryPanel = ({
                       <Button variant="ghost" onClick={closeDetail} disabled={detailSaving}>
                         {t("common.close")}
                       </Button>
-                      {canManage && detailMode === "view" ? (
+                      {canManage && !detail.archivedAt && detailMode === "view" ? (
                         <span
                           title={
                             detail.status !== "Draft" ? t("siteDiary.action.draftOnly") : undefined
@@ -1379,7 +1467,7 @@ export const SiteDiaryPanel = ({
         {/* single-action confirm */}
         <AlertDialog
           open={confirmAction.kind !== null}
-          onOpenChange={(v) => !v && setConfirmAction({ kind: null, row: null })}
+          onOpenChange={(v) => !v && !actionBusy && setConfirmAction({ kind: null, row: null })}
         >
           <AlertDialogContent>
             <AlertDialogHeader>
@@ -1389,45 +1477,91 @@ export const SiteDiaryPanel = ({
             <AlertDialogFooter>
               <AlertDialogCancel disabled={actionBusy}>{t("common.cancel")}</AlertDialogCancel>
               <AlertDialogAction
-                onClick={runAction}
+                onClick={(event) => {
+                  event.preventDefault();
+                  void runAction();
+                }}
                 disabled={actionBusy}
                 data-testid="diary-action-confirm"
-                className={
-                  confirmAction.kind === "delete"
-                    ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                    : undefined
-                }
               >
                 {actionBusy
                   ? t("common.saving")
-                  : t(confirmAction.kind === "delete" ? "common.delete" : "common.confirm")}
+                  : confirmAction.kind === "restore"
+                    ? confirmTitle()
+                    : t("common.confirm")}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
 
-        {/* bulk delete confirm */}
-        <AlertDialog open={confirmBulkDelete} onOpenChange={setConfirmBulkDelete}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t("siteDiary.action.bulkDelete")}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {t("siteDiary.confirmBulkDelete").replace("{count}", groupNumber(selected.size))}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={bulkDeleting}>{t("common.cancel")}</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={submitBulkDelete}
-                disabled={bulkDeleting}
-                data-testid="diary-bulk-delete-confirm"
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+        {archiveTarget && (
+          <Dialog open onOpenChange={(open) => !open && !archiving && setArchiveTarget(null)}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>
+                  {t(
+                    Array.isArray(archiveTarget)
+                      ? "siteDiary.action.bulkArchive"
+                      : "siteDiary.action.archive",
+                  )}
+                </DialogTitle>
+                <DialogDescription>
+                  {Array.isArray(archiveTarget)
+                    ? t("siteDiary.confirmBulkArchive", {
+                        count: groupNumber(archiveTarget.length),
+                      })
+                    : t("siteDiary.confirmArchive", {
+                        date: formatDate(archiveTarget.diaryDate, lang),
+                      })}
+                </DialogDescription>
+              </DialogHeader>
+              <form
+                className="space-y-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void submitArchive();
+                }}
               >
-                {bulkDeleting ? t("common.saving") : t("common.delete")}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+                <div className="space-y-2">
+                  <Label htmlFor="diary-archive-reason">{t("siteDiary.archiveReason")}</Label>
+                  <Textarea
+                    id="diary-archive-reason"
+                    value={archiveReason}
+                    onChange={(event) => setArchiveReason(event.target.value)}
+                    required
+                    disabled={archiving}
+                    aria-describedby="diary-archive-reason-hint"
+                  />
+                  <p id="diary-archive-reason-hint" className="text-sm text-muted-foreground">
+                    {t("siteDiary.error.archiveReasonInvalid")}
+                  </p>
+                  {archiveError && (
+                    <p role="alert" className="text-destructive">
+                      {archiveError}
+                    </p>
+                  )}
+                </div>
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={archiving}
+                    onClick={() => setArchiveTarget(null)}
+                  >
+                    {t("common.cancel")}
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={archiving || !validArchiveReason}
+                    data-testid="diary-archive-confirm"
+                  >
+                    {t(archiving ? "common.saving" : "siteDiary.action.archive")}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        )}
       </div>
     </>
   );

@@ -33,6 +33,10 @@ export interface SiteDiaryResponse {
   confirmedByName?: string | null;
   createdAt: string;
   updatedAt: string;
+  archivedAt: string | null;
+  archivedByName: string | null;
+  archiveReason: string | null;
+  restoreUntil: string | null;
 }
 
 export interface SiteDiaryListResponse {
@@ -44,6 +48,7 @@ export interface SiteDiaryListResponse {
 }
 
 export interface SiteDiaryListParams {
+  archived?: boolean;
   operationalProjectId?: number;
   designProjectId?: number;
   weatherCode?: string;
@@ -87,17 +92,18 @@ export interface UpdateSiteDiaryRequest {
   note?: string | null;
 }
 
-export interface BulkDeleteSiteDiariesRequest {
+export interface BulkArchiveSiteDiariesRequest {
   ids: number[];
+  reason: string;
 }
 
-export interface SiteDiaryBulkDeleteFailure {
+export interface SiteDiaryBulkArchiveFailure {
   id: number;
   message: string;
 }
 
-export interface SiteDiaryBulkDeleteResponse {
+export interface SiteDiaryBulkArchiveResponse {
   requested: number;
-  deleted: number;
-  failures: SiteDiaryBulkDeleteFailure[];
+  archivedIds: number[];
+  failures: SiteDiaryBulkArchiveFailure[];
 }

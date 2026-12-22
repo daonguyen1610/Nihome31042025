@@ -16,6 +16,8 @@ public class SiteSettings
     public const int MaxPaymentDemandOverdueDays = 365;
     public const int DefaultWarrantyReminderDays = 30;
     public const int MaxWarrantyReminderDays = 365;
+    public const int DefaultArchiveRetentionDays = 30;
+    public const int MaxArchiveRetentionDays = 365;
     public const int DefaultEquipmentReminderDays = 7;
     public const int MaxEquipmentReminderDays = 365;
     public const string DefaultTimeZoneId = "Asia/Ho_Chi_Minh";
@@ -41,6 +43,9 @@ public class SiteSettings
 
     /// <summary>Days before a project's warranty ends when its manager and contract owners are reminded.</summary>
     public int WarrantyReminderDays { get; set; } = DefaultWarrantyReminderDays;
+    /// <summary>Days an archived record can still be restored (#615 N2). Each record keeps the deadline it got.</summary>
+    public int ArchiveRetentionDays { get; set; } = DefaultArchiveRetentionDays;
+
     /// <summary>How many days before a service due day the holder and procurement are reminded (#524).</summary>
     public int EquipmentReminderDays { get; set; } = DefaultEquipmentReminderDays;
 

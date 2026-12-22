@@ -17,8 +17,13 @@ public interface ISiteDiaryService
     Task<SiteDiaryResponse> SubmitAsync(int id, int callerUserId, CancellationToken ct = default);
     Task<SiteDiaryResponse> ConfirmAsync(int id, int callerUserId, CancellationToken ct = default);
     Task<SiteDiaryResponse> ReopenAsync(int id, int callerUserId, CancellationToken ct = default);
-    Task<bool> DeleteAsync(int id, CancellationToken ct = default);
-    Task<SiteDiaryBulkDeleteResponse> BulkDeleteAsync(IReadOnlyList<int> ids, CancellationToken ct = default);
+    Task<bool> ArchiveAsync(int id, string reason, int callerUserId, CancellationToken ct = default);
+    Task<SiteDiaryBulkArchiveResponse> BulkArchiveAsync(
+        IReadOnlyList<int> ids, string reason, int callerUserId, CancellationToken ct = default);
+    Task<SiteDiaryResponse?> RestoreAsync(int id, int callerUserId, CancellationToken ct = default);
+    Task<DeletionImpactResponse?> GetDeletionImpactAsync(int id, CancellationToken ct = default);
+    /// <summary>Permanent delete of an archived diary, confirmed against the recomputed plan.</summary>
+    Task<bool> PurgeAsync(int id, ConfirmDeletionRequest request, CancellationToken ct = default);
 }
 
 public class SiteDiaryOperationException(string message, string? code = null) : Exception(message)

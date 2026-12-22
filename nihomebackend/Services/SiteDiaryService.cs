@@ -1,4 +1,7 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
@@ -10,18 +13,28 @@ namespace NihomeBackend.Services;
 /// Slice-1 implementation of <see cref="ISiteDiaryService"/> for the
 /// NIH-142 daily site diary. Enforces the one-per-day-per-project rule,
 /// the Draft → Submitted → Confirmed transitions and locks edits when a
-/// diary is out of Draft. Authorized deletes remain available in every status.
+/// diary is out of Draft. A diary in any status is archived and can be restored (010-platform FR-022);
+/// only an archived one can be deleted for good.
 /// </summary>
 public class SiteDiaryService(
     AppDbContext db,
     ILogger<SiteDiaryService> logger) : ISiteDiaryService
 {
     private const int MaxPageSize = 200;
-    private const int MaxBulkDelete = 100;
+    private const int MaxBulkArchive = 100;
     private const string WeatherCategory = "diary_weather";
 
     public const string HandoverRequiredCode = "SITE_DIARY_HANDOVER_REQUIRED";
     public const string DateTakenCode = "SITE_DIARY_DATE_TAKEN";
+    public const string ArchiveReasonCode = "SITE_DIARY_ARCHIVE_REASON_INVALID";
+    public const string AlreadyArchivedCode = "SITE_DIARY_ALREADY_ARCHIVED";
+    public const string RestoreExpiredCode = "SITE_DIARY_RESTORE_EXPIRED";
+    public const string RestoreDateTakenCode = "SITE_DIARY_RESTORE_DATE_TAKEN";
+    public const string NotArchivedCode = "SITE_DIARY_NOT_ARCHIVED";
+    private const int MinArchiveReason = 3;
+    private const int MaxArchiveReason = 500;
+    private const string RestoreDateTakenMessage =
+        "Ngày này đã có nhật ký khác đang dùng. Lưu trữ nhật ký đó trước, rồi khôi phục.";
     private const string DateTakenMessage = "Dự án đã có nhật ký cho ngày này. Mở nhật ký đó để sửa, hoặc chọn ngày khác.";
 
     private const string HandoverRequiredMessage =
@@ -40,7 +53,8 @@ public class SiteDiaryService(
             .Include(d => d.OperationalProject)
             .Include(d => d.SubmittedBy)
             .Include(d => d.ConfirmedBy)
-            .AsQueryable();
+            .Include(d => d.ArchivedBy)
+            .Where(d => (d.ArchivedAt != null) == p.Archived);
 
         if (accessibleProjectIds is not null) q = q.Where(d => accessibleProjectIds.Contains(d.OperationalProjectId));
         if (p.OperationalProjectId.HasValue) q = q.Where(d => d.OperationalProjectId == p.OperationalProjectId.Value);
@@ -87,7 +101,7 @@ public class SiteDiaryService(
         // Per-status roll-up on the project-scoped set only — dropping
         // the status/date/search filters so the header pills track the
         // whole project workload, not the current filter view.
-        var scope = db.SiteDiaries.AsNoTracking();
+        var scope = db.SiteDiaries.AsNoTracking().Where(d => (d.ArchivedAt != null) == p.Archived);
         if (accessibleProjectIds is not null) scope = scope.Where(d => accessibleProjectIds.Contains(d.OperationalProjectId));
         if (p.OperationalProjectId.HasValue) scope = scope.Where(d => d.OperationalProjectId == p.OperationalProjectId.Value);
         if (p.DesignProjectId.HasValue) scope = scope.Where(d => d.DesignProjectId == p.DesignProjectId.Value);
@@ -114,6 +128,7 @@ public class SiteDiaryService(
             .Include(d => d.OperationalProject)
             .Include(d => d.SubmittedBy)
             .Include(d => d.ConfirmedBy)
+            .Include(d => d.ArchivedBy)
             .FirstOrDefaultAsync(d => d.Id == id, ct);
         if (entity is null) return null;
 
@@ -139,7 +154,7 @@ public class SiteDiaryService(
         var operationalProjectId = await ConstructionProjectKey.ResolveAsync(db, request.OperationalProjectId, dossier, ct);
 
         // Site diaries open once the owner handed the site over (BB-04); a project that already writes diaries keeps going.
-        if (!await db.SiteDiaries.AnyAsync(d => d.OperationalProjectId == operationalProjectId, ct)
+        if (!await db.SiteDiaries.AnyAsync(d => d.OperationalProjectId == operationalProjectId && d.ArchivedAt == null, ct)
             && !await ConstructionOperationsService.HasActiveSiteHandoverAsync(db, operationalProjectId, ct))
         {
             throw new SiteDiaryOperationException(HandoverRequiredMessage, HandoverRequiredCode);
@@ -150,7 +165,8 @@ public class SiteDiaryService(
         // One diary per project per calendar day — enforce here plus a
         // unique index at the DB level so a race can't sneak past.
         var duplicate = await db.SiteDiaries.AnyAsync(
-            d => d.OperationalProjectId == operationalProjectId && d.DiaryDate == request.DiaryDate, ct);
+            d => d.OperationalProjectId == operationalProjectId && d.DiaryDate == request.DiaryDate &&
+                d.ArchivedAt == null, ct);
         if (duplicate)
         {
             throw new SiteDiaryOperationException(DateTakenMessage, DateTakenCode);
@@ -185,7 +201,7 @@ public class SiteDiaryService(
 
     public async Task<SiteDiaryResponse?> UpdateAsync(int id, UpdateSiteDiaryRequest request, int callerUserId, CancellationToken ct = default)
     {
-        var entity = await db.SiteDiaries.FirstOrDefaultAsync(d => d.Id == id, ct);
+        var entity = await FindActiveAsync(id, ct);
         if (entity is null) return null;
         if (entity.Status != SiteDiaryStatus.Draft)
         {
@@ -200,7 +216,7 @@ public class SiteDiaryService(
 
         if (request.DiaryDate != entity.DiaryDate)
         {
-            var duplicate = await db.SiteDiaries.AnyAsync(
+            var duplicate = await ActiveDiaries().AnyAsync(
                 d => d.Id != id && d.OperationalProjectId == entity.OperationalProjectId && d.DiaryDate == request.DiaryDate, ct);
             if (duplicate)
             {
@@ -231,7 +247,7 @@ public class SiteDiaryService(
     {
         try
         {
-            await db.SaveChangesAsync(ct);
+            await CrmConcurrency.SaveChangesAsync(db, ct);
         }
         catch (DbUpdateException exception) when (SequentialCodes.IsUniqueViolation(exception))
         {
@@ -241,7 +257,7 @@ public class SiteDiaryService(
 
     public async Task<SiteDiaryResponse> SubmitAsync(int id, int callerUserId, CancellationToken ct = default)
     {
-        var entity = await db.SiteDiaries.FirstOrDefaultAsync(d => d.Id == id, ct)
+        var entity = await FindActiveAsync(id, ct)
             ?? throw new SiteDiaryOperationException($"Nhật ký #{id} không tồn tại.");
         if (entity.Status != SiteDiaryStatus.Draft)
         {
@@ -252,14 +268,14 @@ public class SiteDiaryService(
         entity.SubmittedByUserId = callerUserId;
         entity.UpdatedAt = DateTime.UtcNow;
         entity.UpdatedByUserId = callerUserId;
-        await db.SaveChangesAsync(ct);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
         logger.LogInformation("SiteDiary {Id} submitted by user {UserId}", id, callerUserId);
         return (await GetAsync(id, ct))!;
     }
 
     public async Task<SiteDiaryResponse> ConfirmAsync(int id, int callerUserId, CancellationToken ct = default)
     {
-        var entity = await db.SiteDiaries.FirstOrDefaultAsync(d => d.Id == id, ct)
+        var entity = await FindActiveAsync(id, ct)
             ?? throw new SiteDiaryOperationException($"Nhật ký #{id} không tồn tại.");
         if (entity.Status != SiteDiaryStatus.Submitted)
         {
@@ -277,14 +293,14 @@ public class SiteDiaryService(
         entity.ConfirmedByUserId = callerUserId;
         entity.UpdatedAt = DateTime.UtcNow;
         entity.UpdatedByUserId = callerUserId;
-        await db.SaveChangesAsync(ct);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
         logger.LogInformation("SiteDiary {Id} confirmed by user {UserId}", id, callerUserId);
         return (await GetAsync(id, ct))!;
     }
 
     public async Task<SiteDiaryResponse> ReopenAsync(int id, int callerUserId, CancellationToken ct = default)
     {
-        var entity = await db.SiteDiaries.FirstOrDefaultAsync(d => d.Id == id, ct)
+        var entity = await FindActiveAsync(id, ct)
             ?? throw new SiteDiaryOperationException($"Nhật ký #{id} không tồn tại.");
         if (entity.Status == SiteDiaryStatus.Draft)
         {
@@ -299,59 +315,154 @@ public class SiteDiaryService(
         entity.ConfirmedByUserId = null;
         entity.UpdatedAt = DateTime.UtcNow;
         entity.UpdatedByUserId = callerUserId;
-        await db.SaveChangesAsync(ct);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
         logger.LogInformation("SiteDiary {Id} reopened by user {UserId}", id, callerUserId);
         return (await GetAsync(id, ct))!;
     }
 
-    public async Task<bool> DeleteAsync(int id, CancellationToken ct = default)
+    public async Task<bool> ArchiveAsync(int id, string reason, int callerUserId, CancellationToken ct = default)
     {
+        var text = RequireArchiveReason(reason);
         var entity = await db.SiteDiaries.FirstOrDefaultAsync(d => d.Id == id, ct);
         if (entity is null) return false;
-        db.SiteDiaries.Remove(entity);
-        await db.SaveChangesAsync(ct);
-        logger.LogInformation("SiteDiary {Id} deleted", id);
+        if (entity.ArchivedAt is not null)
+            throw new SiteDiaryOperationException("Nhật ký này đã được lưu trữ.", AlreadyArchivedCode);
+        await MarkArchivedAsync([entity], text, callerUserId, ct);
         return true;
     }
 
-    public async Task<SiteDiaryBulkDeleteResponse> BulkDeleteAsync(IReadOnlyList<int> ids, CancellationToken ct = default)
+    public async Task<SiteDiaryBulkArchiveResponse> BulkArchiveAsync(
+        IReadOnlyList<int> ids, string reason, int callerUserId, CancellationToken ct = default)
     {
         if (ids is null || ids.Count == 0)
-        {
-            throw new SiteDiaryOperationException("Danh sách nhật ký cần xoá là bắt buộc.");
-        }
-        if (ids.Count > MaxBulkDelete)
-        {
-            throw new SiteDiaryOperationException(
-                $"Chỉ xoá tối đa {MaxBulkDelete} nhật ký mỗi lần.");
-        }
+            throw new SiteDiaryOperationException("Danh sách nhật ký cần lưu trữ là bắt buộc.");
+        if (ids.Count > MaxBulkArchive)
+            throw new SiteDiaryOperationException($"Chỉ lưu trữ tối đa {MaxBulkArchive} nhật ký mỗi lần.");
+        var text = RequireArchiveReason(reason);
 
         var distinctIds = ids.Distinct().ToList();
-        var rows = await db.SiteDiaries.Where(d => distinctIds.Contains(d.Id)).ToListAsync(ct);
-
-        var response = new SiteDiaryBulkDeleteResponse { Requested = distinctIds.Count };
+        var rows = await ActiveDiaries().Where(d => distinctIds.Contains(d.Id)).ToListAsync(ct);
+        var response = new SiteDiaryBulkArchiveResponse { Requested = distinctIds.Count };
         var found = rows.Select(r => r.Id).ToHashSet();
         foreach (var missing in distinctIds.Where(id => !found.Contains(id)))
         {
-            response.Failures.Add(new SiteDiaryBulkDeleteFailure
+            response.Failures.Add(new SiteDiaryBulkArchiveFailure
             {
                 Id = missing,
-                Message = $"Nhật ký #{missing} không tồn tại.",
+                Message = $"Nhật ký #{missing} không tồn tại hoặc đã được lưu trữ.",
             });
         }
-
-        var toDelete = rows;
-
-        if (toDelete.Count > 0)
-        {
-            db.SiteDiaries.RemoveRange(toDelete);
-            await db.SaveChangesAsync(ct);
-            response.Deleted = toDelete.Count;
-            logger.LogInformation("SiteDiary bulk-deleted {Count} rows ({Ids})",
-                toDelete.Count, string.Join(",", toDelete.Select(r => r.Id)));
-        }
+        if (rows.Count > 0) await MarkArchivedAsync(rows, text, callerUserId, ct);
+        response.ArchivedIds.AddRange(rows.Select(r => r.Id));
         return response;
     }
+
+    public async Task<SiteDiaryResponse?> RestoreAsync(int id, int callerUserId, CancellationToken ct = default)
+    {
+        await using var transaction = await BeginSerializableAsync(ct);
+        var entity = await db.SiteDiaries.FirstOrDefaultAsync(d => d.Id == id, ct);
+        if (entity is null) return null;
+        if (entity.ArchivedAt is null)
+            throw new SiteDiaryOperationException("Nhật ký này không nằm trong lưu trữ.", NotArchivedCode);
+        if (entity.RestoreUntil <= DateTime.UtcNow)
+            throw new SiteDiaryOperationException("Đã hết thời hạn khôi phục nhật ký này.", RestoreExpiredCode);
+        if (await ActiveDiaries().AnyAsync(d => d.OperationalProjectId == entity.OperationalProjectId &&
+                d.DiaryDate == entity.DiaryDate, ct))
+            throw new SiteDiaryOperationException(RestoreDateTakenMessage, RestoreDateTakenCode);
+
+        entity.ArchivedAt = null;
+        entity.ArchivedByUserId = null;
+        entity.ArchiveReason = null;
+        entity.RestoreUntil = null;
+        entity.UpdatedAt = DateTime.UtcNow;
+        entity.UpdatedByUserId = callerUserId;
+        try
+        {
+            await CrmConcurrency.SaveChangesAsync(db, ct);
+        }
+        catch (DbUpdateException exception) when (SequentialCodes.IsUniqueViolation(exception))
+        {
+            throw new SiteDiaryOperationException(RestoreDateTakenMessage, RestoreDateTakenCode);
+        }
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        logger.LogInformation("SiteDiary {Id} restored by user {UserId}", id, callerUserId);
+        return await GetAsync(id, ct);
+    }
+
+    public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(int id, CancellationToken ct = default)
+    {
+        var entity = await db.SiteDiaries.Include(d => d.OperationalProject).FirstOrDefaultAsync(d => d.Id == id, ct);
+        return entity is null ? null : await ImpactAsync(entity, ct);
+    }
+
+    public async Task<bool> PurgeAsync(int id, ConfirmDeletionRequest request, CancellationToken ct = default)
+    {
+        await using var transaction = await BeginSerializableAsync(ct);
+        var entity = await db.SiteDiaries.Include(d => d.OperationalProject).FirstOrDefaultAsync(d => d.Id == id, ct);
+        if (entity is null) return false;
+        var impact = await ImpactAsync(entity, ct);
+        if (!string.Equals(request.PlanToken?.Trim(), impact.PlanToken, StringComparison.Ordinal))
+            throw new DeletionPlanChangedException("Dữ liệu liên quan đã thay đổi. Vui lòng xem lại danh sách ảnh hưởng trước khi xoá.");
+        if (!string.Equals(request.Confirmation, impact.RequiredConfirmation, StringComparison.Ordinal))
+            throw new SiteDiaryOperationException($"Mã xác nhận không đúng. Vui lòng nhập chính xác '{impact.RequiredConfirmation}'.");
+
+        db.EntityTranslations.RemoveRange(await db.EntityTranslations
+            .Where(x => x.EntityType == EntityTypes.SiteDiary && x.EntityId == id).ToListAsync(ct));
+        db.SiteDiaries.Remove(entity);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        logger.LogInformation("SiteDiary {Id} permanently deleted", id);
+        return true;
+    }
+
+    // An archived diary takes no edit or workflow step, and the answer says why.
+    private async Task<SiteDiary?> FindActiveAsync(int id, CancellationToken ct)
+    {
+        var entity = await db.SiteDiaries.FirstOrDefaultAsync(d => d.Id == id, ct);
+        return entity?.ArchivedAt is null
+            ? entity
+            : throw new SiteDiaryOperationException(
+                "Nhật ký này đã được lưu trữ. Khôi phục trước khi thao tác tiếp.", AlreadyArchivedCode);
+    }
+
+    private IQueryable<SiteDiary> ActiveDiaries() => db.SiteDiaries.Where(d => d.ArchivedAt == null);
+
+    private async Task<DeletionImpactResponse> ImpactAsync(SiteDiary entity, CancellationToken ct) =>
+        entity.ArchivedAt is null
+            ? throw new SiteDiaryOperationException(
+                "Chỉ xoá vĩnh viễn được nhật ký đã lưu trữ. Hãy lưu trữ nhật ký trước.", NotArchivedCode)
+            : await DeletionImpactPlanner.ForSiteDiaryAsync(db, entity, ct);
+
+    private async Task MarkArchivedAsync(
+        IReadOnlyCollection<SiteDiary> rows, string reason, int callerUserId, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        var restoreUntil = now.AddDays(await SiteSettingsService.GetArchiveRetentionDaysAsync(db, ct));
+        foreach (var row in rows)
+        {
+            row.ArchivedAt = now;
+            row.ArchivedByUserId = callerUserId;
+            row.ArchiveReason = reason;
+            row.RestoreUntil = restoreUntil;
+        }
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        logger.LogInformation("SiteDiary archived ({Ids}) by user {UserId}",
+            string.Join(",", rows.Select(r => r.Id)), callerUserId);
+    }
+
+    private static string RequireArchiveReason(string? reason)
+    {
+        var text = reason?.Trim() ?? string.Empty;
+        return text.Length is >= MinArchiveReason and <= MaxArchiveReason
+            ? text
+            : throw new SiteDiaryOperationException(
+                $"Ghi lý do lưu trữ, từ {MinArchiveReason} đến {MaxArchiveReason} ký tự.", ArchiveReasonCode);
+    }
+
+    private async Task<IDbContextTransaction?> BeginSerializableAsync(CancellationToken ct) =>
+        db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+            : null;
 
     // ------------------------------ Helpers ---------------------------------
 
@@ -421,5 +532,9 @@ public class SiteDiaryService(
         ConfirmedByName = d.ConfirmedBy?.FullName,
         CreatedAt = d.CreatedAt,
         UpdatedAt = d.UpdatedAt,
+        ArchivedAt = d.ArchivedAt,
+        ArchivedByName = d.ArchivedBy?.FullName,
+        ArchiveReason = d.ArchiveReason,
+        RestoreUntil = d.RestoreUntil,
     };
 }

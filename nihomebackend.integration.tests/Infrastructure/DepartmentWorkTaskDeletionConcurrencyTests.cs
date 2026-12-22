@@ -155,6 +155,7 @@ public sealed class DepartmentWorkTaskDeletionConcurrencyTests
 
             disabledChild.Status = WorkTaskStatus.Disabled;
             disabledChild.DisabledAt = DateTime.UtcNow;
+            disabledChild.RestoreUntil = DateTime.UtcNow.AddDays(30);
             disabledChild.DisabledByUserId = caller.Id;
             disabledChild.DisabledRootTaskId = disabledChild.Id;
             disabledChild.StatusBeforeDisabled = WorkTaskStatus.Planned;
