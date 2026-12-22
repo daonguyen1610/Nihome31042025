@@ -10348,6 +10348,9 @@ namespace nihomebackend.Migrations
                     b.Property<DateOnly?>("CustomerConfirmedOn")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("DueOn")
+                        .HasColumnType("date");
+
                     b.Property<bool?>("IsJustified")
                         .HasColumnType("bit");
 
@@ -10361,6 +10364,9 @@ namespace nihomebackend.Migrations
 
                     b.Property<int>("OperationalProjectId")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("OverdueReminderSentAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<DateOnly>("ReceivedOn")
                         .HasColumnType("date");
@@ -10417,6 +10423,9 @@ namespace nihomebackend.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<DateOnly?>("DueOn")
+                        .HasColumnType("date");
 
                     b.Property<string>("FromStatus")
                         .IsRequired()
@@ -13411,8 +13420,8 @@ namespace nihomebackend.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Status")
-                        .IsRequired()
                         .IsConcurrencyToken()
+                        .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
@@ -13490,6 +13499,9 @@ namespace nihomebackend.Migrations
                         .HasPrecision(9, 4)
                         .HasColumnType("decimal(9,4)")
                         .HasDefaultValue(5m);
+
+                    b.Property<int>("ComplaintHandlingDays")
+                        .HasColumnType("int");
 
                     b.Property<int>("ContractBoqCeilingMode")
                         .HasColumnType("int");
@@ -13640,6 +13652,9 @@ namespace nihomebackend.Migrations
                     b.Property<decimal?>("VariationOrderApprovalLimit")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("WarrantyHandlingDays")
+                        .HasColumnType("int");
 
                     b.Property<int>("WarrantyReminderDays")
                         .HasColumnType("int");
