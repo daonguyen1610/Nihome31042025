@@ -141,7 +141,7 @@ const ProjectDetail = () => {
               },
             ].map((m, i) => (
               <div key={i} className="flex items-start gap-4">
-                <div className="w-11 h-11 rounded-2xl bg-gradient-primary text-white flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-2xl bg-surface-dark text-white flex items-center justify-center shrink-0">
                   <m.icon className="w-5 h-5" strokeWidth={1.75} />
                 </div>
                 <div>
@@ -174,7 +174,7 @@ const ProjectDetail = () => {
                 <ul className="space-y-3">
                   {project.challenges.map((c, i) => (
                     <li key={i} className="flex gap-3 text-foreground/80 leading-relaxed">
-                      <span className="w-6 h-6 rounded-full bg-gradient-primary text-white shrink-0 flex items-center justify-center text-xs font-extrabold">
+                      <span className="w-6 h-6 rounded-full bg-surface-dark text-white shrink-0 flex items-center justify-center text-xs font-extrabold">
                         {groupNumber(i + 1)}
                       </span>
                       {c}
@@ -203,7 +203,7 @@ const ProjectDetail = () => {
           </div>
 
           <aside className="lg:col-span-4">
-            <div className="sticky top-28 bg-surface rounded-3xl border border-border p-7">
+            <div className="sticky top-28 bg-surface rounded-xl border border-border p-7">
               <p className="eyebrow text-primary mb-5">{t("projDetail.highlights")}</p>
               <div className="grid grid-cols-2 gap-4">
                 {highlightItems.map((h, i) => (
@@ -278,7 +278,7 @@ const ProjectDetail = () => {
                     key={i}
                     type="button"
                     onClick={() => setSelectedImage(g)}
-                    className="image-zoom rounded-3xl overflow-hidden aspect-[4/3] bg-muted w-full text-left"
+                    className="image-zoom rounded-xl overflow-hidden aspect-[4/3] bg-muted w-full text-left"
                   >
                     <img
                       src={g}
@@ -292,7 +292,7 @@ const ProjectDetail = () => {
                     key={i}
                     type="button"
                     onClick={() => setSelectedImage(g)}
-                    className="image-zoom rounded-3xl overflow-hidden aspect-video bg-muted w-full text-left"
+                    className="image-zoom rounded-xl overflow-hidden aspect-video bg-muted w-full text-left"
                   >
                     <img
                       src={g}
@@ -342,7 +342,7 @@ const ProjectDetail = () => {
               <Link
                 key={p.id}
                 to={`/projects/${p.slug}`}
-                className="group card-hover bg-card rounded-3xl overflow-hidden border border-border"
+                className="group card-hover bg-card rounded-xl overflow-hidden border border-border"
               >
                 <div className="image-zoom aspect-[4/3] bg-muted">
                   <img
