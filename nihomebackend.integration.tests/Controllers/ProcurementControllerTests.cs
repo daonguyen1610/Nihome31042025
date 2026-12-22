@@ -787,6 +787,51 @@ public class ProcurementControllerTests : IntegrationTestBase
         reducedLine.GetProperty("boqRemainingQuantity").GetDecimal().Should().Be(0m);
     }
 
+    [Theory]
+    [InlineData(85, "Yellow")]
+    [InlineData(95, "Orange")]
+    public async Task PendingUsage_ShowsTheSameWarningToSiteQsOnBoqAndCommanderOnMr(int quantity, string level)
+    {
+        var project = await CreateMaterialRequestProjectAsync(100m);
+        var (revisionId, requestId) = await WithDbAsync(async db =>
+        {
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = project.ProjectId,
+                UserId = await PendingApprovalFixture.UserIdAsync(db, "SITE_QS"),
+                Position = "Site QS",
+                StartedAt = DateTime.UtcNow.AddMinutes(-1),
+                CreatedByUserId = project.ProjectManagerUserId,
+                UpdatedByUserId = project.ProjectManagerUserId
+            });
+            var pending = NewMaterialRequest(project.ProjectId, $"MR-ALERT-{quantity}", MaterialRequestStatus.PendingSiteCheck,
+                project.ProcurementUserId, project.ProcurementUserId, DateTime.UtcNow.AddDays(2));
+            pending.Lines.Add(new MaterialRequestLine { ProjectBoqLineId = project.BoqLineId, RequestedQuantity = quantity });
+            db.MaterialRequests.Add(pending);
+            await db.SaveChangesAsync();
+            var line = await db.ProjectBoqLines.SingleAsync(x => x.Id == project.BoqLineId);
+            return (line.ProjectBoqRevisionId, pending.Id);
+        });
+
+        var root = $"/api/operational-projects/{project.ProjectId}/procurement";
+        var boq = $"{root}/boq-revisions/{revisionId}";
+        var mr = $"{root}/material-requests/{requestId}";
+        async Task CheckAccessAsync(string actor, string visible, string restricted)
+        {
+            Client.DefaultRequestHeaders.Authorization = null;
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, actor));
+            using var detail = await Client.GetAsync(visible);
+            detail.StatusCode.Should().Be(HttpStatusCode.OK);
+            var item = (await ReadJsonAsync(detail)).GetProperty("lines")[0];
+            item.GetProperty("boqUsageLevel").GetString().Should().Be(level);
+            using var denied = await Client.GetAsync(restricted);
+            denied.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+
+        await CheckAccessAsync("SITE_QS", boq, mr);
+        await CheckAccessAsync("SITE_COMMANDER", mr, boq);
+    }
+
     [Fact]
     public async Task MaterialRequests_List_WithMrOnlyPermission_ReturnsBoqContextWithoutBoqAccess()
     {
