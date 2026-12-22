@@ -1,8 +1,10 @@
-import type { ContractDirection, ContractType } from "./operationalProjects";
+import type { QuoteApprovalStep } from "./quotes";
+import type { BoqUsageLevel, ContractDirection, ContractType } from "./operationalProjects";
 import type { ContractStatus } from "./contracts";
 import type { MaterialSampleWarning } from "@/services/materialSamplesApi";
 
 export interface ProjectBoqLineResponse {
+  boqUsageLevel?: BoqUsageLevel | null;
   id: number;
   itemCode: string;
   description: string;
@@ -196,6 +198,7 @@ export interface MaterialRequestLineResponse {
   receivedQuantity: number;
   boqApprovedQuantity: number;
   boqRemainingQuantity: number;
+  boqUsageLevel?: BoqUsageLevel | null;
   materialSampleWarnings?: MaterialSampleWarning[];
 }
 
@@ -237,9 +240,20 @@ export interface MaterialRequestResponse {
   lines: MaterialRequestLineResponse[];
 }
 
+export interface ResourceApprovalHistoryItem {
+  userId: number;
+  state: string;
+  reason?: string | null;
+  at: string;
+}
+
 export interface MaterialRequestDetailResponse extends MaterialRequestResponse {
   /** The caller may decide: the project's PM (within limit A) or BGĐ, and not the requester. */
   canDecide?: boolean;
+  canSiteCheck?: boolean;
+  canReturnFromSiteCheck?: boolean;
+  approvalSteps?: QuoteApprovalStep[];
+  approvalHistory?: ResourceApprovalHistoryItem[];
   operationalProjectCode: string;
   operationalProjectName: string;
   customerId: number;
@@ -262,6 +276,7 @@ export interface MaterialRequestBoqLineOptionResponse {
   unit: string;
   approvedQuantity: number;
   remainingQuantity: number;
+  boqUsageLevel?: BoqUsageLevel;
 }
 
 export interface MaterialRequestBoqContextResponse {

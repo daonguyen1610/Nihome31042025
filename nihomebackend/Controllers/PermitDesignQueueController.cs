@@ -19,8 +19,15 @@ public sealed class PermitDesignQueueController(IPermitDesignTaskService service
     private const string Module = "work.packages";
 
     [HttpGet, RequirePermission(Module, "view")]
-    public async Task<IActionResult> List(CancellationToken ct) =>
-        UserId is int userId ? Ok(await service.ListQueueAsync(userId, ct)) : Unauthorized();
+    public async Task<IActionResult> List(CancellationToken ct, [FromQuery] int? page = null)
+    {
+        if (UserId is not int userId) return Unauthorized();
+        var pagination = page.HasValue ? new ConstructionProjectPage { Number = page.Value } : null;
+        var items = await service.ListQueueAsync(userId, ct, pagination);
+        if (pagination is not null)
+            Response.Headers["X-Total-Count"] = pagination.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return Ok(items);
+    }
 
     [HttpPost("{id:int}/assign"), RequirePermission(Module, "view"), Idempotency("permits.design-task.assign", requireKey: true)]
     public async Task<IActionResult> Assign(int id, RfiAssignRequest request, CancellationToken ct)

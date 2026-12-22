@@ -67,6 +67,8 @@ public sealed class ProjectBoqContractRequest : IConcurrencyRequest
 
 public sealed class ProcurementTransitionRequest : IConcurrencyRequest
 {
+    [MaxLength(2)]
+    public List<int>? ApproverUserIds { get; set; }
     [MaxLength(2000)]
     public string? Reason { get; set; }
     public string? RowVersion { get; set; }

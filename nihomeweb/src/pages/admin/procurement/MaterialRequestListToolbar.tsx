@@ -43,6 +43,8 @@ type MaterialRequestListToolbarProps = {
 
 const STATUSES = [
   "Draft",
+  "PendingSiteCheck",
+  "ReturnedForRevision",
   "Submitted",
   "Approved",
   "Rejected",
@@ -77,10 +79,13 @@ export default function MaterialRequestListToolbar({
   const pages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <section className="space-y-3 border-y py-4" data-testid="material-request-list-toolbar">
-      <div className="grid items-end gap-3 md:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-[minmax(220px,1fr)_180px_220px_160px_160px_auto_auto]">
-        <div className="relative">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+    <section
+      className="erp-surface space-y-3 rounded-xl border bg-card p-4"
+      data-testid="material-request-list-toolbar"
+    >
+      <div className="grid items-end gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div className="relative md:col-span-2">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             aria-label={t("common.search")}
             value={search}
@@ -158,7 +163,7 @@ export default function MaterialRequestListToolbar({
           className="h-11"
         />
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
         <p className="text-sm text-muted-foreground">
           {t("procurement.request.total", { count: total })}
         </p>

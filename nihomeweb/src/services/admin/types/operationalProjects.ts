@@ -1,3 +1,4 @@
+import type { ResourceApprovalHistoryItem } from "./procurement";
 import type { TaskPriority } from "@/lib/taskPriority";
 import type { WorkPackageBoqWorkbook } from "./procurement";
 import type { OpportunityStage } from "./opportunities";
@@ -762,7 +763,21 @@ export interface ConstructionResourceRequestResponse {
   projectBoqLineId?: number | null;
   responsibleSiteUserId?: number | null;
   assignedProcurementUserId?: number | null;
-  status: ConstructionWorkflowStatus;
+  status:
+    | ConstructionWorkflowStatus
+    | "PendingResourceSiteCheck"
+    | "PendingResourceApproval"
+    | "ResourceReturned"
+    | "ResourceApproved"
+    | "MaterialRequestSubmitted";
+  approvalSteps?: QuoteApprovalStep[];
+  approvalHistory?: ResourceApprovalHistoryItem[];
+  canSiteCheck?: boolean;
+  canReturnFromSiteCheck?: boolean;
+  canWithdrawFromApproval?: boolean;
+  submittedAmount?: number | null;
+  approvalLimit?: number | null;
+  submittedWithoutPrice?: boolean;
   createdByUserId: number;
   lastEditedByUserId: number;
   cmDecisionReason?: string | null;
@@ -1398,6 +1413,7 @@ export interface OperationalProjectListResponse {
 }
 
 export interface OperationalProjectListParams {
+  projectId?: number;
   customerId?: number;
   projectManagerUserId?: number;
   status?: OperationalProjectStatus;

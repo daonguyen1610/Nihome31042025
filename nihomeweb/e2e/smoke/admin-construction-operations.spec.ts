@@ -1,4 +1,4 @@
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, loginToken, test, TEST_USERS } from "../fixtures/auth";
 
 test("BCH resource workspace renders the assigned project on mobile", async ({
   page,
@@ -74,7 +74,9 @@ test("BCH resource workspace renders the assigned project on mobile", async ({
       }),
   );
   await page.route(
-    new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/construction/resource-requests$`),
+    new RegExp(
+      `/api/(?:v1/)?operational-projects/${projectId}/construction/resource-requests(?:[?]|$)`,
+    ),
     (route) =>
       route.fulfill({
         status: 200,
@@ -124,7 +126,7 @@ test("BCH resource workspace renders the assigned project on mobile", async ({
       }),
   );
 
-  await page.goto(`${appUrl}/admin/construction/bch/resource-requests`, {
+  await page.goto(`${appUrl}/admin/construction/bch/resource-requests?projectId=${projectId}`, {
     waitUntil: "networkidle",
   });
 
@@ -283,7 +285,9 @@ test("BCH QA/QC form sends a type for each evidence document on mobile", async (
       }),
   );
   await page.route(
-    new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/construction/qa-qc/dossiers$`),
+    new RegExp(
+      `/api/(?:v1/)?operational-projects/${projectId}/construction/qa-qc/dossiers(?:[?]|$)`,
+    ),
     async (route) => {
       if (route.request().method() === "POST") {
         const body = route.request().postDataJSON();
@@ -318,7 +322,9 @@ test("BCH QA/QC form sends a type for each evidence document on mobile", async (
     },
   );
 
-  await page.goto(`${appUrl}/admin/construction/bch/qa-qc`, { waitUntil: "networkidle" });
+  await page.goto(`${appUrl}/admin/construction/bch/qa-qc?projectId=${projectId}`, {
+    waitUntil: "networkidle",
+  });
   await expect(page.getByTestId("qa-qc-page")).toBeVisible();
   await page.getByRole("button", { name: "Kiểm tra bê tông móng" }).click();
   const detail = page.getByTestId("qa-qc-detail");
@@ -351,4 +357,285 @@ test("BCH QA/QC form sends a type for each evidence document on mobile", async (
       wbsCode: "WBS-FOUNDATION-01",
     });
   expect(errors).toEqual([]);
+});
+
+test("BCH loads all projects by default and sends pagination and project filters to the API", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginInBrowserAs(page, TEST_USERS.superAdmin);
+  const projectId = 190003;
+  const project = { id: projectId, code: "PJ-LIST-PAGE", name: "NICON pagination" };
+  await page.route(/\/api\/(?:v1\/)?operational-projects\?.*/, (route) =>
+    route.fulfill({ json: { items: [project], page: 1, pageSize: 20, total: 1 } }),
+  );
+  await page.route(new RegExp(`/api/(?:v1/)?operational-projects/${projectId}$`), (route) =>
+    route.fulfill({ json: { ...project, designProjects: [] } }),
+  );
+  const requests: { page: number; projectId: string | null }[] = [];
+  await page.route(/\/api\/(?:v1\/)?construction\/registers\/resources\?/, (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const pageNumber = Number(params.get("page"));
+    const selectedProject = params.get("projectId");
+    requests.push({ page: pageNumber, projectId: selectedProject });
+    return route.fulfill({
+      json: {
+        page: pageNumber,
+        pageSize: 20,
+        total: selectedProject ? 1 : 21,
+        items: [
+          {
+            id: pageNumber,
+            projectId,
+            projectCode: project.code,
+            projectName: project.name,
+            code: pageNumber === 1 ? "RR-FIRST" : "RR-SECOND",
+          },
+        ],
+      },
+    });
+  });
+
+  await page.route(
+    new RegExp(
+      `/api/(?:v1/)?operational-projects/${projectId}/construction/resource-requests(?:[?]|$)`,
+    ),
+    (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      expect(query.get("recordId")).toBe("2");
+      return route.fulfill({
+        json: [
+          {
+            id: 2,
+            code: "RR-SECOND",
+            type: "Equipment",
+            reason: "Detail reason",
+            wbsCode: "WBS-01",
+            needByDate: "2027-01-01",
+            quantity: 2,
+            unit: "set",
+            status: "Draft",
+            handoffStatus: "NotReady",
+            createdByUserId: -1,
+            lastEditedByUserId: -1,
+          },
+        ],
+      });
+    },
+  );
+  await page.route(
+    new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/construction/resource-references$`),
+    (route) => route.fulfill({ json: { siteUsers: [], procurementUsers: [], boqLines: [] } }),
+  );
+
+  await page.goto("/admin/construction/bch/operations");
+  await expect(page.getByRole("link", { name: "RR-FIRST" })).toBeVisible();
+  const firstRow = page.getByTestId("construction-register-resources").locator("tbody tr").first();
+  await expect(firstRow.getByText(/Mã đề xuất nguồn lực|Resource request code/i)).toBeVisible();
+  await expect(firstRow.getByText(/Dự án vận hành|Operational project/i)).toBeVisible();
+  await expect(page).not.toHaveURL(/projectId=/);
+  await page.getByTestId("pagination-next").click();
+  await expect(page.getByRole("link", { name: "RR-SECOND" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "RR-FIRST" })).toHaveCount(0);
+
+  await page.getByRole("link", { name: "RR-SECOND" }).click();
+  await expect(
+    page
+      .getByTestId("construction-resource-detail")
+      .getByRole("heading", { name: /RR-SECOND.*Detail reason/ }),
+  ).toBeVisible();
+  await expect(page.getByTestId("bch-resource-page-project")).toHaveCount(0);
+  await page.getByRole("link", { name: /PJ-LIST-PAGE/ }).click();
+  await expect(page.getByRole("link", { name: "RR-SECOND" })).toBeVisible();
+  await expect(page).not.toHaveURL(/projectId=/);
+
+  const register = page.getByTestId("construction-register-resources");
+  const projectFilter = register.getByTestId("bch-resource-page-project");
+  await expect(projectFilter).toContainText(/Tất cả dự án|All projects/i);
+  await projectFilter.click();
+  await page.getByRole("option", { name: /PJ-LIST-PAGE/ }).click();
+  await expect(page.getByRole("link", { name: "RR-FIRST" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "RR-FIRST" })).toHaveAttribute(
+    "href",
+    new RegExp(`\\?projectId=${projectId}&resourceId=1$`),
+  );
+  expect(requests).toEqual([
+    { page: 1, projectId: null },
+    { page: 2, projectId: null },
+    { page: 2, projectId: null },
+    { page: 1, projectId: String(projectId) },
+  ]);
+  await expect(projectFilter).toContainText("PJ-LIST-PAGE");
+  const search = register.getByRole("searchbox");
+  const searched = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname.endsWith("/registers/resources") && url.searchParams.get("search") === "RR";
+  });
+  await search.fill("RR");
+  await searched;
+  const reset = page.waitForRequest((request) =>
+    new URL(request.url()).pathname.endsWith("/registers/resources"),
+  );
+  await register.getByRole("button", { name: /Bỏ bộ lọc|Xóa bộ lọc|Clear filters/i }).click();
+  await expect(projectFilter).toContainText(/Tất cả dự án|All projects/i);
+  await expect(page).not.toHaveURL(/projectId=/);
+  const params = new URL((await reset).url()).searchParams;
+  expect(params.has("search")).toBe(false);
+  expect(params.has("projectId")).toBe(false);
+  await expect(search).toHaveValue("");
+  await expect.poll(() => requests.at(-1)).toEqual({ page: 1, projectId: null });
+});
+
+test("construction register search and pagination execute on the live API", async ({ request }) => {
+  const token = await loginToken(request, TEST_USERS.superAdmin);
+  const headers = { Authorization: `Bearer ${token}` };
+  for (const register of [
+    "resources",
+    "rollingPlan",
+    "dossiers",
+    "qs",
+    "hse",
+    "rfis",
+    "variationOrders",
+    "scheduleExtensions",
+    "materialSamples",
+    "siteSubmittals",
+    "contracts",
+  ]) {
+    const response = await request.get(`/api/construction/registers/${register}`, {
+      headers,
+      params: { page: 1, pageSize: 1, search: "PJ" },
+    });
+    expect(response.status(), `${register}: ${await response.text()}`).toBe(200);
+    const result = await response.json();
+    expect(result.pageSize).toBe(1);
+    expect(result.items.length).toBeLessThanOrEqual(1);
+    const status = result.statusOptions[0];
+    const filtered = await request.get(`/api/construction/registers/${register}`, {
+      headers,
+      params: { page: 1, pageSize: 1, search: "PJ", status },
+    });
+    expect(filtered.status(), `${register}: ${await filtered.text()}`).toBe(200);
+    const rows = (await filtered.json()).items as { status: string }[];
+    expect(rows.every((row) => row.status === status)).toBe(true);
+  }
+});
+
+test("resource search and filters reset the server page and keep the project optional", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  await loginInBrowserAs(page, TEST_USERS.qs);
+  await page.goto("/admin/construction/bch/operations");
+  const register = page.getByTestId("construction-register-resources");
+  const search = register.getByRole("searchbox");
+  await search.fill("RR-");
+  await register.getByRole("button", { name: /^(Bộ lọc|Filters)$/i }).click();
+  const type = register.getByRole("combobox", { name: /Loại nguồn lực|Resource type/i });
+  await type.click();
+  const next = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname.endsWith("/construction/registers/resources") &&
+      url.searchParams.get("resourceType") === "Equipment" &&
+      url.searchParams.get("search") === "RR-"
+    );
+  });
+  await page.getByRole("option", { name: /Máy móc|Equipment/i }).click();
+  const filtered = await next;
+  expect(filtered.ok()).toBe(true);
+  const params = new URL(filtered.url()).searchParams;
+  expect(params.get("page")).toBe("1");
+  expect(params.has("projectId")).toBe(false);
+  await expect(search).toHaveValue("RR-");
+  await register.getByRole("button", { name: /Bỏ bộ lọc|Xóa bộ lọc|Clear filters/i }).click();
+  await expect(
+    register.getByRole("button", { name: /Bỏ bộ lọc|Xóa bộ lọc|Clear filters/i }),
+  ).toHaveCount(0);
+  await expect(search).toHaveValue("");
+});
+
+test("shop drawing register pairs each status label with its construction tone", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  await loginInBrowserAs(page, TEST_USERS.superAdmin);
+  const tones = {
+    Planned: "muted",
+    Submitted: "info",
+    ChangesRequested: "warning",
+    Approved: "success",
+    Distributed: "success",
+    Recalled: "danger",
+    Cancelled: "muted",
+  };
+  const items = Object.keys(tones).map((status, index) => ({
+    id: index + 1,
+    code: String(index + 1),
+    title: "Shop drawing",
+    projectId: 1,
+    projectCode: "PJ-SAMPLE-001",
+    projectName: "Nhà phố Nguyễn Văn An",
+    status,
+  }));
+  await page.route("**/construction/registers/siteSubmittals?*", (route) =>
+    route.fulfill({
+      json: {
+        items,
+        page: 1,
+        pageSize: 20,
+        total: items.length,
+        statusOptions: Object.keys(tones),
+      },
+    }),
+  );
+  await page.goto("/admin/construction/site-submittals");
+  const labels = page.getByTestId("construction-register-siteSubmittals").locator(".status-pill");
+  await expect(labels).toHaveCount(items.length);
+  for (const [index, tone] of Object.values(tones).entries()) {
+    await expect(labels.nth(index)).toHaveClass(new RegExp("chip-" + tone));
+    await expect(labels.nth(index)).toHaveText(/\S/);
+  }
+});
+
+test("construction registers use the workflow tone for each status", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  await loginInBrowserAs(page, TEST_USERS.superAdmin);
+  for (const [path, register, status, tone] of [
+    ["bch/operations?tab=rollingPlan", "rollingPlan", "open", "info"],
+    ["bch/qa-qc?tab=dossiers", "dossiers", "OwnerAccepted", "success"],
+    ["bch/qa-qc?tab=hse", "hse", "Remediated", "indigo"],
+    ["rfis", "rfis", "Answered", "warning"],
+    ["variation-orders", "variationOrders", "Checked", "warning"],
+    ["schedule-extensions", "scheduleExtensions", "Returned", "danger"],
+    ["material-samples", "materialSamples", "Passed", "success"],
+    ["cm/contracts", "contracts", "Signed", "info"],
+  ]) {
+    await page.route("**/construction/registers/" + register + "?*", (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            {
+              id: 1,
+              projectId: 1,
+              projectCode: "PJ-SAMPLE-001",
+              projectName: "Nhà phố Nguyễn Văn An",
+              status,
+            },
+          ],
+          page: 1,
+          pageSize: 20,
+          total: 1,
+          statusOptions: [status],
+        },
+      }),
+    );
+    await page.goto("/admin/construction/" + path);
+    const label = page.getByTestId("construction-register-" + register).locator(".status-pill");
+    await expect(label).toHaveClass(new RegExp("chip-" + tone));
+    await expect(label).toHaveText(/\S/);
+  }
 });

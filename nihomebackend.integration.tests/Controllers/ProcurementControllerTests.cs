@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.Rbac;
 using NihomeBackend.Services;
@@ -382,6 +383,42 @@ public class ProcurementControllerTests : IntegrationTestBase
             $"/api/operational-projects/{projectId}/procurement/material-requests" +
             "?search=MATCH&status=Submitted&sortBy=requiredAt&sortDirection=asc&page=1&pageSize=1"));
         ascending.GetProperty("items")[0].GetProperty("code").GetString().Should().Be("MR-MATCH-01");
+
+        var scopedRegister = await ReadJsonAsync(await Client.GetAsync(
+            $"/api/procurement/registers/requests?search=MATCH&status=Submitted&projectId={projectId}&pageSize=1"));
+        scopedRegister.GetProperty("total").GetInt32().Should().Be(2);
+        scopedRegister.GetProperty("items").EnumerateArray().Should().OnlyContain(row =>
+            row.GetProperty("projectId").GetInt32() == projectId);
+    }
+
+    [Theory]
+    [InlineData("rfqs")]
+    [InlineData("boq")]
+    [InlineData("requests")]
+    [InlineData("alerts")]
+    [InlineData("resources")]
+    [InlineData("ifc")]
+    [InlineData("contracts")]
+    [InlineData("warehouse")]
+    [InlineData("ratings")]
+    public async Task Register_List_ReadsOnePage(string register)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
+
+        using var response = await Client.GetAsync($"/api/procurement/registers/{register}?page=1&pageSize=1");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await ReadJsonAsync(response);
+        body.GetProperty("pageSize").GetInt32().Should().Be(1);
+        body.GetProperty("items").GetArrayLength().Should().BeLessThanOrEqualTo(1);
+    }
+
+    [Fact]
+    public async Task Register_List_DeniesUsersWithoutRegisterPermission()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ARCHITECT"));
+
+        using var response = await Client.GetAsync("/api/procurement/registers/requests");
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -494,7 +531,7 @@ public class ProcurementControllerTests : IntegrationTestBase
     public async Task MaterialRequestLifecycle_UpdatesNotifiesAndLocksApprovedRequest()
     {
         var fixture = await CreateMaterialRequestProjectAsync(100m);
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PROCUREMENT"));
 
         var created = await SendAsync(HttpMethod.Post,
             $"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests",
@@ -525,20 +562,24 @@ public class ProcurementControllerTests : IntegrationTestBase
         var updatedJson = await ReadJsonAsync(updated);
         updatedJson.GetProperty("lines")[0].GetProperty("requestedQuantity").GetDecimal().Should().Be(30m);
 
+        var commander = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, "SITE_COMMANDER"));
         var submitted = await SendAsync(HttpMethod.Post,
             $"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests/{requestId}/submit",
-            new { rowVersion = updatedJson.GetProperty("rowVersion").GetString() });
-        submitted.StatusCode.Should().Be(HttpStatusCode.OK);
-        var submittedJson = await ReadJsonAsync(submitted);
-        submittedJson.GetProperty("status").GetString().Should().Be("Submitted");
+            new { rowVersion = updatedJson.GetProperty("rowVersion").GetString(), approverUserIds = new[] { commander, fixture.ProjectManagerUserId } });
+        submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
+        var awaitingCheck = await ReadJsonAsync(submitted);
+        awaitingCheck.GetProperty("status").GetString().Should().Be("PendingSiteCheck");
         (await WithDbAsync(db => db.Notifications.AsNoTracking().AnyAsync(item =>
-            item.UserId == fixture.ProcurementUserId &&
-            item.TemplateCode == "procurement.material-request.submitted" &&
+            item.UserId == commander && item.TemplateCode == "procurement.material-request.submitted" &&
             item.RefEntityId == requestId))).Should().BeTrue();
-
-        // The PM made this request, so BGĐ decides it; Cung ứng carries it out but does not approve it.
-        Client.DefaultRequestHeaders.Authorization = null;
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "BGD"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_COMMANDER"));
+        var checkedAtSite = await SendAsync(HttpMethod.Post,
+            $"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests/{requestId}/site-check",
+            new { approved = true, rowVersion = awaitingCheck.GetProperty("rowVersion").GetString() });
+        checkedAtSite.StatusCode.Should().Be(HttpStatusCode.OK, await checkedAtSite.Content.ReadAsStringAsync());
+        var submittedJson = await ReadJsonAsync(checkedAtSite);
+        submittedJson.GetProperty("status").GetString().Should().Be("Submitted");
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
         var approved = await SendAsync(HttpMethod.Post,
             $"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests/{requestId}/decision",
             new { approved = true, rowVersion = submittedJson.GetProperty("rowVersion").GetString() });
@@ -546,7 +587,7 @@ public class ProcurementControllerTests : IntegrationTestBase
         var approvedJson = await ReadJsonAsync(approved);
         approvedJson.GetProperty("status").GetString().Should().Be("Approved");
         (await WithDbAsync(db => db.Notifications.AsNoTracking().AnyAsync(item =>
-            item.UserId == fixture.ProjectManagerUserId &&
+            item.UserId == fixture.ProcurementUserId &&
             item.TemplateCode == "procurement.material-request.approved" &&
             item.RefEntityId == requestId))).Should().BeTrue();
 
@@ -648,9 +689,9 @@ public class ProcurementControllerTests : IntegrationTestBase
                         ItemCode = "MAT-QTY",
                         Description = "Quantity test material",
                         Unit = "kg",
-                        ApprovedQuantity = 100m,
+                        ApprovedQuantity = 80m,
                         BudgetUnitPrice = 10m,
-                        Amount = 1_000m,
+                        Amount = 800m,
                     },
                 ],
             };
@@ -669,7 +710,20 @@ public class ProcurementControllerTests : IntegrationTestBase
             var rejected = NewMaterialRequest(projectId, "MR-QTY-REJECTED", MaterialRequestStatus.Rejected,
                 userId, procurementUserId, DateTime.UtcNow.AddDays(5));
             rejected.Lines.Add(new MaterialRequestLine { ProjectBoqLineId = boqLineId, RequestedQuantity = 10m });
-            db.MaterialRequests.AddRange(target, other, draft, rejected);
+            var current = new ProjectBoqRevision
+            {
+                OperationalProjectId = projectId,
+                RevisionNumber = 2,
+                Status = ProjectBoqRevisionStatus.Approved,
+                ApprovedAt = DateTime.UtcNow,
+                PreparedByUserId = userId,
+                Lines = [new ProjectBoqLine { ItemCode = "MAT-QTY", Unit = "kg", ApprovedQuantity = 100m }],
+            };
+            db.ProjectBoqRevisions.Add(current);
+            var pending = NewMaterialRequest(projectId, "MR-PENDING", MaterialRequestStatus.PendingSiteCheck,
+                userId, procurementUserId, DateTime.UtcNow.AddDays(5));
+            pending.Lines.Add(new MaterialRequestLine { ProjectBoqLine = current.Lines.Single(), RequestedQuantity = 35m });
+            db.MaterialRequests.AddRange(target, other, draft, rejected, pending);
             await db.SaveChangesAsync();
             var postedReceipt = new WarehouseReceipt
             {
@@ -710,11 +764,27 @@ public class ProcurementControllerTests : IntegrationTestBase
         line.GetProperty("receivedQuantity").GetDecimal().Should().Be(0m);
         line.GetProperty("boqApprovedQuantity").GetDecimal().Should().Be(100m);
         line.GetProperty("boqRemainingQuantity").GetDecimal().Should().Be(40m);
+        line.GetProperty("boqUsageLevel").GetString().Should().Be("Orange");
         var boqContextLine = body.GetProperty("currentApprovedBoq").GetProperty("lines")[0];
         boqContextLine.GetProperty("itemCode").GetString().Should().Be("MAT-QTY");
         boqContextLine.GetProperty("approvedQuantity").GetDecimal().Should().Be(100m);
         boqContextLine.GetProperty("remainingQuantity").GetDecimal().Should().Be(40m);
+        boqContextLine.GetProperty("boqUsageLevel").GetString().Should().Be("Orange");
         boqContextLine.TryGetProperty("budgetUnitPrice", out _).Should().BeFalse();
+
+        var revisionId = body.GetProperty("currentApprovedBoq").GetProperty("revisionId").GetInt32();
+        await WithDbAsync(async db =>
+        {
+            var reduced = await db.ProjectBoqLines.SingleAsync(item => item.ProjectBoqRevisionId == revisionId);
+            reduced.ApprovedQuantity = 0m;
+            await db.SaveChangesAsync();
+        });
+        var afterReduction = await ReadJsonAsync(await Client.GetAsync(
+            $"/api/operational-projects/{projectId}/procurement/material-requests?search=MR-QTY-01"));
+        afterReduction.GetProperty("currentApprovedBoq").GetProperty("lines").GetArrayLength().Should().Be(0);
+        var reducedLine = afterReduction.GetProperty("items")[0].GetProperty("lines")[0];
+        reducedLine.GetProperty("boqUsageLevel").GetString().Should().Be("Red");
+        reducedLine.GetProperty("boqRemainingQuantity").GetDecimal().Should().Be(0m);
     }
 
     [Fact]
@@ -803,6 +873,7 @@ public class ProcurementControllerTests : IntegrationTestBase
         var contextLine = (await ReadJsonAsync(list)).GetProperty("currentApprovedBoq").GetProperty("lines")[0];
         contextLine.GetProperty("itemCode").GetString().Should().Be("MR-CONTEXT");
         contextLine.GetProperty("remainingQuantity").GetDecimal().Should().Be(25m);
+        contextLine.GetProperty("boqUsageLevel").GetString().Should().Be("Normal");
         contextLine.TryGetProperty("budgetUnitPrice", out _).Should().BeFalse();
         var detail = await Client.GetAsync(
             $"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests/{fixture.RequestId}");
@@ -1237,6 +1308,24 @@ public class ProcurementControllerTests : IntegrationTestBase
                 CreatedByUserId = projectManagerUserId,
                 UpdatedByUserId = projectManagerUserId,
             });
+            var commander = await PendingApprovalFixture.UserIdAsync(db, "SITE_COMMANDER");
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = project.Id,
+                UserId = commander,
+                Position = "Site manager",
+                StartedAt = DateTime.UtcNow.AddMinutes(-1),
+                CreatedByUserId = projectManagerUserId,
+                UpdatedByUserId = projectManagerUserId,
+            });
+            db.CmScheduleBaselines.Add(new CmScheduleBaseline
+            {
+                OperationalProjectId = project.Id,
+                SiteManagerUserId = commander,
+                Status = "Published",
+                Version = 1,
+            });
+            WorkflowConfigSeeder.Seed(db);
             var revision = new ProjectBoqRevision
             {
                 OperationalProjectId = project.Id,

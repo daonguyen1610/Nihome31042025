@@ -41,31 +41,24 @@ import { personOption, mergePeople, type PersonIdentity } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  Boxes,
   Check,
-  ClipboardCheck,
   Download,
   Eye,
-  FilePlus2,
   PackageCheck,
   PackageMinus,
   Plus,
   RefreshCw,
   Search,
   Send,
-  ShoppingCart,
-  Star,
   Trash2,
-  TriangleAlert,
   X,
 } from "lucide-react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import ProcurementContracts from "./ProcurementContracts";
 import { PageHeader } from "@/components/admin/ListLayout";
-import { KeyFigureStrip } from "@/components/admin/KeyFigureStrip";
-import { ProjectBar } from "@/components/admin/ProjectBar";
+import { ProcurementProjectBar } from "./ProcurementProjectBar";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { PageError, PageLoading } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -85,8 +78,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
-import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { ProcurementRegister, ProcurementTabList } from "./ProcurementRegister";
 import { Textarea } from "@/components/ui/textarea";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useToast } from "@/hooks/use-toast";
@@ -126,9 +119,27 @@ import {
   numberFormatter,
   DATE_2DIGIT,
 } from "@/lib/displaySettings";
-import { getActiveCurrency, groupNumber } from "@/lib/numberFormat";
+import { getActiveCurrency } from "@/lib/numberFormat";
 
 const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGroup }) => {
+  const [params] = useSearchParams();
+  const projectId = Number(params.get("projectId"));
+  if (Number.isSafeInteger(projectId) && projectId > 0)
+    return <ProcurementWorkspace key={projectId} group={group} projectId={projectId} />;
+  return (
+    <AdminLayout>
+      <ProcurementRegister group={group} />
+    </AdminLayout>
+  );
+};
+
+function ProcurementWorkspace({
+  group,
+  projectId,
+}: {
+  group: ProcurementGroup;
+  projectId: number;
+}) {
   const uiError = useUiError();
   const { t, lang } = useI18n();
   const { has } = usePermissions();
@@ -155,9 +166,6 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
   const canReadKpiUsers = has(ADMIN_PERMS.kpi);
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const requestedProjectId = Number(searchParams.get("projectId") ?? 0);
-  const projectId =
-    Number.isInteger(requestedProjectId) && requestedProjectId > 0 ? requestedProjectId : 0;
   const permittedTabs = procurementTabs.filter(
     (tab) =>
       (tab === "ifc" && canViewIfc) ||
@@ -169,8 +177,7 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
       (tab === "warehouse" && canViewWarehouse) ||
       (tab === "ratings" && canViewRatings),
   );
-  const groupTabs: readonly string[] = procurementTabGroups[group];
-  const availableTabs = permittedTabs.filter((tab) => groupTabs.includes(tab));
+  const availableTabs = procurementTabGroups[group].filter((tab) => permittedTabs.includes(tab));
   const requestedTab = searchParams.get("tab");
   const activeTab =
     requestedTab && availableTabs.includes(requestedTab as (typeof procurementTabs)[number])
@@ -189,7 +196,9 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
     permittedTabs.some((tab) => procurementTabGroups[otherGroup].some((x) => x === tab));
 
   const [projects, setProjects] = useState<OperationalProjectListItemResponse[]>([]);
-  const projectIdRef = useRef(projectId);
+  const workspaceLoadId = useRef(0);
+  const warehouseLoadId = useRef(0);
+  const boqLoadId = useRef(0);
   const requestLoadIdRef = useRef(0);
   const dialogTriggerRef = useRef<HTMLElement | null>(null);
   const [workspace, setWorkspace] = useState<ProcurementWorkspaceResponse | null>(null);
@@ -198,7 +207,8 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
   const [contracts, setContracts] = useState<ContractResponse[]>([]);
   const [contractsLookupAvailable, setContractsLookupAvailable] = useState(true);
   const [projectsLoading, setProjectsLoading] = useState(true);
-  const [loading, setLoading] = useState(false);
+  const [loadedTab, setLoadedTab] = useState<string | null>(null);
+  const loading = loadedTab !== activeTab;
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -240,8 +250,7 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
   const [warehouseLoading, setWarehouseLoading] = useState(false);
   const [warehouseError, setWarehouseError] = useState<string | null>(null);
   const [warehouseExporting, setWarehouseExporting] = useState(false);
-  const [alertTotal, setAlertTotal] = useState(0);
-  const [alertRefreshToken, setAlertRefreshToken] = useState(0);
+  const [refreshToken, setRefreshToken] = useState(0);
 
   const boqCurrency = getActiveCurrency();
   const [boqUpstreamContractId, setBoqUpstreamContractId] = useState(0);
@@ -296,28 +305,10 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
   const money = useMemo(() => numberFormatter({ maximumFractionDigits: 0 }), [lang]);
 
   useEffect(() => {
-    projectIdRef.current = projectId;
-    requestLoadIdRef.current += 1;
-    setRequestRows([]);
-    setRequestBoqContext(null);
-    setRequestTotal(0);
-    setRequestPage(1);
-  }, [projectId]);
-
-  useEffect(() => {
     let cancelled = false;
     setProjectsLoading(true);
-    const loadProjects = async () => {
-      const pageSize = 100;
-      const first = (await adminApi.listOperationalProjects({ page: 1, pageSize })).data;
-      const items = [...(first.items ?? [])];
-      for (let page = 2; page <= Math.ceil(first.total / pageSize); page += 1) {
-        items.push(
-          ...((await adminApi.listOperationalProjects({ page, pageSize })).data.items ?? []),
-        );
-      }
-      return items;
-    };
+    const loadProjects = async () =>
+      (await adminApi.listOperationalProjects({ projectId, page: 1, pageSize: 1 })).data.items;
     loadProjects()
       .then((items) => {
         if (!cancelled) setProjects(items);
@@ -331,7 +322,7 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
     return () => {
       cancelled = true;
     };
-  }, [uiError]);
+  }, [projectId, uiError]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -359,13 +350,18 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
 
   const loadWorkspace = useCallback(async () => {
     if (!projectId) return;
-    const requestedProjectId = projectId;
-    setLoading(true);
+    const loadId = ++workspaceLoadId.current;
+    const needsPeople = ["alerts", "requests", "contracts", "warehouse"].includes(activeTab);
+    const needsContracts =
+      activeTab === "contracts" ||
+      (activeTab === "boq" && canManageBoq) ||
+      (activeTab === "ratings" && canManageRatings);
+    setLoadedTab(null);
     setError(null);
     try {
       const [workspaceResult, teamResult, kpiUsersResult, contractsResult, buyersResult] =
         await Promise.all([
-          canViewBoq
+          canViewBoq && group === "execution"
             ? adminApi.getProcurementWorkspace(projectId)
             : Promise.resolve({
                 data: {
@@ -377,18 +373,22 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
                   vendorRatings: [],
                 } as ProcurementWorkspaceResponse,
               }),
-          adminApi.getOperationalProjectTeam(projectId).catch(() => ({ data: null })),
-          canReadKpiUsers
+          needsPeople
+            ? adminApi.getOperationalProjectTeam(projectId).catch(() => ({ data: null }))
+            : Promise.resolve({ data: null }),
+          needsPeople && canReadKpiUsers
             ? adminApi.listKpiEligibleUsers().catch(() => ({ data: [] as KpiUserOptionResponse[] }))
             : Promise.resolve({ data: [] as KpiUserOptionResponse[] }),
-          canReadContracts
+          needsContracts && canReadContracts
             ? collectLookupPages((page) =>
                 adminApi.listContracts({ pageSize: 200, operationalProjectId: projectId, page }),
               ).catch(() => null)
             : Promise.resolve(null),
-          adminApi.listProcurementBuyers(projectId).catch(() => ({ data: [] })),
+          activeTab === "requests" && canManageRequests
+            ? adminApi.listProcurementBuyers(projectId).catch(() => ({ data: [] }))
+            : Promise.resolve({ data: [] }),
         ]);
-      if (projectIdRef.current !== requestedProjectId) return;
+      if (loadId !== workspaceLoadId.current) return;
       setWorkspace(workspaceResult.data);
       const activeMembers = (teamResult.data?.members ?? []).filter((member) => member.isActive);
       const teamUsers: UserOption[] = activeMembers.map((member) => ({
@@ -412,13 +412,25 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
         ),
       );
     } catch (reason) {
-      if (projectIdRef.current !== requestedProjectId) return;
+      if (loadId !== workspaceLoadId.current) return;
       setWorkspace(null);
       setError(uiError(reason));
     } finally {
-      if (projectIdRef.current === requestedProjectId) setLoading(false);
+      if (loadId === workspaceLoadId.current) setLoadedTab(activeTab);
     }
-  }, [canReadContracts, canReadKpiUsers, canViewBoq, currentUser, projectId, uiError]);
+  }, [
+    activeTab,
+    group,
+    canManageBoq,
+    canManageRatings,
+    canManageRequests,
+    canReadContracts,
+    canReadKpiUsers,
+    canViewBoq,
+    currentUser,
+    projectId,
+    uiError,
+  ]);
 
   const requestParams = useCallback(
     (page = requestPage, pageSize = 20): MaterialRequestListParams => ({
@@ -444,31 +456,27 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
   );
 
   const loadMaterialRequests = useCallback(async () => {
-    if (!projectId || !canViewRequests) return;
-    const requestedProjectId = projectId;
+    if (activeTab !== "requests" || !projectId || !canViewRequests) return;
     const requestLoadId = ++requestLoadIdRef.current;
     setRequestListLoading(true);
     setRequestListError(null);
     try {
       const { data } = await adminApi.listMaterialRequests(projectId, requestParams());
-      if (projectIdRef.current !== requestedProjectId || requestLoadIdRef.current !== requestLoadId)
-        return;
+      if (requestLoadIdRef.current !== requestLoadId) return;
       setRequestTotal(data.total);
       setRequestRows(data.items);
       setRequestBoqContext(data.currentApprovedBoq ?? null);
     } catch (reason) {
-      if (projectIdRef.current !== requestedProjectId || requestLoadIdRef.current !== requestLoadId)
-        return;
+      if (requestLoadIdRef.current !== requestLoadId) return;
       setRequestListError(uiError(reason));
     } finally {
-      if (projectIdRef.current === requestedProjectId && requestLoadIdRef.current === requestLoadId)
-        setRequestListLoading(false);
+      if (requestLoadIdRef.current === requestLoadId) setRequestListLoading(false);
     }
-  }, [canViewRequests, projectId, requestParams, uiError]);
+  }, [activeTab, canViewRequests, projectId, requestParams, uiError]);
 
   useEffect(() => {
     void loadMaterialRequests();
-  }, [loadMaterialRequests]);
+  }, [loadMaterialRequests, refreshToken]);
 
   const warehouseParams = useCallback(
     (page = warehousePage, pageSize = 20): WarehouseTransactionListParams => ({
@@ -498,34 +506,30 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
   );
 
   const loadWarehouseTransactions = useCallback(async () => {
-    if (!projectId || !canViewWarehouse) return;
+    if (activeTab !== "warehouse" || !projectId || !canViewWarehouse) return;
+    const loadId = ++warehouseLoadId.current;
     setWarehouseLoading(true);
     setWarehouseError(null);
     try {
       const { data } = await adminApi.listWarehouseTransactions(projectId, warehouseParams());
-      if (projectIdRef.current !== projectId) return;
+      if (warehouseLoadId.current !== loadId) return;
       setWarehouseTotal(data.total);
       setWarehouseRows(data.items);
       setWarehouseStock(data.stock);
     } catch (reason) {
-      if (projectIdRef.current === projectId) setWarehouseError(uiError(reason));
+      if (warehouseLoadId.current === loadId) setWarehouseError(uiError(reason));
     } finally {
-      if (projectIdRef.current === projectId) setWarehouseLoading(false);
+      if (warehouseLoadId.current === loadId) setWarehouseLoading(false);
     }
-  }, [canViewWarehouse, projectId, uiError, warehouseParams]);
+  }, [activeTab, canViewWarehouse, projectId, uiError, warehouseParams]);
 
   useEffect(() => {
     void loadWarehouseTransactions();
-  }, [loadWarehouseTransactions]);
+  }, [loadWarehouseTransactions, refreshToken]);
 
-  const refreshData = async () => {
-    setAlertRefreshToken((value) => value + 1);
-    await Promise.all([
-      loadWorkspace(),
-      loadMaterialRequests(),
-      loadBoqList(),
-      loadWarehouseTransactions(),
-    ]);
+  const refreshData = () => {
+    setLoadedTab(null);
+    setRefreshToken((value) => value + 1);
   };
 
   const exportWarehouseTransactions = async () => {
@@ -622,7 +626,7 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
 
   useEffect(() => {
     void loadWorkspace();
-  }, [loadWorkspace]);
+  }, [loadWorkspace, refreshToken]);
 
   const boqListParams = useMemo<ProjectBoqRevisionListParams>(
     () => ({
@@ -637,6 +641,8 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
   );
 
   const loadBoqList = useCallback(async () => {
+    if (activeTab !== "boq") return;
+    const loadId = ++boqLoadId.current;
     if (!projectId || !canViewBoq) {
       setBoqList((current) => ({ ...current, total: 0, page: 1, items: [] }));
       return;
@@ -645,17 +651,17 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
     setBoqListError(null);
     try {
       const response = await adminApi.listProjectBoqRevisions(projectId, boqListParams);
-      setBoqList(response.data);
+      if (loadId === boqLoadId.current) setBoqList(response.data);
     } catch (reason) {
-      setBoqListError(uiError(reason));
+      if (loadId === boqLoadId.current) setBoqListError(uiError(reason));
     } finally {
-      setBoqListLoading(false);
+      if (loadId === boqLoadId.current) setBoqListLoading(false);
     }
-  }, [boqListParams, canViewBoq, projectId, uiError]);
+  }, [activeTab, boqListParams, canViewBoq, projectId, uiError]);
 
   useEffect(() => {
     void loadBoqList();
-  }, [loadBoqList]);
+  }, [loadBoqList, refreshToken]);
 
   useEffect(() => {
     setBoqPage(1);
@@ -751,12 +757,7 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
       setDecision(null);
       setDecisionReason("");
       toast({ title: t(successKey) });
-      await Promise.all([
-        loadWorkspace(),
-        loadMaterialRequests(),
-        loadBoqList(),
-        loadWarehouseTransactions(),
-      ]);
+      refreshData();
     } catch (reason) {
       const message = uiError(reason);
       setFormError(message);
@@ -938,12 +939,14 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
   };
 
   const submit = (kind: DecisionKind, record: { id: number; rowVersion: string }) => {
+    if (kind === "request") {
+      navigate(`/admin/procurement-control/projects/${projectId}/material-requests/${record.id}`);
+      return;
+    }
     const operation =
       kind === "boq"
         ? () => adminApi.submitProjectBoqRevision(projectId, record.id, record.rowVersion)
-        : kind === "request"
-          ? () => adminApi.submitMaterialRequest(projectId, record.id, record.rowVersion)
-          : () => adminApi.submitVendorRating(projectId, record.id, record.rowVersion);
+        : () => adminApi.submitVendorRating(projectId, record.id, record.rowVersion);
     void runMutation(operation, `procurement.success.${kind}Submitted`, false);
   };
 
@@ -1024,13 +1027,6 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
         <PageLoading />
       </AdminLayout>
     );
-  if (!projectId && error)
-    return (
-      <AdminLayout>
-        <PageError message={error} />
-      </AdminLayout>
-    );
-
   return (
     <AdminLayout>
       <div className="space-y-5">
@@ -1039,8 +1035,15 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
           description={t(
             group === "control" ? "procurement.control.subtitle" : "procurement.execution.subtitle",
           )}
+          actions={
+            <Button asChild variant="outline">
+              <Link to={`${procurementGroupPath[group]}?tab=${activeTab}&scope=${projectId}`}>
+                {t("procurement.register.back")}
+              </Link>
+            </Button>
+          }
         />
-        <ProjectBar
+        <ProcurementProjectBar
           id="procurement-project"
           label={t("procurement.project.label")}
           placeholder={t("procurement.project.placeholder")}
@@ -1064,140 +1067,38 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
               className="h-11 w-11"
               title={t("procurement.refresh")}
               aria-label={t("procurement.refresh")}
-              disabled={!projectId || loading || requestListLoading}
-              onClick={() => void refreshData()}
+              disabled={loading || (activeTab === "requests" && requestListLoading)}
+              onClick={refreshData}
             >
               <RefreshCw className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
             </Button>
           }
         />
 
-        {!projectId ? (
-          <PageEmpty
-            message={
-              projects.length
-                ? t("procurement.project.emptySelection")
-                : t("procurement.project.empty")
-            }
+        <Tabs
+          value={activeTab}
+          onValueChange={(value) => {
+            setSearchParams(
+              (current) => {
+                const next = new URLSearchParams(current);
+                next.set("tab", value);
+                return next;
+              },
+              { replace: true },
+            );
+          }}
+          className="space-y-4"
+        >
+          <ProcurementTabList
+            tabs={availableTabs}
+            title={t(group === "control" ? "procurement.title" : "procurement.execution.title")}
           />
-        ) : loading ? (
-          <PageLoading />
-        ) : error ? (
-          <PageError message={error} onRetry={() => void loadWorkspace()} />
-        ) : workspace ? (
-          <div className="space-y-5">
-            {(() => {
-              const figures = [
-                ...(canViewAlerts && groupTabs.includes("alerts")
-                  ? [
-                      {
-                        label: t("procurement.tabs.alerts"),
-                        value: groupNumber(alertTotal),
-                        valueClassName: alertTotal > 0 ? "text-danger-strong" : undefined,
-                      },
-                    ]
-                  : []),
-                ...(canViewBoq && groupTabs.includes("boq")
-                  ? [
-                      {
-                        label: t("procurement.tabs.boq"),
-                        value: groupNumber(boqList.total),
-                      },
-                    ]
-                  : []),
-                ...(canViewRequests && groupTabs.includes("requests")
-                  ? [
-                      {
-                        label: t("procurement.tabs.requests"),
-                        value: groupNumber(requestTotal),
-                      },
-                    ]
-                  : []),
-                ...(canViewWarehouse && groupTabs.includes("warehouse")
-                  ? [
-                      {
-                        label: t("procurement.tabs.warehouse"),
-                        value: groupNumber(warehouseTotal),
-                      },
-                    ]
-                  : []),
-                ...(canViewRatings && groupTabs.includes("ratings")
-                  ? [
-                      {
-                        label: t("procurement.tabs.ratings"),
-                        value: groupNumber(workspace.vendorRatings.length),
-                      },
-                    ]
-                  : []),
-              ];
-              return figures.length > 0 ? (
-                <KeyFigureStrip items={figures} columns={figures.length <= 3 ? 3 : 4} />
-              ) : null;
-            })()}
-            <Tabs
-              value={activeTab}
-              onValueChange={(value) => {
-                setSearchParams(
-                  (current) => {
-                    const next = new URLSearchParams(current);
-                    next.set("tab", value);
-                    return next;
-                  },
-                  { replace: true },
-                );
-              }}
-              className="space-y-4"
-            >
-              <ScrollableTabsList
-                previousLabel={t("common.prev")}
-                nextLabel={t("common.next")}
-                centerActiveTab
-                className="whitespace-nowrap"
-              >
-                {canViewIfc && groupTabs.includes("ifc") && (
-                  <TabsTrigger value="ifc">{t("procurement.ifc.title")}</TabsTrigger>
-                )}
-                {canViewResources && groupTabs.includes("resources") && (
-                  <TabsTrigger value="resources">{t("construction.handoff.title")}</TabsTrigger>
-                )}
-                {canViewAlerts && groupTabs.includes("alerts") && (
-                  <TabsTrigger value="alerts">
-                    <TriangleAlert className="mr-2 h-4 w-4" />
-                    {t("procurement.tabs.alerts")} ({groupNumber(alertTotal)})
-                  </TabsTrigger>
-                )}
-                {canViewBoq && groupTabs.includes("boq") && (
-                  <TabsTrigger value="boq">
-                    <ClipboardCheck className="mr-2 h-4 w-4" />
-                    {t("procurement.tabs.boq")} ({groupNumber(boqList.total)})
-                  </TabsTrigger>
-                )}
-                {canViewRequests && groupTabs.includes("requests") && (
-                  <TabsTrigger value="requests">
-                    <ShoppingCart className="mr-2 h-4 w-4" />
-                    {t("procurement.tabs.requests")} ({groupNumber(requestTotal)})
-                  </TabsTrigger>
-                )}
-                {canViewContracts && groupTabs.includes("contracts") && (
-                  <TabsTrigger value="contracts">
-                    <FilePlus2 className="mr-2 h-4 w-4" />
-                    {t("construction.cm.area.contracts")}
-                  </TabsTrigger>
-                )}
-                {canViewWarehouse && groupTabs.includes("warehouse") && (
-                  <TabsTrigger value="warehouse">
-                    <Boxes className="mr-2 h-4 w-4" />
-                    {t("procurement.tabs.warehouse")} ({groupNumber(warehouseTotal)})
-                  </TabsTrigger>
-                )}
-                {canViewRatings && groupTabs.includes("ratings") && (
-                  <TabsTrigger value="ratings">
-                    <Star className="mr-2 h-4 w-4" />
-                    {t("procurement.tabs.ratings")} ({groupNumber(workspace.vendorRatings.length)})
-                  </TabsTrigger>
-                )}
-              </ScrollableTabsList>
-
+          {loading ? (
+            <PageLoading />
+          ) : error ? (
+            <PageError message={error} onRetry={() => void loadWorkspace()} />
+          ) : workspace ? (
+            <>
               {canViewResources && (
                 <TabsContent value="resources">
                   <ConstructionResourcesWorkspace key={projectId} projectId={projectId} />
@@ -1211,9 +1112,8 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
                     t={t}
                     formatDate={formatDate}
                     formatNumber={(value) => number.format(value)}
-                    refreshToken={alertRefreshToken}
+                    refreshToken={refreshToken}
                     canManage={canManageAlerts}
-                    onTotalChange={setAlertTotal}
                   />
                 </TabsContent>
               )}
@@ -1271,9 +1171,13 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
                           className="pl-9"
                           value={boqSearch}
                           onChange={(event) => setBoqSearch(event.target.value)}
-                          placeholder={t("procurement.boq.filter.searchPlaceholder")}
+                          type="search"
+                          aria-describedby="boq-search-hint"
                         />
                       </div>
+                      <p id="boq-search-hint" className="text-xs text-muted-foreground">
+                        {t("procurement.boq.filter.searchPlaceholder")}
+                      </p>
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="boq-status">{t("procurement.field.status")}</Label>
@@ -1454,7 +1358,7 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
                           approved,
                         });
                       }}
-                      busy={busy}
+                      busy={busy || requestListLoading}
                       hasApprovedBoq={requestBoqContext != null}
                       currentUserId={currentUser?.userId}
                     />
@@ -1573,9 +1477,9 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
                   />
                 </TabsContent>
               )}
-            </Tabs>
-          </div>
-        ) : null}
+            </>
+          ) : null}
+        </Tabs>
       </div>
 
       <Dialog
@@ -1745,6 +1649,6 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
       </Dialog>
     </AdminLayout>
   );
-};
+}
 
 export default ProcurementControlPage;

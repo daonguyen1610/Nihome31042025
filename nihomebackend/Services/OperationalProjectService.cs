@@ -56,6 +56,10 @@ public class OperationalProjectService(
                 project.ProjectManagerUserId == parameters.ProjectManagerUserId.Value);
         }
 
+        if (parameters.ProjectId is int projectId)
+        {
+            query = query.Where(project => project.Id == projectId);
+        }
         if (parameters.CustomerId.HasValue)
         {
             query = query.Where(project => project.CustomerId == parameters.CustomerId.Value);
@@ -737,6 +741,8 @@ public class OperationalProjectService(
             item.OperationalProjectId == projectId &&
             (item.Status == MaterialRequestStatus.Draft ||
              item.Status == MaterialRequestStatus.Submitted ||
+             item.Status == MaterialRequestStatus.PendingSiteCheck ||
+             item.Status == MaterialRequestStatus.ReturnedForRevision ||
              item.Status == MaterialRequestStatus.Approved ||
              item.Status == MaterialRequestStatus.PartiallyFulfilled), ct))
         {

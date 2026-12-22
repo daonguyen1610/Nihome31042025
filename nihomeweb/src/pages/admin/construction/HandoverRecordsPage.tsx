@@ -1,13 +1,14 @@
+import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
+import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { useUiError } from "@/hooks/useUiError";
 import { useConstructionAssignees } from "@/hooks/useConstructionAssignees";
 import { getUiError } from "@/lib/apiError";
 import { useAppSelector } from "@/store";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
-import { collectLookupPages } from "@/lib/pagination";
 import ConstructionStatTile from "./ConstructionStatTile";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { personOption } from "@/lib/people";
 import type { SearchableSelectOption } from "@/components/ui/searchable-select";
 import {
@@ -74,7 +75,7 @@ import { isManagedDocumentPath, resolveSafeLinkUrl } from "@/lib/url";
 import {
   adminApi,
   type CreateHandoverRecordRequest,
-  type DesignProjectListItemResponse,
+  type DesignProjectResponse,
   type HandoverChecklistItem,
   type HandoverRecordListParams,
   type HandoverRecordResponse,
@@ -149,6 +150,7 @@ export function HandoverRecordsPanel({
   scope = "review",
 }: DesignProjectScopeProps) {
   const uiError = useUiError();
+  const projectFilter = useContext(ConstructionProjectFilterContext);
   const { t } = useI18n();
   const { toast } = useToast();
   const { has } = usePermissions();
@@ -160,7 +162,7 @@ export function HandoverRecordsPanel({
   const canComplete = scope === "review" && has(ADMIN_PERMS.constructionHandoverComplete);
   const emptyValue = t("common.noData");
 
-  const [projects, setProjects] = useState<DesignProjectListItemResponse[]>([]);
+  const [projects, setProjects] = useState<DesignProjectResponse[]>([]);
   const [users, setUsers] = useState<UserDirectoryItemResponse[]>([]);
   const projectId = designProjectId ?? undefined;
   const [responsibleUserId, setResponsibleUserId] = useState<number | undefined>();
@@ -205,8 +207,8 @@ export function HandoverRecordsPanel({
   useEffect(() => {
     let cancelled = false;
     void Promise.allSettled([
-      canReadDossiers
-        ? collectLookupPages((page) => adminApi.listDesignProjects({ pageSize: 200, page }))
+      canReadDossiers && operationalProjectId == null && projectId != null
+        ? adminApi.getDesignProject(projectId).then(({ data }) => ({ data: { items: [data] } }))
         : Promise.resolve({ data: { items: [] } }),
       adminApi.getPeopleDirectory(),
     ]).then(([projectResult, userResult]) => {
@@ -219,7 +221,7 @@ export function HandoverRecordsPanel({
     return () => {
       cancelled = true;
     };
-  }, [canReadDossiers]);
+  }, [canReadDossiers, operationalProjectId, projectId]);
 
   const projectOptions = useMemo(
     () => projects.map((project) => ({ value: String(project.id), label: project.name })),
@@ -732,7 +734,16 @@ export function HandoverRecordsPanel({
               {t("common.refresh")}
             </Button>
             {canManage && (
-              <Button onClick={openCreate} data-testid="handover-new">
+              <Button
+                onClick={openCreate}
+                disabled={operationalProjectId == null && projectId == null}
+                title={
+                  operationalProjectId == null && projectId == null
+                    ? t("construction.common.selectProject")
+                    : undefined
+                }
+                data-testid="handover-new"
+              >
                 <Plus className="mr-2 h-4 w-4" />
                 {t("handover.action.new")}
               </Button>
@@ -753,7 +764,7 @@ export function HandoverRecordsPanel({
 
         <section className="erp-surface space-y-4 rounded-xl border bg-card p-4">
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {operationalProjectId == null && (
+            {operationalProjectId == null && !projectFilter && (
               <FieldScope className="space-y-1.5">
                 <Label>{t("handover.field.project")}</Label>
                 <Input
@@ -843,6 +854,7 @@ export function HandoverRecordsPanel({
                 }}
               />
             </FieldScope>
+            <ConstructionProjectFilter onChange={() => setPage(1)} />
             <FieldScope className="space-y-1.5 md:col-span-2">
               <Label>{t("handover.filter.search")}</Label>
               <div className="relative">
@@ -882,7 +894,17 @@ export function HandoverRecordsPanel({
             message={t("handover.empty")}
             action={
               canManage && (
-                <Button variant="outline" onClick={openCreate} data-testid="handover-empty-new">
+                <Button
+                  variant="outline"
+                  onClick={openCreate}
+                  disabled={operationalProjectId == null && projectId == null}
+                  title={
+                    operationalProjectId == null && projectId == null
+                      ? t("construction.common.selectProject")
+                      : undefined
+                  }
+                  data-testid="handover-empty-new"
+                >
                   <Plus className="mr-2 h-4 w-4" />
                   {t("handover.action.new")}
                 </Button>

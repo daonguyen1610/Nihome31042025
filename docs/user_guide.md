@@ -236,7 +236,7 @@ Ngày 19/11/2026 NICON trả lời phần lớn câu hỏi của đội lập tr
 2. Q-05: mã dự án `PJ-yyyy-nnnn`, số thứ tự đặt lại mỗi năm; chỉ Quản trị hệ thống đổi mã, chỉ trước cổng 3, bắt buộc ghi lý do.
 3. Q-06: người nhận trình nội bộ chỉ xem và bình luận; chỉ Chủ nhiệm thiết kế ghi nhận quyết định của khách. Nguồn là họp 03/10/2026 (QĐ-17), không phải câu trả lời 19/11.
 4. Q-11: nhập tiến độ từ XML của MS Project hoặc mẫu Excel, gồm cấp công việc, mốc, quan hệ FS/SS/FF/SF kèm lag và baseline; không nhập tài nguyên và chi phí, không đọc trực tiếp `.mpp`.
-5. Ngưỡng BOQ trên dòng BOQ: câu trả lời ghi Vàng từ 85%, Cam từ 95%, Đỏ trên 100%; code đặt Đỏ từ 100%. Việc chặn chỉ từ chối khối lượng vượt phần hạn mức còn lại, nên dòng đúng 100% hiện Đỏ nhưng chưa bị chặn. Ở MR của Cung ứng, phần đã tính để chặn chỉ gồm MR đã duyệt, chưa gồm MR đang chờ duyệt như câu trả lời. Thông báo theo từng mức và bước QS ghi dự báo ở mức Cam chưa kiểm chứng.
+5. Ngưỡng BOQ trên dòng BOQ là Vàng từ 85%, Cam từ 95% đến hết 100%, Đỏ khi vượt 100%.
 
 **Đã trả lời, chưa giao hết:**
 
@@ -1505,18 +1505,20 @@ flowchart TD
 *Đề xuất nguồn lực*
 
 ```mermaid
-%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["BCH lập đề xuất: vật tư,<br/>máy hoặc nhân công"] --> B["Gửi"]
-  B --> C{"Vật tư vượt khối lượng BOQ<br/>còn lại?"}
-  C -->|"Có"| D["Chặn đến khi có VO được<br/>duyệt"]
-  D --> B
-  C -->|"Không"| E["Phòng CM duyệt, người lập<br/>không tự duyệt"]
-  E --> F{"Loại đề xuất"}
-  F -->|"Vật tư"| G["Tạo và gửi MR: luồng PM<br/>hoặc Ban giám đốc theo hạn<br/>mức"]
-  F -->|"Máy, nhân công"| H["Chuyển Cung ứng ký hợp<br/>đồng đầu vào, Tài chính<br/>thanh toán"]
-  H --> I["Xác nhận cung ứng: không<br/>tạo duyệt QS hay đề nghị<br/>thanh toán"]
+  A["Gửi mới hoặc gửi lại"] --> B["Chọn Chỉ huy trưởng và người duyệt theo A"]
+  B --> C{"Chỉ huy trưởng xác nhận?"}
+  C -->|Trả về| A
+  C -->|Vật tư đạt| D["Tạo MR chờ duyệt chi"]
+  C -->|Máy hoặc nhân công đạt| E["Chờ PM hoặc Ban giám đốc duyệt chi"]
+  E -->|Trả về| A
+  E -->|Đạt| F["Chuyển Cung ứng để gắn hợp đồng"]
+  G["Phiếu đã gửi trước khi đổi luồng"] --> H["Phòng CM duyệt theo luồng cũ"]
+  H --> D
+  H --> F
 ```
+
+Hệ thống lưu giá trị và hạn mức A lúc gửi. Phiếu đã gửi giữ luồng cũ đến khi kết thúc hoặc được trả về cho lần gửi mới. Một đề xuất máy hoặc nhân công đã duyệt gắn một hợp đồng đầu vào.
 
 *Nhật ký công trường*
 
@@ -1725,13 +1727,13 @@ Xác nhận cung ứng không duyệt QS hay thanh toán, không tạo đề ngh
 
 **Chưa triển khai (mục tiêu):**
 
-- Thông báo theo từng mức BOQ (Vàng 85%, Cam 95%, Đỏ 100%) tới CHT, QS, PM, Phòng CM, bước QS ghi dự báo ở mức Cam, và mức Vàng, Cam trên yêu cầu vật tư của Cung ứng. Hiện chỉ màn yêu cầu nguồn lực của BCH hiện các mức; phần vượt hạn mức bị chặn ở cả hai nơi.
+- Thông báo theo từng mức BOQ tới CHT, QS, PM, Mua hàng và Phòng CM, bước QS ghi dự báo ở mức Cam và cách tách phần vượt để chờ VO.
 - Cảnh báo đỏ khi chậm quá 5% so với S-Curve, có thể tái lập.
 - Điều kiện thanh toán đầu vào: hợp đồng đầu vào đã ký + phiếu nhập kho hợp lệ (khi có vật tư) + QS đầu vào đã duyệt = đủ điều kiện để Kế toán xem xét. Đủ điều kiện không có nghĩa tự thanh toán; bằng chứng thiếu, lệch, bị đảo hoặc thay thế sẽ chặn. Ma trận chứng từ cho 4 loại gói và các khoản tạm ứng/đề nghị trước nhận hàng chờ FA/CM chốt.
 - Ba cổng mobile cho BCH, làm việc offline, mẫu ISO theo loại dự án, tự chuẩn bị khi ký hợp đồng.
 - Theo làm rõ của NICON ngày 18/10/2026: danh mục CM gồm tiến độ, khối lượng (đầu ra/đầu vào tách riêng), giá trị thực hiện so dự toán, hồ sơ QA/QC và an toàn; sau khi CM duyệt máy/nhân công, Cung ứng ký và cấp cho công trường, FA thanh toán. Mẫu lấy từ bộ ISO NICON đã gửi (`docs/Nicon/ISO/`); chứng từ thanh toán còn thiếu chuyển FA. Các yêu cầu này đã xác nhận nhưng chưa có đầy đủ trên hệ thống.
 
-Công việc thi công, nhật ký công trường, punchlist, nghiệm thu từng phần, hồ sơ hoàn công và bàn giao thuộc Dự án. Chọn Dự án ở đầu trang; danh sách hiện mọi hồ sơ của Dự án, dù Dự án có một hay nhiều Hồ sơ thiết kế, hoặc chưa có Hồ sơ thiết kế nào. Khi tạo các hồ sơ này, ô **Hồ sơ thiết kế nguồn** không bắt buộc và chỉ liệt kê Hồ sơ thiết kế của Dự án đó; Hồ sơ thiết kế nguồn không đổi được sau khi tạo; riêng lỗi punchlist chưa có thì người xác nhận gắn được một lần. Chỉ gắn được Hồ sơ thiết kế mà bạn xem được. Ô **Người phụ trách** của công việc và bàn giao, và **Người xử lý** của lỗi, chỉ liệt kê người thấy được Dự án; muốn giao cho người khác thì thêm họ vào đội Dự án trước. Người đã được giao rồi rời đội vẫn còn tên trên hồ sơ. Lỗi đã xác nhận muốn đổi nguyên nhân thì mở lại lỗi. Chỉ đội Dự án (PM, người tạo, thành viên đang hoạt động) và vai trò xem mọi Dự án thấy các hồ sơ này; người ngoài đội không còn thấy chúng. Xóa một Hồ sơ thiết kế chỉ gỡ liên kết: các hồ sơ thi công, kể cả tệp hoàn công, vẫn ở lại Dự án; xóa Dự án thì xóa chúng.
+Công việc thi công, nhật ký công trường, punchlist, nghiệm thu từng phần, hồ sơ hoàn công và bàn giao thuộc Dự án. Danh sách Thi công, BCH và CM mở sẵn trên mọi Dự án bạn có quyền xem. Nhập mã hoặc nội dung hồ sơ vào ô tìm kiếm. Chọn **Dự án** cạnh ô tìm kiếm để thu hẹp danh sách. Trên điện thoại, ô **Dự án** có thể nằm bên dưới. Trong các sổ có nút **Bộ lọc**, mở nút đó để chọn trạng thái. Đề xuất nguồn lực lọc thêm theo loại. Bấm mã đề xuất để mở trang chi tiết, xem khối lượng, bàn giao và lịch sử duyệt. Nút quay lại đưa bạn về danh sách đã mở. Dùng nút trang kế tiếp để xem thêm. Bấm vào hồ sơ để mở đúng Dự án. Khi lập hồ sơ mới hoặc làm việc với tiến độ chi tiết, chọn Dự án trước. Khi tạo các hồ sơ này, ô **Hồ sơ thiết kế nguồn** không bắt buộc và chỉ liệt kê Hồ sơ thiết kế của Dự án đó; Hồ sơ thiết kế nguồn không đổi được sau khi tạo; riêng lỗi punchlist chưa có thì người xác nhận gắn được một lần. Chỉ gắn được Hồ sơ thiết kế mà bạn xem được. Ô **Người phụ trách** của công việc và bàn giao, và **Người xử lý** của lỗi, chỉ liệt kê người thấy được Dự án; muốn giao cho người khác thì thêm họ vào đội Dự án trước. Người đã được giao rồi rời đội vẫn còn tên trên hồ sơ. Lỗi đã xác nhận muốn đổi nguyên nhân thì mở lại lỗi. Chỉ đội Dự án (PM, người tạo, thành viên đang hoạt động) và vai trò xem mọi Dự án thấy các hồ sơ này; người ngoài đội không còn thấy chúng. Xóa một Hồ sơ thiết kế chỉ gỡ liên kết: các hồ sơ thi công, kể cả tệp hoàn công, vẫn ở lại Dự án; xóa Dự án thì xóa chúng.
 
 Hồ sơ thiết kế chưa gắn Dự án không lập được hồ sơ thi công mới: hệ thống báo "Hồ sơ thiết kế này chưa gắn Dự án". Mở Hồ sơ thiết kế, chọn **Sửa**, chọn Dự án (chỉ gắn được một lần, không đổi sang Dự án khác), rồi lập lại hồ sơ thi công.
 
@@ -2016,7 +2018,7 @@ flowchart TD
   F --> H["Người duyệt thấy đúng bản<br/>đã ghi lúc gửi"]
 ```
 
-Các màn hình theo dự án nằm trong **Cung ứng**: chọn Dự án rồi chọn tab. **Kiểm soát cung ứng** có các tab IFC, Máy và nhân công đã duyệt, Cảnh báo vật tư, Phiên bản BOQ và Yêu cầu vật tư. **Thực hiện mua hàng** có các tab Dòng hợp đồng, Nhập / xuất kho và Đánh giá nhà cung cấp. Liên kết cũ có `?tab=` tự chuyển sang đúng trang.
+Trong **Cung ứng**, RFQ & So sánh giá, Kiểm soát cung ứng và Thực hiện mua hàng mở danh sách của mọi dự án bạn có quyền xem. Chọn dự án ngay cạnh ô tìm kiếm hoặc mở bộ lọc để chọn trạng thái. Chọn mã hồ sơ để xem chi tiết. Sau khi lọc một dự án, nút **Mở nghiệp vụ dự án** đưa bạn tới các thao tác tạo, sửa hoặc xử lý theo quyền. **Kiểm soát cung ứng** có các tab IFC, Máy và nhân công đã duyệt, Cảnh báo vật tư, Phiên bản BOQ và Yêu cầu vật tư. **Thực hiện mua hàng** có các tab Dòng hợp đồng, Nhập / xuất kho và Đánh giá nhà cung cấp. Liên kết cũ có `?tab=` tự chuyển sang đúng trang.
 
 #### 3.5.1 Nhà cung cấp / Thầu phụ
 
@@ -2057,16 +2059,23 @@ Kỹ sư công trường lập yêu cầu theo BOQ, ghi khối lượng và ngà
 
 Mở **Kiểm soát cung ứng**, chọn dự án, tab **Yêu cầu vật tư**. Danh sách luôn giới hạn trong dự án đã chọn. Tìm theo mã, ghi chú, người được giao, hạng mục BOQ; lọc trạng thái, người phụ trách cung ứng, ngày cần (bấm để đổi chiều sắp xếp); xuất CSV theo cùng bộ lọc. Mỗi dòng hiện người yêu cầu, người phụ trách công trường, người phụ trách cung ứng, ngày cần, khối lượng yêu cầu, khối lượng đã nhận qua phiếu nhập đã ghi sổ, hạn mức BOQ còn lại.
 
+Xem cảnh báo trên danh sách và chi tiết yêu cầu vật tư, trong ô chọn vật tư khi tạo hoặc sửa phiếu và trên từng dòng BOQ hiện hành. Cảnh báo tính cả yêu cầu chờ Chỉ huy trưởng kiểm tra, yêu cầu chờ duyệt và khối lượng máy hoặc nhân công đã giữ chỗ trên cùng dòng BOQ. Số còn lại chỉ trừ khối lượng đã duyệt. Ví dụ, nếu BOQ là 100, đã duyệt 50 và đang chờ 45, danh sách hiển thị còn 50 và mức dùng từ 95%. Bản nháp chưa tính vào mức dùng.
+
 **Xem chi tiết** ghi ngay dưới mã yêu cầu bước tiếp theo (đang chờ ai làm gì), rồi người phụ trách, giá trị theo BOQ, ghi chú nếu có, bảng vật tư với hạn mức BOQ và phần còn lại, các hợp đồng của dự án và lịch sử trạng thái.
 
 | Trạng thái | Ý nghĩa |
 |---|---|
 | Nháp | Người yêu cầu sửa được; lỗi không làm mất dữ liệu đã nhập |
-| Đã trình | Chờ PM của dự án hoặc BGĐ duyệt; khóa sửa. Người yêu cầu không tự duyệt; nút Phê duyệt / Từ chối chỉ hiện cho PM của dự án và người có quyền **Duyệt vượt hạn mức A** (mặc định BGĐ và Admin). Yêu cầu vượt hạn mức A thì chỉ người có quyền này duyệt |
+| Chờ Chỉ huy trưởng kiểm tra | Chỉ huy trưởng đã chọn xác nhận hoặc trả phiếu kèm lý do |
+| Trả về chỉnh sửa | Người lập xem lý do, sửa và chọn lại người xử lý khi gửi |
+| Đã trình | Chờ người đã chọn duyệt chi. Phiếu cũ giữ quy tắc tại lúc gửi |
 | Đã duyệt / Từ chối | Đã quyết định; khóa sửa |
 | Đáp ứng một phần / Đã đáp ứng | Theo hàng đã nhận |
 
-**Hạn mức A.** Giá trị của yêu cầu vật tư là khối lượng yêu cầu nhân đơn giá BOQ, cộng các dòng (trước VAT). Dòng BOQ chưa có đơn giá tính 0; trang chi tiết nêu số dòng đó dưới giá trị yêu cầu, và hạn mức A không đổi vì giá thật được duyệt ở hợp đồng mua vào. Khi bấm **Trình duyệt**, hệ thống so giá trị này với hạn mức A mà Admin đặt ở **Cài đặt → Hạn mức duyệt yêu cầu vật tư (A)**. Không vượt thì PM của dự án hoặc BGĐ duyệt. Vượt thì chỉ BGĐ duyệt, trang chi tiết hiện nhãn "Vượt hạn mức A · BGĐ duyệt" và yêu cầu chỉ vào tab Chờ tôi duyệt của BGĐ. Khi trình, người duyệt nhận thông báo: PM của dự án nếu không vượt, mọi thành viên BGĐ nếu vượt. Hạn mức được ghi vào yêu cầu lúc trình, nên đổi hạn mức sau đó không làm đổi người duyệt của yêu cầu đã trình. Để trống hạn mức thì PM duyệt mọi yêu cầu.
+**Trình duyệt.** Chọn Chỉ huy trưởng và người duyệt chi. PM duyệt trong hoặc bằng hạn mức A. Ban Giám đốc duyệt phần vượt A. Chỉ huy trưởng nhận yêu cầu kiểm tra trước. Khi xác nhận đạt, hệ thống thông báo người duyệt chi đã chọn. Người lập có thể rút phiếu đang chờ kiểm tra bằng cách nhập lý do.
+
+**Hạn mức A.** Hệ thống tính số lượng nhân đơn giá BOQ rồi cộng các dòng trước VAT. Dòng được phép thiếu giá tính 0 và được đánh dấu trên màn hình. Hạn mức Admin cài trong **Cài đặt → Hạn mức duyệt yêu cầu vật tư (A)** được lưu cùng giá trị phiếu lúc trình. Nếu để trống hạn mức, chọn PM duyệt. Với máy và nhân công, chọn dòng BOQ được duyệt và đúng đơn vị. Hồ sơ thiếu căn cứ định giá có thể lưu nháp.
+
 | Đã huỷ | Hủy kèm lý do (từ trạng thái chưa kết thúc) |
 
 Khi tạo: chọn người trong dự án, ngày cần trong tương lai, hạng mục không trùng trong BOQ hiện hành, khối lượng không vượt hạn mức còn lại. Người phụ trách cung ứng và người yêu cầu nhận thông báo khi trách nhiệm thay đổi. Người ngoài dự án không thấy bản ghi; nút tạo/gửi/duyệt chỉ hiện khi có quyền.
@@ -2863,6 +2872,8 @@ Trang quản trị ở `/admin`, dành cho người đã đăng nhập và có q
 | Bảo mật | `/admin/users`, `/admin/roles`, `/admin/activity-log` | Người dùng, vai trò, nhật ký hoạt động |
 
 Đường dẫn cũ `/admin/posts/*`, `/admin/project-categories`, `/admin/slideshow` tự chuyển sang vị trí mới.
+
+**Nhật ký hoạt động.** Mở `/admin/activity-log` để tìm và xem chi tiết từng thao tác. Mọi tài khoản đều bị chặn xóa thủ công. Nếu có quyền quản lý nhật ký, bạn có thể đặt thời hạn lưu. Hệ thống tự xóa các dòng quá hạn trong lần quét tiếp theo. Mặc định là 30 ngày. Đặt 0 để tắt tự động xóa.
 
 **Luồng duyệt.** Trang **Cấu hình → Luồng duyệt** liệt kê từng nghiệp vụ cùng chuỗi người duyệt theo thứ tự (ví dụ "1 Phụ trách Pháp lý › 2 Trưởng phòng Kinh doanh"), tìm được theo tên luồng hoặc vai trò duyệt. Mỗi luồng có tối đa 3 bước (Lập → Kiểm tra → Phê duyệt); người lập không tính là một bước. Khi luồng đã có 3 bước, nút **Thêm bước** bị khóa và trang nói rõ lý do; muốn thêm bước thì bỏ hoặc gộp một bước hiện có. Luồng **Gói thầu – duyệt chuyển bước** là ngoại lệ vì mỗi bước ứng với một bước của gói thầu. Luồng đang có hơn 3 bước từ trước vẫn chạy, nhưng khi sửa phải đưa về tối đa 3 bước mới lưu được. Luồng **Nộp hồ sơ dự thầu** mặc định là Trưởng phòng Kinh doanh kiểm tra, rồi Ban Giám đốc phê duyệt.
 

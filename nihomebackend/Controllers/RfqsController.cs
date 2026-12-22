@@ -187,11 +187,19 @@ public sealed class RfqsController(RfqService service, IProjectAccessService acc
             return Conflict(new { code = "DRIVE_FILE_MISSING", message = exception.Message });
         }
         if (file is null) return NotFound();
-        audit.Log("proc.rfqs.download", "Rfq", id.ToString(), $"Downloaded document #{documentId} in project #{projectId}.");
         Response.ContentType = file.ContentType;
         Response.Headers.ContentDisposition = new System.Net.Http.Headers.ContentDispositionHeaderValue("attachment")
         { FileNameStar = file.OriginalFileName }.ToString();
         await file.WriteToAsync(Response.Body, ct);
+        ct.ThrowIfCancellationRequested();
+        audit.Log(new AuditEvent
+        {
+            Action = "proc.rfqs.download",
+            ResourceType = "Rfq",
+            ResourceId = id.ToString(),
+            Message = $"Downloaded document #{documentId} in project #{projectId}.",
+            Metadata = new { projectId, documentId },
+        });
         return new EmptyResult();
     }
 

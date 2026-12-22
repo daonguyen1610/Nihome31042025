@@ -1,7 +1,8 @@
+import { ControlCode } from "./components/ControlRecord";
 import { getUiError } from "@/lib/apiError";
 import { personOption, type PersonIdentity } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Download, Eye, RefreshCw, Search, TriangleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -43,7 +44,6 @@ interface MaterialAlertsWorkspaceProps {
   formatNumber: (value: number) => string;
   refreshToken: number;
   canManage: boolean;
-  onTotalChange: (total: number) => void;
 }
 
 const MaterialAlertsWorkspace = ({
@@ -54,7 +54,6 @@ const MaterialAlertsWorkspace = ({
   formatNumber,
   refreshToken,
   canManage,
-  onTotalChange,
 }: MaterialAlertsWorkspaceProps) => {
   const [rows, setRows] = useState<MaterialAlertResponse[]>([]);
   const [counts, setCounts] = useState<Partial<Record<MaterialAlertStatus, number>>>({});
@@ -104,25 +103,28 @@ const MaterialAlertsWorkspace = ({
     [assignee, page, search, severity, sortBy, sortDirection, status, type],
   );
 
+  const [evaluationVersion, setEvaluationVersion] = useState(0);
+  const latestLoad = useRef(0);
   const load = useCallback(async () => {
+    const loadId = ++latestLoad.current;
     setLoading(true);
     setError(null);
     try {
       const { data } = await adminApi.listMaterialAlerts(projectId, parameters());
+      if (latestLoad.current !== loadId) return;
       setRows(data.items);
       setCounts(data.statusCounts);
       setTotal(data.total);
-      onTotalChange((data.statusCounts.Open ?? 0) + (data.statusCounts.Acknowledged ?? 0));
     } catch (reason) {
-      setError(getUiError(reason, t));
+      if (latestLoad.current === loadId) setError(getUiError(reason, t));
     } finally {
-      setLoading(false);
+      if (latestLoad.current === loadId) setLoading(false);
     }
-  }, [onTotalChange, parameters, projectId, t]);
+  }, [parameters, projectId, t]);
 
   useEffect(() => {
     void load();
-  }, [load, refreshToken]);
+  }, [load, refreshToken, evaluationVersion]);
 
   const exportRows = async () => {
     setExporting(true);
@@ -175,7 +177,7 @@ const MaterialAlertsWorkspace = ({
     setError(null);
     try {
       await adminApi.evaluateMaterialAlerts(projectId);
-      await load();
+      setEvaluationVersion((value) => value + 1);
     } catch (reason) {
       setError(getUiError(reason, t));
     } finally {
@@ -191,7 +193,7 @@ const MaterialAlertsWorkspace = ({
 
   return (
     <section className="space-y-5" aria-labelledby="material-alerts-heading">
-      <div className="flex flex-col gap-3 border-b pb-4 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h2
             id="material-alerts-heading"
@@ -220,26 +222,32 @@ const MaterialAlertsWorkspace = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-3 border-y" aria-label={t("procurement.alerts.summary")}>
+      <div
+        className="erp-surface grid grid-cols-3 overflow-hidden rounded-xl border bg-card"
+        aria-label={t("procurement.alerts.summary")}
+      >
         {(["Open", "Acknowledged", "Resolved"] as const).map((value) => (
           <button
             key={value}
             type="button"
-            className="min-w-0 border-r px-3 py-3 text-left last:border-r-0 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            onClick={() => resetPage(() => setStatus(value))}
+            aria-pressed={status === value}
+            className="flex min-w-0 flex-col items-start border-r px-3 py-3 text-left last:border-r-0 hover:bg-workspace focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:bg-info-soft aria-pressed:shadow-[inset_0_-2px_0_hsl(var(--info))]"
+            onClick={() => resetPage(() => setStatus(status === value ? "all" : value))}
           >
-            <span className="block text-xl font-semibold tabular-nums">
+            <span
+              className={`block text-xl font-semibold tabular-nums ${value === "Open" ? "text-danger-strong" : value === "Acknowledged" ? "text-warning-strong" : "text-success-strong"}`}
+            >
               {groupNumber(counts[value] ?? 0)}
             </span>
-            <span className="block truncate text-xs text-muted-foreground">
+            <span className="block break-words text-xs text-muted-foreground">
               {t(`procurement.alerts.status.${value}`)}
             </span>
           </button>
         ))}
       </div>
 
-      <div className="grid gap-3 border-y py-4 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_160px_160px_180px_180px_auto_auto]">
-        <div className="relative sm:col-span-2 xl:col-span-1">
+      <div className="erp-surface grid grid-cols-2 gap-3 rounded-xl border bg-card p-4 xl:grid-cols-4">
+        <div className="relative col-span-2">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             className="h-11 pl-9 sm:h-10"
@@ -276,7 +284,10 @@ const MaterialAlertsWorkspace = ({
           </SelectContent>
         </Select>
         <Select value={severity} onValueChange={(value) => resetPage(() => setSeverity(value))}>
-          <SelectTrigger aria-label={t("procurement.alerts.severity")}>
+          <SelectTrigger
+            className="col-span-2 sm:col-span-1"
+            aria-label={t("procurement.alerts.severity")}
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -289,6 +300,7 @@ const MaterialAlertsWorkspace = ({
           </SelectContent>
         </Select>
         <SearchableSelect
+          className="col-span-2 sm:col-span-1"
           value={assignee}
           onChange={(value) => resetPage(() => setAssignee(value))}
           ariaLabel={t("procurement.alerts.assignee")}
@@ -341,15 +353,15 @@ const MaterialAlertsWorkspace = ({
           </Button>
         </div>
       ) : rows.length === 0 ? (
-        <div className="border-y py-8 text-center">
+        <div className="rounded-xl border border-dashed bg-card p-5 text-center">
           <p className="font-medium">{t("procurement.alerts.empty")}</p>
           <p className="mt-1 text-sm text-muted-foreground">{t("procurement.alerts.emptyHint")}</p>
         </div>
       ) : (
         <>
-          <div className="hidden overflow-x-auto border-y xl:block">
+          <div className="erp-surface hidden overflow-x-auto rounded-xl border bg-card xl:block">
             <table className="w-full min-w-[980px] text-sm">
-              <thead>
+              <thead className="bg-workspace">
                 <tr className="border-b text-left text-xs text-muted-foreground">
                   <th className="px-3 py-3 font-medium">{t("procurement.field.code")}</th>
                   <th className="px-3 py-3 font-medium">{t("procurement.alerts.risk")}</th>
@@ -364,8 +376,10 @@ const MaterialAlertsWorkspace = ({
               </thead>
               <tbody>
                 {rows.map((row) => (
-                  <tr className="border-b" key={row.id}>
-                    <td className="px-3 py-3 font-medium">{row.code}</td>
+                  <tr className="border-b last:border-0 hover:bg-workspace" key={row.id}>
+                    <td className="px-3 py-3 font-medium">
+                      <ControlCode code={row.code} />
+                    </td>
                     <td className="px-3 py-3">
                       <div className="flex flex-wrap gap-1">
                         <Badge variant="outline" className={severityClass[row.severity]}>
@@ -410,10 +424,10 @@ const MaterialAlertsWorkspace = ({
           </div>
           <div className="grid gap-3 xl:hidden">
             {rows.map((row) => (
-              <article className="rounded-md border p-4" key={row.id}>
+              <article className="erp-surface rounded-xl border bg-card p-4" key={row.id}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-medium text-muted-foreground">{row.code}</p>
+                    <ControlCode code={row.code} />
                     <h3 className="mt-1 break-words font-semibold">
                       {row.itemCode} · {row.description}
                     </h3>

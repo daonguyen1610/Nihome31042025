@@ -1,3 +1,5 @@
+import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
+import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { useUiError } from "@/hooks/useUiError";
 import { useAppSelector } from "@/store";
 import { getUiError } from "@/lib/apiError";
@@ -5,7 +7,7 @@ import { useRequestGuard } from "@/hooks/useRequestGuard";
 import StatTile from "./ConstructionStatTile";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -162,6 +164,7 @@ export const SiteDiaryPanel = ({
   scope,
 }: DesignProjectScopeProps) => {
   const uiError = useUiError();
+  const projectFilter = useContext(ConstructionProjectFilterContext);
   const { t, lang } = useI18n();
   const { toast } = useToast();
   const { has } = usePermissions();
@@ -303,9 +306,15 @@ export const SiteDiaryPanel = ({
   );
 
   const hasActiveFilter =
-    status !== "" || weatherCode !== "" || dateFrom !== "" || dateTo !== "" || search.trim() !== "";
+    projectFilter?.projectId != null ||
+    status !== "" ||
+    weatherCode !== "" ||
+    dateFrom !== "" ||
+    dateTo !== "" ||
+    search.trim() !== "";
 
   const resetFilters = () => {
+    if (projectFilter?.projectId != null) projectFilter.select("all");
     setStatus("");
     setWeatherCode("");
     setDateFrom("");
@@ -548,6 +557,31 @@ export const SiteDiaryPanel = ({
     }
   };
 
+  const emptyList = rows.length === 0 && (
+    <PageEmpty
+      message={t("siteDiary.empty")}
+      action={
+        canManage && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={openCreate}
+            disabled={operationalProjectId == null && designProjectId == null}
+            title={
+              operationalProjectId == null && designProjectId == null
+                ? t("construction.common.selectProject")
+                : undefined
+            }
+            data-testid="diary-empty-new"
+          >
+            <ClipboardList className="mr-2 h-4 w-4" />
+            {t("siteDiary.new")}
+          </Button>
+        )
+      }
+    />
+  );
+
   return (
     <>
       <div className="space-y-6" data-testid="site-diary-page">
@@ -558,7 +592,17 @@ export const SiteDiaryPanel = ({
               {t("common.refresh")}
             </Button>
             {canManage && (
-              <Button size="sm" onClick={openCreate} data-testid="diary-new">
+              <Button
+                size="sm"
+                onClick={openCreate}
+                disabled={operationalProjectId == null && designProjectId == null}
+                title={
+                  operationalProjectId == null && designProjectId == null
+                    ? t("construction.common.selectProject")
+                    : undefined
+                }
+                data-testid="diary-new"
+              >
                 <ClipboardList className="mr-2 h-4 w-4" />
                 {t("siteDiary.new")}
               </Button>
@@ -638,6 +682,7 @@ export const SiteDiaryPanel = ({
                 </SelectContent>
               </Select>
             </FieldScope>
+            <ConstructionProjectFilter onChange={() => setPage(1)} />
             <FieldScope>
               <Label className="text-xs text-muted-foreground">
                 {t("siteDiary.filter.search")}
@@ -708,23 +753,6 @@ export const SiteDiaryPanel = ({
           <PageLoading />
         ) : error ? (
           <PageError message={error} onRetry={() => void fetchList()} />
-        ) : rows.length === 0 ? (
-          <PageEmpty
-            message={t("siteDiary.empty")}
-            action={
-              canManage && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={openCreate}
-                  data-testid="diary-empty-new"
-                >
-                  <ClipboardList className="mr-2 h-4 w-4" />
-                  {t("siteDiary.new")}
-                </Button>
-              )
-            }
-          />
         ) : (
           <>
             {/* Mobile cards (< md) */}
@@ -737,7 +765,7 @@ export const SiteDiaryPanel = ({
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <span className="inline-flex rounded border border-border bg-workspace px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
-                        {row.operationalProjectCode}
+                        {t("register.column.project")} · {row.operationalProjectCode}
                       </span>
                       <div className="mt-1 font-mono text-base font-semibold tabular-nums text-foreground">
                         {formatDate(row.diaryDate, lang)}
@@ -827,6 +855,7 @@ export const SiteDiaryPanel = ({
                         <th className="w-8 px-3 py-3">
                           <Checkbox
                             aria-label={t("siteDiary.action.selectAll")}
+                            disabled={rows.length === 0}
                             checked={rows.length > 0 && selected.size === rows.length}
                             onCheckedChange={(v) => toggleSelectAll(!!v)}
                             data-testid="diary-select-all"
@@ -834,7 +863,7 @@ export const SiteDiaryPanel = ({
                         </th>
                       )}
                       <th className="px-3 py-3">{t("siteDiary.field.date")}</th>
-                      <th className="px-3 py-3">{t("siteDiary.field.project")}</th>
+                      <th className="px-3 py-3">{t("register.column.project")}</th>
                       <th className="px-3 py-3">{t("siteDiary.field.weather")}</th>
                       <th className="px-3 py-3">{t("siteDiary.field.headcountTotal")}</th>
                       <th className="px-3 py-3">{t("siteDiary.field.workPerformed")}</th>
@@ -951,13 +980,15 @@ export const SiteDiaryPanel = ({
                 </table>
               </div>
             </div>
-            <ListPagination
-              page={page}
-              pageSize={pageSize}
-              total={total}
-              onPageChange={setPage}
-              disabled={loading}
-            />
+            {emptyList || (
+              <ListPagination
+                page={page}
+                pageSize={pageSize}
+                total={total}
+                onPageChange={setPage}
+                disabled={loading}
+              />
+            )}
           </>
         )}
 

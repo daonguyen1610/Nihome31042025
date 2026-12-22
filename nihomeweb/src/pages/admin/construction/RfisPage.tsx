@@ -1,7 +1,11 @@
+import { ListPagination } from "@/components/admin/ListPagination";
+import {
+  constructionProjectPageSize,
+  useConstructionProjectPage,
+} from "./useConstructionProjectPage";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Download, Plus } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -32,13 +36,10 @@ import { useI18n } from "@/lib/i18n";
 import { rowAction } from "@/lib/utils";
 import { useAppSelector } from "@/store";
 import { rfisApi, type Rfi, type RfiDraft, type RfiResponders } from "@/services/rfisApi";
+import { RFI_STATUS_TONE } from "./constructionStatus";
+import { ConstructionStatusBadge } from "./constructionUi";
+import { ConstructionRegisterList } from "./ConstructionRegisterList";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
-
-const STATUS_TONE: Record<Rfi["status"], string> = {
-  Open: "border-info/40 text-info-strong",
-  Answered: "border-warning/40 text-warning-strong",
-  Closed: "border-success/40 text-success-strong",
-};
 
 /** Yêu cầu cung cấp thông tin (RFI, NICON PH-08): the TC-M16 register of a project. */
 export function RfisPage() {
@@ -50,7 +51,13 @@ export function RfisPage() {
       testId="rfis-page"
       touchFriendly
     >
-      {({ projectId }) => <RfisPanel key={projectId} projectId={projectId} />}
+      {({ projectId, browse }) =>
+        browse || projectId == null ? (
+          <ConstructionRegisterList register="rfis" projectId={projectId} />
+        ) : (
+          <RfisPanel key={projectId} projectId={projectId} />
+        )
+      }
     </ConstructionWorkspaceShell>
   );
 }
@@ -73,14 +80,16 @@ function RfisPanel({ projectId }: { projectId: number }) {
   const [actionError, setActionError] = useState<string | null>(null);
   const canCreate = has(ADMIN_PERMS.rfisCreate);
 
+  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("rfiId");
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const [list, people] = await Promise.all([
-        rfisApi.list(projectId),
+        rfisApi.list(projectId, { page, recordId }),
         rfisApi.responders(projectId),
       ]);
+      readTotal(list.headers["x-total-count"]);
       setItems(list.data);
       setResponders(people.data);
     } catch (cause) {
@@ -88,7 +97,7 @@ function RfisPanel({ projectId }: { projectId: number }) {
     } finally {
       setLoading(false);
     }
-  }, [projectId, uiError]);
+  }, [page, recordId, readTotal, projectId, uiError]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -147,6 +156,15 @@ function RfisPanel({ projectId }: { projectId: number }) {
     item.awaitingAssignment ? t("rfis.status.AwaitingAssignment") : t(`rfis.status.${item.status}`);
   return (
     <div className="space-y-4" data-testid="rfis">
+      {!recordId && (
+        <ListPagination
+          page={page}
+          pageSize={constructionProjectPageSize}
+          total={total}
+          onPageChange={setPage}
+          disabled={loading}
+        />
+      )}
       <div className="flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-info bg-card p-4 sm:flex-row sm:items-center sm:justify-between erp-surface">
         <div className="space-y-1">
           <p className="text-sm text-foreground/85">{t("rfis.flow")}</p>
@@ -234,9 +252,9 @@ function RfisPanel({ projectId }: { projectId: number }) {
                     {item.answeredAt ? formatDate(item.answeredAt, lang) : "—"}
                   </td>
                   <td className="px-4 py-3">
-                    <Badge variant="outline" className={STATUS_TONE[item.status]}>
+                    <ConstructionStatusBadge tone={RFI_STATUS_TONE[item.status] ?? "muted"}>
                       {statusLabel(item)}
-                    </Badge>
+                    </ConstructionStatusBadge>
                   </td>
                 </tr>
               ))}
@@ -265,9 +283,9 @@ function RfisPanel({ projectId }: { projectId: number }) {
                 })}
               </p>
             </div>
-            <Badge variant="outline" className={STATUS_TONE[selected.status]}>
+            <ConstructionStatusBadge tone={RFI_STATUS_TONE[selected.status] ?? "muted"}>
               {statusLabel(selected)}
-            </Badge>
+            </ConstructionStatusBadge>
           </div>
           <ol className="space-y-2">
             {selected.entries.map((entry) => (

@@ -1,3 +1,4 @@
+import { contractStatusClass as STATUS_VARIANT } from "@/lib/contractStatus";
 import { WarrantyMonthsField } from "@/pages/admin/contracts/WarrantyMonthsField";
 import { warrantyMonthsPayload } from "@/pages/admin/contracts/contractDetailShared";
 import { useConfirm } from "@/components/ui/confirmation";
@@ -108,18 +109,6 @@ type SortDirection = NonNullable<ContractListParams["sortDirection"]>;
 
 type ContractsProps = {
   mode?: ContractListMode;
-};
-
-const STATUS_VARIANT: Record<ContractStatus, string> = {
-  Draft: "border-border bg-muted/30 text-foreground",
-  UnderReview: "border-info-strong/30 bg-info-soft text-info-strong",
-  Approved: "border-success-strong/30 bg-success-soft text-success-strong",
-  Signed: "border-info/40 bg-info-soft text-info-strong",
-  InProgress: "border-info/40 bg-info-soft text-info-strong",
-  OnHold: "border-warning/40 bg-warning-soft text-warning-strong",
-  Settled: "border-success/40 bg-success-soft text-success-strong",
-  Liquidated: "border-border bg-muted text-foreground",
-  Cancelled: "border-danger/25 bg-danger-soft/85 text-danger-strong",
 };
 
 type MilestoneDraft = {

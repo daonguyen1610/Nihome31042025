@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NihomeBackend.Models;
+using NihomeBackend.Services.Audit;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -16,13 +17,13 @@ namespace NihomeBackend.IntegrationTests.Controllers;
 /// filters (tag + search + expiry state), ZIP export with Vietnamese
 /// filenames preserved.
 /// </summary>
-public class CapabilityDocumentsControllerTests : IntegrationTestBase
+public class CapabilityDocumentsControllerTests : IntegrationTestBase, IClassFixture<CapabilityAuditFactory>
 {
     private const string PdfBytesBase64 =
         // Minimal 5-byte PDF header — enough for the controller/server-side sniffing.
         "JVBERi0x";
 
-    public CapabilityDocumentsControllerTests(NihomeWebApplicationFactory factory) : base(factory) { }
+    public CapabilityDocumentsControllerTests(CapabilityAuditFactory factory) : base(factory) { }
 
     [Fact]
     public async Task List_WithoutAuth_ReturnsUnauthorized()
@@ -83,6 +84,16 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase
         body.GetProperty("tagCode").GetString().Should().Be("kien-truc");
         body.GetProperty("tagLabel").GetString().Should().Be("Kiến trúc");
         body.GetProperty("currentVersion").GetInt32().Should().Be(1);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            $"/api/capability-documents/files/{Path.GetFileName(filePath)}/content");
+        request.Headers.Range = new RangeHeaderValue(0, 2);
+        var response = await Client.SendAsync(request);
+        response.StatusCode.Should().Be(HttpStatusCode.PartialContent);
+        var entry = ((CapabilityAuditFactory)Factory).ReadDownload("file.download");
+        entry.ActorUserId.Should().NotBeNull();
+        entry.MetadataJson.Should().Contain("206").And.NotContain(Path.GetFileName(filePath)!);
+        entry.ResourceId.Should().HaveLength(64);
     }
 
     [Fact]
@@ -209,6 +220,9 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase
         // ZIP local file header magic "PK\x03\x04"
         bytes[0].Should().Be(0x50);
         bytes[1].Should().Be(0x4B);
+        var entry = ((CapabilityAuditFactory)Factory).ReadDownload("capability-doc.download-zip");
+        var ids = System.Text.Json.JsonDocument.Parse(entry.MetadataJson!).RootElement.GetProperty("documentIds");
+        ids.EnumerateArray().Select(id => id.GetInt32()).Should().BeEquivalentTo(new[] { idA, idB });
     }
 
     [Fact]
@@ -393,5 +407,24 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase
             Content = JsonContent.Create(new { planToken, confirmation }),
         };
         return await Client.SendAsync(request);
+    }
+}
+
+public sealed class CapabilityAuditFactory : NihomeWebApplicationFactory
+{
+    private readonly AuditLogQueue queue = new();
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+        builder.ConfigureServices(services => services.AddSingleton<IAuditLogger>(provider =>
+            ActivatorUtilities.CreateInstance<AuditLogger>(provider, queue)));
+    }
+
+    public AuditLogEntry ReadDownload(string action)
+    {
+        while (queue.Channel.Reader.TryRead(out var entry))
+            if (entry.Action == action) return entry;
+        throw new InvalidOperationException($"Missing {action}");
     }
 }

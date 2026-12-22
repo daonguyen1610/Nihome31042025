@@ -12,6 +12,16 @@
 
 Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), giá đầu vào của báo giá, RFQ và so sánh giá, trao thầu, yêu cầu vật tư (MR), kho, cảnh báo vật tư, máy móc và thiết bị (lý lịch máy, điều chuyển, sửa chữa, bảo trì), nhận IFC phía Cung ứng. Màn hình theo dự án nằm ở **Cung ứng, Kiểm soát cung ứng**. Báo giá đầu ra ở `002-crm-sales`. Thanh toán ở `007-finance`. Yêu cầu máy và nhân công ở `005-construction`.
 
+RFQ & So sánh giá, Kiểm soát cung ứng và Thực hiện mua hàng mặc định mở danh sách trên tất cả dự án thuộc phạm vi người dùng. Máy chủ áp dụng quyền, từ khóa, dự án và trạng thái trước khi đếm và lấy từng trang. Chọn hồ sơ để mở chi tiết hoặc vào nghiệp vụ của dự án (Implemented).
+
+Chi tiết BOQ hiển thị tổng dự toán, trạng thái và số dòng của phiên bản. Tìm theo mã hoặc mô tả giữ nguyên tổng dự toán. Tỷ trọng của dòng có giá tính theo tổng phiên bản, kể cả khi tìm kiếm hoặc đổi sheet. Ẩn tỷ trọng nếu tổng không dương hoặc dòng chưa có giá (Implemented).
+
+Kiểm soát cung ứng dùng chung cách hiển thị mã, dự án, trạng thái và ngày cập nhật trên năm thẻ. Danh sách yêu cầu cho phép lọc cả phiếu chờ Chỉ huy trưởng kiểm tra và phiếu bị trả về để sửa. Chi tiết yêu cầu vật tư ưu tiên giá trị, hạn cần và người phụ trách. Tìm theo mã hoặc mô tả trong phiếu giữ nguyên giá trị và số dòng của phiếu. Cảnh báo hiển thị mức chênh lệch và trạng thái xử lý. Người dùng chọn lại trạng thái đang lọc để xem tất cả. Máy và nhân công, hồ sơ IFC hiển thị trạng thái bên cạnh mã hồ sơ (Implemented).
+
+**Implemented**: Danh sách liên dự án ghi rõ mã hoặc tên hồ sơ theo từng loại, dự án vận hành, trạng thái và ngày tương ứng. Điện thoại hiển thị nhãn ngay cạnh dữ liệu. Bảng trên máy tính giữ tiêu đề kể cả khi không có kết quả. Danh sách máy tách nơi đang giữ và người giữ thành hai cột.
+
+Trong một dự án, Kiểm soát cung ứng và Thực hiện mua hàng chỉ tải danh sách và dữ liệu hỗ trợ cho thẻ đang mở. Khi đổi thẻ hoặc bộ lọc, trang bỏ qua kết quả cũ đến muộn. Thứ tự và tên thẻ giữ nguyên khi mở dự án (Implemented).
+
 ## Trạng thái giao hàng
 
 | Thành phần | Trạng thái | Ghi chú |
@@ -35,7 +45,7 @@ Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), gi�
 | Máy móc, thiết bị: lý lịch máy, điều chuyển BB-09, sửa chữa và hiệu chuẩn PH-13, nhắc hạn bảo trì (#524, M-12) | Implemented | FR-021 đến FR-029 |
 | BOQ bố cục tuỳ ý (không thuộc sáu mẫu cố định) | Implemented | FR-017: lưu file theo Mẫu BOQ khác, nhập tay tổng giá trị; chủ sở hữu chọn cách đơn giản ngày 07/12/2026 |
 | BOQ kế hoạch (CM), BOQ thực tế (BCH), so sánh ba bản | Target | Quyết định họp 31/10/2026 |
-| Ngưỡng BOQ 85/95/trên 100% trên yêu cầu vật tư | Partial | Chặn vượt hạn mức đã giao; mức Vàng, Cam hiện ở yêu cầu BCH, chưa ở MR của Cung ứng |
+| Ngưỡng BOQ 85/95/trên 100% trên yêu cầu vật tư | Partial | Hiện mức trên đề xuất BCH, MR và dòng BOQ hiện hành. Chưa tách phần vượt để chờ VO |
 | Duyệt hợp đồng mua vào theo hạn mức (N-06) | Implemented | Chuỗi và quy tắc ở `002-crm-sales` FR-024; chọn nhà cung cấp (trao thầu) vẫn chỉ BGĐ |
 
 ## Sơ đồ luồng
@@ -160,21 +170,21 @@ Dự án chưa có BOQ đã duyệt thì không tạo được RFQ. Vật tư c�
 ### Yêu cầu vật tư và hạn mức A
 
 ```mermaid
-%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Lập MR: PM, Cung ứng,<br/>Trưởng bộ phận Cung ứng,<br/>hoặc tạo từ đề xuất BCH đã<br/>được Phòng CM duyệt"] --> B{"Khối lượng vượt hạn mức<br/>BOQ còn lại?"}
-  B -->|"Có"| C["Server từ chối khi lưu"]
-  B -->|"Không"| D["Trình duyệt: hạn mức A ghi<br/>vào yêu cầu lúc trình"]
-  D --> E{"Giá trị vượt hạn mức A?"}
-  E -->|"Không, hoặc A để trống"| F["PM của dự án duyệt"]
-  E -->|"Vượt"| G["Chỉ Ban giám đốc duyệt"]
-  F --> H["Đã duyệt"]
-  G --> H
-  H --> I["Đáp ứng một phần hoặc Đã<br/>đáp ứng"]
-  D --> J["Từ chối hoặc Đã huỷ, cần<br/>lý do"]
+  A["MR trực tiếp gửi mới hoặc gửi lại"] --> B["Chờ Chỉ huy trưởng kiểm tra"]
+  B -->|Trả về có lý do| A
+  B -->|Đạt| C["Chờ người đã chọn duyệt chi theo A"]
+  D["Đề xuất BCH đã qua Chỉ huy trưởng"] --> C
+  E["MR đã gửi theo luồng cũ"] --> F["Duyệt theo quy tắc cũ"]
+  C -->|Đạt| G["Đáp ứng theo phiếu nhập kho"]
+  F -->|Đạt| G
+  B --> H["Tính mức dùng theo mã vật tư trong BOQ hiện hành"]
+  C --> H
+  F --> H
+  H --> I["Hiện cảnh báo từ 85% trên MR và BOQ"]
 ```
 
-Người yêu cầu không tự duyệt MR; Cung ứng không duyệt MR; Admin duyệt được vì giữ quyền duyệt vượt hạn mức A.
+Máy chủ chốt hạn mức A và người xử lý lúc trình. Chỉ huy trưởng và người duyệt không tự duyệt phiếu của mình. Phiếu vượt khối lượng BOQ còn lại bị chặn khi gửi hoặc duyệt. Khi chưa có A, luồng trong hạn mức áp dụng.
 
 ### Phiếu kho và cảnh báo vật tư
 
@@ -275,7 +285,13 @@ Cung ứng phát RFQ từ dòng BOQ đã duyệt, nhà cung cấp báo giá qua 
 
 ---
 
+### Kiểm tra yêu cầu vật tư (Implemented, [issue #737](https://github.com/daonguyen1610/Nihome31042025/issues/737))
+
+Phiếu mới hoặc gửi lại MUST có bước Chỉ huy trưởng kiểm tra. Phiếu trực tiếp thực hiện bước này trong MR. Phiếu từ đề xuất BCH thực hiện ở phiếu gốc và ghi liên kết khi tạo MR. Kiểm tra đạt chuyển đến người duyệt chi theo hạn mức A đã ghi lúc gửi. Trả về yêu cầu lý do để người lập sửa và gửi lại. Phiếu đã gửi giữ luồng tại lần gửi đó.
+
 ### User Story 4 - Yêu cầu vật tư và hạn mức A (Priority: P1)
+
+Các trường hợp dưới đây mô tả cơ chế duyệt chi và giới hạn BOQ. Phiếu mới phải qua bước kiểm tra ở mục trước. Phiếu đã gửi theo luồng cũ giữ bước CM đã bắt đầu và quy tắc duyệt chi lúc gửi.
 
 CHT, KS QA/QC hoặc QS công trường lập đề xuất vật tư; sau khi Phòng CM duyệt, hệ thống tạo MR. PM, Cung ứng hoặc Trưởng bộ phận Cung ứng cũng lập MR trực tiếp. PM của dự án hoặc Ban giám đốc duyệt theo hạn mức A.
 
@@ -560,13 +576,14 @@ Bên phát triển (tài khoản dungtran1109) gửi file mẫu `BMA_mau_hang_mu
 - **FR-018** (Partial): Chọn nhà cung cấp và hợp đồng mua vào MUST qua Trưởng bộ phận Cung ứng kiểm tra, PM duyệt nếu không quá hạn mức A, Ban giám đốc nếu quá A (PRD v2 mục 4, QT-09 bước 3). Đã giao: hợp đồng mua vào (`002-crm-sales` FR-024). Khoảng trống: trao thầu vẫn chỉ Ban giám đốc.
 - **FR-019** (Partial): Mức dùng của mỗi dòng BOQ MUST bằng (khối lượng MR đã duyệt cộng MR đang chờ duyệt) chia BOQ hiện hành; BOQ hiện hành là BOQ hợp đồng cộng VO đã duyệt (câu 9). Từ 85% (Vàng): cảnh báo trên MR và dòng BOQ cho CHT, QS. Từ 95% (Cam): thêm yêu cầu QS ghi dự báo khối lượng còn cần, báo thêm PM, Mua hàng. Trên 100% (Đỏ): chặn phần MR vượt cho đến khi VO được duyệt, phần trong BOQ vẫn duyệt, báo thêm Phòng CM. Hệ thống MUST NOT chặn việc ghi nhận khối lượng thực tế (câu 10). Không mức nào thêm bước duyệt.
   - Đơn vị vật tư BCH lấy từ dòng BOQ. Khi đổi sang dòng khác đơn vị, người lập phải nhập lại khối lượng. Máy chủ từ chối tạo, sửa hoặc trình phiếu sai đơn vị, kể cả bản nháp cũ.
-  - Đã giao: `BoqLimitRules` xếp mức Vàng từ 85%, Cam từ 95% đến hết 100%, Đỏ khi vượt 100%; mức dùng gộp qua các phiên bản BOQ của cùng mục (`BoqLineage`). Màn yêu cầu nguồn lực của BCH hiện mức (`ConstructionOperationsService`, tính MR đã gửi hoặc đã duyệt cộng yêu cầu BCH chờ CM). Phần vượt hạn mức còn lại bị chặn ở yêu cầu BCH và ở MR của Cung ứng.
-  - Khoảng trống: Kiểm tra chặn ở MR của Cung ứng (`ProcurementService`) chỉ cộng MR đã duyệt, đã nhận một phần, đã nhận đủ, không cộng MR đang chờ duyệt. Chưa hiện mức trên MR của Cung ứng và trên dòng BOQ. Chưa có thông báo theo mức và bước QS ghi dự báo ở mức Cam.
+  - Đã giao: `BoqLimitRules` xếp mức Vàng từ 85%, Cam từ 95% đến hết 100%, Đỏ khi vượt 100%; mức dùng gộp qua các phiên bản BOQ của cùng mục (`BoqLineage`). Đề xuất BCH, danh sách và chi tiết MR, ô chọn khi tạo hoặc sửa MR và chi tiết BOQ hiện hành dùng chung `ResourceBoqCommitments` ([#740](https://github.com/daonguyen1610/Nihome31042025/issues/740)). Cảnh báo hiện từ 85%. Số còn lại trên MR chỉ trừ khối lượng đã duyệt.
+  - Cộng MR chờ Chỉ huy trưởng kiểm tra, chờ duyệt, đã duyệt, đã nhận một phần hoặc đã nhận đủ và khối lượng BCH giữ trên cùng dòng. Khi đề xuất vật tư chuyển thành MR, chỉ tính MR. Không tính phiếu nháp, đã trả lại, bị từ chối, đã hủy hoặc thuộc dự án khác.
+  - Khoảng trống: Chưa thông báo theo mức, yêu cầu QS ghi dự báo ở mức Cam hoặc tách riêng phần vượt để chờ VO. Hệ thống vẫn chặn phiếu vượt hạn mức.
 - **FR-020** (Open decision): Ngưỡng 85% và 95% đang là hằng số trong `BoqLimitRules`. Hiến pháp Principle III yêu cầu giá trị ADMIN cấu hình được không viết cứng; câu 9 không nói ngưỡng có cấu hình được hay không. Cần quyết định giữ hằng số hay đưa vào cài đặt. Chủ sở hữu quyết định: chủ sản phẩm.
 
 - **FR-021** (Implemented): Máy MUST có mã duy nhất không phân biệt hoa thường (2 đến 30 ký tự sau khi bỏ khoảng trắng hai đầu), tên (đến 200 ký tự), loại (Máy thi công, Thiết bị trắc đạc, Công cụ dụng cụ), số máy (tùy chọn, đến 100 ký tự), ngày mua (tùy chọn, không ở tương lai), tình trạng (ghi chú, đến 500 ký tự), nơi đang giữ (Kho công ty hoặc một dự án chưa hoàn thành, chưa hủy), người giữ (nhân viên đang hoạt động, không gồm tài khoản website), chu kỳ bảo trì hoặc hiệu chuẩn (số tháng nguyên 1 đến 120, tùy chọn) và hạn kế tiếp. Chu kỳ và hạn MUST có cùng lúc hoặc cùng không có. Thiết bị trắc đạc dùng hiệu chuẩn, hai loại kia dùng bảo trì. Sửa lý lịch MUST NOT đổi nơi giữ (chỉ phiếu điều chuyển đổi), được đổi người giữ, MUST NOT đổi loại khi máy còn phiếu sửa chữa hoặc hiệu chuẩn chưa xong, và MUST NOT áp dụng cho máy đã ngừng dùng.
 - **FR-022** (Implemented): Máy MUST có trạng thái Đang dùng, Đang sửa hoặc hiệu chuẩn, Ngừng dùng. Máy ngừng dùng MUST NOT bị xóa, MUST giữ lịch sử, MUST NOT nhận phiếu mới hay nhắc hạn, và MUST được chuyển sang Ngừng dùng chỉ khi không còn phiếu điều chuyển hay phiếu sửa chữa đang mở. Người có quyền quản lý MUST dùng lại được máy đã ngừng.
-- **FR-023** (Implemented): Danh sách máy MUST lọc được theo nơi giữ (Kho công ty hoặc dự án), loại, trạng thái, máy quá hạn bảo trì hoặc hiệu chuẩn, và tìm theo mã, tên, số máy. Danh sách MUST hiện nơi giữ, người giữ, hạn kế tiếp và phiếu đang mở. Thiết bị trắc đạc quá hạn hiệu chuẩn MUST hiện cảnh báo nhìn thấy ngay, không chỉ bằng màu.
+- **FR-023** (Implemented): Danh sách và chi tiết máy hiển thị mã máy màu xanh dương. Nhãn riêng cho biết trạng thái và cảnh báo bảo trì. Danh sách máy MUST lọc được theo nơi giữ (Kho công ty hoặc dự án), loại, trạng thái, máy quá hạn bảo trì hoặc hiệu chuẩn, và tìm theo mã, tên, số máy. Danh sách MUST hiện nơi giữ, người giữ, hạn kế tiếp và phiếu đang mở. Thiết bị trắc đạc quá hạn hiệu chuẩn MUST hiện cảnh báo nhìn thấy ngay, không chỉ bằng màu.
 - **FR-024** (Implemented): Phiếu điều chuyển (BB-09) MUST do người có quyền điều chuyển lập, đi từ nơi máy đang ở sang một nơi khác, kèm người xác nhận chọn từ những người đang hoạt động có quyền xác nhận và quyền xem, không phải người lập (hiến pháp Principle X). Mỗi máy MUST chỉ có một phiếu Chờ xác nhận. Máy đang sửa hoặc hiệu chuẩn, đã ngừng dùng, hoặc còn phiếu sửa chữa hay hiệu chuẩn chưa xong MUST NOT điều chuyển được.
 - **FR-025** (Implemented): Vị trí máy MUST chỉ đổi khi người được chọn xác nhận phiếu và ghi tình trạng (bắt buộc, đến 500 ký tự). Khi đó server MUST đổi nơi giữ, đặt người xác nhận làm người giữ, cập nhật tình trạng và báo người lập. Lúc xác nhận server MUST kiểm lại người xác nhận còn hoạt động và còn quyền xác nhận, và nơi nhận còn là kho công ty hoặc dự án chưa hoàn thành, chưa hủy. Người được ủy quyền đang hiệu lực của người được chọn MUST xác nhận thay được (Ủy quyền duyệt); người được chọn vẫn là người giữ máy, lần duyệt thay được ghi lại, và người lập phiếu không được xác nhận thay. Quyền xác nhận nhận máy MUST tính là quyền duyệt khi xét người nhận ủy quyền. Phiếu chờ MUST hiện trong Chờ tôi duyệt. Người lập hoặc người có quyền quản lý MUST hủy được phiếu Chờ xác nhận, và máy ở nguyên chỗ cũ. Thông báo: người được chọn nhận thông báo khi phiếu được lập hoặc bị hủy; người lập nhận thông báo khi phiếu được xác nhận. Hai người cùng lập phiếu cho một máy cùng lúc: chỉ mục duy nhất của phiếu chờ giữ lại một phiếu.
 - **FR-026** (Implemented): Phiếu sửa chữa hoặc hiệu chuẩn (PH-13) MUST do người có quyền lập phiếu tạo, có lý do hoặc mô tả (bắt buộc, đến 1,000 ký tự) và trạng thái Mới, Đang xử lý, Đã xong, Đã hủy. Phiếu MUST chỉ lập được cho máy đang dùng, không có phiếu điều chuyển đang chờ và không có phiếu khác chưa xong. Người có quyền xử lý, không phải người lập, MUST nhận xử lý được phiếu Mới; khi đó máy MUST chuyển sang Đang sửa hoặc hiệu chuẩn. Người lập MUST xác nhận xong và ghi tình trạng, khi đó máy về Đang dùng; phiếu hiệu chuẩn xong MUST ghi lần hiệu chuẩn và tính hạn kế tiếp. Người lập hoặc người có quyền quản lý MUST hủy được phiếu chưa xong. Màn hình MUST hỏi lại trước khi hủy phiếu điều chuyển hoặc phiếu sửa chữa; hủy phiếu đang xử lý đưa máy về Đang dùng. Phiếu hiệu chuẩn MUST chỉ lập được cho thiết bị trắc đạc. Thông báo: mọi người có quyền xử lý, trừ người lập, nhận thông báo khi phiếu được lập; người lập nhận thông báo khi phiếu có người nhận xử lý; người xử lý nhận thông báo khi phiếu xong hoặc bị hủy khi đã nhận xử lý. Phiếu sửa chữa xong không ghi lần bảo trì và không đổi hạn; phiếu hiệu chuẩn xong ghi lần hiệu chuẩn vào ngày hôm nay theo giờ hiển thị của hệ thống.

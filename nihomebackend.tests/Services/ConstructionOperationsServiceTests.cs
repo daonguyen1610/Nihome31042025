@@ -747,6 +747,40 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         Assert.Equal(ConstructionReviewStatus.Draft, draft.Status);
     }
 
+    [Theory]
+    [InlineData(24.99, BoqUsageLevel.Normal)]
+    [InlineData(25, BoqUsageLevel.Yellow)]
+    [InlineData(35, BoqUsageLevel.Orange)]
+    [InlineData(40, BoqUsageLevel.Orange)]
+    [InlineData(40.01, BoqUsageLevel.Red)]
+    public async Task Mr_picker_counts_pending_site_and_direct_requests_without_reducing_approved_balance(
+        decimal submitted, BoqUsageLevel expected)
+    {
+        var id = await SeedMaterialReferencesAsync(100m);
+        SeedMaterialRequest(id, 50m);
+        var site = await _sut.CreateResourceAsync(ProjectId, MaterialRequest(id, 10m), BchUserId, default);
+        await _sut.SubmitResourceAsync(ProjectId, site.Id, site.RowVersion, BchUserId, default);
+        await _sut.SubmitResourceAsync(ProjectId, site.Id, site.RowVersion, BchUserId, default);
+        SeedMaterialRequest(id, submitted, MaterialRequestStatus.Submitted);
+        SeedMaterialRequest(id, 60m, MaterialRequestStatus.Rejected);
+        SeedMaterialRequest(id, 70m, MaterialRequestStatus.Cancelled);
+        SeedMaterialRequest(id, 80m, MaterialRequestStatus.Draft);
+
+        var procurement = new ProcurementService(_db, Mock.Of<INotificationService>(), Mock.Of<IMaterialAlertService>(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<ProcurementService>.Instance, Mock.Of<IPermissionService>());
+        // Filtering the MR list must not filter the commitments used by the picker.
+        var list = await procurement.ListMaterialRequestsAsync(ProjectId,
+            new MaterialRequestListParams { Status = MaterialRequestStatus.Fulfilled });
+        var option = Assert.Single(list.CurrentApprovedBoq!.Lines);
+        Assert.Equal(expected, option.BoqUsageLevel);
+        Assert.Equal(50m, option.RemainingQuantity);
+        var saved = await procurement.ListMaterialRequestsAsync(ProjectId,
+            new MaterialRequestListParams { Status = MaterialRequestStatus.Approved });
+        var line = Assert.Single(Assert.Single(saved.Items).Lines);
+        Assert.Equal(expected, line.BoqUsageLevel);
+        Assert.Equal(50m, line.BoqRemainingQuantity);
+    }
+
     private const int ProcurementUserId = 303;
 
     private async Task<int> SeedMaterialReferencesAsync(decimal approvedQuantity)

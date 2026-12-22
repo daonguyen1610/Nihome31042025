@@ -192,6 +192,7 @@ an entire card or page background in a module colour.
 | CRM and operational projects       | Blue    | Sidebar icon, project hero top rule, `PJ-` code pills     |
 | Design                             | Violet  | Sidebar icon, design detail accent, `DP-` code pills      |
 | Procurement and variation orders   | Amber   | Sidebar icon, procurement and VO rules, `R1` / `HD-` / `VO-` pills |
+| Equipment identifiers              | Blue    | Equipment code pills in lists and detail sheets |
 | Finance                            | Emerald | Sidebar icon, finance KPI strip top rule, voucher pills   |
 | Legal and permits                  | Cyan    | Sidebar icon, permit register project code pills          |
 | Site BCH and schedule extensions   | Orange  | Sidebar icon, EOT left rule, `RR-` / `QA-` / `EOT-` pills |
@@ -493,12 +494,18 @@ Display record identifiers (`PJ-`, `DP-`, `HD-`, `RR-`, `QA-`, `VO-`, `EOT-`,
 module accent. On detail pages, place the code badge inside the `<h1>` element
 alongside the record name so screen readers and heading locators match both.
 
+Equipment codes such as `MTC-002` use `border-info/30 bg-info-soft text-info-strong`
+in the list and detail sheet. Keep the code blue throughout the equipment
+lifecycle. Show service warnings and overdue notices in separate status pills.
+
 ### Status pills
 
 One shared pill: 12px medium text, 2px by 10px padding, full radius, never
 wrapping. Tone comes from the status tone map (`StatusPill.tsx`); construction
 screens use `ConstructionStatusBadge` and `constructionStatus.ts`. Severity and
-status are shown separately.
+status are shown separately. Each construction register must define a tone
+for its statuses and share that mapping with the project view. Keep the
+translated label visible at every screen width.
 
 ### Notices and workflow banners
 

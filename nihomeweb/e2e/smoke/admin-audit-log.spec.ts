@@ -26,6 +26,10 @@ test("activity log page renders shell + retention card for SUPER_ADMIN", async (
     if (!isIgnorable(text)) errors.push(text);
   });
 
+  page.on("response", (response) => {
+    if (response.url().includes("/audit-logs") && response.status() >= 400)
+      errors.push(String(response.status()));
+  });
   await loginInBrowserAs(page, TEST_USERS.superAdmin);
   const res = await page.goto("/admin/activity-log");
   expect(res?.status(), "page responds 2xx").toBeLessThan(400);
@@ -37,6 +41,32 @@ test("activity log page renders shell + retention card for SUPER_ADMIN", async (
 
   // Retention card is gated on SUPER_ADMIN; must be present for this user.
   await expect(page.getByTestId("audit-log-retention-card")).toBeVisible();
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(page.getByTestId("audit-log-retention-card")).toBeVisible();
+    const panel = page.getByTestId("audit-log-filter-card");
+    await expect(panel.getByRole("checkbox")).toHaveCount(0);
+    const view = panel.locator('button[aria-label*=" · "]:visible').first();
+    await expect(view).toBeVisible();
+    const action = (await view.getAttribute("aria-label"))!.split(" · ").pop()!;
+    await panel.locator("input[placeholder]:visible").first().fill(action);
+    await page.waitForResponse(
+      (response) => new URL(response.url()).searchParams.get("search") === action && response.ok(),
+    );
+    await view.click();
+    await expect(page.getByRole("dialog")).toContainText(action);
+    await page.keyboard.press("Escape");
+    await panel.locator("input[placeholder]:visible").first().clear();
+    await page.waitForResponse(
+      (response) =>
+        response.url().includes("/audit-logs?") &&
+        !new URL(response.url()).searchParams.has("search") &&
+        response.ok(),
+    );
+
+    await expect(page.getByRole("button", { name: /xóa|xoá|delete|clear logs/i })).toHaveCount(0);
+  }
 
   expect(errors, "no console errors on /admin/activity-log").toEqual([]);
 });

@@ -1,10 +1,13 @@
+import { ControlBack, ControlProject } from "./components/ControlRecord";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { collectLookupPages } from "@/lib/pagination";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useEffect, useState } from "react";
 import {
-  ArrowLeft,
+  History,
+  FolderOpen,
+  CheckCircle2,
   Check,
   Download,
   Edit3,
@@ -59,6 +62,7 @@ import { formatDateTime, formatMoney, formatNumber, DATE_TIME_2DIGIT } from "@/l
 import { getActiveCurrency, groupNumber } from "@/lib/numberFormat";
 import { randomId } from "@/lib/randomId";
 import { InfoTip } from "@/components/ui/info-tip";
+import { contractStatusClass } from "@/lib/contractStatus";
 import { statusClass } from "./components/procurementValues";
 
 type BoqLineDraft = ProjectBoqRevisionRequest["lines"][number] & { draftId: string };
@@ -351,155 +355,170 @@ const BoqRevisionDetailPage = () => {
   // The sheet cards give way to tabs when the lines come from two or more sheets.
   const tabbed = hasSheetTabs(boq.lines);
   const lifecycle = [
-    { label: t("procurement.boq.history.created"), value: boq.createdAt },
-    { label: t("procurement.boq.history.submitted"), value: boq.submittedAt },
     {
+      tone: "bg-muted-foreground",
+      label: t("procurement.boq.history.created"),
+      value: boq.createdAt,
+    },
+    { tone: "bg-info", label: t("procurement.boq.history.submitted"), value: boq.submittedAt },
+    {
+      tone: boq.status === "Rejected" ? "bg-danger" : "bg-success",
       label:
         boq.status === "Rejected"
           ? t("procurement.boq.history.rejected")
           : t("procurement.boq.history.approved"),
       value: boq.rejectedAt ?? boq.approvedAt,
     },
-    { label: t("procurement.boq.history.updated"), value: boq.updatedAt },
+    {
+      tone: "bg-muted-foreground",
+      label: t("procurement.boq.history.updated"),
+      value: [boq.createdAt, boq.submittedAt, boq.approvedAt, boq.rejectedAt].includes(
+        boq.updatedAt,
+      )
+        ? null
+        : boq.updatedAt,
+    },
   ].filter((item) => item.value);
 
   return (
     <AdminLayout>
-      <div className="space-y-6">
-        <nav
-          aria-label={t("procurement.boq.detail.context")}
-          className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
-        >
-          <span>{project.customerName}</span>
-          <span aria-hidden="true">/</span>
-          <span>
-            {project.code} · {project.name}
-          </span>
-          <span aria-hidden="true">/</span>
-          <span className="font-medium text-foreground">R{boq.revisionNumber}</span>
-        </nav>
-
-        <header className="flex flex-col gap-4 rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 lg:flex-row lg:items-end lg:justify-between erp-surface">
-          <div>
-            <Button asChild variant="ghost" size="sm" className="mb-2 -ml-2">
-              <Link to="/admin/procurement-control">
-                <ArrowLeft className="mr-1.5 h-4 w-4" />
-                {t("common.back")}
-              </Link>
-            </Button>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-                {t("procurement.boq.detail.title", { revision: boq.revisionNumber })}
-              </h1>
-              <Badge variant="outline" className={statusClass[boq.status] ?? ""}>
-                {t(`procurement.status.${boq.status}`)}
-              </Badge>
-              {boq.isFinal && <Badge variant="secondary">{t("procurement.boq.final")}</Badge>}
-            </div>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t("procurement.boq.detail.subtitle")}
-            </p>
-            {sent && unpricedCount > 0 && (
-              <p className="mt-1 text-sm text-warning-strong" data-testid="boq-unpriced-note">
-                {t("boqWorkbook.unpriced.approverNote", { count: groupNumber(unpricedCount) })}
-              </p>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {editable && (
-              <Button variant="outline" onClick={openEdit}>
-                <Edit3 className="mr-2 h-4 w-4" />
-                {t("common.edit")}
-              </Button>
-            )}
-            {canManage && reviewedHere && (boq.status === "Draft" || boq.status === "Rejected") && (
-              <Button
-                onClick={() => {
-                  if (unpricedCount === 0) return void submit();
-                  setUnpricedAck(false);
-                  setUnpricedOpen(true);
-                }}
-                disabled={busy}
-              >
-                <Send className="mr-2 h-4 w-4" />
-                {t("procurement.action.submit")}
-              </Button>
-            )}
-            {canApprove && boq.status === "TenderApproved" && (
-              <Button
-                onClick={() => {
-                  setFormError(null);
-                  setContractId(upstreamContracts.length === 1 ? upstreamContracts[0].id : 0);
-                  setContractOpen(true);
-                }}
-                disabled={busy}
-                data-testid="boq-contract-convert"
-              >
-                <FileSignature className="mr-2 h-4 w-4" />
-                {t("boqWorkbook.contractConvert.action")}
-              </Button>
-            )}
-            {canApprove &&
-              (boq.canDecide || onBehalfOf("BoqRevision", boq.id)) &&
-              reviewedHere &&
-              boq.status === "Submitted" && (
-                <>
-                  <OnBehalfBadge name={onBehalfOf("BoqRevision", boq.id)} />
-                  <Button
-                    onClick={() => {
-                      setFormError(null);
-                      setDecisionReason("");
-                      setDecision(true);
-                    }}
-                    disabled={busy}
-                  >
-                    <Check className="mr-2 h-4 w-4" />
-                    {t("procurement.action.approve")}
-                  </Button>
-                  <Button
-                    variant="destructiveOutline"
-                    onClick={() => {
-                      setFormError(null);
-                      setDecisionReason("");
-                      setDecision(false);
-                    }}
-                    disabled={busy}
-                  >
-                    <X className="mr-2 h-4 w-4" />
-                    {t("procurement.action.reject")}
-                  </Button>
-                </>
+      <div className="min-w-0 space-y-5">
+        <ControlBack
+          to="/admin/procurement-control?tab=boq"
+          label={t("procurement.boq.detail.context")}
+          customer={project.customerName}
+        />
+        <header className="erp-surface overflow-hidden rounded-xl border border-border bg-card">
+          <div className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="mr-1 text-xl font-semibold tracking-tight sm:text-2xl">
+                  {t("procurement.boq.detail.title", { revision: boq.revisionNumber })}
+                </h1>
+                <Badge variant="outline" className={statusClass[boq.status] ?? ""}>
+                  {t(`procurement.status.${boq.status}`)}
+                </Badge>
+                {boq.isFinal && (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-info-strong">
+                    <CheckCircle2 className="h-4 w-4" aria-hidden />
+                    {t("procurement.boq.final")}
+                  </span>
+                )}
+              </div>
+              <ControlProject code={project.code} name={project.name} />
+              {sent && unpricedCount > 0 && (
+                <p className="mt-1 text-sm text-warning-strong" data-testid="boq-unpriced-note">
+                  {t("boqWorkbook.unpriced.approverNote", { count: groupNumber(unpricedCount) })}
+                </p>
               )}
+            </div>
+            <div className="min-w-0 border-t pt-3 lg:shrink-0 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0 lg:text-right">
+              <p className="text-xs font-medium text-muted-foreground">
+                {t("procurement.field.total")}
+              </p>
+              <p
+                data-testid="boq-revision-total"
+                className="mt-1 break-words text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl"
+              >
+                {boqTotalText(
+                  boq.lines.length,
+                  boq.costTotal,
+                  t("boqWorkbook.totalNotEntered"),
+                  (total) => money(total, boq.currency),
+                )}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-workspace/50 px-4 py-3 sm:px-5">
+            <dl
+              aria-label={t("procurement.boq.detail.overview")}
+              className="flex flex-wrap gap-x-8 gap-y-3"
+            >
+              <Datum
+                label={t("procurement.field.preparedBy")}
+                value={boq.preparedByName || t("procurement.boq.detail.notAvailable")}
+              />
+              <Datum
+                label={t("procurement.boq.detail.lastUpdated")}
+                value={dateTime(boq.updatedAt)}
+              />
+              {boq.upstreamContractNumber && (
+                <Datum
+                  label={t("procurement.field.upstreamContract")}
+                  value={boq.upstreamContractNumber}
+                />
+              )}
+            </dl>
+            <div className="flex flex-wrap gap-2 empty:hidden">
+              {editable && (
+                <Button variant="outline" onClick={openEdit}>
+                  <Edit3 className="mr-2 h-4 w-4" />
+                  {t("common.edit")}
+                </Button>
+              )}
+              {canManage &&
+                reviewedHere &&
+                (boq.status === "Draft" || boq.status === "Rejected") && (
+                  <Button
+                    onClick={() => {
+                      if (unpricedCount === 0) return void submit();
+                      setUnpricedAck(false);
+                      setUnpricedOpen(true);
+                    }}
+                    disabled={busy}
+                  >
+                    <Send className="mr-2 h-4 w-4" />
+                    {t("procurement.action.submit")}
+                  </Button>
+                )}
+              {canApprove && boq.status === "TenderApproved" && (
+                <Button
+                  onClick={() => {
+                    setFormError(null);
+                    setContractId(upstreamContracts.length === 1 ? upstreamContracts[0].id : 0);
+                    setContractOpen(true);
+                  }}
+                  disabled={busy}
+                  data-testid="boq-contract-convert"
+                >
+                  <FileSignature className="mr-2 h-4 w-4" />
+                  {t("boqWorkbook.contractConvert.action")}
+                </Button>
+              )}
+              {canApprove &&
+                (boq.canDecide || onBehalfOf("BoqRevision", boq.id)) &&
+                reviewedHere &&
+                boq.status === "Submitted" && (
+                  <>
+                    <OnBehalfBadge name={onBehalfOf("BoqRevision", boq.id)} />
+                    <Button
+                      onClick={() => {
+                        setFormError(null);
+                        setDecisionReason("");
+                        setDecision(true);
+                      }}
+                      disabled={busy}
+                    >
+                      <Check className="mr-2 h-4 w-4" />
+                      {t("procurement.action.approve")}
+                    </Button>
+                    <Button
+                      variant="destructiveOutline"
+                      onClick={() => {
+                        setFormError(null);
+                        setDecisionReason("");
+                        setDecision(false);
+                      }}
+                      disabled={busy}
+                    >
+                      <X className="mr-2 h-4 w-4" />
+                      {t("procurement.action.reject")}
+                    </Button>
+                  </>
+                )}
+            </div>
           </div>
         </header>
-
-        <section
-          aria-labelledby="boq-overview-heading"
-          className="grid gap-4 rounded-xl border border-border/80 bg-card p-5 sm:grid-cols-2 lg:grid-cols-4 erp-surface"
-        >
-          <h2 id="boq-overview-heading" className="sr-only">
-            {t("procurement.boq.detail.overview")}
-          </h2>
-          <Datum
-            label={t("procurement.field.preparedBy")}
-            value={boq.preparedByName ?? `#${boq.preparedByUserId}`}
-          />
-          <Datum
-            label={t("procurement.field.upstreamContract")}
-            value={boq.upstreamContractNumber ?? "—"}
-          />
-          <Datum
-            label={t("procurement.field.total")}
-            value={boqTotalText(
-              boq.lines.length,
-              boq.costTotal,
-              t("boqWorkbook.totalNotEntered"),
-              (total) => money(total, boq.currency),
-            )}
-          />
-          <Datum label={t("procurement.field.lines")} value={String(boq.lines.length)} />
-          <Datum label={t("procurement.boq.detail.lastUpdated")} value={dateTime(boq.updatedAt)} />
-        </section>
 
         {boq.hasWorkbook && (
           <section
@@ -559,39 +578,45 @@ const BoqRevisionDetailPage = () => {
           </section>
         )}
 
-        <section aria-labelledby="boq-lines-heading" className="space-y-3">
-          <div>
-            <h2 id="boq-lines-heading" className="text-lg font-semibold">
-              {t(tenderBoq ? "boqWorkbook.tenderLinesTitle" : "procurement.boq.detail.linesTitle")}
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              {t(
-                tenderBoq
-                  ? "boqWorkbook.tenderLinesHint"
-                  : "procurement.boq.detail.linesDescription",
-              )}
-            </p>
-          </div>
+        <section
+          aria-labelledby="boq-lines-heading"
+          className="erp-surface min-w-0 overflow-hidden rounded-xl border bg-card"
+        >
           <BoqLinesView
             key={boq.id}
+            title={
+              <h2 id="boq-lines-heading" className="flex items-center gap-2 text-lg font-semibold">
+                {t(
+                  tenderBoq ? "boqWorkbook.tenderLinesTitle" : "procurement.boq.detail.linesTitle",
+                )}
+                <InfoTip>
+                  {t(
+                    tenderBoq
+                      ? "boqWorkbook.tenderLinesHint"
+                      : "procurement.boq.detail.linesDescription",
+                  )}
+                </InfoTip>
+              </h2>
+            }
+            revisionTotal={boq.costTotal}
             lines={boq.lines}
             sheetOrder={(boq.sheets ?? []).map((sheet) => sheet.name)}
             currency={boq.currency}
           />
         </section>
 
-        <div className="grid gap-7 lg:grid-cols-2">
-          <section aria-labelledby="boq-context-heading" className="space-y-3 border-t pt-5">
-            <h2 id="boq-context-heading" className="text-lg font-semibold">
+        <div className="grid min-w-0 gap-5 lg:grid-cols-2">
+          <section
+            aria-labelledby="boq-context-heading"
+            className="erp-surface min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-5"
+          >
+            <h2
+              id="boq-context-heading"
+              className="flex items-center gap-2 text-base font-semibold"
+            >
+              <FolderOpen className="h-5 w-5 text-info-strong" aria-hidden />
               {t("procurement.boq.detail.businessContext")}
             </h2>
-            <dl className="grid gap-3 sm:grid-cols-2">
-              <Datum label={t("procurement.boq.detail.customer")} value={project.customerName} />
-              <Datum
-                label={t("procurement.project.label")}
-                value={`${project.code} · ${project.name}`}
-              />
-            </dl>
             <h3 className="text-sm font-semibold">
               {t("procurement.boq.detail.contracts", { count: project.contracts.length })}
             </h3>
@@ -613,24 +638,64 @@ const BoqRevisionDetailPage = () => {
                       {contract.contractNumber}
                     </Link>
                     <span className="text-muted-foreground">
-                      {contract.vendorName ?? project.customerName} ·{" "}
-                      {t(`contracts.status.${contract.status}`)}
+                      {contract.vendorName ?? project.customerName}
                     </span>
+                    <Badge variant="outline" className={contractStatusClass[contract.status]}>
+                      {t(`contracts.status.${contract.status}`)}
+                    </Badge>
                   </li>
                 ))}
               </ul>
             )}
+            <section aria-labelledby="boq-source-heading" className="space-y-2 border-t pt-3">
+              <h3 id="boq-source-heading" className="text-sm font-semibold">
+                {t("procurement.boq.detail.sources")}
+              </h3>
+              {!boq.sourceTenderEstimateRevisionId && !boq.sourceContractAppendixId ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("procurement.boq.detail.noSources")}
+                </p>
+              ) : (
+                <dl className="grid gap-3 sm:grid-cols-2">
+                  {boq.sourceTenderEstimateRevisionId && (
+                    <Datum
+                      label={t("procurement.boq.detail.tenderEstimate")}
+                      value={`#${boq.sourceTenderEstimateRevisionId}`}
+                    />
+                  )}
+                  {boq.sourceContractAppendixId && (
+                    <Datum
+                      label={t("procurement.boq.detail.contractAppendix")}
+                      value={`#${boq.sourceContractAppendixId}`}
+                    />
+                  )}
+                </dl>
+              )}
+            </section>
           </section>
 
-          <section aria-labelledby="boq-history-heading" className="space-y-3 border-t pt-5">
-            <h2 id="boq-history-heading" className="text-lg font-semibold">
+          <section
+            aria-labelledby="boq-history-heading"
+            className="erp-surface min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-5"
+          >
+            <h2
+              id="boq-history-heading"
+              className="flex items-center gap-2 text-base font-semibold"
+            >
+              <History className="h-5 w-5 text-info-strong" aria-hidden />
               {t("procurement.boq.detail.history")}
             </h2>
-            <ol className="space-y-3">
+            <ol className="pl-1">
               {lifecycle.map((item) => (
-                <li key={item.label} className="grid grid-cols-[8px_1fr] gap-3">
-                  <span className="mt-1.5 h-2 w-2 rounded-full bg-primary" />
-                  <div>
+                <li
+                  key={item.label}
+                  className="relative border-l pl-4 pb-4 last:border-transparent last:pb-0"
+                >
+                  <span
+                    aria-hidden
+                    className={`absolute -left-1 top-1.5 h-2 w-2 rounded-full ring-4 ring-card ${item.tone}`}
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                     <p className="text-sm font-medium">{item.label}</p>
                     <p className="text-sm text-muted-foreground">{dateTime(item.value)}</p>
                   </div>
@@ -652,30 +717,6 @@ const BoqRevisionDetailPage = () => {
             )}
           </section>
         </div>
-
-        <section aria-labelledby="boq-source-heading" className="space-y-3 border-t pt-5">
-          <h2 id="boq-source-heading" className="text-lg font-semibold">
-            {t("procurement.boq.detail.sources")}
-          </h2>
-          {!boq.sourceTenderEstimateRevisionId && !boq.sourceContractAppendixId ? (
-            <p className="text-sm text-muted-foreground">{t("procurement.boq.detail.noSources")}</p>
-          ) : (
-            <dl className="grid gap-3 sm:grid-cols-2">
-              {boq.sourceTenderEstimateRevisionId && (
-                <Datum
-                  label={t("procurement.boq.detail.tenderEstimate")}
-                  value={`#${boq.sourceTenderEstimateRevisionId}`}
-                />
-              )}
-              {boq.sourceContractAppendixId && (
-                <Datum
-                  label={t("procurement.boq.detail.contractAppendix")}
-                  value={`#${boq.sourceContractAppendixId}`}
-                />
-              )}
-            </dl>
-          )}
-        </section>
       </div>
 
       <Dialog

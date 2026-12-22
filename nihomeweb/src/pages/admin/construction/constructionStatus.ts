@@ -1,9 +1,14 @@
+import type { ScheduleExtensionStatus } from "@/services/scheduleExtensionsApi";
+import type { VariationOrderStatus } from "@/services/variationOrdersApi";
+import type { MaterialSampleStatus } from "@/services/materialSamplesApi";
+import type { RfiStatus } from "@/services/rfisApi";
+import type { SiteSubmittalStatus } from "@/services/siteSubmittalsApi";
 import type {
   AcceptanceStatus,
   AsBuiltStatus,
   BoqUsageLevel,
   ConstructionTaskStatus,
-  ConstructionWorkflowStatus,
+  ConstructionResourceRequestResponse,
   HandoverStatus,
   HseViolationSeverity,
   HseViolationStatus,
@@ -37,11 +42,57 @@ export const STATUS_SURFACE_CLASS: Record<StatusTone, string> = {
   danger: "chip-danger",
 };
 
-export const REVIEW_STATUS_TONE: Record<ConstructionWorkflowStatus, StatusTone> = {
+export const REVIEW_STATUS_TONE: Record<ConstructionResourceRequestResponse["status"], StatusTone> =
+  {
+    Draft: "muted",
+    PendingCmReview: "info",
+    CmApproved: "success",
+    CmRejected: "danger",
+    PendingResourceSiteCheck: "info",
+    PendingResourceApproval: "indigo",
+    ResourceReturned: "warning",
+    ResourceApproved: "success",
+    MaterialRequestSubmitted: "indigo",
+  };
+
+export const RFI_STATUS_TONE: Record<RfiStatus, StatusTone> = {
+  Open: "info",
+  Answered: "warning",
+  Closed: "success",
+};
+
+export const MATERIAL_SAMPLE_STATUS_TONE: Record<MaterialSampleStatus, StatusTone> = {
   Draft: "muted",
-  PendingCmReview: "info",
-  CmApproved: "success",
-  CmRejected: "danger",
+  Submitted: "info",
+  Passed: "success",
+  PassedWithComments: "warning",
+  Failed: "danger",
+  Cancelled: "muted",
+};
+
+export const VARIATION_ORDER_STATUS_TONE: Record<VariationOrderStatus, StatusTone> = {
+  Draft: "muted",
+  Submitted: "info",
+  Checked: "warning",
+  Approved: "success",
+  Returned: "danger",
+};
+
+export const SCHEDULE_EXTENSION_STATUS_TONE: Record<ScheduleExtensionStatus, StatusTone> = {
+  Draft: "muted",
+  Submitted: "info",
+  Approved: "success",
+  Returned: "danger",
+};
+
+export const SITE_SUBMITTAL_STATUS_TONE: Record<SiteSubmittalStatus, StatusTone> = {
+  Planned: "muted",
+  Submitted: "info",
+  ChangesRequested: "warning",
+  Approved: "success",
+  Distributed: "success",
+  Recalled: "danger",
+  Cancelled: "muted",
 };
 
 export const QA_QC_STATUS_TONE: Record<QaQcDossierStatus, StatusTone> = {

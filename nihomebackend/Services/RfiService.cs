@@ -14,11 +14,11 @@ namespace NihomeBackend.Services;
 /// </summary>
 public interface IRfiService
 {
-    Task<IReadOnlyList<RfiResponse>> ListAsync(int projectId, CancellationToken ct);
+    Task<IReadOnlyList<RfiResponse>> ListAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null);
     Task<RfiResponse?> GetAsync(int projectId, int id, CancellationToken ct);
     Task<RfiRespondersResponse> GetRespondersAsync(int projectId, CancellationToken ct);
     /// <summary>The design department head's queue: RFIs sent to Thiết kế without a named person.</summary>
-    Task<IReadOnlyList<RfiQueueItem>> ListQueueAsync(int userId, CancellationToken ct);
+    Task<IReadOnlyList<RfiQueueItem>> ListQueueAsync(int userId, CancellationToken ct, ConstructionProjectPage? page = null);
     /// <summary>Active members of the design department the head can assign.</summary>
     Task<IReadOnlyList<RfiResponderOption>> GetDesignersAsync(CancellationToken ct);
     Task<RfiResponse?> AssignAsync(int id, RfiAssignRequest request, int userId, CancellationToken ct);
@@ -45,10 +45,13 @@ public sealed class RfiService(
     public const string AnsweredTemplate = "construction.rfi.answered";
     public const string QueuedTemplate = "construction.rfi.queued";
 
-    public async Task<IReadOnlyList<RfiResponse>> ListAsync(int projectId, CancellationToken ct)
+    public async Task<IReadOnlyList<RfiResponse>> ListAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null)
     {
-        var items = await Query().AsNoTracking().Where(x => x.OperationalProjectId == projectId)
-            .OrderByDescending(x => x.Number).ToListAsync(ct);
+        var query = Query().AsNoTracking().Where(x => x.OperationalProjectId == projectId)
+            ;
+        if (page?.Id is int id) query = query.Where(x => x.Id == id);
+        var ordered = query.OrderByDescending(x => x.Number);
+        var items = page is null ? await ordered.ToListAsync(ct) : await page.ReadAsync(ordered, ct);
         var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
         return items.Select(x => Map(x, today)).ToList();
     }
@@ -171,15 +174,17 @@ public sealed class RfiService(
         return await GetAsync(projectId, id, ct);
     }
 
-    public async Task<IReadOnlyList<RfiQueueItem>> ListQueueAsync(int userId, CancellationToken ct) =>
-        await db.Rfis.AsNoTracking()
+    public async Task<IReadOnlyList<RfiQueueItem>> ListQueueAsync(int userId, CancellationToken ct, ConstructionProjectPage? page = null)
+    {
+        var query = db.Rfis.AsNoTracking()
             .Where(x => x.AssignedToUserId == userId && x.AwaitingAssignment && x.Status == RfiStatus.Open)
             .OrderBy(x => x.RequiredBy).ThenBy(x => x.Id)
             .Select(x => new RfiQueueItem(x.Id, x.OperationalProjectId, x.OperationalProject.Code, x.OperationalProject.Name,
                 "RFI-" + (x.Number < 10 ? "0" : "") + x.Number, x.WorkItem, x.Subject,
                 DateTime.SpecifyKind(x.RequiredBy, DateTimeKind.Utc), x.RequestedBy.FullName ?? x.RequestedBy.PhoneNumber ?? "",
-                DateTime.SpecifyKind(x.CreatedAt, DateTimeKind.Utc), Convert.ToBase64String(x.RowVersion)))
-            .ToListAsync(ct);
+                DateTime.SpecifyKind(x.CreatedAt, DateTimeKind.Utc), Convert.ToBase64String(x.RowVersion)));
+        return page is null ? await query.ToListAsync(ct) : await page.ReadAsync(query, ct);
+    }
 
     public async Task<IReadOnlyList<RfiResponderOption>> GetDesignersAsync(CancellationToken ct)
     {

@@ -1,14 +1,14 @@
 import { useUiError } from "@/hooks/useUiError";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
-import { collectLookupPages } from "@/lib/pagination";
+import { ProcurementRegister } from "./ProcurementRegister";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { personOption } from "@/lib/people";
 import { ChevronRight, MoveHorizontal, Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
-import { ProjectBar } from "@/components/admin/ProjectBar";
+import { ProcurementProjectBar } from "./ProcurementProjectBar";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
@@ -63,6 +63,16 @@ const statuses: RfqStatus[] = [
 const emptyReferences: RfqReferences = { revisions: [], vendors: [], owners: [], documents: [] };
 
 export default function RfqPage() {
+  const [params] = useSearchParams();
+  if (Number(params.get("projectId")) > 0) return <RfqProjectPage />;
+  return (
+    <AdminLayout>
+      <ProcurementRegister group="rfqs" />
+    </AdminLayout>
+  );
+}
+
+function RfqProjectPage() {
   const uiError = useUiError();
   const { t } = useI18n();
   const [params, setParams] = useSearchParams();
@@ -79,12 +89,8 @@ export default function RfqPage() {
     setLoading(true);
     setError("");
     (async () => {
-      const first = (
-        await collectLookupPages((page) =>
-          adminApi.listOperationalProjects({ pageSize: 100, page }),
-        )
-      ).data;
-      const rows = first.items;
+      const { data } = await adminApi.listOperationalProjects({ projectId, page: 1, pageSize: 1 });
+      const rows = data.items;
       if (!cancelled) setProjects(rows);
     })()
       .catch((e) => {
@@ -96,19 +102,29 @@ export default function RfqPage() {
     return () => {
       cancelled = true;
     };
-  }, [retry, uiError]);
+  }, [projectId, retry, uiError]);
   const project = projects.find((x) => x.id === projectId);
   return (
     <AdminLayout>
       <div className="space-y-6">
-        <PageHeader title={t("rfq.title")} description={t("rfq.subtitle")} />
+        <PageHeader
+          title={t("rfq.title")}
+          description={t("rfq.subtitle")}
+          actions={
+            <Button asChild variant="outline">
+              <Link to={`/admin/procurement-control/rfqs?scope=${projectId}`}>
+                {t("procurement.register.back")}
+              </Link>
+            </Button>
+          }
+        />
         {loading ? (
           <PageLoading />
         ) : error ? (
           <PageError message={error} onRetry={() => setRetry((x) => x + 1)} />
         ) : (
           <>
-            <ProjectBar
+            <ProcurementProjectBar
               id="rfq-project"
               label={t("procurement.project.label")}
               placeholder={t("procurement.project.placeholder")}

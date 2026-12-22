@@ -293,6 +293,7 @@ public class CapabilityDocumentsController(
             return NotFound(new { message = "Không tìm thấy hồ sơ nào." });
         }
 
+        var included = new List<int>();
         var buffer = new MemoryStream();
         using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
         {
@@ -310,19 +311,33 @@ public class CapabilityDocumentsController(
                 await using var entryStream = entry.Open();
                 await using var fileStream = System.IO.File.OpenRead(fullPath);
                 await fileStream.CopyToAsync(entryStream, ct);
+                included.Add(doc.Id);
             }
         }
 
         buffer.Position = 0;
-        audit.Log(new AuditEvent
+        return new CapabilityZipResult(buffer, included, audit)
         {
-            Action = "capability-doc.download-zip",
-            ResourceType = EntityTypes.CapabilityDocument,
-            Message = $"Downloaded {docs.Count} documents as ZIP.",
-        });
+            FileDownloadName = $"capability-documents-{DateTime.UtcNow:yyyyMMddHHmmss}.zip",
+        };
+    }
 
-        var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
-        return File(buffer, "application/zip", $"capability-documents-{timestamp}.zip");
+    private sealed class CapabilityZipResult(Stream stream, List<int> ids, IAuditLogger logger)
+        : FileStreamResult(stream, "application/zip")
+    {
+        public override async Task ExecuteResultAsync(ActionContext context)
+        {
+            await base.ExecuteResultAsync(context);
+            if (context.HttpContext.RequestAborted.IsCancellationRequested ||
+                context.HttpContext.Response.StatusCode != 200 || ids.Count == 0) return;
+            logger.Log(new AuditEvent
+            {
+                Action = "capability-doc.download-zip",
+                ResourceType = EntityTypes.CapabilityDocument,
+                Message = $"Downloaded {ids.Count} documents as ZIP.",
+                Metadata = new { documentIds = ids },
+            });
+        }
     }
 
     // ---------- helpers ----------

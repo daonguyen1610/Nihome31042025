@@ -1,12 +1,13 @@
+import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
+import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { useUiError } from "@/hooks/useUiError";
 import { useAppSelector } from "@/store";
 import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
-import { collectLookupPages } from "@/lib/pagination";
 import ConstructionStatTile from "./ConstructionStatTile";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -84,7 +85,6 @@ import {
   type AcceptanceStatus,
   type CreateAcceptanceRecordRequest,
   type ConstructionTaskResponse,
-  type DesignProjectListItemResponse,
   type UpdateAcceptanceRecordRequest,
   type UserDirectoryItemResponse,
 } from "@/services/adminApi";
@@ -157,22 +157,33 @@ export function AcceptanceRecordsPanel({
   scope = "execute",
 }: DesignProjectScopeProps) {
   const uiError = useUiError();
+  const projectFilter = useContext(ConstructionProjectFilterContext);
   const { t } = useI18n();
   const { toast } = useToast();
   const { has } = usePermissions();
-  const canReadDossiers = has(ADMIN_PERMS.designProjects);
   const canManage = has(ADMIN_PERMS.constructionAcceptanceManage);
   const canApprove = scope === "review" && has(ADMIN_PERMS.constructionAcceptanceApprove);
   const currentUserId = useAppSelector((state) => state.auth.user?.userId);
 
-  const [projects, setProjects] = useState<DesignProjectListItemResponse[]>([]);
   const [people, setPeople] = useState<UserDirectoryItemResponse[]>([]);
   const [tasks, setTasks] = useState<ConstructionTaskResponse[]>([]);
+  const [taskSearch, setTaskSearch] = useState("");
+  const taskTerm = useDebouncedValue(taskSearch);
+  const [taskLabels, setTaskLabels] = useState<Record<string, string>>({});
+  const [formProjectId, setFormProjectId] = useState<number | null>(null);
   const projectId = designProjectId ?? undefined;
   // Q-16: records belong to the Project; a source dossier is optional.
   const canCreate = operationalProjectId != null || projectId != null;
   const [createDossierId, setCreateDossierId] = useState<number | null>(null);
-  const [taskId, setTaskId] = useState<number | undefined>();
+  const [taskFilter, setTaskFilter] = useState<{
+    taskId: number;
+    projectId?: number | null;
+    designProjectId?: number;
+  }>();
+  const taskId =
+    taskFilter?.projectId === operationalProjectId && taskFilter?.designProjectId === projectId
+      ? taskFilter?.taskId
+      : undefined;
   const [responsibleUserId, setResponsibleUserId] = useState<number | undefined>();
   const [acceptanceFrom, setAcceptanceFrom] = useState("");
   const [acceptanceTo, setAcceptanceTo] = useState("");
@@ -236,17 +247,6 @@ export function AcceptanceRecordsPanel({
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      try {
-        if (!canReadDossiers) return;
-        const res = await collectLookupPages((page) =>
-          adminApi.listDesignProjects({ pageSize: 200, page }),
-        );
-        if (!cancelled) setProjects(res.data.items ?? []);
-      } catch {
-        // Project dropdown is optional — the list still loads without it.
-      }
-    })();
     void adminApi
       .getPeopleDirectory()
       .then(({ data }) => {
@@ -258,29 +258,46 @@ export function AcceptanceRecordsPanel({
     return () => {
       cancelled = true;
     };
-  }, [canReadDossiers]);
+  }, []);
 
+  const taskProjectId = formOpen ? (formProjectId ?? operationalProjectId) : operationalProjectId;
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        // Any task of the Project may be accepted, whichever dossier it came from.
-        const res = await collectLookupPages((page) =>
-          adminApi.listConstructionTasks(
-            operationalProjectId != null
-              ? { operationalProjectId, pageSize: 200, page }
-              : { designProjectId: projectId, pageSize: 200, page },
-          ),
-        );
-        if (!cancelled) setTasks(res.data.items ?? []);
-      } catch {
-        if (!cancelled) setTasks([]);
-      }
-    })();
+    let active = true;
+    void adminApi
+      .listConstructionTasks({
+        operationalProjectId: taskProjectId ?? undefined,
+        designProjectId: taskProjectId == null ? projectId : undefined,
+        page: 1,
+        pageSize: 20,
+        search: taskTerm.trim() || undefined,
+      })
+      .then(({ data }) => {
+        if (active) setTasks(data.items ?? []);
+      })
+      .catch(() => {
+        if (active) setTasks([]);
+      });
     return () => {
-      cancelled = true;
+      active = false;
     };
-  }, [operationalProjectId, projectId]);
+  }, [taskProjectId, projectId, taskTerm]);
+
+  function taskOptions(selected: string) {
+    const options = tasks.map((task) => ({
+      value: String(task.id),
+      label: `${task.taskCode} — ${task.name}`,
+    }));
+    if (selected && taskLabels[selected] && !options.some(({ value }) => value === selected)) {
+      options.unshift({ value: selected, label: taskLabels[selected] });
+    }
+    return options;
+  }
+
+  function rememberTask(value: string) {
+    const task = tasks.find((item) => String(item.id) === value);
+    if (task)
+      setTaskLabels((current) => ({ ...current, [value]: `${task.taskCode} — ${task.name}` }));
+  }
 
   // The server matches the creator, the submitter, the linked task owner and the Project PM.
   const responsibleOptions = useMemo(
@@ -375,6 +392,7 @@ export function AcceptanceRecordsPanel({
   );
 
   const openCreate = () => {
+    setFormProjectId(null);
     setEditingId(null);
     setForm({
       title: "",
@@ -393,6 +411,12 @@ export function AcceptanceRecordsPanel({
   };
 
   const openEdit = (r: AcceptanceRecordResponse) => {
+    setFormProjectId(r.operationalProjectId ?? null);
+    if (r.constructionTaskId != null && r.constructionTaskName) {
+      const id = r.constructionTaskId;
+      const label = r.constructionTaskName;
+      setTaskLabels((current) => ({ ...current, [id]: label }));
+    }
     setEditingId(r.id);
     setForm({
       title: r.title,
@@ -674,6 +698,7 @@ export function AcceptanceRecordsPanel({
   ];
 
   const hasActiveFilters = Boolean(
+    projectFilter?.projectId ||
     taskId ||
     responsibleUserId ||
     acceptanceFrom ||
@@ -684,8 +709,10 @@ export function AcceptanceRecordsPanel({
     overdueOnly,
   );
 
-  const clearFilters = useCallback(() => {
-    setTaskId(undefined);
+  const clearFilters = () => {
+    if (projectFilter?.projectId != null) projectFilter.select("all");
+    setTaskFilter(undefined);
+    setTaskSearch("");
     setResponsibleUserId(undefined);
     setAcceptanceFrom("");
     setAcceptanceTo("");
@@ -693,7 +720,8 @@ export function AcceptanceRecordsPanel({
     setSearch("");
     setOpenOnly(false);
     setOverdueOnly(false);
-  }, []);
+    setPage(1);
+  };
 
   const rowClickable = useCallback(
     (r: AcceptanceRecordResponse) => ({
@@ -755,14 +783,23 @@ export function AcceptanceRecordsPanel({
               <SearchableSelect
                 options={[
                   { value: "", label: t("acceptance.filter.task.all") },
-                  ...tasks.map((task) => ({
-                    value: String(task.id),
-                    label: `${task.taskCode} — ${task.name}`,
-                  })),
+                  ...taskOptions(taskId == null ? "" : String(taskId)),
                 ]}
                 value={taskId != null ? String(taskId) : ""}
+                searchValue={taskSearch}
+                onSearchValueChange={setTaskSearch}
+                shouldFilter={false}
                 onChange={(value) => {
-                  setTaskId(value ? Number(value) : undefined);
+                  rememberTask(value);
+                  setTaskFilter(
+                    value
+                      ? {
+                          taskId: Number(value),
+                          projectId: operationalProjectId,
+                          designProjectId: projectId,
+                        }
+                      : undefined,
+                  );
                   setPage(1);
                 }}
                 placeholder={t("acceptance.filter.task.all")}
@@ -805,6 +842,13 @@ export function AcceptanceRecordsPanel({
                 </SelectContent>
               </Select>
             </FieldScope>
+            <ConstructionProjectFilter
+              onChange={() => {
+                setTaskFilter(undefined);
+                setTaskSearch("");
+                setPage(1);
+              }}
+            />
             <FieldScope>
               <Label>{t("acceptance.filter.search")}</Label>
               <div className="relative">
@@ -1441,13 +1485,16 @@ export function AcceptanceRecordsPanel({
               <SearchableSelect
                 options={[
                   { value: "", label: t("acceptance.filter.task.none") },
-                  ...tasks.map((task) => ({
-                    value: String(task.id),
-                    label: `${task.taskCode} — ${task.name}`,
-                  })),
+                  ...taskOptions(form.constructionTaskId),
                 ]}
                 value={form.constructionTaskId}
-                onChange={(value) => setForm({ ...form, constructionTaskId: value })}
+                searchValue={taskSearch}
+                onSearchValueChange={setTaskSearch}
+                shouldFilter={false}
+                onChange={(value) => {
+                  rememberTask(value);
+                  setForm({ ...form, constructionTaskId: value });
+                }}
                 placeholder={t("acceptance.filter.task.none")}
               />
             </FieldScope>

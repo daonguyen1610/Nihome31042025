@@ -12,6 +12,14 @@
 
 Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện khởi công, vận hành công trường của BCH (nhật ký, đề xuất nguồn lực, RFI), chất lượng (QA/QC, nghiệm thu từng phần, punchlist, hoàn công), HSE, QS hai chiều, bàn giao. Hợp đồng kỹ thuật bắt buộc là mục 13 của `docs/application_developer.md` và phần Module 4 của hiến pháp. Nhà cung cấp, hợp đồng đầu vào, thanh toán và VO ở `006` và `007`. Module 4 chỉ tham chiếu bằng mã ổn định, không chép dữ liệu gốc.
 
+### Danh sách Thi công, BCH và CM
+
+- **Implemented**: Các sổ Thi công, BCH và CM hiển thị nhãn trạng thái bằng chữ và màu theo từng nghiệp vụ.
+- **Implemented**: Mở danh sách Thi công, BCH và CM trên mọi dự án người dùng có quyền xem. Dự án là bộ lọc tùy chọn. Máy chủ áp dụng quyền truy cập, tìm kiếm và bộ lọc trước khi đếm và phân trang. Mỗi yêu cầu chỉ tải trang đang xem. Mở hồ sơ giữ đúng dự án và quy trình hiện có. Người dùng vào dự án cụ thể khi lập hồ sơ hoặc làm việc với tiến độ chi tiết.
+- **Implemented**: Danh sách liên dự án ghi rõ mã hoặc tên hồ sơ theo từng loại, dự án vận hành, trạng thái và ngày tương ứng. Điện thoại hiển thị nhãn ngay cạnh dữ liệu. Bảng trên máy tính giữ tiêu đề kể cả khi không có kết quả.
+- **Implemented**: Danh sách mặc định hiển thị **Tất cả dự án**. Chọn **Dự án** cạnh ô tìm kiếm. Máy chủ áp dụng đồng thời dự án, từ khóa và trạng thái. Đề xuất nguồn lực lọc thêm theo loại. Đổi dự án giữ các bộ lọc khác và quay về trang đầu. Thanh thông tin dự án dùng khi mở khu vực làm việc của dự án.
+- **Implemented**: Đề xuất nguồn lực mở trang chi tiết từ danh sách BCH và CM. Trang có mã, lý do, tình trạng, dữ liệu cần và lịch sử duyệt của hồ sơ. Người dùng quay lại danh sách theo dự án và thao tác theo quyền hiện hành.
+
 ## Trạng thái giao hàng
 
 | Thành phần | Trạng thái | Ghi chú |
@@ -44,6 +52,19 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 ## Sơ đồ luồng
 
 Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 6, User Story 10, FR-003 đến FR-017 và FR-051 đến FR-058. Khi hành vi đổi, sửa sơ đồ cùng PR.
+
+### Tìm và lọc hồ sơ
+
+```mermaid
+flowchart LR
+  A["Mở danh sách"] --> B["Hiện hồ sơ thuộc các dự án được xem"]
+  B --> C["Nhập từ khóa hoặc lọc dự án và trạng thái"]
+  C --> D["Máy chủ lọc, đếm rồi trả trang đầu"]
+  D --> E["Chuyển trang"]
+  D --> F["Mở hồ sơ"]
+  F --> G["Chi tiết đề xuất nguồn lực và thao tác theo quyền"]
+  G --> D
+```
 
 ### Hai giai đoạn: chuẩn bị rồi thi công
 
@@ -107,20 +128,20 @@ Dòng chậm là dòng có độ lệch âm lớn hơn ngưỡng. Công việc c
 ### Đề xuất nguồn lực
 
 ```mermaid
-%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["BCH lập đề xuất: vật tư,<br/>máy hoặc nhân công"] --> B["Gửi"]
-  B --> C{"Vật tư vượt khối lượng BOQ<br/>còn lại?"}
-  C -->|"Có"| D["Chặn đến khi có VO được<br/>duyệt"]
-  D --> B
-  C -->|"Không"| E["Phòng CM duyệt, người lập<br/>không tự duyệt"]
-  E --> F{"Loại đề xuất"}
-  F -->|"Vật tư"| G["Tạo và gửi MR: luồng PM<br/>hoặc Ban giám đốc theo hạn<br/>mức"]
-  F -->|"Máy, nhân công"| H["Chuyển Cung ứng ký hợp<br/>đồng đầu vào, Tài chính<br/>thanh toán"]
-  H --> I["Xác nhận cung ứng: không<br/>tạo duyệt QS hay đề nghị<br/>thanh toán"]
+  A["Gửi mới hoặc gửi lại"] --> B["Chọn Chỉ huy trưởng và người duyệt theo A"]
+  B --> C{"Chỉ huy trưởng xác nhận?"}
+  C -->|Trả về| A
+  C -->|Vật tư đạt| D["Tạo MR chờ duyệt chi"]
+  C -->|Máy hoặc nhân công đạt| E["Chờ PM hoặc Ban giám đốc duyệt chi"]
+  E -->|Trả về| A
+  E -->|Đạt| F["Chuyển Cung ứng để gắn hợp đồng"]
+  G["Phiếu đã gửi trước khi đổi luồng"] --> H["Phòng CM duyệt theo luồng cũ"]
+  H --> D
+  H --> F
 ```
 
-Đề xuất vượt hạn mức hoặc ngoài kế hoạch cần CM duyệt cấp 2 trước khi chuyển Cung ứng. Một đề xuất gắn đúng một hợp đồng đầu vào.
+Hệ thống lưu giá trị và hạn mức A lúc gửi. Phiếu đã gửi giữ luồng cũ đến khi kết thúc hoặc được trả về cho lần gửi mới. Một đề xuất máy hoặc nhân công đã duyệt gắn một hợp đồng đầu vào.
 
 ### Nhật ký công trường
 
@@ -353,6 +374,8 @@ BCH ghi nhật ký, lập biên bản nghiệm thu từng phần và punchlist. 
 
 ### User Story 4 - Đề xuất nguồn lực và chuyển Cung ứng (Priority: P1)
 
+Hành vi CM trong mục này mô tả phiếu đã gửi theo luồng cũ. Với lần gửi mới hoặc gửi lại, áp dụng FR-023a.
+
 BCH đề xuất vật tư, máy, nhân công. Vật tư đi qua MR theo BOQ hợp đồng. Máy và nhân công qua CM duyệt, Cung ứng ký hợp đồng, Tài chính thanh toán.
 
 **Why this priority**: kiểm soát chi phí theo ngân sách và hạn mức.
@@ -520,7 +543,7 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
 - **FR-009** (Implemented): Punchlist MUST có trạng thái Mở, Đang xử lý, Đã sửa, Đã xác nhận, Đã huỷ, cờ Trễ hạn, số lần mở lại. Máy chủ tính số ngày trễ (`overdueDays`) bằng ngày hiện tại theo UTC trừ ngày đến hạn. Lỗi Đã sửa vẫn tính trễ trong khi chờ xác nhận. Lỗi Đã xác nhận, Đã huỷ, chưa đến hạn, đến hạn hôm nay hoặc không có hạn trả về 0. CM và BCH thấy số ngày trên nhãn Trễ hạn khi giá trị lớn hơn 0.
 - **FR-010** (Partial): QA/QC MUST ghi bằng chứng bằng mã tài liệu dự án đang hoạt động, phân loại: biên bản nghiệm thu, mẫu, kết quả thí nghiệm, chứng chỉ vật liệu, nhật ký công trường, khác. Checklist bắt buộc theo loại dự án chưa có. Hệ thống nạp sẵn 19 mẫu nghiệm thu nội bộ BB-07 (mã `BB07-I010-01` đến `19`, từ biểu mẫu TC-M28 `I010-01` đến `I010-19`) đã phát hành ở mọi môi trường, chọn tự do; Phòng CM sửa bằng phiên bản mới, khởi động lại không ghi đè hay nhân đôi (issue #520). Mẫu lấy từ biểu mẫu TC-M28, mỗi file Excel một mẫu theo loại công việc; nội dung chép đúng biểu mẫu, không tự thêm hạng mục hay tiêu chí đạt. Tên mẫu có đủ tiếng Việt, Anh, Trung, Nhật. Việc nạp chỉ thêm mẫu còn thiếu theo mã. Hồ sơ QA/QC giữ ảnh chụp mẫu (`TemplateSnapshotJson`) nên không đổi khi mẫu đổi.
 - **FR-011** (Implemented): QA/QC, HSE, Punchlist, nhật ký, QS Upstream và QS Downstream MUST là các bản ghi riêng, mỗi bản ghi có liên kết dự án và WBS, vòng đời, người chịu trách nhiệm, bằng chứng, thời điểm và kiểm soát đồng thời.
-- **FR-012** (Implemented): Đề xuất nguồn lực MUST có loại vật tư, máy, nhân công. Mọi đề xuất đã gửi MUST qua Phòng CM duyệt (quyền `construction.resource-request.cm-review`), người lập không tự duyệt. Đề xuất vật tư vượt khối lượng BOQ còn lại MUST bị chặn khi gửi cho đến khi có VO được duyệt. Phòng CM duyệt đề xuất vật tư thì hệ thống tạo và gửi MR; MR đi luồng PM hoặc Ban giám đốc theo hạn mức A (`006-procurement-boq`). Máy và nhân công sau Phòng CM chuyển thẳng Cung ứng.
+- **FR-012** (Implemented): Đề xuất nguồn lực MUST có loại vật tư, máy, nhân công. Phiếu đã gửi theo luồng cũ MUST qua Phòng CM duyệt (quyền `construction.resource-request.cm-review`), người lập không tự duyệt. Đề xuất vật tư vượt khối lượng BOQ còn lại MUST bị chặn khi gửi cho đến khi có VO được duyệt. Phòng CM duyệt đề xuất vật tư thì hệ thống tạo và gửi MR; MR đi luồng PM hoặc Ban giám đốc theo hạn mức A (`006-procurement-boq`). Máy và nhân công sau Phòng CM chuyển thẳng Cung ứng.
 - **FR-013** (Implemented): Xác nhận cung ứng máy hoặc nhân công MUST yêu cầu hợp đồng đầu vào đã ký hoặc đang thực hiện và một tài liệu bằng chứng, không tạo duyệt QS hay thanh toán.
 - **FR-014** (Implemented): Mọi lần chuyển trạng thái MUST ghi người, thời điểm, ý kiến và phiên bản được xem. Dự án, khu vực và tab MUST giữ trên URL.
 - **FR-015** (Implemented): Hồ sơ bàn giao MUST có Bản nháp, Sẵn sàng bàn giao, Đã bàn giao, Mở lại, Đã huỷ, và điều kiện sẵn sàng như User Story 5. Quyền bàn giao MUST tách thành mở màn hình, xem và xuất mọi dự án, tạo sửa xóa trong phạm vi, sửa mọi dự án, hoàn tất.
@@ -532,6 +555,7 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
 - **FR-020** (Partial): Yêu cầu nguồn lực vật tư của BCH MUST hiện mức dùng BOQ của dòng (Vàng, Cam, Đỏ) và MUST chặn phần vượt hạn mức còn lại cho đến khi có VO được duyệt. Quy tắc ngưỡng, cách tính, phần đã giao và khoảng trống ghi ở `006-procurement-boq` FR-019.
 - **FR-021** (Partial): Điều kiện thanh toán đầu vào (hợp đồng đầu vào đã ký, phiếu nhập kho hợp lệ khi có vật tư, QS đầu vào đã duyệt) SHOULD chuyển hồ sơ cho Kế toán xem xét, không tự thanh toán. Đã giao: đề nghị thanh toán chỉ gắn QS đầu vào đã được Phòng CM duyệt và còn hiệu lực; QS bị thay thế thì đề nghị phải tạo revision. Khoảng trống: chưa bắt buộc phiếu nhập kho và hợp đồng đã ký (xem `007-finance` FR-012).
 - **FR-022** (Target): Màn hình BCH SHOULD ưu tiên mobile cho mạng yếu, có thử lại an toàn và làm việc offline. Màn hình CM ưu tiên desktop.
+- **FR-023a** (Implemented, [issue #737](https://github.com/daonguyen1610/Nihome31042025/issues/737) và [issue #738](https://github.com/daonguyen1610/Nihome31042025/issues/738)): Hồ sơ nguồn lực gửi mới hoặc gửi lại MUST qua Chỉ huy trưởng trước bước duyệt theo hạn mức A. Phiếu đã gửi MUST hoàn tất theo luồng tại lúc gửi. Chỉ huy trưởng phải có quyền kiểm tra và còn trong đội dự án. Khi trả về, MUST có lý do, thời điểm và người kiểm tra. Người lập sửa và gửi lại. Người lập hoặc gửi không tự kiểm tra hay duyệt. Với máy và nhân công, tính khối lượng nhân đơn giá ngân sách từ dòng BOQ được duyệt, đúng dự án và đơn vị. Áp dụng ngoại lệ 006 FR-047 chỉ khi dòng được phép thiếu giá và có giới hạn khối lượng BOQ. Hồ sơ chưa có căn cứ tính thì vẫn lưu nháp. Chốt giá trị và hạn mức lúc gửi. PM duyệt trong hạn mức, BGĐ duyệt khi vượt A. Chỉ lần duyệt cuối chuyển cho Cung ứng.
 - **FR-023** (Partial): Ma trận duyệt câu 12 (Góp ý lập trình v2 (19/11/2026)), tối đa 3 bước: MR do KS hiện trường lập, CHT kiểm tra, PM duyệt nếu không quá hạn mức A, Ban giám đốc nếu quá A; QA/QC do KS QA/QC lập, CHT kiểm tra, Phòng CM duyệt; HSE do CHT hoặc KS hiện trường lập, Phòng CM xác nhận và đóng; đợt QS với chủ đầu tư do QS lập, Phòng CM kiểm tra, PM duyệt rồi gửi chủ đầu tư; QS thầu phụ do QS lập, Phòng CM kiểm tra, PM duyệt; VO do CHT hoặc QS lập, Phòng CM kiểm tra, PM nếu không quá B, Ban giám đốc nếu quá B.
   - Đã giao: VO đúng ba bước (`VariationOrderService`). MR: BCH lập đề xuất, Phòng CM duyệt, rồi PM hoặc Ban giám đốc theo hạn mức A. QA/QC: KS QA/QC lập, CHT kiểm tra, Phòng CM duyệt, rồi mời CĐT (`QaQcAcceptanceService`, `FR-044` đến `FR-050`).
   - Khoảng trống: MR chưa có bước CHT kiểm tra. QS chưa có PM duyệt. HSE do PM xác nhận (`construction.hse.confirm`), Trưởng bộ phận Thi công chỉ đóng.
@@ -541,7 +565,7 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
 - **FR-027** (Implemented): Phiếu gia hạn tiến độ (PH-09, PRD v2 mục 3, issue #519): chi tiết ở FR-064 đến FR-068. Tiến độ cuốn chiếu 2 tuần nằm ở FR-051 đến FR-058.
 - **FR-028** (Partial): Danh sách chọn bản vẽ của công việc thi công MUST chỉ gồm bản IFC đã phát hành và còn hiệu lực. Công việc chưa hoàn thành đang gắn bản Hết hiệu lực MUST hiện nhãn **Hết hiệu lực** và nút chuyển sang Rev mới, không tự đổi liên kết, và việc chuyển MUST ghi người và thời điểm. Công việc đã hoàn thành giữ nguyên liên kết. Chi tiết và thông báo ở `003-design` FR-034, FR-035 (issue #512, M-05).
 - **FR-029** (Implemented): Sổ shop drawing MUST lập theo Dự án. Chỉ huy trưởng, KS hiện trường (vai trò hệ thống `SITE_QAQC`, như sổ RFI), QS công trường, PM và người thiết kế trong đội dự án lập và cập nhật; thành viên khác của dự án chỉ xem khi vai trò của họ có quyền xem sổ; vai trò Cung ứng, Kế toán, Kho và Pháp lý không có quyền này (chờ chủ sở hữu xác nhận). Server MUST kiểm quyền và phạm vi dự án; tệp chỉ mở được qua API đã kiểm quyền, và tệp phải thuộc đúng dòng và đúng dự án. Quyền mở tệp theo quyền xem dự án, gồm người xem được mọi dự án; phân phối chỉ gửi thông báo. Open decision (chủ sở hữu): có giới hạn tệp cho đội dự án và người nhận phân phối hay không. Dự án đã Hoàn thành hoặc Hủy chỉ cho xem (quy tắc của sổ RFI).
-- **FR-030** (Implemented): Mỗi dòng MUST có các cột của TC-M04: số (số thứ tự trong dự án), công tác, ngày khởi công theo tiến độ hợp đồng, ngày trình theo kế hoạch, ngày trình thực tế, ngày yêu cầu xét duyệt, ngày xét duyệt thực tế, ghi chú; thêm nguồn bản vẽ (NICON, CĐT, TVGS, thầu phụ), người phụ trách và tệp. Ngày khởi công theo hợp đồng không bắt buộc. Ngày trình theo kế hoạch bắt buộc với dòng NICON và thầu phụ, và không bị ràng buộc với ngày khởi công vì bản vẽ thường được trình trước khi công tác bắt đầu. Ngày trình và ngày nhận không sau hôm nay; ngày yêu cầu xét duyệt không trước ngày trình; ngày xét duyệt nằm giữa ngày trình và hôm nay. Người phụ trách và người nhận MUST là thành viên đang tham gia dự án.
+- **FR-030** (Implemented): Mỗi dòng MUST có các cột của TC-M04: số (số thứ tự trong dự án), công tác, ngày khởi công theo tiến độ hợp đồng, ngày trình theo kế hoạch, ngày trình thực tế, ngày yêu cầu xét duyệt, ngày xét duyệt thực tế, ghi chú; thêm nguồn bản vẽ (NICON, CĐT, TVGS, thầu phụ), người phụ trách và tệp. Ngày khởi công theo hợp đồng không bắt buộc. Ngày trình theo kế hoạch bắt buộc với dòng NICON và thầu phụ, và không bị ràng buộc với ngày khởi công vì bản vẽ thường được trình trước khi công tác bắt đầu. Ngày trình và ngày nhận không sau hôm nay; ngày yêu cầu xét duyệt không trước ngày trình; ngày xét duyệt nằm giữa ngày trình và hôm nay. Người phụ trách và người nhận MUST là thành viên đang tham gia dự án. Sổ tổng, sổ dự án và chi tiết dùng cùng nhãn trạng thái có chữ và màu. Đã trình dùng xanh dương, yêu cầu sửa dùng cam, đã duyệt và đã phân phối dùng xanh lá, đã thu hồi dùng đỏ, kế hoạch và đã hủy dùng xám.
 - **FR-031** (Partial): Trạng thái MUST là Kế hoạch, Đã trình, Yêu cầu sửa, Đã duyệt, Đã phân phối, Đã thu hồi, Đã hủy. Đã trình cần tệp, ngày trình, nơi nhận và ngày yêu cầu xét duyệt. Yêu cầu sửa cần ý kiến của CĐT hoặc TVGS, rồi trình lại thành lần trình mới; trình lại xóa ngày xét duyệt cũ của dòng. Đã duyệt cần ngày duyệt và bản có xác nhận của CĐT hoặc TVGS. Đã phân phối chọn người nhận là thành viên đang tham gia dự án và có quyền xem sổ: họ nhận thông báo và mở được tệp, người ngoài đội không mở được. Dòng Đã phân phối thêm được người nhận mới, và chỉ người mới nhận thông báo. Đã thu hồi cần lý do và chỉ đi từ Đã phân phối (chủ sở hữu chọn 06/12/2026): người đã nhận được báo, dòng hiện nhãn Đã thu hồi kèm lý do và ngày, không còn nằm trong bộ lọc bản hiện hành, tệp vẫn mở được để đối chiếu và ghi rõ không dùng thi công. Người có quyền lập và cập nhật sổ được thu hồi. Bản NICON hoặc thầu phụ thu hồi xong thì BCH trình lại thành lần trình mới; người nhận, lý do và ngày thu hồi giữ theo từng lần trình, nên phân phối hay thu hồi lần sau không ghi đè lần trước. Đã hủy cần lý do, chỉ đi từ Kế hoạch, giữ trong sổ và trong file xuất (chủ sở hữu chọn 06/12/2026, theo nguyên tắc không xóa, chỉ hủy kèm lý do của Góp ý lập trình v2). Chưa giao: bộ lọc bản hiện hành. Dòng Đã thu hồi hiện nhãn và lý do trong sổ nhưng chưa có bộ lọc ẩn các dòng này.
 - **FR-032** (Implemented): Bản vẽ do CĐT hoặc TVGS phát hành MUST ghi thẳng Đã duyệt, kèm tệp và ngày nhận; dòng này không bắt nhập ngày khởi công hay ngày trình theo kế hoạch, thu hồi được nhưng không trình lại; cần bản mới thì ghi một dòng phát hành mới. Chủ sở hữu chốt 06/12/2026. Số ngày trễ tính ở server: dòng Kế hoạch trễ khi quá ngày trình theo kế hoạch; dòng Đã trình hoặc Yêu cầu sửa trễ khi quá ngày yêu cầu xét duyệt; dòng Đã duyệt, Đã phân phối, Đã hủy không bao giờ trễ; dòng Đã thu hồi không tính trễ cho đến khi trình lại, lúc đó BCH nhập ngày yêu cầu xét duyệt mới. Mỗi lần trình MUST giữ tệp và ý kiến trong lịch sử; dòng đã trình MUST NOT xóa được, và không có thao tác xóa dòng nào.
 - **FR-033** (Implemented): Xuất sổ TC-M04 ra Excel MUST đúng thứ tự 8 cột của biểu mẫu TC-M04 (`docs/Nicon/ISO/D.Quy trình chi tiết/D.4. Quy trình thi công lắp đặt/TC-M04-Danh muc tien do trinh duyet shop drawing.doc`), mang tiêu đề của biểu mẫu, mỗi dòng sổ một dòng Excel, các cột nguồn, người phụ trách và trạng thái đứng sau cột 8. Hệ thống lưu một bản vào tài liệu dự án như sổ RFI (FR-017), cùng nhóm Chuẩn bị thi công. Bộ quy trình ghi PH-07 ở thư mục `03_ThietKe` với biểu mẫu TC-SD-M01 đến M06 (kiểm soát bản vẽ của phòng Thiết kế); chủ sở hữu chọn nhóm Chuẩn bị thi công cho sổ này. Duyệt nội bộ trước khi trình và phát hành IFC của phòng Thiết kế nằm ngoài phạm vi.

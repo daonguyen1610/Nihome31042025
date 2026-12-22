@@ -1,10 +1,28 @@
+import { ControlBack, ControlProject, ControlCode } from "./components/ControlRecord";
+import { matchesAllTerms } from "@/lib/searchMatch";
+import { contractStatusClass } from "@/lib/contractStatus";
+import { BoqUsageIndicator } from "@/components/admin/BoqUsageIndicator";
+import { ResourceApprovalHistory } from "@/components/admin/ResourceApprovalHistory";
+import { ResourceApprovalDialog } from "@/components/admin/ResourceApprovalDialog";
+import type { QuoteApprovalChainStep } from "@/services/admin/types/quotes";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
 import { personOption, mergePeople, type PersonIdentity } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowLeft, Ban, Check, Edit3, Plus, Send, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Search,
+  FolderOpen,
+  History,
+  Ban,
+  Check,
+  Edit3,
+  Plus,
+  Send,
+  Trash2,
+  X,
+} from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageError, PageLoading } from "@/components/PageState";
@@ -54,11 +72,11 @@ import {
 } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
 import { InfoTip } from "@/components/ui/info-tip";
-import { statusClass } from "./components/procurementValues";
+import { materialBoqLabel, statusClass } from "./components/procurementValues";
 
 type UserOption = PersonIdentity & { userId: number; userName: string };
 type RequestLineDraft = MaterialRequestUpsertRequest["lines"][number] & { draftId: string };
-type Decision = { approved: boolean } | null;
+type Decision = { approved: boolean; siteCheck?: boolean } | null;
 
 const toLocalDateTime = (value: string) => {
   const date = new Date(value);
@@ -80,6 +98,8 @@ const MaterialRequestDetailPage = () => {
   const onBehalfOf = useOnBehalfDecisions();
   const canViewContracts = has(ADMIN_PERMS.contracts);
 
+  const [lineSearch, setLineSearch] = useState("");
+  useEffect(() => setLineSearch(""), [projectId, requestId]);
   const [request, setRequest] = useState<MaterialRequestDetailResponse | null>(null);
   const [boqLines, setBoqLines] = useState<MaterialRequestBoqLineOptionResponse[]>([]);
   const [users, setUsers] = useState<UserOption[]>([]);
@@ -89,6 +109,10 @@ const MaterialRequestDetailPage = () => {
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
+  const [approvalCandidates, setApprovalCandidates] = useState<QuoteApprovalChainStep[] | null>(
+    null,
+  );
+  const [approverIds, setApproverIds] = useState<Record<number, number>>({});
   const [decision, setDecision] = useState<Decision>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -205,6 +229,7 @@ const MaterialRequestDetailPage = () => {
           unit: line.unit,
           approvedQuantity: line.boqApprovedQuantity,
           remainingQuantity: line.boqRemainingQuantity,
+          boqUsageLevel: line.boqUsageLevel ?? undefined,
         });
       }
     }
@@ -248,7 +273,9 @@ const MaterialRequestDetailPage = () => {
       setRequest((current) => (current ? { ...current, ...response.data } : null));
       setEditOpen(false);
       setDecision(null);
+      setApprovalCandidates(null);
       setCancelOpen(false);
+      void load();
       setReason("");
       toast({ title: t(successKey) });
     } catch (actionError) {
@@ -284,12 +311,29 @@ const MaterialRequestDetailPage = () => {
     );
   };
 
-  const submit = () =>
-    request &&
+  const openSubmit = async () => {
+    setBusy(true);
+    setFormError(null);
+    try {
+      const { data } = await adminApi.materialRequestApprovalCandidates(projectId, requestId);
+      setApproverIds({});
+      setApprovalCandidates(data);
+    } catch (error) {
+      toast({ title: t("common.error"), description: uiError(error), variant: "destructive" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submit = () => {
+    if (!request || !approvalCandidates) return;
+    const picks = approvalCandidates.map((step) => approverIds[step.order]);
+    if (picks.some((id) => !id) || new Set(picks).size !== picks.length) return;
     void runAction(
-      () => adminApi.submitMaterialRequest(projectId, request.id, request.rowVersion),
+      () => adminApi.submitMaterialRequest(projectId, request.id, request.rowVersion, picks),
       "procurement.success.requestSubmitted",
     );
+  };
 
   const decide = () => {
     if (!request || decision == null) return;
@@ -299,14 +343,20 @@ const MaterialRequestDetailPage = () => {
     }
     void runAction(
       () =>
-        adminApi.decideMaterialRequest(
+        (decision.siteCheck ? adminApi.siteCheckMaterialRequest : adminApi.decideMaterialRequest)(
           projectId,
           request.id,
           decision.approved,
           request.rowVersion,
           reason.trim() || undefined,
         ),
-      decision.approved ? "procurement.success.approved" : "procurement.success.rejected",
+      decision.siteCheck
+        ? decision.approved
+          ? "procurement.request.siteChecked"
+          : "procurement.request.returned"
+        : decision.approved
+          ? "procurement.success.approved"
+          : "procurement.success.rejected",
     );
   };
 
@@ -342,7 +392,9 @@ const MaterialRequestDetailPage = () => {
     );
 
   const editable =
-    canManage && request.status === "Draft" && currentUser?.userId === request.siteRequesterUserId;
+    canManage &&
+    ["Draft", "ReturnedForRevision"].includes(request.status) &&
+    currentUser?.userId === request.siteRequesterUserId;
   const submittable = editable;
   const cancellable = canManage && !["Fulfilled", "Rejected", "Cancelled"].includes(request.status);
   const decideOnBehalfOf = onBehalfOf("MaterialRequest", request.id);
@@ -390,158 +442,222 @@ const MaterialRequestDetailPage = () => {
       actor: null,
     });
 
+  const visibleLines = lineSearch.trim()
+    ? request.lines.filter((line) =>
+        matchesAllTerms(`${line.itemCode} ${line.description}`, lineSearch),
+      )
+    : request.lines;
   return (
     <AdminLayout>
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-          <Button asChild variant="ghost" size="sm" className="-ml-2">
-            <Link to={`/admin/procurement-control?projectId=${projectId}&tab=requests`}>
-              <ArrowLeft className="mr-1.5 h-4 w-4" />
-              {t("common.back")}
-            </Link>
-          </Button>
-          <nav aria-label={t("procurement.request.detail.context")} className="min-w-0 break-words">
-            {request.customerName} / {request.operationalProjectCode} ·{" "}
-            {request.operationalProjectName}
-          </nav>
-        </div>
-
-        <header className="flex flex-col gap-4 rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 lg:flex-row lg:items-center lg:justify-between erp-surface">
-          <div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-xl font-semibold tracking-tight sm:text-2xl font-mono">
-                {request.code}
-              </h1>
-              <Badge variant="outline" className={statusClass[request.status] ?? ""}>
-                {t(`procurement.status.${request.status}`)}
-              </Badge>
-              {request.requiresBoardApproval && (
-                <Badge variant="outline">{t("procurement.request.boardApproval")}</Badge>
-              )}
+      <div className="min-w-0 space-y-5">
+        <ControlBack
+          to={`/admin/procurement-control?projectId=${projectId}&tab=requests`}
+          label={t("procurement.request.detail.context")}
+          customer={request.customerName}
+        />
+        <header className="erp-surface overflow-hidden rounded-xl border bg-card">
+          <div className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0 space-y-2">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="min-w-0">
+                  <ControlCode code={request.code} />
+                </h1>
+                <Badge variant="outline" className={statusClass[request.status] ?? ""}>
+                  {t(`procurement.status.${request.status}`)}
+                </Badge>
+                {request.requiresBoardApproval && (
+                  <Badge variant="outline">{t("procurement.request.boardApproval")}</Badge>
+                )}
+              </div>
+              <ControlProject
+                code={request.operationalProjectCode}
+                name={request.operationalProjectName}
+              />
+              <p className="text-sm text-muted-foreground">
+                {t(`procurement.request.detail.next.${nextStepKey}`)}
+              </p>
             </div>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t(`procurement.request.detail.next.${nextStepKey}`)}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {editable && (
-              <Button variant="outline" onClick={openEdit}>
-                <Edit3 className="mr-2 h-4 w-4" />
-                {t("common.edit")}
-              </Button>
-            )}
-            {submittable && (
-              <Button onClick={submit} disabled={busy}>
-                <Send className="mr-2 h-4 w-4" />
-                {t("procurement.action.submit")}
-              </Button>
-            )}
-            {canApprove &&
-              (request.canDecide || decideOnBehalfOf) &&
-              request.status === "Submitted" && (
-                <>
-                  <OnBehalfBadge name={decideOnBehalfOf} />
-                  <Button
-                    onClick={() => {
-                      setReason("");
-                      setFormError(null);
-                      setDecision({ approved: true });
-                    }}
-                    disabled={busy}
-                  >
-                    <Check className="mr-2 h-4 w-4" />
-                    {t("procurement.action.approve")}
-                  </Button>
-                  <Button
-                    variant="destructiveOutline"
-                    onClick={() => {
-                      setReason("");
-                      setFormError(null);
-                      setDecision({ approved: false });
-                    }}
-                    disabled={busy}
-                  >
-                    <X className="mr-2 h-4 w-4" />
-                    {t("procurement.action.reject")}
-                  </Button>
-                </>
-              )}
-            {cancellable && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setReason("");
-                  setFormError(null);
-                  setCancelOpen(true);
-                }}
-                disabled={busy}
+            <div className="min-w-0 border-t pt-3 lg:max-w-sm lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0 lg:text-right">
+              <p className="text-xs font-medium text-muted-foreground">
+                {t("procurement.field.requestedAmount")}
+              </p>
+              <p
+                className="mt-1 break-words text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl"
+                data-testid="request-total"
               >
-                <Ban className="mr-2 h-4 w-4" />
-                {t("procurement.action.cancelRequest")}
-              </Button>
-            )}
-          </div>
-        </header>
-
-        <section
-          aria-labelledby="request-overview-heading"
-          className="grid gap-4 rounded-xl border border-border/80 bg-card p-5 sm:grid-cols-2 lg:grid-cols-3 erp-surface"
-        >
-          <h2 id="request-overview-heading" className="sr-only">
-            {t("procurement.request.detail.overview")}
-          </h2>
-          <Datum
-            label={t("procurement.field.requester")}
-            value={request.siteRequesterName ?? `#${request.siteRequesterUserId}`}
-          />
-          <Datum
-            label={t("procurement.field.responsibleSite")}
-            value={request.responsibleSiteUserName ?? `#${request.responsibleSiteUserId}`}
-          />
-          <Datum
-            label={t("procurement.field.procurementOwner")}
-            value={request.assignedProcurementUserName ?? `#${request.assignedProcurementUserId}`}
-          />
-          <Datum label={t("procurement.field.requiredAt")} value={dateTime(request.requiredAt)} />
-          <Datum
-            label={t("procurement.field.requestedAmount")}
-            value={formatMoney(request.requestedAmount)}
-            hint={
-              request.unpricedLineCount ? (
-                <p
-                  className="mt-1 text-xs text-muted-foreground"
-                  data-testid="request-unpriced-note"
-                >
+                {formatMoney(request.requestedAmount)}
+              </p>
+              {request.unpricedLineCount ? (
+                <p className="mt-1 text-xs text-warning-strong" data-testid="request-unpriced-note">
                   {t("boqWorkbook.unpriced.requestNote", {
                     count: groupNumber(request.unpricedLineCount),
                   })}
                 </p>
-              ) : null
-            }
-          />
-          {request.approvalLimit != null && (
-            <Datum
-              label={t("procurement.field.approvalLimit")}
-              value={formatMoney(request.approvalLimit)}
-            />
-          )}
-          {request.note && (
-            <div className="min-w-0 sm:col-span-2 lg:col-span-3">
-              <dt className="text-xs text-muted-foreground">{t("procurement.field.note")}</dt>
-              <dd className="mt-1 whitespace-pre-wrap break-words text-sm">{request.note}</dd>
+              ) : null}
             </div>
-          )}
-        </section>
-
-        <section aria-labelledby="request-lines-heading" className="space-y-3">
-          <div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-workspace/50 p-4 sm:px-5">
+            <dl className="flex flex-wrap gap-x-8 gap-y-3">
+              <Datum
+                label={t("procurement.field.requiredAt")}
+                value={dateTime(request.requiredAt)}
+              />
+              {request.approvalLimit != null && (
+                <Datum
+                  label={t("procurement.field.approvalLimit")}
+                  value={formatMoney(request.approvalLimit)}
+                />
+              )}
+            </dl>
+            <div className="flex flex-wrap gap-2 empty:hidden">
+              {editable && (
+                <Button variant="outline" onClick={openEdit}>
+                  <Edit3 className="mr-2 h-4 w-4" />
+                  {t("common.edit")}
+                </Button>
+              )}
+              {submittable && (
+                <Button onClick={() => void openSubmit()} disabled={busy}>
+                  <Send className="mr-2 h-4 w-4" />
+                  {t("procurement.action.submit")}
+                </Button>
+              )}
+              {request.canSiteCheck && request.status === "PendingSiteCheck" && (
+                <Button
+                  onClick={() => {
+                    setReason("");
+                    setFormError(null);
+                    setDecision({ approved: true, siteCheck: true });
+                  }}
+                  disabled={busy}
+                >
+                  <Check className="mr-2 h-4 w-4" />
+                  {t("procurement.request.siteCheck")}
+                </Button>
+              )}
+              {request.canReturnFromSiteCheck && request.status === "PendingSiteCheck" && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setReason("");
+                    setFormError(null);
+                    setDecision({ approved: false, siteCheck: true });
+                  }}
+                  disabled={busy}
+                >
+                  {t(
+                    currentUser?.userId === request.siteRequesterUserId
+                      ? "procurement.request.withdraw"
+                      : "procurement.request.return",
+                  )}
+                </Button>
+              )}
+              {canApprove &&
+                (request.canDecide || decideOnBehalfOf) &&
+                request.status === "Submitted" && (
+                  <>
+                    <OnBehalfBadge name={decideOnBehalfOf} />
+                    <Button
+                      onClick={() => {
+                        setReason("");
+                        setFormError(null);
+                        setDecision({ approved: true });
+                      }}
+                      disabled={busy}
+                    >
+                      <Check className="mr-2 h-4 w-4" />
+                      {t("procurement.action.approve")}
+                    </Button>
+                    <Button
+                      variant="destructiveOutline"
+                      onClick={() => {
+                        setReason("");
+                        setFormError(null);
+                        setDecision({ approved: false });
+                      }}
+                      disabled={busy}
+                    >
+                      <X className="mr-2 h-4 w-4" />
+                      {t("procurement.action.reject")}
+                    </Button>
+                  </>
+                )}
+              {cancellable && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setReason("");
+                    setFormError(null);
+                    setCancelOpen(true);
+                  }}
+                  disabled={busy}
+                >
+                  <Ban className="mr-2 h-4 w-4" />
+                  {t("procurement.action.cancelRequest")}
+                </Button>
+              )}
+            </div>
+          </div>
+          <section
+            aria-labelledby="request-overview-heading"
+            className="grid grid-cols-2 gap-4 border-t p-4 sm:px-5 lg:grid-cols-3"
+          >
+            <h2 id="request-overview-heading" className="sr-only">
+              {t("procurement.request.detail.overview")}
+            </h2>
+            <Datum
+              label={t("procurement.field.requester")}
+              value={request.siteRequesterName ?? `#${request.siteRequesterUserId}`}
+            />
+            <Datum
+              label={t("procurement.field.responsibleSite")}
+              value={request.responsibleSiteUserName ?? `#${request.responsibleSiteUserId}`}
+            />
+            <Datum
+              label={t("procurement.field.procurementOwner")}
+              value={request.assignedProcurementUserName ?? `#${request.assignedProcurementUserId}`}
+            />
+            {request.note && (
+              <div className="min-w-0 col-span-full">
+                <dt className="text-xs text-muted-foreground">{t("procurement.field.note")}</dt>
+                <dd className="mt-1 whitespace-pre-wrap break-words text-sm">{request.note}</dd>
+              </div>
+            )}
+          </section>
+        </header>
+        <section
+          aria-labelledby="request-lines-heading"
+          className="erp-surface overflow-hidden rounded-xl border bg-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4">
             <h2
               id="request-lines-heading"
-              className="text-lg font-semibold flex items-center gap-2"
+              className="flex items-center gap-2 text-lg font-semibold"
             >
               {t("procurement.request.detail.linesTitle")}
               <InfoTip>{t("procurement.request.detail.linesDescription")}</InfoTip>
+              <span className="text-sm font-normal tabular-nums text-muted-foreground">
+                ({groupNumber(request.lines.length)})
+              </span>
             </h2>
+            <div className="relative w-full sm:max-w-sm">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <Input
+                type="search"
+                className="pl-9 pointer-coarse:h-11"
+                data-testid="request-line-search"
+                aria-label={t("procurement.request.detail.linesTitle")}
+                placeholder={[
+                  t("procurement.field.itemCode"),
+                  t("procurement.field.description"),
+                ].join(" · ")}
+                value={lineSearch}
+                onChange={(e) => setLineSearch(e.target.value)}
+              />
+            </div>
           </div>
           <MaterialSampleWarnings
             projectId={request.operationalProjectId}
@@ -550,92 +666,119 @@ const MaterialRequestDetailPage = () => {
               warnings: line.materialSampleWarnings,
             }))}
           />
-          <div className="grid gap-3 xl:hidden">
-            {request.lines.map((line) => (
-              <article
-                className="rounded-md border p-4"
-                data-testid={`material-request-line-card-${line.id}`}
-                key={line.id}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="break-words font-semibold">{line.itemCode}</h3>
-                    <p className="mt-1 break-words text-sm text-muted-foreground">
-                      {line.description}
-                    </p>
-                  </div>
-                  <Badge variant="outline" className="shrink-0">
-                    {line.unit}
-                  </Badge>
-                </div>
-                <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
-                  <Datum
-                    label={t("procurement.field.requestedQuantity")}
-                    value={number.format(line.requestedQuantity)}
-                  />
-                  <Datum
-                    label={t("procurement.field.receivedQuantity")}
-                    value={number.format(line.receivedQuantity)}
-                  />
-                  <Datum
-                    label={t("procurement.field.boqApprovedQuantity")}
-                    value={number.format(line.boqApprovedQuantity)}
-                  />
-                  <Datum
-                    label={t("procurement.field.boqRemainingQuantity")}
-                    value={number.format(line.boqRemainingQuantity)}
-                  />
-                </dl>
-              </article>
-            ))}
-          </div>
-          <div className="hidden overflow-x-auto border-y xl:block">
-            <table className="w-full min-w-[800px] text-sm tabular-nums">
-              <thead>
-                <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th className="px-3 py-3 font-medium">{t("procurement.field.itemCode")}</th>
-                  <th className="px-3 py-3 font-medium">{t("procurement.field.description")}</th>
-                  <th className="px-3 py-3 font-medium">{t("procurement.field.unit")}</th>
-                  <th className="px-3 py-3 text-right font-medium">
-                    {t("procurement.field.requestedQuantity")}
-                  </th>
-                  <th className="px-3 py-3 text-right font-medium">
-                    {t("procurement.field.receivedQuantity")}
-                  </th>
-                  <th className="px-3 py-3 text-right font-medium">
-                    {t("procurement.field.boqApprovedQuantity")}
-                  </th>
-                  <th className="px-3 py-3 text-right font-medium">
-                    {t("procurement.field.boqRemainingQuantity")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {request.lines.map((line) => (
-                  <tr className="border-b" key={line.id}>
-                    <td className="px-3 py-3 font-medium">{line.itemCode}</td>
-                    <td className="px-3 py-3">{line.description}</td>
-                    <td className="px-3 py-3">{line.unit}</td>
-                    <td className="px-3 py-3 text-right">
-                      {number.format(line.requestedQuantity)}
-                    </td>
-                    <td className="px-3 py-3 text-right">{number.format(line.receivedQuantity)}</td>
-                    <td className="px-3 py-3 text-right">
-                      {number.format(line.boqApprovedQuantity)}
-                    </td>
-                    <td className="px-3 py-3 text-right">
-                      {number.format(line.boqRemainingQuantity)}
-                    </td>
-                  </tr>
+          {!visibleLines.length ? (
+            <p role="status" className="border-t p-5 text-center text-sm text-muted-foreground">
+              {t("common.noResults")}
+            </p>
+          ) : (
+            <>
+              <div className="divide-y border-t xl:hidden">
+                {visibleLines.map((line) => (
+                  <article
+                    className="p-4"
+                    data-testid={`material-request-line-card-${line.id}`}
+                    key={line.id}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h3>
+                          <ControlCode code={line.itemCode} />
+                        </h3>
+                        <p className="mt-1 break-words text-sm text-muted-foreground">
+                          {line.description}
+                          <BoqUsageIndicator level={line.boqUsageLevel} />
+                        </p>
+                      </div>
+                      <Badge variant="outline" className="shrink-0">
+                        {line.unit}
+                      </Badge>
+                    </div>
+                    <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
+                      <Datum
+                        label={t("procurement.field.requestedQuantity")}
+                        value={number.format(line.requestedQuantity)}
+                      />
+                      <Datum
+                        label={t("procurement.field.receivedQuantity")}
+                        value={number.format(line.receivedQuantity)}
+                      />
+                      <Datum
+                        label={t("procurement.field.boqApprovedQuantity")}
+                        value={number.format(line.boqApprovedQuantity)}
+                      />
+                      <Datum
+                        label={t("procurement.field.boqRemainingQuantity")}
+                        value={number.format(line.boqRemainingQuantity)}
+                      />
+                    </dl>
+                  </article>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </div>
+              <div className="hidden max-h-[70vh] overflow-auto border-t xl:block">
+                <table className="w-full min-w-[800px] text-sm tabular-nums">
+                  <thead className="sticky top-0 z-10 bg-workspace">
+                    <tr className="border-b text-left text-xs text-muted-foreground">
+                      <th className="px-3 py-3 font-medium">{t("procurement.field.itemCode")}</th>
+                      <th className="px-3 py-3 font-medium">
+                        {t("procurement.field.description")}
+                      </th>
+                      <th className="px-3 py-3 font-medium">{t("procurement.field.unit")}</th>
+                      <th className="px-3 py-3 text-right font-medium">
+                        {t("procurement.field.requestedQuantity")}
+                      </th>
+                      <th className="px-3 py-3 text-right font-medium">
+                        {t("procurement.field.receivedQuantity")}
+                      </th>
+                      <th className="px-3 py-3 text-right font-medium">
+                        {t("procurement.field.boqApprovedQuantity")}
+                      </th>
+                      <th className="px-3 py-3 text-right font-medium">
+                        {t("procurement.field.boqRemainingQuantity")}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleLines.map((line) => (
+                      <tr className="border-b last:border-0 hover:bg-workspace" key={line.id}>
+                        <td className="px-3 py-3">
+                          <ControlCode code={line.itemCode} />
+                        </td>
+                        <td className="px-3 py-3">
+                          {line.description}
+                          <BoqUsageIndicator level={line.boqUsageLevel} />
+                        </td>
+                        <td className="px-3 py-3">{line.unit}</td>
+                        <td className="px-3 py-3 text-right">
+                          {number.format(line.requestedQuantity)}
+                        </td>
+                        <td className="px-3 py-3 text-right">
+                          {number.format(line.receivedQuantity)}
+                        </td>
+                        <td className="px-3 py-3 text-right">
+                          {number.format(line.boqApprovedQuantity)}
+                        </td>
+                        <td className="px-3 py-3 text-right">
+                          {number.format(line.boqRemainingQuantity)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </section>
 
-        <div className="grid gap-7 lg:grid-cols-2">
-          <section aria-labelledby="request-context-heading" className="space-y-3 border-t pt-5">
-            <h2 id="request-context-heading" className="text-lg font-semibold">
+        <div className="grid gap-5 lg:grid-cols-2">
+          <section
+            aria-labelledby="request-context-heading"
+            className="erp-surface min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-5"
+          >
+            <h2
+              id="request-context-heading"
+              className="flex items-center gap-2 text-base font-semibold"
+            >
+              <FolderOpen aria-hidden className="h-5 w-5 text-info-strong" />
               {t("procurement.request.detail.contracts", { count: request.contracts.length })}
             </h2>
             {request.contracts.length === 0 ? (
@@ -660,23 +803,47 @@ const MaterialRequestDetailPage = () => {
                       <span className="font-medium">{contract.contractNumber}</span>
                     )}
                     <span className="text-muted-foreground">
-                      {contract.vendorName ?? request.customerName} ·{" "}
-                      {t(`contracts.status.${contract.status}`)}
+                      {contract.vendorName ?? request.customerName}
                     </span>
+                    <Badge variant="outline" className={contractStatusClass[contract.status]}>
+                      {t(`contracts.status.${contract.status}`)}
+                    </Badge>
                   </li>
                 ))}
               </ul>
             )}
           </section>
 
-          <section aria-labelledby="request-history-heading" className="space-y-3 border-t pt-5">
-            <h2 id="request-history-heading" className="text-lg font-semibold">
+          <section
+            aria-labelledby="request-history-heading"
+            className="erp-surface min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-5"
+          >
+            <h2
+              id="request-history-heading"
+              className="flex items-center gap-2 text-base font-semibold"
+            >
+              <History aria-hidden className="h-5 w-5 text-info-strong" />
               {t("procurement.request.detail.history")}
             </h2>
-            <ol className="space-y-3">
+            <ResourceApprovalHistory
+              entries={request.approvalHistory}
+              statusPrefix="procurement.status"
+            />
+            {request.approvalSteps?.map((step) => (
+              <p key={step.order} className="text-sm text-muted-foreground">
+                {step.name} · {step.approverName}
+              </p>
+            ))}
+            <ol className="pl-1">
               {lifecycle.map((item) => (
-                <li key={item.label} className="grid grid-cols-[8px_1fr] gap-3">
-                  <span className="mt-1.5 h-2 w-2 rounded-full bg-primary" />
+                <li
+                  key={item.label}
+                  className="relative border-l pb-4 pl-4 last:border-transparent last:pb-0"
+                >
+                  <span
+                    aria-hidden
+                    className="absolute -left-1 top-1.5 h-2 w-2 rounded-full bg-info ring-4 ring-card"
+                  />
                   <div>
                     <p className="text-sm font-medium">{item.label}</p>
                     <p className="text-sm text-muted-foreground">
@@ -741,6 +908,16 @@ const MaterialRequestDetailPage = () => {
         </DialogContent>
       </Dialog>
 
+      <ResourceApprovalDialog
+        approvalCandidates={approvalCandidates}
+        approverIds={approverIds}
+        setApproverIds={setApproverIds}
+        submit={submit}
+        busy={busy}
+        onClose={() => setApprovalCandidates(null)}
+        formError={formError}
+      />
+
       <Dialog
         open={decision != null}
         onOpenChange={(open) => {
@@ -751,9 +928,13 @@ const MaterialRequestDetailPage = () => {
           <DialogHeader>
             <DialogTitle>
               {t(
-                decision?.approved
-                  ? "procurement.decision.approveTitle"
-                  : "procurement.decision.rejectTitle",
+                decision?.siteCheck
+                  ? decision.approved
+                    ? "procurement.request.siteCheck"
+                    : "procurement.request.return"
+                  : decision?.approved
+                    ? "procurement.decision.approveTitle"
+                    : "procurement.decision.rejectTitle",
               )}
             </DialogTitle>
             <DialogDescription>{t("procurement.decision.description")}</DialogDescription>
@@ -776,7 +957,13 @@ const MaterialRequestDetailPage = () => {
               {busy
                 ? t("common.saving")
                 : t(
-                    decision?.approved ? "procurement.action.approve" : "procurement.action.reject",
+                    decision?.siteCheck
+                      ? decision.approved
+                        ? "procurement.request.siteCheck"
+                        : "procurement.request.return"
+                      : decision?.approved
+                        ? "procurement.action.approve"
+                        : "procurement.action.reject",
                   )}
             </Button>
           </DialogFooter>
@@ -819,11 +1006,10 @@ const MaterialRequestDetailPage = () => {
   );
 };
 
-const Datum = ({ label, value, hint }: { label: string; value: string; hint?: ReactNode }) => (
+const Datum = ({ label, value }: { label: string; value: string }) => (
   <div className="min-w-0">
     <dt className="text-xs text-muted-foreground">{label}</dt>
     <dd className="mt-1 break-words text-sm font-medium">{value}</dd>
-    {hint}
   </div>
 );
 type Translate = (key: string, params?: Record<string, string | number>) => string;
@@ -952,14 +1138,13 @@ const RequestEditForm = ({
                 )
               }
             >
-              <SelectTrigger>
+              <SelectTrigger className="h-auto min-h-9 text-left [&>span]:line-clamp-none [&>span]:break-words">
                 <SelectValue placeholder={t("procurement.lookup.boqLinePlaceholder")} />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="max-w-[calc(100vw-2rem)] break-words">
                 {boqLines.map((option) => (
                   <SelectItem value={String(option.id)} key={option.id}>
-                    {option.itemCode} · {option.description} ·{" "}
-                    {t("procurement.request.remaining", { quantity: option.remainingQuantity })}
+                    {materialBoqLabel(option, t)}
                   </SelectItem>
                 ))}
               </SelectContent>

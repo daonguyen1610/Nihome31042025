@@ -1,3 +1,4 @@
+import { seedMaterialRequestSiteManager } from "../fixtures/resourceApproval";
 import { approveContractReview, uploadSignedContractScan } from "../fixtures/contracts";
 import { randomUUID } from "node:crypto";
 import { test, expect, TEST_USERS, type TestUser, actorId } from "../fixtures/auth";
@@ -56,6 +57,7 @@ for (const outcome of ["Checked", "Rejected"] as const) {
     }
     const pmId = await userId(TEST_USERS.pm);
     const procurementId = await userId(TEST_USERS.procurement);
+    const siteManagerId = await userId(TEST_USERS.siteCommander);
     await userId(TEST_USERS.accountant);
     const warehouseId = await userId(TEST_USERS.warehouse);
     const created = await api.post("/api/operational-projects", {
@@ -79,6 +81,7 @@ for (const outcome of ["Checked", "Rejected"] as const) {
       });
       expect(member.status(), await member.text()).toBe(201);
     }
+    seedMaterialRequestSiteManager(project.id, siteManagerId, pmId);
     await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -198,7 +201,7 @@ for (const outcome of ["Checked", "Rejected"] as const) {
 
     await test.step("Site demand is approved before the Supply award", async () => {
       const dialog = page.getByRole("dialog", { name: /\S/ });
-      await loginInBrowserAs(page, TEST_USERS.pm);
+      await loginInBrowserAs(page, TEST_USERS.procurement);
       await page.goto(`${workspace}&tab=requests`);
       await page.getByRole("button", { name: "Create request", exact: true }).click();
       await dialog.getByRole("combobox", { name: "Responsible site user", exact: true }).click();
@@ -212,13 +215,34 @@ for (const outcome of ["Checked", "Rejected"] as const) {
       await dialog.getByRole("button", { name: "Create draft", exact: true }).click();
       await expect(dialog).not.toBeVisible();
       await page.getByRole("button", { name: "Submit", exact: true }).click();
-      await expect(page.getByRole("cell", { name: "Submitted", exact: true })).toBeVisible();
-      // The project PM or BGĐ decides a material request; the PM raised this one, so BGĐ decides it.
-      await loginInBrowserAs(page, TEST_USERS.bgd);
-      await page.goto(`${workspace}&tab=requests`);
+      await expect(page).toHaveURL(/\/material-requests\/\d+$/);
+      const detailUrl = page.url();
+      await page.getByRole("button", { name: "Submit", exact: true }).click();
+      const approvers = page.getByRole("dialog", { name: "Choose a checker and approver" });
+      for (const [label, user] of [
+        ["Chỉ huy trưởng kiểm tra", TEST_USERS.siteCommander],
+        ["PM duyệt", TEST_USERS.pm],
+      ] as const) {
+        await approvers.getByRole("combobox", { name: label, exact: true }).click();
+        await page.getByRole("option", { name: userNames.get(user.role)!, exact: true }).click();
+      }
+      await approvers.getByRole("button", { name: "Submit", exact: true }).click();
+      await expect(page.getByText("Awaiting site check", { exact: true }).first()).toBeVisible();
+
+      await loginInBrowserAs(page, TEST_USERS.siteCommander);
+      await page.goto(detailUrl);
+      await page.getByRole("button", { name: "Confirm site check", exact: true }).click();
+      await page
+        .getByRole("dialog", { name: "Confirm site check" })
+        .getByRole("button", { name: "Confirm site check", exact: true })
+        .click();
+      await expect(page.getByText("Submitted", { exact: true }).first()).toBeVisible();
+
+      await loginInBrowserAs(page, TEST_USERS.pm);
+      await page.goto(detailUrl);
       await page.getByRole("button", { name: "Approve", exact: true }).click();
       await dialog.getByRole("button", { name: "Approve", exact: true }).click();
-      await expect(page.getByRole("cell", { name: "Approved", exact: true })).toBeVisible();
+      await expect(page.getByText("Approved", { exact: true }).first()).toBeVisible();
     });
 
     await test.step("BGD awards the package and Sales Manager signs the generated contract", async () => {

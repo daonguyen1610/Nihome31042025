@@ -13,7 +13,7 @@ namespace NihomeBackend.Services;
 /// </summary>
 public interface IVariationOrderService
 {
-    Task<IReadOnlyList<VariationOrderResponse>> ListAsync(int projectId, CancellationToken ct);
+    Task<IReadOnlyList<VariationOrderResponse>> ListAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null);
     Task<VariationOrderResponse?> GetAsync(int projectId, int id, CancellationToken ct);
     Task<VariationOrderReferencesResponse> GetReferencesAsync(int projectId, CancellationToken ct);
     Task<VariationOrderResponse> CreateAsync(int projectId, VariationOrderUpsertRequest request, int userId, CancellationToken ct);
@@ -36,10 +36,13 @@ public sealed class VariationOrderService(
 {
     public const string OverLimitPermission = "construction.variation-orders.approve-over-limit";
 
-    public async Task<IReadOnlyList<VariationOrderResponse>> ListAsync(int projectId, CancellationToken ct)
+    public async Task<IReadOnlyList<VariationOrderResponse>> ListAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null)
     {
-        var items = await Query().AsNoTracking().Where(x => x.OperationalProjectId == projectId)
-            .OrderByDescending(x => x.Number).ToListAsync(ct);
+        var query = Query().AsNoTracking().Where(x => x.OperationalProjectId == projectId)
+            ;
+        if (page?.Id is int id) query = query.Where(x => x.Id == id);
+        var ordered = query.OrderByDescending(x => x.Number);
+        var items = page is null ? await ordered.ToListAsync(ct) : await page.ReadAsync(ordered, ct);
         return Map(items);
     }
 
@@ -479,21 +482,8 @@ public sealed class VariationOrderService(
         return row is null ? null : (row.Id, row.RevisionNumber);
     }
 
-    private async Task<Dictionary<int, decimal>> CommittedAsync(List<int> lineIds, CancellationToken ct)
-    {
-        var lineage = await BoqLineage.SameItemLinesAsync(db, lineIds, ct);
-        var ids = lineage.Keys.ToList();
-        var rows = await db.MaterialRequestLines.AsNoTracking()
-            .Where(x => ids.Contains(x.ProjectBoqLineId) &&
-                (x.MaterialRequest.Status == MaterialRequestStatus.Submitted ||
-                 x.MaterialRequest.Status == MaterialRequestStatus.Approved ||
-                 x.MaterialRequest.Status == MaterialRequestStatus.PartiallyFulfilled ||
-                 x.MaterialRequest.Status == MaterialRequestStatus.Fulfilled))
-            .GroupBy(x => x.ProjectBoqLineId)
-            .Select(group => new { group.Key, Quantity = group.Sum(x => x.RequestedQuantity) })
-            .ToListAsync(ct);
-        return BoqLineage.Fold(rows.Select(x => (x.Key, x.Quantity)), lineage);
-    }
+    private Task<Dictionary<int, decimal>> CommittedAsync(List<int> lineIds, CancellationToken ct) =>
+        ResourceBoqCommitments.ReadAsync(db, lineIds, ct);
 
     private Task<int?> ProjectManagerAsync(int projectId, CancellationToken ct) =>
         db.OperationalProjects.AsNoTracking().Where(x => x.Id == projectId)

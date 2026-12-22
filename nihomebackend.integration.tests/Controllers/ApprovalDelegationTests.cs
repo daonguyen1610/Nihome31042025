@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
+using NihomeBackend.Data;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 
@@ -298,7 +299,7 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
         return new Person(user.Id, name, phone);
     });
 
-    private sealed record Fixture(int ProjectId, int ProcurementUserId, int BoqLineId);
+    private sealed record Fixture(int ProjectId, int ProcurementUserId, int BoqLineId, int SiteCommanderId, int PmId, int BgdId);
 
     private Task<Fixture> SeedProjectAsync(int pmUserId) => WithDbAsync(async db =>
     {
@@ -312,15 +313,25 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
         };
         db.OperationalProjects.Add(project);
         await db.SaveChangesAsync();
-        db.OperationalProjectMembers.Add(new OperationalProjectMember
+        var commander = await PendingApprovalFixture.UserIdAsync(db, "SITE_COMMANDER");
+        var bgd = await PendingApprovalFixture.UserIdAsync(db, "BGD");
+        db.OperationalProjectMembers.AddRange(new[] { procurement, commander }.Select(id => new OperationalProjectMember
         {
             OperationalProjectId = project.Id,
-            UserId = procurement,
-            Position = "Procurement",
+            UserId = id,
+            Position = "Project team",
             StartedAt = DateTime.UtcNow,
             CreatedByUserId = pmUserId,
             UpdatedByUserId = pmUserId,
+        }));
+        db.CmScheduleBaselines.Add(new CmScheduleBaseline
+        {
+            OperationalProjectId = project.Id,
+            Status = "Published",
+            Version = 1,
+            SiteManagerUserId = commander,
         });
+        WorkflowConfigSeeder.Seed(db);
         var revision = new ProjectBoqRevision
         {
             OperationalProjectId = project.Id,
@@ -340,7 +351,7 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
         };
         db.ProjectBoqRevisions.Add(revision);
         await db.SaveChangesAsync();
-        return new Fixture(project.Id, procurement, revision.Lines.Single().Id);
+        return new Fixture(project.Id, procurement, revision.Lines.Single().Id, commander, pmUserId, bgd);
     });
 
     private async Task<JsonElement> SendRequestAsync(Fixture fixture, decimal quantity)
@@ -356,9 +367,17 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
         });
         created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
         var draft = await ReadJsonAsync(created);
-        using var submitted = await PostAsync($"{path}/{Id(draft)}/submit", new { rowVersion = Version(draft) });
+        var limit = await WithDbAsync(db => SiteSettingsService.GetProcurementApprovalLimitAsync(db, CancellationToken.None));
+        var approver = limit.HasValue && quantity * UnitPrice > limit.Value ? fixture.BgdId : fixture.PmId;
+        var requestPath = $"{path}/{Id(draft)}";
+        using var submitted = await PostAsync(requestPath + "/submit",
+            new { rowVersion = Version(draft), approverUserIds = new[] { fixture.SiteCommanderId, approver } });
         submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
-        return await ReadJsonAsync(submitted);
+        var pending = await ReadJsonAsync(submitted);
+        await LoginAsRoleAsync("SITE_COMMANDER");
+        using var checkedAtSite = await PostAsync(requestPath + "/site-check", new { approved = true, rowVersion = Version(pending) });
+        checkedAtSite.StatusCode.Should().Be(HttpStatusCode.OK, await checkedAtSite.Content.ReadAsStringAsync());
+        return await ReadJsonAsync(checkedAtSite);
     }
 
     private Task<HttpResponseMessage> DecideAsync(Fixture fixture, JsonElement request) => PostAsync(

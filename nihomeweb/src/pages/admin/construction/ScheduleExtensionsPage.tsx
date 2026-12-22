@@ -1,7 +1,11 @@
+import { ListPagination } from "@/components/admin/ListPagination";
+import {
+  constructionProjectPageSize,
+  useConstructionProjectPage,
+} from "./useConstructionProjectPage";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import BlockedNote from "@/components/admin/BlockedNote";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -45,14 +49,10 @@ import {
   type ScheduleExtensionDraft,
   type ScheduleExtensionReferences,
 } from "@/services/scheduleExtensionsApi";
+import { SCHEDULE_EXTENSION_STATUS_TONE } from "./constructionStatus";
+import { ConstructionStatusBadge } from "./constructionUi";
+import { ConstructionRegisterList } from "./ConstructionRegisterList";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
-
-const STATUS_TONE: Record<ScheduleExtension["status"], string> = {
-  Draft: "border-border text-muted-foreground",
-  Submitted: "border-info/40 text-info-strong",
-  Approved: "border-success/40 text-success-strong",
-  Returned: "border-destructive/40 text-danger-strong",
-};
 
 const MIN_RETURN_NOTE_LENGTH = 3;
 const MAX_EXTRA_DAYS = 365;
@@ -73,7 +73,13 @@ export function ScheduleExtensionsPage() {
       testId="schedule-extensions-page"
       touchFriendly
     >
-      {({ projectId }) => <ScheduleExtensionsPanel key={projectId} projectId={projectId} />}
+      {({ projectId, browse }) =>
+        browse || projectId == null ? (
+          <ConstructionRegisterList register="scheduleExtensions" projectId={projectId} />
+        ) : (
+          <ScheduleExtensionsPanel key={projectId} projectId={projectId} />
+        )
+      }
     </ConstructionWorkspaceShell>
   );
 }
@@ -100,14 +106,16 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
   const [actionError, setActionError] = useState<string | null>(null);
   const onBehalfOf = useOnBehalfDecisions();
 
+  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("requestId");
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const [list, refs] = await Promise.all([
-        scheduleExtensionsApi.list(projectId),
+        scheduleExtensionsApi.list(projectId, { page, recordId }),
         scheduleExtensionsApi.references(projectId),
       ]);
+      readTotal(list.headers["x-total-count"]);
       setItems(list.data);
       setReferences(refs.data);
     } catch (cause) {
@@ -115,7 +123,7 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
     } finally {
       setLoading(false);
     }
-  }, [projectId, uiError]);
+  }, [page, recordId, readTotal, projectId, uiError]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -158,6 +166,15 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
 
   return (
     <div className="space-y-4" data-testid="schedule-extensions">
+      {!recordId && (
+        <ListPagination
+          page={page}
+          pageSize={constructionProjectPageSize}
+          total={total}
+          onPageChange={setPage}
+          disabled={loading}
+        />
+      )}
       <div className="flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-warning/50 bg-card p-4 sm:flex-row sm:items-start sm:justify-between erp-surface">
         <div className="space-y-1.5 text-sm text-muted-foreground">
           <p className="text-foreground/85">{t("scheduleExtension.flow")}</p>
@@ -235,9 +252,11 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
                     {t(`scheduleExtension.cause.${item.cause}`)}
                   </td>
                   <td className="px-4 py-3">
-                    <Badge variant="outline" className={STATUS_TONE[item.status]}>
+                    <ConstructionStatusBadge
+                      tone={SCHEDULE_EXTENSION_STATUS_TONE[item.status] ?? "muted"}
+                    >
                       {t(`scheduleExtension.status.${item.status}`)}
-                    </Badge>
+                    </ConstructionStatusBadge>
                   </td>
                 </tr>
               ))}
@@ -264,9 +283,11 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">{selected.explanation}</p>
             </div>
-            <Badge variant="outline" className={STATUS_TONE[selected.status]}>
+            <ConstructionStatusBadge
+              tone={SCHEDULE_EXTENSION_STATUS_TONE[selected.status] ?? "muted"}
+            >
               {t(`scheduleExtension.status.${selected.status}`)}
-            </Badge>
+            </ConstructionStatusBadge>
           </div>
           <dl className="grid gap-3 rounded-lg border border-border/60 bg-workspace/40 p-3.5 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>

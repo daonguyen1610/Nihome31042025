@@ -83,6 +83,7 @@ public sealed class ProjectBoqSheetResponse
 
 public sealed class ProjectBoqLineResponse
 {
+    public BoqUsageLevel? BoqUsageLevel { get; set; }
     public int Id { get; set; }
     public string ItemCode { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
@@ -137,10 +138,16 @@ public class MaterialRequestResponse
     public List<MaterialRequestLineResponse> Lines { get; set; } = [];
 }
 
+public sealed record ResourceApprovalHistoryItem(int UserId, string State, string? Reason, DateTime At);
+
 public sealed class MaterialRequestDetailResponse : MaterialRequestResponse
 {
     /// <summary>Whether the caller may decide: the project's PM (within limit A) or BGĐ, and not the requester.</summary>
     public bool CanDecide { get; set; }
+    public bool CanSiteCheck { get; set; }
+    public bool CanReturnFromSiteCheck { get; set; }
+    public IReadOnlyList<QuoteApprovalStepResponse> ApprovalSteps { get; set; } = [];
+    public IReadOnlyList<ResourceApprovalHistoryItem> ApprovalHistory { get; set; } = [];
     public string OperationalProjectCode { get; set; } = string.Empty;
     public string OperationalProjectName { get; set; } = string.Empty;
     public int CustomerId { get; set; }
@@ -183,10 +190,12 @@ public sealed class MaterialRequestBoqLineOptionResponse
     public string Unit { get; set; } = string.Empty;
     public decimal ApprovedQuantity { get; set; }
     public decimal RemainingQuantity { get; set; }
+    public BoqUsageLevel BoqUsageLevel { get; set; }
 }
 
 public sealed class MaterialRequestLineResponse
 {
+    public BoqUsageLevel? BoqUsageLevel { get; set; }
     public int Id { get; set; }
     public int ProjectBoqLineId { get; set; }
     public string ItemCode { get; set; } = string.Empty;

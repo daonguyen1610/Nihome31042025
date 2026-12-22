@@ -16,11 +16,14 @@ public sealed class RollingPlanService(AppDbContext db, IProjectAccessService ac
         public bool NeedsCause => IsLate && string.IsNullOrWhiteSpace(Line.LateCause);
     }
 
-    public async Task<List<RollingPlanSummaryResponse>> ListAsync(int projectId, CancellationToken ct)
+    public async Task<List<RollingPlanSummaryResponse>> ListAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null)
     {
         await FreezeDueAsync(projectId, ct);
-        var plans = await db.RollingPlans.AsNoTracking().Include(x => x.Lines).ThenInclude(x => x.Task)
-            .Where(x => x.OperationalProjectId == projectId).OrderByDescending(x => x.WeekStart).ToListAsync(ct);
+        var query = db.RollingPlans.AsNoTracking().Include(x => x.Lines).ThenInclude(x => x.Task)
+            .Where(x => x.OperationalProjectId == projectId);
+        if (page?.Id is int id) query = query.Where(x => x.Id == id);
+        var ordered = query.OrderByDescending(x => x.WeekStart);
+        var plans = page is null ? await ordered.ToListAsync(ct) : await page.ReadAsync(ordered, ct);
         var siteManagers = await SiteManagersAsync(plans, ct);
         var names = await UserNamesAsync(plans.Select(x => x.CreatedByUserId), ct);
         var liveThreshold = plans.Any(x => !x.IsClosed) ? await CmScheduleService.ReadDelayThresholdAsync(db, ct) : 0;

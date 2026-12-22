@@ -5,6 +5,7 @@ using NihomeBackend.Authorization;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
+using NihomeBackend.Services.Audit;
 
 namespace NihomeBackend.Controllers;
 
@@ -13,12 +14,21 @@ namespace NihomeBackend.Controllers;
 [Route("api/operational-projects/{projectId:int}/construction/schedule-extensions")]
 [Route("api/v1/operational-projects/{projectId:int}/construction/schedule-extensions")]
 public sealed class ScheduleExtensionsController(IScheduleExtensionService service, IProjectAccessService access,
-    IApprovalDelegationService delegations, IProjectDocumentService documents) : ControllerBase
+    IApprovalDelegationService delegations, IProjectDocumentService documents, IAuditLogger audit) : ControllerBase
 {
     private const string Module = ScheduleExtensionService.Module;
 
     [HttpGet, RequirePermission(Module, "view")]
-    public Task<IActionResult> List(int projectId, CancellationToken ct) => Run(projectId, _ => service.ListAsync(projectId, ct));
+    public Task<IActionResult> List(int projectId, CancellationToken ct, [FromQuery] int? page = null, [FromQuery] int? recordId = null) =>
+        Run(projectId, async _ =>
+        {
+            var pagination = page.HasValue || recordId.HasValue
+                ? new ConstructionProjectPage { Number = page ?? 1, Id = recordId } : null;
+            var items = await service.ListAsync(projectId, ct, pagination);
+            if (pagination is not null)
+                Response.Headers["X-Total-Count"] = pagination.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return items;
+        });
 
     [HttpGet("references"), RequirePermission(Module, "view")]
     public Task<IActionResult> References(int projectId, CancellationToken ct) => Run(projectId, _ => service.GetReferencesAsync(projectId, ct));
@@ -49,6 +59,8 @@ public sealed class ScheduleExtensionsController(IScheduleExtensionService servi
         Response.Headers.ContentDisposition = new System.Net.Http.Headers.ContentDispositionHeaderValue("attachment")
         { FileNameStar = file.OriginalFileName }.ToString();
         await file.WriteToAsync(Response.Body, ct);
+        ct.ThrowIfCancellationRequested();
+        audit.Log("schedule-extension.download", "ProjectDocument", documentId.ToString(), $"Downloaded evidence for extension #{id} in project #{projectId}.");
         return new EmptyResult();
     }
 

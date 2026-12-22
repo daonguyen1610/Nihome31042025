@@ -31,6 +31,7 @@ const request = {
       receivedQuantity: 15,
       boqApprovedQuantity: 100,
       boqRemainingQuantity: 60,
+      boqUsageLevel: "Orange",
     },
   ],
 };
@@ -248,6 +249,7 @@ test("material request list filters and exports within the selected project on m
                 unit: request.lines[0].unit,
                 approvedQuantity: request.lines[0].boqApprovedQuantity,
                 remainingQuantity: request.lines[0].boqRemainingQuantity,
+                boqUsageLevel: "Orange",
               },
             ],
           },
@@ -256,10 +258,9 @@ test("material request list filters and exports within the selected project on m
     },
   );
 
-  await page.goto(`${appUrl}/admin/procurement-control`, { waitUntil: "networkidle" });
-  await page.getByRole("combobox").first().click();
-  await expect(page.getByRole("option", { name: "PJ-0181 · Second Page Project" })).toBeVisible();
-  await page.getByRole("option", { name: "PJ-0180 · Foundation Project" }).click();
+  await page.goto(`${appUrl}/admin/procurement-control?projectId=${projectId}`, {
+    waitUntil: "networkidle",
+  });
   await page.getByRole("tab", { name: /Material requests/ }).click();
   expect(new URL(page.url()).searchParams.get("projectId")).toBe(String(projectId));
   expect(new URL(page.url()).searchParams.get("tab")).toBe("requests");
@@ -275,6 +276,7 @@ test("material request list filters and exports within the selected project on m
   const requestCard = page.locator("article").filter({ hasText: "MR-0180" });
   await expect(requestCard.getByRole("heading", { name: "MR-0180" })).toBeVisible();
   await expect(requestCard.getByText(/Received quantity: 15.*BOQ remaining: 60/)).toBeVisible();
+  await expect(requestCard.getByText(/95% used including pending/)).toBeVisible();
   await expect(requestCard.getByRole("link", { name: "View details" })).toHaveAttribute(
     "href",
     `/admin/procurement-control/projects/${projectId}/material-requests/${request.id}`,
@@ -282,7 +284,9 @@ test("material request list filters and exports within the selected project on m
   await expect(requestCard.getByRole("button", { name: "Submit" })).toHaveCount(0);
   await page.getByRole("button", { name: "Create request" }).click();
   await page.getByRole("dialog").getByRole("combobox", { name: "BOQ item" }).click();
-  await expect(page.getByRole("option", { name: /MAT-CEMENT.*60 remaining/ })).toBeVisible();
+  await expect(
+    page.getByRole("option", { name: /MAT-CEMENT.*60 remaining.*95% used including pending/ }),
+  ).toBeVisible();
   await page.getByRole("option", { name: /MAT-CEMENT.*60 remaining/ }).click();
   await page.locator("#request-site-user").click();
   await personOption(page, "Super Admin").click();
@@ -304,10 +308,12 @@ test("material request list filters and exports within the selected project on m
     assignedProcurementUserId: request.assignedProcurementUserId,
     lines: [{ projectBoqLineId: request.lines[0].projectBoqLineId, requestedQuantity: 30 }],
   });
-  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByRole("dialog", { name: "Create material request" })).toBeHidden();
   expect(warnings).toEqual([]);
   await page.getByPlaceholder("Search code, note, user, or BOQ item...").fill("cement");
   await page.getByRole("combobox", { name: "Status" }).click();
+  await expect(page.getByRole("option", { name: "Awaiting site check" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Returned for revision" })).toBeVisible();
   await page.getByRole("option", { name: "Submitted" }).click();
   const ownerFilter = page.getByRole("combobox", { name: "Procurement owner" });
   await ownerFilter.click();
@@ -328,7 +334,10 @@ test("material request list filters and exports within the selected project on m
       requiredTo: "2026-09-20",
     });
 
-  await page.getByRole("button", { name: "Next" }).click();
+  await page
+    .getByTestId("material-request-list-toolbar")
+    .getByRole("button", { name: "Next" })
+    .click();
   await expect.poll(() => listQueries.at(-1)?.searchParams.get("page")).toBe("2");
 
   const downloadPromise = page.waitForEvent("download");
@@ -337,10 +346,9 @@ test("material request list filters and exports within the selected project on m
   expect(download.suggestedFilename()).toContain(`material-requests-project-${projectId}`);
 
   const requestsBeforeRefresh = listQueries.length;
-  const workspaceRequestsBeforeRefresh = workspaceRequests;
   await page.getByRole("button", { name: "Refresh data" }).click();
   await expect.poll(() => listQueries.length).toBeGreaterThan(requestsBeforeRefresh);
-  await expect.poll(() => workspaceRequests).toBeGreaterThan(workspaceRequestsBeforeRefresh);
+  expect(workspaceRequests).toBe(0);
   expect(Object.fromEntries(listQueries.at(-1)?.searchParams ?? [])).toMatchObject({
     search: "cement",
     status: "Submitted",
@@ -462,9 +470,9 @@ test("MR-only user creates from limited BOQ context without BOQ access", async (
       }),
   );
 
-  await page.goto(`${appUrl}/admin/procurement-control`, { waitUntil: "networkidle" });
-  await page.locator("#procurement-project").click();
-  await page.getByRole("option", { name: "PJ-0180 · Foundation Project" }).click();
+  await page.goto(`${appUrl}/admin/procurement-control?projectId=${projectId}`, {
+    waitUntil: "networkidle",
+  });
 
   await expect(
     page.getByRole("tab", { name: /Yêu cầu vật tư|Material requests|材料申请|資材依頼/i }),
@@ -581,6 +589,28 @@ test("material request detail edits safely and completes its workflow", async ({
         body: JSON.stringify(detail),
       });
     },
+  );
+  await page.route(
+    new RegExp(
+      `/api/(?:v1/)?operational-projects/${projectId}/procurement/material-requests/${requestId}/approval-candidates$`,
+    ),
+    (route) =>
+      route.fulfill({
+        json: [
+          {
+            order: 1,
+            name: "Chỉ huy trưởng kiểm tra",
+            slaHours: 24,
+            candidates: [{ id: 8, name: "Chỉ huy trưởng thử nghiệm" }],
+          },
+          {
+            order: 2,
+            name: "Ban Giám đốc duyệt",
+            slaHours: 48,
+            candidates: [{ id: 9, name: "Người duyệt thử nghiệm" }],
+          },
+        ],
+      }),
   );
   await page.route(
     new RegExp(
@@ -712,6 +742,16 @@ test("material request detail edits safely and completes its workflow", async ({
   await expect(page.getByRole("link", { name: "HD-CUSTOMER-0180" })).toBeVisible();
   await expect(page.getByRole("link", { name: "PO-SUPPLIER-0180" })).toBeVisible();
 
+  const lineSearch = page.getByTestId("request-line-search");
+  const amount = page.getByTestId("request-total");
+  const before = await amount.innerText();
+  await lineSearch.fill("no-such-material");
+  await expect(page.getByText("MAT-CEMENT", { exact: true })).toHaveCount(0);
+  await expect(amount).toHaveText(before);
+  await lineSearch.fill("cement");
+  await expect(page.getByText("MAT-CEMENT", { exact: true }).first()).toBeAttached();
+  await lineSearch.clear();
+
   await page.getByRole("button", { name: /Sửa|Edit|编辑|編集/i }).click();
   const quantity = page.locator("#request-detail-quantity-0");
   await quantity.fill("61");
@@ -731,6 +771,12 @@ test("material request detail edits safely and completes its workflow", async ({
   await expect(page.getByRole("cell", { name: "30", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: /Trình duyệt|Submit|提交|提出/i }).click();
+  const approvers = page.getByRole("dialog");
+  await approvers.getByLabel("Chỉ huy trưởng kiểm tra").click();
+  await page.getByRole("option", { name: "Chỉ huy trưởng thử nghiệm" }).click();
+  await approvers.getByLabel("Ban Giám đốc duyệt").click();
+  await page.getByRole("option", { name: "Người duyệt thử nghiệm" }).click();
+  await approvers.getByRole("button", { name: /Trình duyệt|Submit|提交|提出/i }).click();
   await expect(page.getByText(/Đã trình|Submitted|已提交|提出済み/i).first()).toBeVisible();
   // The person who raised the request does not decide it.
   await expect(page.getByRole("button", { name: /Phê duyệt|Approve|批准|承認/i })).toHaveCount(0);

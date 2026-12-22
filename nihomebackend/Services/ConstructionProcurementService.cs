@@ -19,7 +19,7 @@ public sealed class ConstructionProcurementService(AppDbContext db)
         IContractService contracts, CancellationToken ct)
     {
         if (!await Requests(projectId).AnyAsync(ct))
-            throw new ConstructionOperationException("A CM-approved equipment or labour request is required before drafting a procurement contract.");
+            throw new ConstructionOperationException("An approved equipment or labour request is required before drafting a procurement contract.");
         var customerId = await db.OperationalProjects.Where(x => x.Id == projectId).Select(x => x.CustomerId).SingleAsync(ct);
         // Reuse the canonical contract lifecycle and validation; never grant upstream management.
         return await contracts.CreateAsync(new UpsertContractRequest
@@ -37,7 +37,7 @@ public sealed class ConstructionProcurementService(AppDbContext db)
     }
     private IQueryable<ConstructionResourceRequest> Requests(int projectId) => db.ConstructionResourceRequests
         .Include(x => x.ProcurementContract).Include(x => x.HandoffEvents)
-        .Where(x => x.OperationalProjectId == projectId && x.Status == ConstructionReviewStatus.CmApproved &&
+        .Where(x => x.OperationalProjectId == projectId && (x.Status == ConstructionReviewStatus.CmApproved || x.Status == ConstructionReviewStatus.ResourceApproved) &&
             (x.Type == ConstructionResourceType.Equipment || x.Type == ConstructionResourceType.Labour));
 
     public async Task<List<ConstructionProcurementResponse>> ListAsync(

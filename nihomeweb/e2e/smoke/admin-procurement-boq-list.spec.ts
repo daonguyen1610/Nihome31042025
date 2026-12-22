@@ -227,10 +227,17 @@ test("BOQ list filters, sorts, paginates, and exports within the selected projec
     },
   );
 
-  await page.goto(`${baseURL}/admin/procurement-control`, { waitUntil: "networkidle" });
-  await page.locator("#procurement-project").click();
-  await page.getByRole("option", { name: /PJ-BOQ-001/ }).click();
+  const unrelatedLoads: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (/\/procurement(?:\/(?:material-requests|warehouse-transactions|buyers))?$/.test(path))
+      unrelatedLoads.push(path);
+  });
+  await page.goto(`${baseURL}/admin/procurement-control?projectId=${projectId}&tab=boq`, {
+    waitUntil: "networkidle",
+  });
 
+  expect(unrelatedLoads).toEqual([]);
   const createButton = page.getByRole("button", {
     name: /Tạo phiên bản BOQ|Create BOQ revision|创建 BOQ 版本|BOQ改訂を作成/i,
   });
@@ -250,8 +257,23 @@ test("BOQ list filters, sorts, paginates, and exports within the selected projec
   await page.getByRole("button", { name: /Sau|Next|下一页|次へ/i }).click();
   await expect(table.getByText("R1", { exact: true })).toBeVisible();
 
+  const delayed = /boq-revisions\?.*search=MAT-11/;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(delayed, async (route) => {
+    await gate;
+    await route.fallback();
+  });
+  const oldRequest = page.waitForRequest(delayed);
+  await page.locator("#boq-search").fill("MAT-11");
+  await oldRequest;
   await page.locator("#boq-search").fill("MAT-12");
   await expect(table.getByRole("cell", { name: /^R12(?:\s|$)/ })).toBeVisible();
+  const oldResponse = page.waitForResponse(delayed);
+  release();
+  await (await oldResponse).finished();
   await expect(table.getByRole("cell", { name: "R11", exact: true })).toHaveCount(0);
 
   await page.locator("#boq-search").fill("");
@@ -359,6 +381,17 @@ test("BOQ detail keeps project context and safely edits a draft", async ({
   await expect.poll(() => updatePayload).not.toBeNull();
   await expect(page.locator("#boq-edit-code-1")).toHaveCount(0);
   await expect(page.getByRole("cell", { name: "MAT-NEW" })).toBeVisible();
+  const total = page.getByTestId("boq-revision-total");
+  const beforeFilter = await total.innerText();
+  const added = page.getByRole("row").filter({ hasText: "MAT-NEW" });
+  const share = added.getByTestId("boq-budget-share");
+  await expect(share).toContainText("50%");
+  const originalShare = await share.innerText();
+  await page.getByTestId("boq-line-search").fill("MAT-NEW");
+  await expect(page.getByRole("cell", { name: "MAT-1", exact: true })).toHaveCount(0);
+  await expect(total).toHaveText(beforeFilter);
+  expect(await share.innerText()).toBe(originalShare);
+  await page.getByTestId("boq-line-search").clear();
 
   await page.route(/\/api\/(?:v1\/)?users\/me\/permissions$/, (route) =>
     route.fulfill({
@@ -399,4 +432,60 @@ test("BOQ detail keeps project context and safely edits a draft", async ({
       ),
     ).toBe(true);
   }
+});
+
+test("BOQ register browses all projects and sends filters and pagination to the server", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  await loginInBrowserAs(page, TEST_USERS.superAdmin);
+  const requests: URLSearchParams[] = [];
+  await page.route(/\/api\/(?:v1\/)?procurement\/registers\/boq\?/, async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    requests.push(query);
+    const pageNumber = Number(query.get("page"));
+    await route.fulfill({
+      json: {
+        items: [
+          {
+            id: 720001,
+            projectId,
+            projectCode: "PJ-BOQ-001",
+            projectName: "BOQ Project",
+            code: pageNumber === 2 ? "R2" : "R1",
+            status: "Approved",
+            updatedAt: "2026-09-01T00:00:00Z",
+          },
+        ],
+        total: 21,
+        page: pageNumber,
+        pageSize: 20,
+        statusOptions: ["Approved"],
+      },
+    });
+  });
+
+  await page.goto("/admin/procurement-control?tab=boq");
+  const project = page.getByTestId("procurement-project-filter");
+  await expect(project).toContainText(/Tất cả dự án|All projects|所有项目|すべてのプロジェクト/i);
+  await expect(
+    page.getByTestId("procurement-register").getByRole("link", { name: "R1" }),
+  ).toHaveAttribute("href", `/admin/procurement-control/projects/${projectId}/boq/720001`);
+  const headers = page.getByTestId("procurement-register").getByRole("columnheader");
+  await expect(headers).toHaveCount(4);
+  await expect(headers.first()).toHaveText(/Mã BOQ|BOQ code/i);
+  await expect(headers.nth(1)).toHaveText(/Dự án vận hành|Operational project/i);
+  expect(requests[0].has("projectId")).toBe(false);
+  await page.getByTestId("pagination-next").click();
+  await expect(
+    page.getByTestId("procurement-register").getByRole("link", { name: "R2" }),
+  ).toBeVisible();
+  await page.getByRole("searchbox").fill("R1");
+  await expect.poll(() => requests.at(-1)?.get("search")).toBe("R1");
+  await expect(
+    page.getByTestId("procurement-register").getByRole("link", { name: "R1" }),
+  ).toBeVisible();
+  const searched = requests.filter((request) => request.get("search") === "R1");
+  expect(searched.length).toBeGreaterThan(0);
+  expect(searched.every((request) => request.get("page") === "1")).toBe(true);
 });

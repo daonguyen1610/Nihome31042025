@@ -899,14 +899,22 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
     const bar = page.getByRole("button", { name: new RegExp(`${designTaskTitle}: `) });
     const handle = page.getByTitle(new RegExp(`^Đổi ngày kết thúc của .*${designTaskTitle}$`));
     const dragEndByDays = async (days: number) => {
-      await handle.scrollIntoViewIfNeeded();
-      const grip = (await handle.boundingBox())!;
       // The task runs 02/06 to 05/06, so its bar is four days wide.
-      const dayWidth = (await bar.boundingBox())!.width / 4;
+      const distance = ((await bar.boundingBox())!.width / 4) * days;
+      await handle.evaluate((element, dx) => {
+        element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+        const region = element.closest<HTMLElement>('[role="region"]')!;
+        const track = region.getBoundingClientRect();
+        const grip = element.getBoundingClientRect();
+        // Center the whole gesture so dnd-kit does not auto-scroll near the right edge.
+        region.scrollLeft += grip.left + (grip.width + dx) / 2 - (track.left + track.width / 2);
+      }, distance);
+      const grip = (await handle.boundingBox())!;
+      const x = grip.x + grip.width / 2;
       const y = grip.y + grip.height / 2;
-      await page.mouse.move(grip.x + grip.width / 2, y);
+      await page.mouse.move(x, y);
       await page.mouse.down();
-      await page.mouse.move(grip.x + grip.width / 2 + dayWidth * days, y, { steps: 8 });
+      await page.mouse.move(x + distance, y, { steps: 8 });
       await page.mouse.up();
     };
     const reason = page.getByRole("dialog", { name: "Giải trình vượt tiến độ" });

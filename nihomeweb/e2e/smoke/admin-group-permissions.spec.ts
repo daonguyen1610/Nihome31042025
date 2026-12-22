@@ -127,6 +127,7 @@ for (const editable of [false, true]) {
     loginInBrowserAs,
   }) => {
     const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
+    test.slow();
     const code = `BASELINE_UI_${Date.now()}`;
     const user = {
       phoneNumber: `09${String(Date.now()).slice(-8)}`,

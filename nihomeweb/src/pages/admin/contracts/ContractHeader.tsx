@@ -1,3 +1,4 @@
+import { contractStatusClass } from "@/lib/contractStatus";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Loader2, Pencil, Save } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
@@ -12,7 +13,6 @@ import {
   transitionsFor,
   FORWARD_TRANSITION,
   TRANSITION_LABEL_KEY,
-  STATUS_STYLES,
   TRANSITION_ICON,
 } from "./contractDetailShared";
 
@@ -101,7 +101,7 @@ export const ContractHeader = ({
                 <h1 className="text-xl font-semibold tracking-tight sm:text-2xl break-words font-mono text-foreground">
                   {contract.contractNumber}
                 </h1>
-                <Badge className={cn("border", STATUS_STYLES[contract.status])}>
+                <Badge className={cn("border", contractStatusClass[contract.status])}>
                   {t(`contracts.status.${contract.status}`)}
                 </Badge>
               </div>

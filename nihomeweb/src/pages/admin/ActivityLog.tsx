@@ -1,27 +1,13 @@
 import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { FieldScope, FieldControl } from "@/components/ui/field-scope";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { useConfirm } from "@/components/ui/confirmation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Eraser,
-  Eye,
-  Loader2,
-  RefreshCw,
-  Save,
-  Search,
-  Trash2,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, Loader2, RefreshCw, Save, Search } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { useI18n } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
-import { useBulkSelection } from "@/hooks/useBulkSelection";
-import { BulkActionBar } from "@/components/admin/BulkActionBar";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -172,7 +158,6 @@ const DetailDrawer = ({ item, onClose }: { item: AuditLogItem | null; onClose: (
 };
 
 const ActivityLog = () => {
-  const confirmAction = useConfirm();
   const { t } = useI18n();
   const { toast } = useToast();
   const uiError = useUiError();
@@ -196,7 +181,6 @@ const ActivityLog = () => {
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [clearBefore, setClearBefore] = useState("");
   const [selected, setSelected] = useState<AuditLogItem | null>(null);
 
   const [retentionMinutes, setRetentionMinutes] = useState<number>(43200);
@@ -287,64 +271,6 @@ const ActivityLog = () => {
     setPage(1);
   };
 
-  const onDeleteOne = async (id: number) => {
-    if (!canManageAudit) return;
-    if (!(await confirmAction(t("form.confirmDelete")))) return;
-    try {
-      await adminApi.deleteAuditLog(id);
-      toast({ title: t("form.deleted") });
-      fetchLogs();
-    } catch {
-      toast({ title: t("form.error"), variant: "destructive" });
-    }
-  };
-
-  const visibleIds = useMemo(() => (data?.items ?? []).map((l) => l.id), [data]);
-  const {
-    selectedIds,
-    bulkDeleting,
-    allVisibleSelected,
-    someVisibleSelected,
-    toggleAllVisible,
-    toggleOne,
-    clearSelection,
-    handleBulkDelete,
-  } = useBulkSelection<number>({
-    visibleIds,
-    deleteOne: (id) => adminApi.deleteAuditLog(id),
-    onAfter: async () => {
-      await fetchLogs();
-    },
-  });
-  useEffect(() => {
-    clearSelection();
-  }, [
-    page,
-    pageSize,
-    from,
-    to,
-    actionFilter,
-    actorPhone,
-    ip,
-    statusFilter,
-    resourceType,
-    correlationId,
-    settledSearch,
-    clearSelection,
-  ]);
-
-  const onClearBefore = async () => {
-    if (!canManageAudit || !clearBefore) return;
-    if (!(await confirmAction(t("log.confirmClearBefore")))) return;
-    try {
-      const res = await adminApi.deleteAuditLogRange({ before: clearBefore });
-      toast({ title: `${t("form.deleted")} (${groupNumber(res.data.deleted)})` });
-      fetchLogs();
-    } catch {
-      toast({ title: t("form.error"), variant: "destructive" });
-    }
-  };
-
   const onSaveConfig = async () => {
     if (!canManageAudit) return;
     const minutes = toMinutes(retentionValue, retentionUnit);
@@ -370,7 +296,6 @@ const ActivityLog = () => {
     Boolean,
   ).length;
   const narrowed = filterCount > 0 || search.trim() !== "" || statusFilter !== "";
-  const colSpan = canManageAudit ? 7 : 6;
 
   const actorCell = (l: AuditLogItem) =>
     l.actorPhone ? (
@@ -426,15 +351,6 @@ const ActivityLog = () => {
             label: status ? t(`log.status.${status}`) : t("common.all"),
           }))}
         />
-
-        {canManageAudit && (
-          <BulkActionBar
-            selectedCount={selectedIds.size}
-            bulkDeleting={bulkDeleting}
-            onClear={clearSelection}
-            onBulkDelete={() => void handleBulkDelete()}
-          />
-        )}
 
         <div data-testid="audit-log-filter-card">
           <ListPanel
@@ -585,14 +501,6 @@ const ActivityLog = () => {
                     <ul className="divide-y">
                       {items.map((l) => (
                         <li key={l.id} className="flex items-start gap-3 p-4">
-                          {canManageAudit && (
-                            <Checkbox
-                              className="mt-0.5"
-                              checked={selectedIds.has(l.id)}
-                              onCheckedChange={(v) => toggleOne(l.id, v === true)}
-                              aria-label={`${t("common.selectItem")} · ${l.action}`}
-                            />
-                          )}
                           <div className="min-w-0 flex-1 space-y-1 text-sm">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="inline-flex items-center break-all rounded border border-indigo/50 bg-indigo/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo">
@@ -628,17 +536,6 @@ const ActivityLog = () => {
                             >
                               <Eye className="h-4 w-4" />
                             </Button>
-                            {canManageAudit && (
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                className="text-destructive hover:text-destructive"
-                                onClick={() => onDeleteOne(l.id)}
-                                aria-label={`${t("common.delete")} · ${l.action}`}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            )}
                           </div>
                         </li>
                       ))}
@@ -655,21 +552,6 @@ const ActivityLog = () => {
                   <table data-testid="audit-log-table" className="w-full text-sm">
                     <thead className="border-b bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
                       <tr>
-                        {canManageAudit && (
-                          <th scope="col" className="w-10 px-4 py-2.5">
-                            <Checkbox
-                              checked={
-                                allVisibleSelected
-                                  ? true
-                                  : someVisibleSelected
-                                    ? "indeterminate"
-                                    : false
-                              }
-                              onCheckedChange={(v) => toggleAllVisible(v === true)}
-                              aria-label={t("common.selectAll")}
-                            />
-                          </th>
-                        )}
                         <th scope="col" className="px-4 py-2.5">
                           {t("log.createdOn")}
                         </th>
@@ -693,7 +575,7 @@ const ActivityLog = () => {
                     <tbody className="divide-y">
                       {items.length === 0 && (
                         <tr>
-                          <td colSpan={colSpan} className="p-3">
+                          <td colSpan={6} className="p-3">
                             {loading ? (
                               <ListSkeleton />
                             ) : narrowed ? (
@@ -709,15 +591,6 @@ const ActivityLog = () => {
                           key={l.id}
                           className="group align-top transition-colors hover:bg-muted/40"
                         >
-                          {canManageAudit && (
-                            <td className="px-4 py-3">
-                              <Checkbox
-                                checked={selectedIds.has(l.id)}
-                                onCheckedChange={(v) => toggleOne(l.id, v === true)}
-                                aria-label={`${t("common.selectItem")} · ${l.action}`}
-                              />
-                            </td>
-                          )}
                           <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-muted-foreground">
                             {formatDate(l.createdAt)}
                           </td>
@@ -755,18 +628,6 @@ const ActivityLog = () => {
                               >
                                 <Eye className="h-4 w-4" />
                               </Button>
-                              {canManageAudit && (
-                                <Button
-                                  size="icon"
-                                  variant="ghost"
-                                  className="text-destructive hover:text-destructive"
-                                  onClick={() => onDeleteOne(l.id)}
-                                  aria-label={`${t("common.delete")} · ${l.action}`}
-                                  title={t("common.delete")}
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              )}
                             </div>
                           </td>
                         </tr>
@@ -833,24 +694,6 @@ const ActivityLog = () => {
               {retentionValue <= 0 && (
                 <p className="pb-2.5 text-sm text-muted-foreground">{t("log.retentionForever")}</p>
               )}
-            </div>
-            <div className="flex flex-wrap items-end gap-3 border-t pt-5">
-              <FilterField label={t("log.beforeDate")}>
-                <Input
-                  type="date"
-                  value={clearBefore}
-                  onChange={(e) => setClearBefore(e.target.value)}
-                  className="w-48"
-                />
-              </FilterField>
-              <Button
-                variant="ghost"
-                className="text-destructive hover:text-destructive"
-                onClick={onClearBefore}
-                disabled={!clearBefore}
-              >
-                <Eraser className="mr-1.5 h-4 w-4" /> {t("log.clearBefore")}
-              </Button>
             </div>
           </section>
         )}

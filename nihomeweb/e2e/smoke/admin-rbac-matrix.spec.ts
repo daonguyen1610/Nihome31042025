@@ -275,6 +275,7 @@ const matrix: RoleExpectation[] = [
       "/admin/equipment",
       "/admin/notifications",
       "/admin/design-approvals",
+      "/admin/procurement-control",
       "/admin/operational-projects",
       "/admin/reports/projects",
       "/admin/kpi",

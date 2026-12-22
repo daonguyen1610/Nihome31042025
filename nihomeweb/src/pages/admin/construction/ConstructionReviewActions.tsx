@@ -22,6 +22,9 @@ interface ConstructionReviewActionsProps {
   pendingStatus?: string;
   /** QA/QC dossier steps: the site check (reason optional) and the Phòng CM step; both return a dossier with a reason. */
   step?: "site" | "cm";
+  allowApprove?: boolean;
+  allowOwnReturn?: boolean;
+  returnLabelKey?: string;
   onDecide: (approved: boolean, reason: string) => Promise<boolean>;
 }
 
@@ -32,6 +35,9 @@ export function ConstructionReviewActions({
   lastEditedByUserId,
   pendingStatus = "PendingCmReview",
   step,
+  allowApprove = true,
+  allowOwnReturn = false,
+  returnLabelKey,
   onDecide,
 }: ConstructionReviewActionsProps) {
   const { t } = useI18n();
@@ -71,21 +77,26 @@ export function ConstructionReviewActions({
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" disabled={ownRecord} onClick={() => openDialog(true)}>
-          <Check className="mr-2 h-4 w-4" />
-          {t(site ? "construction.qaQc.siteCheck.done" : "construction.common.approve")}
-        </Button>
+        {allowApprove && (
+          <Button size="sm" disabled={ownRecord} onClick={() => openDialog(true)}>
+            <Check className="mr-2 h-4 w-4" />
+            {t(site ? "construction.qaQc.siteCheck.done" : "construction.common.approve")}
+          </Button>
+        )}
         <Button
           size="sm"
           variant="outline"
           className="text-destructive hover:text-destructive"
-          disabled={ownRecord}
+          disabled={ownRecord && !allowOwnReturn}
           onClick={() => openDialog(false)}
         >
           <X className="mr-2 h-4 w-4" />
-          {t(step ? "construction.qaQc.returnAction" : "construction.common.reject")}
+          {t(
+            returnLabelKey ??
+              (step ? "construction.qaQc.returnAction" : "construction.common.reject"),
+          )}
         </Button>
-        {ownRecord && (
+        {ownRecord && !allowOwnReturn && (
           <p role="status" className="w-full text-xs text-muted-foreground">
             {t("cmAreas.independentReviewer")}
           </p>
@@ -100,9 +111,8 @@ export function ConstructionReviewActions({
                   ? site
                     ? "construction.qaQc.siteCheck.title"
                     : "construction.cm.approveTitle"
-                  : step
-                    ? "construction.qaQc.returnTitle"
-                    : "construction.cm.rejectTitle",
+                  : (returnLabelKey ??
+                      (step ? "construction.qaQc.returnTitle" : "construction.cm.rejectTitle")),
               )}
             </DialogTitle>
           </DialogHeader>

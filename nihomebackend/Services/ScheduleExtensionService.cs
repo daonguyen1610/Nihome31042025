@@ -14,7 +14,7 @@ namespace NihomeBackend.Services;
 /// </summary>
 public interface IScheduleExtensionService
 {
-    Task<IReadOnlyList<ScheduleExtensionResponse>> ListAsync(int projectId, CancellationToken ct);
+    Task<IReadOnlyList<ScheduleExtensionResponse>> ListAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null);
     Task<ScheduleExtensionResponse?> GetAsync(int projectId, int id, CancellationToken ct);
     Task<ScheduleExtensionReferencesResponse> GetReferencesAsync(int projectId, CancellationToken ct);
     Task<ScheduleExtensionResponse> CreateAsync(int projectId, ScheduleExtensionUpsertRequest request, int userId, CancellationToken ct);
@@ -32,10 +32,13 @@ public sealed class ScheduleExtensionService(
     private const int MaxNumberAttempts = 3;
     private const int MinExplanationLength = 10;
 
-    public async Task<IReadOnlyList<ScheduleExtensionResponse>> ListAsync(int projectId, CancellationToken ct)
+    public async Task<IReadOnlyList<ScheduleExtensionResponse>> ListAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null)
     {
-        var items = await Query().AsNoTracking().Where(x => x.OperationalProjectId == projectId)
-            .OrderByDescending(x => x.Number).ToListAsync(ct);
+        var query = Query().AsNoTracking().Where(x => x.OperationalProjectId == projectId)
+            ;
+        if (page?.Id is int id) query = query.Where(x => x.Id == id);
+        var ordered = query.OrderByDescending(x => x.Number);
+        var items = page is null ? await ordered.ToListAsync(ct) : await page.ReadAsync(ordered, ct);
         return Map(items, await ContractEndAsync(projectId, ct), await FileNamesAsync(projectId, items, ct));
     }
 

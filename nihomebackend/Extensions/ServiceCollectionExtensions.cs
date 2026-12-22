@@ -28,6 +28,7 @@ public static class ServiceCollectionExtensions
                 // Files sent beforehand in resumable chunks reach any upload endpoint as form files.
                 options.Filters.Add<UploadSessionFormFilter>();
                 options.Filters.Add<LockedApproverFilter>();
+                options.Filters.Add<Services.Audit.FileDownloadAuditFilter>();
             })
             .AddJsonOptions(options =>
             {
@@ -280,6 +281,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPunchItemService, PunchItemService>();
         services.AddScoped<IHseViolationService, HseViolationService>();
         services.AddScoped<IConstructionOperationsService, ConstructionOperationsService>();
+        services.AddScoped<IConstructionRegisterService, ConstructionRegisterService>();
         services.AddScoped<IQaQcAcceptanceService, QaQcAcceptanceService>();
         services.AddScoped<CmScheduleService>();
         services.AddScoped<CmScheduleNotifier>();
@@ -289,6 +291,8 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<RollingPlanWorker>();
         services.AddScoped<ConstructionProcurementService>();
         services.AddScoped<IProcurementService, ProcurementService>();
+        services.AddScoped<IProcurementRegisterService, ProcurementRegisterService>();
+
         services.AddScoped<RfqService>();
         services.AddScoped<RfqIdempotencyGuard>();
         services.AddHostedService<RfqOverdueWorker>();

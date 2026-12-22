@@ -1,3 +1,8 @@
+import { ListPagination } from "@/components/admin/ListPagination";
+import {
+  constructionProjectPageSize,
+  useConstructionProjectPage,
+} from "./useConstructionProjectPage";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FilePlus2, Plus, Trash2 } from "lucide-react";
@@ -39,15 +44,10 @@ import {
   type VariationOrderLineDraft,
   type VariationOrderReferences,
 } from "@/services/variationOrdersApi";
+import { VARIATION_ORDER_STATUS_TONE } from "./constructionStatus";
+import { ConstructionStatusBadge } from "./constructionUi";
+import { ConstructionRegisterList } from "./ConstructionRegisterList";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
-
-const STATUS_TONE: Record<VariationOrder["status"], string> = {
-  Draft: "border-border text-muted-foreground",
-  Submitted: "border-info/40 text-info-strong",
-  Checked: "border-warning/40 text-warning-strong",
-  Approved: "border-success/40 text-success-strong",
-  Returned: "border-danger/40 text-danger-strong",
-};
 
 /** Phát sinh (VO, NICON PH-05 / M-10): CHT/QS lập → Phòng CM kiểm tra → PM ≤ B / BGĐ > B. */
 export function VariationOrdersPage() {
@@ -59,7 +59,13 @@ export function VariationOrdersPage() {
       testId="variation-orders-page"
       touchFriendly
     >
-      {({ projectId }) => <VariationOrdersPanel key={projectId} projectId={projectId} />}
+      {({ projectId, browse }) =>
+        browse || projectId == null ? (
+          <ConstructionRegisterList register="variationOrders" projectId={projectId} />
+        ) : (
+          <VariationOrdersPanel key={projectId} projectId={projectId} />
+        )
+      }
     </ConstructionWorkspaceShell>
   );
 }
@@ -87,14 +93,16 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("voId");
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const [list, refs] = await Promise.all([
-        variationOrdersApi.list(projectId),
+        variationOrdersApi.list(projectId, { page, recordId }),
         variationOrdersApi.references(projectId),
       ]);
+      readTotal(list.headers["x-total-count"]);
       setItems(list.data);
       setReferences(refs.data);
     } catch (cause) {
@@ -102,7 +110,7 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
     } finally {
       setLoading(false);
     }
-  }, [projectId, uiError]);
+  }, [page, recordId, readTotal, projectId, uiError]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -152,6 +160,15 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
   const limit = references?.approvalLimit;
   return (
     <div className="space-y-4" data-testid="variation-orders">
+      {!recordId && (
+        <ListPagination
+          page={page}
+          pageSize={constructionProjectPageSize}
+          total={total}
+          onPageChange={setPage}
+          disabled={loading}
+        />
+      )}
       <div className="flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-warning/50 bg-card p-4 sm:flex-row sm:items-start sm:justify-between erp-surface">
         <div className="space-y-1.5 text-sm text-muted-foreground">
           <p className="text-foreground/85">{t("variationOrders.flow")}</p>
@@ -228,9 +245,11 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
                       : "—"}
                   </td>
                   <td className="px-4 py-3">
-                    <Badge variant="outline" className={STATUS_TONE[item.status]}>
+                    <ConstructionStatusBadge
+                      tone={VARIATION_ORDER_STATUS_TONE[item.status] ?? "muted"}
+                    >
                       {t(`variationOrders.status.${item.status}`)}
-                    </Badge>
+                    </ConstructionStatusBadge>
                   </td>
                 </tr>
               ))}
@@ -254,9 +273,9 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">{selected.reason}</p>
             </div>
-            <Badge variant="outline" className={STATUS_TONE[selected.status]}>
+            <ConstructionStatusBadge tone={VARIATION_ORDER_STATUS_TONE[selected.status] ?? "muted"}>
               {t(`variationOrders.status.${selected.status}`)}
-            </Badge>
+            </ConstructionStatusBadge>
           </div>
           <dl className="grid gap-3 rounded-lg border border-border/60 bg-workspace/40 p-3.5 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>

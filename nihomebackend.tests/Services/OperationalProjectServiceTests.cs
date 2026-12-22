@@ -245,6 +245,28 @@ public class OperationalProjectServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ListAsync_ProjectFilterAppliesBeforePaginationAndRespectsViewerScope()
+    {
+        var project = await _service.CreateAsync(ValidCreate("Shared scope first"), _managerId, false);
+        await _service.CreateAsync(ValidCreate("Shared scope second"), _managerId, false);
+        var parameters = new OperationalProjectListParams
+        {
+            ProjectId = project.Id,
+            Search = "Shared scope",
+            Status = OperationalProjectStatus.Planning,
+            PageSize = 1,
+        };
+
+        var ownResult = await _service.ListAsync(parameters, _managerId, false);
+        Assert.Equal(1, ownResult.Total);
+        Assert.Equal(project.Id, Assert.Single(ownResult.Items).Id);
+
+        var outsideScope = await _service.ListAsync(parameters, _otherUserId, false);
+        Assert.Equal(0, outsideScope.Total);
+        Assert.Empty(outsideScope.Items);
+    }
+
+    [Fact]
     public async Task ActiveTeamMember_CanDiscoverAndReadButCannotUpdateProject()
     {
         var created = await _service.CreateAsync(ValidCreate(), _managerId, false);

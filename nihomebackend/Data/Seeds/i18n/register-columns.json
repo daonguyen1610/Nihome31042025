@@ -1,0 +1,21 @@
+[
+  {"key": "register.column.project", "category": "register", "vi": "Dự án vận hành", "en": "Operational project", "zh": "运营项目", "ja": "運用プロジェクト"},
+  {"key": "register.column.boq", "category": "register", "vi": "Mã BOQ", "en": "BOQ code", "zh": "清单编号", "ja": "BOQコード"},
+  {"key": "register.column.requests", "category": "register", "vi": "Mã yêu cầu vật tư", "en": "Material request code", "zh": "材料申请编号", "ja": "資材依頼コード"},
+  {"key": "register.column.resources", "category": "register", "vi": "Mã đề xuất nguồn lực", "en": "Resource request code", "zh": "资源申请编号", "ja": "リソース申請番号"},
+  {"key": "register.column.alerts", "category": "register", "vi": "Mã cảnh báo", "en": "Alert code", "zh": "预警编号", "ja": "アラート番号"},
+  {"key": "register.column.ifc", "category": "register", "vi": "Số phát hành IFC", "en": "IFC release number", "zh": "IFC发布编号", "ja": "IFC発行番号"},
+  {"key": "register.column.rfqs", "category": "register", "vi": "Mã RFQ", "en": "RFQ code", "zh": "询价单编号", "ja": "RFQコード"},
+  {"key": "register.column.contracts", "category": "register", "vi": "Số hợp đồng", "en": "Contract number", "zh": "合同编号", "ja": "契約番号"},
+  {"key": "register.column.warehouse", "category": "register", "vi": "Mã phiếu kho", "en": "Warehouse document code", "zh": "出入库单号", "ja": "入出庫伝票番号"},
+  {"key": "register.column.ratings", "category": "register", "vi": "Số hợp đồng", "en": "Contract number", "zh": "合同编号", "ja": "契約番号"},
+  {"key": "register.column.rollingPlan", "category": "register", "vi": "Ngày bắt đầu tuần", "en": "Week starting", "zh": "周开始日期", "ja": "週開始日"},
+  {"key": "register.column.dossiers", "category": "register", "vi": "Mã hồ sơ QA/QC", "en": "QA/QC dossier code", "zh": "质量档案编号", "ja": "QA/QC書類番号"},
+  {"key": "register.column.qs", "category": "register", "vi": "Mã hồ sơ QS", "en": "QS record code", "zh": "工程量档案编号", "ja": "QS書類番号"},
+  {"key": "register.column.hse", "category": "register", "vi": "Mã vi phạm HSE", "en": "HSE violation code", "zh": "安全违规编号", "ja": "HSE違反番号"},
+  {"key": "register.column.rfis", "category": "register", "vi": "Mã RFI", "en": "RFI code", "zh": "信息请求编号", "ja": "RFI番号"},
+  {"key": "register.column.variationOrders", "category": "register", "vi": "Mã phát sinh", "en": "Variation order code", "zh": "变更单编号", "ja": "変更指示番号"},
+  {"key": "register.column.scheduleExtensions", "category": "register", "vi": "Mã gia hạn", "en": "Extension code", "zh": "延期申请编号", "ja": "延長申請番号"},
+  {"key": "register.column.materialSamples", "category": "register", "vi": "Mã mẫu vật tư", "en": "Material sample code", "zh": "材料样品编号", "ja": "資材サンプル番号"},
+  {"key": "register.column.siteSubmittals", "category": "register", "vi": "Số bản vẽ", "en": "Drawing number", "zh": "图纸编号", "ja": "図面番号"}
+]

@@ -2453,22 +2453,26 @@ VAT; tổng làm tròn 2 chữ số away from zero. Server từ chối dòng thi
 trống, khối lượng ≤ 0, giá âm, phần trăm ngoài 0–100, giá trị vượt `decimal(18,*)`.
 Snapshot phiên bản giữ bộ dòng nguồn sau khi sửa.
 
-Mức dùng BOQ tính ở server bằng `BoqLimitRules.Classify`: Vàng từ 85%, Cam từ 95%, Đỏ
-từ 100% (hoặc hạn mức 0) của khối lượng đã duyệt. Mức dùng là khối lượng MR đã gửi hoặc
-đã duyệt cộng yêu cầu BCH đang chờ CM, gộp qua các phiên bản BOQ của cùng mục
-(`BoqLineage`); bản nháp chỉ cộng vào dòng của chính nó. `ConstructionOperationsService`
-trả `BoqUsageLevel` cho yêu cầu nguồn lực của BCH. Kiểm tra cứng từ chối phần vượt hạn
-mức còn lại ở yêu cầu BCH và ở MR của Cung ứng. Hai ngưỡng 85% và 95% là hằng số, chưa
-cấu hình được qua ADMIN (Principle III): cần quyết định giữ hằng số hay đưa vào cài đặt.
-Lệch với câu trả lời 19/11 (câu 9): câu trả lời ghi Đỏ trên 100%, code đặt Đỏ từ 100%; kiểm tra
-cứng chỉ từ chối khối lượng vượt phần còn lại; `ProcurementService.ApprovedCommitmentsAsync`
-chỉ cộng MR đã duyệt, đã nhận một phần và đã nhận đủ, không cộng MR đang chờ duyệt.
-Chưa có: `BoqUsageLevel` trên MR của Cung ứng, thông báo theo mức, bước QS ghi dự báo ở
-mức Cam.
+Máy chủ dùng `BoqLimitRules.Classify` để xếp mức theo khối lượng của dòng BOQ
+hiện hành. Vàng từ 85%, Cam từ 95% đến hết 100%, Đỏ khi vượt 100%. Dòng có
+hạn mức không dương cũng thuộc mức Đỏ và không được chọn khi lập phiếu.
+`ResourceBoqCommitments` gộp khối lượng đã giữ qua các phiên bản theo dự án
+và mã vật tư. Đề xuất BCH nháp chỉ cộng thêm số lượng của chính nó khi xem
+mức trên đề xuất đó. Cảnh báo xuất hiện khi chọn dòng BOQ, trên phiếu đã lưu và trên BOQ hiện hành.
+Xem cách tính số còn lại ở mục 11. Hai ngưỡng 85% và 95% chưa cấu hình được
+qua ADMIN. Chưa có thông báo theo mức, bước QS ghi dự báo hoặc cách tách phần
+vượt hạn mức để chờ VO.
 
 ---
 
 ## 11. Cung ứng: nhà cung cấp, MR, kho, cảnh báo, RFQ, IFC
+
+`GET /api/procurement/registers/{register}` trả về một trang danh sách liên dự án cho
+`rfqs`, `boq`, `requests`, `alerts`, `resources`, `ifc`, `contracts`, `warehouse`
+và `ratings`. Bộ lọc gồm `projectId`, `search`, `status`, `page` và `pageSize`.
+Máy chủ áp dụng quyền và bộ lọc trước khi đếm bản ghi, sắp theo thời điểm cập nhật
+và lấy trang. Danh sách IFC chỉ trả bản phát hành gửi đến người dùng còn trong
+nhóm dự án. Các API nghiệp vụ theo dự án tiếp tục phục vụ chi tiết và thao tác.
 
 ### 11.1 Nhà cung cấp
 
@@ -2499,21 +2503,38 @@ claim được. UI: `/admin/vendors`, `/admin/vendors/:id`; CSV lấy mọi tran
 `requiredFrom`, `requiredTo`, `sortBy`, `sortDirection`, `page`, `pageSize` (≤100);
 khoảng ngày ngược bị từ chối. Mỗi dòng có khối lượng yêu cầu, đã nhận ròng (phiếu
 nhập posted và hoàn), khối lượng BOQ duyệt và còn lại (tính theo các trạng thái đã
-cam kết Approved, PartiallyFulfilled, Fulfilled). `currentApprovedBoq` chỉ trả số
-revision, định danh vật tư, đơn vị, khối lượng duyệt và còn lại, không có đơn giá hay
-tổng, để người chỉ có quyền MR chọn đúng hạng mục mà không cần `proc.boq.view`. Chi
+cam kết Approved, PartiallyFulfilled, Fulfilled). `currentApprovedBoq.lines[].boqUsageLevel`
+trả Normal, Yellow, Orange hoặc Red theo FR-019. Mức dùng theo `ResourceBoqCommitments`,
+gồm MR đã duyệt, MR `PendingSiteCheck`, `Submitted` và khối lượng BCH đã giữ
+trên cùng dòng BOQ trong dự án qua các phiên bản. Khi đề xuất vật tư chuyển
+thành MR, chỉ tính MR. Cùng mã ở dự án khác không ảnh hưởng đến mức dùng.
+Danh sách và chi tiết MR trả `lines[].boqUsageLevel` theo cùng mã vật tư trên BOQ
+hiện hành, kể cả phiếu lập trước VO. Nếu mã đã bỏ,
+phiếu cũ giữ hạn mức gốc, số còn lại bằng 0 và mức dùng để trống.
+Nếu hạn mức giảm về 0 và còn cam kết, MR và BOQ hiện hành báo Đỏ.
+Ô chọn vật tư chỉ liệt kê dòng có hạn mức dương.
+Bộ lọc danh sách MR không thay đổi mức dùng. `remainingQuantity` vẫn chỉ trừ phần
+đã duyệt. Người có quyền MR chọn được hạng mục mà không cần `proc.boq.view`.
+Phản hồi không thêm đơn giá hay tổng tiền. Chi
 tiết `/{id}` trả dấu thời gian/người theo vòng đời, bằng chứng hạn mức và ngữ cảnh
 Customer/Project/Contract tối thiểu (không có giá trị hợp đồng).
 
-- Vòng đời `Draft → Submitted → Approved | Rejected`; Approved chuyển
-  `PartiallyFulfilled`/`Fulfilled` chỉ qua phiếu nhập kho posted. Chỉ người yêu cầu
-  sửa Draft. Bản ghi chưa kết thúc huỷ được với lý do ≥ 3 ký tự.
-- Create/update từ chối hạng mục trùng, ngày cần trong quá khứ, user ngoài dự án,
-  người được giao không thuộc Cung ứng, revision BOQ cũ, khối lượng ≤ 0 và vượt hạn mức
-  còn lại. Duyệt kiểm lại hạn mức trong transaction serializable.
-- Trình báo người phụ trách cung ứng, quyết định báo người yêu cầu, huỷ báo bên còn
-  lại. UI chi tiết:
-  `/admin/procurement-control/projects/{projectId}/material-requests/{requestId}`.
+- Với MR trực tiếp, `GET /{id}/approval-candidates` trả hai bước và danh sách người có
+  thể xử lý. `POST /{id}/submit` nhận hai `approverUserIds` theo thứ tự kiểm tra rồi duyệt chi
+  cùng mã phiên bản. Máy chủ lưu giá trị, hạn mức A và người được chọn lúc gửi.
+- `PendingSiteCheck` chỉ chuyển `Submitted` khi Chỉ huy trưởng đã chọn xác nhận qua
+  `POST /{id}/site-check`. Người có quyền trả hoặc người lập rút phiếu phải ghi lý do.
+  Cả hai đường chuyển sang `ReturnedForRevision`. Mở chi tiết để đọc các lần gửi,
+  quyết định và lý do trước đó. Phiếu đã trình trước khi nâng cấp giữ quy tắc duyệt cũ.
+- Đề xuất BCH có các tuyến `approval-candidates`, `submit`, `site-check` và `decision`
+  dưới `/construction/resource-requests/{id}`. Vật tư đã kiểm tra tạo MR một lần trong
+  giao dịch của phiếu gốc. Máy và nhân công đã duyệt xuất hiện ở Cung ứng để gắn hợp đồng.
+- Các tuyến ghi dùng mã phiên bản và khóa idempotency. Máy chủ kiểm tra quyền dự án, quyền
+  của từng bước và khối lượng BOQ trước khi chuyển. Phiếu vật tư đã duyệt chỉ chuyển
+  `PartiallyFulfilled` hoặc `Fulfilled` qua phiếu nhập đã ghi sổ.
+- Migration thêm trường có thể để trống cho dữ liệu hiện có. Sao lưu trước khi triển khai.
+  Sau khi có phiếu theo luồng mới, migration chặn downgrade để giữ người duyệt và lịch sử.
+  Dùng bản sửa tiến hoặc khôi phục bản sao trước triển khai theo quy trình dữ liệu.
 
 ### 11.3 Nhập/xuất kho
 
@@ -3192,15 +3213,21 @@ Menu Thi công chia theo vai trò; mỗi màn thuộc đúng một mục menu.
 | | `/admin/construction/cm/safety` | HSE |
 | | `/admin/construction/cm/contracts` | Hợp đồng |
 
-- Mọi trang bọc trong `ConstructionWorkspaceShell`: giữ `?projectId` trên URL (mặc định
-  dự án đầu tiên), tải dự án và truyền `{ projectId, designProjectId, designProjects }`.
-  Đầu trang là `PageHeader` (mô tả trang nằm trong popover sau nút thông tin, khoá `list.pageHelp`), rồi thanh dự án `components/admin/ProjectBar.tsx`: bộ chọn
-  dự án, trạng thái (cùng nhãn và màu với trang Dự án vận hành), khách hàng và quản lý từ
-  breakpoint `sm`. Kiểm soát cung ứng (`procurement-project`) và RFQ (`rfq-project`) dùng
-  cùng thanh này; nút làm mới của Kiểm soát cung ứng nằm cạnh bộ chọn.
-  Resource, QA/QC, QS lưu theo Operational Project; nhật ký, punch list, nghiệm thu, hoàn
-  công, bàn giao, task thi công lưu theo Design Project (`?designProjectId`, có bộ chọn
-  khi dự án có nhiều luồng thiết kế).
+- `ConstructionWorkspaceShell` mặc định hiện danh sách trên mọi dự án người dùng được xem.
+  Bộ chọn cạnh ô tìm kiếm dùng trang đầu của `GET /api/operational-projects` theo từ khóa.
+  URL có `projectId` và `browse=1` giữ chế độ danh sách. Sổ tiến độ CM gửi `projectId`
+  tùy chọn đến `GET /api/operational-projects`. Máy chủ lọc theo mã định danh, quyền
+  truy cập và các điều kiện tìm kiếm trước khi đếm và lấy trang. Liên kết từ một dòng
+  mở màn hình xử lý của hồ sơ.
+- `GET /api/construction/registers/{register}` trả `items`, `total`, `page`, `pageSize` và `statusOptions`.
+  Hỗ trợ `projectId`, `search`, `status`, `page` và `pageSize` tối đa 100. Sổ nguồn lực
+  nhận thêm `resourceType`. Tổng giá trị cam kết của hợp đồng dùng phạm vi dự án. Server kiểm quyền xem
+  phân hệ và phạm vi dự án trước khi đếm và lấy trang. Nhiệm vụ, nhật ký, punchlist,
+  nghiệm thu, hoàn công và bàn giao dùng API danh sách riêng đã có phân trang.
+- API sổ theo dự án giữ dạng mảng cho các lời gọi cũ. Gửi `page` để lấy 20 dòng và
+  đọc tổng từ `X-Total-Count`. Danh sách nguồn lực trong dự án nhận thêm `search`, `status`
+  và `resourceType`. Với liên kết hồ sơ, gửi `recordId` để lấy bản ghi cần mở
+  trong đúng dự án. API tạo và duyệt vẫn dùng ngữ cảnh và quyền hiện có.
 - Panel nhận `scope: "execute" | "review"` (`constructionScope.ts`). Scope là ngữ cảnh
   portal, không phải gate quản lý: `useConstructionActions` cho `canManage` khi có quyền
   `manage`/`create` của module hoặc, ở scope review, quyền giám sát `cm-review`;
@@ -3921,11 +3948,17 @@ khi mẫu số 0). Người không có `crm.opportunities.view.all` chỉ thấy
 `AuditLogsController` (`/api/audit-logs`, cần `system.audit:view`): `GET` lọc theo thời
 gian, hành động, số điện thoại người làm, IP, trạng thái, loại và mã bản ghi, mã tương quan
 và từ khóa; trang tối đa 200 dòng. `GET/PUT /config` đọc và đặt thời gian lưu
-(`SiteSettings.AuditLogRetentionMinutes`, mặc định 43200 phút là 30 ngày, 0 là không tự xóa; một tiến trình nền quét và xóa dòng quá hạn). `DELETE /{id}` và
-`DELETE ?before=&action=` (cần `system.audit:manage`, bắt buộc có ít nhất một bộ lọc) xóa
-dòng nhật ký và ghi `audit.delete` hoặc `audit.delete_range`. Khách hàng yêu cầu nhật ký
-lưu không thời hạn và không vai trò nào xóa được (N-02, chưa giao: xem
-`specs/010-platform`).
+(`SiteSettings.AuditLogRetentionMinutes`, mặc định 43.200 phút tương đương 30 ngày).
+Giá trị 0 tắt tự động xóa. Tác vụ nền quét mỗi 30 phút và xóa dòng quá hạn.
+`system.audit:manage` cho phép đặt thời hạn. Cả `DELETE /{id}` và `DELETE` theo bộ lọc
+trả 403 cho mọi tài khoản đã đăng nhập, kể cả quản trị viên. Quy tắc này cũng áp dụng cho API v1.
+
+Sau khi gửi tệp vật lý hoặc luồng IFC thành công, máy chủ đưa `file.download` vào hàng đợi.
+HTTP 206 là tải một phần. Nhật ký dùng mã mục IFC hoặc SHA-256 của tên tệp lưu trữ.
+Với ZIP hồ sơ năng lực, `capability-doc.download-zip` chỉ liệt kê mã hồ sơ có trong tệp nén.
+Các luồng ghi trực tiếp dùng sự kiện riêng theo nghiệp vụ. Cổng RFQ ghi mã thư mời
+đã xác thực, không gán cho nhân viên đang đăng nhập. Hàng đợi trong bộ nhớ có thể mất
+sự kiện khi quá tải hoặc tiến trình bị dừng đột ngột.
 
 ---
 

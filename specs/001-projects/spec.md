@@ -18,7 +18,7 @@ Cấu trúc chung: một Khách hàng có nhiều Dự án, một Dự án có n
 
 | Thành phần | Trạng thái | Ghi chú |
 |---|---|---|
-| Dự án dùng chung: tạo, sửa, trạng thái, xóa, đổi khách hàng | Implemented | |
+| Dự án dùng chung: tạo, sửa, trạng thái, xóa, đổi khách hàng | Implemented | Trạng thái dự án dùng cùng màu trong danh sách và thanh thông tin dự án. |
 | Đổi mã dự án có lý do, lịch sử, đổi tên thư mục Drive | Implemented | Chỉ Quản trị hệ thống, chỉ trước khi ký hợp đồng đầu ra |
 | Phân công, đội ngũ dự án, lịch sử bàn giao | Implemented | |
 | Timeline thanh toán theo dự án | Implemented | |
