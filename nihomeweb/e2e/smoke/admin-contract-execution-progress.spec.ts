@@ -155,7 +155,7 @@ test("execution panel handles restricted, empty, retry and translated source pre
   const projectsReady = new Promise<void>((resolve) => {
     releaseProjects = resolve;
   });
-  await page.route("**/api/operational-projects?*", async (route) => {
+  await page.route(/\/api\/(?:v1\/)?operational-projects(?:\?|$)/, async (route) => {
     await projectsReady;
     await route.fulfill({
       json: {
