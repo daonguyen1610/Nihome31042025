@@ -108,6 +108,9 @@ export const myWorkApi = {
   overdueReminderSetting: () => api.get<DaysSetting>("/site-settings/work-task-overdue-reminder"),
   setOverdueReminderSetting: (days: number) =>
     api.put<DaysSetting>("/site-settings/work-task-overdue-reminder", { days }),
+  weeklySummaryTime: () => api.get<{ time: string }>("/site-settings/weekly-summary-time"),
+  setWeeklySummaryTime: (time: string) =>
+    api.put<{ time: string }>("/site-settings/weekly-summary-time", { time }),
   approvals: () => api.get<{ items: PendingApprovalItem[] }>("/my-work/approvals"),
   todayReport: () => api.get<DailyWorkReport>("/my-work/daily-reports/today"),
   myReports: () => api.get<DailyWorkReport[]>("/my-work/daily-reports/mine"),

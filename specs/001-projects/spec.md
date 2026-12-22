@@ -28,6 +28,7 @@ Cấu trúc chung: một Khách hàng có nhiều Dự án, một Dự án có n
 | Nhắc việc quá hạn | Implemented | Chu kỳ lấy từ Cài đặt |
 | Ủy quyền duyệt | Implemented | |
 | Báo cáo ngày (QLNS-M05) | Implemented | |
+| Biên bản họp BB-13, giao việc từ kết luận và tổng hợp thứ Hai (QT-08 bước 5) | Partial | Issue #749; User Story 12; FR-082 đến FR-090. Đã giao: biên bản theo Dự án, giao việc liên kết hai chiều, việc hoàn thành tuần trước, việc quá hạn, phiếu chờ duyệt, thông báo sáng thứ Hai. Chưa giao: tổng hợp báo cáo ngày theo tuần (CV-02), biên bản họp phòng ban không thuộc Dự án, đưa biên bản lên Drive. Quyết định ủy quyền 23/12/2026, chờ NICON xác nhận |
 | Tiến độ tổng dự án: phiên bản, duyệt, nhập MS Project XML và Excel | Implemented | Kinh doanh lập ở Dự án (chủ sở hữu chốt 18/12/2026, issue #644) |
 | Tiến độ liên phòng: % kế hoạch, % thực tế, % khối lượng, sớm hoặc trễ so với hợp đồng, cảnh báo trễ và KPI | Implemented | Issue #644; User Story 11; FR-064 đến FR-071. Công thức FR-067 (so với hợp đồng) và FR-068 (% khối lượng) do chủ sở hữu ủy quyền quyết định (21/12/2026); không chờ NICON xác nhận thêm |
 | Hồ sơ Thiết kế gắn Dự án qua `DesignProject.OperationalProjectId`; một Dự án có nhiều bộ hồ sơ thiết kế | Implemented | Nhiều bộ mỗi Dự án, bộ môn và hạng mục là bản ghi riêng, không có trường loại. Bộ hồ sơ chưa gắn Dự án gắn được một lần ở màn hình sửa; đổi sang Dự án khác bị chặn. Cột được phép rỗng với bộ hồ sơ không có hồ sơ Thi công (chủ sở hữu chốt 09/12/2026, FR-028) |
@@ -192,6 +193,18 @@ flowchart TD
   P["Bản tiến độ mới thu ngắn hoặc dời mục"] --> W["Cảnh báo khi gửi duyệt và khi duyệt,<br/>lưu danh sách lúc phát hành"]
   W --> N["Công việc đang mở hiện nhãn<br/>cần sửa ngày hoặc giải trình"]
   P -->|"Mục có công việc bị gỡ"| X["Chặn phát hành"]
+```
+
+### Biên bản họp tuần và giao việc (Implemented, issue #749)
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  M["Sáng thứ Hai, từ giờ ADMIN cài:<br/>thông báo số việc hoàn thành tuần trước,<br/>việc quá hạn, phiếu chờ duyệt"] --> A["PM hoặc trưởng bộ phận trong đội ngũ<br/>ghi biên bản BB-13 ở tab Họp tuần"]
+  A --> B["Mỗi kết luận: Giao việc,<br/>chọn người nhận, người xác nhận, hạn"]
+  B --> C{"Kết luận đã có việc?"}
+  C -->|"Có"| D["Trả lại việc đã có,<br/>không tạo việc thứ hai"]
+  C -->|"Chưa"| E["Tạo việc CV-01 liên kết hai chiều,<br/>báo người nhận, khóa nội dung kết luận"]
 ```
 
 ## User Scenarios & Testing
@@ -408,6 +421,25 @@ Dự án chỉ đóng khi đã bàn giao và quyết toán, hết hạn bảo h�
 13. **Given** còn một đợt chưa trả ở hợp đồng bán ra hoặc mua vào, hoặc một hợp đồng mới Quyết toán, **When** PM mở cổng 7, **Then** màn hình nêu từng đợt và từng hợp đồng kèm đường dẫn; thanh lý xong cả hai chiều thì trình được.
 14. **Given** mọi hợp đồng mua vào đã quyết toán, thanh lý hoặc hủy (hoặc dự án không có hợp đồng mua vào), **When** người được chọn duyệt, **Then** đề nghị lưu người duyệt (người được chọn, cả khi người được ủy quyền bấm; nhật ký ủy quyền giữ người được ủy quyền), thời điểm, bản chụp bằng chứng lúc duyệt và giữ bản chụp lúc trình.
 
+### User Story 12 - Biên bản họp tuần và giao việc từ kết luận (Priority: P2)
+
+PM và trưởng bộ phận tổng hợp đầu tuần, ghi biên bản họp BB-13 và giao việc ngay trên biên bản (QT-08 bước 5, issue #749).
+
+**Why this priority**: kết luận họp không thành công việc thì không theo dõi được. Phụ thuộc User Story 3 và 4.
+
+**Independent Test**: PM ghi biên bản hai kết luận, giao một kết luận cho kiến trúc sư, giao lại lần nữa, sửa biên bản, mở bằng người ngoài dự án, rồi chạy tổng hợp thứ Hai cho một tuần trống và một tuần có việc quá hạn.
+
+**Acceptance Scenarios**:
+
+1. **Given** PM của Dự án, **When** ghi biên bản và giao một kết luận với người nhận, người xác nhận và hạn, **Then** công việc được tạo trong nhóm "Công việc từ biên bản họp", biên bản hiện trạng thái việc và chi tiết việc dẫn về biên bản.
+2. **Given** kết luận đã có việc, **When** gửi giao việc lần nữa, kể cả đồng thời, **Then** không có việc thứ hai.
+3. **Given** kết luận đã có việc, **When** sửa hoặc xóa kết luận đó, **Then** server từ chối `MEETING_CONCLUSION_LOCKED`. Phần khác sửa được và bản cũ nằm trong lịch sử.
+4. **Given** hai người sửa cùng biên bản, **Then** người lưu sau nhận `MEETING_CHANGED`.
+5. **Given** người không xem được Dự án, **Then** không đọc được biên bản và tổng hợp. **Given** người xem được Dự án và có quyền ghi nhưng không thuộc đội ngũ, **Then** server từ chối `MEETING_NOT_ON_TEAM`.
+6. **Given** tuần không có việc hoàn thành, việc quá hạn hay phiếu chờ, **Then** phần tổng hợp nói tuần chưa có dữ liệu và không gửi thông báo.
+
+---
+
 ### Edge Cases
 
 - Hai người sửa cùng Dự án hoặc cùng nhóm công việc: server trả xung đột, người dùng tải lại bản mới.
@@ -422,6 +454,17 @@ Dự án chỉ đóng khi đã bàn giao và quyết toán, hết hạn bảo h�
 - Trưởng bộ phận chưa được gán phòng: không ủy quyền được.
 
 ## Clarifications
+
+### Session 2026-12-23 (biên bản họp tuần, issue #749)
+
+Các quy tắc dưới đây do Opus quyết định theo ủy quyền của chủ sở hữu, theo cách hiểu thận trọng nhất của QT-08 bước 5; chờ NICON xác nhận.
+
+- D1: biên bản thuộc một Dự án. Họp phòng ban không gắn Dự án (QT-08 bước 1 cho mã phòng ban) chưa giao.
+- D2: ghi biên bản và giao việc cần quyền `operations.meetings.manage` và là PM hoặc thành viên đội ngũ đang hoạt động của Dự án. Mặc định PM, Chủ nhiệm thiết kế và Trưởng bộ phận có quyền này.
+- D3: người nhận và người xác nhận chọn trong đội ngũ Dự án và PM, không chọn sẵn ai, không cùng một người.
+- D4: một kết luận một việc, kể cả việc đã hủy; muốn giao lại thì thêm kết luận mới. Không xóa biên bản.
+- D5: chưa có tổng hợp báo cáo ngày theo tuần (CV-02), nên phần này gọi là "Việc hoàn thành tuần trước".
+- D6: giờ gửi mặc định 07:00 thứ Hai theo múi giờ hiển thị, ADMIN đổi được. QT-08 ghi "sáng thứ 2" là giá trị đề xuất. Chỉ gửi trong ứng dụng, chỉ Dự án đang thực hiện.
 
 ### Session 2026-12-21 (tiến độ con trong khung tiến độ tổng)
 
@@ -584,6 +627,15 @@ Chủ sở hữu đã trả lời một câu trong issue (18/12/2026): Kinh doan
 - **FR-079** (Implemented): Chi tiết nhóm công việc và tab Tiến độ thiết kế MUST có Gantt cùng bố cục với bảng tiến độ tổng: cột Mã WBS, hạng mục, thời lượng, bắt đầu, kết thúc và trục thời gian (khung dưới 1000 px thì mã và ngày nằm dưới tên), thanh, màu và chú giải giống nhau. Khi có bản phát hành, công việc nằm dưới mục WBS của tiến độ tổng; Gantt thiết kế ghi thêm tên giai đoạn dưới tên nhiệm vụ. Công việc không gắn mục nằm ở cấp gốc. Mặc định chỉ hiện mục WBS có đầu việc của nhóm cùng mục cha; bật công tắc "Hiện toàn bộ tiến độ tổng" thì hiện cả cây và ô tìm. Hạng mục lá có nút thêm công việc hoặc nhiệm vụ thiết kế, mục và ngày điền sẵn. Biểu mẫu thêm đầu việc con MUST điền sẵn mục của cha. Người không xem được tiến độ tổng vẫn thấy đầu việc. Gantt quá 500 dòng MUST có ô tìm để thu hẹp; kết quả giữ dòng cha.
 - **FR-080** (Implemented): Ở chế độ Gantt của tiến độ tổng, mở một hạng mục lá MUST hiện công việc gắn vào của cả ba nguồn thành thanh chỉ xem, theo quyền xem của FR-072. Không kéo thả trong tiến độ tổng.
 - **FR-081** (Implemented): Kéo thả chỉ có ở Gantt của nhóm công việc và tab Tiến độ thiết kế, màn hình từ 768 px có con trỏ chính là chuột hoặc bút (không phải cảm ứng), cho người có quyền sửa. Điện thoại và cảm ứng chỉ xem, chạm thanh để mở công việc. Thanh khớp theo ngày; server từ chối thì thanh về chỗ cũ và hiện lời của server. Công việc đã xong, đang chờ duyệt hoặc đã duyệt không kéo được.
+- **FR-082** (Implemented): Biên bản BB-13 thuộc một Dự án, gồm ngày họp (không sau hôm nay), tiêu đề (tối đa 200 ký tự), người tham dự (1,000), nội dung (4,000) và tối đa 50 kết luận, mỗi kết luận 1 đến 300 ký tự. Xem cần `operations.meetings.view` và xem được Dự án.
+- **FR-083** (Implemented): Ghi, sửa biên bản và giao việc cần `operations.meetings.manage` và là PM hoặc thành viên đội ngũ đang hoạt động. Dự án Hoàn thành hoặc Đã hủy chỉ còn xem.
+- **FR-084** (Implemented): Mỗi lần sửa MUST lưu người sửa, thời điểm và nội dung trước khi sửa. Sửa dùng phiên bản dữ liệu; bản cũ bị từ chối. Không có chức năng xóa biên bản.
+- **FR-085** (Implemented): Giao việc từ kết luận MUST có người nhận, người xác nhận khác người nhận, hạn không trước hôm nay, không chọn sẵn ai. Người nhận thuộc đội ngũ Dự án hoặc là PM, có nhóm phòng ban và `work.packages.progress`; người xác nhận có `work.packages.verify`. Việc nằm trong nhóm "Công việc từ biên bản họp" của Dự án theo nhóm phòng ban của người nhận, tiêu đề là nội dung kết luận.
+- **FR-086** (Implemented): Một kết luận MUST có nhiều nhất một công việc, do ràng buộc duy nhất ở cơ sở dữ liệu. Gửi lặp trả lại việc đã có. Kết luận đã có việc không sửa, không xóa được.
+- **FR-087** (Implemented): Biên bản hiện người nhận, người xác nhận, hạn, trạng thái, % của việc; chi tiết việc dẫn về biên bản.
+- **FR-088** (Implemented): Tổng hợp tuần của một Dự án gồm việc CV-01 hoàn thành từ thứ Hai đến Chủ nhật tuần trước, việc CV-01 chưa xong đã quá ngày kết thúc kế hoạch, và phiếu của Dự án đang chờ chính người xem duyệt. Chỉ tính việc người xem được xem. Ngày và tuần theo múi giờ ADMIN cài.
+- **FR-089** (Implemented): Từ giờ ADMIN cài của thứ Hai (mặc định 07:00), mỗi người trong đội ngũ có `operations.meetings.manage` của Dự án đang thực hiện nhận một thông báo trong ứng dụng với ba con số tính theo quyền của chính họ. Tối đa một lần mỗi người, mỗi Dự án, mỗi tuần; lỡ thứ Hai thì gửi bù trong tuần. Ba số đều bằng 0 thì không gửi.
+- **FR-090** (Target): Tổng hợp báo cáo ngày (CV-02) theo tuần cho buổi họp.
 
 ### Key Entities
 
@@ -593,6 +645,7 @@ Chủ sở hữu đã trả lời một câu trong issue (18/12/2026): Kinh doan
 - **Công việc**: mã WBS, người thực hiện, người xác nhận, tiền nhiệm, người theo dõi CC, KPI, tệp đính kèm, cây cha con.
 - **Bản chụp tiến độ liên phòng** (`ProjectScheduleProgressSnapshot`, Implemented): một dòng mỗi Dự án mỗi ngày, giữ các số tổng và PM lúc chụp của FR-069; không lưu chi tiết hạng mục lá.
 - **Ủy quyền duyệt**: người ủy quyền, người nhận, khoảng ngày, loại hồ sơ, lý do, trạng thái thu hồi.
+- **Biên bản họp (BB-13)** (`ProjectMeetingMinute`): thuộc Dự án, ngày họp, tiêu đề, người tham dự, nội dung, các kết luận, lịch sử sửa. Công việc giữ liên kết tới kết luận sinh ra nó.
 - **Báo cáo ngày**: người gửi, ngày, dòng công việc, đề xuất, kế hoạch ngày mai, nhận xét.
 - **Phiếu khiếu nại và bảo hành (PH-12)**: thuộc Dự án và Khách hàng, mã theo dự án, loại, nội dung, ngày nhận, ảnh, người lập, người được giao, cách xử lý, xác nhận của khách, kết luận hợp lý, công việc cải tiến liên kết, lịch sử chuyển trạng thái.
 
@@ -630,7 +683,8 @@ Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-00, QT-06, QT-07, QT-08) và
   - Cổng 6: bàn giao và quyết toán, PM rồi Ban giám đốc. Cổng 7: đóng dự án, PM rồi Ban giám đốc (xem User Story 10, issue #529).
 - **Target**: Giai đoạn 6 và 7 chưa giao hết: đánh giá thầu phụ sau thi công, chăm sóc khách hàng định kỳ. Đã giao: số tháng bảo hành, hạn bảo hành, nhắc trước hạn, bài học kinh nghiệm và cổng 7 đóng dự án (FR-052 đến FR-060).
 - **Implemented**: Phiếu khiếu nại và bảo hành PH-12 (Ban giám đốc phân công, PM đóng phiếu), xem User Story 9 và FR-033 đến FR-040; phương án sửa và công việc cải tiến là việc CV-01 (FR-039, FR-041), tệp vào hàng đợi Drive (FR-042). Việc ghi phiếu trong ngày chưa được server kiểm (Open decision). Đóng dự án theo Q-06 đã giao ở cổng 7 (FR-057 đến FR-061, issue #529).
-- **Target**: Biên bản họp BB-13 ghi ngay trên hệ thống và giao việc từ biên bản. Họp tuần sáng thứ 2 tự tổng hợp báo cáo tuần, việc quá hạn, phiếu chờ duyệt (QT-08 bước 5).
+- **Implemented**: Biên bản họp BB-13 theo Dự án, giao việc từ biên bản, tổng hợp sáng thứ Hai, xem User Story 12 (issue #749).
+- **Target**: Tổng hợp báo cáo ngày theo tuần (CV-02) cho buổi họp, biên bản họp phòng ban không thuộc Dự án, đưa biên bản vào thư mục Drive của giai đoạn (QT-08 bước 1 và 5, BB-13).
 - **Implemented**: Phiếu gia hạn tiến độ PH-09 và tiến độ cuốn chiếu 2 tuần do BCH cập nhật (M-08), xem `005-construction` User Story 10 và 11.
 - **Target**: Mã việc ngắn dạng `PJ-yyyy-nnnn-WPnn` thay mã `WP-yyyy-` kèm chuỗi ngẫu nhiên (N-08).
 - **Open decision**: Khách yêu cầu không xóa cứng, chỉ Hủy hoặc Lưu trữ có lý do, và chặn hủy khi đã có dữ liệu liên kết (N-03, docs/Nicon/MoMs/2026-11-19/). Code hiện chỉ cho xóa dự án đang Lập kế hoạch và chưa có dữ liệu; dự án có lịch sử chuyển Đã hủy (FR-003). Hiến pháp vẫn cho xóa cứng theo quy trình "Permanent Aggregate Deletion" ở các gốc khác (báo giá, cơ hội). Chốt 13/12/2026: không áp dụng "không xóa cứng"; thêm lưu trữ và khôi phục trước xóa vĩnh viễn (`010-platform` FR-022), theo từng đợt. Còn mở: chặn hủy khi đã có dữ liệu liên kết.

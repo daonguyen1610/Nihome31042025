@@ -4,8 +4,11 @@ import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { DialogTitle } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
+import { usePermissions } from "@/hooks/usePermissions";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { formatDate } from "@/lib/displaySettings";
 import { formatFileSize } from "@/lib/numberFormat";
+import { useI18n } from "@/lib/i18n";
 import { adminApi } from "@/services/adminApi";
 import type {
   DepartmentWorkPackageResponse,
@@ -47,6 +50,9 @@ export function WorkTaskDetail({
   onExplainOverrun,
 }: Props) {
   const location = useLocation();
+  const { t: translate } = useI18n();
+  const { hasAll } = usePermissions();
+  const canOpenMeeting = hasAll([ADMIN_PERMS.operationalProjects, ADMIN_PERMS.projectMeetingsView]);
   if (!task)
     return (
       <>
@@ -106,6 +112,17 @@ export function WorkTaskDetail({
     <div className="min-w-0 space-y-4" data-testid="work-task-detail">
       {summary}
       <Progress value={task.progressPercent} />
+      {task.meetingSource && canOpenMeeting && (
+        <Link
+          to={`/admin/operational-projects/${task.meetingSource.operationalProjectId}?tab=meetings&meeting=${task.meetingSource.minuteId}`}
+          className="inline-flex min-h-11 items-center text-sm text-primary underline [overflow-wrap:anywhere]"
+        >
+          {translate("meetings.taskSource", {
+            title: task.meetingSource.title,
+            date: formatDate(task.meetingSource.meetingDate, lang),
+          })}
+        </Link>
+      )}
       <section>
         <h3 className="text-sm font-semibold">{t("workPackages.field.description")}</h3>
         <p className="mt-1 whitespace-pre-wrap break-words text-sm">

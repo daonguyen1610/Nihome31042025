@@ -1148,8 +1148,10 @@ public sealed partial class DepartmentWorkPackageService(
         {
             await ValidateDepartmentUserAsync(request.AssigneeUserId, taskGroupId, "Người phụ trách", ct);
             // A design task raised by Pháp lý for a permit is verified by the permit owner, who is outside Thiết kế.
+            // A task from meeting minutes is confirmed by the person picked from the Project team (BB-13).
             if (request.ApproverUserId.HasValue &&
-                !(taskId.HasValue && await db.DepartmentWorkTasks.AsNoTracking().AnyAsync(item => item.Id == taskId && item.SourcePermitId != null, ct)))
+                !(taskId.HasValue && await db.DepartmentWorkTasks.AsNoTracking().AnyAsync(item => item.Id == taskId &&
+                    (item.SourcePermitId != null || item.SourceMeetingConclusionId != null), ct)))
                 await ValidateDepartmentUserAsync(request.ApproverUserId.Value, taskGroupId, "Người duyệt", ct);
         }
         foreach (var ccUserId in request.CcUserIds.Distinct())
@@ -1632,7 +1634,28 @@ public sealed partial class DepartmentWorkPackageService(
         var states = await ProjectScheduleFrame.StatesAsync(db, TaskPrioritySources.WorkTask,
             FrameRows(task.WorkPackage, [task]), ct);
         response.ScheduleFrame = states.GetValueOrDefault(task.Id);
+        await AttachMeetingSourcesAsync([response], ct);
         return response;
+    }
+
+    /// <summary>The way back from a task to the meeting minutes it came from.</summary>
+    private async Task AttachMeetingSourcesAsync(IReadOnlyCollection<DepartmentWorkTaskResponse> tasks, CancellationToken ct)
+    {
+        var ids = tasks.Select(task => task.Id).ToList();
+        var sources = await db.DepartmentWorkTasks.AsNoTracking()
+            .Where(task => ids.Contains(task.Id) && task.SourceMeetingConclusionId != null)
+            .Select(task => new
+            {
+                task.Id,
+                task.SourceMeetingConclusion!.MinuteId,
+                task.SourceMeetingConclusion.Minute.OperationalProjectId,
+                task.SourceMeetingConclusion.Minute.Title,
+                task.SourceMeetingConclusion.Minute.MeetingDate,
+            }).ToDictionaryAsync(row => row.Id, ct);
+        foreach (var task in tasks)
+            task.MeetingSource = sources.TryGetValue(task.Id, out var row)
+                ? new MeetingSourceResponse(row.MinuteId, row.OperationalProjectId, row.Title, row.MeetingDate)
+                : null;
     }
 
     private static List<FrameRow> FrameRows(DepartmentWorkPackage package, IEnumerable<DepartmentWorkTask> tasks) =>
@@ -1652,6 +1675,7 @@ public sealed partial class DepartmentWorkPackageService(
             packages.SelectMany(package => FrameRows(package, package.Tasks)).ToList(), ct);
         foreach (var task in responses.SelectMany(response => response.Tasks))
             task.ScheduleFrame = states.GetValueOrDefault(task.Id);
+        await AttachMeetingSourcesAsync(responses.SelectMany(response => response.Tasks).ToList(), ct);
     }
 
     /// <summary>

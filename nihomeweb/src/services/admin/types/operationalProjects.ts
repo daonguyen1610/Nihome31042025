@@ -8,6 +8,7 @@ import type { MaterialSampleWarning } from "@/services/materialSamplesApi";
 import type { DesignReviewStage } from "./designProjects";
 import type { PersonIdentity } from "@/lib/people";
 import type { VendorResponse } from "./vendors";
+import type { MeetingSource } from "../projectMeetingsApi";
 
 export type OperationalProjectStatus = "Planning" | "Active" | "OnHold" | "Completed" | "Cancelled";
 
@@ -36,6 +37,7 @@ export type WorkTaskStatus =
 
 export interface DepartmentWorkTaskResponse {
   id: number;
+  meetingSource?: MeetingSource | null;
   workPackageId: number;
   parentTaskId?: number | null;
   hasSubtasks: boolean;

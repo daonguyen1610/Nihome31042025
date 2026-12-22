@@ -44,6 +44,7 @@ import EquipmentReminderDays from "./settings/EquipmentReminderDays";
 import ArchiveRetentionDays from "./settings/ArchiveRetentionDays";
 import MyWorkDueSoon from "./settings/MyWorkDueSoon";
 import WorkTaskOverdueReminder from "./settings/WorkTaskOverdueReminder";
+import WeeklySummaryTime from "./settings/WeeklySummaryTime";
 import DisplaySettingsTab from "./settings/DisplaySettingsTab";
 import SlideshowSettings from "./settings/SlideshowSettings";
 import GoogleDriveConfigurationForm from "./settings/GoogleDriveConfigurationForm";
@@ -953,6 +954,7 @@ const SettingsCenter = () => {
             <CmSchedulePolicy />
             <MyWorkDueSoon />
             <WorkTaskOverdueReminder />
+            <WeeklySummaryTime />
             {import.meta.env.DEV && <SecurityTab />}
           </div>
         ) : activeTab === "limits" ? (

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -83,6 +84,24 @@ public class SiteSettingsService(AppDbContext db)
         settings.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         return days;
+    }
+
+    public static async Task<TimeOnly> GetWeeklySummaryTimeAsync(AppDbContext db, CancellationToken ct) =>
+        await db.SiteSettings.AsNoTracking().Select(settings => (TimeOnly?)settings.WeeklySummaryTime).FirstOrDefaultAsync(ct)
+        ?? SiteSettings.DefaultWeeklySummaryTime;
+
+    public async Task<TimeOnly> GetWeeklySummaryTimeAsync(CancellationToken ct) => await GetWeeklySummaryTimeAsync(db, ct);
+
+    public async Task<TimeOnly> UpdateWeeklySummaryTimeAsync(string? value, CancellationToken ct)
+    {
+        if (!TimeOnly.TryParseExact(value?.Trim(), "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+            throw new SiteSettingsValidationException("WEEKLY_SUMMARY_TIME_INVALID", "time",
+                "Giờ gửi tổng hợp tuần phải theo dạng giờ:phút 24 giờ. Ví dụ: 07:00.");
+        var settings = await db.SiteSettings.FirstAsync(ct);
+        settings.WeeklySummaryTime = time;
+        settings.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return time;
     }
 
     /// <summary>Limit A of the approval matrix for material requests (VND before VAT), or null when none is set.</summary>

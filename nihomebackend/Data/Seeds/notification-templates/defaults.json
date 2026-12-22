@@ -239,6 +239,12 @@
       "adminDescription": "Cả phòng Cung ứng nhận thông báo và email, kèm tên người được chỉ định duyệt, khi Kinh doanh hoặc PM yêu cầu báo giá đầu vào."
     },
     {
+      "code": "project-meeting.weekly-summary",
+      "module": "operations.meetings",
+      "channel": "InApp",
+      "adminDescription": "Sáng thứ Hai, người điều hành họp tuần của Dự án nhận số việc hoàn thành tuần trước, việc quá hạn và phiếu chờ mình duyệt."
+    },
+    {
       "code": "work-task.assigned",
       "module": "work.packages",
       "channel": "InApp",

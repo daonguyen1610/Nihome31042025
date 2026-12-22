@@ -158,6 +158,27 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
         catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
     }
 
+    /// <summary>Time on Monday when the weekly meeting summary is sent.</summary>
+    [HttpGet("weekly-summary-time"), Authorize, RequirePermission("system.settings", "view")]
+    public async Task<IActionResult> WeeklySummaryTime(CancellationToken ct) =>
+        Ok(TimeBody(await svc.GetWeeklySummaryTimeAsync(ct)));
+
+    [HttpPut("weekly-summary-time"), Authorize, RequirePermission("system.settings", "manage")]
+    public async Task<IActionResult> UpdateWeeklySummaryTime([FromBody] TimeSettingRequest request, CancellationToken ct)
+    {
+        try { return Ok(TimeBody(await svc.UpdateWeeklySummaryTimeAsync(request.Time, ct))); }
+        catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
+    }
+
+    private static object TimeBody(TimeOnly time) =>
+        new { time = time.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) };
+
+    /// <summary>A setting given as a time of day, "HH:mm".</summary>
+    public sealed class TimeSettingRequest
+    {
+        public string? Time { get; set; }
+    }
+
     private static object OverdueReminderBody(int days) =>
         DaysBody(days, SiteSettings.MinWorkTaskOverdueReminderIntervalDays, SiteSettings.MaxWorkTaskOverdueReminderIntervalDays);
 

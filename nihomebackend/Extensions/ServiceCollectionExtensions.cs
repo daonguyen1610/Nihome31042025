@@ -297,6 +297,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<RfqService>();
         services.AddScoped<RfqIdempotencyGuard>();
         services.AddHostedService<RfqOverdueWorker>();
+        services.AddScoped<IProjectMeetingService, ProjectMeetingService>();
+        services.AddScoped<IWeeklySummaryService, WeeklySummaryService>();
         services.AddScoped<WorkTaskOverdueReminderService>();
         services.AddHostedService<WorkTaskOverdueReminderWorker>();
         services.AddScoped<CrmDueReminderService>();

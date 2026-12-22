@@ -1,0 +1,379 @@
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { FieldScope } from "@/components/ui/field-scope";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { useUiError } from "@/hooks/useUiError";
+import { newIdempotencyKey } from "@/lib/api";
+import { formatNumber, todayIsoDate } from "@/lib/displaySettings";
+import { useI18n } from "@/lib/i18n";
+import {
+  projectMeetingsApi,
+  type MeetingConclusion,
+  type MeetingDraft,
+  type MeetingPerson,
+  type ProjectMeeting,
+} from "@/services/admin/projectMeetingsApi";
+
+const LIMITS = { title: 200, attendees: 1000, content: 4000, conclusion: 300, conclusions: 50 };
+
+type FormProps = {
+  projectId: number;
+  onClose: () => void;
+  onSaved: (meeting: ProjectMeeting) => void;
+};
+
+function MeetingFormDialog({
+  title,
+  description,
+  saveLabel,
+  busy,
+  disabled,
+  error,
+  onClose,
+  onSubmit,
+  children,
+}: {
+  title: string;
+  description: string;
+  saveLabel: string;
+  busy: boolean;
+  disabled?: boolean;
+  error: string | null;
+  onClose: () => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  children: ReactNode;
+}) {
+  const { t } = useI18n();
+  return (
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+      <DialogContent className="[overflow-wrap:anywhere] sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        <form noValidate onSubmit={onSubmit} className="space-y-4" aria-busy={busy}>
+          <fieldset disabled={busy} className="min-w-0 space-y-4">
+            {children}
+          </fieldset>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={busy || disabled}>
+              {busy ? t("common.saving") : saveLabel}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function MeetingEditor({
+  projectId,
+  meeting,
+  onClose,
+  onSaved,
+}: FormProps & { meeting?: ProjectMeeting }) {
+  const { t } = useI18n();
+  const { toast } = useToast();
+  const uiError = useUiError();
+  const today = todayIsoDate();
+  const [draft, setDraft] = useState({
+    meetingDate: meeting?.meetingDate ?? today,
+    title: meeting?.title ?? "",
+    attendees: meeting?.attendees ?? "",
+    content: meeting?.content ?? "",
+  });
+  const [rowVersion] = useState(meeting?.rowVersion);
+  const [rows, setRows] = useState<
+    (Omit<MeetingConclusion, "id"> & { id: number | null; key: string })[]
+  >(() => meeting?.conclusions.map((row) => ({ ...row, key: String(row.id) })) ?? []);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const attempt = useRef<{ body: string; key: string } | null>(null);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    if (meeting && !rowVersion) return setError(t("meetings.error.changed"));
+    if (!draft.meetingDate || draft.meetingDate > today) return setError(t("meetings.error.date"));
+    if (!draft.title.trim()) return setError(t("meetings.error.title"));
+    if (rows.some((row) => !row.text.trim())) return setError(t("meetings.error.conclusion"));
+    const body: MeetingDraft = {
+      ...draft,
+      conclusions: rows.map(({ id, text }) => ({ id, text })),
+    };
+    setBusy(true);
+    setError(null);
+    try {
+      const serialized = JSON.stringify(body);
+      if (attempt.current?.body !== serialized) {
+        attempt.current = { body: serialized, key: newIdempotencyKey() };
+      }
+      const { data } = meeting
+        ? await projectMeetingsApi.update(projectId, meeting.id, body, rowVersion)
+        : await projectMeetingsApi.create(projectId, body, attempt.current.key);
+      onSaved(data);
+      toast({ title: t("meetings.saved") });
+    } catch (cause) {
+      setError(uiError(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <MeetingFormDialog
+      title={t(meeting ? "meetings.edit" : "meetings.create")}
+      description={t("meetings.editorHint")}
+      saveLabel={t("meetings.save")}
+      busy={busy}
+      error={error}
+      onClose={onClose}
+      onSubmit={submit}
+    >
+      <FieldScope className="space-y-1.5">
+        <Label>{t("meetings.date")}</Label>
+        <Input
+          type="date"
+          required
+          max={today}
+          value={draft.meetingDate}
+          onChange={(event) => setDraft({ ...draft, meetingDate: event.target.value })}
+          className="w-full min-w-0"
+        />
+      </FieldScope>
+      <FieldScope className="space-y-1.5">
+        <Label>{t("meetings.title")}</Label>
+        <Input
+          required
+          maxLength={LIMITS.title}
+          value={draft.title}
+          onChange={(event) => setDraft({ ...draft, title: event.target.value })}
+        />
+      </FieldScope>
+      <FieldScope className="space-y-1.5">
+        <Label>{t("meetings.attendees")}</Label>
+        <Textarea
+          rows={2}
+          maxLength={LIMITS.attendees}
+          value={draft.attendees}
+          onChange={(event) => setDraft({ ...draft, attendees: event.target.value })}
+        />
+      </FieldScope>
+      <FieldScope className="space-y-1.5">
+        <Label>{t("meetings.content")}</Label>
+        <Textarea
+          rows={3}
+          maxLength={LIMITS.content}
+          value={draft.content}
+          onChange={(event) => setDraft({ ...draft, content: event.target.value })}
+        />
+      </FieldScope>
+      <div className="space-y-3">
+        {rows.map((row) => (
+          <FieldScope key={row.key} className="space-y-1.5 rounded-lg border p-3">
+            <Label>{t("meetings.conclusion")}</Label>
+            <Textarea
+              rows={2}
+              required
+              maxLength={LIMITS.conclusion}
+              readOnly={Boolean(row.task)}
+              value={row.text}
+              onChange={(event) =>
+                setRows(
+                  rows.map((item) =>
+                    item.key === row.key ? { ...item, text: event.target.value } : item,
+                  ),
+                )
+              }
+            />
+            {row.task ? (
+              <p className="text-sm text-muted-foreground">{t("meetings.lockedNote")}</p>
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setRows(rows.filter((item) => item.key !== row.key))}
+              >
+                {t("meetings.removeConclusion")}
+              </Button>
+            )}
+          </FieldScope>
+        ))}
+        {rows.length < LIMITS.conclusions ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              setRows([...rows, { id: null, text: "", task: null, key: newIdempotencyKey() }])
+            }
+          >
+            {t("meetings.addConclusion")}
+          </Button>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {t("meetings.conclusionLimit", { count: formatNumber(LIMITS.conclusions) })}
+          </p>
+        )}
+      </div>
+    </MeetingFormDialog>
+  );
+}
+
+export function MeetingTaskForm({
+  projectId,
+  minuteId,
+  conclusion,
+  assignees,
+  confirmers,
+  onClose,
+  onSaved,
+}: FormProps & {
+  minuteId: number;
+  conclusion: MeetingConclusion;
+  assignees: MeetingPerson[];
+  confirmers: MeetingPerson[];
+}) {
+  const { t } = useI18n();
+  const { toast } = useToast();
+  const uiError = useUiError();
+  const today = todayIsoDate();
+  const [assignee, setAssignee] = useState("");
+  const [confirmer, setConfirmer] = useState("");
+  const [dueOn, setDueOn] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const eligibleConfirmers = confirmers.filter(({ id }) => String(id) !== assignee);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    if (!assignee) return setError(t("meetings.chooseAssignee"));
+    if (!confirmer) return setError(t("meetings.chooseConfirmer"));
+    if (!dueOn || dueOn < today) return setError(t("meetings.error.due"));
+    setBusy(true);
+    setError(null);
+    try {
+      const { data } = await projectMeetingsApi.assignTask(projectId, minuteId, conclusion.id, {
+        assigneeUserId: Number(assignee),
+        confirmerUserId: Number(confirmer),
+        dueOn,
+      });
+      onSaved(data);
+      toast({ title: t("meetings.taskAssigned") });
+    } catch (cause) {
+      setError(uiError(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <MeetingFormDialog
+      title={t("meetings.assign")}
+      description={conclusion.text}
+      saveLabel={t("meetings.assign")}
+      busy={busy}
+      disabled={!assignees.length || !eligibleConfirmers.length}
+      error={error}
+      onClose={onClose}
+      onSubmit={submit}
+    >
+      <MeetingPersonSelect
+        label={t("meetings.assignee")}
+        placeholder={t("meetings.chooseAssignee")}
+        empty={t("meetings.noAssignees")}
+        people={assignees}
+        value={assignee}
+        onChange={(value) => {
+          setAssignee(value);
+          if (value === confirmer) setConfirmer("");
+        }}
+        disabled={busy}
+      />
+      <MeetingPersonSelect
+        label={t("meetings.confirmer")}
+        placeholder={t("meetings.chooseConfirmer")}
+        empty={t(confirmers.length ? "meetings.noOtherConfirmer" : "meetings.noConfirmers")}
+        people={eligibleConfirmers}
+        value={confirmer}
+        onChange={setConfirmer}
+        disabled={busy}
+      />
+      <FieldScope className="space-y-1.5">
+        <Label>{t("meetings.due")}</Label>
+        <Input
+          required
+          type="date"
+          min={today}
+          value={dueOn}
+          onChange={(event) => setDueOn(event.target.value)}
+          className="w-full min-w-0"
+        />
+      </FieldScope>
+    </MeetingFormDialog>
+  );
+}
+
+function MeetingPersonSelect({
+  label,
+  placeholder,
+  empty,
+  people,
+  value,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  placeholder: string;
+  empty: string;
+  people: MeetingPerson[];
+  value: string;
+  onChange: (value: string) => void;
+  disabled: boolean;
+}) {
+  return (
+    <FieldScope className="space-y-1.5">
+      <Label>{label}</Label>
+      <Select required disabled={disabled || !people.length} value={value} onValueChange={onChange}>
+        <SelectTrigger className="text-base pointer-coarse:min-h-11 sm:text-sm">
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent>
+          {people.map(({ id, name }) => (
+            <SelectItem key={id} value={String(id)}>
+              {name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {!people.length && <p className="text-sm text-muted-foreground">{empty}</p>}
+    </FieldScope>
+  );
+}

@@ -57,6 +57,8 @@ export const ADMIN_PERMS = {
   contractsViewUpstreamAll: "crm.contracts.view.upstream.all",
   contractsViewDownstreamAll: "crm.contracts.view.downstream.all",
   operationalProjects: "operations.projects.view",
+  projectMeetingsView: "operations.meetings.view",
+  projectMeetingsManage: "operations.meetings.manage",
   operationalProjectsManage: "operations.projects.manage",
   projectClosureApprove: "operations.closure.approve",
   operationalProjectsRename: "operations.projects.rename",
