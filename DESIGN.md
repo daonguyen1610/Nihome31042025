@@ -427,8 +427,8 @@ desk:
   `.erp-surface-interactive` for a `200ms` border sharpening and `--erp-shadow-hover`
   elevation.
 - **Tactile row hover:** clickable table rows transition over `150ms` to a soft
-  sky tint with an inset `2.5px` crimson left hairline, giving clear row focus
-  with zero layout shift.
+  sky tint, giving clear row focus with zero layout shift. Rows carry no side
+  bar.
 - **Accent rules:** a 3px top rule (`border-t-[3px]`) marks hero cards, status
   cards (such as QS batches and payment vouchers) and KPI scorecards. A 3px left
   rule (`border-l-[3px]`) marks project bars, workflow guidance toolbars (VO, EOT,
@@ -566,7 +566,7 @@ Motion answers an action. It never decorates and never delays work.
 
 | Moment                                      | Duration | Properties                                  |
 | ------------------------------------------- | -------- | ------------------------------------------- |
-| Hover, focus, pressed, colour, row hairline | 150ms    | colour, background, border, box-shadow      |
+| Hover, focus, pressed, colour, row tint      | 150ms    | colour, background, border, box-shadow      |
 | Filter bar and tab panel reveal             | 160ms    | opacity, transform (`translateY(3px -> 0)`) |
 | Sidebar group expand and collapse           | 200ms    | grid-template-rows, opacity                 |
 | Menu, popover, select, tooltip              | 150ms    | opacity, transform                          |
