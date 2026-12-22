@@ -34,7 +34,7 @@
   {
     "key": "construction.qaQc.status.PendingOwner",
     "category": "construction",
-    "vi": "Chờ CĐT",
+    "vi": "Chờ chủ đầu tư",
     "en": "Waiting for owner",
     "zh": "待业主验收",
     "ja": "発注者の検査待ち"
@@ -42,7 +42,7 @@
   {
     "key": "construction.qaQc.status.OwnerAccepted",
     "category": "construction",
-    "vi": "CĐT đã nghiệm thu",
+    "vi": "Chủ đầu tư đã nghiệm thu",
     "en": "Accepted by owner",
     "zh": "业主已验收",
     "ja": "発注者検査合格"
@@ -114,7 +114,7 @@
   {
     "key": "construction.qaQc.owner.inviteAction",
     "category": "construction",
-    "vi": "Ghi ngày mời CĐT",
+    "vi": "Ghi ngày mời chủ đầu tư",
     "en": "Record owner invitation",
     "zh": "记录邀请业主日期",
     "ja": "発注者招待日を記録"
@@ -146,7 +146,7 @@
   {
     "key": "construction.qaQc.owner.invitedOn",
     "category": "construction",
-    "vi": "Đã mời CĐT ngày {date}",
+    "vi": "Đã mời chủ đầu tư ngày {date}",
     "en": "Owner invited on {date}",
     "zh": "已于 {date} 邀请业主",
     "ja": "{date} に発注者を招待済み"
@@ -154,7 +154,7 @@
   {
     "key": "construction.qaQc.owner.resultAction",
     "category": "construction",
-    "vi": "Ghi kết quả CĐT",
+    "vi": "Ghi kết quả chủ đầu tư",
     "en": "Record owner result",
     "zh": "记录业主结果",
     "ja": "発注者の結果を記録"
@@ -170,7 +170,7 @@
   {
     "key": "construction.qaQc.owner.resultOutcome",
     "category": "construction",
-    "vi": "Kết quả của CĐT",
+    "vi": "Kết quả của chủ đầu tư",
     "en": "Owner's result",
     "zh": "业主结果",
     "ja": "発注者の結果"
@@ -218,7 +218,7 @@
   {
     "key": "construction.qaQc.owner.signedScanHint",
     "category": "construction",
-    "vi": "Bắt buộc khi CĐT đạt. Tệp phải nằm trong tài liệu dự án này.",
+    "vi": "Bắt buộc khi chủ đầu tư đạt. Tệp phải nằm trong tài liệu dự án này.",
     "en": "Required when the owner accepts. The file must be in this project's documents.",
     "zh": "业主通过时必填。文件必须在本项目文件中。",
     "ja": "発注者が合格の場合は必須です。ファイルはこのプロジェクトの文書に必要です。"
@@ -234,7 +234,7 @@
   {
     "key": "construction.qaQc.owner.commentOptional",
     "category": "construction",
-    "vi": "Ý kiến của CĐT (không bắt buộc)",
+    "vi": "Ý kiến của chủ đầu tư (không bắt buộc)",
     "en": "Owner's comment (optional)",
     "zh": "业主意见（可选）",
     "ja": "発注者の意見（任意）"
@@ -242,7 +242,7 @@
   {
     "key": "construction.qaQc.owner.commentRequired",
     "category": "construction",
-    "vi": "Lý do CĐT không đạt",
+    "vi": "Lý do chủ đầu tư không đạt",
     "en": "Why the owner rejected it",
     "zh": "业主未通过的原因",
     "ja": "発注者が不合格とした理由"
@@ -410,7 +410,7 @@
   {
     "key": "construction.qaQc.error.signedScanRequired",
     "category": "construction",
-    "vi": "Chọn bản scan biên bản đã ký trước khi ghi CĐT đạt.",
+    "vi": "Chọn bản scan biên bản đã ký trước khi ghi chủ đầu tư đạt.",
     "en": "Choose the scan of the signed minutes before recording an owner acceptance.",
     "zh": "记录业主通过前，请选择已签署记录的扫描件。",
     "ja": "発注者の合格を記録する前に、署名済み議事録のスキャンを選択してください。"
@@ -426,7 +426,7 @@
   {
     "key": "rbac.perm.construction.qa-qc.site-check.label",
     "category": "rbac",
-    "vi": "Chỉ huy trưởng kiểm tra hồ sơ chất lượng và làm việc với CĐT",
+    "vi": "Chỉ huy trưởng kiểm tra hồ sơ chất lượng và làm việc với chủ đầu tư",
     "en": "Site commander checks QA/QC dossiers and deals with the owner",
     "zh": "现场指挥长检查质量档案并对接业主",
     "ja": "現場所長がQA/QC書類を確認し発注者と対応"

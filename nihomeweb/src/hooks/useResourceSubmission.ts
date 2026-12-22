@@ -26,12 +26,14 @@ type SubmissionStep<T extends SubmissionResponse> = {
 export function useResourceSubmission<T extends SubmissionResponse>({
   editableStatuses,
   successKey,
+  siteCheckNoApproverKey,
   onSuccess,
   onConflict,
   errorMessage,
 }: {
   editableStatuses: readonly string[];
   successKey: string;
+  siteCheckNoApproverKey?: string;
   onSuccess: (response: T) => void;
   onConflict: () => void | Promise<void>;
   errorMessage: (error: unknown) => string;
@@ -136,6 +138,7 @@ export function useResourceSubmission<T extends SubmissionResponse>({
     dialog: {
       confirmation: step?.kind === "confirm" ? step : null,
       approvalCandidates: step?.kind === "approve" ? step.candidates : null,
+      siteCheckNoApproverKey,
       approverIds,
       setApproverIds,
       onClose: () => setStep(null),

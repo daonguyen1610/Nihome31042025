@@ -507,7 +507,7 @@ public static class ConstructionSampleSeeder
                     Step(QaQcReviewAction.SiteChecked, siteId, now.AddDays(-12).AddHours(6)),
                     Step(QaQcReviewAction.CmApproved, reviewerId, now.AddDays(-11), comment: "Đạt sau khi chỉnh cốp pha."),
                     Step(QaQcReviewAction.OwnerInvited, siteId, now.AddDays(-9), now.AddDays(-9)),
-                    Step(QaQcReviewAction.OwnerAccepted, siteId, now.AddDays(-7), now.AddDays(-7), "CĐT đã ký biên bản nghiệm thu.", documents["mep-duct-inspection"]),
+                    Step(QaQcReviewAction.OwnerAccepted, siteId, now.AddDays(-7), now.AddDays(-7), "Chủ đầu tư đã ký biên bản nghiệm thu.", documents["mep-duct-inspection"]),
                 },
                 Evidence =
                 {
@@ -1030,7 +1030,7 @@ public static class ConstructionSampleSeeder
         var changes = Row(4, "Shop drawing lan can kính sảnh", SiteSubmittalSource.Nicon, SiteSubmittalStatus.ChangesRequested, today.AddDays(-12));
         changes.ActualSubmitDate = today.AddDays(-9);
         changes.ApprovalRequiredDate = today.AddDays(3);
-        var changesRound = Round(1, "lan-can-kinh-r1", today.AddDays(-9), "CĐT");
+        var changesRound = Round(1, "lan-can-kinh-r1", today.AddDays(-9), "Chủ đầu tư");
         changesRound.ReviewedAt = today.AddDays(-4);
         changesRound.ReviewComment = "Bổ sung chi tiết neo kính vào dầm biên và bản mã thép.";
         changes.Submissions.Add(changesRound);
@@ -1050,7 +1050,7 @@ public static class ConstructionSampleSeeder
         approved.Recipients.Add(new SiteSubmittalRecipient { UserId = qsId, DistributedAt = now.AddDays(-6), DistributedByUserId = siteId });
         distributed.Submissions.Add(approved);
 
-        var issued = Row(6, "Bản vẽ kết cấu sàn do CĐT phát hành", SiteSubmittalSource.Owner, SiteSubmittalStatus.Approved, null);
+        var issued = Row(6, "Bản vẽ kết cấu sàn do chủ đầu tư phát hành", SiteSubmittalSource.Owner, SiteSubmittalStatus.Approved, null);
         issued.ContractStartDate = null;
         issued.ActualApprovalDate = today.AddDays(-3);
         issued.Submissions.Add(Round(1, "san-cdt-phat-hanh", today.AddDays(-3), "Chủ đầu tư", SiteSubmittalKind.Issued));

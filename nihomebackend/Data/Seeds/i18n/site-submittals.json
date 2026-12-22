@@ -90,7 +90,7 @@
   {
     "key": "siteSubmittals.description",
     "category": "siteSubmittals",
-    "vi": "Theo dõi từng bản shop drawing của công trình: kế hoạch trình, ngày trình thật, ý kiến của CĐT hoặc TVGS, ngày duyệt và những người đã nhận bản duyệt.",
+    "vi": "Theo dõi từng bản shop drawing của công trình: kế hoạch trình, ngày trình thật, ý kiến của chủ đầu tư hoặc TVGS, ngày duyệt và những người đã nhận bản duyệt.",
     "en": "Track each shop drawing of the project: planned submission, actual submission, the owner's or consultant's opinion, approval and who received the approved copy.",
     "zh": "跟踪项目的每份 Shop Drawing：计划报审、实际报审、业主或监理意见、批准日期以及收到批准版的人员。",
     "ja": "プロジェクトの各ショップドローイングを管理します：提出計画、実際の提出、発注者またはコンサルタントの意見、承認日、承認版の受領者。"
@@ -98,7 +98,7 @@
   {
     "key": "siteSubmittals.flow",
     "category": "siteSubmittals",
-    "vi": "Lập dòng kế hoạch, trình CĐT hoặc TVGS, ghi ý kiến hoặc ghi duyệt kèm bản có xác nhận, rồi phân phối cho người thi công. Bản bị thay thế thì thu hồi.",
+    "vi": "Lập dòng kế hoạch, trình chủ đầu tư hoặc TVGS, ghi ý kiến hoặc ghi duyệt kèm bản có xác nhận, rồi phân phối cho người thi công. Bản bị thay thế thì thu hồi.",
     "en": "Plan a row, submit it to the owner or consultant, record their opinion or approval with the confirmed copy, then distribute it to the people who build. Recall a copy that is replaced.",
     "zh": "编制计划行，报送业主或监理，记录意见或批准并附确认版，再分发给施工人员。被替换的版本需收回。",
     "ja": "計画行を作成し、発注者またはコンサルタントへ提出し、意見または承認を確認済みの図面とともに記録し、施工担当者へ配布します。差し替えた版は回収します。"
@@ -146,7 +146,7 @@
   {
     "key": "siteSubmittals.emptyManage",
     "category": "siteSubmittals",
-    "vi": "Dự án chưa có shop drawing nào trong sổ. Chọn \"Thêm dòng kế hoạch\" để lập bản NICON hoặc thầu phụ sẽ trình, hoặc \"Ghi bản phát hành\" cho bản CĐT hay TVGS đã phát.",
+    "vi": "Dự án chưa có shop drawing nào trong sổ. Chọn \"Thêm dòng kế hoạch\" để lập bản NICON hoặc thầu phụ sẽ trình, hoặc \"Ghi bản phát hành\" cho bản chủ đầu tư hay TVGS đã phát.",
     "en": "This project has no shop drawing in the register yet. Choose \"Add a planned row\" for a drawing NICON or a subcontractor will submit, or \"Record an issued drawing\" for one the owner or consultant issued.",
     "zh": "该项目台账中暂无 Shop Drawing。NICON 或分包商将报审的图纸请选择“新增计划行”，业主或监理已发布的图纸请选择“登记已发布图纸”。",
     "ja": "このプロジェクトの台帳にはまだショップドローイングがありません。NICON または協力会社が提出する図面は「計画行を追加」、発注者またはコンサルタントが発行した図面は「発行図面を記録」を選びます。"
@@ -418,7 +418,7 @@
   {
     "key": "siteSubmittals.dialog.changes",
     "category": "siteSubmittals",
-    "vi": "Ghi ý kiến sửa của CĐT hoặc TVGS",
+    "vi": "Ghi ý kiến sửa của chủ đầu tư hoặc TVGS",
     "en": "Record the owner's or consultant's changes",
     "zh": "记录业主或监理的修改意见",
     "ja": "発注者またはコンサルタントの修正意見を記録"
@@ -610,7 +610,7 @@
   {
     "key": "siteSubmittals.field.recipient",
     "category": "siteSubmittals",
-    "vi": "Nơi nhận (CĐT hoặc TVGS)",
+    "vi": "Nơi nhận (chủ đầu tư hoặc TVGS)",
     "en": "Submitted to (owner or consultant)",
     "zh": "报送对象（业主或监理）",
     "ja": "提出先（発注者またはコンサルタント）"
@@ -634,7 +634,7 @@
   {
     "key": "siteSubmittals.field.reviewedAt",
     "category": "siteSubmittals",
-    "vi": "Ngày CĐT hoặc TVGS xét duyệt",
+    "vi": "Ngày chủ đầu tư hoặc TVGS xét duyệt",
     "en": "Date the owner or consultant reviewed",
     "zh": "业主或监理审查日期",
     "ja": "発注者またはコンサルタントの審査日"
@@ -650,7 +650,7 @@
   {
     "key": "siteSubmittals.field.approvedFile",
     "category": "siteSubmittals",
-    "vi": "Bản có xác nhận của CĐT hoặc TVGS",
+    "vi": "Bản có xác nhận của chủ đầu tư hoặc TVGS",
     "en": "Copy confirmed by the owner or consultant",
     "zh": "业主或监理确认的版本",
     "ja": "発注者またはコンサルタントが確認した図面"
@@ -802,7 +802,7 @@
   {
     "key": "siteSubmittals.source.Owner",
     "category": "siteSubmittals",
-    "vi": "CĐT",
+    "vi": "Chủ đầu tư",
     "en": "Owner",
     "zh": "业主",
     "ja": "発注者"
@@ -914,7 +914,7 @@
   {
     "key": "siteSubmittals.error.sourceInvalid",
     "category": "siteSubmittals",
-    "vi": "Nguồn bản vẽ không dùng được ở bước này. Bản NICON hoặc thầu phụ lập dòng kế hoạch; bản CĐT hoặc TVGS phát hành thì dùng \"Ghi bản phát hành\".",
+    "vi": "Nguồn bản vẽ không dùng được ở bước này. Bản NICON hoặc thầu phụ lập dòng kế hoạch; bản chủ đầu tư hoặc TVGS phát hành thì dùng \"Ghi bản phát hành\".",
     "en": "This drawing source cannot be used here. NICON and subcontractor drawings use a planned row; drawings the owner or consultant issued use \"Record an issued drawing\".",
     "zh": "此步骤不能使用该图纸来源。NICON 或分包商图纸使用计划行；业主或监理发布的图纸使用“登记已发布图纸”。",
     "ja": "この手順ではその図面の出所は使えません。NICON・協力会社の図面は計画行、発注者・コンサルタント発行の図面は「発行図面を記録」を使います。"
@@ -970,7 +970,7 @@
   {
     "key": "siteSubmittals.error.issuedNotResubmittable",
     "category": "siteSubmittals",
-    "vi": "Bản do CĐT hoặc TVGS phát hành không trình lại được. Cần bản mới thì dùng \"Ghi bản phát hành\" để thêm một dòng.",
+    "vi": "Bản do chủ đầu tư hoặc TVGS phát hành không trình lại được. Cần bản mới thì dùng \"Ghi bản phát hành\" để thêm một dòng.",
     "en": "A drawing issued by the owner or consultant cannot be submitted again. For a new version, add a row with \"Record an issued drawing\".",
     "zh": "业主或监理发布的图纸不能重新报审。需要新版本时，请用“登记已发布图纸”新增一行。",
     "ja": "発注者またはコンサルタントが発行した図面は再提出できません。新しい版は「発行図面を記録」で行を追加してください。"

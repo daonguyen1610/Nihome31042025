@@ -34,7 +34,7 @@ public sealed class SiteSubmittalRegisterExportService(AppDbContext db, IProject
     private static readonly Dictionary<SiteSubmittalSource, string> Sources = new()
     {
         [SiteSubmittalSource.Nicon] = "NICON",
-        [SiteSubmittalSource.Owner] = "CĐT",
+        [SiteSubmittalSource.Owner] = "Chủ đầu tư",
         [SiteSubmittalSource.Consultant] = "TVGS",
         [SiteSubmittalSource.Subcontractor] = "Thầu phụ",
     };

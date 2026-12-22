@@ -34,7 +34,7 @@
   {
     "key": "rbac.perm.construction.material-samples.manage.description",
     "category": "rbac",
-    "vi": "Lập phiếu, trình mẫu cho CĐT hoặc TVGS, ghi kết quả kèm tệp xác nhận và hủy phiếu nháp.",
+    "vi": "Lập phiếu, trình mẫu cho chủ đầu tư hoặc TVGS, ghi kết quả kèm tệp xác nhận và hủy phiếu nháp.",
     "en": "Create slips, submit samples to the owner or consultant, record the result with the confirmation file, and cancel draft slips.",
     "zh": "编制报批单，向业主或监理提交样品，记录结果并附确认文件，取消草稿报批单。",
     "ja": "票の作成、施主または監理者へのサンプル提出、確認ファイル付きの結果記録、下書き票の取消を行います。"
@@ -50,7 +50,7 @@
   {
     "key": "notification.construction.materialSample.overdue.body",
     "category": "notifications",
-    "vi": "Dự án {{projectCode}}: {{name}}. Cần có ý kiến của CĐT hoặc TVGS trước ngày {{needByDate}}. Hãy nhắc bên nhận hoặc cập nhật kết quả.",
+    "vi": "Dự án {{projectCode}}: {{name}}. Cần có ý kiến của chủ đầu tư hoặc TVGS trước ngày {{needByDate}}. Hãy nhắc bên nhận hoặc cập nhật kết quả.",
     "en": "Project {{projectCode}}: {{name}}. The owner or consultant was due to answer by {{needByDate}}. Remind them or record the result.",
     "zh": "项目 {{projectCode}}：{{name}}。业主或监理应在 {{needByDate}} 前答复。请催办或记录结果。",
     "ja": "プロジェクト {{projectCode}}：{{name}}。施主または監理者の回答期限は {{needByDate}} でした。催促するか結果を記録してください。"
@@ -74,7 +74,7 @@
   {
     "key": "materialSamples.description",
     "category": "materialSamples",
-    "vi": "Trình mẫu vật tư cho CĐT hoặc TVGS duyệt trước khi mua và thi công, rồi lưu kết quả có tệp xác nhận.",
+    "vi": "Trình mẫu vật tư cho chủ đầu tư hoặc TVGS duyệt trước khi mua và thi công, rồi lưu kết quả có tệp xác nhận.",
     "en": "Submit material samples to the owner or consultant before buying and building, and keep the result with its confirmation file.",
     "zh": "在采购和施工前向业主或监理提交材料样品报批，并保存带确认文件的结果。",
     "ja": "購入と施工の前に、施主または監理者へ材料サンプルを提出し、確認ファイル付きで結果を保管します。"
@@ -162,7 +162,7 @@
   {
     "key": "materialSamples.status.Submitted",
     "category": "materialSamples",
-    "vi": "Đã trình CĐT",
+    "vi": "Đã trình chủ đầu tư",
     "en": "Submitted to owner",
     "zh": "已提交业主",
     "ja": "施主に提出済み"
@@ -226,10 +226,10 @@
   {
     "key": "materialSamples.recipient.Owner",
     "category": "materialSamples",
-    "vi": "Chủ đầu tư (CĐT)",
-    "en": "Owner (CĐT)",
-    "zh": "业主（CĐT）",
-    "ja": "施主（CĐT）"
+    "vi": "Chủ đầu tư",
+    "en": "Owner",
+    "zh": "业主",
+    "ja": "施主"
   },
   {
     "key": "materialSamples.recipient.Consultant",
@@ -450,7 +450,7 @@
   {
     "key": "materialSamples.field.comment",
     "category": "materialSamples",
-    "vi": "Ý kiến của CĐT hoặc TVGS",
+    "vi": "Ý kiến của chủ đầu tư hoặc TVGS",
     "en": "Opinion of the owner or consultant",
     "zh": "业主或监理的意见",
     "ja": "施主または監理者の意見"
@@ -458,7 +458,7 @@
   {
     "key": "materialSamples.field.confirmation",
     "category": "materialSamples",
-    "vi": "Tệp xác nhận của CĐT hoặc TVGS",
+    "vi": "Tệp xác nhận của chủ đầu tư hoặc TVGS",
     "en": "Confirmation file from the owner or consultant",
     "zh": "业主或监理的确认文件",
     "ja": "施主または監理者の確認ファイル"
@@ -498,7 +498,7 @@
   {
     "key": "materialSamples.dialog.submit",
     "category": "materialSamples",
-    "vi": "Trình mẫu cho CĐT hoặc TVGS",
+    "vi": "Trình mẫu cho chủ đầu tư hoặc TVGS",
     "en": "Submit the sample to the owner or consultant",
     "zh": "向业主或监理提交样品",
     "ja": "施主または監理者へサンプルを提出"
@@ -610,7 +610,7 @@
   {
     "key": "materialSamples.submitted",
     "category": "materialSamples",
-    "vi": "Đã trình mẫu. Nhớ ghi kết quả khi CĐT hoặc TVGS trả lời.",
+    "vi": "Đã trình mẫu. Nhớ ghi kết quả khi chủ đầu tư hoặc TVGS trả lời.",
     "en": "The sample was submitted. Record the result when the owner or consultant answers.",
     "zh": "样品已提交。业主或监理答复后请记录结果。",
     "ja": "サンプルを提出しました。施主または監理者が回答したら結果を記録してください。"
@@ -722,7 +722,7 @@
   {
     "key": "materialSamples.error.fileRequired",
     "category": "materialSamples",
-    "vi": "Thiếu tệp. Mỗi lần trình cần ít nhất 1 tệp, và khi ghi kết quả cần tệp xác nhận của CĐT hoặc TVGS.",
+    "vi": "Thiếu tệp. Mỗi lần trình cần ít nhất 1 tệp, và khi ghi kết quả cần tệp xác nhận của chủ đầu tư hoặc TVGS.",
     "en": "A file is missing. Each submission needs at least 1 file, and a result needs the confirmation file from the owner or consultant.",
     "zh": "缺少文件。每次提交至少需 1 个文件，记录结果需业主或监理的确认文件。",
     "ja": "ファイルがありません。提出には 1 ファイル以上、結果記録には施主または監理者の確認ファイルが必要です。"
@@ -746,7 +746,7 @@
   {
     "key": "materialSamples.error.recipientInvalid",
     "category": "materialSamples",
-    "vi": "Chọn nơi nhận là CĐT hoặc TVGS.",
+    "vi": "Chọn nơi nhận là chủ đầu tư hoặc TVGS.",
     "en": "Choose the owner or the consultant as the recipient.",
     "zh": "请选择业主或监理作为接收方。",
     "ja": "提出先として施主または監理者を選択してください。"

@@ -2970,7 +2970,7 @@
   {
     "key": "rbac.role.SITE_QS.description",
     "category": "rbac",
-    "vi": "Khối lượng với CĐT và thầu phụ, phát sinh (VO), RFI và đề xuất nguồn lực tại công trường.",
+    "vi": "Khối lượng với chủ đầu tư và thầu phụ, phát sinh (VO), RFI và đề xuất nguồn lực tại công trường.",
     "en": "Quantities with the client and subcontractors, variation orders, RFIs and resource requests on site.",
     "zh": "现场与业主及分包商的工程量、变更（VO）、RFI 和资源申请。",
     "ja": "施主・下請との数量、変更（VO）、RFI、現場の資源要請を担当します。"
