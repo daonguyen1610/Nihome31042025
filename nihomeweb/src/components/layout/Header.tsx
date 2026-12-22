@@ -204,7 +204,8 @@ const Header = () => {
       <div
         className={cn(
           "2xl:hidden overflow-hidden transition-all duration-500 bg-background border-t border-border",
-          open ? "max-h-screen" : "max-h-0",
+          // 5.5rem = tallest header (lg:h-[88px]); scroll so the login button stays reachable on short screens.
+          open ? "max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain" : "max-h-0",
         )}
       >
         <nav className="container-custom py-6 flex flex-col gap-1">
