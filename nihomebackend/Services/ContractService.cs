@@ -737,6 +737,15 @@ public class ContractService(
                 $"Hợp đồng {entity.ContractNumber} đang gắn hồ sơ thiết kế nên không chuyển được thành hợp đồng mua hàng. Hãy bỏ liên kết hợp đồng ở hồ sơ thiết kế trước.",
                 "CONTRACT_DESIGN_DIRECTION_LOCKED");
         }
+        // Gate 6 and the warranty wait follow the sale types, so a sale contract past Draft keeps its construction scope (#742).
+        if (entity.Direction == ContractDirection.Upstream && entity.Status != ContractStatus.Draft &&
+            ContractTypes.WithConstructionScope.Contains(entity.Type) &&
+            (req.Direction != ContractDirection.Upstream || !ContractTypes.WithConstructionScope.Contains(req.Type)))
+        {
+            throw new ContractValidationException(
+                "Hợp đồng bán ra có thi công đã qua Nháp không đổi được sang loại không có thi công, vì cổng bàn giao và hạn bảo hành dựa vào loại này. Hãy giữ loại có thi công; nếu phạm vi đã đổi, lập hợp đồng hoặc phụ lục mới.",
+                "CONTRACT_SCOPE_LOCKED");
+        }
         if (req.PaymentMilestones is not null)
         {
             ValidatePaymentMilestones(req.PaymentMilestones, req.Direction);

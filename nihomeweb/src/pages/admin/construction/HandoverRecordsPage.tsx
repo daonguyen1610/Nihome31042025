@@ -647,6 +647,8 @@ export function HandoverRecordsPanel({
     },
   ];
 
+  const hasTrialRunNote = (detail?.commissioningNotes?.trim().length ?? 0) >= MIN_REASON_LENGTH;
+
   const ReadinessIndicator = ({
     ready,
     label,
@@ -1215,6 +1217,13 @@ export function HandoverRecordsPanel({
                       ready={detail.readiness.commissioningCompleted}
                       label={t("handover.field.trialRunCompleted")}
                     />
+                    {detail.status !== "HandedOver" && (
+                      <ReadinessIndicator
+                        ready={hasTrialRunNote}
+                        label={t("handover.field.commissioningNotes")}
+                        value={hasTrialRunNote ? undefined : t("handover.field.trialRunNoteHint")}
+                      />
+                    )}
                     <ReadinessIndicator
                       ready={detail.readiness.checklistCompleted}
                       label={t("handover.readiness.checklist")}

@@ -800,6 +800,14 @@
     "ja": "発注者が引渡し記録 {ref} を差し戻しました。修正して再送信してください。"
   },
   {
+    "key": "projectClosure.missing.asBuiltNotConfigured",
+    "category": "projectClosure",
+    "vi": "Chưa có nhóm hồ sơ hoàn công bắt buộc. ADMIN cần đánh dấu bắt buộc cho ít nhất một nhóm trong Danh mục hồ sơ hoàn công.",
+    "en": "No as-built group is required. ADMIN needs to mark at least one group as required in the as-built categories.",
+    "zh": "尚未设置必需的竣工资料组。需要管理员在竣工资料分类中至少将一个组标记为必需。",
+    "ja": "必須の竣工書類グループがありません。ADMIN が竣工書類の分類で少なくとも1つを必須にする必要があります。"
+  },
+  {
     "key": "projectClosure.missing.asBuiltIncomplete",
     "category": "projectClosure",
     "vi": "Hồ sơ hoàn công mới duyệt {ref} nhóm bắt buộc.",
@@ -818,10 +826,10 @@
   {
     "key": "projectClosure.missing.gateSixNotApplicable",
     "category": "projectClosure",
-    "vi": "Không áp dụng cổng 6: dự án chỉ có hợp đồng bán ra về thiết kế, xin phép, tư vấn hoặc cung cấp.",
-    "en": "Gate 6 does not apply: the project sells only design, permit, consulting or supply work.",
-    "zh": "不适用第 6 关：项目仅销售设计、报批、咨询或供货。",
-    "ja": "ゲート6は対象外です。このプロジェクトは設計、許認可、コンサルティング、供給のみを販売しています。"
+    "vi": "Không áp dụng cổng 6: dự án chỉ có hợp đồng bán ra về thiết kế, xin phép hoặc tư vấn.",
+    "en": "Gate 6 does not apply: the project sells only design, permit or consulting work.",
+    "zh": "不适用第 6 关：项目仅销售设计、报批或咨询。",
+    "ja": "ゲート6は対象外です。このプロジェクトは設計、許認可、コンサルティングのみを販売しています。"
   },
   {
     "key": "projectClosure.missing.payableOpen",

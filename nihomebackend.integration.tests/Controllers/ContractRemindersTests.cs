@@ -99,6 +99,8 @@ public sealed class ContractRemindersTests(NihomeWebApplicationFactory factory) 
             var project = new OperationalProject { Code = $"REM-{Guid.NewGuid():N}", Name = "An Phú direction test", CustomerId = contract.CustomerId, CreatedByUserId = contract.OwnerUserId!.Value };
             var vendor = new Vendor { VendorCode = $"REM-{Guid.NewGuid():N}"[..30], CompanyName = "An Phú equipment", VendorType = VendorType.Supplier, Email = "supplier@example.test", CreatedByUserId = contract.OwnerUserId.Value };
             db.AddRange(project, vendor); await db.SaveChangesAsync(); contract.OperationalProjectId = project.Id;
+            // A contract with construction keeps its direction for gate 6, whatever its reminders say.
+            contract.Type = ContractType.Design;
             db.ContractReminders.Add(new ContractReminder
             {
                 ContractId = id,

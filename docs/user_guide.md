@@ -121,7 +121,7 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 | Thiết kế | Một phần. Chưa có: xem 3D trực tiếp, ghi chú trên bản vẽ. Tiến độ tổng thể nhập từ MS Project XML hoặc mẫu Excel ở trang Dự án ([3.1.8](#318-tiến-độ-tổng-dự-án)) |
 | Pháp lý | Một phần. Chưa có: danh mục mẫu checklist theo loại/quy mô công trình được NICON duyệt, tự chọn mẫu |
 | Thi công (tiến độ, nhật ký, chuẩn bị CM, QA/QC, QS, HSE) | Một phần. Chưa có: rà soát toàn danh mục dự án, làm việc offline. Cách tính S-Curve theo quyết định NICON ủy quyền ngày 09/11/2026 |
-| Nghiệm thu và bàn giao | Một phần. Chưa có: điều kiện thanh toán theo QS hai chiều, hồ sơ ba phần, cổng bàn giao đầy đủ |
+| Nghiệm thu và bàn giao | Một phần. Chưa có: điều kiện thanh toán theo QS hai chiều, hồ sơ ba phần |
 | Punchlist | Một phần. Chưa có: CM giám sát quá hạn, ảnh/video đính kèm, ghim lỗi trên mặt bằng |
 | Vi phạm HSE | Một phần. Ma trận duyệt/ủy quyền giữa BCH và CM chưa chốt |
 | Nhà cung cấp/thầu phụ, BOQ, yêu cầu vật tư, kho | Đã triển khai (cần kết nối mạng) |
@@ -585,8 +585,8 @@ Khi đã bàn giao và quyết toán xong cả hợp đồng bán ra lẫn hợp
 2. Nếu còn thiếu điều kiện, phần này liệt kê từng mục kèm nút **Mở**:
    - Dự án phải Đang thực hiện.
    - Có biên bản bàn giao **Đã bàn giao**, không còn biên bản chưa hoàn tất hoặc đang **Chủ đầu tư trả lại**.
-   - Mọi nhóm hồ sơ hoàn công bắt buộc đã duyệt và không còn lỗi tồn đọng (Punch) chưa xác minh. Cổng 6 đọc lại hai điều này, nên nhóm mới thêm hoặc lỗi mở sau bàn giao vẫn chặn.
-   - Mọi hợp đồng bán ra có thi công đã quyết toán hoặc thanh lý và đã có số tháng bảo hành.
+   - Mọi nhóm hồ sơ hoàn công bắt buộc đã duyệt và không còn lỗi tồn đọng (Punch) chưa xác minh. Cổng 6 đọc lại hai điều này, nên nhóm mới thêm hoặc lỗi mở sau bàn giao vẫn chặn. Nếu không nhóm nào được đánh dấu bắt buộc, cổng 6 cũng chặn cho đến khi quản trị viên đánh dấu lại.
+   - Mọi hợp đồng bán ra có thi công đã quyết toán hoặc thanh lý và đã có số tháng bảo hành. Hợp đồng loại này đã qua Nháp thì không đổi được sang loại không có thi công.
    - Mọi hợp đồng mua vào chưa hủy của dự án (nhà cung cấp, thầu phụ, tổ đội) đã quyết toán hoặc thanh lý.
 
    Mỗi hợp đồng chưa đạt hiện một dòng có số hợp đồng.
@@ -596,7 +596,7 @@ Khi đã bàn giao và quyết toán xong cả hợp đồng bán ra lẫn hợp
 4. Người được chọn (hoặc người được ủy quyền) nhận thông báo, thấy đề nghị trong **Chờ tôi duyệt** và bấm **Duyệt cổng 6** hoặc **Trả lại** kèm lý do. Quản lý dự án thấy lý do trả lại và trình lại được. Nếu trong lúc chờ có điều kiện không còn đạt (ví dụ một hợp đồng mua vào mới chưa quyết toán), đề nghị hiện **Chưa duyệt được cổng 6 vì còn:** kèm từng mục và nút **Mở**, nút **Duyệt cổng 6** bị khóa, vẫn **Trả lại** được.
 5. Sau khi duyệt, màn hình hiện **Hạn bảo hành**: ngày duyệt cộng số tháng lớn nhất trong các hợp đồng bán ra có thi công.
 
-Dự án mà mọi hợp đồng bán ra chỉ là thiết kế, xin phép, tư vấn hoặc cung cấp thì phần này ghi **Không áp dụng cổng 6** và không có nút trình. Cổng 7 của dự án đó không đòi cổng 6 và hạn bảo hành (quyết định ủy quyền 22/12/2026, chờ NICON xác nhận).
+Dự án mà mọi hợp đồng bán ra chỉ là thiết kế, xin phép hoặc tư vấn thì phần này ghi **Không áp dụng cổng 6** và không có nút trình. Cổng 7 của dự án đó không đòi cổng 6 và hạn bảo hành (quyết định ủy quyền 22/12/2026, chờ NICON xác nhận).
 
 #### Đóng dự án (cổng 7)
 

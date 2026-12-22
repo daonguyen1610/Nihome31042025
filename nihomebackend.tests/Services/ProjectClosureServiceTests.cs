@@ -307,6 +307,8 @@ public sealed class ProjectClosureServiceTests : IDisposable
         Assert.Equal(["HD-01", "HDM-01"], ContractNumbers(evidence["approval"]!).Order());
         Assert.Contains(ProjectClosureConditions.PurchaseContractNotSettled,
             evidence["approval"]!["checkedItems"]!.AsArray().Select(x => x!.GetValue<string>()));
+        Assert.Equal(1, evidence["readiness"]!["RequiredAsBuiltGroups"]!.GetValue<int>());
+        Assert.Equal(1, evidence["approval"]!["readiness"]!["ApprovedAsBuiltGroups"]!.GetValue<int>());
     }
 
     [Fact]
@@ -347,17 +349,9 @@ public sealed class ProjectClosureServiceTests : IDisposable
         var error = await Assert.ThrowsAsync<ProjectClosureException>(() => SubmitAsync(Bgd));
         Assert.Equal("CLOSURE_CONDITIONS_NOT_MET", error.Code);
         var missing = (await _sut.GetAsync(_projectId, ProjectClosureGateKind.HandoverSettlement, Pm, default))!.Missing;
-        Assert.Equal("0/1", Assert.Single(missing).Reference);
+        Assert.Equal("1/2", Assert.Single(missing).Reference);
 
-        _db.AsBuiltDocuments.Add(new AsBuiltDocument
-        {
-            OperationalProjectId = _projectId,
-            DocumentCode = "AB-01",
-            Title = "Vận hành",
-            CategoryId = category.Id,
-            Status = AsBuiltStatus.Approved,
-        });
-        await _db.SaveChangesAsync();
+        AddApprovedAsBuilt("AB-01", category.Id);
         Assert.NotNull((await SubmitAsync(Bgd))!.Pending);
     }
 
@@ -376,7 +370,8 @@ public sealed class ProjectClosureServiceTests : IDisposable
     [Fact]
     public async Task The_evidence_keeps_the_settlement_value_and_the_paid_requests_of_each_contract()
     {
-        var contract = _db.Contracts.Single();
+        await AddPurchaseContractAsync("HDM-01", ContractStatus.Settled);
+        var contract = _db.Contracts.Single(x => x.ContractNumber == "HDM-01");
         contract.SettlementValue = 1_000;
         _db.PaymentRequests.AddRange(
             new PaymentRequest { Code = "DNTT-01", ContractId = contract.Id, InvoiceAmount = 400, Status = PaymentRequestStatus.Paid },
@@ -385,9 +380,80 @@ public sealed class ProjectClosureServiceTests : IDisposable
 
         await SubmitAsync(Bgd);
 
-        var evidence = JsonNode.Parse(_db.ProjectClosureGates.Single().EvidenceJson)!["contracts"]![0]!;
-        Assert.Equal(1_000, evidence["SettlementValue"]!.GetValue<decimal>());
-        Assert.Equal(400, evidence["paidRequestTotal"]!.GetValue<decimal>());
+        var contracts = JsonNode.Parse(_db.ProjectClosureGates.Single().EvidenceJson)!["contracts"]!.AsArray()
+            .ToDictionary(x => x!["Number"]!.GetValue<string>(), x => x!.AsObject());
+        Assert.Equal(1_000, contracts["HDM-01"]["SettlementValue"]!.GetValue<decimal>());
+        Assert.Equal(400, contracts["HDM-01"]["paidRequestTotal"]!.GetValue<decimal>());
+        // A sale contract has no payment requests, so it carries no total.
+        Assert.False(contracts["HD-01"].ContainsKey("paidRequestTotal"));
+    }
+
+    [Fact]
+    public async Task A_project_without_construction_cannot_submit_gate_6()
+    {
+        _db.Contracts.Single().Type = ContractType.Design;
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ProjectClosureException>(() => SubmitAsync(Bgd));
+
+        Assert.Equal("CLOSURE_CONDITIONS_NOT_MET", error.Code);
+        Assert.Empty(_db.ProjectClosureGates);
+    }
+
+    [Fact]
+    public async Task A_pending_request_that_stops_applying_cannot_be_approved_but_can_be_returned()
+    {
+        var pending = (await SubmitAsync(Bgd))!.Pending!;
+        _db.Contracts.Single().Type = ContractType.Design;
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ProjectClosureException>(() => DecideAsync(pending, Bgd, approve: true));
+        Assert.Equal("CLOSURE_CONDITIONS_NOT_MET", error.Code);
+        await DecideAsync(pending, Bgd, approve: false, note: "Dự án không có thi công");
+
+        Assert.Equal(ProjectClosureGateStatus.Rejected, _db.ProjectClosureGates.Single().Status);
+    }
+
+    [Fact]
+    public async Task Closed_punch_items_and_switched_off_groups_do_not_block()
+    {
+        _db.PunchItems.AddRange(
+            new PunchItem { OperationalProjectId = _projectId, PunchCode = "P-1", Status = PunchStatus.Verified },
+            new PunchItem { OperationalProjectId = _projectId, PunchCode = "P-2", Status = PunchStatus.Cancelled });
+        _db.AsBuiltDocumentCategories.Add(new AsBuiltDocumentCategory
+        {
+            Code = AsBuiltCategoryCodes.LegalCompletion,
+            Name = "Pháp lý",
+            IsRequired = true,
+            IsActive = false,
+        });
+        await _db.SaveChangesAsync();
+
+        Assert.NotNull((await SubmitAsync(Bgd))!.Pending);
+    }
+
+    [Fact]
+    public async Task Gate_6_is_blocked_when_no_as_built_group_is_required()
+    {
+        _db.AsBuiltDocumentCategories.Single().IsRequired = false;
+        await _db.SaveChangesAsync();
+
+        var missing = (await _sut.GetAsync(_projectId, ProjectClosureGateKind.HandoverSettlement, Pm, default))!.Missing;
+
+        Assert.Equal(ProjectClosureConditions.AsBuiltNotConfigured, Assert.Single(missing).Code);
+    }
+
+    private void AddApprovedAsBuilt(string code, int categoryId)
+    {
+        _db.AsBuiltDocuments.Add(new AsBuiltDocument
+        {
+            OperationalProjectId = _projectId,
+            DocumentCode = code,
+            Title = code,
+            CategoryId = categoryId,
+            Status = AsBuiltStatus.Approved,
+        });
+        _db.SaveChanges();
     }
 
     private static IEnumerable<string> ContractNumbers(JsonNode evidence) =>
@@ -458,6 +524,9 @@ public sealed class ProjectClosureServiceTests : IDisposable
             HandoverCode = "BG-01",
             Status = HandoverStatus.HandedOver,
         });
+        var drawings = new AsBuiltDocumentCategory { Code = AsBuiltCategoryCodes.Drawing, Name = "Bản vẽ", IsRequired = true, IsActive = true };
+        _db.AsBuiltDocumentCategories.Add(drawings);
         _db.SaveChanges();
+        AddApprovedAsBuilt("AB-00", drawings.Id);
     }
 }

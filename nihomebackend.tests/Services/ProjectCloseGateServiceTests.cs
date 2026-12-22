@@ -133,6 +133,60 @@ public sealed class ProjectCloseGateServiceTests : IDisposable
         Assert.Empty(await MissingCodesAsync());
         var gateSix = await _sut.GetAsync(_project.Id, ProjectClosureGateKind.HandoverSettlement, Pm, default);
         Assert.Equal([ProjectClosureConditions.GateSixNotApplicable], gateSix!.Missing.Select(x => x.Code));
+
+        var done = await DecideAsync((await SubmitAsync())!.Pending!, Bgd, approve: true);
+
+        Assert.Equal(nameof(OperationalProjectStatus.Completed), done!.ProjectStatus);
+        var checkedItems = JsonNode.Parse(_db.ProjectClosureGates.Single().EvidenceJson)!["approval"]!["checkedItems"]!
+            .AsArray().Select(x => x!.GetValue<string>()).ToList();
+        Assert.Contains(ProjectClosureConditions.GateSixNotApplicable, checkedItems);
+        Assert.DoesNotContain(ProjectClosureConditions.GateSixNotApproved, checkedItems);
+        Assert.DoesNotContain(ProjectClosureConditions.WarrantyNotOver, checkedItems);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Money_or_a_contract_reopened_after_submitting_blocks_the_approval(bool instalment)
+    {
+        var sale = _db.Contracts.Single();
+        var paid = new ContractPaymentMilestone { ContractId = sale.Id, Order = 1, Name = "Đợt 1", Status = PaymentMilestoneStatus.Paid };
+        _db.ContractPaymentMilestones.Add(paid);
+        await _db.SaveChangesAsync();
+        var pending = (await SubmitAsync())!.Pending!;
+        if (instalment)
+        {
+            paid.Status = PaymentMilestoneStatus.Requested;
+        }
+        else
+        {
+            _db.Contracts.Add(new Contract
+            {
+                ContractNumber = "HDM-02",
+                Direction = ContractDirection.Downstream,
+                Type = ContractType.Supply,
+                Status = ContractStatus.InProgress,
+                OperationalProjectId = _project.Id,
+                CustomerId = sale.CustomerId,
+            });
+        }
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ProjectClosureException>(() => DecideAsync(pending, Bgd, approve: true));
+
+        Assert.Equal("CLOSURE_CONDITIONS_NOT_MET", error.Code);
+        Assert.Equal(OperationalProjectStatus.Active, _db.OperationalProjects.Single().Status);
+    }
+
+    [Fact]
+    public async Task A_project_whose_contracts_are_all_cancelled_still_shows_the_contract_blocker()
+    {
+        _db.Contracts.Single().Status = ContractStatus.Cancelled;
+        await _db.SaveChangesAsync();
+        _projects.Setup(x => x.CompletionBlockersAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new CompletionBlocker(OperationalProjectService.ContractsOpenBlockerCode, "", "/admin/contracts")]);
+
+        Assert.Equal([OperationalProjectService.ContractsOpenBlockerCode], await MissingCodesAsync());
     }
 
     [Fact]
