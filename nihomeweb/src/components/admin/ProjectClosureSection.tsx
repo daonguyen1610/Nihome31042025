@@ -227,7 +227,9 @@ export function ProjectClosureSection({
               </p>
             )}
             {pending.submitNote && <p className="whitespace-pre-wrap">{pending.submitNote}</p>}
-            {missing.length > 0 && <div className="mt-2">{missingList("pendingMissing.title")}</div>}
+            {missing.length > 0 && (
+              <div className="mt-2">{missingList("pendingMissing.title")}</div>
+            )}
             {state.canDecide && (
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button
