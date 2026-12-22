@@ -30,6 +30,31 @@ test.describe("4K display with a high scale factor", () => {
     await expect(login).toBeInViewport();
   });
 
+  test("activity hero keeps its back link and full title when the title is long", async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize(SCALE_250);
+    const list = await request.get("/api/activities");
+    const [{ slug }] = (await list.json()) as { slug: string }[];
+    // Stretch the real record's title so the hero has more text than its minimum height holds.
+    await page.route(new RegExp(`/api/activities/${slug}(\\?|$)`), async (route) => {
+      const res = await route.fetch();
+      const body = await res.json();
+      body.title = `${body.title} `.repeat(6).trim();
+      await route.fulfill({ response: res, json: body });
+    });
+    await page.goto(`/activities/${slug}`);
+    await page.waitForLoadState("networkidle");
+
+    const headerBottom = await page
+      .locator("header")
+      .evaluate((e) => e.getBoundingClientRect().bottom);
+    const back = page.locator('main a[href="/activities"], section a[href="/activities"]').first();
+    await expect(back).toBeVisible();
+    expect((await back.boundingBox())!.y).toBeGreaterThanOrEqual(headerBottom - 1);
+  });
+
   test("customers list does not scroll sideways at 300% scale", async ({
     page,
     loginInBrowserAs,

@@ -55,14 +55,14 @@ const ActivityDetail = () => {
 
   return (
     <Layout>
-      <section className="relative h-[60vh] min-h-[420px] overflow-hidden">
+      <section className="relative flex min-h-[max(60vh,420px)] flex-col overflow-hidden">
         <img
           src={a.imageUrl}
           alt={a.title}
           className="absolute inset-0 w-full h-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-black/40 to-black/85" />
-        <div className="relative z-10 h-full container-custom flex flex-col justify-end pb-14 pt-32">
+        <div className="relative z-10 w-full flex-1 container-custom flex flex-col justify-end pb-14 pt-32">
           <Link
             to="/activities"
             className="inline-flex items-center gap-2 text-white/80 hover:text-white text-xs uppercase tracking-[0.22em] font-bold mb-5 w-fit"
