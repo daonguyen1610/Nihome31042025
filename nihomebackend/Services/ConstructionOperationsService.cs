@@ -360,6 +360,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (tx is not null) await tx.CommitAsync(ct);
         await NotifyResourceAsync(row, userId, approval[0].ApproverUserId);
+        await NotifyBoqLimitAsync(row, ct);
         return Map(row);
     }
 
@@ -515,8 +516,15 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         EnsureDraftOwner(item.Status, item.CreatedByUserId, userId, supervisor);
         await EnsureWithinBoqLimitAsync(item.Type, item.ProjectBoqLineId, item.Quantity, item.Unit, ct);
         CrmConcurrency.Apply(db, item, rowVersion); item.Status = ConstructionReviewStatus.PendingCmReview; item.SubmittedAt = DateTime.UtcNow; item.UpdatedAt = DateTime.UtcNow;
-        await CrmConcurrency.SaveChangesAsync(db, ct); return Map(item);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        await NotifyBoqLimitAsync(item, ct);
+        return Map(item);
     }
+
+    private Task NotifyBoqLimitAsync(ConstructionResourceRequest item, CancellationToken ct) =>
+        notifications is null || item.ProjectBoqLineId is not { } lineId
+            ? Task.CompletedTask
+            : BoqLimitNotices.SendAsync(db, permissions, notifications, logger, item.OperationalProjectId, [lineId], ct);
 
     public async Task<bool> DeleteResourceAsync(int projectId, int id, ConfirmDeletionRequest request, int userId, CancellationToken ct, bool supervisor = false)
     {

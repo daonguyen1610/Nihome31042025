@@ -784,6 +784,8 @@ public sealed class ProcurementService(
             await CrmConcurrency.SaveChangesAsync(db, ct);
             if (transaction is not null) await transaction.CommitAsync(ct);
             await NotifyMaterialRequestAsync(entity, userId, MaterialRequestSubmittedTemplate, snapshot[0].ApproverUserId, ct);
+            await BoqLimitNotices.SendAsync(db, permissions, notifications, logger, projectId,
+                entity.Lines.Select(line => line.ProjectBoqLineId), ct);
         }
         return await GetRequestAsync(projectId, id, ct);
     }
