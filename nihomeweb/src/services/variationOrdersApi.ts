@@ -131,12 +131,7 @@ export const variationOrdersApi = {
     form.append("rowVersion", rowVersion);
     return postIdempotent<VariationOrder>(`${base(projectId)}/${id}/client-confirmation`, form);
   },
-  withdrawClientConfirmation: (
-    projectId: number,
-    id: number,
-    reason: string,
-    rowVersion: string,
-  ) =>
+  withdrawClientConfirmation: (projectId: number, id: number, reason: string, rowVersion: string) =>
     api.delete<VariationOrder>(`${base(projectId)}/${id}/client-confirmation`, {
       data: { reason, rowVersion },
     }),
