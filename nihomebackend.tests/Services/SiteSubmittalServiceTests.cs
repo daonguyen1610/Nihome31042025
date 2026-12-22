@@ -438,7 +438,7 @@ public sealed class SiteSubmittalServiceTests : IDisposable
     private SiteSubmittalSubmitRequest Submit(SiteSubmittalResponse row, DateOnly? submitted = null) => new()
     {
         SubmittedDate = submitted ?? _today,
-        Recipient = "TVGS",
+        Recipient = "Tư vấn giám sát",
         ApprovalRequiredDate = (submitted ?? _today).AddDays(7),
         File = FileOf("lan-can.pdf"),
         RowVersion = row.RowVersion,

@@ -35,7 +35,7 @@ public sealed class SiteSubmittalRegisterExportService(AppDbContext db, IProject
     {
         [SiteSubmittalSource.Nicon] = "NICON",
         [SiteSubmittalSource.Owner] = "Chủ đầu tư",
-        [SiteSubmittalSource.Consultant] = "TVGS",
+        [SiteSubmittalSource.Consultant] = "Tư vấn giám sát",
         [SiteSubmittalSource.Subcontractor] = "Thầu phụ",
     };
 

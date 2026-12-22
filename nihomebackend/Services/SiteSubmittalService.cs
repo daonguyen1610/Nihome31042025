@@ -96,7 +96,7 @@ public sealed class SiteSubmittalService(
         await EnsureOpenProjectAsync(projectId, ct);
         var source = ParseSource(request.Source);
         if (source is not (SiteSubmittalSource.Nicon or SiteSubmittalSource.Subcontractor))
-            throw Error(SiteSubmittalCodes.SourceInvalid, "Bản do chủ đầu tư hoặc TVGS phát hành ghi bằng nút \"Ghi bản phát hành\".", "source");
+            throw Error(SiteSubmittalCodes.SourceInvalid, "Bản do chủ đầu tư hoặc tư vấn giám sát phát hành ghi bằng nút \"Ghi bản phát hành\".", "source");
         var workItem = Required(request.WorkItem, "workItem", "Nhập công tác.");
         var planned = request.PlannedSubmitDate ?? throw Error(SiteSubmittalCodes.FieldRequired, "Nhập ngày trình theo kế hoạch.", "plannedSubmitDate");
         await EnsureMemberAsync(projectId, request.ResponsibleUserId, "responsibleUserId", ct);
@@ -120,7 +120,7 @@ public sealed class SiteSubmittalService(
         await EnsureOpenProjectAsync(projectId, ct);
         var source = ParseSource(request.Source);
         if (source is not (SiteSubmittalSource.Owner or SiteSubmittalSource.Consultant))
-            throw Error(SiteSubmittalCodes.SourceInvalid, "Chỉ bản do chủ đầu tư hoặc TVGS phát hành mới ghi thẳng Đã duyệt.", "source");
+            throw Error(SiteSubmittalCodes.SourceInvalid, "Chỉ bản do chủ đầu tư hoặc tư vấn giám sát phát hành mới ghi thẳng Đã duyệt.", "source");
         var workItem = Required(request.WorkItem, "workItem", "Nhập công tác.");
         var issuer = Required(request.Issuer, "issuer", "Nhập bên phát hành.");
         var received = request.ReceivedDate ?? throw Error(SiteSubmittalCodes.FieldRequired, "Nhập ngày nhận.", "receivedDate");
@@ -205,10 +205,10 @@ public sealed class SiteSubmittalService(
         if (entity.Status is not (SiteSubmittalStatus.Planned or SiteSubmittalStatus.ChangesRequested) && !fromRecall)
             throw Error(SiteSubmittalCodes.StatusInvalid, "Chỉ trình được dòng Kế hoạch, Yêu cầu sửa hoặc Đã thu hồi.");
         if (entity.Source is SiteSubmittalSource.Owner or SiteSubmittalSource.Consultant)
-            throw Error(SiteSubmittalCodes.IssuedNotResubmittable, "Bản do chủ đầu tư hoặc TVGS phát hành không trình lại. Cần bản mới thì ghi một dòng phát hành mới.");
+            throw Error(SiteSubmittalCodes.IssuedNotResubmittable, "Bản do chủ đầu tư hoặc tư vấn giám sát phát hành không trình lại. Cần bản mới thì ghi một dòng phát hành mới.");
         var submitted = request.SubmittedDate ?? throw Error(SiteSubmittalCodes.FieldRequired, "Nhập ngày trình.", "submittedDate");
         await EnsureNotAfterTodayAsync(submitted, "submittedDate", ct);
-        var recipient = Required(request.Recipient, "recipient", "Nhập nơi nhận (chủ đầu tư hoặc TVGS).");
+        var recipient = Required(request.Recipient, "recipient", "Nhập nơi nhận (chủ đầu tư hoặc tư vấn giám sát).");
         var required = request.ApprovalRequiredDate ?? throw Error(SiteSubmittalCodes.FieldRequired, "Nhập ngày yêu cầu xét duyệt.", "approvalRequiredDate");
         if (required < submitted)
             throw Error(SiteSubmittalCodes.DateInvalid, "Ngày yêu cầu xét duyệt không được trước ngày trình.", "approvalRequiredDate");
@@ -249,7 +249,7 @@ public sealed class SiteSubmittalService(
         var entity = await LoadAsync(projectId, id, request.RowVersion, ct);
         if (entity is null) return null;
         var round = CurrentRound(entity, SiteSubmittalStatus.Submitted, "Chỉ ghi ý kiến sửa cho dòng Đã trình.");
-        var comment = Required(request.ReviewComment, "reviewComment", "Nhập ý kiến sửa của chủ đầu tư hoặc TVGS.");
+        var comment = Required(request.ReviewComment, "reviewComment", "Nhập ý kiến sửa của chủ đầu tư hoặc tư vấn giám sát.");
         round.ReviewedAt = ToDateTime(await ReviewDateAsync(request.ReviewedAt, round, ct));
         round.ReviewComment = comment;
         entity.Status = SiteSubmittalStatus.ChangesRequested;
@@ -267,7 +267,7 @@ public sealed class SiteSubmittalService(
         var stored = new List<BusinessDocumentUploadResponse>();
         try
         {
-            var file = await StoreAsync(request.ApprovedFile, stored, "Đính kèm bản có xác nhận của chủ đầu tư hoặc TVGS.", ct);
+            var file = await StoreAsync(request.ApprovedFile, stored, "Đính kèm bản có xác nhận của chủ đầu tư hoặc tư vấn giám sát.", ct);
             round.ReviewedAt = ToDateTime(reviewed);
             round.ApprovedFilePath = file.Path;
             round.ApprovedFileName = file.OriginalFileName;
@@ -381,7 +381,7 @@ public sealed class SiteSubmittalService(
 
     private async Task<DateOnly> ReviewDateAsync(DateOnly? value, SiteSubmittalSubmission round, CancellationToken ct)
     {
-        var date = value ?? throw Error(SiteSubmittalCodes.FieldRequired, "Nhập ngày chủ đầu tư hoặc TVGS xét duyệt.", "reviewedAt");
+        var date = value ?? throw Error(SiteSubmittalCodes.FieldRequired, "Nhập ngày chủ đầu tư hoặc tư vấn giám sát xét duyệt.", "reviewedAt");
         await EnsureNotAfterTodayAsync(date, "reviewedAt", ct);
         if (date < DateOnly.FromDateTime(round.SubmittedDate))
             throw Error(SiteSubmittalCodes.DateInvalid, "Ngày xét duyệt không được trước ngày trình.", "reviewedAt");
@@ -528,7 +528,7 @@ public sealed class SiteSubmittalService(
 
     private static SiteSubmittalSource? ParseSource(string? value) =>
         Enum.TryParse<SiteSubmittalSource>(value?.Trim(), true, out var source) && Enum.IsDefined(source) ? source
-            : throw Error(SiteSubmittalCodes.SourceInvalid, "Chọn nguồn bản vẽ: NICON, chủ đầu tư, TVGS hoặc thầu phụ.", "source");
+            : throw Error(SiteSubmittalCodes.SourceInvalid, "Chọn nguồn bản vẽ: NICON, chủ đầu tư, tư vấn giám sát hoặc thầu phụ.", "source");
 
     private static string Required(string? value, string field, string message) =>
         string.IsNullOrWhiteSpace(value) ? throw Error(SiteSubmittalCodes.FieldRequired, message, field) : value.Trim();

@@ -1025,7 +1025,7 @@ public static class ConstructionSampleSeeder
         var submitted = Row(3, "Shop drawing ống gió tầng 1", SiteSubmittalSource.Subcontractor, SiteSubmittalStatus.Submitted, today.AddDays(-10));
         submitted.ActualSubmitDate = today.AddDays(-8);
         submitted.ApprovalRequiredDate = today.AddDays(-2);
-        submitted.Submissions.Add(Round(1, "ong-gio-tang-1-r1", today.AddDays(-8), "TVGS"));
+        submitted.Submissions.Add(Round(1, "ong-gio-tang-1-r1", today.AddDays(-8), "Tư vấn giám sát"));
 
         var changes = Row(4, "Shop drawing lan can kính sảnh", SiteSubmittalSource.Nicon, SiteSubmittalStatus.ChangesRequested, today.AddDays(-12));
         changes.ActualSubmitDate = today.AddDays(-9);
@@ -1039,9 +1039,9 @@ public static class ConstructionSampleSeeder
         distributed.ActualSubmitDate = today.AddDays(-18);
         distributed.ApprovalRequiredDate = today.AddDays(-8);
         distributed.ActualApprovalDate = today.AddDays(-7);
-        var approved = Round(1, "khung-chinh-r1", today.AddDays(-18), "TVGS");
+        var approved = Round(1, "khung-chinh-r1", today.AddDays(-18), "Tư vấn giám sát");
         approved.ReviewedAt = today.AddDays(-7);
-        var confirmed = Round(1, "khung-chinh-r1-da-ky", today, "TVGS");
+        var confirmed = Round(1, "khung-chinh-r1-da-ky", today, "Tư vấn giám sát");
         approved.ApprovedFilePath = confirmed.FilePath;
         approved.ApprovedFileName = confirmed.FileName;
         approved.ApprovedFileSize = confirmed.FileSize;

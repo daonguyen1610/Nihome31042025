@@ -121,7 +121,7 @@ public sealed class MaterialSampleService(
         var submitted = await ParseDateAsync(request.SubmittedDate, "submittedDate", "Nhập ngày trình.", ct);
         var recipient = Enum.TryParse<MaterialSampleRecipient>(request.Recipient?.Trim(), true, out var parsed) && Enum.IsDefined(parsed)
             ? parsed
-            : throw Error(MaterialSampleCodes.RecipientInvalid, "Chọn nơi nhận: chủ đầu tư hoặc TVGS.", "recipient");
+            : throw Error(MaterialSampleCodes.RecipientInvalid, "Chọn nơi nhận: chủ đầu tư hoặc tư vấn giám sát.", "recipient");
         var needBy = ParseDate(request.NeedByDate, "needByDate", "Nhập ngày cần có ý kiến.");
         if (needBy < submitted)
             throw Error(MaterialSampleCodes.DateInvalid, "Ngày cần có ý kiến không được trước ngày trình.", "needByDate");
@@ -182,16 +182,16 @@ public sealed class MaterialSampleService(
         var result = Enum.TryParse<MaterialSampleResult>(request.Result?.Trim(), true, out var parsed) && Enum.IsDefined(parsed)
             ? parsed
             : throw Error(MaterialSampleCodes.ResultInvalid, "Chọn kết quả: Đạt, Đạt có ý kiến hoặc Không đạt.", "result");
-        var date = await ParseDateAsync(request.ResultDate, "resultDate", "Nhập ngày chủ đầu tư hoặc TVGS trả lời.", ct);
+        var date = await ParseDateAsync(request.ResultDate, "resultDate", "Nhập ngày chủ đầu tư hoặc tư vấn giám sát trả lời.", ct);
         if (date < DateOnly.FromDateTime(round.SubmittedDate))
             throw Error(MaterialSampleCodes.DateInvalid, "Ngày trả lời không được trước ngày trình.", "resultDate");
         var comment = string.IsNullOrWhiteSpace(request.Comment) ? null : request.Comment.Trim();
         if (comment is null && result != MaterialSampleResult.Passed)
-            throw Error(MaterialSampleCodes.FieldRequired, "Nhập ý kiến của chủ đầu tư hoặc TVGS.", "comment");
+            throw Error(MaterialSampleCodes.FieldRequired, "Nhập ý kiến của chủ đầu tư hoặc tư vấn giám sát.", "comment");
         if (comment?.Length > ResultCommentMax)
             throw Error(MaterialSampleCodes.FieldInvalid, $"Ý kiến tối đa {ResultCommentMax:#,##0} ký tự.", "comment");
         if (request.Confirmation is null || request.Confirmation.Length == 0)
-            throw Error(MaterialSampleCodes.FileRequired, "Đính kèm bản xác nhận của chủ đầu tư hoặc TVGS.", "confirmation");
+            throw Error(MaterialSampleCodes.FileRequired, "Đính kèm bản xác nhận của chủ đầu tư hoặc tư vấn giám sát.", "confirmation");
         var stored = new List<BusinessDocumentUploadResponse>();
         try
         {

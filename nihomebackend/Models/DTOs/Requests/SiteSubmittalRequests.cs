@@ -29,7 +29,7 @@ public sealed class SiteSubmittalUpdateRequest : IConcurrencyRequest
     public string? RowVersion { get; set; }
 }
 
-/// <summary>A drawing the owner (CĐT) or consultant (TVGS) issued; the row goes straight to Approved. Multipart.</summary>
+/// <summary>A drawing the owner or supervision consultant issued; the row goes straight to Approved. Multipart.</summary>
 public sealed class SiteSubmittalIssuedRequest
 {
     [MaxLength(300)] public string WorkItem { get; set; } = string.Empty;
