@@ -545,7 +545,11 @@ export const SiteDiaryPanel = ({
 
   // ---- render helpers ----
   const renderStatusBadge = (row: SiteDiaryResponse) => (
-    <ConstructionStatusBadge tone={row.archivedAt ? "muted" : DIARY_STATUS_TONE[row.status]}>
+    <ConstructionStatusBadge
+      tone={row.archivedAt ? "muted" : DIARY_STATUS_TONE[row.status]}
+      // The muted pill would vanish on the grey archived row.
+      className={row.archivedAt ? "bg-card" : undefined}
+    >
       {t(row.archivedAt ? "siteDiary.status.archived" : `siteDiary.status.${row.status}`)}
     </ConstructionStatusBadge>
   );
