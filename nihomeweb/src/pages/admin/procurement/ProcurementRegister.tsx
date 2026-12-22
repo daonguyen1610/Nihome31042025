@@ -235,6 +235,7 @@ function RegisterList({ register }: { register: Register }) {
   const status = params.get("status") ?? "";
   const [typed, setTyped] = useState(params.get("search") ?? "");
   const [projectSearch, setProjectSearch] = useState("");
+  const search = params.get("search") ?? "";
   const term = useDebouncedValue(typed.trim());
   const lookupTerm = useDebouncedValue(projectSearch.trim());
   const registerTones: Partial<Record<string, StatusTone>> =
@@ -242,14 +243,13 @@ function RegisterList({ register }: { register: Register }) {
   const canList = register !== "contracts" || has(ADMIN_PERMS.contracts);
 
   useEffect(() => {
-    const saved = params.get("search") ?? "";
-    if (saved === term) return;
+    if (search === term) return;
     const next = new URLSearchParams(params);
     if (term) next.set("search", term);
     else next.delete("search");
     next.delete("page");
     setParams(next, { replace: true });
-  }, [params, setParams, term]);
+  }, [params, search, setParams, term]);
 
   function update(key: string, value: string) {
     const next = new URLSearchParams(params);
@@ -274,14 +274,14 @@ function RegisterList({ register }: { register: Register }) {
     enabled: Boolean(projectId),
   });
   const list = useQuery({
-    queryKey: ["procurement-register", userId, register, projectId, status, term, page],
+    queryKey: ["procurement-register", userId, register, projectId, status, search, page],
     queryFn: async ({ signal }) =>
       (
         await api.get<Result>(`/procurement/registers/${register}`, {
           params: {
             projectId,
             status: status || undefined,
-            search: term || undefined,
+            search: search || undefined,
             page,
             pageSize: 20,
           },
