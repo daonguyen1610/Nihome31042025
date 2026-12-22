@@ -29,14 +29,14 @@ Cost and quality come from the order, not from a cheaper model on judgment work.
 
 | Reviewer (`subagent_type`) | Model | Target | Standard | Context | Lens |
 |---|---|---|---|---|---|
-| `spec-plan-reviewer` | Opus | `spec.md`, `plan.md`, artifacts | none | reads its own | constitution, module spec, traceability |
-| `egm:egm-design` | Opus | `spec.md` | `feature-spec-standard` | none | risks, edge cases, flaws (needs judgment) |
-| `egm:egm-comprehension` | Sonnet | `spec.md` | none | none | a new NICON hire reading it cold (pattern work) |
-| `egm:egm-zoom-out` | Sonnet | `spec.md`, `plan.md` | `zoom-out-standard` | none | simplicity, reuse, YAGNI (pattern work) |
+| `spec-plan-reviewer` | Opus 5.6 | `spec.md`, `plan.md`, artifacts | none | reads its own | constitution, module spec, traceability |
+| `egm:egm-design` | Opus 5.6 | `spec.md` | `feature-spec-standard` | none | risks, edge cases, flaws (needs judgment) |
+| `egm:egm-comprehension` | Sonnet 5.6 | `spec.md` | none | none | a new NICON hire reading it cold (pattern work) |
+| `egm:egm-zoom-out` | Sonnet 5.6 | `spec.md`, `plan.md` | `zoom-out-standard` | none | simplicity, reuse, YAGNI (pattern work) |
 
-Merge (see below), then the main session runs the Revise step (Sonnet, high) on the critical and major findings.
+Merge (see below), then the main session runs the Revise step (Sonnet 5.6, high) on the critical and major findings.
 
-**Round 2: the revised plan.** Reviewing the plan before Round 1's fixes would pay twice for a document that is about to change. Send in ONE message, both on Opus because a wrong verdict here sends the implementer the wrong way:
+**Round 2: the revised plan.** Reviewing the plan before Round 1's fixes would pay twice for a document that is about to change. Send in ONE message, both on Opus 5.6 because a wrong verdict here sends the implementer the wrong way:
 
 | Reviewer (`subagent_type`) | Target | Standard | Context | Lens |
 |---|---|---|---|---|
@@ -53,8 +53,8 @@ Left out on purpose: `egm-structural` and `egm-style` (they would push spec-kit 
 
 In ONE message:
 
-1. `architecture-reviewer` (Opus) on the branch diff against `main`.
-2. `egm:egm-codebase-details` (Opus) with `Mode: REVIEW`, the module spec as `TargetFile`, the changed source files as `GoldfishContext`, limited to the sections that `git diff main -- specs/` changed, and the question: does each rule marked `Implemented` and each flowchart match the code?
+1. `architecture-reviewer` (Opus 5.6) on the branch diff against `main`.
+2. `egm:egm-codebase-details` (Opus 5.6) with `Mode: REVIEW`, the module spec as `TargetFile`, the changed source files as `GoldfishContext`, limited to the sections that `git diff main -- specs/` changed, and the question: does each rule marked `Implemented` and each flowchart match the code?
 
 ## Merge rules (every round)
 

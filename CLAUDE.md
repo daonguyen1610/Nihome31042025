@@ -60,14 +60,14 @@ Skills and agents set their model and effort in their own frontmatter. For a ste
 
 | Step | Model | Effort | Set by |
 |---|---|---|---|
-| Constitution, Specify, Clarify, Plan | Sonnet | High | the matching `speckit-*` skill |
-| Tasks | Sonnet | Medium | `speckit-tasks` skill |
-| Review spec and plan | Opus (EGM comprehension and zoom-out: Sonnet) | High | `spec-review-gate` skill (`spec-plan-reviewer` plus EGM) |
-| Revise spec and plan | Sonnet | High | main session |
-| Analyze | Sonnet | High | `speckit-analyze` skill |
-| Implement CRUD | Sonnet | Medium | `crud-implementer` agent |
-| Implement business logic | Sonnet | High | `speckit-implement` skill |
-| Final architecture review | Opus | High | `spec-review-gate`, mode `final` |
+| Constitution, Specify, Clarify, Plan | Sonnet 5.6 | High | the matching `speckit-*` skill |
+| Tasks | Sonnet 5.6 | Medium | `speckit-tasks` skill |
+| Review spec and plan | Opus 5.6 (EGM comprehension and zoom-out: Sonnet 5.6) | High | `spec-review-gate` skill (`spec-plan-reviewer` plus EGM) |
+| Revise spec and plan | Sonnet 5.6 | High | main session |
+| Analyze | Sonnet 5.6 | High | `speckit-analyze` skill |
+| Implement CRUD | Sonnet 5.6 | Medium | `crud-implementer` agent |
+| Implement business logic | Sonnet 5.6 | High | `speckit-implement` skill |
+| Final architecture review | Opus 5.6 | High | `spec-review-gate`, mode `final` |
 | Search files, read code | Haiku | Low | `Explore` subagent, `model: "haiku"` |
 
 Review sits after Plan (review, revise, then Tasks) and after Converge (final review before the PR). Hand plain CRUD tasks to `crud-implementer`; keep business logic in `speckit-implement`. When spec-kit regenerates a skill, put its `model` and `effort` lines back.
