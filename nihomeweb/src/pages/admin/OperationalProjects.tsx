@@ -1175,7 +1175,7 @@ const OperationalProjects = () => {
                                     <dt className="text-muted-foreground">
                                       {t("opportunities.field.estimatedValue")}:
                                     </dt>
-                                    <dd className="font-medium">
+                                    <dd className="whitespace-nowrap font-medium">
                                       {formatMoney(item.estimatedValue, item.currency)}
                                     </dd>
                                   </div>
@@ -1214,7 +1214,10 @@ const OperationalProjects = () => {
                                 </dl>
                               </div>
                               <Button variant="ghost" size="sm" asChild>
-                                <Link to={`/admin/opportunities/${item.id}`}>
+                                <Link
+                                  to={`/admin/opportunities/${item.id}`}
+                                  aria-label={t("common.view")}
+                                >
                                   <ExternalLink className="h-4 w-4" />
                                 </Link>
                               </Button>
@@ -1263,7 +1266,7 @@ const OperationalProjects = () => {
                                 </span>
                               </div>
                               <Button variant="ghost" size="sm" asChild>
-                                <Link to={`/admin/quotes/${item.id}`}>
+                                <Link to={`/admin/quotes/${item.id}`} aria-label={t("common.view")}>
                                   <ExternalLink className="h-4 w-4" />
                                 </Link>
                               </Button>
@@ -1406,10 +1409,10 @@ const OperationalProjects = () => {
                                             {groupNumber(line.quantity)}
                                           </td>
                                           <td className="py-1 pr-2">{line.unit}</td>
-                                          <td className="py-1 pr-2 text-right">
+                                          <td className="whitespace-nowrap py-1 pr-2 text-right">
                                             {formatMoney(line.unitPrice, item.currency)}
                                           </td>
-                                          <td className="py-1 text-right font-medium">
+                                          <td className="whitespace-nowrap py-1 text-right font-medium">
                                             {formatMoney(line.amount, item.currency)}
                                           </td>
                                         </tr>
@@ -1460,7 +1463,7 @@ const OperationalProjects = () => {
                       </p>
                     ) : (
                       <div className="space-y-4">
-                        <div className="grid gap-4 border-y bg-muted/20 px-1 py-4 sm:grid-cols-2 xl:grid-cols-4">
+                        <div className="grid gap-4 border-y bg-muted/20 px-1 py-4 sm:grid-cols-2 2xl:grid-cols-4">
                           <ContractMetric
                             icon={ArrowDownToLine}
                             label={t("operationalProjects.contractSummary.upstream")}

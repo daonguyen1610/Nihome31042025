@@ -36,7 +36,7 @@ export function InfoTip({
       if (touched.current) setOpen((current) => !current);
     },
     className: cn(
-      "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+      "relative inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full pointer-coarse:after:absolute pointer-coarse:after:-inset-2 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
       className,
     ),
   };

@@ -980,7 +980,7 @@ const AdminQuoteDetail = () => {
         <div className="min-w-0 w-full">
           <div className="mb-1.5 flex items-center gap-2 text-sm text-muted-foreground">
             <Button variant="ghost" size="sm" asChild className="h-7 px-2">
-              <Link to="/admin/quotes">
+              <Link to="/admin/quotes" aria-label={t("form.back")}>
                 <ArrowLeft className="h-4 w-4" />
               </Link>
             </Button>

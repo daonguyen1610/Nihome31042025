@@ -1260,7 +1260,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
                     <Link
                       to={c.to}
                       className={cn(
-                        "truncate rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "truncate rounded-sm pointer-coarse:py-1 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         isLast &&
                           "font-semibold text-foreground underline-offset-4 hover:underline",
                       )}

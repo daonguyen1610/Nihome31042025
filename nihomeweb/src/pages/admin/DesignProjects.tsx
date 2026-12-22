@@ -716,7 +716,7 @@ const AdminDesignProjects = () => {
           ) : (
             <>
               {/* Mobile / tablet card view */}
-              <div className="grid gap-3 p-3 xl:hidden">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3 xl:hidden">
                 {rows.map((r) => {
                   const open = r.status !== "Cancelled";
                   const closable = canClose && open && r.status !== "Completed";
@@ -778,7 +778,7 @@ const AdminDesignProjects = () => {
                         </div>
                       </dl>
                       <div
-                        className="mt-2 flex justify-end gap-1.5"
+                        className="mt-2 flex flex-wrap justify-end gap-1.5"
                         onClick={(e) => e.stopPropagation()}
                       >
                         {canManage && open ? (

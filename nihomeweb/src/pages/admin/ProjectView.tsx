@@ -67,7 +67,7 @@ const ProjectView = () => {
         <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <Button asChild variant="outline" size="icon" className="rounded-full shrink-0">
-              <Link to="/admin/projects">
+              <Link to="/admin/projects" aria-label={t("form.back")}>
                 <ArrowLeft className="h-4 w-4" />
               </Link>
             </Button>

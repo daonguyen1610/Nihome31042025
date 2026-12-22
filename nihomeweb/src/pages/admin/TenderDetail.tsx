@@ -167,7 +167,7 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
           <div className="text-sm text-muted-foreground">
             <Link
               to="/admin/tenders"
-              className="inline-flex items-center gap-1 transition-colors hover:text-foreground"
+              className="inline-flex items-center gap-1 pointer-coarse:py-1.5 transition-colors hover:text-foreground"
             >
               <ArrowLeft className="h-4 w-4" />
               {t("tenders.detail.back")}

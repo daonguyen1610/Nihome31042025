@@ -1160,7 +1160,7 @@ const AdminCustomers = () => {
                 role="region"
                 tabIndex={0}
                 aria-label={t("nav.customers")}
-                className="hidden overflow-x-auto xl:block"
+                className="relative hidden overflow-x-auto xl:block"
               >
                 <table className="w-full divide-y text-sm">
                   <thead className="border-b bg-workspace/90 text-[11px] font-semibold text-muted-foreground">

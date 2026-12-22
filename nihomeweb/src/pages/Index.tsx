@@ -203,7 +203,7 @@ const Index = () => {
               key={i}
               onClick={() => goTo(i)}
               aria-label={`Slide ${i + 1}`}
-              className={`h-1.5 rounded-full transition-all duration-500 ${i === slide ? "w-10 bg-primary" : "w-5 bg-card/40 hover:bg-card/70"}`}
+              className={`relative h-1.5 rounded-full pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-3 transition-all duration-500 ${i === slide ? "w-10 bg-primary" : "w-5 bg-card/40 hover:bg-card/70"}`}
             />
           ))}
         </div>

@@ -29,7 +29,7 @@ export function KeyFigureStrip({
       ? "sm:grid-cols-2"
       : count === 3
         ? "sm:grid-cols-3"
-        : "sm:grid-cols-2 lg:grid-cols-4";
+        : "sm:grid-cols-2 xl:grid-cols-4";
 
   return (
     <dl

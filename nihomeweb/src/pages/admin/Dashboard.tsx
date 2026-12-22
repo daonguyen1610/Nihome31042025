@@ -389,7 +389,7 @@ const Dashboard = () => {
                   <h2 className="text-sm font-semibold tracking-tight">{t("dash.recentPosts")}</h2>
                   <Link
                     to="/admin/activities"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-brand pointer-coarse:py-2 hover:underline"
                   >
                     {t("dash.viewAll")} <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
                   </Link>

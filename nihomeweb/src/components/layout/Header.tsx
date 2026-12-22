@@ -186,17 +186,30 @@ const Header = () => {
             )}
           </div>
 
-          {/* Mobile toggle */}
-          <button
-            onClick={() => setOpen(!open)}
-            className={cn(
-              "2xl:hidden w-10 h-10 rounded-full flex items-center justify-center transition-colors",
-              transparent ? "bg-card/10 text-white" : "bg-secondary text-foreground",
+          {/* Mobile: login stays in the bar so it never hides inside a long menu */}
+          <div className="2xl:hidden flex items-center gap-2 shrink-0">
+            {!authUser && (
+              <Link
+                to="/login"
+                className={cn(
+                  "px-4 py-2 rounded-full text-[11px] uppercase tracking-wider font-bold transition-all whitespace-nowrap",
+                  transparent ? "bg-card text-foreground" : "btn-gradient text-white",
+                )}
+              >
+                {t("site.nav.login")}
+              </Link>
             )}
-            aria-label="Menu"
-          >
-            {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
+            <button
+              onClick={() => setOpen(!open)}
+              className={cn(
+                "w-10 h-10 rounded-full flex items-center justify-center transition-colors",
+                transparent ? "bg-card/10 text-white" : "bg-secondary text-foreground",
+              )}
+              aria-label="Menu"
+            >
+              {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -204,7 +217,8 @@ const Header = () => {
       <div
         className={cn(
           "2xl:hidden overflow-hidden transition-all duration-500 bg-background border-t border-border",
-          open ? "max-h-screen" : "max-h-0",
+          // 5.5rem = tallest header (lg:h-[88px]); scroll so the login button stays reachable on short screens.
+          open ? "max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain" : "max-h-0",
         )}
       >
         <nav className="container-custom py-6 flex flex-col gap-1">

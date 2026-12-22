@@ -55,17 +55,17 @@ const ActivityDetail = () => {
 
   return (
     <Layout>
-      <section className="relative h-[60vh] min-h-[420px] overflow-hidden">
+      <section className="relative flex min-h-[max(60vh,420px)] flex-col overflow-hidden">
         <img
           src={a.imageUrl}
           alt={a.title}
           className="absolute inset-0 w-full h-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-black/40 to-black/85" />
-        <div className="relative z-10 h-full container-custom flex flex-col justify-end pb-14 pt-32">
+        <div className="relative z-10 w-full flex-1 container-custom flex flex-col justify-end pb-14 pt-32">
           <Link
             to="/activities"
-            className="inline-flex items-center gap-2 text-white/80 hover:text-white text-xs uppercase tracking-[0.22em] font-bold mb-5 w-fit"
+            className="inline-flex items-center gap-2 text-white/80 hover:text-white text-xs uppercase tracking-[0.22em] font-bold mb-5 w-fit pointer-coarse:py-2"
           >
             <ArrowLeft className="w-4 h-4" /> {t("actPage.backToList")}
           </Link>
@@ -106,7 +106,7 @@ const ActivityDetail = () => {
           <div className="container-custom">
             <div className="flex items-center justify-between gap-4 mb-6">
               <p className="eyebrow text-primary">{t("actDetail.gallery")}</p>
-              <div className="inline-flex rounded-full border border-border overflow-hidden bg-card">
+              <div className="inline-flex shrink-0 rounded-full border border-border overflow-hidden bg-card">
                 <button
                   type="button"
                   onClick={() => setGalleryMode("grid")}

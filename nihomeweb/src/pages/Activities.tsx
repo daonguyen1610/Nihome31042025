@@ -84,7 +84,7 @@ const Activities = () => {
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2 bg-secondary rounded-full px-5 py-2.5 w-full lg:w-80 border border-border">
+          <label className="flex items-center gap-2 bg-secondary rounded-full px-5 py-2.5 w-full lg:w-80 border border-border">
             <Search className="w-4 h-4 text-muted-foreground shrink-0" />
             <input
               aria-label={t("common.search")}
@@ -93,7 +93,7 @@ const Activities = () => {
               placeholder={t("newsPage.searchPh")}
               className="bg-transparent text-sm focus:outline-none flex-1"
             />
-          </div>
+          </label>
         </div>
       </section>
 

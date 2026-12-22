@@ -293,7 +293,7 @@ const AdminSurveyDetail = () => {
       <div className="space-y-4">
         <Link
           to="/admin/surveys"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          className="inline-flex items-center gap-1 text-sm text-muted-foreground pointer-coarse:py-1.5 hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           {t("surveys.detail.back")}

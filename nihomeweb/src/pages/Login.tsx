@@ -101,7 +101,10 @@ const Login = () => {
             </form>
 
             <div className="text-center mt-4">
-              <Link to="/forgot-password" className="text-sm text-primary link-underline">
+              <Link
+                to="/forgot-password"
+                className="inline-block text-sm text-primary link-underline pointer-coarse:py-2"
+              >
                 {t("auth.login.forgot")}
               </Link>
             </div>
