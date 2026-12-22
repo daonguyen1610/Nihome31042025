@@ -32,6 +32,7 @@ public class OperationalProjectService(
         NextCodeAsync(DateTime.UtcNow.Year, ct);
 
     private const int MaxPageSize = 100;
+    public const string ContractsOpenBlockerCode = "completionContractsOpen";
 
     public async Task<OperationalProjectListResponse> ListAsync(
         OperationalProjectListParams parameters,
@@ -715,7 +716,7 @@ public class OperationalProjectService(
         if (contracts.Count == 0 || !contracts.Any(ContractStatuses.Closed.Contains) ||
             contracts.Any(status => status != ContractStatus.Cancelled && !ContractStatuses.Closed.Contains(status)))
         {
-            blockers.Add(new("completionContractsOpen",
+            blockers.Add(new(ContractsOpenBlockerCode,
                 "Dự án cần ít nhất một Hợp đồng đã quyết toán hoặc thanh lý và không còn Hợp đồng đang xử lý.",
                 "/admin/contracts"));
         }

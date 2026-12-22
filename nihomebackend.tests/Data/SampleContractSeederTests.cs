@@ -207,9 +207,11 @@ public class SampleContractSeederTests : IDisposable
                 AsBuiltCategoryCodes.TestReport,
                 AsBuiltCategoryCodes.WarrantyCertificate,
                 AsBuiltCategoryCodes.Other,
+                AsBuiltCategoryCodes.OperationManual,
+                AsBuiltCategoryCodes.LegalCompletion,
             ],
             categories.Select(item => item.Code));
-        Assert.Equal(4, categories.Count(item => item.IsRequired));
+        Assert.Equal(AsBuiltCategoryCodes.Required, categories.Where(item => item.IsRequired).Select(item => item.Code));
         Assert.All(categories, category =>
         {
             SampleCrmDataSeeder.Seed(_db);

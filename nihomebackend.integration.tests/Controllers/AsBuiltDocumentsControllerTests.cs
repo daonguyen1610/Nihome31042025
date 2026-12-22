@@ -244,7 +244,7 @@ public class AsBuiltDocumentsControllerTests : IntegrationTestBase
         var res = await Client.GetAsync($"/api/as-built-documents?designProjectId={projectId}");
         res.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await ReadJsonAsync(res);
-        body.GetProperty("totalRequiredCategories").GetInt32().Should().Be(4);
+        body.GetProperty("totalRequiredCategories").GetInt32().Should().Be(AsBuiltCategoryCodes.Required.Length);
         body.GetProperty("completedRequiredCategories").GetInt32().Should().Be(2);
     }
 

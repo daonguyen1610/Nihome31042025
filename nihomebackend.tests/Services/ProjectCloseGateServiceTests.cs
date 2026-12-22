@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using NihomeBackend.Data;
@@ -40,7 +41,7 @@ public sealed class ProjectCloseGateServiceTests : IDisposable
             .Returns(Task.CompletedTask);
         _projects.Setup(x => x.CompletionBlockersAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _sut = new ProjectClosureService(_db, _permissions.Object, access.Object, _projects.Object,
-            ProjectClosureEmailsFactory.Create(_db));
+            ProjectClosureEmailsFactory.Create(_db), HandoverRecordServiceFactory.Create(_db));
         Seed();
     }
 
@@ -81,6 +82,57 @@ public sealed class ProjectCloseGateServiceTests : IDisposable
             missing.Select(x => x.Code));
         Assert.All(missing, item => Assert.False(string.IsNullOrEmpty(item.LinkUrl)));
         Assert.Contains(missing, x => x.Reference == "KN-01");
+    }
+
+    [Fact]
+    public async Task A_settled_contract_is_not_enough_and_the_general_contract_line_is_not_repeated()
+    {
+        _db.Contracts.Single().Status = ContractStatus.Settled;
+        await _db.SaveChangesAsync();
+        _projects.Setup(x => x.CompletionBlockersAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new CompletionBlocker(OperationalProjectService.ContractsOpenBlockerCode, "", "/admin/contracts")]);
+
+        Assert.Equal([ProjectClosureConditions.ContractNotLiquidated], await MissingCodesAsync());
+    }
+
+    [Fact]
+    public async Task An_unpaid_instalment_of_a_purchase_contract_blocks_the_gate()
+    {
+        var sale = _db.Contracts.Single();
+        var purchase = new Contract
+        {
+            ContractNumber = "HDM-01",
+            Direction = ContractDirection.Downstream,
+            Type = ContractType.Supply,
+            Status = ContractStatus.Liquidated,
+            OperationalProjectId = _project.Id,
+            CustomerId = sale.CustomerId,
+        };
+        _db.Contracts.Add(purchase);
+        await _db.SaveChangesAsync();
+        _db.ContractPaymentMilestones.Add(new ContractPaymentMilestone
+        {
+            ContractId = purchase.Id,
+            Order = 1,
+            Name = "Đợt cuối",
+            Status = PaymentMilestoneStatus.Pending,
+        });
+        await _db.SaveChangesAsync();
+
+        Assert.Equal([ProjectClosureConditions.PayableOpen], await MissingCodesAsync());
+        Assert.Equal("CLOSURE_CONDITIONS_NOT_MET", (await Assert.ThrowsAsync<ProjectClosureException>(() => SubmitAsync())).Code);
+    }
+
+    [Fact]
+    public async Task A_design_only_project_closes_without_gate_6()
+    {
+        _db.ProjectClosureGates.RemoveRange(_db.ProjectClosureGates);
+        _db.Contracts.Single().Type = ContractType.Design;
+        await _db.SaveChangesAsync();
+
+        Assert.Empty(await MissingCodesAsync());
+        var gateSix = await _sut.GetAsync(_project.Id, ProjectClosureGateKind.HandoverSettlement, Pm, default);
+        Assert.Equal([ProjectClosureConditions.GateSixNotApplicable], gateSix!.Missing.Select(x => x.Code));
     }
 
     [Fact]
@@ -137,6 +189,35 @@ public sealed class ProjectCloseGateServiceTests : IDisposable
         Assert.False(done.CanSubmit);
         var error = await Assert.ThrowsAsync<ProjectClosureException>(() => SubmitAsync());
         Assert.Equal("CLOSURE_GATE_ALREADY_OPEN", error.Code);
+
+        // A project closed under the older rules stays closed: the new conditions are not asked again.
+        _db.Contracts.Single().Status = ContractStatus.Settled;
+        await _db.SaveChangesAsync();
+        var later = await _sut.GetAsync(_project.Id, Close, Pm, default);
+        Assert.False(later!.CanSubmit);
+        Assert.Single(later.History, x => x.Status == "Approved");
+    }
+
+    [Fact]
+    public async Task Approving_stores_what_gate_7_checked_at_approval()
+    {
+        var pending = (await SubmitAsync())!.Pending!;
+        _db.ProjectComplaints.Add(new ProjectComplaint { OperationalProjectId = _project.Id, Number = 1, Status = ComplaintStatus.Closed });
+        await _db.SaveChangesAsync();
+
+        await DecideAsync(pending, Bgd, approve: true);
+
+        var evidence = JsonNode.Parse(_db.ProjectClosureGates.Single(x => x.Gate == Close).EvidenceJson)!;
+        Assert.Empty(evidence["complaints"]!.AsArray());
+        var approval = evidence["approval"]!;
+        Assert.Single(approval["complaints"]!.AsArray());
+        Assert.NotNull(approval["warrantyEndsOn"]);
+        Assert.NotNull(approval["receivables"]);
+        Assert.NotNull(approval["payments"]);
+        Assert.NotNull(approval["payables"]);
+        Assert.Single(approval["contracts"]!.AsArray());
+        Assert.Contains(ProjectClosureConditions.ProjectCompletion,
+            approval["checkedItems"]!.AsArray().Select(x => x!.GetValue<string>()));
     }
 
     [Fact]
@@ -225,7 +306,7 @@ public sealed class ProjectCloseGateServiceTests : IDisposable
             ContractNumber = "HD-01",
             Direction = ContractDirection.Upstream,
             Type = ContractType.Construction,
-            Status = ContractStatus.Settled,
+            Status = ContractStatus.Liquidated,
             WarrantyMonths = 12,
             OperationalProjectId = _project.Id,
             CustomerId = customer.Id,

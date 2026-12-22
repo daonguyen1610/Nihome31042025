@@ -90,10 +90,10 @@
   {
     "key": "projectClosure.intro",
     "category": "projectClosure",
-    "vi": "Cổng 6 là bước kiểm tra cuối của công trình (QT-06, bước 6). Quản lý dự án trình khi công trình đã bàn giao và mọi hợp đồng bán ra có thi công đã quyết toán. Người trình chọn một người duyệt. Khi người đó duyệt, hạn bảo hành bắt đầu tính từ ngày duyệt.",
-    "en": "Gate 6 is the final check of the works (QT-06, step 6). The project manager submits it once the works are handed over and every sale contract with construction is settled. The submitter picks one approver. When that person approves, the warranty starts counting from the approval day.",
-    "zh": "第 6 关是工程的最终检查（QT-06，第 6 步）。工程交接完毕且所有含施工的销售合同结算后，由项目经理提交，并选择一位审批人。审批人批准后，保修期自批准日起算。",
-    "ja": "ゲート6は工事の最終確認です（QT-06、ステップ6）。引渡しが済み、施工を含むすべての販売契約が精算されたらプロジェクトマネージャーが申請し、承認者を1人選びます。承認された日から保証期間が始まります。"
+    "vi": "Cổng 6 là bước kiểm tra cuối của công trình (QT-06, bước 6). Quản lý dự án trình khi công trình đã bàn giao, đủ các nhóm hồ sơ hoàn công bắt buộc đã duyệt, không còn lỗi tồn đọng chưa xác minh, và mọi hợp đồng bán ra có thi công cùng mọi hợp đồng mua vào chưa hủy đã quyết toán hoặc thanh lý. Người trình chọn một người duyệt. Khi người đó duyệt, hạn bảo hành bắt đầu tính từ ngày duyệt. Dự án chỉ bán thiết kế, xin phép, tư vấn hoặc cung cấp thì không áp dụng cổng này.",
+    "en": "Gate 6 is the final check of the works (QT-06, step 6). The project manager submits it once the works are handed over, every required as-built group is approved, no punch item is left unverified, and every sale contract with construction and every purchase contract that is not cancelled is settled or liquidated. The submitter picks one approver. When that person approves, the warranty starts counting from the approval day. A project that sells only design, permit, consulting or supply work has no gate 6.",
+    "zh": "第 6 关是工程的最终检查（QT-06，第 6 步）。工程已交接、必需的竣工资料组全部获批、没有未经核实的遗留缺陷，且所有含施工的销售合同和所有未取消的采购合同都已结算或清算后，由项目经理提交，并选择一位审批人。审批人批准后，保修期自批准日起算。仅销售设计、报批、咨询或供货的项目不适用本关。",
+    "ja": "ゲート6は工事の最終確認です（QT-06、ステップ6）。引渡しが済み、必須の竣工書類グループがすべて承認され、未確認の残工事指摘がなく、施工を含むすべての販売契約と取消されていないすべての購入契約が精算または清算されたら、プロジェクトマネージャーが申請し、承認者を1人選びます。承認された日から保証期間が始まります。設計、許認可、コンサルティング、供給のみを販売するプロジェクトには適用されません。"
   },
   {
     "key": "projectClosure.missing.title",
@@ -102,6 +102,14 @@
     "en": "Still missing before gate 6 can be submitted:",
     "zh": "提交第 6 关之前仍缺少：",
     "ja": "ゲート6を申請する前に不足しているもの："
+  },
+  {
+    "key": "projectClosure.pendingMissing.title",
+    "category": "projectClosure",
+    "vi": "Chưa duyệt được cổng 6 vì còn:",
+    "en": "Gate 6 cannot be approved yet because:",
+    "zh": "第 6 关暂时无法批准，原因：",
+    "ja": "次の理由でゲート6はまだ承認できません："
   },
   {
     "key": "projectClosure.missing.projectNotActive",
@@ -150,6 +158,14 @@
     "en": "Contract {ref} has no warranty months.",
     "zh": "合同 {ref} 尚未填写保修月数。",
     "ja": "契約 {ref} に保証月数が入力されていません。"
+  },
+  {
+    "key": "projectClosure.missing.purchaseContractNotSettled",
+    "category": "projectClosure",
+    "vi": "Hợp đồng mua vào {ref} chưa quyết toán hoặc thanh lý.",
+    "en": "Purchase contract {ref} is not settled or liquidated yet.",
+    "zh": "采购合同 {ref} 尚未结算或清算。",
+    "ja": "購入契約 {ref} がまだ精算または清算されていません。"
   },
   {
     "key": "projectClosure.open",
@@ -474,10 +490,10 @@
   {
     "key": "projectClosure.close.intro",
     "category": "projectClosure",
-    "vi": "Cổng 7 đóng dự án (QT-07, bước 6). Quản lý dự án trình khi đã hết hạn bảo hành, mọi khoản thu và chi đã xong, không còn khiếu nại mở và đã ghi bài học kinh nghiệm. Người được chọn duyệt thì dự án chuyển sang Hoàn thành và chỉ xem được. Người giữ quyền duyệt cổng có thể mở lại dự án kèm lý do.",
-    "en": "Gate 7 closes the project (QT-07, step 6). The project manager sends it when the warranty has ended, all money is collected and paid, no complaint is open and the lessons learned are written. When the chosen person approves, the project becomes Completed and read-only. A holder of the approve right can reopen it with a reason.",
-    "zh": "第 7 关用于关闭项目（QT-07，第 6 步）。项目经理在保修期结束、所有收款和付款已完成、没有未结投诉并已记录经验教训后提交。被选中的审批人通过后，项目变为“已完成”且只读。拥有审批权限的人可以填写原因重新开启项目。",
-    "ja": "ゲート7はプロジェクトを完了する関門です（QT-07、ステップ6）。保証期間が終わり、すべての入金と支払いが済み、未解決のクレームがなく、教訓が記録された時点でプロジェクトマネージャーが申請します。選ばれた承認者が承認すると、プロジェクトは「完了」になり閲覧のみとなります。承認権限を持つ人は理由を添えて再開できます。"
+    "vi": "Cổng 7 đóng dự án (QT-07, bước 6). Quản lý dự án trình khi đã hết hạn bảo hành, mọi đợt thu và đợt trả của hợp đồng đã thanh toán, không còn đề nghị thanh toán mở, mọi hợp đồng chưa hủy đã thanh lý, không còn khiếu nại mở và đã ghi bài học kinh nghiệm. Người được chọn duyệt thì dự án chuyển sang Hoàn thành và chỉ xem được. Người giữ quyền duyệt cổng có thể mở lại dự án kèm lý do.",
+    "en": "Gate 7 closes the project (QT-07, step 6). The project manager sends it when the warranty has ended, every collection and payment instalment is paid, no payment request is open, every contract that is not cancelled is liquidated, no complaint is open and the lessons learned are written. When the chosen person approves, the project becomes Completed and read-only. A holder of the approve right can reopen it with a reason.",
+    "zh": "第 7 关用于关闭项目（QT-07，第 6 步）。项目经理在保修期结束、合同的所有收款和付款节点均已结清、没有未结付款申请、所有未取消的合同均已清算、没有未结投诉并已记录经验教训后提交。被选中的审批人通过后，项目变为“已完成”且只读。拥有审批权限的人可以填写原因重新开启项目。",
+    "ja": "ゲート7はプロジェクトを完了する関門です（QT-07、ステップ6）。保証期間が終わり、契約のすべての入金予定と支払予定が支払い済みで、未完了の支払申請がなく、取消されていないすべての契約が清算され、未解決のクレームがなく、教訓が記録された時点でプロジェクトマネージャーが申請します。選ばれた承認者が承認すると、プロジェクトは「完了」になり閲覧のみとなります。承認権限を持つ人は理由を添えて再開できます。"
   },
   {
     "key": "projectClosure.close.missing.title",
@@ -486,6 +502,14 @@
     "en": "Still missing before gate 7 can be sent:",
     "zh": "提交第 7 关前还缺：",
     "ja": "ゲート7を申請する前に不足しているもの："
+  },
+  {
+    "key": "projectClosure.close.pendingMissing.title",
+    "category": "projectClosure",
+    "vi": "Chưa duyệt được cổng 7 vì còn:",
+    "en": "Gate 7 cannot be approved yet because:",
+    "zh": "第 7 关暂时无法批准，原因：",
+    "ja": "次の理由でゲート7はまだ承認できません："
   },
   {
     "key": "projectClosure.close.ready",
@@ -766,5 +790,53 @@
     "en": "A closed project is view-only. To change it, a holder of the project gate approve permission reopens it with a reason.",
     "zh": "已关闭的项目只能查看。如需修改，持有项目关口审批权限的人需附理由重新打开项目。",
     "ja": "完了したプロジェクトは閲覧のみです。変更するには、プロジェクトゲートの承認権限を持つ人が理由を付けて再開します。"
+  },
+  {
+    "key": "projectClosure.missing.handoverReturned",
+    "category": "projectClosure",
+    "vi": "Chủ đầu tư đã trả lại hồ sơ bàn giao {ref}. Sửa hồ sơ rồi gửi lại.",
+    "en": "The client returned handover record {ref}. Correct it and send it again.",
+    "zh": "业主退回了交接记录 {ref}。请修改后重新提交。",
+    "ja": "発注者が引渡し記録 {ref} を差し戻しました。修正して再送信してください。"
+  },
+  {
+    "key": "projectClosure.missing.asBuiltIncomplete",
+    "category": "projectClosure",
+    "vi": "Hồ sơ hoàn công mới duyệt {ref} nhóm bắt buộc.",
+    "en": "Only {ref} required as-built groups are approved.",
+    "zh": "必需的竣工资料组仅批准了 {ref}。",
+    "ja": "必須の竣工書類グループの承認は {ref} です。"
+  },
+  {
+    "key": "projectClosure.missing.punchOpen",
+    "category": "projectClosure",
+    "vi": "Số lỗi tồn đọng chưa được xác minh: {ref}.",
+    "en": "Punch items not yet verified: {ref}.",
+    "zh": "尚未核实的遗留缺陷数：{ref}。",
+    "ja": "未確認の残工事指摘の件数：{ref}。"
+  },
+  {
+    "key": "projectClosure.missing.gateSixNotApplicable",
+    "category": "projectClosure",
+    "vi": "Không áp dụng cổng 6: dự án chỉ có hợp đồng bán ra về thiết kế, xin phép, tư vấn hoặc cung cấp.",
+    "en": "Gate 6 does not apply: the project sells only design, permit, consulting or supply work.",
+    "zh": "不适用第 6 关：项目仅销售设计、报批、咨询或供货。",
+    "ja": "ゲート6は対象外です。このプロジェクトは設計、許認可、コンサルティング、供給のみを販売しています。"
+  },
+  {
+    "key": "projectClosure.missing.payableOpen",
+    "category": "projectClosure",
+    "vi": "Đợt trả {ref} chưa thanh toán.",
+    "en": "Payment instalment {ref} is not paid yet.",
+    "zh": "付款节点 {ref} 尚未支付。",
+    "ja": "支払予定 {ref} がまだ支払われていません。"
+  },
+  {
+    "key": "projectClosure.missing.contractNotLiquidated",
+    "category": "projectClosure",
+    "vi": "Hợp đồng {ref} chưa thanh lý.",
+    "en": "Contract {ref} is not liquidated yet.",
+    "zh": "合同 {ref} 尚未清算。",
+    "ja": "契約 {ref} がまだ清算されていません。"
   }
 ]

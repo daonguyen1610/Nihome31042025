@@ -170,6 +170,16 @@ public static class ContractTypes
         ContractType.DesignPermitAndConstruction,
     ];
 
+    /// <summary>Upstream types with nothing to build, hand over or warrant (gate 6 does not apply, #742).</summary>
+    public static readonly IReadOnlyList<ContractType> WithoutConstructionScope =
+    [
+        ContractType.Design,
+        ContractType.Permit,
+        ContractType.DesignAndPermit,
+        ContractType.Consulting,
+        ContractType.Supply,
+    ];
+
     /// <summary>
     /// Upstream types with design, permit or construction scope: signing one sets up
     /// Legal work through the activation step before the contract can start.

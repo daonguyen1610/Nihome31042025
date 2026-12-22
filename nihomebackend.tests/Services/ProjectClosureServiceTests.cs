@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using NihomeBackend.Data;
@@ -38,7 +39,7 @@ public sealed class ProjectClosureServiceTests : IDisposable
         _access.Setup(x => x.CanViewOperationalProjectAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         _sut = new ProjectClosureService(_db, _permissions.Object, _access.Object, _projects.Object,
-            ProjectClosureEmailsFactory.Create(_db));
+            ProjectClosureEmailsFactory.Create(_db), HandoverRecordServiceFactory.Create(_db));
         Seed();
     }
 
@@ -277,6 +278,130 @@ public sealed class ProjectClosureServiceTests : IDisposable
         var error = await Assert.ThrowsAsync<ProjectClosureException>(() => DecideAsync(pending, Bgd, approve: true));
 
         Assert.Equal("CLOSURE_CONDITIONS_NOT_MET", error.Code);
+    }
+
+    [Fact]
+    public async Task A_purchase_contract_opened_after_submitting_blocks_the_approval()
+    {
+        var pending = (await SubmitAsync(Bgd))!.Pending!;
+        await AddPurchaseContractAsync("HDM-01", ContractStatus.InProgress);
+
+        var error = await Assert.ThrowsAsync<ProjectClosureException>(() => DecideAsync(pending, Bgd, approve: true));
+
+        Assert.Equal("CLOSURE_CONDITIONS_NOT_MET", error.Code);
+        Assert.Equal(ProjectClosureGateStatus.Pending, _db.ProjectClosureGates.Single().Status);
+        var state = await _sut.GetAsync(_projectId, ProjectClosureGateKind.HandoverSettlement, Bgd, default);
+        Assert.Equal("HDM-01", Assert.Single(state!.Missing).Reference);
+    }
+
+    [Fact]
+    public async Task Approving_keeps_the_submit_snapshot_and_stores_what_was_checked_at_approval()
+    {
+        var pending = (await SubmitAsync(Bgd))!.Pending!;
+        await AddPurchaseContractAsync("HDM-01", ContractStatus.Settled);
+
+        await DecideAsync(pending, Bgd, approve: true);
+
+        var evidence = JsonNode.Parse(_db.ProjectClosureGates.Single().EvidenceJson)!;
+        Assert.Equal(["HD-01"], ContractNumbers(evidence));
+        Assert.Equal(["HD-01", "HDM-01"], ContractNumbers(evidence["approval"]!).Order());
+        Assert.Contains(ProjectClosureConditions.PurchaseContractNotSettled,
+            evidence["approval"]!["checkedItems"]!.AsArray().Select(x => x!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task A_returned_request_keeps_only_the_submit_snapshot()
+    {
+        var pending = (await SubmitAsync(Bgd))!.Pending!;
+        var submitted = _db.ProjectClosureGates.Single().EvidenceJson;
+
+        await DecideAsync(pending, Bgd, approve: false, note: "Thiếu biên bản khu B");
+
+        Assert.Equal(submitted, _db.ProjectClosureGates.Single().EvidenceJson);
+        Assert.Null(JsonNode.Parse(submitted)!["approval"]);
+    }
+
+    [Fact]
+    public async Task An_approved_gate_6_stays_passed_when_a_purchase_contract_opens_later()
+    {
+        var approved = await DecideAsync((await SubmitAsync(Bgd))!.Pending!, Bgd, approve: true);
+        await AddPurchaseContractAsync("HDM-01", ContractStatus.InProgress);
+
+        var state = await _sut.GetAsync(_projectId, ProjectClosureGateKind.HandoverSettlement, Pm, default);
+
+        Assert.False(state!.CanSubmit);
+        Assert.Equal(approved!.WarrantyEndsOn, state.WarrantyEndsOn);
+        Assert.Single(state.History, x => x.Status == "Approved");
+        var error = await Assert.ThrowsAsync<ProjectClosureException>(() => SubmitAsync(Bgd));
+        Assert.Equal("CLOSURE_GATE_ALREADY_OPEN", error.Code);
+    }
+
+    [Fact]
+    public async Task A_required_as_built_group_without_an_approved_document_blocks_a_handed_over_project_until_approved()
+    {
+        // The group was added after this project was handed over.
+        var category = new AsBuiltDocumentCategory { Code = AsBuiltCategoryCodes.OperationManual, Name = "Vận hành", IsRequired = true, IsActive = true };
+        _db.AsBuiltDocumentCategories.Add(category);
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ProjectClosureException>(() => SubmitAsync(Bgd));
+        Assert.Equal("CLOSURE_CONDITIONS_NOT_MET", error.Code);
+        var missing = (await _sut.GetAsync(_projectId, ProjectClosureGateKind.HandoverSettlement, Pm, default))!.Missing;
+        Assert.Equal("0/1", Assert.Single(missing).Reference);
+
+        _db.AsBuiltDocuments.Add(new AsBuiltDocument
+        {
+            OperationalProjectId = _projectId,
+            DocumentCode = "AB-01",
+            Title = "Vận hành",
+            CategoryId = category.Id,
+            Status = AsBuiltStatus.Approved,
+        });
+        await _db.SaveChangesAsync();
+        Assert.NotNull((await SubmitAsync(Bgd))!.Pending);
+    }
+
+    [Fact]
+    public async Task A_punch_item_opened_after_handover_blocks_the_approval()
+    {
+        var pending = (await SubmitAsync(Bgd))!.Pending!;
+        _db.PunchItems.Add(new PunchItem { OperationalProjectId = _projectId, Status = PunchStatus.Open });
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ProjectClosureException>(() => DecideAsync(pending, Bgd, approve: true));
+
+        Assert.Equal("CLOSURE_CONDITIONS_NOT_MET", error.Code);
+    }
+
+    [Fact]
+    public async Task The_evidence_keeps_the_settlement_value_and_the_paid_requests_of_each_contract()
+    {
+        var contract = _db.Contracts.Single();
+        contract.SettlementValue = 1_000;
+        _db.PaymentRequests.AddRange(
+            new PaymentRequest { Code = "DNTT-01", ContractId = contract.Id, InvoiceAmount = 400, Status = PaymentRequestStatus.Paid },
+            new PaymentRequest { Code = "DNTT-02", ContractId = contract.Id, InvoiceAmount = 900, Status = PaymentRequestStatus.Rejected });
+        await _db.SaveChangesAsync();
+
+        await SubmitAsync(Bgd);
+
+        var evidence = JsonNode.Parse(_db.ProjectClosureGates.Single().EvidenceJson)!["contracts"]![0]!;
+        Assert.Equal(1_000, evidence["SettlementValue"]!.GetValue<decimal>());
+        Assert.Equal(400, evidence["paidRequestTotal"]!.GetValue<decimal>());
+    }
+
+    private static IEnumerable<string> ContractNumbers(JsonNode evidence) =>
+        evidence["contracts"]!.AsArray().Select(x => x!["Number"]!.GetValue<string>());
+
+    private async Task AddPurchaseContractAsync(string number, ContractStatus status)
+    {
+        var contract = NewContract(number, months: 0);
+        contract.Direction = ContractDirection.Downstream;
+        contract.Type = ContractType.Supply;
+        contract.Status = status;
+        contract.WarrantyMonths = null;
+        _db.Contracts.Add(contract);
+        await _db.SaveChangesAsync();
     }
 
     private Task<NihomeBackend.Models.DTOs.Responses.ProjectClosureResponse?> SubmitAsync(int approver) =>

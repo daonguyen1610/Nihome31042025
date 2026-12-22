@@ -180,6 +180,9 @@ test("PM and Design deliver completed site works and a verified dossier to the c
     await page.getByTestId("handover-form-title").fill(`Client fire-water handover ${suffix}`);
     await dialog.locator('input[type="date"]').fill("2035-09-15");
     await dialog.getByRole("checkbox").first().check();
+    await dialog
+      .getByLabel("Commissioning notes", { exact: true })
+      .fill("Pump and pressure tests run under load.");
     await dialog.getByRole("button", { name: "Add item", exact: true }).click();
     await dialog
       .getByPlaceholder("Checklist item name", { exact: true })
