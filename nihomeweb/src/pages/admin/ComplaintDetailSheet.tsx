@@ -3,7 +3,9 @@ import { Link } from "react-router-dom";
 import { FileText, Image as ImageIcon, Info } from "lucide-react";
 import { PersonChip } from "@/components/admin/PersonChip";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
+import { DelegatedDecisionHistory } from "@/components/admin/DelegatedDecisions";
 import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -165,6 +167,11 @@ function Detail({
             {message}
           </p>
           <div className="flex flex-wrap gap-2">
+            {complaint.onBehalfOfName ? (
+              <Badge variant="outline" className="max-w-full self-center whitespace-normal">
+                {t("complaints.onBehalfOf", { name: complaint.onBehalfOfName })}
+              </Badge>
+            ) : null}
             {[...actions]
               .sort((a, b) => Number(b.primary) - Number(a.primary))
               .map((action) => (
@@ -205,6 +212,18 @@ function Detail({
             <span className="text-muted-foreground">{t("complaints.unassigned")}</span>
           )}
         </Fact>
+        {complaint.dueOn ? (
+          <Fact label={t("complaints.dueOnLabel")}>
+            <span className="flex flex-wrap items-center gap-2">
+              {formatDate(complaint.dueOn, lang)}
+              {complaint.isOverdue ? (
+                <ConstructionStatusBadge tone="warning">
+                  {t("complaints.overdue")}
+                </ConstructionStatusBadge>
+              ) : null}
+            </span>
+          </Fact>
+        ) : null}
       </dl>
 
       {complaint.files.length > 0 ? (
@@ -309,11 +328,22 @@ function Detail({
               <p className="text-xs text-muted-foreground">
                 {formatDateTime(event.createdAt, lang)} · {event.actorName}
               </p>
+              {event.dueOn && event.dueOn !== complaint.events[index - 1]?.dueOn ? (
+                <p className="text-xs text-muted-foreground">
+                  {t("complaints.dueOnDate", { date: formatDate(event.dueOn, lang) })}
+                </p>
+              ) : null}
               {event.note ? <p className="mt-1">{event.note}</p> : null}
             </li>
           ))}
         </ol>
       </section>
+      <DelegatedDecisionHistory
+        key={complaint.id}
+        source="Complaint"
+        recordId={complaint.id}
+        version={`${complaint.rowVersion}:${complaint.files.length}`}
+      />
     </div>
   );
 }

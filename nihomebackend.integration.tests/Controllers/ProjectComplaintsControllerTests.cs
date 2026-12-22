@@ -1,6 +1,9 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -150,6 +153,112 @@ public sealed class ProjectComplaintsControllerTests(NihomeWebApplicationFactory
         }));
         reopened.GetProperty("status").GetString().Should().Be("Assigned");
     }
+
+    [Fact]
+    public async Task APmsDelegate_ClosesTheOverdueTicketInTheirPlace_AfterOneReminderEach()
+    {
+        var (projectId, _) = await SeedAsync();
+        var away = await NewPmAsync("Ngô Văn Hải");
+        var standIn = await NewPmAsync("Trương Đức Minh");
+        var today = await WithDbAsync(db => DisplaySettings.TodayAsync(db, CancellationToken.None));
+        try
+        {
+            await LoginAsync("ADMIN");
+            (await Client.PutAsJsonAsync("/api/site-settings/complaint-handling-days/Warranty", new { days = 3 }))
+                .StatusCode.Should().Be(HttpStatusCode.OK);
+            (await Client.PutAsJsonAsync("/api/site-settings/complaint-handling-days/Warranty", new { days = 366 }))
+                .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+            await LoginAsync("SITE_QAQC");
+            var created = await ReadJsonAsync(await PostAsync(Path, new
+            {
+                operationalProjectId = projectId,
+                kind = "Warranty",
+                content = "Khách báo cửa sổ tầng 3 kẹt khi mở.",
+                receivedOn = today.AddDays(-10),
+            }, HttpStatusCode.Created));
+            var id = created.GetProperty("id").GetInt32();
+            created.GetProperty("isOverdue").GetBoolean().Should().BeTrue();
+            await LoginAsync("BGD");
+            (await PostAsync($"{Path}/{id}/assign", new { assigneeUserId = away.Id, rowVersion = Version(created) })).Dispose();
+
+            await LoginPersonAsync(away.Phone);
+            using (var delegated = await Client.PostAsJsonAsync("/api/approval-delegations", new
+            {
+                delegateUserId = standIn.Id,
+                startDate = today,
+                endDate = today.AddDays(2),
+                sources = new[] { PendingApprovalSources.Complaint },
+                reason = "Nghỉ phép năm",
+            }))
+                delegated.StatusCode.Should().Be(HttpStatusCode.OK, await delegated.Content.ReadAsStringAsync());
+
+            for (var pass = 0; pass < 2; pass++)
+            {
+                using var scope = Factory.Services.CreateScope();
+                await scope.ServiceProvider.GetRequiredService<ComplaintOverdueReminderService>().NotifyDueAsync(default);
+            }
+            var reminded = await WithDbAsync(db => db.Notifications.AsNoTracking()
+                .Where(x => x.Title == ComplaintOverdueReminderService.NoticeTitleKey && x.RefEntityId == id)
+                .Select(x => x.UserId).ToListAsync());
+            reminded.Should().BeEquivalentTo([away.Id, standIn.Id]);
+
+            await LoginPersonAsync(standIn.Phone);
+            var seen = await ReadJsonAsync(await Client.GetAsync($"{Path}/{id}"));
+            seen.GetProperty("onBehalfOfName").GetString().Should().Be("Ngô Văn Hải");
+            var resolved = await ReadJsonAsync(await PostAsync($"{Path}/{id}/resolution", new
+            {
+                mode = "WrittenReply",
+                note = "Đã hẹn khách ngày 20 để chỉnh bản lề.",
+                rowVersion = Version(seen),
+            }));
+            var closed = await ReadJsonAsync(await PostAsync($"{Path}/{id}/close", new
+            {
+                customerConfirmationNote = "Khách xác nhận qua điện thoại.",
+                customerConfirmedOn = today,
+                isJustified = true,
+                rowVersion = Version(resolved),
+            }));
+            closed.GetProperty("status").GetString().Should().Be("Closed");
+            (await WithDbAsync(db => db.ApprovalDelegationUses.AsNoTracking()
+                    .Where(x => x.Source == PendingApprovalSources.Complaint && x.RecordId == id)
+                    .OrderBy(x => x.Id).Select(x => x.Action).ToListAsync()))
+                .Should().Equal("resolve", "close");
+        }
+        finally
+        {
+            await WithDbAsync(async db =>
+            {
+                (await db.SiteSettings.SingleAsync()).WarrantyHandlingDays = 0;
+                await db.SaveChangesAsync();
+            });
+        }
+    }
+
+    private async Task LoginPersonAsync(string phone)
+    {
+        Client.DefaultRequestHeaders.Authorization = null;
+        await AuthTestHelper.AuthenticateAsync(Client,
+            client => AuthTestHelper.LoginAsync(client, phone, TestDataSeeder.DefaultPassword));
+    }
+
+    private Task<(int Id, string Phone)> NewPmAsync(string name) => WithDbAsync(async db =>
+    {
+        var role = await db.Roles.SingleAsync(x => x.Code == "PM");
+        var user = new ApplicationUser
+        {
+            PhoneNumber = "09" + Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            FullName = name,
+            Email = $"pm.{Guid.NewGuid():N}@nihome.test",
+            RoleEntityId = role.Id,
+            DepartmentRoleGroupId = role.RoleGroupId,
+            IsActive = true,
+        };
+        user.PasswordHash = new PasswordService().Hash(user, TestDataSeeder.DefaultPassword);
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        return (user.Id, user.PhoneNumber);
+    });
 
     private static MultipartFormDataContent PdfForm(string kind)
     {

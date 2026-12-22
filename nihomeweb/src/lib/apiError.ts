@@ -185,6 +185,7 @@ const CODED_ERRORS: Record<string, string> = {
   DELEGATION_DELEGATOR_INVALID: "delegation.error.delegatorInvalid",
   DELEGATION_DELEGATE_INVALID: "delegation.error.delegateInvalid",
   DELEGATION_PERMISSION_MISMATCH: "delegation.error.permissionMismatch",
+  DELEGATION_HANDLE_PERMISSION_MISSING: "delegation.error.handlePermissionMissing",
   DELEGATION_START_IN_PAST: "delegation.error.startInPast",
   DELEGATION_END_BEFORE_START: "delegation.error.endBeforeStart",
   DELEGATION_SCOPE_INVALID: "delegation.error.scopeInvalid",

@@ -44,6 +44,7 @@ public sealed class ProjectComplaintService(
     private const int MaxFilesPerComplaint = 20;
     private const int MinNoteLength = 3;
     private const int MinContentLength = 10;
+    private const int MaxUseTitleLength = 300;
     public const string DocumentSlot = "files";
 
     public async Task<IReadOnlyList<ComplaintResponse>> ListAsync(int userId, int? projectId, string? status, CancellationToken ct)
@@ -100,8 +101,9 @@ public sealed class ProjectComplaintService(
             Content = content,
             ReceivedOn = request.ReceivedOn,
             CreatedByUserId = userId,
+            DueOn = await DeadlineAsync(kind, request.ReceivedOn, ct),
         };
-        entity.Events.Add(Event(ComplaintStatus.New, ComplaintStatus.New, userId, null));
+        entity.Events.Add(Event(ComplaintStatus.New, ComplaintStatus.New, userId, null, entity.DueOn));
         db.ProjectComplaints.Add(entity);
         await SaveWithFreshNumberAsync(entity, ct);
         foreach (var holder in (await permissions.ActiveHoldersAsync(db, AssignPermission, ct)).Where(id => id != userId))
@@ -118,9 +120,8 @@ public sealed class ProjectComplaintService(
         if (entity is null) return null;
         var isOwnerUpload = fileKind == ComplaintFileKind.Photo && entity.CreatedByUserId == userId
             && entity.Status == ComplaintStatus.New;
-        var isHandlerUpload = entity.AssigneeUserId == userId && entity.Status != ComplaintStatus.Closed
-            && await permissions.HasAsync(userId, HandlePermission, ct);
-        if (!isOwnerUpload && !isHandlerUpload)
+        var (handles, standIn) = isOwnerUpload ? (false, null) : await HandlingAsync(entity, userId, ct);
+        if (!isOwnerUpload && (!handles || entity.Status == ComplaintStatus.Closed))
             throw Error("COMPLAINT_FILE_NOT_ALLOWED",
                 "Chỉ người lập thêm ảnh khi phiếu còn Mới, hoặc người được giao thêm tệp khi phiếu chưa đóng.");
         if (await db.ProjectComplaintFiles.CountAsync(x => x.ComplaintId == id, ct) >= MaxFilesPerComplaint)
@@ -146,6 +147,7 @@ public sealed class ProjectComplaintService(
                 FileSize = stored.FileSize,
                 UploadedByUserId = userId,
             });
+            RecordOnBehalf(entity, standIn, ApprovalDelegationActions.Upload);
             await db.SaveChangesAsync(ct);
         }
         catch
@@ -192,15 +194,18 @@ public sealed class ProjectComplaintService(
 
     public async Task<ComplaintResponse?> RecordResolutionAsync(int id, ComplaintResolutionRequest request, int userId, CancellationToken ct)
     {
-        var entity = await LoadHandledAsync(id, userId, ct);
-        if (entity is null) return null;
+        var handled = await LoadHandledAsync(id, userId, ct);
+        if (handled is null) return null;
+        var (entity, standIn) = handled.Value;
+        // A delegate acts for the handler, who stays the person behind the ticket and its tasks.
+        var handlerId = entity.AssigneeUserId!.Value;
         if (entity.Status is not (ComplaintStatus.Assigned or ComplaintStatus.InProgress))
             throw Error("COMPLAINT_NOT_OPEN", "Chỉ ghi cách xử lý khi phiếu đã giao và chưa đóng.");
         if (!Enum.TryParse<ComplaintResolutionMode>(request.Mode, out var mode) || !Enum.IsDefined(mode))
             throw Error("COMPLAINT_MODE_INVALID", "Chọn Giải đáp bằng văn bản hoặc Lập phương án sửa.");
         if (request.Note.Trim().Length < MinNoteLength)
             throw Error("COMPLAINT_NOTE_SHORT", "Ghi cách xử lý ít nhất 3 ký tự, ví dụ: Đã hẹn khách ngày 20.");
-        var fixAssigneeId = mode == ComplaintResolutionMode.FixPlan ? await ValidateFixTaskAsync(entity, request, userId, ct) : (int?)null;
+        var fixAssigneeId = mode == ComplaintResolutionMode.FixPlan ? await ValidateFixTaskAsync(entity, request, handlerId, ct) : (int?)null;
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         var from = entity.Status;
         entity.ResolutionMode = mode;
@@ -215,18 +220,20 @@ public sealed class ProjectComplaintService(
             var alreadyHeld = await workTasks.IsOpenWithAsync(entity.Id, ComplaintTaskStep.FixPlan, assigneeId, ct);
             // The handler who hands the work out confirms it; handing it to oneself leaves nobody else to confirm.
             await workTasks.UpsertAsync(new ComplaintTaskPlan(entity, ComplaintTaskStep.FixPlan, assigneeId,
-                assigneeId == userId ? null : userId, request.TaskDueOn!.Value,
+                assigneeId == handlerId ? null : handlerId, request.TaskDueOn!.Value,
                 $"Sửa theo phương án của phiếu {Code(entity.Number)}", entity.ResolutionNote), userId, ct);
             if (assigneeId != userId && !alreadyHeld) Notify(entity, assigneeId, "complaint.notice.task");
         }
+        RecordOnBehalf(entity, standIn, ApprovalDelegationActions.Resolve);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return await GetAsync(userId, id, ct);
     }
 
     public async Task<ComplaintResponse?> CloseAsync(int id, ComplaintCloseRequest request, int userId, CancellationToken ct)
     {
-        var entity = await LoadHandledAsync(id, userId, ct);
-        if (entity is null) return null;
+        var handled = await LoadHandledAsync(id, userId, ct);
+        if (handled is null) return null;
+        var (entity, standIn) = handled.Value;
         if (entity.Status != ComplaintStatus.InProgress)
             throw Error("COMPLAINT_NOT_IN_PROGRESS", "Ghi cách xử lý trước khi đóng phiếu.");
         var note = request.CustomerConfirmationNote?.Trim();
@@ -258,14 +265,15 @@ public sealed class ProjectComplaintService(
         entity.Status = ComplaintStatus.Closed;
         entity.ClosedAt = DateTime.UtcNow;
         Touch(entity, from, userId, entity.CustomerConfirmationNote);
-        // After a reopening and a new handler, the improvement follows the person who closed the ticket this time.
+        // After a reopening and a new handler, the improvement follows the handler of this closing, not their delegate.
         if (needsImprovement)
         {
             var improvement = entity.Improvement ??= new ProjectComplaintImprovement();
-            improvement.OwnerUserId = userId;
+            improvement.OwnerUserId = entity.AssigneeUserId!.Value;
             improvement.DueOn = improvementDueOn;
             await UpsertImprovementTaskAsync(entity, improvement, userId, ct);
         }
+        RecordOnBehalf(entity, standIn, ApprovalDelegationActions.Close);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return await GetAsync(userId, id, ct);
     }
@@ -274,10 +282,15 @@ public sealed class ProjectComplaintService(
     {
         var entity = await LoadAsync(userId, id, ct);
         if (entity is null) return null;
-        // The assigned handler reopens; so does whoever assigns, because a handler who left or lost the right would leave the ticket stuck.
-        var isHandler = entity.AssigneeUserId == userId && await permissions.HasAsync(userId, HandlePermission, ct);
-        if (!isHandler && !await permissions.HasAsync(userId, AssignPermission, ct))
-            throw Error("COMPLAINT_NOT_HANDLER", "Chỉ người được giao xử lý hoặc người phân công mới mở lại được phiếu này.");
+        // The assigned handler (or their delegate) reopens; so does whoever assigns, because a handler who left or lost
+        // the right would leave the ticket stuck.
+        ActiveApprovalDelegation? standIn = null;
+        if (!await permissions.HasAsync(userId, AssignPermission, ct))
+        {
+            (var handles, standIn) = await HandlingAsync(entity, userId, ct);
+            if (!handles)
+                throw Error("COMPLAINT_NOT_HANDLER", "Chỉ người được giao xử lý hoặc người phân công mới mở lại được phiếu này.");
+        }
         if (entity.Status != ComplaintStatus.Closed)
             throw Error("COMPLAINT_NOT_CLOSED", "Chỉ mở lại được phiếu đã đóng.");
         if (request.Reason.Trim().Length < MinNoteLength)
@@ -291,8 +304,12 @@ public sealed class ProjectComplaintService(
         entity.CustomerConfirmedOn = null;
         entity.IsJustified = null;
         entity.ClosedAt = null;
+        // A new round: its own deadline, counted from today, and its own one reminder.
+        entity.DueOn = await DeadlineAsync(entity.Kind, await DisplaySettings.TodayAsync(db, ct), ct);
+        entity.OverdueReminderSentAt = null;
         // What the closed round recorded stays in the history events (resolution note, confirmation note); the reason joins them.
         Touch(entity, from, userId, request.Reason.Trim());
+        RecordOnBehalf(entity, standIn, ApprovalDelegationActions.Reopen);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return await GetAsync(userId, id, ct);
     }
@@ -328,17 +345,19 @@ public sealed class ProjectComplaintService(
 
     public async Task<IReadOnlyList<ComplaintHandlerOption>?> TaskPeopleAsync(int id, int userId, CancellationToken ct)
     {
-        var entity = await LoadHandledAsync(id, userId, ct);
-        return entity is null ? null : await workTasks.PeopleAsync(entity.OperationalProjectId, userId, ct);
+        var handled = await LoadHandledAsync(id, userId, ct);
+        if (handled is null) return null;
+        var (entity, _) = handled.Value;
+        return await workTasks.PeopleAsync(entity.OperationalProjectId, entity.AssigneeUserId!.Value, ct);
     }
     /// <summary>A fix plan needs a person from the project team and a due date; returns who does the work.</summary>
-    private async Task<int> ValidateFixTaskAsync(ProjectComplaint entity, ComplaintResolutionRequest request, int userId, CancellationToken ct)
+    private async Task<int> ValidateFixTaskAsync(ProjectComplaint entity, ComplaintResolutionRequest request, int handlerId, CancellationToken ct)
     {
         if (request.TaskAssigneeUserId is not { } assigneeId || request.TaskDueOn is not { } dueOn)
             throw Error("COMPLAINT_FIX_TASK_MISSING", "Chọn người thực hiện phương án sửa và hạn hoàn thành.");
         if (dueOn < entity.ReceivedOn || dueOn < await DisplaySettings.TodayAsync(db, ct))
             throw Error("COMPLAINT_FIX_TASK_DUE_INVALID", "Hạn hoàn thành không được trước ngày nhận khiếu nại và không ở quá khứ.");
-        if (!(await workTasks.PeopleAsync(entity.OperationalProjectId, userId, ct)).Any(x => x.UserId == assigneeId))
+        if (!(await workTasks.PeopleAsync(entity.OperationalProjectId, handlerId, ct)).Any(x => x.UserId == assigneeId))
             throw Error("COMPLAINT_FIX_TASK_PERSON_INVALID", "Chọn người thực hiện trong đội dự án, hoặc chính người xử lý phiếu.");
         return assigneeId;
     }
@@ -353,7 +372,10 @@ public sealed class ProjectComplaintService(
         .Include(x => x.Improvement).ThenInclude(x => x!.Owner)
         .AsSplitQuery();
 
-    /// <summary>Own tickets, tickets given to the user, tickets of projects the user may see, or all with the view-all permission.</summary>
+    /// <summary>
+    /// Own tickets, tickets given to the user or to a handler they stand in for, tickets of projects the user may
+    /// see, or all with the view-all permission.
+    /// </summary>
     private async Task<IQueryable<ProjectComplaint>> VisibleAsync(int userId, CancellationToken ct)
     {
         var query = Query();
@@ -361,21 +383,77 @@ public sealed class ProjectComplaintService(
         var projectIds = await permissions.HasAsync(userId, ViewPermission, ct)
             ? (await access.GetAccessibleOperationalProjectIdsAsync(userId, ct)).ToList()
             : [];
+        var handlerIds = (await StandInsAsync(userId, ct)).Select(x => x.DelegatorUserId).ToList();
         return query.Where(x => x.CreatedByUserId == userId || x.AssigneeUserId == userId
+            || (x.AssigneeUserId != null && handlerIds.Contains(x.AssigneeUserId.Value))
             || projectIds.Contains(x.OperationalProjectId));
     }
 
     private async Task<ProjectComplaint?> LoadAsync(int userId, int id, CancellationToken ct) =>
         await (await VisibleAsync(userId, ct)).SingleOrDefaultAsync(x => x.Id == id, ct);
 
-    /// <summary>The ticket, only for its handler (who holds the handle permission); a stranger gets a refusal.</summary>
-    private async Task<ProjectComplaint?> LoadHandledAsync(int id, int userId, CancellationToken ct)
+    /// <summary>The ticket, only for its handler or the handler's delegate; a stranger gets a refusal.</summary>
+    private async Task<(ProjectComplaint Entity, ActiveApprovalDelegation? StandIn)?> LoadHandledAsync(int id, int userId, CancellationToken ct)
     {
         var entity = await LoadAsync(userId, id, ct);
         if (entity is null) return null;
-        if (entity.AssigneeUserId != userId || !await permissions.HasAsync(userId, HandlePermission, ct))
+        var (handles, standIn) = await HandlingAsync(entity, userId, ct);
+        if (!handles)
             throw Error("COMPLAINT_NOT_HANDLER", "Chỉ người được giao xử lý phiếu này mới làm được thao tác này.");
-        return entity;
+        return (entity, standIn);
+    }
+
+    /// <summary>
+    /// The delegations in force today through which the user handles other handlers' tickets (#748). Both people
+    /// still need the handle permission, so losing it or the end of the dates ends the right at once.
+    /// </summary>
+    private async Task<List<ActiveApprovalDelegation>> StandInsAsync(int userId, CancellationToken ct)
+    {
+        if (!await permissions.HasAsync(userId, HandlePermission, ct)) return [];
+        var delegations = await ApprovalDelegationRules.ActiveForDelegateAsync(db, userId, await DisplaySettings.TodayAsync(db, ct), ct);
+        var standIns = new List<ActiveApprovalDelegation>();
+        foreach (var delegation in delegations.Where(x => x.Covers(PendingApprovalSources.Complaint)))
+            if (await permissions.HasAsync(delegation.DelegatorUserId, HandlePermission, ct)) standIns.Add(delegation);
+        return standIns;
+    }
+
+    /// <summary>
+    /// Whether the user may take the handler's steps on this ticket, and through which delegation when they stand in.
+    /// The author never handles their own ticket, not even as a delegate.
+    /// </summary>
+    private async Task<(bool Handles, ActiveApprovalDelegation? StandIn)> HandlingAsync(
+        ProjectComplaint entity, int userId, CancellationToken ct)
+    {
+        if (entity.AssigneeUserId == userId) return (await permissions.HasAsync(userId, HandlePermission, ct), null);
+        var standIn = (await StandInsAsync(userId, ct)).FirstOrDefault(x => x.DelegatorUserId == entity.AssigneeUserId);
+        if (standIn is not null && entity.CreatedByUserId == userId)
+            throw Error("COMPLAINT_DELEGATE_IS_AUTHOR",
+                "Người lập phiếu không được xử lý thay phiếu của chính mình. Người được giao xử lý tiếp phiếu này.");
+        return (standIn is not null, standIn);
+    }
+
+    /// <summary>Stores both people with the change the delegate made; the same save writes it.</summary>
+    private void RecordOnBehalf(ProjectComplaint entity, ActiveApprovalDelegation? standIn, string action)
+    {
+        if (standIn is null) return;
+        db.ApprovalDelegationUses.Add(new ApprovalDelegationUse
+        {
+            ApprovalDelegationId = standIn.Id,
+            Source = PendingApprovalSources.Complaint,
+            RecordId = entity.Id,
+            Action = action,
+            DecidedAt = DateTime.UtcNow,
+            RecordCode = $"{entity.OperationalProject.Code}/{Code(entity.Number)}",
+            RecordTitle = entity.Content.Length <= MaxUseTitleLength ? entity.Content : entity.Content[..MaxUseTitleLength],
+            LinkUrl = LinkPath(entity.Id),
+        });
+    }
+
+    /// <summary>The deadline of a round that starts on <paramref name="start"/>, or null when ADMIN set no days for the kind.</summary>
+    private async Task<DateOnly?> DeadlineAsync(ComplaintKind kind, DateOnly start, CancellationToken ct)
+    {
+        var days = await SiteSettingsService.GetComplaintHandlingDaysAsync(db, kind, ct);
+        return days == 0 ? null : start.AddDays(days);
     }
 
     private async Task<List<ComplaintHandlerOption>> HandlersAsync(CancellationToken ct)
@@ -389,8 +467,14 @@ public sealed class ProjectComplaintService(
             x.Id, people.Count(other => other.Name == x.Name) > 1 ? $"{x.Name} · {x.PhoneNumber}" : x.Name)).ToList();
     }
 
-    private async Task<(bool CanAssign, bool CanHandle, int UserId)> ViewerAsync(int userId, CancellationToken ct) =>
-        (await permissions.HasAsync(userId, AssignPermission, ct), await permissions.HasAsync(userId, HandlePermission, ct), userId);
+    private sealed record Viewer(int UserId, bool CanAssign, bool CanHandle, IReadOnlySet<int> StandsInFor, DateOnly Today);
+
+    private async Task<Viewer> ViewerAsync(int userId, CancellationToken ct) => new(
+        userId,
+        await permissions.HasAsync(userId, AssignPermission, ct),
+        await permissions.HasAsync(userId, HandlePermission, ct),
+        (await StandInsAsync(userId, ct)).Select(x => x.DelegatorUserId).ToHashSet(),
+        await DisplaySettings.TodayAsync(db, ct));
 
     private async Task<int> NextNumberAsync(int projectId, CancellationToken ct) =>
         (await db.ProjectComplaints.Where(x => x.OperationalProjectId == projectId).MaxAsync(x => (int?)x.Number, ct) ?? 0) + 1;
@@ -415,11 +499,12 @@ public sealed class ProjectComplaintService(
     private void Touch(ProjectComplaint entity, ComplaintStatus from, int actorId, string? note)
     {
         entity.UpdatedAt = DateTime.UtcNow;
-        entity.Events.Add(Event(from, entity.Status, actorId, note));
+        entity.Events.Add(Event(from, entity.Status, actorId, note, entity.DueOn));
     }
 
-    private static ProjectComplaintEvent Event(ComplaintStatus from, ComplaintStatus to, int actorId, string? note) =>
-        new() { FromStatus = from, ToStatus = to, ActorUserId = actorId, Note = note };
+    private static ProjectComplaintEvent Event(
+        ComplaintStatus from, ComplaintStatus to, int actorId, string? note, DateOnly? dueOn) =>
+        new() { FromStatus = from, ToStatus = to, ActorUserId = actorId, Note = note, DueOn = dueOn };
 
     private void Notify(ProjectComplaint entity, int recipientUserId, string titleKey) =>
         db.Notifications.Add(new Notification
@@ -433,24 +518,32 @@ public sealed class ProjectComplaintService(
             RefEntityId = entity.Id,
         });
 
-    private static ComplaintResponse Map(
-        ProjectComplaint x, (bool CanAssign, bool CanHandle, int UserId) viewer, IReadOnlyList<ComplaintTaskResponse> tasks) => new(
+    private static ComplaintResponse Map(ProjectComplaint x, Viewer viewer, IReadOnlyList<ComplaintTaskResponse> tasks)
+    {
+        var isAssignee = viewer.CanHandle && x.AssigneeUserId == viewer.UserId;
+        var standsIn = x.AssigneeUserId is { } handlerId && viewer.StandsInFor.Contains(handlerId)
+            && x.CreatedByUserId != viewer.UserId;
+        return new(
         x.Id, x.OperationalProjectId, $"{x.OperationalProject.Code}/{Code(x.Number)}", x.OperationalProject.Code,
         x.OperationalProject.Name, x.OperationalProject.Customer.Name, x.Kind.ToString(), x.Content, x.ReceivedOn,
         x.Status.ToString(), x.CreatedByUserId, Name(x.CreatedBy), x.AssigneeUserId, x.Assignee is null ? null : Name(x.Assignee),
         x.ResolutionMode?.ToString(), x.ResolutionNote, x.CustomerConfirmationNote, x.CustomerConfirmedOn, x.IsJustified,
         Utc(x.ClosedAt), Utc(x.CreatedAt)!.Value, CrmConcurrency.Encode(x.RowVersion),
         viewer.CanAssign && x.Status != ComplaintStatus.Closed,
-        viewer.CanHandle && x.AssigneeUserId == viewer.UserId,
+        isAssignee || standsIn,
         x.Files.OrderBy(f => f.Id).Select(f => new ComplaintFileResponse(f.Id, f.Kind.ToString(), f.OriginalFileName, f.FileSize, Utc(f.CreatedAt)!.Value)).ToList(),
         x.Events.OrderBy(e => e.Id).Select(e => new ComplaintEventResponse(
-            e.FromStatus.ToString(), e.ToStatus.ToString(), e.ActorUserId, Name(e.Actor), e.Note, Utc(e.CreatedAt)!.Value)).ToList(),
+            e.FromStatus.ToString(), e.ToStatus.ToString(), e.ActorUserId, Name(e.Actor), e.Note, Utc(e.CreatedAt)!.Value, e.DueOn)).ToList(),
         x.Improvement is null ? null : new ComplaintImprovementResponse(
             x.Improvement.OwnerUserId, Name(x.Improvement.Owner), x.Improvement.Cause, x.Improvement.Prevention,
             x.Improvement.DueOn, x.Improvement.EffectivenessNote,
             Utc(x.Improvement.CreatedAt)!.Value, Utc(x.Improvement.DoneAt),
             viewer.CanHandle && x.Improvement.OwnerUserId == viewer.UserId),
-        tasks);
+        tasks,
+        x.DueOn,
+        x.Status != ComplaintStatus.Closed && x.DueOn < viewer.Today,
+        standsIn && x.Assignee is not null ? Name(x.Assignee) : null);
+    }
 
     public static string Code(int number) => $"KN-{number:00}";
     public static string LinkPath(int id) => $"/admin/complaints?complaintId={id}";

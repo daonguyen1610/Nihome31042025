@@ -1,4 +1,5 @@
 import api from "@/lib/api";
+import type { DaysSetting } from "@/services/admin/myWorkApi";
 import { postIdempotent } from "@/services/admin/helpers";
 
 export const COMPLAINT_KINDS = ["Complaint", "Warranty"] as const;
@@ -22,6 +23,7 @@ export interface ComplaintEvent {
   actorName: string;
   note: string | null;
   createdAt: string;
+  dueOn: string | null;
 }
 
 export interface ComplaintImprovement {
@@ -55,6 +57,8 @@ export interface Complaint {
   kind: ComplaintKind;
   content: string;
   receivedOn: string;
+  dueOn: string | null;
+  isOverdue: boolean;
   status: ComplaintStatus;
   createdByUserId: number;
   createdByName: string;
@@ -70,6 +74,7 @@ export interface Complaint {
   rowVersion: string;
   canAssign: boolean;
   canHandle: boolean;
+  onBehalfOfName: string | null;
   files: ComplaintFile[];
   events: ComplaintEvent[];
   improvement: ComplaintImprovement | null;
@@ -102,6 +107,10 @@ export function complaintTurn(complaint: Complaint): ComplaintTurn | null {
 const base = "/complaints";
 
 export const complaintsApi = {
+  handlingDaysSetting: (kind: ComplaintKind) =>
+    api.get<DaysSetting>(`/site-settings/complaint-handling-days/${kind}`),
+  setHandlingDaysSetting: (kind: ComplaintKind, days: number) =>
+    api.put<DaysSetting>(`/site-settings/complaint-handling-days/${kind}`, { days }),
   list: (status?: ComplaintStatus) => api.get<Complaint[]>(base, { params: { status } }),
   references: () => api.get<ComplaintReferences>(`${base}/references`),
   file: (id: number, fileId: number) =>

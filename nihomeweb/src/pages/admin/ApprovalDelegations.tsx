@@ -193,6 +193,11 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
           />
           {t("delegation.field.scopeAll")}
         </label>
+        {list.sources.includes("Complaint") ? (
+          <p className="text-xs text-muted-foreground">
+            {t("delegation.field.complaintScopeHelp")}
+          </p>
+        ) : null}
         {!allSources && (
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {list.sources.map((source) => (

@@ -205,5 +205,12 @@
   {"key":"myWork.approvals.source.IfcRelease","category":"my-work","vi":"Phát hành IFC","en":"IFC release","zh":"IFC 发布","ja":"IFC発行"},
   {"key":"myWork.board.howTo","category":"my-work","vi":"Cách chuyển việc giữa các cột","en":"How to move work between columns","zh":"如何在列之间移动工作","ja":"列間で仕事を移動する方法"},
   {"key":"myWork.approvals.source.ResourceRequestSiteCheck","category":"my-work","vi":"Đề xuất nguồn lực chờ kiểm tra","en":"Resource request awaiting site check","zh":"资源申请等待现场核查","ja":"現場確認待ちのリソース申請"},
-  {"key":"myWork.approvals.source.ResourceRequestApproval","category":"my-work","vi":"Đề xuất nguồn lực chờ duyệt chi","en":"Resource request awaiting spending approval","zh":"资源申请等待支出审批","ja":"支出承認待ちのリソース申請"}
+  {"key":"myWork.approvals.source.ResourceRequestApproval","category":"my-work","vi":"Đề xuất nguồn lực chờ duyệt chi","en":"Resource request awaiting spending approval","zh":"资源申请等待支出审批","ja":"支出承認待ちのリソース申請"},
+  {"key":"myWork.approvals.source.Complaint","category":"my-work","vi":"Xử lý phiếu khiếu nại, bảo hành","en":"Handling complaint and warranty tickets","zh":"处理投诉/保修工单","ja":"クレーム・保証票の対応"},
+  {"key":"delegation.action.resolve","category":"delegation","vi":"ghi cách xử lý","en":"recorded the resolution","zh":"记录了处理方式","ja":"対応内容を記録"},
+  {"key":"delegation.action.close","category":"delegation","vi":"đóng phiếu","en":"closed the ticket","zh":"关闭了工单","ja":"票を完了"},
+  {"key":"delegation.action.reopen","category":"delegation","vi":"mở lại phiếu","en":"reopened the ticket","zh":"重新开启了工单","ja":"票を再開"},
+  {"key":"delegation.action.upload","category":"delegation","vi":"thêm tệp","en":"added a file","zh":"添加了文件","ja":"ファイルを追加"},
+  {"key":"delegation.field.complaintScopeHelp","category":"delegation","vi":"Xử lý phiếu khiếu nại, bảo hành không nằm trong \"Tất cả loại phiếu\". Muốn ủy quyền việc này, bỏ chọn \"Tất cả loại phiếu\" rồi đánh dấu riêng. Người nhận phải có quyền Xử lý phiếu khiếu nại.","en":"Handling complaint and warranty tickets is not part of \"All approvals\". To delegate it, clear \"All approvals\" and tick it yourself. The delegate needs the right to handle complaint tickets.","zh":"“全部类型”不包含处理投诉/保修工单。如需委托，请取消“全部类型”后单独勾选。受托人须拥有处理投诉工单的权限。","ja":"「すべての承認」にはクレーム・保証票の対応は含まれません。委任する場合は「すべての承認」を外して個別に選んでください。受任者には票を対応する権限が必要です。"},
+  {"key":"delegation.error.handlePermissionMissing","category":"delegation","vi":"Người nhận xử lý thay khiếu nại, bảo hành phải có quyền Xử lý phiếu khiếu nại. Hãy chọn người khác hoặc nhờ quản trị viên cấp quyền.","en":"The delegate needs the right to handle complaint tickets. Choose someone else or ask an administrator to grant it.","zh":"受托人须拥有处理投诉工单的权限。请选择其他人或请管理员授权。","ja":"受任者にはクレーム票を対応する権限が必要です。別の人を選ぶか、管理者に権限を依頼してください。"}
 ]

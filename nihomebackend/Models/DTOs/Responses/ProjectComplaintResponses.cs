@@ -3,7 +3,7 @@ namespace NihomeBackend.Models.DTOs.Responses;
 public sealed record ComplaintFileResponse(int Id, string Kind, string FileName, long FileSize, DateTime CreatedAt);
 
 public sealed record ComplaintEventResponse(
-    string FromStatus, string ToStatus, int ActorUserId, string ActorName, string? Note, DateTime CreatedAt);
+    string FromStatus, string ToStatus, int ActorUserId, string ActorName, string? Note, DateTime CreatedAt, DateOnly? DueOn);
 
 public sealed record ComplaintImprovementResponse(
     int OwnerUserId, string OwnerName, string? Cause, string? Prevention, DateOnly? DueOn, string? EffectivenessNote,
@@ -41,7 +41,11 @@ public sealed record ComplaintResponse(
     IReadOnlyList<ComplaintFileResponse> Files,
     IReadOnlyList<ComplaintEventResponse> Events,
     ComplaintImprovementResponse? Improvement,
-    IReadOnlyList<ComplaintTaskResponse> Tasks);
+    IReadOnlyList<ComplaintTaskResponse> Tasks,
+    DateOnly? DueOn,
+    bool IsOverdue,
+    // The handler the viewer stands in for through a delegation; null when they act for themselves.
+    string? OnBehalfOfName);
 
 public sealed record ComplaintProjectOption(int Id, string Code, string Name, string CustomerName);
 

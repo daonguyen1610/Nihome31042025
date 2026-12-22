@@ -16,6 +16,8 @@ public class ApprovalDelegationRulesTests
     [InlineData(null, PendingApprovalSources.DesignTask, true)]
     [InlineData(null, PendingApprovalSources.DesignReview, false)]
     [InlineData("DesignReview", PendingApprovalSources.DesignReview, false)]
+    [InlineData(null, PendingApprovalSources.Complaint, false)]
+    [InlineData("Quote,Complaint", PendingApprovalSources.Complaint, true)]
     public void Covers_OnlyDelegableSourcesInTheScope(string? sources, string source, bool expected) =>
         Assert.Equal(expected, ApprovalDelegationRules.Covers(sources, source));
 
@@ -25,6 +27,7 @@ public class ApprovalDelegationRulesTests
     [InlineData("Quote", "VariationOrder", false)]
     [InlineData(null, null, true)]
     [InlineData("Quote,CmSchedule", "VariationOrder,CmSchedule", true)]
+    [InlineData(null, "Complaint", false)]
     public void ScopesOverlap_WhenTheyShareASource(string? left, string? right, bool expected) =>
         Assert.Equal(expected, ApprovalDelegationRules.ScopesOverlap(left, right));
 

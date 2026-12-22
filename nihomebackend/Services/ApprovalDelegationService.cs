@@ -219,7 +219,10 @@ public sealed class ApprovalDelegationService(
         var active = await db.Users.AsNoTracking()
             .Where(user => user.IsActive && user.Id != delegatorId && user.RoleEntityId != null)
             .Select(user => user.Id).ToListAsync(ct);
-        var holders = (await HoldersOfSameRightsAsync(delegatorId, active, ct)).ToList();
+        var holders = (await HoldersOfSameRightsAsync(delegatorId, active, ct)).ToHashSet();
+        // A complaint handler may have no approval right at all; other handlers can still stand in for the tickets.
+        if (await permissions.HasAsync(delegatorId, ProjectComplaintService.HandlePermission, ct))
+            holders.UnionWith(await permissions.FilterByRolePermissionsAsync(active, [ProjectComplaintService.HandlePermission], ct));
         return await db.Users.AsNoTracking()
             .Where(user => holders.Contains(user.Id))
             .OrderBy(user => user.FullName ?? user.Email)
@@ -275,9 +278,6 @@ public sealed class ApprovalDelegationService(
         if (delegate_ is null || !delegate_.IsActive || delegate_.Id == delegator.Id)
             throw new ApprovalDelegationException("DELEGATION_DELEGATE_INVALID",
                 "Người nhận ủy quyền phải là một người khác đang hoạt động.");
-        if (!(await HoldersOfSameRightsAsync(delegator.Id, [delegate_.Id], ct)).Contains(delegate_.Id))
-            throw new ApprovalDelegationException("DELEGATION_PERMISSION_MISMATCH",
-                "Người nhận ủy quyền phải có đủ các quyền duyệt của người ủy quyền.");
 
         var today = await DisplaySettings.TodayAsync(db, ct);
         if (request.StartDate < today)
@@ -288,7 +288,17 @@ public sealed class ApprovalDelegationService(
         var requested = request.Sources.Select(source => source.Trim()).Where(source => source.Length > 0).Distinct().ToList();
         if (requested.Any(source => !ApprovalDelegationRules.DelegableSources.Contains(source)))
             throw new ApprovalDelegationException("DELEGATION_SCOPE_INVALID", "Phạm vi ủy quyền có loại phiếu không hỗ trợ.");
-        var sources = requested.Count == 0 || requested.Count == ApprovalDelegationRules.DelegableSources.Count
+        var handlesComplaints = requested.Contains(PendingApprovalSources.Complaint);
+        // A delegation for complaint handling alone asks for no approval right.
+        if ((!handlesComplaints || requested.Count > 1)
+            && !(await HoldersOfSameRightsAsync(delegator.Id, [delegate_.Id], ct)).Contains(delegate_.Id))
+            throw new ApprovalDelegationException("DELEGATION_PERMISSION_MISMATCH",
+                "Người nhận ủy quyền phải có đủ các quyền duyệt của người ủy quyền.");
+        if (handlesComplaints
+            && !await permissions.HasAsync(delegate_.Id, ProjectComplaintService.HandlePermission, ct))
+            throw new ApprovalDelegationException("DELEGATION_HANDLE_PERMISSION_MISSING",
+                "Người nhận xử lý thay khiếu nại, bảo hành phải có quyền Xử lý phiếu khiếu nại.");
+        var sources = requested.Count == 0 || requested.ToHashSet().SetEquals(ApprovalDelegationRules.ApprovalSources)
             ? null
             : string.Join(',', ApprovalDelegationRules.DelegableSources.Where(requested.Contains));
 

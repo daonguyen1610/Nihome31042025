@@ -33,6 +33,7 @@ import { formatDate, todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { matchesAllTerms } from "@/lib/searchMatch";
+import { ConstructionStatusBadge } from "@/pages/admin/construction/constructionUi";
 import {
   COMPLAINT_KINDS,
   complaintTurn,
@@ -419,6 +420,18 @@ function ComplaintRow({
           <span className="text-xs tabular-nums text-muted-foreground">
             {formatDate(item.receivedOn, lang)}
           </span>
+          {item.dueOn ? (
+            <>
+              <span className="max-w-40 text-xs tabular-nums text-muted-foreground">
+                {t("complaints.dueOnLabel")} {formatDate(item.dueOn, lang)}
+              </span>
+              {item.isOverdue ? (
+                <ConstructionStatusBadge tone="warning">
+                  {t("complaints.overdue")}
+                </ConstructionStatusBadge>
+              ) : null}
+            </>
+          ) : null}
         </span>
       </button>
     </li>
