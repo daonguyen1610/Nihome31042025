@@ -1,6 +1,7 @@
 import { useState } from "react";
 import Layout from "@/components/layout/Layout";
 import PageHeader from "@/components/PageHeader";
+import clientsHero from "@/assets/hero-clients.jpg";
 import { Quote, Building2, Globe2, Handshake, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
@@ -76,7 +77,12 @@ const Clients = () => {
 
   return (
     <Layout>
-      <PageHeader eyebrow={t("cli.eyebrow")} title={t("cli.title")} description={t("cli.desc")} />
+      <PageHeader
+        image={clientsHero}
+        eyebrow={t("cli.eyebrow")}
+        title={t("cli.title")}
+        description={t("cli.desc")}
+      />
 
       {/* Stats */}
       <section className="py-12 bg-background">
