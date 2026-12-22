@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { type DesignProjectScopeProps } from "./constructionScope";
 import { useI18n } from "@/lib/i18n";
+import { codedErrorMessage, isConcurrencyConflict } from "@/lib/apiError";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -77,6 +78,7 @@ import {
   type CreateSiteDiaryRequest,
   type MasterDataOption,
   type SiteDiaryListParams,
+  type SiteDiaryBulkArchiveFailure,
   type SiteDiaryResponse,
   type SiteDiaryStatus,
   type UpdateSiteDiaryRequest,
@@ -170,13 +172,20 @@ export const SiteDiaryPanel = ({
   const uiError = useUiError();
   const projectFilter = useContext(ConstructionProjectFilterContext);
   const { t, lang } = useI18n();
+  const mutationError = (err: unknown) =>
+    isConcurrencyConflict(err) ? t("common.error.CONCURRENT_UPDATE_RETRY") : uiError(err);
   const { toast } = useToast();
   const { has } = usePermissions();
   const canManage = has(ADMIN_PERMS.constructionDiaryManage);
   const canArchive = has(ADMIN_PERMS.constructionDiaryArchive);
   const canRestore = has(ADMIN_PERMS.constructionDiaryRestore);
   const canPurge = has(ADMIN_PERMS.constructionDiaryPurge);
-  const canConfirm = scope === "review" && has(ADMIN_PERMS.constructionDiaryConfirm);
+  const hasConfirmPermission = has(ADMIN_PERMS.constructionDiaryConfirm);
+  const isUnlocked = useCallback(
+    (row: SiteDiaryResponse) => row.status === "Draft" || hasConfirmPermission,
+    [hasConfirmPermission],
+  );
+  const canConfirm = scope === "review" && hasConfirmPermission;
   const currentUserId = useAppSelector((state) => state.auth.user?.userId);
   // The author or submitter of a diary does not confirm it; the server refuses that too.
   const isOwnDiary = (row: SiteDiaryResponse) =>
@@ -204,11 +213,13 @@ export const SiteDiaryPanel = ({
 
   // selection
   const [selected, setSelected] = useState<Set<number>>(new Set());
+  const selectableRows = canSelect ? rows.filter(isUnlocked) : [];
+  const selectedIds = selectableRows.filter((row) => selected.has(row.id)).map((row) => row.id);
   const [archiveTarget, setArchiveTarget] = useState<SiteDiaryResponse | number[] | null>(null);
   const [archiveReason, setArchiveReason] = useState("");
   const [archiving, setArchiving] = useState(false);
   const [archiveError, setArchiveError] = useState<string | null>(null);
-  const [archiveFailures, setArchiveFailures] = useState<number[]>([]);
+  const [archiveFailures, setArchiveFailures] = useState<SiteDiaryBulkArchiveFailure[]>([]);
   const trimmedReason = archiveReason.trim();
   const validArchiveReason =
     trimmedReason.length >= 3 && trimmedReason.length <= archiveReasonMaxLength;
@@ -233,7 +244,9 @@ export const SiteDiaryPanel = ({
     row: null,
   });
   const [actionBusy, setActionBusy] = useState(false);
-  const detailCanBeRestored = !!detail && restoreDeadline(detail) > Date.now();
+  const showDetailArchive = canArchive && !!detail && !detail.archivedAt;
+  const showDetailRestore =
+    canRestore && !!detail?.archivedAt && restoreDeadline(detail) > Date.now();
 
   // lookups
   const [weatherOptions, setWeatherOptions] = useState<MasterDataOption[]>([]);
@@ -278,7 +291,7 @@ export const SiteDiaryPanel = ({
       setRows(data.items ?? []);
       setTotal(data.total ?? 0);
       setStatusCounts(data.statusCounts ?? {});
-      const visible = new Set((data.items ?? []).map((r) => r.id));
+      const visible = new Set((data.items ?? []).filter(isUnlocked).map((r) => r.id));
       setSelected((prev) => {
         const next = new Set<number>();
         prev.forEach((id) => {
@@ -301,6 +314,7 @@ export const SiteDiaryPanel = ({
     startListRequest,
     page,
     archived,
+    isUnlocked,
     operationalProjectId,
     designProjectId,
     status,
@@ -447,7 +461,7 @@ export const SiteDiaryPanel = ({
       setDetail(updated);
       await fetchList();
     } catch (err) {
-      setDetailError(uiError(err));
+      setDetailError(mutationError(err));
     } finally {
       setDetailSaving(false);
     }
@@ -483,7 +497,7 @@ export const SiteDiaryPanel = ({
     } catch (err) {
       toast({
         title: t("common.error"),
-        description: uiError(err),
+        description: mutationError(err),
         variant: "destructive",
       });
     } finally {
@@ -501,7 +515,7 @@ export const SiteDiaryPanel = ({
     });
   };
   const toggleSelectAll = (checked: boolean) => {
-    if (checked) setSelected(new Set(rows.map((row) => row.id)));
+    if (checked) setSelected(new Set(selectableRows.map((row) => row.id)));
     else setSelected(new Set());
   };
   const openArchive = (target: SiteDiaryResponse | number[]) => {
@@ -527,7 +541,7 @@ export const SiteDiaryPanel = ({
             requested: groupNumber(data.requested),
           }),
         });
-        setArchiveFailures(data.failures.map(({ id }) => id));
+        setArchiveFailures(data.failures);
       } else {
         await adminApi.archiveSiteDiary(archiveTarget.id, trimmedReason);
         toast({ title: t("siteDiary.archived") });
@@ -537,7 +551,7 @@ export const SiteDiaryPanel = ({
       setSelected(new Set());
       await fetchList();
     } catch (err) {
-      setArchiveError(uiError(err));
+      setArchiveError(mutationError(err));
     } finally {
       setArchiving(false);
     }
@@ -792,16 +806,16 @@ export const SiteDiaryPanel = ({
                 {t("common.reset")}
               </Button>
             )}
-            {canSelect && !loading && !error && selected.size > 0 && (
+            {canSelect && !loading && !error && selectedIds.length > 0 && (
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => openArchive(Array.from(selected))}
+                onClick={() => openArchive(selectedIds)}
                 className="ml-auto"
                 data-testid="diary-bulk-archive"
               >
                 <Archive className="mr-2 h-4 w-4" />
-                {t("siteDiary.action.bulkArchive")} ({groupNumber(selected.size)})
+                {t("siteDiary.action.bulkArchive")} ({groupNumber(selectedIds.length)})
               </Button>
             )}
           </div>
@@ -809,9 +823,16 @@ export const SiteDiaryPanel = ({
 
         {archiveFailures.length > 0 && (
           <ul className="space-y-1 rounded-lg border bg-card p-3 text-sm" role="status">
-            {archiveFailures.map((id) => (
-              <li key={id}>{t("siteDiary.bulkArchiveUnavailable", { id })}</li>
-            ))}
+            {archiveFailures.map((failure) => {
+              const reason = codedErrorMessage(failure, t);
+              return (
+                <li key={failure.id}>
+                  {reason
+                    ? `#${failure.id} · ${reason}`
+                    : t("siteDiary.bulkArchiveUnavailable", { id: failure.id })}
+                </li>
+              );
+            })}
           </ul>
         )}
 
@@ -841,7 +862,7 @@ export const SiteDiaryPanel = ({
                         {formatDate(row.diaryDate, lang)}
                       </div>
                     </div>
-                    {canSelect ? (
+                    {canSelect && isUnlocked(row) ? (
                       <div>
                         <Checkbox
                           checked={selected.has(row.id)}
@@ -898,7 +919,7 @@ export const SiteDiaryPanel = ({
                         </Button>
                       </span>
                     )}
-                    {canArchive && !row.archivedAt && (
+                    {canArchive && !row.archivedAt && isUnlocked(row) && (
                       <Button variant="ghost" size="sm" onClick={() => openArchive(row)}>
                         <Archive className="mr-1 h-4 w-4" />
                         {t("siteDiary.action.archive")}
@@ -919,8 +940,11 @@ export const SiteDiaryPanel = ({
                         <th className="w-8 px-3 py-3">
                           <Checkbox
                             aria-label={t("siteDiary.action.selectAll")}
-                            disabled={rows.length === 0}
-                            checked={rows.length > 0 && selected.size === rows.length}
+                            disabled={selectableRows.length === 0}
+                            checked={
+                              selectableRows.length > 0 &&
+                              selectedIds.length === selectableRows.length
+                            }
                             onCheckedChange={(v) => toggleSelectAll(!!v)}
                             data-testid="diary-select-all"
                           />
@@ -947,11 +971,13 @@ export const SiteDiaryPanel = ({
                       >
                         {canSelect && (
                           <td className="px-3 py-3">
-                            <Checkbox
-                              checked={selected.has(row.id)}
-                              onCheckedChange={(v) => toggleSelect(row.id, !!v)}
-                              aria-label={`${t("common.selectItem")} · ${row.diaryDate.slice(0, 10)}`}
-                            />
+                            {isUnlocked(row) && (
+                              <Checkbox
+                                checked={selected.has(row.id)}
+                                onCheckedChange={(v) => toggleSelect(row.id, !!v)}
+                                aria-label={`${t("common.selectItem")} · ${row.diaryDate.slice(0, 10)}`}
+                              />
+                            )}
                           </td>
                         )}
                         <td className="whitespace-nowrap px-3 py-3 font-mono text-xs font-semibold tabular-nums text-foreground">
@@ -1030,7 +1056,7 @@ export const SiteDiaryPanel = ({
                                 </Button>
                               </span>
                             )}
-                            {canArchive && !row.archivedAt && (
+                            {canArchive && !row.archivedAt && isUnlocked(row) && (
                               <Button
                                 variant="ghost"
                                 size="icon"
@@ -1358,10 +1384,15 @@ export const SiteDiaryPanel = ({
                   )}
 
                   {detailError && <div className="text-sm text-destructive">{detailError}</div>}
+                  {(showDetailArchive || showDetailRestore) && !isUnlocked(detail) && (
+                    <p className="text-sm text-muted-foreground">
+                      {t("siteDiary.error.lockedNeedsConfirm")}
+                    </p>
+                  )}
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                     <div className="flex flex-wrap gap-2">
-                      {canArchive && !detail.archivedAt && (
+                      {showDetailArchive && isUnlocked(detail) && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -1372,7 +1403,7 @@ export const SiteDiaryPanel = ({
                           {t("siteDiary.action.archive")}
                         </Button>
                       )}
-                      {canRestore && detail.archivedAt && detailCanBeRestored && (
+                      {showDetailRestore && isUnlocked(detail) && (
                         <Button
                           variant="outline"
                           size="sm"

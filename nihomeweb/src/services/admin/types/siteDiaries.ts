@@ -100,6 +100,7 @@ export interface BulkArchiveSiteDiariesRequest {
 export interface SiteDiaryBulkArchiveFailure {
   id: number;
   message: string;
+  code?: string | null;
 }
 
 export interface SiteDiaryBulkArchiveResponse {

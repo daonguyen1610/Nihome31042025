@@ -90,7 +90,7 @@ public static class RbacSeeder
 
     /// <summary>
     /// Gives new actions of a module to every live role, department and group grant of an existing action.
-    /// Runs once, so a later revoke by an administrator stays.
+    /// Runs once. A role whose defaults also list the new action gets it back from the grow-only pass.
     /// </summary>
     private static void CopyGrants(AppDbContext db, string module, string source, params string[] actions)
     {

@@ -64,6 +64,23 @@ namespace nihomebackend.Migrations
             // Tasks disabled before the setting existed keep the 30 days they were promised.
             migrationBuilder.Sql(
                 "UPDATE [department_work_tasks] SET [RestoreUntil] = DATEADD(day, 30, [DisabledAt]) WHERE [DisabledAt] IS NOT NULL;");
+            // The seeder never overwrites a translation: fix only the text nobody edited.
+            migrationBuilder.Sql(
+                "UPDATE [translations] SET [Value] = N'Tạo/chỉnh sửa nhật ký và gửi duyệt.' " +
+                "WHERE [Key] = 'rbac.perm.construction.diary.manage.description' AND [LanguageCode] = 'vi' " +
+                "AND [Value] = N'Tạo/chỉnh sửa nhật ký, gửi duyệt và xoá bản ghi ở trạng thái Nháp.';");
+            migrationBuilder.Sql(
+                "UPDATE [translations] SET [Value] = N'Create / edit diaries and submit them for confirmation.' " +
+                "WHERE [Key] = 'rbac.perm.construction.diary.manage.description' AND [LanguageCode] = 'en' " +
+                "AND [Value] = N'Create / edit diaries, submit them for confirmation and delete Draft rows.';");
+            migrationBuilder.Sql(
+                "UPDATE [translations] SET [Value] = N'创建/编辑日志并提交确认。' " +
+                "WHERE [Key] = 'rbac.perm.construction.diary.manage.description' AND [LanguageCode] = 'zh' " +
+                "AND [Value] = N'创建/编辑日志、提交确认并删除草稿条目。';");
+            migrationBuilder.Sql(
+                "UPDATE [translations] SET [Value] = N'日誌の作成・編集と確認提出を行います。' " +
+                "WHERE [Key] = 'rbac.perm.construction.diary.manage.description' AND [LanguageCode] = 'ja' " +
+                "AND [Value] = N'日誌の作成・編集、確認提出、下書きの削除を行います。';");
 
             migrationBuilder.CreateIndex(
                 name: "IX_site_diaries_ArchivedByUserId",
@@ -102,6 +119,10 @@ namespace nihomebackend.Migrations
             migrationBuilder.Sql(
                 "IF EXISTS (SELECT 1 FROM [site_diaries] WHERE [ArchivedAt] IS NOT NULL) " +
                 "THROW 51000, 'Archived site diaries exist. Restore or delete them before rolling back.', 1;");
+            // The older code always uses 30 days, which would cut a longer deadline or revive a shorter one.
+            migrationBuilder.Sql(
+                "IF EXISTS (SELECT 1 FROM [department_work_tasks] WHERE [RestoreUntil] <> DATEADD(day, 30, [DisabledAt])) " +
+                "THROW 51000, 'Disabled tasks have a deadline other than 30 days. Restore or purge them before rolling back.', 1;");
 
             migrationBuilder.DropForeignKey(
                 name: "FK_site_diaries_users_ArchivedByUserId",

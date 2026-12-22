@@ -275,5 +275,13 @@
   {"key":"workPackages.view.board","category":"work-packages","vi":"Kanban","en":"Kanban","zh":"看板","ja":"カンバン"},
   {"key":"workPackages.view.cards","category":"work-packages","vi":"Thẻ","en":"Cards","zh":"卡片","ja":"カード"},
   {"key":"workPackages.board.label","category":"work-packages","vi":"Nhóm công việc theo trạng thái, kéo ngang để xem hết cột","en":"Work packages by status, scroll sideways to see every column","zh":"按状态分列的工作包，可横向滚动查看所有列","ja":"状態別の作業パッケージ。横にスクロールしてすべての列を表示"},
-  {"key":"workPackages.board.emptyColumn","category":"work-packages","vi":"Không có nhóm công việc.","en":"No work packages.","zh":"没有工作包。","ja":"作業パッケージはありません。"}
+  {"key":"workPackages.board.emptyColumn","category":"work-packages","vi":"Không có nhóm công việc.","en":"No work packages.","zh":"没有工作包。","ja":"作業パッケージはありません。"},
+  {
+    "key": "workPackages.task.restoreDeadline",
+    "category": "work-packages",
+    "vi": "Hạn khôi phục: {date}",
+    "en": "Restore by: {date}",
+    "zh": "恢复期限：{date}",
+    "ja": "復元期限：{date}"
+  }
 ]

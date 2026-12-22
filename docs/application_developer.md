@@ -1921,14 +1921,18 @@ vẫn kiểm tra quyền truy cập Dự án.
   `400 SITE_DIARY_ARCHIVE_REASON_INVALID` hoặc `409 SITE_DIARY_ALREADY_ARCHIVED`.
 - `POST /api/site-diaries/bulk-archive` cần cùng quyền và thay cho `/bulk-delete`.
   Thân `{ ids, reason }` nhận tối đa 100 ID. Trả `{ requested, archivedIds, failures }`.
-  Mỗi mục trong `failures` gồm `id` và `message`.
+  Mỗi mục trong `failures` gồm `id`, `message` và `code` (nếu có).
+- Lưu trữ hoặc khôi phục nhật ký Đã gửi hay Đã xác nhận cần thêm quyền
+  `construction.diary.confirm`. Thiếu quyền trả `403 SITE_DIARY_LOCKED_NEEDS_CONFIRM`; lưu trữ
+  hàng loạt ghi mã này vào `failures`.
 - `POST /api/site-diaries/{id}/restore` cần quyền `construction.diary.restore`.
   Trả nhật ký ở trạng thái cũ và bỏ qua kiểm tra BB-04. Lỗi có thể trả về là
   `409 SITE_DIARY_RESTORE_DATE_TAKEN`, `409 SITE_DIARY_RESTORE_EXPIRED` hoặc
   `400 SITE_DIARY_NOT_ARCHIVED`.
 - `GET /api/site-diaries/{id}/deletion-impact` và `DELETE /api/site-diaries/{id}`
   cần quyền `construction.diary.purge` và bản đã lưu trữ. `GET` trả `DeletionImpactResponse`.
-  `DELETE` nhận `{ planToken, confirmation }` và trả `204`, hoặc `409` khi kế hoạch đã đổi.
+  `DELETE` nhận `{ planToken, confirmation }` và trả `204`, hoặc
+  `409 SITE_DIARY_DELETION_PLAN_CHANGED` khi kế hoạch đã đổi.
 
 `GET /api/site-settings/archive-retention` (`system.settings.view`) trả `{ days, max }`.
 `PUT` (`system.settings.manage`) nhận `{ days }` và trả số ngày đã lưu cùng giới hạn.

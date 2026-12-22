@@ -31,6 +31,8 @@ public class SiteDiaryService(
     public const string RestoreExpiredCode = "SITE_DIARY_RESTORE_EXPIRED";
     public const string RestoreDateTakenCode = "SITE_DIARY_RESTORE_DATE_TAKEN";
     public const string NotArchivedCode = "SITE_DIARY_NOT_ARCHIVED";
+    public const string LockedNeedsConfirmCode = "SITE_DIARY_LOCKED_NEEDS_CONFIRM";
+    public const string DeletionPlanChangedCode = "SITE_DIARY_DELETION_PLAN_CHANGED";
     private const int MinArchiveReason = 3;
     private const int MaxArchiveReason = 500;
     private const string RestoreDateTakenMessage =
@@ -320,19 +322,29 @@ public class SiteDiaryService(
         return (await GetAsync(id, ct))!;
     }
 
-    public async Task<bool> ArchiveAsync(int id, string reason, int callerUserId, CancellationToken ct = default)
+    private const string LockedNeedsConfirmMessage =
+        "Nhật ký đã gửi hoặc đã xác nhận: cần thêm quyền xác nhận nhật ký để lưu trữ hoặc khôi phục.";
+
+    // Submitting locks a diary (MoM 19/11), so moving it needs the same right as reopening it.
+    private static bool IsLockedFor(SiteDiary diary, bool hasConfirm) =>
+        !hasConfirm && diary.Status != SiteDiaryStatus.Draft;
+
+    public async Task<bool> ArchiveAsync(
+        int id, string reason, int callerUserId, bool hasConfirm, CancellationToken ct = default)
     {
         var text = RequireArchiveReason(reason);
         var entity = await db.SiteDiaries.FirstOrDefaultAsync(d => d.Id == id, ct);
         if (entity is null) return false;
         if (entity.ArchivedAt is not null)
             throw new SiteDiaryOperationException("Nhật ký này đã được lưu trữ.", AlreadyArchivedCode);
+        if (IsLockedFor(entity, hasConfirm))
+            throw new SiteDiaryOperationException(LockedNeedsConfirmMessage, LockedNeedsConfirmCode);
         await MarkArchivedAsync([entity], text, callerUserId, ct);
         return true;
     }
 
     public async Task<SiteDiaryBulkArchiveResponse> BulkArchiveAsync(
-        IReadOnlyList<int> ids, string reason, int callerUserId, CancellationToken ct = default)
+        IReadOnlyList<int> ids, string reason, int callerUserId, bool hasConfirm, CancellationToken ct = default)
     {
         if (ids is null || ids.Count == 0)
             throw new SiteDiaryOperationException("Danh sách nhật ký cần lưu trữ là bắt buộc.");
@@ -352,18 +364,31 @@ public class SiteDiaryService(
                 Message = $"Nhật ký #{missing} không tồn tại hoặc đã được lưu trữ.",
             });
         }
+        foreach (var locked in rows.Where(r => IsLockedFor(r, hasConfirm)).ToList())
+        {
+            rows.Remove(locked);
+            response.Failures.Add(new SiteDiaryBulkArchiveFailure
+            {
+                Id = locked.Id,
+                Message = LockedNeedsConfirmMessage,
+                Code = LockedNeedsConfirmCode,
+            });
+        }
         if (rows.Count > 0) await MarkArchivedAsync(rows, text, callerUserId, ct);
         response.ArchivedIds.AddRange(rows.Select(r => r.Id));
         return response;
     }
 
-    public async Task<SiteDiaryResponse?> RestoreAsync(int id, int callerUserId, CancellationToken ct = default)
+    public async Task<SiteDiaryResponse?> RestoreAsync(
+        int id, int callerUserId, bool hasConfirm, CancellationToken ct = default)
     {
         await using var transaction = await BeginSerializableAsync(ct);
         var entity = await db.SiteDiaries.FirstOrDefaultAsync(d => d.Id == id, ct);
         if (entity is null) return null;
         if (entity.ArchivedAt is null)
             throw new SiteDiaryOperationException("Nhật ký này không nằm trong lưu trữ.", NotArchivedCode);
+        if (IsLockedFor(entity, hasConfirm))
+            throw new SiteDiaryOperationException(LockedNeedsConfirmMessage, LockedNeedsConfirmCode);
         if (entity.RestoreUntil <= DateTime.UtcNow)
             throw new SiteDiaryOperationException("Đã hết thời hạn khôi phục nhật ký này.", RestoreExpiredCode);
         if (await ActiveDiaries().AnyAsync(d => d.OperationalProjectId == entity.OperationalProjectId &&
@@ -384,9 +409,11 @@ public class SiteDiaryService(
         {
             throw new SiteDiaryOperationException(RestoreDateTakenMessage, RestoreDateTakenCode);
         }
-        if (transaction is not null) await transaction.CommitAsync(ct);
+        // Read before the commit, so nothing can fail between the restore and its audit entry.
+        var restored = await GetAsync(id, ct);
+        if (transaction is not null) await transaction.CommitAsync(CancellationToken.None);
         logger.LogInformation("SiteDiary {Id} restored by user {UserId}", id, callerUserId);
-        return await GetAsync(id, ct);
+        return restored;
     }
 
     public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(int id, CancellationToken ct = default)

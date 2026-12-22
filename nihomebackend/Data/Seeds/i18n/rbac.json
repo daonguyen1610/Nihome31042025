@@ -2178,10 +2178,10 @@
   {
     "key": "rbac.perm.construction.diary.manage.description",
     "category": "rbac",
-    "vi": "Tạo/chỉnh sửa nhật ký, gửi duyệt và xoá bản ghi ở trạng thái Nháp.",
-    "en": "Create / edit diaries, submit them for confirmation and delete Draft rows.",
-    "zh": "创建/编辑日志、提交确认并删除草稿条目。",
-    "ja": "日誌の作成・編集、確認提出、下書きの削除を行います。"
+    "vi": "Tạo/chỉnh sửa nhật ký và gửi duyệt.",
+    "en": "Create / edit diaries and submit them for confirmation.",
+    "zh": "创建/编辑日志并提交确认。",
+    "ja": "日誌の作成・編集と確認提出を行います。"
   },
   {
     "key": "rbac.perm.construction.diary.confirm.label",

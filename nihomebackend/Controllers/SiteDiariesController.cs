@@ -24,6 +24,7 @@ namespace NihomeBackend.Controllers;
 public class SiteDiariesController(
     ISiteDiaryService svc,
     IProjectAccessService projectAccess,
+    IPermissionService permissions,
     IAuditLogger audit) : ControllerBase
 {
     [HttpGet]
@@ -194,8 +195,9 @@ public class SiteDiariesController(
         if (GetUserId() is not { } userId) return Unauthorized();
         try
         {
-            if (!await svc.ArchiveAsync(id, request.Reason, userId, ct)) return NotFound();
-            await LogArchiveAsync("site-diary.archive", id, ct);
+            if (!await svc.ArchiveAsync(id, request.Reason, userId, await HasConfirmAsync(userId, ct), ct))
+                return NotFound();
+            await LogArchiveAsync("site-diary.archive", id);
             return NoContent();
         }
         catch (SiteDiaryOperationException ex)
@@ -213,8 +215,9 @@ public class SiteDiariesController(
         if (GetUserId() is not { } userId) return Unauthorized();
         try
         {
-            var result = await svc.BulkArchiveAsync(request.Ids ?? [], request.Reason, userId, ct);
-            foreach (var id in result.ArchivedIds) await LogArchiveAsync("site-diary.archive", id, ct);
+            var result = await svc.BulkArchiveAsync(
+                request.Ids ?? [], request.Reason, userId, await HasConfirmAsync(userId, ct), ct);
+            foreach (var id in result.ArchivedIds) await LogArchiveAsync("site-diary.archive", id);
             return Ok(result);
         }
         catch (SiteDiaryOperationException ex)
@@ -232,7 +235,7 @@ public class SiteDiariesController(
         try
         {
             var archived = await svc.GetAsync(id, ct);
-            var restored = await svc.RestoreAsync(id, userId, ct);
+            var restored = await svc.RestoreAsync(id, userId, await HasConfirmAsync(userId, ct), ct);
             if (restored is null) return NotFound();
             audit.Log(new AuditEvent
             {
@@ -247,6 +250,10 @@ public class SiteDiariesController(
         catch (SiteDiaryOperationException ex)
         {
             return Rejected(ex);
+        }
+        catch (Exception ex) when (SqlErrors.IsDeadlock(ex))
+        {
+            return Retry();
         }
     }
 
@@ -291,22 +298,34 @@ public class SiteDiariesController(
         }
         catch (DeletionPlanChangedException ex)
         {
-            return Conflict(new { message = ex.Message });
+            return Conflict(new { message = ex.Message, code = SiteDiaryService.DeletionPlanChangedCode });
+        }
+        catch (Exception ex) when (SqlErrors.IsDeadlock(ex))
+        {
+            return Retry();
         }
     }
 
     // The response carries the reason, the restore deadline and the status the diary keeps.
-    private async Task LogArchiveAsync(string action, int id, CancellationToken ct) => audit.Log(new AuditEvent
+    // Runs after the commit, so it ignores the request token.
+    private async Task LogArchiveAsync(string action, int id) => audit.Log(new AuditEvent
     {
         Action = action,
         ResourceType = EntityTypes.SiteDiary,
         ResourceId = id.ToString(),
         Message = $"Site diary #{id} archived.",
-        NewValue = await svc.GetAsync(id, ct),
+        NewValue = await svc.GetAsync(id, CancellationToken.None),
     });
 
+    private ConflictObjectResult Retry() => Conflict(new { code = SqlErrors.RetryCode, message = SqlErrors.RetryMessage });
+
+    private Task<bool> HasConfirmAsync(int userId, CancellationToken ct) =>
+        permissions.HasAsync(userId, "construction.diary.confirm", ct);
+
     private ObjectResult Rejected(SiteDiaryOperationException ex) =>
-        ex.Code is SiteDiaryService.RestoreExpiredCode or SiteDiaryService.RestoreDateTakenCode
+        ex.Code == SiteDiaryService.LockedNeedsConfirmCode
+            ? StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message, code = ex.Code })
+        : ex.Code is SiteDiaryService.RestoreExpiredCode or SiteDiaryService.RestoreDateTakenCode
             or SiteDiaryService.AlreadyArchivedCode
             ? Conflict(new { message = ex.Message, code = ex.Code })
             : BadRequest(new { message = ex.Message, code = ex.Code });

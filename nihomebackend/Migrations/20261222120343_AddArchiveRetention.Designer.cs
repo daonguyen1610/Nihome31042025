@@ -13415,6 +13415,7 @@ namespace nihomebackend.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
+                        .IsConcurrencyToken()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 

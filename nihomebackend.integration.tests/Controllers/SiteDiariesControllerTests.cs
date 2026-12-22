@@ -224,6 +224,12 @@ public class SiteDiariesControllerTests : IntegrationTestBase
         var id = await CreateDiaryAsync(projectId, "2026-07-15");
         (await Client.PostAsync($"/api/site-diaries/{id}/submit", null)).EnsureSuccessStatusCode();
 
+        // Submitting locks the diary: its author can no longer move it (MoM 19/11).
+        var locked = await Client.PostAsJsonAsync($"/api/site-diaries/{id}/archive", new { reason = "Nhập nhầm ngày" });
+        locked.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ReadJsonAsync(locked)).GetProperty("code").GetString().Should().Be("SITE_DIARY_LOCKED_NEEDS_CONFIRM");
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
         (await Client.PostAsJsonAsync($"/api/site-diaries/{id}/archive", new { reason = "" }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await Client.PostAsJsonAsync($"/api/site-diaries/{id}/archive", new { reason = "Nhập nhầm ngày" }))
@@ -263,6 +269,40 @@ public class SiteDiariesControllerTests : IntegrationTestBase
                 .OrderBy(log => log.Id).Select(log => log.Action).ToArrayAsync());
         }
         actions.Should().Equal("site-diary.archive", "site-diary.restore", "site-diary.archive", "site-diary.purge");
+        var first = await WithDbAsync(db => db.AuditLogs
+            .Where(log => log.ResourceId == id.ToString() && log.Action == "site-diary.archive")
+            .OrderBy(log => log.Id).FirstAsync());
+        var pmId = await WithDbAsync(db => db.Users
+            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["PM"])
+            .Select(user => user.Id).SingleAsync());
+        first.ActorUserId.Should().Be(pmId);
+        first.NewValueJson.Should().ContainEquivalentOf("restoreUntil").And.Contain("Submitted");
+    }
+
+    [Fact]
+    public async Task Restore_IsRefusedWhenTheDateIsTakenOrTheDeadlinePassed()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_COMMANDER"));
+        var projectId = await CreateProjectAsync();
+        var id = await CreateDiaryAsync(projectId, "2026-07-20");
+        (await Client.PostAsJsonAsync($"/api/site-diaries/{id}/archive", new { reason = "Nhập nhầm ngày" }))
+            .EnsureSuccessStatusCode();
+        var replacement = await CreateDiaryAsync(projectId, "2026-07-20");
+
+        var taken = await Client.PostAsync($"/api/site-diaries/{id}/restore", null);
+        taken.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(taken)).GetProperty("code").GetString().Should().Be("SITE_DIARY_RESTORE_DATE_TAKEN");
+
+        (await Client.PostAsJsonAsync($"/api/site-diaries/{replacement}/archive", new { reason = "Trùng nội dung" }))
+            .EnsureSuccessStatusCode();
+        await WithDbAsync(async db =>
+        {
+            (await db.SiteDiaries.SingleAsync(diary => diary.Id == id)).RestoreUntil = DateTime.UtcNow.AddMinutes(-1);
+            return await db.SaveChangesAsync();
+        });
+        var expired = await Client.PostAsync($"/api/site-diaries/{id}/restore", null);
+        expired.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(expired)).GetProperty("code").GetString().Should().Be("SITE_DIARY_RESTORE_EXPIRED");
     }
 
     [Fact]

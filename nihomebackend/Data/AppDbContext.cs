@@ -3799,6 +3799,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(d => d.Note).HasMaxLength(2000);
             b.Property(d => d.Status).HasConversion<string>().HasMaxLength(30);
             b.Property(d => d.ArchiveReason).HasMaxLength(500);
+            // Status decides who may archive, so a submit that lands first must fail the archive.
+            b.Property(d => d.Status).IsConcurrencyToken();
             // A submit or confirm that loaded the row before it was archived must not save over it.
             b.Property(d => d.ArchivedAt).IsConcurrencyToken();
             b.HasOne(d => d.ArchivedBy)

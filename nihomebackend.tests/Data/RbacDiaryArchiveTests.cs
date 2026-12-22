@@ -25,6 +25,9 @@ public class RbacDiaryArchiveTests : IDisposable
         Assert.Equal(Holders("manage"), Holders("restore"));
         Assert.Contains("SITE_COMMANDER:", Holders("archive"));
         Assert.Equal(["ADMIN:", "SUPER_ADMIN:"], Holders("purge"));
+        Assert.Equal(GroupHolders("manage"), GroupHolders("archive"));
+        Assert.Equal(GroupHolders("manage"), GroupHolders("restore"));
+        Assert.Empty(GroupHolders("purge").Except(["ADMIN", "SUPER_ADMIN"]));
     }
 
     [Fact]
@@ -55,6 +58,13 @@ public class RbacDiaryArchiveTests : IDisposable
 
         Assert.DoesNotContain("ACCOUNTANT:", Holders("archive"));
     }
+
+    private string[] GroupHolders(string action) => _db.RoleGroupPermissions
+        .Where(item => item.Permission.Module == Module && item.Permission.Action == action)
+        .Select(item => item.RoleGroup.Code)
+        .AsEnumerable()
+        .Order(StringComparer.Ordinal)
+        .ToArray();
 
     // "ROLE:DEPARTMENT", with an empty department for grants that do not depend on one.
     private string[] Holders(string action) => _db.RolePermissions

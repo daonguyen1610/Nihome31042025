@@ -63,6 +63,7 @@ test.describe("NIH-142 — Site Diary (real-user flow)", () => {
     );
 
     // ---------- 2. The site commander (BCH) writes and submits the diary in the browser ----------
+    await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
     await loginInBrowserAs(page, TEST_USERS.siteCommander);
     await page.goto(
       `${baseURL}/admin/construction/bch/operations?tab=diary&projectId=${operationalProjectId}`,
@@ -101,6 +102,8 @@ test.describe("NIH-142 — Site Diary (real-user flow)", () => {
     ]);
     // The BCH page has no review actions.
     await expect(page.getByTestId("diary-confirm")).toHaveCount(0);
+    await expect(page.getByText("cần thêm quyền xác nhận nhật ký")).toBeVisible();
+    await expect(page.getByTestId("diary-detail-archive")).toHaveCount(0);
     const commander = { Authorization: `Bearer ${await loginAs(TEST_USERS.siteCommander)}` };
     // The site commander keeps the diary but does not confirm it.
     expect(

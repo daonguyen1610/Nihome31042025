@@ -85,6 +85,8 @@ const CODED_ERRORS: Record<string, string> = {
   SITE_DIARY_RESTORE_DATE_TAKEN: "siteDiary.error.restoreDateTaken",
   SITE_DIARY_RESTORE_EXPIRED: "siteDiary.error.restoreExpired",
   SITE_DIARY_NOT_ARCHIVED: "siteDiary.error.notArchived",
+  SITE_DIARY_LOCKED_NEEDS_CONFIRM: "siteDiary.error.lockedNeedsConfirm",
+  SITE_DIARY_DELETION_PLAN_CHANGED: "siteDiary.error.deletionPlanChanged",
   ARCHIVE_RETENTION_DAYS_INVALID: "archiveRetention.error.invalidDays",
   DESIGN_PROJECT_WITHOUT_PROJECT: "designProjects.error.withoutProject",
   DESIGN_PROJECT_OTHER_PROJECT: "designProjects.error.otherProject",

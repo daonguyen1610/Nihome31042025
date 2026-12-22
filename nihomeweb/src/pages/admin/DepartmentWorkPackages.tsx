@@ -91,7 +91,7 @@ import { useToast } from "@/hooks/use-toast";
 import { newIdempotencyKey } from "@/lib/api";
 import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
-import { formatDate, numberFormatter } from "@/lib/displaySettings";
+import { formatDate, formatDateTime, numberFormatter } from "@/lib/displaySettings";
 import { formatFileSize, groupNumber } from "@/lib/numberFormat";
 import { translateError, useI18n } from "@/lib/i18n";
 import { isValidEmail } from "@/lib/validation";
@@ -663,6 +663,13 @@ const DepartmentWorkPackages = () => {
               {task.assigneeName} · {formatDate(task.plannedStart, lang, { timeZone: "UTC" })} →{" "}
               {formatDate(task.plannedEnd, lang, { timeZone: "UTC" })}
             </p>
+            {task.status === "Disabled" && task.restoreUntil && (
+              <p className="text-sm text-muted-foreground">
+                {t("workPackages.task.restoreDeadline", {
+                  date: formatDateTime(task.restoreUntil, lang),
+                })}
+              </p>
+            )}
             {(task.blockingPredecessorTaskIds ?? []).length > 0 && (
               <p className="text-sm text-warning-strong">
                 {t("workPackages.blockers.predecessors", {

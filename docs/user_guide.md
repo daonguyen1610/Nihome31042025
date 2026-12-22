@@ -1788,9 +1788,13 @@ Người lập hoặc người gửi nhật ký không tự xác nhận được
 xác nhận ở **Phòng CM → Tiến độ → Nhật ký**. Muốn sửa nhật ký Đã gửi hoặc Đã xác nhận,
 mở lại về Nháp. Tải ảnh từ camera trên mobile chưa có.
 
-Người có quyền lưu trữ có thể chọn **Lưu trữ nhật ký** ở mọi trạng thái hoặc chọn
+Người có quyền lưu trữ có thể chọn **Lưu trữ nhật ký** hoặc chọn
 nhiều dòng và bấm **Lưu trữ nhật ký đã chọn**. Nhập lý do từ 3 đến 500 ký tự.
 Dòng chuyển từ **Đang dùng** sang **Lưu trữ**, có nhãn **Đã lưu trữ**, lý do và hạn khôi phục.
+
+Nhật ký Nháp chỉ cần quyền lưu trữ hoặc khôi phục. Nhật ký Đã gửi hoặc Đã xác nhận
+cần thêm quyền xác nhận nhật ký. Theo mặc định, vai trò quản lý nhật ký được lưu trữ và
+khôi phục; chỉ Quản trị viên và Quản trị cấp cao được xóa vĩnh viễn.
 
 Mở chi tiết trong **Lưu trữ** để khôi phục hoặc xóa vĩnh viễn nếu có quyền tương ứng.
 **Khôi phục nhật ký** đưa bản ghi về trạng thái cũ. Nếu dự án đã có nhật ký đang dùng
