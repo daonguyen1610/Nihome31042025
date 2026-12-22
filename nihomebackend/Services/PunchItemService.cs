@@ -60,6 +60,8 @@ public class PunchItemService(
         }
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        if (p.DueFrom != null) q = q.Where(pi => pi.Deadline >= p.DueFrom);
+        if (p.DueTo != null) q = q.Where(pi => pi.Deadline <= p.DueTo);
         if (p.OpenOnly == true)
         {
             q = q.Where(pi => pi.Status != PunchStatus.Verified && pi.Status != PunchStatus.Cancelled);
@@ -311,6 +313,7 @@ public class PunchItemService(
     {
         var entity = await db.PunchItems.FirstOrDefaultAsync(pi => pi.Id == id, ct);
         if (entity is null) return false;
+        await RemoveHistoryAsync([id], ct);
         db.PunchItems.Remove(entity);
         await db.SaveChangesAsync(ct);
         logger.LogInformation("PunchItem {Id} deleted", id);
@@ -342,11 +345,19 @@ public class PunchItemService(
         }
         if (rows.Count > 0)
         {
+            await RemoveHistoryAsync([.. rows.Select(r => r.Id)], ct);
             db.PunchItems.RemoveRange(rows);
             await db.SaveChangesAsync(ct);
             response.Deleted = rows.Count;
         }
         return response;
+    }
+
+    // The files stay as Project documents, so they can be removed there and never disappear silently.
+    private async Task RemoveHistoryAsync(int[] ids, CancellationToken ct)
+    {
+        db.PunchEvidence.RemoveRange(await db.PunchEvidence.Where(e => ids.Contains(e.PunchItemId)).ToListAsync(ct));
+        db.PunchPins.RemoveRange(await db.PunchPins.Where(e => ids.Contains(e.PunchItemId)).ToListAsync(ct));
     }
 
     // ------------------------------ Helpers ---------------------------------

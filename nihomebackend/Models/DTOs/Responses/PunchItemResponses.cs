@@ -66,3 +66,38 @@ public class PunchItemBulkDeleteFailure
     public int Id { get; set; }
     public string Message { get; set; } = string.Empty;
 }
+
+public class PunchEvidenceResponse
+{
+    public bool Locked { get; set; }
+    public List<PunchEvidenceFileResponse> Files { get; set; } = [];
+    public List<PunchPinResponse> Pins { get; set; } = [];
+    /// <summary>Released drawings in force, the only ones a new pin may use.</summary>
+    public List<ConstructionDrawingResponse> Drawings { get; set; } = [];
+}
+
+public class PunchEvidenceFileResponse
+{
+    public int Id { get; set; }
+    public string FileName { get; set; } = string.Empty;
+    public string ContentType { get; set; } = string.Empty;
+    public long Size { get; set; }
+    public int ReopenCycle { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string? CreatedByName { get; set; }
+    public string SyncStatus { get; set; } = string.Empty;
+}
+
+public class PunchPinResponse
+{
+    public int Id { get; set; }
+    public int IfcReleaseItemId { get; set; }
+    public int Page { get; set; }
+    public decimal X { get; set; }
+    public decimal Y { get; set; }
+    public int ReopenCycle { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string? CreatedByName { get; set; }
+    /// <summary>Null when the caller may not see the drawing's design dossier.</summary>
+    public ConstructionDrawingResponse? Drawing { get; set; }
+}

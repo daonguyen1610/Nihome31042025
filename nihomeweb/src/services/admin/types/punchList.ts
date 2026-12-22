@@ -1,4 +1,34 @@
+import type { ConstructionDrawingResponse } from "./constructionTasks";
+
 export type PunchStatus = "Open" | "InProgress" | "Fixed" | "Verified" | "Cancelled";
+
+export interface PunchEvidenceResponse {
+  locked: boolean;
+  files: PunchEvidenceFile[];
+  pins: PunchPin[];
+  drawings: ConstructionDrawingResponse[];
+}
+
+export interface PunchEvidenceFile {
+  id: number;
+  fileName: string;
+  contentType: string;
+  reopenCycle: number;
+}
+
+export interface PunchPinPosition {
+  ifcReleaseItemId: number;
+  page: number;
+  x: number;
+  y: number;
+}
+
+export interface PunchPin extends PunchPinPosition {
+  id: number;
+  reopenCycle: number;
+  createdAt: string;
+  drawing: ConstructionDrawingResponse | null;
+}
 
 export type PunchSeverity = "Low" | "Medium" | "High" | "Critical";
 
@@ -59,6 +89,8 @@ export interface PunchItemListParams {
   severity?: string;
   openOnly?: boolean;
   overdueOnly?: boolean;
+  dueFrom?: string;
+  dueTo?: string;
   search?: string;
   page?: number;
   pageSize?: number;

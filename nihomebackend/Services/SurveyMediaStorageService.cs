@@ -118,7 +118,7 @@ public sealed class SurveyMediaStorageService(IWebHostEnvironment environment) :
         if (File.Exists(path)) File.Delete(path);
     }
 
-    private static async Task<bool> HasExpectedSignatureAsync(
+    internal static async Task<bool> HasExpectedSignatureAsync(
         IFormFile file, string extension, CancellationToken ct)
     {
         var header = new byte[32];

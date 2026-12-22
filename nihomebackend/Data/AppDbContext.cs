@@ -257,6 +257,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<SiteDiary> SiteDiaries => Set<SiteDiary>();
 
     public DbSet<PunchItem> PunchItems => Set<PunchItem>();
+    public DbSet<PunchEvidence> PunchEvidence => Set<PunchEvidence>();
+    public DbSet<PunchPin> PunchPins => Set<PunchPin>();
 
     public DbSet<HseViolation> HseViolations => Set<HseViolation>();
     public DbSet<HseViolationEvent> HseViolationEvents => Set<HseViolationEvent>();
@@ -3829,6 +3831,26 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(d => d.Status);
         });
 
+        modelBuilder.Entity<PunchEvidence>(b =>
+        {
+            b.ToTable("punch_evidence");
+            b.Property(e => e.Sha256).HasMaxLength(64).IsRequired();
+            b.HasIndex(e => new { e.PunchItemId, e.ReopenCycle, e.Sha256 }).IsUnique();
+            b.HasOne(e => e.PunchItem).WithMany().HasForeignKey(e => e.PunchItemId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(e => e.ProjectDocument).WithMany().HasForeignKey(e => e.ProjectDocumentId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(e => e.CreatedBy).WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PunchPin>(b =>
+        {
+            b.ToTable("punch_pins");
+            b.Property(e => e.X).HasPrecision(7, 6);
+            b.Property(e => e.Y).HasPrecision(7, 6);
+            b.HasOne(e => e.PunchItem).WithMany().HasForeignKey(e => e.PunchItemId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(e => e.IfcReleaseItem).WithMany().HasForeignKey(e => e.IfcReleaseItemId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(e => e.CreatedBy).WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<PunchItem>(b =>
         {
             b.ToTable("punch_items");
@@ -3846,6 +3868,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             // A second writer that read the old row must not replace a sign-off or the dossier attached with it.
             b.Property(p => p.Status).IsConcurrencyToken();
             b.Property(p => p.DesignProjectId).IsConcurrencyToken();
+            // A verify and reopen leave Status as it was; the cycle still moves on.
+            b.Property(p => p.ReopenCount).IsConcurrencyToken();
 
             b.HasOne(p => p.DesignProject)
                 .WithMany()

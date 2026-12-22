@@ -70,6 +70,44 @@ public class PunchItem
     public int? UpdatedByUserId { get; set; }
 }
 
+/// <summary>Photo or video of a punch item. Rows are never changed, so earlier reopen cycles stay readable.</summary>
+public class PunchEvidence
+{
+    public int Id { get; set; }
+    public int PunchItemId { get; set; }
+    public PunchItem PunchItem { get; set; } = null!;
+    public long ProjectDocumentId { get; set; }
+    public ProjectDocument ProjectDocument { get; set; } = null!;
+    public string Sha256 { get; set; } = string.Empty;
+
+    /// <summary><see cref="PunchItem.ReopenCount"/> when the file was added.</summary>
+    public int ReopenCycle { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public int CreatedByUserId { get; set; }
+    public ApplicationUser? CreatedBy { get; set; }
+}
+
+/// <summary>
+/// Where the defect sits on one released IFC drawing. Moving the pin adds a row; the newest one is current.
+/// </summary>
+public class PunchPin
+{
+    public int Id { get; set; }
+    public int PunchItemId { get; set; }
+    public PunchItem PunchItem { get; set; } = null!;
+    public int IfcReleaseItemId { get; set; }
+    public IfcReleaseItem IfcReleaseItem { get; set; } = null!;
+    public int Page { get; set; }
+
+    /// <summary>Fraction of the page width and height, so the pin does not depend on zoom.</summary>
+    public decimal X { get; set; }
+    public decimal Y { get; set; }
+    public int ReopenCycle { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public int CreatedByUserId { get; set; }
+    public ApplicationUser? CreatedBy { get; set; }
+}
+
 /// <summary>Severity ladder — used for both sort and colour.</summary>
 public enum PunchSeverity
 {

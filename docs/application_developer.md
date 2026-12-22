@@ -4652,3 +4652,21 @@ Kế hoạch chỉ đóng khi mọi tiêu chí trong phạm vi đã xác nhận 
 | 12 Giao hàng/Drive | DRIVE-01/02/03, RELEASE-01 |
 | 13 Hiện vật NICON | PLAN-01, ISO-01, BOQ-01, DESIGN-03, LEGAL-01 |
 | 14 Điểm chưa rõ | Bảng 20.2 và gói bị ảnh hưởng |
+
+## Punch list evidence and drawing pins (issue #750)
+
+Routes under `/api/punch-items/{id}`. Every route first checks that the caller may see the punch item and answers `404` otherwise.
+
+| Route | Permission | Notes |
+|---|---|---|
+| `GET /evidence` | `construction.punch.view` | `locked`, `files`, `pins` (newest first), `drawings` (released IFC items that accept a new pin) |
+| `POST /evidence` | `construction.punch.manage` | multipart `file`; JPG, PNG, MP4, MOV up to 100 MB; `204`; the same bytes in the same reopen cycle are not added twice |
+| `GET /evidence/{evidenceId}/content` | `construction.punch.view` | file bytes |
+| `POST /pins` | `construction.punch.manage` | `{ ifcReleaseItemId, page, x, y }`, `x` and `y` are page fractions from 0 to 1; `204` |
+| `GET /plans/{ifcReleaseItemId}/content` | `construction.punch.view` | released drawing bytes, checked against the release SHA-256 |
+
+Error codes: `PUNCH_EVIDENCE_INVALID`, `PUNCH_PIN_INVALID`, `PUNCH_LOCKED`, `PUNCH_CHANGED` (`409`), `PUNCH_EVIDENCE_MISSING` (`409`), `DRIVE_FILE_MISSING` (`409`), `IFC_RELEASED_FILE_CHANGED` (`409`).
+
+`drawings` lists only current released items that have a file other than DWG and a release checksum; `POST /pins` accepts no other item, and `page`, `x` and `y` are required. `GET /api/punch-items` also takes `dueFrom` and `dueTo` (deadline range, both ends included).
+
+Evidence files are project documents (category `ConstructionAcceptance`, source module `Construction`). Tables `punch_evidence` and `punch_pins` are append-only while the item exists; deleting a punch item removes their rows and the files stay as project documents until removed there; deleting a Project removes the rows together with its documents; deleting a design dossier removes the pins on its drawings.

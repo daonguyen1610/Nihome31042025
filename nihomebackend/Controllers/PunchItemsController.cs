@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Authorization;
 using NihomeBackend.Constants;
@@ -24,6 +25,7 @@ namespace NihomeBackend.Controllers;
 [Authorize]
 public class PunchItemsController(
     IPunchItemService svc,
+    IPunchEvidenceService evidence,
     IProjectAccessService projectAccess,
     IAuditLogger audit) : ControllerBase
 {
@@ -211,6 +213,14 @@ public class PunchItemsController(
             });
             return NoContent();
         }
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException is SqlException { Number: 547 })
+        {
+            return Changed();
+        }
+        catch (Exception ex) when (SqlErrors.IsDeadlock(ex))
+        {
+            return Changed();
+        }
         catch (PunchItemOperationException ex)
         {
             return OperationFailure(ex);
@@ -235,11 +245,158 @@ public class PunchItemsController(
             });
             return Ok(result);
         }
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException is SqlException { Number: 547 })
+        {
+            return Changed();
+        }
+        catch (Exception ex) when (SqlErrors.IsDeadlock(ex))
+        {
+            return Changed();
+        }
         catch (PunchItemOperationException ex)
         {
             return OperationFailure(ex);
         }
     }
+
+    [HttpGet("{id:int}/evidence")]
+    [RequirePermission("construction.punch", "view")]
+    public async Task<ActionResult<PunchEvidenceResponse>> Evidence(int id, CancellationToken ct)
+    {
+        if (!await CanAccessAsync([id], ct)) return NotFound();
+        var found = await evidence.GetAsync(id, await VisibleDossiersAsync(ct), ct);
+        return found is null ? NotFound() : Ok(found);
+    }
+
+    [HttpPost("{id:int}/evidence")]
+    [RequirePermission("construction.punch", "manage")]
+    [RequestSizeLimit(ProjectDocumentStorageService.MaxFileSize + 1024 * 1024)]
+    public async Task<IActionResult> AddEvidence(int id, IFormFile? file, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await CanAccessAsync([id], ct)) return NotFound();
+        try
+        {
+            if (!await evidence.AddAsync(id, file, userId.Value, ct)) return NotFound();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Changed();
+        }
+        // The record or its drawing was deleted mid-request (547), or this request lost a deadlock (1205).
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 547 })
+        {
+            return Changed();
+        }
+        catch (Exception ex) when (SqlErrors.IsDeadlock(ex))
+        {
+            return Changed();
+        }
+        catch (PunchItemOperationException ex)
+        {
+            return OperationFailure(ex);
+        }
+        catch (ProjectDocumentValidationException ex)
+        {
+            return BadRequest(new { code = PunchEvidenceService.FileInvalidCode, message = ex.Message });
+        }
+        audit.Log(new AuditEvent
+        {
+            Action = "punch-item.evidence.add",
+            ResourceType = EntityTypes.PunchItem,
+            ResourceId = id.ToString(),
+            Message = $"Evidence added to punch #{id}.",
+        });
+        return NoContent();
+    }
+
+    [HttpGet("{id:int}/evidence/{evidenceId:int}/content")]
+    [RequirePermission("construction.punch", "view")]
+    public async Task<IActionResult> EvidenceContent(int id, int evidenceId, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await CanAccessAsync([id], ct)) return NotFound();
+        try
+        {
+            var file = await evidence.DownloadAsync(id, evidenceId, userId.Value, ct);
+            if (file is null) return NotFound();
+            Response.ContentType = file.ContentType;
+            await file.WriteToAsync(Response.Body, ct);
+            return new EmptyResult();
+        }
+        catch (ProjectDocumentConflictException ex)
+        {
+            Response.ContentType = null;
+            return Conflict(new { code = "PUNCH_EVIDENCE_MISSING", message = ex.Message });
+        }
+        catch (Google.GoogleApiException ex) when (
+            ex.HttpStatusCode == System.Net.HttpStatusCode.NotFound && !Response.HasStarted)
+        {
+            // A preset file content type would leave no formatter for the JSON body.
+            Response.ContentType = null;
+            return Conflict(new { code = "DRIVE_FILE_MISSING", message = new ProjectDocumentFileMissingException().Message });
+        }
+    }
+
+    [HttpPost("{id:int}/pins")]
+    [RequirePermission("construction.punch", "manage")]
+    public async Task<IActionResult> Pin(int id, [FromBody] SetPunchPinRequest request, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await CanAccessAsync([id], ct)) return NotFound();
+        try
+        {
+            if (!await evidence.PinAsync(id, request, userId.Value, await VisibleDossiersAsync(ct), ct)) return NotFound();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Changed();
+        }
+        // The record or its drawing was deleted mid-request (547), or this request lost a deadlock (1205).
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 547 })
+        {
+            return Changed();
+        }
+        catch (Exception ex) when (SqlErrors.IsDeadlock(ex))
+        {
+            return Changed();
+        }
+        catch (PunchItemOperationException ex)
+        {
+            return OperationFailure(ex);
+        }
+        audit.Log(new AuditEvent
+        {
+            Action = "punch-item.pin",
+            ResourceType = EntityTypes.PunchItem,
+            ResourceId = id.ToString(),
+            Message = $"Punch #{id} pinned on IFC item {request.IfcReleaseItemId}, page {request.Page}.",
+            NewValue = request,
+        });
+        return NoContent();
+    }
+
+    [HttpGet("{id:int}/plans/{itemId:int}/content")]
+    [RequirePermission("construction.punch", "view")]
+    public async Task<IActionResult> PlanContent(int id, int itemId, CancellationToken ct)
+    {
+        if (!await CanAccessAsync([id], ct)) return NotFound();
+        try
+        {
+            var plan = await evidence.OpenPlanAsync(id, itemId, await VisibleDossiersAsync(ct), ct);
+            return plan is null ? NotFound() : File(plan.Content, plan.ContentType, plan.FileName);
+        }
+        catch (PunchItemOperationException ex)
+        {
+            return Conflict(new { code = ex.Code, message = ex.Message });
+        }
+    }
+
+    private async Task<IReadOnlySet<int>> VisibleDossiersAsync(CancellationToken ct) =>
+        (await projectAccess.GetAccessibleDesignProjectIdsAsync(GetUserId()!.Value, ct)).ToHashSet();
 
     private ConflictObjectResult Changed() => Conflict(new
     {
