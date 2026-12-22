@@ -50,7 +50,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
                     contract.OperationalProjectId == item.OperationalProjectId) &&
                 item.Direction == ConstructionQsDirection.Downstream &&
                 item.Status == ConstructionReviewStatus.CmApproved && item.RecordState == ConstructionQsRecordState.Active &&
-                item.IsActiveLineage)
+                item.IsActiveLineage && item.AdjustmentKind != ConstructionQsAdjustmentKind.Reversal)
             .OrderBy(item => item.Code).ThenBy(item => item.Id)
             .Select(item => new PaymentQsOption(item.Id, item.ContractId, item.Code, item.CertifiedAmount))
             .ToListAsync(ct);
@@ -246,6 +246,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         if (entity.ConstructionQsBatchId.HasValue && !await ValidPaymentQsAsync(
                 entity.ConstructionQsBatchId.Value, entity.ContractId, ct))
             throw new FinanceOperationException("QS phải trả đã thay thế hoặc không còn hiệu lực; cần tạo và duyệt revision mới trước khi chi.");
+        await PaymentCeilings.EnsureAsync(db, entity, PaymentCeilings.CountedAtPayment, ct);
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         var from = entity.Status;
         entity.Status = PaymentRequestStatus.Paid;
@@ -464,6 +465,8 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
     private async Task<PaymentRequestResponse?> TransitionPaymentAsync(
         int id, FinanceTransitionRequest request, int userId, PaymentRequestStatus target, CancellationToken ct)
     {
+        // The ceiling check and the status change must not interleave with another payment of the contract.
+        await using var transaction = await BeginSerializableAsync(ct);
         var accessibleProjectIds = (await projectAccess.GetAccessibleOperationalProjectIdsAsync(userId, ct)).ToArray();
         var entity = await db.PaymentRequests.Include(item => item.Attachments).SingleOrDefaultAsync(item =>
             item.Id == id && item.Contract.OperationalProjectId.HasValue &&
@@ -483,6 +486,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
             if (entity.ConstructionQsBatchId.HasValue && !await ValidPaymentQsAsync(
                     entity.ConstructionQsBatchId.Value, entity.ContractId, ct))
                 throw new FinanceOperationException("QS phải trả đã liên kết không còn được CM duyệt hoặc không thuộc hợp đồng.");
+            await PaymentCeilings.EnsureAsync(db, entity, PaymentCeilings.CountedAtValidation, ct);
         }
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         var now = DateTime.UtcNow;
@@ -501,6 +505,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         entity.UpdatedAt = now;
         entity.Events.Add(NewPaymentEvent(from, target, userId, request.Reason, now));
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetPaymentAsync(id, ct);
     }
 
@@ -544,7 +549,8 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
             item.ContractId == contractId && db.Contracts.Any(contract => contract.Id == contractId &&
                 contract.OperationalProjectId == item.OperationalProjectId) &&
             item.Direction == ConstructionQsDirection.Downstream && item.Status == ConstructionReviewStatus.CmApproved &&
-            item.RecordState == ConstructionQsRecordState.Active && item.IsActiveLineage, ct);
+            item.RecordState == ConstructionQsRecordState.Active && item.IsActiveLineage &&
+            item.AdjustmentKind != ConstructionQsAdjustmentKind.Reversal, ct);
 
     private async Task ValidateCorrectionAsync(AccountingCorrectionUpsertRequest request, CancellationToken ct)
     {

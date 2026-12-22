@@ -83,6 +83,7 @@ public sealed class PaymentBatchesController(
             return Ok(value);
         }
         catch (ContractValidationException ex) when (ApprovalEmailErrors.BodyOf(ex) is { } body) { return BadRequest(body); }
-        catch (FinanceOperationException ex) { return StatusCode(ex.Status, new { code = ex.Code, message = ex.Message }); }
+        catch (FinanceOperationException ex) { return StatusCode(ex.Status, new { code = ex.Code, message = ex.Message, @params = ex.Values }); }
+        catch (Exception ex) when (SqlErrors.IsDeadlock(ex)) { return Conflict(new { code = SqlErrors.RetryCode, message = SqlErrors.RetryMessage }); }
     }
 }

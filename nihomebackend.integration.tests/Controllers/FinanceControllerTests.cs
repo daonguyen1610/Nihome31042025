@@ -220,6 +220,30 @@ public sealed class FinanceControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Validate_OverTheContractValue_IsRefusedWithItsCodeAndChangesNothing()
+    {
+        var fixture = await CreateFixtureAsync();
+        await WithDbAsync(async db =>
+        {
+            (await db.Contracts.SingleAsync(x => x.Id == fixture.ContractId)).Value = 500m;
+            return await db.SaveChangesAsync();
+        });
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ACCOUNTANT"));
+        var submitted = await TransitionAsync("payment-requests", await CreatePaymentAsync(fixture), "submit");
+        var id = submitted.GetProperty("id").GetInt32();
+
+        using var response = await SendAsync(HttpMethod.Post, $"/api/finance/payment-requests/{id}/validate",
+            new { rowVersion = submitted.GetProperty("rowVersion").GetString() });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var body = await ReadJsonAsync(response);
+        body.GetProperty("code").GetString().Should().Be("PAYMENT_OVER_CONTRACT");
+        body.GetProperty("params").GetProperty("excess").GetString().Should().Be("500");
+        (await WithDbAsync(db => db.PaymentRequests.AsNoTracking().SingleAsync(x => x.Id == id)))
+            .Status.Should().Be(PaymentRequestStatus.UnderValidation);
+    }
+
+    [Fact]
     public async Task PaymentLifecycle_EnforcesSelfApprovalAndPaidImmutability()
     {
         var fixture = await CreateFixtureAsync();

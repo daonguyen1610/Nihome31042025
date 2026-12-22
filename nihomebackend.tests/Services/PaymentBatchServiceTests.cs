@@ -133,6 +133,7 @@ public class PaymentBatchServiceTests
             {
                 ContractNumber = $"HD-{index}",
                 Direction = ContractDirection.Downstream,
+                Value = 1_000_000m,
                 OperationalProject = new OperationalProject { Code = $"PJ-{index}", Name = $"Project {index}" },
             },
             Vendor = new Vendor { VendorCode = $"V-{index}", CompanyName = $"Vendor {index}" },

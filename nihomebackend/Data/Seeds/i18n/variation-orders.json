@@ -654,5 +654,165 @@
     "en": "Internal, no appendix",
     "zh": "内部，无附录",
     "ja": "社内（付属書なし）"
+  },
+  {
+    "key": "variationOrders.client.confirmed",
+    "category": "variationOrders",
+    "vi": "CĐT đã xác nhận ngày {date} (người ghi: {name}).",
+    "en": "The client confirmed on {date} (recorded by {name}).",
+    "zh": "业主已于 {date} 确认（记录人：{name}）。",
+    "ja": "発注者は {date} に確認しました（記録者：{name}）。"
+  },
+  {
+    "key": "variationOrders.client.missing",
+    "category": "variationOrders",
+    "vi": "Chưa ghi xác nhận của CĐT. Khối lượng tăng của VO này chưa đưa vào đợt thanh toán đầu ra được.",
+    "en": "The client's confirmation is not recorded. The added quantity cannot be billed to the client yet.",
+    "zh": "尚未记录业主确认。本变更单增加的数量暂不能向业主结算。",
+    "ja": "発注者の確認が未記録です。この VO の増加数量はまだ請求できません。"
+  },
+  {
+    "key": "variationOrders.client.record",
+    "category": "variationOrders",
+    "vi": "Ghi xác nhận của CĐT",
+    "en": "Record client confirmation",
+    "zh": "记录业主确认",
+    "ja": "発注者の確認を記録"
+  },
+  {
+    "key": "variationOrders.client.recordAgain",
+    "category": "variationOrders",
+    "vi": "Ghi lại xác nhận",
+    "en": "Record again",
+    "zh": "重新记录确认",
+    "ja": "確認を記録し直す"
+  },
+  {
+    "key": "variationOrders.client.recordHint",
+    "category": "variationOrders",
+    "vi": "Đính kèm bản đã có chữ ký của CĐT và ngày CĐT xác nhận.",
+    "en": "Attach the copy the client signed and the date they confirmed.",
+    "zh": "请附上业主签字的文件并填写确认日期。",
+    "ja": "発注者が署名した文書と確認日を添付してください。"
+  },
+  {
+    "key": "variationOrders.client.date",
+    "category": "variationOrders",
+    "vi": "Ngày CĐT xác nhận",
+    "en": "Date the client confirmed",
+    "zh": "业主确认日期",
+    "ja": "発注者の確認日"
+  },
+  {
+    "key": "variationOrders.client.file",
+    "category": "variationOrders",
+    "vi": "Tệp bản đã ký",
+    "en": "Signed file",
+    "zh": "签字文件",
+    "ja": "署名済みファイル"
+  },
+  {
+    "key": "variationOrders.client.download",
+    "category": "variationOrders",
+    "vi": "Tải bản đã ký",
+    "en": "Download signed file",
+    "zh": "下载签字文件",
+    "ja": "署名済みファイルをダウンロード"
+  },
+  {
+    "key": "variationOrders.client.withdraw",
+    "category": "variationOrders",
+    "vi": "Thu hồi xác nhận",
+    "en": "Withdraw confirmation",
+    "zh": "撤回确认",
+    "ja": "確認を取り下げる"
+  },
+  {
+    "key": "variationOrders.client.withdrawHint",
+    "category": "variationOrders",
+    "vi": "Đợt QS đầu ra đang nháp hoặc chờ Phòng CM sẽ được kiểm lại theo mức mới; đợt đã duyệt giữ nguyên.",
+    "en": "Draft batches and batches waiting for CM are checked against the new limit; approved batches stay as they are.",
+    "zh": "草稿批次和待 CM 审核的批次将按新上限重新校验；已批准批次保持不变。",
+    "ja": "下書きと CM 審査待ちのバッチは新しい上限で再確認されます。承認済みバッチは変わりません。"
+  },
+  {
+    "key": "variationOrders.client.reason",
+    "category": "variationOrders",
+    "vi": "Lý do thu hồi (ít nhất 3 ký tự)",
+    "en": "Reason for withdrawing (at least 3 characters)",
+    "zh": "撤回原因（至少 3 个字符）",
+    "ja": "取り下げ理由（3 文字以上）"
+  },
+  {
+    "key": "variationOrders.client.saved",
+    "category": "variationOrders",
+    "vi": "Đã ghi xác nhận của CĐT.",
+    "en": "Client confirmation recorded.",
+    "zh": "已记录业主确认。",
+    "ja": "発注者の確認を記録しました。"
+  },
+  {
+    "key": "variationOrders.client.withdrawn",
+    "category": "variationOrders",
+    "vi": "Đã thu hồi xác nhận của CĐT.",
+    "en": "Client confirmation withdrawn.",
+    "zh": "已撤回业主确认。",
+    "ja": "発注者の確認を取り下げました。"
+  },
+  {
+    "key": "variationOrders.client.error.VO_CONFIRMATION_NOT_ALLOWED",
+    "category": "variationOrders",
+    "vi": "Phát sinh {code} không ở trạng thái ghi hoặc thu hồi xác nhận được. Chỉ áp dụng cho phát sinh đã duyệt và có đổi giá với CĐT.",
+    "en": "Variation order {code} cannot record or withdraw a confirmation now. This applies only to approved variation orders that change the client price.",
+    "zh": "变更单 {code} 当前不能记录或撤回确认。仅适用于已批准且改变业主价格的变更单。",
+    "ja": "VO {code} は現在、確認の記録や取り下げができません。承認済みで発注者の金額が変わる VO のみが対象です。"
+  },
+  {
+    "key": "variationOrders.client.error.VO_CONFIRMATION_DATE_INVALID",
+    "category": "variationOrders",
+    "vi": "Nhập ngày CĐT xác nhận, không sau hôm nay ({today}).",
+    "en": "Enter the date the client confirmed, not after today ({today}).",
+    "zh": "请输入业主确认日期，不得晚于今天（{today}）。",
+    "ja": "発注者の確認日を入力してください。本日（{today}）より後は指定できません。"
+  },
+  {
+    "key": "variationOrders.client.error.VO_CONFIRMATION_FILE_REQUIRED",
+    "category": "variationOrders",
+    "vi": "Chọn tệp bản xác nhận CĐT đã ký.",
+    "en": "Choose the file the client signed.",
+    "zh": "请选择业主签字的确认文件。",
+    "ja": "発注者が署名した確認ファイルを選択してください。"
+  },
+  {
+    "key": "variationOrders.client.error.VO_CONFIRMATION_FILE_TOO_LARGE",
+    "category": "variationOrders",
+    "vi": "Tệp vượt giới hạn {maxMb} MB. Hãy nén hoặc tách tệp rồi tải lên lại.",
+    "en": "The file is over the {maxMb} MB limit. Compress or split it and upload again.",
+    "zh": "文件超过 {maxMb} MB 限制。请压缩或拆分后重新上传。",
+    "ja": "ファイルが上限の {maxMb} MB を超えています。圧縮または分割して再アップロードしてください。"
+  },
+  {
+    "key": "variationOrders.client.error.VO_CONFIRMATION_FILE_TYPE",
+    "category": "variationOrders",
+    "vi": "Tệp “{fileName}” có định dạng không được phép tải lên. Hãy dùng PDF hoặc ảnh.",
+    "en": "The format of “{fileName}” is not allowed. Use a PDF or an image.",
+    "zh": "不允许上传“{fileName}”的文件格式。请使用 PDF 或图片。",
+    "ja": "「{fileName}」の形式はアップロードできません。PDF または画像を使用してください。"
+  },
+  {
+    "key": "variationOrders.client.error.VO_CONFIRMATION_REASON_REQUIRED",
+    "category": "variationOrders",
+    "vi": "Nhập lý do thu hồi, ít nhất 3 ký tự.",
+    "en": "Enter a reason of at least 3 characters.",
+    "zh": "请输入至少 3 个字符的撤回原因。",
+    "ja": "取り下げ理由を3文字以上で入力してください。"
+  },
+  {
+    "key": "variationOrders.client.error.VO_CONFIRMATION_PROJECT_CLOSED",
+    "category": "variationOrders",
+    "vi": "Dự án đã đóng, không ghi hay thu hồi xác nhận của CĐT được.",
+    "en": "The project is closed, so the client confirmation cannot be recorded or withdrawn.",
+    "zh": "项目已关闭，无法记录或撤回业主确认。",
+    "ja": "プロジェクトは終了しているため、発注者の確認は記録も取り下げもできません。"
   }
 ]

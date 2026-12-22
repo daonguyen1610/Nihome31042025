@@ -228,10 +228,11 @@ public sealed class ConstructionOperationsController(
         var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub"); if (!int.TryParse(raw, out var userId)) return Unauthorized();
         if (!await access.CanViewOperationalProjectAsync(userId, projectId, HttpContext.RequestAborted)) return NotFound();
         try { var value = await action(userId); if (value is null) return NotFound(); return created ? StatusCode(StatusCodes.Status201Created, value) : Ok(value); }
-        catch (ConstructionOperationException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (ConstructionOperationException ex) { return BadRequest(new { code = ex.Code, message = ex.Message, @params = ex.Values }); }
         catch (ProcurementOperationException ex) { return BadRequest(new { code = ex.Code, message = ex.Message, @params = ex.Values }); }
         catch (QaQcAcceptanceException ex) { return BadRequest(new { code = ex.Code, field = ex.Field, message = ex.Message }); }
         catch (DeletionPlanChangedException ex) { return Conflict(new { message = ex.Message }); }
+        catch (Exception ex) when (SqlErrors.IsDeadlock(ex)) { return Conflict(new { code = SqlErrors.RetryCode, message = SqlErrors.RetryMessage }); }
     }
 
     private async Task<IActionResult> RunOptional<T>(int projectId, Func<int, Task<T?>> action)
@@ -266,10 +267,11 @@ public sealed class ConstructionOperationsController(
         var supervisor = await permissions.HasAsync(userId, $"{module}.cm-review", ct);
         if (!supervisor && !await permissions.HasAsync(userId, $"{module}.create", ct)) return Forbid();
         try { var value = await action(userId, supervisor); if (value is null) return NotFound(); return created ? StatusCode(StatusCodes.Status201Created, value) : Ok(value); }
-        catch (ConstructionOperationException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (ConstructionOperationException ex) { return BadRequest(new { code = ex.Code, message = ex.Message, @params = ex.Values }); }
         catch (ProcurementOperationException ex) { return BadRequest(new { code = ex.Code, message = ex.Message, @params = ex.Values }); }
         catch (QaQcAcceptanceException ex) { return BadRequest(new { code = ex.Code, field = ex.Field, message = ex.Message }); }
         catch (DeletionPlanChangedException ex) { return Conflict(new { message = ex.Message }); }
+        catch (Exception ex) when (SqlErrors.IsDeadlock(ex)) { return Conflict(new { code = SqlErrors.RetryCode, message = SqlErrors.RetryMessage }); }
     }
 
     private async Task<object?> DeleteAsync(int projectId, int id, string action, string resourceType, Func<Task<bool>> operation)

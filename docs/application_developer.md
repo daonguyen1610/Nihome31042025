@@ -1587,7 +1587,17 @@ finance có scope cần là thành viên dự án (hoặc PM/người tạo);
   chờ trong đợt chi. `approved: true` trả `PAYMENT_APPROVE_IN_BATCH_ONLY`; request
   đang chờ trong đợt trả `PAYMENT_IN_BATCH`. `pay` trước ngày chi của đợt trả
   `PAYMENT_BEFORE_PAY_DAY`; request đã duyệt không có dòng đợt chi trả như cũ.
-  Lỗi finance trả `{ code, message }`.
+  Lỗi finance trả `{ code, message, params? }`.
+- **Trần thanh toán (issue #743, `specs/007-finance` FR-035 đến FR-039).** `PaymentCeilings.EnsureAsync`
+  chạy trong transaction serializable ở ba bước, mỗi bước đếm một tập trạng thái của các request khác cùng
+  hợp đồng cộng chính request đang xét: `validate` đếm `ReadyForApproval`, `Approved`, `Paid`; duyệt trong đợt
+  đếm `Approved`, `Paid`; `pay` đếm `Paid`. Trần hợp đồng là `Value` cộng `ValueDelta` của các phụ lục
+  `Approved`; `SettlementValue` thấp hơn tổng đó thì trần là `SettlementValue`. Request có `ConstructionQsBatchId` còn bị giới hạn bởi `CertifiedAmount` của đợt QS cộng các
+  đợt nó thay thế, và bởi tổng QS đầu vào đã duyệt còn hiệu lực của hợp đồng. Tiền khác loại được cộng theo từng
+  loại rồi đổi một lần theo tỷ giá ADMIN. Mã lỗi: `PAYMENT_OVER_CONTRACT`, `PAYMENT_OVER_SETTLEMENT`,
+  `PAYMENT_OVER_QS`, `PAYMENT_OVER_QS_CONTRACT`, với `params` `request`, `contract` (hoặc `batch`), `excess`,
+  `ceiling`, `counted`, `currency`. Bị từ chối thì trạng thái không đổi. Deadlock trả `409`
+  `CONCURRENT_UPDATE_RETRY`.
 
 #### Đợt chi tuần (HD-03, issue #526)
 
@@ -3441,6 +3451,30 @@ duyệt như mọi phụ lục, chỉ `Approved` mới cộng vào giá trị hi
 (Approved mới nhất theo `ApprovedAt`, cùng quy tắc MR), nếu không thì từ chối. Hạn mức B ở
 `SiteSettings.VariationOrderApprovalLimit` (`GET/PUT /api/site-settings/variation-order-limit`,
 `system.settings.view/manage`, null = mọi VO lên BGĐ).
+
+**Xác nhận của CĐT trên VO (issue #743, `specs/007-finance` FR-038).** Chỉ cho VO `Approved` có
+`ChangesContractPrice`; dịch vụ `IVariationOrderConfirmationService`.
+
+| Method/path | Permission | Mục đích |
+|---|---|---|
+| `POST /{id}/client-confirmation` | `construction.variation-orders.create` | `multipart/form-data`: `file`, `confirmedOn` (không sau hôm nay theo giờ công ty), `rowVersion`; bắt buộc `Idempotency-Key`. Ghi lại lần nữa thay bản ghi cũ |
+| `DELETE /{id}/client-confirmation` | `…create` | Body `{ reason, rowVersion }`, lý do ≥ 3 ký tự |
+| `GET /{id}/client-confirmation/file` | `…view` | Tải bản đã ký |
+
+Tệp là `ProjectDocument` trong thư mục hợp đồng (`02_HopDong`), không xóa được khi VO còn trỏ tới. VO trả thêm
+`clientConfirmedOn`, `clientConfirmationFileName`, `clientConfirmedByName`. Mã lỗi `VO_CONFIRMATION_*`
+(`NOT_ALLOWED`, `DATE_INVALID`, `FILE_REQUIRED`, `FILE_TOO_LARGE`, `FILE_TYPE`, `REASON_REQUIRED`,
+`PROJECT_CLOSED`). Ghi, ghi lại và thu hồi đều vào audit log.
+
+**Khối lượng chờ VO trên QS đầu ra (issue #743, `specs/005-construction` FR-025 đến FR-025b).** Áp cho đợt
+`Upstream` (không phải đợt đảo) của hợp đồng có phạm vi thi công. `QsBoqAllowance` tính mức còn gửi theo mã
+hạng mục: BOQ hợp đồng gốc (chốt ở VO đầu tiên được duyệt hoặc đợt đầu ra đầu tiên gửi Phòng CM) cộng VO đã
+có xác nhận CĐT, cộng mọi delta âm của VO đã duyệt, trừ khối lượng gửi của các đợt đầu ra đang chờ hoặc đã
+duyệt còn hiệu lực. Khi lưu, server tách mỗi dòng thành `quantity` (tính tiền) và `pendingVoQuantity`;
+`certifiedAmount` bằng tổng phần tính tiền, còn request gửi lên vẫn là khối lượng đo được. Gửi và duyệt kiểm
+lại. Response có `boqCheckAvailable` (`false` khi không có BOQ hợp đồng có dòng, `null` khi quy tắc không áp
+dụng). Mã lỗi: `QS_OVER_BOQ`, `QS_ALL_PENDING_VO`, `QS_UNIT_MISMATCH`. Tiến độ dự án tính khối lượng đo được
+(`quantity + pendingVoQuantity`).
 
 **Phiếu gia hạn tiến độ (PH-09 / M-08).** Route
 `/api/operational-projects/{projectId}/construction/schedule-extensions` (và `/api/v1`), dịch vụ

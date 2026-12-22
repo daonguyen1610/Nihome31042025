@@ -32,6 +32,20 @@ public sealed class VariationOrderDecisionRequest : IConcurrencyRequest
     public string? RowVersion { get; set; }
 }
 
+public sealed class VariationOrderClientConfirmationRequest : IConcurrencyRequest
+{
+    public IFormFile? File { get; set; }
+    /// <summary>The day the client confirmed; not after today in company time.</summary>
+    public DateOnly? ConfirmedOn { get; set; }
+    public string? RowVersion { get; set; }
+}
+
+public sealed class VariationOrderConfirmationWithdrawRequest : IConcurrencyRequest
+{
+    [MaxLength(1000)] public string? Reason { get; set; }
+    public string? RowVersion { get; set; }
+}
+
 public sealed class VariationOrderLimitRequest
 {
     /// <summary>Limit B in VND before VAT; null clears it so every VO goes to BGĐ.</summary>

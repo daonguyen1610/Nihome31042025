@@ -244,6 +244,10 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
     setOpen(true);
   };
   const openEdit = (row: ConstructionQsBatchResponse) => {
+    // The form takes measured quantities; the server splits them again on save.
+    const measured = (line: ConstructionQsBatchResponse["lines"][number]) =>
+      Number((line.quantity + line.pendingVoQuantity).toFixed(6));
+    const hasPending = row.lines.some((line) => line.pendingVoQuantity > 0);
     setPredecessorSearch("");
     setEditing(row);
     setForm({
@@ -260,7 +264,11 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
       contractPaymentMilestoneId: row.contractPaymentMilestoneId
         ? String(row.contractPaymentMilestoneId)
         : "",
-      certifiedAmount: row.certifiedAmount,
+      certifiedAmount: hasPending
+        ? Number(
+            row.lines.reduce((sum, line) => sum + measured(line) * line.unitPrice, 0).toFixed(2),
+          )
+        : row.certifiedAmount,
       description: row.description,
       evidenceDocumentIds: row.evidenceDocumentIds.join(","),
       lines:
@@ -269,7 +277,7 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
               itemCode: line.itemCode,
               description: line.description,
               unit: line.unit,
-              quantity: line.quantity,
+              quantity: measured(line),
               unitPrice: line.unitPrice,
             }))
           : [emptyLine()],
@@ -509,6 +517,28 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
                   </div>
                 </dl>
                 <p className="text-sm text-foreground/90">{row.description}</p>
+                {row.lines.some((line) => line.pendingVoQuantity > 0) && (
+                  <ul
+                    className="rounded-md border border-warning/30 bg-warning-soft p-2 text-sm text-warning-strong"
+                    data-testid={`qs-pending-vo-${row.id}`}
+                  >
+                    {row.lines
+                      .filter((line) => line.pendingVoQuantity > 0)
+                      .map((line) => (
+                        <li key={line.id}>
+                          {t("construction.qs.pendingVo", {
+                            item: line.itemCode,
+                            billable: formatNumber(line.quantity),
+                            pending: formatNumber(line.pendingVoQuantity),
+                            unit: line.unit,
+                          })}
+                        </li>
+                      ))}
+                  </ul>
+                )}
+                {row.boqCheckAvailable === false && (
+                  <p className="text-xs text-muted-foreground">{t("construction.qs.noBoqCheck")}</p>
+                )}
                 {row.status === "Draft" && canManage && (
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
@@ -838,6 +868,16 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
               </div>
             </div>
             <div className="space-y-3">
+              {form.direction === "Downstream" && form.contractId && (
+                <p className="text-xs text-muted-foreground">
+                  {t("construction.qs.unitPriceVat", {
+                    currency:
+                      referenceData.contracts.find(
+                        (contract) => contract.id === Number(form.contractId),
+                      )?.currency ?? "",
+                  })}
+                </p>
+              )}
               <div className="flex items-center justify-between">
                 <h3 className="font-medium">{t("construction.qs.lines")}</h3>
                 <Button

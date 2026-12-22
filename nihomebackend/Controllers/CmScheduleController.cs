@@ -55,7 +55,7 @@ public sealed class CmScheduleController(CmScheduleService service, IProjectAcce
             if (!HttpMethods.IsGet(Request.Method)) logger.LogInformation("CM schedule {Operation} completed for project {ProjectId} by user {UserId}. Correlation {CorrelationId}", Request.Path.Value, projectId, actor, HttpContext.TraceIdentifier);
             return Ok(result);
         }
-        catch (Exception ex) when (IsDeadlock(ex))
+        catch (Exception ex) when (SqlErrors.IsDeadlock(ex))
         {
             logger.LogWarning("CM schedule {Operation} conflicted for project {ProjectId}. Code {Code}. Refresh and retry. Correlation {CorrelationId}", Request.Path.Value, projectId, "CM_SCHEDULE_conflict", HttpContext.TraceIdentifier);
             return Conflict(new { code = "CM_SCHEDULE_conflict", message = "Dữ liệu đang được cập nhật. Tải lại tiến độ và thử lại." });
@@ -72,11 +72,4 @@ public sealed class CmScheduleController(CmScheduleService service, IProjectAcce
             return BadRequest(new { code = "CM_SCHEDULE_" + ex.Code, message = map.GetValueOrDefault("cmSchedule.error." + ex.Code, "Không thể hoàn tất thao tác tiến độ. Kiểm tra dữ liệu và thử lại.") });
         }
     }
-    private static bool IsDeadlock(Exception error)
-    {
-        for (Exception? current = error; current is not null; current = current.InnerException)
-            if (current is Microsoft.Data.SqlClient.SqlException { Number: 1205 }) return true;
-        return false;
-    }
-
 }

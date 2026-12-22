@@ -28,8 +28,11 @@ public interface IFinanceService
 }
 
 /// <summary>A business-rule refusal; <see cref="Code"/> lets the client say it in the user's language.</summary>
-public sealed class FinanceOperationException(string message, string? code = null, int status = 400) : Exception(message)
+public sealed class FinanceOperationException(string message, string? code = null, int status = 400,
+    IReadOnlyDictionary<string, object>? values = null) : Exception(message)
 {
     public string? Code { get; } = code;
     public int Status { get; } = status;
+    /// <summary>Fills the translated text of <see cref="Code"/>.</summary>
+    public IReadOnlyDictionary<string, object>? Values { get; } = values;
 }

@@ -48,6 +48,7 @@ import { VARIATION_ORDER_STATUS_TONE } from "./constructionStatus";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { ConstructionRegisterList } from "./ConstructionRegisterList";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
+import { VariationOrderClientConfirmation } from "./VariationOrderClientConfirmation";
 
 /** Phát sinh (VO, NICON PH-05 / M-10): CHT/QS lập → Phòng CM kiểm tra → PM ≤ B / BGĐ > B. */
 export function VariationOrdersPage() {
@@ -332,6 +333,17 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
                     revision: selected.resultBoqRevisionNumber ?? "",
                   })}
             </p>
+          ) : null}
+          {selected.status === "Approved" && selected.changesContractPrice ? (
+            <VariationOrderClientConfirmation
+              key={selected.id}
+              projectId={projectId}
+              order={selected}
+              canRecord={canCreate}
+              busy={busy}
+              error={actionError}
+              run={run}
+            />
           ) : null}
           <div className="overflow-x-auto">
             <table className="w-full text-sm">

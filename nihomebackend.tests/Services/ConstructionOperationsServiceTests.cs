@@ -954,6 +954,145 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         ChecklistResultsJson = """[{"code":"C1","result":"Pending","note":""}]""",
     };
 
+    [Fact]
+    public async Task Qs_upstream_bills_only_the_contract_BOQ_quantity_and_keeps_the_excess_waiting_for_a_VO()
+    {
+        await SeedUpstreamBoqAsync();
+
+        var batch = await _sut.CreateQsAsync(ProjectId, UpstreamQsRequest(600m), BchUserId, default);
+
+        var line = Assert.Single(batch.Lines);
+        Assert.Equal(500m, line.Quantity);
+        Assert.Equal(100m, line.PendingVoQuantity);
+        Assert.Equal(500m * 10m, batch.CertifiedAmount);
+        Assert.True(batch.BoqCheckAvailable);
+    }
+
+    [Fact]
+    public async Task Qs_upstream_opens_VO_quantity_only_after_the_client_confirms_it()
+    {
+        await SeedUpstreamBoqAsync();
+        var order = new VariationOrder
+        {
+            OperationalProjectId = ProjectId,
+            ContractId = 502,
+            Status = VariationOrderStatus.Approved,
+            ApprovedAt = DateTime.UtcNow,
+            Lines = [new VariationOrderLine { ItemCode = "STEEL", Unit = "tấn", QuantityDelta = 100m }],
+        };
+        _db.VariationOrders.Add(order);
+        await _db.SaveChangesAsync();
+        var draft = await _sut.CreateQsAsync(ProjectId, UpstreamQsRequest(600m), BchUserId, default);
+        Assert.Equal(100m, draft.Lines[0].PendingVoQuantity);
+
+        order.ClientConfirmedOn = DateOnly.FromDateTime(DateTime.UtcNow);
+        await _db.SaveChangesAsync();
+        var saved = await _sut.UpdateQsAsync(ProjectId, draft.Id, UpstreamQsRequest(600m), draft.RowVersion, BchUserId, default);
+
+        Assert.Equal(600m, saved!.Lines[0].Quantity);
+        Assert.Equal(0m, saved.Lines[0].PendingVoQuantity);
+    }
+
+    [Fact]
+    public async Task Qs_upstream_submit_rechecks_the_quantity_left_and_refuses_a_batch_with_nothing_to_bill()
+    {
+        await SeedUpstreamBoqAsync();
+        var first = await _sut.CreateQsAsync(ProjectId, UpstreamQsRequest(500m), BchUserId, default);
+        var second = await _sut.CreateQsAsync(ProjectId, UpstreamQsRequest(500m), BchUserId, default);
+        await _sut.SubmitQsAsync(ProjectId, first.Id, first.RowVersion, BchUserId, default);
+
+        var over = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.SubmitQsAsync(ProjectId, second.Id, second.RowVersion, BchUserId, default));
+        Assert.Equal("QS_OVER_BOQ", over.Code);
+
+        var empty = await _sut.CreateQsAsync(ProjectId, UpstreamQsRequest(1m), BchUserId, default);
+        Assert.Equal(0m, empty.CertifiedAmount);
+        var nothing = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.SubmitQsAsync(ProjectId, empty.Id, empty.RowVersion, BchUserId, default));
+        Assert.Equal("QS_ALL_PENDING_VO", nothing.Code);
+    }
+
+    [Fact]
+    public async Task Qs_upstream_refuses_a_unit_that_differs_from_the_BOQ_and_names_the_expected_one()
+    {
+        await SeedUpstreamBoqAsync();
+        var request = UpstreamQsRequest(10m);
+        request.Lines[0].Unit = "kg";
+
+        var error = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.CreateQsAsync(ProjectId, request, BchUserId, default));
+
+        Assert.Equal("QS_UNIT_MISMATCH", error.Code);
+        Assert.Equal("tấn", error.Values!["expected"]);
+    }
+
+    [Fact]
+    public async Task Qs_upstream_keeps_the_BOQ_in_force_when_the_first_batch_was_sent()
+    {
+        await SeedUpstreamBoqAsync();
+        var first = await _sut.CreateQsAsync(ProjectId, UpstreamQsRequest(100m), BchUserId, default);
+        await _sut.SubmitQsAsync(ProjectId, first.Id, first.RowVersion, BchUserId, default);
+        _db.ProjectBoqRevisions.Add(SteelBoq(2, 900m, DateTime.UtcNow.AddMinutes(1)));
+        await _db.SaveChangesAsync();
+
+        var next = await _sut.CreateQsAsync(ProjectId, UpstreamQsRequest(600m), BchUserId, default);
+
+        Assert.Equal(400m, next.Lines[0].Quantity);
+    }
+
+    [Fact]
+    public async Task Qs_reversal_mirrors_only_the_billed_lines()
+    {
+        await SeedDownstreamContractAsync();
+        var predecessor = ApprovedQsBatch();
+        predecessor.Lines.Add(new ConstructionQsBatchLine { ItemCode = "QS-02", Description = "Waiting", Unit = "m2", PendingVoQuantity = 5m });
+        _db.ConstructionQsBatches.Add(predecessor);
+        await _db.SaveChangesAsync();
+        var request = QsRequest();
+        request.ReversesBatchId = predecessor.Id;
+
+        var reversal = await _sut.CreateQsAsync(ProjectId, request, BchUserId, default);
+
+        Assert.Single(reversal.Lines);
+    }
+
+    private async Task SeedUpstreamBoqAsync()
+    {
+        _db.Contracts.Add(new Contract
+        {
+            Id = 502,
+            OperationalProjectId = ProjectId,
+            ContractNumber = "HD-UP-001",
+            Direction = ContractDirection.Upstream,
+            Type = ContractType.Construction,
+            Status = ContractStatus.Signed,
+            Value = 10_000m,
+        });
+        _db.ContractPaymentMilestones.Add(new ContractPaymentMilestone { Id = 601, ContractId = 502, Order = 1, Name = "Đợt 1" });
+        _db.ProjectBoqRevisions.Add(SteelBoq(1, 500m, DateTime.UtcNow.AddDays(-1)));
+        await _db.SaveChangesAsync();
+    }
+
+    private static ProjectBoqRevision SteelBoq(int number, decimal quantity, DateTime approvedAt) => new()
+    {
+        OperationalProjectId = ProjectId,
+        RevisionNumber = number,
+        Status = ProjectBoqRevisionStatus.Approved,
+        ApprovedAt = approvedAt,
+        Lines = [new ProjectBoqLine { ItemCode = "STEEL", Unit = "tấn", ApprovedQuantity = quantity }],
+    };
+
+    private static CreateConstructionQsBatchRequest UpstreamQsRequest(decimal quantity)
+    {
+        var request = QsRequest();
+        request.Direction = ConstructionQsDirection.Upstream;
+        request.ContractId = 502;
+        request.ContractPaymentMilestoneId = 601;
+        request.CertifiedAmount = quantity * 10m;
+        request.Lines = [new ConstructionQsBatchLineRequest { ItemCode = "steel ", Description = "Thép", Unit = "Tấn", Quantity = quantity, UnitPrice = 10m }];
+        return request;
+    }
+
     private async Task SeedDownstreamContractAsync()
     {
         _db.Contracts.Add(new Contract

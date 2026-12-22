@@ -194,12 +194,15 @@ public sealed class ProjectDocumentStorageService(IWebHostEnvironment environmen
         ValidateFileName(file.FileName);
     }
 
+    /// <summary>The file type is refused for every project document.</summary>
+    public static bool IsBlocked(string fileName) => BlockedExtensions.Contains(Path.GetExtension(fileName));
+
     private static string ValidateFileName(string fileName)
     {
         var safeName = Path.GetFileName(fileName?.Trim());
         if (string.IsNullOrWhiteSpace(safeName) || safeName.Length > 260 || safeName != fileName?.Trim())
             throw new ProjectDocumentValidationException("Tên tệp không hợp lệ; ví dụ hợp lệ: ban-ve-tang-1.pdf.");
-        if (BlockedExtensions.Contains(Path.GetExtension(safeName)))
+        if (IsBlocked(safeName))
             throw new ProjectDocumentValidationException("Định dạng tệp không an toàn và không được phép tải lên.");
         return safeName;
     }

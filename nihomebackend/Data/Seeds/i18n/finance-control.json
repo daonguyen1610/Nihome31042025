@@ -208,5 +208,37 @@
   {"key":"finance.payments.error.beforePayDay","category":"finance","vi":"Chưa đến ngày chi của đợt nên chưa ghi đã chi được.","en":"The run's pay day has not come yet, so the payment cannot be recorded.","zh":"尚未到批次付款日，无法登记付款。","ja":"支払回の支払日前のため記録できません。"},
   {"key":"myWork.approvals.source.PaymentBatch","category":"my-work","vi":"Đợt chi tuần","en":"Weekly payment run","zh":"每周付款批次","ja":"週次支払回"},
   {"key":"approvalEmail.paymentBatch.requested","category":"finance","vi":"Đề nghị duyệt đợt chi","en":"Payment run approval request","zh":"付款批次审批请求","ja":"支払回の承認依頼"},
-  {"key":"approvalEmail.paymentBatch.decided","category":"finance","vi":"Đợt chi đã được duyệt xong","en":"Payment run decided","zh":"付款批次已审批完毕","ja":"支払回の決定通知"}
+  {"key":"approvalEmail.paymentBatch.decided","category":"finance","vi":"Đợt chi đã được duyệt xong","en":"Payment run decided","zh":"付款批次已审批完毕","ja":"支払回の決定通知"},
+  {
+    "key": "financeControl.error.PAYMENT_OVER_CONTRACT",
+    "category": "financeControl",
+    "vi": "Đề nghị {request} làm tổng thanh toán của hợp đồng {contract} vượt giá trị hợp đồng và phụ lục đã duyệt {excess} {currency} (trần {ceiling}, đã tính {counted} {currency}). Cần phụ lục hợp đồng được duyệt cho phần vượt, hoặc từ chối, hủy đề nghị.",
+    "en": "Request {request} takes payments on contract {contract} {excess} {currency} over the contract value plus approved appendices (limit {ceiling}, already counted {counted} {currency}). Get an appendix approved for the excess, or reject or cancel the request.",
+    "zh": "付款申请 {request} 使合同 {contract} 的付款总额超出合同及已批准附录金额 {excess} {currency}（上限 {ceiling}，已计 {counted} {currency}）。请为超出部分取得已批准的附录，或驳回、取消该申请。",
+    "ja": "支払申請 {request} により契約 {contract} の支払総額が契約額と承認済み付属書の合計を {excess} {currency} 超えます（上限 {ceiling}、計上済み {counted} {currency}）。超過分の付属書を承認するか、申請を却下または取消してください。"
+  },
+  {
+    "key": "financeControl.error.PAYMENT_OVER_SETTLEMENT",
+    "category": "financeControl",
+    "vi": "Đề nghị {request} làm tổng thanh toán của hợp đồng {contract} vượt giá trị quyết toán {excess} {currency} (trần {ceiling}, đã tính {counted} {currency}). Hợp đồng đã quyết toán nên thêm phụ lục không mở được. Hãy từ chối hoặc hủy đề nghị.",
+    "en": "Request {request} takes payments on contract {contract} {excess} {currency} over the settlement value (limit {ceiling}, already counted {counted} {currency}). The contract is settled, so an appendix cannot raise the limit. Reject or cancel the request.",
+    "zh": "付款申请 {request} 使合同 {contract} 的付款总额超出结算金额 {excess} {currency}（上限 {ceiling}，已计 {counted} {currency}）。合同已结算，追加附录无法提高上限。请驳回或取消该申请。",
+    "ja": "支払申請 {request} により契約 {contract} の支払総額が精算額を {excess} {currency} 超えます（上限 {ceiling}、計上済み {counted} {currency}）。精算済みのため付属書では上限を引き上げられません。申請を却下または取消してください。"
+  },
+  {
+    "key": "financeControl.error.PAYMENT_OVER_QS",
+    "category": "financeControl",
+    "vi": "Đề nghị {request} làm tổng thanh toán cho đợt QS {batch} và các đợt nó thay thế vượt giá trị xác nhận {excess} {currency} (trần {ceiling}, đã tính {counted} {currency}). Cần đợt QS đầu vào thay thế được duyệt rồi tạo revision, hoặc từ chối, hủy đề nghị.",
+    "en": "Request {request} takes payments on QS batch {batch} and the batches it replaces {excess} {currency} over the certified amount (limit {ceiling}, already counted {counted} {currency}). Get a replacement subcontractor QS approved and revise the request, or reject or cancel it.",
+    "zh": "付款申请 {request} 使 QS 批次 {batch} 及其所替换批次的付款总额超出确认金额 {excess} {currency}（上限 {ceiling}，已计 {counted} {currency}）。请先批准替换的分包 QS 批次再修订申请，或驳回、取消该申请。",
+    "ja": "支払申請 {request} により QS バッチ {batch} とその置換対象の支払総額が確認額を {excess} {currency} 超えます（上限 {ceiling}、計上済み {counted} {currency}）。差し替えの下請 QS を承認して申請を改訂するか、却下または取消してください。"
+  },
+  {
+    "key": "financeControl.error.PAYMENT_OVER_QS_CONTRACT",
+    "category": "financeControl",
+    "vi": "Đề nghị {request} làm tổng thanh toán theo QS của hợp đồng {contract} vượt tổng giá trị QS đầu vào được duyệt {excess} {currency} (trần {ceiling}, đã tính {counted} {currency}), gồm cả tiền đã chi trên đợt QS bị đảo. Cần thêm đợt QS đầu vào được duyệt, hoặc từ chối, hủy đề nghị.",
+    "en": "Request {request} takes QS payments on contract {contract} {excess} {currency} over the total of approved subcontractor QS (limit {ceiling}, already counted {counted} {currency}), including money paid on reversed batches. Get more subcontractor QS approved, or reject or cancel the request.",
+    "zh": "付款申请 {request} 使合同 {contract} 按 QS 支付的总额超出已批准分包 QS 总额 {excess} {currency}（上限 {ceiling}，已计 {counted} {currency}），其中包含已冲销批次上的已付款项。请批准更多分包 QS，或驳回、取消该申请。",
+    "ja": "支払申請 {request} により契約 {contract} の QS 支払総額が承認済み下請 QS の合計を {excess} {currency} 超えます（上限 {ceiling}、計上済み {counted} {currency}）。取消されたバッチへの支払済み額も含みます。下請 QS を追加で承認するか、申請を却下または取消してください。"
+  }
 ]

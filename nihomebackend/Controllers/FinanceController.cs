@@ -199,6 +199,7 @@ public sealed class FinanceController(IFinanceService service, IAuditLogger audi
             return created ? StatusCode(StatusCodes.Status201Created, result) : Ok(result);
         }
         catch (FinanceOperationException exception) { return Refused(exception); }
+        catch (Exception exception) when (SqlErrors.IsDeadlock(exception)) { return Conflict(new { code = SqlErrors.RetryCode, message = SqlErrors.RetryMessage }); }
     }
 
     private async Task<ActionResult<T>> ExecuteNullable<T>(
@@ -214,10 +215,11 @@ public sealed class FinanceController(IFinanceService service, IAuditLogger audi
             return Ok(result);
         }
         catch (FinanceOperationException exception) { return Refused(exception); }
+        catch (Exception exception) when (SqlErrors.IsDeadlock(exception)) { return Conflict(new { code = SqlErrors.RetryCode, message = SqlErrors.RetryMessage }); }
     }
 
-    private BadRequestObjectResult Refused(FinanceOperationException exception) =>
-        BadRequest(new { code = exception.Code, message = exception.Message });
+    private ObjectResult Refused(FinanceOperationException exception) =>
+        StatusCode(exception.Status, new { code = exception.Code, message = exception.Message, @params = exception.Values });
 
     private void Audit(string action, string resourceType, object value, int? id = null) => audit.Log(new AuditEvent
     {

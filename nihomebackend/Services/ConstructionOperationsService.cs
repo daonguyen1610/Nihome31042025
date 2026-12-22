@@ -12,7 +12,13 @@ using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Services;
 
-public sealed class ConstructionOperationException(string message) : Exception(message);
+public sealed class ConstructionOperationException(string message, string? code = null,
+    IReadOnlyDictionary<string, object>? values = null) : Exception(message)
+{
+    /// <summary>Set for errors the client translates; <see cref="Values"/> fills the text.</summary>
+    public string? Code { get; } = code;
+    public IReadOnlyDictionary<string, object>? Values { get; } = values;
+}
 
 public interface IConstructionOperationsService
 {
@@ -668,7 +674,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             query = query.Where(x => x.Code.Contains(term));
         var ordered = query.OrderByDescending(x => x.Id);
         var items = page is null ? await ordered.ToListAsync(ct) : await page.ReadAsync(ordered, ct);
-        return items.Select(x => Map(x)!).ToList();
+        return await MapQsAsync(projectId, items, ct);
     }
     public async Task<ConstructionQsReferenceDataResponse> GetQsReferencesAsync(int projectId, CancellationToken ct)
     {
@@ -683,7 +689,8 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
                         m.Id, m.Order, m.Name, x.Value * m.PercentValue / 100m, m.Status)).ToList(),
                 db.ContractAppendices.Where(a => a.ContractId == x.Id && a.Status == ContractAppendixStatus.Approved)
                     .OrderBy(a => a.VoNumber)
-                    .Select(a => new ConstructionQsAppendixReferenceResponse(a.Id, a.VoNumber, a.Title)).ToList()))
+                    .Select(a => new ConstructionQsAppendixReferenceResponse(a.Id, a.VoNumber, a.Title)).ToList(),
+                x.Currency))
             .ToListAsync(ct);
         var revisions = await db.ProjectBoqRevisions.AsNoTracking()
             .Where(x => x.OperationalProjectId == projectId && x.Status == ProjectBoqRevisionStatus.Approved)
@@ -692,7 +699,11 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             .ToListAsync(ct);
         return new ConstructionQsReferenceDataResponse(contracts, revisions);
     }
-    public async Task<ConstructionQsBatchResponse?> GetQsAsync(int projectId, int id, CancellationToken ct) => Map(await Qs().AsNoTracking().SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct));
+    public async Task<ConstructionQsBatchResponse?> GetQsAsync(int projectId, int id, CancellationToken ct)
+    {
+        var item = await Qs().AsNoTracking().SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
+        return item is null ? null : await MapQsAsync(item, ct);
+    }
     public async Task<DeletionImpactResponse?> GetQsDeletionImpactAsync(int projectId, int id, int userId, bool supervisor, CancellationToken ct)
     {
         var item = await Qs().AsNoTracking()
@@ -711,9 +722,10 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         await PinEvidenceAsync(projectId, request.EvidenceDocumentIds, userId, ct);
         var code = await SequentialCodes.NextAsync(db.ConstructionQsBatches.Select(x => x.Code), $"QS-{projectId:D4}-", 4, ct);
         var item = new ConstructionQsBatch { OperationalProjectId = projectId, Code = code, CreatedByUserId = userId, LastEditedByUserId = userId }; Apply(item, request);
+        await SplitQsAsync(item, ct);
         db.ConstructionQsBatches.Add(item); await CrmConcurrency.SaveChangesAsync(db, ct);
         if (tx is not null) await tx.CommitAsync(ct);
-        return Map(item)!;
+        return await MapQsAsync(item, ct);
     }
     public async Task<ConstructionQsBatchResponse?> UpdateQsAsync(int projectId, int id, CreateConstructionQsBatchRequest request, string rowVersion, int userId, CancellationToken ct, bool supervisor = false)
     {
@@ -725,9 +737,10 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         await ValidateQs(projectId, request, ct);
         await PinEvidenceAsync(projectId, request.EvidenceDocumentIds, userId, ct);
         CrmConcurrency.Apply(db, item, rowVersion); Apply(item, request); item.LastEditedByUserId = userId;
+        await SplitQsAsync(item, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (tx is not null) await tx.CommitAsync(ct);
-        return Map(item);
+        return await MapQsAsync(item, ct);
     }
     public Task<ConstructionQsBatchResponse?> SubmitQsAsync(int projectId, int id, string rowVersion, int userId, CancellationToken ct, bool supervisor = false) => TransitionQs(projectId, id, rowVersion, userId, supervisor, null, ct);
     public Task<ConstructionQsBatchResponse?> DecideQsAsync(int projectId, int id, CmDecisionRequest request, int userId, CancellationToken ct) => TransitionQs(projectId, id, request.RowVersion!, userId, false, request, ct);
@@ -748,16 +761,26 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
 
     private async Task<ConstructionQsBatchResponse?> TransitionQs(int projectId, int id, string rowVersion, int userId, bool supervisor, CmDecisionRequest? decision, CancellationToken ct)
     {
-        await using var tx = decision is not null && db.Database.IsRelational()
+        await using var tx = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null;
         var item = await Qs().SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct); if (item is null) return null;
         CrmConcurrency.Apply(db, item, rowVersion);
-        if (decision is null) { EnsureDraftOwner(item.Status, item.CreatedByUserId, userId, supervisor); item.Status = ConstructionReviewStatus.PendingCmReview; item.SubmittedAt = DateTime.UtcNow; }
+        if (decision is null)
+        {
+            EnsureDraftOwner(item.Status, item.CreatedByUserId, userId, supervisor);
+            if (item.Lines.All(x => x.Quantity == 0))
+                throw new ConstructionOperationException(
+                    "Mọi khối lượng của đợt đang chờ VO nên chưa gửi được. Ghi xác nhận của CĐT trên VO rồi lưu lại đợt.",
+                    "QS_ALL_PENDING_VO");
+            await EnsureQsFitsAsync(item, ct);
+            item.Status = ConstructionReviewStatus.PendingCmReview; item.SubmittedAt = DateTime.UtcNow;
+        }
         else
         {
             EnsureDecision(item.Status, item.CreatedByUserId, item.LastEditedByUserId, userId, decision.Reason);
             var predecessorId = item.SupersedesBatchId ?? item.ReversesBatchId;
+            if (decision.Approved) await EnsureQsFitsAsync(item, ct);
             if (decision.Approved && predecessorId is int approvedPredecessorId)
             {
                 var predecessor = await db.ConstructionQsBatches.SingleAsync(x => x.Id == approvedPredecessorId, ct);
@@ -774,8 +797,33 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         }
         item.UpdatedAt = DateTime.UtcNow; await CrmConcurrency.SaveChangesAsync(db, ct);
         if (tx is not null) await tx.CommitAsync(ct);
-        return Map(item);
+        return await MapQsAsync(item, ct);
     }
+
+    /// <summary>The BOQ limit of this batch, or null when the rule does not apply or no contract BOQ exists.</summary>
+    private async Task<Dictionary<string, QsItemAllowance>?> QsAllowanceAsync(ConstructionQsBatch item, CancellationToken ct)
+    {
+        var contractType = await db.Contracts.AsNoTracking().Where(x => x.Id == item.ContractId)
+            .Select(x => x.Type).SingleAsync(ct);
+        if (!QsBoqAllowance.AppliesTo(item.Direction, item.AdjustmentKind, contractType)) return null;
+        int[] excluded = [item.Id, item.SupersedesBatchId ?? 0];
+        return await QsBoqAllowance.LoadAsync(db, item.OperationalProjectId, item.ContractId, excluded, ct);
+    }
+
+    private async Task SplitQsAsync(ConstructionQsBatch item, CancellationToken ct)
+    {
+        if (await QsAllowanceAsync(item, ct) is { } allowance) QsBoqAllowance.Split(item.Lines, allowance);
+        item.CertifiedAmount = QsTotal(item.Lines.Select(x => (x.Quantity, x.UnitPrice)));
+    }
+
+    private async Task EnsureQsFitsAsync(ConstructionQsBatch item, CancellationToken ct)
+    {
+        if (await QsAllowanceAsync(item, ct) is { } allowance) QsBoqAllowance.EnsureFits(item.Lines, allowance);
+    }
+
+    /// <summary>One rounding rule for the measured total, the billed total and a reversal.</summary>
+    private static decimal QsTotal(IEnumerable<(decimal Quantity, decimal UnitPrice)> lines) =>
+        Math.Round(lines.Sum(x => x.Quantity * x.UnitPrice), 2, MidpointRounding.AwayFromZero);
 
     private async Task CreateResourceHandoff(ConstructionResourceRequest item, int cmUserId, CancellationToken ct)
     {
@@ -946,11 +994,13 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
                 throw new ConstructionOperationException("Lô QS được tham chiếu đã có lô kế nhiệm đang hiệu lực.");
         }
         if (request.EvidenceDocumentIds.Count != request.EvidenceDocumentIds.Distinct().Count() || await db.ProjectDocuments.CountAsync(x => request.EvidenceDocumentIds.Contains(x.Id) && x.OperationalProjectId == projectId && x.DeletedAt == null, ct) != request.EvidenceDocumentIds.Count) throw new ConstructionOperationException("Mọi tài liệu minh chứng QS phải còn hiệu lực và thuộc dự án.");
-        var computed = request.Lines.Sum(x => x.Quantity * x.UnitPrice); if (computed != request.CertifiedAmount) throw new ConstructionOperationException("Giá trị xác nhận phải bằng tổng giá trị các dòng khối lượng QS.");
+        if (QsTotal(request.Lines.Select(x => (x.Quantity, x.UnitPrice))) != Math.Round(request.CertifiedAmount, 2, MidpointRounding.AwayFromZero))
+            throw new ConstructionOperationException("Giá trị xác nhận phải bằng tổng giá trị các dòng khối lượng QS.");
         if (request.ReversesBatchId is not null && predecessor is not null)
         {
             var requestedLines = request.Lines.OrderBy(x => x.ItemCode).ToList();
-            var predecessorLines = predecessor.Lines.OrderBy(x => x.ItemCode).ToList();
+            // A line that is fully waiting for a VO billed nothing, so there is nothing to reverse.
+            var predecessorLines = predecessor.Lines.Where(x => x.Quantity > 0).OrderBy(x => x.ItemCode).ToList();
             if (request.CertifiedAmount != predecessor.CertifiedAmount || requestedLines.Count != predecessorLines.Count ||
                 requestedLines.Where((line, index) => line.ItemCode.Trim() != predecessorLines[index].ItemCode ||
                     line.Quantity != predecessorLines[index].Quantity || line.UnitPrice != predecessorLines[index].UnitPrice).Any())
@@ -1228,5 +1278,22 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     private static QaQcTemplateResponse Map(QaQcTemplate x) => new(x.Id, x.Code, x.Version, x.NameVi, x.Name, x.NameZh, x.NameJa, x.SchemaJson, x.IsPublished, CrmConcurrency.Encode(x.RowVersion));
     private static QaQcDossierResponse? Map(QaQcDossier? x) => x is null ? null : new(x.Id, x.Code, x.QaQcTemplateId, x.TemplateVersion, x.TemplateSnapshotJson, x.IfcReleaseId, x.ChecklistResultsJson, x.WbsCode, x.Title, x.Status, x.CreatedByUserId, x.LastEditedByUserId, x.Evidence.Select(e => e.ProjectDocumentId).ToList(), x.CmDecisionReason, CrmConcurrency.Encode(x.RowVersion), x.Evidence.Select(e => new QaQcEvidenceResponse(e.ProjectDocumentId, e.EvidenceType)).ToList(), x.ProjectScheduleNodeId,
         x.OwnerInvitedDate, x.Reviews.OrderBy(r => r.At).ThenBy(r => r.Id).Select(r => new QaQcReviewResponse(r.Id, r.Action, r.ActorUserId, r.Actor.FullName ?? r.Actor.Email, r.At, r.EventDate, r.Comment, r.SignedDocumentId)).ToList());
-    private static ConstructionQsBatchResponse? Map(ConstructionQsBatch? x) => x is null ? null : new(x.Id, x.Code, x.Direction, x.Status, x.ContractId, x.WbsCode, x.PeriodFrom, x.PeriodTo, x.ProjectBoqRevisionId, x.ContractAppendixId, x.ContractPaymentMilestoneId, x.CertifiedAmount, x.Description, x.CreatedByUserId, x.LastEditedByUserId, x.CmDecisionReason, x.SupersedesBatchId, x.ReversesBatchId, x.AdjustmentKind, x.RecordState, x.Lines.OrderBy(l => l.SortOrder).Select(l => new ConstructionQsBatchLineResponse(l.Id, l.ItemCode, l.Description, l.Unit, l.Quantity, l.UnitPrice, l.Amount, l.SortOrder)).ToList(), x.Evidence.Select(e => e.ProjectDocumentId).ToList(), CrmConcurrency.Encode(x.RowVersion), x.ProjectScheduleNodeId);
+    private static ConstructionQsBatchResponse? Map(ConstructionQsBatch? x) => x is null ? null : new(x.Id, x.Code, x.Direction, x.Status, x.ContractId, x.WbsCode, x.PeriodFrom, x.PeriodTo, x.ProjectBoqRevisionId, x.ContractAppendixId, x.ContractPaymentMilestoneId, x.CertifiedAmount, x.Description, x.CreatedByUserId, x.LastEditedByUserId, x.CmDecisionReason, x.SupersedesBatchId, x.ReversesBatchId, x.AdjustmentKind, x.RecordState, x.Lines.OrderBy(l => l.SortOrder).Select(l => new ConstructionQsBatchLineResponse(l.Id, l.ItemCode, l.Description, l.Unit, l.Quantity, l.UnitPrice, l.Amount, l.SortOrder, l.PendingVoQuantity)).ToList(), x.Evidence.Select(e => e.ProjectDocumentId).ToList(), CrmConcurrency.Encode(x.RowVersion), x.ProjectScheduleNodeId);
+
+    private async Task<ConstructionQsBatchResponse> MapQsAsync(ConstructionQsBatch item, CancellationToken ct) =>
+        (await MapQsAsync(item.OperationalProjectId, [item], ct))[0];
+
+    /// <summary>Adds whether a contract BOQ exists to check an upstream batch against; null when the rule does not apply.</summary>
+    private async Task<List<ConstructionQsBatchResponse>> MapQsAsync(int projectId, List<ConstructionQsBatch> items, CancellationToken ct)
+    {
+        var contractIds = items.Select(x => x.ContractId).Distinct().ToList();
+        var types = await db.Contracts.AsNoTracking().Where(x => contractIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, x => x.Type, ct);
+        bool Applies(ConstructionQsBatch x) => types.TryGetValue(x.ContractId, out var type) &&
+            QsBoqAllowance.AppliesTo(x.Direction, x.AdjustmentKind, type);
+        var hasBoq = new Dictionary<int, bool>();
+        foreach (var contractId in items.Where(Applies).Select(x => x.ContractId).Distinct())
+            hasBoq[contractId] = await QsBoqAllowance.BaselineIdAsync(db, projectId, contractId, ct) is not null;
+        return items.Select(x => Map(x)! with { BoqCheckAvailable = Applies(x) ? hasBoq[x.ContractId] : null }).ToList();
+    }
 }
