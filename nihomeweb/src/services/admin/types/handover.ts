@@ -1,4 +1,5 @@
-export type HandoverStatus = "Draft" | "ReadyForHandover" | "HandedOver" | "Reopened" | "Cancelled";
+export type HandoverStatus =
+  "Draft" | "ReadyForHandover" | "HandedOver" | "Reopened" | "Cancelled" | "ReturnedByClient";
 
 export interface HandoverChecklistItem {
   name: string;

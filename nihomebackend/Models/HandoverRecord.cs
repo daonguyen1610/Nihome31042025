@@ -65,4 +65,6 @@ public enum HandoverStatus
     HandedOver = 2,
     Reopened = 3,
     Cancelled = 4,
+    /// <summary>The client sent the dossier back before signing; it is corrected and sent again (#742).</summary>
+    ReturnedByClient = 5,
 }

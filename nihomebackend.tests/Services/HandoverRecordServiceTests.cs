@@ -4,6 +4,7 @@ using Moq;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 using nihomebackend.tests.Helpers;
 
@@ -83,6 +84,7 @@ public class HandoverRecordServiceTests : IDisposable
         PlannedHandoverDate = new DateOnly(2026, 8, 20),
         ResponsibleUserId = _userId,
         CommissioningCompleted = complete,
+        CommissioningNotes = complete ? "Chạy thử liên động đạt" : null,
         ChecklistItems = [new() { Name = "Kiểm tra vận hành", IsCompleted = complete }],
         Documents = ["/files/handover/minutes.pdf"],
         Signatories = complete ? ["Chủ đầu tư"] : [],
@@ -423,6 +425,40 @@ public class HandoverRecordServiceTests : IDisposable
         Assert.Equal("[]", unchanged.Signatories);
         Assert.Equal(historyCountBefore, await _db.Set<HandoverStatusHistory>()
             .CountAsync(history => history.HandoverRecordId == created.Id));
+    }
+
+    [Fact]
+    public async Task A_dossier_the_client_returned_needs_a_reason_is_editable_and_is_checked_again()
+    {
+        SeedReadyUpstream();
+        var created = await _sut.CreateAsync(Request(complete: true), _userId, false);
+        Task<HandoverRecordResponse?> Move(string status, string? note = null) => _sut.TransitionAsync(
+            created.Id, new TransitionHandoverStatusRequest { Status = status, Note = note }, _userId, false);
+        await Move("ReadyForHandover");
+
+        var noReason = await Assert.ThrowsAsync<HandoverRecordOperationException>(() => Move("ReturnedByClient", " a "));
+        Assert.Equal(HandoverRecordService.ReturnReasonRequiredCode, noReason.Code);
+        var returned = await Move("ReturnedByClient", "Thiếu biên bản khu B");
+        Assert.Equal("ReturnedByClient", returned!.Status);
+
+        var edit = Request(complete: true);
+        var update = new UpdateHandoverRecordRequest
+        {
+            Title = edit.Title,
+            PlannedHandoverDate = edit.PlannedHandoverDate,
+            ResponsibleUserId = edit.ResponsibleUserId,
+            CommissioningCompleted = true,
+            CommissioningNotes = "ok",
+            ChecklistItems = edit.ChecklistItems,
+            Signatories = edit.Signatories,
+        };
+        Assert.NotNull(await _sut.UpdateAsync(created.Id, update, _userId, false));
+        var noNote = await Assert.ThrowsAsync<HandoverRecordOperationException>(() => Move("ReadyForHandover"));
+        Assert.Equal(HandoverRecordService.TrialRunNoteRequiredCode, noNote.Code);
+
+        update.CommissioningNotes = "Không áp dụng";
+        await _sut.UpdateAsync(created.Id, update, _userId, false);
+        Assert.Equal("ReadyForHandover", (await Move("ReadyForHandover"))!.Status);
     }
 
     [Fact]
