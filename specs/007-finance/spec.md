@@ -28,7 +28,7 @@ Theo dõi phải thu (hợp đồng đầu ra), phải trả (hợp đồng đ�
 | Thông báo và công văn thanh toán khi đợt thu quá hạn (HD-06) | Implemented | FR-019 đến FR-025 |
 | Dòng tiền, lãi lỗ theo dự án, so chi phí thực tế với dự toán | Target | |
 | Tạm ứng và trả trước | Open decision | Kế toán (chị K) và Ban giám đốc chốt (FR-016) |
-| Chặn thanh toán vượt giá trị hợp đồng mua vào (#743) | Target | FR-035 đến FR-037 |
+| Chặn thanh toán vượt giá trị hợp đồng mua vào và vượt giá trị QS đầu vào (#743) | Target | FR-035 đến FR-037, FR-039 |
 | CĐT xác nhận VO, mở khối lượng cho đợt QS đầu ra (#743) | Target | FR-038; quy tắc đợt QS ở `005-construction` FR-025 |
 
 ## Sơ đồ luồng
@@ -87,15 +87,15 @@ stateDiagram-v2
   state "Đã hủy" as DaHuy
 ```
 
-Target (#743): bước chuyển sang Sẵn sàng phê duyệt, bước duyệt trong đợt và bước ghi đã chi còn kiểm trần giá trị hợp đồng:
+Target (#743): bước chuyển sang Sẵn sàng phê duyệt, bước duyệt trong đợt và bước ghi đã chi còn kiểm trần giá trị hợp đồng và giá trị QS đầu vào:
 
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Kiểm tra, duyệt hoặc ghi<br/>đã chi một đề nghị"] --> B{"Đã tính cộng khoản này<br/>vượt giá trị hợp đồng và<br/>phụ lục đã duyệt?"}
+  A["Kiểm tra, duyệt hoặc ghi<br/>đã chi một đề nghị"] --> B{"Cộng khoản này thì vượt<br/>trần hợp đồng, hoặc vượt<br/>giá trị QS đầu vào?"}
   B -->|"Không"| C["Chuyển bước"]
-  B -->|"Có"| D["Dừng, nêu phần vượt và<br/>phụ lục còn thiếu"]
-  D --> E["Phụ lục được duyệt, hoặc<br/>từ chối đề nghị"]
+  B -->|"Có"| D["Dừng, nêu phần vượt và<br/>căn cứ còn thiếu"]
+  D --> E["Có phụ lục được duyệt<br/>hoặc đợt QS thay thế, nếu<br/>không thì từ chối đề nghị"]
   E --> A
 ```
 
@@ -202,6 +202,7 @@ Kế toán lập đề nghị thanh toán cho hợp đồng đầu vào và ki�
 10. **Given** (Target) hợp đồng đầu vào 1,000,000,000 không có phụ lục, đã có đề nghị 700,000,000 Đã thanh toán, **When** kế toán kiểm tra đề nghị 300,000,000, **Then** được. **When** đề nghị là 300,000,001, **Then** server từ chối, nêu mã đề nghị, số hợp đồng, phần vượt 1 đồng và phụ lục đã duyệt còn thiếu.
 11. **Given** (Target) đề nghị bị chặn ở kịch bản 10, **When** phụ lục tăng giá trị hợp đồng được duyệt, **Then** kiểm tra lại được. Phụ lục Nháp hoặc Đã gửi duyệt không mở được.
 12. **Given** (Target) đề nghị Đã phê duyệt được tạo revision vì QS bị thay thế, **Then** số tiền của nó chỉ được tính một lần khi kiểm tra lại.
+13. **Given** (Target) QS đầu vào xác nhận 100,000,000, đã có đề nghị 100,000,000 Đã thanh toán, rồi đợt QS thay thế xác nhận 120,000,000, **When** kế toán kiểm tra đề nghị mới gắn đợt thay thế, **Then** 20,000,000 được, 20,000,001 bị từ chối, nêu mã đợt QS và phần vượt, dù hợp đồng còn đủ giá trị.
 
 ---
 
@@ -312,8 +313,9 @@ Kế toán phụ trách nhận thông báo khi đợt thu của hợp đồng đ
 - **FR-034** (Implemented): Người khóa đợt và người duyệt đợt thấy mọi khoản của đợt; người khác có quyền xem thanh toán chỉ thấy khoản của dự án họ được xem.
 - **FR-035** (Target, #743): Tổng đề nghị thanh toán của một hợp đồng đầu vào MUST NOT vượt trần. Trần là giá trị hợp đồng cộng các phụ lục Đã duyệt. Hợp đồng đã ghi giá trị quyết toán thì trần là giá trị quyết toán. Phụ lục Nháp, Đã gửi duyệt, Từ chối không cộng. Hợp đồng ghi bằng USD được quy đổi sang VND theo tỷ giá ADMIN đặt. Hệ thống so đúng số đã nhập, không tách VAT: hợp đồng mua vào tạo từ RFQ có giá trị gồm VAT và hóa đơn nhà cung cấp là số phải trả. Bằng đúng trần thì được.
 - **FR-036** (Target, #743): Server MUST kiểm trần ở ba bước và cộng theo hợp đồng, qua mọi đợt chi: kiểm tra hồ sơ (cộng các đề nghị khác đang Sẵn sàng phê duyệt, Đã phê duyệt, Đã thanh toán), duyệt trong đợt (cộng Đã phê duyệt, Đã thanh toán) và ghi đã chi (cộng Đã thanh toán). Nháp, Đang kiểm tra, Đã từ chối, Đã hủy không cộng. Mỗi đề nghị cộng một lần theo bản hiện tại, bản cũ trong lịch sử revision không cộng. Khoản đã chi gắn QS đã bị thay thế hoặc đảo vẫn cộng, vì tiền đã ra.
-- **FR-037** (Target, #743): Khi vượt trần, server MUST từ chối cả khoản đó (không chi một phần), giữ nguyên trạng thái, và nêu mã đề nghị, số hợp đồng, phần vượt, trần, số đã tính và căn cứ còn thiếu là phụ lục hợp đồng đã duyệt. [NEEDS CLARIFICATION: hai đề nghị cùng gắn một đợt QS đầu vào (hoặc đợt thay thế nó) có được tổng lớn hơn giá trị xác nhận của QS đó không? Spec này mới chặn theo giá trị hợp đồng.]
-- **FR-038** (Target, #743): VO Đã duyệt có đổi giá với CĐT MUST ghi được xác nhận của CĐT: ngày xác nhận (bắt buộc, không sau hôm nay) và một tệp bản đã ký (bắt buộc), lưu thành tài liệu của dự án trong thư mục `07_TaiChinh`. Người có quyền lập VO (`construction.variation-orders.create`) ghi và ghi lại được, mỗi lần vào nhật ký kiểm toán; không có thao tác xóa xác nhận. Tệp đang gắn với VO không xóa được. Duyệt nội bộ và phụ lục được duyệt không thay xác nhận này. VO nội bộ không có xác nhận. [NEEDS CLARIFICATION: chủ sở hữu sản phẩm nói "người có quyền quản lý VO", hệ thống không có quyền tên đó; đề xuất dùng quyền lập VO (Chỉ huy trưởng, QS công trường).] Quy tắc khối lượng ở `005-construction` FR-025.
+- **FR-037** (Target, #743): Khi vượt trần, server MUST từ chối cả khoản đó (không chi một phần), giữ nguyên trạng thái, và nêu mã đề nghị, số hợp đồng, phần vượt, trần, số đã tính và căn cứ còn thiếu là phụ lục hợp đồng đã duyệt.
+- **FR-038** (Target, #743): VO Đã duyệt có đổi giá với CĐT MUST ghi được xác nhận của CĐT: ngày xác nhận (bắt buộc, không sau hôm nay) và một tệp bản đã ký (bắt buộc), lưu thành tài liệu của dự án trong thư mục `07_TaiChinh`. Người có quyền lập VO (`construction.variation-orders.create`) ghi và ghi lại được, mỗi lần vào nhật ký kiểm toán; không có thao tác xóa xác nhận. Tệp đang gắn với VO không xóa được. Duyệt nội bộ và phụ lục được duyệt không thay xác nhận này. VO nội bộ không có xác nhận. Đây là quyền có sẵn, không thêm quyền riêng (quyết định ngày 22/12/2026). Quy tắc khối lượng ở `005-construction` FR-025.
+- **FR-039** (Target, #743, quyết định ngày 22/12/2026): Tổng đề nghị thanh toán trên một chuỗi QS đầu vào (đợt đang gắn và mọi đợt nó thay thế) MUST NOT vượt giá trị xác nhận của đợt mới nhất trong chuỗi. Server kiểm ở cùng ba bước và đếm cùng trạng thái như FR-036, mỗi đề nghị một lần. Trần hợp đồng ở FR-035 vẫn áp dụng đồng thời. Khi vượt, server từ chối cả khoản và nêu mã đề nghị, mã đợt QS, phần vượt, giá trị xác nhận, số đã tính và căn cứ còn thiếu là đợt QS đầu vào được duyệt cho phần đó. Đề nghị không gắn QS chỉ chịu trần hợp đồng.
 
 ### Key Entities
 
@@ -332,7 +334,7 @@ Kế toán phụ trách nhận thông báo khi đợt thu của hợp đồng đ
 - **SC-002**: 0 VO Đã duyệt thiếu phiên bản BOQ mới tương ứng.
 - **SC-003**: 0 khoản chi cho đề nghị có QS đã bị thay thế mà revision chưa được duyệt.
 - **SC-004**: Giá trị hiện tại của hợp đồng luôn bằng giá trị gốc cộng VO và phụ lục Đã duyệt, tính lại cho cùng kết quả.
-- **SC-005** (Target): 0 đồng được duyệt hoặc chi vượt trần của hợp đồng mua vào kể từ khi giao FR-035.
+- **SC-005** (Target): 0 đồng được duyệt hoặc chi vượt trần của hợp đồng mua vào hoặc vượt giá trị QS đầu vào kể từ khi giao FR-035 và FR-039.
 
 ## Assumptions
 
@@ -341,6 +343,7 @@ Kế toán phụ trách nhận thông báo khi đợt thu của hợp đồng đ
 - Lưu văn bản lên Drive (`07_TaiChinh`) chưa thuộc thay đổi này.
 - Hạn mức B do BGĐ quyết định, ADMIN nhập. Chưa nhập thì mọi VO do BGĐ duyệt.
 - Rà soát thương mại của Tài chính dùng lại hồ sơ đã duyệt của báo giá nguồn khi ký hợp đồng đầu ra.
+- (Target) Giá trị hợp đồng, phụ lục nhập tay và giá trị QS đầu vào được hiểu là số gồm VAT, như số trên hóa đơn. Hệ thống không lưu VAT của các số này nên không kiểm được giả định đó.
 - (Target) Khoản ghi đã thu chi trực tiếp trên lịch thanh toán của hợp đồng không tính vào trần FR-035; trần chỉ cộng đề nghị thanh toán.
 - QT-05 và QT-06 là quy trình NICON cho VO, quyết toán. Hệ thống ghi nhận và kiểm tra điều kiện, không thay quy trình ngoài hệ thống.
 
