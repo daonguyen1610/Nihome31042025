@@ -7,8 +7,7 @@ using NihomeBackend.Data;
 namespace nihomebackend.Migrations;
 
 /// <summary>
-/// Adds the operation manual and legal completion as-built groups, rewrites the gate 6 and 7 explanations and
-/// renames the handover note field to trial run wording (#742).
+/// Adds the operation manual and legal completion as-built groups, and rewrites the gate 6 and 7 explanations (#742).
 /// A group that already exists is left as ADMIN set it; a text changes only while it still holds the old seed.
 /// </summary>
 [DbContext(typeof(AppDbContext))]
@@ -47,9 +46,6 @@ public partial class CompletionDossierGroupsAndGateTexts : Migration
         ("projectClosure.close.intro", "ja",
             "ゲート7はプロジェクトを完了する関門です（QT-07、ステップ6）。保証期間が終わり、すべての入金と支払いが済み、未解決のクレームがなく、教訓が記録された時点でプロジェクトマネージャーが申請します。選ばれた承認者が承認すると、プロジェクトは「完了」になり閲覧のみとなります。承認権限を持つ人は理由を添えて再開できます。",
             "ゲート7はプロジェクトを完了する関門です（QT-07、ステップ6）。保証期間が終わり、契約のすべての入金予定と支払予定が支払い済みで、未完了の支払申請がなく、取消されていないすべての契約が清算され、未解決のクレームがなく、教訓が記録された時点でプロジェクトマネージャーが申請します。選ばれた承認者が承認すると、プロジェクトは「完了」になり閲覧のみとなります。承認権限を持つ人は理由を添えて再開できます。"),
-        ("handover.field.commissioningNotes", "vi", "Ghi chú commissioning", "Ghi chú chạy thử"),
-        ("handover.field.commissioningNotes", "en", "Commissioning notes", "Trial run notes"),
-        ("handover.field.commissioningNotes", "zh", "调试备注", "试运行备注"),
     ];
 
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -64,7 +60,7 @@ public partial class CompletionDossierGroupsAndGateTexts : Migration
                 WHERE NOT EXISTS (SELECT 1 FROM as_built_document_categories WHERE Code = {Sql(group.Code)});
                 """);
         }
-        ApplyTexts(migrationBuilder, forward: true);
+        ApplyTexts(migrationBuilder, Texts, forward: true);
     }
 
     protected override void Down(MigrationBuilder migrationBuilder)
@@ -77,12 +73,13 @@ public partial class CompletionDossierGroupsAndGateTexts : Migration
                   AND NOT EXISTS (SELECT 1 FROM as_built_documents d WHERE d.CategoryId = as_built_document_categories.Id);
                 """);
         }
-        ApplyTexts(migrationBuilder, forward: false);
+        ApplyTexts(migrationBuilder, Texts, forward: false);
     }
 
-    private static void ApplyTexts(MigrationBuilder migrationBuilder, bool forward)
+    internal static void ApplyTexts(MigrationBuilder migrationBuilder,
+        (string Key, string Lang, string Old, string New)[] texts, bool forward)
     {
-        foreach (var (key, lang, oldValue, newValue) in Texts)
+        foreach (var (key, lang, oldValue, newValue) in texts)
         {
             var (from, to) = forward ? (oldValue, newValue) : (newValue, oldValue);
             migrationBuilder.Sql($"""

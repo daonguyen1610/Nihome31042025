@@ -50,6 +50,18 @@ public sealed class CompletionDossierGroupsMigrationTests
         foreach (var (key, lang, oldValue, _) in texts.Skip(1))
             Assert.Equal(oldValue, Value(key, lang));
 
+        // The later label rename runs on databases that already have the migration above.
+        foreach (var (key, lang, oldValue, _) in TrialRunNotesLabel.Texts)
+            Insert(key, lang, oldValue);
+        const string renameId = "20261222110000_TrialRunNotesLabel";
+        var rename = migrations.CreateMigration(migrations.Migrations[renameId], db.Database.ProviderName!);
+        Apply(rename.UpOperations);
+        foreach (var (key, lang, _, newValue) in TrialRunNotesLabel.Texts)
+            Assert.Equal(newValue, Value(key, lang));
+        Apply(rename.DownOperations);
+        foreach (var (key, lang, oldValue, _) in TrialRunNotesLabel.Texts)
+            Assert.Equal(oldValue, Value(key, lang));
+
         void Exec(string sql)
         {
             using var command = connection.CreateCommand();

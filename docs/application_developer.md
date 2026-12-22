@@ -3741,7 +3741,7 @@ hoặc `HandedOver` cần `commissioningCompleted` (`HANDOVER_TRIAL_RUN_REQUIRED
 Trạng thái `ReturnedByClient` (chủ đầu tư trả lại): từ `ReadyForHandover` qua `POST .../status` kèm
 `note` ít nhất 3 ký tự (`HANDOVER_RETURN_REASON_REQUIRED`), rồi sang `ReadyForHandover` hoặc `Cancelled`.
 Nhóm hoàn công bắt buộc mặc định có thêm `OperationManual` và `LegalCompletion`
-(migration `20261222100000`, chỉ chèn khi chưa có; ADMIN tắt được cờ bắt buộc). Khoá duy nhất bàn giao
+(migration `20261222100000`, chỉ chèn khi chưa có; ADMIN tắt được cờ bắt buộc; nhãn ghi chú chạy thử đổi ở `20261222110000`). Khoá duy nhất bàn giao
 là `OperationalProjectId` (Q-16 bước 3); bộ hồ sơ thiết kế nguồn tùy chọn.
 
 ---
