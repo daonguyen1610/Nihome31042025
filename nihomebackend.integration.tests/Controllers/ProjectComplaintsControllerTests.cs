@@ -201,7 +201,7 @@ public sealed class ProjectComplaintsControllerTests(NihomeWebApplicationFactory
             var reminded = await WithDbAsync(db => db.Notifications.AsNoTracking()
                 .Where(x => x.Title == ComplaintOverdueReminderService.NoticeTitleKey && x.RefEntityId == id)
                 .Select(x => x.UserId).ToListAsync());
-            reminded.Should().BeEquivalentTo([away.Id, standIn.Id]);
+            reminded.Should().BeEquivalentTo(new[] { away.Id, standIn.Id });
 
             await LoginPersonAsync(standIn.Phone);
             var seen = await ReadJsonAsync(await Client.GetAsync($"{Path}/{id}"));
