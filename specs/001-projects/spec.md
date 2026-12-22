@@ -406,7 +406,7 @@ Dự án chỉ đóng khi đã bàn giao và quyết toán, hết hạn bảo h�
 11. **Given** dự án đã bàn giao, **When** thêm một nhóm hồ sơ bắt buộc chưa có tài liệu được duyệt hoặc mở một Punch mới, **Then** cổng 6 liệt kê mục thiếu và không cho trình hay duyệt.
 12. **Given** mọi hợp đồng bán ra còn hiệu lực chỉ là thiết kế, xin phép, tư vấn hoặc cung cấp, **When** PM mở cổng 6, **Then** màn hình ghi Không áp dụng, không có nút trình, và cổng 7 không đòi cổng 6 hay hạn bảo hành.
 13. **Given** còn một đợt chưa trả ở hợp đồng bán ra hoặc mua vào, hoặc một hợp đồng mới Quyết toán, **When** PM mở cổng 7, **Then** màn hình nêu từng đợt và từng hợp đồng kèm đường dẫn; thanh lý xong cả hai chiều thì trình được.
-10. **Given** mọi hợp đồng mua vào đã quyết toán, thanh lý hoặc hủy (hoặc dự án không có hợp đồng mua vào), **When** người được chọn duyệt, **Then** đề nghị lưu người duyệt (người được chọn, cả khi người được ủy quyền bấm; nhật ký ủy quyền giữ người được ủy quyền), thời điểm, bản chụp bằng chứng lúc duyệt và giữ bản chụp lúc trình.
+14. **Given** mọi hợp đồng mua vào đã quyết toán, thanh lý hoặc hủy (hoặc dự án không có hợp đồng mua vào), **When** người được chọn duyệt, **Then** đề nghị lưu người duyệt (người được chọn, cả khi người được ủy quyền bấm; nhật ký ủy quyền giữ người được ủy quyền), thời điểm, bản chụp bằng chứng lúc duyệt và giữ bản chụp lúc trình.
 
 ### Edge Cases
 
@@ -465,6 +465,7 @@ Chủ sở hữu đã trả lời một câu trong issue (18/12/2026): Kinh doan
 - Q: "Công nợ hai chiều bằng 0" tính thế nào? → A (quyết định ủy quyền 22/12/2026, chờ NICON xác nhận): với mọi hợp đồng chưa hủy ở cả hai chiều, mọi đợt đã trả, không còn đề nghị thanh toán mở và hợp đồng Đã thanh lý. Không chặn theo giá trị quyết toán trừ tiền đã trả; bằng chứng lưu giá trị quyết toán và tổng đề nghị đã chi của từng hợp đồng.
 - Q: Chủ đầu tư trả lại hồ sơ bàn giao ghi thế nào? → A (quyết định ủy quyền 22/12/2026, chờ NICON xác nhận): trạng thái "Chủ đầu tư trả lại". Từ Sẵn sàng sang trạng thái này (bắt buộc lý do, quyền quản lý bàn giao), sửa được như Nháp, gửi lại thì kiểm lại mọi điều kiện, hoặc Hủy. Sau khi đã ký thì dùng Mở lại.
 - Q: Dự án không có thi công thì qua cổng 6 thế nào? → A (quyết định ủy quyền 22/12/2026, chờ NICON xác nhận): mọi hợp đồng bán ra còn hiệu lực là thiết kế, xin phép, thiết kế và xin phép, tư vấn hoặc cung cấp thì cổng 6 không áp dụng; cổng 7 không đòi cổng 6 và hạn bảo hành. Dự án chưa có hợp đồng bán ra, hoặc có hợp đồng Thầu phụ hay Chưa phân loại mà không có hợp đồng thi công, vẫn bị chặn vì thiếu hợp đồng thi công.
+- Q: "Hồ sơ ba phần" (công trường, CM, kế toán) có là điều kiện cổng không? → A (quyết định ủy quyền 22/12/2026, chờ NICON xác nhận): không. Biên bản họp 03/10/2026 mô tả đây là hồ sơ thanh toán theo tiến độ, không phải điều kiện cổng; quy tắc kế toán liên quan theo dõi ở issue #527.
 
 ### Session 2026-12-16 (issue #529)
 
