@@ -880,7 +880,8 @@ public sealed class ProcurementService(
         var lineIds = waiting.Lines.Select(x => x.ProjectBoqLineId).ToList();
         return await BoqLimitNotices.SendRedAsync(db, permissions, notifications, logger, waiting.OperationalProjectId,
             EntityTypes.MaterialRequest, waiting.Id, waiting.Code, lineIds,
-            $"/admin/procurement-control/projects/{waiting.OperationalProjectId}/material-requests/{waiting.Id}");
+            $"/admin/procurement-control/projects/{waiting.OperationalProjectId}/material-requests/{waiting.Id}",
+            "proc.material-requests.view");
     }
 
     public async Task<(bool Check, bool Return)> MaterialSiteCheckAccessAsync(
@@ -910,6 +911,7 @@ public sealed class ProcurementService(
     {
         await EnsureProjectAsync(projectId, mutable: true, ct);
         await using var transaction = await BeginSerializableAsync(ct);
+        await LockBoqReservationsAsync(projectId, ct);
         var entity = await db.MaterialRequests.Include(x => x.Lines).ThenInclude(x => x.ProjectBoqLine)
             .SingleOrDefaultAsync(x => x.Id == id && x.OperationalProjectId == projectId, ct);
         if (entity is null) return null;
@@ -1011,6 +1013,7 @@ public sealed class ProcurementService(
     {
         await EnsureProjectAsync(projectId, mutable: true, ct);
         await using var transaction = await BeginSerializableAsync(ct);
+        await LockBoqReservationsAsync(projectId, ct);
         var entity = await db.MaterialRequests.Include(item => item.Lines)
             .ThenInclude(line => line.ProjectBoqLine).ThenInclude(line => line.ProjectBoqRevision)
             .SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);

@@ -1748,7 +1748,7 @@ Xác nhận cung ứng không duyệt QS hay thanh toán, không tạo đề ngh
 
 **Chưa triển khai (mục tiêu):**
 
-- Thông báo theo từng mức BOQ tới CHT, QS, PM, Mua hàng và Phòng CM, bước QS ghi dự báo ở mức Cam.
+- Bước QS ghi dự báo khối lượng ở mức Cam.
 - Cảnh báo đỏ khi chậm quá 5% so với S-Curve, có thể tái lập.
 - Điều kiện thanh toán đầu vào: hợp đồng đầu vào đã ký + phiếu nhập kho hợp lệ (khi có vật tư) + QS đầu vào đã duyệt = đủ điều kiện để Kế toán xem xét. Đủ điều kiện không có nghĩa tự thanh toán; bằng chứng thiếu, lệch, bị đảo hoặc thay thế sẽ chặn. Ma trận chứng từ cho 4 loại gói và các khoản tạm ứng/đề nghị trước nhận hàng chờ FA/CM chốt.
 - Ba cổng mobile cho BCH, làm việc offline, mẫu ISO theo loại dự án, tự chuẩn bị khi ký hợp đồng.

@@ -97,6 +97,8 @@ public static class BoqExcess
                 if (SameItem(line.ProjectBoqLine) is not { } next) continue;
                 grew |= next.ApprovedQuantity > line.ProjectBoqLine.ApprovedQuantity;
                 line.ProjectBoqLineId = next.Id;
+                // Moves the request's version too, so an edit opened before the VO cannot put the old lines back.
+                request.UpdatedAt = DateTime.UtcNow;
             }
             if (grew && request.Status is MaterialRequestStatus.Draft or MaterialRequestStatus.ReturnedForRevision &&
                 WaitingSource(request.ApprovalHistoryJson) is not null)

@@ -8,7 +8,7 @@ namespace NihomeBackend.Services;
 
 /// <summary>
 /// NICON answer 9: the people who can act hear that a BOQ line is running out. A line tells them once per level;
-/// an approved variation creates new lines, so the notices start again. Over 100% is refused before it is saved.
+/// an approved variation creates new lines, so the notices start again. What goes over 100% waits (see BoqExcess).
 /// </summary>
 public static class BoqLimitNotices
 {
@@ -73,13 +73,17 @@ public static class BoqLimitNotices
     /// </summary>
     public static async Task<HashSet<int>> SendRedAsync(AppDbContext db, IPermissionService permissions,
         INotificationService notifications, ILogger? logger, int projectId, string refEntityType, int refEntityId,
-        string requestCode, IReadOnlyCollection<int> boqLineIds, string url)
+        string requestCode, IReadOnlyCollection<int> boqLineIds, string url, string viewPermission)
     {
         var ct = CancellationToken.None;
         try
         {
             var audience = await ReadAudienceAsync(db, permissions, projectId, ct);
-            var reviewers = await permissions.ActiveHoldersAsync(db, CmReviewPermission, ct);
+            // CM reviewers hold the permission company-wide: only those who may open this project hear about it.
+            var access = new ProjectAccessService(db, permissions);
+            var reviewers = new List<int>();
+            foreach (var reviewer in await permissions.ActiveHoldersAsync(db, CmReviewPermission, ct))
+                if (await access.CanViewOperationalProjectAsync(reviewer, projectId, ct)) reviewers.Add(reviewer);
             var recipients = audience.SiteTeam.Union(audience.Escalation).Union(reviewers).ToHashSet();
             var sent = await db.Notifications.AsNoTracking()
                 .Where(x => x.TemplateCode == RedTemplate && x.RefEntityType == refEntityType && x.RefEntityId == refEntityId)
@@ -89,14 +93,22 @@ public static class BoqLimitNotices
             if (due.Count == 0) return recipients;
             var codes = await db.ProjectBoqLines.AsNoTracking().Where(x => boqLineIds.Contains(x.Id))
                 .OrderBy(x => x.ItemCode).Select(x => x.ItemCode).ToListAsync(ct);
-            await notifications.NotifyManyFromTemplateAsync(due, RedTemplate,
-                new Dictionary<string, string>
-                {
-                    ["projectCode"] = audience.ProjectCode,
-                    ["requestCode"] = requestCode,
-                    ["itemCodes"] = string.Join(", ", codes),
-                },
-                refEntityType, refEntityId, url);
+            var data = new Dictionary<string, string>
+            {
+                ["projectCode"] = audience.ProjectCode,
+                ["requestCode"] = requestCode,
+                ["itemCodes"] = string.Join(", ", codes),
+            };
+            // Someone who cannot open the request lands on the variation orders instead of a refusal.
+            var viewers = await permissions.FilterByRolePermissionAsync(due, viewPermission, ct);
+            var links = new (IEnumerable<int> Users, string Url)[]
+            {
+                (viewers, url),
+                (due.Except(viewers), $"/admin/construction/variation-orders?projectId={projectId}"),
+            };
+            foreach (var (users, link) in links)
+                await notifications.NotifyManyFromTemplateAsync(users.ToList(), RedTemplate, data,
+                    refEntityType, refEntityId, link);
             return recipients;
         }
         catch (Exception exception)

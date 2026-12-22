@@ -309,6 +309,7 @@ const MaterialRequestDetailPage = () => {
     editableStatuses: EDITABLE_STATUSES,
     successKey: "procurement.success.requestSubmitted",
     errorMessage: uiError,
+    onConflict: load,
     onSuccess: (response) => {
       setRequest((current) => (current ? { ...current, ...response } : null));
       void load();

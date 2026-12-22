@@ -186,8 +186,9 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
             await LoginAsync("SITE_COMMANDER");
             var original = await ReadJsonAsync(await Client.GetAsync($"{requests}/{pending.GetProperty("id").GetInt32()}"));
             original.GetProperty("lines")[0].GetProperty("projectBoqLineId").GetInt32().Should().Be(newLine);
-            (await PostAsync($"{requests}/{pending.GetProperty("id").GetInt32()}/site-check",
-                new { approved = true, rowVersion = Version(original) })).Dispose();
+            using (var sitePassed = await PostAsync($"{requests}/{pending.GetProperty("id").GetInt32()}/site-check",
+                new { approved = true, rowVersion = Version(original) }))
+                (await ReadJsonAsync(sitePassed)).GetProperty("status").GetString().Should().Be("Submitted");
             await LoginAsync("PROCUREMENT");
             var released = await ReadJsonAsync(await Client.GetAsync(extraPath));
             released.GetProperty("lines")[0].GetProperty("projectBoqLineId").GetInt32().Should().Be(newLine);

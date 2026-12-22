@@ -339,14 +339,6 @@
     "ja": "依頼は未提出です。VO の承認を待っています。"
   },
   {
-    "key": "procurement.boqExcess.notified",
-    "category": "procurement",
-    "vi": "Đã báo cho Chỉ huy trưởng, QS công trường, PM, Cung ứng và Phòng CM.",
-    "en": "The site commander, site QS, PM, Purchasing, and the CM department were notified.",
-    "zh": "已通知现场指挥长、现场 QS、项目经理、采购和 CM 部门。",
-    "ja": "現場所長、現場 QS、PM、購買担当、CM 部門に通知しました。"
-  },
-  {
     "key": "procurement.boqExcess.splitSent",
     "category": "procurement",
     "vi": "Đã gửi phần trong BOQ. Phần vượt nằm trong phiếu nháp mới chờ VO.",

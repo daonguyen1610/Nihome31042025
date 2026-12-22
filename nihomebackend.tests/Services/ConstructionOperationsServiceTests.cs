@@ -198,6 +198,8 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         Assert.Equal(ConstructionHandoffStatus.ReadyForProcurementAndFinance, approved.HandoffStatus);
         Assert.Equal("ConstructionResourceRequest", approved.HandoffEntityType);
         Assert.Equal(created.Id, approved.HandoffEntityId);
+        // A CM decision takes the project lock first; it must call nothing else.
+        _procurement.Verify(x => x.LockBoqReservationsAsync(ProjectId, It.IsAny<CancellationToken>()), Times.Once);
         _procurement.VerifyNoOtherCalls();
     }
 
@@ -223,6 +225,8 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         Assert.Equal(ConstructionReviewStatus.CmRejected, rejected!.Status);
         Assert.Equal(ConstructionHandoffStatus.NotReady, rejected.HandoffStatus);
         Assert.Null(rejected.HandoffEntityId);
+        // A CM decision takes the project lock first; it must call nothing else.
+        _procurement.Verify(x => x.LockBoqReservationsAsync(ProjectId, It.IsAny<CancellationToken>()), Times.Once);
         _procurement.VerifyNoOtherCalls();
     }
 

@@ -367,6 +367,8 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             : await BoqExcess.RowsAsync(db, [(await CurrentResourceLineAsync(row, ct), row.Quantity)], ct,
                 excludeResourceRequestId: row.Id);
 
+    private const string NeedByDateInPast = "Ngày cần không được ở trong quá khứ.";
+
     public async Task<ConstructionResourceRequestResponse?> SubmitResourceForSiteCheckAsync(
         int projectId, int id, ProcurementTransitionRequest request, int userId, CancellationToken ct)
     {
@@ -380,6 +382,9 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             return Map(row);
 
         EnsureResourceCanSubmit(row, userId);
+        // #740: a request can wait weeks for its variation order, so its need date may be gone by now.
+        if (BoqExcess.WaitingSource(row.ApprovalHistoryJson) is not null && row.NeedByDate.Date < DateTime.UtcNow.Date)
+            throw new ConstructionOperationException(NeedByDateInPast);
         CrmConcurrency.Apply(db, row, request.RowVersion!);
         var now = DateTime.UtcNow;
         ConstructionResourceRequest? waiting = null;
@@ -464,7 +469,8 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             ? null
             : await BoqLimitNotices.SendRedAsync(db, permissions, notifications, logger, waiting.OperationalProjectId,
                 EntityTypes.ConstructionResourceRequest, waiting.Id, waiting.Code, [lineId],
-                $"/admin/construction/bch/resource-requests?projectId={waiting.OperationalProjectId}");
+                $"/admin/construction/bch/resource-requests?projectId={waiting.OperationalProjectId}",
+                "construction.resource-request.view");
 
     public async Task<ConstructionResourceRequestResponse?> ReviewResourceApprovalAsync(
         int projectId, int id, ProcurementDecisionRequest request, int userId, bool siteCheck, CancellationToken ct)
@@ -651,6 +657,8 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         await using var tx = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null;
+        // Creates an MR: take the project lock before any row, in the same order as a VO approval.
+        await procurement.LockBoqReservationsAsync(projectId, ct);
         var item = await db.ConstructionResourceRequests.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (item is null) return null;
         EnsureDecision(item.Status, item.CreatedByUserId, item.LastEditedByUserId, userId, request.Reason); CrmConcurrency.Apply(db, item, request.RowVersion);
@@ -1000,7 +1008,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     {
         if (!Enum.IsDefined(request.Type)) throw new ConstructionOperationException("Loại nguồn lực phải là vật tư, thiết bị hoặc nhân công.");
         EnsureText(request.WbsCode, "Mã WBS"); EnsureText(request.Unit, "Đơn vị tính"); EnsureText(request.Reason, "Lý do");
-        if (request.NeedByDate!.Value.Date < DateTime.UtcNow.Date) throw new ConstructionOperationException("Ngày cần không được ở trong quá khứ.");
+        if (request.NeedByDate!.Value.Date < DateTime.UtcNow.Date) throw new ConstructionOperationException(NeedByDateInPast);
         if (request.Type == ConstructionResourceType.Material && request.ProjectBoqLineId is null) throw new ConstructionOperationException("Yêu cầu vật tư phải tham chiếu một dòng BOQ thi công đã được duyệt.");
         if (request.Type == ConstructionResourceType.Material &&
             (request.ResponsibleSiteUserId is null || request.AssignedProcurementUserId is null))

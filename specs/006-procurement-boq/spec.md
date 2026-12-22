@@ -175,7 +175,9 @@ flowchart TD
   X -->|Không| B["Chờ Chỉ huy trưởng kiểm tra"]
   X -->|"Có: xác nhận số"| Y["Phần trong BOQ đi tiếp"]
   Y --> B
+  V["Đề xuất vật tư BCH được gửi"] --> X
   X -->|"Có: phần vượt"| W["Phiếu chờ VO, báo mức Đỏ"]
+  X -->|"Không dòng nào còn hạn mức: giữ nguyên phiếu"| W
   W -->|"VO duyệt, người lập trình lại"| A
   B -->|Trả về có lý do| A
   B -->|Đạt| C["Chờ người đã chọn duyệt chi theo A"]
@@ -592,9 +594,9 @@ Bên phát triển (tài khoản dungtran1109) gửi file mẫu `BMA_mau_hang_mu
     - Không dòng nào còn hạn mức thì chính phiếu đó là phiếu chờ VO: giữ nguyên trạng thái, không chọn người duyệt, không tạo phiếu mới, và thông báo cho người lập biết phiếu chưa được gửi.
     - Tách phiếu, phiếu mới và lịch sử ghi trong một giao dịch. Trình lại không tạo thêm phiếu.
     - Hạn mức A tính theo giá trị của từng phiếu sau khi tách. Rủi ro đã ghi: một yêu cầu trên hạn mức A có thể thành hai phiếu dưới hạn mức A, BGĐ không duyệt tổng.
-    - VO được duyệt: hệ thống chuyển dòng của phiếu gốc còn chờ và của phiếu chờ VO sang BOQ hiện hành cùng hạng mục, rồi báo người lập phiếu chờ VO khi VO làm tăng khối lượng BOQ của ít nhất một dòng trong phiếu. Hạng mục không còn hoặc đổi đơn vị thì dòng giữ nguyên và người lập phải chọn lại. Người lập tự chọn người duyệt và trình; VO chưa đủ thì tách lại. Khối lượng VO mở thêm không giữ chỗ cho phiếu chờ.
+    - VO được duyệt: hệ thống chuyển dòng của phiếu gốc còn chờ và của phiếu chờ VO sang BOQ hiện hành cùng hạng mục, rồi báo người lập phiếu chờ VO khi VO làm tăng khối lượng BOQ của ít nhất một dòng trong phiếu. Hạng mục không còn hoặc đổi đơn vị thì dòng giữ nguyên và người lập phải chọn lại. Người lập tự chọn người duyệt và trình; VO chưa đủ thì tách lại. Khối lượng VO mở thêm không giữ chỗ cho phiếu chờ. Phiếu đang chờ duyệt mà chưa từng tách không được chuyển: người duyệt trả lại và người lập chọn lại dòng.
     - VO bị trả lại: phiếu chờ VO không đổi và chưa trình được phần vượt.
-    - Phiếu chờ VO được sửa, hủy hoặc xóa như phiếu cùng trạng thái; ngày cần đã qua thì phải nhập lại. Nhãn "Chờ VO" mất khi phiếu được trình.
+    - MR chờ VO được sửa hoặc hủy. Đề xuất BCH chờ VO được sửa, và xóa khi còn Nháp hoặc bị CM từ chối. Ngày cần đã qua thì phải nhập lại trước khi trình. Nhãn "Chờ VO" mất khi phiếu được trình.
     - Khối lượng chờ VO không tính vào mức dùng, nên dòng BOQ sau khi tách đứng ở mức Cam. Mức Đỏ ở đây là việc có khối lượng phải chờ VO.
     - Báo mức Đỏ cho thành viên dự án có quyền `construction.variation-orders.create` hoặc quyền mua hàng, PM của dự án và người có quyền `construction.variation-orders.cm-review`. Mỗi người nhận một lần cho mỗi phiếu chờ VO; người đã nhận Đỏ không nhận thêm Cam của lần trình đó.
     - Phiếu BCH đi luồng CM cũ, máy và nhân công vẫn bị chặn cả phiếu. Hệ thống không chặn ghi nhận khối lượng thực tế và không sửa dữ liệu cũ.

@@ -704,6 +704,17 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
             .Where(x => x.TemplateCode == "procurement.boq-limit.red" && x.RefEntityId == waiting.Id)
             .Select(x => x.UserId).ToListAsync());
         red.Should().Contain([commander, buyer, fixture.PmUserId]).And.OnlyHaveUniqueItems();
+
+        // The need date passed while it waited: it has to be entered again.
+        await WithDbAsync(async db =>
+        {
+            (await db.ConstructionResourceRequests.SingleAsync(x => x.Id == waiting.Id)).NeedByDate = DateTime.UtcNow.AddDays(-2);
+            return await db.SaveChangesAsync();
+        });
+        using var late = await SendAsync(HttpMethod.Post, $"{path}/{waiting.Id}/submit",
+            new { rowVersion = draft.GetProperty("rowVersion").GetString(), approverUserIds = approvers });
+        late.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(late)).GetProperty("message").GetString().Should().Contain("Ngày cần");
     }
 
     private Task<(int Commander, int Buyer, int LineId)> SeedResourceApprovalAsync(int projectId, int pm) => WithDbAsync(async db =>

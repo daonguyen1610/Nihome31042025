@@ -27,11 +27,13 @@ export function useResourceSubmission<T extends SubmissionResponse>({
   editableStatuses,
   successKey,
   onSuccess,
+  onConflict,
   errorMessage,
 }: {
   editableStatuses: readonly string[];
   successKey: string;
   onSuccess: (response: T) => void;
+  onConflict: () => void | Promise<void>;
   errorMessage: (error: unknown) => string;
 }) {
   const { t } = useI18n();
@@ -76,10 +78,7 @@ export function useResourceSubmission<T extends SubmissionResponse>({
         : confirmed && request.sentLessThanRequested(data)
           ? "procurement.boqExcess.splitSent"
           : successKey;
-      toast({
-        title: t(title),
-        description: waits ? t("procurement.boqExcess.notified") : undefined,
-      });
+      toast({ title: t(title) });
       setStep(null);
       onSuccess(data);
     } catch (cause) {
@@ -88,6 +87,16 @@ export function useResourceSubmission<T extends SubmissionResponse>({
         const updatedRows = data?.params?.rows;
         if (data?.code === BOQ_EXCESS_CONFIRM_REQUIRED && Array.isArray(updatedRows)) {
           setStep({ kind: "confirm", request, rows: updatedRows, changed: true });
+          return;
+        }
+        if (cause.response?.status === 409 && data?.code !== BOQ_EXCESS_CONFIRM_REQUIRED) {
+          setStep(null);
+          toast({
+            title: t("common.error"),
+            description: errorMessage(cause),
+            variant: "destructive",
+          });
+          await onConflict();
           return;
         }
       }
