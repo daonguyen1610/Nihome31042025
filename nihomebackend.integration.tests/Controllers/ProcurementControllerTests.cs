@@ -527,6 +527,90 @@ public class ProcurementControllerTests : IntegrationTestBase
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    [Theory]
+    [InlineData(84, null, new string[0])]
+    [InlineData(85, "procurement.boq-limit.yellow", new[] { "SITE_COMMANDER", "SITE_QS" })]
+    [InlineData(96, "procurement.boq-limit.orange", new[] { "SITE_COMMANDER", "SITE_QS", "PM", "PROCUREMENT" })]
+    public async Task SubmittedRequest_TellsTheMembersWhoCanActAtEachBoqLevel(int quantity, string? template, string[] actors)
+    {
+        var fixture = await CreateMaterialRequestProjectAsync(100m);
+        await AddMemberAsync(fixture.ProjectId, "SITE_QS", fixture.ProjectManagerUserId);
+
+        await SubmitMaterialRequestAsync(fixture, quantity);
+
+        var notices = await BoqNoticesAsync(fixture.BoqLineId);
+        var expected = await WithDbAsync(async db =>
+        {
+            var ids = new List<int>();
+            foreach (var actor in actors) ids.Add(await PendingApprovalFixture.UserIdAsync(db, actor));
+            return ids;
+        });
+        notices.Select(x => x.UserId).Should().BeEquivalentTo(expected);
+        notices.Where(x => x.TemplateCode != template || !x.LinkUrl!.Contains(fixture.ProjectId.ToString())).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task BoqLevelNotice_IsSentOncePerLevel_AndOnlyToProjectMembers()
+    {
+        var fixture = await CreateMaterialRequestProjectAsync(100m);
+        var (commander, qs) = await WithDbAsync(async db => (
+            await PendingApprovalFixture.UserIdAsync(db, "SITE_COMMANDER"),
+            await PendingApprovalFixture.UserIdAsync(db, "SITE_QS")));
+
+        await SubmitMaterialRequestAsync(fixture, 85m);
+        await SubmitMaterialRequestAsync(fixture, 2m);
+
+        (await BoqNoticesAsync(fixture.BoqLineId)).Select(x => x.UserId).Should().Equal(commander);
+
+        await SubmitMaterialRequestAsync(fixture, 9m);
+
+        var orange = (await BoqNoticesAsync(fixture.BoqLineId))
+            .Where(x => x.TemplateCode == "procurement.boq-limit.orange").Select(x => x.UserId);
+        orange.Should().BeEquivalentTo([commander, fixture.ProjectManagerUserId, fixture.ProcurementUserId]);
+        orange.Should().NotContain(qs, "they are not a member of this project");
+    }
+
+    private Task<List<Notification>> BoqNoticesAsync(int boqLineId) => WithDbAsync(db => db.Notifications.AsNoTracking()
+        .Where(x => x.RefEntityType == "ProjectBoqLine" && x.RefEntityId == boqLineId).ToListAsync());
+
+    private async Task AddMemberAsync(int projectId, string actor, int createdByUserId) => await WithDbAsync(async db =>
+    {
+        db.OperationalProjectMembers.Add(new OperationalProjectMember
+        {
+            OperationalProjectId = projectId,
+            UserId = await PendingApprovalFixture.UserIdAsync(db, actor),
+            Position = actor,
+            StartedAt = DateTime.UtcNow.AddMinutes(-1),
+            CreatedByUserId = createdByUserId,
+            UpdatedByUserId = createdByUserId,
+        });
+        return await db.SaveChangesAsync();
+    });
+
+    private async Task SubmitMaterialRequestAsync(
+        (int ProjectId, int ProjectManagerUserId, int ProcurementUserId, int BoqLineId) fixture, decimal quantity)
+    {
+        Client.DefaultRequestHeaders.Authorization = null;
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PROCUREMENT"));
+        var root = $"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests";
+        var created = await SendAsync(HttpMethod.Post, root, new
+        {
+            responsibleSiteUserId = fixture.ProjectManagerUserId,
+            assignedProcurementUserId = fixture.ProcurementUserId,
+            requiredAt = DateTime.UtcNow.AddDays(5),
+            lines = new[] { new { projectBoqLineId = fixture.BoqLineId, requestedQuantity = quantity } },
+        });
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        var json = await ReadJsonAsync(created);
+        var commander = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, "SITE_COMMANDER"));
+        var submitted = await SendAsync(HttpMethod.Post, $"{root}/{json.GetProperty("id").GetInt32()}/submit", new
+        {
+            rowVersion = json.GetProperty("rowVersion").GetString(),
+            approverUserIds = new[] { commander, fixture.ProjectManagerUserId },
+        });
+        submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
+    }
+
     [Fact]
     public async Task MaterialRequestLifecycle_UpdatesNotifiesAndLocksApprovedRequest()
     {

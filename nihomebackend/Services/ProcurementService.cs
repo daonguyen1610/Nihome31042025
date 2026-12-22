@@ -728,10 +728,7 @@ public sealed class ProcurementService(
     {
         await EnsureProjectAsync(projectId, mutable: true, ct);
         await using var transaction = await BeginSerializableAsync(ct);
-        // Two submissions can read each other's drafts and deadlock when both reserve the same BOQ.
-        if (db.Database.IsSqlServer())
-            await AcquireTransactionLockAsync($"procurement:mr-submit:{projectId}",
-                "Dự án đang xử lý yêu cầu vật tư khác. Vui lòng tải lại và thử lại.", ct);
+        await LockBoqReservationsAsync(projectId, ct);
         var entity = await db.MaterialRequests.Include(item => item.Lines).ThenInclude(line => line.ProjectBoqLine)
             .SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
         if (entity is null) return null;
@@ -784,6 +781,8 @@ public sealed class ProcurementService(
             await CrmConcurrency.SaveChangesAsync(db, ct);
             if (transaction is not null) await transaction.CommitAsync(ct);
             await NotifyMaterialRequestAsync(entity, userId, MaterialRequestSubmittedTemplate, snapshot[0].ApproverUserId, ct);
+            await BoqLimitNotices.SendAsync(db, permissions, notifications, logger, projectId,
+                entity.Lines.Select(line => line.ProjectBoqLineId));
         }
         return await GetRequestAsync(projectId, id, ct);
     }
@@ -2082,6 +2081,13 @@ public sealed class ProcurementService(
             throw;
         }
     }
+
+    // Two submissions can read each other's drafts and deadlock when both reserve the same BOQ.
+    public Task LockBoqReservationsAsync(int projectId, CancellationToken ct = default) =>
+        db.Database.IsSqlServer()
+            ? AcquireTransactionLockAsync($"procurement:mr-submit:{projectId}",
+                "Dự án đang xử lý yêu cầu vật tư khác. Vui lòng tải lại và thử lại.", ct)
+            : Task.CompletedTask;
 
     private async Task AcquireTransactionLockAsync(string resource, string busyMessage, CancellationToken ct)
     {

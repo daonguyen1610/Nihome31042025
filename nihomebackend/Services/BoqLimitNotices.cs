@@ -1,0 +1,111 @@
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Constants;
+using NihomeBackend.Data;
+using NihomeBackend.Models;
+
+namespace NihomeBackend.Services;
+
+/// <summary>
+/// NICON answer 9: the people who can act hear that a BOQ line is running out. A line tells them once per level;
+/// an approved variation creates new lines, so the notices start again. Over 100% is refused before it is saved.
+/// </summary>
+public static class BoqLimitNotices
+{
+    public const string YellowTemplate = "procurement.boq-limit.yellow";
+    public const string OrangeTemplate = "procurement.boq-limit.orange";
+    public const string SiteTeamPermission = "construction.variation-orders.create";
+    public const string VariationViewPermission = "construction.variation-orders.view";
+
+    private sealed record Audience(string ProjectCode, HashSet<int> SiteTeam, HashSet<int> Escalation);
+
+    /// <summary>Call after the request is committed. A failed notice is logged and never fails the submit.</summary>
+    public static async Task SendAsync(AppDbContext db, IPermissionService permissions, INotificationService notifications,
+        ILogger? logger, int projectId, IEnumerable<int> boqLineIds)
+    {
+        // The request is already committed: a client that disconnects must not cancel the notice.
+        var ct = CancellationToken.None;
+        try
+        {
+            var lineIds = boqLineIds.Distinct().ToList();
+            var committed = await ResourceBoqCommitments.ReadAsync(db, lineIds, ct);
+            var due = (await db.ProjectBoqLines.AsNoTracking().Where(line => lineIds.Contains(line.Id)).ToListAsync(ct))
+                .Select(line => (Line: line, Used: committed.GetValueOrDefault(line.Id)))
+                .Select(x => (x.Line, x.Used, Template: TemplateFor(x.Line.ApprovedQuantity, x.Used)))
+                .Where(x => x.Template is not null)
+                .ToList();
+            if (due.Count == 0) return;
+
+            var audience = await ReadAudienceAsync(db, permissions, projectId, ct);
+            var dueIds = due.Select(x => (int?)x.Line.Id).ToList();
+            // shortcut: check then insert without a lock; two submits crossing a level together may both send.
+            var sent = await db.Notifications.AsNoTracking()
+                .Where(x => x.RefEntityType == EntityTypes.ProjectBoqLine && dueIds.Contains(x.RefEntityId))
+                .Select(x => new { x.RefEntityId, x.UserId, x.TemplateCode })
+                .ToListAsync(ct);
+            foreach (var (line, used, template) in due)
+            {
+                var recipients = template == OrangeTemplate
+                    ? audience.SiteTeam.Union(audience.Escalation).ToHashSet()
+                    : audience.SiteTeam.ToHashSet();
+                // A higher level already covers a lower one.
+                recipients.ExceptWith(sent
+                    .Where(x => x.RefEntityId == line.Id && (x.TemplateCode == template || x.TemplateCode == OrangeTemplate))
+                    .Select(x => x.UserId));
+                if (recipients.Count == 0) continue;
+                await NotifyAsync(permissions, notifications, projectId, audience.ProjectCode, line, used, template!, recipients, ct);
+            }
+        }
+        catch (Exception exception)
+        {
+            logger?.LogWarning(exception, "BOQ limit notice failed for project {ProjectId}.", projectId);
+        }
+    }
+
+    private static string? TemplateFor(decimal approved, decimal used) => BoqLimitRules.Classify(approved, used) switch
+    {
+        BoqUsageLevel.Yellow => YellowTemplate,
+        BoqUsageLevel.Orange => OrangeTemplate,
+        _ => null,
+    };
+
+    private static async Task<Audience> ReadAudienceAsync(AppDbContext db, IPermissionService permissions,
+        int projectId, CancellationToken ct)
+    {
+        var project = await db.OperationalProjects.AsNoTracking().Where(x => x.Id == projectId)
+            .Select(x => new { x.Code, x.ProjectManagerUserId }).SingleAsync(ct);
+        var now = DateTime.UtcNow;
+        var members = await db.OperationalProjectMembers.AsNoTracking()
+            .Where(x => x.OperationalProjectId == projectId && x.StartedAt <= now && (x.EndedAt == null || x.EndedAt > now))
+            .Select(x => x.UserId).Distinct().ToListAsync(ct);
+        var siteTeam = (await permissions.FilterByRolePermissionAsync(members, SiteTeamPermission, ct)).ToHashSet();
+        var escalation = (await permissions.FilterByRolePermissionAsync(members, ProcurementService.BuyerPermission, ct))
+            .ToHashSet();
+        if (project.ProjectManagerUserId is { } manager) escalation.Add(manager);
+        return new Audience(project.Code, siteTeam, escalation);
+    }
+
+    private static async Task NotifyAsync(IPermissionService permissions, INotificationService notifications, int projectId,
+        string projectCode, ProjectBoqLine line, decimal used, string template, HashSet<int> recipients, CancellationToken ct)
+    {
+        var data = new Dictionary<string, string>
+        {
+            ["itemCode"] = line.ItemCode,
+            ["projectCode"] = projectCode,
+            ["used"] = Shown(used),
+            ["approved"] = Shown(line.ApprovedQuantity),
+            ["unit"] = line.Unit,
+        };
+        var variationViewers = await permissions.FilterByRolePermissionAsync(recipients, VariationViewPermission, ct);
+        var links = new (IEnumerable<int> Users, string Url)[]
+        {
+            (variationViewers, $"/admin/construction/variation-orders?projectId={projectId}"),
+            (recipients.Except(variationViewers), $"/admin/procurement-control/projects/{projectId}/boq/{line.ProjectBoqRevisionId}"),
+        };
+        foreach (var (users, url) in links)
+            await notifications.NotifyManyFromTemplateAsync(users.ToList(), template, data,
+                EntityTypes.ProjectBoqLine, line.Id, url);
+    }
+
+    private static string Shown(decimal quantity) => quantity.ToString("#,##0.######", CultureInfo.InvariantCulture);
+}

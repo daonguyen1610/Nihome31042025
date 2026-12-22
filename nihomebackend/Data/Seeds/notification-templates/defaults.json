@@ -203,6 +203,18 @@
       "adminDescription": "PM và người phụ trách được cảnh báo khi vật tư vượt BOQ hoặc thiếu so với nhu cầu đã duyệt."
     },
     {
+      "code": "procurement.boq-limit.yellow",
+      "module": "procurement.boq",
+      "channel": "InApp",
+      "adminDescription": "Chỉ huy trưởng và QS công trường được báo khi một dòng BOQ dùng từ 85%."
+    },
+    {
+      "code": "procurement.boq-limit.orange",
+      "module": "procurement.boq",
+      "channel": "InApp",
+      "adminDescription": "Chỉ huy trưởng, QS, PM và người mua hàng được báo khi một dòng BOQ dùng từ 95%."
+    },
+    {
       "code": "work-package.assigned",
       "module": "work.packages",
       "channel": "InApp",
