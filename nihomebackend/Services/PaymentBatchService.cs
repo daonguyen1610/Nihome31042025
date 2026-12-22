@@ -198,6 +198,7 @@ public sealed class PaymentBatchService(
         if (request.Approved && payment.ConstructionQsBatchId is { } qsId &&
             !await FinanceService.IsPaymentQsValidAsync(db, qsId, payment.ContractId, ct))
             throw Error("PAYMENT_BATCH_QS_INVALID", "QS đã liên kết không còn hiệu lực. Trả lại khoản này để lập revision.");
+        if (request.Approved) await PaymentCeilings.EnsureAsync(db, payment, PaymentCeilings.CountedAtApproval, ct);
 
         CrmConcurrency.Apply(db, payment, request.RowVersion);
         var now = DateTime.UtcNow;

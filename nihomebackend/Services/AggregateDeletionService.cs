@@ -401,6 +401,11 @@ internal static class AggregateDeletionService
                      .Where(item => item.ProjectDocument != null && item.ProjectDocument.OperationalProjectId == projectId)
                      .ToListAsync(ct))
             feedback.ProjectDocumentId = null;
+        foreach (var order in await db.VariationOrders
+                     .Where(item => item.ClientConfirmationDocument != null &&
+                                    item.ClientConfirmationDocument.OperationalProjectId == projectId)
+                     .ToListAsync(ct))
+            order.ClientConfirmationDocumentId = null;
     }
 
     /// <summary>

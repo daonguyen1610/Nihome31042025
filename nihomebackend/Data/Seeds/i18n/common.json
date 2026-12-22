@@ -1694,5 +1694,13 @@
     "en": "Show explanation",
     "zh": "查看说明",
     "ja": "説明を見る"
+  },
+  {
+    "key": "common.error.CONCURRENT_UPDATE_RETRY",
+    "category": "common",
+    "vi": "Dữ liệu đang được người khác cập nhật. Tải lại rồi thử lại.",
+    "en": "Someone else is updating this data. Reload and try again.",
+    "zh": "其他人正在更新该数据。请刷新后重试。",
+    "ja": "他のユーザーがこのデータを更新中です。再読み込みしてもう一度お試しください。"
   }
 ]

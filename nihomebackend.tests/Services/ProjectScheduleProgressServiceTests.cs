@@ -138,6 +138,47 @@ public sealed class ProjectScheduleProgressServiceTests
             nameof(OperationalProject), ProjectId, It.IsAny<string>(), It.IsAny<string>()), times);
 
     /// <summary>A 10-day leaf item, 5 days in, so the plan is 50%; one linked task is at 20%.</summary>
+    [Fact]
+    public async Task Get_counts_quantity_waiting_for_a_VO_only_once_it_is_billed()
+    {
+        var (db, _, service, _) = await SeedLateProjectAsync();
+        db.ProjectBoqRevisions.Add(new ProjectBoqRevision
+        {
+            Id = 1,
+            OperationalProjectId = ProjectId,
+            RevisionNumber = 1,
+            Status = ProjectBoqRevisionStatus.Approved,
+            ApprovedAt = DateTime.UtcNow,
+            Lines = [new ProjectBoqLine { ItemCode = "STEEL", Unit = "tấn", ApprovedQuantity = 1000m, BudgetUnitPrice = 1m }],
+        });
+        db.ConstructionQsBatches.Add(new ConstructionQsBatch
+        {
+            OperationalProjectId = ProjectId,
+            Code = "QS-1",
+            Direction = ConstructionQsDirection.Upstream,
+            Status = ConstructionReviewStatus.CmApproved,
+            RecordState = ConstructionQsRecordState.Active,
+            IsActiveLineage = true,
+            Lines = [new ConstructionQsBatchLine { ItemCode = "STEEL", Unit = "tấn", Quantity = 500m, PendingVoQuantity = 100m }],
+        });
+        // The waiting 100 is billed in a later batch once the client confirms the VO.
+        db.ConstructionQsBatches.Add(new ConstructionQsBatch
+        {
+            OperationalProjectId = ProjectId,
+            Code = "QS-2",
+            Direction = ConstructionQsDirection.Upstream,
+            Status = ConstructionReviewStatus.CmApproved,
+            RecordState = ConstructionQsRecordState.Active,
+            IsActiveLineage = true,
+            Lines = [new ConstructionQsBatchLine { ItemCode = "STEEL", Unit = "tấn", Quantity = 100m }],
+        });
+        await db.SaveChangesAsync();
+
+        var response = await service.GetAsync(ProjectId, ManagerId, default);
+
+        Assert.Equal(60m, response!.Quantity.Percent);
+    }
+
     private static async Task<(AppDbContext Db, Mock<INotificationService> Notifications, ProjectScheduleProgressService Service, DateOnly Today)>
         SeedLateProjectAsync(bool canRead = true, bool canViewQs = true)
     {

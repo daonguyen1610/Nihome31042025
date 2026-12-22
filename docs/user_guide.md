@@ -2304,6 +2304,19 @@ Nếu QS đã gắn bị thay thế, việc kiểm tra, duyệt và chi dừng l
 
 **Xuất Excel** tải bảng tổng hợp đợt. Người được chọn không duyệt được nữa thì người có quyền khóa đợt bấm **Đổi người duyệt**. Đề nghị đã duyệt trước khi có đợt chi vẫn ghi chi như cũ.
 
+**Đợt QS đầu vào vượt hợp đồng mua vào.** Đợt vẫn lưu, gửi và được Phòng CM duyệt theo khối lượng thực
+tế. Thẻ đợt hiện số tiền vượt và các dòng vượt. Phần vượt chỉ được chi khi phụ lục hợp đồng được duyệt.
+Hợp đồng đã quyết toán ở giá trị thấp hơn thì phụ lục không mở thêm được và phần vượt không chi được.
+
+**Trần thanh toán.** Hệ thống từ chối đề nghị làm tổng thanh toán vượt trần, và kiểm ở ba lúc: kế toán
+kiểm tra, người duyệt chi duyệt trong đợt, kế toán ghi đã chi. Trần là giá trị hợp đồng cộng phụ lục đã
+duyệt; giá trị quyết toán thấp hơn số đó thì trần là giá trị quyết toán. Đề nghị có gắn đợt QS đầu vào còn không được
+vượt giá trị QS đã xác nhận. Thông báo nêu số vượt và cách đi tiếp:
+
+- Vượt giá trị hợp đồng: làm phụ lục và chờ duyệt, hoặc từ chối, hủy đề nghị.
+- Vượt giá trị QS: QS lập đợt thay thế và Phòng CM duyệt, rồi tạo revision của đề nghị; hoặc từ chối, hủy.
+- Vượt giá trị quyết toán: từ chối hoặc hủy đề nghị.
+
 #### 3.6.3 Phát sinh (VO)
 
 Ghi thay đổi thiết kế hoặc phạm vi, tính tăng/giảm chi phí, gắn với hợp đồng, đính kèm phụ lục.
@@ -2321,6 +2334,16 @@ VO lập ở hợp đồng là phụ lục thương mại; VO phát sinh từ c�
 2. Phòng CM bấm **Đạt, chuyển phê duyệt** hoặc **Trả lại** (bắt buộc ghi lý do). Khi Phòng CM chuyển, hệ thống so giá trị VO (trước VAT) với **hạn mức B**: không vượt thì PM duyệt, vượt thì BGĐ duyệt.
 3. PM của dự án (VO trong hạn mức B) hoặc BGĐ (mọi VO) bấm **Phê duyệt** hoặc **Trả lại** (có lý do). PM của dự án khác không duyệt được. Người lập và người kiểm tra không tự duyệt được. VO bị trả lại được người lập sửa rồi gửi lại.
 4. Khi duyệt, hệ thống tạo một phiên bản BOQ mới đã duyệt = BOQ cũ + phát sinh. Nếu VO đổi giá với CĐT, hệ thống tạo thêm phụ lục hợp đồng ở trạng thái **Đã gửi duyệt** (QT-05 bước 10). Người duyệt hợp đồng duyệt phụ lục ở trang hợp đồng, và chỉ khi đó phụ lục mới cộng vào giá trị hiện tại. Phụ lục sinh từ VO ghi người lập VO là người gửi, nên người lập VO không duyệt phụ lục này; PM hoặc BGĐ đã duyệt VO vẫn duyệt được phụ lục. Người gửi một phụ lục bất kỳ không tự duyệt hoặc từ chối phụ lục đó. VO nội bộ không có phụ lục. Yêu cầu vật tư từ đó dùng hạn mức của BOQ mới, nên phần vượt BOQ đang bị chặn được mở. Khối lượng đã yêu cầu trên BOQ cũ vẫn được tính cho cùng hạng mục.
+
+**Xác nhận của chủ đầu tư.** VO đã duyệt và làm đổi giá với chủ đầu tư cần ghi lại việc chủ đầu tư đồng ý. Mở VO,
+chọn **Ghi xác nhận của chủ đầu tư**, nhập ngày chủ đầu tư xác nhận và đính kèm bản đã ký. Người có quyền lập VO (Chỉ huy
+trưởng, QS công trường) làm bước này. Ghi nhầm thì **Ghi lại xác nhận** hoặc **Thu hồi xác nhận** kèm lý do.
+VO không đổi giá với chủ đầu tư thì khối lượng tăng không bao giờ được tính tiền cho chủ đầu tư.
+
+**Khối lượng chờ VO.** QS công trường cứ nhập khối lượng đo được vào đợt đầu ra. Khi lưu, phần trong BOQ và
+VO đã được chủ đầu tư xác nhận được tính tiền; phần vượt ghi **chờ VO** và chưa có tiền. Sau khi ghi xác nhận của
+Chủ đầu tư, mở lại đợt còn Nháp và lưu để phần đó được tính; đợt đã gửi thì đưa phần còn lại vào đợt mới. Đơn vị của
+dòng phải giống đơn vị trong BOQ. Đơn giá QS đầu vào nhập gồm VAT.
 
 Hạn mức B do BGĐ quyết định và ADMIN nhập ở **Cấu hình → Hạn mức duyệt phát sinh (B)** (VND, trước VAT). Chưa nhập thì mọi VO do BGĐ duyệt. Nếu BOQ đã có phiên bản mới sau khi lập VO, người duyệt trả lại để người lập cập nhật.
 

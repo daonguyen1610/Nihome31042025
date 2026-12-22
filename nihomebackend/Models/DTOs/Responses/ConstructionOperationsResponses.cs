@@ -61,10 +61,17 @@ public sealed record ConstructionQsBatchResponse(int Id, string Code, Constructi
     string Description, int CreatedByUserId, int LastEditedByUserId, string? CmDecisionReason, int? SupersedesBatchId,
     int? ReversesBatchId, ConstructionQsAdjustmentKind AdjustmentKind,
     ConstructionQsRecordState RecordState, IReadOnlyList<ConstructionQsBatchLineResponse> Lines,
-    IReadOnlyList<long> EvidenceDocumentIds, string RowVersion, Guid? ProjectScheduleNodeId = null);
+    IReadOnlyList<long> EvidenceDocumentIds, string RowVersion, Guid? ProjectScheduleNodeId = null,
+    bool? BoqCheckAvailable = null, QsContractExcess? ContractExcess = null);
+
+/// <summary>A downstream QS past its purchase contract and approved appendices: a warning, never a block (#743).</summary>
+/// <summary><paramref name="Settled"/>: the settlement value is the ceiling, so no appendix can raise it.</summary>
+public sealed record QsContractExcess(decimal Amount, string Currency, IReadOnlyList<QsExcessLine> Lines, bool Settled);
+
+public sealed record QsExcessLine(string ItemCode, string Unit, decimal Quantity, decimal Amount);
 
 public sealed record ConstructionQsBatchLineResponse(int Id, string ItemCode, string Description,
-    string Unit, decimal Quantity, decimal UnitPrice, decimal Amount, int SortOrder);
+    string Unit, decimal Quantity, decimal UnitPrice, decimal Amount, int SortOrder, decimal PendingVoQuantity = 0);
 
 public sealed record ConstructionQsReferenceDataResponse(
     IReadOnlyList<ConstructionQsContractReferenceResponse> Contracts,
@@ -73,7 +80,7 @@ public sealed record ConstructionQsReferenceDataResponse(
 public sealed record ConstructionQsContractReferenceResponse(int Id, string ContractNumber,
     ContractDirection Direction, ContractStatus Status,
     IReadOnlyList<ConstructionQsMilestoneReferenceResponse> PaymentMilestones,
-    IReadOnlyList<ConstructionQsAppendixReferenceResponse> ApprovedAppendices);
+    IReadOnlyList<ConstructionQsAppendixReferenceResponse> ApprovedAppendices, string Currency);
 
 public sealed record ConstructionQsMilestoneReferenceResponse(int Id, int Order, string Name,
     decimal Amount, PaymentMilestoneStatus Status);

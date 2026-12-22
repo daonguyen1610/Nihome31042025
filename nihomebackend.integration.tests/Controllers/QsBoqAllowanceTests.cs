@@ -1,0 +1,211 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Models;
+
+namespace NihomeBackend.IntegrationTests.Controllers;
+
+/// <summary>005-construction FR-025 and 007-finance FR-038 (#743) through the API, with the default role grants.</summary>
+public sealed class QsBoqAllowanceTests(NihomeWebApplicationFactory factory) : IntegrationTestBase(factory)
+{
+    [Fact]
+    public async Task UpstreamQs_BillsTheVoQuantityOnlyAfterTheClientConfirmationIsRecorded()
+    {
+        var fixture = await SeedAsync();
+        var construction = $"/api/operational-projects/{fixture.ProjectId}/construction";
+        var confirmation = $"{construction}/variation-orders/{fixture.VariationOrderId}/client-confirmation";
+
+        await LoginAsync("SITE_QS");
+        var created = await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{construction}/qs-batches",
+            QsBody(fixture)), HttpStatusCode.Created);
+        var line = created.GetProperty("lines")[0];
+        line.GetProperty("quantity").GetDecimal().Should().Be(10m);
+        line.GetProperty("pendingVoQuantity").GetDecimal().Should().Be(2m);
+        created.GetProperty("certifiedAmount").GetDecimal().Should().Be(10_000_000m);
+
+        // Phòng CM reads VOs but holds no create right, so cannot record the confirmation.
+        await LoginAsync("PM");
+        using (var denied = await ConfirmAsync(confirmation, fixture.VariationRowVersion))
+            denied.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await LoginAsync("SITE_COMMANDER");
+        var order = await ReadOkAsync(await ConfirmAsync(confirmation, fixture.VariationRowVersion));
+        order.GetProperty("clientConfirmationFileName").GetString().Should().Be("xac-nhan.pdf");
+        using (var file = await Client.GetAsync($"{confirmation}/file"))
+            (await file.Content.ReadAsStringAsync()).Should().Be("chủ đầu tư đồng ý phát sinh");
+
+        await LoginAsync("SITE_QS");
+        var id = created.GetProperty("id").GetInt32();
+        var updated = await ReadOkAsync(await SendAsync(HttpMethod.Put, $"{construction}/qs-batches/{id}",
+            QsBody(fixture, created.GetProperty("rowVersion").GetString())));
+        updated.GetProperty("lines")[0].GetProperty("quantity").GetDecimal().Should().Be(12m);
+        updated.GetProperty("lines")[0].GetProperty("pendingVoQuantity").GetDecimal().Should().Be(0m);
+        var submitted = await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{construction}/qs-batches/{id}/submit",
+            new { rowVersion = updated.GetProperty("rowVersion").GetString() }));
+        submitted.GetProperty("status").GetString().Should().Be("PendingCmReview");
+
+        // The QS author holds neither the CM review nor, for Phòng CM, the right to withdraw a confirmation.
+        using (var decision = await SendAsync(HttpMethod.Post, $"{construction}/qs-batches/{id}/cm-decision",
+            new { approved = true, reason = "Đạt", rowVersion = submitted.GetProperty("rowVersion").GetString() }))
+            decision.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        await LoginAsync("PM");
+        using (var withdrawal = await SendAsync(HttpMethod.Delete, confirmation,
+            new { reason = "Ghi nhầm", rowVersion = order.GetProperty("rowVersion").GetString() }))
+            withdrawal.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    private static object QsBody(Fixture fixture, string? rowVersion = null) => new
+    {
+        direction = "Upstream",
+        contractId = fixture.ContractId,
+        projectScheduleNodeId = fixture.WbsNodeId,
+        wbsCode = "WBS-01",
+        periodFrom = "2026-08-01",
+        periodTo = "2026-08-31",
+        contractPaymentMilestoneId = fixture.MilestoneId,
+        certifiedAmount = 12_000_000m,
+        description = "Khối lượng bê tông đợt 1",
+        lines = new[]
+        {
+            new { itemCode = "CONCRETE", description = "Bê tông", unit = "m3", quantity = 12m, unitPrice = 1_000_000m },
+        },
+        rowVersion,
+    };
+
+    private async Task<HttpResponseMessage> ConfirmAsync(string url, string rowVersion)
+    {
+        using var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(Encoding.UTF8.GetBytes("chủ đầu tư đồng ý phát sinh"));
+        file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+        form.Add(file, "file", "xac-nhan.pdf");
+        form.Add(new StringContent(DateTime.UtcNow.AddDays(-1).ToString("yyyy-MM-dd")), "confirmedOn");
+        form.Add(new StringContent(rowVersion), "rowVersion");
+        using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = form };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        return await Client.SendAsync(request);
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object body)
+    {
+        using var request = new HttpRequestMessage(method, url) { Content = JsonContent.Create(body) };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        return await Client.SendAsync(request);
+    }
+
+    private async Task<JsonElement> ReadOkAsync(HttpResponseMessage response,
+        HttpStatusCode expected = HttpStatusCode.OK)
+    {
+        using (response)
+        {
+            response.StatusCode.Should().Be(expected, await response.Content.ReadAsStringAsync());
+            return await ReadJsonAsync(response);
+        }
+    }
+
+    private async Task LoginAsync(string role)
+    {
+        Client.DefaultRequestHeaders.Authorization = null;
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, role));
+    }
+
+    private sealed record Fixture(int ProjectId, int ContractId, int MilestoneId, Guid WbsNodeId,
+        int VariationOrderId, string VariationRowVersion);
+
+    private Task<Fixture> SeedAsync() => WithDbAsync(async db =>
+    {
+        var roles = new[] { "SITE_QS", "SITE_COMMANDER", "PM" };
+        var userIds = new Dictionary<string, int>();
+        foreach (var role in roles)
+            userIds[role] = await PendingApprovalFixture.UserIdAsync(db, role);
+        var pm = userIds["PM"];
+        var customer = new Customer { Type = CustomerType.Company, Name = "QS customer", SourceCode = "referral" };
+        var project = new OperationalProject
+        {
+            Code = UniqueSlug("PJ-QS").ToUpperInvariant(),
+            Name = "Nhà xưởng nghiệm thu khối lượng",
+            Customer = customer,
+            ProjectManagerUserId = pm,
+            Status = OperationalProjectStatus.Active,
+        };
+        db.OperationalProjects.Add(project);
+        await db.SaveChangesAsync();
+        var wbsNodeId = Guid.NewGuid();
+        db.ProjectScheduleNodes.Add(new ProjectScheduleNode { Id = wbsNodeId, OperationalProjectId = project.Id });
+        db.ProjectScheduleRevisions.Add(new ProjectScheduleRevision
+        {
+            OperationalProjectId = project.Id,
+            Version = 1,
+            Status = ProjectScheduleRevisionStatus.Published,
+            CreatedByUserId = pm,
+            Items =
+            [
+                new ProjectScheduleItem
+                {
+                    NodeId = wbsNodeId,
+                    WbsCode = "WBS-01",
+                    Title = "Kết cấu",
+                    PlannedStart = new DateOnly(2026, 1, 1),
+                    PlannedEnd = new DateOnly(2027, 1, 1),
+                },
+            ],
+        });
+        db.OperationalProjectMembers.AddRange(userIds.Values.Select(userId => new OperationalProjectMember
+        {
+            OperationalProjectId = project.Id,
+            UserId = userId,
+            Position = "Project team",
+            StartedAt = DateTime.UtcNow.AddMinutes(-1),
+            CreatedByUserId = pm,
+            UpdatedByUserId = pm,
+        }));
+        var contract = new Contract
+        {
+            ContractNumber = UniqueSlug("HD-QS").ToUpperInvariant(),
+            CustomerId = customer.Id,
+            OperationalProjectId = project.Id,
+            Direction = ContractDirection.Upstream,
+            Type = ContractType.Construction,
+            Status = ContractStatus.InProgress,
+            SignedDate = DateTime.UtcNow.AddDays(-20),
+            Value = 900_000_000m,
+        };
+        db.Contracts.Add(contract);
+        var revision = new ProjectBoqRevision
+        {
+            OperationalProjectId = project.Id,
+            RevisionNumber = 1,
+            Currency = "VND",
+            Status = ProjectBoqRevisionStatus.Approved,
+            PreparedByUserId = pm,
+            ApprovedByUserId = pm,
+            ApprovedAt = DateTime.UtcNow.AddDays(-10),
+            Lines = [new() { ItemCode = "CONCRETE", Description = "Bê tông", Unit = "m3", ApprovedQuantity = 10m, BudgetUnitPrice = 1_000_000m, Amount = 10_000_000m }],
+        };
+        db.ProjectBoqRevisions.Add(revision);
+        await db.SaveChangesAsync();
+        var milestone = new ContractPaymentMilestone { ContractId = contract.Id, Order = 1, Name = "Đợt 1", PercentValue = 30m };
+        var order = new VariationOrder
+        {
+            OperationalProjectId = project.Id,
+            ContractId = contract.Id,
+            Number = 1,
+            Title = "Mở rộng móng",
+            Reason = "chủ đầu tư yêu cầu",
+            Status = VariationOrderStatus.Approved,
+            SourceBoqRevisionId = revision.Id,
+            PreparedByUserId = userIds["SITE_COMMANDER"],
+            ApprovedByUserId = pm,
+            ApprovedAt = DateTime.UtcNow.AddDays(-5),
+            Lines = [new() { ItemCode = "CONCRETE", Description = "Bê tông", Unit = "m3", QuantityDelta = 4m, UnitPrice = 1_000_000m, Amount = 4_000_000m }],
+        };
+        db.AddRange(milestone, order);
+        await db.SaveChangesAsync();
+        var rowVersion = await db.VariationOrders.AsNoTracking().Where(x => x.Id == order.Id)
+            .Select(x => x.RowVersion).SingleAsync();
+        return new Fixture(project.Id, contract.Id, milestone.Id, wbsNodeId, order.Id,
+            NihomeBackend.Services.CrmConcurrency.Encode(rowVersion));
+    });
+}

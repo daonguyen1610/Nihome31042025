@@ -466,6 +466,7 @@ public sealed class VariationOrderService(
         .Include(x => x.Contract).Include(x => x.SourceBoqRevision).Include(x => x.ResultBoqRevision)
         .Include(x => x.ContractAppendix)
         .Include(x => x.PreparedBy).Include(x => x.CheckedBy).Include(x => x.ApprovedBy)
+        .Include(x => x.ClientConfirmedBy).Include(x => x.ClientConfirmationDocument)
         .Include(x => x.Lines).ThenInclude(x => x.ProjectBoqLine);
 
     private IQueryable<Contract> SignedContracts(int projectId) => db.Contracts.AsNoTracking().Where(x =>
@@ -510,7 +511,8 @@ public sealed class VariationOrderService(
             DateTime.SpecifyKind(x.UpdatedAt, DateTimeKind.Utc), CrmConcurrency.Encode(x.RowVersion),
             x.Lines.OrderBy(l => l.SortOrder).Select(l => new VariationOrderLineResponse(l.Id, l.ProjectBoqLineId,
                 l.ItemCode, l.Description, l.Unit, l.ProjectBoqLine?.ApprovedQuantity, l.QuantityDelta, l.UnitPrice, l.Amount))
-                .ToList(), x.ChangesContractPrice, x.ContractAppendix?.Status.ToString())).ToList();
+                .ToList(), x.ChangesContractPrice, x.ContractAppendix?.Status.ToString(), x.ClientConfirmedOn,
+            x.ClientConfirmationDocument?.OriginalFileName, x.ClientConfirmedBy?.FullName)).ToList();
 
     public static string Code(int number) => $"VO-{number:00}";
     private static DateTime? Utc(DateTime? value) => value.HasValue ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc) : null;

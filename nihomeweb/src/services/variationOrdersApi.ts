@@ -50,6 +50,10 @@ export interface VariationOrder {
   /** QT-05 step 10: the client pays, so approval sends a contract appendix for approval. */
   changesContractPrice: boolean;
   contractAppendixStatus: "Draft" | "Submitted" | "Approved" | "Rejected" | null;
+  /** The day the client (chủ đầu tư) confirmed this price-changing VO; null until recorded. */
+  clientConfirmedOn: string | null;
+  clientConfirmationFileName: string | null;
+  clientConfirmedByName: string | null;
 }
 
 export interface VariationOrderReferences {
@@ -114,6 +118,25 @@ export const variationOrdersApi = {
       reason,
       rowVersion,
     }),
+  confirmByClient: (
+    projectId: number,
+    id: number,
+    file: File,
+    confirmedOn: string,
+    rowVersion: string,
+  ) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("confirmedOn", confirmedOn);
+    form.append("rowVersion", rowVersion);
+    return postIdempotent<VariationOrder>(`${base(projectId)}/${id}/client-confirmation`, form);
+  },
+  withdrawClientConfirmation: (projectId: number, id: number, reason: string, rowVersion: string) =>
+    api.delete<VariationOrder>(`${base(projectId)}/${id}/client-confirmation`, {
+      data: { reason, rowVersion },
+    }),
+  clientConfirmationFile: (projectId: number, id: number) =>
+    api.get<Blob>(`${base(projectId)}/${id}/client-confirmation/file`, { responseType: "blob" }),
   limit: () => api.get<{ limit: number | null }>("/site-settings/variation-order-limit"),
   setLimit: (limit: number | null) =>
     api.put<{ limit: number | null }>("/site-settings/variation-order-limit", { limit }),

@@ -13,7 +13,7 @@ namespace NihomeBackend.Controllers;
 [Route("api/operational-projects/{projectId:int}/construction/variation-orders")]
 [Route("api/v1/operational-projects/{projectId:int}/construction/variation-orders")]
 public sealed class VariationOrdersController(IVariationOrderService service, IProjectAccessService access,
-    IApprovalDelegationService delegations) : ControllerBase
+    IApprovalDelegationService delegations, IVariationOrderConfirmationService confirmations) : ControllerBase
 {
     private const string Module = "construction.variation-orders";
 
@@ -73,6 +73,51 @@ public sealed class VariationOrdersController(IVariationOrderService service, IP
             actor => service.DecideAsync(projectId, id, request, actor, ct, uid), ct));
     }
 
+    /// <summary>Records, or records again, the client's signed confirmation (#743).</summary>
+    [HttpPost("{id:int}/client-confirmation"), RequirePermission(Module, "create")]
+    [Consumes("multipart/form-data")]
+    [Idempotency("construction.variation-orders.client-confirmation", requireKey: true)]
+    [RequestSizeLimit(ProjectDocumentStorageService.MultipartBodyLengthLimit)]
+    [RequestFormLimits(MultipartBodyLengthLimit = ProjectDocumentStorageService.MultipartBodyLengthLimit)]
+    public Task<IActionResult> ConfirmByClient(int projectId, int id,
+        [FromForm] VariationOrderClientConfirmationRequest request, CancellationToken ct)
+    {
+        request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+        return Run(projectId, uid => confirmations.RecordAsync(projectId, id, request.File, request.ConfirmedOn,
+            request.RowVersion, uid, ct));
+    }
+
+    [HttpDelete("{id:int}/client-confirmation"), RequirePermission(Module, "create")]
+    public Task<IActionResult> WithdrawClientConfirmation(int projectId, int id,
+        VariationOrderConfirmationWithdrawRequest request, CancellationToken ct)
+    {
+        request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+        return Run(projectId, uid => confirmations.WithdrawAsync(projectId, id, request.RowVersion, request.Reason, uid, ct));
+    }
+
+    [HttpGet("{id:int}/client-confirmation/file"), RequirePermission(Module, "view")]
+    public async Task<IActionResult> ClientConfirmationFile(int projectId, int id, CancellationToken ct)
+    {
+        var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!int.TryParse(raw, out var userId)) return Unauthorized();
+        if (!await access.CanViewOperationalProjectAsync(userId, projectId, ct)) return NotFound();
+        ProjectDocumentDownload? file;
+        try
+        {
+            file = await confirmations.DownloadAsync(projectId, id, userId, ct);
+        }
+        catch (ProjectDocumentFileMissingException exception)
+        {
+            return Conflict(new { code = "DRIVE_FILE_MISSING", message = exception.Message });
+        }
+        if (file is null) return NotFound();
+        Response.ContentType = file.ContentType;
+        Response.Headers.ContentDisposition = new Microsoft.Net.Http.Headers.ContentDispositionHeaderValue("attachment")
+        { FileNameStar = file.OriginalFileName }.ToString();
+        await file.WriteToAsync(Response.Body, ct);
+        return new EmptyResult();
+    }
+
     private async Task<IActionResult> Run<T>(int projectId, Func<int, Task<T>> action, bool created = false)
     {
         var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
@@ -84,7 +129,8 @@ public sealed class VariationOrdersController(IVariationOrderService service, IP
             if (value is null) return NotFound();
             return created ? StatusCode(StatusCodes.Status201Created, value) : Ok(value);
         }
-        catch (ConstructionOperationException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (ConstructionOperationException ex) { return BadRequest(new { code = ex.Code, message = ex.Message, @params = ex.Values }); }
+        catch (ProjectDocumentValidationException ex) { return BadRequest(new { message = ex.Message }); }
         catch (ContractValidationException ex) when (ApprovalEmailErrors.BodyOf(ex) is { } body) { return BadRequest(body); }
     }
 }

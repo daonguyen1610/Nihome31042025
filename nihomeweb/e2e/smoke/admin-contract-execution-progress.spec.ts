@@ -198,6 +198,7 @@ test("execution panel handles restricted, empty, retry and translated source pre
           periodFrom: "2026-10-01",
           periodTo: "2026-10-15",
           description: "Structural acceptance",
+          lines: [],
         },
       ],
     });

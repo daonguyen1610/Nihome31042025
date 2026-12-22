@@ -2156,6 +2156,10 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
 
+                    b.Property<decimal>("PendingVoQuantity")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
                     b.Property<decimal>("Quantity")
                         .HasPrecision(18, 6)
                         .HasColumnType("decimal(18,6)");
@@ -15175,6 +15179,15 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("CheckedByUserId")
                         .HasColumnType("int");
 
+                    b.Property<long?>("ClientConfirmationDocumentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("ClientConfirmedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("ClientConfirmedOn")
+                        .HasColumnType("date");
+
                     b.Property<int?>("ContractAppendixId")
                         .HasColumnType("int");
 
@@ -15248,6 +15261,10 @@ namespace nihomebackend.Migrations
                     b.HasIndex("ApprovedByUserId");
 
                     b.HasIndex("CheckedByUserId");
+
+                    b.HasIndex("ClientConfirmationDocumentId");
+
+                    b.HasIndex("ClientConfirmedByUserId");
 
                     b.HasIndex("ContractAppendixId");
 
@@ -20303,6 +20320,16 @@ namespace nihomebackend.Migrations
                         .HasForeignKey("CheckedByUserId")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.HasOne("NihomeBackend.Models.ProjectDocument", "ClientConfirmationDocument")
+                        .WithMany()
+                        .HasForeignKey("ClientConfirmationDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "ClientConfirmedBy")
+                        .WithMany()
+                        .HasForeignKey("ClientConfirmedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("NihomeBackend.Models.ContractAppendix", "ContractAppendix")
                         .WithMany()
                         .HasForeignKey("ContractAppendixId")
@@ -20340,6 +20367,10 @@ namespace nihomebackend.Migrations
                     b.Navigation("ApprovedBy");
 
                     b.Navigation("CheckedBy");
+
+                    b.Navigation("ClientConfirmationDocument");
+
+                    b.Navigation("ClientConfirmedBy");
 
                     b.Navigation("Contract");
 

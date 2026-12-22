@@ -2388,6 +2388,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.ToTable("construction_qs_batch_lines"); b.HasKey(x => x.Id); b.Property(x => x.ItemCode).HasMaxLength(80).IsRequired();
             b.Property(x => x.Description).HasMaxLength(500).IsRequired(); b.Property(x => x.Unit).HasMaxLength(50).IsRequired();
             b.Property(x => x.Quantity).HasPrecision(18, 6); b.Property(x => x.UnitPrice).HasPrecision(18, 4); b.Property(x => x.Amount).HasPrecision(18, 4);
+            b.Property(x => x.PendingVoQuantity).HasPrecision(18, 6);
             b.HasOne(x => x.ConstructionQsBatch).WithMany(x => x.Lines).HasForeignKey(x => x.ConstructionQsBatchId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<ConstructionQsBatchEvidence>(b =>

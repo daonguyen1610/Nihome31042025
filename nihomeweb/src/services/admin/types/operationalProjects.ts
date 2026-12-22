@@ -959,6 +959,16 @@ export interface ConstructionQsBatchResponse {
   adjustmentKind: ConstructionQsAdjustmentKind;
   recordState: ConstructionQsRecordState;
   lines: ConstructionQsBatchLineResponse[];
+  /** False when no contract BOQ has lines to check against; null when the rule does not apply. */
+  boqCheckAvailable?: boolean | null;
+  /** A downstream batch past its purchase contract and approved appendices: a warning, not a block. */
+  contractExcess?: {
+    amount: number;
+    currency: string;
+    lines: Array<{ itemCode: string; unit: string; quantity: number; amount: number }>;
+    /** The settlement value is the ceiling: no appendix can raise it. */
+    settled: boolean;
+  } | null;
   evidenceDocumentIds: number[];
   status: ConstructionWorkflowStatus;
   createdByUserId: number;
@@ -1001,6 +1011,8 @@ export interface ConstructionQsBatchLineResponse extends ConstructionQsBatchLine
   id: number;
   amount: number;
   sortOrder: number;
+  /** Upstream quantity over the BOQ and confirmed VOs: `quantity` is billable, this waits for a VO. */
+  pendingVoQuantity: number;
 }
 
 export interface ConstructionQsReferenceDataResponse {
@@ -1017,6 +1029,7 @@ export interface ConstructionQsReferenceDataResponse {
       status: string;
     }>;
     approvedAppendices: Array<{ id: number; voNumber: number; title: string }>;
+    currency: string;
   }>;
   approvedBoqRevisions: Array<{ id: number; revisionNumber: number; currency: string }>;
 }

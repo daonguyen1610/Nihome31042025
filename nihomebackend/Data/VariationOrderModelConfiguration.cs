@@ -32,6 +32,8 @@ internal static class VariationOrderModelConfiguration
             b.HasOne(x => x.PreparedBy).WithMany().HasForeignKey(x => x.PreparedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.HasOne(x => x.CheckedBy).WithMany().HasForeignKey(x => x.CheckedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.HasOne(x => x.ApprovedBy).WithMany().HasForeignKey(x => x.ApprovedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.ClientConfirmationDocument).WithMany().HasForeignKey(x => x.ClientConfirmationDocumentId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(x => x.ClientConfirmedBy).WithMany().HasForeignKey(x => x.ClientConfirmedByUserId).OnDelete(DeleteBehavior.Restrict);
             b.HasMany(x => x.Lines).WithOne(x => x.VariationOrder).HasForeignKey(x => x.VariationOrderId).OnDelete(DeleteBehavior.Cascade);
         });
         model.Entity<VariationOrderLine>(b =>

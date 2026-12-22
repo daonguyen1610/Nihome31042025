@@ -246,7 +246,10 @@ public sealed class ConstructionQsBatchLine
     public string ItemCode { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public string Unit { get; set; } = string.Empty;
+    /// <summary>Billable quantity: what this batch certifies and prices.</summary>
     public decimal Quantity { get; set; }
+    /// <summary>Upstream excess over the contract BOQ and confirmed VOs; carries no money (#743).</summary>
+    public decimal PendingVoQuantity { get; set; }
     public decimal UnitPrice { get; set; }
     public decimal Amount { get; set; }
     public int SortOrder { get; set; }
