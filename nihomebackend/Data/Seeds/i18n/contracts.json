@@ -2976,6 +2976,14 @@
     "ja": "下書きを過ぎた購買契約は販売契約に変更できません。販売契約は署名前に審査が必要なためです。新しい販売契約を作成してください。"
   },
   {
+    "key": "contracts.error.scopeLocked",
+    "category": "contracts",
+    "vi": "Hợp đồng bán ra có thi công đã qua Nháp không đổi được sang loại không có thi công, vì cổng bàn giao và hạn bảo hành dựa vào loại này. Hãy giữ loại có thi công; nếu phạm vi đã đổi, lập hợp đồng hoặc phụ lục mới.",
+    "en": "A sale contract with construction that is past Draft cannot change to a type without construction, because the handover gate and the warranty period depend on this type. Keep a construction type; if the scope has changed, create a new contract or appendix.",
+    "zh": "已离开草稿状态的含施工销售合同不能改为不含施工的类型，因为交接关卡和保修期取决于该类型。请保留含施工的类型；如范围已变更，请新建合同或附录。",
+    "ja": "下書きを過ぎた施工を含む販売契約は、施工を含まない種類に変更できません。引渡しゲートと保証期間がこの種類に基づくためです。施工を含む種類のままにし、範囲が変わった場合は新しい契約または付属書を作成してください。"
+  },
+  {
     "key": "contracts.error.appendixSubmitterCannotDecide",
     "category": "contracts",
     "vi": "Người gửi phụ lục không được tự phê duyệt hoặc từ chối phụ lục này.",

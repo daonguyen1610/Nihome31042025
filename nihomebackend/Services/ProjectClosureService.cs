@@ -146,7 +146,10 @@ public sealed class ProjectClosureService(
     private async Task AddApprovalEvidenceAsync(ProjectClosureGate row, CancellationToken ct)
     {
         var approval = JsonSerializer.SerializeToNode(await EvidenceAsync(row.OperationalProjectId, row.Gate, ct))!.AsObject();
-        approval["checkedItems"] = JsonSerializer.SerializeToNode(ProjectClosureConditions.ChecksFor(row.Gate));
+        // Read before this approval is saved: only an earlier, approved gate 6 has set a warranty date.
+        var skipsGateSix = await WarrantyEndsOnAsync(row.OperationalProjectId, ct) is null &&
+            ProjectClosureConditions.IsGateSixNotApplicable(await ContractFactsAsync(row.OperationalProjectId, ct));
+        approval["checkedItems"] = JsonSerializer.SerializeToNode(ProjectClosureConditions.ChecksFor(row.Gate, skipsGateSix));
         var evidence = JsonNode.Parse(row.EvidenceJson)!.AsObject();
         evidence["approval"] = approval;
         row.EvidenceJson = evidence.ToJsonString();
@@ -294,16 +297,21 @@ public sealed class ProjectClosureService(
             .GroupBy(x => x.ContractId)
             .Select(group => new { group.Key, Total = group.Sum(x => x.InvoiceAmount) })
             .ToDictionaryAsync(x => x.Key, x => x.Total, ct);
-        return (await ContractFactsAsync(projectId, ct)).Select(x => new
+        return (await ContractFactsAsync(projectId, ct)).Select(x =>
         {
-            x.Id,
-            x.Number,
-            direction = x.Direction.ToString(),
-            type = x.Type.ToString(),
-            status = x.Status.ToString(),
-            x.WarrantyMonths,
-            x.SettlementValue,
-            paidRequestTotal = paid.GetValueOrDefault(x.Id),
+            var row = JsonSerializer.SerializeToNode(new
+            {
+                x.Id,
+                x.Number,
+                direction = x.Direction.ToString(),
+                type = x.Type.ToString(),
+                status = x.Status.ToString(),
+                x.WarrantyMonths,
+                x.SettlementValue,
+            })!.AsObject();
+            // Payment requests exist only against purchase contracts.
+            if (x.Direction == ContractDirection.Downstream) row["paidRequestTotal"] = paid.GetValueOrDefault(x.Id);
+            return row;
         });
     }
 

@@ -218,6 +218,17 @@ public sealed class ProjectClosureConditionsTests
             missing);
     }
 
+    [Fact]
+    public void Gate_6_is_blocked_when_no_as_built_group_is_required()
+    {
+        var missing = ProjectClosureConditions.HandoverSettlement(OperationalProjectStatus.Active,
+            [new ClosureHandoverFact(1, "HO-0001", HandoverStatus.HandedOver)],
+            [new ClosureContractFact(1, "HD-01", ContractType.Construction, ContractDirection.Upstream, ContractStatus.Settled, 12)],
+            new ClosureReadinessFact(0, 0, 0));
+
+        Assert.Equal(ProjectClosureConditions.AsBuiltNotConfigured, Assert.Single(missing).Code);
+    }
+
     [Theory]
     [InlineData(ContractType.Design, true)]
     [InlineData(ContractType.Permit, true)]

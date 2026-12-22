@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
@@ -18,12 +19,21 @@ public class HandoverRecordService(
     private const int MaxPageSize = 200;
     public const string ResponsibleChangeForbiddenCode = "HANDOVER_RESPONSIBLE_CHANGE_FORBIDDEN";
 
+    public const string TrialRunRequiredCode = "HANDOVER_TRIAL_RUN_REQUIRED";
     public const string TrialRunNoteRequiredCode = "HANDOVER_TRIAL_RUN_NOTE_REQUIRED";
     public const string ReturnReasonRequiredCode = "HANDOVER_RETURN_REASON_REQUIRED";
     private const int MinNoteLength = 3;
 
     private static readonly HandoverStatus[] EditableStatuses =
         [HandoverStatus.Draft, HandoverStatus.Reopened, HandoverStatus.ReturnedByClient];
+
+    // What the record itself must hold to be "ready". The list filter, the ready count, IsReady and the
+    // submit check share it. Records already handed over are not asked for a trial run note (#742).
+    private static readonly Expression<Func<HandoverRecord, bool>> OwnConditionsMet = row =>
+        row.CommissioningCompleted && row.ChecklistCompleted
+        && (row.Status == HandoverStatus.HandedOver
+            || (row.CommissioningNotes != null && row.CommissioningNotes.Trim().Length >= MinNoteLength));
+    private static readonly Func<HandoverRecord, bool> MeetsOwnConditions = OwnConditionsMet.Compile();
 
     public async Task<HandoverRecordListResponse> ListAsync(
         HandoverRecordListParams parameters,
@@ -38,8 +48,7 @@ public class HandoverRecordService(
         if (parameters.ReadyOnly)
         {
             var readyProjectIds = await GetReadyProjectIdsAsync(ct);
-            query = query.Where(row => readyProjectIds.Contains(row.OperationalProjectId)
-                && row.CommissioningCompleted && row.ChecklistCompleted);
+            query = query.Where(row => readyProjectIds.Contains(row.OperationalProjectId)).Where(OwnConditionsMet);
         }
 
         var total = await query.CountAsync(ct);
@@ -52,17 +61,9 @@ public class HandoverRecordService(
         var statusCounts = await query.GroupBy(row => row.Status)
             .Select(group => new { group.Key, Count = group.Count() })
             .ToDictionaryAsync(item => item.Key.ToString(), item => item.Count, ct);
-        var summaryRows = await query.Select(row => new
-        {
-            row.OperationalProjectId,
-            row.CommissioningCompleted,
-            row.ChecklistCompleted,
-        }).ToListAsync(ct);
-        var summaryReadiness = await GetReadinessAsync(
-            summaryRows.Select(row => row.OperationalProjectId), null, ct);
-        var readyCount = summaryRows.Count(row => row.CommissioningCompleted
-            && row.ChecklistCompleted
-            && summaryReadiness.GetValueOrDefault(row.OperationalProjectId)?.IsReady == true);
+        var ownReadyProjectIds = await query.Where(OwnConditionsMet).Select(row => row.OperationalProjectId).ToListAsync(ct);
+        var summaryReadiness = await GetReadinessAsync(ownReadyProjectIds, null, ct);
+        var readyCount = ownReadyProjectIds.Count(id => summaryReadiness.GetValueOrDefault(id)?.IsReady == true);
 
         return new HandoverRecordListResponse
         {
@@ -85,8 +86,7 @@ public class HandoverRecordService(
         if (parameters.ReadyOnly)
         {
             var readyProjectIds = await GetReadyProjectIdsAsync(ct);
-            query = query.Where(row => readyProjectIds.Contains(row.OperationalProjectId)
-                && row.CommissioningCompleted && row.ChecklistCompleted);
+            query = query.Where(row => readyProjectIds.Contains(row.OperationalProjectId)).Where(OwnConditionsMet);
         }
         var rows = await ApplySort(query, parameters.SortBy, parameters.SortDirection).ToListAsync(ct);
         var readiness = await GetReadinessAsync(rows.Select(row => row.OperationalProjectId), rows, ct);
@@ -470,12 +470,14 @@ public class HandoverRecordService(
     {
         var readiness = (await GetReadinessAsync([entity.OperationalProjectId], [entity], ct))[entity.OperationalProjectId];
         if (!entity.CommissioningCompleted)
-            throw new HandoverRecordOperationException("Commissioning chưa hoàn tất.");
-        if ((entity.CommissioningNotes?.Trim().Length ?? 0) < MinNoteLength)
             throw new HandoverRecordOperationException(
-                "Ghi kết quả chạy thử liên động có tải, hoặc lý do không áp dụng (ít nhất 3 ký tự).", TrialRunNoteRequiredCode);
+                "Chưa đánh dấu đã chạy thử liên động có tải, hoặc không áp dụng.", TrialRunRequiredCode);
         if (!entity.ChecklistCompleted)
             throw new HandoverRecordOperationException("Checklist bàn giao chưa hoàn tất.");
+        // Only the trial run note is left of the record's own conditions.
+        if (!MeetsOwnConditions(entity))
+            throw new HandoverRecordOperationException(
+                "Ghi kết quả chạy thử liên động có tải, hoặc lý do không áp dụng (ít nhất 3 ký tự).", TrialRunNoteRequiredCode);
         if (readiness.ApprovedAcceptanceRecords == 0)
             throw new HandoverRecordOperationException("Dự án chưa có biên bản nghiệm thu từng phần được duyệt.");
         if (readiness.UnresolvedPunchItems > 0)
@@ -563,7 +565,7 @@ public class HandoverRecordService(
             throw new HandoverRecordOperationException("Ngày bàn giao dự kiến là bắt buộc.");
         EnsureLength(description, 4000, "Mô tả");
         EnsureLength(location, 300, "Địa điểm");
-        EnsureLength(commissioningNotes, 4000, "Ghi chú commissioning");
+        EnsureLength(commissioningNotes, 4000, "Ghi chú chạy thử");
 
         checklist ??= new();
         if (checklist.Count > 50 || checklist.Any(item => string.IsNullOrWhiteSpace(item.Name)))
@@ -663,7 +665,7 @@ public class HandoverRecordService(
     {
         readiness.CommissioningCompleted = entity.CommissioningCompleted;
         readiness.ChecklistCompleted = entity.ChecklistCompleted;
-        readiness.IsReady = readiness.IsReady && entity.CommissioningCompleted && entity.ChecklistCompleted;
+        readiness.IsReady = readiness.IsReady && MeetsOwnConditions(entity);
         return new HandoverRecordResponse
         {
             Id = entity.Id,
