@@ -229,6 +229,7 @@ const KpiDashboard = () => {
   const [forbidden, setForbidden] = useState(false);
   const exclusionId = Number(searchParams.get("exclusionId")) || 0;
   const [users, setUsers] = useState<KpiUserOptionResponse[]>([]);
+  const [scoreFilter, setScoreFilter] = useState<KpiScoreStatus | null>(null);
   const [dashboard, setDashboard] = useState<KpiDashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -240,6 +241,7 @@ const KpiDashboard = () => {
   const number = useMemo(() => numberFormatter({ maximumFractionDigits: 2 }), [lang]);
 
   const showDashboard = useCallback((next: KpiDashboardResponse | null) => {
+    setScoreFilter(null);
     setDashboard(next);
     const previous = new Map(next?.managerReview?.criteria.map((item) => [item.code, item.score]));
     setReviewScores(
@@ -405,6 +407,8 @@ const KpiDashboard = () => {
       </AdminLayout>
     );
 
+  const scores = dashboard?.scores ?? [];
+  const visibleScores = scoreFilter ? scores.filter((item) => item.status === scoreFilter) : scores;
   const isOpen = dashboard?.periodStatus === "Open";
   const blockers = dashboard?.lockBlockers ?? [];
   // The server says what is missing; the steps only put it in order.
@@ -689,7 +693,42 @@ const KpiDashboard = () => {
                 />
 
                 <section className={cn(CARD, "overflow-hidden")}>
-                  {dashboard.scores.length === 0 ? (
+                  {scores.length > 0 && (
+                    <div className="space-y-2 border-b border-border/80 p-3">
+                      <div
+                        role="group"
+                        aria-label={t("kpi.status")}
+                        className="flex flex-wrap gap-2"
+                      >
+                        {[null, ...SCORE_STATUSES].map((status) => {
+                          const count = status
+                            ? scores.filter((item) => item.status === status).length
+                            : scores.length;
+                          if (!count) return null;
+                          return (
+                            <Button
+                              key={status ?? "all"}
+                              type="button"
+                              size="sm"
+                              variant={scoreFilter === status ? "default" : "outline"}
+                              aria-pressed={scoreFilter === status}
+                              className="h-auto min-h-9 whitespace-normal py-2 max-md:min-h-11"
+                              onClick={() => setScoreFilter(status)}
+                            >
+                              {status ? t(`kpi.scoreStatus.${status}`) : t("common.all")}
+                              <span className="ml-1.5 tabular-nums">{count}</span>
+                            </Button>
+                          );
+                        })}
+                      </div>
+                      {scoreFilter && (
+                        <p role="status" className="text-sm text-muted-foreground">
+                          {t(`kpi.howto.status.${scoreFilter}`)}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {scores.length === 0 ? (
                     <p className="p-4 text-sm text-muted-foreground">{t("kpi.empty")}</p>
                   ) : (
                     <table className="block w-full text-sm md:table">
@@ -703,7 +742,7 @@ const KpiDashboard = () => {
                         </tr>
                       </thead>
                       <tbody className="block divide-y divide-border/70 md:table-row-group">
-                        {dashboard.scores.map((item) => {
+                        {visibleScores.map((item) => {
                           const reason = reasonOf(item.evidenceJson);
                           return (
                             <tr
