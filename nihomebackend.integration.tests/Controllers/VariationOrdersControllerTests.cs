@@ -140,9 +140,12 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
 
         await LoginAsync("PROCUREMENT");
         var withinLimit = await DraftAsync(11m);
-        var extra = await DraftAsync(2m);
+        // The VO adds two: one more than that has to be split a second time.
+        var extra = await DraftAsync(approveVo ? 3m : 2m);
         await LoginAsync("SITE_COMMANDER");
         using var forbidden = await SubmitAsync(withinLimit, HttpStatusCode.Forbidden);
+        using (var preview = await Client.GetAsync($"{requests}/{withinLimit.GetProperty("id").GetInt32()}/boq-excess"))
+            preview.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound);
 
         await LoginAsync("PROCUREMENT");
         await CheckDraftAsync(withinLimit);
@@ -192,8 +195,16 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
             await LoginAsync("PROCUREMENT");
             var released = await ReadJsonAsync(await Client.GetAsync(extraPath));
             released.GetProperty("lines")[0].GetProperty("projectBoqLineId").GetInt32().Should().Be(newLine);
-            using var resubmitted = await SubmitAsync(released, HttpStatusCode.OK);
+            using var resubmitted = await PostAsync($"{extraPath}/submit", new
+            {
+                rowVersion = Version(released),
+                approverUserIds = new[] { commander, pm },
+                confirmedBoqSplit = new[] { new { boqLineId = newLine, sent = 2m } },
+            });
             var sent = await ReadJsonAsync(resubmitted);
+            sent.GetProperty("lines")[0].GetProperty("requestedQuantity").GetDecimal().Should().Be(2m);
+            (await WithDbAsync(db => db.MaterialRequestLines.AsNoTracking().AnyAsync(x =>
+                x.ProjectBoqLineId == newLine && x.RequestedQuantity == 1m))).Should().BeTrue();
             sent.GetProperty("status").GetString().Should().Be("PendingSiteCheck");
             sent.GetProperty("waitingForVariation").GetBoolean().Should().BeFalse();
             return;

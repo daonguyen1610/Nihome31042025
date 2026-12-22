@@ -677,6 +677,11 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         var item = $"{path}/{draft.GetProperty("id").GetInt32()}";
         var rows = await ReadJsonAsync(await Client.GetAsync($"{item}/boq-excess"));
         rows.EnumerateArray().Single().GetProperty("sent").GetDecimal().Should().Be(10m);
+        // Only the person who may submit the request sees its split.
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PROCUREMENT"));
+        using (var preview = await Client.GetAsync($"{item}/boq-excess"))
+            preview.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound);
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
         using (var unconfirmed = await SendAsync(HttpMethod.Post, $"{item}/submit",
             new { rowVersion = draft.GetProperty("rowVersion").GetString(), approverUserIds = approvers }))
         {
