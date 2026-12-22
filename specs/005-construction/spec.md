@@ -130,7 +130,11 @@ Dòng chậm là dòng có độ lệch âm lớn hơn ngưỡng. Công việc c
 
 ```mermaid
 flowchart TD
-  A["Gửi mới hoặc gửi lại"] --> B["Chọn Chỉ huy trưởng và người duyệt theo A"]
+  A["Gửi mới hoặc gửi lại"] --> X{"Vật tư vượt phần còn lại của BOQ?"}
+  X -->|Không| B["Chọn Chỉ huy trưởng và người duyệt theo A"]
+  X -->|"Có: xác nhận, phần trong BOQ đi tiếp"| B
+  X -->|"Có: phần vượt, hoặc không còn hạn mức"| W["Phiếu nháp chờ VO"]
+  W -->|"VO duyệt, người lập trình lại"| A
   B --> C{"Chỉ huy trưởng xác nhận?"}
   C -->|Trả về| A
   C -->|Vật tư đạt| D["Tạo MR chờ duyệt chi"]

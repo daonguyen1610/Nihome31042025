@@ -76,6 +76,24 @@ public sealed class MaterialRequestConcurrencyTests
             (await Submit(winner)).Should().Be(HttpStatusCode.OK);
             (await db.MaterialRequestLines.Where(x => x.MaterialRequest.Status == MaterialRequestStatus.PendingSiteCheck)
                 .SumAsync(x => x.RequestedQuantity)).Should().Be(quantity * accepted);
+
+            if (quantity != 6) return;
+            // The loser confirms the split: four go on, two wait.
+            var loser = drafts[Array.IndexOf(results, HttpStatusCode.BadRequest)];
+            using var split = new HttpRequestMessage(HttpMethod.Post,
+                $"/api/operational-projects/{loser.OperationalProjectId}/procurement/material-requests/{loser.Id}/submit");
+            split.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+            split.Content = JsonContent.Create(new
+            {
+                rowVersion = Convert.ToBase64String(loser.RowVersion),
+                approverUserIds = new[] { commander, pm },
+                confirmedBoqSplit = new[] { new { boqLineId = loser.Lines.Single().ProjectBoqLineId, sent = 4m } }
+            });
+            (await client.SendAsync(split)).StatusCode.Should().Be(HttpStatusCode.OK);
+            var lines = await db.MaterialRequestLines.AsNoTracking()
+                .Select(x => new { x.MaterialRequest.Status, x.RequestedQuantity }).ToListAsync();
+            lines.Where(x => x.Status == MaterialRequestStatus.PendingSiteCheck).Sum(x => x.RequestedQuantity).Should().Be(10m);
+            lines.Where(x => x.Status == MaterialRequestStatus.Draft).Sum(x => x.RequestedQuantity).Should().Be(2m);
         }
         finally
         {

@@ -53,7 +53,11 @@ public sealed class BoqExcessTests
         using var db = DbContextFactory.Create();
         ProjectBoqLine Line(int id, int revision, string item, string unit, decimal quantity) => new()
         {
-            Id = id, ProjectBoqRevisionId = revision, ItemCode = item, Unit = unit, ApprovedQuantity = quantity,
+            Id = id,
+            ProjectBoqRevisionId = revision,
+            ItemCode = item,
+            Unit = unit,
+            ApprovedQuantity = quantity,
         };
         db.ProjectBoqLines.AddRange(
             Line(1, 1, "STEEL", "tan", 10), Line(2, 1, "SAND", "m3", 10),
@@ -61,8 +65,12 @@ public sealed class BoqExcessTests
         var waiting = ResourceApprovalChain.Record(null, 7, BoqExcess.WaitingState, "RR-1", DateTime.UtcNow);
         ConstructionResourceRequest Request(string code, int lineId) => new()
         {
-            Code = code, OperationalProjectId = 5, Type = ConstructionResourceType.Material,
-            Status = ConstructionReviewStatus.Draft, ProjectBoqLineId = lineId, CreatedByUserId = 7,
+            Code = code,
+            OperationalProjectId = 5,
+            Type = ConstructionResourceType.Material,
+            Status = ConstructionReviewStatus.Draft,
+            ProjectBoqLineId = lineId,
+            CreatedByUserId = 7,
             ApprovalHistoryJson = waiting,
         };
         var moved = Request("RR-2", 1);
@@ -93,7 +101,7 @@ public sealed class BoqExcessTests
                 BoqLimitNotices.CmReviewPermission, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new HashSet<int> { manager, outsider });
         foreach (var code in new[] { BoqLimitNotices.SiteTeamPermission, ProcurementService.BuyerPermission,
-                     BoqLimitNotices.VariationViewPermission, "request.view" })
+                     BoqLimitNotices.VariationViewPermission, BoqLimitNotices.BoqViewPermission, "request.view" })
             permissions.Setup(x => x.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
                     code, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new HashSet<int>());
@@ -106,7 +114,7 @@ public sealed class BoqExcessTests
         var call = Assert.Single(notifications.Invocations,
             x => x.Method.Name == nameof(INotificationService.NotifyManyFromTemplateAsync) &&
                 ((IEnumerable<int>)x.Arguments[0]).Any());
-        // Cannot open the request nor the variation orders: the BOQ page is left.
-        Assert.Contains("/admin/procurement-control/projects/5/boq/3", call.Arguments);
+        // May open nothing: told, with no link to a refusal.
+        Assert.DoesNotContain(call.Arguments, x => x is string text && text.StartsWith('/'));
     }
 }

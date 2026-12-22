@@ -19,6 +19,7 @@ public static class BoqLimitNotices
     public const string CmReviewPermission = "construction.variation-orders.cm-review";
     public const string SiteTeamPermission = "construction.variation-orders.create";
     public const string VariationViewPermission = "construction.variation-orders.view";
+    public const string BoqViewPermission = "proc.boq.view";
 
     private sealed record Audience(string ProjectCode, HashSet<int> SiteTeam, HashSet<int> Escalation);
 
@@ -104,12 +105,16 @@ public static class BoqLimitNotices
             var viewers = await permissions.FilterByRolePermissionAsync(due, viewPermission, ct);
             var others = due.Except(viewers).ToList();
             var variationViewers = await permissions.FilterByRolePermissionAsync(others, VariationViewPermission, ct);
-            var links = new (IEnumerable<int> Users, string Url)[]
+            var rest = others.Except(variationViewers).ToList();
+            var boqViewers = await permissions.FilterByRolePermissionAsync(rest, BoqViewPermission, ct);
+            var links = new (IEnumerable<int> Users, string? Url)[]
             {
                 (viewers, url),
                 (variationViewers, $"/admin/construction/variation-orders?projectId={projectId}"),
-                (others.Except(variationViewers),
+                (boqViewers,
                     $"/admin/procurement-control/projects/{projectId}/boq/{lines.FirstOrDefault()?.ProjectBoqRevisionId}"),
+                // Nothing they may open: the notice still tells them, without a link.
+                (rest.Except(boqViewers), null),
             };
             foreach (var (users, link) in links)
                 await notifications.NotifyManyFromTemplateAsync(users.ToList(), RedTemplate, data,
