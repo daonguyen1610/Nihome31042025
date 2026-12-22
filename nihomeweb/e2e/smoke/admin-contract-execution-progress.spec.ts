@@ -151,6 +151,10 @@ test("execution panel handles restricted, empty, retry and translated source pre
   );
   const projectA = contract.operationalProjectId;
   const projectB = projectA + 100000;
+  const projects = [
+    { id: projectA, code: "PJ-FACTORY", name: "Factory construction" },
+    { id: projectB, code: "PJ-WAREHOUSE", name: "Warehouse construction" },
+  ];
   let releaseProjects!: () => void;
   const projectsReady = new Promise<void>((resolve) => {
     releaseProjects = resolve;
@@ -159,10 +163,7 @@ test("execution panel handles restricted, empty, retry and translated source pre
     await projectsReady;
     await route.fulfill({
       json: {
-        items: [
-          { id: projectA, code: "PJ-FACTORY", name: "Factory construction" },
-          { id: projectB, code: "PJ-WAREHOUSE", name: "Warehouse construction" },
-        ],
+        items: projects,
         total: 2,
         page: 1,
         pageSize: 20,
@@ -172,7 +173,7 @@ test("execution panel handles restricted, empty, retry and translated source pre
   await page.route(/\/api\/(?:v1\/)?operational-projects\/\d+$/, (route) =>
     route.fulfill({
       json: {
-        id: Number(new URL(route.request().url()).pathname.split("/").pop()),
+        ...projects.find((project) => route.request().url().endsWith(`/${project.id}`)),
         designProjectId: null,
         designProjects: [],
       },
@@ -240,6 +241,7 @@ test("execution panel handles restricted, empty, retry and translated source pre
   expect(sourceQuery.get("contractId")).toBe(String(contract.id));
   await expect(page.getByTestId("qs-row-92")).toHaveAttribute("data-scrolled-to-source", "true");
   await expect(page.getByTestId("qs-row-92")).toBeInViewport();
+  await expect(page.getByTestId("qs-page-project")).toContainText("PJ-FACTORY");
   await page.getByTestId("qs-page-project").click();
   await page.getByRole("option", { name: /PJ-WAREHOUSE/ }).click();
   const warehouse = page.getByTestId("construction-register-qs").getByRole("link", {
