@@ -2,7 +2,7 @@ namespace NihomeBackend.Models;
 
 /// <summary>
 /// One row of the site register of shop drawing submittals (NICON PH-07, form TC-M04): a drawing
-/// BCH must submit to the owner (CĐT) or the consultant (TVGS), or one they issued themselves.
+/// BCH must submit to the owner or the supervision consultant, or one they issued themselves.
 /// Not the Design department's detailed drawing (<c>ShopDrawing</c>). Dates are date-only.
 /// </summary>
 public sealed class SiteSubmittal : IConcurrencyTracked
@@ -55,7 +55,7 @@ public sealed class SiteSubmittalSubmission
     public SiteSubmittalKind Kind { get; set; }
     /// <summary>Ngày trình, or the day the issued drawing was received.</summary>
     public DateTime SubmittedDate { get; set; }
-    /// <summary>Nơi nhận (CĐT or TVGS); for an issued drawing, who issued it.</summary>
+    /// <summary>Nơi nhận (CĐT or tư vấn giám sát); for an issued drawing, who issued it.</summary>
     public string Recipient { get; set; } = string.Empty;
     public string FilePath { get; set; } = string.Empty;
     public string FileName { get; set; } = string.Empty;

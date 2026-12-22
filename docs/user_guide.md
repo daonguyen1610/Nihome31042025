@@ -1594,7 +1594,7 @@ flowchart TD
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> KeHoach: Lập dòng kế hoạch
-  [*] --> DaDuyet: Ghi bản do CĐT hoặc<br/>TVGS phát hành
+  [*] --> DaDuyet: Ghi bản do chủ đầu tư hoặc<br/>tư vấn giám sát phát hành
   KeHoach --> DaTrinh: Trình kèm tệp, ngày<br/>trình, nơi nhận, ngày<br/>yêu cầu xét duyệt
   KeHoach --> DaHuy: Hủy kèm lý do
   DaTrinh --> YeuCauSua: Ghi ý kiến sửa
@@ -1627,17 +1627,17 @@ stateDiagram-v2
   ChoCm --> DatNoiBo: Phòng CM duyệt kèm ý<br/>kiến
   ChoCm --> ChoCht: Phòng CM trả lại kèm<br/>lý do
   ChoCm --> Nhap: Phòng CM trả lại hồ sơ<br/>do CHT lập
-  DatNoiBo --> ChoCdt: CHT ghi ngày mời CĐT<br/>hoặc TVGS
-  ChoCdt --> DaNghiemThu: CHT ghi CĐT đạt kèm<br/>ngày và bản scan biên<br/>bản đã ký
-  ChoCdt --> Nhap: CHT ghi CĐT không đạt<br/>kèm ngày và lý do
+  DatNoiBo --> ChoCdt: CHT ghi ngày mời chủ đầu tư<br/>hoặc tư vấn giám sát
+  ChoCdt --> DaNghiemThu: CHT ghi chủ đầu tư đạt kèm<br/>ngày và bản scan biên<br/>bản đã ký
+  ChoCdt --> Nhap: CHT ghi chủ đầu tư không đạt<br/>kèm ngày và lý do
   DaNghiemThu --> [*]
 
   state "Nháp" as Nhap
   state "Chờ CHT kiểm tra" as ChoCht
   state "Chờ Phòng CM" as ChoCm
   state "Đạt nội bộ" as DatNoiBo
-  state "Chờ CĐT" as ChoCdt
-  state "CĐT đã nghiệm thu" as DaNghiemThu
+  state "Chờ chủ đầu tư" as ChoCdt
+  state "Chủ đầu tư đã nghiệm thu" as DaNghiemThu
 ```
 
 *Trình duyệt mẫu vật tư*
@@ -1654,7 +1654,7 @@ stateDiagram-v2
   KhongDat --> DaTrinh: Trình lại, lần trình<br/>mới trên cùng phiếu
 
   state "Nháp" as Nhap
-  state "Đã trình CĐT" as DaTrinh
+  state "Đã trình chủ đầu tư" as DaTrinh
   state "Đạt" as Dat
   state "Đạt có ý kiến" as DatYKien
   state "Không đạt" as KhongDat
@@ -1698,7 +1698,7 @@ NICON tách việc giữa **Phòng CM** ở văn phòng và **Ban chỉ huy côn
 | Nhật ký hằng ngày: thời tiết, nhân lực, thiết bị, tiến độ, sự cố, ảnh | Đối chiếu tiến độ với S-Curve kế hoạch; yêu cầu giải trình khi chậm |
 | Hồ sơ QA/QC theo bản vẽ IFC; xử lý punchlist | Kiểm tra bằng chứng QA/QC, kiểm tra đột xuất, giám sát punchlist quá hạn |
 | Ghi nhận HSE và vi phạm | Rà soát tuân thủ HSE, xử lý vi phạm |
-| Đo khối lượng đầu ra (nghiệm thu với CĐT/TVGS) và đầu vào (thanh toán thầu phụ/tổ đội) | Duyệt cấp 2 cả hai chiều QS, thẩm định VO |
+| Đo khối lượng đầu ra (nghiệm thu với chủ đầu tư/tư vấn giám sát) và đầu vào (thanh toán thầu phụ/tổ đội) | Duyệt cấp 2 cả hai chiều QS, thẩm định VO |
 
 **Quy tắc chung**
 
@@ -1734,7 +1734,7 @@ Ký hợp đồng mới chỉ bắt đầu giai đoạn chuẩn bị, chưa cho 
 
 **Bằng chứng QA/QC.** Nhập mã từng tài liệu dự án đang hoạt động và phân loại: biên bản nghiệm thu, mẫu, kết quả thí nghiệm, chứng chỉ vật liệu, nhật ký công trường, khác. Mỗi tài liệu chỉ xuất hiện một lần trong một hồ sơ. Hệ thống không đoán loại từ tên tệp. Tài liệu phải có sẵn trong Tài liệu dự án. Mẫu QA/QC của dự án đã xuất bản và IFC đã phát hành vẫn áp dụng. Hệ thống có sẵn 19 mẫu nghiệm thu nội bộ (BB-07) đã phát hành, lấy từ biểu mẫu ISO I010-01 đến I010-19: đào đất, đổ bêtông, cốp pha, cốt thép, kết cấu thép, xây, tô trát, sơn, ốp lát. Chọn mẫu nào là tuỳ nhân viên, mẫu không là checklist bắt buộc. Phòng CM sửa mẫu bằng cách tạo phiên bản mới; khởi động lại hoặc nâng cấp phần mềm không ghi đè hay nhân đôi mẫu. Mẫu lấy mẫu, thí nghiệm, nghiệm thu vật liệu (BB-06) và mẫu nghiệm thu với chủ đầu tư, theo giai đoạn, chạy thử chưa có vì NICON chưa gửi biểu mẫu nguồn. Mẫu ISO NICON mới gửi chưa được CM duyệt thành checklist bắt buộc theo loại dự án.
 
-**Nghiệm thu nội bộ rồi mời chủ đầu tư (hồ sơ QA/QC).** Hồ sơ đi qua sáu trạng thái: Nháp, Chờ CHT kiểm tra, Chờ Phòng CM, Đạt nội bộ, Chờ CĐT, CĐT đã nghiệm thu. KS QA/QC lập và gửi. Chỉ huy trưởng (CHT) của dự án, tức người quản lý công trường trong tiến độ kế hoạch mới nhất mà Phòng CM đã phát hành, kiểm tra đạt hoặc trả lại. Phòng CM duyệt hoặc trả lại. Dự án chưa có tiến độ kế hoạch phát hành thì chưa gửi được hồ sơ; hệ thống báo nhờ Phòng CM chọn CHT trước. Hồ sơ do chính CHT lập đi thẳng tới Phòng CM. Người lập hoặc người sửa gần nhất không tự kiểm tra hay duyệt hồ sơ của mình, và người đã kiểm tra hồ sơ ở vòng này không duyệt tiếp ở Phòng CM. Trả lại ở bước nào cũng phải ghi lý do, và hồ sơ lùi một bước: CHT trả thì về Nháp, Phòng CM trả thì về Chờ CHT kiểm tra (hồ sơ CHT lập thì về Nháp). Khi hồ sơ Đạt nội bộ, CHT bấm **Ghi ngày mời CĐT** và chọn ngày, không trước ngày Đạt nội bộ và không sau hôm nay. Khi CĐT trả lời, CHT bấm **Ghi kết quả CĐT**, chọn ngày và kết quả. CĐT đạt cần bản scan biên bản đã ký, chọn từ Tài liệu dự án nên phải tải lên trước. CĐT không đạt cần lý do, hồ sơ về Nháp để làm lại, và lịch sử giữ kết quả lần trước. CĐT đã nghiệm thu thì hồ sơ khóa. Người đến lượt thấy hồ sơ ở tab **Chờ tôi duyệt**. Hồ sơ đã được Phòng CM duyệt trước đây nay là Đạt nội bộ; hồ sơ bị từ chối nay là Nháp, lý do cũ nằm trong lịch sử. Chỉ xóa được hồ sơ Nháp chưa từng gửi duyệt; hồ sơ đã có lịch sử xử lý thì giữ lại.
+**Nghiệm thu nội bộ rồi mời chủ đầu tư (hồ sơ QA/QC).** Hồ sơ đi qua sáu trạng thái: Nháp, Chờ CHT kiểm tra, Chờ Phòng CM, Đạt nội bộ, Chờ chủ đầu tư, chủ đầu tư đã nghiệm thu. KS QA/QC lập và gửi. Chỉ huy trưởng (CHT) của dự án, tức người quản lý công trường trong tiến độ kế hoạch mới nhất mà Phòng CM đã phát hành, kiểm tra đạt hoặc trả lại. Phòng CM duyệt hoặc trả lại. Dự án chưa có tiến độ kế hoạch phát hành thì chưa gửi được hồ sơ; hệ thống báo nhờ Phòng CM chọn CHT trước. Hồ sơ do chính CHT lập đi thẳng tới Phòng CM. Người lập hoặc người sửa gần nhất không tự kiểm tra hay duyệt hồ sơ của mình, và người đã kiểm tra hồ sơ ở vòng này không duyệt tiếp ở Phòng CM. Trả lại ở bước nào cũng phải ghi lý do, và hồ sơ lùi một bước: CHT trả thì về Nháp, Phòng CM trả thì về Chờ CHT kiểm tra (hồ sơ CHT lập thì về Nháp). Khi hồ sơ Đạt nội bộ, CHT bấm **Ghi ngày mời chủ đầu tư** và chọn ngày, không trước ngày Đạt nội bộ và không sau hôm nay. Khi chủ đầu tư trả lời, CHT bấm **Ghi kết quả chủ đầu tư**, chọn ngày và kết quả. Chủ đầu tư đạt cần bản scan biên bản đã ký, chọn từ Tài liệu dự án nên phải tải lên trước. Chủ đầu tư không đạt cần lý do, hồ sơ về Nháp để làm lại, và lịch sử giữ kết quả lần trước. Chủ đầu tư đã nghiệm thu thì hồ sơ khóa. Người đến lượt thấy hồ sơ ở tab **Chờ tôi duyệt**. Hồ sơ đã được Phòng CM duyệt trước đây nay là Đạt nội bộ; hồ sơ bị từ chối nay là Nháp, lý do cũ nằm trong lịch sử. Chỉ xóa được hồ sơ Nháp chưa từng gửi duyệt; hồ sơ đã có lịch sử xử lý thì giữ lại.
 **Chuyển Cung ứng (một phần).** Mở **Kiểm soát cung ứng**, chọn dự án và **Máy và nhân công đã duyệt**, lọc theo loại nguồn lực hoặc trạng thái cung ứng.
 
 1. Ở **Dòng hợp đồng**, người có quyền xem hợp đồng mở **Sổ hợp đồng** của dự án (lối tắt này không cấp thêm quyền).
@@ -1877,7 +1877,7 @@ Chi tiết kỹ thuật: [Permanent Aggregate Deletion](application_developer.md
 
 Mở **Ban chỉ huy công trường → Yêu cầu thông tin (RFI)**, chọn dự án. Trang là sổ RFI theo biểu mẫu TC-M16 (PH-08): số TT NICON, đơn vị phát hành và số của đơn vị, hạng mục, người thực hiện, ngày phát hành, ngày yêu cầu, ngày cung cấp thông tin.
 
-1. CHT, KS hiện trường, QS hoặc PM bấm **Lập RFI**: ghi đơn vị phát hành (mặc định NICON; RFI của thầu phụ hay CĐT thì ghi tên và số của họ), hạng mục, tiêu đề, nội dung cần làm rõ, ngày cần thông tin, và chọn người thực hiện trong đội dự án (thường là Thiết kế hoặc PM). Nếu dự án chưa có người thiết kế, chọn **Phòng Thiết kế (TBP … phân người)**: RFI vào hàng chờ của Trưởng bộ phận Thiết kế. Hệ thống đánh số RFI-01, RFI-02… theo dự án và báo cho người thực hiện (hoặc TBP).
+1. CHT, KS hiện trường, QS hoặc PM bấm **Lập RFI**: ghi đơn vị phát hành (mặc định NICON; RFI của thầu phụ hay chủ đầu tư thì ghi tên và số của họ), hạng mục, tiêu đề, nội dung cần làm rõ, ngày cần thông tin, và chọn người thực hiện trong đội dự án (thường là Thiết kế hoặc PM). Nếu dự án chưa có người thiết kế, chọn **Phòng Thiết kế (TBP … phân người)**: RFI vào hàng chờ của Trưởng bộ phận Thiết kế. Hệ thống đánh số RFI-01, RFI-02… theo dự án và báo cho người thực hiện (hoặc TBP).
    - Người phân RFI (mặc định Trưởng bộ phận Thiết kế) nhận thông báo, mở **Hàng chờ phân người của TBP Thiết kế** (link trên trang RFI), chọn một người của phòng Thiết kế rồi bấm **Phân người**. Người được chọn mà chưa ở trong đội dự án sẽ được thêm vào đội, rồi nhận thông báo như bước 1. Khi RFI còn **Chờ phân người** thì chưa ai trả lời được.
 2. Người thực hiện mở RFI và **Gửi trả lời**; người phân RFI trả lời thay được khi người thực hiện vắng. Người lập nhận thông báo.
 3. Người có quyền lập RFI (không chỉ người lập) **Đóng RFI**, hoặc **Gửi câu hỏi lại** nếu chưa đủ thông tin; RFI quay về chờ trả lời và người thực hiện được báo lại.
@@ -1891,22 +1891,22 @@ Người lập RFI bấm **Xuất sổ TC-M16** để tải sổ RFI của dự 
 Mở **Ban chỉ huy công trường → Sổ shop drawing**, chọn dự án. Trang là sổ theo dõi trình duyệt shop drawing theo biểu mẫu TC-M04 (PH-07): số, công tác, ngày khởi công theo tiến độ hợp đồng, ngày trình theo kế hoạch, ngày trình thực tế, ngày yêu cầu xét duyệt, ngày xét duyệt thực tế và ghi chú. Mọi người trong dự án có quyền xem đều đọc được sổ; chỉ PM, CHT, QA/QC, QS công trường và các kỹ sư thiết kế mới ghi được.
 
 1. Bấm **Thêm dòng kế hoạch**: ghi công tác, nguồn (NICON hoặc thầu phụ), ngày trình theo kế hoạch, người phụ trách. Ngày khởi công theo hợp đồng có thể để trống. Dòng quá ngày trình kế hoạch mà chưa trình hiện **Trễ … ngày**.
-2. Bấm **Trình duyệt**: ghi ngày trình, nơi nhận (CĐT hoặc TVGS), ngày yêu cầu xét duyệt và đính kèm tệp bản vẽ. Dòng chuyển sang **Đã trình**; quá ngày yêu cầu xét duyệt mà chưa có kết quả thì hiện **Trễ … ngày**.
-3. Khi CĐT hoặc TVGS góp ý, bấm **Ghi ý kiến sửa** (dòng sang **Yêu cầu sửa**) rồi **Trình lại** bản đã sửa. Khi được duyệt, bấm **Ghi duyệt** và đính kèm bản có xác nhận. Mỗi lần trình giữ tệp, ý kiến và ngày của riêng nó.
+2. Bấm **Trình duyệt**: ghi ngày trình, nơi nhận (chủ đầu tư hoặc tư vấn giám sát), ngày yêu cầu xét duyệt và đính kèm tệp bản vẽ. Dòng chuyển sang **Đã trình**; quá ngày yêu cầu xét duyệt mà chưa có kết quả thì hiện **Trễ … ngày**.
+3. Khi chủ đầu tư hoặc tư vấn giám sát góp ý, bấm **Ghi ý kiến sửa** (dòng sang **Yêu cầu sửa**) rồi **Trình lại** bản đã sửa. Khi được duyệt, bấm **Ghi duyệt** và đính kèm bản có xác nhận. Mỗi lần trình giữ tệp, ý kiến và ngày của riêng nó.
 4. Bản đã duyệt: bấm **Phân phối bản vẽ** và chọn người nhận. Chỉ thành viên dự án có quyền xem sổ mới chọn được, vì họ phải mở được tệp; người khác hiện lý do ngay trong hộp chọn. Người nhận được thông báo. Bấm **Thêm người nhận** để gửi tiếp cho người khác, và chỉ người mới được báo.
 5. Khi bản bị thay thế, bấm **Thu hồi** và ghi lý do. Dòng hiện **Đã thu hồi - không dùng thi công**, những người đã nhận được thông báo, tệp cũ vẫn xem được. Trình lại bản mới ở bước 2.
-6. Bản do CĐT hoặc TVGS phát hành: bấm **Ghi bản phát hành**, ghi bên phát hành, ngày nhận và đính kèm tệp. Dòng vào thẳng **Đã duyệt**, rồi phân phối như bước 4. Cần bản mới thì ghi một dòng phát hành mới.
+6. Bản do chủ đầu tư hoặc tư vấn giám sát phát hành: bấm **Ghi bản phát hành**, ghi bên phát hành, ngày nhận và đính kèm tệp. Dòng vào thẳng **Đã duyệt**, rồi phân phối như bước 4. Cần bản mới thì ghi một dòng phát hành mới.
 7. Dòng kế hoạch lập nhầm: bấm **Hủy dòng** và ghi lý do. Dòng đã trình thì không hủy được; sổ giữ lại toàn bộ lịch sử và không có nút xóa.
 
 Bấm **Xuất sổ TC-M04** để tải sổ của dự án theo biểu mẫu TC-M04 (Excel). Mỗi lần xuất, hệ thống lưu một bản vào tài liệu dự án, nhóm Chuẩn bị thi công. Dự án đã đóng chỉ xem được. Dự án còn dòng trong sổ thì không xóa vĩnh viễn được; hộp xác nhận xóa nêu rõ số dòng.
 
 #### 3.4.10 Trình duyệt mẫu vật tư
 
-Mở **Ban chỉ huy công trường → Trình duyệt mẫu vật tư**, chọn dự án. Mỗi vật tư cần CĐT hoặc TVGS duyệt mẫu có một phiếu riêng (PH-06). Phiếu có số MV-01, MV-02… theo dự án, ghi tên vật tư, quy cách, hãng, xuất xứ, nhà cung cấp, vị trí dùng và ngày cần có ý kiến. Chỉ huy trưởng và kỹ sư QA/QC hiện trường lập phiếu và ghi kết quả. PM, QS công trường, bộ phận Thiết kế, Cung ứng, trưởng bộ phận Thiết kế, Thi công, Cung ứng và BGĐ chỉ xem.
+Mở **Ban chỉ huy công trường → Trình duyệt mẫu vật tư**, chọn dự án. Mỗi vật tư cần chủ đầu tư hoặc tư vấn giám sát duyệt mẫu có một phiếu riêng (PH-06). Phiếu có số MV-01, MV-02… theo dự án, ghi tên vật tư, quy cách, hãng, xuất xứ, nhà cung cấp, vị trí dùng và ngày cần có ý kiến. Chỉ huy trưởng và kỹ sư QA/QC hiện trường lập phiếu và ghi kết quả. PM, QS công trường, bộ phận Thiết kế, Cung ứng, trưởng bộ phận Thiết kế, Thi công, Cung ứng và BGĐ chỉ xem.
 
 1. Bấm **Lập phiếu mẫu**, điền thông tin vật tư. Có thể gắn một hoặc nhiều dòng của BOQ thi công đã duyệt (tối đa 50) để yêu cầu vật tư biết vật tư nào còn chờ duyệt mẫu. Phiếu mới ở trạng thái **Nháp**; còn Nháp thì sửa được.
-2. Bấm **Trình mẫu**: ghi ngày trình, nơi nhận (CĐT hoặc TVGS), ngày cần có ý kiến và đính kèm từ 1 đến 10 tệp ảnh mẫu và chứng chỉ. Phiếu sang **Đã trình CĐT**. Quá ngày cần có ý kiến mà chưa có kết quả thì phiếu hiện **Trễ … ngày**, và người lập nhận đúng một thông báo vào ngày đầu bị trễ.
-3. Khi CĐT hoặc TVGS trả lời, bấm **Ghi kết quả**: chọn **Đạt**, **Đạt có ý kiến** hoặc **Không đạt**, ghi ngày có ý kiến và đính kèm tệp xác nhận của CĐT hoặc TVGS. **Đạt có ý kiến** và **Không đạt** cần ghi thêm nội dung ý kiến.
+2. Bấm **Trình mẫu**: ghi ngày trình, nơi nhận (chủ đầu tư hoặc tư vấn giám sát), ngày cần có ý kiến và đính kèm từ 1 đến 10 tệp ảnh mẫu và chứng chỉ. Phiếu sang **Đã trình chủ đầu tư**. Quá ngày cần có ý kiến mà chưa có kết quả thì phiếu hiện **Trễ … ngày**, và người lập nhận đúng một thông báo vào ngày đầu bị trễ.
+3. Khi chủ đầu tư hoặc tư vấn giám sát trả lời, bấm **Ghi kết quả**: chọn **Đạt**, **Đạt có ý kiến** hoặc **Không đạt**, ghi ngày có ý kiến và đính kèm tệp xác nhận của chủ đầu tư hoặc tư vấn giám sát. **Đạt có ý kiến** và **Không đạt** cần ghi thêm nội dung ý kiến.
 4. Phiếu **Không đạt**: sửa vật tư nếu cần rồi bấm **Trình lại**. Hệ thống mở lần trình mới trên cùng phiếu; mỗi lần trình giữ riêng thông tin vật tư, tệp, ngày, kết quả và tệp xác nhận.
 5. Phiếu Nháp lập nhầm: bấm **Hủy phiếu** và ghi lý do. Phiếu đã trình thì không hủy được. Không có nút xóa; phiếu **Đạt**, **Đạt có ý kiến** và **Đã hủy** chỉ xem.
 
@@ -2224,7 +2224,7 @@ flowchart TD
   F --> G
   G -->|"Trả lại kèm lý do"| A
   G -->|"Duyệt"| H["Đã duyệt: tạo phiên bản<br/>BOQ mới, BOQ cũ cộng phát<br/>sinh"]
-  H --> I{"VO đổi giá với CĐT?"}
+  H --> I{"VO đổi giá với chủ đầu tư?"}
   I -->|"Có"| J["Tạo phụ lục hợp đồng Đã<br/>gửi duyệt, chỉ cộng vào<br/>giá trị hiện tại khi được<br/>duyệt"]
   I -->|"Không, VO nội bộ"| K["Không có phụ lục"]
 ```
@@ -2361,10 +2361,10 @@ VO lập ở hợp đồng là phụ lục thương mại; VO phát sinh từ c�
 
 **Phát sinh từ công trường (PH-05).** Mở **Thi công → Phát sinh (VO)**, chọn dự án. Theo ma trận phê duyệt NICON:
 
-1. CHT hoặc QS bấm **Lập phát sinh**, chọn hợp đồng khách hàng đã ký, ghi tiêu đề, lý do và các dòng: tăng/giảm khối lượng của dòng BOQ đang duyệt (đơn giá mặc định là đơn giá BOQ) hoặc thêm hạng mục mới (mã, mô tả, đơn vị, đơn giá). Không giảm được một hạng mục xuống dưới khối lượng đã yêu cầu vật tư. Giữ ô **Thay đổi giá với CĐT** khi CĐT trả tiền phần phát sinh; bỏ chọn khi phát sinh do sai sót thiết kế, sai BOQ đấu thầu hay điều kiện hiện trường. Bấm **Gửi Phòng CM**.
+1. CHT hoặc QS bấm **Lập phát sinh**, chọn hợp đồng khách hàng đã ký, ghi tiêu đề, lý do và các dòng: tăng/giảm khối lượng của dòng BOQ đang duyệt (đơn giá mặc định là đơn giá BOQ) hoặc thêm hạng mục mới (mã, mô tả, đơn vị, đơn giá). Không giảm được một hạng mục xuống dưới khối lượng đã yêu cầu vật tư. Giữ ô **Thay đổi giá với chủ đầu tư** khi chủ đầu tư trả tiền phần phát sinh; bỏ chọn khi phát sinh do sai sót thiết kế, sai BOQ đấu thầu hay điều kiện hiện trường. Bấm **Gửi Phòng CM**.
 2. Phòng CM bấm **Đạt, chuyển phê duyệt** hoặc **Trả lại** (bắt buộc ghi lý do). Khi Phòng CM chuyển, hệ thống so giá trị VO (trước VAT) với **hạn mức B**: không vượt thì PM duyệt, vượt thì BGĐ duyệt.
 3. PM của dự án (VO trong hạn mức B) hoặc BGĐ (mọi VO) bấm **Phê duyệt** hoặc **Trả lại** (có lý do). PM của dự án khác không duyệt được. Người lập và người kiểm tra không tự duyệt được. VO bị trả lại được người lập sửa rồi gửi lại.
-4. Khi duyệt, hệ thống tạo một phiên bản BOQ mới đã duyệt = BOQ cũ + phát sinh. Nếu VO đổi giá với CĐT, hệ thống tạo thêm phụ lục hợp đồng ở trạng thái **Đã gửi duyệt** (QT-05 bước 10). Người duyệt hợp đồng duyệt phụ lục ở trang hợp đồng, và chỉ khi đó phụ lục mới cộng vào giá trị hiện tại. Phụ lục sinh từ VO ghi người lập VO là người gửi, nên người lập VO không duyệt phụ lục này; PM hoặc BGĐ đã duyệt VO vẫn duyệt được phụ lục. Người gửi một phụ lục bất kỳ không tự duyệt hoặc từ chối phụ lục đó. VO nội bộ không có phụ lục. Yêu cầu vật tư từ đó dùng hạn mức của BOQ mới, nên phần vượt BOQ đang bị chặn được mở. Khối lượng đã yêu cầu trên BOQ cũ vẫn được tính cho cùng hạng mục.
+4. Khi duyệt, hệ thống tạo một phiên bản BOQ mới đã duyệt = BOQ cũ + phát sinh. Nếu VO đổi giá với chủ đầu tư, hệ thống tạo thêm phụ lục hợp đồng ở trạng thái **Đã gửi duyệt** (QT-05 bước 10). Người duyệt hợp đồng duyệt phụ lục ở trang hợp đồng, và chỉ khi đó phụ lục mới cộng vào giá trị hiện tại. Phụ lục sinh từ VO ghi người lập VO là người gửi, nên người lập VO không duyệt phụ lục này; PM hoặc BGĐ đã duyệt VO vẫn duyệt được phụ lục. Người gửi một phụ lục bất kỳ không tự duyệt hoặc từ chối phụ lục đó. VO nội bộ không có phụ lục. Yêu cầu vật tư từ đó dùng hạn mức của BOQ mới, nên phần vượt BOQ đang bị chặn được mở. Khối lượng đã yêu cầu trên BOQ cũ vẫn được tính cho cùng hạng mục.
 
 **Xác nhận của chủ đầu tư.** VO đã duyệt và làm đổi giá với chủ đầu tư cần ghi lại việc chủ đầu tư đồng ý. Mở VO,
 chọn **Ghi xác nhận của chủ đầu tư**, nhập ngày chủ đầu tư xác nhận và đính kèm bản đã ký. Người có quyền lập VO (Chỉ huy

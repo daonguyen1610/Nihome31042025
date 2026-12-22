@@ -507,7 +507,7 @@ public static class ConstructionSampleSeeder
                     Step(QaQcReviewAction.SiteChecked, siteId, now.AddDays(-12).AddHours(6)),
                     Step(QaQcReviewAction.CmApproved, reviewerId, now.AddDays(-11), comment: "Đạt sau khi chỉnh cốp pha."),
                     Step(QaQcReviewAction.OwnerInvited, siteId, now.AddDays(-9), now.AddDays(-9)),
-                    Step(QaQcReviewAction.OwnerAccepted, siteId, now.AddDays(-7), now.AddDays(-7), "CĐT đã ký biên bản nghiệm thu.", documents["mep-duct-inspection"]),
+                    Step(QaQcReviewAction.OwnerAccepted, siteId, now.AddDays(-7), now.AddDays(-7), "Chủ đầu tư đã ký biên bản nghiệm thu.", documents["mep-duct-inspection"]),
                 },
                 Evidence =
                 {
@@ -1025,12 +1025,12 @@ public static class ConstructionSampleSeeder
         var submitted = Row(3, "Shop drawing ống gió tầng 1", SiteSubmittalSource.Subcontractor, SiteSubmittalStatus.Submitted, today.AddDays(-10));
         submitted.ActualSubmitDate = today.AddDays(-8);
         submitted.ApprovalRequiredDate = today.AddDays(-2);
-        submitted.Submissions.Add(Round(1, "ong-gio-tang-1-r1", today.AddDays(-8), "TVGS"));
+        submitted.Submissions.Add(Round(1, "ong-gio-tang-1-r1", today.AddDays(-8), "Tư vấn giám sát"));
 
         var changes = Row(4, "Shop drawing lan can kính sảnh", SiteSubmittalSource.Nicon, SiteSubmittalStatus.ChangesRequested, today.AddDays(-12));
         changes.ActualSubmitDate = today.AddDays(-9);
         changes.ApprovalRequiredDate = today.AddDays(3);
-        var changesRound = Round(1, "lan-can-kinh-r1", today.AddDays(-9), "CĐT");
+        var changesRound = Round(1, "lan-can-kinh-r1", today.AddDays(-9), "Chủ đầu tư");
         changesRound.ReviewedAt = today.AddDays(-4);
         changesRound.ReviewComment = "Bổ sung chi tiết neo kính vào dầm biên và bản mã thép.";
         changes.Submissions.Add(changesRound);
@@ -1039,9 +1039,9 @@ public static class ConstructionSampleSeeder
         distributed.ActualSubmitDate = today.AddDays(-18);
         distributed.ApprovalRequiredDate = today.AddDays(-8);
         distributed.ActualApprovalDate = today.AddDays(-7);
-        var approved = Round(1, "khung-chinh-r1", today.AddDays(-18), "TVGS");
+        var approved = Round(1, "khung-chinh-r1", today.AddDays(-18), "Tư vấn giám sát");
         approved.ReviewedAt = today.AddDays(-7);
-        var confirmed = Round(1, "khung-chinh-r1-da-ky", today, "TVGS");
+        var confirmed = Round(1, "khung-chinh-r1-da-ky", today, "Tư vấn giám sát");
         approved.ApprovedFilePath = confirmed.FilePath;
         approved.ApprovedFileName = confirmed.FileName;
         approved.ApprovedFileSize = confirmed.FileSize;
@@ -1050,7 +1050,7 @@ public static class ConstructionSampleSeeder
         approved.Recipients.Add(new SiteSubmittalRecipient { UserId = qsId, DistributedAt = now.AddDays(-6), DistributedByUserId = siteId });
         distributed.Submissions.Add(approved);
 
-        var issued = Row(6, "Bản vẽ kết cấu sàn do CĐT phát hành", SiteSubmittalSource.Owner, SiteSubmittalStatus.Approved, null);
+        var issued = Row(6, "Bản vẽ kết cấu sàn do chủ đầu tư phát hành", SiteSubmittalSource.Owner, SiteSubmittalStatus.Approved, null);
         issued.ContractStartDate = null;
         issued.ActualApprovalDate = today.AddDays(-3);
         issued.Submissions.Add(Round(1, "san-cdt-phat-hanh", today.AddDays(-3), "Chủ đầu tư", SiteSubmittalKind.Issued));

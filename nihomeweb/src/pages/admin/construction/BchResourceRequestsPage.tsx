@@ -306,6 +306,7 @@ export function ResourceRequestsPanel({
   const submission = useResourceSubmission<ConstructionResourceRequestResponse>({
     editableStatuses: EDITABLE_STATUSES,
     successKey: "construction.status.PendingResourceSiteCheck",
+    siteCheckNoApproverKey: "procurement.request.noSiteCheckApprover",
     errorMessage: (cause) => resourceError(cause, t("construction.common.actionError")),
     onSuccess: () => setReload((value) => value + 1),
     onConflict: () => setReload((value) => value + 1),

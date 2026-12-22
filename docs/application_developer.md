@@ -3372,10 +3372,10 @@ không thì trả 404; dự án `Completed` hoặc `Cancelled` chỉ đọc (`SI
 | `GET /`, `GET /{id}`, `GET /members` | `construction.shop-drawings.view` | Sổ, kèm `LateDays`; `/members` là thành viên dự án đang hoạt động, cờ `CanReceive` cho biết vai trò có `view` hay không |
 | `GET /{id}/submissions/{sid}/content`, `/approved-content` | `…view` | Tải tệp của một lượt. Dòng phải thuộc dự án và lượt phải thuộc dòng, không thì 404. Quyền mở tệp là quyền xem dự án (đội dự án, người tạo, người có quyền xem mọi dự án như BGĐ và trưởng bộ phận); phân phối chỉ gửi thông báo, không giới hạn tệp |
 | `POST /` | `…manage` | Dòng kế hoạch (nguồn `Nicon` hoặc `Subcontractor`), `Number` kế tiếp theo dự án, thử lại một lần khi trùng rồi `409 SITE_SUBMITTAL_NUMBER_CONFLICT` |
-| `POST /issued` (multipart) | `…manage` | Bản CĐT hoặc TVGS phát hành (`Owner`, `Consultant`): vào thẳng `Approved`, ngày nhận ghi vào `ActualApprovalDate`, bên phát hành ghi vào `Recipient` |
+| `POST /issued` (multipart) | `…manage` | Bản chủ đầu tư hoặc tư vấn giám sát phát hành (`Owner`, `Consultant`): vào thẳng `Approved`, ngày nhận ghi vào `ActualApprovalDate`, bên phát hành ghi vào `Recipient` |
 | `PATCH /{id}` | `…manage` | Khi `Planned` sửa cả kế hoạch; sau đó chỉ sửa ghi chú và người phụ trách |
 | `POST /{id}/submit` (multipart) | `…manage` | `Planned`, `ChangesRequested` hoặc `Recalled` → `Submitted`, mở một lượt mới; xóa `ActualApprovalDate` |
-| `POST /{id}/request-changes`, `/approve` (multipart) | `…manage` | `Submitted` → `ChangesRequested`, hoặc → `Approved` kèm bản có xác nhận của CĐT hoặc TVGS |
+| `POST /{id}/request-changes`, `/approve` (multipart) | `…manage` | `Submitted` → `ChangesRequested`, hoặc → `Approved` kèm bản có xác nhận của chủ đầu tư hoặc tư vấn giám sát |
 | `POST /{id}/distribute` | `…manage` | `Approved` hoặc `Distributed` → `Distributed`; chỉ thành viên dự án có `…view` theo vai trò nhận được; thêm người sau thì chỉ người mới được báo |
 | `POST /{id}/recall`, `/cancel` | `…manage` | Thu hồi (từ `Distributed`, cần lý do, lưu trên lượt) hoặc hủy (từ `Planned`, cần lý do) |
 | `POST /export` | `…manage` | `ISiteSubmittalRegisterExportService`: sổ TC-M04 (xlsx, 8 cột của biểu mẫu rồi nguồn, người phụ trách, trạng thái); dự án đã đóng bị từ chối; lưu qua `IProjectDocumentService.UploadAsync` với category `ConstructionPreparation` rồi trả file |
@@ -3512,7 +3512,7 @@ Migration `AddQaQcAcceptanceChain` đổi `CmApproved` thành `InternallyAccepte
 
 Trạng thái `Draft → Submitted → Checked → Approved`, trả lại ở bước kiểm tra/duyệt về `Returned`.
 Người lập không kiểm tra/duyệt; người kiểm tra không duyệt. Duyệt chạy trong một transaction:
-khi `ChangesContractPrice` (QT-05 bước 10: chỉ VO đổi giá với CĐT có phụ lục) tạo `ContractAppendix`
+khi `ChangesContractPrice` (QT-05 bước 10: chỉ VO đổi giá với chủ đầu tư có phụ lục) tạo `ContractAppendix`
 `Submitted` (`ValueDelta = TotalAmount`, `VoNumber` kế tiếp của hợp đồng) để người duyệt hợp đồng
 duyệt như mọi phụ lục, chỉ `Approved` mới cộng vào giá trị hiện tại; luôn tạo `ProjectBoqRevision` `Approved` mới (copy dòng của bản nguồn + delta, hạng mục mới vào sheet
 `VO-nn`, `SourceContractAppendixId`, `UpstreamContractId`). Bản nguồn phải còn là BOQ hiện hành

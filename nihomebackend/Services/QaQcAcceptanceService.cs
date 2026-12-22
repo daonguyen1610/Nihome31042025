@@ -132,7 +132,7 @@ public sealed class QaQcAcceptanceService(AppDbContext db, IConstructionOperatio
     public Task<QaQcDossierResponse?> RecordOwnerResultAsync(int projectId, int id, QaQcOwnerResultRequest request, int userId, CancellationToken ct) =>
         Step(projectId, id, request.RowVersion, ct, async (item, now) =>
         {
-            Require(item.Status == QaQcDossierStatus.PendingOwner, QaQcAcceptanceCodes.NotInStep, "Chỉ ghi được kết quả của chủ đầu tư khi hồ sơ đang Chờ CĐT.");
+            Require(item.Status == QaQcDossierStatus.PendingOwner, QaQcAcceptanceCodes.NotInStep, "Chỉ ghi được kết quả của chủ đầu tư khi hồ sơ đang Chờ chủ đầu tư.");
             await EnsureSiteManagerAsync(projectId, userId, ct);
             var zone = await DisplaySettings.ZoneAsync(db, ct);
             var date = ParseDate(request.ResultDate, "resultDate");

@@ -32,7 +32,7 @@ public sealed class SiteSubmittalsControllerTests(NihomeWebApplicationFactory fa
         created.GetProperty("lateDays").GetInt32().Should().BeGreaterThanOrEqualTo(3);
 
         var submitted = await ReadJsonAsync(await PostFormAsync($"{path}/{id}/submit", Version(created), Pdf("lan-can.pdf"),
-            [("submittedDate", Today), ("recipient", "TVGS"), ("approvalRequiredDate", Day(7))]));
+            [("submittedDate", Today), ("recipient", "Tư vấn giám sát"), ("approvalRequiredDate", Day(7))]));
         submitted.GetProperty("status").GetString().Should().Be("Submitted");
 
         var changes = await ReadJsonAsync(await PostJsonAsync($"{path}/{id}/request-changes",
@@ -40,7 +40,7 @@ public sealed class SiteSubmittalsControllerTests(NihomeWebApplicationFactory fa
         changes.GetProperty("status").GetString().Should().Be("ChangesRequested");
 
         var again = await ReadJsonAsync(await PostFormAsync($"{path}/{id}/submit", Version(changes), Pdf("lan-can-r2.pdf"),
-            [("submittedDate", Today), ("recipient", "TVGS"), ("approvalRequiredDate", Day(7))]));
+            [("submittedDate", Today), ("recipient", "Tư vấn giám sát"), ("approvalRequiredDate", Day(7))]));
         var approved = await ReadJsonAsync(await PostFormAsync($"{path}/{id}/approve", Version(again), Pdf("lan-can-da-ky.pdf"),
             [("reviewedAt", Today)], fileField: "approvedFile"));
         approved.GetProperty("status").GetString().Should().Be("Approved");
@@ -122,7 +122,7 @@ public sealed class SiteSubmittalsControllerTests(NihomeWebApplicationFactory fa
         await LoginAsync("SITE_COMMANDER");
         var row = await ReadJsonAsync(await PostJsonAsync(path, Plan(fixture.SiteId), HttpStatusCode.Created));
         var id = row.GetProperty("id").GetInt32();
-        (string, string)[] form = [("submittedDate", Today), ("recipient", "TVGS"), ("approvalRequiredDate", Today)];
+        (string, string)[] form = [("submittedDate", Today), ("recipient", "Tư vấn giám sát"), ("approvalRequiredDate", Today)];
 
         await ExpectErrorAsync(await PostFormAsync($"{path}/{id}/submit", Version(row), null, form, HttpStatusCode.BadRequest),
             "SITE_SUBMITTAL_FILE_REQUIRED", "file");
@@ -141,7 +141,7 @@ public sealed class SiteSubmittalsControllerTests(NihomeWebApplicationFactory fa
 
         var future = Day(3);
         await ExpectErrorAsync(await PostFormAsync($"{path}/{id}/submit", Version(row), Pdf("x.pdf"),
-            [("submittedDate", future), ("recipient", "TVGS"), ("approvalRequiredDate", future)], HttpStatusCode.BadRequest),
+            [("submittedDate", future), ("recipient", "Tư vấn giám sát"), ("approvalRequiredDate", future)], HttpStatusCode.BadRequest),
             "SITE_SUBMITTAL_DATE_INVALID", "submittedDate");
 
         // A recipient whose role cannot open the register is refused, so nobody gets a file they cannot read.
@@ -203,7 +203,7 @@ public sealed class SiteSubmittalsControllerTests(NihomeWebApplicationFactory fa
         var recalled = await ReadJsonAsync(await PostJsonAsync($"{path}/{issuedId}/recall",
             new { reason = "CĐT phát hành bản mới", rowVersion = Version(distributed) }));
         await ExpectErrorAsync(await PostFormAsync($"{path}/{issuedId}/submit", Version(recalled), Pdf("x.pdf"),
-            [("submittedDate", Today), ("recipient", "TVGS"), ("approvalRequiredDate", Day(7))], HttpStatusCode.BadRequest),
+            [("submittedDate", Today), ("recipient", "Tư vấn giám sát"), ("approvalRequiredDate", Day(7))], HttpStatusCode.BadRequest),
             "SITE_SUBMITTAL_ISSUED_NOT_RESUBMITTABLE", null);
 
         // A planned row made by mistake is cancelled with a reason, and stays in the register.
@@ -220,7 +220,7 @@ public sealed class SiteSubmittalsControllerTests(NihomeWebApplicationFactory fa
         var second = await ReadJsonAsync(await PostJsonAsync(path, Plan(fixture.SiteId), HttpStatusCode.Created));
         var secondId = second.GetProperty("id").GetInt32();
         var submitted = await ReadJsonAsync(await PostFormAsync($"{path}/{secondId}/submit", Version(second), Pdf("a.pdf"),
-            [("submittedDate", Today), ("recipient", "TVGS"), ("approvalRequiredDate", Day(7))]));
+            [("submittedDate", Today), ("recipient", "Tư vấn giám sát"), ("approvalRequiredDate", Day(7))]));
         object Edit(string workItem, string note) => new
         {
             workItem,
