@@ -294,7 +294,10 @@ flowchart TD
     E --> F{"Quyết định"}
     F -- "Trả lại kèm lý do" --> G["PM sửa rồi trình lại"]
     G --> D
-    F -- "Duyệt" --> H["Lưu bản chụp bằng chứng và<br/>hạn bảo hành"]
+    F -- "Duyệt" --> I{"Kiểm lại điều kiện"}
+    I -- "Không còn đủ" --> J["Đề nghị vẫn chờ, hiện mục<br/>thiếu, khóa nút Duyệt"]
+    J --> E
+    I -- "Đủ" --> H["Lưu người, thời điểm, bản<br/>chụp bằng chứng lúc duyệt<br/>và hạn bảo hành"]
 ```
 
 *Công việc và xác nhận độc lập*
@@ -571,12 +574,14 @@ Khi gửi duyệt giá đầu vào hoặc rà soát Tài chính, xem kỹ email 
 
 #### Bàn giao, quyết toán và bảo hành (cổng 6)
 
-Khi đã bàn giao và quyết toán xong, quản lý dự án mở **Dự án**, chọn dự án và tìm phần **Bàn giao, quyết toán và bảo hành**. Cổng 6 là bước kiểm tra cuối của công trình; rê chuột (hoặc chạm) vào dấu **(i)** cạnh tiêu đề để đọc giải thích. Các phần khác của trang dự án cũng giữ phần giải thích sau dấu **(i)** để trang gọn.
+Khi đã bàn giao và quyết toán xong cả hợp đồng bán ra lẫn hợp đồng mua vào, quản lý dự án mở **Dự án**, chọn dự án và tìm phần **Bàn giao, quyết toán và bảo hành**. Cổng 6 là bước kiểm tra cuối của công trình; rê chuột (hoặc chạm) vào dấu **(i)** cạnh tiêu đề để đọc giải thích. Các phần khác của trang dự án cũng giữ phần giải thích sau dấu **(i)** để trang gọn.
 
 1. Trước hết, mở hợp đồng bán ra có thi công, bấm **Sửa** và nhập **Số tháng bảo hành** (từ 0 đến 120).
-2. Nếu còn thiếu điều kiện, phần này liệt kê từng mục kèm nút **Mở**: dự án phải Đang thực hiện, có biên bản bàn giao **Đã bàn giao** và không còn biên bản chưa hoàn tất, mọi hợp đồng bán ra có thi công đã quyết toán hoặc thanh lý và đã có số tháng bảo hành.
+2. Nếu còn thiếu điều kiện, phần này liệt kê từng mục kèm nút **Mở**: dự án phải Đang thực hiện, có biên bản bàn giao **Đã bàn giao** và không còn biên bản chưa hoàn tất, mọi hợp đồng bán ra có thi công đã quyết toán hoặc thanh lý và đã có số tháng bảo hành, và mọi hợp đồng mua vào chưa hủy của dự án (nhà cung cấp, thầu phụ, tổ đội) đã quyết toán hoặc thanh lý. Mỗi hợp đồng chưa đạt hiện một dòng có số hợp đồng.
+
+   Ghi nhận quyết toán trên trang hợp đồng cần quyền **Quản lý hợp đồng**, cùng quyền **Xem toàn bộ hợp đồng** hoặc là người phụ trách hợp đồng đó. Theo quyền mặc định, Cung ứng, QS và Kế toán không ghi được: nhờ người phụ trách có quyền, trưởng bộ phận Kinh doanh hoặc quản trị viên. Điều kiện ghi: hợp đồng đang **Đang thực hiện** (hợp đồng **Tạm dừng** thì bấm **Tiếp tục thực hiện** trước), đã tải **Biên bản quyết toán (HD-04)** ở tab **Tài liệu**, nhập ngày quyết toán và giá trị quyết toán lớn hơn 0. Chi tiết các bước ở phần hợp đồng bên dưới.
 3. Khi đủ, bấm **Trình duyệt cổng 6**, chọn một người duyệt (mỗi người hiện kèm vai trò và phòng) trong danh sách người giữ quyền **Duyệt cổng dự án (bàn giao, đóng dự án, mở lại)** (không có chính bạn và người lập dự án) và gửi. Nếu danh sách trống, nhờ quản trị viên cấp quyền đó cho một vai trò.
-4. Người được chọn (hoặc người được ủy quyền) nhận thông báo, thấy đề nghị trong **Chờ tôi duyệt** và bấm **Duyệt cổng 6** hoặc **Trả lại** kèm lý do. Quản lý dự án thấy lý do trả lại và trình lại được.
+4. Người được chọn (hoặc người được ủy quyền) nhận thông báo, thấy đề nghị trong **Chờ tôi duyệt** và bấm **Duyệt cổng 6** hoặc **Trả lại** kèm lý do. Quản lý dự án thấy lý do trả lại và trình lại được. Nếu trong lúc chờ có điều kiện không còn đạt (ví dụ một hợp đồng mua vào mới chưa quyết toán), đề nghị hiện **Chưa duyệt được cổng 6 vì còn:** kèm từng mục và nút **Mở**, nút **Duyệt cổng 6** bị khóa, vẫn **Trả lại** được.
 5. Sau khi duyệt, màn hình hiện **Hạn bảo hành**: ngày duyệt cộng số tháng lớn nhất trong các hợp đồng bán ra có thi công.
 
 #### Đóng dự án (cổng 7)
@@ -585,7 +590,7 @@ Sau khi cổng 6 được duyệt và hết hạn bảo hành, quản lý dự �
 
 1. Nếu còn thiếu điều kiện, phần này liệt kê từng mục kèm nút **Mở**: cổng 6 chưa duyệt, chưa hết hạn bảo hành, đợt thu chưa thu đủ, đề nghị thanh toán chưa chi, phiếu khiếu nại còn mở, và từng điều kiện hoàn thành của dự án chưa xong (hợp đồng, công việc, vật tư, kho, tiến độ thiết kế, thi công, bàn giao). Chưa cần làm xong theo thứ tự: mỗi mục có nút **Mở** đến nơi xử lý.
 2. Khi đủ, bấm **Trình duyệt cổng 7**, ghi **Bài học kinh nghiệm** (bắt buộc), chọn một người duyệt trong danh sách người giữ quyền **Duyệt cổng dự án (bàn giao, đóng dự án, mở lại)** và gửi.
-3. Người được chọn bấm **Duyệt đóng dự án** hoặc **Trả lại** kèm lý do. Duyệt xong, dự án chuyển **Hoàn thành**. Không đổi trạng thái sang Hoàn thành bằng cách sửa dự án.
+3. Người được chọn bấm **Duyệt đóng dự án** hoặc **Trả lại** kèm lý do. Nếu trong lúc chờ còn mục chưa đạt, đề nghị hiện **Chưa duyệt được cổng 7 vì còn:** kèm từng mục, nút duyệt bị khóa, vẫn trả lại được. Duyệt xong, dự án chuyển **Hoàn thành**. Không đổi trạng thái sang Hoàn thành bằng cách sửa dự án.
 4. Muốn làm tiếp sau khi đóng: người giữ quyền duyệt cổng bấm **Mở lại dự án** trên trang dự án, ghi lý do. Dự án về **Đang thực hiện** và cổng 7 trình lại được. Dự án đã đóng trước khi có cổng 7 hiện dòng "đã đóng trước khi có cổng 7" thay cho danh sách điều kiện.
 
 Người được chọn và người trình cũng nhận email duyệt (xem [12.1](#121-các-loại-email)); người chưa có email hợp lệ không hiện trong danh sách chọn, nên cần bổ sung email trong hồ sơ người dùng trước. Sau khi đóng, trang dự án chỉ xem: nút **Sửa** và **Đổi mã dự án** bị tắt cho tới khi mở lại. Bài học kinh nghiệm hiện trong phần cổng 7 của dự án đã đóng.

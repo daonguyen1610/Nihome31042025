@@ -655,7 +655,7 @@ Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-05, QT-06), `Gop_y_lap_trinh
 - **Implemented**: Quản lý thiết bị thi công và trắc đạc, điều chuyển giữa công trường, phiếu kho BB-09, PH-13 (M-12, QT-05 bước 7). Đã giao ở `006-procurement-boq` User Story 9, FR-021 đến FR-029 (issue #524).
 - **Target**: Phạt thầu phụ do PM duyệt tự vào khoản khấu trừ của đề nghị thanh toán kế tiếp; sự cố nghiêm trọng báo Ban giám đốc trong ngày (câu 12). Code có trường phạt trong vi phạm HSE.
 - **Target**: Ba tầng so sánh BOQ và tiến độ: bản gốc, bản kế hoạch (CM lập, phiên bản 1), bản thực tế (BCH lập, phiên bản 2), để đo vượt hoặc đạt về tiến độ, khối lượng, chi phí (họp 31/10/2026). Phòng CM có 5 đầu mục: tiến độ, khối lượng và chi phí, chất lượng, an toàn, hợp đồng.
-- **Target**: Cổng 6: bàn giao BB-12 và quyết toán HD-04 (xem `001-projects`). Chạy thử liên động có tải trước nghiệm thu hoàn thành (QT-06).
+- **Partial**: Cổng 6: bàn giao BB-12 và quyết toán HD-04. Đã giao ở `001-projects` FR-053 (biên bản bàn giao, hợp đồng bán ra và mua vào đã quyết toán hoặc thanh lý). Chưa giao: chạy thử liên động có tải trước nghiệm thu hoàn thành (QT-06).
 - **Open decision**: Hình thức app hiện trường offline (cài đặt hay web dạng app) do Ban giám đốc chốt (Q-03).
 - Ngưỡng chậm tiến độ: giá trị mặc định 5 điểm phần trăm trong `SiteSettings.CmScheduleDelayThresholdPercent`, cấu hình được; tính toán dừng với lỗi `policyRequired` khi chưa có giá trị. Khớp hiến pháp.
 

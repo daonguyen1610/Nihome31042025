@@ -2,7 +2,7 @@
 
 **Module**: 001-projects (module spec sống, không phải feature spec)
 
-**Cập nhật**: 2026-12-20
+**Cập nhật**: 2026-12-22
 
 **Nguồn**: `docs/user_guide.md` mục 2.2, 2.5, 3.0; `docs/application_developer.md` mục 8 đến 9, mục 13.1; `docs/Nicon_BreakTask_v1.xlsx`
 
@@ -33,7 +33,7 @@ Cấu trúc chung: một Khách hàng có nhiều Dự án, một Dự án có n
 | Hồ sơ Thiết kế gắn Dự án qua `DesignProject.OperationalProjectId`; một Dự án có nhiều bộ hồ sơ thiết kế | Implemented | Nhiều bộ mỗi Dự án, bộ môn và hạng mục là bản ghi riêng, không có trường loại. Bộ hồ sơ chưa gắn Dự án gắn được một lần ở màn hình sửa; đổi sang Dự án khác bị chặn. Cột được phép rỗng với bộ hồ sơ không có hồ sơ Thi công (chủ sở hữu chốt 09/12/2026, FR-028) |
 | Sáu loại hồ sơ Thi công cũ (nhiệm vụ, nhật ký, Punch, nghiệm thu, bàn giao, hoàn công) chuyển sang Dự án | Implemented | Giấy phép đã dùng `OperationalProjectId`. Đã giao (bước 1, #589): mỗi dòng có `OperationalProjectId` bắt buộc, backfill có kiểm tra trước, tạo mới ghi cả hai khóa, bộ hồ sơ chưa gắn Dự án bị từ chối, một bàn giao mỗi Dự án. Đã giao (bước 2): nhiệm vụ thi công, nhật ký và Punch thuộc hẳn Dự án; bộ hồ sơ nguồn tùy chọn và phải cùng Dự án; mã và ngày nhật ký duy nhất theo Dự án; quyền theo đội Dự án; xóa bộ hồ sơ gỡ liên kết, xóa Dự án xóa chúng. Đã giao (bước 3): nghiệm thu, hoàn công và bàn giao theo cùng quy tắc; mã nghiệm thu và hoàn công duy nhất theo Dự án; điều kiện sẵn sàng bàn giao tính trên cả Dự án; chỉ xóa bản chưa gửi hoặc đã hủy. Kiểm tra toàn vẹn, `Down` và các bài kiểm thử migration đã chạy đạt (FR-029). Không gồm Pháp lý |
 | Phiếu khiếu nại và bảo hành PH-12 (Q-06): lập, phân công, xử lý, đóng, mở lại, công việc cải tiến | Partial | Issue #528; User Story 9. Đã giao: lập, phân công, giải đáp, đóng, mở lại, công việc cải tiến có nguyên nhân, cách phòng ngừa, hạn và kiểm tra hiệu quả. Phương án sửa và công việc cải tiến là công việc CV-01 (hiện trong Việc của tôi); tệp của phiếu vào hàng đợi Drive `08_BanGiao_BaoHanh`. Open decision: server chưa bắt ghi phiếu trong ngày nhận (QT-07 bước 1). Chưa có ủy quyền xử lý, xóa phiếu và nhắc quá hạn; đóng dự án theo Q-06 ở issue #529 |
-| Số tháng bảo hành trên hợp đồng bán ra và cổng 6: bàn giao và quyết toán (PM trình, người giữ quyền duyệt) | Implemented | Issue #529; User Story 10; FR-052 đến FR-056 |
+| Số tháng bảo hành trên hợp đồng bán ra và cổng 6: bàn giao và quyết toán (PM trình, người giữ quyền duyệt) | Implemented | Issue #529 và #742; User Story 10; FR-052 đến FR-056. Gồm quyết toán hoặc thanh lý hợp đồng mua vào (FR-053) và bản chụp bằng chứng lúc duyệt (FR-055). Điều kiện còn chờ chủ sản phẩm chốt ghi ở các Open decision của issue #742 |
 | Cổng 7: đóng dự án theo hạn bảo hành, công nợ và khiếu nại; mở lại dự án; nhắc trước khi hết bảo hành | Implemented | Issue #529; User Story 10; FR-057 đến FR-061 |
 | Tab Chờ tôi duyệt cho biên bản nghiệm thu, nhật ký, giấy phép, đề nghị thanh toán, hoàn công, bản vẽ thi công | Target | |
 | Tiến độ con trong khung tiến độ tổng: Gantt của nhóm công việc và tab Tiến độ thiết kế, giải trình khi vượt khung | Implemented | User Story 7; FR-073 đến FR-081. Quyết định ủy quyền 21/12/2026, chờ NICON xác nhận. |
@@ -107,10 +107,13 @@ flowchart TD
     E --> F{"Quyết định"}
     F -- "Trả lại kèm lý do" --> G["PM sửa rồi trình lại"]
     G --> D
-    F -- "Duyệt" --> H["Lưu bản chụp bằng chứng và<br/>hạn bảo hành"]
+    F -- "Duyệt" --> I{"Kiểm lại điều kiện"}
+    I -- "Không còn đủ" --> J["Đề nghị vẫn chờ, hiện mục<br/>thiếu, khóa nút Duyệt"]
+    J --> E
+    I -- "Đủ" --> H["Lưu người, thời điểm, bản<br/>chụp bằng chứng lúc duyệt<br/>và hạn bảo hành"]
 ```
 
-Điều kiện: dự án Đang thực hiện; có biên bản bàn giao Đã bàn giao và không còn biên bản chưa hoàn tất; mọi hợp đồng bán ra có thi công còn hiệu lực đã quyết toán hoặc thanh lý và có số tháng bảo hành. Người trình và người lập dự án không có trong danh sách người duyệt.
+Điều kiện: dự án Đang thực hiện; có biên bản bàn giao Đã bàn giao và không còn biên bản chưa hoàn tất; mọi hợp đồng bán ra có thi công còn hiệu lực đã quyết toán hoặc thanh lý và có số tháng bảo hành; mọi hợp đồng mua vào chưa hủy của dự án phải đã quyết toán hoặc thanh lý. Người trình và người lập dự án không có trong danh sách người duyệt.
 
 ### Cổng 7: đóng dự án
 
@@ -377,11 +380,11 @@ Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách có m�
 
 ### User Story 10 - Bảo hành và đóng dự án: cổng 6 và cổng 7 (Priority: P2)
 
-Dự án chỉ đóng khi đã bàn giao và quyết toán, hết hạn bảo hành, hết công nợ và không còn khiếu nại mở (Q-06 trong `Gop_y_lap_trinh_v2`; QT-06 bước 6 và QT-07 bước 6 trong `Bo_quy_trinh_quan_ly_cong_viec`). Trạng thái: cổng 6 và số tháng bảo hành **Implemented**, cổng 7, dự án đã đóng chỉ xem và email duyệt cổng **Implemented**, issue #529. Dự án đã hoàn thành trước thay đổi này giữ nguyên trạng thái.
+Dự án chỉ đóng khi đã bàn giao và quyết toán, hết hạn bảo hành, hết công nợ và không còn khiếu nại mở (Q-06 trong `Gop_y_lap_trinh_v2`; QT-06 bước 6 và QT-07 bước 6 trong `Bo_quy_trinh_quan_ly_cong_viec`). Trạng thái: cổng 6 và số tháng bảo hành **Implemented** (issue #529, #742), cổng 7, dự án đã đóng chỉ xem và email duyệt cổng **Implemented**, issue #529. Dự án đã hoàn thành trước thay đổi này giữ nguyên trạng thái.
 
 **Why this priority**: PH-12 đã có (User Story 9), nên đã đếm được khiếu nại mở; còn thiếu hạn bảo hành và cổng đóng dự án.
 
-**Independent Test**: nhập số tháng bảo hành vào hợp đồng bán ra; PM trình cổng 6 và chọn người duyệt; người đó duyệt; kiểm hạn bảo hành; sau hạn, PM trình cổng 7 và người duyệt đóng dự án; kiểm các mục thiếu ở mỗi bước.
+**Independent Test**: nhập số tháng bảo hành vào hợp đồng bán ra; quyết toán các hợp đồng mua vào của dự án; PM trình cổng 6 và chọn người duyệt; người đó duyệt; kiểm hạn bảo hành; sau hạn, PM trình cổng 7 và người duyệt đóng dự án; kiểm các mục thiếu ở mỗi bước.
 
 **Acceptance Scenarios**:
 
@@ -392,11 +395,15 @@ Dự án chỉ đóng khi đã bàn giao và quyết toán, hết hạn bảo h�
 5. **Given** cổng 6 đã duyệt, **When** còn một đợt thu, một đề nghị thanh toán chưa chi, một phiếu khiếu nại mở, chưa hết hạn bảo hành hoặc chưa ghi bài học kinh nghiệm, **Then** cổng 7 không trình được và liệt kê các mục còn thiếu kèm đường dẫn.
 6. **Given** đủ điều kiện cổng 7, **When** người được chọn duyệt, **Then** dự án chuyển Hoàn thành trong cùng giao dịch và có lịch sử; người giữ quyền duyệt cổng mở lại được kèm lý do, rồi cổng 7 trình lại được. Dự án Hoàn thành chỉ xem: mọi trường bị từ chối khi sửa cho tới khi mở lại.
 7. **Given** cổng 6 đã duyệt, **When** đến trước hạn bảo hành đúng số ngày nhắc trong Cài đặt (mặc định 30), **Then** PM và người sở hữu hợp đồng bán ra nhận thông báo một lần.
+8. **Given** dự án có hợp đồng mua vào chưa quyết toán hoặc thanh lý và chưa hủy, **When** người giữ quyền trình mở cổng 6, **Then** màn hình liệt kê từng hợp đồng đó kèm số hợp đồng, lý do và đường dẫn, và server từ chối trình.
+9. **Given** đề nghị cổng 6 đang chờ, **When** một hợp đồng mua vào chưa quyết toán xuất hiện trước khi duyệt, **Then** người duyệt thấy số hợp đồng, lý do và đường dẫn ngay trên đề nghị đang chờ, nút Duyệt bị khóa, server từ chối duyệt, đề nghị vẫn chờ và người duyệt trả lại được.
+10. **Given** mọi hợp đồng mua vào đã quyết toán, thanh lý hoặc hủy (hoặc dự án không có hợp đồng mua vào), **When** người được chọn duyệt, **Then** đề nghị lưu người duyệt, thời điểm, bản chụp bằng chứng lúc duyệt và giữ bản chụp lúc trình.
 
 ### Edge Cases
 
 - Hai người sửa cùng Dự án hoặc cùng nhóm công việc: server trả xung đột, người dùng tải lại bản mới.
 - Hồ sơ Thi công không có bộ hồ sơ nguồn (tạo theo Dự án, hoặc bộ hồ sơ đã bị xóa): vẫn thuộc Dự án, xem và sửa được; Punch nguyên nhân Thiết kế phải chọn bộ hồ sơ.
+- Cổng 6 đã duyệt trước khi có điều kiện hợp đồng mua vào giữ nguyên, không xét lại; đề nghị còn chờ thì xét theo điều kiện mới khi duyệt. Đề nghị đã duyệt trước đó chỉ có bản chụp lúc trình, không dựng lại được.
 - Dự án Hoàn thành hoặc Đã hủy: vẫn xem được hợp đồng, giao dịch, tệp, lịch sử. Dự án Hoàn thành phải mở lại trước khi đổi mã; Dự án Đã hủy không mở lại và không đổi mã được.
 - Gắn hợp đồng sau cho nhóm công việc: nhóm tự chuyển sang tab Theo hợp đồng, Dự án giữ nguyên.
 - Tải tệp công việc: tối đa 10 tệp mỗi lần, dung lượng theo Cài đặt (mặc định 20 MB). Công việc lưu trước, tệp tải sau, tệp lỗi giữ để thử lại.
@@ -438,6 +445,11 @@ Chủ sở hữu đã trả lời một câu trong issue (18/12/2026): Kinh doan
 - Q: Cảnh báo trễ gửi cho ai và khi nào? → A (ủy quyền): thông báo trong ứng dụng cho PM và người gửi duyệt bản đang phát hành, một lần khi chuyển từ không trễ sang trễ; không email (mọi email phải có mẫu ADMIN chỉnh). Người phụ trách hạng mục trễ chưa được báo riêng.
 - Q: KPI nào dùng độ trễ liên phòng? → A (ủy quyền): chỉ tiêu mới `ProjectScheduleDelay` cho PM trong danh mục; không tự đổi trọng số KPI đang có. Phương án bị bỏ: KPI cho từng phòng, vì cần quyết định ai chịu trách nhiệm hạng mục chưa có người phụ trách.
 - Q: Lưu lịch sử thế nào? → A (ủy quyền): bản chụp hằng ngày chỉ giữ các số tổng; chi tiết từng hạng mục lá chỉ tính trực tiếp. Phương án bị bỏ: lưu JSON đầu vào mỗi ngày (tăng dữ liệu nhanh, chưa ai cần tính lại).
+
+### Session 2026-12-22 (issue #742)
+
+- Q: Trước khi qua cổng 6, hợp đồng mua vào nào phải quyết toán? A: Mọi hợp đồng mua vào chưa hủy của dự án (thầu phụ, nhà cung cấp, tổ đội) phải đã quyết toán hoặc thanh lý. Chủ sản phẩm chốt 22/12/2026; nguồn QT-06 bước 5 (`Bo_quy_trinh_quan_ly_cong_viec_NICON`). Hợp đồng nháp, đang xem xét, đã duyệt, đã ký, đang thực hiện và tạm dừng đều chặn.
+- Q: Cổng 6 giờ đòi quyết toán hợp đồng mua vào, có đổi quyền mặc định để Kế toán hoặc QS ghi quyết toán không? A: Không. Giữ nguyên quyền mặc định (chủ sản phẩm chốt 22/12/2026). Người ghi quyết toán cần quyền `crm.contracts.manage`, cùng quyền `crm.contracts.view.all` hoặc là người phụ trách hợp đồng.
 
 ### Session 2026-12-16 (issue #529)
 
@@ -527,9 +539,9 @@ Chủ sở hữu đã trả lời một câu trong issue (18/12/2026): Kinh doan
 - **FR-040** (Implemented): Danh sách và chi tiết MUST giới hạn theo FR-035: người lập chỉ thấy phiếu mình lập, người xem phiếu dự án thấy phiếu của dự án mình xem được, người giữ quyền xem mọi phiếu thấy tất cả. Chữ hiển thị MUST có đủ bốn ngôn ngữ.
 
 - **FR-052** (Implemented): Hợp đồng bán ra MUST có trường số tháng bảo hành, số nguyên từ 0 đến 120, để trống khi chưa nhập; hợp đồng mua vào không có trường này. Server MUST kiểm khoảng và kiểu (issue #529).
-- **FR-053** (Implemented): Cổng 6 chỉ trình được khi (a) có ít nhất một biên bản bàn giao đã bàn giao và không còn biên bản chưa bàn giao, và (b) có ít nhất một hợp đồng bán ra có thi công còn hiệu lực, mọi hợp đồng như vậy đã quyết toán hoặc thanh lý và đều có số tháng bảo hành. Hợp đồng có thi công là: Thi công, Thiết kế và thi công, Cấp phép và thi công, Thiết kế cấp phép và thi công. Server MUST liệt kê mọi mục thiếu kèm đường dẫn.
+- **FR-053** (Implemented; (c) từ issue #742): Cổng 6 chỉ trình và duyệt được khi (a) có ít nhất một biên bản bàn giao đã bàn giao và không còn biên bản chưa bàn giao, và (b) có ít nhất một hợp đồng bán ra có thi công còn hiệu lực, mọi hợp đồng như vậy đã quyết toán hoặc thanh lý và đều có số tháng bảo hành. Hợp đồng có thi công là: Thi công, Thiết kế và thi công, Cấp phép và thi công, Thiết kế cấp phép và thi công. Thêm (c): mọi hợp đồng mua vào chưa hủy của dự án phải đã quyết toán hoặc thanh lý; dự án không có hợp đồng mua vào thì (c) đạt. Server MUST liệt kê mọi mục thiếu, mỗi hợp đồng chưa đạt một dòng có số hợp đồng và lý do, kèm đường dẫn; kiểm khi trình và kiểm lại khi duyệt. Việc kiểm lại, quyết định và bản chụp nằm trong cùng một giao dịch. Hợp đồng mua vào mở sau khi cổng 6 đã duyệt không mở lại cổng 6, nhưng chặn cổng 7 (FR-057, điều kiện hoàn thành về hợp đồng).
 - **FR-054** (Implemented): Người giữ quyền trình cổng MUST chọn một người đang hoạt động và giữ quyền duyệt cổng; người trình và người lập dự án không được chọn; không ai đủ điều kiện thì MUST chặn trình và nêu quyền ADMIN phải cấp (Nguyên tắc X). Mỗi dự án chỉ có một đề nghị đang chờ cho mỗi cổng.
-- **FR-055** (Implemented): Chỉ người được chọn hoặc người được ủy quyền đang hiệu lực MUST duyệt hoặc trả lại. Trả lại MUST có lý do. Duyệt MUST ghi người, thời điểm và bản chụp bằng chứng (biên bản bàn giao, hợp đồng, số tháng bảo hành, các mục đã kiểm); đề nghị MUST xuất hiện trong Chờ tôi duyệt của người duyệt.
+- **FR-055** (Implemented; bản chụp lúc duyệt từ issue #742): Chỉ người được chọn hoặc người được ủy quyền đang hiệu lực MUST duyệt hoặc trả lại. Trả lại MUST có lý do. Duyệt MUST ghi người, thời điểm và bản chụp bằng chứng tại lúc duyệt (cổng 6: biên bản bàn giao, hợp đồng bán ra và mua vào, số tháng bảo hành; cổng 7: hạn bảo hành, đợt thu, đề nghị thanh toán, khiếu nại; cả hai cổng: các mục đã kiểm), và MUST giữ bản chụp lúc trình; khi đề nghị đang chờ mà còn mục thiếu, màn hình MUST hiện từng mục kèm đường dẫn, khóa nút Duyệt và vẫn cho trả lại; đề nghị MUST xuất hiện trong Chờ tôi duyệt của người duyệt.
 - **FR-056** (Implemented): Hạn bảo hành của dự án MUST bằng ngày duyệt cổng 6 cộng số tháng bảo hành lớn nhất trong các hợp đồng bán ra có thi công (chủ sở hữu chốt 16/12/2026). Hạn MUST tính bằng tháng lịch, cuối tháng thì lấy ngày cuối của tháng đích.
 - **FR-057** (Implemented): Cổng 7 chỉ trình được khi cổng 6 đã duyệt, đã quá hạn bảo hành, mọi đợt thu của hợp đồng bán ra còn hiệu lực đã thu, mọi đề nghị thanh toán của dự án đã chi (trừ Từ chối và Huỷ; chủ sở hữu chốt 16/12/2026), không còn phiếu PH-12 mở và đã ghi bài học kinh nghiệm (ghi trong hộp thoại trình cổng 7, bắt buộc, tối thiểu 3 ký tự). Server MUST liệt kê mọi mục thiếu kèm đường dẫn, kể cả từng điều kiện hoàn thành sẵn có của dự án (hợp đồng, phân công, BOQ, vật tư, kho, tiến độ và dự án thiết kế, thi công, bàn giao), và kiểm lại khi trình và khi duyệt.
 - **FR-058** (Implemented): Dự án MUST chỉ chuyển Hoàn thành qua cổng 7; sửa trạng thái trực tiếp sang Hoàn thành bị từ chối với mã `PROJECT_COMPLETE_VIA_GATE_7` kèm hướng dẫn (Implemented). Người giữ quyền duyệt cổng mở lại kèm lý do và giữ lịch sử; mở lại dùng quyền duyệt cổng thay cho quyền quản lý dự án (Implemented). Dự án Hoàn thành chỉ xem (Implemented): server từ chối sửa mọi trường của dự án (tên, khách hàng, quản lý, ngày, ghi chú, trạng thái) và đổi mã, với mã `PROJECT_CLOSED_READ_ONLY`; màn hình ẩn nút Sửa và Đổi mã và nói cách mở lại. Quy tắc chỉ áp cho bản ghi dự án; đội ngũ, tài liệu và hợp đồng của dự án là bản ghi riêng và theo quy tắc riêng.
@@ -594,13 +606,17 @@ Chủ sở hữu đã trả lời một câu trong issue (18/12/2026): Kinh doan
 
 Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-00, QT-06, QT-07, QT-08) và `Gop_y_lap_trinh_v2` trong `docs/Nicon/MoMs/2026-11-19/`. Đây là yêu cầu của khách, không phải hành vi đã giao.
 
-- **Target**: Bảy giai đoạn và bảy cổng; chưa qua cổng thì hệ thống khóa chức năng của giai đoạn sau (N-11). Code hiện có trạng thái dự án Planning, Active, OnHold, Completed, Cancelled (FR-003) và Cổng 1 ở `002-crm-sales`; chưa có cơ chế khóa chung cho cổng 2, 3, 5, 6, 7.
+- **Target**: Bảy giai đoạn và bảy cổng; chưa qua cổng thì hệ thống khóa chức năng của giai đoạn sau (N-11). Code hiện có trạng thái dự án Planning, Active, OnHold, Completed, Cancelled (FR-003) và Cổng 1 ở `002-crm-sales`; chưa có cơ chế khóa chung giữa các giai đoạn. Cổng 6 và 7 đã có điều kiện chặn và bước duyệt riêng (User Story 10); cả hai đã giao.
   - Cổng 1: đi tiếp hoặc dừng. Phiếu đánh giá cơ hội đã giao ở `002-crm-sales` FR-004; chưa có khóa theo giai đoạn dự án. Cổng 2: duyệt giá hoặc nộp thầu, Trưởng bộ phận Kinh doanh rồi Ban giám đốc, kèm biên lợi nhuận tối thiểu.
   - Cổng 3: ký hợp đồng và mở dự án, Pháp lý, Trưởng bộ phận Kinh doanh rồi Giám đốc; cần PM, đội dự án, tiến độ tổng thể, BOQ hợp đồng và lịch mốc thu.
   - Cổng 4: đủ điều kiện thi công, Chủ nhiệm thiết kế rồi PM (xem `005-construction`). Cổng 5: nghiệm thu đợt, CHT, Phòng CM, PM.
   - Cổng 6: bàn giao và quyết toán, PM rồi Ban giám đốc. Cổng 7: đóng dự án, PM rồi Ban giám đốc (xem User Story 10, issue #529).
-- **Target**: Giai đoạn 6 và 7 chưa giao hết: quyết toán chủ đầu tư và thầu phụ HD-04 theo công nợ hai chiều (cổng 7 mới kiểm đợt thu và đề nghị thanh toán, FR-057), giải tỏa bảo lưu HD-05, đánh giá thầu phụ sau thi công, chăm sóc khách hàng định kỳ. Đã giao: số tháng bảo hành, hạn bảo hành, nhắc trước hạn, bài học kinh nghiệm và cổng 7 đóng dự án (FR-052 đến FR-060).
-- **Implemented**: Phiếu khiếu nại và bảo hành PH-12 (Ban giám đốc phân công, PM đóng phiếu), xem User Story 9 và FR-033 đến FR-040; phương án sửa và công việc cải tiến là việc CV-01 (FR-039, FR-041), tệp vào hàng đợi Drive (FR-042). Việc ghi phiếu trong ngày chưa được server kiểm (Open decision). Đóng dự án theo Q-06 vẫn là Target (issue #529).
+- **Target**: Giai đoạn 6 và 7 chưa giao hết: đánh giá thầu phụ sau thi công, chăm sóc khách hàng định kỳ. Đã giao: số tháng bảo hành, hạn bảo hành, nhắc trước hạn, bài học kinh nghiệm và cổng 7 đóng dự án (FR-052 đến FR-060).
+- **Open decision** (chủ sản phẩm, issue #742): giải tỏa tiền bảo lưu HD-05 (QT-07; bảng cổng đòi "đã giải toả bảo lưu" ở cổng 7) ghi và kiểm thế nào.
+- **Open decision** (chủ sản phẩm, issue #742): "công nợ hai chiều bằng 0" ở cổng 7 tính theo số dư nào. Hiện cổng 7 kiểm đợt thu và đề nghị thanh toán (FR-057), không tính số dư.
+- **Open decision** (chủ sản phẩm, issue #742): cổng 6 bắt buộc những gì trong "hồ sơ hoàn công đủ" (biên bản, QA/QC, bản vẽ hoàn công, sổ tay vận hành bảo trì, hoàn công pháp lý, chạy thử). Hiện chỉ kiểm biên bản bàn giao.
+- **Open decision** (chủ sản phẩm, issue #742): hồ sơ bàn giao bị chủ đầu tư trả lại ghi bằng trạng thái nào. Hiện biên bản chỉ có Nháp, Sẵn sàng bàn giao, Đã bàn giao, Mở lại, Đã hủy.
+- **Implemented**: Phiếu khiếu nại và bảo hành PH-12 (Ban giám đốc phân công, PM đóng phiếu), xem User Story 9 và FR-033 đến FR-040; phương án sửa và công việc cải tiến là việc CV-01 (FR-039, FR-041), tệp vào hàng đợi Drive (FR-042). Việc ghi phiếu trong ngày chưa được server kiểm (Open decision). Đóng dự án theo Q-06 đã giao ở cổng 7 (FR-057 đến FR-061, issue #529).
 - **Target**: Biên bản họp BB-13 ghi ngay trên hệ thống và giao việc từ biên bản. Họp tuần sáng thứ 2 tự tổng hợp báo cáo tuần, việc quá hạn, phiếu chờ duyệt (QT-08 bước 5).
 - **Implemented**: Phiếu gia hạn tiến độ PH-09 và tiến độ cuốn chiếu 2 tuần do BCH cập nhật (M-08), xem `005-construction` User Story 10 và 11.
 - **Target**: Mã việc ngắn dạng `PJ-yyyy-nnnn-WPnn` thay mã `WP-yyyy-` kèm chuỗi ngẫu nhiên (N-08).
