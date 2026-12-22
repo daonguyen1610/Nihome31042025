@@ -17,9 +17,9 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { PageError, PageLoading } from "@/components/PageState";
+import { InlineWarning, PageError, PageLoading } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -46,7 +46,9 @@ import { useToast } from "@/hooks/use-toast";
 import { extractApiError } from "@/lib/apiError";
 import { boqTotalText, boqWorkbookProblem, saveBlob } from "@/lib/boqWorkbook";
 import { hasSheetTabs } from "@/lib/boqSheets";
+import { BoqForecastDialog } from "@/components/admin/BoqForecastDialog";
 import { BoqLinesView } from "@/components/admin/BoqLinesView";
+import { StatusPill } from "@/components/admin/StatusPill";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
@@ -55,10 +57,17 @@ import {
   adminApi,
   type ContractResponse,
   type OperationalProjectResponse,
+  type ProjectBoqLineResponse,
   type ProjectBoqRevisionRequest,
   type ProjectBoqRevisionResponse,
 } from "@/services/adminApi";
-import { formatDateTime, formatMoney, formatNumber, DATE_TIME_2DIGIT } from "@/lib/displaySettings";
+import {
+  formatDateTime,
+  formatMoney,
+  formatNumber,
+  numberFormatter,
+  DATE_TIME_2DIGIT,
+} from "@/lib/displaySettings";
 import { getActiveCurrency, groupNumber } from "@/lib/numberFormat";
 import { randomId } from "@/lib/randomId";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -78,6 +87,7 @@ const emptyLine = (): BoqLineDraft => ({
 
 const BoqRevisionDetailPage = () => {
   const uiError = useUiError();
+  const navigate = useNavigate();
   const { projectId: projectIdParam, boqId: boqIdParam } = useParams();
   const projectId = Number(projectIdParam);
   const boqId = Number(boqIdParam);
@@ -90,6 +100,10 @@ const BoqRevisionDetailPage = () => {
   const onBehalfOf = useOnBehalfDecisions();
   const [project, setProject] = useState<OperationalProjectResponse | null>(null);
   const [boq, setBoq] = useState<ProjectBoqRevisionResponse | null>(null);
+  const [forecastDialog, setForecastDialog] = useState<{
+    line: ProjectBoqLineResponse;
+    record: boolean;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -323,6 +337,16 @@ const BoqRevisionDetailPage = () => {
       : t("procurement.boq.detail.notAvailable");
   const money = (value: number, valueCurrency: string) => formatMoney(value, valueCurrency);
 
+  const closeForecastDialog = (staleRevisionId?: number) => {
+    setForecastDialog(null);
+    if (staleRevisionId === undefined) return;
+    if (staleRevisionId === boqId) {
+      void load();
+    } else {
+      navigate(`/admin/procurement-control/projects/${projectId}/boq/${staleRevisionId}`);
+    }
+  };
+
   if (loading)
     return (
       <AdminLayout>
@@ -340,6 +364,91 @@ const BoqRevisionDetailPage = () => {
         </div>
       </AdminLayout>
     );
+
+  const canRecordForecast = has(ADMIN_PERMS.procurementForecast);
+  const canViewVariationOrders = has(ADMIN_PERMS.variationOrders);
+  const forecastNumber = numberFormatter({ maximumFractionDigits: 6 });
+  const renderForecast = (line: ProjectBoqLineResponse) => {
+    const forecast = line.forecast;
+    if (!forecast) return null;
+
+    const { due, latest, over, applies } = forecast;
+    const canRecord = canRecordForecast && applies;
+    return (
+      <div className="mt-2 max-w-sm space-y-2 text-sm [overflow-wrap:anywhere]">
+        {due && (
+          <StatusPill tone="warning" className="max-w-full whitespace-normal">
+            {t(latest ? "procurement.boq.forecast.outdated" : "procurement.boq.forecast.needed")}
+          </StatusPill>
+        )}
+        {applies && latest && (
+          <div>
+            <p className="font-medium tabular-nums">
+              {t("procurement.boq.forecast.latest", {
+                quantity: forecastNumber.format(latest.quantity),
+                unit: latest.unit,
+                total: forecastNumber.format(latest.usedQuantity + latest.quantity),
+              })}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t("procurement.boq.forecast.recordedBy", {
+                name: latest.recordedByName,
+                date: dateTime(latest.createdAt),
+              })}
+            </p>
+          </div>
+        )}
+        {over != null && (
+          <InlineWarning
+            message={t("procurement.boq.forecast.over", {
+              quantity: forecastNumber.format(over),
+              unit: line.unit,
+            })}
+            action={
+              canViewVariationOrders && (
+                <Button
+                  asChild
+                  size="sm"
+                  variant="outline"
+                  className="h-auto min-h-8 whitespace-normal"
+                >
+                  <Link to={`/admin/construction/variation-orders?projectId=${projectId}`}>
+                    {t("procurement.boq.forecast.openVo")}
+                  </Link>
+                </Button>
+              )
+            }
+          />
+        )}
+        {(latest || canRecord) && (
+          <div className="flex flex-wrap gap-2">
+            {latest && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-auto min-h-8 whitespace-normal"
+                onClick={() => setForecastDialog({ line, record: false })}
+              >
+                {t("procurement.boq.forecast.history")}
+              </Button>
+            )}
+            {canRecord && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-auto min-h-8 whitespace-normal"
+                onClick={() => setForecastDialog({ line, record: true })}
+              >
+                {t("procurement.boq.forecast.record")}
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const editable =
     canManage && !boq.hasWorkbook && (boq.status === "Draft" || boq.status === "Rejected");
@@ -602,6 +711,7 @@ const BoqRevisionDetailPage = () => {
             lines={boq.lines}
             sheetOrder={(boq.sheets ?? []).map((sheet) => sheet.name)}
             currency={boq.currency}
+            renderForecast={renderForecast}
           />
         </section>
 
@@ -718,6 +828,31 @@ const BoqRevisionDetailPage = () => {
           </section>
         </div>
       </div>
+
+      {forecastDialog?.line.forecast && (
+        <BoqForecastDialog
+          projectId={projectId}
+          line={forecastDialog.line}
+          used={forecastDialog.line.forecast.used}
+          canRecord={
+            forecastDialog.record && canRecordForecast && forecastDialog.line.forecast.applies
+          }
+          onSaved={(forecast) => {
+            const lineId = forecastDialog.line.id;
+            setBoq((current) =>
+              current?.id === boq.id
+                ? {
+                    ...current,
+                    lines: current.lines.map((line) =>
+                      line.id === lineId ? { ...line, forecast } : line,
+                    ),
+                  }
+                : current,
+            );
+          }}
+          onClose={closeForecastDialog}
+        />
+      )}
 
       <Dialog
         open={editOpen}

@@ -3,8 +3,35 @@ import type { BoqUsageLevel, ContractDirection, ContractType } from "./operation
 import type { ContractStatus } from "./contracts";
 import type { MaterialSampleWarning } from "@/services/materialSamplesApi";
 
+export interface BoqForecastEntry {
+  id: number;
+  quantity: number;
+  usedQuantity: number;
+  approvedQuantity: number;
+  unit: string;
+  recordedByName: string;
+  createdAt: string;
+}
+
+export interface BoqLineForecast {
+  applies: boolean;
+  due: boolean;
+  used: number;
+  over: number | null;
+  latest: BoqForecastEntry | null;
+}
+
+export interface BoqForecastRequest {
+  itemCode: string;
+  quantity: number;
+  seenUsed: number;
+  seenApproved: number;
+  seenUnit: string;
+}
+
 export interface ProjectBoqLineResponse {
   boqUsageLevel?: BoqUsageLevel | null;
+  forecast?: BoqLineForecast | null;
   id: number;
   itemCode: string;
   description: string;

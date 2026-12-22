@@ -81,9 +81,18 @@ public sealed class ProjectBoqSheetResponse
     public decimal Total { get; set; }
 }
 
+public sealed record BoqForecastEntryResponse(
+    int Id, decimal Quantity, decimal UsedQuantity, decimal ApprovedQuantity, string Unit,
+    string RecordedByName, DateTime CreatedAt);
+
+/// <summary>#740: the QS forecast of one line of the current approved BOQ.</summary>
+public sealed record BoqLineForecastResponse(
+    bool Applies, bool Due, decimal Used, decimal? Over, BoqForecastEntryResponse? Latest);
+
 public sealed class ProjectBoqLineResponse
 {
     public BoqUsageLevel? BoqUsageLevel { get; set; }
+    public BoqLineForecastResponse? Forecast { get; set; }
     public int Id { get; set; }
     public string ItemCode { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;

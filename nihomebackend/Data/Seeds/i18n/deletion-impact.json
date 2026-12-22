@@ -227,6 +227,7 @@
   {"key":"deletionImpact.item.operations.qsBatches","category":"deletionImpact","vi":"Đợt QS thi công của dự án","en":"Project construction QS batches","zh":"项目施工QS批次","ja":"プロジェクトの施工QSバッチ"},
   {"key":"deletionImpact.item.operations.variationOrders","category":"deletionImpact","vi":"Lệnh thay đổi (VO) của dự án","en":"Project variation orders","zh":"项目变更指令","ja":"プロジェクトの変更指示"},
   {"key":"deletionImpact.item.operations.procurementApprovedBoqs","category":"deletionImpact","vi":"BOQ đã duyệt","en":"Approved BOQ revisions","zh":"已审批的BOQ版本","ja":"承認済みのBOQ版"},
+  {"key":"deletionImpact.item.operations.boqForecasts","category":"deletionImpact","vi":"Dự báo khối lượng BOQ của QS","en":"QS BOQ quantity forecasts","zh":"QS 的 BOQ 数量预测","ja":"QS の BOQ 数量予測"},
   {"key":"deletionImpact.item.operations.procurementApprovedRatings","category":"deletionImpact","vi":"Đánh giá nhà cung cấp đã gửi hoặc đã duyệt","en":"Submitted or approved vendor ratings","zh":"已提交或已审批的供应商评价","ja":"提出済みまたは承認済みの業者評価"},
   {"key":"deletionImpact.item.operations.procurementCommittedRequests","category":"deletionImpact","vi":"Đề nghị vật tư đã gửi hoặc đã duyệt","en":"Submitted or approved material requests","zh":"已提交或已审批的物资申请","ja":"提出済みまたは承認済みの資材請求"},
   {"key":"deletionImpact.item.operations.procurementContractLines","category":"deletionImpact","vi":"Dòng hợp đồng gắn với BOQ","en":"Contract lines linked to the BOQ","zh":"关联BOQ的合同明细","ja":"BOQに紐づく契約明細"},

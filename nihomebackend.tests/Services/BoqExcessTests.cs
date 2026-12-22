@@ -182,6 +182,69 @@ public sealed class BoqExcessTests
     }
 
     [Fact]
+    public async Task The_person_who_records_the_forecast_hears_Orange_and_lands_on_the_BOQ()
+    {
+        using var db = DbContextFactory.Create();
+        const int manager = 1, siteQs = 2, forecastOnly = 3;
+        db.OperationalProjects.Add(new OperationalProject { Id = 5, Code = "PJ-5", ProjectManagerUserId = manager });
+        db.OperationalProjectMembers.Add(new OperationalProjectMember
+        {
+            OperationalProjectId = 5,
+            UserId = siteQs,
+            StartedAt = DateTime.UtcNow.AddDays(-2),
+        });
+        db.OperationalProjectMembers.Add(new OperationalProjectMember
+        {
+            OperationalProjectId = 5,
+            UserId = forecastOnly,
+            StartedAt = DateTime.UtcNow.AddDays(-2),
+        });
+        db.Users.AddRange(
+            new ApplicationUser { Id = manager, IsActive = true, PhoneNumber = "0900000001" },
+            new ApplicationUser { Id = siteQs, IsActive = true, PhoneNumber = "0900000002" },
+            new ApplicationUser { Id = forecastOnly, IsActive = true, PhoneNumber = "0900000003" });
+        var line = new ProjectBoqLine
+        {
+            Id = 1,
+            ProjectBoqRevision = new ProjectBoqRevision { Id = 3, OperationalProjectId = 5 },
+            ItemCode = "STEEL",
+            Unit = "tan",
+            ApprovedQuantity = 100m,
+        };
+        db.MaterialRequests.Add(new MaterialRequest
+        {
+            OperationalProjectId = 5,
+            Code = "MR-1",
+            Status = MaterialRequestStatus.Submitted,
+            Lines = [new MaterialRequestLine { ProjectBoqLine = line, RequestedQuantity = 96m }],
+        });
+        await db.SaveChangesAsync();
+        var permissions = new Mock<IPermissionService>();
+        permissions.Setup(x => x.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<int>());
+        permissions.Setup(x => x.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                ProcurementService.ForecastPermission, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, string _, CancellationToken _) =>
+                ids.Where(id => id is siteQs or forecastOnly).ToHashSet());
+        foreach (var code in new[] { BoqLimitNotices.BoqViewPermission, BoqLimitNotices.VariationViewPermission })
+            permissions.Setup(x => x.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                    code, It.IsAny<CancellationToken>()))
+                .ReturnsAsync((IReadOnlyCollection<int> ids, string _, CancellationToken _) =>
+                    ids.Where(id => id == siteQs).ToHashSet());
+        var notifications = new Mock<INotificationService>();
+
+        await BoqLimitNotices.SendAsync(db, permissions.Object, notifications.Object, null, 5, [1]);
+
+        var call = Assert.Single(notifications.Invocations,
+            x => x.Method.Name == nameof(INotificationService.NotifyManyFromTemplateAsync) &&
+                ((IEnumerable<int>)x.Arguments[0]).Contains(siteQs));
+        Assert.Contains("/admin/procurement-control/projects/5/boq/3", call.Arguments);
+        Assert.DoesNotContain(notifications.Invocations,
+            x => x.Arguments[0] is IEnumerable<int> told && told.Contains(forecastOnly));
+    }
+
+    [Fact]
     public async Task A_failed_delivery_group_is_not_counted_as_told()
     {
         using var db = DbContextFactory.Create();
@@ -251,7 +314,7 @@ public sealed class BoqExcessTests
         permissions.Setup(x => x.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
                 BoqLimitNotices.SiteTeamPermission, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new HashSet<int> { outsider });
-        foreach (var code in new[] { ProcurementService.BuyerPermission,
+        foreach (var code in new[] { ProcurementService.BuyerPermission, ProcurementService.ForecastPermission,
                      BoqLimitNotices.VariationViewPermission, BoqLimitNotices.BoqViewPermission, "request.view" })
             permissions.Setup(x => x.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
                     code, It.IsAny<CancellationToken>()))
