@@ -9898,6 +9898,54 @@ namespace nihomebackend.Migrations
                     b.ToTable("projects", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.ProjectBoqForecast", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("ApprovedQuantity")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ItemCode")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<int>("OperationalProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<int>("RecordedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<decimal>("UsedQuantity")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordedByUserId");
+
+                    b.HasIndex("OperationalProjectId", "ItemCode", "Id");
+
+                    b.ToTable("project_boq_forecasts", (string)null);
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.ProjectBoqLine", b =>
                 {
                     b.Property<int>("Id")
@@ -13411,8 +13459,8 @@ namespace nihomebackend.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Status")
-                        .IsRequired()
                         .IsConcurrencyToken()
+                        .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
@@ -18808,6 +18856,25 @@ namespace nihomebackend.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("CategoryRef");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ProjectBoqForecast", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
+                        .WithMany()
+                        .HasForeignKey("OperationalProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "RecordedBy")
+                        .WithMany()
+                        .HasForeignKey("RecordedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("OperationalProject");
+
+                    b.Navigation("RecordedBy");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.ProjectBoqLine", b =>
