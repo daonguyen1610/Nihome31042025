@@ -19,6 +19,8 @@ public static class BoqLimitNotices
     public const string CmReviewPermission = "construction.variation-orders.cm-review";
     public const string SiteTeamPermission = "construction.variation-orders.create";
     public const string VariationViewPermission = "construction.variation-orders.view";
+    public const string MaterialViewPermission = "proc.material-requests.view";
+    public const string ResourceViewPermission = "construction.resource-request.view";
     public const string BoqViewPermission = "proc.boq.view";
 
     private sealed record Audience(string ProjectCode, HashSet<int> SiteTeam, HashSet<int> Escalation);
@@ -80,12 +82,13 @@ public static class BoqLimitNotices
         try
         {
             var audience = await ReadAudienceAsync(db, permissions, projectId, ct);
-            // CM reviewers hold the permission company-wide: only those who may open this project hear about it.
+            // CM reviewers hold the permission company-wide, and a membership may be ending:
+            // only those who may open this project hear about it.
             var access = new ProjectAccessService(db, permissions);
-            var reviewers = new List<int>();
-            foreach (var reviewer in await permissions.ActiveHoldersAsync(db, CmReviewPermission, ct))
-                if (await access.CanViewOperationalProjectAsync(reviewer, projectId, ct)) reviewers.Add(reviewer);
-            var recipients = audience.SiteTeam.Union(audience.Escalation).Union(reviewers).ToHashSet();
+            var recipients = new HashSet<int>();
+            foreach (var userId in audience.SiteTeam.Union(audience.Escalation)
+                         .Union(await permissions.ActiveHoldersAsync(db, CmReviewPermission, ct)))
+                if (await access.CanViewOperationalProjectAsync(userId, projectId, ct)) recipients.Add(userId);
             // shortcut: check then insert, as for the levels above; two sends for one request in the same instant may both go.
             var sent = await db.Notifications.AsNoTracking()
                 .Where(x => x.TemplateCode == RedTemplate && x.RefEntityType == refEntityType && x.RefEntityId == refEntityId)
@@ -116,10 +119,23 @@ public static class BoqLimitNotices
                 // Nothing they may open: the notice still tells them, without a link.
                 (rest.Except(boqViewers), null),
             };
+            // Only those actually told skip the Orange notice; a failed group does not stop the next one.
+            var told = recipients.Intersect(sent).ToHashSet();
             foreach (var (users, link) in links)
-                await notifications.NotifyManyFromTemplateAsync(users.ToList(), RedTemplate, data,
-                    refEntityType, refEntityId, link);
-            return recipients;
+            {
+                var group = users.ToList();
+                try
+                {
+                    await notifications.NotifyManyFromTemplateAsync(group, RedTemplate, data,
+                        refEntityType, refEntityId, link);
+                    told.UnionWith(group);
+                }
+                catch (Exception exception)
+                {
+                    logger?.LogWarning(exception, "BOQ excess notice failed for request {RequestCode}.", requestCode);
+                }
+            }
+            return told;
         }
         catch (Exception exception)
         {
@@ -128,23 +144,34 @@ public static class BoqLimitNotices
         }
     }
 
-    /// <summary>#740: tells the creators of waiting requests that a variation order was approved. Call after commit.</summary>
-    public static async Task SendReleasedAsync(AppDbContext db, INotificationService notifications, ILogger? logger,
-        int projectId, IReadOnlyCollection<BoqExcess.Released> released)
+    /// <summary>
+    /// #740: tells the creators of waiting requests that a variation order was approved. Call after commit.
+    /// A creator who may no longer open the project hears nothing; one failure does not stop the others.
+    /// </summary>
+    public static async Task SendReleasedAsync(AppDbContext db, IPermissionService permissions,
+        INotificationService notifications, ILogger? logger, int projectId,
+        IReadOnlyCollection<BoqExcess.Released> released)
     {
-        if (released.Count == 0) return;
-        try
+        var ct = CancellationToken.None;
+        var access = new ProjectAccessService(db, permissions);
+        foreach (var request in released)
         {
-            var projectCode = await db.OperationalProjects.AsNoTracking().Where(x => x.Id == projectId)
-                .Select(x => x.Code).SingleAsync(CancellationToken.None);
-            foreach (var request in released)
+            try
+            {
+                if (!await access.CanViewOperationalProjectAsync(request.CreatorUserId, projectId, ct)) continue;
+                var projectCode = await db.OperationalProjects.AsNoTracking().Where(x => x.Id == projectId)
+                    .Select(x => x.Code).SingleAsync(ct);
+                var viewers = await permissions.FilterByRolePermissionAsync(
+                    [request.CreatorUserId], request.ViewPermission, ct);
                 await notifications.NotifyFromTemplateAsync(request.CreatorUserId, ReleasedTemplate,
                     new Dictionary<string, string> { ["projectCode"] = projectCode, ["requestCode"] = request.Code },
-                    refEntityType: request.EntityType, refEntityId: request.EntityId, linkUrl: request.Url);
-        }
-        catch (Exception exception)
-        {
-            logger?.LogWarning(exception, "BOQ released notice failed for project {ProjectId}.", projectId);
+                    refEntityType: request.EntityType, refEntityId: request.EntityId,
+                    linkUrl: viewers.Contains(request.CreatorUserId) ? request.Url : null);
+            }
+            catch (Exception exception)
+            {
+                logger?.LogWarning(exception, "BOQ released notice failed for request {RequestCode}.", request.Code);
+            }
         }
     }
 

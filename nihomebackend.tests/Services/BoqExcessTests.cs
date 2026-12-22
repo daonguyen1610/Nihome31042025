@@ -1,3 +1,4 @@
+using System.Globalization;
 using Moq;
 using NihomeBackend.Constants;
 using NihomeBackend.Models;
@@ -29,7 +30,23 @@ public sealed class BoqExcessTests
         // A variation order freed the quantity after the preview: the old confirmation no longer applies.
         Assert.True(BoqExcess.NeedsConfirmation([], [new() { BoqLineId = 1, Sent = 10 }]));
         Assert.False(BoqExcess.NeedsConfirmation([], null));
+        // A repeated line, or a line with no quantity on an exhausted row, is not a confirmation.
+        Assert.True(BoqExcess.NeedsConfirmation(rows,
+            [new() { BoqLineId = 1, Sent = 10 }, new() { BoqLineId = 1, Sent = 10 }]));
+        Assert.True(BoqExcess.NeedsConfirmation(rows, [null!]));
+        Assert.True(BoqExcess.NeedsConfirmation([new(1, "VT-1", "m3", 2, 0, 2)], [new() { BoqLineId = 1 }]));
     }
+
+    // The date is stored as midnight UTC. In Vietnam (UTC+7) that is 07:00 local of the chosen day.
+    [Theory]
+    [InlineData("2026-12-22", "2026-12-21T17:00:00", true)] // 00:00 in Vietnam on the chosen day
+    [InlineData("2026-12-22", "2026-12-21T23:59:59", true)]
+    [InlineData("2026-12-22", "2026-12-22T00:00:00", false)] // 07:00 in Vietnam on the chosen day
+    [InlineData("2026-12-21", "2026-12-21T17:00:00", false)]
+    [InlineData("2026-12-23", "2026-12-22T00:00:00", true)]
+    public void A_need_date_counts_only_while_it_is_still_ahead(string needBy, string nowUtc, bool ahead) =>
+        Assert.Equal(ahead, ProcurementService.IsNeedDateAhead(
+            DateTime.Parse(needBy, CultureInfo.InvariantCulture), DateTime.Parse(nowUtc, CultureInfo.InvariantCulture)));
 
     [Fact]
     public void A_request_stops_waiting_once_it_is_sent()
@@ -86,6 +103,125 @@ public sealed class BoqExcessTests
     }
 
     [Fact]
+    public async Task A_typed_reason_that_mentions_the_split_moves_nothing()
+    {
+        using var db = DbContextFactory.Create();
+        db.ProjectBoqLines.AddRange(
+            new() { Id = 1, ProjectBoqRevisionId = 1, ItemCode = "STEEL", Unit = "tan", ApprovedQuantity = 10 },
+            new() { Id = 2, ProjectBoqRevisionId = 2, ItemCode = "STEEL", Unit = "tan", ApprovedQuantity = 12 });
+        var typed = ResourceApprovalChain.Record(
+            null, 7, "ResourceReturned", $"Trả lại, xem {BoqExcess.SplitState}", DateTime.UtcNow);
+        var held = ResourceApprovalChain.Record(null, 7, BoqExcess.WaitingState, "MR-0", DateTime.UtcNow);
+        MaterialRequest Material(string code, string history) => new()
+        {
+            Code = code,
+            OperationalProjectId = 5,
+            Status = MaterialRequestStatus.Draft,
+            SiteRequesterUserId = 7,
+            ApprovalHistoryJson = history,
+            Lines = [new() { ProjectBoqLineId = 1, RequestedQuantity = 1 }],
+        };
+        var plain = Material("MR-1", typed);
+        var waiting = Material("MR-2", held);
+        var site = new ConstructionResourceRequest
+        {
+            Code = "RR-1",
+            OperationalProjectId = 5,
+            Type = ConstructionResourceType.Material,
+            Status = ConstructionReviewStatus.ResourceReturned,
+            ProjectBoqLineId = 1,
+            CreatedByUserId = 7,
+            ApprovalHistoryJson = typed,
+        };
+        db.AddRange(plain, waiting, site);
+        await db.SaveChangesAsync();
+
+        var released = await BoqExcess.RelinkAsync(db, 5, 2, CancellationToken.None);
+
+        Assert.Equal(1, plain.Lines.Single().ProjectBoqLineId);
+        Assert.Equal(1, site.ProjectBoqLineId);
+        Assert.Equal(2, waiting.Lines.Single().ProjectBoqLineId);
+        Assert.Equal("MR-2", Assert.Single(released).Code);
+    }
+
+    [Fact]
+    public async Task A_release_notice_reaches_only_creators_who_can_still_open_the_project()
+    {
+        using var db = DbContextFactory.Create();
+        const int manager = 1, member = 2, leaver = 3;
+        db.OperationalProjects.Add(new OperationalProject { Id = 5, Code = "PJ-5", ProjectManagerUserId = manager });
+        db.OperationalProjectMembers.AddRange(
+            new OperationalProjectMember { OperationalProjectId = 5, UserId = member, StartedAt = DateTime.UtcNow.AddDays(-2) },
+            new OperationalProjectMember
+            {
+                OperationalProjectId = 5,
+                UserId = leaver,
+                StartedAt = DateTime.UtcNow.AddDays(-2),
+                EndedAt = DateTime.UtcNow.AddDays(-1),
+            });
+        await db.SaveChangesAsync();
+        var permissions = new Mock<IPermissionService>();
+        permissions.Setup(x => x.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<int>());
+        var notifications = new Mock<INotificationService>();
+        // The first delivery that is allowed fails: the next creator is still told.
+        notifications.Setup(x => x.NotifyFromTemplateAsync(manager, BoqLimitNotices.ReleasedTemplate,
+                It.IsAny<IDictionary<string, string>>(), It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<string>(),
+                It.IsAny<string>()))
+            .ThrowsAsync(new InvalidOperationException("delivery"));
+        BoqExcess.Released Release(int creator) => new(
+            $"MR-{creator}", creator, EntityTypes.MaterialRequest, creator, "/request", "request.view");
+
+        await BoqLimitNotices.SendReleasedAsync(db, permissions.Object, notifications.Object, null, 5,
+            [Release(leaver), Release(manager), Release(member)]);
+
+        Assert.Equal([manager, member], notifications.Invocations.Select(x => (int)x.Arguments[0]));
+        // No right to open the request: told without a link.
+        Assert.Null(notifications.Invocations[1].Arguments[5]);
+    }
+
+    [Fact]
+    public async Task A_failed_delivery_group_is_not_counted_as_told()
+    {
+        using var db = DbContextFactory.Create();
+        const int manager = 1, member = 2;
+        db.OperationalProjects.Add(new OperationalProject { Id = 5, Code = "PJ-5", ProjectManagerUserId = manager });
+        db.OperationalProjectMembers.Add(new OperationalProjectMember
+        {
+            OperationalProjectId = 5,
+            UserId = member,
+            StartedAt = DateTime.UtcNow.AddDays(-2),
+        });
+        db.Users.AddRange(
+            new ApplicationUser { Id = manager, IsActive = true, PhoneNumber = "0900000001" },
+            new ApplicationUser { Id = member, IsActive = true, PhoneNumber = "0900000002" });
+        db.ProjectBoqLines.Add(new() { Id = 1, ProjectBoqRevisionId = 3, ItemCode = "STEEL", Unit = "tan" });
+        await db.SaveChangesAsync();
+        var permissions = new Mock<IPermissionService>();
+        permissions.Setup(x => x.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<int>());
+        permissions.Setup(x => x.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                BoqLimitNotices.CmReviewPermission, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<int> { manager, member });
+        permissions.Setup(x => x.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                "request.view", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<int> { manager });
+        var notifications = new Mock<INotificationService>();
+        // The group with a link to the request is delivered; the group without a link fails.
+        notifications.Setup(x => x.NotifyManyFromTemplateAsync(It.IsAny<IEnumerable<int>>(), BoqLimitNotices.RedTemplate,
+                It.IsAny<IDictionary<string, string>>(), It.IsAny<string>(), It.IsAny<int?>(), null,
+                It.IsAny<string>()))
+            .ThrowsAsync(new InvalidOperationException("delivery"));
+
+        var told = await BoqLimitNotices.SendRedAsync(db, permissions.Object, notifications.Object, null, 5,
+            EntityTypes.MaterialRequest, 9, "MR-9", [1], "/request", "request.view");
+
+        Assert.Equal([manager], told);
+    }
+
+    [Fact]
     public async Task A_reviewer_outside_the_project_gets_no_notice_and_nobody_gets_a_link_they_cannot_open()
     {
         using var db = DbContextFactory.Create();
@@ -95,12 +231,23 @@ public sealed class BoqExcessTests
             new ApplicationUser { Id = manager, IsActive = true, PhoneNumber = "0900000001" },
             new ApplicationUser { Id = outsider, IsActive = true, PhoneNumber = "0900000002" });
         db.ProjectBoqLines.Add(new() { Id = 1, ProjectBoqRevisionId = 3, ItemCode = "STEEL", Unit = "tan" });
+        // A membership that is ending no longer opens the project, so it gets no code either.
+        db.OperationalProjectMembers.Add(new OperationalProjectMember
+        {
+            OperationalProjectId = 5,
+            UserId = outsider,
+            StartedAt = DateTime.UtcNow.AddDays(-2),
+            EndedAt = DateTime.UtcNow.AddDays(1),
+        });
         await db.SaveChangesAsync();
         var permissions = new Mock<IPermissionService>();
         permissions.Setup(x => x.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
                 BoqLimitNotices.CmReviewPermission, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new HashSet<int> { manager, outsider });
-        foreach (var code in new[] { BoqLimitNotices.SiteTeamPermission, ProcurementService.BuyerPermission,
+        permissions.Setup(x => x.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                BoqLimitNotices.SiteTeamPermission, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<int> { outsider });
+        foreach (var code in new[] { ProcurementService.BuyerPermission,
                      BoqLimitNotices.VariationViewPermission, BoqLimitNotices.BoqViewPermission, "request.view" })
             permissions.Setup(x => x.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
                     code, It.IsAny<CancellationToken>()))

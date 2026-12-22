@@ -8,6 +8,7 @@ test("BCH resource workspace renders the assigned project on mobile", async ({
   const appUrl = baseURL ?? "http://localhost:5043";
   const projectId = 190001;
   const errors: string[] = [];
+  let createPayload: unknown = null;
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error" && !message.text().includes("WebSocket"))
@@ -77,8 +78,12 @@ test("BCH resource workspace renders the assigned project on mobile", async ({
     new RegExp(
       `/api/(?:v1/)?operational-projects/${projectId}/construction/resource-requests(?:[?]|$)`,
     ),
-    (route) =>
-      route.fulfill({
+    (route) => {
+      if (route.request().method() === "POST") {
+        createPayload = route.request().postDataJSON();
+        return route.fulfill({ status: 201, json: { id: 190102 } });
+      }
+      return route.fulfill({
         status: 200,
         contentType: "application/json",
         body: JSON.stringify([
@@ -101,7 +106,8 @@ test("BCH resource workspace renders the assigned project on mobile", async ({
             rowVersion: "AAAAAAAAAAE=",
           },
         ]),
-      }),
+      });
+    },
   );
   await page.route(
     new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/construction/resource-references$`),
@@ -136,14 +142,25 @@ test("BCH resource workspace renders the assigned project on mobile", async ({
   await page.getByTestId("resource-new").click();
   await page.getByTestId("resource-boq-line").click();
   await page.getByRole("option", { name: /MAT-STEEL-01/ }).click();
-  await expect(page.getByTestId("resource-boq-remaining")).not.toHaveClass(/text-destructive/);
+  const remaining = page.getByTestId("resource-boq-remaining");
+  await expect(remaining).not.toHaveClass(/text-warning-strong/);
   await page.locator("#resource-quantity").fill("1200");
-  await expect(page.getByTestId("resource-boq-remaining")).toHaveClass(/text-destructive/);
+  // Over the BOQ: a warning, not an error, and the draft still saves.
+  await expect(remaining).toHaveClass(/text-warning-strong/);
+  await expect(remaining).toContainText(/approved variation order|phát sinh \(VO\)/i);
+  await page.getByTestId("project-wbs-select").click();
+  await page.getByRole("option", { name: /WBS-STR-01/ }).click();
+  await page.locator("#resource-date").fill("2030-01-15");
+  await page.locator("#resource-reason").fill("Steel for the ground floor");
   await page.getByTestId("resource-site-user").click();
-  await expect(page.getByRole("option", { name: "Nguyen Van BCH" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await page.getByRole("option", { name: "Nguyen Van BCH" }).click();
   await page.getByTestId("resource-procurement-user").click();
-  await expect(page.getByRole("option", { name: "Tran Thi Procurement" })).toBeVisible();
+  await page.getByRole("option", { name: "Tran Thi Procurement" }).click();
+  await page.getByTestId("resource-save").click();
+  await expect
+    .poll(() => createPayload)
+    .toMatchObject({ type: "Material", quantity: 1200, projectBoqLineId: 1101 });
+  await expect(page.getByTestId("resource-save")).toBeHidden();
   expect(errors).toEqual([]);
 });
 

@@ -235,7 +235,7 @@ public sealed class VariationOrderService(
         }
         if (transaction is not null) await transaction.CommitAsync(ct);
         if (notifications is not null)
-            await BoqLimitNotices.SendReleasedAsync(db, notifications, logger, projectId, released);
+            await BoqLimitNotices.SendReleasedAsync(db, permissions, notifications, logger, projectId, released);
         return await GetAsync(projectId, id, ct);
     }
 

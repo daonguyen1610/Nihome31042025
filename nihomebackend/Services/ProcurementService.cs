@@ -767,8 +767,8 @@ public sealed class ProcurementService(
         MaterialRequest? waiting = null;
         if (!legacyConstructionSubmission)
         {
-            if (entity.RequiredAt <= now)
-                throw new ProcurementOperationException("Ngày cần vật tư phải ở tương lai.", "MATERIAL_REQUEST_NEED_DATE_PAST");
+            if (!IsNeedDateAhead(entity.RequiredAt, now))
+                throw NeedDateBehind();
             await EnsureCurrentBoqRevisionAsync(entity, ct);
             var excess = await ExcessRowsAsync(entity, ct);
             if (BoqExcess.NeedsConfirmation(excess, request.ConfirmedBoqSplit))
@@ -881,7 +881,7 @@ public sealed class ProcurementService(
         return await BoqLimitNotices.SendRedAsync(db, permissions, notifications, logger, waiting.OperationalProjectId,
             EntityTypes.MaterialRequest, waiting.Id, waiting.Code, lineIds,
             $"/admin/procurement-control/projects/{waiting.OperationalProjectId}/material-requests/{waiting.Id}",
-            "proc.material-requests.view");
+            BoqLimitNotices.MaterialViewPermission);
     }
 
     public async Task<(bool Check, bool Return)> MaterialSiteCheckAccessAsync(
@@ -1751,10 +1751,16 @@ public sealed class ProcurementService(
         entity.CostTotal = entity.Lines.Sum(item => item.Amount);
     }
 
+    /// <summary>A date picked without a time is midnight UTC (07:00 in Vietnam) and counts only until then.</summary>
+    public static bool IsNeedDateAhead(DateTime needBy, DateTime nowUtc) => needBy > nowUtc;
+
+    public static ProcurementOperationException NeedDateBehind() =>
+        new("Ngày cần vật tư phải ở tương lai.", "MATERIAL_REQUEST_NEED_DATE_PAST");
+
     private async Task ValidateMaterialRequestAsync(int projectId, MaterialRequestUpsertRequest request, CancellationToken ct)
     {
-        if (request.RequiredAt <= DateTime.UtcNow)
-            throw new ProcurementOperationException("Ngày cần vật tư phải ở tương lai.");
+        if (request.RequiredAt is { } needBy && !IsNeedDateAhead(needBy, DateTime.UtcNow))
+            throw NeedDateBehind();
         await ValidateProjectUserAsync(projectId, request.ResponsibleSiteUserId, null, "Người chịu trách nhiệm tại công trường", ct);
         await ValidateProjectUserAsync(projectId, request.AssignedProcurementUserId, BuyerPermission, "Nhân viên mua hàng", ct);
         var ids = request.Lines.Select(item => item.ProjectBoqLineId).ToList();

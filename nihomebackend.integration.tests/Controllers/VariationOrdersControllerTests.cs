@@ -208,8 +208,13 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
             });
             var sent = await ReadJsonAsync(resubmitted);
             sent.GetProperty("lines")[0].GetProperty("requestedQuantity").GetDecimal().Should().Be(2m);
-            (await WithDbAsync(db => db.MaterialRequestLines.AsNoTracking().AnyAsync(x =>
-                x.ProjectBoqLineId == newLine && x.RequestedQuantity == 1m))).Should().BeTrue();
+            // The second split left its own draft of one, apart from the draft of the first split.
+            var second = (await WithDbAsync(db => db.MaterialRequests.AsNoTracking().Include(x => x.Lines)
+                    .Where(x => x.OperationalProjectId == fixture.ProjectId).ToListAsync()))
+                .Single(x => BoqExcess.WaitingSource(x.ApprovalHistoryJson) == sent.GetProperty("code").GetString());
+            second.Status.Should().Be(MaterialRequestStatus.Draft);
+            second.Lines.Should().ContainSingle().Which.Should().BeEquivalentTo(
+                new { ProjectBoqLineId = newLine, RequestedQuantity = 1m }, x => x.ExcludingMissingMembers());
             sent.GetProperty("status").GetString().Should().Be("PendingSiteCheck");
             sent.GetProperty("waitingForVariation").GetBoolean().Should().BeFalse();
             return;

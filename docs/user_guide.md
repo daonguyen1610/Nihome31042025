@@ -2134,6 +2134,8 @@ Khi tạo: chọn người trong dự án, ngày cần trong tương lai, hạng
 
 **Vượt BOQ.** Khi bấm trình một phiếu vật tư có dòng vượt phần còn lại, hệ thống liệt kê từng dòng: khối lượng gửi ngay và khối lượng chờ VO. Bấm xác nhận thì phần trong BOQ đi tiếp luồng duyệt, phần vượt thành một phiếu Nháp mang nhãn **Chờ VO**. Nếu không dòng nào còn hạn mức, phiếu chưa được gửi và mang nhãn Chờ VO. Khi VO được duyệt và làm tăng khối lượng, người lập nhận thông báo; mở phiếu, chọn người duyệt và trình lại. Máy và nhân công vượt hạn mức vẫn bị chặn cả phiếu. Người phụ trách cung ứng và người yêu cầu nhận thông báo khi trách nhiệm thay đổi. Người ngoài dự án không thấy bản ghi; nút tạo/gửi/duyệt chỉ hiện khi có quyền.
 
+Đề xuất vật tư BCH chỉ trình được khi ngày cần còn ở phía trước. Ngày hôm nay vẫn chọn và lưu nháp được, nhưng sau 07:00 sáng (giờ Việt Nam) thì bấm gửi bị từ chối: hãy sửa sang ngày sau rồi gửi lại. Cách tính cho ngày hôm nay đang chờ NICON xác nhận.
+
 #### 3.5.5 Kho và cấp phát vật tư
 
 Mở **Thực hiện mua hàng**, chọn dự án, tab **Nhập / xuất kho**. Phần tồn kho hiện số đã nhập, đã xuất, tồn sau khi trừ các giao dịch đảo. Lọc theo mã, vật tư, người phụ trách, hạng mục, loại, trạng thái, ngày; xuất CSV.

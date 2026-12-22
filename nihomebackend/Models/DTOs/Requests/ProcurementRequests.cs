@@ -82,7 +82,9 @@ public sealed class ProcurementTransitionRequest : IConcurrencyRequest
 public sealed class ConfirmedBoqSplitLine
 {
     public int BoqLineId { get; set; }
-    public decimal Sent { get; set; }
+    /// <summary>Required: an omitted quantity must not read as "send nothing".</summary>
+    [Required]
+    public decimal? Sent { get; set; }
 }
 
 public sealed class MaterialRequestListParams

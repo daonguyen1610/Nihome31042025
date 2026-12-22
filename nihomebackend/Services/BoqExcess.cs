@@ -14,7 +14,8 @@ namespace NihomeBackend.Services;
 public static class BoqExcess
 {
     /// <summary>A request whose excess may be submitted now that a variation order added quantity.</summary>
-    public sealed record Released(string Code, int CreatorUserId, string EntityType, int EntityId, string Url);
+    public sealed record Released(string Code, int CreatorUserId, string EntityType, int EntityId, string Url,
+        string ViewPermission);
 
     public const string ConfirmRequiredCode = "BOQ_EXCESS_CONFIRM_REQUIRED";
     public const string ConfirmRequiredMessage =
@@ -51,8 +52,8 @@ public static class BoqExcess
         IReadOnlyCollection<ConfirmedBoqSplitLine>? confirmed) =>
         confirmed is null
             ? rows.Count > 0
-            : !rows.Select(x => (x.BoqLineId, x.Sent)).ToHashSet()
-                .SetEquals(confirmed.Select(x => (x.BoqLineId, x.Sent)));
+            : confirmed.Count != rows.Count || confirmed.Any(x => x is null) || !rows.Select(x => (x.BoqLineId, x.Sent)).ToHashSet()
+                .SetEquals(confirmed.Select(x => (x.BoqLineId, x.Sent.GetValueOrDefault(-1))));
 
     /// <summary>
     /// Null when the request does not wait for a variation order. Otherwise the code of the request it was
@@ -68,6 +69,10 @@ public static class BoqExcess
             return null;
         return history[waiting].Reason ?? string.Empty;
     }
+
+    /// <summary>Split or held by the server. A typed reason that mentions the marker is neither.</summary>
+    private static bool WasSplit(string? historyJson) =>
+        ResourceApprovalChain.History(historyJson).Any(x => x.State is SplitState or WaitingState);
 
     /// <summary>
     /// Call inside the variation order approval, after the new BOQ revision is saved. Moves the lines of
@@ -89,7 +94,7 @@ public static class BoqExcess
                 (x.Status == MaterialRequestStatus.Draft || x.Status == MaterialRequestStatus.ReturnedForRevision ||
                  x.Status == MaterialRequestStatus.PendingSiteCheck || x.Status == MaterialRequestStatus.Submitted))
             .ToListAsync(ct);
-        foreach (var request in materials)
+        foreach (var request in materials.Where(x => WasSplit(x.ApprovalHistoryJson)))
         {
             var grew = false;
             foreach (var line in request.Lines)
@@ -103,7 +108,8 @@ public static class BoqExcess
             if (grew && request.Status is MaterialRequestStatus.Draft or MaterialRequestStatus.ReturnedForRevision &&
                 WaitingSource(request.ApprovalHistoryJson) is not null)
                 released.Add(new Released(request.Code, request.SiteRequesterUserId, EntityTypes.MaterialRequest, request.Id,
-                    $"/admin/procurement-control/projects/{projectId}/material-requests/{request.Id}"));
+                    $"/admin/procurement-control/projects/{projectId}/material-requests/{request.Id}",
+                    BoqLimitNotices.MaterialViewPermission));
         }
 
         var resources = await db.ConstructionResourceRequests
@@ -113,6 +119,7 @@ public static class BoqExcess
                  x.Status == ConstructionReviewStatus.CmRejected || x.Status == ConstructionReviewStatus.PendingResourceSiteCheck ||
                  x.Status == ConstructionReviewStatus.PendingResourceApproval))
             .ToListAsync(ct);
+        resources.RemoveAll(x => !WasSplit(x.ApprovalHistoryJson));
         var oldIds = resources.Select(x => x.ProjectBoqLineId!.Value).Distinct().ToList();
         var old = await db.ProjectBoqLines.AsNoTracking().Where(x => oldIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
         foreach (var row in resources)
@@ -125,7 +132,8 @@ public static class BoqExcess
                     or ConstructionReviewStatus.CmRejected &&
                 WaitingSource(row.ApprovalHistoryJson) is not null)
                 released.Add(new Released(row.Code, row.CreatedByUserId, EntityTypes.ConstructionResourceRequest, row.Id,
-                    $"/admin/construction/bch/resource-requests?projectId={projectId}"));
+                    $"/admin/construction/bch/resource-requests?projectId={projectId}",
+                    BoqLimitNotices.ResourceViewPermission));
         }
         return released;
     }

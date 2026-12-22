@@ -356,7 +356,9 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     {
         var row = await db.ConstructionResourceRequests.AsNoTracking()
             .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id && x.CreatedByUserId == userId, ct);
-        if (row is not null) EnsureResourceCanSubmit(row, userId);
+        if (row is null) return null;
+        EnsureResourceCanSubmit(row, userId);
+        EnsureNeedDateAhead(row);
         return row;
     }
 
@@ -366,8 +368,6 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             ? []
             : await BoqExcess.RowsAsync(db, [(await CurrentResourceLineAsync(row, ct), row.Quantity)], ct,
                 excludeResourceRequestId: row.Id);
-
-    private const string NeedByDateInPast = "Ngày cần không được ở trong quá khứ.";
 
     public async Task<ConstructionResourceRequestResponse?> SubmitResourceForSiteCheckAsync(
         int projectId, int id, ProcurementTransitionRequest request, int userId, CancellationToken ct)
@@ -382,10 +382,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             return Map(row);
 
         EnsureResourceCanSubmit(row, userId);
-        // #740: a request can wait weeks for its variation order, so its need date may be gone by now.
-        // Same rule as the material request the site check creates from it.
-        if (BoqExcess.WaitingSource(row.ApprovalHistoryJson) is not null && row.NeedByDate <= DateTime.UtcNow)
-            throw new ConstructionOperationException(NeedByDateInPast);
+        EnsureNeedDateAhead(row);
         CrmConcurrency.Apply(db, row, request.RowVersion!);
         var now = DateTime.UtcNow;
         ConstructionResourceRequest? waiting = null;
@@ -471,7 +468,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             : await BoqLimitNotices.SendRedAsync(db, permissions, notifications, logger, waiting.OperationalProjectId,
                 EntityTypes.ConstructionResourceRequest, waiting.Id, waiting.Code, [lineId],
                 $"/admin/construction/bch/resource-requests?projectId={waiting.OperationalProjectId}",
-                "construction.resource-request.view");
+                BoqLimitNotices.ResourceViewPermission);
 
     public async Task<ConstructionResourceRequestResponse?> ReviewResourceApprovalAsync(
         int projectId, int id, ProcurementDecisionRequest request, int userId, bool siteCheck, CancellationToken ct)
@@ -582,6 +579,17 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             row.Status is not (ConstructionReviewStatus.Draft or ConstructionReviewStatus.ResourceReturned or ConstructionReviewStatus.CmRejected))
             throw new ProcurementOperationException("Chỉ người lập có thể gửi phiếu nháp hoặc phiếu đã trả về.",
                 "RESOURCE_APPROVAL_NOT_EDITABLE");
+    }
+
+    /// <summary>
+    /// The site check turns a material request into an MR, which needs a date still ahead. Every step of
+    /// sending refuses a date already behind, before any split. Editing does not: that is where the date is
+    /// corrected. The date can still pass before the site check: an open NICON question (#740).
+    /// </summary>
+    private static void EnsureNeedDateAhead(ConstructionResourceRequest row)
+    {
+        if (row.Type == ConstructionResourceType.Material && !ProcurementService.IsNeedDateAhead(row.NeedByDate, DateTime.UtcNow))
+            throw ProcurementService.NeedDateBehind();
     }
 
     private Task<IReadOnlyList<QuoteApprovalChainStepResponse>> ResourceCandidatesAsync(
@@ -1009,7 +1017,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     {
         if (!Enum.IsDefined(request.Type)) throw new ConstructionOperationException("Loại nguồn lực phải là vật tư, thiết bị hoặc nhân công.");
         EnsureText(request.WbsCode, "Mã WBS"); EnsureText(request.Unit, "Đơn vị tính"); EnsureText(request.Reason, "Lý do");
-        if (request.NeedByDate!.Value.Date < DateTime.UtcNow.Date) throw new ConstructionOperationException(NeedByDateInPast);
+        if (request.NeedByDate!.Value.Date < DateTime.UtcNow.Date) throw new ConstructionOperationException("Ngày cần không được ở trong quá khứ.");
         if (request.Type == ConstructionResourceType.Material && request.ProjectBoqLineId is null) throw new ConstructionOperationException("Yêu cầu vật tư phải tham chiếu một dòng BOQ thi công đã được duyệt.");
         if (request.Type == ConstructionResourceType.Material &&
             (request.ResponsibleSiteUserId is null || request.AssignedProcurementUserId is null))

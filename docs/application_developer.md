@@ -2510,7 +2510,8 @@ qua ADMIN. Chưa có bước QS ghi dự báo ở mức Cam.
 Phiếu vật tư vượt phần còn lại được lưu; khi trình, `BoqExcess` tách phiếu (#740).
 `GET .../material-requests/{id}/boq-excess` và `GET .../resource-requests/{id}/boq-excess`
 trả các dòng vượt `{ boqLineId, itemCode, unit, requested, sent, waiting }`. Lệnh trình
-gửi `confirmedBoqSplit: [{ boqLineId, sent }]`; thiếu hoặc khác số máy chủ tính thì
+gửi `confirmedBoqSplit: [{ boqLineId, sent }]` (mỗi dòng một lần; phần tử thiếu `sent`
+bị trả 400 lỗi dữ liệu). Thiếu xác nhận, lặp dòng hoặc khác số máy chủ tính thì
 trả `400 BOQ_EXCESS_CONFIRM_REQUIRED` kèm `params.rows`. Phiếu trả về có
 `waitingForVariation` và `waitingSourceCode`; lịch sử duyệt có `BoqExcessSplit` và
 `BoqExcessWaiting`. Duyệt VO gọi `BoqExcess.RelinkAsync` trong cùng giao dịch và khóa
