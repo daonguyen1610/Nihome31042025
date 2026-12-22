@@ -96,6 +96,9 @@ public static class BoqLimitNotices
                 .ToListAsync(ct);
             var due = recipients.Except(sent).ToList();
             if (due.Count == 0) return recipients;
+            // A switched-off template sends nothing: nobody new counts as told, so Orange still goes.
+            if (!await db.NotificationTemplates.AsNoTracking().AnyAsync(x => x.Code == RedTemplate && x.IsActive, ct))
+                return recipients.Intersect(sent).ToHashSet();
             var lines = await db.ProjectBoqLines.AsNoTracking().Where(x => boqLineIds.Contains(x.Id))
                 .OrderBy(x => x.ItemCode).Select(x => new { x.ItemCode, x.ProjectBoqRevisionId }).ToListAsync(ct);
             var data = new Dictionary<string, string>
