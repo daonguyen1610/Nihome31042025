@@ -36,7 +36,7 @@ public sealed class ProjectClosureGate : IConcurrencyTracked
     public ApplicationUser? DecidedBy { get; set; }
     public DateTime? DecidedAt { get; set; }
     public string? DecisionNote { get; set; }
-    /// <summary>What the gate checked when it was submitted (handover records, contracts, warranty months).</summary>
+    /// <summary>What the gate saw when it was submitted; an approved request adds "approval" with what was checked then.</summary>
     public string EvidenceJson { get; set; } = "{}";
     /// <summary>Gate 6 only: the day the warranty ends, set when the gate is approved.</summary>
     public DateOnly? WarrantyEndsOn { get; set; }

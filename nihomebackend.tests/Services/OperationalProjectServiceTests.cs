@@ -98,6 +98,34 @@ public class OperationalProjectServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CompletionBlockersAsync_CountsAnOpenPurchaseContract()
+    {
+        var created = await _service.CreateAsync(ValidCreate(), _managerId, false);
+        _db.Contracts.AddRange(
+            new Contract
+            {
+                ContractNumber = "HD-01",
+                Direction = ContractDirection.Upstream,
+                Type = ContractType.Construction,
+                Status = ContractStatus.Settled,
+                OperationalProjectId = created.Id,
+                CustomerId = _customerId,
+            },
+            new Contract
+            {
+                ContractNumber = "HDM-01",
+                Direction = ContractDirection.Downstream,
+                Type = ContractType.Supply,
+                Status = ContractStatus.InProgress,
+                OperationalProjectId = created.Id,
+                CustomerId = _customerId,
+            });
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(["completionContractsOpen"], (await _service.CompletionBlockersAsync(created.Id)).Select(x => x.Code));
+    }
+
+    [Fact]
     public async Task CreateAsync_AllocatesCodeAndDefaultsManager()
     {
         var result = await _service.CreateAsync(ValidCreate(), _managerId, false);

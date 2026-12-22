@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using NihomeBackend.Data;
@@ -137,6 +138,26 @@ public sealed class ProjectCloseGateServiceTests : IDisposable
         Assert.False(done.CanSubmit);
         var error = await Assert.ThrowsAsync<ProjectClosureException>(() => SubmitAsync());
         Assert.Equal("CLOSURE_GATE_ALREADY_OPEN", error.Code);
+    }
+
+    [Fact]
+    public async Task Approving_stores_what_gate_7_checked_at_approval()
+    {
+        var pending = (await SubmitAsync())!.Pending!;
+        _db.ProjectComplaints.Add(new ProjectComplaint { OperationalProjectId = _project.Id, Number = 1, Status = ComplaintStatus.Closed });
+        await _db.SaveChangesAsync();
+
+        await DecideAsync(pending, Bgd, approve: true);
+
+        var evidence = JsonNode.Parse(_db.ProjectClosureGates.Single(x => x.Gate == Close).EvidenceJson)!;
+        Assert.Empty(evidence["complaints"]!.AsArray());
+        var approval = evidence["approval"]!;
+        Assert.Single(approval["complaints"]!.AsArray());
+        Assert.NotNull(approval["warrantyEndsOn"]);
+        Assert.NotNull(approval["receivables"]);
+        Assert.NotNull(approval["payments"]);
+        Assert.Contains(ProjectClosureConditions.ProjectCompletion,
+            approval["checkedItems"]!.AsArray().Select(x => x!.GetValue<string>()));
     }
 
     [Fact]

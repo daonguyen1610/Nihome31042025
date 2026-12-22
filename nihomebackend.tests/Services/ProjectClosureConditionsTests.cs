@@ -64,15 +64,41 @@ public sealed class ProjectClosureConditionsTests
     }
 
     [Fact]
-    public void Cancelled_design_only_and_downstream_contracts_do_not_count()
+    public void Cancelled_and_design_only_sale_contracts_do_not_count()
     {
         var handovers = new[] { Handover(HandoverStatus.HandedOver) };
         Assert.Empty(Codes(handovers, [
             Contract(),
             Contract(ContractStatus.Cancelled, null),
-            Contract(ContractStatus.InProgress, null, ContractType.Design),
-            Contract(ContractStatus.InProgress, null, ContractType.Supply, ContractDirection.Downstream)]));
+            Contract(ContractStatus.InProgress, null, ContractType.Design)]));
     }
+
+    [Theory]
+    [InlineData(ContractStatus.Draft)]
+    [InlineData(ContractStatus.UnderReview)]
+    [InlineData(ContractStatus.Approved)]
+    [InlineData(ContractStatus.Signed)]
+    [InlineData(ContractStatus.InProgress)]
+    [InlineData(ContractStatus.OnHold)]
+    public void An_open_purchase_contract_is_listed_with_its_number_and_link(ContractStatus status)
+    {
+        var missing = ProjectClosureConditions.HandoverSettlement(
+            OperationalProjectStatus.Active, [Handover(HandoverStatus.HandedOver)],
+            [Contract(), Contract(status, null, ContractType.Supply, ContractDirection.Downstream, "HDM-01")]);
+
+        var item = Assert.Single(missing);
+        Assert.Equal(ProjectClosureConditions.PurchaseContractNotSettled, item.Code);
+        Assert.Equal("HDM-01", item.Reference);
+        Assert.Equal("/admin/contracts/1", item.LinkUrl);
+    }
+
+    [Theory]
+    [InlineData(ContractStatus.Settled)]
+    [InlineData(ContractStatus.Liquidated)]
+    [InlineData(ContractStatus.Cancelled)]
+    public void A_closed_or_cancelled_purchase_contract_does_not_block(ContractStatus status) =>
+        Assert.Empty(Codes([Handover(HandoverStatus.HandedOver)],
+            [Contract(), Contract(status, null, ContractType.Subcontract, ContractDirection.Downstream, "HDM-01")]));
 
     [Theory]
     [InlineData(OperationalProjectStatus.Planning)]

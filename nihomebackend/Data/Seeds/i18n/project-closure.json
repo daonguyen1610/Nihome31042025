@@ -90,10 +90,10 @@
   {
     "key": "projectClosure.intro",
     "category": "projectClosure",
-    "vi": "Cổng 6 là bước kiểm tra cuối của công trình (QT-06, bước 6). Quản lý dự án trình khi công trình đã bàn giao và mọi hợp đồng bán ra có thi công đã quyết toán. Người trình chọn một người duyệt. Khi người đó duyệt, hạn bảo hành bắt đầu tính từ ngày duyệt.",
-    "en": "Gate 6 is the final check of the works (QT-06, step 6). The project manager submits it once the works are handed over and every sale contract with construction is settled. The submitter picks one approver. When that person approves, the warranty starts counting from the approval day.",
-    "zh": "第 6 关是工程的最终检查（QT-06，第 6 步）。工程交接完毕且所有含施工的销售合同结算后，由项目经理提交，并选择一位审批人。审批人批准后，保修期自批准日起算。",
-    "ja": "ゲート6は工事の最終確認です（QT-06、ステップ6）。引渡しが済み、施工を含むすべての販売契約が精算されたらプロジェクトマネージャーが申請し、承認者を1人選びます。承認された日から保証期間が始まります。"
+    "vi": "Cổng 6 là bước kiểm tra cuối của công trình (QT-06, bước 6). Quản lý dự án trình khi công trình đã bàn giao, mọi hợp đồng bán ra có thi công đã quyết toán hoặc thanh lý và mọi hợp đồng mua vào chưa hủy đã quyết toán hoặc thanh lý. Người trình chọn một người duyệt. Khi người đó duyệt, hạn bảo hành bắt đầu tính từ ngày duyệt.",
+    "en": "Gate 6 is the final check of the works (QT-06, step 6). The project manager submits it once the works are handed over, every sale contract with construction is settled or liquidated, and every purchase contract that is not cancelled is settled or liquidated. The submitter picks one approver. When that person approves, the warranty starts counting from the approval day.",
+    "zh": "第 6 关是工程的最终检查（QT-06，第 6 步）。工程交接完毕、所有含施工的销售合同已结算或清算、所有未取消的采购合同已结算或清算后，由项目经理提交，并选择一位审批人。审批人批准后，保修期自批准日起算。",
+    "ja": "ゲート6は工事の最終確認です（QT-06、ステップ6）。引渡しが済み、施工を含むすべての販売契約と、取消されていないすべての購入契約が精算または清算されたら、プロジェクトマネージャーが申請し、承認者を1人選びます。承認された日から保証期間が始まります。"
   },
   {
     "key": "projectClosure.missing.title",
@@ -102,6 +102,14 @@
     "en": "Still missing before gate 6 can be submitted:",
     "zh": "提交第 6 关之前仍缺少：",
     "ja": "ゲート6を申請する前に不足しているもの："
+  },
+  {
+    "key": "projectClosure.pendingMissing.title",
+    "category": "projectClosure",
+    "vi": "Chưa duyệt được cổng 6 vì còn:",
+    "en": "Gate 6 cannot be approved yet because:",
+    "zh": "第 6 关暂时无法批准，原因：",
+    "ja": "次の理由でゲート6はまだ承認できません："
   },
   {
     "key": "projectClosure.missing.projectNotActive",
@@ -150,6 +158,14 @@
     "en": "Contract {ref} has no warranty months.",
     "zh": "合同 {ref} 尚未填写保修月数。",
     "ja": "契約 {ref} に保証月数が入力されていません。"
+  },
+  {
+    "key": "projectClosure.missing.purchaseContractNotSettled",
+    "category": "projectClosure",
+    "vi": "Hợp đồng mua vào {ref} chưa quyết toán hoặc thanh lý.",
+    "en": "Purchase contract {ref} is not settled or liquidated yet.",
+    "zh": "采购合同 {ref} 尚未结算或清算。",
+    "ja": "購入契約 {ref} がまだ精算または清算されていません。"
   },
   {
     "key": "projectClosure.open",
@@ -486,6 +502,14 @@
     "en": "Still missing before gate 7 can be sent:",
     "zh": "提交第 7 关前还缺：",
     "ja": "ゲート7を申請する前に不足しているもの："
+  },
+  {
+    "key": "projectClosure.close.pendingMissing.title",
+    "category": "projectClosure",
+    "vi": "Chưa duyệt được cổng 7 vì còn:",
+    "en": "Gate 7 cannot be approved yet because:",
+    "zh": "第 7 关暂时无法批准，原因：",
+    "ja": "次の理由でゲート7はまだ承認できません："
   },
   {
     "key": "projectClosure.close.ready",

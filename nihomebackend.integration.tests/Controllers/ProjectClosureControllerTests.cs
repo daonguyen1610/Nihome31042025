@@ -134,6 +134,55 @@ public sealed class ProjectClosureControllerTests(NihomeWebApplicationFactory fa
     }
 
     [Fact]
+    public async Task AnOpenPurchaseContract_BlocksGate6UntilItIsSettled()
+    {
+        var (projectId, bgdUserId) = await SeedAsync(handedOver: true);
+        var number = UniqueSlug("HDM-BG").ToUpperInvariant();
+        var contractId = await WithDbAsync(async db =>
+        {
+            var sale = await db.Contracts.SingleAsync(x => x.OperationalProjectId == projectId);
+            var purchase = new Contract
+            {
+                ContractNumber = number,
+                CustomerId = sale.CustomerId,
+                OperationalProjectId = projectId,
+                Direction = ContractDirection.Downstream,
+                Type = ContractType.Supply,
+                Status = ContractStatus.InProgress,
+            };
+            db.Contracts.Add(purchase);
+            await db.SaveChangesAsync();
+            return purchase.Id;
+        });
+        var path = $"/api/operational-projects/{projectId}/closure";
+
+        await LoginAsync("PM");
+        using (var refused = await PostAsync($"{path}/submit", new { approverUserId = bgdUserId }))
+        {
+            refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await refused.Content.ReadAsStringAsync()).Should().Contain("CLOSURE_CONDITIONS_NOT_MET");
+        }
+        var state = await ReadJsonAsync(await Client.GetAsync(path));
+        var row = state.GetProperty("missing").EnumerateArray().Single();
+        row.GetProperty("code").GetString().Should().Be("purchaseContractNotSettled");
+        row.GetProperty("reference").GetString().Should().Be(number);
+        row.GetProperty("linkUrl").GetString().Should().Be($"/admin/contracts/{contractId}");
+
+        await WithDbAsync(async db =>
+        {
+            (await db.Contracts.SingleAsync(x => x.Id == contractId)).Status = ContractStatus.Settled;
+            await db.SaveChangesAsync();
+        });
+        var submitted = await ReadJsonAsync(await PostAsync($"{path}/submit", new { approverUserId = bgdUserId }));
+        var gate = submitted.GetProperty("pending");
+
+        await LoginAsync("BGD");
+        var approved = await ReadJsonAsync(await PostAsync(
+            $"{path}/{gate.GetProperty("id").GetInt32()}/decision", new { approve = true, rowVersion = Version(gate) }));
+        approved.GetProperty("pending").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [Fact]
     public async Task SubmitWithMissingHandover_IsRefusedAndNamesNothingPending()
     {
         var (projectId, bgdUserId) = await SeedAsync(handedOver: false);

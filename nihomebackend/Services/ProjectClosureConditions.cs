@@ -25,11 +25,30 @@ public static class ProjectClosureConditions
     public const string ContractMissing = "constructionContractMissing";
     public const string ContractNotSettled = "contractNotSettled";
     public const string WarrantyMonthsMissing = "warrantyMonthsMissing";
+    public const string PurchaseContractNotSettled = "purchaseContractNotSettled";
     public const string GateSixNotApproved = "gateSixNotApproved";
     public const string WarrantyNotOver = "warrantyNotOver";
     public const string ReceivableOpen = "receivableOpen";
     public const string PaymentRequestOpen = "paymentRequestOpen";
     public const string ComplaintOpen = "complaintOpen";
+    /// <summary>The project's own completion rules, one entry for all of them in the list of checked items.</summary>
+    public const string ProjectCompletion = "projectCompletion";
+
+    private static readonly string[] HandoverChecks =
+    [
+        ProjectNotActive, HandoverMissing, HandoverOpen, ContractMissing, ContractNotSettled, WarrantyMonthsMissing,
+        PurchaseContractNotSettled,
+    ];
+
+    private static readonly string[] CloseChecks =
+    [
+        ProjectNotActive, GateSixNotApproved, WarrantyNotOver, ReceivableOpen, PaymentRequestOpen, ComplaintOpen,
+        ProjectCompletion,
+    ];
+
+    /// <summary>What a gate checks, kept with the evidence when it is approved.</summary>
+    public static IReadOnlyList<string> ChecksFor(ProjectClosureGateKind gate) =>
+        gate == ProjectClosureGateKind.ProjectClose ? CloseChecks : HandoverChecks;
 
     /// <summary>A payment request that no longer waits for money: paid, or stopped for good.</summary>
     private static readonly PaymentRequestStatus[] SettledPaymentStatuses =
@@ -69,6 +88,12 @@ public static class ProjectClosureConditions
             if (contract.WarrantyMonths is null)
                 missing.Add(new ClosureMissingItem(WarrantyMonthsMissing, contract.Number, link));
         }
+        // QT-06 step 5: suppliers, subcontractors and crews are settled before the gate too.
+        missing.AddRange(contracts
+            .Where(contract => contract.Direction == ContractDirection.Downstream &&
+                contract.Status != ContractStatus.Cancelled && !ContractStatuses.Closed.Contains(contract.Status))
+            .Select(contract => new ClosureMissingItem(
+                PurchaseContractNotSettled, contract.Number, $"/admin/contracts/{contract.Id}")));
         return missing;
     }
 

@@ -1,5 +1,6 @@
 using System.Data;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -125,6 +126,7 @@ public sealed class ProjectClosureService(
         {
             var missing = await MissingAsync(row.OperationalProject, row.Gate, ct);
             if (missing.Count > 0) throw Error("CLOSURE_CONDITIONS_NOT_MET", "Điều kiện qua cổng đã thay đổi từ lúc trình. Xem danh sách các mục còn thiếu.");
+            await AddApprovalEvidenceAsync(row, ct);
             if (row.Gate == ProjectClosureGateKind.ProjectClose) await CompleteProjectAsync(row.OperationalProject, actor, ct);
             else SetWarranty(row, await DisplaySettings.TodayAsync(db, ct), await ContractFactsAsync(projectId, ct));
         }
@@ -138,6 +140,16 @@ public sealed class ProjectClosureService(
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetAsync(projectId, row.Gate, actor, ct);
+    }
+
+    /// <summary>Keeps the submit snapshot and adds what was checked when the gate was approved.</summary>
+    private async Task AddApprovalEvidenceAsync(ProjectClosureGate row, CancellationToken ct)
+    {
+        var approval = JsonSerializer.SerializeToNode(await EvidenceAsync(row.OperationalProjectId, row.Gate, ct))!.AsObject();
+        approval["checkedItems"] = JsonSerializer.SerializeToNode(ProjectClosureConditions.ChecksFor(row.Gate));
+        var evidence = JsonNode.Parse(row.EvidenceJson)!.AsObject();
+        evidence["approval"] = approval;
+        row.EvidenceJson = evidence.ToJsonString();
     }
 
     private static void SetWarranty(ProjectClosureGate row, DateOnly approvedOn, IEnumerable<ClosureContractFact> contracts)
@@ -232,7 +244,7 @@ public sealed class ProjectClosureService(
 
     private async Task<List<ClosureContractFact>> ContractFactsAsync(int projectId, CancellationToken ct) =>
         await db.Contracts.AsNoTracking()
-            .Where(x => x.OperationalProjectId == projectId && x.Direction == ContractDirection.Upstream)
+            .Where(x => x.OperationalProjectId == projectId).OrderBy(x => x.Id)
             .Select(x => new ClosureContractFact(x.Id, x.ContractNumber, x.Type, x.Direction, x.Status, x.WarrantyMonths)).ToListAsync(ct);
 
     private async Task<object> EvidenceAsync(int projectId, ProjectClosureGateKind gate, CancellationToken ct) => gate == ProjectClosureGateKind.ProjectClose
@@ -249,7 +261,7 @@ public sealed class ProjectClosureService(
     {
         handovers = await db.HandoverRecords.AsNoTracking().Where(x => x.OperationalProjectId == projectId)
             .Select(x => new { x.Id, x.HandoverCode, status = x.Status.ToString() }).ToListAsync(ct),
-        contracts = (await ContractFactsAsync(projectId, ct)).Select(x => new { x.Id, x.Number, type = x.Type.ToString(), status = x.Status.ToString(), x.WarrantyMonths }),
+        contracts = (await ContractFactsAsync(projectId, ct)).Select(x => new { x.Id, x.Number, direction = x.Direction.ToString(), type = x.Type.ToString(), status = x.Status.ToString(), x.WarrantyMonths }),
     };
 
     private void Notify(ProjectClosureGate row, OperationalProject project, int recipientUserId, string titleKey) =>

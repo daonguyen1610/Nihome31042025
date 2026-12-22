@@ -159,6 +159,27 @@ export function ProjectClosureSection({
       ? approverId !== "" && (!closing || lessons.trim().length >= MIN_TEXT_LENGTH)
       : !needsReason || note.trim().length >= MIN_TEXT_LENGTH);
 
+  const missingList = (titleKey: string) => (
+    <div data-testid="project-closure-missing">
+      <p className="font-medium">{text(titleKey)}</p>
+      <ul className="mt-1 list-disc space-y-1 pl-5">
+        {missing.map((item) => (
+          <li key={`${item.code}-${item.reference ?? ""}`}>
+            {t(`projectClosure.missing.${item.code}`, { ref: item.reference ?? "" })}{" "}
+            {item.linkUrl && (
+              <Link
+                className="font-medium text-primary underline underline-offset-4 hover:text-primary/80"
+                to={item.linkUrl}
+              >
+                {t("projectClosure.open")}
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+
   return (
     <section className="rounded-lg border bg-card p-4" data-testid="project-closure">
       <h2 className="flex items-center gap-2 font-medium">
@@ -206,9 +227,14 @@ export function ProjectClosureSection({
               </p>
             )}
             {pending.submitNote && <p className="whitespace-pre-wrap">{pending.submitNote}</p>}
+            {missing.length > 0 && <div className="mt-2">{missingList("pendingMissing.title")}</div>}
             {state.canDecide && (
               <div className="mt-2 flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => void open("approve")}>
+                <Button
+                  size="sm"
+                  disabled={missing.length > 0}
+                  onClick={() => void open("approve")}
+                >
                   {text("approve")}
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => void open("return")}>
@@ -219,28 +245,7 @@ export function ProjectClosureSection({
           </div>
         ) : (
           <div>
-            {missing.length > 0 ? (
-              <div data-testid="project-closure-missing">
-                <p className="font-medium">{text("missing.title")}</p>
-                <ul className="mt-1 list-disc space-y-1 pl-5">
-                  {missing.map((item) => (
-                    <li key={`${item.code}-${item.reference ?? ""}`}>
-                      {t(`projectClosure.missing.${item.code}`, { ref: item.reference ?? "" })}{" "}
-                      {item.linkUrl && (
-                        <Link
-                          className="font-medium text-primary underline underline-offset-4 hover:text-primary/80"
-                          to={item.linkUrl}
-                        >
-                          {t("projectClosure.open")}
-                        </Link>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <p>{text("ready")}</p>
-            )}
+            {missing.length > 0 ? missingList("missing.title") : <p>{text("ready")}</p>}
             {state.canSubmit && (
               <Button
                 className="mt-2"
