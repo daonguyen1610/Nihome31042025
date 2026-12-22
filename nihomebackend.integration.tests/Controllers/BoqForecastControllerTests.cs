@@ -128,6 +128,35 @@ public sealed class BoqForecastControllerTests(NihomeWebApplicationFactory facto
         (await CountAsync(fixture.ProjectId)).Should().Be(1);
     }
 
+    [Fact]
+    public async Task TheFiguresSeen_TheItem_AndTheRange_AreChecked()
+    {
+        var fixture = await SeedAsync();
+        await UseAsync(fixture.LineId, 96m);
+        await LoginAsync("SITE_QS");
+        await RefusedAsync(await RecordAsync(fixture, 1m, 96m, itemCode: "GONE"), "BOQ_FORECAST_LINE_NOT_CURRENT");
+        await RefusedAsync(await RecordAsync(fixture, 1m, 96m, unit: "kg"), "BOQ_FORECAST_STALE");
+        await RefusedAsync(await RecordAsync(fixture, 1m, 96.001m), "BOQ_FORECAST_STALE");
+        await RefusedAsync(await RecordAsync(fixture, 1_000_000_000_000m, 96m), "BOQ_FORECAST_QUANTITY_INVALID");
+        using (var largest = await RecordAsync(fixture, 999_999_999_999.999999m, 96.0005m))
+            largest.StatusCode.Should().Be(HttpStatusCode.Created, await largest.Content.ReadAsStringAsync());
+
+        var other = await SeedAsync(withSiteQs: false);
+        using (var hidden = await Client.GetAsync($"{Url(other)}/boq-forecasts?itemCode=STEEL"))
+            hidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        // A closed project asks for nothing and keeps its history readable.
+        await WithDbAsync(async db =>
+        {
+            var project = await db.OperationalProjects.SingleAsync(x => x.Id == fixture.ProjectId);
+            project.Status = OperationalProjectStatus.Cancelled;
+            await db.SaveChangesAsync();
+        });
+        (await ForecastAsync(fixture, fixture.RevisionId)).GetProperty("applies").GetBoolean().Should().BeFalse();
+        var history = await ReadJsonAsync(await Client.GetAsync($"{Url(fixture)}/boq-forecasts?itemCode=STEEL"));
+        history.GetArrayLength().Should().Be(1);
+    }
+
     private Task EndSiteQsAsync(int projectId, DateTime? endedAt) => WithDbAsync(async db =>
     {
         var siteQs = await PendingApprovalFixture.UserIdAsync(db, "SITE_QS");
@@ -140,17 +169,18 @@ public sealed class BoqForecastControllerTests(NihomeWebApplicationFactory facto
     private static string Url(Fixture fixture) => $"/api/operational-projects/{fixture.ProjectId}/procurement";
 
     private async Task<HttpResponseMessage> RecordAsync(
-        Fixture fixture, decimal? quantity, decimal seenUsed, string? key = null)
+        Fixture fixture, decimal? quantity, decimal seenUsed, string? key = null,
+        string itemCode = "STEEL", string unit = "tấn")
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{Url(fixture)}/boq-forecasts")
         {
             Content = JsonContent.Create(new
             {
-                itemCode = "STEEL",
+                itemCode,
                 quantity,
                 seenUsed,
                 seenApproved = 100m,
-                seenUnit = "tấn",
+                seenUnit = unit,
             }),
         };
         request.Headers.Add("Idempotency-Key", key ?? Guid.NewGuid().ToString());

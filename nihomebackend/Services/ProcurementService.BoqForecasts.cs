@@ -87,7 +87,7 @@ public sealed partial class ProcurementService
         decimal.Round(value, ForecastDecimals) == value
             ? value
             : throw new ProcurementOperationException(
-                "Nhập số từ 0 đến 999.999.999.999,999999, tối đa 6 số lẻ.", "BOQ_FORECAST_QUANTITY_INVALID");
+                "Nhập số từ 0 đến 999,999,999,999.999999, tối đa 6 số lẻ.", "BOQ_FORECAST_QUANTITY_INVALID");
 
     private static void EnsureSeenFigures(BoqForecastRequest request, ProjectBoqLine line, decimal used)
     {

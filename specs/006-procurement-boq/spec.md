@@ -627,7 +627,7 @@ Bên phát triển (tài khoản dungtran1109) gửi file mẫu `BMA_mau_hang_mu
     - "Đã dùng" là số mà mức dùng đang tính (MR đang chờ hoặc đã duyệt và khối lượng BCH giữ, như đầu FR-019), không phải khối lượng thực tế đã thi công.
     - "BOQ" là khối lượng của hạng mục trong BOQ hiện hành. "Tổng dự kiến" là đã dùng lúc ghi cộng dự báo.
   - Quy tắc dự báo:
-    - Mỗi lần ghi một số: khối lượng còn cần để làm xong hạng mục, ngoài đã dùng. Phần đang chờ VO không nằm trong đã dùng nên phải tính vào số này. Đơn vị theo dòng BOQ. Nhận từ 0 đến 999.999.999.999,999999, tối đa 6 số lẻ; ô trống, số âm và số quá lớn bị từ chối. Không có ô ghi chú. Máy chủ lưu kèm đã dùng, BOQ, đơn vị, người ghi và thời điểm.
+    - Mỗi lần ghi một số: khối lượng còn cần để làm xong hạng mục, ngoài đã dùng. Phần đang chờ VO không nằm trong đã dùng nên phải tính vào số này. Đơn vị theo dòng BOQ. Nhận từ 0 đến 999,999,999,999.999999, tối đa 6 số lẻ; ô trống, số âm và số quá lớn bị từ chối. Không có ô ghi chú. Máy chủ lưu kèm đã dùng, BOQ, đơn vị, người ghi và thời điểm.
     - Ghi cần quyền mới `proc.boq.forecast` ("Ghi dự báo khối lượng còn cần", mặc định QS công trường), quyền `proc.boq.view` và mở được dự án. Dự án đã hoàn thành hoặc đã hủy không ghi được, và dòng BOQ chỉ còn nút xem lịch sử (không hiện số, nhãn đã cũ hay cảnh báo vượt). Xem dự báo và lịch sử cần `proc.boq.view`.
     - Ghi và xem trên trang chi tiết BOQ của dự án, ở dòng của bản đã duyệt hiện hành. Trang dự án, màn MR và đề xuất BCH không đổi.
     - Chỉ hạng mục có BOQ lớn hơn 0 và đã dùng từ 95% (cả mức Đỏ) mới yêu cầu và nhận dự báo mới. Hạng mục đã đạt mức từ trước khi phát hành hiện yêu cầu ngay, không gửi thông báo hàng loạt.
