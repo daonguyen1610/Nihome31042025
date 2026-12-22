@@ -402,7 +402,7 @@ export function ResourceRequestsPanel({
 
   const renderBoqStatus = (row: ConstructionResourceRequestResponse) => (
     <>
-      {row.boqUsageLevel && row.boqUsageLevel !== "Normal" && (
+      {!row.waitingForVariation && row.boqUsageLevel && row.boqUsageLevel !== "Normal" && (
         <ConstructionStatusBadge tone={BOQ_USAGE_TONE[row.boqUsageLevel]}>
           {row.boqUsageLevel === "Red"
             ? t("construction.resource.boqUsage.OverLimit")
