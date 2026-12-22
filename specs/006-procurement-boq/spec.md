@@ -197,13 +197,15 @@ Máy chủ chốt hạn mức A và người xử lý lúc trình. Chỉ huy tr�
 
 ```mermaid
 flowchart TD
-  A{"Dòng BOQ hiện hành có mức dùng từ 95%?"} -->|Không| N["Không yêu cầu và không nhận dự báo mới, lịch sử vẫn xem được"]
+  A{"Dự án còn mở, dòng BOQ hiện hành có BOQ lớn hơn 0 và mức dùng từ 95%?"} -->|Không| N["Không yêu cầu và không nhận dự báo mới, lịch sử vẫn xem được"]
   A -->|Có| B{"Có dự báo còn hiệu lực?"}
-  B -->|"Không: trang hiện cần QS ghi dự báo"| C["Người có quyền ghi dự báo nhập khối lượng còn cần"]
+  B -->|"Không: chưa có thì hiện Cần QS ghi dự báo, hết hiệu lực thì hiện Đã cũ"| C["Người có quyền ghi dự báo nhập khối lượng còn cần"]
   B -->|Có| D{"Đã dùng lúc ghi cộng dự báo vượt BOQ?"}
   C --> D
   D -->|Có| E["Hiện dự báo và cảnh báo lập phát sinh (VO)"]
   D -->|Không| F["Hiện dự báo"]
+  E -.->|Ghi lại nếu muốn| C
+  F -.->|Ghi lại nếu muốn| C
   E -->|"Đã dùng vượt tổng dự kiến, hoặc BOQ hay đơn vị của hạng mục khác lúc ghi"| A
   F -->|"Đã dùng vượt tổng dự kiến, hoặc BOQ hay đơn vị của hạng mục khác lúc ghi"| A
 ```
@@ -626,14 +628,14 @@ Bên phát triển (tài khoản dungtran1109) gửi file mẫu `BMA_mau_hang_mu
     - "BOQ" là khối lượng của hạng mục trong BOQ hiện hành. "Tổng dự kiến" là đã dùng lúc ghi cộng dự báo.
   - Quy tắc dự báo:
     - Mỗi lần ghi một số: khối lượng còn cần để làm xong hạng mục, ngoài đã dùng. Phần đang chờ VO không nằm trong đã dùng nên phải tính vào số này. Đơn vị theo dòng BOQ. Nhận từ 0 đến 999.999.999.999,999999, tối đa 6 số lẻ; ô trống, số âm và số quá lớn bị từ chối. Không có ô ghi chú. Máy chủ lưu kèm đã dùng, BOQ, đơn vị, người ghi và thời điểm.
-    - Ghi cần quyền mới `proc.boq.forecast` ("Ghi dự báo khối lượng còn cần", mặc định QS công trường), quyền `proc.boq.view` và mở được dự án. Dự án đã hoàn thành hoặc đã hủy không ghi được. Xem dự báo và lịch sử cần `proc.boq.view`.
+    - Ghi cần quyền mới `proc.boq.forecast` ("Ghi dự báo khối lượng còn cần", mặc định QS công trường), quyền `proc.boq.view` và mở được dự án. Dự án đã hoàn thành hoặc đã hủy không ghi được, và dòng BOQ chỉ còn nút xem lịch sử (không hiện số, nhãn đã cũ hay cảnh báo vượt). Xem dự báo và lịch sử cần `proc.boq.view`.
     - Ghi và xem trên trang chi tiết BOQ của dự án, ở dòng của bản đã duyệt hiện hành. Trang dự án, màn MR và đề xuất BCH không đổi.
     - Chỉ hạng mục có BOQ lớn hơn 0 và đã dùng từ 95% (cả mức Đỏ) mới yêu cầu và nhận dự báo mới. Hạng mục đã đạt mức từ trước khi phát hành hiện yêu cầu ngay, không gửi thông báo hàng loạt.
     - Cần dự báo mới khi chưa có, khi đã dùng vượt tổng dự kiến, hoặc khi BOQ hay đơn vị của hạng mục khác lúc ghi (đơn vị so không phân biệt hoa thường). Hiệu lực được tính lại mỗi lần xem, nên phiếu bị hủy có thể làm dự báo cũ hiệu lực lại. Không có thời hạn.
     - Dự báo hết hiệu lực vẫn hiện số cũ kèm nhãn đã cũ. Hạng mục xuống dưới 95% chỉ còn lịch sử.
-    - Lịch sử chỉ ghi thêm: bản mới nhất có hiệu lực, không sửa, không xóa. Lịch sử theo hạng mục qua các bản BOQ và chỉ mất khi xóa vĩnh viễn dự án, có trong danh sách dữ liệu sẽ mất hiện trước khi xóa.
+    - Lịch sử chỉ ghi thêm: bản mới nhất có hiệu lực, không sửa, không xóa. Lịch sử theo hạng mục qua các bản BOQ và chỉ mất khi xóa vĩnh viễn dự án, có trong danh sách dữ liệu sẽ mất hiện trước khi xóa. Lịch sử mở từ dòng của BOQ hiện hành, nên hạng mục không còn trong BOQ đó vẫn giữ bản ghi nhưng chưa có màn để xem.
     - Đang từ 95% và dự báo còn hiệu lực mà tổng dự kiến lớn hơn BOQ thì dòng BOQ cảnh báo số vượt và nhắc lập VO, kèm đường dẫn cho người có `construction.variation-orders.view`. Bằng nhau thì không cảnh báo. Hệ thống không tự tạo VO.
-    - Thông báo Cam và Đỏ nói QS công trường ghi dự báo ở trang BOQ, và gửi thêm cho thành viên dự án có quyền `proc.boq.forecast` mà mở được dự án. Số lần gửi giữ như cũ: Cam một lần cho mỗi dòng, Đỏ một lần cho mỗi phiếu chờ VO. Ghi dự báo không gửi thông báo.
+    - Thông báo Cam và Đỏ nói QS công trường ghi dự báo ở trang BOQ, và gửi thêm cho thành viên dự án có quyền `proc.boq.forecast` và `proc.boq.view` mà mở được dự án. Số lần gửi giữ như cũ: Cam một lần cho mỗi dòng, Đỏ một lần cho mỗi phiếu chờ VO. Ghi dự báo không gửi thông báo.
     - Lúc bấm ghi mà đã dùng, BOQ hoặc đơn vị đã khác số trang đang hiện (kể cả do VO tạo bản BOQ mới) thì máy chủ từ chối, đưa số mới và giữ số người dùng đã nhập (chênh dưới 0,001 coi là không đổi). Bấm hai lần hoặc gửi lại cùng một yêu cầu chỉ tạo một bản. Hai người ghi lần lượt thì cả hai bản đều vào lịch sử, bản sau có hiệu lực.
   - Rủi ro đã nhận của dự báo: không có gì buộc QS ghi; dự báo hết hiệu lực khi dòng vẫn ở mức Cam thì không báo lại, chỉ trang BOQ hiện; hệ thống không kiểm dự báo có gồm phần đang chờ VO (phiếu đó đã báo Đỏ); lịch sử theo mã vật tư, nên hậu tố "#n" đổi dòng ở file sau (FR-043) thì dự báo đi theo mã, giống mức dùng.
   - `Open decision` (NICON): Chỉ huy trưởng có được ghi dự báo không. Hiện chỉ QS công trường, ADMIN cấp thêm ở ma trận quyền.
