@@ -171,8 +171,36 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
             });
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await ReadJsonAsync(response)).GetProperty("message").GetString()
-            .Should().Contain("Commissioning");
+        (await ReadJsonAsync(response)).GetProperty("code").GetString()
+            .Should().Be("HANDOVER_TRIAL_RUN_REQUIRED");
+    }
+
+    [Fact]
+    public async Task Complete_AReadyRecordWithoutATrialRunNote_IsRefusedWithItsCode()
+    {
+        var pmUserId = await UserIdForRoleAsync("PM");
+        var projectId = await CreateProjectAsync(projectManagerUserId: pmUserId);
+        await AuthenticateAsAsync("SUPER_ADMIN");
+        var created = await CreateHandoverAsync(projectId, pmUserId,
+            $"No note handover {Guid.NewGuid():N}", commissioningCompleted: true,
+            checklistCompleted: true, includeSignatory: true);
+        var handoverId = created.GetProperty("id").GetInt32();
+        await SeedCanonicalReadinessAsync(projectId, pmUserId);
+        await AuthenticateAsAsync("PM");
+        (await Client.PostAsJsonAsync($"/api/handover-records/{handoverId}/status", new { status = "ReadyForHandover" }))
+            .EnsureSuccessStatusCode();
+        // A record sent before the note became required (#742).
+        await WithDbAsync(async db =>
+        {
+            (await db.HandoverRecords.SingleAsync(record => record.Id == handoverId)).CommissioningNotes = null;
+            await db.SaveChangesAsync();
+        });
+
+        var response = await Client.PostAsJsonAsync($"/api/handover-records/{handoverId}/complete", new { status = "HandedOver" });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(response)).GetProperty("code").GetString()
+            .Should().Be("HANDOVER_TRIAL_RUN_NOTE_REQUIRED");
     }
 
     [Fact]

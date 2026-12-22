@@ -7,7 +7,8 @@ using NihomeBackend.Data;
 namespace nihomebackend.Migrations;
 
 /// <summary>
-/// Adds the operation manual and legal completion as-built groups, and rewrites the gate 6 and 7 explanations (#742).
+/// Adds the operation manual and legal completion as-built groups, rewrites the gate 6 and 7 explanations and
+/// renames the handover note field to trial run wording (#742).
 /// A group that already exists is left as ADMIN set it; a text changes only while it still holds the old seed.
 /// </summary>
 [DbContext(typeof(AppDbContext))]
@@ -20,7 +21,7 @@ public partial class CompletionDossierGroupsAndGateTexts : Migration
         ("LegalCompletion", "Hồ sơ pháp lý hoàn công", "Completion legal documents", "竣工法律文件", "竣工法定書類", 7),
     ];
 
-    private static readonly (string Key, string Lang, string Old, string New)[] Texts =
+    public static readonly (string Key, string Lang, string Old, string New)[] Texts =
     [
         ("projectClosure.intro", "vi",
             "Cổng 6 là bước kiểm tra cuối của công trình (QT-06, bước 6). Quản lý dự án trình khi công trình đã bàn giao, mọi hợp đồng bán ra có thi công đã quyết toán hoặc thanh lý và mọi hợp đồng mua vào chưa hủy đã quyết toán hoặc thanh lý. Người trình chọn một người duyệt. Khi người đó duyệt, hạn bảo hành bắt đầu tính từ ngày duyệt.",
@@ -46,6 +47,9 @@ public partial class CompletionDossierGroupsAndGateTexts : Migration
         ("projectClosure.close.intro", "ja",
             "ゲート7はプロジェクトを完了する関門です（QT-07、ステップ6）。保証期間が終わり、すべての入金と支払いが済み、未解決のクレームがなく、教訓が記録された時点でプロジェクトマネージャーが申請します。選ばれた承認者が承認すると、プロジェクトは「完了」になり閲覧のみとなります。承認権限を持つ人は理由を添えて再開できます。",
             "ゲート7はプロジェクトを完了する関門です（QT-07、ステップ6）。保証期間が終わり、契約のすべての入金予定と支払予定が支払い済みで、未完了の支払申請がなく、取消されていないすべての契約が清算され、未解決のクレームがなく、教訓が記録された時点でプロジェクトマネージャーが申請します。選ばれた承認者が承認すると、プロジェクトは「完了」になり閲覧のみとなります。承認権限を持つ人は理由を添えて再開できます。"),
+        ("handover.field.commissioningNotes", "vi", "Ghi chú commissioning", "Ghi chú chạy thử"),
+        ("handover.field.commissioningNotes", "en", "Commissioning notes", "Trial run notes"),
+        ("handover.field.commissioningNotes", "zh", "调试备注", "试运行备注"),
     ];
 
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -53,11 +57,11 @@ public partial class CompletionDossierGroupsAndGateTexts : Migration
         foreach (var group in Groups)
         {
             migrationBuilder.Sql($"""
-                IF NOT EXISTS (SELECT 1 FROM as_built_document_categories WHERE Code = {Sql(group.Code)})
                 INSERT INTO as_built_document_categories
                     (Code, Name, NameVi, NameEn, NameZh, NameJa, IsRequired, IsActive, SortOrder, CreatedAt, UpdatedAt)
-                VALUES ({Sql(group.Code)}, {Sql(group.Vi)}, {Sql(group.Vi)}, {Sql(group.En)}, {Sql(group.Zh)}, {Sql(group.Ja)},
-                    1, 1, {group.Order}, SYSUTCDATETIME(), SYSUTCDATETIME());
+                SELECT {Sql(group.Code)}, {Sql(group.Vi)}, {Sql(group.Vi)}, {Sql(group.En)}, {Sql(group.Zh)}, {Sql(group.Ja)},
+                    1, 1, {group.Order}, SYSUTCDATETIME(), SYSUTCDATETIME()
+                WHERE NOT EXISTS (SELECT 1 FROM as_built_document_categories WHERE Code = {Sql(group.Code)});
                 """);
         }
         ApplyTexts(migrationBuilder, forward: true);
@@ -68,9 +72,9 @@ public partial class CompletionDossierGroupsAndGateTexts : Migration
         foreach (var group in Groups)
         {
             migrationBuilder.Sql($"""
-                DELETE c FROM as_built_document_categories c
-                WHERE c.Code = {Sql(group.Code)}
-                  AND NOT EXISTS (SELECT 1 FROM as_built_documents d WHERE d.CategoryId = c.Id);
+                DELETE FROM as_built_document_categories
+                WHERE Code = {Sql(group.Code)}
+                  AND NOT EXISTS (SELECT 1 FROM as_built_documents d WHERE d.CategoryId = as_built_document_categories.Id);
                 """);
         }
         ApplyTexts(migrationBuilder, forward: false);

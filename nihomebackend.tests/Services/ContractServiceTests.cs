@@ -374,6 +374,40 @@ public class ContractServiceTests : IDisposable
         Assert.Equal(opportunity.Id, created.OpportunityId);
     }
 
+    [Theory]
+    [InlineData(ContractStatus.Draft, ContractType.Design, false)]
+    [InlineData(ContractStatus.Signed, ContractType.Construction, false)]
+    [InlineData(ContractStatus.Signed, ContractType.Design, true)]
+    [InlineData(ContractStatus.InProgress, ContractType.Consulting, true)]
+    [InlineData(ContractStatus.Settled, ContractType.Unclassified, true)]
+    public async Task Update_SaleContractPastDraft_KeepsItsConstructionScope(
+        ContractStatus status, ContractType type, bool refused)
+    {
+        var request = Req();
+        var created = await _sut.CreateAsync(request, 1, canReassignOwner: true);
+        var contract = await _db.Contracts.SingleAsync(item => item.Id == created.Id);
+        contract.Status = status;
+        await _db.SaveChangesAsync();
+        request.Status = status;
+        request.SignedDate = DateTime.UtcNow.Date;
+        request.Type = type;
+        request.RowVersion = created.RowVersion;
+
+        var error = await Record.ExceptionAsync(
+            () => _sut.UpdateAsync(created.Id, request, 1, canSeeAll: true, canReassignOwner: true));
+
+        if (refused)
+        {
+            Assert.Equal("CONTRACT_SCOPE_LOCKED", Assert.IsType<ContractValidationException>(error).Code);
+            Assert.Equal(ContractType.DesignAndBuild, contract.Type);
+        }
+        else
+        {
+            Assert.Null(error);
+            Assert.Equal(type, contract.Type);
+        }
+    }
+
     [Fact]
     public async Task Update_AttachingOpportunityBeforeGate1_IsRejected()
     {

@@ -34,6 +34,7 @@ public static class ProjectClosureConditions
     public const string PurchaseContractNotSettled = "purchaseContractNotSettled";
     public const string HandoverReturned = "handoverReturned";
     public const string AsBuiltIncomplete = "asBuiltIncomplete";
+    public const string AsBuiltNotConfigured = "asBuiltNotConfigured";
     public const string PunchOpen = "punchOpen";
     public const string GateSixNotApplicable = "gateSixNotApplicable";
     public const string PayableOpen = "payableOpen";
@@ -49,7 +50,7 @@ public static class ProjectClosureConditions
     private static readonly string[] HandoverChecks =
     [
         ProjectNotActive, HandoverMissing, HandoverOpen, ContractMissing, ContractNotSettled, WarrantyMonthsMissing,
-        PurchaseContractNotSettled, HandoverReturned, AsBuiltIncomplete, PunchOpen,
+        PurchaseContractNotSettled, HandoverReturned, AsBuiltNotConfigured, AsBuiltIncomplete, PunchOpen,
     ];
 
     private static readonly string[] CloseChecks =
@@ -58,9 +59,19 @@ public static class ProjectClosureConditions
         PayableOpen, ContractNotLiquidated, ProjectCompletion,
     ];
 
+    /// <summary>Gate 7 of a project without gate 6 asks for neither that gate nor its warranty.</summary>
+    private static readonly string[] CloseChecksWithoutGateSix =
+    [
+        .. CloseChecks.Where(check => check != WarrantyNotOver)
+            .Select(check => check == GateSixNotApproved ? GateSixNotApplicable : check),
+    ];
+
     /// <summary>What a gate checks, kept with the evidence when it is approved.</summary>
-    public static IReadOnlyList<string> ChecksFor(ProjectClosureGateKind gate) =>
-        gate == ProjectClosureGateKind.ProjectClose ? CloseChecks : HandoverChecks;
+    public static IReadOnlyList<string> ChecksFor(ProjectClosureGateKind gate, bool skipsGateSix = false)
+    {
+        if (gate != ProjectClosureGateKind.ProjectClose) return HandoverChecks;
+        return skipsGateSix ? CloseChecksWithoutGateSix : CloseChecks;
+    }
 
     /// <summary>A payment request that no longer waits for money: paid, or stopped for good.</summary>
     private static readonly PaymentRequestStatus[] SettledPaymentStatuses =
@@ -74,7 +85,7 @@ public static class ProjectClosureConditions
         contracts.Where(contract => contract.Direction == ContractDirection.Upstream &&
             ContractTypes.WithConstructionScope.Contains(contract.Type) && contract.Status != ContractStatus.Cancelled);
 
-    /// <summary>The project sells only design, permit, consulting or supply work, so there is no gate 6 (#742).</summary>
+    /// <summary>The project sells only work without construction scope, so there is no gate 6 (#742).</summary>
     public static bool IsGateSixNotApplicable(IEnumerable<ClosureContractFact> contracts)
     {
         var sales = contracts.Where(contract => contract.Direction == ContractDirection.Upstream &&
@@ -102,7 +113,10 @@ public static class ProjectClosureConditions
             missing.Add(new ClosureMissingItem(HandoverOpen, open.Code, handoverLink));
         foreach (var returned in handovers.Where(item => item.Status == HandoverStatus.ReturnedByClient))
             missing.Add(new ClosureMissingItem(HandoverReturned, returned.Code, handoverLink));
-        if (readiness.ApprovedAsBuiltGroups < readiness.RequiredAsBuiltGroups)
+        // No required group means nothing was checked; the handover record refuses that setup too.
+        if (readiness.RequiredAsBuiltGroups == 0)
+            missing.Add(new ClosureMissingItem(AsBuiltNotConfigured, null, "/admin/construction/asbuilt-categories"));
+        else if (readiness.ApprovedAsBuiltGroups < readiness.RequiredAsBuiltGroups)
             missing.Add(new ClosureMissingItem(AsBuiltIncomplete,
                 $"{readiness.ApprovedAsBuiltGroups}/{readiness.RequiredAsBuiltGroups}", "/admin/construction/asbuilt"));
         if (readiness.UnverifiedPunchItems > 0)

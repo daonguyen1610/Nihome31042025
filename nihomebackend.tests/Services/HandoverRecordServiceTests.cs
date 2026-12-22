@@ -461,6 +461,58 @@ public class HandoverRecordServiceTests : IDisposable
         Assert.Equal("ReadyForHandover", (await Move("ReadyForHandover"))!.Status);
     }
 
+    [Theory]
+    [InlineData(HandoverStatus.Draft)]
+    [InlineData(HandoverStatus.HandedOver)]
+    [InlineData(HandoverStatus.Reopened)]
+    public async Task Only_a_dossier_waiting_for_the_client_can_be_returned(HandoverStatus from)
+    {
+        var created = await _sut.CreateAsync(Request(complete: true), _userId, false);
+        (await _db.HandoverRecords.SingleAsync(record => record.Id == created.Id)).Status = from;
+        await _db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<HandoverRecordOperationException>(() => _sut.TransitionAsync(created.Id,
+            new TransitionHandoverStatusRequest { Status = "ReturnedByClient", Note = "Thiếu biên bản" }, _userId, false));
+    }
+
+    [Fact]
+    public async Task A_returned_dossier_can_be_cancelled_but_not_deleted()
+    {
+        SeedReadyUpstream();
+        var created = await _sut.CreateAsync(Request(complete: true), _userId, false);
+        Task<HandoverRecordResponse?> Move(string status, string? note = null) => _sut.TransitionAsync(
+            created.Id, new TransitionHandoverStatusRequest { Status = status, Note = note }, _userId, false);
+        await Move("ReadyForHandover");
+        await Move("ReturnedByClient", "Thiếu biên bản khu B");
+
+        var locked = await Assert.ThrowsAsync<HandoverRecordOperationException>(() =>
+            _sut.DeleteAsync(created.Id, _userId, false));
+        Assert.Equal(ConstructionProjectKey.RecordLockedCode, locked.Code);
+
+        Assert.Equal("Cancelled", (await Move("Cancelled"))!.Status);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" a ")]
+    public async Task A_record_without_a_trial_run_note_is_not_ready_until_it_was_handed_over(string? note)
+    {
+        SeedReadyUpstream();
+        var request = Request(complete: true);
+        request.CommissioningNotes = note;
+        var created = await _sut.CreateAsync(request, _userId, false);
+
+        Assert.False(created.Readiness.IsReady);
+        var ready = await _sut.ListAsync(new HandoverRecordListParams { ReadyOnly = true }, _userId, true);
+        Assert.Empty(ready.Items);
+        Assert.Equal(0, (await _sut.ListAsync(new HandoverRecordListParams(), _userId, true)).ReadyCount);
+        Assert.Empty(await _sut.ExportAsync(new HandoverRecordListParams { ReadyOnly = true }, _userId, true));
+
+        (await _db.HandoverRecords.SingleAsync(record => record.Id == created.Id)).Status = HandoverStatus.HandedOver;
+        await _db.SaveChangesAsync();
+        Assert.True((await _sut.GetAsync(created.Id, _userId, true))!.Readiness.IsReady);
+    }
+
     [Fact]
     public async Task Complete_then_reopen_clears_completion_and_increments_counter()
     {
