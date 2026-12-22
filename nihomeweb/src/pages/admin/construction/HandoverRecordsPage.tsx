@@ -97,9 +97,12 @@ const HANDOVER_STATUSES: HandoverStatus[] = [
   "HandedOver",
   "Reopened",
   "Cancelled",
+  "ReturnedByClient",
 ];
 
-const EDITABLE_STATUSES = new Set<HandoverStatus>(["Draft", "Reopened"]);
+const EDITABLE_STATUSES = new Set<HandoverStatus>(["Draft", "Reopened", "ReturnedByClient"]);
+// Matches the server rule for the return reason.
+const MIN_REASON_LENGTH = 3;
 // The server deletes only records never submitted or approved (CONSTRUCTION_RECORD_LOCKED).
 const DELETABLE_STATUSES = new Set<HandoverStatus>(["Draft", "Cancelled"]);
 
@@ -529,7 +532,7 @@ export function HandoverRecordsPanel({
       label: string;
       disabled?: boolean;
     }> = [];
-    if ((record.status === "Draft" || record.status === "Reopened") && canManage) {
+    if (EDITABLE_STATUSES.has(record.status) && canManage) {
       actions.push({
         next: "ReadyForHandover",
         label: t("handover.action.markReady"),
@@ -546,6 +549,7 @@ export function HandoverRecordsPanel({
           disabled: record.signatories.length === 0,
         });
       if (canManage) {
+        actions.push({ next: "ReturnedByClient", label: t("handover.action.returnByClient") });
         actions.push({ next: "Draft", label: t("handover.action.revise") });
         actions.push({ next: "Cancelled", label: t("handover.action.cancel") });
       }
@@ -630,7 +634,10 @@ export function HandoverRecordsPanel({
     },
     {
       label: t("handover.stats.pending"),
-      value: (statusCounts.Draft ?? 0) + (statusCounts.Reopened ?? 0),
+      value:
+        (statusCounts.Draft ?? 0) +
+        (statusCounts.Reopened ?? 0) +
+        (statusCounts.ReturnedByClient ?? 0),
       icon: CalendarDays,
     },
     {
@@ -1206,7 +1213,7 @@ export function HandoverRecordsPanel({
                     />
                     <ReadinessIndicator
                       ready={detail.readiness.commissioningCompleted}
-                      label={t("handover.readiness.commissioning")}
+                      label={t("handover.field.trialRunCompleted")}
                     />
                     <ReadinessIndicator
                       ready={detail.readiness.checklistCompleted}
@@ -1435,16 +1442,19 @@ export function HandoverRecordsPanel({
             </FieldScope>
             <label className="flex items-center gap-2 sm:col-span-2">
               <Checkbox
-                aria-label={t("handover.field.commissioningCompleted")}
+                aria-label={t("handover.field.trialRunCompleted")}
                 checked={form.commissioningCompleted}
                 onCheckedChange={(checked) =>
                   setForm((current) => ({ ...current, commissioningCompleted: Boolean(checked) }))
                 }
               />
-              {t("handover.field.commissioningCompleted")}
+              {t("handover.field.trialRunCompleted")}
             </label>
             <FieldScope className="space-y-1.5 sm:col-span-2">
               <Label>{t("handover.field.commissioningNotes")}</Label>
+              <p className="text-xs text-muted-foreground">
+                {t("handover.field.trialRunNoteHint")}
+              </p>
               <Textarea
                 maxLength={4000}
                 value={form.commissioningNotes}
@@ -1649,13 +1659,24 @@ export function HandoverRecordsPanel({
             aria-label={t("a11yUi.reason")}
             value={transitionNote}
             onChange={(event) => setTransitionNote(event.target.value)}
-            placeholder={t("handover.confirm.notePlaceholder")}
+            placeholder={t(
+              pendingTransition?.next === "ReturnedByClient"
+                ? "handover.confirm.returnReasonPlaceholder"
+                : "handover.confirm.notePlaceholder",
+            )}
           />
           <DialogFooter>
             <Button variant="outline" disabled={acting} onClick={() => setPendingTransition(null)}>
               {t("common.cancel")}
             </Button>
-            <Button disabled={acting} onClick={handleTransition}>
+            <Button
+              disabled={
+                acting ||
+                (pendingTransition?.next === "ReturnedByClient" &&
+                  transitionNote.trim().length < MIN_REASON_LENGTH)
+              }
+              onClick={handleTransition}
+            >
               {acting ? t("handover.action.processing") : t("handover.action.confirm")}
             </Button>
           </DialogFooter>

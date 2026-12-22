@@ -317,6 +317,7 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
             plannedHandoverDate = "2026-09-15",
             responsibleUserId,
             commissioningCompleted,
+            commissioningNotes = commissioningCompleted ? "Integrated trial run passed." : null,
             checklistItems = new[] { new { name = "Final inspection", isCompleted = checklistCompleted } },
             documents = documents ?? Array.Empty<string>(),
             signatories = includeSignatory ? new[] { "Client representative" } : Array.Empty<string>(),

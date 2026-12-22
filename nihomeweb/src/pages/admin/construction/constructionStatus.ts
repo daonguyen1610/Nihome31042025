@@ -175,6 +175,7 @@ export const HANDOVER_STATUS_TONE: Record<HandoverStatus, StatusTone> = {
   HandedOver: "success",
   Reopened: "warning",
   Cancelled: "muted",
+  ReturnedByClient: "warning",
 };
 
 export const DIARY_STATUS_TONE: Record<SiteDiaryStatus, StatusTone> = {
