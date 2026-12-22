@@ -566,7 +566,7 @@ Motion answers an action. It never decorates and never delays work.
 
 | Moment                                      | Duration | Properties                                  |
 | ------------------------------------------- | -------- | ------------------------------------------- |
-| Hover, focus, pressed, colour, row tint      | 150ms    | colour, background, border, box-shadow      |
+| Hover, focus, pressed, colour, row tint     | 150ms    | colour, background, border, box-shadow      |
 | Filter bar and tab panel reveal             | 160ms    | opacity, transform (`translateY(3px -> 0)`) |
 | Sidebar group expand and collapse           | 200ms    | grid-template-rows, opacity                 |
 | Menu, popover, select, tooltip              | 150ms    | opacity, transform                          |
