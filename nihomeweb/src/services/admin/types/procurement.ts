@@ -203,6 +203,8 @@ export interface MaterialRequestLineResponse {
 }
 
 export interface MaterialRequestResponse {
+  waitingForVariation: boolean;
+  waitingSourceCode: string | null;
   id: number;
   operationalProjectId: number;
   code: string;
@@ -239,6 +241,17 @@ export interface MaterialRequestResponse {
   rowVersion: string;
   lines: MaterialRequestLineResponse[];
 }
+
+export interface BoqExcessRow {
+  boqLineId: number;
+  itemCode: string;
+  unit: string;
+  requested: number;
+  sent: number;
+  waiting: number;
+}
+
+export type ConfirmedBoqSplit = Pick<BoqExcessRow, "boqLineId" | "sent">[];
 
 export interface ResourceApprovalHistoryItem {
   userId: number;

@@ -226,6 +226,26 @@ public sealed class ProcurementController(
             service.UpdateMaterialRequestAsync(projectId, id, request, userId, ct), ct);
     }
 
+    [HttpGet("material-requests/{id:int}/boq-excess")]
+    [RequirePermission("proc.material-requests", "view")]
+    [RequirePermission("proc.material-requests", "manage")]
+    public async Task<ActionResult<IReadOnlyList<BoqExcessRow>>> MaterialRequestBoqExcess(
+        int projectId, int id, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
+        try
+        {
+            var result = await service.GetMaterialRequestBoqExcessAsync(projectId, id, userId.Value, ct);
+            return result is null ? NotFound() : Ok(result);
+        }
+        catch (ProcurementOperationException exception)
+        {
+            return BadRequest(new { code = exception.Code, message = exception.Message, @params = exception.Values });
+        }
+    }
+
     [HttpGet("material-requests/{id:int}/approval-candidates")]
     [RequirePermission("proc.material-requests", "view")]
     [RequirePermission("proc.material-requests", "manage")]

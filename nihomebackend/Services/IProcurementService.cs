@@ -33,6 +33,8 @@ public interface IProcurementService
     Task<ProjectBoqRevisionResponse?> ConvertTenderBoqToContractAsync(int projectId, int id, ProjectBoqContractRequest request, int userId, CancellationToken ct = default);
     Task<MaterialRequestResponse> CreateMaterialRequestAsync(int projectId, MaterialRequestUpsertRequest request, int userId, CancellationToken ct = default);
     Task<MaterialRequestResponse?> UpdateMaterialRequestAsync(int projectId, int id, MaterialRequestUpsertRequest request, int userId, CancellationToken ct = default);
+    /// <summary>The lines of the submitter's own draft that exceed the remaining BOQ quantity (#740).</summary>
+    Task<IReadOnlyList<BoqExcessRow>?> GetMaterialRequestBoqExcessAsync(int projectId, int id, int userId, CancellationToken ct = default);
     Task<IReadOnlyList<QuoteApprovalChainStepResponse>?> GetMaterialRequestApprovalCandidatesAsync(int projectId, int id, int userId, CancellationToken ct = default);
     Task<MaterialRequestResponse?> TransferCheckedConstructionMaterialRequestAsync(ConstructionResourceRequest source, int materialRequestId, CancellationToken ct);
     Task<MaterialRequestResponse?> SubmitLegacyConstructionMaterialRequestAsync(int projectId, int id, ProcurementTransitionRequest request, int userId, CancellationToken ct = default);

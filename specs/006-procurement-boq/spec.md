@@ -45,7 +45,7 @@ Trong một dự án, Kiểm soát cung ứng và Thực hiện mua hàng chỉ 
 | Máy móc, thiết bị: lý lịch máy, điều chuyển BB-09, sửa chữa và hiệu chuẩn PH-13, nhắc hạn bảo trì (#524, M-12) | Implemented | FR-021 đến FR-029 |
 | BOQ bố cục tuỳ ý (không thuộc sáu mẫu cố định) | Implemented | FR-017: lưu file theo Mẫu BOQ khác, nhập tay tổng giá trị; chủ sở hữu chọn cách đơn giản ngày 07/12/2026 |
 | BOQ kế hoạch (CM), BOQ thực tế (BCH), so sánh ba bản | Target | Quyết định họp 31/10/2026 |
-| Ngưỡng BOQ 85/95/trên 100% trên yêu cầu vật tư | Partial | Hiện mức trên đề xuất BCH, MR và dòng BOQ hiện hành; thông báo ở mức Vàng và Cam. Chưa tách phần vượt để chờ VO |
+| Ngưỡng BOQ 85/95/trên 100% trên yêu cầu vật tư | Partial | Hiện mức trên đề xuất BCH, MR và dòng BOQ hiện hành; thông báo ở mức Vàng và Cam. Phần vượt được tách thành phiếu chờ VO và báo mức Đỏ. Chưa có dự báo của QS ở mức Cam |
 | Duyệt hợp đồng mua vào theo hạn mức (N-06) | Implemented | Chuỗi và quy tắc ở `002-crm-sales` FR-024; chọn nhà cung cấp (trao thầu) vẫn chỉ BGĐ |
 
 ## Sơ đồ luồng
@@ -171,7 +171,14 @@ Dự án chưa có BOQ đã duyệt thì không tạo được RFQ. Vật tư c�
 
 ```mermaid
 flowchart TD
-  A["MR trực tiếp gửi mới hoặc gửi lại"] --> B["Chờ Chỉ huy trưởng kiểm tra"]
+  A["MR trực tiếp gửi mới hoặc gửi lại"] --> X{"Có dòng vượt phần còn lại?"}
+  X -->|Không| B["Chờ Chỉ huy trưởng kiểm tra"]
+  X -->|"Có: xác nhận số"| Y["Phần trong BOQ đi tiếp"]
+  Y --> B
+  V["Đề xuất vật tư BCH được gửi"] --> X
+  X -->|"Có: phần vượt"| W["Phiếu chờ VO, báo mức Đỏ"]
+  X -->|"Không dòng nào còn hạn mức: giữ nguyên phiếu"| W
+  W -->|"VO duyệt, người lập trình lại"| A
   B -->|Trả về có lý do| A
   B -->|Đạt| C["Chờ người đã chọn duyệt chi theo A"]
   D["Đề xuất BCH đã qua Chỉ huy trưởng"] --> C
@@ -184,7 +191,7 @@ flowchart TD
   H --> I["Hiện cảnh báo từ 85% trên MR và BOQ"]
 ```
 
-Máy chủ chốt hạn mức A và người xử lý lúc trình. Chỉ huy trưởng và người duyệt không tự duyệt phiếu của mình. Phiếu vượt khối lượng BOQ còn lại bị chặn khi gửi hoặc duyệt. Khi chưa có A, luồng trong hạn mức áp dụng.
+Máy chủ chốt hạn mức A và người xử lý lúc trình. Chỉ huy trưởng và người duyệt không tự duyệt phiếu của mình. Phiếu vật tư vượt khối lượng BOQ còn lại được tách khi trình (FR-019); duyệt không được vượt hạn mức. Khi chưa có A, luồng trong hạn mức áp dụng.
 
 ### Phiếu kho và cảnh báo vật tư
 
@@ -301,7 +308,7 @@ CHT, KS QA/QC hoặc QS công trường lập đề xuất vật tư; sau khi Ph
 
 **Acceptance Scenarios**:
 
-1. **Given** ngày cần không ở tương lai, hạng mục trùng trong BOQ hiện hành, hoặc khối lượng vượt hạn mức còn lại, **When** lưu, **Then** server từ chối.
+1. **Given** ngày cần không ở tương lai, hạng mục trùng trong BOQ hiện hành, hoặc dòng BOQ có khối lượng từ 0 trở xuống, **When** lưu, **Then** server từ chối.
 2. **Given** giá trị yêu cầu không vượt hạn mức A, **When** Trình duyệt, **Then** PM của dự án duyệt và PM nhận thông báo. Vượt thì chỉ BGĐ duyệt, mọi thành viên BGĐ nhận thông báo.
 3. **Given** hạn mức A để trống, **Then** PM duyệt mọi yêu cầu.
 4. **Given** đổi hạn mức A sau khi yêu cầu đã trình, **Then** người duyệt của yêu cầu đó không đổi vì hạn mức đã ghi vào yêu cầu lúc trình.
@@ -576,11 +583,27 @@ Bên phát triển (tài khoản dungtran1109) gửi file mẫu `BMA_mau_hang_mu
 - **FR-018** (Partial): Chọn nhà cung cấp và hợp đồng mua vào MUST qua Trưởng bộ phận Cung ứng kiểm tra, PM duyệt nếu không quá hạn mức A, Ban giám đốc nếu quá A (PRD v2 mục 4, QT-09 bước 3). Đã giao: hợp đồng mua vào (`002-crm-sales` FR-024). Khoảng trống: trao thầu vẫn chỉ Ban giám đốc.
 - **FR-019** (Partial): Mức dùng của mỗi dòng BOQ MUST bằng (khối lượng MR đã duyệt cộng MR đang chờ duyệt) chia BOQ hiện hành; BOQ hiện hành là BOQ hợp đồng cộng VO đã duyệt (câu 9). Từ 85% (Vàng): cảnh báo trên MR và dòng BOQ cho CHT, QS. Từ 95% (Cam): thêm yêu cầu QS ghi dự báo khối lượng còn cần, báo thêm PM, Mua hàng. Trên 100% (Đỏ): chặn phần MR vượt cho đến khi VO được duyệt, phần trong BOQ vẫn duyệt, báo thêm Phòng CM. Hệ thống MUST NOT chặn việc ghi nhận khối lượng thực tế (câu 10). Không mức nào thêm bước duyệt.
   - Đơn vị vật tư BCH lấy từ dòng BOQ. Khi đổi sang dòng khác đơn vị, người lập phải nhập lại khối lượng. Máy chủ từ chối tạo, sửa hoặc trình phiếu sai đơn vị, kể cả bản nháp cũ.
-  - Đã giao: `BoqLimitRules` xếp mức Vàng từ 85%, Cam từ 95% đến hết 100%, Đỏ khi vượt 100%; mức dùng gộp qua các phiên bản BOQ của cùng mục (`BoqLineage`). Đề xuất BCH, danh sách và chi tiết MR, ô chọn khi tạo hoặc sửa MR và chi tiết BOQ hiện hành dùng chung `ResourceBoqCommitments` ([#740](https://github.com/daonguyen1610/Nihome31042025/issues/740)). Cảnh báo hiện từ 85%. Số còn lại trên MR chỉ trừ khối lượng đã duyệt.
+  - Đã giao: `BoqLimitRules` xếp mức Vàng từ 85%, Cam từ 95% đến hết 100%, Đỏ khi vượt 100%; mức dùng gộp qua các phiên bản BOQ của cùng mục (`BoqLineage`). Đề xuất BCH, danh sách và chi tiết MR, ô chọn khi tạo hoặc sửa MR và chi tiết BOQ hiện hành dùng chung `ResourceBoqCommitments` ([#740](https://github.com/daonguyen1610/Nihome31042025/issues/740)). Cảnh báo hiện từ 85%. Số còn lại trên màn hình MR chỉ trừ khối lượng đã duyệt; việc tách phần vượt trừ cả khối lượng đang chờ.
   - Cộng MR chờ Chỉ huy trưởng kiểm tra, chờ duyệt, đã duyệt, đã nhận một phần hoặc đã nhận đủ và khối lượng BCH giữ trên cùng dòng. Khi đề xuất vật tư chuyển thành MR, chỉ tính MR. Không tính phiếu nháp, đã trả lại, bị từ chối, đã hủy hoặc thuộc dự án khác.
   - Khi hai MR trực tiếp cùng trình trong một dự án, lượt sau kiểm tra cả phần lượt trước vừa giữ. Nếu đủ hạn mức, cả hai được trình. Phiếu nháp vượt phần còn lại vẫn là nháp. Gửi lại phiếu chờ kiểm tra không giữ thêm khối lượng. VO bị trả lại không tăng hạn mức.
   - Đã giao: thông báo trong ứng dụng khi trình một MR hoặc đề xuất BCH làm dòng BOQ đạt mức. Vàng báo thành viên dự án có quyền `construction.variation-orders.create` (mặc định là Chỉ huy trưởng và QS công trường). Cam báo thêm thành viên có quyền `proc.purchasing.be-buyer` và PM của dự án. Mỗi người nhận một lần cho mỗi dòng và mỗi mức; đã nhận mức cao hơn thì không nhận lại mức thấp. VO được duyệt tạo dòng BOQ mới nên được báo lại. Gửi thông báo hỏng không làm hỏng việc trình phiếu (quyết định ủy quyền 22/12/2026, chờ NICON xác nhận).
-  - Khoảng trống: Chưa yêu cầu QS ghi dự báo ở mức Cam, chưa tách riêng phần vượt để chờ VO, nên chưa báo mức Đỏ cho Phòng CM. Hệ thống vẫn chặn phiếu vượt hạn mức.
+  - Đã giao, tách phần vượt (#740; quyết định ủy quyền 22/12/2026, chờ NICON xác nhận). Áp dụng cho MR trực tiếp và đề xuất vật tư của BCH. Trong mục này, "phần còn lại" là BOQ hiện hành trừ khối lượng MR đã duyệt, MR đang chờ và BCH đang giữ, không kể phiếu đang trình; "phiếu chờ VO" là phiếu còn khối lượng chưa được trình vì thiếu hạn mức.
+    - Lưu nháp vượt phần còn lại được phép. Đơn vị vật tư vẫn được kiểm khi lưu.
+    - Khi bấm trình mà có dòng vượt, hệ thống MUST nêu từng dòng trước khi chọn người duyệt: khối lượng gửi đi và khối lượng chờ VO. Người lập xác nhận đúng các số đó. Nếu phần còn lại đã đổi, kể cả khi không còn dòng vượt, máy chủ MUST từ chối và đưa số mới. Dòng BOQ có khối lượng từ 0 trở xuống vẫn không được chọn khi lưu.
+    - Sau khi xác nhận, phiếu gốc giữ phần trong BOQ và đi tiếp luồng cũ. Phần vượt thành một phiếu chờ VO mới ở trạng thái Nháp, cùng người lập. Dòng hết hạn mức chuyển nguyên sang phiếu chờ VO. Lịch sử hai phiếu ghi mã phiếu kia; phiếu chờ hiện nhãn "Chờ VO" và mã phiếu gốc. Trên đề xuất BCH chờ VO, nhãn này thay cho nhãn mức dùng BOQ, vì khối lượng chờ không tính vào mức dùng. MR chờ VO vẫn hiện mức dùng của từng dòng BOQ.
+    - Không dòng nào còn hạn mức thì chính phiếu đó là phiếu chờ VO: giữ nguyên trạng thái, không chọn người duyệt, không tạo phiếu mới, và thông báo cho người lập biết phiếu chưa được gửi.
+    - Tách phiếu, phiếu mới và lịch sử ghi trong một giao dịch. Trình lại không tạo thêm phiếu.
+    - Hạn mức A tính theo giá trị của từng phiếu sau khi tách. Rủi ro đã ghi: một yêu cầu trên hạn mức A có thể thành hai phiếu dưới hạn mức A, BGĐ không duyệt tổng.
+    - VO được duyệt: hệ thống chuyển dòng của phiếu gốc còn chờ và của phiếu chờ VO sang BOQ hiện hành cùng hạng mục, rồi báo người lập phiếu chờ VO khi VO làm tăng khối lượng BOQ của ít nhất một dòng trong phiếu. Hạng mục không còn hoặc đổi đơn vị thì dòng giữ nguyên và người lập phải chọn lại. Người lập tự chọn người duyệt và trình; VO chưa đủ thì tách lại. Khối lượng VO mở thêm không giữ chỗ cho phiếu chờ. Phiếu chưa từng tách hay giữ không được chuyển, kể cả khi lý do do người dùng gõ có nhắc tới việc tách: người duyệt trả lại và người lập chọn lại dòng. Người lập không còn mở được dự án thì không nhận báo.
+    - VO bị trả lại: phiếu chờ VO không đổi và chưa trình được phần vượt.
+    - `Open decision` (NICON): phiếu chờ VO mà sau đó đủ hạn mức lại, vì phiếu khác bị rút, hủy hoặc trả về, có còn phải chờ VO không. Ví dụ: BOQ 10, phiếu A giữ 10, phiếu B 2 đơn vị chờ VO; A bị hủy. Hiện hệ thống cho trình B như một phiếu thường vì đã đủ hạn mức, không đòi VO.
+    - MR chờ VO được sửa hoặc hủy. Đề xuất BCH chờ VO được sửa, và xóa khi còn Nháp hoặc bị CM từ chối. Ngày cần đã qua thì phải nhập lại trước khi trình. Nhãn "Chờ VO" mất khi phiếu được trình.
+    - `Open decision` (NICON): đề xuất vật tư BCH ghi ngày cần là hôm nay có được trình không. Tài liệu khách hàng không nói. Hiện hệ thống áp lúc trình đúng quy tắc sẵn có của MR mà bước Chỉ huy trưởng kiểm tra vẫn dùng: ngày cần phải còn ở phía trước. Ô ngày của BCH được lưu là 00:00 giờ UTC, tức 07:00 giờ Việt Nam, nên sau giờ đó thì ngày hôm nay bị từ chối ngay khi bấm gửi, trước khi tách hay giữ khối lượng. Ngày còn ở tương lai lúc trình vẫn có thể đã qua khi Chỉ huy trưởng kiểm tra: bước kiểm tra từ chối, và Chỉ huy trưởng trả phiếu để người lập sửa ngày.
+    - Khối lượng chờ VO không tính vào mức dùng, nên dòng BOQ sau khi tách đứng ở mức Cam. Mức Đỏ ở đây là việc có khối lượng phải chờ VO.
+    - Báo mức Đỏ cho thành viên dự án có quyền `construction.variation-orders.create` hoặc quyền mua hàng, PM của dự án và người có quyền `construction.variation-orders.cm-review`. Chỉ người còn mở được dự án mới nhận. Mỗi người nhận một lần cho mỗi phiếu chờ VO; người đã nhận Đỏ không nhận thêm Cam của lần trình đó.
+    - Phiếu BCH đi luồng CM cũ, máy và nhân công vẫn bị chặn cả phiếu. Hệ thống không chặn ghi nhận khối lượng thực tế và không sửa dữ liệu cũ.
+    - Nghiệm thu: còn 10, xin 12 thì chưa xác nhận là không đổi gì; xác nhận thì phiếu gốc 10 chờ Chỉ huy trưởng kiểm tra và phiếu chờ VO 2. Còn 0 thì phiếu không đổi trạng thái và chỉ báo Đỏ. Phiếu gốc còn chờ vẫn duyệt được sau khi VO được duyệt. VO thêm 2 thì phiếu chờ trình được mà không phải chọn lại dòng; VO thêm 1 thì tách 1 và 1. Hai phiếu 6 trình cùng lúc khi còn 10 không giữ quá 10.
+  - Khoảng trống: Chưa yêu cầu QS ghi dự báo khối lượng ở mức Cam.
 - **FR-020** (Implemented): Ngưỡng 85% và 95% là hằng số trong `BoqLimitRules`, ADMIN không cấu hình. Quyết định ủy quyền 22/12/2026, chờ NICON xác nhận: câu 9 nêu số cố định và danh sách tham số chờ BGĐ trong biên bản 19/11 không có hai ngưỡng này.
 
 - **FR-021** (Implemented): Máy MUST có mã duy nhất không phân biệt hoa thường (2 đến 30 ký tự sau khi bỏ khoảng trắng hai đầu), tên (đến 200 ký tự), loại (Máy thi công, Thiết bị trắc đạc, Công cụ dụng cụ), số máy (tùy chọn, đến 100 ký tự), ngày mua (tùy chọn, không ở tương lai), tình trạng (ghi chú, đến 500 ký tự), nơi đang giữ (Kho công ty hoặc một dự án chưa hoàn thành, chưa hủy), người giữ (nhân viên đang hoạt động, không gồm tài khoản website), chu kỳ bảo trì hoặc hiệu chuẩn (số tháng nguyên 1 đến 120, tùy chọn) và hạn kế tiếp. Chu kỳ và hạn MUST có cùng lúc hoặc cùng không có. Thiết bị trắc đạc dùng hiệu chuẩn, hai loại kia dùng bảo trì. Sửa lý lịch MUST NOT đổi nơi giữ (chỉ phiếu điều chuyển đổi), được đổi người giữ, MUST NOT đổi loại khi máy còn phiếu sửa chữa hoặc hiệu chuẩn chưa xong, và MUST NOT áp dụng cho máy đã ngừng dùng.

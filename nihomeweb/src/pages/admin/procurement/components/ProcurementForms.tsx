@@ -315,6 +315,17 @@ export const RequestForm = ({
       idKey="projectBoqLineId"
       quantityKey="requestedQuantity"
       add={emptyRequestLine}
+      renderLineWarning={(line) =>
+        boqLines.some(
+          (option) =>
+            option.id === line.projectBoqLineId &&
+            line.requestedQuantity > option.remainingQuantity,
+        ) && (
+          <p className="text-sm text-warning-strong sm:col-span-full">
+            {t("procurement.boqExcess.lineWarning")}
+          </p>
+        )
+      }
       t={t}
     />
   </div>
@@ -745,6 +756,7 @@ export const DynamicChoiceLines = <
   idKey,
   quantityKey,
   add,
+  renderLineWarning,
   t,
 }: {
   lines: T[];
@@ -753,6 +765,7 @@ export const DynamicChoiceLines = <
   idKey: I;
   quantityKey: Q;
   add: () => T;
+  renderLineWarning?: (line: T) => React.ReactNode;
   t: Translate;
 }) => (
   <div className="space-y-3">
@@ -815,6 +828,7 @@ export const DynamicChoiceLines = <
             }
           />
         </div>
+        {renderLineWarning?.(line)}
       </div>
     ))}
   </div>

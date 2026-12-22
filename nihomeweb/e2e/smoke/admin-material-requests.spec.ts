@@ -296,17 +296,20 @@ test("material request list filters and exports within the selected project on m
   const requiredAt = page.locator("#request-required-at");
   expect(new Date(await requiredAt.inputValue()).getTime()).toBeGreaterThan(Date.now());
   const createQuantity = page.getByRole("dialog").getByRole("textbox", { name: "Quantity" });
+  const overLimit = page
+    .getByRole("dialog")
+    .getByText(/wait for an approved variation order|chờ phát sinh \(VO\) được duyệt/i);
+  await createQuantity.fill("60");
+  await expect(overLimit).toBeHidden();
+  // Over the BOQ: warned, and the draft still saves. The split is confirmed at submit.
   await createQuantity.fill("61");
-  await page.getByRole("button", { name: "Create draft" }).click();
-  await expect(page.getByRole("alert")).toContainText(/not exceed the remaining BOQ allowance/i);
-  await expect(createQuantity).toHaveValue("61");
-  await createQuantity.fill("30");
+  await expect(overLimit).toBeVisible();
   await page.getByRole("button", { name: "Create draft" }).click();
   await expect.poll(() => createPayload).not.toBeNull();
   expect(createPayload).toMatchObject({
     responsibleSiteUserId: 1,
     assignedProcurementUserId: request.assignedProcurementUserId,
-    lines: [{ projectBoqLineId: request.lines[0].projectBoqLineId, requestedQuantity: 30 }],
+    lines: [{ projectBoqLineId: request.lines[0].projectBoqLineId, requestedQuantity: 61 }],
   });
   await expect(page.getByRole("dialog", { name: "Create material request" })).toBeHidden();
   expect(warnings).toEqual([]);
@@ -501,6 +504,9 @@ test("material request detail edits safely and completes its workflow", async ({
 }) => {
   const requestId = 180102;
   let failUpdate = true;
+  const excess = { boqLineId: 180301, itemCode: "MAT-CEMENT", unit: "kg", requested: 61 };
+  let excessRows = [{ ...excess, sent: 60, waiting: 1 }];
+  let firstSubmitKey: string | undefined;
   let detail = {
     ...request,
     id: requestId,
@@ -522,6 +528,8 @@ test("material request detail edits safely and completes its workflow", async ({
     fulfilledAt: null as string | null,
     cancelledAt: null as string | null,
     decisionReason: null as string | null,
+    waitingForVariation: false,
+    waitingSourceCode: null,
     createdAt: "2026-09-08T08:00:00Z",
     updatedAt: "2026-09-08T08:00:00Z",
     rowVersion: "detail-row-1",
@@ -592,6 +600,12 @@ test("material request detail edits safely and completes its workflow", async ({
   );
   await page.route(
     new RegExp(
+      `/api/(?:v1/)?operational-projects/${projectId}/procurement/material-requests/${requestId}/boq-excess$`,
+    ),
+    (route) => route.fulfill({ json: excessRows }),
+  );
+  await page.route(
+    new RegExp(
       `/api/(?:v1/)?operational-projects/${projectId}/procurement/material-requests/${requestId}/approval-candidates$`,
     ),
     (route) =>
@@ -617,9 +631,38 @@ test("material request detail edits safely and completes its workflow", async ({
       `/api/(?:v1/)?operational-projects/${projectId}/procurement/material-requests/${requestId}/submit$`,
     ),
     async (route) => {
+      const key = route.request().headers()["idempotency-key"];
+      expect(key).toBeTruthy();
+      const body = route.request().postDataJSON();
+      if (!firstSubmitKey) {
+        firstSubmitKey = key;
+        expect(body.confirmedBoqSplit).toEqual([{ boqLineId: excess.boqLineId, sent: 60 }]);
+        expect(body.approverUserIds).toEqual([8, 9]);
+        excessRows = [{ ...excess, sent: 0, waiting: 61 }];
+        await route.fulfill({
+          status: 400,
+          json: {
+            code: "BOQ_EXCESS_CONFIRM_REQUIRED",
+            message: "BOQ changed",
+            params: { rows: excessRows },
+          },
+        });
+        return;
+      }
+      expect(key).not.toBe(firstSubmitKey);
+      if (excessRows.length) {
+        expect(body.confirmedBoqSplit).toEqual([{ boqLineId: excess.boqLineId, sent: 0 }]);
+        expect(body.approverUserIds).toBeUndefined();
+        detail = { ...detail, waitingForVariation: true, rowVersion: "detail-row-waiting" };
+        await route.fulfill({ json: detail });
+        return;
+      }
+      expect(body.confirmedBoqSplit).toBeUndefined();
+      expect(body.approverUserIds).toEqual([8, 9]);
       detail = {
         ...detail,
         status: "Submitted",
+        waitingForVariation: false,
         submittedAt: "2026-09-08T09:00:00Z",
         submittedByUserId: 1,
         submittedByName: "Super Admin",
@@ -755,28 +798,45 @@ test("material request detail edits safely and completes its workflow", async ({
   await page.getByRole("button", { name: /Sửa|Edit|编辑|編集/i }).click();
   const quantity = page.locator("#request-detail-quantity-0");
   await quantity.fill("61");
-  await page.getByRole("button", { name: /Lưu|Save|保存/i }).click();
-  await expect(page.getByRole("alert")).toContainText(
-    /không vượt hạn mức|not exceed the remaining|不得超过|超えない/i,
-  );
-  await expect(quantity).toHaveValue("61");
+  await expect(
+    page.getByRole("dialog").getByText("Phần vượt BOQ sẽ chờ phát sinh (VO) được duyệt."),
+  ).toBeVisible();
 
-  await quantity.fill("30");
   await page.getByRole("button", { name: /Lưu|Save|保存/i }).click();
   await expect(page.getByRole("alert")).toContainText("Đã xảy ra lỗi. Vui lòng thử lại sau.");
-  await expect(quantity).toHaveValue("30");
+  await expect(quantity).toHaveValue("61");
   failUpdate = false;
   await page.getByRole("button", { name: /Lưu|Save|保存/i }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
-  await expect(page.getByRole("cell", { name: "30", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "61", exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: /Trình duyệt|Submit|提交|提出/i }).click();
-  const approvers = page.getByRole("dialog");
-  await approvers.getByLabel("Chỉ huy trưởng kiểm tra").click();
-  await page.getByRole("option", { name: "Chỉ huy trưởng thử nghiệm" }).click();
-  await approvers.getByLabel("Ban Giám đốc duyệt").click();
-  await page.getByRole("option", { name: "Người duyệt thử nghiệm" }).click();
-  await approvers.getByRole("button", { name: /Trình duyệt|Submit|提交|提出/i }).click();
+  const submit = page.getByRole("button", { name: /Trình duyệt|Submit|提交|提出/i });
+  const dialog = page.getByRole("dialog");
+  const pickApprovers = async () => {
+    await dialog.getByLabel("Chỉ huy trưởng kiểm tra").click();
+    await page.getByRole("option", { name: "Chỉ huy trưởng thử nghiệm" }).click();
+    await dialog.getByLabel("Ban Giám đốc duyệt").click();
+    await page.getByRole("option", { name: "Người duyệt thử nghiệm" }).click();
+    await dialog.getByRole("button", { name: /Trình duyệt|Submit|提交|提出/i }).click();
+  };
+  const confirmSplit = dialog.getByRole("button", { name: "Xác nhận", exact: true });
+  await submit.click();
+  await expect(dialog.getByText("60 kg", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("1 kg", { exact: true })).toBeVisible();
+  await confirmSplit.click();
+  await pickApprovers();
+  await expect(dialog.getByText("0 kg", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("61 kg", { exact: true })).toBeVisible();
+  await confirmSplit.click();
+  await expect(
+    page.getByText("Phiếu chưa được gửi và đang chờ VO.", { exact: true }),
+  ).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Chờ VO", { exact: true })).toBeVisible();
+
+  excessRows = [];
+  await submit.click();
+  await pickApprovers();
   await expect(page.getByText(/Đã trình|Submitted|已提交|提出済み/i).first()).toBeVisible();
   // The person who raised the request does not decide it.
   await expect(page.getByRole("button", { name: /Phê duyệt|Approve|批准|承認/i })).toHaveCount(0);

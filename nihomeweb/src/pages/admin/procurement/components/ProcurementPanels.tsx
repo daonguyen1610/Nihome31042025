@@ -1,5 +1,6 @@
 import { ControlCode } from "./ControlRecord";
 import { BoqUsageIndicator } from "@/components/admin/BoqUsageIndicator";
+import { WaitingForVariationBadge } from "@/components/admin/WaitingForVariationBadge";
 import { type ReactNode } from "react";
 import { Eye, PackageCheck, PackageMinus, Plus, Star } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -270,7 +271,14 @@ export const RequestPanel = ({
                   <td className="px-3 py-3 font-medium">
                     <ControlCode code={row.code} />
                   </td>
-                  <td className="px-3 py-3">{status(row.status)}</td>
+                  <td className="px-3 py-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {status(row.status)}
+                      {row.waitingForVariation && (
+                        <WaitingForVariationBadge sourceCode={row.waitingSourceCode} />
+                      )}
+                    </div>
+                  </td>
                   <td className="px-3 py-3">{formatDate(row.requiredAt)}</td>
                   <td className="px-3 py-3">
                     {row.siteRequesterName ?? `#${row.siteRequesterUserId}`}
@@ -329,7 +337,14 @@ export const RequestPanel = ({
             <MobileCard
               key={row.id}
               title={row.code}
-              badge={status(row.status)}
+              badge={
+                <div className="flex flex-wrap justify-end gap-2">
+                  {status(row.status)}
+                  {row.waitingForVariation && (
+                    <WaitingForVariationBadge sourceCode={row.waitingSourceCode} />
+                  )}
+                </div>
+              }
               actions={
                 <>
                   <Button asChild variant="outline" size="sm">

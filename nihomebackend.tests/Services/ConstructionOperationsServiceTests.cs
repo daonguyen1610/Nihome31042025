@@ -198,6 +198,8 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         Assert.Equal(ConstructionHandoffStatus.ReadyForProcurementAndFinance, approved.HandoffStatus);
         Assert.Equal("ConstructionResourceRequest", approved.HandoffEntityType);
         Assert.Equal(created.Id, approved.HandoffEntityId);
+        // A CM decision takes the project lock first; it must call nothing else.
+        _procurement.Verify(x => x.LockBoqReservationsAsync(ProjectId, It.IsAny<CancellationToken>()), Times.Once);
         _procurement.VerifyNoOtherCalls();
     }
 
@@ -223,6 +225,8 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         Assert.Equal(ConstructionReviewStatus.CmRejected, rejected!.Status);
         Assert.Equal(ConstructionHandoffStatus.NotReady, rejected.HandoffStatus);
         Assert.Null(rejected.HandoffEntityId);
+        // A CM decision takes the project lock first; it must call nothing else.
+        _procurement.Verify(x => x.LockBoqReservationsAsync(ProjectId, It.IsAny<CancellationToken>()), Times.Once);
         _procurement.VerifyNoOtherCalls();
     }
 
@@ -656,16 +660,19 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Material_resource_request_beyond_remaining_boq_is_blocked()
+    public async Task Material_resource_request_beyond_remaining_boq_is_saved_with_the_excess_shown()
     {
         var lineId = await SeedMaterialReferencesAsync(100m);
         SeedMaterialRequest(lineId, 60m);
 
-        var error = await Assert.ThrowsAsync<ConstructionOperationException>(
-            () => _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 40.5m), BchUserId, default));
+        var draft = await _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 40.5m), BchUserId, default);
 
+        var excess = Assert.Single((await _sut.GetResourceBoqExcessAsync(ProjectId, draft.Id, BchUserId, default))!);
+        Assert.Equal((40m, 0.5m), (excess.Sent, excess.Waiting));
+        // The older CM review flow does not split: it still refuses the whole request.
+        var error = await Assert.ThrowsAsync<ConstructionOperationException>(
+            () => _sut.SubmitResourceAsync(ProjectId, draft.Id, draft.RowVersion, BchUserId, default));
         Assert.Contains("vượt hạn mức BOQ", error.Message);
-        Assert.Empty(_db.ConstructionResourceRequests);
     }
 
     [Fact]
@@ -691,8 +698,9 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         await _sut.SubmitResourceAsync(ProjectId, first.Id, first.RowVersion, BchUserId, default);
 
         // NICON answer 9: the pending 60 counts, so 41 more would pass 100%.
+        var over = await _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 41m), BchUserId, default);
         await Assert.ThrowsAsync<ConstructionOperationException>(
-            () => _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 41m), BchUserId, default));
+            () => _sut.SubmitResourceAsync(ProjectId, over.Id, over.RowVersion, BchUserId, default));
         await _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 30m), BchUserId, default);
 
         var levels = (await _sut.ListResourcesAsync(ProjectId, default)).ToDictionary(x => x.Quantity, x => x.BoqUsageLevel);
@@ -715,12 +723,14 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
 
         // The direct MR and pending site request together use exactly 100%.
         Assert.Equal(BoqUsageLevel.Orange, Assert.Single(await _sut.ListResourcesAsync(ProjectId, default)).BoqUsageLevel);
+        var over = await _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 1m), BchUserId, default);
         await Assert.ThrowsAsync<ConstructionOperationException>(
-            () => _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 1m), BchUserId, default));
+            () => _sut.SubmitResourceAsync(ProjectId, over.Id, over.RowVersion, BchUserId, default));
 
         _db.MaterialRequests.Single().Status = next;
         await _db.SaveChangesAsync();
-        Assert.Equal(expected, Assert.Single(await _sut.ListResourcesAsync(ProjectId, default)).BoqUsageLevel);
+        Assert.Equal(expected,
+            (await _sut.ListResourcesAsync(ProjectId, default)).Single(x => x.Id == site.Id).BoqUsageLevel);
     }
 
     [Fact]

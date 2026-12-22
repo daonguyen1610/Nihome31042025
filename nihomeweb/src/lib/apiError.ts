@@ -7,6 +7,8 @@ export const kpiCodeKey = (code: string) =>
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
+export const BOQ_EXCESS_CONFIRM_REQUIRED = "BOQ_EXCESS_CONFIRM_REQUIRED";
+
 /**
  * Business errors with a stable code, and for some the values their message needs (a person,
  * a step, a role), so the reason reads in the user's language with those details. The one
@@ -46,6 +48,7 @@ const CODED_ERRORS: Record<string, string> = {
   CONTRACT_REVIEW_NOT_ALLOWED: "contracts.review.error.notEligible",
   CONTRACT_REVIEW_LOCKED: "contracts.review.error.locked",
   BOQ_LINE_NOT_SELECTABLE: "boqWorkbook.error.lineNotSelectable",
+  [BOQ_EXCESS_CONFIRM_REQUIRED]: "procurement.boqExcess.changed",
   CONTRACT_BOQ_CEILING_EXCEEDED: "contracts.boqCeiling.error.exceeded",
   CONTRACT_BOQ_CEILING_MODE_INVALID: "contracts.boqCeiling.error.modeInvalid",
   OPPORTUNITY_GATE1_REQUIRED: "opportunities.assessment.error.gateRequired",

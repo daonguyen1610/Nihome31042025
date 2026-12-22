@@ -14,7 +14,7 @@ namespace NihomeBackend.IntegrationTests.Controllers;
 /// Limit A of the NICON approval matrix (section 6): a material request up to it is approved by the
 /// project's PM, above it by BGĐ. Admin sets the limit; Cung ứng raises and sends the request.
 /// </summary>
-public sealed class MaterialRequestApprovalLimitTests(NihomeWebApplicationFactory factory) : IntegrationTestBase(factory)
+public sealed partial class MaterialRequestApprovalLimitTests(NihomeWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
     private const string LimitUrl = "/api/site-settings/procurement-limit";
     private const decimal UnitPrice = 1_000_000m;

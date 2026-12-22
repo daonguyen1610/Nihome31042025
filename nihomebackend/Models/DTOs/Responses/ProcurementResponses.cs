@@ -135,8 +135,14 @@ public class MaterialRequestResponse
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public string RowVersion { get; set; } = string.Empty;
+    // #740: the excess of this request waits for a variation order; the source is the request it was split from.
+    public bool WaitingForVariation { get; set; }
+    public string? WaitingSourceCode { get; set; }
     public List<MaterialRequestLineResponse> Lines { get; set; } = [];
 }
+
+/// <summary>A line that exceeds the remaining BOQ quantity: what is sent now and what waits for a variation order.</summary>
+public sealed record BoqExcessRow(int BoqLineId, string ItemCode, string Unit, decimal Requested, decimal Sent, decimal Waiting);
 
 public sealed record ResourceApprovalHistoryItem(int UserId, string State, string? Reason, DateTime At);
 

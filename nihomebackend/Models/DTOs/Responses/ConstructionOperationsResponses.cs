@@ -26,7 +26,9 @@ public sealed record ConstructionResourceRequestResponse(
     IReadOnlyList<QuoteApprovalStepResponse>? ApprovalSteps = null, decimal? SubmittedAmount = null,
     decimal? ApprovalLimit = null, bool SubmittedWithoutPrice = false, int? SubmittedByUserId = null,
     bool CanSiteCheck = false, bool CanReturnFromSiteCheck = false, bool CanWithdrawFromApproval = false,
-    IReadOnlyList<ResourceApprovalHistoryItem>? ApprovalHistory = null);
+    IReadOnlyList<ResourceApprovalHistoryItem>? ApprovalHistory = null,
+    // #740: the excess of this request waits for a variation order; the source is the request it was split from.
+    bool WaitingForVariation = false, string? WaitingSourceCode = null);
 
 public sealed record ConstructionResourceReferenceDataResponse(
     IReadOnlyList<ConstructionResourceBoqLineReferenceResponse> BoqLines,

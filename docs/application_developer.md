@@ -2505,8 +2505,18 @@ hạn mức không dương cũng thuộc mức Đỏ và không được chọn 
 và mã vật tư. Đề xuất BCH nháp chỉ cộng thêm số lượng của chính nó khi xem
 mức trên đề xuất đó. Cảnh báo xuất hiện khi chọn dòng BOQ, trên phiếu đã lưu và trên BOQ hiện hành.
 Xem cách tính số còn lại ở mục 11. Hai ngưỡng 85% và 95% chưa cấu hình được
-qua ADMIN. Chưa có thông báo theo mức, bước QS ghi dự báo hoặc cách tách phần
-vượt hạn mức để chờ VO.
+qua ADMIN. Chưa có bước QS ghi dự báo ở mức Cam.
+
+Phiếu vật tư vượt phần còn lại được lưu; khi trình, `BoqExcess` tách phiếu (#740).
+`GET .../material-requests/{id}/boq-excess` và `GET .../resource-requests/{id}/boq-excess`
+trả các dòng vượt `{ boqLineId, itemCode, unit, requested, sent, waiting }`. Lệnh trình
+gửi `confirmedBoqSplit: [{ boqLineId, sent }]` (mỗi dòng một lần; phần tử thiếu `sent`
+bị trả 400 lỗi dữ liệu). Thiếu xác nhận, lặp dòng hoặc khác số máy chủ tính thì
+trả `400 BOQ_EXCESS_CONFIRM_REQUIRED` kèm `params.rows`. Phiếu trả về có
+`waitingForVariation` và `waitingSourceCode`; lịch sử duyệt có `BoqExcessSplit` và
+`BoqExcessWaiting`. Duyệt VO gọi `BoqExcess.RelinkAsync` trong cùng giao dịch và khóa
+`procurement:mr-submit:{projectId}`. Máy và nhân công không tách.
+
 
 ---
 
@@ -2572,7 +2582,7 @@ Customer/Project/Contract tối thiểu (không có giá trị hợp đồng).
   Khóa tự nhả khi giao dịch kết thúc. Nếu hết thời gian chờ 15 giây, API trả 409.
 - Sau khi trình MR hoặc đề xuất BCH, `BoqLimitNotices` gửi thông báo trong ứng dụng cho dòng
   BOQ từ 85% (`procurement.boq-limit.yellow`) và từ 95% (`procurement.boq-limit.orange`). Người
-  nhận lọc theo quyền trong thành viên dự án. Bảng `notifications` (`ProjectBoqLine`) chống lặp.
+  nhận lọc theo quyền trong thành viên dự án. Bảng `notifications` (`ProjectBoqLine`) chống lặp. Mức Đỏ (`procurement.boq-limit.red`) và báo VO đã duyệt (`procurement.boq-limit.released`) gắn với phiếu chờ VO.
 - `PendingSiteCheck` chỉ chuyển `Submitted` khi Chỉ huy trưởng đã chọn xác nhận qua
   `POST /{id}/site-check`. Người có quyền trả hoặc người lập rút phiếu phải ghi lý do.
   Cả hai đường chuyển sang `ReturnedForRevision`. Mở chi tiết để đọc các lần gửi,
