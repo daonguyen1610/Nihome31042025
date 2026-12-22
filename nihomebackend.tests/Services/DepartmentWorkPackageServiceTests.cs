@@ -1084,7 +1084,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task RestoreDisabledTask_RejectsAfterThirtyDays()
+    public async Task RestoreDisabledTask_RejectsAfterTheStoredDeadline()
     {
         var package = await _service.CreateAsync(ProjectRequest(), _pm.Id);
         var task = await _service.AddTaskAsync(package.Id,
@@ -1092,6 +1092,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         var stored = await _db.DepartmentWorkTasks.SingleAsync(item => item.Id == task.Id);
         stored.Status = WorkTaskStatus.Disabled;
         stored.DisabledAt = DateTime.UtcNow.AddDays(-31);
+        stored.RestoreUntil = DateTime.UtcNow.AddDays(-1);
         stored.DisabledByUserId = _warehouseStaff.Id;
         stored.DisabledRootTaskId = task.Id;
         stored.StatusBeforeDisabled = WorkTaskStatus.Planned;
@@ -1100,7 +1101,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         var error = await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() =>
             _service.RestoreTaskAsync(package.Id, task.Id, CrmConcurrency.Encode(stored.RowVersion), _warehouseStaff.Id));
 
-        Assert.Contains("30 ngày", error.Message);
+        Assert.Contains("Thời hạn khôi phục đã hết", error.Message);
         Assert.Equal(WorkTaskStatus.Disabled,
             (await _db.DepartmentWorkTasks.SingleAsync(item => item.Id == task.Id)).Status);
     }
@@ -1114,6 +1115,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         var stored = await _db.DepartmentWorkTasks.SingleAsync(item => item.Id == task.Id);
         stored.Status = WorkTaskStatus.Disabled;
         stored.DisabledAt = DateTime.UtcNow.AddDays(-31);
+        stored.RestoreUntil = DateTime.UtcNow.AddDays(-1);
         stored.DisabledByUserId = _warehouseStaff.Id;
         stored.DisabledRootTaskId = task.Id;
         stored.StatusBeforeDisabled = WorkTaskStatus.Planned;
@@ -1127,6 +1129,21 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             item => item.Action == "PermanentlyDeletedAfterRetention");
     }
 
+    [Fact]
+    public async Task DisableTask_StoresTheDeadlineFromTheRetentionSettingOfThatDay()
+    {
+        _db.SiteSettings.Add(new SiteSettings { ArchiveRetentionDays = 7 });
+        await _db.SaveChangesAsync();
+        var package = await _service.CreateAsync(ProjectRequest(), _pm.Id);
+        var task = await _service.AddTaskAsync(package.Id,
+            TaskRequest(_warehouseStaff.Id, _procurementLead.Id, "SUP-16"), _procurementLead.Id);
+        var stored = await _db.DepartmentWorkTasks.SingleAsync(item => item.Id == task.Id);
+
+        await _service.DisableTaskAsync(package.Id, task.Id, CrmConcurrency.Encode(stored.RowVersion), _procurementLead.Id);
+
+        Assert.Equal(7, (stored.RestoreUntil!.Value - stored.DisabledAt!.Value).TotalDays, 3);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -1138,6 +1155,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         var stored = await _db.DepartmentWorkTasks.SingleAsync(item => item.Id == task.Id);
         stored.Status = WorkTaskStatus.Disabled;
         stored.DisabledAt = DateTime.UtcNow;
+        stored.RestoreUntil = DateTime.UtcNow.AddDays(30);
         stored.DisabledByUserId = _warehouseStaff.Id;
         stored.DisabledRootTaskId = task.Id;
         stored.StatusBeforeDisabled = WorkTaskStatus.Planned;

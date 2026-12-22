@@ -12,6 +12,12 @@ public class SiteDiaryResponse
     public string? DesignProjectName { get; set; }
 
     public DateOnly DiaryDate { get; set; }
+    // Kept ahead of the long text so the capped audit payload still holds them.
+    public string Status { get; set; } = "Draft";
+    public DateTime? ArchivedAt { get; set; }
+    public string? ArchivedByName { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
     public string WeatherCode { get; set; } = string.Empty;
     public string? WeatherLabel { get; set; }
     public string? WeatherNote { get; set; }
@@ -28,8 +34,6 @@ public class SiteDiaryResponse
     public string WorkPerformed { get; set; } = string.Empty;
     public string? Incidents { get; set; }
     public string? Note { get; set; }
-
-    public string Status { get; set; } = "Draft";
 
     public DateTime? SubmittedAt { get; set; }
     public int? SubmittedByUserId { get; set; }
@@ -54,15 +58,16 @@ public class SiteDiaryListResponse
     public Dictionary<string, int> StatusCounts { get; set; } = new();
 }
 
-public class SiteDiaryBulkDeleteResponse
+public class SiteDiaryBulkArchiveResponse
 {
     public int Requested { get; set; }
-    public int Deleted { get; set; }
-    public List<SiteDiaryBulkDeleteFailure> Failures { get; set; } = new();
+    public List<int> ArchivedIds { get; set; } = new();
+    public List<SiteDiaryBulkArchiveFailure> Failures { get; set; } = new();
 }
 
-public class SiteDiaryBulkDeleteFailure
+public class SiteDiaryBulkArchiveFailure
 {
     public int Id { get; set; }
     public string Message { get; set; } = string.Empty;
+    public string? Code { get; set; }
 }

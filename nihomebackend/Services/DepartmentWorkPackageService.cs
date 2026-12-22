@@ -1822,7 +1822,7 @@ public sealed partial class DepartmentWorkPackageService(
                     .Select(link => link.PredecessorTaskId).ToList()
                 : [],
             DisabledAt = task.DisabledAt,
-            RestoreUntil = task.DisabledAt?.AddDays(30),
+            RestoreUntil = task.RestoreUntil,
             IsDisabledRoot = task.Status == WorkTaskStatus.Disabled && task.DisabledRootTaskId == task.Id,
             CanUpdateProgress = task.Status != WorkTaskStatus.Disabled && !hasSubtasks && IsTenderMutable(task.WorkPackage) &&
                 task.Status != WorkTaskStatus.Verified &&
@@ -1835,7 +1835,7 @@ public sealed partial class DepartmentWorkPackageService(
                 task.WorkPackage.Status is not (WorkPackageStatus.Completed or WorkPackageStatus.Cancelled) &&
                 (admin || task.AssigneeUserId == callerUserId || callerGroupId == task.DepartmentRoleGroupId || isProjectManager),
             CanRestore = task.Status == WorkTaskStatus.Disabled && task.DisabledRootTaskId == task.Id &&
-                task.DisabledAt.HasValue && task.DisabledAt.Value.AddDays(30) > DateTime.UtcNow &&
+                task.RestoreUntil > DateTime.UtcNow &&
                 IsTenderMutable(task.WorkPackage) && task.WorkPackage.Status is not (WorkPackageStatus.Completed or WorkPackageStatus.Cancelled) &&
                 (admin || task.AssigneeUserId == callerUserId || callerGroupId == task.DepartmentRoleGroupId || isProjectManager),
             CanPermanentlyDelete = task.Status == WorkTaskStatus.Disabled && task.DisabledRootTaskId == task.Id &&

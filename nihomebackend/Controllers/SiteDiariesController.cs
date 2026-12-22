@@ -24,6 +24,7 @@ namespace NihomeBackend.Controllers;
 public class SiteDiariesController(
     ISiteDiaryService svc,
     IProjectAccessService projectAccess,
+    IPermissionService permissions,
     IAuditLogger audit) : ControllerBase
 {
     [HttpGet]
@@ -186,56 +187,148 @@ public class SiteDiariesController(
         }
     }
 
+    [HttpPost("{id:int}/archive")]
+    [RequirePermission("construction.diary", "archive")]
+    public async Task<IActionResult> Archive(int id, [FromBody] ArchiveSiteDiaryRequest request, CancellationToken ct)
+    {
+        if (!await CanAccessAsync([id], ct)) return NotFound();
+        if (GetUserId() is not { } userId) return Unauthorized();
+        try
+        {
+            if (!await svc.ArchiveAsync(id, request.Reason, userId, await HasConfirmAsync(userId, ct), ct))
+                return NotFound();
+            await LogArchiveAsync("site-diary.archive", id);
+            return NoContent();
+        }
+        catch (SiteDiaryOperationException ex)
+        {
+            return Rejected(ex);
+        }
+    }
+
+    [HttpPost("bulk-archive")]
+    [RequirePermission("construction.diary", "archive")]
+    public async Task<ActionResult<SiteDiaryBulkArchiveResponse>> BulkArchive(
+        [FromBody] BulkArchiveSiteDiariesRequest request, CancellationToken ct)
+    {
+        if (!await CanAccessAsync(request.Ids ?? [], ct)) return NotFound();
+        if (GetUserId() is not { } userId) return Unauthorized();
+        try
+        {
+            var result = await svc.BulkArchiveAsync(
+                request.Ids ?? [], request.Reason, userId, await HasConfirmAsync(userId, ct), ct);
+            foreach (var id in result.ArchivedIds) await LogArchiveAsync("site-diary.archive", id);
+            return Ok(result);
+        }
+        catch (SiteDiaryOperationException ex)
+        {
+            return Rejected(ex);
+        }
+    }
+
+    [HttpPost("{id:int}/restore")]
+    [RequirePermission("construction.diary", "restore")]
+    public async Task<ActionResult<SiteDiaryResponse>> Restore(int id, CancellationToken ct)
+    {
+        if (!await CanAccessAsync([id], ct)) return NotFound();
+        if (GetUserId() is not { } userId) return Unauthorized();
+        try
+        {
+            var archived = await svc.GetAsync(id, ct);
+            var restored = await svc.RestoreAsync(id, userId, await HasConfirmAsync(userId, ct), ct);
+            if (restored is null) return NotFound();
+            audit.Log(new AuditEvent
+            {
+                Action = "site-diary.restore",
+                ResourceType = EntityTypes.SiteDiary,
+                ResourceId = id.ToString(),
+                Message = $"Site diary #{id} restored.",
+                OldValue = archived,
+            });
+            return Ok(restored);
+        }
+        catch (SiteDiaryOperationException ex)
+        {
+            return Rejected(ex);
+        }
+        catch (Exception ex) when (SqlErrors.IsDeadlock(ex))
+        {
+            return Retry();
+        }
+    }
+
+    [HttpGet("{id:int}/deletion-impact")]
+    [RequirePermission("construction.diary", "purge")]
+    public async Task<ActionResult<DeletionImpactResponse>> DeletionImpact(int id, CancellationToken ct)
+    {
+        if (!await CanAccessAsync([id], ct)) return NotFound();
+        try
+        {
+            var impact = await svc.GetDeletionImpactAsync(id, ct);
+            return impact is null ? NotFound() : Ok(impact);
+        }
+        catch (SiteDiaryOperationException ex)
+        {
+            return Rejected(ex);
+        }
+    }
+
     [HttpDelete("{id:int}")]
-    [RequirePermission("construction.diary", "manage")]
-    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    [RequirePermission("construction.diary", "purge")]
+    public async Task<IActionResult> Delete(int id, [FromBody] ConfirmDeletionRequest request, CancellationToken ct)
     {
         if (!await CanAccessAsync([id], ct)) return NotFound();
         try
         {
             var snapshot = await svc.GetAsync(id, ct);
-            if (snapshot is null) return NotFound();
-            var removed = await svc.DeleteAsync(id, ct);
-            if (!removed) return NotFound();
+            if (snapshot is null || !await svc.PurgeAsync(id, request, ct)) return NotFound();
             audit.Log(new AuditEvent
             {
-                Action = "site-diary.delete",
+                Action = "site-diary.purge",
                 ResourceType = EntityTypes.SiteDiary,
                 ResourceId = id.ToString(),
-                Message = $"Site diary #{id} deleted.",
+                Message = $"Site diary #{id} permanently deleted.",
                 OldValue = snapshot,
             });
             return NoContent();
         }
         catch (SiteDiaryOperationException ex)
         {
-            return BadRequest(new { message = ex.Message, code = ex.Code });
+            return Rejected(ex);
+        }
+        catch (DeletionPlanChangedException ex)
+        {
+            return Conflict(new { message = ex.Message, code = SiteDiaryService.DeletionPlanChangedCode });
+        }
+        catch (Exception ex) when (SqlErrors.IsDeadlock(ex))
+        {
+            return Retry();
         }
     }
 
-    [HttpPost("bulk-delete")]
-    [RequirePermission("construction.diary", "manage")]
-    public async Task<ActionResult<SiteDiaryBulkDeleteResponse>> BulkDelete(
-        [FromBody] BulkDeleteSiteDiariesRequest request, CancellationToken ct)
+    // The response carries the reason, the restore deadline and the status the diary keeps.
+    // Runs after the commit, so it ignores the request token.
+    private async Task LogArchiveAsync(string action, int id) => audit.Log(new AuditEvent
     {
-        if (!await CanAccessAsync(request.Ids ?? [], ct)) return NotFound();
-        try
-        {
-            var result = await svc.BulkDeleteAsync(request.Ids ?? new List<int>(), ct);
-            audit.Log(new AuditEvent
-            {
-                Action = "site-diary.bulk-delete",
-                ResourceType = EntityTypes.SiteDiary,
-                Message = $"Bulk delete requested={result.Requested} deleted={result.Deleted} failed={result.Failures.Count}.",
-                NewValue = result,
-            });
-            return Ok(result);
-        }
-        catch (SiteDiaryOperationException ex)
-        {
-            return BadRequest(new { message = ex.Message, code = ex.Code });
-        }
-    }
+        Action = action,
+        ResourceType = EntityTypes.SiteDiary,
+        ResourceId = id.ToString(),
+        Message = $"Site diary #{id} archived.",
+        NewValue = await svc.GetAsync(id, CancellationToken.None),
+    });
+
+    private ConflictObjectResult Retry() => Conflict(new { code = SqlErrors.RetryCode, message = SqlErrors.RetryMessage });
+
+    private Task<bool> HasConfirmAsync(int userId, CancellationToken ct) =>
+        permissions.HasAsync(userId, "construction.diary.confirm", ct);
+
+    private ObjectResult Rejected(SiteDiaryOperationException ex) =>
+        ex.Code == SiteDiaryService.LockedNeedsConfirmCode
+            ? StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message, code = ex.Code })
+        : ex.Code is SiteDiaryService.RestoreExpiredCode or SiteDiaryService.RestoreDateTakenCode
+            or SiteDiaryService.AlreadyArchivedCode
+            ? Conflict(new { message = ex.Message, code = ex.Code })
+            : BadRequest(new { message = ex.Message, code = ex.Code });
 
     private async Task<bool> CanAccessAsync(IEnumerable<int> ids, CancellationToken ct) =>
         GetUserId() is { } userId &&

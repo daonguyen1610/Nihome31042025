@@ -4,6 +4,182 @@
   { "key": "common.confirm", "category": "common", "vi": "Xác nhận", "en": "Confirm", "zh": "确认", "ja": "確認" },
 
   { "key": "siteDiary.title", "category": "siteDiary", "vi": "Nhật ký công trường", "en": "Site diary", "zh": "施工日志", "ja": "現場日誌" },
+  {
+    "key": "siteDiary.viewActive",
+    "category": "siteDiary",
+    "vi": "Đang dùng",
+    "en": "Active",
+    "zh": "使用中",
+    "ja": "使用中"
+  },
+  {
+    "key": "siteDiary.viewArchived",
+    "category": "siteDiary",
+    "vi": "Lưu trữ",
+    "en": "Archive",
+    "zh": "归档",
+    "ja": "アーカイブ"
+  },
+  {
+    "key": "siteDiary.status.archived",
+    "category": "siteDiary",
+    "vi": "Đã lưu trữ",
+    "en": "Archived",
+    "zh": "已归档",
+    "ja": "アーカイブ済み"
+  },
+  {
+    "key": "siteDiary.emptyArchived",
+    "category": "siteDiary",
+    "vi": "Không có nhật ký đã lưu trữ phù hợp.",
+    "en": "No matching archived diaries.",
+    "zh": "没有符合条件的已归档日志。",
+    "ja": "条件に合うアーカイブ済みの日誌はありません。"
+  },
+  {
+    "key": "siteDiary.action.archive",
+    "category": "siteDiary",
+    "vi": "Lưu trữ nhật ký",
+    "en": "Archive diary",
+    "zh": "归档日志",
+    "ja": "日誌をアーカイブ"
+  },
+  {
+    "key": "siteDiary.action.bulkArchive",
+    "category": "siteDiary",
+    "vi": "Lưu trữ nhật ký đã chọn",
+    "en": "Archive selected diaries",
+    "zh": "归档所选日志",
+    "ja": "選択した日誌をアーカイブ"
+  },
+  {
+    "key": "siteDiary.action.restore",
+    "category": "siteDiary",
+    "vi": "Khôi phục nhật ký",
+    "en": "Restore diary",
+    "zh": "恢复日志",
+    "ja": "日誌を復元"
+  },
+  {
+    "key": "siteDiary.archiveReason",
+    "category": "siteDiary",
+    "vi": "Lý do lưu trữ",
+    "en": "Archive reason",
+    "zh": "归档原因",
+    "ja": "アーカイブの理由"
+  },
+  {
+    "key": "siteDiary.archiveReasonValue",
+    "category": "siteDiary",
+    "vi": "Lý do lưu trữ: {reason}",
+    "en": "Archive reason: {reason}",
+    "zh": "归档原因：{reason}",
+    "ja": "アーカイブの理由：{reason}"
+  },
+  {
+    "key": "siteDiary.restoreUntil",
+    "category": "siteDiary",
+    "vi": "Hạn khôi phục: {date}",
+    "en": "Restore deadline: {date}",
+    "zh": "恢复截止时间：{date}",
+    "ja": "復元期限：{date}"
+  },
+  {
+    "key": "siteDiary.confirmArchive",
+    "category": "siteDiary",
+    "vi": "Nhật ký ngày {date} sẽ chuyển vào lưu trữ.",
+    "en": "The diary for {date} will move to the archive.",
+    "zh": "{date} 的日志将移入归档。",
+    "ja": "{date} の日誌をアーカイブに移します。"
+  },
+  {
+    "key": "siteDiary.confirmBulkArchive",
+    "category": "siteDiary",
+    "vi": "{count} nhật ký đã chọn sẽ chuyển vào lưu trữ và dùng cùng một lý do.",
+    "en": "The {count} selected diaries will move to the archive with the same reason.",
+    "zh": "所选 {count} 份日志将使用同一个原因归档。",
+    "ja": "選択した {count} 件の日誌を同じ理由でアーカイブに移します。"
+  },
+  {
+    "key": "siteDiary.confirmRestore",
+    "category": "siteDiary",
+    "vi": "Nhật ký ngày {date} sẽ về danh sách đang dùng với trạng thái cũ.",
+    "en": "The diary for {date} will return to the active list in its previous status.",
+    "zh": "{date} 的日志将按原状态恢复到使用中列表。",
+    "ja": "{date} の日誌を元の状態で使用中の一覧に戻します。"
+  },
+  {
+    "key": "siteDiary.archived",
+    "category": "siteDiary",
+    "vi": "Đã lưu trữ nhật ký",
+    "en": "Diary archived",
+    "zh": "日志已归档",
+    "ja": "日誌をアーカイブしました"
+  },
+  {
+    "key": "siteDiary.restored",
+    "category": "siteDiary",
+    "vi": "Đã khôi phục nhật ký",
+    "en": "Diary restored",
+    "zh": "日志已恢复",
+    "ja": "日誌を復元しました"
+  },
+  {
+    "key": "siteDiary.bulkArchived",
+    "category": "siteDiary",
+    "vi": "Đã lưu trữ {archived}/{requested} nhật ký",
+    "en": "Archived {archived} of {requested} diaries",
+    "zh": "已归档 {requested} 份日志中的 {archived} 份",
+    "ja": "{requested} 件中 {archived} 件の日誌をアーカイブしました"
+  },
+  {
+    "key": "siteDiary.bulkArchiveUnavailable",
+    "category": "siteDiary",
+    "vi": "Nhật ký số {id} đã được lưu trữ hoặc không còn tồn tại.",
+    "en": "Diary {id} is already archived or no longer exists.",
+    "zh": "日志 {id} 已归档或已不存在。",
+    "ja": "日誌 {id} はアーカイブ済みか、すでに存在しません。"
+  },
+  {
+    "key": "siteDiary.error.archiveReasonInvalid",
+    "category": "siteDiary",
+    "vi": "Nhập lý do dài từ 3 đến 500 ký tự.",
+    "en": "Enter a reason between 3 and 500 characters.",
+    "zh": "请输入 3 至 500 个字符的原因。",
+    "ja": "理由を3～500文字で入力してください。"
+  },
+  {
+    "key": "siteDiary.error.alreadyArchived",
+    "category": "siteDiary",
+    "vi": "Nhật ký này đã được lưu trữ. Khôi phục trước khi thao tác tiếp.",
+    "en": "This diary is already archived. Restore it before continuing.",
+    "zh": "此日志已归档。请先恢复后再操作。",
+    "ja": "この日誌はすでにアーカイブ済みです。操作する前に復元してください。"
+  },
+  {
+    "key": "siteDiary.error.restoreDateTaken",
+    "category": "siteDiary",
+    "vi": "Dự án đã có nhật ký đang dùng cho ngày này. Hãy lưu trữ nhật ký đó trước khi khôi phục.",
+    "en": "This project already has an active diary for this date. Archive it before restoring this diary.",
+    "zh": "该项目在这一天已有使用中的日志。请先将该日志归档，再恢复此日志。",
+    "ja": "このプロジェクトには同日の使用中の日誌があります。先にその日誌をアーカイブしてください。"
+  },
+  {
+    "key": "siteDiary.error.restoreExpired",
+    "category": "siteDiary",
+    "vi": "Đã hết hạn nên không khôi phục được nhật ký này nữa.",
+    "en": "The restore deadline has passed, so this diary can no longer be restored.",
+    "zh": "恢复期限已过，无法再恢复此日志。",
+    "ja": "復元期限が過ぎたため、この日誌は復元できません。"
+  },
+  {
+    "key": "siteDiary.error.notArchived",
+    "category": "siteDiary",
+    "vi": "Nhật ký này hiện không nằm trong lưu trữ. Tải lại danh sách.",
+    "en": "This diary is outside the archive. Reload the list.",
+    "zh": "此日志目前未归档。请刷新列表。",
+    "ja": "この日誌は現在アーカイブされていません。一覧を再読み込みしてください。"
+  },
   { "key": "siteDiary.subtitle", "category": "siteDiary", "vi": "Ghi nhật ký thi công hằng ngày: thời tiết, nhân sự, công việc, vật tư, sự cố.", "en": "Daily construction log: weather, headcount, work performed, materials, incidents.", "zh": "日常施工记录：天气、人员、工作内容、材料、事故。", "ja": "日々の施工記録：天候・人員・作業内容・資材・事故。" },
   { "key": "siteDiary.empty", "category": "siteDiary", "vi": "Chưa có nhật ký nào. Tạo nhật ký cho hôm nay.", "en": "No diary entries yet. Create today's entry.", "zh": "尚无日志 — 创建今天的第一份记录。", "ja": "まだ日誌がありません — 本日の記録を作成してください。" },
   { "key": "siteDiary.new", "category": "siteDiary", "vi": "Tạo nhật ký", "en": "New diary", "zh": "新建日志", "ja": "新規日誌" },
@@ -11,11 +187,9 @@
   { "key": "siteDiary.edit", "category": "siteDiary", "vi": "Chỉnh sửa nhật ký", "en": "Edit diary", "zh": "编辑日志", "ja": "日誌を編集" },
   { "key": "siteDiary.created", "category": "siteDiary", "vi": "Đã tạo nhật ký", "en": "Diary created", "zh": "日志已创建", "ja": "日誌を作成しました" },
   { "key": "siteDiary.updated", "category": "siteDiary", "vi": "Đã cập nhật nhật ký", "en": "Diary updated", "zh": "日志已更新", "ja": "日誌を更新しました" },
-  { "key": "siteDiary.deleted", "category": "siteDiary", "vi": "Đã xoá nhật ký", "en": "Diary deleted", "zh": "日志已删除", "ja": "日誌を削除しました" },
   { "key": "siteDiary.submitted", "category": "siteDiary", "vi": "Đã gửi nhật ký để xác nhận", "en": "Diary submitted for confirmation", "zh": "日志已提交确认", "ja": "日誌を確認へ提出しました" },
   { "key": "siteDiary.confirmed", "category": "siteDiary", "vi": "Đã xác nhận nhật ký", "en": "Diary confirmed", "zh": "日志已确认", "ja": "日誌を確認しました" },
   { "key": "siteDiary.reopened", "category": "siteDiary", "vi": "Đã mở lại nhật ký về Nháp", "en": "Diary reopened to Draft", "zh": "日志已重新打开为草稿", "ja": "日誌を下書きに戻しました" },
-  { "key": "siteDiary.bulkDeleted", "category": "siteDiary", "vi": "Đã xoá {deleted}/{requested} nhật ký", "en": "Deleted {deleted}/{requested} diaries", "zh": "已删除 {deleted}/{requested} 份日志", "ja": "{deleted}/{requested} 件の日誌を削除しました" },
 
   { "key": "siteDiary.field.project", "category": "siteDiary", "vi": "Dự án", "en": "Project", "zh": "项目", "ja": "案件" },
   { "key": "siteDiary.field.date", "category": "siteDiary", "vi": "Ngày", "en": "Date", "zh": "日期", "ja": "日付" },
@@ -42,8 +216,6 @@
   { "key": "siteDiary.action.submit", "category": "siteDiary", "vi": "Gửi duyệt", "en": "Submit for confirmation", "zh": "提交确认", "ja": "確認へ提出" },
   { "key": "siteDiary.action.confirm", "category": "siteDiary", "vi": "Xác nhận", "en": "Confirm", "zh": "确认", "ja": "確認" },
   { "key": "siteDiary.action.reopen", "category": "siteDiary", "vi": "Mở lại về Nháp", "en": "Reopen to Draft", "zh": "重新打开为草稿", "ja": "下書きに戻す" },
-  { "key": "siteDiary.action.delete", "category": "siteDiary", "vi": "Xoá nhật ký", "en": "Delete diary", "zh": "删除日志", "ja": "日誌を削除" },
-  { "key": "siteDiary.action.bulkDelete", "category": "siteDiary", "vi": "Xoá đã chọn", "en": "Delete selected", "zh": "删除所选", "ja": "選択項目を削除" },
   { "key": "siteDiary.action.selectAll", "category": "siteDiary", "vi": "Chọn tất cả", "en": "Select all", "zh": "全选", "ja": "すべて選択" },
   { "key": "siteDiary.action.draftOnly", "category": "siteDiary", "vi": "Chỉ nhật ký Nháp mới được chỉnh sửa. Hãy mở lại nhật ký nếu cần thay đổi nội dung.", "en": "Only Draft diaries can be edited. Reopen the diary before changing its content.", "zh": "只有草稿日志可以编辑。如需更改内容，请先重新打开日志。", "ja": "編集できるのは下書きの日誌のみです。内容を変更する場合は先に下書きへ戻してください。" },
 
@@ -64,12 +236,26 @@
   { "key": "siteDiary.form.projectRequired", "category": "siteDiary", "vi": "Vui lòng chọn dự án.", "en": "Please select a project.", "zh": "请选择项目。", "ja": "案件を選択してください。" },
   { "key": "siteDiary.form.hint", "category": "siteDiary", "vi": "Điền thông tin cho một ngày. Sau khi lưu, hãy Gửi duyệt để PM xác nhận.", "en": "Enter the details for one calendar day. After saving, Submit for the PM to confirm.", "zh": "填写单日信息。保存后请提交由项目经理确认。", "ja": "1日分の情報を入力してください。保存後、PMに確認を提出します。" },
 
-  { "key": "siteDiary.confirmDelete", "category": "siteDiary", "vi": "Xóa vĩnh viễn nhật ký ngày {date}, kể cả khi đã gửi hoặc xác nhận? Dữ liệu sẽ không thể khôi phục.", "en": "Permanently delete the {date} diary, even if it was submitted or confirmed? The data cannot be recovered.", "zh": "永久删除 {date} 的日志，即使它已提交或确认？数据将无法恢复。", "ja": "提出済み・確認済みの場合も含め、{date} の日誌を完全に削除しますか？データは復元できません。" },
-  { "key": "siteDiary.confirmBulkDelete", "category": "siteDiary", "vi": "Xóa vĩnh viễn {count} nhật ký đã chọn ở mọi trạng thái? Dữ liệu sẽ không thể khôi phục.", "en": "Permanently delete {count} selected diaries in any status? The data cannot be recovered.", "zh": "永久删除所选 {count} 份任意状态的日志？数据将无法恢复。", "ja": "状態に関係なく、選択された {count} 件の日誌を完全に削除しますか？データは復元できません。" },
   { "key": "siteDiary.confirmSubmit", "category": "siteDiary", "vi": "Gửi nhật ký ngày {date} để PM xác nhận?", "en": "Submit the {date} diary for PM confirmation?", "zh": "提交 {date} 的日志给项目经理确认？", "ja": "{date} の日誌をPMの確認に提出しますか？" },
   { "key": "siteDiary.confirmConfirm", "category": "siteDiary", "vi": "Xác nhận nhật ký ngày {date}? Sau xác nhận sẽ khoá chỉnh sửa.", "en": "Confirm the {date} diary? Editing will be locked afterwards.", "zh": "确认 {date} 的日志？确认后将锁定编辑。", "ja": "{date} の日誌を確認しますか？確認後は編集がロックされます。" },
   { "key": "siteDiary.confirmReopen", "category": "siteDiary", "vi": "Mở lại nhật ký ngày {date} về trạng thái Nháp?", "en": "Reopen the {date} diary back to Draft?", "zh": "将 {date} 的日志重新打开为草稿？", "ja": "{date} の日誌を下書きに戻しますか？" },
   { "key": "siteDiary.error.selfConfirm", "category": "siteDiary", "vi": "Người lập hoặc người gửi nhật ký không tự xác nhận được. Nhờ PM khác hoặc Phòng CM xác nhận.", "en": "The person who wrote or submitted the diary cannot confirm it. Ask another PM or the CM department to confirm it.", "zh": "日志的编写人或提交人不能自行确认。请其他项目经理或CM部门确认。", "ja": "日誌の作成者または提出者は自分で確認できません。別のPMまたはCM部門に確認を依頼してください。" },
   {"key": "siteDiary.error.dateTaken", "category": "siteDiary", "vi": "Dự án đã có nhật ký cho ngày này. Mở nhật ký đó để sửa, hoặc chọn ngày khác.", "en": "This Project already has a diary for this date. Open that diary to edit it, or choose another date.", "zh": "本项目在该日期已有施工日志。请打开该日志进行修改，或选择其他日期。", "ja": "このプロジェクトにはこの日付の施工日誌が既にあります。その日誌を開いて編集するか、別の日付を選択してください。"},
-  {"key": "siteDiary.error.handoverRequired", "category": "siteDiary", "vi": "Dự án chưa có biên bản giao nhận mặt bằng (BB-04) nên chưa mở được nhật ký công trường. Gắn BB-04 trong mục Điều kiện khởi công của dự án rồi thử lại.", "en": "This project has no site handover minutes (BB-04), so the site diary cannot be opened yet. Attach BB-04 in the project's Start conditions section, then try again.", "zh": "该项目尚无场地移交记录（BB-04），暂时无法开启施工日志。请在项目的“开工条件”中附上BB-04后重试。", "ja": "このプロジェクトには現場引渡し記録（BB-04）がないため、施工日誌をまだ開始できません。プロジェクトの「着工条件」にBB-04を添付してから再度お試しください。"}
+  {"key": "siteDiary.error.handoverRequired", "category": "siteDiary", "vi": "Dự án chưa có biên bản giao nhận mặt bằng (BB-04) nên chưa mở được nhật ký công trường. Gắn BB-04 trong mục Điều kiện khởi công của dự án rồi thử lại.", "en": "This project has no site handover minutes (BB-04), so the site diary cannot be opened yet. Attach BB-04 in the project's Start conditions section, then try again.", "zh": "该项目尚无场地移交记录（BB-04），暂时无法开启施工日志。请在项目的“开工条件”中附上BB-04后重试。", "ja": "このプロジェクトには現場引渡し記録（BB-04）がないため、施工日誌をまだ開始できません。プロジェクトの「着工条件」にBB-04を添付してから再度お試しください。"},
+  {
+    "key": "siteDiary.error.lockedNeedsConfirm",
+    "category": "siteDiary",
+    "vi": "Nhật ký đã gửi hoặc đã xác nhận: cần thêm quyền xác nhận nhật ký để lưu trữ hoặc khôi phục. Hãy nhờ người có quyền này thực hiện.",
+    "en": "This diary is submitted or confirmed: archiving or restoring it also needs the diary confirm permission. Ask someone who holds it.",
+    "zh": "该日志已提交或已确认：归档或恢复还需要日志确认权限。请让有该权限的人员操作。",
+    "ja": "この日誌は提出済みまたは確認済みです。アーカイブや復元には日誌の確認権限も必要です。権限を持つ担当者に依頼してください。"
+  },
+  {
+    "key": "siteDiary.error.deletionPlanChanged",
+    "category": "siteDiary",
+    "vi": "Nhật ký vừa thay đổi. Đóng hộp thoại rồi mở lại để kiểm tra trước khi xoá.",
+    "en": "The diary has just changed. Close this dialog and open it again to review before deleting.",
+    "zh": "日志刚刚发生变化。请关闭对话框后重新打开，核对后再删除。",
+    "ja": "日誌が変更されました。ダイアログを閉じて開き直し、確認してから削除してください。"
+  }
 ]

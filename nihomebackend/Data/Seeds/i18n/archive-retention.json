@@ -1,0 +1,42 @@
+[
+  {
+    "key": "archiveRetention.title",
+    "category": "settingsCenter",
+    "vi": "Thời hạn khôi phục",
+    "en": "Restore period",
+    "zh": "恢复期限",
+    "ja": "復元期間"
+  },
+  {
+    "key": "archiveRetention.description",
+    "category": "settingsCenter",
+    "vi": "Đặt số ngày được khôi phục nhật ký sau khi lưu trữ. Đây cũng là số ngày giữ đầu việc phòng ban đã vô hiệu hóa trước khi hệ thống xóa vĩnh viễn. Thay đổi chỉ áp dụng cho lần lưu trữ hoặc vô hiệu hóa sau.",
+    "en": "Set how many days diaries can be restored after archiving. The system keeps disabled department tasks for the same period before permanently deleting them. Changes apply to future archives and disables only.",
+    "zh": "设置日志归档后可恢复的天数。已停用的部门任务也保留相同天数，之后由系统永久删除。更改仅适用于之后归档的日志和停用的任务。",
+    "ja": "日誌をアーカイブしてから復元できる日数を設定します。無効にした部門タスクも同じ日数だけ保持され、その後システムが完全に削除します。変更は今後のアーカイブと無効化にのみ適用されます。"
+  },
+  {
+    "key": "archiveRetention.days",
+    "category": "settingsCenter",
+    "vi": "Số ngày được khôi phục",
+    "en": "Days allowed to restore",
+    "zh": "可恢复天数",
+    "ja": "復元できる日数"
+  },
+  {
+    "key": "archiveRetention.saved",
+    "category": "settingsCenter",
+    "vi": "Đã lưu thời hạn khôi phục",
+    "en": "Restore period saved",
+    "zh": "已保存恢复期限",
+    "ja": "復元期間を保存しました"
+  },
+  {
+    "key": "archiveRetention.error.invalidDays",
+    "category": "settingsCenter",
+    "vi": "Nhập số nguyên từ 1 đến {max}.",
+    "en": "Enter a whole number from 1 to {max}.",
+    "zh": "请输入 1 至 {max} 之间的整数。",
+    "ja": "1～{max} の整数を入力してください。"
+  }
+]

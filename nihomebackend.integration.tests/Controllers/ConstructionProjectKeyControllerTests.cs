@@ -228,8 +228,16 @@ public class ConstructionProjectKeyControllerTests : IntegrationTestBase
             (await Client.GetAsync($"/api/{route}?operationalProjectId={projectId}")).StatusCode.Should().Be(HttpStatusCode.NotFound, route);
             (await Client.GetStringAsync($"/api/{route}?pageSize=200")).Should().NotContain($"\"id\":{id},", route);
             (await Client.GetAsync($"/api/{route}/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound, route);
-            (await Client.DeleteAsync($"/api/{route}/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound, route);
+            // A diary is archived, not deleted, and the PM holds no permanent delete.
+            if (route != "site-diaries")
+            {
+                (await Client.DeleteAsync($"/api/{route}/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound, route);
+            }
         }
+        (await Client.PostAsJsonAsync($"/api/site-diaries/{diaryId}/archive", new { reason = "Ngoài dự án" })).StatusCode
+            .Should().Be(HttpStatusCode.NotFound);
+        (await Client.PostAsync($"/api/site-diaries/{diaryId}/restore", null)).StatusCode
+            .Should().Be(HttpStatusCode.NotFound);
         (await Client.PostAsJsonAsync($"/api/punch-items/{punchId}/status", new { status = "Cancelled" })).StatusCode
             .Should().Be(HttpStatusCode.NotFound);
         (await Client.PostAsJsonAsync($"/api/punch-items/{punchId}/verify", new { rootCause = "Construction" })).StatusCode

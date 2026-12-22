@@ -1196,6 +1196,10 @@ export const operationalProjectsApi = {
     api.get<{ days: number; max: number }>("/site-settings/equipment-reminder"),
   setEquipmentReminderDays: (days: number) =>
     api.put<{ days: number; max: number }>("/site-settings/equipment-reminder", { days }),
+  archiveRetentionDays: () =>
+    api.get<{ days: number; max: number }>("/site-settings/archive-retention"),
+  setArchiveRetentionDays: (days: number) =>
+    api.put<{ days: number; max: number }>("/site-settings/archive-retention", { days }),
   resolveProjectDocumentKeepBoth: (projectId: number, documentId: number) =>
     api.post<ProjectDocumentResponse>(
       `/operational-projects/${projectId}/documents/${documentId}/resolve-conflict`,

@@ -11,7 +11,7 @@ namespace nihomebackend.tests.Services;
 /// <summary>
 /// Unit coverage for the NIH-142 Site Diary service: CRUD validation,
 /// weather-code lookup, one-per-day guard, Draft → Submitted → Confirmed
-/// lifecycle, edit gates and confirmed deletion rules.
+/// lifecycle, edit gates, archive, restore and permanent delete.
 /// </summary>
 public class SiteDiaryServiceTests : IDisposable
 {
@@ -383,35 +383,195 @@ public class SiteDiaryServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task DeleteAsync_allows_confirmed_diary()
+    public async Task ArchiveAsync_keeps_the_diary_and_its_status_but_hides_it_from_the_default_list()
     {
         var d = await _sut.CreateAsync(Req(), _userId);
         await _sut.SubmitAsync(d.Id, _userId);
         await _sut.ConfirmAsync(d.Id, _pmId);
 
-        Assert.True(await _sut.DeleteAsync(d.Id));
+        Assert.True(await _sut.ArchiveAsync(d.Id, "  Nhập nhầm ngày  ", _pmId, hasConfirm: true));
+
+        var archived = await _sut.GetAsync(d.Id);
+        Assert.Equal("Confirmed", archived!.Status);
+        Assert.Equal("Nhập nhầm ngày", archived.ArchiveReason);
+        Assert.Equal(30, (archived.RestoreUntil!.Value - archived.ArchivedAt!.Value).TotalDays, 3);
+        Assert.Equal(0, (await _sut.ListAsync(new SiteDiaryListParams())).Total);
+        Assert.Equal(1, (await _sut.ListAsync(new SiteDiaryListParams { Archived = true })).Total);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ab  ")]
+    public async Task ArchiveAsync_requires_a_reason(string reason)
+    {
+        var d = await _sut.CreateAsync(Req(), _userId);
+        var error = await Assert.ThrowsAsync<SiteDiaryOperationException>(() => _sut.ArchiveAsync(d.Id, reason, _userId, hasConfirm: true));
+        Assert.Equal(SiteDiaryService.ArchiveReasonCode, error.Code);
+    }
+
+    [Theory]
+    [InlineData(3, true)]
+    [InlineData(500, true)]
+    [InlineData(501, false)]
+    public async Task ArchiveAsync_bounds_the_reason_length(int length, bool accepted)
+    {
+        var d = await _sut.CreateAsync(Req(), _userId);
+        var error = await Record.ExceptionAsync(() =>
+            _sut.ArchiveAsync(d.Id, new string('a', length), _userId, hasConfirm: true));
+        Assert.Equal(accepted, error is null);
+    }
+
+    [Fact]
+    public async Task A_submitted_diary_moves_in_or_out_of_the_archive_only_with_the_confirm_right()
+    {
+        var draft = await _sut.CreateAsync(Req(date: new DateOnly(2026, 7, 1)), _userId);
+        var submitted = await _sut.CreateAsync(Req(date: new DateOnly(2026, 7, 2)), _userId);
+        await _sut.SubmitAsync(submitted.Id, _userId);
+
+        var refused = await Assert.ThrowsAsync<SiteDiaryOperationException>(() =>
+            _sut.ArchiveAsync(submitted.Id, "Nhập nhầm", _userId, hasConfirm: false));
+        var bulk = await _sut.BulkArchiveAsync(new[] { draft.Id, submitted.Id }, "Nhập nhầm", _userId, hasConfirm: false);
+        await _sut.ArchiveAsync(submitted.Id, "Nhập nhầm", _pmId, hasConfirm: true);
+        var restore = await Assert.ThrowsAsync<SiteDiaryOperationException>(() =>
+            _sut.RestoreAsync(submitted.Id, _userId, hasConfirm: false));
+
+        Assert.Equal(SiteDiaryService.LockedNeedsConfirmCode, refused.Code);
+        Assert.Equal(new[] { draft.Id }, bulk.ArchivedIds);
+        Assert.Equal(SiteDiaryService.LockedNeedsConfirmCode, Assert.Single(bulk.Failures).Code);
+        Assert.Equal(SiteDiaryService.LockedNeedsConfirmCode, restore.Code);
+        Assert.NotNull(await _sut.RestoreAsync(draft.Id, _userId, hasConfirm: false));
+    }
+
+    [Fact]
+    public async Task A_changed_retention_setting_applies_only_to_later_archives()
+    {
+        var first = await _sut.CreateAsync(Req(date: new DateOnly(2026, 7, 1)), _userId);
+        var second = await _sut.CreateAsync(Req(date: new DateOnly(2026, 7, 2)), _userId);
+        await _sut.ArchiveAsync(first.Id, "Trùng nội dung", _userId, hasConfirm: true);
+        _db.SiteSettings.Add(new SiteSettings { ArchiveRetentionDays = 10 });
+        await _db.SaveChangesAsync();
+        await _sut.ArchiveAsync(second.Id, "Trùng nội dung", _userId, hasConfirm: true);
+
+        var a = await _sut.GetAsync(first.Id);
+        var b = await _sut.GetAsync(second.Id);
+        Assert.Equal(30, (a!.RestoreUntil!.Value - a.ArchivedAt!.Value).TotalDays, 3);
+        Assert.Equal(10, (b!.RestoreUntil!.Value - b.ArchivedAt!.Value).TotalDays, 3);
+    }
+
+    [Fact]
+    public async Task Archived_diary_takes_no_workflow_step_and_cannot_be_archived_twice()
+    {
+        var d = await _sut.CreateAsync(Req(), _userId);
+        await _sut.ArchiveAsync(d.Id, "Nhập nhầm", _userId, hasConfirm: true);
+
+        var submit = await Assert.ThrowsAsync<SiteDiaryOperationException>(() => _sut.SubmitAsync(d.Id, _userId));
+        Assert.Equal(SiteDiaryService.AlreadyArchivedCode, submit.Code);
+        var again = await Assert.ThrowsAsync<SiteDiaryOperationException>(() => _sut.ArchiveAsync(d.Id, "Nhập nhầm", _userId, hasConfirm: true));
+        Assert.Equal(SiteDiaryService.AlreadyArchivedCode, again.Code);
+    }
+
+    [Fact]
+    public async Task RestoreAsync_brings_the_diary_back_with_its_status_once()
+    {
+        var d = await _sut.CreateAsync(Req(), _userId);
+        await _sut.SubmitAsync(d.Id, _userId);
+        await _sut.ArchiveAsync(d.Id, "Nhập nhầm", _userId, hasConfirm: true);
+
+        var restored = await _sut.RestoreAsync(d.Id, _userId, hasConfirm: true);
+
+        Assert.Equal("Submitted", restored!.Status);
+        Assert.Null(restored.ArchivedAt);
+        Assert.Null(restored.ArchiveReason);
+        Assert.Null(restored.RestoreUntil);
+        var again = await Assert.ThrowsAsync<SiteDiaryOperationException>(() => _sut.RestoreAsync(d.Id, _userId, hasConfirm: true));
+        Assert.Equal(SiteDiaryService.NotArchivedCode, again.Code);
+    }
+
+    [Fact]
+    public async Task RestoreAsync_refuses_after_the_deadline()
+    {
+        var d = await _sut.CreateAsync(Req(), _userId);
+        await _sut.ArchiveAsync(d.Id, "Nhập nhầm", _userId, hasConfirm: true);
+        (await _db.SiteDiaries.FindAsync(d.Id))!.RestoreUntil = DateTime.UtcNow.AddMinutes(-1);
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<SiteDiaryOperationException>(() => _sut.RestoreAsync(d.Id, _userId, hasConfirm: true));
+        Assert.Equal(SiteDiaryService.RestoreExpiredCode, error.Code);
+    }
+
+    [Fact]
+    public async Task An_archived_date_is_free_again_and_the_old_diary_cannot_take_it_back()
+    {
+        var old = await _sut.CreateAsync(Req(), _userId);
+        await _sut.ArchiveAsync(old.Id, "Nhập nhầm", _userId, hasConfirm: true);
+
+        await _sut.CreateAsync(Req(), _userId);
+
+        var error = await Assert.ThrowsAsync<SiteDiaryOperationException>(() => _sut.RestoreAsync(old.Id, _userId, hasConfirm: true));
+        Assert.Equal(SiteDiaryService.RestoreDateTakenCode, error.Code);
+    }
+
+    [Fact]
+    public async Task An_archived_diary_does_not_open_a_project_without_BB04()
+    {
+        _db.SiteDiaries.Add(new SiteDiary
+        {
+            OperationalProjectId = OperationalNoHandover,
+            DiaryDate = new DateOnly(2026, 6, 1),
+            WeatherCode = "sunny",
+            WorkPerformed = "Trước khi lưu trữ",
+            ArchivedAt = DateTime.UtcNow,
+        });
+        await _db.SaveChangesAsync();
+        var projectId = await NewProjectAsync("DP-2026-DIARY-C", OperationalNoHandover);
+
+        var error = await Assert.ThrowsAsync<SiteDiaryOperationException>(
+            () => _sut.CreateAsync(Req(projectId: projectId), _userId));
+        Assert.Equal(SiteDiaryService.HandoverRequiredCode, error.Code);
+    }
+
+    [Fact]
+    public async Task PurgeAsync_deletes_only_an_archived_diary_with_the_current_plan_and_code()
+    {
+        var d = await _sut.CreateAsync(Req(), _userId);
+        var active = await Assert.ThrowsAsync<SiteDiaryOperationException>(() => _sut.GetDeletionImpactAsync(d.Id));
+        Assert.Equal(SiteDiaryService.NotArchivedCode, active.Code);
+
+        await _sut.ArchiveAsync(d.Id, "Nhập nhầm", _userId, hasConfirm: true);
+        var stale = await _sut.GetDeletionImpactAsync(d.Id);
+        await _sut.RestoreAsync(d.Id, _userId, hasConfirm: true);
+        await _sut.ArchiveAsync(d.Id, "Nhập nhầm lần nữa", _userId, hasConfirm: true);
+        await Assert.ThrowsAsync<DeletionPlanChangedException>(() => _sut.PurgeAsync(d.Id,
+            new ConfirmDeletionRequest { PlanToken = stale!.PlanToken, Confirmation = stale.RequiredConfirmation }));
+
+        var impact = await _sut.GetDeletionImpactAsync(d.Id);
+        Assert.Equal("PJ-DIARY-A 2026-07-01", impact!.RequiredConfirmation);
+        await Assert.ThrowsAsync<SiteDiaryOperationException>(() => _sut.PurgeAsync(d.Id,
+            new ConfirmDeletionRequest { PlanToken = impact.PlanToken, Confirmation = "sai" }));
+        Assert.True(await _sut.PurgeAsync(d.Id,
+            new ConfirmDeletionRequest { PlanToken = impact.PlanToken, Confirmation = impact.RequiredConfirmation }));
         Assert.Null(await _sut.GetAsync(d.Id));
     }
 
     [Fact]
-    public async Task BulkDeleteAsync_deletes_all_statuses_and_reports_missing_rows()
+    public async Task BulkArchiveAsync_archives_all_statuses_and_reports_missing_rows()
     {
         var a = await _sut.CreateAsync(Req(date: new DateOnly(2026, 7, 1)), _userId);
         var b = await _sut.CreateAsync(Req(date: new DateOnly(2026, 7, 2)), _userId);
-        var c = await _sut.CreateAsync(Req(date: new DateOnly(2026, 7, 3)), _userId);
         await _sut.SubmitAsync(b.Id, _userId);
 
-        var response = await _sut.BulkDeleteAsync(new[] { a.Id, b.Id, c.Id, 999 });
-        Assert.Equal(4, response.Requested);
-        Assert.Equal(3, response.Deleted);
-        Assert.Single(response.Failures);
-        Assert.Contains(response.Failures, f => f.Id == 999);
+        var response = await _sut.BulkArchiveAsync(new[] { a.Id, b.Id, 999 }, "Dọn dữ liệu thử", _userId, hasConfirm: true);
+
+        Assert.Equal(3, response.Requested);
+        Assert.Equal(new[] { a.Id, b.Id }, response.ArchivedIds.Order());
+        Assert.Equal(999, Assert.Single(response.Failures).Id);
     }
 
     [Fact]
-    public async Task BulkDeleteAsync_rejects_empty_input()
+    public async Task BulkArchiveAsync_rejects_empty_input()
     {
-        await Assert.ThrowsAsync<SiteDiaryOperationException>(() => _sut.BulkDeleteAsync(Array.Empty<int>()));
+        await Assert.ThrowsAsync<SiteDiaryOperationException>(
+            () => _sut.BulkArchiveAsync(Array.Empty<int>(), "Lý do", _userId, hasConfirm: true));
     }
 
     [Fact]

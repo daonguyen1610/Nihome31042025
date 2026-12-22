@@ -8,6 +8,7 @@ import type { WorkPackageApprovalPreview, WorkPackageApprovalRecipients } from "
 import api from "@/lib/api";
 import { withIdempotencyKey } from "@/lib/api";
 import { withIfMatch } from "@/lib/api";
+import type { ConfirmDeletionRequest, DeletionImpactResponse } from "./types/operationalProjects";
 import type {
   ConstructionTaskListParams,
   ConstructionTaskListResponse,
@@ -26,8 +27,8 @@ import type {
   SiteDiaryResponse,
   CreateSiteDiaryRequest,
   UpdateSiteDiaryRequest,
-  BulkDeleteSiteDiariesRequest,
-  SiteDiaryBulkDeleteResponse,
+  BulkArchiveSiteDiariesRequest,
+  SiteDiaryBulkArchiveResponse,
 } from "./types/siteDiaries";
 import type {
   PunchItemListParams,
@@ -167,6 +168,7 @@ export const constructionApi = {
     api.post<ConstructionTaskBulkDeleteResponse>("/construction-tasks/bulk-delete", body),
   listSiteDiaries: (params: SiteDiaryListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived != null) q.append("archived", String(params.archived));
     if (params.operationalProjectId != null)
       q.append("operationalProjectId", String(params.operationalProjectId));
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
@@ -188,9 +190,15 @@ export const constructionApi = {
   submitSiteDiary: (id: number) => api.post<SiteDiaryResponse>(`/site-diaries/${id}/submit`),
   confirmSiteDiary: (id: number) => api.post<SiteDiaryResponse>(`/site-diaries/${id}/confirm`),
   reopenSiteDiary: (id: number) => api.post<SiteDiaryResponse>(`/site-diaries/${id}/reopen`),
-  deleteSiteDiary: (id: number) => api.delete(`/site-diaries/${id}`),
-  bulkDeleteSiteDiaries: (body: BulkDeleteSiteDiariesRequest) =>
-    api.post<SiteDiaryBulkDeleteResponse>("/site-diaries/bulk-delete", body),
+  archiveSiteDiary: (id: number, reason: string) =>
+    api.post(`/site-diaries/${id}/archive`, { reason }),
+  bulkArchiveSiteDiaries: (body: BulkArchiveSiteDiariesRequest) =>
+    api.post<SiteDiaryBulkArchiveResponse>("/site-diaries/bulk-archive", body),
+  restoreSiteDiary: (id: number) => api.post<SiteDiaryResponse>(`/site-diaries/${id}/restore`),
+  getSiteDiaryDeletionImpact: (id: number) =>
+    api.get<DeletionImpactResponse>(`/site-diaries/${id}/deletion-impact`),
+  purgeSiteDiary: (id: number, { planToken, confirmation }: ConfirmDeletionRequest) =>
+    api.delete(`/site-diaries/${id}`, { data: { planToken, confirmation } }),
   listPunchItems: (params: PunchItemListParams = {}) => {
     const q = new URLSearchParams();
     if (params.operationalProjectId != null)
