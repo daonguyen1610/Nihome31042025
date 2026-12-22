@@ -35,7 +35,7 @@ public sealed class QsBoqAllowanceTests(NihomeWebApplicationFactory factory) : I
         var order = await ReadOkAsync(await ConfirmAsync(confirmation, fixture.VariationRowVersion));
         order.GetProperty("clientConfirmationFileName").GetString().Should().Be("xac-nhan.pdf");
         using (var file = await Client.GetAsync($"{confirmation}/file"))
-            (await file.Content.ReadAsStringAsync()).Should().Be("CĐT đồng ý phát sinh");
+            (await file.Content.ReadAsStringAsync()).Should().Be("chủ đầu tư đồng ý phát sinh");
 
         await LoginAsync("SITE_QS");
         var id = created.GetProperty("id").GetInt32();
@@ -69,7 +69,7 @@ public sealed class QsBoqAllowanceTests(NihomeWebApplicationFactory factory) : I
     private async Task<HttpResponseMessage> ConfirmAsync(string url, string rowVersion)
     {
         using var form = new MultipartFormDataContent();
-        var file = new ByteArrayContent(Encoding.UTF8.GetBytes("CĐT đồng ý phát sinh"));
+        var file = new ByteArrayContent(Encoding.UTF8.GetBytes("chủ đầu tư đồng ý phát sinh"));
         file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
         form.Add(file, "file", "xac-nhan.pdf");
         form.Add(new StringContent(DateTime.UtcNow.AddDays(-1).ToString("yyyy-MM-dd")), "confirmedOn");
@@ -184,7 +184,7 @@ public sealed class QsBoqAllowanceTests(NihomeWebApplicationFactory factory) : I
             ContractId = contract.Id,
             Number = 1,
             Title = "Mở rộng móng",
-            Reason = "CĐT yêu cầu",
+            Reason = "chủ đầu tư yêu cầu",
             Status = VariationOrderStatus.Approved,
             SourceBoqRevisionId = revision.Id,
             PreparedByUserId = userIds["SITE_COMMANDER"],

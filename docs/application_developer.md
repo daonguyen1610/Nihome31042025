@@ -3452,7 +3452,7 @@ duyệt như mọi phụ lục, chỉ `Approved` mới cộng vào giá trị hi
 `SiteSettings.VariationOrderApprovalLimit` (`GET/PUT /api/site-settings/variation-order-limit`,
 `system.settings.view/manage`, null = mọi VO lên BGĐ).
 
-**Xác nhận của CĐT trên VO (issue #743, `specs/007-finance` FR-038).** Chỉ cho VO `Approved` có
+**Xác nhận của chủ đầu tư trên VO (issue #743, `specs/007-finance` FR-038).** Chỉ cho VO `Approved` có
 `ChangesContractPrice`; dịch vụ `IVariationOrderConfirmationService`.
 
 | Method/path | Permission | Mục đích |
@@ -3469,12 +3469,12 @@ Tệp là `ProjectDocument` trong thư mục hợp đồng (`02_HopDong`), khôn
 **Khối lượng chờ VO trên QS đầu ra (issue #743, `specs/005-construction` FR-025 đến FR-025b).** Áp cho đợt
 `Upstream` (không phải đợt đảo) của hợp đồng có phạm vi thi công. `QsBoqAllowance` tính mức còn gửi theo mã
 hạng mục: BOQ hợp đồng gốc (chốt ở VO đầu tiên được duyệt hoặc đợt đầu ra đầu tiên gửi Phòng CM) cộng VO đã
-có xác nhận CĐT, cộng mọi delta âm của VO đã duyệt, trừ khối lượng gửi của các đợt đầu ra đang chờ hoặc đã
-duyệt còn hiệu lực. Khi lưu, server tách mỗi dòng thành `quantity` (tính tiền) và `pendingVoQuantity`;
+có xác nhận chủ đầu tư, cộng mọi delta âm của VO đã duyệt, trừ khối lượng gửi của các đợt đầu ra đang chờ hoặc đã
+duyệt còn hiệu lực. Đợt thay thế đang chờ không trừ, vì đợt bị thay vẫn giữ khối lượng. Hợp đồng khác đã có
+BOQ hợp đồng riêng Đã duyệt thì VO và đợt đầu ra của nó không tính vào đây. Khi lưu, server tách mỗi dòng thành `quantity` (tính tiền) và `pendingVoQuantity`;
 `certifiedAmount` bằng tổng phần tính tiền, còn request gửi lên vẫn là khối lượng đo được. Gửi và duyệt kiểm
 lại. Response có `boqCheckAvailable` (`false` khi không có BOQ hợp đồng có dòng, `null` khi quy tắc không áp
-dụng). Mã lỗi: `QS_OVER_BOQ`, `QS_ALL_PENDING_VO`, `QS_UNIT_MISMATCH`. Tiến độ dự án tính khối lượng đo được
-(`quantity + pendingVoQuantity`).
+dụng). Mã lỗi: `QS_OVER_BOQ`, `QS_ALL_PENDING_VO`, `QS_UNIT_MISMATCH`. Tiến độ dự án chỉ tính `quantity`.
 
 **Phiếu gia hạn tiến độ (PH-09 / M-08).** Route
 `/api/operational-projects/{projectId}/construction/schedule-extensions` (và `/api/v1`), dịch vụ

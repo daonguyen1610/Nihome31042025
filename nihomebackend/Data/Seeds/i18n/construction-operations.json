@@ -2502,7 +2502,7 @@
   {
     "key": "construction.qs.error.QS_OVER_BOQ",
     "category": "construction",
-    "vi": "Hạng mục {itemCode} vượt mức còn được gửi CĐT {excess} {unit}. Cần VO được CĐT xác nhận, rồi lưu lại đợt nháp hoặc lập đợt mới.",
+    "vi": "Hạng mục {itemCode} vượt mức còn được gửi chủ đầu tư {excess} {unit}. Cần VO được chủ đầu tư xác nhận, rồi lưu lại đợt nháp hoặc lập đợt mới.",
     "en": "Item {itemCode} is {excess} {unit} over what can still be billed to the client. Get the client to confirm a variation order, then save the draft again or create a new batch.",
     "zh": "项目 {itemCode} 超出仍可向业主结算的数量 {excess} {unit}。请先取得业主对变更单的确认，然后重新保存草稿或新建批次。",
     "ja": "項目 {itemCode} は発注者へ請求できる残数量を {excess} {unit} 超えています。発注者の VO 確認を取得してから、下書きを保存し直すか新しいバッチを作成してください。"
@@ -2510,7 +2510,7 @@
   {
     "key": "construction.qs.error.QS_ALL_PENDING_VO",
     "category": "construction",
-    "vi": "Mọi khối lượng của đợt đang chờ VO nên chưa gửi được. Ghi xác nhận của CĐT trên VO rồi lưu lại đợt.",
+    "vi": "Mọi khối lượng của đợt đang chờ VO nên chưa gửi được. Ghi xác nhận của chủ đầu tư trên VO rồi lưu lại đợt.",
     "en": "All quantities in this batch are waiting for a variation order, so it cannot be sent. Record the client's confirmation on the variation order, then save the batch again.",
     "zh": "本批次的全部数量都在等待变更单，暂时无法提交。请在变更单上记录业主确认，然后重新保存批次。",
     "ja": "このバッチの数量はすべて VO 待ちのため送信できません。VO に発注者の確認を記録してから、バッチを保存し直してください。"

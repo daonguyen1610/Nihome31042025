@@ -342,6 +342,7 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
               canRecord={canCreate}
               busy={busy}
               error={actionError}
+              onOpen={() => setActionError(null)}
               run={run}
             />
           ) : null}

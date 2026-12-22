@@ -244,6 +244,46 @@ public sealed class FinanceControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task ApproveAndPay_AfterTheContractShrinks_AreRefusedAndKeepTheStatus()
+    {
+        var fixture = await CreateFixtureAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ACCOUNTANT"));
+        var submitted = await TransitionAsync("payment-requests", await CreatePaymentAsync(fixture), "submit");
+        var ready = await TransitionAsync("payment-requests", submitted, "validate");
+        var id = ready.GetProperty("id").GetInt32();
+        var run = await LockRunAsync(ready, "BGD");
+        var value = await WithDbAsync(async db => (await db.Contracts.AsNoTracking().SingleAsync(x => x.Id == fixture.ContractId)).Value);
+        Task SetValueAsync(decimal amount) => WithDbAsync(async db =>
+        {
+            (await db.Contracts.SingleAsync(x => x.Id == fixture.ContractId)).Value = amount;
+            return await db.SaveChangesAsync();
+        });
+
+        await SetValueAsync(500m);
+        using (var refusedApproval = await DecideLineAsync(run, ready, "BGD"))
+        {
+            (await ReadJsonAsync(refusedApproval)).GetProperty("code").GetString().Should().Be("PAYMENT_OVER_CONTRACT");
+        }
+        (await ReadPaymentAsync(ready)).GetProperty("status").GetString().Should().Be("ReadyForApproval");
+
+        await SetValueAsync(value);
+        // The same run: a payment is locked into one run only.
+        using (var approval = await DecideLineAsync(run, ready, "BGD"))
+        {
+            approval.StatusCode.Should().Be(HttpStatusCode.OK, await approval.Content.ReadAsStringAsync());
+        }
+        var approved = await ReadPaymentAsync(ready);
+        await SetValueAsync(500m);
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ACCOUNTANT"));
+        using var refusedPay = await SendAsync(HttpMethod.Post, $"/api/finance/payment-requests/{id}/pay",
+            new { rowVersion = approved.GetProperty("rowVersion").GetString() });
+
+        (await ReadJsonAsync(refusedPay)).GetProperty("code").GetString().Should().Be("PAYMENT_OVER_CONTRACT");
+        (await WithDbAsync(db => db.PaymentRequests.AsNoTracking().SingleAsync(x => x.Id == id)))
+            .Status.Should().Be(PaymentRequestStatus.Approved);
+    }
+
+    [Fact]
     public async Task PaymentLifecycle_EnforcesSelfApprovalAndPaidImmutability()
     {
         var fixture = await CreateFixtureAsync();

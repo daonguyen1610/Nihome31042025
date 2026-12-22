@@ -139,7 +139,7 @@ public sealed class ProjectScheduleProgressServiceTests
 
     /// <summary>A 10-day leaf item, 5 days in, so the plan is 50%; one linked task is at 20%.</summary>
     [Fact]
-    public async Task Get_counts_quantity_waiting_for_a_VO_as_measured_work()
+    public async Task Get_counts_quantity_waiting_for_a_VO_only_once_it_is_billed()
     {
         var (db, _, service, _) = await SeedLateProjectAsync();
         db.ProjectBoqRevisions.Add(new ProjectBoqRevision
@@ -160,6 +160,17 @@ public sealed class ProjectScheduleProgressServiceTests
             RecordState = ConstructionQsRecordState.Active,
             IsActiveLineage = true,
             Lines = [new ConstructionQsBatchLine { ItemCode = "STEEL", Unit = "tấn", Quantity = 500m, PendingVoQuantity = 100m }],
+        });
+        // The waiting 100 is billed in a later batch once the client confirms the VO.
+        db.ConstructionQsBatches.Add(new ConstructionQsBatch
+        {
+            OperationalProjectId = ProjectId,
+            Code = "QS-2",
+            Direction = ConstructionQsDirection.Upstream,
+            Status = ConstructionReviewStatus.CmApproved,
+            RecordState = ConstructionQsRecordState.Active,
+            IsActiveLineage = true,
+            Lines = [new ConstructionQsBatchLine { ItemCode = "STEEL", Unit = "tấn", Quantity = 100m }],
         });
         await db.SaveChangesAsync();
 

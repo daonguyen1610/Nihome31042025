@@ -8,7 +8,7 @@ using NihomeBackend.Models.DTOs.Responses;
 namespace NihomeBackend.Services;
 
 /// <summary>
-/// The client's (CĐT) confirmation of an approved, price-changing VO: a date and the signed file (#743).
+/// The client's (chủ đầu tư) confirmation of an approved, price-changing VO: a date and the signed file (#743).
 /// Only a confirmed increase opens quantity for upstream QS batches.
 /// </summary>
 public interface IVariationOrderConfirmationService
@@ -36,13 +36,13 @@ public sealed class VariationOrderConfirmationService(
         CrmConcurrency.EnsureMatches(order.RowVersion, rowVersion);
         if (order.Status != VariationOrderStatus.Approved || !order.ChangesContractPrice)
             throw Error("VO_CONFIRMATION_NOT_ALLOWED",
-                $"Chỉ ghi xác nhận của CĐT cho phát sinh đã duyệt và có đổi giá với CĐT; {VariationOrderService.Code(order.Number)} chưa đạt điều kiện này.",
+                $"Chỉ ghi xác nhận của chủ đầu tư cho phát sinh đã duyệt và có đổi giá với chủ đầu tư; {VariationOrderService.Code(order.Number)} chưa đạt điều kiện này.",
                 ("code", VariationOrderService.Code(order.Number)));
         await EnsureProjectOpenAsync(projectId, ct);
         var today = await DisplaySettings.TodayAsync(db, ct);
         if (confirmedOn is null || confirmedOn > today)
             throw Error("VO_CONFIRMATION_DATE_INVALID",
-                $"Nhập ngày CĐT xác nhận, không sau hôm nay ({today:dd/MM/yyyy}).", ("today", $"{today:dd/MM/yyyy}"));
+                $"Nhập ngày chủ đầu tư xác nhận, không sau hôm nay ({today:dd/MM/yyyy}).", ("today", $"{today:dd/MM/yyyy}"));
         var signed = await ValidateFileAsync(file, ct);
 
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
@@ -81,7 +81,7 @@ public sealed class VariationOrderConfirmationService(
         if (order is null) return null;
         CrmConcurrency.EnsureMatches(order.RowVersion, rowVersion);
         if (order.ClientConfirmedOn is null)
-            throw Error("VO_CONFIRMATION_NOT_ALLOWED", $"{VariationOrderService.Code(order.Number)} chưa ghi xác nhận của CĐT.",
+            throw Error("VO_CONFIRMATION_NOT_ALLOWED", $"{VariationOrderService.Code(order.Number)} chưa ghi xác nhận của chủ đầu tư.",
                 ("code", VariationOrderService.Code(order.Number)));
         await EnsureProjectOpenAsync(projectId, ct);
         var trimmed = reason?.Trim();
@@ -114,13 +114,13 @@ public sealed class VariationOrderConfirmationService(
         var closed = await db.OperationalProjects.AsNoTracking().AnyAsync(x => x.Id == projectId &&
             (x.Status == OperationalProjectStatus.Completed || x.Status == OperationalProjectStatus.Cancelled), ct);
         if (closed)
-            throw Error("VO_CONFIRMATION_PROJECT_CLOSED", "Dự án đã đóng, không ghi hay thu hồi xác nhận của CĐT được.");
+            throw Error("VO_CONFIRMATION_PROJECT_CLOSED", "Dự án đã đóng, không ghi hay thu hồi xác nhận của chủ đầu tư được.");
     }
 
     private async Task<IFormFile> ValidateFileAsync(IFormFile? file, CancellationToken ct)
     {
         if (file is null || file.Length == 0)
-            throw Error("VO_CONFIRMATION_FILE_REQUIRED", "Chọn tệp bản xác nhận CĐT đã ký.");
+            throw Error("VO_CONFIRMATION_FILE_REQUIRED", "Chọn tệp bản xác nhận chủ đầu tư đã ký.");
         var maxMb = await settings.GetUploadLimitMbAsync(UploadLimitKind.ProjectDocuments, ct);
         if (BusinessFileRules.SizeProblem(file, maxMb) is { } problem)
             throw Error("VO_CONFIRMATION_FILE_TOO_LARGE", problem, ("maxMb", $"{maxMb:#,##0}"));

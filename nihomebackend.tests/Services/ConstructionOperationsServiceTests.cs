@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 using Moq;
 using NihomeBackend.Data;
@@ -1054,6 +1055,111 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         var reversal = await _sut.CreateQsAsync(ProjectId, request, BchUserId, default);
 
         Assert.Single(reversal.Lines);
+    }
+
+    [Fact]
+    public async Task Qs_upstream_counts_a_batch_and_its_pending_replacement_only_once()
+    {
+        await SeedUpstreamBoqAsync();
+        var approved = await _sut.CreateQsAsync(ProjectId, UpstreamQsRequest(200m), BchUserId, default);
+        var replacement = await _sut.CreateQsAsync(ProjectId, UpstreamQsRequest(200m), BchUserId, default);
+        (await _db.ConstructionQsBatches.SingleAsync(x => x.Id == approved.Id)).Status = ConstructionReviewStatus.CmApproved;
+        var pending = await _db.ConstructionQsBatches.SingleAsync(x => x.Id == replacement.Id);
+        pending.Status = ConstructionReviewStatus.PendingCmReview;
+        pending.SupersedesBatchId = approved.Id;
+        await _db.SaveChangesAsync();
+
+        var left = await QsBoqAllowance.LoadAsync(_db, ProjectId, 502, [], default);
+
+        Assert.Equal(300m, left!["STEEL"].Remaining);
+    }
+
+    [Fact]
+    public async Task Qs_upstream_never_opens_quantity_for_a_VO_that_keeps_the_contract_price()
+    {
+        await SeedUpstreamBoqAsync();
+        var order = await AddSteelVariationAsync(100m);
+        order.ChangesContractPrice = false;
+        order.ClientConfirmedOn = DateOnly.FromDateTime(DateTime.UtcNow);
+        await _db.SaveChangesAsync();
+
+        var draft = await _sut.CreateQsAsync(ProjectId, UpstreamQsRequest(600m), BchUserId, default);
+
+        Assert.Equal(100m, draft.Lines[0].PendingVoQuantity);
+    }
+
+    [Fact]
+    public async Task Qs_upstream_CM_approval_is_refused_after_the_VO_confirmation_is_withdrawn()
+    {
+        await SeedUpstreamBoqAsync();
+        var order = await AddSteelVariationAsync(100m);
+        order.ClientConfirmedOn = DateOnly.FromDateTime(DateTime.UtcNow);
+        await _db.SaveChangesAsync();
+        var draft = await _sut.CreateQsAsync(ProjectId, UpstreamQsRequest(600m), BchUserId, default);
+        var sent = await _sut.SubmitQsAsync(ProjectId, draft.Id, draft.RowVersion, BchUserId, default);
+        order.ClientConfirmedOn = null;
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ConstructionOperationException>(() => _sut.DecideQsAsync(
+            ProjectId, draft.Id,
+            new CmDecisionRequest { Approved = true, Reason = "Đạt", RowVersion = sent!.RowVersion },
+            CmUserId, default));
+
+        Assert.Equal("QS_OVER_BOQ", error.Code);
+    }
+
+    [Fact]
+    public async Task Qs_upstream_keeps_contracts_with_their_own_BOQ_apart()
+    {
+        await SeedUpstreamBoqAsync();
+        await SeedSecondSaleContractBoqAsync();
+        var billed = await _sut.CreateQsAsync(ProjectId, UpstreamQsRequest(500m), BchUserId, default);
+        await _sut.SubmitQsAsync(ProjectId, billed.Id, billed.RowVersion, BchUserId, default);
+        var order = await AddSteelVariationAsync(100m);
+        order.ClientConfirmedOn = DateOnly.FromDateTime(DateTime.UtcNow);
+        await _db.SaveChangesAsync();
+
+        var left = await QsBoqAllowance.LoadAsync(_db, ProjectId, 503, [], default);
+
+        Assert.Equal(300m, left!["STEEL"].Remaining);
+    }
+
+    [Fact]
+    public async Task Qs_upstream_still_counts_what_a_cancelled_contract_billed_when_its_BOQ_moves_on()
+    {
+        await SeedUpstreamBoqAsync();
+        var billed = await _sut.CreateQsAsync(ProjectId, UpstreamQsRequest(500m), BchUserId, default);
+        await _sut.SubmitQsAsync(ProjectId, billed.Id, billed.RowVersion, BchUserId, default);
+        (await _db.ProjectBoqRevisions.SingleAsync()).UpstreamContractId = 503;
+        await _db.SaveChangesAsync();
+
+        var left = await QsBoqAllowance.LoadAsync(_db, ProjectId, 503, [], default);
+
+        Assert.Equal(0m, left!["STEEL"].Remaining);
+    }
+
+    private async Task SeedSecondSaleContractBoqAsync()
+    {
+        (await _db.ProjectBoqRevisions.SingleAsync()).UpstreamContractId = 502;
+        var second = SteelBoq(2, 300m, DateTime.UtcNow.AddDays(-1));
+        second.UpstreamContractId = 503;
+        _db.ProjectBoqRevisions.Add(second);
+        await _db.SaveChangesAsync();
+    }
+
+    private async Task<VariationOrder> AddSteelVariationAsync(decimal quantityDelta)
+    {
+        var order = new VariationOrder
+        {
+            OperationalProjectId = ProjectId,
+            ContractId = 502,
+            Status = VariationOrderStatus.Approved,
+            ApprovedAt = DateTime.UtcNow,
+            Lines = [new VariationOrderLine { ItemCode = "STEEL", Unit = "tấn", QuantityDelta = quantityDelta }],
+        };
+        _db.VariationOrders.Add(order);
+        await _db.SaveChangesAsync();
+        return order;
     }
 
     private async Task SeedUpstreamBoqAsync()

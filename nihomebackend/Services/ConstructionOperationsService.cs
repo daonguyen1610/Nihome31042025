@@ -771,7 +771,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             EnsureDraftOwner(item.Status, item.CreatedByUserId, userId, supervisor);
             if (item.Lines.All(x => x.Quantity == 0))
                 throw new ConstructionOperationException(
-                    "Mọi khối lượng của đợt đang chờ VO nên chưa gửi được. Ghi xác nhận của CĐT trên VO rồi lưu lại đợt.",
+                    "Mọi khối lượng của đợt đang chờ VO nên chưa gửi được. Ghi xác nhận của chủ đầu tư trên VO rồi lưu lại đợt.",
                     "QS_ALL_PENDING_VO");
             await EnsureQsFitsAsync(item, ct);
             item.Status = ConstructionReviewStatus.PendingCmReview; item.SubmittedAt = DateTime.UtcNow;

@@ -342,7 +342,7 @@ public sealed class ProjectScheduleProgressService(
                 line.ConstructionQsBatch.IsActiveLineage &&
                 line.ConstructionQsBatch.AdjustmentKind != ConstructionQsAdjustmentKind.Reversal)
             .GroupBy(line => new { line.ItemCode, line.Unit })
-            .Select(group => new { group.Key.ItemCode, group.Key.Unit, Quantity = group.Sum(line => line.Quantity + line.PendingVoQuantity) })
+            .Select(group => new { group.Key.ItemCode, group.Key.Unit, Quantity = group.Sum(line => line.Quantity) })
             .ToListAsync(ct);
 
         var result = BoqQuantityProgressMath.Calculate(lines,

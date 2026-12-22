@@ -54,7 +54,7 @@ public sealed class VariationOrder : IConcurrencyTracked
     public int? ResultBoqRevisionId { get; set; }
     public ProjectBoqRevision? ResultBoqRevision { get; set; }
 
-    // The client's (CĐT) confirmation of a price-changing VO opens its quantity for upstream QS (#743).
+    // The client's (chủ đầu tư) confirmation of a price-changing VO opens its quantity for upstream QS (#743).
     public DateOnly? ClientConfirmedOn { get; set; }
     public long? ClientConfirmationDocumentId { get; set; }
     public ProjectDocument? ClientConfirmationDocument { get; set; }

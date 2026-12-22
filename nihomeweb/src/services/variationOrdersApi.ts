@@ -50,7 +50,7 @@ export interface VariationOrder {
   /** QT-05 step 10: the client pays, so approval sends a contract appendix for approval. */
   changesContractPrice: boolean;
   contractAppendixStatus: "Draft" | "Submitted" | "Approved" | "Rejected" | null;
-  /** The day the client (CĐT) confirmed this price-changing VO; null until recorded. */
+  /** The day the client (chủ đầu tư) confirmed this price-changing VO; null until recorded. */
   clientConfirmedOn: string | null;
   clientConfirmationFileName: string | null;
   clientConfirmedByName: string | null;

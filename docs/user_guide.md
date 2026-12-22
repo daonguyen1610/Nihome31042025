@@ -2305,14 +2305,14 @@ VO lập ở hợp đồng là phụ lục thương mại; VO phát sinh từ c�
 3. PM của dự án (VO trong hạn mức B) hoặc BGĐ (mọi VO) bấm **Phê duyệt** hoặc **Trả lại** (có lý do). PM của dự án khác không duyệt được. Người lập và người kiểm tra không tự duyệt được. VO bị trả lại được người lập sửa rồi gửi lại.
 4. Khi duyệt, hệ thống tạo một phiên bản BOQ mới đã duyệt = BOQ cũ + phát sinh. Nếu VO đổi giá với CĐT, hệ thống tạo thêm phụ lục hợp đồng ở trạng thái **Đã gửi duyệt** (QT-05 bước 10). Người duyệt hợp đồng duyệt phụ lục ở trang hợp đồng, và chỉ khi đó phụ lục mới cộng vào giá trị hiện tại. Phụ lục sinh từ VO ghi người lập VO là người gửi, nên người lập VO không duyệt phụ lục này; PM hoặc BGĐ đã duyệt VO vẫn duyệt được phụ lục. Người gửi một phụ lục bất kỳ không tự duyệt hoặc từ chối phụ lục đó. VO nội bộ không có phụ lục. Yêu cầu vật tư từ đó dùng hạn mức của BOQ mới, nên phần vượt BOQ đang bị chặn được mở. Khối lượng đã yêu cầu trên BOQ cũ vẫn được tính cho cùng hạng mục.
 
-**Xác nhận của chủ đầu tư (CĐT).** VO đã duyệt và làm đổi giá với CĐT cần ghi lại việc CĐT đồng ý. Mở VO,
-chọn **Ghi xác nhận của CĐT**, nhập ngày CĐT xác nhận và đính kèm bản đã ký. Người có quyền lập VO (Chỉ huy
+**Xác nhận của chủ đầu tư.** VO đã duyệt và làm đổi giá với chủ đầu tư cần ghi lại việc chủ đầu tư đồng ý. Mở VO,
+chọn **Ghi xác nhận của chủ đầu tư**, nhập ngày chủ đầu tư xác nhận và đính kèm bản đã ký. Người có quyền lập VO (Chỉ huy
 trưởng, QS công trường) làm bước này. Ghi nhầm thì **Ghi lại xác nhận** hoặc **Thu hồi xác nhận** kèm lý do.
-VO không đổi giá với CĐT thì khối lượng tăng không bao giờ được tính tiền cho CĐT.
+VO không đổi giá với chủ đầu tư thì khối lượng tăng không bao giờ được tính tiền cho chủ đầu tư.
 
 **Khối lượng chờ VO.** QS công trường cứ nhập khối lượng đo được vào đợt đầu ra. Khi lưu, phần trong BOQ và
-VO đã được CĐT xác nhận được tính tiền; phần vượt ghi **chờ VO** và chưa có tiền. Sau khi ghi xác nhận của
-CĐT, mở lại đợt còn Nháp và lưu để phần đó được tính; đợt đã gửi thì đưa phần còn lại vào đợt mới. Đơn vị của
+VO đã được chủ đầu tư xác nhận được tính tiền; phần vượt ghi **chờ VO** và chưa có tiền. Sau khi ghi xác nhận của
+Chủ đầu tư, mở lại đợt còn Nháp và lưu để phần đó được tính; đợt đã gửi thì đưa phần còn lại vào đợt mới. Đơn vị của
 dòng phải giống đơn vị trong BOQ. Đơn giá QS đầu vào nhập gồm VAT.
 
 Hạn mức B do BGĐ quyết định và ADMIN nhập ở **Cấu hình → Hạn mức duyệt phát sinh (B)** (VND, trước VAT). Chưa nhập thì mọi VO do BGĐ duyệt. Nếu BOQ đã có phiên bản mới sau khi lập VO, người duyệt trả lại để người lập cập nhật.

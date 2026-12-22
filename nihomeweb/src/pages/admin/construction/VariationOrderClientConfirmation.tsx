@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -25,16 +26,19 @@ interface Props {
   canRecord: boolean;
   busy: boolean;
   error: string | null;
+  /** Drops the error of an earlier action before a dialog opens. */
+  onOpen: () => void;
   run: (action: () => Promise<{ data: VariationOrder }>, message: string) => Promise<boolean>;
 }
 
-/** The client's (CĐT) signed confirmation of a price-changing VO: it opens the added quantity for upstream QS. */
+/** The client's (chủ đầu tư) signed confirmation of a price-changing VO: it opens the added quantity for upstream QS. */
 export function VariationOrderClientConfirmation({
   projectId,
   order,
   canRecord,
   busy,
   error,
+  onOpen,
   run,
 }: Props) {
   const { t, lang } = useI18n();
@@ -49,6 +53,7 @@ export function VariationOrderClientConfirmation({
     setFile(null);
     setConfirmedOn(order.clientConfirmedOn ?? todayIsoDate());
     setReason("");
+    onOpen();
     setDialog(next);
   };
 
@@ -108,7 +113,13 @@ export function VariationOrderClientConfirmation({
           </Button>
         ) : null}
         {canRecord ? (
-          <Button type="button" size="sm" disabled={busy} onClick={() => open("record")}>
+          <Button
+            type="button"
+            variant={order.clientConfirmedOn ? "outline" : "default"}
+            size="sm"
+            disabled={busy}
+            onClick={() => open("record")}
+          >
             {t(
               order.clientConfirmedOn
                 ? "variationOrders.client.recordAgain"
@@ -144,13 +155,17 @@ export function VariationOrderClientConfirmation({
                   : "variationOrders.client.record",
               )}
             </DialogTitle>
+            <DialogDescription>
+              {t(
+                dialog === "withdraw"
+                  ? "variationOrders.client.withdrawHint"
+                  : "variationOrders.client.recordHint",
+              )}
+            </DialogDescription>
           </DialogHeader>
           <form className="space-y-3" onSubmit={(event) => void submit(event)}>
             {dialog === "withdraw" ? (
               <>
-                <p className="text-sm text-muted-foreground">
-                  {t("variationOrders.client.withdrawHint")}
-                </p>
                 <div className="space-y-1.5">
                   <Label htmlFor="vo-client-reason">{t("variationOrders.client.reason")}</Label>
                   <Textarea
@@ -164,9 +179,6 @@ export function VariationOrderClientConfirmation({
               </>
             ) : (
               <>
-                <p className="text-sm text-muted-foreground">
-                  {t("variationOrders.client.recordHint")}
-                </p>
                 <div className="space-y-1.5">
                   <Label htmlFor="vo-client-date">{t("variationOrders.client.date")}</Label>
                   <Input

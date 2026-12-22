@@ -26,11 +26,14 @@ public static class QsBoqAllowance
     /// </summary>
     public static async Task<int?> BaselineIdAsync(AppDbContext db, int projectId, int contractId, CancellationToken ct)
     {
+        var separate = await ContractsWithOwnBoqAsync(db, projectId, contractId, ct);
         var firstVariation = await db.VariationOrders.AsNoTracking()
-            .Where(x => x.OperationalProjectId == projectId && x.Status == VariationOrderStatus.Approved)
+            .Where(x => x.OperationalProjectId == projectId && x.Status == VariationOrderStatus.Approved &&
+                !separate.Contains(x.ContractId))
             .MinAsync(x => x.ApprovedAt, ct);
         var firstSent = await db.ConstructionQsBatches.AsNoTracking()
-            .Where(x => x.OperationalProjectId == projectId && x.Direction == ConstructionQsDirection.Upstream)
+            .Where(x => x.OperationalProjectId == projectId && x.Direction == ConstructionQsDirection.Upstream &&
+                !separate.Contains(x.ContractId))
             .MinAsync(x => x.SubmittedAt, ct);
         var frozenAt = new[] { firstVariation, firstSent }.Min();
 
@@ -47,6 +50,14 @@ public static class QsBoqAllowance
         return (candidates.LastOrDefault(x => x.ApprovedAt <= frozenAt) ?? candidates[0]).Id;
     }
 
+    /// <summary>Other contracts with their own BOQ: their VOs and batches count there, not here.</summary>
+    private static Task<List<int>> ContractsWithOwnBoqAsync(AppDbContext db, int projectId, int contractId, CancellationToken ct) =>
+        db.ProjectBoqRevisions.AsNoTracking()
+            .Where(x => x.OperationalProjectId == projectId && x.Status == ProjectBoqRevisionStatus.Approved &&
+                x.UpstreamContractId != null && x.UpstreamContractId != contractId &&
+                !db.VariationOrders.Any(order => order.ResultBoqRevisionId == x.Id))
+            .Select(x => x.UpstreamContractId!.Value).Distinct().ToListAsync(ct);
+
     /// <summary>What is left per item code, or null when there is no contract BOQ to check against.</summary>
     public static async Task<Dictionary<string, QsItemAllowance>?> LoadAsync(AppDbContext db, int projectId, int contractId,
         IReadOnlyCollection<int> excludedBatchIds, CancellationToken ct)
@@ -57,8 +68,10 @@ public static class QsBoqAllowance
         var allowance = baseline.GroupBy(x => Key(x.ItemCode)).ToDictionary(x => x.Key,
             x => new QsItemAllowance(x.First().Unit, x.Sum(line => line.ApprovedQuantity)));
 
+        var separate = await ContractsWithOwnBoqAsync(db, projectId, contractId, ct);
         var changes = await db.VariationOrders.AsNoTracking()
-            .Where(x => x.OperationalProjectId == projectId && x.Status == VariationOrderStatus.Approved)
+            .Where(x => x.OperationalProjectId == projectId && x.Status == VariationOrderStatus.Approved &&
+                !separate.Contains(x.ContractId))
             .SelectMany(x => x.Lines.Select(line => new
             {
                 line.ItemCode,
@@ -73,11 +86,14 @@ public static class QsBoqAllowance
             allowance[key] = current with { Remaining = current.Remaining + change.QuantityDelta };
         }
 
+        // A pending replacement is not counted: its predecessor still holds the quantity.
         var billed = await db.ConstructionQsBatchLines.AsNoTracking()
             .Where(x => x.ConstructionQsBatch.OperationalProjectId == projectId &&
                 x.ConstructionQsBatch.Direction == ConstructionQsDirection.Upstream &&
-                (x.ConstructionQsBatch.Status == ConstructionReviewStatus.PendingCmReview ||
-                 x.ConstructionQsBatch.Status == ConstructionReviewStatus.CmApproved) &&
+                (x.ConstructionQsBatch.Status == ConstructionReviewStatus.CmApproved ||
+                 x.ConstructionQsBatch.Status == ConstructionReviewStatus.PendingCmReview &&
+                 x.ConstructionQsBatch.SupersedesBatchId == null) &&
+                !separate.Contains(x.ConstructionQsBatch.ContractId) &&
                 x.ConstructionQsBatch.RecordState == ConstructionQsRecordState.Active &&
                 x.ConstructionQsBatch.AdjustmentKind != ConstructionQsAdjustmentKind.Reversal &&
                 !excludedBatchIds.Contains(x.ConstructionQsBatchId))
@@ -122,7 +138,7 @@ public static class QsBoqAllowance
             var first = group.First();
             var shown = excess.ToString("#,##0.######", CultureInfo.InvariantCulture);
             throw new ConstructionOperationException(
-                $"Hạng mục {first.ItemCode} vượt mức còn được gửi CĐT {shown} {first.Unit}. Cần VO được CĐT xác nhận, rồi lưu lại đợt nháp hoặc lập đợt mới.",
+                $"Hạng mục {first.ItemCode} vượt mức còn được gửi chủ đầu tư {shown} {first.Unit}. Cần VO được chủ đầu tư xác nhận, rồi lưu lại đợt nháp hoặc lập đợt mới.",
                 "QS_OVER_BOQ",
                 new Dictionary<string, object> { ["itemCode"] = first.ItemCode, ["excess"] = shown, ["unit"] = first.Unit });
         }
