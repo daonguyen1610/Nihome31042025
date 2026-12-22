@@ -58,8 +58,11 @@ test("stale designer selection shows localized guidance and preserves the verifi
   await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
   await loginInBrowserAs(page, TEST_USERS.superAdmin);
   await page.goto("/admin/construction/punchlist", { waitUntil: "networkidle" });
-  await page.getByRole("combobox").first().click();
+  const projectFilter = page.getByTestId("cm-quality-page-project");
+  await projectFilter.click();
+  await page.locator("[cmdk-input]").fill(projectName);
   await page.getByRole("option").filter({ hasText: projectName }).click();
+  await expect(projectFilter).toContainText(projectName);
   await page.locator(`[data-testid="punch-view-${punch.id}"]:visible`).click();
   await page.getByTestId("punch-verify").click();
   const dialog = page.getByRole("alertdialog");

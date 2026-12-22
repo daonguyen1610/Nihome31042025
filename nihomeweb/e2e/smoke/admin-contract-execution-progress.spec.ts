@@ -163,7 +163,9 @@ test("execution panel handles restricted, empty, retry and translated source pre
           { id: projectA, code: "PJ-FACTORY", name: "Factory construction" },
           { id: projectB, code: "PJ-WAREHOUSE", name: "Warehouse construction" },
         ],
-        totalCount: 2,
+        total: 2,
+        page: 1,
+        pageSize: 20,
       },
     });
   });
@@ -179,9 +181,10 @@ test("execution panel handles restricted, empty, retry and translated source pre
   await page.route("**/construction/qs-references", (route) =>
     route.fulfill({ json: { contracts: [], approvedBoqRevisions: [] } }),
   );
-  await page.route("**/construction/qs-batches", (route) => {
+  await page.route(/\/construction\/qs-batches(?:\?.*)?$/, (route) => {
     const first = route.request().url().includes(`/operational-projects/${projectA}/`);
     return route.fulfill({
+      headers: { "X-Total-Count": "1" },
       json: [
         {
           id: first ? 92 : 93,
@@ -198,6 +201,29 @@ test("execution panel handles restricted, empty, retry and translated source pre
       ],
     });
   });
+  await page.route(/\/construction\/registers\/qs\?/, (route) => {
+    const projectId = Number(new URL(route.request().url()).searchParams.get("projectId"));
+    expect(projectId).toBe(projectB);
+    return route.fulfill({
+      json: {
+        items: [
+          {
+            id: 93,
+            projectId: projectB,
+            projectCode: "PJ-WAREHOUSE",
+            projectName: "Warehouse construction",
+            code: "QS-WAREHOUSE-01",
+            status: "CmApproved",
+            updatedAt: "2026-10-15T00:00:00Z",
+          },
+        ],
+        total: 1,
+        page: 1,
+        pageSize: 20,
+        statusOptions: ["CmApproved"],
+      },
+    });
+  });
   await page.evaluate(() => {
     const original = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = function (options) {
@@ -209,21 +235,23 @@ test("execution panel handles restricted, empty, retry and translated source pre
     response.url().includes(`/operational-projects/${projectA}/construction/qs-batches`),
   );
   await panel.getByRole("link", { name: /QS-STRUCTURE-01/ }).click();
-  // The QS workspace resolves its project from the shell's project list before
-  // it loads batches, so release the deferred list response first.
   releaseProjects();
-  await qsLoaded;
+  const sourceQuery = new URL((await qsLoaded).url()).searchParams;
+  expect(sourceQuery.get("contractId")).toBe(String(contract.id));
   await expect(page.getByTestId("qs-row-92")).toHaveAttribute("data-scrolled-to-source", "true");
   await expect(page.getByTestId("qs-row-92")).toBeInViewport();
   await page.getByTestId("qs-page-project").click();
   await page.getByRole("option", { name: /PJ-WAREHOUSE/ }).click();
-  await expect(page.getByTestId("qs-row-93")).toBeVisible();
+  const warehouse = page.getByTestId("construction-register-qs").getByRole("link", {
+    name: "QS-WAREHOUSE-01",
+  });
+  await expect(warehouse).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`projectId=${projectA}&contractId=${contract.id}#qs-92`));
   await expect(page.getByTestId("qs-row-92")).toBeInViewport();
-  await expect(page.getByTestId("qs-row-93")).toHaveCount(0);
+  await expect(warehouse).toHaveCount(0);
   await page.goForward();
-  await expect(page.getByTestId("qs-row-93")).toBeVisible();
+  await expect(warehouse).toBeVisible();
   await page.goBack();
   await page.getByRole("button", { name: "Reset filters", exact: true }).click();
   await expect(page).not.toHaveURL(/contractId=/);

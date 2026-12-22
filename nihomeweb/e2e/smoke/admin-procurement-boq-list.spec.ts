@@ -482,5 +482,10 @@ test("BOQ register browses all projects and sends filters and pagination to the 
   ).toBeVisible();
   await page.getByRole("searchbox").fill("R1");
   await expect.poll(() => requests.at(-1)?.get("search")).toBe("R1");
-  expect(requests.at(-1)?.get("page")).toBe("1");
+  await expect(
+    page.getByTestId("procurement-register").getByRole("link", { name: "R1" }),
+  ).toBeVisible();
+  const searched = requests.filter((request) => request.get("search") === "R1");
+  expect(searched.length).toBeGreaterThan(0);
+  expect(searched.every((request) => request.get("page") === "1")).toBe(true);
 });
