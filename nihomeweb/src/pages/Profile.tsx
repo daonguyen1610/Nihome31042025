@@ -1,5 +1,6 @@
 import Layout from "@/components/layout/Layout";
 import PageHeader from "@/components/PageHeader";
+import profileHero from "@/assets/hero-profile.jpg";
 import { Award, Download, FileText, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { contentApi, type AboutSectionResponse } from "@/services/contentApi";
@@ -186,6 +187,7 @@ const Profile = () => {
   return (
     <Layout>
       <PageHeader
+        image={profileHero}
         eyebrow={t("profilePage.eyebrow")}
         title={t("profilePage.title")}
         description={t("profilePage.desc")}

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ArrowUpRight, MapPin, Maximize2, Search } from "lucide-react";
 import Layout from "@/components/layout/Layout";
 import PageHeader from "@/components/PageHeader";
+import projectsHero from "@/assets/hero-projects.jpg";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { useProjects, useProjectCategories } from "@/hooks/useContentApi";
@@ -72,6 +73,7 @@ const Projects = () => {
   return (
     <Layout>
       <PageHeader
+        image={projectsHero}
         eyebrow={t("projectsPage.eyebrow")}
         title={t("projectsPage.title")}
         description={t("projectsPage.desc")}

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, Search, Calendar } from "lucide-react";
 import Layout from "@/components/layout/Layout";
 import PageHeader from "@/components/PageHeader";
+import newsHero from "@/assets/hero-news.jpg";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { useNews, useNewsCategories } from "@/hooks/useContentApi";
@@ -45,6 +46,7 @@ const News = () => {
   return (
     <Layout>
       <PageHeader
+        image={newsHero}
         eyebrow={t("newsPage.eyebrow")}
         title={t("newsPage.title")}
         description={t("newsPage.desc")}

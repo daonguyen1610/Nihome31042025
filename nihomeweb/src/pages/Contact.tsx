@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Layout from "@/components/layout/Layout";
 import PageHeader from "@/components/PageHeader";
+import contactHero from "@/assets/hero-contact.jpg";
 import { MapPin, Phone, Mail, Clock, Send, Facebook, Linkedin, Youtube } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useI18n } from "@/lib/i18n";
@@ -66,6 +67,7 @@ const Contact = () => {
   return (
     <Layout>
       <PageHeader
+        image={contactHero}
         eyebrow={t("contact.eyebrow")}
         title={t("contact.title")}
         description={t("contact.desc")}

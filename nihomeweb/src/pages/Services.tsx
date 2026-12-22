@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, HardHat, Wrench, Building2, Zap } from "lucide-react";
 import Layout from "@/components/layout/Layout";
 import PageHeader from "@/components/PageHeader";
+import servicesHero from "@/assets/hero-services.jpg";
 import { useI18n } from "@/lib/i18n";
 import { useServices } from "@/hooks/useContentApi";
 import { PageLoading, PageError, PageEmpty } from "@/components/PageState";
@@ -14,6 +15,7 @@ const Services = () => {
   return (
     <Layout>
       <PageHeader
+        image={servicesHero}
         eyebrow={t("services.eyebrow")}
         title={t("services.title")}
         description={t("services.desc")}

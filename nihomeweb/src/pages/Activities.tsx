@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, Search, Calendar } from "lucide-react";
 import Layout from "@/components/layout/Layout";
 import PageHeader from "@/components/PageHeader";
+import activitiesHero from "@/assets/hero-activities.jpg";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { useActivities, useActivityCategories } from "@/hooks/useContentApi";
@@ -47,6 +48,7 @@ const Activities = () => {
   return (
     <Layout>
       <PageHeader
+        image={activitiesHero}
         eyebrow={t("actPage.eyebrow")}
         title={t("actPage.title")}
         description={t("actPage.desc")}
