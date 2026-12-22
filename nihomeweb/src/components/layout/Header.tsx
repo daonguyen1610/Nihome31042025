@@ -217,7 +217,7 @@ const Header = () => {
       <div
         className={cn(
           "2xl:hidden overflow-hidden transition-all duration-500 bg-background border-t border-border",
-          // 5.5rem = tallest header (lg:h-[88px]); scroll so the login button stays reachable on short screens.
+          // 5.5rem = tallest header (lg:h-[88px]); scroll so the bottom row stays reachable on short screens.
           open ? "max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain" : "max-h-0",
         )}
       >
@@ -241,7 +241,7 @@ const Header = () => {
           ))}
           <div className="pt-3 mt-2 border-t border-border flex items-center justify-between gap-3">
             <LanguageToggle />
-            {authUser ? (
+            {authUser && (
               <div className="flex items-center gap-2">
                 <Link
                   to={isAdmin ? "/admin" : "/my-profile"}
@@ -262,13 +262,6 @@ const Header = () => {
                   <LogOut className="w-4 h-4" />
                 </button>
               </div>
-            ) : (
-              <Link
-                to="/login"
-                className="px-5 py-2 rounded-full text-xs uppercase tracking-wider font-bold whitespace-nowrap btn-gradient text-white"
-              >
-                {t("site.nav.login")}
-              </Link>
             )}
           </div>
         </nav>
