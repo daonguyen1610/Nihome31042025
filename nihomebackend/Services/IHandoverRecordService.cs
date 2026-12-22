@@ -15,6 +15,8 @@ public class HandoverRecordConflictException(string message) : Exception(message
 
 public interface IHandoverRecordService
 {
+    /// <summary>As-built, punch and acceptance state of one project; gate 6 reads it again when it is sent and approved.</summary>
+    Task<HandoverReadinessResponse> GetProjectReadinessAsync(int operationalProjectId, CancellationToken ct = default);
     Task<HandoverRecordListResponse> ListAsync(HandoverRecordListParams parameters, int callerUserId, bool canSeeAll, CancellationToken ct = default);
     Task<List<HandoverRecordResponse>> ExportAsync(HandoverRecordListParams parameters, int callerUserId, bool canSeeAll, CancellationToken ct = default);
     Task<HandoverRecordResponse?> GetAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default);

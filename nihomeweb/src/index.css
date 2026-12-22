@@ -644,17 +644,14 @@
   }
 }
 
-/* Tactile clickable table rows: subtle sky wash + 2.5px crimson left hairline without layout shift. */
+/* Tactile clickable table rows: subtle sky wash, no layout shift. */
 .admin-scope tbody tr[tabindex],
 .admin-scope tbody tr.cursor-pointer {
-  transition:
-    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .admin-scope tbody tr[tabindex]:hover,
 .admin-scope tbody tr.cursor-pointer:hover {
   background-color: hsl(214 60% 97% / 0.9);
-  box-shadow: inset 2.5px 0 0 hsl(var(--brand) / 0.72);
 }
 
 /* High Contrast / Forced Colors fallback so focus rings and active states remain visible. */

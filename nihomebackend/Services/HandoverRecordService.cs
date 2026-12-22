@@ -18,8 +18,12 @@ public class HandoverRecordService(
     private const int MaxPageSize = 200;
     public const string ResponsibleChangeForbiddenCode = "HANDOVER_RESPONSIBLE_CHANGE_FORBIDDEN";
 
+    public const string TrialRunNoteRequiredCode = "HANDOVER_TRIAL_RUN_NOTE_REQUIRED";
+    public const string ReturnReasonRequiredCode = "HANDOVER_RETURN_REASON_REQUIRED";
+    private const int MinNoteLength = 3;
+
     private static readonly HandoverStatus[] EditableStatuses =
-        [HandoverStatus.Draft, HandoverStatus.Reopened];
+        [HandoverStatus.Draft, HandoverStatus.Reopened, HandoverStatus.ReturnedByClient];
 
     public async Task<HandoverRecordListResponse> ListAsync(
         HandoverRecordListParams parameters,
@@ -235,6 +239,9 @@ public class HandoverRecordService(
             throw new HandoverRecordOperationException("Sử dụng endpoint /complete để hoàn tất bàn giao.");
         ValidateTransitionNote(request.Note);
         EnsureTransitionAllowed(entity.Status, next);
+        if (next == HandoverStatus.ReturnedByClient && (request.Note?.Trim().Length ?? 0) < MinNoteLength)
+            throw new HandoverRecordOperationException(
+                "Ghi lý do chủ đầu tư trả lại hồ sơ (ít nhất 3 ký tự).", ReturnReasonRequiredCode);
         if (next == HandoverStatus.ReadyForHandover)
             await EnsureReadyAsync(entity, ct);
         ApplyTransition(entity, next, callerUserId, request.Note);
@@ -402,6 +409,10 @@ public class HandoverRecordService(
         return readiness.Where(item => item.Value.IsReady).Select(item => item.Key).ToHashSet();
     }
 
+    public async Task<HandoverReadinessResponse> GetProjectReadinessAsync(
+        int operationalProjectId, CancellationToken ct = default) =>
+        (await GetReadinessAsync([operationalProjectId], null, ct))[operationalProjectId];
+
     private async Task<Dictionary<int, HandoverReadinessResponse>> GetReadinessAsync(
         IEnumerable<int> projectIds,
         IEnumerable<HandoverRecord>? records,
@@ -460,6 +471,9 @@ public class HandoverRecordService(
         var readiness = (await GetReadinessAsync([entity.OperationalProjectId], [entity], ct))[entity.OperationalProjectId];
         if (!entity.CommissioningCompleted)
             throw new HandoverRecordOperationException("Commissioning chưa hoàn tất.");
+        if ((entity.CommissioningNotes?.Trim().Length ?? 0) < MinNoteLength)
+            throw new HandoverRecordOperationException(
+                "Ghi kết quả chạy thử liên động có tải, hoặc lý do không áp dụng (ít nhất 3 ký tự).", TrialRunNoteRequiredCode);
         if (!entity.ChecklistCompleted)
             throw new HandoverRecordOperationException("Checklist bàn giao chưa hoàn tất.");
         if (readiness.ApprovedAcceptanceRecords == 0)
@@ -481,6 +495,9 @@ public class HandoverRecordService(
             (HandoverStatus.ReadyForHandover, HandoverStatus.Draft) => true,
             (HandoverStatus.ReadyForHandover, HandoverStatus.HandedOver) => true,
             (HandoverStatus.ReadyForHandover, HandoverStatus.Cancelled) => true,
+            (HandoverStatus.ReadyForHandover, HandoverStatus.ReturnedByClient) => true,
+            (HandoverStatus.ReturnedByClient, HandoverStatus.ReadyForHandover) => true,
+            (HandoverStatus.ReturnedByClient, HandoverStatus.Cancelled) => true,
             (HandoverStatus.HandedOver, HandoverStatus.Reopened) => true,
             (HandoverStatus.Reopened, HandoverStatus.ReadyForHandover) => true,
             (HandoverStatus.Reopened, HandoverStatus.Cancelled) => true,

@@ -104,6 +104,8 @@ const CODED_ERRORS: Record<string, string> = {
   CONSTRUCTION_PROJECT_NOT_ON_TEAM: "construction.error.notOnTeam",
   CONSTRUCTION_RECORD_LOCKED: "construction.error.recordLocked",
   HANDOVER_RESPONSIBLE_CHANGE_FORBIDDEN: "handover.error.responsibleChangeForbidden",
+  HANDOVER_TRIAL_RUN_NOTE_REQUIRED: "handover.error.trialRunNoteRequired",
+  HANDOVER_RETURN_REASON_REQUIRED: "handover.error.returnReasonRequired",
   PUNCH_CHANGED: "punch.error.changed",
   RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED: "rfq.error.fewQuotes",
   RFQ_DOCUMENTS_INVALID: "rfq.error.documentsInvalid",

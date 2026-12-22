@@ -38,7 +38,7 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 | Vi phạm HSE | Partial | Ma trận duyệt và ủy quyền BCH, CM chưa chốt |
 | QS hai chiều (đầu ra và đầu vào) | Partial | Chưa có điều kiện thanh toán theo QS hai chiều |
 | Hồ sơ hoàn công | Partial | Chưa tự tổng hợp bản vẽ hoàn công, xuất gói |
-| Bàn giao, sẵn sàng bàn giao | Partial | Chưa có hồ sơ ba phần, cổng bàn giao đầy đủ |
+| Bàn giao, sẵn sàng bàn giao | Partial | Chưa có hồ sơ ba phần; cổng 6 đã giao ở `001-projects` FR-053 |
 | RFI theo TC-M16, hàng chờ phân người | Implemented | |
 | Cảnh báo đỏ khi chậm quá 5 điểm có thể tái lập | Implemented | Ngưỡng đọc từ cài đặt, mặc định 5 |
 | Sổ trình duyệt shop drawing của công trường (PH-07, TC-M04) | Partial | Issue #513. Xem User Story 7, FR-029 đến FR-035. Đã giao: sổ, các bước trình đến thu hồi, phân phối, xuất TC-M04, chặn xóa dự án. Còn thiếu: bộ lọc bản hiện hành và mã lỗi riêng cho lỗi độ dài và định dạng ngày. Khác bản vẽ thiết kế chi tiết của phòng Thiết kế |
@@ -207,12 +207,14 @@ flowchart TD
   B -->|"Thiếu nghiệm thu từng<br/>phần đã duyệt, hoàn<br/>công chưa duyệt hết,<br/>còn punchlist, chạy<br/>thử hoặc checklist<br/>chưa xong"| C["Server từ chối"]
   C --> A
   B -->|"Đủ"| D["Sẵn sàng bàn giao"]
+  D -->|"Chủ đầu tư trả lại,<br/>kèm lý do"| R["Chủ đầu tư trả lại:<br/>sửa được"]
+  R -->|"Gửi lại, kiểm lại"| B
   D --> E["Hoàn tất bàn giao: cần<br/>người ký và quyền hoàn tất"]
   E --> F["Đã bàn giao"]
   F --> G["Mở lại"]
 ```
 
-Hồ sơ bàn giao còn có trạng thái Đã huỷ. Mỗi Dự án có một bàn giao, nên điều kiện sẵn sàng đếm nghiệm thu, hoàn công và Punch trên mọi hồ sơ của Dự án, kể cả hồ sơ không có bộ hồ sơ thiết kế nguồn (`001-projects` FR-027). Điều kiện sẵn sàng và điều kiện hoàn tất lấy từ User Story 5; Mở lại lấy từ danh sách trạng thái ở FR-015. Lưu bàn giao trên màn hình cũ trả về xung đột đồng thời.
+Hồ sơ bàn giao còn có trạng thái Đã huỷ; hồ sơ Chủ đầu tư trả lại cũng hủy được. Sau khi đã ký, sai sót xử lý bằng Mở lại. Mỗi Dự án có một bàn giao, nên điều kiện sẵn sàng đếm nghiệm thu, hoàn công và Punch trên mọi hồ sơ của Dự án, kể cả hồ sơ không có bộ hồ sơ thiết kế nguồn (`001-projects` FR-027). Điều kiện sẵn sàng và điều kiện hoàn tất lấy từ User Story 5; Mở lại lấy từ danh sách trạng thái ở FR-015. Lưu bàn giao trên màn hình cũ trả về xung đột đồng thời.
 
 ### Sổ shop drawing
 
@@ -405,9 +407,10 @@ QS công trường lập đợt nghiệm thu khối lượng đầu ra (với C�
 1. **Given** QS Upstream, **Then** liên kết hợp đồng CĐT và mốc phải thu. QS Downstream liên kết hợp đồng thầu phụ và hồ sơ phải trả. Hai chiều không gộp và không suy từ dấu của số tiền.
 2. **Given** khối lượng đã duyệt, **When** sửa, **Then** server từ chối. Sửa bằng phiên bản thay thế hoặc đảo.
 3. **Given** QS bị thay thế sau khi trình đề nghị thanh toán, **Then** tạo revision của cùng đề nghị, giữ số hóa đơn, duyệt lại. Nếu bị thay thế sau khi duyệt thì không chi tiền đến khi revision mới được duyệt.
-4. **Given** thiếu nghiệm thu từng phần đã duyệt, danh mục hoàn công bắt buộc chưa cấu hình hoặc chưa duyệt hết, còn punchlist chưa xử lý, chạy thử chưa xong, hoặc checklist chưa xong, **When** chuyển Sẵn sàng bàn giao, **Then** server từ chối.
+4. **Given** thiếu nghiệm thu từng phần đã duyệt, danh mục hoàn công bắt buộc chưa cấu hình hoặc chưa duyệt hết, còn punchlist chưa xử lý, chạy thử chưa đánh dấu hoặc thiếu ghi chú ít nhất 3 ký tự, hoặc checklist chưa xong, **When** chuyển Sẵn sàng bàn giao hoặc hoàn tất bàn giao, **Then** server từ chối.
 5. **Given** Hoàn tất bàn giao, **When** không có người ký hoặc không có quyền hoàn tất, **Then** server từ chối.
 6. **Given** màn hình cũ, **When** lưu bàn giao, **Then** server trả xung đột đồng thời.
+7. **Given** hồ sơ Sẵn sàng bàn giao, **When** chọn Chủ đầu tư trả lại mà không ghi lý do ít nhất 3 ký tự, **Then** server từ chối; có lý do thì hồ sơ sửa được và gửi lại được sau khi kiểm lại mọi điều kiện.
 
 ---
 
@@ -546,7 +549,7 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
 - **FR-012** (Implemented): Đề xuất nguồn lực MUST có loại vật tư, máy, nhân công. Phiếu đã gửi theo luồng cũ MUST qua Phòng CM duyệt (quyền `construction.resource-request.cm-review`), người lập không tự duyệt. Đề xuất vật tư vượt khối lượng BOQ còn lại MUST bị chặn khi gửi cho đến khi có VO được duyệt. Phòng CM duyệt đề xuất vật tư thì hệ thống tạo và gửi MR; MR đi luồng PM hoặc Ban giám đốc theo hạn mức A (`006-procurement-boq`). Máy và nhân công sau Phòng CM chuyển thẳng Cung ứng.
 - **FR-013** (Implemented): Xác nhận cung ứng máy hoặc nhân công MUST yêu cầu hợp đồng đầu vào đã ký hoặc đang thực hiện và một tài liệu bằng chứng, không tạo duyệt QS hay thanh toán.
 - **FR-014** (Implemented): Mọi lần chuyển trạng thái MUST ghi người, thời điểm, ý kiến và phiên bản được xem. Dự án, khu vực và tab MUST giữ trên URL.
-- **FR-015** (Implemented): Hồ sơ bàn giao MUST có Bản nháp, Sẵn sàng bàn giao, Đã bàn giao, Mở lại, Đã huỷ, và điều kiện sẵn sàng như User Story 5. Quyền bàn giao MUST tách thành mở màn hình, xem và xuất mọi dự án, tạo sửa xóa trong phạm vi, sửa mọi dự án, hoàn tất.
+- **FR-015** (Implemented): Hồ sơ bàn giao MUST có Bản nháp, Sẵn sàng bàn giao, Đã bàn giao, Mở lại, Đã huỷ, Chủ đầu tư trả lại (issue #742, quyết định ủy quyền 22/12/2026, chờ NICON xác nhận), và điều kiện sẵn sàng như User Story 5. Chạy thử liên động có tải ghi bằng ô đánh dấu cùng ghi chú ít nhất 3 ký tự (hoặc lý do không áp dụng). Nhóm hồ sơ hoàn công bắt buộc mặc định gồm cả tài liệu vận hành bảo trì và hồ sơ pháp lý hoàn công; ADMIN tắt được. Quyền bàn giao MUST tách thành mở màn hình, xem và xuất mọi dự án, tạo sửa xóa trong phạm vi, sửa mọi dự án, hoàn tất.
 - **FR-016** (Implemented): Hồ sơ hoàn công MUST có Bản nháp, Chờ duyệt, Đã duyệt, Đã lưu trữ, Đã huỷ. Tên tài liệu MUST NOT trùng trong một dự án.
 - **FR-017** (Implemented): RFI MUST đánh số RFI-01 theo dự án, theo TC-M16, có hàng chờ phân người cho người giữ quyền `construction.rfis.assign` (phải đúng một người), và lưu bản xuất sổ vào tài liệu dự án.
 - **FR-061** (Implemented): Hỏi lại và đóng RFI MUST theo quyền `construction.rfis.create` (cùng quyền truy cập dự án), không chỉ người lập. Trả lời RFI MUST dành cho người thực hiện hoặc người giữ quyền `construction.rfis.assign`. Người được phân là người giữ quyền `construction.rfis.answer`, không phân biệt phòng. Cập nhật 12/12/2026, chờ NICON xác nhận.
@@ -655,7 +658,7 @@ Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-05, QT-06), `Gop_y_lap_trinh
 - **Implemented**: Quản lý thiết bị thi công và trắc đạc, điều chuyển giữa công trường, phiếu kho BB-09, PH-13 (M-12, QT-05 bước 7). Đã giao ở `006-procurement-boq` User Story 9, FR-021 đến FR-029 (issue #524).
 - **Target**: Phạt thầu phụ do PM duyệt tự vào khoản khấu trừ của đề nghị thanh toán kế tiếp; sự cố nghiêm trọng báo Ban giám đốc trong ngày (câu 12). Code có trường phạt trong vi phạm HSE.
 - **Target**: Ba tầng so sánh BOQ và tiến độ: bản gốc, bản kế hoạch (CM lập, phiên bản 1), bản thực tế (BCH lập, phiên bản 2), để đo vượt hoặc đạt về tiến độ, khối lượng, chi phí (họp 31/10/2026). Phòng CM có 5 đầu mục: tiến độ, khối lượng và chi phí, chất lượng, an toàn, hợp đồng.
-- **Target**: Cổng 6: bàn giao BB-12 và quyết toán HD-04 (xem `001-projects`). Chạy thử liên động có tải trước nghiệm thu hoàn thành (QT-06).
+- **Implemented**: Cổng 6: bàn giao BB-12 và quyết toán HD-04, ở `001-projects` FR-053. Chạy thử liên động có tải (QT-06) ghi bằng ô đánh dấu và ghi chú trên biên bản bàn giao (quyết định ủy quyền 22/12/2026, chờ NICON xác nhận).
 - **Open decision**: Hình thức app hiện trường offline (cài đặt hay web dạng app) do Ban giám đốc chốt (Q-03).
 - Ngưỡng chậm tiến độ: giá trị mặc định 5 điểm phần trăm trong `SiteSettings.CmScheduleDelayThresholdPercent`, cấu hình được; tính toán dừng với lỗi `policyRequired` khi chưa có giá trị. Khớp hiến pháp.
 

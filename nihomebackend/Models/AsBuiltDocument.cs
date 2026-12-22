@@ -88,6 +88,8 @@ public static class AsBuiltCategoryCodes
     public const string TestReport = "TestReport";
     public const string WarrantyCertificate = "WarrantyCertificate";
     public const string Other = "Other";
+    public const string OperationManual = "OperationManual";
+    public const string LegalCompletion = "LegalCompletion";
 
     /// <summary>Required category codes for handover completeness.</summary>
     public static readonly string[] Required =
@@ -96,5 +98,7 @@ public static class AsBuiltCategoryCodes
         AcceptanceMinute,
         TestReport,
         WarrantyCertificate,
+        OperationManual,
+        LegalCompletion,
     };
 }
