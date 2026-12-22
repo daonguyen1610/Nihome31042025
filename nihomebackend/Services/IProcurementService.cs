@@ -7,6 +7,8 @@ namespace NihomeBackend.Services;
 public interface IProcurementService
 {
     Task<ProcurementWorkspaceResponse> GetWorkspaceAsync(int projectId, CancellationToken ct = default);
+    /// <summary>Takes the per-project BOQ reservation lock. Call first inside the transaction that reads and reserves.</summary>
+    Task LockBoqReservationsAsync(int projectId, CancellationToken ct = default);
     /// <summary>Active members of the project who hold the buyer permission, for the assigned-buyer picker.</summary>
     Task<IReadOnlyList<ProcurementBuyerResponse>> ListBuyersAsync(int projectId, CancellationToken ct = default);
     Task<MaterialRequestListResponse> ListMaterialRequestsAsync(int projectId, MaterialRequestListParams parameters, CancellationToken ct = default);

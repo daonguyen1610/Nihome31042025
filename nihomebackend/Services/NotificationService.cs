@@ -132,7 +132,16 @@ public class NotificationService(
                 LinkUrl = string.IsNullOrWhiteSpace(linkUrl) ? null : linkUrl.Trim(),
             };
             db.Notifications.Add(row);
-            await db.SaveChangesAsync();
+            try
+            {
+                await db.SaveChangesAsync();
+            }
+            catch
+            {
+                // Callers swallow notice failures; the next save on this context must not retry the row.
+                db.Entry(row).State = EntityState.Detached;
+                throw;
+            }
             result = MapToResponse(row);
         }
 

@@ -335,6 +335,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     {
         await using var tx = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
+        await procurement.LockBoqReservationsAsync(projectId, ct);
         var row = await db.ConstructionResourceRequests.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (row is null) return null;
         if (row.CreatedByUserId == userId &&
@@ -360,7 +361,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (tx is not null) await tx.CommitAsync(ct);
         await NotifyResourceAsync(row, userId, approval[0].ApproverUserId);
-        await NotifyBoqLimitAsync(row, ct);
+        await NotifyBoqLimitAsync(row);
         return Map(row);
     }
 
@@ -369,6 +370,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     {
         await using var tx = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
+        await procurement.LockBoqReservationsAsync(projectId, ct);
         var row = await db.ConstructionResourceRequests.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (row is null) return null;
         var steps = QuoteApprovalChain.Read(row.ApprovalStepsJson);
@@ -517,14 +519,14 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         await EnsureWithinBoqLimitAsync(item.Type, item.ProjectBoqLineId, item.Quantity, item.Unit, ct);
         CrmConcurrency.Apply(db, item, rowVersion); item.Status = ConstructionReviewStatus.PendingCmReview; item.SubmittedAt = DateTime.UtcNow; item.UpdatedAt = DateTime.UtcNow;
         await CrmConcurrency.SaveChangesAsync(db, ct);
-        await NotifyBoqLimitAsync(item, ct);
+        await NotifyBoqLimitAsync(item);
         return Map(item);
     }
 
-    private Task NotifyBoqLimitAsync(ConstructionResourceRequest item, CancellationToken ct) =>
+    private Task NotifyBoqLimitAsync(ConstructionResourceRequest item) =>
         notifications is null || item.ProjectBoqLineId is not { } lineId
             ? Task.CompletedTask
-            : BoqLimitNotices.SendAsync(db, permissions, notifications, logger, item.OperationalProjectId, [lineId], ct);
+            : BoqLimitNotices.SendAsync(db, permissions, notifications, logger, item.OperationalProjectId, [lineId]);
 
     public async Task<bool> DeleteResourceAsync(int projectId, int id, ConfirmDeletionRequest request, int userId, CancellationToken ct, bool supervisor = false)
     {

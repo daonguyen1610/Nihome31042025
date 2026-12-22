@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Services;
@@ -141,6 +143,41 @@ public class NotificationServiceTests : IDisposable
         Assert.False(await _sut.DeleteAsync(notification.Id, other.Id));
         Assert.True(await _sut.DeleteAsync(notification.Id, user.Id));
         Assert.Empty(_db.Notifications);
+    }
+
+    [Fact]
+    public async Task NotifyFromTemplateAsync_DoesNotLeaveAFailedNoticeForTheNextSave()
+    {
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .AddInterceptors(new RejectNotificationSave()).Options);
+        var user = new ApplicationUser { PhoneNumber = "0900000999", FullName = "Reader", IsActive = true };
+        db.Users.Add(user);
+        db.NotificationTemplates.Add(new NotificationTemplate
+        {
+            Code = "quote.approved",
+            Module = "crm.quotes",
+            TitleKey = "title",
+            BodyKey = "body",
+            Channel = NotificationChannel.InApp,
+            IsActive = true,
+        });
+        await db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<DbUpdateException>(() =>
+            NotificationServiceTestFactory.Create(db).NotifyFromTemplateAsync(user.Id, "quote.approved"));
+
+        await db.SaveChangesAsync();
+        Assert.Empty(db.Notifications);
+    }
+
+    private sealed class RejectNotificationSave : SaveChangesInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default) =>
+            eventData.Context!.ChangeTracker.Entries<Notification>().Any(x => x.State == EntityState.Added)
+                ? throw new DbUpdateException("Notification rejected.")
+                : base.SavingChangesAsync(eventData, result, cancellationToken);
     }
 
     // -------------- NIH-381: NotifyFromTemplateAsync + channel routing --------------

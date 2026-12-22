@@ -605,6 +605,39 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         reason = "Tower cranes required by the approved structural resource plan",
     };
 
+    [Fact]
+    public async Task SubmittedProposal_AtTheYellowLevel_TellsTheSiteTeam()
+    {
+        var fixture = await CreateProjectAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
+        var (commander, buyer, lineId) = await SeedResourceApprovalAsync(fixture.ProjectId, fixture.PmUserId);
+        var path = $"/api/operational-projects/{fixture.ProjectId}/construction/resource-requests";
+        using var created = await SendAsync(HttpMethod.Post, path, new
+        {
+            type = "Material",
+            projectScheduleNodeId = fixture.WbsNodeId,
+            wbsCode = "WBS-STR-01",
+            needByDate = DateTime.UtcNow.AddDays(14),
+            quantity = 9m,
+            unit = "set",
+            reason = "Ninety percent of the line",
+            projectBoqLineId = lineId,
+            responsibleSiteUserId = commander,
+            assignedProcurementUserId = buyer,
+        });
+        var draft = await ReadJsonAsync(created);
+
+        using var submission = await SendAsync(HttpMethod.Post, $"{path}/{draft.GetProperty("id").GetInt32()}/submit",
+            new { rowVersion = draft.GetProperty("rowVersion").GetString(), approverUserIds = new[] { commander, fixture.PmUserId } });
+
+        submission.StatusCode.Should().Be(HttpStatusCode.OK, await submission.Content.ReadAsStringAsync());
+        var notices = await WithDbAsync(db => db.Notifications.AsNoTracking()
+            .Where(x => x.RefEntityType == "ProjectBoqLine" && x.RefEntityId == lineId).ToListAsync());
+        var qs = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, "SITE_QS"));
+        notices.Select(x => x.UserId).Should().BeEquivalentTo([commander, qs]);
+        notices.Where(x => x.TemplateCode != "procurement.boq-limit.yellow").Should().BeEmpty();
+    }
+
     private Task<(int Commander, int Buyer, int LineId)> SeedResourceApprovalAsync(int projectId, int pm) => WithDbAsync(async db =>
     {
         var commander = await PendingApprovalFixture.UserIdAsync(db, "SITE_COMMANDER");
