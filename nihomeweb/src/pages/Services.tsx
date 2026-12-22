@@ -13,11 +13,7 @@ const Services = () => {
   const { data: services, loading, error, refetch } = useServices();
   return (
     <Layout>
-      <PageHeader
-        eyebrow={t("services.eyebrow")}
-        title={t("services.title")}
-        description={t("services.desc")}
-      />
+      <PageHeader title={t("services.title")} description={t("services.desc")} />
 
       <section className="py-20 lg:py-28 bg-background">
         <div className="container-custom">
@@ -35,11 +31,10 @@ const Services = () => {
                   <Link
                     key={s.slug}
                     to={`/services/${s.slug}`}
-                    className="group bg-card rounded-3xl border border-border p-8 lg:p-10 card-hover relative overflow-hidden"
+                    className="group bg-card rounded-xl border border-border p-8 lg:p-10 card-hover relative overflow-hidden"
                   >
-                    <div className="absolute -top-12 -right-12 w-40 h-40 rounded-full bg-gradient-soft pointer-events-none opacity-60 group-hover:scale-110 transition-transform" />
                     <div className="relative">
-                      <div className="w-14 h-14 rounded-2xl bg-gradient-primary text-white flex items-center justify-center mb-6 shadow-glow">
+                      <div className="w-14 h-14 rounded-2xl bg-surface-dark text-white flex items-center justify-center mb-6">
                         <Icon className="w-7 h-7" strokeWidth={1.75} />
                       </div>
                       <p className="eyebrow text-primary mb-4">{s.shortTitle}</p>
@@ -68,7 +63,6 @@ const Services = () => {
 
       {/* CTA */}
       <section className="py-20 bg-surface-dark text-surface-dark-foreground relative overflow-hidden">
-        <div className="absolute -top-32 -right-32 w-96 h-96 rounded-full bg-primary/30 blur-3xl" />
         <div className="container-custom relative grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
           <div>
             <p className="eyebrow text-primary-glow mb-6">{t("services.cta.eyebrow")}</p>
