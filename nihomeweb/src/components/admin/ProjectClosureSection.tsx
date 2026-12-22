@@ -142,6 +142,8 @@ export function ProjectClosureSection({
     ) : null;
   }
   const { pending, missing } = state;
+  // Design, permit, consulting and supply projects have no gate 6: say so instead of listing blockers.
+  const notApplicable = missing.some((item) => item.code === "gateSixNotApplicable");
   // Projects closed before gate 7 existed have no gate row: they are closed, not waiting for a gate.
   const closedBeforeGate7 =
     closing && state.projectStatus === "Completed" && state.history.length === 0;
@@ -251,6 +253,10 @@ export function ProjectClosureSection({
               </div>
             )}
           </div>
+        ) : notApplicable ? (
+          <p data-testid="project-closure-not-applicable">
+            {t("projectClosure.missing.gateSixNotApplicable")}
+          </p>
         ) : (
           <div>
             {missing.length > 0 ? missingList("missing.title") : <p>{text("ready")}</p>}

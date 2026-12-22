@@ -375,6 +375,126 @@ public sealed class ProjectClosureControllerTests(NihomeWebApplicationFactory fa
         forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
+    [Fact]
+    public async Task Gate7_RefusesEachSideThatStillOwes_ThenPassesOnceBothAreLiquidated()
+    {
+        var (projectId, bgdUserId) = await SeedClosableAsync(warrantyEnded: true);
+        var (saleId, purchaseId) = await WithDbAsync(async db =>
+        {
+            var sale = await db.Contracts.SingleAsync(x => x.OperationalProjectId == projectId);
+            sale.Status = ContractStatus.Settled;
+            var purchase = new Contract
+            {
+                ContractNumber = UniqueSlug("HDM-BG").ToUpperInvariant(),
+                CustomerId = sale.CustomerId,
+                OperationalProjectId = projectId,
+                Direction = ContractDirection.Downstream,
+                Type = ContractType.Supply,
+                Status = ContractStatus.Settled,
+            };
+            db.Contracts.Add(purchase);
+            await db.SaveChangesAsync();
+            db.ContractPaymentMilestones.AddRange(
+                new ContractPaymentMilestone { ContractId = sale.Id, Order = 1, Name = "Đợt cuối" },
+                new ContractPaymentMilestone { ContractId = purchase.Id, Order = 1, Name = "Đợt cuối" });
+            await db.SaveChangesAsync();
+            return (sale.Id, purchase.Id);
+        });
+        var path = $"/api/operational-projects/{projectId}/closure";
+        var submit = new { gate = "ProjectClose", approverUserId = bgdUserId, lessonsLearned = "Chốt công nợ sớm." };
+        async Task<string?[]> RefusedCodesAsync()
+        {
+            using var refused = await PostAsync($"{path}/submit", submit);
+            refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await refused.Content.ReadAsStringAsync()).Should().Contain("CLOSURE_CONDITIONS_NOT_MET");
+            var state = await ReadJsonAsync(await Client.GetAsync($"{path}?gate=ProjectClose"));
+            return state.GetProperty("missing").EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToArray();
+        }
+        async Task LiquidateAsync(int contractId) => await WithDbAsync(async db =>
+        {
+            (await db.ContractPaymentMilestones.SingleAsync(x => x.ContractId == contractId)).Status = PaymentMilestoneStatus.Paid;
+            (await db.Contracts.SingleAsync(x => x.Id == contractId)).Status = ContractStatus.Liquidated;
+            await db.SaveChangesAsync();
+            return true;
+        });
+
+        await LoginAsync("PM");
+        (await RefusedCodesAsync()).Should().Equal("receivableOpen", "payableOpen", "contractNotLiquidated", "contractNotLiquidated");
+        await LiquidateAsync(saleId);
+        (await RefusedCodesAsync()).Should().Equal("payableOpen", "contractNotLiquidated");
+        await LiquidateAsync(purchaseId);
+
+        using var accepted = await PostAsync($"{path}/submit", submit);
+        accepted.StatusCode.Should().Be(HttpStatusCode.OK, await accepted.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task ADossierTheClientReturns_BlocksGate6UntilItIsCorrectedAndHandedOver()
+    {
+        var (projectId, bgdUserId) = await SeedAsync(handedOver: false);
+        var code = UniqueSlug("BG").ToUpperInvariant();
+        var handoverId = await WithDbAsync(async db =>
+        {
+            var pmId = (await db.OperationalProjects.SingleAsync(x => x.Id == projectId)).ProjectManagerUserId!.Value;
+            db.AcceptanceRecords.Add(new AcceptanceRecord
+            {
+                OperationalProjectId = projectId,
+                AcceptanceCode = UniqueSlug("NT").ToUpperInvariant(),
+                Title = "Nghiệm thu từng phần",
+                Status = AcceptanceStatus.Approved,
+                CreatedByUserId = pmId,
+                UpdatedByUserId = pmId,
+            });
+            var record = new HandoverRecord
+            {
+                OperationalProjectId = projectId,
+                HandoverCode = code,
+                Title = "Bàn giao nhà xưởng",
+                ResponsibleUserId = pmId,
+                Status = HandoverStatus.ReadyForHandover,
+                CommissioningCompleted = true,
+                CommissioningNotes = "Chạy thử liên động đạt.",
+                ChecklistCompleted = true,
+                Signatories = "[\"Chủ đầu tư\"]",
+                CreatedByUserId = pmId,
+                UpdatedByUserId = pmId,
+            };
+            db.HandoverRecords.Add(record);
+            await db.SaveChangesAsync();
+            return record.Id;
+        });
+        var path = $"/api/operational-projects/{projectId}/closure";
+        var handover = $"/api/handover-records/{handoverId}";
+
+        await LoginAsync("SALE");
+        using (var denied = await PostAsync($"{handover}/status", new { status = "ReturnedByClient", note = "Thiếu biên bản" }))
+            denied.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await LoginAsync("PM");
+        using (var noReason = await PostAsync($"{handover}/status", new { status = "ReturnedByClient" }))
+        {
+            noReason.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await noReason.Content.ReadAsStringAsync()).Should().Contain("HANDOVER_RETURN_REASON_REQUIRED");
+        }
+        (await PostAsync($"{handover}/status", new { status = "ReturnedByClient", note = "Thiếu biên bản khu B" }))
+            .EnsureSuccessStatusCode();
+
+        var blocked = (await ReadJsonAsync(await Client.GetAsync(path))).GetProperty("missing").EnumerateArray()
+            .Single(x => x.GetProperty("code").GetString() == "handoverReturned");
+        blocked.GetProperty("reference").GetString().Should().Be(code);
+        blocked.GetProperty("linkUrl").GetString().Should().Be("/admin/construction/handover");
+        using (var refused = await PostAsync($"{path}/submit", new { approverUserId = bgdUserId }))
+            refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        (await PostAsync($"{handover}/status", new { status = "ReadyForHandover" })).EnsureSuccessStatusCode();
+        using (var completed = await PostAsync($"{handover}/complete", new { status = "HandedOver" }))
+            completed.StatusCode.Should().Be(HttpStatusCode.OK, await completed.Content.ReadAsStringAsync());
+
+        (await ReadJsonAsync(await Client.GetAsync(path))).GetProperty("missing").GetArrayLength().Should().Be(0);
+        using var submitted = await PostAsync($"{path}/submit", new { approverUserId = bgdUserId });
+        submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
+    }
+
     private async Task<HttpResponseMessage> PostAsync(string url, object body)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
@@ -398,6 +518,7 @@ public sealed class ProjectClosureControllerTests(NihomeWebApplicationFactory fa
         await WithDbAsync(async db =>
         {
             var pmId = (await db.OperationalProjects.SingleAsync(x => x.Id == projectId)).ProjectManagerUserId!.Value;
+            (await db.Contracts.SingleAsync(x => x.OperationalProjectId == projectId)).Status = ContractStatus.Liquidated;
             db.ProjectClosureGates.Add(new ProjectClosureGate
             {
                 OperationalProjectId = projectId,
@@ -447,6 +568,17 @@ public sealed class ProjectClosureControllerTests(NihomeWebApplicationFactory fa
             Status = ContractStatus.Settled,
             WarrantyMonths = 12,
         });
+        var categoryIds = await db.AsBuiltDocumentCategories.Where(x => x.IsRequired && x.IsActive).Select(x => x.Id).ToListAsync();
+        db.AsBuiltDocuments.AddRange(categoryIds.Select(categoryId => new AsBuiltDocument
+        {
+            OperationalProjectId = project.Id,
+            DocumentCode = UniqueSlug("AB-BG").ToUpperInvariant(),
+            Title = "Hồ sơ hoàn công",
+            CategoryId = categoryId,
+            Status = AsBuiltStatus.Approved,
+            CreatedByUserId = pm.Id,
+            UpdatedByUserId = pm.Id,
+        }));
         if (handedOver)
             db.HandoverRecords.Add(new HandoverRecord
             {

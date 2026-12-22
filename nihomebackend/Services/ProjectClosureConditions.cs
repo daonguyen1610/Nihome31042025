@@ -8,9 +8,15 @@ public sealed record ClosureMissingItem(string Code, string? Reference = null, s
 public sealed record ClosureHandoverFact(int Id, string Code, HandoverStatus Status);
 
 public sealed record ClosureContractFact(
-    int Id, string Number, ContractType Type, ContractDirection Direction, ContractStatus Status, int? WarrantyMonths);
+    int Id, string Number, ContractType Type, ContractDirection Direction, ContractStatus Status, int? WarrantyMonths,
+    decimal? SettlementValue = null);
 
-public sealed record ClosureReceivableFact(int ContractId, string ContractNumber, string Name, PaymentMilestoneStatus Status);
+/// <summary>One payment instalment: money to collect on a sale contract, money to pay on a purchase contract.</summary>
+public sealed record ClosureInstalmentFact(
+    int ContractId, string ContractNumber, string Name, PaymentMilestoneStatus Status, ContractDirection Direction);
+
+/// <summary>The as-built groups and punch items as they stand today, not as they stood at handover.</summary>
+public sealed record ClosureReadinessFact(int ApprovedAsBuiltGroups, int RequiredAsBuiltGroups, int UnverifiedPunchItems);
 
 public sealed record ClosurePaymentFact(int Id, string Code, int ContractId, PaymentRequestStatus Status);
 
@@ -26,6 +32,12 @@ public static class ProjectClosureConditions
     public const string ContractNotSettled = "contractNotSettled";
     public const string WarrantyMonthsMissing = "warrantyMonthsMissing";
     public const string PurchaseContractNotSettled = "purchaseContractNotSettled";
+    public const string HandoverReturned = "handoverReturned";
+    public const string AsBuiltIncomplete = "asBuiltIncomplete";
+    public const string PunchOpen = "punchOpen";
+    public const string GateSixNotApplicable = "gateSixNotApplicable";
+    public const string PayableOpen = "payableOpen";
+    public const string ContractNotLiquidated = "contractNotLiquidated";
     public const string GateSixNotApproved = "gateSixNotApproved";
     public const string WarrantyNotOver = "warrantyNotOver";
     public const string ReceivableOpen = "receivableOpen";
@@ -37,13 +49,13 @@ public static class ProjectClosureConditions
     private static readonly string[] HandoverChecks =
     [
         ProjectNotActive, HandoverMissing, HandoverOpen, ContractMissing, ContractNotSettled, WarrantyMonthsMissing,
-        PurchaseContractNotSettled,
+        PurchaseContractNotSettled, HandoverReturned, AsBuiltIncomplete, PunchOpen,
     ];
 
     private static readonly string[] CloseChecks =
     [
         ProjectNotActive, GateSixNotApproved, WarrantyNotOver, ReceivableOpen, PaymentRequestOpen, ComplaintOpen,
-        ProjectCompletion,
+        PayableOpen, ContractNotLiquidated, ProjectCompletion,
     ];
 
     /// <summary>What a gate checks, kept with the evidence when it is approved.</summary>
@@ -62,11 +74,23 @@ public static class ProjectClosureConditions
         contracts.Where(contract => contract.Direction == ContractDirection.Upstream &&
             ContractTypes.WithConstructionScope.Contains(contract.Type) && contract.Status != ContractStatus.Cancelled);
 
+    /// <summary>The project sells only design, permit, consulting or supply work, so there is no gate 6 (#742).</summary>
+    public static bool IsGateSixNotApplicable(IEnumerable<ClosureContractFact> contracts)
+    {
+        var sales = contracts.Where(contract => contract.Direction == ContractDirection.Upstream &&
+            contract.Status != ContractStatus.Cancelled).ToList();
+        return sales.Count > 0 && sales.All(contract => ContractTypes.WithoutConstructionScope.Contains(contract.Type));
+    }
+
     public static List<ClosureMissingItem> HandoverSettlement(
         OperationalProjectStatus projectStatus,
         IReadOnlyCollection<ClosureHandoverFact> handovers,
-        IReadOnlyCollection<ClosureContractFact> contracts)
+        IReadOnlyCollection<ClosureContractFact> contracts,
+        ClosureReadinessFact readiness)
     {
+        if (IsGateSixNotApplicable(contracts))
+            return [new ClosureMissingItem(GateSixNotApplicable)];
+
         var missing = new List<ClosureMissingItem>();
         if (projectStatus != OperationalProjectStatus.Active)
             missing.Add(new ClosureMissingItem(ProjectNotActive));
@@ -76,6 +100,14 @@ public static class ProjectClosureConditions
             missing.Add(new ClosureMissingItem(HandoverMissing, null, handoverLink));
         foreach (var open in handovers.Where(item => OpenHandoverStatuses.Contains(item.Status)))
             missing.Add(new ClosureMissingItem(HandoverOpen, open.Code, handoverLink));
+        foreach (var returned in handovers.Where(item => item.Status == HandoverStatus.ReturnedByClient))
+            missing.Add(new ClosureMissingItem(HandoverReturned, returned.Code, handoverLink));
+        if (readiness.ApprovedAsBuiltGroups < readiness.RequiredAsBuiltGroups)
+            missing.Add(new ClosureMissingItem(AsBuiltIncomplete,
+                $"{readiness.ApprovedAsBuiltGroups}/{readiness.RequiredAsBuiltGroups}", "/admin/construction/asbuilt"));
+        if (readiness.UnverifiedPunchItems > 0)
+            missing.Add(new ClosureMissingItem(PunchOpen,
+                readiness.UnverifiedPunchItems.ToString(), "/admin/construction/punchlist"));
 
         var construction = ConstructionContracts(contracts).ToList();
         if (construction.Count == 0)
@@ -97,26 +129,40 @@ public static class ProjectClosureConditions
         return missing;
     }
 
-    /// <summary>Gate 7: the warranty is over, all money is in and out, no complaint is open.</summary>
+    /// <summary>
+    /// Gate 7: the warranty is over, all money is in and out, every contract is liquidated, no complaint is open.
+    /// A project without gate 6 has no warranty to wait for.
+    /// </summary>
     public static List<ClosureMissingItem> ProjectClose(
         DateOnly today,
         DateOnly? warrantyEndsOn,
-        IReadOnlyCollection<ClosureReceivableFact> receivables,
+        IReadOnlyCollection<ClosureContractFact> contracts,
+        IReadOnlyCollection<ClosureInstalmentFact> instalments,
         IReadOnlyCollection<ClosurePaymentFact> payments,
         IReadOnlyCollection<ClosureComplaintFact> complaints)
     {
         var missing = new List<ClosureMissingItem>();
-        if (warrantyEndsOn is not { } endsOn)
+        if (warrantyEndsOn is { } endsOn)
+        {
+            if (today <= endsOn)
+                missing.Add(new ClosureMissingItem(WarrantyNotOver, endsOn.ToString("yyyy-MM-dd")));
+        }
+        else if (!IsGateSixNotApplicable(contracts))
+        {
             missing.Add(new ClosureMissingItem(GateSixNotApproved));
-        else if (today <= endsOn)
-            missing.Add(new ClosureMissingItem(WarrantyNotOver, endsOn.ToString("yyyy-MM-dd")));
+        }
 
-        missing.AddRange(receivables.Where(item => item.Status != PaymentMilestoneStatus.Paid).Select(item =>
-            new ClosureMissingItem(ReceivableOpen, $"{item.ContractNumber} · {item.Name}", $"/admin/contracts/{item.ContractId}")));
+        missing.AddRange(instalments.Where(item => item.Status != PaymentMilestoneStatus.Paid).Select(item =>
+            new ClosureMissingItem(item.Direction == ContractDirection.Upstream ? ReceivableOpen : PayableOpen,
+                $"{item.ContractNumber} · {item.Name}", $"/admin/contracts/{item.ContractId}")));
         missing.AddRange(payments.Where(item => !SettledPaymentStatuses.Contains(item.Status)).Select(item =>
             new ClosureMissingItem(PaymentRequestOpen, item.Code, $"/admin/finance/input-contracts/{item.ContractId}")));
         missing.AddRange(complaints.Where(item => item.Status != ComplaintStatus.Closed).Select(item =>
             new ClosureMissingItem(ComplaintOpen, item.Code, "/admin/complaints")));
+        // Liquidation needs the HD-05 file and every instalment paid, so it is also the proof that retention is released.
+        missing.AddRange(contracts
+            .Where(item => item.Status is not (ContractStatus.Cancelled or ContractStatus.Liquidated))
+            .Select(item => new ClosureMissingItem(ContractNotLiquidated, item.Number, $"/admin/contracts/{item.Id}")));
         return missing;
     }
 

@@ -39,7 +39,7 @@ public sealed class ProjectClosureServiceTests : IDisposable
         _access.Setup(x => x.CanViewOperationalProjectAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         _sut = new ProjectClosureService(_db, _permissions.Object, _access.Object, _projects.Object,
-            ProjectClosureEmailsFactory.Create(_db));
+            ProjectClosureEmailsFactory.Create(_db), HandoverRecordServiceFactory.Create(_db));
         Seed();
     }
 
@@ -334,6 +334,60 @@ public sealed class ProjectClosureServiceTests : IDisposable
         Assert.Single(state.History, x => x.Status == "Approved");
         var error = await Assert.ThrowsAsync<ProjectClosureException>(() => SubmitAsync(Bgd));
         Assert.Equal("CLOSURE_GATE_ALREADY_OPEN", error.Code);
+    }
+
+    [Fact]
+    public async Task A_required_as_built_group_without_an_approved_document_blocks_a_handed_over_project_until_approved()
+    {
+        // The group was added after this project was handed over.
+        var category = new AsBuiltDocumentCategory { Code = AsBuiltCategoryCodes.OperationManual, Name = "Vận hành", IsRequired = true, IsActive = true };
+        _db.AsBuiltDocumentCategories.Add(category);
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ProjectClosureException>(() => SubmitAsync(Bgd));
+        Assert.Equal("CLOSURE_CONDITIONS_NOT_MET", error.Code);
+        var missing = (await _sut.GetAsync(_projectId, ProjectClosureGateKind.HandoverSettlement, Pm, default))!.Missing;
+        Assert.Equal("0/1", Assert.Single(missing).Reference);
+
+        _db.AsBuiltDocuments.Add(new AsBuiltDocument
+        {
+            OperationalProjectId = _projectId,
+            DocumentCode = "AB-01",
+            Title = "Vận hành",
+            CategoryId = category.Id,
+            Status = AsBuiltStatus.Approved,
+        });
+        await _db.SaveChangesAsync();
+        Assert.NotNull((await SubmitAsync(Bgd))!.Pending);
+    }
+
+    [Fact]
+    public async Task A_punch_item_opened_after_handover_blocks_the_approval()
+    {
+        var pending = (await SubmitAsync(Bgd))!.Pending!;
+        _db.PunchItems.Add(new PunchItem { OperationalProjectId = _projectId, Status = PunchStatus.Open });
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ProjectClosureException>(() => DecideAsync(pending, Bgd, approve: true));
+
+        Assert.Equal("CLOSURE_CONDITIONS_NOT_MET", error.Code);
+    }
+
+    [Fact]
+    public async Task The_evidence_keeps_the_settlement_value_and_the_paid_requests_of_each_contract()
+    {
+        var contract = _db.Contracts.Single();
+        contract.SettlementValue = 1_000;
+        _db.PaymentRequests.AddRange(
+            new PaymentRequest { Code = "DNTT-01", ContractId = contract.Id, InvoiceAmount = 400, Status = PaymentRequestStatus.Paid },
+            new PaymentRequest { Code = "DNTT-02", ContractId = contract.Id, InvoiceAmount = 900, Status = PaymentRequestStatus.Rejected });
+        await _db.SaveChangesAsync();
+
+        await SubmitAsync(Bgd);
+
+        var evidence = JsonNode.Parse(_db.ProjectClosureGates.Single().EvidenceJson)!["contracts"]![0]!;
+        Assert.Equal(1_000, evidence["SettlementValue"]!.GetValue<decimal>());
+        Assert.Equal(400, evidence["paidRequestTotal"]!.GetValue<decimal>());
     }
 
     private static IEnumerable<string> ContractNumbers(JsonNode evidence) =>

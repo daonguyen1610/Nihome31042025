@@ -6,6 +6,8 @@ namespace nihomebackend.tests.Services;
 /// <summary>Gate 6 (#529): handover and settlement conditions, and the warranty deadline.</summary>
 public sealed class ProjectClosureConditionsTests
 {
+    private static readonly ClosureReadinessFact Ready = new(6, 6, 0);
+
     private static ClosureHandoverFact Handover(HandoverStatus status, string code = "BG-01") => new(1, code, status);
 
     private static ClosureContractFact Contract(
@@ -16,7 +18,7 @@ public sealed class ProjectClosureConditionsTests
     private static List<string> Codes(
         IReadOnlyCollection<ClosureHandoverFact> handovers, IReadOnlyCollection<ClosureContractFact> contracts,
         OperationalProjectStatus status = OperationalProjectStatus.Active) =>
-        ProjectClosureConditions.HandoverSettlement(status, handovers, contracts).Select(x => x.Code).ToList();
+        ProjectClosureConditions.HandoverSettlement(status, handovers, contracts, Ready).Select(x => x.Code).ToList();
 
     [Fact]
     public void Complete_project_has_nothing_missing() =>
@@ -33,7 +35,7 @@ public sealed class ProjectClosureConditionsTests
     public void Unfinished_handover_blocks_and_names_the_record(HandoverStatus open)
     {
         var missing = ProjectClosureConditions.HandoverSettlement(OperationalProjectStatus.Active,
-            [Handover(HandoverStatus.HandedOver), Handover(open, "BG-02")], [Contract()]);
+            [Handover(HandoverStatus.HandedOver), Handover(open, "BG-02")], [Contract()], Ready);
 
         var item = Assert.Single(missing);
         Assert.Equal(ProjectClosureConditions.HandoverOpen, item.Code);
@@ -84,7 +86,7 @@ public sealed class ProjectClosureConditionsTests
     {
         var missing = ProjectClosureConditions.HandoverSettlement(
             OperationalProjectStatus.Active, [Handover(HandoverStatus.HandedOver)],
-            [Contract(), Contract(status, null, ContractType.Supply, ContractDirection.Downstream, "HDM-01")]);
+            [Contract(), Contract(status, null, ContractType.Supply, ContractDirection.Downstream, "HDM-01")], Ready);
 
         var item = Assert.Single(missing);
         Assert.Equal(ProjectClosureConditions.PurchaseContractNotSettled, item.Code);
@@ -121,10 +123,12 @@ public sealed class ProjectClosureConditionsTests
 
     private static List<ClosureMissingItem> Close(
         DateOnly? warrantyEndsOn = null,
-        IReadOnlyCollection<ClosureReceivableFact>? receivables = null,
+        IReadOnlyCollection<ClosureInstalmentFact>? instalments = null,
         IReadOnlyCollection<ClosurePaymentFact>? payments = null,
-        IReadOnlyCollection<ClosureComplaintFact>? complaints = null) =>
-        ProjectClosureConditions.ProjectClose(Today, warrantyEndsOn ?? WarrantyEnd, receivables ?? [], payments ?? [], complaints ?? []);
+        IReadOnlyCollection<ClosureComplaintFact>? complaints = null,
+        IReadOnlyCollection<ClosureContractFact>? contracts = null) =>
+        ProjectClosureConditions.ProjectClose(
+            Today, warrantyEndsOn ?? WarrantyEnd, contracts ?? [], instalments ?? [], payments ?? [], complaints ?? []);
 
     [Fact]
     public void Close_has_nothing_missing_when_warranty_is_over_and_all_is_settled() => Assert.Empty(Close());
@@ -132,12 +136,12 @@ public sealed class ProjectClosureConditionsTests
     [Fact]
     public void Close_needs_gate_6_approved() =>
         Assert.Equal([ProjectClosureConditions.GateSixNotApproved],
-            ProjectClosureConditions.ProjectClose(Today, null, [], [], []).Select(x => x.Code));
+            ProjectClosureConditions.ProjectClose(Today, null, [], [], [], []).Select(x => x.Code));
 
     [Fact]
     public void Close_is_blocked_until_the_day_after_the_warranty_ends()
     {
-        var onTheLastDay = ProjectClosureConditions.ProjectClose(WarrantyEnd, WarrantyEnd, [], [], []);
+        var onTheLastDay = ProjectClosureConditions.ProjectClose(WarrantyEnd, WarrantyEnd, [], [], [], []);
 
         var item = Assert.Single(onTheLastDay);
         Assert.Equal(ProjectClosureConditions.WarrantyNotOver, item.Code);
@@ -150,7 +154,8 @@ public sealed class ProjectClosureConditionsTests
     [InlineData(PaymentMilestoneStatus.Requested)]
     public void Close_lists_each_receivable_not_collected(PaymentMilestoneStatus status)
     {
-        var item = Assert.Single(Close(receivables: [new(7, "HD-01", "Đợt 2", status), new(7, "HD-01", "Đợt 1", PaymentMilestoneStatus.Paid)]));
+        var item = Assert.Single(Close(instalments:
+            [Instalment(status, name: "Đợt 2"), Instalment(PaymentMilestoneStatus.Paid)]));
 
         Assert.Equal(ProjectClosureConditions.ReceivableOpen, item.Code);
         Assert.Equal("HD-01 · Đợt 2", item.Reference);
@@ -184,5 +189,94 @@ public sealed class ProjectClosureConditionsTests
 
         Assert.Equal(blocks, missing.Count == 1);
         if (blocks) Assert.Equal("KN-01", missing[0].Reference);
+    }
+    private static ClosureInstalmentFact Instalment(
+        PaymentMilestoneStatus status, ContractDirection direction = ContractDirection.Upstream, string name = "Đợt 1") =>
+        new(7, "HD-01", name, status, direction);
+
+    [Fact]
+    public void A_dossier_the_client_returned_blocks_and_names_the_record()
+    {
+        var missing = ProjectClosureConditions.HandoverSettlement(OperationalProjectStatus.Active,
+            [Handover(HandoverStatus.ReturnedByClient, "BG-03")], [Contract()], Ready);
+
+        Assert.Equal(
+            [ProjectClosureConditions.HandoverMissing, ProjectClosureConditions.HandoverReturned], missing.Select(x => x.Code));
+        Assert.Equal("BG-03", missing[1].Reference);
+        Assert.Equal("/admin/construction/handover", missing[1].LinkUrl);
+    }
+
+    [Fact]
+    public void Missing_as_built_groups_and_unverified_punch_items_block_with_their_counts()
+    {
+        var missing = ProjectClosureConditions.HandoverSettlement(OperationalProjectStatus.Active,
+            [Handover(HandoverStatus.HandedOver)], [Contract()], new(4, 6, 2));
+
+        Assert.Equal(
+            [new ClosureMissingItem(ProjectClosureConditions.AsBuiltIncomplete, "4/6", "/admin/construction/asbuilt"),
+                new ClosureMissingItem(ProjectClosureConditions.PunchOpen, "2", "/admin/construction/punchlist")],
+            missing);
+    }
+
+    [Theory]
+    [InlineData(ContractType.Design, true)]
+    [InlineData(ContractType.Permit, true)]
+    [InlineData(ContractType.DesignAndPermit, true)]
+    [InlineData(ContractType.Consulting, true)]
+    [InlineData(ContractType.Supply, true)]
+    [InlineData(ContractType.Subcontract, false)]
+    [InlineData(ContractType.Unclassified, false)]
+    public void Gate_6_does_not_apply_when_no_sale_contract_has_construction(ContractType type, bool notApplicable)
+    {
+        var codes = Codes([], [Contract(ContractStatus.InProgress, null, type)]);
+
+        Assert.Equal(notApplicable, codes.SequenceEqual([ProjectClosureConditions.GateSixNotApplicable]));
+    }
+
+    [Fact]
+    public void Gate_6_still_applies_without_a_sale_contract_or_with_one_construction_contract()
+    {
+        Assert.Contains(ProjectClosureConditions.ContractMissing,
+            Codes([], [Contract(type: ContractType.Supply, direction: ContractDirection.Downstream)]));
+        Assert.False(ProjectClosureConditions.IsGateSixNotApplicable(
+            [Contract(type: ContractType.Design), Contract(number: "HD-02")]));
+    }
+
+    [Fact]
+    public void Close_skips_gate_6_for_a_design_only_project() =>
+        Assert.Empty(ProjectClosureConditions.ProjectClose(
+            Today, null, [Contract(ContractStatus.Liquidated, null, ContractType.Design)], [], [], []));
+
+    [Theory]
+    [InlineData(ContractDirection.Upstream, ProjectClosureConditions.ReceivableOpen)]
+    [InlineData(ContractDirection.Downstream, ProjectClosureConditions.PayableOpen)]
+    public void Close_names_the_side_that_still_owes(ContractDirection direction, string code)
+    {
+        // An instalment put back to unpaid after liquidation is still a debt.
+        var missing = Close(
+            contracts: [Contract(ContractStatus.Liquidated, direction: direction)],
+            instalments: [Instalment(PaymentMilestoneStatus.Pending, direction)]);
+
+        Assert.Equal(code, Assert.Single(missing).Code);
+    }
+
+    [Fact]
+    public void Close_passes_when_both_sides_are_paid_and_liquidated() =>
+        Assert.Empty(Close(
+            contracts: [Contract(ContractStatus.Liquidated),
+                Contract(ContractStatus.Liquidated, direction: ContractDirection.Downstream, number: "HDM-01"),
+                Contract(ContractStatus.Cancelled, number: "HDM-02")],
+            instalments: [Instalment(PaymentMilestoneStatus.Paid),
+                Instalment(PaymentMilestoneStatus.Paid, ContractDirection.Downstream)]));
+
+    [Theory]
+    [InlineData(ContractStatus.Settled)]
+    [InlineData(ContractStatus.InProgress)]
+    public void Close_needs_every_contract_liquidated(ContractStatus status)
+    {
+        var item = Assert.Single(Close(contracts: [Contract(status, number: "HD-09")]));
+
+        Assert.Equal(ProjectClosureConditions.ContractNotLiquidated, item.Code);
+        Assert.Equal("HD-09", item.Reference);
     }
 }

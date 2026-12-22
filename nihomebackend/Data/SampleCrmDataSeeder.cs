@@ -3781,6 +3781,30 @@ public static class SampleCrmDataSeeder
                 IsActive = true,
                 SortOrder = 5,
             },
+            new AsBuiltDocumentCategory
+            {
+                Code = AsBuiltCategoryCodes.OperationManual,
+                Name = "Tài liệu vận hành và bảo trì",
+                NameVi = "Tài liệu vận hành và bảo trì",
+                NameEn = "Operation and maintenance manuals",
+                NameZh = "运行维护手册",
+                NameJa = "運用保守マニュアル",
+                IsRequired = true,
+                IsActive = true,
+                SortOrder = 6,
+            },
+            new AsBuiltDocumentCategory
+            {
+                Code = AsBuiltCategoryCodes.LegalCompletion,
+                Name = "Hồ sơ pháp lý hoàn công",
+                NameVi = "Hồ sơ pháp lý hoàn công",
+                NameEn = "Completion legal documents",
+                NameZh = "竣工法律文件",
+                NameJa = "竣工法定書類",
+                IsRequired = true,
+                IsActive = true,
+                SortOrder = 7,
+            },
         };
 
         foreach (var category in categories)

@@ -27,7 +27,7 @@ public interface IProjectClosureService
 /// <summary>Gates 6 (bàn giao và quyết toán) and 7 (đóng dự án): the project manager submits, one chosen approver decides (#529).</summary>
 public sealed class ProjectClosureService(
     AppDbContext db, IPermissionService permissions, IProjectAccessService access, IOperationalProjectService projects,
-    ProjectClosureEmails approvalEmails)
+    ProjectClosureEmails approvalEmails, IHandoverRecordService handoverRecords)
     : IProjectClosureService
 {
     public const string Module = "operations.closure";
@@ -192,14 +192,16 @@ public sealed class ProjectClosureService(
     {
         var handovers = await db.HandoverRecords.AsNoTracking().Where(x => x.OperationalProjectId == project.Id)
             .Select(x => new ClosureHandoverFact(x.Id, x.HandoverCode, x.Status)).ToListAsync(ct);
-        return ProjectClosureConditions.HandoverSettlement(project.Status, handovers, await ContractFactsAsync(project.Id, ct));
+        return ProjectClosureConditions.HandoverSettlement(
+            project.Status, handovers, await ContractFactsAsync(project.Id, ct), await ReadinessFactAsync(project.Id, ct));
     }
 
     private async Task<List<ClosureMissingItem>> CloseMissingAsync(OperationalProject project, CancellationToken ct)
     {
         var missing = ProjectClosureConditions.ProjectClose(
             await DisplaySettings.TodayAsync(db, ct), await WarrantyEndsOnAsync(project.Id, ct),
-            await ReceivableFactsAsync(project.Id, ct), await PaymentFactsAsync(project.Id, ct), await ComplaintFactsAsync(project.Id, ct));
+            await ContractFactsAsync(project.Id, ct), await InstalmentFactsAsync(project.Id, ct),
+            await PaymentFactsAsync(project.Id, ct), await ComplaintFactsAsync(project.Id, ct));
         if (project.Status != OperationalProjectStatus.Active)
             missing.Insert(0, new ClosureMissingItem(ProjectClosureConditions.ProjectNotActive));
         else
@@ -213,12 +215,19 @@ public sealed class ProjectClosureService(
                 && x.Status == ProjectClosureGateStatus.Approved)
             .OrderByDescending(x => x.DecidedAt).Select(x => x.WarrantyEndsOn).FirstOrDefaultAsync(ct);
 
-    private async Task<List<ClosureReceivableFact>> ReceivableFactsAsync(int projectId, CancellationToken ct) =>
+    private async Task<List<ClosureInstalmentFact>> InstalmentFactsAsync(int projectId, CancellationToken ct) =>
         await db.ContractPaymentMilestones.AsNoTracking()
-            .Where(x => x.Contract.OperationalProjectId == projectId && x.Contract.Direction == ContractDirection.Upstream
-                && x.Contract.Status != ContractStatus.Cancelled)
+            .Where(x => x.Contract.OperationalProjectId == projectId && x.Contract.Status != ContractStatus.Cancelled)
             .OrderBy(x => x.ContractId).ThenBy(x => x.Order)
-            .Select(x => new ClosureReceivableFact(x.ContractId, x.Contract.ContractNumber, x.Name, x.Status)).ToListAsync(ct);
+            .Select(x => new ClosureInstalmentFact(
+                x.ContractId, x.Contract.ContractNumber, x.Name, x.Status, x.Contract.Direction)).ToListAsync(ct);
+
+    private async Task<ClosureReadinessFact> ReadinessFactAsync(int projectId, CancellationToken ct)
+    {
+        var readiness = await handoverRecords.GetProjectReadinessAsync(projectId, ct);
+        return new ClosureReadinessFact(readiness.ApprovedRequiredAsBuiltCategories, readiness.RequiredAsBuiltCategories,
+            readiness.UnresolvedPunchItems);
+    }
 
     private async Task<List<ClosurePaymentFact>> PaymentFactsAsync(int projectId, CancellationToken ct) =>
         await db.PaymentRequests.AsNoTracking().Where(x => x.Contract.OperationalProjectId == projectId)
@@ -230,9 +239,14 @@ public sealed class ProjectClosureService(
         .Select(x => new ClosureComplaintFact(x.Id, ProjectComplaintService.Code(x.Number), x.Status)).ToList();
 
     /// <summary>The project's own completion rules (contracts, work, material, design) also block gate 7; list each one before the user submits.</summary>
-    private async Task AddCompletionBlockersAsync(int projectId, List<ClosureMissingItem> missing, CancellationToken ct) =>
+    private async Task AddCompletionBlockersAsync(int projectId, List<ClosureMissingItem> missing, CancellationToken ct)
+    {
+        // The liquidation list names each contract, so the general "contracts open" line would only repeat it.
+        var contractsListed = missing.Any(x => x.Code == ProjectClosureConditions.ContractNotLiquidated);
         missing.AddRange((await projects.CompletionBlockersAsync(projectId, ct))
+            .Where(x => !contractsListed || x.Code != OperationalProjectService.ContractsOpenBlockerCode)
             .Select(x => new ClosureMissingItem(x.Code, null, x.LinkUrl)));
+    }
 
     private async Task CompleteProjectAsync(OperationalProject project, int actor, CancellationToken ct)
     {
@@ -245,13 +259,16 @@ public sealed class ProjectClosureService(
     private async Task<List<ClosureContractFact>> ContractFactsAsync(int projectId, CancellationToken ct) =>
         await db.Contracts.AsNoTracking()
             .Where(x => x.OperationalProjectId == projectId).OrderBy(x => x.Id)
-            .Select(x => new ClosureContractFact(x.Id, x.ContractNumber, x.Type, x.Direction, x.Status, x.WarrantyMonths)).ToListAsync(ct);
+            .Select(x => new ClosureContractFact(
+                x.Id, x.ContractNumber, x.Type, x.Direction, x.Status, x.WarrantyMonths, x.SettlementValue)).ToListAsync(ct);
 
     private async Task<object> EvidenceAsync(int projectId, ProjectClosureGateKind gate, CancellationToken ct) => gate == ProjectClosureGateKind.ProjectClose
         ? new
         {
             warrantyEndsOn = await WarrantyEndsOnAsync(projectId, ct),
-            receivables = (await ReceivableFactsAsync(projectId, ct)).Select(x => new { x.ContractNumber, x.Name, status = x.Status.ToString() }),
+            receivables = await InstalmentEvidenceAsync(projectId, ContractDirection.Upstream, ct),
+            payables = await InstalmentEvidenceAsync(projectId, ContractDirection.Downstream, ct),
+            contracts = await ContractEvidenceAsync(projectId, ct),
             payments = (await PaymentFactsAsync(projectId, ct)).Select(x => new { x.Code, status = x.Status.ToString() }),
             complaints = (await ComplaintFactsAsync(projectId, ct)).Select(x => new { x.Code, status = x.Status.ToString() }),
         }
@@ -259,10 +276,36 @@ public sealed class ProjectClosureService(
 
     private async Task<object> HandoverEvidenceAsync(int projectId, CancellationToken ct) => new
     {
+        readiness = await ReadinessFactAsync(projectId, ct),
         handovers = await db.HandoverRecords.AsNoTracking().Where(x => x.OperationalProjectId == projectId)
             .Select(x => new { x.Id, x.HandoverCode, status = x.Status.ToString() }).ToListAsync(ct),
-        contracts = (await ContractFactsAsync(projectId, ct)).Select(x => new { x.Id, x.Number, direction = x.Direction.ToString(), type = x.Type.ToString(), status = x.Status.ToString(), x.WarrantyMonths }),
+        contracts = await ContractEvidenceAsync(projectId, ct),
     };
+
+    private async Task<IEnumerable<object>> InstalmentEvidenceAsync(
+        int projectId, ContractDirection direction, CancellationToken ct) =>
+        (await InstalmentFactsAsync(projectId, ct)).Where(x => x.Direction == direction)
+            .Select(x => new { x.ContractNumber, x.Name, status = x.Status.ToString() });
+
+    private async Task<IEnumerable<object>> ContractEvidenceAsync(int projectId, CancellationToken ct)
+    {
+        var paid = await db.PaymentRequests.AsNoTracking()
+            .Where(x => x.Contract.OperationalProjectId == projectId && x.Status == PaymentRequestStatus.Paid)
+            .GroupBy(x => x.ContractId)
+            .Select(group => new { group.Key, Total = group.Sum(x => x.InvoiceAmount) })
+            .ToDictionaryAsync(x => x.Key, x => x.Total, ct);
+        return (await ContractFactsAsync(projectId, ct)).Select(x => new
+        {
+            x.Id,
+            x.Number,
+            direction = x.Direction.ToString(),
+            type = x.Type.ToString(),
+            status = x.Status.ToString(),
+            x.WarrantyMonths,
+            x.SettlementValue,
+            paidRequestTotal = paid.GetValueOrDefault(x.Id),
+        });
+    }
 
     private void Notify(ProjectClosureGate row, OperationalProject project, int recipientUserId, string titleKey) =>
         db.Notifications.Add(new Notification
