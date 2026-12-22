@@ -471,7 +471,7 @@ const KpiDashboard = () => {
         />
 
         <section className={cn(CARD, "flex flex-wrap items-end gap-3 p-4")}>
-          <div className="flex w-full items-end gap-2 sm:w-auto">
+          <div className="flex w-full flex-wrap items-end gap-2 sm:w-auto sm:flex-nowrap">
             <Button
               variant="outline"
               size="icon"
@@ -480,7 +480,7 @@ const KpiDashboard = () => {
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <FieldScope className="min-w-0 flex-1 sm:w-36 sm:flex-none">
+            <FieldScope className="min-w-[6.5rem] flex-1 sm:w-36 sm:flex-none">
               <Label>{t("kpi.period.month")}</Label>
               <Select value={String(month)} onValueChange={(value) => setMonth(Number(value))}>
                 <SelectTrigger>

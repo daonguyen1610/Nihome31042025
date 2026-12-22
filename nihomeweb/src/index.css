@@ -376,6 +376,10 @@
   .chip {
     @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider;
   }
+  /* A record with no category renders an empty chip; hide it instead of showing a bare pill. */
+  .chip:empty {
+    @apply hidden;
+  }
   .chip-primary {
     background: hsl(var(--primary) / 0.1);
     color: hsl(var(--primary));

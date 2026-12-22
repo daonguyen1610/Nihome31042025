@@ -476,7 +476,7 @@ const SortOrderField = ({
         </Button>
         <NumberInput
           aria-label={label}
-          className="h-9 flex-1 text-center font-medium tabular-nums"
+          className="h-9 min-w-0 flex-1 text-center font-medium tabular-nums"
           type="number"
           min={0}
           value={safeValue}

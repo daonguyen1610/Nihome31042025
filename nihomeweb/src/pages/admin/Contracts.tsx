@@ -1747,7 +1747,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                             <div className="min-w-0">
                               <Link
                                 to={detailUrl(row.id)}
-                                className={`pointer-events-auto inline-flex items-center gap-1 break-words rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold [overflow-wrap:anywhere] transition-colors ${
+                                className={`pointer-events-auto inline-flex items-center gap-1 break-words rounded-md border px-2 py-0.5 pointer-coarse:py-1 font-mono text-[11px] font-semibold [overflow-wrap:anywhere] transition-colors ${
                                   isDownstream
                                     ? "border-border bg-workspace text-foreground hover:bg-muted"
                                     : "border-border bg-workspace text-foreground hover:bg-muted"

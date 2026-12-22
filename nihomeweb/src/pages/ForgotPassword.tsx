@@ -245,7 +245,10 @@ const ForgotPassword = () => {
                 </button>
               </form>
               <div className="text-center mt-6 pt-6 border-t border-border">
-                <Link to="/login" className="text-sm font-bold text-primary link-underline">
+                <Link
+                  to="/login"
+                  className="inline-block text-sm font-bold text-primary link-underline pointer-coarse:py-2"
+                >
                   {t("auth.forgot.backLogin")}
                 </Link>
               </div>

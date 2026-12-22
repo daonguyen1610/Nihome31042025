@@ -65,7 +65,7 @@ const ServiceDetail = () => {
         <div className="container-custom relative">
           <Link
             to="/services"
-            className="inline-flex items-center gap-2 text-sm font-bold text-primary mb-6 hover:gap-3 transition-all"
+            className="inline-flex items-center gap-2 text-sm font-bold text-primary mb-6 pointer-coarse:py-2 hover:gap-3 transition-all"
           >
             <ArrowLeft className="w-4 h-4" /> {t("svc.back")}
           </Link>

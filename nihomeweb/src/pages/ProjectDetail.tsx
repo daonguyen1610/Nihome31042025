@@ -89,7 +89,7 @@ const ProjectDetail = () => {
         <div className="relative z-10 w-full flex-1 container-custom flex flex-col justify-end pb-16 pt-32">
           <Link
             to="/projects"
-            className="inline-flex items-center gap-2 text-white/80 hover:text-white text-xs uppercase tracking-[0.22em] font-bold mb-6 w-fit"
+            className="inline-flex items-center gap-2 text-white/80 hover:text-white text-xs uppercase tracking-[0.22em] font-bold mb-6 w-fit pointer-coarse:py-2"
           >
             <ArrowLeft className="w-4 h-4" /> {t("projDetail.back")}
           </Link>
@@ -246,7 +246,7 @@ const ProjectDetail = () => {
           <div className="container-custom">
             <div className="flex items-center justify-between gap-4 mb-6">
               <p className="eyebrow text-primary">{t("projDetail.gallery")}</p>
-              <div className="inline-flex rounded-full border border-border overflow-hidden bg-card">
+              <div className="inline-flex shrink-0 rounded-full border border-border overflow-hidden bg-card">
                 <button
                   type="button"
                   onClick={() => setGalleryMode("grid")}

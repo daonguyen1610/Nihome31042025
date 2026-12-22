@@ -218,10 +218,15 @@ const Contact = () => {
               <p className="text-white/90 text-sm">{t("contact.hours.weekday")}</p>
               <p className="text-white/90 text-sm">{t("contact.hours.sat")}</p>
               <div className="flex gap-3 mt-5 relative z-10">
-                {[Facebook, Linkedin, Youtube].map((Icon, i) => (
+                {[
+                  { Icon: Facebook, name: "Facebook" },
+                  { Icon: Linkedin, name: "LinkedIn" },
+                  { Icon: Youtube, name: "YouTube" },
+                ].map(({ Icon, name }) => (
                   <a
-                    key={i}
+                    key={name}
                     href="#"
+                    aria-label={name}
                     className="w-10 h-10 rounded-full bg-card/15 backdrop-blur hover:bg-card hover:text-primary flex items-center justify-center transition"
                   >
                     <Icon className="w-4 h-4" />

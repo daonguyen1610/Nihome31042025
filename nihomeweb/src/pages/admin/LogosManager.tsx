@@ -469,7 +469,7 @@ const LogosManager = ({ kind, titleKey }: { kind: Kind; titleKey: string }) => {
         )}
 
         <Dialog open={openModal} onOpenChange={setOpenModal}>
-          <DialogContent className="p-0 overflow-hidden gap-0 sm:max-w-3xl">
+          <DialogContent className="p-0 gap-0 sm:max-w-3xl">
             <DialogHeader className="px-5 sm:px-7 pt-5 sm:pt-6 pb-4 border-b">
               <DialogTitle className="flex items-center gap-3 text-xl leading-tight sm:text-2xl">
                 <span className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10 text-primary">

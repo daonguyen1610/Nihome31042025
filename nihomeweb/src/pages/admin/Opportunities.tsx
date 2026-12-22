@@ -1788,7 +1788,7 @@ const AdminOpportunities = () => {
                       <dt className="text-xs text-muted-foreground">
                         {t("opportunities.field.estimatedValue")}
                       </dt>
-                      <dd className="mt-1 break-words text-base font-semibold tabular-nums text-foreground">
+                      <dd className="mt-1 whitespace-nowrap text-base font-semibold tabular-nums text-foreground">
                         {formatMoney(detail.estimatedValue, detail.currency)}
                       </dd>
                     </div>

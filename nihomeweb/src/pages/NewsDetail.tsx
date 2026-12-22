@@ -57,7 +57,7 @@ const NewsDetail = () => {
         <div className="container-custom">
           <Link
             to="/news"
-            className="inline-flex items-center gap-2 text-sm font-bold text-primary mb-6 hover:gap-3 transition-all"
+            className="inline-flex items-center gap-2 text-sm font-bold text-primary mb-6 pointer-coarse:py-2 hover:gap-3 transition-all"
           >
             <ArrowLeft className="w-4 h-4" /> {t("newsPage.backToList")}
           </Link>
@@ -99,7 +99,7 @@ const NewsDetail = () => {
           <div className="container-custom">
             <div className="flex items-center justify-between gap-4 mb-6">
               <p className="eyebrow text-primary">{t("newsDetail.gallery")}</p>
-              <div className="inline-flex rounded-full border border-border overflow-hidden bg-card">
+              <div className="inline-flex shrink-0 rounded-full border border-border overflow-hidden bg-card">
                 <button
                   type="button"
                   onClick={() => setGalleryMode("grid")}
