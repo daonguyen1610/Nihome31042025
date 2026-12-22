@@ -2194,10 +2194,10 @@
   {
     "key": "rbac.perm.construction.diary.confirm.description",
     "category": "rbac",
-    "vi": "Xác nhận nhật ký đã nộp làm căn cứ cho báo cáo tuần / tháng, hoặc mở lại về Nháp khi cần chỉnh sửa.",
-    "en": "Confirm a submitted diary as the source of truth for weekly / monthly reports, or reopen it to Draft for further edits.",
-    "zh": "确认已提交的日志作为周/月报的基础，或将其重新打开为草稿以便编辑。",
-    "ja": "提出済み日誌を週次・月次レポートの根拠として確認するか、編集のため下書きに戻します。"
+    "vi": "Xác nhận nhật ký đã nộp làm căn cứ cho báo cáo tuần / tháng, hoặc mở lại về Nháp khi cần chỉnh sửa. Cũng cần quyền này để lưu trữ hoặc khôi phục nhật ký đã gửi hoặc đã xác nhận.",
+    "en": "Confirm a submitted diary as the source of truth for weekly / monthly reports, or reopen it to Draft for further edits. Also needed to archive or restore a submitted or confirmed diary.",
+    "zh": "确认已提交的日志作为周/月报的基础，或将其重新打开为草稿以便编辑。归档或恢复已提交或已确认的日志也需要此权限。",
+    "ja": "提出済み日誌を週次・月次レポートの根拠として確認するか、編集のため下書きに戻します。提出済み・確認済み日誌のアーカイブや復元にもこの権限が必要です。"
   },
   {
     "key": "rbac.perm.construction.diary.archive.label",

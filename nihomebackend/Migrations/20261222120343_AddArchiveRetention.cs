@@ -82,6 +82,23 @@ namespace nihomebackend.Migrations
                 "WHERE [Key] = 'rbac.perm.construction.diary.manage.description' AND [LanguageCode] = 'ja' " +
                 "AND [Value] = N'日誌の作成・編集、確認提出、下書きの削除を行います。';");
 
+            migrationBuilder.Sql(
+                "UPDATE [translations] SET [Value] = N'Xác nhận nhật ký đã nộp làm căn cứ cho báo cáo tuần / tháng, hoặc mở lại về Nháp khi cần chỉnh sửa. Cũng cần quyền này để lưu trữ hoặc khôi phục nhật ký đã gửi hoặc đã xác nhận.' " +
+                "WHERE [Key] = 'rbac.perm.construction.diary.confirm.description' AND [LanguageCode] = 'vi' " +
+                "AND [Value] = N'Xác nhận nhật ký đã nộp làm căn cứ cho báo cáo tuần / tháng, hoặc mở lại về Nháp khi cần chỉnh sửa.';");
+            migrationBuilder.Sql(
+                "UPDATE [translations] SET [Value] = N'Confirm a submitted diary as the source of truth for weekly / monthly reports, or reopen it to Draft for further edits. Also needed to archive or restore a submitted or confirmed diary.' " +
+                "WHERE [Key] = 'rbac.perm.construction.diary.confirm.description' AND [LanguageCode] = 'en' " +
+                "AND [Value] = N'Confirm a submitted diary as the source of truth for weekly / monthly reports, or reopen it to Draft for further edits.';");
+            migrationBuilder.Sql(
+                "UPDATE [translations] SET [Value] = N'确认已提交的日志作为周/月报的基础，或将其重新打开为草稿以便编辑。归档或恢复已提交或已确认的日志也需要此权限。' " +
+                "WHERE [Key] = 'rbac.perm.construction.diary.confirm.description' AND [LanguageCode] = 'zh' " +
+                "AND [Value] = N'确认已提交的日志作为周/月报的基础，或将其重新打开为草稿以便编辑。';");
+            migrationBuilder.Sql(
+                "UPDATE [translations] SET [Value] = N'提出済み日誌を週次・月次レポートの根拠として確認するか、編集のため下書きに戻します。提出済み・確認済み日誌のアーカイブや復元にもこの権限が必要です。' " +
+                "WHERE [Key] = 'rbac.perm.construction.diary.confirm.description' AND [LanguageCode] = 'ja' " +
+                "AND [Value] = N'提出済み日誌を週次・月次レポートの根拠として確認するか、編集のため下書きに戻します。';");
+
             migrationBuilder.CreateIndex(
                 name: "IX_site_diaries_ArchivedByUserId",
                 table: "site_diaries",

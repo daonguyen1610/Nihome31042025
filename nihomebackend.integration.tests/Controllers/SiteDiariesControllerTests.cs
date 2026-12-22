@@ -351,6 +351,9 @@ public class SiteDiariesControllerTests : IntegrationTestBase
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await Client.PutAsJsonAsync("/api/site-settings/archive-retention", new { days = 366 }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        foreach (var days in new[] { 1, 365 })
+            (await Client.PutAsJsonAsync("/api/site-settings/archive-retention", new { days }))
+                .StatusCode.Should().Be(HttpStatusCode.OK);
         (await Client.PutAsJsonAsync("/api/site-settings/archive-retention", new { days = 30 }))
             .StatusCode.Should().Be(HttpStatusCode.OK);
     }
