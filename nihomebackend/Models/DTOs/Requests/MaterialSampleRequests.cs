@@ -12,6 +12,8 @@ public sealed class MaterialSampleUpsertRequest : IConcurrencyRequest
     public string? Origin { get; set; }
     public string? Supplier { get; set; }
     public string? UsageLocation { get; set; }
+    public string? ContractStartDate { get; set; }
+    public string? PlannedSubmitDate { get; set; }
     public List<int>? BoqLineIds { get; set; }
     public string? RowVersion { get; set; }
 }

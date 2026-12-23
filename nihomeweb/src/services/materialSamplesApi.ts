@@ -54,6 +54,8 @@ export interface MaterialSample {
   origin: string;
   supplier: string;
   usageLocation: string;
+  contractStartDate: string | null;
+  plannedSubmitDate: string | null;
   needByDate: string | null;
   status: MaterialSampleStatus;
   lateDays: number;
@@ -90,6 +92,8 @@ export interface MaterialSampleDetails {
   origin: string;
   supplier: string;
   usageLocation: string;
+  contractStartDate: string | null;
+  plannedSubmitDate: string;
   boqLineIds: number[];
 }
 
@@ -112,8 +116,8 @@ const at = (projectId: number, id: number) => `${base(projectId)}/${id}`;
 export const materialSamplesApi = {
   list: (projectId: number, params?: ConstructionProjectPageParams) =>
     api.get<MaterialSample[]>(base(projectId), { params }),
-  exportRegister: (projectId: number) =>
-    api.get<Blob>(`${base(projectId)}/export`, { responseType: "blob" }),
+  exportRegister: (projectId: number, format: "xlsx" | "docx") =>
+    api.get<Blob>(`${base(projectId)}/export`, { params: { format }, responseType: "blob" }),
   boqLines: (projectId: number) =>
     api.get<MaterialSampleBoqLineOption[]>(`${base(projectId)}/boq-lines`),
   create: (projectId: number, details: MaterialSampleDetails, idempotencyKey: string) =>

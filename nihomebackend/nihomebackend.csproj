@@ -99,4 +99,9 @@
       SkipUnchangedFiles="true" />
   </Target>
 
+  <ItemGroup>
+    <!-- Printed top left on NICON ISO forms (HD 01); same file as nihomeweb/src/assets/logo-nicon.png. -->
+    <EmbeddedResource Include="Assets\nicon-logo.png" LogicalName="nicon-logo.png" />
+  </ItemGroup>
+
 </Project>

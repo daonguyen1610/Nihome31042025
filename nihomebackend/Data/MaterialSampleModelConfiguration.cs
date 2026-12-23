@@ -18,6 +18,8 @@ internal static class MaterialSampleModelConfiguration
             b.Property(x => x.UsageLocation).HasMaxLength(300);
             b.Property(x => x.CancelReason).HasMaxLength(500);
             b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.ContractStartDate).HasColumnType("date");
+            b.Property(x => x.PlannedSubmitDate).HasColumnType("date");
             b.Property(x => x.NeedByDate).HasColumnType("date");
             b.Property(x => x.RowVersion).IsRowVersion();
             b.HasIndex(x => new { x.OperationalProjectId, x.Number }).IsUnique();
@@ -51,6 +53,7 @@ internal static class MaterialSampleModelConfiguration
             b.Property(x => x.ConfirmationFileName).HasMaxLength(260);
             b.Property(x => x.ConfirmationContentType).HasMaxLength(200);
             foreach (var date in new[] { nameof(MaterialSampleRound.SubmittedDate), nameof(MaterialSampleRound.NeedByDate),
+                         nameof(MaterialSampleRound.ContractStartDate), nameof(MaterialSampleRound.PlannedSubmitDate),
                          nameof(MaterialSampleRound.ResultDate) })
                 b.Property(date).HasColumnType("date");
             b.HasIndex(x => new { x.MaterialSampleId, x.Round }).IsUnique();

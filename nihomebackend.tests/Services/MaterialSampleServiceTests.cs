@@ -1,3 +1,6 @@
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Validation;
+using Word = DocumentFormat.OpenXml.Wordprocessing;
 using System.Globalization;
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.Http;
@@ -490,12 +493,98 @@ public sealed class MaterialSampleServiceTests : IDisposable
         Assert.Single(_db.CrmDueReminders);
     }
 
+    [Theory]
+    [InlineData(null, null, MaterialSampleCodes.FieldRequired, "plannedSubmitDate")]
+    [InlineData(null, "31/12/2026", MaterialSampleCodes.DateInvalid, "plannedSubmitDate")]
+    [InlineData("2026-02-30", "2026-12-31", MaterialSampleCodes.DateInvalid, "contractStartDate")]
+    public async Task Create_RejectsMissingPlanOrInvalidScheduleDates(string? start, string? planned, string code, string field)
+    {
+        var details = Details("Thép D16");
+        details.ContractStartDate = start;
+        details.PlannedSubmitDate = planned;
+
+        var error = await Assert.ThrowsAsync<MaterialSampleException>(() => _sut.CreateAsync(_projectId, details, Site, default));
+
+        Assert.Equal((code, field), (error.Code, error.Field));
+        Assert.Empty(_db.MaterialSamples);
+    }
+
+    [Fact]
+    public async Task Create_AllowsNoContractStartDate()
+    {
+        var details = Details("Thép D16");
+        details.ContractStartDate = null;
+
+        var created = await _sut.CreateAsync(_projectId, details, Site, default);
+
+        Assert.Null(created.ContractStartDate);
+        Assert.Equal(new DateOnly(2026, 1, 10), created.PlannedSubmitDate);
+    }
+
+    [Fact]
+    public async Task RegisterExport_AsWord_IsAValidLandscapeForm_WithTheSameRowsAndFooter()
+    {
+        await SubmittedAsync();
+
+        var export = await new MaterialSampleRegisterExportService(_db)
+            .ExportAsync(_projectId, default, MaterialSampleRegisterFormat.Docx);
+
+        Assert.EndsWith(".docx", export.FileName);
+        Assert.Equal(MaterialSampleRegisterExportService.WordContentType, export.ContentType);
+        using var document = WordprocessingDocument.Open(new MemoryStream(export.Content), false);
+        Assert.Empty(new OpenXmlValidator().Validate(document));
+        var body = document.MainDocumentPart!.Document.Body!;
+        var rows = body.Descendants<Word.TableRow>().ToList();
+        Assert.Equal(3, rows.Count);
+        Assert.All(rows.Take(2), row => Assert.NotEmpty(row.Descendants<Word.TableHeader>()));
+        Assert.Equal(
+            ["MV-01", "Thép D16"],
+            rows[2].Elements<Word.TableCell>().Take(2).Select(cell => cell.InnerText));
+        Assert.Contains("Số/No: PJ-MS/TC-M05", body.InnerText);
+        Assert.Contains("F002", body.InnerText);
+        Assert.Equal(
+            Word.PageOrientationValues.Landscape, body.Descendants<Word.PageSize>().Single().Orient!.Value);
+        var header = document.MainDocumentPart.HeaderParts.Single();
+        Assert.Single(header.ImageParts);
+        Assert.Equal("TC-M05", header.Header.InnerText);
+        var footer = document.MainDocumentPart.FooterParts.Single().Footer;
+        Assert.Contains("PJ-MS", footer.InnerText);
+        Assert.Contains("TC-M05 Danh mục tiến độ trình duyệt vật liệu", footer.InnerText);
+        Assert.Equal(["PAGE", "NUMPAGES"], footer.Descendants<Word.SimpleField>().Select(field => field.Instruction!.Value));
+    }
+
+    [Theory]
+    [InlineData(MaterialSampleRegisterFormat.Xlsx)]
+    [InlineData(MaterialSampleRegisterFormat.Docx)]
+    public async Task RegisterExport_SurvivesControlCharactersPastedFromOffice(MaterialSampleRegisterFormat format)
+    {
+        var row = await SubmittedAsync();
+        await _sut.RecordResultAsync(_projectId, row.Id, Result(row, "Failed", "Dòng một\vDòng hai\u0001"), Pm, default);
+
+        var export = await new MaterialSampleRegisterExportService(_db).ExportAsync(_projectId, default, format);
+
+        Assert.NotEmpty(export.Content);
+    }
+
+    [Fact]
+    public async Task RegisterExport_AsExcel_CarriesTheLogoAndTheFormCodeTopRight()
+    {
+        var export = await new MaterialSampleRegisterExportService(_db).ExportAsync(_projectId, default);
+
+        using var workbook = new XLWorkbook(new MemoryStream(export.Content));
+        var sheet = workbook.Worksheet(1);
+        Assert.Single(sheet.Pictures);
+        Assert.Contains("TC-M05", sheet.PageSetup.Header.Right.GetText(XLHFOccurrence.OddPages));
+    }
+
     [Fact]
     public async Task RegisterExport_HasTheTcM05Columns_AndOneRowPerRound()
     {
         var failed = await SlipAsync("Thép D16", [_lineSteel], "Failed");
         var renamed = Details("Thép D18", [_lineSteel]);
         renamed.RowVersion = failed.RowVersion;
+        renamed.ContractStartDate = "2026-02-15";
+        renamed.PlannedSubmitDate = "2026-02-20";
         var edited = (await _sut.UpdateAsync(_projectId, failed.Id, renamed, default))!;
         await _sut.SubmitAsync(_projectId, edited.Id, Submit(edited, 1), Site, default);
         await _sut.CreateAsync(_projectId, Details("Gạch men"), Site, default);
@@ -516,10 +605,55 @@ public sealed class MaterialSampleServiceTests : IDisposable
                 "Ngày trình nộp thực tế/Practical submitted day", "Ngày yêu cầu xét duyệt/Approval requirement day",
                 "Ngày xét duyệt thực tế/Practical approval day", "Ghi chú/Note", "Lần trình", "Trạng thái"],
             Row(8));
-        Assert.Equal(["MV-01", "Thép D16", "", "", today, needBy, today, "Ý kiến", "1", "Không đạt"], Row(9));
-        Assert.Equal(["MV-01", "Thép D18", "", "", today, needBy, "", "", "2", "Đã trình chủ đầu tư"], Row(10));
-        Assert.Equal(["MV-02", "Gạch men", "", "", "", "", "", "", "", "Nháp"], Row(11));
-        Assert.Equal(11, sheet.LastRowUsed()!.RowNumber());
+        Assert.Equal(["MV-01", "Thép D16", "15/01/2026", "10/01/2026", today, needBy, today, "Ý kiến", "1", "Không đạt"], Row(9));
+        Assert.Equal(["MV-01", "Thép D18", "15/02/2026", "20/02/2026", today, needBy, "", "", "2", "Đã trình chủ đầu tư"], Row(10));
+        Assert.Equal(["MV-02", "Gạch men", "15/01/2026", "10/01/2026", "", "", "", "", "", "Nháp"], Row(11));
+        Assert.Equal("Số/No: PJ-MS/TC-M05", sheet.Cell("A5").GetString());
+        Assert.True(sheet.Cell("A12").IsEmpty());
+        Assert.Equal("Ghi chú/Note: Điền vào biểu mẫu này tương tự như hướng dẫn trong biểu mẫu F002.", sheet.Cell("A13").GetString());
+        Assert.Equal("Filling this form as same as the F002 form", sheet.Cell("A14").GetString());
+        Assert.Equal(14, sheet.LastRowUsed()!.RowNumber());
+
+        var page = sheet.PageSetup;
+        Assert.Equal(XLPageOrientation.Landscape, page.PageOrientation);
+        Assert.Equal(XLPaperSize.A4Paper, page.PaperSize);
+        Assert.Equal(1, page.PagesWide);
+        Assert.Equal(0, page.PagesTall);
+        Assert.Equal(7, page.FirstRowToRepeatAtTop);
+        Assert.Equal(8, page.LastRowToRepeatAtTop);
+        Assert.Equal("PJ-MS", page.Footer.Left.GetText(XLHFOccurrence.OddPages));
+        Assert.Equal("&P / &N", page.Footer.Center.GetText(XLHFOccurrence.OddPages));
+        Assert.Equal("TC-M05 Danh mục tiến độ trình duyệt vật liệu", page.Footer.Right.GetText(XLHFOccurrence.OddPages));
+    }
+
+    [Fact]
+    public async Task RegisterExport_LeavesLegacyScheduleDatesBlank()
+    {
+        var project = await _db.OperationalProjects.FindAsync(_projectId);
+        project!.StartDate = new DateTime(2026, 1, 1);
+        _db.MaterialSamples.Add(new MaterialSample
+        {
+            OperationalProjectId = _projectId,
+            Number = 1,
+            Name = "Phiếu nháp cũ",
+            CreatedByUserId = Site,
+        });
+        await _db.SaveChangesAsync();
+
+        // A legacy round can still have blank dates after the slip gains them.
+        var submitted = await SubmittedAsync();
+        var round = await _db.MaterialSampleRounds.SingleAsync();
+        round.ContractStartDate = null;
+        round.PlannedSubmitDate = null;
+        await _db.SaveChangesAsync();
+
+        var export = await new MaterialSampleRegisterExportService(_db).ExportAsync(_projectId, default);
+
+        using var workbook = new XLWorkbook(new MemoryStream(export.Content));
+        var sheet = workbook.Worksheet(1);
+        Assert.Equal("Nháp", sheet.Cell("J9").GetString());
+        Assert.Equal(submitted.Code, sheet.Cell("A10").GetString());
+        Assert.All(new[] { "C9", "D9", "C10", "D10" }, cell => Assert.True(sheet.Cell(cell).IsEmpty()));
     }
 
     private MaterialSampleReminderService Reminder() => new(_db, _notifications.Object, _permissions.Object, _access.Object,
@@ -566,6 +700,8 @@ public sealed class MaterialSampleServiceTests : IDisposable
         Origin = "Việt Nam",
         Supplier = "Công ty Vật tư Sài Gòn",
         UsageLocation = "Móng M1",
+        ContractStartDate = "2026-01-15",
+        PlannedSubmitDate = "2026-01-10",
         BoqLineIds = lines ?? [],
     };
 
