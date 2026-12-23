@@ -605,6 +605,51 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
             .Should().Be(1);
     }
 
+    [Fact]
+    public async Task Start_ByDirectApi_IsRefusedWhileARequiredPermitHasExpired()
+    {
+        var fixture = await CreateProjectAsync();
+        var rowVersion = await WithDbAsync(async db =>
+        {
+            var preparation = new ConstructionPreparation
+            {
+                OperationalProjectId = fixture.ProjectId,
+                Version = 1,
+                Status = ConstructionPreparationStatus.ReadyToStart,
+                CreatedByUserId = fixture.PmUserId,
+                UpdatedByUserId = fixture.PmUserId,
+            };
+            db.ConstructionPreparations.Add(preparation);
+            db.PermitChecklistItems.Add(new PermitChecklistItem
+            {
+                OperationalProjectId = fixture.ProjectId,
+                PermitTypeCode = "construction",
+                IsRequired = true,
+                Status = PermitStatus.Issued,
+                ExpiresAt = DateTime.UtcNow.Date.AddDays(-2),
+            });
+            await db.SaveChangesAsync();
+            return CrmConcurrency.Encode(preparation.RowVersion);
+        });
+        var path = $"/api/operational-projects/{fixture.ProjectId}/construction";
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
+        using var denied = await SendAsync(HttpMethod.Post, $"{path}/readiness/start", new { rowVersion });
+        denied.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        using var blocked = await SendAsync(HttpMethod.Post, $"{path}/readiness/start", new { rowVersion });
+        blocked.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(blocked)).GetProperty("code").GetString().Should().Be("CONSTRUCTION_START_BLOCKED");
+
+        using var read = await Client.GetAsync($"{path}/preparation");
+        var preparationJson = await ReadJsonAsync(read);
+        preparationJson.GetProperty("status").GetString().Should().Be("ReadyToStart");
+        var permit = preparationJson.GetProperty("blockingPermits")[0];
+        permit.GetProperty("permitTypeCode").GetString().Should().Be("construction");
+        permit.GetProperty("reason").GetString().Should().Be("Expired");
+    }
+
     private async Task<(int ProjectId, int PmUserId, Guid WbsNodeId)> CreateProjectAsync() =>
         await WithDbAsync(async db =>
         {

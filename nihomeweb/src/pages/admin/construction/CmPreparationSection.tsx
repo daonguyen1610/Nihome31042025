@@ -28,6 +28,7 @@ import {
   type ProjectDocumentResponse,
 } from "@/services/adminApi";
 import { InfoTip } from "@/components/ui/info-tip";
+import { CmReadinessBlockers } from "./CmReadinessBlockers";
 
 // Matches the server rule: preparation evidence may sit in any of these Drive folders.
 const EVIDENCE_CATEGORIES = ["ConstructionPreparation", "ConstructionAcceptance", "Handover"];
@@ -134,6 +135,7 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                 methodStatementDocumentId: null,
                 hsePlanDocumentId: null,
                 missingConditions: [],
+                blockingPermits: [],
                 readinessSnapshotJson: null,
                 rowVersion: "",
               };
@@ -277,6 +279,14 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
         variant: "destructive",
         title: uiError(cause, t("construction.common.actionError")),
       });
+      // A refused start means something changed: show what blocks it now.
+      const latest = start
+        ? await adminApi.getConstructionPreparation(projectId).catch(() => null)
+        : null;
+      if (latest?.data) {
+        setPreparation(latest.data);
+        savedPreparationSnapshot.current = preparationSnapshot(latest.data);
+      }
     } finally {
       setActing(false);
     }
@@ -309,7 +319,9 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                   </Badge>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  {preparation.status === "ReadyToStart" || preparation.status === "InConstruction"
+                  {preparation.status === "InConstruction" ||
+                  (preparation.status === "ReadyToStart" &&
+                    preparation.missingConditions.length === 0)
                     ? t("construction.cm.ready")
                     : preparation.readinessSnapshotJson
                       ? t("construction.cm.blockerCount", {
@@ -663,20 +675,7 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                 ))}
               </dl>
             </section>
-            {preparation.missingConditions.length > 0 && (
-              <div className="rounded-lg border border-warning/40 bg-warning-soft p-4">
-                <h3 className="font-medium text-warning-strong">{t("construction.cm.blockers")}</h3>
-                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-warning-strong">
-                  {preparation.missingConditions.map((condition) => (
-                    <li key={condition}>
-                      {condition === "published CM schedule baseline"
-                        ? t("cmSchedule.readiness")
-                        : condition}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            <CmReadinessBlockers preparation={preparation} />
           </>
         )}
       </div>
