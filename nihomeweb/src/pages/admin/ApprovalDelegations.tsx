@@ -297,13 +297,20 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
 
 function DelegationRow({
   item,
+  optionSources,
   onRevoke,
 }: {
   item: ApprovalDelegation;
+  optionSources: string[];
   onRevoke: (item: ApprovalDelegation) => void;
 }) {
   const { t, lang } = useI18n();
   const complaintOnly = item.sources.length === 1 && item.sources[0] === "Complaint";
+  const approvalSources = optionSources.filter((source) => source !== "Complaint");
+  const allApprovalsAndComplaint =
+    item.sources.includes("Complaint") &&
+    approvalSources.length > 0 &&
+    approvalSources.every((source) => item.sources.includes(source));
   return (
     <li className="space-y-1 py-3" data-testid={`delegation-${item.id}`}>
       <div className="flex flex-wrap items-center gap-2">
@@ -336,7 +343,9 @@ function DelegationRow({
         {" · "}
         {item.sources.length === 0
           ? t("delegation.field.scopeAll")
-          : item.sources.map((source) => t(`myWork.approvals.source.${source}`)).join(", ")}
+          : allApprovalsAndComplaint
+            ? [t("delegation.field.scopeAll"), t("myWork.approvals.source.Complaint")].join(", ")
+            : item.sources.map((source) => t(`myWork.approvals.source.${source}`)).join(", ")}
       </p>
       <p className="text-sm text-muted-foreground">
         {t("delegation.row.reason", { reason: item.reason })}
@@ -443,7 +452,12 @@ export default function ApprovalDelegations() {
               ) : (
                 <ul className="divide-y">
                   {list.items.map((item) => (
-                    <DelegationRow key={item.id} item={item} onRevoke={revoke} />
+                    <DelegationRow
+                      key={item.id}
+                      item={item}
+                      optionSources={list.sources}
+                      onRevoke={revoke}
+                    />
                   ))}
                 </ul>
               )}
