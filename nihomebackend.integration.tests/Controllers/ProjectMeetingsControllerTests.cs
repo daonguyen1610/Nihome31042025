@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using NihomeBackend.IntegrationTests.Infrastructure;
 using NihomeBackend.Models;
 using NihomeBackend.Services;
 
@@ -371,6 +372,36 @@ public sealed class ProjectMeetingsControllerTests(NihomeWebApplicationFactory f
         (await WithDbAsync(db => db.ProjectMeetingMinutes.AnyAsync(x => x.OperationalProjectId == seed.ProjectId)))
             .Should().BeFalse();
         (await WithDbAsync(db => db.DepartmentWorkTasks.AnyAsync(x => x.WorkPackageId == packageId))).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task WithAReleasedSchedule_TheTaskNeedsAWbsItem_AndAReasonWhenItEndsAfterIt()
+    {
+        var seed = await SeedAsync();
+        var today = DateOnly.Parse(Day(0));
+        var node = await WithDbAsync(db => ScheduleFrameFixture.PublishAsync(
+            db, seed.ProjectId, seed.PmId, today.AddDays(-5), today.AddDays(5)));
+        await LoginAsync("PM");
+        var minute = await CreateAsync(seed.ProjectId, "Ép cọc đại trà");
+        var url = TaskUrl(seed.ProjectId, minute.GetProperty("id").GetInt32(),
+            minute.GetProperty("conclusions")[0].GetProperty("id").GetInt32());
+        object Body(Guid? projectScheduleNodeId, string? scheduleOverrunReason = null) => new
+        {
+            assigneeUserId = seed.ArchitectId,
+            confirmerUserId = seed.PmId,
+            dueOn = Day(7),
+            projectScheduleNodeId,
+            scheduleOverrunReason,
+        };
+
+        var noItem = await PostAsync(url, Body(null), HttpStatusCode.BadRequest);
+        (await noItem.Content.ReadAsStringAsync()).Should().Contain("MEETING_SCHEDULE_ITEM_INVALID");
+        var noReason = await PostAsync(url, Body(node), HttpStatusCode.BadRequest);
+        (await noReason.Content.ReadAsStringAsync()).Should().Contain("SCHEDULE_OVERRUN_REASON_REQUIRED");
+        await PostAsync(url, Body(node, "Chờ máy ép cọc về công trường"));
+
+        (await WithDbAsync(db => db.DepartmentWorkTasks.SingleAsync(x => x.WorkPackage.OperationalProjectId == seed.ProjectId)))
+            .ProjectScheduleNodeId.Should().Be(node);
     }
 
     private async Task<(int PackageId, int TaskId)> AssignAsync(Seed seed, string conclusion, string dueOn)

@@ -157,6 +157,7 @@ public sealed class ProjectMeetingService(
             WbsCode = $"BB-{order:00}",
             Title = conclusion.Text,
             DepartmentRoleGroupId = groupId,
+            ProjectScheduleNodeId = request.ProjectScheduleNodeId,
             AssigneeUserId = request.AssigneeUserId,
             ApproverUserId = request.ConfirmerUserId,
             SourceMeetingConclusionId = conclusion.Id,
@@ -167,16 +168,24 @@ public sealed class ProjectMeetingService(
             UpdatedAt = now,
             UpdatedByUserId = callerUserId,
         };
-        db.DepartmentWorkTasks.Add(task);
         package.UpdatedAt = now;
         package.UpdatedByUserId = callerUserId;
         // A stale edit of the minutes must not change the conclusion this task was just made from.
         minute.UpdatedAt = now;
         minute.UpdatedByUserId = callerUserId;
+        ProjectScheduleOverrun? overrun;
         try
         {
             await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
+            // Same frame rule as the task forms; its schedule lock needs the transaction.
+            var frame = await ProjectScheduleFrame.EvaluateAsync(db, projectId, TaskPrioritySources.WorkTask, null,
+                new FrameInput(request.ProjectScheduleNodeId, today, dueOn, Reason: request.ScheduleOverrunReason),
+                FrameRefused, ct);
+            db.DepartmentWorkTasks.Add(task);
             await db.SaveChangesAsync(ct);
+            overrun = await ProjectScheduleFrame.RecordAsync(
+                db, frame, projectId, TaskPrioritySources.WorkTask, task.Id, callerUserId, ct);
+            if (overrun is not null) await db.SaveChangesAsync(ct);
             // The history rows need the new ids, so they follow the first save in the same transaction.
             await packages.RecordCreationAsync(package.Id, newPackage, task.Id, callerUserId, ct);
             if (transaction is not null) await transaction.CommitAsync(ct);
@@ -191,8 +200,19 @@ public sealed class ProjectMeetingService(
             throw Invalid("MEETING_CHANGED", "Biên bản vừa được người khác cập nhật. Tải lại rồi thử lại.");
         }
         await NotifyAssigneeAsync(task, package.Name);
+        await ProjectScheduleFrame.NotifyAsync(
+            db, notifications, logger, overrun, task.Title, package.LeadUserId, callerUserId, ct);
         return await ResponseAsync(minuteId, ct);
     }
+
+    private static ProjectMeetingException FrameRefused(FrameRefusal refusal, FrameWindow? frame) => Invalid(
+        "MEETING_SCHEDULE_ITEM_INVALID", refusal switch
+        {
+            FrameRefusal.NodeRequired => "Cần chọn mốc WBS trong tiến độ tổng thể đã phát hành.",
+            FrameRefusal.NoPublishedSchedule => "Dự án chưa có tiến độ tổng thể đã phát hành.",
+            FrameRefusal.NodeNotPublished => "Mốc WBS không còn trong tiến độ tổng thể hiện hành. Chọn lại mốc.",
+            _ => $"Mốc WBS {frame!.WbsCode} bắt đầu ngày {frame.ItemStart:dd/MM/yyyy}; chưa giao việc trước ngày này được.",
+        });
 
     /// <summary>The people who may be picked to confirm a task made from the minutes of the Project.</summary>
     internal static async Task<List<MeetingPersonOption>> ConfirmersAsync(

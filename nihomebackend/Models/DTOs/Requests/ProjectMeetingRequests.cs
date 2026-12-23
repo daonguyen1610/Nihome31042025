@@ -23,4 +23,9 @@ public sealed class ProjectMeetingTaskRequest
     public int AssigneeUserId { get; set; }
     public int ConfirmerUserId { get; set; }
     public DateOnly? DueOn { get; set; }
+
+    /// <summary>The item of the released schedule; required once the Project has one (001 FR-019).</summary>
+    public Guid? ProjectScheduleNodeId { get; set; }
+
+    public string? ScheduleOverrunReason { get; set; }
 }

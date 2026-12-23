@@ -96,7 +96,13 @@ export const projectMeetingsApi = {
     projectId: number,
     minuteId: number,
     conclusionId: number,
-    body: { assigneeUserId: number; confirmerUserId: number; dueOn: string },
+    body: {
+      assigneeUserId: number;
+      confirmerUserId: number;
+      dueOn: string;
+      projectScheduleNodeId?: string;
+      scheduleOverrunReason?: string;
+    },
   ) =>
     api.post<ProjectMeeting>(
       `${base(projectId)}/${minuteId}/conclusions/${conclusionId}/task`,

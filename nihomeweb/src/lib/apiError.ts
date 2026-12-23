@@ -24,6 +24,7 @@ const CODED_ERRORS: Record<string, string> = {
   MEETING_CONCLUSION_LOCKED: "meetings.error.locked",
   MEETING_CHANGED: "meetings.error.changed",
   MEETING_DUE_INVALID: "meetings.error.due",
+  MEETING_SCHEDULE_ITEM_INVALID: "meetings.error.scheduleItem",
   MEETING_SAME_PERSON: "meetings.error.samePerson",
   MEETING_ASSIGNEE_INVALID: "meetings.error.assignee",
   MEETING_CONFIRMER_INVALID: "meetings.error.confirmer",
@@ -280,7 +281,8 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
   // A role is named by its translation key, so it reads in the user's language.
   if (typeof raw.roleLabelKey === "string") params.role = t(raw.roleLabelKey);
   else if (typeof raw.roleName === "string") params.role = raw.roleName;
-  return t(key, params);
+  const message = t(key, params);
+  return data.code === "MEETING_SCHEDULE_ITEM_INVALID" && message === key ? null : message;
 }
 
 /**

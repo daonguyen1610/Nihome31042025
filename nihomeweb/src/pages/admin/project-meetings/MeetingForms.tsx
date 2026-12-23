@@ -1,4 +1,6 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useScheduleOverrunPrompt } from "@/components/admin/schedule/useScheduleOverrunPrompt";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,6 +14,13 @@ import { FieldScope } from "@/components/ui/field-scope";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
@@ -19,6 +28,8 @@ import { newIdempotencyKey } from "@/lib/api";
 import { formatNumber, todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { personOption } from "@/lib/people";
+import { publishedScheduleItems } from "@/lib/scheduleFrame";
+import { operationalProjectsApi } from "@/services/admin/operationalProjectsApi";
 import {
   projectMeetingsApi,
   type MeetingConclusion,
@@ -26,6 +37,7 @@ import {
   type MeetingPerson,
   type ProjectMeeting,
 } from "@/services/admin/projectMeetingsApi";
+import { useAppSelector } from "@/store";
 
 const LIMITS = { title: 200, attendees: 1000, content: 4000, conclusion: 300, conclusions: 50 };
 
@@ -266,8 +278,18 @@ export function MeetingTaskForm({
   const [assignee, setAssignee] = useState("");
   const [confirmer, setConfirmer] = useState("");
   const [dueOn, setDueOn] = useState("");
+  const [scheduleNodeId, setScheduleNodeId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { withReason, dialog } = useScheduleOverrunPrompt();
+  const userId = useAppSelector((state) => state.auth.user?.userId);
+  const { data: projectSchedule, isPending: loadingSchedule } = useQuery({
+    queryKey: ["meeting-assignment-schedule", projectId, userId],
+    queryFn: async () => (await operationalProjectsApi.getProjectSchedule(projectId)).data,
+    retry: false,
+  });
+  const scheduleItems = publishedScheduleItems(projectSchedule);
+  const selectedItem = scheduleItems.find(({ nodeId }) => nodeId === scheduleNodeId);
   const eligibleConfirmers = confirmers.filter(({ id }) => String(id) !== assignee);
   const hasAssignee = assignees.some(({ id }) => String(id) === assignee);
   const hasConfirmer = eligibleConfirmers.some(({ id }) => String(id) === confirmer);
@@ -277,19 +299,26 @@ export function MeetingTaskForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || loadingSchedule) return;
     if (!hasAssignee) return setError(t("meetings.chooseAssignee"));
     if (!hasConfirmer) return setError(t("meetings.chooseConfirmer"));
     if (!dueOn || dueOn < today) return setError(t("meetings.error.due"));
+    if (projectSchedule?.publishedRevisionId && !selectedItem)
+      return setError(t("workPackages.validation.masterWbsRequired"));
     setBusy(true);
     setError(null);
     try {
-      const { data } = await projectMeetingsApi.assignTask(projectId, minuteId, conclusion.id, {
-        assigneeUserId: Number(assignee),
-        confirmerUserId: Number(confirmer),
-        dueOn,
-      });
-      onSaved(data);
+      const saved = await withReason((scheduleOverrunReason) =>
+        projectMeetingsApi.assignTask(projectId, minuteId, conclusion.id, {
+          assigneeUserId: Number(assignee),
+          confirmerUserId: Number(confirmer),
+          dueOn,
+          projectScheduleNodeId: selectedItem?.nodeId,
+          scheduleOverrunReason,
+        }),
+      );
+      if (!saved) return;
+      onSaved(saved.data);
       toast({ title: t("meetings.taskAssigned") });
     } catch (cause) {
       setError(uiError(cause));
@@ -304,7 +333,7 @@ export function MeetingTaskForm({
       description={conclusion.text}
       saveLabel={t("meetings.assign")}
       busy={busy}
-      disabled={!assignees.length || !eligibleConfirmers.length}
+      disabled={loadingSchedule || !assignees.length || !eligibleConfirmers.length}
       error={error}
       onClose={onClose}
       onSubmit={submit}
@@ -330,6 +359,35 @@ export function MeetingTaskForm({
         onChange={setConfirmer}
         disabled={busy}
       />
+      {projectSchedule?.publishedRevisionId && (
+        <FieldScope className="space-y-1.5">
+          <Label>
+            {t("operationalProjects.schedule.milestone")} <span aria-hidden="true">*</span>
+          </Label>
+          <Select
+            required
+            disabled={busy}
+            value={selectedItem?.nodeId ?? ""}
+            onValueChange={setScheduleNodeId}
+          >
+            <SelectTrigger className="text-base sm:text-sm">
+              <SelectValue placeholder={t("operationalProjects.schedule.chooseMilestone")} />
+            </SelectTrigger>
+            <SelectContent>
+              {scheduleItems.map((item) => (
+                <SelectItem key={item.nodeId} value={item.nodeId}>
+                  {item.wbsCode} · {item.title} ({item.plannedStart} – {item.plannedEnd})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {!selectedItem && (
+            <p className="text-xs text-muted-foreground">
+              {t("operationalProjects.schedule.milestoneRequired")}
+            </p>
+          )}
+        </FieldScope>
+      )}
       <FieldScope className="space-y-1.5">
         <Label>
           {t("meetings.due")} <span aria-hidden="true">*</span>
@@ -343,6 +401,7 @@ export function MeetingTaskForm({
           className="w-full min-w-0"
         />
       </FieldScope>
+      {dialog}
     </MeetingFormDialog>
   );
 }

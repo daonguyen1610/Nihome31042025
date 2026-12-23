@@ -568,6 +568,14 @@
     "ja": "今日以降の期限を選んでください。"
   },
   {
+    "key": "meetings.error.scheduleItem",
+    "category": "meetings",
+    "vi": "Hãy tải lại tiến độ tổng và chọn mốc đã phát hành bắt đầu từ hôm nay trở về trước.",
+    "en": "Reload the master schedule and choose a published milestone that starts today or earlier.",
+    "zh": "请重新加载总进度计划，选择开始日期为今天或更早的已发布里程碑。",
+    "ja": "全体工程を再読み込みし、開始日が今日以前の公開済みマイルストーンを選んでください。"
+  },
+  {
     "key": "meetings.error.samePerson",
     "category": "meetings",
     "vi": "Hãy chọn người xác nhận khác người nhận việc.",

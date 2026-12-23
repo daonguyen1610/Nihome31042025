@@ -2303,7 +2303,7 @@ Route `/api/operational-projects/{projectId}/meetings` (và `/api/v1`). Người
 | GET | `/weekly-summary` | `operations.meetings.view` | `{from, to, completed, overdue, pendingApprovals}` theo quyền người gọi |
 | POST | `/` | `operations.meetings.manage` | Bắt buộc `Idempotency-Key` |
 | PUT | `/{minuteId}` | `operations.meetings.manage` | Bắt buộc `rowVersion`; kết luận giữ `id`, dòng mới `id = null` |
-| POST | `/{minuteId}/conclusions/{conclusionId}/task` | `operations.meetings.manage` | `{assigneeUserId, confirmerUserId, dueOn}`; gọi lại trả việc đã có |
+| POST | `/{minuteId}/conclusions/{conclusionId}/task` | `operations.meetings.manage` | `{assigneeUserId, confirmerUserId, dueOn, projectScheduleNodeId?, scheduleOverrunReason?}`; gọi lại trả việc đã có. Dự án có tiến độ đã phát hành thì bắt buộc `projectScheduleNodeId` (`MEETING_SCHEDULE_ITEM_INVALID`); hạn sau mốc cần lý do (`SCHEDULE_OVERRUN_REASON_REQUIRED`) |
 
 Ghi còn đòi người gọi là PM hoặc thành viên đội ngũ (`403 MEETING_NOT_ON_TEAM`). Lỗi khác: `409 MEETING_PROJECT_CLOSED`, `409 MEETING_CONCLUSION_LOCKED`, `409 MEETING_CHANGED`, và `400` cho `MEETING_DATE_INVALID`, `MEETING_TITLE_INVALID`, `MEETING_ATTENDEES_TOO_LONG`, `MEETING_CONTENT_TOO_LONG`, `MEETING_TOO_MANY_CONCLUSIONS`, `MEETING_CONCLUSION_INVALID`, `MEETING_DUE_INVALID`, `MEETING_SAME_PERSON`, `MEETING_ASSIGNEE_INVALID`, `MEETING_CONFIRMER_INVALID`.
 

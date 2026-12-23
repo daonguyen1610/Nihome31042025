@@ -93,6 +93,7 @@ import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { formatDate, formatDateTime, numberFormatter } from "@/lib/displaySettings";
 import { formatFileSize, groupNumber } from "@/lib/numberFormat";
+import { publishedScheduleItems } from "@/lib/scheduleFrame";
 import { translateError, useI18n } from "@/lib/i18n";
 import { isValidEmail } from "@/lib/validation";
 import { cn } from "@/lib/utils";
@@ -510,10 +511,7 @@ const DepartmentWorkPackages = () => {
   const shownTasks = shownIds
     ? orderedTasks.filter(({ task }) => shownIds.has(task.id))
     : orderedTasks;
-  const publishedItems =
-    projectSchedule?.revisions.find(
-      (revision) => revision.id === projectSchedule.publishedRevisionId,
-    )?.items ?? [];
+  const publishedItems = publishedScheduleItems(projectSchedule);
   const canChangeTasks = Boolean(
     canAssign && detail?.canAssignTasks && !["Completed", "Cancelled"].includes(detail.status),
   );
@@ -2041,7 +2039,11 @@ const DepartmentWorkPackages = () => {
             <DialogTitle>
               {t(taskEditing ? "workPackages.task.edit" : "workPackages.task.create")}
             </DialogTitle>
-            <DialogDescription>{t("workPackages.task.help")}</DialogDescription>
+            <DialogDescription>
+              {t(
+                taskEditing?.meetingSource ? "workPackages.task.meetingHelp" : "workPackages.task.help",
+              )}
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
             {taskEditing?.parentTaskId && (
@@ -2134,13 +2136,11 @@ const DepartmentWorkPackages = () => {
                     <SelectValue placeholder={t("operationalProjects.schedule.chooseMilestone")} />
                   </SelectTrigger>
                   <SelectContent>
-                    {projectSchedule.revisions
-                      .find((revision) => revision.id === projectSchedule.publishedRevisionId)
-                      ?.items.map((item) => (
-                        <SelectItem key={item.nodeId} value={item.nodeId}>
-                          {item.wbsCode} · {item.title} ({item.plannedStart} – {item.plannedEnd})
-                        </SelectItem>
-                      ))}
+                    {publishedItems.map((item) => (
+                      <SelectItem key={item.nodeId} value={item.nodeId}>
+                        {item.wbsCode} · {item.title} ({item.plannedStart} – {item.plannedEnd})
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
                 {!taskForm.projectScheduleNodeId && (
