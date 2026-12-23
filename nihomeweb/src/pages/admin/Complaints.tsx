@@ -383,7 +383,10 @@ function ComplaintRow({
   const { t } = useI18n();
   const turn = complaintTurn(item);
 
-  function renderRowDate(key: "complaints.row.receivedDate" | "complaints.row.dueDate", date: string) {
+  function renderRowDate(
+    key: "complaints.row.receivedDate" | "complaints.row.dueDate",
+    date: string,
+  ) {
     const placeholder = "{date}";
     const template = t(key, { date: placeholder });
     return (
