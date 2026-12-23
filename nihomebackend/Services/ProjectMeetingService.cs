@@ -32,6 +32,7 @@ public sealed class ProjectMeetingService(
     IPermissionService permissions,
     IProjectAccessService projectAccess,
     INotificationService notifications,
+    IDepartmentWorkPackageService packages,
     ILogger<ProjectMeetingService> logger) : IProjectMeetingService
 {
     public const string Module = "operations.meetings";
@@ -145,8 +146,11 @@ public sealed class ProjectMeetingService(
         var groupId = await db.Users.AsNoTracking().Where(user => user.Id == request.AssigneeUserId)
             .Select(user => user.DepartmentRoleGroupId!.Value).SingleAsync(ct);
         var now = DateTime.UtcNow;
-        var package = await FindOrAddPackageAsync(projectId, groupId, callerUserId, now, ct);
-        var order = package.Id == 0 ? 1 : await NextOrderAsync(package.Id, ct);
+        // The Project PM assigns in the package, so later tasks stay editable by one known person.
+        var package = await FindOrAddPackageAsync(
+            projectId, groupId, project.ProjectManagerUserId ?? callerUserId, callerUserId, now, ct);
+        var newPackage = package.Id == 0;
+        var order = newPackage ? 1 : await NextOrderAsync(package.Id, ct);
         var task = new DepartmentWorkTask
         {
             WorkPackage = package,
@@ -164,15 +168,23 @@ public sealed class ProjectMeetingService(
             UpdatedByUserId = callerUserId,
         };
         db.DepartmentWorkTasks.Add(task);
+        package.UpdatedAt = now;
+        package.UpdatedByUserId = callerUserId;
         // A stale edit of the minutes must not change the conclusion this task was just made from.
         minute.UpdatedAt = now;
         minute.UpdatedByUserId = callerUserId;
         try
         {
+            await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
             await db.SaveChangesAsync(ct);
+            // The history rows need the new ids, so they follow the first save in the same transaction.
+            await packages.RecordCreationAsync(package.Id, newPackage, task.Id, callerUserId, ct);
+            if (transaction is not null) await transaction.CommitAsync(ct);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException error) when (error is DbUpdateConcurrencyException || SequentialCodes.IsUniqueViolation(error))
         {
+            logger.LogWarning(error, "Task of conclusion {ConclusionId} of minutes {MinuteId} hit a concurrent change.",
+                conclusionId, minuteId);
             db.ChangeTracker.Clear();
             // A resend that ran at the same time created it first.
             if (await HasTaskAsync(conclusionId, ct)) return await ResponseAsync(minuteId, ct);
@@ -180,6 +192,17 @@ public sealed class ProjectMeetingService(
         }
         await NotifyAssigneeAsync(task, package.Name);
         return await ResponseAsync(minuteId, ct);
+    }
+
+    /// <summary>Whether this person may be picked to confirm a task made from the minutes of the Project.</summary>
+    internal static async Task<bool> MayConfirmAsync(
+        AppDbContext db, IPermissionService permissions, int projectId, int userId, CancellationToken ct)
+    {
+        var manager = await db.OperationalProjects.AsNoTracking().Where(project => project.Id == projectId)
+            .Select(project => project.ProjectManagerUserId).SingleOrDefaultAsync(ct);
+        return (await TeamIdsAsync(db, projectId, manager, ct)).Contains(userId) &&
+            await db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsActive, ct) &&
+            (await permissions.FilterByRolePermissionAsync([userId], VerifyPermission, ct)).Contains(userId);
     }
 
     /// <summary>Active team members of the Project and its PM.</summary>
@@ -306,7 +329,7 @@ public sealed class ProjectMeetingService(
         db.DepartmentWorkTasks.AsNoTracking().AnyAsync(task => task.SourceMeetingConclusionId == conclusionId, ct);
 
     private async Task<DepartmentWorkPackage> FindOrAddPackageAsync(
-        int projectId, int groupId, int callerUserId, DateTime now, CancellationToken ct)
+        int projectId, int groupId, int leadUserId, int callerUserId, DateTime now, CancellationToken ct)
     {
         var package = await db.DepartmentWorkPackages.FirstOrDefaultAsync(item =>
             item.OperationalProjectId == projectId && item.Kind == WorkPackageKind.Project &&
@@ -321,7 +344,8 @@ public sealed class ProjectMeetingService(
             Name = PackageName,
             OperationalProjectId = projectId,
             DepartmentRoleGroupId = groupId,
-            LeadUserId = callerUserId,
+            ParticipantGroups = [new DepartmentWorkPackageParticipantGroup { RoleGroupId = groupId }],
+            LeadUserId = leadUserId,
             // Progress and verification only work in an Active package.
             Status = WorkPackageStatus.Active,
             CreatedAt = now,

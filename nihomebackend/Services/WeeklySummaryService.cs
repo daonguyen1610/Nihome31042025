@@ -38,11 +38,9 @@ public sealed class WeeklySummaryService(
     public async Task<WeeklySummaryResponse?> GetAsync(int projectId, int callerUserId, CancellationToken ct = default)
     {
         if (!await projectAccess.CanViewOperationalProjectAsync(callerUserId, projectId, ct)) return null;
-        var code = await db.OperationalProjects.AsNoTracking().Where(project => project.Id == projectId)
-            .Select(project => project.Code).SingleOrDefaultAsync(ct);
-        if (code is null) return null;
+        if (!await db.OperationalProjects.AsNoTracking().AnyAsync(project => project.Id == projectId, ct)) return null;
         var zone = await DisplaySettings.ZoneAsync(db, ct);
-        return await BuildAsync(projectId, code, callerUserId, zone, DateOnly.FromDateTime(DisplaySettings.TodayIn(zone)), ct);
+        return await BuildAsync(projectId, callerUserId, zone, DateOnly.FromDateTime(DisplaySettings.TodayIn(zone)), ct);
     }
 
     public async Task<int> SendDueAsync(DateTime utcNow, CancellationToken ct = default)
@@ -55,7 +53,7 @@ public sealed class WeeklySummaryService(
         var week = MondayOf(today);
         var projects = await db.OperationalProjects.AsNoTracking()
             .Where(project => project.Status == OperationalProjectStatus.Active)
-            .Select(project => new { project.Id, project.Code, project.Name, project.ProjectManagerUserId })
+            .Select(project => new ActiveProject(project.Id, project.Code, project.Name, project.ProjectManagerUserId))
             .ToListAsync(ct);
         if (projects.Count == 0) return 0;
         var managers = await permissions.ActiveHoldersAsync(db, ProjectMeetingService.ManagePermission, ct);
@@ -63,59 +61,81 @@ public sealed class WeeklySummaryService(
         var sent = 0;
         foreach (var project in projects)
         {
-            var team = await ProjectMeetingService.TeamIdsAsync(db, project.Id, project.ProjectManagerUserId, ct);
-            var done = await db.ProjectWeeklySummarySends.AsNoTracking()
-                .Where(row => row.OperationalProjectId == project.Id && row.WeekStart == week)
-                .Select(row => row.UserId).ToListAsync(ct);
-            foreach (var userId in team.Where(managers.Contains).Except(done))
+            // One project or person that fails must not stop the notices of the others.
+            try
             {
-                if (!await projectAccess.CanViewOperationalProjectAsync(userId, project.Id, ct)) continue;
-                var summary = await BuildAsync(project.Id, project.Code, userId, zone, today, ct);
-                // Recorded even with nothing to report, so the week is judged once per person.
-                db.ProjectWeeklySummarySends.Add(new ProjectWeeklySummarySend
+                var team = await ProjectMeetingService.TeamIdsAsync(db, project.Id, project.ProjectManagerUserId, ct);
+                var done = await db.ProjectWeeklySummarySends.AsNoTracking()
+                    .Where(row => row.OperationalProjectId == project.Id && row.WeekStart == week)
+                    .Select(row => row.UserId).ToListAsync(ct);
+                foreach (var userId in team.Where(managers.Contains).Except(done))
                 {
-                    OperationalProjectId = project.Id,
-                    UserId = userId,
-                    WeekStart = week,
-                    SentAt = utcNow,
-                });
-                try
-                {
-                    await db.SaveChangesAsync(ct);
-                }
-                catch (DbUpdateException)
-                {
-                    // Another pass recorded it first; it sends the notice.
-                    db.ChangeTracker.Clear();
-                    continue;
-                }
-                if (summary.Completed.Count + summary.Overdue.Count + summary.PendingApprovals.Count == 0) continue;
-                try
-                {
-                    await notifications.NotifyFromTemplateAsync(userId, TemplateCode, new Dictionary<string, string>
+                    try
                     {
-                        ["projectCode"] = project.Code,
-                        ["projectName"] = project.Name,
-                        ["completed"] = Count(summary.Completed.Count),
-                        ["overdue"] = Count(summary.Overdue.Count),
-                        ["pending"] = Count(summary.PendingApprovals.Count),
-                    }, "OperationalProject", project.Id, $"/admin/operational-projects/{project.Id}?tab=meetings");
-                    sent++;
+                        if (await SendOneAsync(project, userId, zone, today, utcNow, ct)) sent++;
+                    }
+                    catch (Exception error) when (error is not OperationCanceledException)
+                    {
+                        logger.LogError(error, "Weekly summary of project {ProjectId} failed for user {UserId}.",
+                            project.Id, userId);
+                        db.ChangeTracker.Clear();
+                    }
                 }
-                catch (Exception error)
-                {
-                    logger.LogError(error, "Weekly summary of project {ProjectId} was not delivered to user {UserId}.",
-                        project.Id, userId);
-                }
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                logger.LogError(error, "Weekly summaries of project {ProjectId} failed.", project.Id);
+                db.ChangeTracker.Clear();
             }
         }
         return sent;
     }
 
+    private sealed record ActiveProject(int Id, string Code, string Name, int? ProjectManagerUserId);
+
+    private async Task<bool> SendOneAsync(
+        ActiveProject project, int userId, TimeZoneInfo zone, DateOnly today, DateTime utcNow, CancellationToken ct)
+    {
+        if (!await projectAccess.CanViewOperationalProjectAsync(userId, project.Id, ct)) return false;
+        var summary = await BuildAsync(project.Id, userId, zone, today, ct);
+        // Recorded even with nothing to report, so the week is judged once per person.
+        // Saved before the notice: the unique index lets only one pass send it.
+        var record = new ProjectWeeklySummarySend
+        {
+            OperationalProjectId = project.Id,
+            UserId = userId,
+            WeekStart = MondayOf(today),
+            SentAt = utcNow,
+        };
+        db.ProjectWeeklySummarySends.Add(record);
+        await db.SaveChangesAsync(ct);
+        if (summary.Completed.Count + summary.Overdue.Count + summary.PendingApprovals.Count == 0) return false;
+        try
+        {
+            await notifications.NotifyFromTemplateAsync(userId, TemplateCode, new Dictionary<string, string>
+            {
+                ["projectCode"] = project.Code,
+                ["projectName"] = project.Name,
+                ["completed"] = Count(summary.Completed.Count),
+                ["overdue"] = Count(summary.Overdue.Count),
+                ["pending"] = Count(summary.PendingApprovals.Count),
+            }, "OperationalProject", project.Id, $"/admin/operational-projects/{project.Id}?tab=meetings");
+        }
+        catch
+        {
+            // Nothing was delivered: forget the record so a later pass tries again this week.
+            db.ChangeTracker.Clear();
+            db.ProjectWeeklySummarySends.Remove(record);
+            await db.SaveChangesAsync(CancellationToken.None);
+            throw;
+        }
+        return true;
+    }
+
     private static string Count(int value) => value.ToString("#,##0", CultureInfo.InvariantCulture);
 
     private async Task<WeeklySummaryResponse> BuildAsync(
-        int projectId, string projectCode, int userId, TimeZoneInfo zone, DateOnly today, CancellationToken ct)
+        int projectId, int userId, TimeZoneInfo zone, DateOnly today, CancellationToken ct)
     {
         var from = MondayOf(today).AddDays(-7);
         var to = from.AddDays(6);
@@ -127,15 +147,15 @@ public sealed class WeeklySummaryService(
         var seesWork = await permissions.HasAsync(userId, "work.packages.view", ct);
         var rows = await db.DepartmentWorkTasks.AsNoTracking()
             .Where(task => seesWork && task.WorkPackage.OperationalProjectId == projectId)
+            // A parent task follows its subtasks, which are listed themselves.
+            .Where(task => !task.Subtasks.Any(sub => sub.Status != WorkTaskStatus.Cancelled && sub.Status != WorkTaskStatus.Disabled))
             .Where(task =>
                 (task.Status == WorkTaskStatus.Completed || task.Status == WorkTaskStatus.Verified)
                     && task.CompletedAt >= fromUtc && task.CompletedAt < toUtc
                 || (task.Status == WorkTaskStatus.Planned || task.Status == WorkTaskStatus.InProgress)
                     && task.PlannedEnd < todayStart
                     && task.WorkPackage.Status != WorkPackageStatus.Cancelled
-                    && task.WorkPackage.Status != WorkPackageStatus.Completed
-                    // A parent task follows its subtasks, which are listed themselves.
-                    && !task.Subtasks.Any(sub => sub.Status != WorkTaskStatus.Cancelled && sub.Status != WorkTaskStatus.Disabled))
+                    && task.WorkPackage.Status != WorkPackageStatus.Completed)
             .OrderBy(task => task.PlannedEnd).ThenBy(task => task.Id)
             .Select(task => new
             {
@@ -151,7 +171,7 @@ public sealed class WeeklySummaryService(
         var tasks = rows.Where(row => visible.Contains(row.WorkPackageId)).Select(row => new WeeklySummaryTaskResponse(
             row.Id, row.WorkPackageId, row.Title, row.Assignee, DateOnly.FromDateTime(row.PlannedEnd), row.Status.ToString())).ToList();
 
-        var pending = (await approvals.ListAsync(userId, ct)).Items.Where(item => item.ProjectCode == projectCode).ToList();
+        var pending = (await approvals.ListAsync(userId, ct, projectId)).Items;
         bool IsOpen(WeeklySummaryTaskResponse task) =>
             task.Status is nameof(WorkTaskStatus.Planned) or nameof(WorkTaskStatus.InProgress);
         return new WeeklySummaryResponse(from, to,

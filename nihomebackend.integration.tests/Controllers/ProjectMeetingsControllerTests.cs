@@ -137,6 +137,271 @@ public sealed class ProjectMeetingsControllerTests(NihomeWebApplicationFactory f
         (await NoticesAsync(seed)).Should().Be(1);
     }
 
+    [Fact]
+    public async Task ATaskAssignedByATeamMember_IsLedByThePm_KeepsHistory_AndItsConfirmerStaysOrComesFromTheTeam()
+    {
+        var seed = await SeedAsync();
+        await WithDbAsync(async db =>
+        {
+            var phone = TestDataSeeder.BusinessRolePhonesByCode["DESIGN_MANAGER"];
+            var designManager = await db.Users.SingleAsync(x => x.PhoneNumber == phone);
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = seed.ProjectId,
+                UserId = designManager.Id,
+                Position = "Trưởng nhóm thiết kế",
+                StartedAt = DateTime.UtcNow.AddDays(-1),
+                CreatedByUserId = seed.PmId,
+                UpdatedByUserId = seed.PmId,
+            });
+            // The PM confirms from another department than the assignee's.
+            var architectGroup = (await db.Users.SingleAsync(x => x.Id == seed.ArchitectId)).DepartmentRoleGroupId;
+            (await db.Users.SingleAsync(x => x.Id == seed.PmId)).DepartmentRoleGroupId =
+                await db.RoleGroups.Where(x => x.Id != architectGroup).Select(x => x.Id).FirstAsync();
+            await db.SaveChangesAsync();
+        });
+        await LoginAsync("DESIGN_MANAGER");
+        var (packageId, taskId) = await AssignAsync(seed, "Phát hành mặt đứng", Day(5));
+
+        (await WithDbAsync(db => db.DepartmentWorkPackages.Where(x => x.Id == packageId).Select(x => x.LeadUserId).SingleAsync()))
+            .Should().Be(seed.PmId);
+        (await WithDbAsync(db => db.DepartmentWorkPackageHistory.Where(x => x.WorkPackageId == packageId)
+            .Select(x => x.EntityType + " " + x.Action).ToListAsync())).Should().BeEquivalentTo("Package Created", "Task Created");
+
+        await LoginAsync("PM");
+        var task = (await ReadJsonAsync(await Client.GetAsync($"/api/work-packages/{packageId}"))).GetProperty("tasks")[0];
+        using (var refused = await UpdateTaskAsync(packageId, task, seed.OutsiderId))
+        {
+            refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await refused.Content.ReadAsStringAsync()).Should().Contain("đội ngũ Dự án");
+        }
+        using var saved = await UpdateTaskAsync(packageId, task, seed.PmId);
+        saved.StatusCode.Should().Be(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(saved)).GetProperty("id").GetInt32().Should().Be(taskId);
+    }
+
+    [Fact]
+    public async Task CompletedLastWeek_CountsTheSubtask_NotItsParent()
+    {
+        var seed = await SeedAsync();
+        await LoginAsync("PM");
+        var (packageId, taskId) = await AssignAsync(seed, "Lắp đặt cốt thép sàn", Day(1));
+        var lastWeek = WeeklySummaryService.MondayOf(DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)))
+            .AddDays(-5).ToDateTime(new TimeOnly(5, 0), DateTimeKind.Utc);
+        var subtaskId = await WithDbAsync(async db =>
+        {
+            var parent = await db.DepartmentWorkTasks.SingleAsync(x => x.Id == taskId);
+            var subtask = new DepartmentWorkTask
+            {
+                WorkPackageId = packageId,
+                ParentTaskId = taskId,
+                WbsCode = "BB-01.1",
+                Title = "Nghiệm thu cốt thép",
+                DepartmentRoleGroupId = parent.DepartmentRoleGroupId,
+                AssigneeUserId = seed.ArchitectId,
+                Status = WorkTaskStatus.Completed,
+                CompletedAt = lastWeek,
+                PlannedStart = parent.PlannedStart,
+                PlannedEnd = parent.PlannedEnd,
+                CreatedByUserId = seed.PmId,
+                UpdatedByUserId = seed.PmId,
+            };
+            db.DepartmentWorkTasks.Add(subtask);
+            parent.Status = WorkTaskStatus.Completed;
+            parent.CompletedAt = lastWeek;
+            await db.SaveChangesAsync();
+            return subtask.Id;
+        });
+
+        var summary = await ReadJsonAsync(await Client.GetAsync($"{Path(seed.ProjectId)}/weekly-summary"));
+
+        summary.GetProperty("completed").EnumerateArray().Select(x => x.GetProperty("taskId").GetInt32())
+            .Should().Equal(subtaskId);
+    }
+
+    [Fact]
+    public async Task APendingApprovalWithoutTheProjectCode_IsInTheSummaryOfItsProject()
+    {
+        var seed = await SeedAsync();
+        var reviewId = await WithDbAsync(async db =>
+        {
+            var project = await db.OperationalProjects.SingleAsync(x => x.Id == seed.ProjectId);
+            // A design review is listed under the design dossier code, not the Project code.
+            var design = new DesignProject
+            {
+                OperationalProjectId = project.Id,
+                ProjectCode = UniqueSlug("DP-BB").ToUpperInvariant(),
+                Name = "Thiết kế nhà xưởng",
+                CustomerId = project.CustomerId,
+                ProjectManagerUserId = seed.ArchitectId,
+                CurrentStage = DesignProjectStage.Concept,
+            };
+            db.DesignProjects.Add(design);
+            await db.SaveChangesAsync();
+            var review = new DesignReview
+            {
+                DesignProjectId = design.Id,
+                Stage = DesignReviewStage.Concept,
+                RevisionNumber = 1,
+                Title = "Review nội bộ Concept R01",
+                Status = DesignReviewStatus.InternalReview,
+                DesignManagerUserId = seed.ArchitectId,
+                InternalSubmittedAt = DateTime.UtcNow,
+                CreatedByUserId = seed.ArchitectId,
+                UpdatedByUserId = seed.ArchitectId,
+                Recipients = [new DesignReviewRecipient { UserId = seed.PmId }],
+            };
+            db.DesignReviews.Add(review);
+            await db.SaveChangesAsync();
+            return review.Id;
+        });
+        await LoginAsync("PM");
+
+        var summary = await ReadJsonAsync(await Client.GetAsync($"{Path(seed.ProjectId)}/weekly-summary"));
+
+        summary.GetProperty("pendingApprovals").EnumerateArray().Select(x => x.GetProperty("id").GetInt32())
+            .Should().Equal(reviewId);
+    }
+
+    [Theory]
+    [InlineData("pastDue", "MEETING_DUE_INVALID")]
+    [InlineData("samePerson", "MEETING_SAME_PERSON")]
+    [InlineData("confirmer", "MEETING_CONFIRMER_INVALID")]
+    public async Task ATaskWithAWrongValue_IsRefused(string wrong, string code)
+    {
+        var seed = await SeedAsync();
+        await LoginAsync("PM");
+        var minute = await CreateAsync(seed.ProjectId, "Chốt mẫu cửa");
+        var body = new
+        {
+            assigneeUserId = seed.ArchitectId,
+            confirmerUserId = wrong switch
+            {
+                "samePerson" => seed.ArchitectId,
+                "confirmer" => seed.OutsiderId,
+                _ => seed.PmId,
+            },
+            dueOn = Day(wrong == "pastDue" ? -1 : 3),
+        };
+
+        using var refused = await PostAsync(
+            TaskUrl(seed.ProjectId, minute.GetProperty("id").GetInt32(), minute.GetProperty("conclusions")[0].GetProperty("id").GetInt32()),
+            body, HttpStatusCode.BadRequest);
+
+        (await refused.Content.ReadAsStringAsync()).Should().Contain(code);
+    }
+
+    [Fact]
+    public async Task AClosedProject_KeepsItsMinutesReadOnly()
+    {
+        var seed = await SeedAsync();
+        await WithDbAsync(async db =>
+        {
+            (await db.OperationalProjects.SingleAsync(x => x.Id == seed.ProjectId)).Status = OperationalProjectStatus.Completed;
+            await db.SaveChangesAsync();
+        });
+        await LoginAsync("PM");
+
+        using var refused = await PostAsync(Path(seed.ProjectId), Minutes("Không được ghi"), HttpStatusCode.Conflict);
+
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("MEETING_PROJECT_CLOSED");
+        (await ReadJsonAsync(await Client.GetAsync(Path(seed.ProjectId)))).GetProperty("canManage").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task TheSendTime_IsChangedOnlyByAnAdmin_AndMovesTheNotice()
+    {
+        const string url = "/api/site-settings/weekly-summary-time";
+        var seed = await SeedAsync();
+        await LoginAsync("PM");
+        await AssignAsync(seed, "Nộp bảng khối lượng", Day(0));
+        using (var forbidden = await Client.PutAsJsonAsync(url, new { time = "23:00" }))
+            forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await LoginAsync("ADMIN");
+        using (var invalid = await Client.PutAsJsonAsync(url, new { time = "25:00" }))
+        {
+            invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await invalid.Content.ReadAsStringAsync()).Should().Contain("WEEKLY_SUMMARY_TIME_INVALID");
+        }
+        // Three weeks ahead, so the task is overdue and no other test has judged that week.
+        var monday = WeeklySummaryService.MondayOf(DateOnly.FromDateTime(DateTime.UtcNow)).AddDays(21)
+            .ToDateTime(new TimeOnly(3, 0), DateTimeKind.Utc);
+        using (var later = await Client.PutAsJsonAsync(url, new { time = "23:00" }))
+            later.StatusCode.Should().Be(HttpStatusCode.OK, await later.Content.ReadAsStringAsync());
+        await SendAsync(monday);
+        (await NoticesAsync(seed)).Should().Be(0, "10:00 is before the saved time");
+
+        using (var earlier = await Client.PutAsJsonAsync(url, new { time = "07:00" }))
+            earlier.StatusCode.Should().Be(HttpStatusCode.OK, await earlier.Content.ReadAsStringAsync());
+        await SendAsync(monday);
+        (await NoticesAsync(seed)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task DeletingTheProject_RemovesItsMinutesAndTheirTasks()
+    {
+        var seed = await SeedAsync();
+        await LoginAsync("PM");
+        var (packageId, _) = await AssignAsync(seed, "Dọn mặt bằng", Day(2));
+        await LoginAsync("SUPER_ADMIN");
+        var url = $"/api/operational-projects/{seed.ProjectId}";
+        var project = await ReadJsonAsync(await Client.GetAsync(url));
+        var impact = await ReadJsonAsync(await Client.GetAsync($"{url}/deletion-impact"));
+        impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
+            item.GetProperty("key").GetString() == "operations.meetingMinutes" &&
+            item.GetProperty("action").GetString() == "Delete" &&
+            item.GetProperty("count").GetInt32() == 1);
+
+        using var request = new HttpRequestMessage(HttpMethod.Delete, url)
+        {
+            Content = JsonContent.Create(new
+            {
+                planToken = impact.GetProperty("planToken").GetString(),
+                confirmation = impact.GetProperty("requiredConfirmation").GetString(),
+                rowVersion = Version(project),
+            }),
+        };
+        request.Headers.IfMatch.ParseAdd($"\"{Version(project)}\"");
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        using var deleted = await Client.SendAsync(request);
+
+        deleted.StatusCode.Should().Be(HttpStatusCode.NoContent, await deleted.Content.ReadAsStringAsync());
+        (await WithDbAsync(db => db.ProjectMeetingMinutes.AnyAsync(x => x.OperationalProjectId == seed.ProjectId)))
+            .Should().BeFalse();
+        (await WithDbAsync(db => db.DepartmentWorkTasks.AnyAsync(x => x.WorkPackageId == packageId))).Should().BeFalse();
+    }
+
+    private async Task<(int PackageId, int TaskId)> AssignAsync(Seed seed, string conclusion, string dueOn)
+    {
+        var minute = await CreateAsync(seed.ProjectId, conclusion);
+        var response = await ReadJsonAsync(await PostAsync(
+            TaskUrl(seed.ProjectId, minute.GetProperty("id").GetInt32(), minute.GetProperty("conclusions")[0].GetProperty("id").GetInt32()),
+            new { assigneeUserId = seed.ArchitectId, confirmerUserId = seed.PmId, dueOn }));
+        var task = response.GetProperty("conclusions")[0].GetProperty("task");
+        return (task.GetProperty("workPackageId").GetInt32(), task.GetProperty("taskId").GetInt32());
+    }
+
+    private async Task<HttpResponseMessage> UpdateTaskAsync(int packageId, JsonElement task, int approverUserId)
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Put, $"/api/work-packages/{packageId}/tasks/{task.GetProperty("id").GetInt32()}")
+        {
+            Content = JsonContent.Create(new
+            {
+                wbsCode = task.GetProperty("wbsCode").GetString(),
+                title = "Phát hành mặt đứng đã sửa",
+                assigneeUserId = task.GetProperty("assigneeUserId").GetInt32(),
+                approverUserId,
+                plannedStart = task.GetProperty("plannedStart").GetString(),
+                plannedEnd = task.GetProperty("plannedEnd").GetString(),
+                rowVersion = Version(task),
+            }),
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        return await Client.SendAsync(request);
+    }
+
     private sealed record Seed(int ProjectId, int PmId, int ArchitectId, int OutsiderId);
 
     private Task<Seed> SeedAsync() => WithDbAsync(async db =>

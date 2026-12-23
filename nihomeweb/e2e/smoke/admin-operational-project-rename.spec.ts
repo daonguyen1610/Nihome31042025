@@ -128,6 +128,31 @@ test("authorized manager changes the project code and retries Drive rename", asy
         }),
       }),
   );
+  // The project page also loads the weekly meeting summary and minutes.
+  await page.route(
+    new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/meetings$`),
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ canManage: false, assignees: [], confirmers: [], meetings: [] }),
+      }),
+  );
+  await page.route(
+    new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/meetings/weekly-summary$`),
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          from: "2026-10-05",
+          to: "2026-10-11",
+          completed: [],
+          overdue: [],
+          pendingApprovals: [],
+        }),
+      }),
+  );
   await page.route(new RegExp("/api/(?:v1/)?operational-projects/document-categories$"), (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
   );

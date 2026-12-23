@@ -1148,11 +1148,17 @@ public sealed partial class DepartmentWorkPackageService(
         {
             await ValidateDepartmentUserAsync(request.AssigneeUserId, taskGroupId, "Người phụ trách", ct);
             // A design task raised by Pháp lý for a permit is verified by the permit owner, who is outside Thiết kế.
-            // A task from meeting minutes is confirmed by the person picked from the Project team (BB-13).
-            if (request.ApproverUserId.HasValue &&
-                !(taskId.HasValue && await db.DepartmentWorkTasks.AsNoTracking().AnyAsync(item => item.Id == taskId &&
-                    (item.SourcePermitId != null || item.SourceMeetingConclusionId != null), ct)))
+            if (existing?.SourceMeetingConclusionId is not null)
+            {
+                // A task from meeting minutes is confirmed by someone of the Project team (BB-13), not of the department.
+                if (request.ApproverUserId != existing.ApproverUserId && !(request.ApproverUserId is { } confirmer &&
+                        await ProjectMeetingService.MayConfirmAsync(db, permissions, package.OperationalProjectId!.Value, confirmer, ct)))
+                    throw Error("Người xác nhận phải thuộc đội ngũ Dự án và có quyền xác nhận công việc.");
+            }
+            else if (request.ApproverUserId.HasValue && existing?.SourcePermitId is null)
+            {
                 await ValidateDepartmentUserAsync(request.ApproverUserId.Value, taskGroupId, "Người duyệt", ct);
+            }
         }
         foreach (var ccUserId in request.CcUserIds.Distinct())
             await EnsureActiveUserAsync(ccUserId, "Người CC", ct);
@@ -1595,6 +1601,16 @@ public sealed partial class DepartmentWorkPackageService(
 
     private Task<bool> IsAdministratorAsync(int userId, CancellationToken ct) =>
         permissions.HasAsync(userId, ManageAllPermission, ct);
+
+    public async Task RecordCreationAsync(int packageId, bool newPackage, int taskId, int callerUserId, CancellationToken ct)
+    {
+        var admin = await IsAdministratorAsync(callerUserId, ct);
+        if (newPackage)
+            await AddHistoryAsync(packageId, "Package", packageId, "Created",
+                await LoadAndMapAsync(packageId, callerUserId, admin, ct), callerUserId, ct);
+        await AddHistoryAsync(packageId, "Task", taskId, "Created",
+            await LoadTaskAsync(taskId, callerUserId, admin, ct), callerUserId, ct);
+    }
 
     private async Task<DepartmentWorkPackageResponse> LoadAndMapAsync(int id, int callerUserId, bool admin, CancellationToken ct)
     {

@@ -2212,7 +2212,10 @@ const DepartmentWorkPackages = () => {
                   kpiShown ? "workPackages.field.approver" : "workPackages.taskDetail.confirmer",
                 )}
                 placeholder={t("people.select")}
-                options={approverCandidates.filter(canConfirm).map((user) => personOption(user, t))}
+                // The saved confirmer stays selectable; the server accepts an unchanged one.
+                options={approverCandidates
+                  .filter((user) => user.userId === taskEditing?.approverUserId || canConfirm(user))
+                  .map((user) => personOption(user, t))}
               />
               {/* The approver gets the confirmation request by email (FR-042). */}
               {approversWithoutEmail.length > 0 && (
