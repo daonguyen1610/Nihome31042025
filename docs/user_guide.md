@@ -1442,7 +1442,7 @@ Lần xác nhận đầu tạo một nhóm công việc Pháp lý cho Dự án. 
 2. Người duyệt CM/Admin kiểm từng mục và phạm vi, nhập số tham chiếu duyệt của CM/NICON, chọn **Duyệt và xuất bản**. Người soạn/sửa không tự xuất bản được, kể cả Admin.
 3. Mẫu đã xuất bản không sửa được. **Soạn phiên bản mới** để sửa, bản dịch đã lưu đi theo phiên bản mới; **Ngừng áp dụng mới** giữ nguyên các dự án đã dùng.
 
-Mẫu ví dụ trong môi trường phát triển vẫn là Nháp, không phải ma trận pháp lý NICON đã duyệt. PM chọn mẫu thủ công; hệ thống không tự suy loại hoặc quy mô công trình. Dự án cũ chưa có mẫu vẫn dùng được; PM/Admin có thể áp mẫu qua **Thiết lập Pháp lý**: tệp, tiến độ, lịch cũ giữ nguyên, mục còn thiếu được tạo hoặc liên kết. Mẫu đã áp không đổi hoặc miễn được trong bản này. Mục bắt buộc trong checklist không tự động là điều kiện cho mọi giai đoạn thi công.
+Mẫu ví dụ trong môi trường phát triển vẫn là Nháp, không phải ma trận pháp lý NICON đã duyệt. PM chọn mẫu thủ công; hệ thống không tự suy loại hoặc quy mô công trình. Dự án cũ chưa có mẫu vẫn dùng được; PM/Admin có thể áp mẫu qua **Thiết lập Pháp lý**: tệp, tiến độ, lịch cũ giữ nguyên, mục còn thiếu được tạo hoặc liên kết. Mẫu đã áp không đổi hoặc miễn được trong bản này. Mục bắt buộc trong checklist chỉ chặn mốc khởi công (xem **Giấy phép chặn khởi công**), không tự động là điều kiện cho mọi giai đoạn thi công.
 
 Khi gặp lỗi dữ liệu cũ, làm mới để xem bản mới nhất (dữ liệu đã nhập được giữ). Trong trình soạn mẫu, xem định nghĩa hiện tại và xác nhận phiên bản mới nhất trước khi lưu lại.
 

@@ -436,19 +436,39 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Start_rechecks_permits_and_keeps_the_preparation_when_one_has_expired()
+    public async Task A_complete_project_starts_only_while_its_required_permit_is_valid()
     {
         var preparation = await SeedPreparationWithoutPermitsAsync();
-        preparation.Status = ConstructionPreparationStatus.ReadyToStart;
         preparation.RowVersion = new byte[8];
-        await SeedPermitAsync("construction", required: true, PermitStatus.Issued, -1);
+        _db.CmScheduleBaselines.Add(new CmScheduleBaseline
+        {
+            OperationalProjectId = ProjectId,
+            CrmRevisionId = _db.ProjectScheduleRevisions.Single().Id,
+            Version = 1,
+            Status = "Published",
+            ItemsJson = "[]",
+        });
+        await SeedPermitAsync("construction", required: true, PermitStatus.Issued, 30);
+        await SeedPermitAsync("completion", required: false, PermitStatus.NotStarted);
+        var ready = await _sut.EvaluateReadinessAsync(
+            ProjectId, CrmConcurrency.Encode(new byte[8]), CmUserId, default);
+        Assert.Empty(ready.MissingConditions);
+        var permit = _db.PermitChecklistItems.Single(x => x.IsRequired);
+        permit.ExpiresAt = DateTime.UtcNow.Date.AddDays(-2);
+        await _db.SaveChangesAsync();
 
         var error = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
-            _sut.StartAsync(ProjectId, CrmConcurrency.Encode(new byte[8]), CmUserId, default));
+            _sut.StartAsync(ProjectId, ready.RowVersion, CmUserId, default));
 
         Assert.Equal("CONSTRUCTION_START_BLOCKED", error.Code);
-        Assert.True((int)error.Values!["count"] > 0);
+        Assert.Equal(1, error.Values!["count"]);
         Assert.Equal(ConstructionPreparationStatus.ReadyToStart, _db.ConstructionPreparations.Single().Status);
+
+        permit.ExpiresAt = DateTime.UtcNow.Date.AddDays(30);
+        await _db.SaveChangesAsync();
+        await _sut.StartAsync(ProjectId, ready.RowVersion, CmUserId, default);
+
+        Assert.Equal(ConstructionPreparationStatus.InConstruction, _db.ConstructionPreparations.Single().Status);
     }
 
     [Fact]
@@ -474,6 +494,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         var response = await _sut.GetPreparationAsync(ProjectId, default);
 
         Assert.Empty(response!.BlockingPermits);
+        Assert.DoesNotContain("valid required permits", response.MissingConditions);
     }
 
     private async Task SeedPermitAsync(

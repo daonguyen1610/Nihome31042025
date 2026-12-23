@@ -65,16 +65,21 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     INotificationService? notifications = null, ILogger<ConstructionOperationsService>? logger = null)
     : IConstructionOperationsService
 {
+    private const string PermitCondition = "valid required permits";
+
     public async Task<ConstructionPreparationResponse?> GetPreparationAsync(int projectId, CancellationToken ct)
     {
         var item = await db.ConstructionPreparations.AsNoTracking().Where(x => x.OperationalProjectId == projectId)
             .OrderByDescending(x => x.Version).FirstOrDefaultAsync(ct);
         if (item is null) return null;
         var missing = await MissingReadinessAsync(projectId, item, ct);
-        // Permits gate only the start, so a started project lists none.
-        return Map(item, missing, item.Status == ConstructionPreparationStatus.InConstruction
-            ? null
-            : (await CheckPermitsAsync(projectId, ct)).Blocking);
+        // Permits gate only the start, so a started project reports none.
+        if (item.Status == ConstructionPreparationStatus.InConstruction)
+        {
+            missing.Remove(PermitCondition);
+            return Map(item, missing);
+        }
+        return Map(item, missing, (await CheckPermitsAsync(projectId, ct)).Blocking);
     }
 
     public async Task<ConstructionPreparationResponse> UpsertPreparationAsync(int projectId, UpsertConstructionPreparationRequest request, int userId, CancellationToken ct)
@@ -1163,7 +1168,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         if (!HasEvidence(item.BudgetBaselineDocumentId, activeEvidenceIds)) missing.Add("locked budget baseline");
         if (!await db.Contracts.AnyAsync(x => x.OperationalProjectId == projectId && x.Direction == ContractDirection.Upstream && (x.Type == ContractType.Construction || x.Type == ContractType.DesignAndBuild || x.Type == ContractType.PermitAndConstruction || x.Type == ContractType.DesignPermitAndConstruction) && x.Status != ContractStatus.Draft && x.Status != ContractStatus.Cancelled && x.SignedDate != null, ct)) missing.Add("signed upstream construction contract");
         if (!await db.IfcReleases.AnyAsync(x => x.DesignProject.OperationalProjectId == projectId && x.Status == IfcReleaseStatus.Released, ct)) missing.Add("released IFC");
-        if (!(await CheckPermitsAsync(projectId, ct)).Passes) missing.Add("valid required permits");
+        if (!(await CheckPermitsAsync(projectId, ct)).Passes) missing.Add(PermitCondition);
         if (!HasEvidence(item.QualityPlanDocumentId, activeEvidenceIds)) missing.Add("quality plan evidence");
         if (!HasEvidence(item.SiteHandoverDocumentId, activeEvidenceIds)) missing.Add("site handover evidence");
         if (item.MethodStatementRequired && !HasEvidence(item.MethodStatementDocumentId, activeEvidenceIds)) missing.Add("approved method statement evidence");

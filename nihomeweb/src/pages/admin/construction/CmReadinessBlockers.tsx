@@ -39,17 +39,14 @@ export function CmReadinessBlockers({
   const { has } = usePermissions();
   const [permitTypes, setPermitTypes] = useState<MasterDataOption[]>([]);
   const canOpenPermits = has(ADMIN_PERMS.permits);
-  // Permits gate only the start, so a started project shows none.
-  const conditions = preparation.missingConditions.filter(
-    (condition) => condition !== PERMIT_CONDITION || preparation.status !== "InConstruction",
-  );
+  const conditions = preparation.missingConditions;
   const permits = preparation.blockingPermits;
 
   useEffect(() => {
     if (permits.length === 0) return;
     let active = true;
     void adminApi
-      .getMasterDataOptions("permit_type", lang)
+      .getMasterDataOptions("permit_type", lang, true)
       .then(({ data }) => {
         if (active) setPermitTypes(data);
       })

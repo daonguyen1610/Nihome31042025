@@ -1066,10 +1066,10 @@
   {
     "key": "construction.cm.condition.permits",
     "category": "construction",
-    "vi": "Giấy phép bắt buộc chưa hợp lệ",
-    "en": "Required permits are not valid",
-    "zh": "必需的许可证尚未生效",
-    "ja": "必須の許可が有効ではありません"
+    "vi": "Giấy phép chưa hợp lệ",
+    "en": "Permits are not valid",
+    "zh": "许可证尚未生效",
+    "ja": "許可が有効ではありません"
   },
   {
     "key": "construction.cm.condition.qualityPlan",
