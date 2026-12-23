@@ -15,6 +15,22 @@ export const BOQ_EXCESS_CONFIRM_REQUIRED = "BOQ_EXCESS_CONFIRM_REQUIRED";
  * table every error path uses.
  */
 const CODED_ERRORS: Record<string, string> = {
+  MEETING_DATE_INVALID: "meetings.error.date",
+  MEETING_TITLE_INVALID: "meetings.error.title",
+  MEETING_ATTENDEES_TOO_LONG: "meetings.error.attendees",
+  MEETING_CONTENT_TOO_LONG: "meetings.error.content",
+  MEETING_TOO_MANY_CONCLUSIONS: "meetings.error.tooManyConclusions",
+  MEETING_CONCLUSION_INVALID: "meetings.error.conclusion",
+  MEETING_CONCLUSION_LOCKED: "meetings.error.locked",
+  MEETING_CHANGED: "meetings.error.changed",
+  MEETING_DUE_INVALID: "meetings.error.due",
+  MEETING_SCHEDULE_ITEM_INVALID: "meetings.error.scheduleItem",
+  MEETING_SAME_PERSON: "meetings.error.samePerson",
+  MEETING_ASSIGNEE_INVALID: "meetings.error.assignee",
+  MEETING_CONFIRMER_INVALID: "meetings.error.confirmer",
+  MEETING_NOT_ON_TEAM: "meetings.error.notOnTeam",
+  MEETING_PROJECT_CLOSED: "meetings.error.projectClosed",
+  WEEKLY_SUMMARY_TIME_INVALID: "meetings.error.summaryTime",
   SCHEDULE_OVERRUN_REASON_REQUIRED: "scheduleOverrun.error.reasonRequired",
   PAYMENT_BATCH_RUN_CHANGED: "finance.batch.error.runChanged",
   PAYMENT_BATCH_CUTOFF_NOT_PASSED: "finance.batch.error.cutoffNotPassed",
@@ -274,7 +290,8 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
   // A role is named by its translation key, so it reads in the user's language.
   if (typeof raw.roleLabelKey === "string") params.role = t(raw.roleLabelKey);
   else if (typeof raw.roleName === "string") params.role = raw.roleName;
-  return t(key, params);
+  const message = t(key, params);
+  return data.code === "MEETING_SCHEDULE_ITEM_INVALID" && message === key ? null : message;
 }
 
 /**

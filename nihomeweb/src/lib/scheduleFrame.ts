@@ -1,7 +1,17 @@
-import type { ScheduleFrameResponse } from "@/services/admin/types/operationalProjects";
+import type {
+  ProjectScheduleResponse,
+  ScheduleFrameResponse,
+} from "@/services/admin/types/operationalProjects";
 
 export const OVERRUN_REASON_MAX_LENGTH = 500;
 const OVERRUN_CODE = "SCHEDULE_OVERRUN_REASON_REQUIRED";
+
+export function publishedScheduleItems(schedule: ProjectScheduleResponse | null | undefined) {
+  const published = schedule?.revisions.find(
+    (revision) => revision.id === schedule.publishedRevisionId,
+  );
+  return published?.items ?? [];
+}
 
 export interface OverrunParams {
   wbsCode: string;

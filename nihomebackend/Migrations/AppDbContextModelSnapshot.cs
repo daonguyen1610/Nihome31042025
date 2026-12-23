@@ -3974,6 +3974,9 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<int?>("SourceMeetingConclusionId")
+                        .HasColumnType("int");
+
                     b.Property<int?>("SourcePermitId")
                         .HasColumnType("int");
 
@@ -4022,6 +4025,10 @@ namespace nihomebackend.Migrations
                     b.HasIndex("ParentTaskId");
 
                     b.HasIndex("ProjectScheduleNodeId");
+
+                    b.HasIndex("SourceMeetingConclusionId")
+                        .IsUnique()
+                        .HasFilter("[SourceMeetingConclusionId] IS NOT NULL");
 
                     b.HasIndex("SourcePermitId");
 
@@ -10853,6 +10860,116 @@ namespace nihomebackend.Migrations
                     b.ToTable("project_drive_folders", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.ProjectMeetingConclusion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("MinuteId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MinuteId");
+
+                    b.ToTable("project_meeting_conclusions", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ProjectMeetingMinute", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Attendees")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Content")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("MeetingDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("OperationalProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("OperationalProjectId", "MeetingDate");
+
+                    b.ToTable("project_meeting_minutes", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ProjectMeetingMinuteHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ChangedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MinuteId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangedByUserId");
+
+                    b.HasIndex("MinuteId");
+
+                    b.ToTable("project_meeting_minute_history", (string)null);
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.ProjectScheduleItem", b =>
                 {
                     b.Property<int>("Id")
@@ -11149,6 +11266,34 @@ namespace nihomebackend.Migrations
                         .IsUnique();
 
                     b.ToTable("project_schedule_revisions", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ProjectWeeklySummarySend", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("OperationalProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("WeekStart")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OperationalProjectId", "UserId", "WeekStart")
+                        .IsUnique();
+
+                    b.ToTable("project_weekly_summary_sends", (string)null);
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.PunchItem", b =>
@@ -13706,6 +13851,9 @@ namespace nihomebackend.Migrations
 
                     b.Property<int>("WarrantyReminderDays")
                         .HasColumnType("int");
+
+                    b.Property<TimeOnly>("WeeklySummaryTime")
+                        .HasColumnType("time");
 
                     b.Property<int>("WorkTaskMaxFileSizeMb")
                         .ValueGeneratedOnAdd()
@@ -17156,6 +17304,11 @@ namespace nihomebackend.Migrations
                         .HasForeignKey("SourceComplaintId")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.HasOne("NihomeBackend.Models.ProjectMeetingConclusion", "SourceMeetingConclusion")
+                        .WithMany()
+                        .HasForeignKey("SourceMeetingConclusionId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("NihomeBackend.Models.PermitChecklistItem", "SourcePermit")
                         .WithMany()
                         .HasForeignKey("SourcePermitId")
@@ -17185,6 +17338,8 @@ namespace nihomebackend.Migrations
                     b.Navigation("ProjectScheduleNode");
 
                     b.Navigation("SourceComplaint");
+
+                    b.Navigation("SourceMeetingConclusion");
 
                     b.Navigation("SourcePermit");
 
@@ -19127,6 +19282,55 @@ namespace nihomebackend.Migrations
                     b.Navigation("OperationalProject");
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.ProjectMeetingConclusion", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ProjectMeetingMinute", "Minute")
+                        .WithMany("Conclusions")
+                        .HasForeignKey("MinuteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Minute");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ProjectMeetingMinute", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
+                        .WithMany()
+                        .HasForeignKey("OperationalProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("OperationalProject");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ProjectMeetingMinuteHistory", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "ChangedByUser")
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ProjectMeetingMinute", "Minute")
+                        .WithMany("History")
+                        .HasForeignKey("MinuteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ChangedByUser");
+
+                    b.Navigation("Minute");
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.ProjectScheduleItem", b =>
                 {
                     b.HasOne("NihomeBackend.Models.ProjectScheduleNode", "Node")
@@ -19226,6 +19430,15 @@ namespace nihomebackend.Migrations
                     b.Navigation("ApproverUser");
 
                     b.Navigation("OperationalProject");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ProjectWeeklySummarySend", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.OperationalProject", null)
+                        .WithMany()
+                        .HasForeignKey("OperationalProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.PunchItem", b =>
@@ -21067,6 +21280,13 @@ namespace nihomebackend.Migrations
                     b.Navigation("Files");
 
                     b.Navigation("Improvement");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ProjectMeetingMinute", b =>
+                {
+                    b.Navigation("Conclusions");
+
+                    b.Navigation("History");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.ProjectScheduleRevision", b =>

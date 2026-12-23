@@ -1,6 +1,8 @@
 import { approveContractReview, uploadSignedContractScan } from "../fixtures/contracts";
 import { actorId, expect, test, TEST_USERS } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
+import { personOption } from "../fixtures/people";
+import { addProjectMember, endAddedProjectMembers } from "../fixtures/seededUsers";
 import type { APIRequestContext, APIResponse } from "@playwright/test";
 
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -161,6 +163,7 @@ const reviewRevision = async (
 };
 
 test.describe("Master schedule — MoM one-way planning contract", () => {
+  test.afterEach(endAddedProjectMembers);
   test("real project email is previewed before approval request is sent", async ({
     api,
     loginInBrowserAs,
@@ -927,6 +930,72 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
     await reason.getByRole("button", { name: "Lưu kèm giải trình" }).click();
     await expect(bar).toHaveAccessibleName(/02\/06\/2026 – 15\/06\/2026$/);
     await expect(page.getByText("Vượt 3 ngày, đã giải trình").first()).toBeVisible();
+
+    await addProjectMember(
+      api,
+      adminHeaders,
+      projectId,
+      TEST_USERS.architect,
+      "Observer",
+      "Kiến trúc sư",
+    );
+    const meetingsUrl = `/api/operational-projects/${projectId}/meetings`;
+    const meetingDate = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const dueOn = new Date(Math.max(Date.now(), Date.parse("2026-06-12")) + 2 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const meeting = await expectJson<{ id: number; conclusions: { id: number }[] }>(
+      await api.post(meetingsUrl, {
+        headers: { ...pmHeaders, "Idempotency-Key": `schedule-meeting-${suffix}` },
+        data: {
+          meetingDate,
+          title: "Họp rà soát tiến độ ép cọc",
+          conclusions: [{ text: "Rà soát biện pháp ép cọc" }],
+        },
+      }),
+      "create minutes with a conclusion",
+    );
+    await loginInBrowserAs(page, TEST_USERS.pm);
+    await page.goto(`/admin/operational-projects/${projectId}?tab=meetings&meeting=${meeting.id}`);
+    const minutes = page.getByRole("dialog", { name: "Họp rà soát tiến độ ép cọc" });
+    await minutes.getByRole("button", { name: "Giao việc", exact: true }).click();
+    const assign = page.getByRole("dialog", { name: "Giao việc" });
+    const milestone = assign.getByRole("combobox", { name: /Mốc tiến độ/ });
+    await expect(milestone).toContainText("Chọn mốc tiến độ đang áp dụng");
+    await assign.getByRole("combobox", { name: /Người nhận việc/ }).click();
+    await personOption(page, users.architect.fullName).click();
+    await assign.getByRole("combobox", { name: /Người xác nhận/ }).click();
+    await personOption(page, users.pm.fullName).click();
+    await assign.getByLabel(/Hạn hoàn thành/).fill(dueOn);
+    const submitAssignment = assign.getByRole("button", { name: "Giao việc", exact: true });
+    await submitAssignment.click();
+    await expect(assign.getByRole("alert")).toContainText("chọn mốc trong tiến độ");
+    await milestone.click();
+    await expect(page.getByRole("option", { name: /Ép cọc theo kế hoạch nháp/ })).toHaveCount(0);
+    await page.getByRole("option", { name: /^1\.1 · / }).click();
+    await submitAssignment.click();
+    await expect(reason).toBeVisible();
+    const scheduleOverrunReason = "Cần thêm thời gian kiểm tra biện pháp ép cọc.";
+    await reason.getByRole("textbox").fill(scheduleOverrunReason);
+    const assigned = page.waitForResponse((response) =>
+      response
+        .url()
+        .endsWith(`/meetings/${meeting.id}/conclusions/${meeting.conclusions[0].id}/task`),
+    );
+    await reason.getByRole("button", { name: "Lưu kèm giải trình" }).click();
+    const response = await assigned;
+    expect(response.ok(), await response.text()).toBeTruthy();
+    expect(response.request().postDataJSON()).toMatchObject({
+      projectScheduleNodeId: childNode,
+      scheduleOverrunReason,
+    });
+    await minutes.getByRole("link", { name: "Mở công việc" }).click();
+    const task = page.getByRole("dialog", { name: /Rà soát biện pháp ép cọc/ });
+    await task.getByRole("button", { name: /Thao tác/ }).click();
+    await page.getByRole("menuitem", { name: "Sửa", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Chỉnh sửa đầu việc" })).toContainText(
+      "Chọn người khác trong đội ngũ Dự án để xác nhận.",
+    );
   });
 
   test("after the upstream contract is signed only the project PM can approve", async ({ api }) => {

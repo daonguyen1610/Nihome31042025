@@ -30,6 +30,11 @@ public interface IDepartmentWorkPackageService
     Task<DepartmentWorkPackageListResponse> ListAsync(DepartmentWorkPackageQuery query, int callerUserId, bool canViewAll, CancellationToken ct = default);
     Task<DepartmentWorkPackageResponse?> GetAsync(int id, int callerUserId, bool canViewAll, CancellationToken ct = default);
     Task<List<int>> VisiblePackageIdsAsync(IReadOnlyCollection<int> packageIds, int callerUserId, CancellationToken ct);
+    /// <summary>
+    /// Writes the history of a task another service added, and of its package when that is new too, the same way
+    /// <see cref="CreateAsync"/> and <see cref="AddTaskAsync"/> do. Runs in the caller's transaction.
+    /// </summary>
+    Task RecordCreationAsync(int packageId, bool newPackage, int taskId, int callerUserId, CancellationToken ct);
     Task<DepartmentWorkPackageOptionsResponse> OptionsAsync(int callerUserId, CancellationToken ct = default);
     Task<IReadOnlyList<DepartmentWorkPackageHistoryResponse>?> HistoryAsync(int id, int callerUserId, bool canViewAll, CancellationToken ct = default);
     Task<DepartmentWorkPackageResponse> CreateAsync(CreateDepartmentWorkPackageRequest request, int callerUserId, CancellationToken ct = default);

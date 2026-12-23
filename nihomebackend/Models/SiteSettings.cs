@@ -36,6 +36,9 @@ public class SiteSettings
     public decimal UsdVndRate { get; set; } = DefaultUsdVndRate;
 
     public decimal CmScheduleDelayThresholdPercent { get; set; } = 5m;
+    public static readonly TimeOnly DefaultWeeklySummaryTime = new(7, 0);
+    /// <summary>Time on Monday, in the display time zone, when the weekly meeting summary is sent (QT-08 step 5).</summary>
+    public TimeOnly WeeklySummaryTime { get; set; } = DefaultWeeklySummaryTime;
 
     /// <summary>Days past due before a payment notice, and later an official letter, is created.</summary>
     public int PaymentNoticeOverdueDays { get; set; } = DefaultPaymentNoticeOverdueDays;

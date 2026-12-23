@@ -2295,6 +2295,27 @@ Test: `quote-pricing-responsive-live.spec.ts` (320/390/768/1440px).
 
 ---
 
+### 9.4 Biên bản họp và tổng hợp tuần (BB-13)
+
+Route `/api/operational-projects/{projectId}/meetings` (và `/api/v1`). Người không xem được Dự án nhận `404`.
+
+| Method | Route | Quyền | Ghi chú |
+|---|---|---|---|
+| GET | `/` | `operations.meetings.view` | `{canManage, assignees, confirmers, meetings}`; mỗi biên bản có `conclusions[].task` và `history` |
+| GET | `/weekly-summary` | `operations.meetings.view` | `{from, to, completed, overdue, pendingApprovals}` theo quyền người gọi |
+| POST | `/` | `operations.meetings.manage` | Bắt buộc `Idempotency-Key` |
+| PUT | `/{minuteId}` | `operations.meetings.manage` | Bắt buộc `rowVersion`; kết luận giữ `id`, dòng mới `id = null` |
+| POST | `/{minuteId}/conclusions/{conclusionId}/task` | `operations.meetings.manage` | `{assigneeUserId, confirmerUserId, dueOn, projectScheduleNodeId?, scheduleOverrunReason?}`; gọi lại trả việc đã có. Dự án có tiến độ đã phát hành thì bắt buộc `projectScheduleNodeId` (`MEETING_SCHEDULE_ITEM_INVALID`); hạn sau mốc cần lý do (`SCHEDULE_OVERRUN_REASON_REQUIRED`) |
+
+Ghi còn đòi người gọi là PM hoặc thành viên đội ngũ (`403 MEETING_NOT_ON_TEAM`). Lỗi khác: `409 MEETING_PROJECT_CLOSED`, `409 MEETING_CONCLUSION_LOCKED`, `409 MEETING_CHANGED`, và `400` cho `MEETING_DATE_INVALID`, `MEETING_TITLE_INVALID`, `MEETING_ATTENDEES_TOO_LONG`, `MEETING_CONTENT_TOO_LONG`, `MEETING_TOO_MANY_CONCLUSIONS`, `MEETING_CONCLUSION_INVALID`, `MEETING_DUE_INVALID`, `MEETING_SAME_PERSON`, `MEETING_ASSIGNEE_INVALID`, `MEETING_CONFIRMER_INVALID`.
+
+- Công việc giữ `SourceMeetingConclusionId`, có chỉ mục duy nhất: gửi lặp, kể cả đồng thời, không sinh việc thứ hai. Response công việc trả `meetingSource`.
+- Việc nằm trong gói Project "Công việc từ biên bản họp" theo nhóm phòng ban của người nhận, nên luật công việc hiện có vẫn đúng. Người xác nhận được phép khác nhóm. Khi sửa việc, người xác nhận mới phải thuộc đội ngũ Dự án và có `work.packages.verify`. Người phân công (`LeadUserId`) của gói là PM Dự án lúc tạo gói. Gói và việc có dòng lịch sử như khi tạo thủ công, ghi trong cùng giao dịch.
+- `ContractMilestoneDueWorker` gọi `IWeeklySummaryService.SendDueAsync` mỗi 5 phút. Bảng `project_weekly_summary_sends` (duy nhất theo Dự án, người, tuần) giữ mỗi người một lần. Dòng được ghi trước khi gửi và bị xóa nếu lưu thông báo lỗi, nên lượt sau thử lại. Mẫu thông báo `project-meeting.weekly-summary`.
+- Phiếu chờ duyệt lọc theo `PendingApprovalService.ListAsync(..., projectId)`. Nguồn phiếu mới phải đặt `ProjectId` hoặc `RecordProjectIds`, nếu không phiếu không vào tổng hợp tuần.
+- Giờ gửi: `GET/PUT /api/site-settings/weekly-summary-time`, thân `{ "time": "07:00" }`, quyền `system.settings.view` và `manage`; sai dạng trả `WEEKLY_SUMMARY_TIME_INVALID`.
+- Xóa vĩnh viễn Dự án xóa biên bản, lịch sử và dòng đã gửi (nhóm `operations.meetingMinutes`).
+
 ## 10. BOQ
 
 Năm loại BOQ không thay thế nhau:

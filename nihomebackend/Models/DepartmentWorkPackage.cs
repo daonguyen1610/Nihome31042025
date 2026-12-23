@@ -174,6 +174,9 @@ public class DepartmentWorkTask : IConcurrencyTracked
     public int? SourceComplaintId { get; set; }
     public ProjectComplaint? SourceComplaint { get; set; }
     public ComplaintTaskStep? SourceComplaintStep { get; set; }
+    /// <summary>The meeting conclusion this task was created from (BB-13). Unique, so a resend adds no second task.</summary>
+    public int? SourceMeetingConclusionId { get; set; }
+    public ProjectMeetingConclusion? SourceMeetingConclusion { get; set; }
     /// <summary>True while the design department head still has to name a designer.</summary>
     public bool AwaitingAssignment { get; set; }
     public WorkTaskStatus Status { get; set; } = WorkTaskStatus.Planned;

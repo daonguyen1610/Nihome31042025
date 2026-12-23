@@ -122,6 +122,8 @@ public sealed class DepartmentWorkTaskResponse
 {
     /// <summary>Null when the task is closed or picks no item.</summary>
     public ScheduleFrameResponse? ScheduleFrame { get; set; }
+    /// <summary>Set when the task was created from a meeting conclusion (BB-13).</summary>
+    public MeetingSourceResponse? MeetingSource { get; set; }
     public int Id { get; set; }
     public int WorkPackageId { get; set; }
     public int? ParentTaskId { get; set; }

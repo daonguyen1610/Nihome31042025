@@ -1,0 +1,682 @@
+[
+  {
+    "key": "rbac.perm.operations.meetings.view.label",
+    "category": "rbac",
+    "vi": "Xem biên bản họp dự án",
+    "en": "View project meeting minutes",
+    "zh": "查看项目会议纪要",
+    "ja": "プロジェクトの議事録を閲覧"
+  },
+  {
+    "key": "rbac.perm.operations.meetings.view.description",
+    "category": "rbac",
+    "vi": "Xem biên bản họp, công việc đã giao từ biên bản và tổng hợp tuần của dự án mình được xem.",
+    "en": "View meeting minutes, the tasks created from them and the weekly summary of projects you can open.",
+    "zh": "查看可访问项目的会议纪要、由纪要分派的任务和每周汇总。",
+    "ja": "閲覧できるプロジェクトの議事録、議事録から作成したタスク、週次まとめを閲覧します。"
+  },
+  {
+    "key": "rbac.perm.operations.meetings.manage.label",
+    "category": "rbac",
+    "vi": "Ghi biên bản họp và giao việc",
+    "en": "Record minutes and assign tasks",
+    "zh": "记录会议纪要并分派任务",
+    "ja": "議事録の記録とタスクの割り当て"
+  },
+  {
+    "key": "rbac.perm.operations.meetings.manage.description",
+    "category": "rbac",
+    "vi": "Ghi, sửa biên bản họp và giao việc từ kết luận họp. Chỉ áp dụng khi là PM hoặc thành viên đội ngũ của dự án đó.",
+    "en": "Record and edit minutes and create tasks from their conclusions. Applies only to the PM or a team member of that project.",
+    "zh": "记录和修改会议纪要，并根据会议结论分派任务。仅适用于该项目的项目经理或团队成员。",
+    "ja": "議事録を記録・編集し、結論からタスクを作成します。そのプロジェクトのPMまたはチームメンバーにのみ適用されます。"
+  },
+  {
+    "key": "notification.project-meeting.weekly-summary.title",
+    "category": "notification",
+    "vi": "Tổng hợp tuần: {{projectCode}}",
+    "en": "Weekly summary: {{projectCode}}",
+    "zh": "每周汇总：{{projectCode}}",
+    "ja": "週次まとめ：{{projectCode}}"
+  },
+  {
+    "key": "notification.project-meeting.weekly-summary.body",
+    "category": "notification",
+    "vi": "Dự án {{projectName}}: {{completed}} việc hoàn thành tuần trước, {{overdue}} việc quá hạn, {{pending}} phiếu chờ bạn duyệt.",
+    "en": "Project {{projectName}}: {{completed}} tasks completed last week, {{overdue}} overdue tasks, {{pending}} records waiting for your approval.",
+    "zh": "项目 {{projectName}}：上周完成 {{completed}} 项任务，逾期任务 {{overdue}} 项，待您审批 {{pending}} 项。",
+    "ja": "プロジェクト {{projectName}}：先週完了したタスク {{completed}} 件、期限超過 {{overdue}} 件、承認待ち {{pending}} 件。"
+  },
+  {
+    "key": "deletionImpact.item.operations.meetingMinutes",
+    "category": "meetings",
+    "vi": "Biên bản họp",
+    "en": "Meeting minutes",
+    "zh": "会议纪要",
+    "ja": "議事録"
+  },
+  {
+    "key": "meetings.section",
+    "category": "meetings",
+    "vi": "Họp tuần",
+    "en": "Weekly meeting",
+    "zh": "周会",
+    "ja": "週次会議"
+  },
+  {
+    "key": "meetings.summary",
+    "category": "meetings",
+    "vi": "Tổng hợp tuần",
+    "en": "Weekly summary",
+    "zh": "每周汇总",
+    "ja": "週次まとめ"
+  },
+  {
+    "key": "meetings.summaryRange",
+    "category": "meetings",
+    "vi": "Từ {{from}} đến {{to}}",
+    "en": "{{from}} to {{to}}",
+    "zh": "{{from}} 至 {{to}}",
+    "ja": "{{from}} ～ {{to}}"
+  },
+  {
+    "key": "meetings.completed",
+    "category": "meetings",
+    "vi": "Việc hoàn thành tuần trước",
+    "en": "Tasks completed last week",
+    "zh": "上周完成的任务",
+    "ja": "先週完了したタスク"
+  },
+  {
+    "key": "meetings.overdue",
+    "category": "meetings",
+    "vi": "Việc quá hạn",
+    "en": "Overdue tasks",
+    "zh": "逾期任务",
+    "ja": "期限を過ぎたタスク"
+  },
+  {
+    "key": "meetings.pendingApprovals",
+    "category": "meetings",
+    "vi": "Phiếu chờ bạn duyệt",
+    "en": "Waiting for your approval",
+    "zh": "待您审批",
+    "ja": "あなたの承認待ち"
+  },
+  {
+    "key": "meetings.summaryDue",
+    "category": "meetings",
+    "vi": "Hạn {{date}}",
+    "en": "Due {{date}}",
+    "zh": "截止：{{date}}",
+    "ja": "期限：{{date}}"
+  },
+  {
+    "key": "meetings.showLess",
+    "category": "meetings",
+    "vi": "Thu gọn",
+    "en": "Show less",
+    "zh": "收起",
+    "ja": "折りたたむ"
+  },
+  {
+    "key": "meetings.approvalPending",
+    "category": "meetings",
+    "vi": "Chờ duyệt",
+    "en": "Pending approval",
+    "zh": "待审批",
+    "ja": "承認待ち"
+  },
+  {
+    "key": "meetings.minutes",
+    "category": "meetings",
+    "vi": "Biên bản họp",
+    "en": "Meeting minutes",
+    "zh": "会议纪要",
+    "ja": "議事録"
+  },
+  {
+    "key": "meetings.create",
+    "category": "meetings",
+    "vi": "Ghi biên bản",
+    "en": "Record minutes",
+    "zh": "记录会议纪要",
+    "ja": "議事録を作成"
+  },
+  {
+    "key": "meetings.edit",
+    "category": "meetings",
+    "vi": "Sửa biên bản",
+    "en": "Edit minutes",
+    "zh": "编辑会议纪要",
+    "ja": "議事録を編集"
+  },
+  {
+    "key": "meetings.empty",
+    "category": "meetings",
+    "vi": "Dự án chưa có biên bản họp.",
+    "en": "This project has no meeting minutes yet.",
+    "zh": "该项目暂无会议纪要。",
+    "ja": "このプロジェクトにはまだ議事録がありません。"
+  },
+  {
+    "key": "meetings.assignedCount",
+    "category": "meetings",
+    "vi": "Đã giao việc cho {{tasks}}/{{conclusions}} kết luận",
+    "en": "{{tasks}} of {{conclusions}} conclusions assigned",
+    "zh": "共 {{conclusions}} 项结论，已分派 {{tasks}} 项",
+    "ja": "結論 {{conclusions}} 件のうち {{tasks}} 件を割り当て済み"
+  },
+  {
+    "key": "meetings.attendeeLine",
+    "category": "meetings",
+    "vi": "Tham dự: {{names}}",
+    "en": "Attendees: {{names}}",
+    "zh": "参会人：{{names}}",
+    "ja": "出席者：{{names}}"
+  },
+  {
+    "key": "meetings.taskOverdue",
+    "category": "meetings",
+    "vi": "Có việc quá hạn",
+    "en": "Overdue task",
+    "zh": "有逾期任务",
+    "ja": "期限超過のタスクあり"
+  },
+  {
+    "key": "meetings.row",
+    "category": "meetings",
+    "vi": "{{date}} · {{conclusions}} kết luận · {{tasks}} đã giao việc",
+    "en": "{{date}} · Conclusions: {{conclusions}} · Tasks assigned: {{tasks}}",
+    "zh": "{{date}} · {{conclusions}} 条结论 · {{tasks}} 条已分派任务",
+    "ja": "{{date}} · 結論 {{conclusions}} 件 · タスク割り当て済み {{tasks}} 件"
+  },
+  {
+    "key": "meetings.noPermission",
+    "category": "meetings",
+    "vi": "Bạn chưa có quyền xem biên bản họp của dự án. Hãy liên hệ quản trị viên để xin quyền.",
+    "en": "You do not have access to these meeting minutes. Ask an administrator for access.",
+    "zh": "您没有权限查看会议纪要。请联系管理员申请权限。",
+    "ja": "議事録の閲覧権限がありません。管理者に権限を申請してください。"
+  },
+  {
+    "key": "meetings.notFound",
+    "category": "meetings",
+    "vi": "Không tìm thấy biên bản trong dự án này. Hãy đóng cửa sổ và chọn một biên bản trong danh sách.",
+    "en": "These minutes could not be found in this project. Close this dialog and choose a record from the list.",
+    "zh": "此项目中找不到该纪要。请关闭弹窗并从列表选择一份纪要。",
+    "ja": "このプロジェクトに議事録が見つかりません。画面を閉じて一覧から選んでください。"
+  },
+  {
+    "key": "meetings.recorded",
+    "category": "meetings",
+    "vi": "Ngày họp {{date}} · Người ghi {{person}}",
+    "en": "Meeting date: {{date}} · Recorded by {{person}}",
+    "zh": "会议日期：{{date}} · 记录人：{{person}}",
+    "ja": "会議日 {{date}} · 記録者 {{person}}"
+  },
+  {
+    "key": "meetings.date",
+    "category": "meetings",
+    "vi": "Ngày họp",
+    "en": "Meeting date",
+    "zh": "会议日期",
+    "ja": "会議日"
+  },
+  {
+    "key": "meetings.title",
+    "category": "meetings",
+    "vi": "Tiêu đề",
+    "en": "Title",
+    "zh": "标题",
+    "ja": "タイトル"
+  },
+  {
+    "key": "meetings.attendees",
+    "category": "meetings",
+    "vi": "Người tham dự",
+    "en": "Attendees",
+    "zh": "参会人员",
+    "ja": "出席者"
+  },
+  {
+    "key": "meetings.content",
+    "category": "meetings",
+    "vi": "Nội dung họp",
+    "en": "Meeting notes",
+    "zh": "会议内容",
+    "ja": "会議内容"
+  },
+  {
+    "key": "meetings.numberedConclusion",
+    "category": "meetings",
+    "vi": "Kết luận {{number}}",
+    "en": "Conclusion {{number}}",
+    "zh": "第 {{number}} 条结论",
+    "ja": "結論 {{number}}"
+  },
+  {
+    "key": "meetings.unassigned",
+    "category": "meetings",
+    "vi": "Chưa giao việc",
+    "en": "No task assigned",
+    "zh": "尚未分派任务",
+    "ja": "タスク未割り当て"
+  },
+  {
+    "key": "meetings.emptyWeek",
+    "category": "meetings",
+    "vi": "Tuần này chưa có dữ liệu.",
+    "en": "No data for this week yet.",
+    "zh": "本周暂无数据。",
+    "ja": "今週のデータはまだありません。"
+  },
+  {
+    "key": "meetings.noStartedMilestones",
+    "category": "meetings",
+    "vi": "Công việc bắt đầu hôm nay. Chưa có mốc nào bắt đầu nên chưa thể giao việc.",
+    "en": "The task starts today. You can assign it once a milestone has started.",
+    "zh": "任务从今天开始。目前没有已开始的里程碑，暂时无法分派任务。",
+    "ja": "タスクの開始日は今日です。開始済みのマイルストーンがないため、まだ割り当てられません。"
+  },
+  {
+    "key": "meetings.conclusion",
+    "category": "meetings",
+    "vi": "Kết luận",
+    "en": "Conclusion",
+    "zh": "会议结论",
+    "ja": "結論"
+  },
+  {
+    "key": "meetings.conclusions",
+    "category": "meetings",
+    "vi": "Kết luận họp",
+    "en": "Conclusions",
+    "zh": "会议结论",
+    "ja": "結論"
+  },
+  {
+    "key": "meetings.emptyConclusions",
+    "category": "meetings",
+    "vi": "Chưa ghi kết luận.",
+    "en": "No conclusions recorded.",
+    "zh": "尚未记录结论。",
+    "ja": "結論は記録されていません。"
+  },
+  {
+    "key": "meetings.noAttendees",
+    "category": "meetings",
+    "vi": "Chưa ghi người tham dự.",
+    "en": "No attendees recorded.",
+    "zh": "尚未记录参会人员。",
+    "ja": "出席者は記録されていません。"
+  },
+  {
+    "key": "meetings.noContent",
+    "category": "meetings",
+    "vi": "Chưa ghi nội dung họp.",
+    "en": "No meeting notes recorded.",
+    "zh": "尚未记录会议内容。",
+    "ja": "会議内容は記録されていません。"
+  },
+  {
+    "key": "meetings.history",
+    "category": "meetings",
+    "vi": "Lịch sử sửa",
+    "en": "Edit history",
+    "zh": "编辑记录",
+    "ja": "編集履歴"
+  },
+  {
+    "key": "meetings.emptyHistory",
+    "category": "meetings",
+    "vi": "Biên bản chưa được sửa.",
+    "en": "These minutes have no edits yet.",
+    "zh": "这份纪要尚未编辑。",
+    "ja": "この議事録はまだ編集されていません。"
+  },
+  {
+    "key": "meetings.changedBy",
+    "category": "meetings",
+    "vi": "{{person}} sửa lúc {{date}}",
+    "en": "Edited by {{person}} on {{date}}",
+    "zh": "{{person}} 于 {{date}} 编辑",
+    "ja": "{{person}} が {{date}} に編集"
+  },
+  {
+    "key": "meetings.editorHint",
+    "category": "meetings",
+    "vi": "Nhập ngày họp và tiêu đề. Thêm kết luận nếu có.",
+    "en": "Enter the meeting date and title. Add any conclusions.",
+    "zh": "请输入会议日期和标题，有结论时可添加。",
+    "ja": "会議日とタイトルを入力してください。結論があれば追加してください。"
+  },
+  {
+    "key": "meetings.save",
+    "category": "meetings",
+    "vi": "Lưu biên bản",
+    "en": "Save minutes",
+    "zh": "保存纪要",
+    "ja": "議事録を保存"
+  },
+  {
+    "key": "meetings.saved",
+    "category": "meetings",
+    "vi": "Đã lưu biên bản.",
+    "en": "Minutes saved.",
+    "zh": "纪要已保存。",
+    "ja": "議事録を保存しました。"
+  },
+  {
+    "key": "meetings.addConclusion",
+    "category": "meetings",
+    "vi": "Thêm kết luận",
+    "en": "Add conclusion",
+    "zh": "添加结论",
+    "ja": "結論を追加"
+  },
+  {
+    "key": "meetings.removeConclusion",
+    "category": "meetings",
+    "vi": "Bỏ kết luận",
+    "en": "Remove conclusion",
+    "zh": "移除结论",
+    "ja": "結論を削除"
+  },
+  {
+    "key": "meetings.conclusionLimit",
+    "category": "meetings",
+    "vi": "Mỗi biên bản có tối đa {{count}} kết luận.",
+    "en": "You can record up to {{count}} conclusions per meeting.",
+    "zh": "每份纪要最多可记录 {{count}} 条结论。",
+    "ja": "議事録に記録できる結論は {{count}} 件までです。"
+  },
+  {
+    "key": "meetings.lockedNote",
+    "category": "meetings",
+    "vi": "Kết luận đã giao việc nên chỉ xem được.",
+    "en": "This conclusion has an assigned task and is read-only.",
+    "zh": "此结论已分派任务，仅可查看。",
+    "ja": "タスクの割り当て後は、この結論を閲覧できます。"
+  },
+  {
+    "key": "meetings.assign",
+    "category": "meetings",
+    "vi": "Giao việc",
+    "en": "Assign task",
+    "zh": "分派任务",
+    "ja": "タスクを割り当て"
+  },
+  {
+    "key": "meetings.assignee",
+    "category": "meetings",
+    "vi": "Người nhận việc",
+    "en": "Assignee",
+    "zh": "任务负责人",
+    "ja": "担当者"
+  },
+  {
+    "key": "meetings.confirmer",
+    "category": "meetings",
+    "vi": "Người xác nhận",
+    "en": "Confirmer",
+    "zh": "确认人",
+    "ja": "確認者"
+  },
+  {
+    "key": "meetings.noConfirmer",
+    "category": "meetings",
+    "vi": "Chưa có người xác nhận",
+    "en": "No confirmer",
+    "zh": "暂无确认人",
+    "ja": "確認者なし"
+  },
+  {
+    "key": "meetings.chooseAssignee",
+    "category": "meetings",
+    "vi": "Chọn người nhận việc",
+    "en": "Choose an assignee",
+    "zh": "请选择任务负责人",
+    "ja": "担当者を選択してください"
+  },
+  {
+    "key": "meetings.chooseConfirmer",
+    "category": "meetings",
+    "vi": "Chọn người xác nhận",
+    "en": "Choose a confirmer",
+    "zh": "请选择确认人",
+    "ja": "確認者を選択してください"
+  },
+  {
+    "key": "meetings.noAssignees",
+    "category": "meetings",
+    "vi": "Chưa có người nhận việc phù hợp. Hãy nhờ quản lý dự án thêm người có quyền nhận việc vào đội dự án.",
+    "en": "No eligible assignee. Ask the project manager to add someone with permission to receive tasks.",
+    "zh": "没有符合条件的负责人。请项目经理将有接收任务权限的人员加入项目团队。",
+    "ja": "担当にできる人がいません。タスクを受け取る権限のある人をプロジェクトに追加するよう、プロジェクトマネージャーに依頼してください。"
+  },
+  {
+    "key": "meetings.noConfirmers",
+    "category": "meetings",
+    "vi": "Chưa có người xác nhận phù hợp. Hãy nhờ quản lý dự án thêm người có quyền xác nhận việc vào đội dự án.",
+    "en": "No eligible confirmer. Ask the project manager to add someone with permission to confirm tasks.",
+    "zh": "没有符合条件的确认人。请项目经理将有任务确认权限的人员加入项目团队。",
+    "ja": "確認できる人がいません。タスクを確認する権限のある人をプロジェクトに追加するよう、プロジェクトマネージャーに依頼してください。"
+  },
+  {
+    "key": "meetings.noOtherConfirmer",
+    "category": "meetings",
+    "vi": "Hãy chọn người nhận việc khác hoặc nhờ quản lý dự án thêm người có quyền xác nhận việc vào đội dự án.",
+    "en": "Choose another assignee or ask the project manager to add someone with permission to confirm tasks.",
+    "zh": "请选择另一位负责人，或请项目经理将有任务确认权限的人员加入项目团队。",
+    "ja": "別の担当者を選ぶか、タスクを確認する権限のある人をプロジェクトに追加するようプロジェクトマネージャーに依頼してください。"
+  },
+  {
+    "key": "meetings.due",
+    "category": "meetings",
+    "vi": "Hạn hoàn thành",
+    "en": "Due date",
+    "zh": "完成期限",
+    "ja": "期限"
+  },
+  {
+    "key": "meetings.statusProgress",
+    "category": "meetings",
+    "vi": "Trạng thái và tiến độ",
+    "en": "Status and progress",
+    "zh": "状态和进度",
+    "ja": "状態と進捗"
+  },
+  {
+    "key": "meetings.statusProgressValue",
+    "category": "meetings",
+    "vi": "{{status}} · {{progress}}%",
+    "en": "{{status}} · {{progress}}%",
+    "zh": "{{status}} · {{progress}}%",
+    "ja": "{{status}} · {{progress}}%"
+  },
+  {
+    "key": "meetings.openTask",
+    "category": "meetings",
+    "vi": "Mở công việc",
+    "en": "Open task",
+    "zh": "打开任务",
+    "ja": "タスクを開く"
+  },
+  {
+    "key": "meetings.taskAssigned",
+    "category": "meetings",
+    "vi": "Đã giao việc từ kết luận.",
+    "en": "Task assigned from the conclusion.",
+    "zh": "已根据结论分派任务。",
+    "ja": "結論からタスクを割り当てました。"
+  },
+  {
+    "key": "meetings.taskSource",
+    "category": "meetings",
+    "vi": "Từ biên bản họp: {{title}} ({{date}})",
+    "en": "From meeting minutes: {{title}} ({{date}})",
+    "zh": "来自会议纪要：{{title}}（{{date}}）",
+    "ja": "議事録より：{{title}}（{{date}}）"
+  },
+  {
+    "key": "meetings.settings.title",
+    "category": "meetings",
+    "vi": "Giờ gửi tổng hợp tuần (thứ Hai)",
+    "en": "Weekly summary send time (Monday)",
+    "zh": "每周汇总发送时间（周一）",
+    "ja": "週次まとめの送信時刻（月曜日）"
+  },
+  {
+    "key": "meetings.settings.label",
+    "category": "meetings",
+    "vi": "Giờ gửi",
+    "en": "Send time",
+    "zh": "发送时间",
+    "ja": "送信時刻"
+  },
+  {
+    "key": "meetings.settings.hint",
+    "category": "meetings",
+    "vi": "Chọn giờ gửi thông báo tổng hợp tuần vào thứ Hai theo múi giờ của hệ thống.",
+    "en": "Choose when to send the Monday summary in the system time zone.",
+    "zh": "请按系统时区选择周一发送汇总通知的时间。",
+    "ja": "システムのタイムゾーンで、月曜日にまとめを送信する時刻を選んでください。"
+  },
+  {
+    "key": "meetings.settings.saved",
+    "category": "meetings",
+    "vi": "Đã lưu giờ gửi tổng hợp tuần.",
+    "en": "Weekly summary send time saved.",
+    "zh": "每周汇总发送时间已保存。",
+    "ja": "週次まとめの送信時刻を保存しました。"
+  },
+  {
+    "key": "meetings.error.date",
+    "category": "meetings",
+    "vi": "Hãy chọn ngày họp từ hôm nay trở về trước.",
+    "en": "Choose a meeting date on or before today.",
+    "zh": "请选择今天或更早的会议日期。",
+    "ja": "今日以前の会議日を選んでください。"
+  },
+  {
+    "key": "meetings.error.title",
+    "category": "meetings",
+    "vi": "Hãy nhập tiêu đề có từ 1 đến 200 ký tự.",
+    "en": "Enter a title of 1 to 200 characters.",
+    "zh": "请输入 1 至 200 个字符的标题。",
+    "ja": "タイトルを 1～200 文字で入力してください。"
+  },
+  {
+    "key": "meetings.error.attendees",
+    "category": "meetings",
+    "vi": "Hãy rút ngắn danh sách người tham dự còn tối đa 1,000 ký tự.",
+    "en": "Shorten the attendee list to 1,000 characters or fewer.",
+    "zh": "请将参会人员名单缩短至 1,000 个字符以内。",
+    "ja": "出席者の一覧を 1,000 文字以内に短くしてください。"
+  },
+  {
+    "key": "meetings.error.content",
+    "category": "meetings",
+    "vi": "Hãy rút ngắn nội dung họp còn tối đa 4,000 ký tự.",
+    "en": "Shorten the meeting notes to 4,000 characters or fewer.",
+    "zh": "请将会议内容缩短至 4,000 个字符以内。",
+    "ja": "会議内容を 4,000 文字以内に短くしてください。"
+  },
+  {
+    "key": "meetings.error.tooManyConclusions",
+    "category": "meetings",
+    "vi": "Hãy giảm số kết luận xuống còn tối đa 50.",
+    "en": "Reduce the number of conclusions to 50 or fewer.",
+    "zh": "请将结论数量减少到 50 条以内。",
+    "ja": "結論を 50 件以内に減らしてください。"
+  },
+  {
+    "key": "meetings.error.conclusion",
+    "category": "meetings",
+    "vi": "Hãy nhập từ 1 đến 300 ký tự cho mỗi kết luận hoặc bỏ dòng trống.",
+    "en": "Enter 1 to 300 characters for each conclusion or remove blank rows.",
+    "zh": "请为每条结论输入 1 至 300 个字符，或删除空白行。",
+    "ja": "各結論を 1～300 文字で入力するか、空欄の行を削除してください。"
+  },
+  {
+    "key": "meetings.error.locked",
+    "category": "meetings",
+    "vi": "Kết luận đã giao việc. Hãy ghi lại phần đang sửa, mở biên bản mới nhất và giữ nguyên kết luận đó.",
+    "en": "A task has been assigned to this conclusion. Copy your edits, open the latest minutes, and leave that conclusion as it is.",
+    "zh": "此结论已分派任务。请先复制您的修改，再打开最新纪要并保留该结论。",
+    "ja": "この結論にはタスクが割り当てられています。編集内容を控え、最新の議事録を開いて、その結論をそのまま残してください。"
+  },
+  {
+    "key": "meetings.error.changed",
+    "category": "meetings",
+    "vi": "Biên bản vừa thay đổi. Hãy ghi lại phần đang sửa, tải lại trang rồi mở biên bản để sửa tiếp.",
+    "en": "These minutes have changed. Copy your edits, reload the page, then reopen the minutes to continue.",
+    "zh": "纪要刚刚发生变化。请先复制您的修改，刷新页面后重新打开纪要继续编辑。",
+    "ja": "議事録が更新されました。編集内容を控え、ページを再読み込みしてから議事録を開き直してください。"
+  },
+  {
+    "key": "meetings.error.due",
+    "category": "meetings",
+    "vi": "Hãy chọn hạn hoàn thành từ hôm nay trở đi.",
+    "en": "Choose a due date on or after today.",
+    "zh": "请选择今天或之后的完成期限。",
+    "ja": "今日以降の期限を選んでください。"
+  },
+  {
+    "key": "meetings.error.scheduleItem",
+    "category": "meetings",
+    "vi": "Hãy tải lại tiến độ tổng và chọn mốc đã phát hành bắt đầu từ hôm nay trở về trước.",
+    "en": "Reload the master schedule and choose a published milestone that starts today or earlier.",
+    "zh": "请重新加载总进度计划，选择开始日期为今天或更早的已发布里程碑。",
+    "ja": "全体工程を再読み込みし、開始日が今日以前の公開済みマイルストーンを選んでください。"
+  },
+  {
+    "key": "meetings.error.samePerson",
+    "category": "meetings",
+    "vi": "Hãy chọn người xác nhận khác người nhận việc.",
+    "en": "Choose a different person to confirm the task.",
+    "zh": "请选择与负责人不同的确认人。",
+    "ja": "担当者とは別の人を確認者に選んでください。"
+  },
+  {
+    "key": "meetings.error.assignee",
+    "category": "meetings",
+    "vi": "Người đã chọn không còn nhận việc được. Hãy chọn người khác hoặc nhờ quản lý dự án kiểm tra quyền và đội dự án.",
+    "en": "This person can no longer receive tasks. Choose someone else or ask the project manager to check team membership and permissions.",
+    "zh": "此人员已无法接收任务。请选择其他人员，或请项目经理检查团队成员及权限。",
+    "ja": "この人はタスクを受け取れません。別の人を選ぶか、所属チームと権限をプロジェクトマネージャーに確認してください。"
+  },
+  {
+    "key": "meetings.error.confirmer",
+    "category": "meetings",
+    "vi": "Người đã chọn không còn xác nhận việc được. Hãy chọn người khác hoặc nhờ quản lý dự án kiểm tra quyền và đội dự án.",
+    "en": "This person can no longer confirm tasks. Choose someone else or ask the project manager to check team membership and permissions.",
+    "zh": "此人员已无法确认任务。请选择其他人员，或请项目经理检查团队成员及权限。",
+    "ja": "この人はタスクを確認できません。別の人を選ぶか、所属チームと権限をプロジェクトマネージャーに確認してください。"
+  },
+  {
+    "key": "meetings.error.notOnTeam",
+    "category": "meetings",
+    "vi": "Bạn chưa có quyền thực hiện việc này trong dự án. Hãy nhờ quản lý dự án kiểm tra quyền và danh sách đội dự án.",
+    "en": "You cannot make this change in this project. Ask the project manager to check your team membership and permissions.",
+    "zh": "您无权在此项目执行该操作。请项目经理检查您的团队成员资格和权限。",
+    "ja": "このプロジェクトでは変更できません。所属チームと権限をプロジェクトマネージャーに確認してください。"
+  },
+  {
+    "key": "meetings.error.projectClosed",
+    "category": "meetings",
+    "vi": "Dự án đã đóng. Hãy xem biên bản đã lưu hoặc liên hệ quản lý dự án nếu cần sửa.",
+    "en": "This project is closed. View the saved minutes or contact the project manager if you need to make a change.",
+    "zh": "项目已关闭。您可以查看已保存的纪要，如需更改请联系项目经理。",
+    "ja": "プロジェクトは終了しています。保存済みの議事録を参照し、変更が必要な場合はプロジェクトマネージャーに連絡してください。"
+  },
+  {
+    "key": "meetings.error.summaryTime",
+    "category": "meetings",
+    "vi": "Hãy nhập giờ và phút theo dạng 24 giờ, ví dụ 08:30.",
+    "en": "Enter a time in 24-hour format, for example 08:30.",
+    "zh": "请输入 24 小时制的时间，例如 08:30。",
+    "ja": "08:30 のように、24 時間表記で時刻を入力してください。"
+  }
+]

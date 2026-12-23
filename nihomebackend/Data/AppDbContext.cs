@@ -172,6 +172,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ScheduleExtensionRequest> ScheduleExtensionRequests => Set<ScheduleExtensionRequest>();
     public DbSet<ProjectComplaint> ProjectComplaints => Set<ProjectComplaint>();
     public DbSet<ProjectClosureGate> ProjectClosureGates => Set<ProjectClosureGate>();
+    public DbSet<ProjectMeetingMinute> ProjectMeetingMinutes => Set<ProjectMeetingMinute>();
+    public DbSet<ProjectMeetingConclusion> ProjectMeetingConclusions => Set<ProjectMeetingConclusion>();
+    public DbSet<ProjectMeetingMinuteHistory> ProjectMeetingMinuteHistory => Set<ProjectMeetingMinuteHistory>();
+    public DbSet<ProjectWeeklySummarySend> ProjectWeeklySummarySends => Set<ProjectWeeklySummarySend>();
     public DbSet<Equipment> Equipment => Set<Equipment>();
     public DbSet<EquipmentTransfer> EquipmentTransfers => Set<EquipmentTransfer>();
     public DbSet<EquipmentServiceRequest> EquipmentServiceRequests => Set<EquipmentServiceRequest>();
@@ -1842,6 +1846,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         ScheduleExtensionModelConfiguration.Configure(modelBuilder);
         ProjectComplaintModelConfiguration.Configure(modelBuilder);
         ProjectClosureModelConfiguration.Configure(modelBuilder);
+        ProjectMeetingModelConfiguration.Configure(modelBuilder);
         EquipmentModelConfiguration.Configure(modelBuilder);
         RfiModelConfiguration.Configure(modelBuilder);
         SiteSubmittalModelConfiguration.Configure(modelBuilder);
@@ -2908,6 +2913,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasOne(item => item.SourceComplaint).WithMany()
                 .HasForeignKey(item => item.SourceComplaintId).OnDelete(DeleteBehavior.NoAction);
             b.HasIndex(item => new { item.SourceComplaintId, item.SourceComplaintStep });
+            b.HasOne(item => item.SourceMeetingConclusion).WithMany()
+                .HasForeignKey(item => item.SourceMeetingConclusionId).OnDelete(DeleteBehavior.NoAction);
+            b.HasIndex(item => item.SourceMeetingConclusionId).IsUnique()
+                .HasFilter("[SourceMeetingConclusionId] IS NOT NULL");
             b.HasIndex(item => new { item.WorkPackageId, item.WbsCode }).IsUnique();
             b.HasIndex(item => new { item.WorkPackageId, item.DepartmentRoleGroupId, item.Status });
             b.HasIndex(item => new { item.AssigneeUserId, item.Status, item.PlannedEnd });

@@ -39,6 +39,7 @@ import { cn } from "@/lib/utils";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import ProjectDocumentsPanel from "@/pages/admin/ProjectDocumentsPanel";
 import { ProjectMasterSchedule } from "@/pages/admin/ProjectMasterSchedule";
+import { ProjectMeetings } from "@/pages/admin/project-meetings/ProjectMeetings";
 import { ProjectClosureSection } from "@/components/admin/ProjectClosureSection";
 import { InfoTip } from "@/components/ui/info-tip";
 import {
@@ -118,6 +119,7 @@ const milestoneStatusTone: Record<PaymentMilestoneStatus, StatusTone> = {
 const SECTION_BY_TAB: Record<string, string> = {
   schedule: "project-master-schedule",
   closure: "project-closure",
+  meetings: "project-meetings",
 };
 
 type OperationalProjectForm = UpdateOperationalProjectRequest & {
@@ -149,6 +151,7 @@ const OperationalProjects = () => {
   const uiError = useUiError();
   const { id } = useParams();
   const [searchParams] = useSearchParams();
+  const linkedSection = SECTION_BY_TAB[searchParams.get("tab") ?? ""];
   const navigate = useNavigate();
   const { t, lang } = useI18n();
   const { toast } = useToast();
@@ -380,14 +383,14 @@ const OperationalProjects = () => {
   }, [load]);
 
   useEffect(() => {
-    if (!detail) return;
-    const sectionId = SECTION_BY_TAB[new URLSearchParams(window.location.search).get("tab") ?? ""];
-    if (!sectionId) return;
+    if (!detail || !linkedSection) return;
     const frame = window.requestAnimationFrame(() => {
-      document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document
+        .getElementById(linkedSection)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [detail]);
+  }, [detail, linkedSection]);
 
   const openCreate = useCallback(async () => {
     setForm({ ...emptyForm(), customerId: customerFilter ?? 0 });
@@ -917,6 +920,9 @@ const OperationalProjects = () => {
                     href: "#project-master-schedule",
                     label: t("operationalProjects.field.period"),
                   },
+                  ...(has(ADMIN_PERMS.projectMeetingsView)
+                    ? [{ href: "#project-meetings", label: t("meetings.section") }]
+                    : []),
                   { href: "#project-team", label: t("designProjects.detail.tab.team") },
                   { href: "#project-documents", label: t("operationalProjects.documents.title") },
                   {
@@ -988,6 +994,8 @@ const OperationalProjects = () => {
                 projectStart={detail.startDate}
                 projectEnd={detail.endDate}
               />
+
+              <ProjectMeetings key={detail.id} projectId={detail.id} />
 
               {has(ADMIN_PERMS.procurement) && <ProjectBoqSection projectId={detail.id} />}
 
