@@ -3079,6 +3079,7 @@ public class ContractsControllerTests : IntegrationTestBase
     public async Task DraftAppendix_OwnerArchivesAndRestoresLegacyFile_OtherOwnerCannot()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        var originalOwner = UserIdOf(Client);
         var contractId = await CreateContractAsync(await CreateCustomerAsync());
         var file = await UploadAppendixFileAsync(contractId, "legacy.pdf");
         var voId = await WithDbAsync(async db =>
@@ -3118,10 +3119,53 @@ public class ContractsControllerTests : IntegrationTestBase
         File.Exists(AppendixDiskPath(file)).Should().BeTrue();
 
         (await Client.PostAsJsonAsync(url + "/archive", reason)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var saleId = UserIdOf(Client);
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
-        var plan = await ReadJsonAsync(await Client.GetAsync(url + "/deletion-impact"));
-        (await PurgeAppendixAsync(url, plan.GetProperty("planToken").GetString()!,
-            plan.GetProperty("requiredConfirmation").GetString()!)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        using var impact = await Client.GetAsync(url + "/deletion-impact");
+        impact.StatusCode.Should().Be(HttpStatusCode.OK);
+        var plan = await ReadJsonAsync(impact);
+        var token = plan.GetProperty("planToken").GetString()!;
+        var confirmation = plan.GetProperty("requiredConfirmation").GetString()!;
+        var before = await WithDbAsync(db => db.ContractAppendices.AsNoTracking().SingleAsync(x => x.Id == voId));
+        var purgeGrant = await WithDbAsync(async db =>
+        {
+            (await db.Contracts.SingleAsync(item => item.Id == contractId)).OwnerUserId = originalOwner;
+            var roleId = await db.Users.Where(item => item.Id == saleId).Select(item => item.RoleEntityId).SingleAsync();
+            var grant = new RolePermission
+            {
+                RoleId = roleId!.Value,
+                PermissionId = await db.Permissions.Where(item => item.Module == "crm.contracts" && item.Action == "appendix-purge")
+                    .Select(item => item.Id).SingleAsync(),
+            };
+            db.RolePermissions.Add(grant);
+            await db.SaveChangesAsync();
+            return grant;
+        });
+
+        try
+        {
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+            var permissions = await WithDbAsync(db => new PermissionService(db).GetForUserAsync(saleId));
+            permissions.Should().Contain(["crm.contracts.appendix-restore", "crm.contracts.appendix-purge"]);
+            permissions.Should().NotContain("crm.contracts.view.all");
+            (await Client.PostAsync(url + "/restore", null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await Client.GetAsync(url + "/deletion-impact")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await PurgeAppendixAsync(url, token, confirmation)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await WithDbAsync(db => db.ContractAppendices.AsNoTracking().SingleAsync(x => x.Id == voId)))
+                .Should().BeEquivalentTo(before);
+            File.Exists(AppendixDiskPath(file)).Should().BeTrue();
+        }
+        finally
+        {
+            await WithDbAsync(async db =>
+            {
+                db.RolePermissions.Remove(purgeGrant);
+                await db.SaveChangesAsync();
+            });
+        }
+
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        (await PurgeAppendixAsync(url, token, confirmation)).StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
     [Fact]

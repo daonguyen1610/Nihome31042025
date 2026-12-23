@@ -82,6 +82,7 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
 
     public const string ErrMissing = "RECIPIENT_EMAIL_MISSING";
     public const string ErrChanged = "EMAIL_RECIPIENT_CHANGED";
+    private const string ErrObsolete = "EMAIL_REQUEST_OBSOLETE";
     public const string ErrInvalid = "EMAIL_ADDRESS_INVALID";
     public const string ErrUnknown = "EMAIL_OUTCOME_UNKNOWN";
     public const string ErrFailed = "EMAIL_SEND_FAILED";
@@ -325,6 +326,11 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
                         id, message.TemplateCode, ErrFailed, message.AttemptCount, failure.GetType().Name);
                 }
             }
+            else if (error == ErrObsolete)
+            {
+                message.Status = ApprovalEmail.Cancelled;
+                message.LastErrorCode = null;
+            }
             else
             {
                 message.Status = ApprovalEmail.NeedsAction;
@@ -360,6 +366,11 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
     /// </summary>
     private async Task<string?> RecheckAsync(ApprovalEmail message, CancellationToken ct)
     {
+        if (message.RefEntityType == nameof(ContractAppendix) && message.Kind == ApprovalEmail.KindRequest &&
+            !await db.ContractAppendices.AsNoTracking().AnyAsync(appendix =>
+                appendix.Id == message.RefEntityId && appendix.Status == ContractAppendixStatus.Submitted, ct))
+            return ErrObsolete;
+
         if (!ApprovalEmailRecipients.HasEmail(message.ToEmail)) return ErrInvalid;
         var user = await db.Users.AsNoTracking().Where(u => u.Id == message.ToUserId)
             .Select(u => new { u.IsActive, u.Email }).FirstOrDefaultAsync(ct);

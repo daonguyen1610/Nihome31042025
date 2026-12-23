@@ -7,6 +7,8 @@ using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Services;
+using NihomeBackend.Services.GoogleDrive;
+using NihomeBackend.Services.HardDelete;
 using nihomebackend.tests.Helpers;
 
 namespace nihomebackend.tests.Services;
@@ -19,6 +21,7 @@ public class ContractAppendixServiceTests : IDisposable
     private readonly Contract _contract;
     private readonly int _projectId;
     private readonly string _contentRoot;
+    private readonly HardDeleteFileService _deletionFiles;
     private readonly string _databaseName = Guid.NewGuid().ToString();
 
     public ContractAppendixServiceTests()
@@ -52,12 +55,13 @@ public class ContractAppendixServiceTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_contentRoot, "wwwroot", "files", "contracts"));
         var environment = new Mock<IWebHostEnvironment>();
         environment.SetupGet(item => item.ContentRootPath).Returns(_contentRoot);
+        _deletionFiles = new HardDeleteFileService(environment.Object, new HardDeleteFileOptions());
         _sut = new ContractAppendixService(
             _db,
             NullLogger<ContractAppendixService>.Instance,
             _projectDocuments.Object,
             NoApprovers(_db),
-            environment.Object);
+            environment.Object, deletionFiles: _deletionFiles);
     }
 
     /// <summary>Emails with nobody holding the approver right and no request address, so these tests stay about the VO.</summary>
@@ -212,6 +216,22 @@ public class ContractAppendixServiceTests : IDisposable
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Fact]
+    public async Task Update_RemovingSharedFile_PreservesArchivedAppendixAttachment()
+    {
+        var request = Req();
+        request.FilePath = CreateManagedFile("shared.pdf");
+        var archived = (await _sut.CreateAsync(_contract.Id, request, 100, true))!;
+        var draft = (await _sut.CreateAsync(_contract.Id, request, 100, true))!;
+        await _sut.ArchiveAsync(_contract.Id, archived.Id, "Keep the file", 100, true);
+
+        await _sut.UpdateAsync(_contract.Id, draft.Id, Req(), 100, true);
+        var restored = (await _sut.RestoreAsync(_contract.Id, archived.Id, 100, true))!;
+
+        Assert.Equal(request.FilePath, Assert.Single(restored.Files).FilePath);
+        Assert.True(File.Exists(FullPath(request.FilePath)));
+    }
+
     [Theory]
     [InlineData(ContractAppendixStatus.Draft)]
     [InlineData(ContractAppendixStatus.Submitted)]
@@ -254,7 +274,7 @@ public class ContractAppendixServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Purge_DeletesArchivedFilesAndPreservesContract()
+    public async Task Purge_RecordsDurableFileCleanupAndPreservesContract()
     {
         var request = Req();
         request.FilePath = CreateManagedFile("purge.pdf");
@@ -270,6 +290,25 @@ public class ContractAppendixServiceTests : IDisposable
         Assert.Empty(_db.ContractAppendices);
         Assert.Single(_db.Contracts);
         Assert.Single(_db.Customers);
+        var operation = await _db.HardDeleteOperations.Include(item => item.Items).SingleAsync();
+        Assert.Equal(HardDeleteOperationStatus.Ready, operation.Status);
+        var storage = new Mock<IHardDeleteFileService>();
+        storage.Setup(item => item.QuarantineAsync(operation.Id, request.FilePath!, It.IsAny<CancellationToken>()))
+            .Returns((Guid id, string path, CancellationToken ct) => _deletionFiles.QuarantineAsync(id, path, ct));
+        storage.Setup(item => item.PurgeAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new IOException("File is busy"));
+        var cleanup = new HardDeleteOperationService(_db, storage.Object, Mock.Of<IGoogleDriveAdapter>(),
+            new HardDeleteResourceHandlerRegistry([]), NullLogger<HardDeleteOperationService>.Instance);
+        Assert.Equal(HardDeleteOperationStatus.Failed, (await cleanup.ProcessAsync(operation.Id)).Status);
+        var file = Assert.Single(operation.Items, item => item.Kind == HardDeleteItemKind.LocalFile);
+        Assert.Equal(HardDeleteItemStatus.Quarantined, file.Status);
+        Assert.NotNull(file.QuarantinePath);
+        Assert.True(File.Exists(FullPath(file.QuarantinePath)));
+        Assert.False(File.Exists(FullPath(request.FilePath)));
+        storage.Setup(item => item.PurgeAsync(file.QuarantinePath, It.IsAny<CancellationToken>()))
+            .Returns((string? path, CancellationToken ct) => _deletionFiles.PurgeAsync(path, ct));
+        Assert.True((await cleanup.ProcessAsync(operation.Id)).IsComplete);
+        Assert.False(File.Exists(FullPath(file.QuarantinePath)));
         Assert.False(File.Exists(FullPath(request.FilePath)));
         _projectDocuments.Verify(staging => staging.StageExistingManagedFileDeleteAsync(
             _projectId, ProjectDocumentSourceModule.Crm, nameof(ContractAppendix), "file",

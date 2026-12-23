@@ -96,6 +96,23 @@ public class ContractAppendixEmailTests : IDisposable
     }
 
     [Fact]
+    public async Task ArchiveBeforeDispatch_CancelsQueuedReviewRequest()
+    {
+        var voId = await DraftAsync();
+        await _sut.SubmitAsync(_contractId, voId, _sender, canSeeAll: true);
+        Assert.Equal(ApprovalEmail.Pending, (await _db.ApprovalEmails.SingleAsync()).Status);
+        await _sut.ArchiveAsync(_contractId, voId, "Pause review", _firstApprover, canSeeAll: true);
+        var mailer = new Mock<IEmailService>();
+        var emails = new ApprovalEmailService(_db, mailer.Object, Mock.Of<INotificationService>(),
+            NullLogger<ApprovalEmailService>.Instance);
+
+        await emails.SendDueAsync(CancellationToken.None);
+
+        Assert.Equal(ApprovalEmail.Cancelled, (await _db.ApprovalEmails.SingleAsync()).Status);
+        mailer.VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public async Task Submit_IsBlockedWithTheNameWhenAnApproverHasNoEmail()
     {
         var voId = await DraftAsync();

@@ -22,7 +22,8 @@ public class ContractAppendixService(
     IWebHostEnvironment? env = null,
     IAuditLogger? audit = null,
     IGoogleDriveSettingsStore? driveSettings = null,
-    IHardDeleteFileService? deletionFiles = null)
+    IHardDeleteFileService? deletionFiles = null,
+    IHardDeleteOperationService? deletionOperations = null)
     : IContractAppendixService
 {
     private readonly string _contentRoot = env?.ContentRootPath ?? Directory.GetCurrentDirectory();
@@ -180,6 +181,9 @@ public class ContractAppendixService(
         var currentPaths = files.Select(file => file.FilePath).ToHashSet(StringComparer.Ordinal);
         var removedFiles = previousFiles.Where(file => !currentPaths.Contains(file.FilePath)).ToList();
         var addedFiles = files.Where(file => !previousPaths.Contains(file.FilePath)).ToList();
+        var sharedPaths = await SharedFilePathsAsync(
+            db.ContractAppendices.Where(item => item.Id != vo.Id), db.ContractAttachments,
+            removedFiles.Concat(addedFiles).Select(file => file.FilePath).ToList(), ct);
         try
         {
             if (contract.OperationalProjectId.HasValue)
@@ -203,10 +207,10 @@ public class ContractAppendixService(
         }
         catch
         {
-            DeleteManagedFiles(addedFiles);
+            DeleteManagedFiles(addedFiles.Where(file => !sharedPaths.Contains(file.FilePath)));
             throw;
         }
-        DeleteManagedFiles(removedFiles);
+        DeleteManagedFiles(removedFiles.Where(file => !sharedPaths.Contains(file.FilePath)));
         return await GetAsync(contractId, voId, callerUserId, canSeeAll: true, ct);
     }
 
@@ -415,11 +419,22 @@ public class ContractAppendixService(
                     DeletedByUserId = callerUserId,
                 });
         }
+        var cleanupId = HardDeleteOperationService.StageFileCleanup(db, impact, callerUserId, files.Select(file => file.FilePath));
         db.ContractAppendices.Remove(vo);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
-        DeleteManagedFiles(files);
         LogArchiveOperation("purge", vo, snapshot);
+        if (cleanupId is Guid operationId && deletionOperations is not null)
+        {
+            try
+            {
+                await deletionOperations.ProcessAsync(operationId, ct);
+            }
+            catch (HardDeleteOperationConflictException)
+            {
+                // The retry worker has already claimed the cleanup.
+            }
+        }
         return true;
     }
 
