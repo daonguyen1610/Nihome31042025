@@ -40,6 +40,7 @@ import ContractBoqCeilingMode from "./settings/ContractBoqCeilingMode";
 import PaymentDemandSettings from "./settings/PaymentDemandSettings";
 import QuoteMarginThreshold from "./settings/QuoteMarginThreshold";
 import WarrantyReminderDays from "./settings/WarrantyReminderDays";
+import ComplaintHandlingDays from "./settings/ComplaintHandlingDays";
 import EquipmentReminderDays from "./settings/EquipmentReminderDays";
 import ArchiveRetentionDays from "./settings/ArchiveRetentionDays";
 import MyWorkDueSoon from "./settings/MyWorkDueSoon";
@@ -76,6 +77,8 @@ type SectionKey =
   | "payment-demands"
   | "quote-margin-threshold"
   | "warranty-reminder"
+  | "complaint-handling-days"
+  | "warranty-handling-days"
   | "equipment-reminder"
   | "archive-retention"
   | "security"
@@ -113,6 +116,8 @@ const sectionTab: Record<SectionKey, Tab> = {
   "payment-demands": "limits",
   "quote-margin-threshold": "limits",
   "warranty-reminder": "limits",
+  "complaint-handling-days": "limits",
+  "warranty-handling-days": "limits",
   "equipment-reminder": "limits",
   "archive-retention": "limits",
   contracts: "files",
@@ -965,6 +970,7 @@ const SettingsCenter = () => {
             <PaymentDemandSettings />
             <QuoteMarginThreshold />
             <WarrantyReminderDays />
+            <ComplaintHandlingDays />
             <EquipmentReminderDays />
             <ArchiveRetentionDays />
           </div>

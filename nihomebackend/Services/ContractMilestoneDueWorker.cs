@@ -15,6 +15,8 @@ public sealed class ContractMilestoneDueWorker(
                 .GenerateDueAsync(stoppingToken), stoppingToken);
             await RunAsync(services => services.GetRequiredService<WarrantyReminderService>()
                 .NotifyDueAsync(stoppingToken), stoppingToken);
+            await RunAsync(services => services.GetRequiredService<ComplaintOverdueReminderService>()
+                .NotifyDueAsync(stoppingToken), stoppingToken);
             await RunAsync(services => services.GetRequiredService<EquipmentReminderService>()
                 .NotifyDueAsync(stoppingToken), stoppingToken);
             await RunAsync(services => services.GetRequiredService<IWeeklySummaryService>()

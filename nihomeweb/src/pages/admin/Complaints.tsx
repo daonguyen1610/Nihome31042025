@@ -33,6 +33,7 @@ import { formatDate, todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { matchesAllTerms } from "@/lib/searchMatch";
+import { ConstructionStatusBadge } from "@/pages/admin/construction/constructionUi";
 import {
   COMPLAINT_KINDS,
   complaintTurn,
@@ -381,6 +382,28 @@ function ComplaintRow({
 }) {
   const { t } = useI18n();
   const turn = complaintTurn(item);
+
+  function renderRowDate(
+    key: "complaints.row.receivedDate" | "complaints.row.dueDate",
+    date: string,
+  ) {
+    const placeholder = "{date}";
+    const template = t(key, { date: placeholder });
+    return (
+      <span className="text-xs text-muted-foreground">
+        {template.split(/(\{date\})/).map((part, index) =>
+          part === placeholder ? (
+            <span key={index} className="font-mono tabular-nums">
+              {formatDate(date, lang)}
+            </span>
+          ) : (
+            part
+          ),
+        )}
+      </span>
+    );
+  }
+
   return (
     <li>
       <button
@@ -388,37 +411,47 @@ function ComplaintRow({
         aria-current={current ? "true" : undefined}
         onClick={onSelect}
         className={cn(
-          "flex w-full items-start justify-between gap-4 p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
+          "flex w-full flex-col items-start gap-2 p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-row sm:justify-between sm:gap-4 pointer-coarse:min-h-11",
           current && "bg-muted/50",
         )}
       >
-        <span className="min-w-0 space-y-1">
+        <span className="w-full min-w-0 space-y-1 sm:w-auto">
           <span className="flex flex-wrap items-baseline gap-x-2">
-            <span className="font-medium tabular-nums">{item.code}</span>
+            <span className="whitespace-nowrap font-mono font-medium tabular-nums">
+              {item.code}
+            </span>
             <span className="text-xs text-muted-foreground">
               {t(`complaints.kind.${item.kind}`)}
             </span>
           </span>
-          <span className="line-clamp-1 text-sm">{item.content}</span>
-          <span className="line-clamp-1 text-xs text-muted-foreground">
+          <span className="block break-words text-sm sm:line-clamp-1">{item.content}</span>
+          <span className="block break-words text-xs text-muted-foreground sm:line-clamp-1">
             {item.projectCode} · {item.projectName} · {item.customerName}
           </span>
         </span>
-        <span className="flex shrink-0 flex-col items-end gap-1 text-right">
+        <span className="flex w-full min-w-0 shrink-0 flex-col items-start gap-1 sm:w-auto sm:max-w-48 sm:items-end sm:text-right">
           <ComplaintStatusPill status={item.status} />
           {turn ? (
-            <span className="flex max-w-40 items-start gap-1.5 text-xs font-medium">
+            <span className="flex items-start gap-1 text-xs font-medium sm:max-w-40">
               <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden />
               {t(`complaints.turn.${turn}`)}
             </span>
           ) : (
-            <span className="text-xs text-muted-foreground">
+            <span className="max-w-full break-words text-xs text-muted-foreground">
               {item.assigneeName ?? t("complaints.unassigned")}
             </span>
           )}
-          <span className="text-xs tabular-nums text-muted-foreground">
-            {formatDate(item.receivedOn, lang)}
-          </span>
+          {renderRowDate("complaints.row.receivedDate", item.receivedOn)}
+          {item.dueOn ? (
+            <>
+              {renderRowDate("complaints.row.dueDate", item.dueOn)}
+              {item.isOverdue ? (
+                <ConstructionStatusBadge tone="warning">
+                  {t("complaints.overdue")}
+                </ConstructionStatusBadge>
+              ) : null}
+            </>
+          ) : null}
         </span>
       </button>
     </li>

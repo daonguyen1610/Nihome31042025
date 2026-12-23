@@ -15,8 +15,8 @@ public class ApprovalDelegation
     public DateOnly EndDate { get; set; }
 
     /// <summary>
-    /// Comma-separated approval sources (<c>PendingApprovalSources</c>) the delegate may decide.
-    /// Null means every source that supports delegation.
+    /// Comma-separated sources (<c>PendingApprovalSources</c>) the delegate may act on.
+    /// Null means every approval source; handling complaint tickets must be named.
     /// </summary>
     public string? Sources { get; set; }
 

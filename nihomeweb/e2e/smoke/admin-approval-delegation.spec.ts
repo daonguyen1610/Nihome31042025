@@ -54,11 +54,11 @@ test("a delegate approves a material request for the away PM and the history say
   await page.goto("/admin/approval-delegations");
   await page.getByTestId("delegation-delegate").click();
   await page.getByRole("option", { name: /Trương Đức Minh/ }).click();
-  await page.locator("#delegation-reason").fill("Nghỉ phép một ngày");
+  const reason = `Nghỉ phép một ngày ${Date.now()}`;
+  await page.getByLabel("Lý do").fill(reason);
   await page.getByRole("button", { name: "Tạo ủy quyền" }).click();
-  await expect(
-    page.locator('[data-testid^="delegation-"]').filter({ hasText: "Trương Đức Minh" }).first(),
-  ).toBeVisible();
+  const delegation = page.getByRole("listitem").filter({ hasText: reason });
+  await expect(delegation.getByText("Trương Đức Minh duyệt thay Ngô Tuấn Kiệt")).toBeVisible();
 
   const procurementToken = await loginToken(api, TEST_USERS.procurement);
   const base = `/api/operational-projects/${projectId}/procurement/material-requests`;
@@ -94,5 +94,9 @@ test("a delegate approves a material request for the away PM and the history say
   await expect(page.getByText("Duyệt thay Ngô Tuấn Kiệt")).toBeVisible();
   await page.getByRole("button", { name: "Phê duyệt" }).first().click();
   await page.getByRole("dialog").getByRole("button", { name: "Phê duyệt" }).click();
-  await expect(page.getByText("Trương Đức Minh duyệt thay Ngô Tuấn Kiệt").first()).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Duyệt thay", exact: true })
+      .getByText("Trương Đức Minh duyệt thay Ngô Tuấn Kiệt"),
+  ).toBeVisible();
 });

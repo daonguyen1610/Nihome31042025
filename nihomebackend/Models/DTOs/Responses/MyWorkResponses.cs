@@ -119,6 +119,8 @@ public static class PendingApprovalSources
     public const string ProjectClosure = "ProjectClosure";
     public const string PaymentBatch = "PaymentBatch";
     public const string EquipmentTransfer = "EquipmentTransfer";
+    /// <summary>Handling a PH-12 ticket for its handler (#748): a delegation source, never an approval that waits.</summary>
+    public const string Complaint = "Complaint";
 }
 
 /// <summary>One record that waits for the caller to decide it now.</summary>

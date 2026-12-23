@@ -928,6 +928,30 @@
     "ja": "お客様から再連絡がありましたか？理由を付けて再開してください。"
   },
   {
+    "key": "complaints.next.ownTicket",
+    "category": "complaints",
+    "vi": "Bạn đã lập phiếu này nên không thể xử lý thay. {name} cần tự xử lý, hoặc thu hồi ủy quyền này rồi ủy quyền cho người khác. Người phân công cũng có thể giao lại phiếu.",
+    "en": "You filed this ticket, so you can’t handle it on someone else’s behalf. {name} must handle it, or revoke this delegation and delegate to someone else. An assigner can also reassign the ticket.",
+    "zh": "这张工单是你提交的，不能代为处理。{name} 须自行处理，或撤销该委托后另行委托他人。分派人也可以重新分派工单。",
+    "ja": "この票はご自身が起票したため、代理で対応できません。{name} さんが対応するか、この委任を取り消して別の人に委任してください。担当を割り当てる人が再割り当てすることもできます。"
+  },
+  {
+    "key": "complaints.row.receivedDate",
+    "category": "complaints",
+    "vi": "Nhận {date}",
+    "en": "Received {date}",
+    "zh": "接收 {date}",
+    "ja": "受付 {date}"
+  },
+  {
+    "key": "complaints.row.dueDate",
+    "category": "complaints",
+    "vi": "Hạn {date}",
+    "en": "Due {date}",
+    "zh": "截止 {date}",
+    "ja": "期限 {date}"
+  },
+  {
     "key": "complaints.receivedOnDate",
     "category": "complaints",
     "vi": "Nhận ngày {date}",
@@ -1110,5 +1134,157 @@
     "en": "The handler belongs to no department group, so the task cannot be created. Ask an administrator to assign a department group to this person.",
     "zh": "处理人尚未属于任何部门组，无法创建任务。请管理员为此人分配部门组。",
     "ja": "担当者が部門グループに属していないため、タスクを作成できません。管理者に部門グループの割り当てを依頼してください。"
+  },
+  {
+    "key": "complaint.notice.overdue",
+    "category": "complaints",
+    "vi": "Phiếu khiếu nại, bảo hành đã quá hạn xử lý",
+    "en": "A complaint or warranty ticket is past its deadline",
+    "zh": "投诉/保修工单已超过处理期限",
+    "ja": "クレーム・保証票が対応期限を過ぎています"
+  },
+  {
+    "key": "complaints.dueOnLabel",
+    "category": "complaints",
+    "vi": "Hạn xử lý",
+    "en": "Handling deadline",
+    "zh": "处理期限",
+    "ja": "対応期限"
+  },
+  {
+    "key": "complaints.dueOnDate",
+    "category": "complaints",
+    "vi": "Hạn xử lý: {date}",
+    "en": "Deadline: {date}",
+    "zh": "处理期限：{date}",
+    "ja": "対応期限：{date}"
+  },
+  {
+    "key": "complaints.overdue",
+    "category": "complaints",
+    "vi": "Quá hạn",
+    "en": "Overdue",
+    "zh": "已逾期",
+    "ja": "期限超過"
+  },
+  {
+    "key": "complaints.onBehalfOf",
+    "category": "complaints",
+    "vi": "Xử lý thay {name}",
+    "en": "Handling for {name}",
+    "zh": "代 {name} 处理",
+    "ja": "{name} の代理対応"
+  },
+  {
+    "key": "complaints.handledOnBehalf",
+    "category": "complaints",
+    "vi": "{delegate} xử lý thay {delegator}",
+    "en": "{delegate} handled it for {delegator}",
+    "zh": "{delegate} 代 {delegator} 处理",
+    "ja": "{delegate} が {delegator} の代理で対応"
+  },
+  {
+    "key": "complaints.handledOnBehalfTitle",
+    "category": "complaints",
+    "vi": "Xử lý thay",
+    "en": "Handled on behalf",
+    "zh": "代为处理",
+    "ja": "代理対応"
+  },
+  {
+    "key": "complaints.error.delegateIsAuthor",
+    "category": "complaints",
+    "vi": "Bạn lập phiếu này nên không được xử lý thay. Người được giao xử lý tiếp phiếu này.",
+    "en": "You created this ticket, so you cannot handle it for someone else. The assigned handler continues it.",
+    "zh": "此工单由您创建，不能代为处理。请由指派的处理人继续处理。",
+    "ja": "この票はあなたが作成したため、代理で対応できません。割り当てられた担当者が対応します。"
+  },
+  {
+    "key": "complaints.error.handlingDaysInvalid",
+    "category": "complaints",
+    "vi": "Số ngày xử lý phiếu phải từ 0 đến 365; 0 là không đặt hạn. Ví dụ: 7.",
+    "en": "Days to handle a ticket must be 0 to 365; 0 means no deadline. Example: 7.",
+    "zh": "工单处理天数须为 0 至 365；0 表示不设期限。例如：7。",
+    "ja": "対応日数は0〜365で入力してください。0は期限なしです。例：7。"
+  },
+  {
+    "key": "complaints.settings.complaintDays.title",
+    "category": "complaints",
+    "vi": "Hạn xử lý phiếu khiếu nại",
+    "en": "Deadline for complaint tickets",
+    "zh": "投诉工单处理期限",
+    "ja": "クレーム票の対応期限"
+  },
+  {
+    "key": "complaints.settings.complaintDays.hint",
+    "category": "complaints",
+    "vi": "Tính từ ngày nhận phiếu. Khi quá hạn, hệ thống nhắc một lần người xử lý (hoặc người phân công nếu phiếu chưa giao); mở lại phiếu thì tính hạn mới từ ngày mở lại. Số 0 là không đặt hạn và không nhắc. Đổi số ngày chỉ áp dụng cho phiếu lập hoặc mở lại sau đó.",
+    "en": "Counted from the day the ticket was received. Once overdue, the handler (or the people who assign tickets when none is chosen) is reminded once; reopening sets a new deadline from that day. 0 means no deadline and no reminder. A change applies to tickets created or reopened afterwards.",
+    "zh": "从收到工单之日起计算。逾期后提醒处理人一次（未指派时提醒分派人）；重新开启工单则从当天起重新计算期限。0 表示不设期限、不提醒。修改只适用于之后创建或重新开启的工单。",
+    "ja": "票の受付日から数えます。期限を過ぎると担当者（未割り当ての場合は割り当て担当）に1回通知します。再開するとその日から新しい期限になります。0は期限も通知もありません。変更は以後に作成・再開した票に適用されます。"
+  },
+  {
+    "key": "complaints.settings.complaintDays.label",
+    "category": "complaints",
+    "vi": "Số ngày xử lý phiếu khiếu nại",
+    "en": "Days to handle a complaint",
+    "zh": "投诉处理天数",
+    "ja": "クレーム対応日数"
+  },
+  {
+    "key": "complaints.settings.complaintDays.range",
+    "category": "complaints",
+    "vi": "Từ {min} đến {max} ngày; 0 là không đặt hạn. Ví dụ: 7.",
+    "en": "From {min} to {max} days; 0 means no deadline. Example: 7.",
+    "zh": "{min} 到 {max} 天；0 表示不设期限。例如：7。",
+    "ja": "{min}〜{max}日。0は期限なし。例：7。"
+  },
+  {
+    "key": "complaints.settings.complaintDays.saved",
+    "category": "complaints",
+    "vi": "Đã lưu hạn xử lý phiếu khiếu nại.",
+    "en": "The complaint deadline was saved.",
+    "zh": "已保存投诉处理期限。",
+    "ja": "クレーム票の対応期限を保存しました。"
+  },
+  {
+    "key": "complaints.settings.warrantyDays.title",
+    "category": "complaints",
+    "vi": "Hạn xử lý phiếu bảo hành",
+    "en": "Deadline for warranty tickets",
+    "zh": "保修工单处理期限",
+    "ja": "保証票の対応期限"
+  },
+  {
+    "key": "complaints.settings.warrantyDays.hint",
+    "category": "complaints",
+    "vi": "Tính từ ngày nhận phiếu. Khi quá hạn, hệ thống nhắc một lần người xử lý (hoặc người phân công nếu phiếu chưa giao); mở lại phiếu thì tính hạn mới từ ngày mở lại. Số 0 là không đặt hạn và không nhắc. Đổi số ngày chỉ áp dụng cho phiếu lập hoặc mở lại sau đó.",
+    "en": "Counted from the day the ticket was received. Once overdue, the handler (or the people who assign tickets when none is chosen) is reminded once; reopening sets a new deadline from that day. 0 means no deadline and no reminder. A change applies to tickets created or reopened afterwards.",
+    "zh": "从收到工单之日起计算。逾期后提醒处理人一次（未指派时提醒分派人）；重新开启工单则从当天起重新计算期限。0 表示不设期限、不提醒。修改只适用于之后创建或重新开启的工单。",
+    "ja": "票の受付日から数えます。期限を過ぎると担当者（未割り当ての場合は割り当て担当）に1回通知します。再開するとその日から新しい期限になります。0は期限も通知もありません。変更は以後に作成・再開した票に適用されます。"
+  },
+  {
+    "key": "complaints.settings.warrantyDays.label",
+    "category": "complaints",
+    "vi": "Số ngày xử lý phiếu bảo hành",
+    "en": "Days to handle a warranty ticket",
+    "zh": "保修处理天数",
+    "ja": "保証対応日数"
+  },
+  {
+    "key": "complaints.settings.warrantyDays.range",
+    "category": "complaints",
+    "vi": "Từ {min} đến {max} ngày; 0 là không đặt hạn. Ví dụ: 7.",
+    "en": "From {min} to {max} days; 0 means no deadline. Example: 7.",
+    "zh": "{min} 到 {max} 天；0 表示不设期限。例如：7。",
+    "ja": "{min}〜{max}日。0は期限なし。例：7。"
+  },
+  {
+    "key": "complaints.settings.warrantyDays.saved",
+    "category": "complaints",
+    "vi": "Đã lưu hạn xử lý phiếu bảo hành.",
+    "en": "The warranty ticket deadline was saved.",
+    "zh": "已保存保修处理期限。",
+    "ja": "保証票の対応期限を保存しました。"
   }
 ]
