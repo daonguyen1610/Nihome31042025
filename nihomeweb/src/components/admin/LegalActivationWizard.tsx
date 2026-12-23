@@ -24,11 +24,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatDate, formatDateTime } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
+import {
+  needsTemplate,
+  permitLocked,
+  suggestedTemplate,
+  tickedByDefault,
+} from "./legalChecklistDefaults";
 
 type PermitDraft = {
   code: string;
   name: string;
-  selected: boolean;
+  userTick?: boolean;
   alreadyExists: boolean;
   requiresSetup: boolean;
   issuingAgency: string;
@@ -76,10 +82,18 @@ export default function LegalActivationWizard({
   const [leadUserId, setLeadUserId] = useState(0);
   const [packageStart, setPackageStart] = useState("");
   const [packageEnd, setPackageEnd] = useState("");
-  const [permits, setPermits] = useState<PermitDraft[]>([]);
-  const [templateId, setTemplateId] = useState(0);
-  const template =
-    preview?.appliedTemplate ?? preview?.templates?.find((item) => item.id === templateId);
+  const [drafts, setDrafts] = useState<PermitDraft[]>([]);
+  const [pickedId, setPickedId] = useState<number>();
+  const template = preview ? suggestedTemplate(preview, pickedId) : undefined;
+  // Recompute defaults after a conflict without turning them into user choices.
+  const permits = useMemo(
+    () =>
+      drafts.map((draft) => ({
+        ...draft,
+        selected: tickedByDefault(draft, template, !!preview?.existingWorkPackageId),
+      })),
+    [drafts, template, preview?.existingWorkPackageId],
+  );
   const requiredCodes = useMemo(
     () =>
       new Set(
@@ -107,22 +121,16 @@ export default function LegalActivationWizard({
         const end =
           datePart(data.existingPlannedEnd) || datePart(contract?.endDate) || plusDays(start, 180);
         const lead = data.existingLegalLeadUserId ?? 0;
-        // With a single published template there is nothing to choose.
-        const chosen =
-          data.appliedTemplate ?? (data.templates.length === 1 ? data.templates[0] : undefined);
         setPreview(data);
         setContractRowVersion(contract?.rowVersion ?? "");
-        setTemplateId(chosen?.id ?? 0);
+        setPickedId(undefined);
         setLeadUserId(lead);
         setPackageStart(start);
         setPackageEnd(end);
-        setPermits(
+        setDrafts(
           data.permitTypes.map((permit) => ({
             code: permit.code,
             name: permit.name,
-            selected:
-              permit.requiresSetup ||
-              !!chosen?.items.some((item) => item.permitTypeCode === permit.code),
             alreadyExists: permit.alreadyExists,
             requiresSetup: permit.requiresSetup,
             issuingAgency: "",
@@ -156,7 +164,7 @@ export default function LegalActivationWizard({
   const memberName = (id: number) =>
     preview?.projectMembers.find((member) => member.userId === id)?.name ?? `#${id}`;
   const updatePermit = (code: string, patch: Partial<PermitDraft>) => {
-    setPermits((current) =>
+    setDrafts((current) =>
       current.map((permit) => (permit.code === code ? { ...permit, ...patch } : permit)),
     );
     setPermitErrors((current) => {
@@ -169,7 +177,7 @@ export default function LegalActivationWizard({
 
   const validateStep = () => {
     if (!preview?.eligible) return preview?.message ?? t("contracts.legal.error.ineligible");
-    if (step === 0 && !preview.existingWorkPackageId && !template) return t("legalTemplates.pick");
+    if (step === 0 && needsTemplate(preview, template)) return t("legalTemplates.pick");
     if (step === 0 && selected.length === 0 && !hasConfiguredPermit)
       return t("contracts.legal.error.permitRequired");
     if (step === 1) {
@@ -221,8 +229,7 @@ export default function LegalActivationWizard({
       if (contract)
         setContractRowVersion((await adminApi.getContract(contract.id)).data.rowVersion);
       setPreview(data);
-      if (data.appliedTemplate) setTemplateId(data.appliedTemplate.id);
-      setPermits((current) =>
+      setDrafts((current) =>
         data.permitTypes.map((type) => {
           const previous = current.find((item) => item.code === type.code);
           return {
@@ -230,12 +237,7 @@ export default function LegalActivationWizard({
             name: type.name,
             alreadyExists: type.alreadyExists,
             requiresSetup: type.requiresSetup,
-            selected:
-              previous?.selected ||
-              type.requiresSetup ||
-              !!data.appliedTemplate?.items.some(
-                (item) => item.permitTypeCode === type.code && item.isRequired,
-              ),
+            userTick: previous?.userTick,
             issuingAgency: previous?.issuingAgency ?? "",
             assigneeUserId: previous?.assigneeUserId ?? 0,
             approverUserId: previous?.approverUserId ?? 0,
@@ -399,18 +401,16 @@ export default function LegalActivationWizard({
               <select
                 id="legal-template-select"
                 className="w-full rounded-md border bg-background p-2"
-                value={templateId}
+                value={template?.id ?? 0}
                 disabled={!!preview.appliedTemplate}
                 onChange={(event) => {
                   const id = Number(event.target.value);
-                  setTemplateId(id);
+                  setPickedId(id);
                   const chosen = preview.templates.find((item) => item.id === id);
-                  setPermits((current) =>
+                  setDrafts((current) =>
                     current.map((permit) => ({
                       ...permit,
-                      selected:
-                        permit.requiresSetup ||
-                        !!chosen?.items.some((item) => item.permitTypeCode === permit.code),
+                      userTick: !!chosen?.items.some((item) => item.permitTypeCode === permit.code),
                     })),
                   );
                 }}
@@ -441,9 +441,9 @@ export default function LegalActivationWizard({
                         ? template.scopeJa
                         : template.scope}
                 </p>
-              ) : (
+              ) : needsTemplate(preview, template) ? (
                 <p className="text-sm text-warning-strong">{t("legalTemplates.pick")}</p>
-              )}
+              ) : null}
               {preview.templateAppliedAt ? (
                 <p className="text-xs text-muted-foreground">
                   {formatDateTime(preview.templateAppliedAt)}
@@ -457,12 +457,9 @@ export default function LegalActivationWizard({
                 >
                   <Checkbox
                     checked={permit.selected || (permit.alreadyExists && !permit.requiresSetup)}
-                    disabled={
-                      requiredCodes.has(permit.code) ||
-                      (permit.alreadyExists && !permit.requiresSetup)
-                    }
+                    disabled={permitLocked(permit, requiredCodes.has(permit.code))}
                     onCheckedChange={(checked) =>
-                      updatePermit(permit.code, { selected: checked === true })
+                      updatePermit(permit.code, { userTick: checked === true })
                     }
                   />
                   <span className="min-w-0 flex-1">

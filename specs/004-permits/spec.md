@@ -192,7 +192,7 @@ Người thực hiện cập nhật trạng thái giấy phép với cơ quan, n
 - **FR-015** (Implemented): Trang giấy phép và bằng chứng KPI Pháp lý MUST hiện số lần bị trả: số lần chuyển sang Bổ sung hồ sơ hoặc Bị từ chối. Giấy phép đã bị trả MUST NOT tính là đạt lần nộp đầu. Cách tính điểm KPI không đổi.
 - **FR-013** (Open decision): Nội dung danh mục giấy phép và các mẫu checklist theo quy định hiện hành. Chủ sở hữu quyết định: bộ phận Pháp lý.
 - **FR-016** (Open decision, issue #746): Quy tắc chọn mẫu theo loại và quy mô công trình, và mẫu nào được ưu tiên khi nhiều mẫu cùng khớp. Chủ sở hữu quyết định: NICON. Đến khi chốt, người thiết lập Pháp lý tự chọn mẫu theo phần phạm vi của mẫu.
-- **FR-017** (Target, issue #746): Khi Dự án đã có nhóm Pháp lý, hộp thoại gắn hồ sơ MUST NOT tự chọn mẫu chưa áp (thay cho việc chọn sẵn ở FR-002) và MUST NOT tự đánh dấu mục tùy chọn mà checklist chưa có. Người dùng tự chọn, để checklist đang xử lý không đổi ngoài ý muốn. Server đã giữ bản chụp mẫu đã áp (FR-004).
+- **FR-017** (Implemented, issue #746): Khi Dự án đã có nhóm Pháp lý, hộp thoại gắn hồ sơ MUST NOT tự chọn mẫu chưa áp (thay cho việc chọn sẵn ở FR-002) và MUST NOT tự đánh dấu mục tùy chọn mà checklist chưa có. Người dùng tự chọn, để checklist đang xử lý không đổi ngoài ý muốn. Server đã giữ bản chụp mẫu đã áp (FR-004).
 
 ### Key Entities
 
