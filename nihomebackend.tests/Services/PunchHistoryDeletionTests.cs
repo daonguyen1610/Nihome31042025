@@ -1,3 +1,4 @@
+using NihomeBackend.Models.DTOs.Responses;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -69,6 +70,20 @@ public sealed class PunchHistoryDeletionTests : IAsyncLifetime
         Assert.Equal(0, await verify.PunchPins.CountAsync());
         Assert.Equal(1, await verify.PunchEvidence.CountAsync());
         Assert.Equal(1, await verify.ProjectDocuments.CountAsync());
+    }
+
+    [Fact]
+    public async Task DesignDossierDeletionPlan_IsBlockedWhileAPinStandsOnItsDrawings()
+    {
+        var mine = await SeedAsync("PJ-MINE");
+
+        await using var db = Context();
+        var plan = await DeletionImpactPlanner.ForDesignProjectAsync(db, mine.DesignId, default);
+
+        Assert.False(plan!.CanDelete);
+        var pins = plan.Items.Single(x => x.Key == "construction.punchPins");
+        Assert.Equal(DeletionImpactActions.Block, pins.Action);
+        Assert.Equal($"/admin/design-projects/{mine.DesignId}", pins.ResolutionUrl);
     }
 
     [Fact]
