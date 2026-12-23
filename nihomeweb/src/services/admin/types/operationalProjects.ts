@@ -1069,6 +1069,16 @@ export interface ConstructionPreparationResponse {
   missingConditions: string[];
   readinessSnapshotJson?: string | null;
   rowVersion: string;
+  blockingPermits: ConstructionBlockingPermit[];
+}
+
+/** A permit that stops construction start. */
+export interface ConstructionBlockingPermit {
+  id: number;
+  permitTypeCode: string;
+  status: string;
+  expiresAt: string | null;
+  reason: "NotIssued" | "Expired";
 }
 
 export interface ConstructionReadinessResponse {

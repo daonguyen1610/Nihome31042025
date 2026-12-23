@@ -69,7 +69,12 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     {
         var item = await db.ConstructionPreparations.AsNoTracking().Where(x => x.OperationalProjectId == projectId)
             .OrderByDescending(x => x.Version).FirstOrDefaultAsync(ct);
-        return item is null ? null : Map(item, await MissingReadinessAsync(projectId, item, ct));
+        if (item is null) return null;
+        var missing = await MissingReadinessAsync(projectId, item, ct);
+        // Permits gate only the start, so a started project lists none.
+        return Map(item, missing, item.Status == ConstructionPreparationStatus.InConstruction
+            ? null
+            : (await CheckPermitsAsync(projectId, ct)).Blocking);
     }
 
     public async Task<ConstructionPreparationResponse> UpsertPreparationAsync(int projectId, UpsertConstructionPreparationRequest request, int userId, CancellationToken ct)
@@ -118,17 +123,20 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         item.UpdatedAt = DateTime.UtcNow;
         item.UpdatedByUserId = userId;
         await CrmConcurrency.SaveChangesAsync(db, ct);
-        return Map(item, missing)!;
+        return Map(item, missing, (await CheckPermitsAsync(projectId, ct)).Blocking)!;
     }
 
     public async Task<ConstructionPreparationResponse> StartAsync(int projectId, string rowVersion, int userId, CancellationToken ct)
     {
         var item = await LatestPreparation(projectId, ct);
         if (item.Status == ConstructionPreparationStatus.InConstruction) return Map(item)!;
-        if (item.Status != ConstructionPreparationStatus.ReadyToStart) throw new ConstructionOperationException("Phải hoàn tất đánh giá mức độ sẵn sàng trước khi khởi công.");
+        if (item.Status != ConstructionPreparationStatus.ReadyToStart) throw new ConstructionOperationException("Phải hoàn tất đánh giá mức độ sẵn sàng trước khi khởi công.", "CONSTRUCTION_READINESS_NOT_EVALUATED");
         CrmConcurrency.Apply(db, item, rowVersion);
         var missing = await MissingReadinessAsync(projectId, item, ct);
-        if (missing.Count != 0) throw new ConstructionOperationException($"Không thể khởi công. Còn thiếu: {string.Join(", ", missing)}.");
+        if (missing.Count != 0)
+            throw new ConstructionOperationException(
+                $"Không thể khởi công. Còn {missing.Count} điều kiện chưa đạt.",
+                "CONSTRUCTION_START_BLOCKED", new Dictionary<string, object> { ["count"] = missing.Count });
         item.Status = ConstructionPreparationStatus.InConstruction;
         item.StartedAt = DateTime.UtcNow;
         item.StartedByUserId = userId;
@@ -1155,21 +1163,45 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         if (!HasEvidence(item.BudgetBaselineDocumentId, activeEvidenceIds)) missing.Add("locked budget baseline");
         if (!await db.Contracts.AnyAsync(x => x.OperationalProjectId == projectId && x.Direction == ContractDirection.Upstream && (x.Type == ContractType.Construction || x.Type == ContractType.DesignAndBuild || x.Type == ContractType.PermitAndConstruction || x.Type == ContractType.DesignPermitAndConstruction) && x.Status != ContractStatus.Draft && x.Status != ContractStatus.Cancelled && x.SignedDate != null, ct)) missing.Add("signed upstream construction contract");
         if (!await db.IfcReleases.AnyAsync(x => x.DesignProject.OperationalProjectId == projectId && x.Status == IfcReleaseStatus.Released, ct)) missing.Add("released IFC");
-        var permitEvidenceExists = await db.PermitChecklistItems.AnyAsync(x => x.OperationalProjectId == projectId, ct);
-        var permitEvidenceInvalid = await db.PermitChecklistItems.AnyAsync(x => x.OperationalProjectId == projectId &&
-            (x.Status != PermitStatus.Issued || (x.ExpiresAt != null && x.ExpiresAt < DateTime.UtcNow)), ct);
-        if (!permitEvidenceExists || permitEvidenceInvalid) missing.Add("valid required permits");
+        if (!(await CheckPermitsAsync(projectId, ct)).Passes) missing.Add("valid required permits");
         if (!HasEvidence(item.QualityPlanDocumentId, activeEvidenceIds)) missing.Add("quality plan evidence");
         if (!HasEvidence(item.SiteHandoverDocumentId, activeEvidenceIds)) missing.Add("site handover evidence");
         if (item.MethodStatementRequired && !HasEvidence(item.MethodStatementDocumentId, activeEvidenceIds)) missing.Add("approved method statement evidence");
         if (item.HsePlanRequired && !HasEvidence(item.HsePlanDocumentId, activeEvidenceIds)) missing.Add("approved HSE plan evidence");
         return missing;
     }
+    /// <summary>
+    /// Only the permits marked required gate the start. A project with none marked keeps the
+    /// rule that every permit, at least one, must be valid. A permit is valid through its expiry date.
+    /// </summary>
+    private async Task<(bool Passes, List<ConstructionBlockingPermitResponse> Blocking)> CheckPermitsAsync(
+        int projectId, CancellationToken ct)
+    {
+        var permits = await db.PermitChecklistItems.AsNoTracking()
+            .Where(x => x.OperationalProjectId == projectId)
+            .Select(x => new { x.Id, x.PermitTypeCode, x.IsRequired, x.Status, x.ExpiresAt })
+            .ToListAsync(ct);
+        var gated = permits.Any(x => x.IsRequired) ? permits.Where(x => x.IsRequired) : permits;
+        var today = await DisplaySettings.TodayAsync(db, ct);
+        var blocking = new List<ConstructionBlockingPermitResponse>();
+        foreach (var permit in gated)
+        {
+            var datePassed = permit.ExpiresAt is { } expiry && DateOnly.FromDateTime(expiry) < today;
+            var expired = permit.Status == PermitStatus.Expired
+                || (permit.Status == PermitStatus.Issued && datePassed);
+            // A renewed permit can still be marked expired, so its date is sent only once it has passed.
+            if (expired || permit.Status != PermitStatus.Issued)
+                blocking.Add(new(permit.Id, permit.PermitTypeCode, permit.Status, datePassed ? permit.ExpiresAt : null,
+                    expired ? "Expired" : "NotIssued"));
+        }
+        return (permits.Count > 0 && blocking.Count == 0, blocking);
+    }
+
     private async Task<string> BuildReadinessSnapshot(int projectId, ConstructionPreparation item, IReadOnlyList<string> missing, int userId, CancellationToken ct)
     {
         var contractIds = await db.Contracts.AsNoTracking().Where(x => x.OperationalProjectId == projectId && x.Direction == ContractDirection.Upstream && (x.Type == ContractType.Construction || x.Type == ContractType.DesignAndBuild || x.Type == ContractType.PermitAndConstruction || x.Type == ContractType.DesignPermitAndConstruction) && x.Status != ContractStatus.Draft && x.Status != ContractStatus.Cancelled && x.SignedDate != null).Select(x => x.Id).ToListAsync(ct);
         var ifcReleaseIds = await db.IfcReleases.AsNoTracking().Where(x => x.DesignProject.OperationalProjectId == projectId && x.Status == IfcReleaseStatus.Released).Select(x => x.Id).ToListAsync(ct);
-        var permits = await db.PermitChecklistItems.AsNoTracking().Where(x => x.OperationalProjectId == projectId).Select(x => new { x.Id, x.Status, x.ExpiresAt }).ToListAsync(ct);
+        var permits = await db.PermitChecklistItems.AsNoTracking().Where(x => x.OperationalProjectId == projectId).Select(x => new { x.Id, x.PermitTypeCode, x.IsRequired, x.Status, x.ExpiresAt }).ToListAsync(ct);
         var cmScheduleBaseline = await db.CmScheduleBaselines.AsNoTracking().Where(x => x.OperationalProjectId == projectId && x.Status == "Published").OrderByDescending(x => x.Version)
             .Select(x => new { x.Id, x.Version, x.CrmRevisionId, x.PublishedAt, x.ReviewedByUserId }).FirstOrDefaultAsync(ct);
         return JsonSerializer.Serialize(new { cmScheduleBaseline, evaluatedAt = DateTime.UtcNow, evaluatedByUserId = userId, preparationId = item.Id, preparationVersion = item.Version, baselines = new { item.WbsBaselineDocumentId, item.ScheduleBaselineDocumentId, item.SCurveBaselineDocumentId, item.BchOrganizationDocumentId, item.ResourcePlanDocumentId, item.BudgetBaselineDocumentId, item.BudgetBaselineLocked }, conditionalEvidence = new { item.QualityPlanDocumentId, item.SiteHandoverDocumentId, item.MethodStatementDocumentId, item.HsePlanDocumentId }, contractIds, ifcReleaseIds, permits, missing });
@@ -1397,7 +1429,8 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     private static void Apply(ConstructionQsBatch x, CreateConstructionQsBatchRequest r) { x.Direction = r.Direction; x.ContractId = r.ContractId; x.ProjectScheduleNodeId = r.ProjectScheduleNodeId; x.WbsCode = r.WbsCode.Trim(); x.PeriodFrom = r.PeriodFrom!.Value; x.PeriodTo = r.PeriodTo!.Value; x.ProjectBoqRevisionId = r.ProjectBoqRevisionId; x.ContractAppendixId = r.ContractAppendixId; x.ContractPaymentMilestoneId = r.ContractPaymentMilestoneId; x.CertifiedAmount = r.CertifiedAmount; x.Description = r.Description.Trim(); x.SupersedesBatchId = r.SupersedesBatchId; x.ReversesBatchId = r.ReversesBatchId; x.AdjustmentKind = r.SupersedesBatchId is not null ? ConstructionQsAdjustmentKind.SupersedingCorrection : r.ReversesBatchId is not null ? ConstructionQsAdjustmentKind.Reversal : ConstructionQsAdjustmentKind.Original; x.IsActiveLineage = false; x.Lines.Clear(); x.Lines.AddRange(r.Lines.Select((line, i) => new ConstructionQsBatchLine { ItemCode = line.ItemCode.Trim(), Description = line.Description.Trim(), Unit = line.Unit.Trim(), Quantity = line.Quantity, UnitPrice = line.UnitPrice, Amount = line.Quantity * line.UnitPrice, SortOrder = i })); x.Evidence.Clear(); x.Evidence.AddRange(r.EvidenceDocumentIds.Select(id => new ConstructionQsBatchEvidence { ProjectDocumentId = id })); x.UpdatedAt = DateTime.UtcNow; }
     private IQueryable<QaQcDossier> Dossiers() => db.QaQcDossiers.Include(x => x.Evidence).Include(x => x.Reviews).ThenInclude(x => x.Actor);
     private IQueryable<ConstructionQsBatch> Qs() => db.ConstructionQsBatches.Include(x => x.Lines).Include(x => x.Evidence);
-    private static ConstructionPreparationResponse? Map(ConstructionPreparation? x, IReadOnlyList<string>? missing = null) => x is null ? null : new(x.Id, x.OperationalProjectId, x.Version, x.Status, x.WbsBaselineReference, x.ScheduleBaselineReference, x.SCurveBaselineReference, x.BchOrganizationReference, x.ResourcePlanReference, x.BudgetBaselineReference, x.WbsBaselineDocumentId, x.ScheduleBaselineDocumentId, x.SCurveBaselineDocumentId, x.BchOrganizationDocumentId, x.ResourcePlanDocumentId, x.BudgetBaselineDocumentId, x.BudgetBaselineLocked, x.SiteHandoverRequired, x.SiteHandoverComplete, x.MethodStatementRequired, x.MethodStatementApproved, x.HsePlanRequired, x.HsePlanApproved, x.SiteHandoverDocumentId, x.MethodStatementDocumentId, x.HsePlanDocumentId, x.QualityPlanDocumentId, missing ?? [], x.ReadinessSnapshotJson, CrmConcurrency.Encode(x.RowVersion));
+    private static ConstructionPreparationResponse? Map(ConstructionPreparation? x, IReadOnlyList<string>? missing = null,
+        IReadOnlyList<ConstructionBlockingPermitResponse>? blockingPermits = null) => x is null ? null : new(x.Id, x.OperationalProjectId, x.Version, x.Status, x.WbsBaselineReference, x.ScheduleBaselineReference, x.SCurveBaselineReference, x.BchOrganizationReference, x.ResourcePlanReference, x.BudgetBaselineReference, x.WbsBaselineDocumentId, x.ScheduleBaselineDocumentId, x.SCurveBaselineDocumentId, x.BchOrganizationDocumentId, x.ResourcePlanDocumentId, x.BudgetBaselineDocumentId, x.BudgetBaselineLocked, x.SiteHandoverRequired, x.SiteHandoverComplete, x.MethodStatementRequired, x.MethodStatementApproved, x.HsePlanRequired, x.HsePlanApproved, x.SiteHandoverDocumentId, x.MethodStatementDocumentId, x.HsePlanDocumentId, x.QualityPlanDocumentId, missing ?? [], x.ReadinessSnapshotJson, CrmConcurrency.Encode(x.RowVersion), blockingPermits ?? []);
     private static ConstructionResourceRequestResponse Map(ConstructionResourceRequest x) => new(x.Id, x.Code, x.Type, x.Status, x.WbsCode, x.NeedByDate, x.Quantity, x.Unit, x.Reason, x.ProjectBoqLineId, x.ResponsibleSiteUserId, x.AssignedProcurementUserId, x.CreatedByUserId, x.LastEditedByUserId, x.CmDecisionReason, x.HandoffEntityType, x.HandoffEntityId, x.HandoffStatus, CrmConcurrency.Encode(x.RowVersion), x.ProcurementContractId, x.SuppliedAt, x.SuppliedByUserId, x.SupplyDocumentId, x.ProjectScheduleNodeId,
         ApprovalSteps: QuoteApprovalChain.MapSteps(x.ApprovalStepsJson,
             x.Status is ConstructionReviewStatus.PendingResourceSiteCheck or ConstructionReviewStatus.PendingResourceApproval,
