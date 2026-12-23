@@ -336,7 +336,10 @@ function DelegationRow({
                 {!isComplaint && ` ${t(`myWork.approvals.source.${use.source}`)}`}
                 {(use.linkUrl || recordLabel) && (isComplaint ? " · " : " ")}
                 {use.linkUrl ? (
-                  <Link to={use.linkUrl} className="text-primary underline-offset-2 hover:underline">
+                  <Link
+                    to={use.linkUrl}
+                    className="text-primary underline-offset-2 hover:underline"
+                  >
                     {recordLabel ?? t("delegation.history.title")}
                   </Link>
                 ) : (
