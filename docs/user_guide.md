@@ -2127,7 +2127,7 @@ Mở **Cung ứng → Nhà cung cấp / Thầu phụ** (`/admin/vendors`). Tìm 
 
 Mở **Cung ứng → RFQ & so sánh giá**. Từ **Cung ứng → Hợp đồng** của dự án có **Mở RFQ và so sánh báo giá** và **Sổ hợp đồng** (lọc hợp đồng đầu vào của dự án); các lối tắt này không cấp thêm quyền.
 
-1. Cung ứng chọn dòng và khối lượng từ BOQ dự án đã duyệt, mời nhà cung cấp đang hoạt động và phát hành RFQ.
+1. Cung ứng chọn dòng và khối lượng từ BOQ dự án đã duyệt, mời nhà cung cấp đang hoạt động và phát hành RFQ. RFQ nháp ghi số nhà cung cấp được mời còn hoạt động và cảnh báo khi dưới 3. Nhà cung cấp đã ngừng được ghi **Đã ngừng**: mở sửa, bỏ chọn rồi mới lưu và phát hành được.
 2. Nhà cung cấp có email nhận đường dẫn cổng báo giá có hạn, gửi báo giá (và bản sửa) đến hạn chót; tải được tài liệu đính kèm RFQ. Cung ứng có thể nhập báo giá thay nhà cung cấp. Báo giá giữ tiền tệ, tỷ giá nhập tay sang VND, cước, chiết khấu, VAT và lịch sử sửa. Thiếu giá khác với giá 0; báo giá thiếu dòng chỉ tham gia ở dòng có giá; nhà cung cấp ngừng hoạt động không được đánh dấu giá thấp nhất.
 3. Khi đánh giá, Cung ứng ghi điểm thương mại và bằng chứng. Bảng so sánh kết hợp giá, thời gian giao và trọng số đánh giá nhà cung cấp. Điểm chỉ để tham khảo; chọn bên điểm thấp hơn phải ghi lý do.
 4. BGĐ hoặc vai trò được giao quyền trao thầu phân bổ từng dòng và khối lượng cho một hay nhiều nhà cung cấp. Khối lượng cung cấp vật tư phải tham chiếu yêu cầu vật tư đã duyệt; thầu phụ thì không. Hệ thống chặn phân bổ thiếu hoặc vượt nhu cầu, rồi tạo một hợp đồng đầu vào Nháp cho mỗi nhà cung cấp được chọn. Giá trị và dòng đã trao được khóa; ký, kho, phải trả đi theo luồng riêng.
@@ -2181,6 +2181,8 @@ Khi tạo: chọn người trong dự án, ngày cần trong tương lai, hạng
 **Vượt BOQ.** Khi bấm trình một phiếu vật tư có dòng vượt phần còn lại, hệ thống liệt kê từng dòng: khối lượng gửi ngay và khối lượng chờ VO. Bấm xác nhận thì phần trong BOQ đi tiếp luồng duyệt, phần vượt thành một phiếu Nháp mang nhãn **Chờ VO**. Nếu không dòng nào còn hạn mức, phiếu chưa được gửi và mang nhãn Chờ VO. Khi VO được duyệt và làm tăng khối lượng, người lập nhận thông báo; mở phiếu, chọn người duyệt và trình lại. Máy và nhân công vượt hạn mức vẫn bị chặn cả phiếu. Người phụ trách cung ứng và người yêu cầu nhận thông báo khi trách nhiệm thay đổi. Người ngoài dự án không thấy bản ghi; nút tạo/gửi/duyệt chỉ hiện khi có quyền.
 
 Đề xuất vật tư BCH chỉ trình được khi ngày cần còn ở phía trước. Ngày hôm nay vẫn chọn và lưu nháp được, nhưng sau 07:00 sáng (giờ Việt Nam) thì bấm gửi bị từ chối: hãy sửa sang ngày sau rồi gửi lại. Cách tính cho ngày hôm nay đang chờ NICON xác nhận.
+
+**Gửi gấp.** Phiếu vật tư, thiết bị hoặc nhân công gửi khi ngày cần còn ít hơn số ngày báo trước (mặc định 7) thì hộp **chọn người duyệt** hiện thêm ô **Lý do gửi gấp**. Nhập ít nhất 3 ký tự rồi gửi. Người duyệt thấy số ngày còn lại, số ngày quy định và lý do ngay trên phiếu và trong hộp duyệt; lịch sử phiếu giữ lại. Phiếu có ngày cần đã qua thì không gửi được. ADMIN đổi số ngày ở **Cài đặt → Thời hạn báo trước cho yêu cầu vật tư, thiết bị và nhân công**. Nhập số nguyên từ 7 đến 90.
 
 #### 3.5.5 Kho và cấp phát vật tư
 

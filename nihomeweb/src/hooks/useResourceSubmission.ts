@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { isAxiosError } from "axios";
 import { useToast } from "@/hooks/use-toast";
-import { BOQ_EXCESS_CONFIRM_REQUIRED } from "@/lib/apiError";
+import { BOQ_EXCESS_CONFIRM_REQUIRED, LATE_REASON_REQUIRED } from "@/lib/apiError";
 import { useI18n } from "@/lib/i18n";
 import type { BoqExcessRow, ConfirmedBoqSplit } from "@/services/admin/types/procurement";
 import type { QuoteApprovalChainStep } from "@/services/admin/types/quotes";
@@ -12,7 +12,11 @@ type Submission<T extends SubmissionResponse> = {
   lineCount: number;
   preview?: () => Promise<{ data: BoqExcessRow[] }>;
   candidates: () => Promise<{ data: QuoteApprovalChainStep[] }>;
-  submit: (approvers?: number[], confirmedBoqSplit?: ConfirmedBoqSplit) => Promise<{ data: T }>;
+  submit: (
+    approvers?: number[],
+    confirmedBoqSplit?: ConfirmedBoqSplit,
+    lateReason?: string,
+  ) => Promise<{ data: T }>;
   sentLessThanRequested: (response: T) => boolean;
 };
 
@@ -44,6 +48,9 @@ export function useResourceSubmission<T extends SubmissionResponse>({
   const [approverIds, setApproverIds] = useState<Record<number, number>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Null until the server asks why the request is sent with less notice than required.
+  const [lateNotice, setLateNotice] = useState<string | null>(null);
+  const [lateReason, setLateReason] = useState<string | null>(null);
 
   const openApprovers = async (request: Submission<T>, rows: BoqExcessRow[]) => {
     const { data } = await request.candidates();
@@ -54,6 +61,8 @@ export function useResourceSubmission<T extends SubmissionResponse>({
   const open = async (request: Submission<T>) => {
     setBusy(true);
     setError(null);
+    setLateNotice(null);
+    setLateReason(null);
     try {
       const rows = request.preview ? (await request.preview()).data : [];
       if (rows.length) {
@@ -73,7 +82,7 @@ export function useResourceSubmission<T extends SubmissionResponse>({
       ? rows.map(({ boqLineId, sent }) => ({ boqLineId, sent }))
       : undefined;
     try {
-      const { data } = await request.submit(approvers, confirmed);
+      const { data } = await request.submit(approvers, confirmed, lateReason?.trim());
       const waits = data.waitingForVariation && editableStatuses.includes(data.status);
       const title = waits
         ? "procurement.boqExcess.notSent"
@@ -86,6 +95,11 @@ export function useResourceSubmission<T extends SubmissionResponse>({
     } catch (cause) {
       if (isAxiosError<{ code?: string; params?: { rows?: BoqExcessRow[] } }>(cause)) {
         const data = cause.response?.data;
+        if (data?.code === LATE_REASON_REQUIRED) {
+          setLateNotice(errorMessage(cause));
+          setLateReason((old) => old ?? "");
+          return;
+        }
         const updatedRows = data?.params?.rows;
         if (data?.code === BOQ_EXCESS_CONFIRM_REQUIRED && Array.isArray(updatedRows)) {
           setStep({ kind: "confirm", request, rows: updatedRows, changed: true });
@@ -141,6 +155,9 @@ export function useResourceSubmission<T extends SubmissionResponse>({
       siteCheckNoApproverKey,
       approverIds,
       setApproverIds,
+      lateNotice,
+      lateReason,
+      setLateReason,
       onClose: () => setStep(null),
       submit: () => void advance(),
       busy,

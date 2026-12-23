@@ -40,6 +40,20 @@ const rfqLocalDate = (value: string) => {
   return date.toISOString().slice(0, 16);
 };
 
+export function RfqInviteWarning({ count, required }: { count: number; required: number }) {
+  const { t } = useI18n();
+  if (count >= required) return null;
+  return (
+    <p
+      role="status"
+      className="border-l-4 border-warning/40 bg-warning-soft p-3 text-sm text-warning-strong"
+      data-testid="rfq-few-invited-warning"
+    >
+      {t("rfq.issue.fewActiveInvited", { count, required })}
+    </p>
+  );
+}
+
 export function RfqDraftForm({
   detail,
   references,
@@ -89,8 +103,16 @@ export function RfqDraftForm({
   );
   const [error, setError] = useState("");
   const revision = references.revisions.find((x) => x.id === revisionId);
+  // Invited suppliers who have since stopped: listed so they can be unticked, never ticked again.
+  const stoppedVendors = detail?.vendors.filter((x) => !x.isActive) ?? [];
+  const availableVendors = references.vendors.filter(
+    (v) => !stoppedVendors.some((x) => x.id === v.id),
+  );
+  const selectedStopped = stoppedVendors.filter((v) => vendors.includes(v.id)).length;
+  const activeCount = vendors.length - selectedStopped;
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (selectedStopped) return;
     const lines = Object.entries(quantities)
       .filter(([, value]) => value !== "")
       .map(([id, quantity]) => ({ projectBoqLineId: Number(id), quantity: Number(quantity) }));
@@ -149,7 +171,7 @@ export function RfqDraftForm({
           {error}
         </p>
       )}
-      <fieldset disabled={busy} className="space-y-5">
+      <fieldset disabled={busy} className="min-w-0 space-y-5">
         <RfqField label={t("rfq.field.title")}>
           <Input
             required
@@ -240,21 +262,45 @@ export function RfqDraftForm({
             </div>
           ))}
         </div>
-        <fieldset className="space-y-2">
+        <fieldset className="min-w-0 space-y-2">
           <legend className="mb-2 text-sm font-medium">{t("rfq.field.vendors")}</legend>
+          <p role="status" className="text-sm font-medium tabular-nums">
+            {t("rfq.draft.activeInvited", { count: activeCount })}
+          </p>
+          {detail && (
+            <RfqInviteWarning count={activeCount} required={detail.minimumQuotedVendors} />
+          )}
+          {selectedStopped > 0 && (
+            <p id="stopped-vendor-hint" className="text-sm text-warning-strong">
+              {t("rfq.validation.stoppedVendor")}
+            </p>
+          )}
           <div className="grid gap-2 rounded-lg border p-3 sm:max-h-48 sm:grid-cols-2 sm:overflow-auto">
-            {references.vendors.map((v) => (
-              <label key={v.id} className="flex items-center gap-2 text-sm">
+            {[...stoppedVendors, ...availableVendors].map((v) => (
+              <label
+                key={v.id}
+                className="flex min-h-11 min-w-0 items-center gap-2 text-sm sm:min-h-8"
+              >
                 <input
                   type="checkbox"
+                  className="h-4 w-4 shrink-0"
+                  aria-describedby={
+                    !v.isActive && vendors.includes(v.id) ? "stopped-vendor-hint" : undefined
+                  }
                   checked={vendors.includes(v.id)}
+                  disabled={!v.isActive && !vendors.includes(v.id)}
                   onChange={(e) =>
                     setVendors(
                       e.target.checked ? [...vendors, v.id] : vendors.filter((id) => id !== v.id),
                     )
                   }
                 />
-                {v.name}
+                <span className="min-w-0 [overflow-wrap:anywhere]">{v.name}</span>
+                {!v.isActive && (
+                  <span className="shrink-0 text-sm font-medium text-warning-strong">
+                    {t("rfq.vendor.stopped")}
+                  </span>
+                )}
               </label>
             ))}
           </div>
@@ -283,7 +329,7 @@ export function RfqDraftForm({
         <RfqField label={t("rfq.field.note")}>
           <Textarea maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
         </RfqField>
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy || selectedStopped > 0}>
           {t("rfq.save")}
         </Button>
       </fieldset>

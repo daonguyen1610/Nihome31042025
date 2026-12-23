@@ -13822,6 +13822,9 @@ namespace nihomebackend.Migrations
                         .HasPrecision(5, 1)
                         .HasColumnType("decimal(5,1)");
 
+                    b.Property<int>("ResourceRequestLeadDays")
+                        .HasColumnType("int");
+
                     b.Property<int>("RfqMaxFileSizeMb")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")

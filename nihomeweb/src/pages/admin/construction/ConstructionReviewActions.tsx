@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +25,7 @@ interface ConstructionReviewActionsProps {
   allowApprove?: boolean;
   allowOwnReturn?: boolean;
   returnLabelKey?: string;
+  decisionNote?: ReactNode;
   onDecide: (approved: boolean, reason: string) => Promise<boolean>;
 }
 
@@ -38,6 +39,7 @@ export function ConstructionReviewActions({
   allowApprove = true,
   allowOwnReturn = false,
   returnLabelKey,
+  decisionNote,
   onDecide,
 }: ConstructionReviewActionsProps) {
   const { t } = useI18n();
@@ -116,6 +118,7 @@ export function ConstructionReviewActions({
               )}
             </DialogTitle>
           </DialogHeader>
+          {decisionNote}
           <div className="space-y-1.5">
             <Label htmlFor="review-reason">
               {t(

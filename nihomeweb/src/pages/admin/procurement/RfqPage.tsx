@@ -46,6 +46,7 @@ import {
   RfqDraftForm,
   RfqEvaluationForm,
   RfqField,
+  RfqInviteWarning,
   rfqSelectClass,
 } from "./RfqForms";
 import { formatDateTime, formatMoney, numberFormatter } from "@/lib/displaySettings";
@@ -206,6 +207,8 @@ function RfqWorkspace({
   const [total, setTotal] = useState(0);
   const [references, setReferences] = useState<RfqReferences>(emptyReferences);
   const [detail, setDetail] = useState<RfqDetail | null>(null);
+  const activeCount = detail?.vendors.filter((v) => v.isActive).length ?? 0;
+  const hasStopped = detail != null && activeCount < detail.vendors.length;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -791,22 +794,24 @@ function RfqWorkspace({
                     {groupNumber(detail.header.receivedCount)}/
                     {groupNumber(detail.header.invitedCount)}
                   </div>
+                  {detail.header.status === "Draft" && (
+                    <div className="mt-1 text-sm font-medium tabular-nums">
+                      {t("rfq.draft.activeInvited", { count: groupNumber(activeCount) })}
+                    </div>
+                  )}
                 </div>
               </div>
               {detail.note && <p className="whitespace-pre-wrap text-sm">{detail.note}</p>}
-              {detail.header.status === "Draft" &&
-                detail.header.invitedCount < detail.minimumQuotedVendors && (
-                  <p
-                    role="status"
-                    className="border-l-4 border-warning/40 bg-warning-soft p-3 text-sm text-warning-strong"
-                    data-testid="rfq-few-invited-warning"
-                  >
-                    {t("rfq.issue.fewInvited", {
-                      count: detail.header.invitedCount,
-                      required: detail.minimumQuotedVendors,
-                    })}
-                  </p>
-                )}
+              {detail.header.status === "Draft" && (
+                <>
+                  <RfqInviteWarning count={activeCount} required={detail.minimumQuotedVendors} />
+                  {hasStopped && (
+                    <p role="status" className="text-sm font-medium text-warning-strong">
+                      {t("rfq.issue.stoppedVendor")}
+                    </p>
+                  )}
+                </>
+              )}
               {canManage && (
                 <div className="flex flex-wrap gap-2">
                   {detail.header.status === "Draft" && (
@@ -819,7 +824,7 @@ function RfqWorkspace({
                       >
                         {t("rfq.edit")}
                       </Button>
-                      <Button disabled={busy} onClick={() => transition("issue")}>
+                      <Button disabled={busy || hasStopped} onClick={() => transition("issue")}>
                         {t("rfq.issue")}
                       </Button>
                     </>
@@ -903,9 +908,14 @@ function RfqWorkspace({
                       </th>
                       {detail.vendors.map((v) => (
                         <th key={v.id} scope="col" className="min-w-52 px-3.5 py-3">
-                          <span className="text-xs font-semibold normal-case text-foreground">
+                          <span className="text-xs font-semibold normal-case text-foreground [overflow-wrap:anywhere]">
                             {v.name}
                           </span>
+                          {!v.isActive && (
+                            <small className="mt-0.5 block font-medium normal-case text-warning-strong">
+                              {t("rfq.vendor.stopped")}
+                            </small>
+                          )}
                           <small className="mt-0.5 block font-normal normal-case text-muted-foreground">
                             {v.invitationDeliveryError
                               ? t("rfq.portal.deliveryFailed")

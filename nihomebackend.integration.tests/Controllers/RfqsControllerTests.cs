@@ -255,6 +255,37 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
     }
 
     [Fact]
+    public async Task ADraftInvitingAStoppedSupplier_IsIssuedOnlyAfterThatSupplierIsRemoved()
+    {
+        var fixture = await SeedAsync();
+        await LoginAsync("PROCUREMENT");
+        var detail = await CreateAsync(fixture);
+        await WithDbAsync(async db =>
+        {
+            (await db.Vendors.FindAsync(fixture.VendorId))!.IsActive = false;
+            await db.SaveChangesAsync();
+        });
+        var url = $"/{detail.Header.Id}";
+        var draft = Draft(fixture);
+        draft.RowVersion = detail.Header.RowVersion;
+
+        foreach (var refused in new[]
+        {
+            await SendAsync(fixture.ProjectId, $"{url}/issue", new ProcurementTransitionRequest { RowVersion = detail.Header.RowVersion }),
+            await SendAsync(fixture.ProjectId, url, draft, method: HttpMethod.Put),
+        })
+        {
+            refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await refused.Content.ReadAsStringAsync()).Should().Contain("RFQ_VENDOR_INACTIVE");
+        }
+
+        draft.VendorIds = [fixture.OtherVendorId];
+        var saved = await DetailAsync(await SendAsync(fixture.ProjectId, url, draft, method: HttpMethod.Put));
+        saved.Vendors.Select(vendor => vendor.Id).Should().Equal(fixture.OtherVendorId);
+        (await TransitionAsync(saved, "issue")).Header.Status.Should().Be(RfqStatus.Issued);
+    }
+
+    [Fact]
     public async Task ProjectScope_IsEnforcedOnReadWriteExportReferencesAndCachedReplay()
     {
         var fixture = await SeedAsync();
