@@ -73,6 +73,11 @@ export interface DelegationPerson {
   departmentLabelKey?: string | null;
 }
 
+export interface DelegationCandidate extends DelegationPerson {
+  canApprove: boolean;
+  canHandleComplaints: boolean;
+}
+
 export interface CreateApprovalDelegation {
   delegatorUserId?: number | null;
   delegateUserId: number;
@@ -85,7 +90,7 @@ export interface CreateApprovalDelegation {
 export const approvalDelegationsApi = {
   list: () => api.get<ApprovalDelegationList>("/approval-delegations"),
   candidates: (delegatorUserId?: number | null) =>
-    api.get<DelegationPerson[]>("/approval-delegations/candidates", {
+    api.get<DelegationCandidate[]>("/approval-delegations/candidates", {
       params: delegatorUserId ? { delegatorUserId } : {},
     }),
   delegators: () => api.get<DelegationPerson[]>("/approval-delegations/delegators"),

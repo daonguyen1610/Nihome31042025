@@ -23,6 +23,7 @@ import {
   type ApprovalDelegation,
   type ApprovalDelegationList,
   type ApprovalDelegationStatus,
+  type DelegationCandidate,
   type DelegationPerson,
 } from "@/services/admin/approvalDelegationsApi";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -45,7 +46,7 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
   const currentUserId = useAppSelector((state) => state.auth.user?.userId);
   const [delegators, setDelegators] = useState<DelegationPerson[]>([]);
   const [delegatorId, setDelegatorId] = useState<number | null>(null);
-  const [candidates, setCandidates] = useState<DelegationPerson[] | null>(null);
+  const [candidates, setCandidates] = useState<DelegationCandidate[] | null>(null);
   const [delegateId, setDelegateId] = useState<number | null>(null);
   const [startDate, setStartDate] = useState(list.today);
   const [endDate, setEndDate] = useState(list.today);
@@ -63,6 +64,15 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
   const includesComplaint = canSelectComplaint && complaintSelected;
   const includesApprovals = allSources || sources.length > 0;
   const complaintOnly = includesComplaint && !includesApprovals;
+  const eligibleCandidates = (candidates ?? []).filter(
+    (person) =>
+      (!includesApprovals || person.canApprove) &&
+      (!includesComplaint || person.canHandleComplaints),
+  );
+
+  if (delegateId !== null && !eligibleCandidates.some((person) => person.id === delegateId)) {
+    setDelegateId(null);
+  }
 
   useEffect(() => {
     if (!canSelectComplaint) setComplaintSelected(false);
@@ -164,7 +174,7 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
             data-testid="delegation-delegate"
             value={delegateId ? String(delegateId) : ""}
             onChange={(value) => setDelegateId(value ? Number(value) : null)}
-            options={(candidates ?? []).map((person) => personOption(person, t))}
+            options={eligibleCandidates.map((person) => personOption(person, t))}
             loading={candidates === null}
             emptyText={t("delegation.field.noEligibleDelegate")}
             placeholder={t(

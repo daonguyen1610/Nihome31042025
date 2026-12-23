@@ -219,15 +219,23 @@ public sealed class ApprovalDelegationService(
         var active = await db.Users.AsNoTracking()
             .Where(user => user.IsActive && user.Id != delegatorId && user.RoleEntityId != null)
             .Select(user => user.Id).ToListAsync(ct);
-        var holders = (await HoldersOfSameRightsAsync(delegatorId, active, ct)).ToHashSet();
+        var approvers = await HoldersOfSameRightsAsync(delegatorId, active, ct);
         // A complaint handler may have no approval right at all; other handlers can still stand in for the tickets.
+        var handlers = new HashSet<int>();
         if (await permissions.HasAsync(delegatorId, ProjectComplaintService.HandlePermission, ct))
-            holders.UnionWith(await permissions.FilterByRolePermissionsAsync(active, [ProjectComplaintService.HandlePermission], ct));
-        return await db.Users.AsNoTracking()
+            handlers.UnionWith(await permissions.FilterByRolePermissionsAsync(active, [ProjectComplaintService.HandlePermission], ct));
+        var holders = approvers.Union(handlers).ToHashSet();
+        var people = await db.Users.AsNoTracking()
             .Where(user => holders.Contains(user.Id))
             .OrderBy(user => user.FullName ?? user.Email)
             .Select(PersonOf)
             .ToListAsync(ct);
+        foreach (var person in people)
+        {
+            person.CanApprove = approvers.Contains(person.Id);
+            person.CanHandleComplaints = handlers.Contains(person.Id);
+        }
+        return people;
     }
 
     /// <summary>

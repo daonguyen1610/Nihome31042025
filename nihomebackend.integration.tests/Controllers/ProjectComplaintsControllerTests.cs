@@ -197,6 +197,9 @@ public sealed class ProjectComplaintsControllerTests(NihomeWebApplicationFactory
                 (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("DELEGATION_DELEGATOR_NOT_HANDLER");
 
             await LoginPersonAsync(away.Phone);
+            using (var listed = await Client.GetAsync("/api/approval-delegations/candidates"))
+                (await ReadJsonAsync(listed)).EnumerateArray().Single(x => x.GetProperty("id").GetInt32() == standIn.Id)
+                    .GetProperty("canHandleComplaints").GetBoolean().Should().BeTrue();
             using (var delegated = await Client.PostAsJsonAsync("/api/approval-delegations", new
             {
                 delegateUserId = standIn.Id,
