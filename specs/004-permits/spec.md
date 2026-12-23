@@ -22,7 +22,7 @@ Hồ sơ pháp lý gắn vào hợp đồng đầu ra đã ký (không bắt bu�
 | Theo dõi giấy phép, cảnh báo hạn, lịch sử | Implemented | Cảnh báo là thẻ rủi ro và bộ lọc (7 ngày sắp đến hạn, 30 ngày sắp hết hiệu lực, hằng số trong code); chưa gửi thông báo |
 | Liên kết giấy phép với công việc nội bộ và duyệt độc lập | Implemented | |
 | Mẫu checklist theo loại và quy mô công trình được NICON duyệt, tự chọn mẫu | Open decision | Cơ chế đã trả lời 19/11; nội dung mẫu do Pháp lý lập. Mẫu hiện có trong môi trường phát triển vẫn là Nháp |
-| Mục bắt buộc của checklist là điều kiện cho mọi giai đoạn thi công | Target | Hiện chỉ gate khởi công theo `005-construction` |
+| Mục bắt buộc của checklist là điều kiện khởi công | Implemented | Mục tùy chọn không chặn; luồng gate ở `005-construction` |
 
 ## Sơ đồ luồng
 
@@ -162,6 +162,10 @@ Người thực hiện cập nhật trạng thái giấy phép với cơ quan, n
 4. **Given** người duyệt trả lại công việc, **Then** phải có lý do và trạng thái với cơ quan không đổi.
 5. **Given** giấy phép quá hạn, sắp đến hạn hoặc sắp hết hiệu lực, **Then** thẻ rủi ro và bộ lọc làm nổi giấy phép đó.
 6. **Given** chi tiết giấy phép, **Then** hiển thị tên tệp và lịch sử đã dịch, không hiển thị đường dẫn máy chủ.
+7. **Given** mọi giấy phép bắt buộc đã cấp và còn hạn, một giấy phép tùy chọn chưa cấp, **When** khởi công, **Then** được (FR-011).
+8. **Given** một giấy phép bắt buộc chưa cấp hoặc hết hạn từ hôm qua, **When** đánh giá hay bấm khởi công, **Then** bị chặn và giấy phép đó được nêu tên; hết hạn đúng hôm nay thì được.
+9. **Given** dự án chưa có giấy phép nào, hoặc không có mục bắt buộc mà còn một giấy phép chưa cấp, **Then** bị chặn.
+10. **Given** đã đạt điều kiện, sau đó một giấy phép bắt buộc hết hạn, **When** bấm khởi công, **Then** server từ chối và màn hình hiện lại điều kiện còn thiếu.
 
 ### Edge Cases
 
@@ -186,8 +190,8 @@ Người thực hiện cập nhật trạng thái giấy phép với cơ quan, n
 - **FR-008** (Implemented): Giấy phép MUST ghi cơ quan cấp, người phụ trách, ngày nộp, ngày cấp, hạn, hạn mục tiêu, ghi chú và lịch sử, lọc theo dự án, loại, trạng thái, người thực hiện, người duyệt, hạn.
 - **FR-009** (Implemented): Bảng giấy phép MUST hiển thị việc cần làm tiếp theo theo trạng thái (gia hạn, bổ sung hồ sơ, nộp, chờ thẩm định, còn hiệu lực đến ngày).
 - **FR-010** (Implemented): Loại giấy phép MUST gồm GPXD, PCCC, cấp điện, cấp nước, vỉa hè, môi trường, an toàn, hoàn công và các loại cấu hình thêm. Danh mục loại MUST đọc từ dữ liệu chuẩn (hiến pháp, Principle III).
-- **FR-011** (Target): Mục bắt buộc của checklist SHOULD là điều kiện của mọi giai đoạn thi công, không chỉ gate khởi công.
-- **FR-012** (Partial): Pháp lý MUST có một danh mục giấy phép chung và mẫu checklist theo loại, quy mô công trình; khi dự án vào giai đoạn 4, Pháp lý chọn mẫu, hệ thống sinh checklist, Pháp lý thêm hoặc bớt hạng mục có ghi lý do (câu 8). Đã giao: mẫu checklist có phiên bản và phạm vi (văn bản tự do), mục bắt buộc không bỏ chọn được, thêm mục tùy chọn. Khoảng trống: chưa có danh mục chung kèm hồ sơ cần nộp và thời gian xử lý chuẩn (câu 8), Pháp lý chưa là người chọn mẫu (FR-005), chưa có mẫu NICON đã duyệt.
+- **FR-011** (Implemented): Giấy phép chỉ là điều kiện của mốc khởi công (họp 12/12/2026), không chặn hợp đồng hay mốc thi công khác. Khi dự án có giấy phép được đánh dấu bắt buộc từ mẫu checklist, mọi mục bắt buộc MUST ở Đã cấp và còn hạn tính đến hết ngày hết hạn; mục tùy chọn MUST NOT chặn. Dự án không có mục bắt buộc nào MUST có ít nhất một giấy phép và mọi giấy phép đều Đã cấp, còn hạn. Khi bị chặn, hệ thống MUST nêu từng giấy phép cần xử lý và lý do: chưa cấp, đã hết hạn, hoặc chưa có giấy phép nào. Server MUST kiểm tra lại khi bấm khởi công, kể cả khi gọi thẳng API. Quyết định ủy quyền 23/12/2026, chờ NICON xác nhận (#747). **Open decision** (chủ sở hữu: Pháp lý và Ban giám đốc NICON): ai được miễn một mục bắt buộc và có cần người duyệt thứ hai; dự án không có mục bắt buộc có giữ quy tắc mọi giấy phép hay không.
+- **FR-012** (Partial): Pháp lý MUST có một danh mục giấy phép chung và mẫu checklist theo loại, quy mô công trình; khi dự án vào giai đoạn 4, Pháp lý chọn mẫu, hệ thống sinh checklist, Pháp lý thêm hoặc bớt hạng mục có ghi lý do (câu 8). Đã giao: mẫu checklist có phiên bản và phạm vi (văn bản tự do), mục bắt buộc không bỏ chọn được, thêm mục tùy chọn. Khoảng trống: chưa có danh mục chung kèm hồ sơ cần nộp và thời gian xử lý chuẩn (câu 8), Pháp lý chưa là người chọn mẫu (FR-005), chưa có mẫu NICON đã duyệt, chưa miễn được mục bắt buộc sau khi áp mẫu.
 - **FR-014** (Implemented): Khi chuyển giấy phép sang Bổ sung hồ sơ, Pháp lý MUST ghi nội dung cơ quan yêu cầu và chọn có cần sửa bản vẽ hay không (QT-04 bước 4). Nếu cần sửa, Pháp lý nhập hạn và chọn người thiết kế trong đội dự án; hệ thống tạo một công việc cho phòng Thiết kế gắn dự án và giấy phép, nội dung nhắc chọn lý do Rev "cơ quan nhà nước yêu cầu". Người phụ trách giấy phép là người xác nhận việc xong và nhận thông báo. Đội chưa có người thiết kế thì việc vào hàng chờ của TBP Thiết kế để phân người, như RFI. Nếu không tạo được việc thì trạng thái giấy phép MUST NOT đổi. Việc xong MUST NOT tự đổi trạng thái giấy phép.
 - **FR-015** (Implemented): Trang giấy phép và bằng chứng KPI Pháp lý MUST hiện số lần bị trả: số lần chuyển sang Bổ sung hồ sơ hoặc Bị từ chối. Giấy phép đã bị trả MUST NOT tính là đạt lần nộp đầu. Cách tính điểm KPI không đổi.
 - **FR-013** (Open decision): Nội dung danh mục giấy phép và các mẫu checklist theo quy định hiện hành. Chủ sở hữu quyết định: bộ phận Pháp lý.

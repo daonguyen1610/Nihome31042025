@@ -201,6 +201,8 @@ const CODED_ERRORS: Record<string, string> = {
   RESOURCE_APPROVAL_BUDGET_REQUIRED: "procurement.error.resourceBudgetRequired",
   RESOURCE_APPROVAL_BOQ_EXCEEDED: "procurement.error.resourceBoqExceeded",
   MATERIAL_REQUEST_NEED_DATE_PAST: "procurement.error.requestDatePast",
+  CONSTRUCTION_START_BLOCKED: "construction.cm.error.startBlocked",
+  CONSTRUCTION_READINESS_NOT_EVALUATED: "construction.cm.error.notEvaluated",
   PROCUREMENT_LIMIT_INVALID: "procurement.limit.invalid",
   CONTRACT_APPENDIX_SUBMITTER_CANNOT_DECIDE: "contracts.error.appendixSubmitterCannotDecide",
   DELEGATION_DELEGATOR_INVALID: "delegation.error.delegatorInvalid",
