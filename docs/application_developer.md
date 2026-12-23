@@ -3708,12 +3708,20 @@ dotnet test nihomebackend.integration.tests/nihomebackend.integration.tests.cspr
 `/api/operational-projects/{projectId}/construction` có phiên bản chuẩn bị/readiness của
 CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch có hướng rõ ràng.
 
-- Readiness kiểm hợp đồng Upstream thi công đã ký, IFC đã phát hành, permit bắt buộc còn
-  hiệu lực, tham chiếu chuẩn bị, Budget Baseline đã khoá, BB-03 (`QualityPlanDocumentId`) và
+- Readiness kiểm hợp đồng Upstream thi công đã ký, IFC đã phát hành, giấy phép (xem dưới),
+  tham chiếu chuẩn bị, Budget Baseline đã khoá, BB-03 (`QualityPlanDocumentId`) và
   BB-04 (`SiteHandoverDocumentId`) luôn bắt buộc, cùng các cờ biện pháp thi công, kế hoạch
   HSE; lưu snapshot bằng chứng và người đánh giá. `SiteHandoverRequired` giữ để tương thích,
   server luôn ghi `true`. BB-03 nằm ở `QualityPlanDocumentId` (`long?`, `Range(1, long.MaxValue)` ở request, tài liệu dự án còn hiệu lực);
   `MissingConditions` có thể thêm "quality plan evidence".
+- Giấy phép: chỉ chặn khởi công. Dự án có dòng checklist đánh dấu bắt buộc thì chỉ các dòng
+  đó phải `Issued` và còn hạn đến hết ngày hết hạn (ngày theo múi giờ hệ thống); dòng không
+  bắt buộc không chặn. Không có dòng bắt buộc thì cần ít nhất một giấy phép và mọi giấy phép
+  hợp lệ. `GET .../construction/preparation` và đánh giá trả `blockingPermits[]`
+  `{id, permitTypeCode, status, expiresAt, reason: NotIssued|Expired}`; `expiresAt` chỉ có khi
+  ngày đã qua; dự án đã `InConstruction` trả danh sách rỗng. `POST .../readiness/start` từ
+  chối bằng `400` mã `CONSTRUCTION_START_BLOCKED` (`params.count`) hoặc
+  `CONSTRUCTION_READINESS_NOT_EVALUATED`. Bản chụp đánh giá ghi loại giấy phép và cờ bắt buộc.
 - `POST /api/site-diaries` từ chối nhật ký đầu tiên của Dự án khi bản chuẩn bị mới nhất
   của dự án vận hành chưa có BB-04 còn hiệu lực (`400`, mã `SITE_DIARY_HANDOVER_REQUIRED`).
   Dự án đã có nhật ký đang dùng thì không bị chặn.
