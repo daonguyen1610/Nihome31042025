@@ -149,7 +149,7 @@ public sealed class ProjectMeetingService(
         // The Project PM assigns in the package, so later tasks stay editable by one known person.
         var package = await FindOrAddPackageAsync(
             projectId, groupId, project.ProjectManagerUserId ?? callerUserId, callerUserId, now, ct);
-        var newPackage = package.Id == 0;
+        var newPackage = db.Entry(package).State == EntityState.Added;
         var order = newPackage ? 1 : await NextOrderAsync(package.Id, ct);
         var task = new DepartmentWorkTask
         {
