@@ -406,11 +406,10 @@ export default function LegalActivationWizard({
                 onChange={(event) => {
                   const id = Number(event.target.value);
                   setPickedId(id);
-                  const chosen = preview.templates.find((item) => item.id === id);
                   setDrafts((current) =>
                     current.map((permit) => ({
                       ...permit,
-                      userTick: !!chosen?.items.some((item) => item.permitTypeCode === permit.code),
+                      userTick: undefined,
                     })),
                   );
                 }}
