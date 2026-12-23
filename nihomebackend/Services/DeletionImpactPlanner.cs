@@ -307,7 +307,7 @@ internal static class DeletionImpactPlanner
         await AddDesignDependenciesAsync(db, [projectId], items, ct);
         // A pin is construction evidence: the dossier is closed with a reason instead of deleted.
         // Project deletion counts the same pins by their punch item, so only the dossier plan adds them here.
-        await AddAsync(items, "construction.punchPins", DeletionImpactActions.Block,
+        await AddAsync(items, "construction.punchPinsKept", DeletionImpactActions.Block,
             db.PunchPins.Where(item => item.IfcReleaseItem.IfcRelease.DesignProjectId == projectId),
             item => item.Id, item => item.PunchItem.PunchCode, ct);
         // Q-16: construction work belongs to the Project, so deleting its source dossier only clears the link.

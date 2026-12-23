@@ -81,7 +81,7 @@ public sealed class PunchHistoryDeletionTests : IAsyncLifetime
         var plan = await DeletionImpactPlanner.ForDesignProjectAsync(db, mine.DesignId, default);
 
         Assert.False(plan!.CanDelete);
-        var pins = plan.Items.Single(x => x.Key == "construction.punchPins");
+        var pins = plan.Items.Single(x => x.Key == "construction.punchPinsKept");
         Assert.Equal(DeletionImpactActions.Block, pins.Action);
         Assert.Equal($"/admin/design-projects/{mine.DesignId}", pins.ResolutionUrl);
     }
