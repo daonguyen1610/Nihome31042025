@@ -153,6 +153,7 @@ const CODED_ERRORS: Record<string, string> = {
   RFQ_VENDOR_INACTIVE: "rfq.error.vendorInactive",
   RFQ_VENDOR_NOT_APPROVED: "rfq.error.vendorNotApproved",
   CONTRACT_VENDOR_NOT_APPROVED: "proc.vendors.error.notApproved",
+  CONTRACT_VENDOR_UNUSABLE: "proc.vendors.error.unusableOnContract",
   VENDOR_NOT_APPROVED: "proc.vendors.error.alreadyApproved",
   VENDOR_ALREADY_APPROVED: "proc.vendors.error.alreadyApproved",
   VENDOR_INACTIVE: "proc.vendors.error.inactive",

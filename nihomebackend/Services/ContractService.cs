@@ -1177,8 +1177,8 @@ public class ContractService(
             !await db.Vendors.AnyAsync(v => v.Id == vendorId && v.IsActive && v.ApprovedAt != null, ct))
         {
             throw new ContractValidationException(
-                "Nhà cung cấp chưa được duyệt hoặc đã ngừng hoạt động. Nhờ người có quyền Duyệt nhà cung cấp duyệt lại tại trang Nhà cung cấp, hoặc hủy hợp đồng.",
-                "CONTRACT_VENDOR_NOT_APPROVED");
+                "Nhà cung cấp của hợp đồng chưa được duyệt hoặc đã ngừng hoạt động. Duyệt hoặc bật lại nhà cung cấp tại trang Nhà cung cấp, hoặc hủy hợp đồng.",
+                "CONTRACT_VENDOR_UNUSABLE");
         }
     }
 

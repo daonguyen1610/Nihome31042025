@@ -2795,7 +2795,7 @@ BOQ duyệt mới hơn thì huỷ RFQ cũ và lập RFQ mới.
   `RFQ_VENDOR_INACTIVE` trước); cổng và gửi lại link coi như nhà cung cấp đã ngừng, không lộ lý do.
   Số báo giá đếm cho ngưỡng 3 chỉ tính nhà cung cấp dùng được. Hợp đồng Downstream đòi duyệt khi
   tạo hoặc đổi nhà cung cấp (`CONTRACT_VENDOR_NOT_APPROVED`); giữ nguyên nhà cung cấp đã lưu thì không. Gửi xem xét và chuyển
-  sang `Signed` cũng đòi nhà cung cấp dùng được (cùng mã lỗi). `VendorService.UpdateAsync` bỏ
+  sang `Signed` cũng đòi nhà cung cấp dùng được (`CONTRACT_VENDOR_UNUSABLE`). `VendorService.UpdateAsync` bỏ
   `ApprovedAt` và ghi một dòng thu hồi khi đổi `CompanyName` hoặc `TaxCode`.
   `GET /api/vendors?isApproved=` lọc theo trạng thái.
 - Award dưới 3 nhà cung cấp (M-11): server đếm nhà cung cấp được mời, đang hoạt động, đã được duyệt, có

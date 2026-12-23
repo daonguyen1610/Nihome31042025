@@ -192,7 +192,7 @@ public class ContractReviewServiceTests : IDisposable
         (await _db.Contracts.SingleAsync(c => c.Id == id)).VendorId = vendor.Id;
         await _db.SaveChangesAsync();
 
-        Assert.Equal("CONTRACT_VENDOR_NOT_APPROVED", await CodeOf(() => _sut.SubmitAsync(id,
+        Assert.Equal("CONTRACT_VENDOR_UNUSABLE", await CodeOf(() => _sut.SubmitAsync(id,
             new SubmitContractReviewRequest { ReviewerUserIds = [_tagged] }, _author, canSeeAll: true, CancellationToken.None)));
 
         Assert.Equal(ContractStatus.Draft, (await _db.Contracts.AsNoTracking().SingleAsync(c => c.Id == id)).Status);

@@ -94,13 +94,14 @@ public class VendorsControllerTests : IntegrationTestBase
 
         // The buyer cannot turn an approved record into another company and keep the approval.
         var again = await ReadAsync(await Decide("approve", "Profile checked again", revoked.GetProperty("rowVersion").GetString()));
-        async Task<JsonElement> EditAsync(string companyName, string phone, string? rowVersion)
+        async Task<JsonElement> EditAsync(string companyName, string phone, string? rowVersion, string? taxCode = null)
         {
             var response = await Client.PutAsJsonAsync($"/api/vendors/{id}", new
             {
                 vendorCode = created.GetProperty("vendorCode").GetString(),
                 companyName,
                 phone,
+                taxCode,
                 vendorType = "Supplier",
                 isActive = true,
                 rowVersion,
@@ -116,6 +117,12 @@ public class VendorsControllerTests : IntegrationTestBase
         renamed.GetProperty("isApproved").GetBoolean().Should().BeFalse();
         renamed.GetProperty("approvalEvents").EnumerateArray().First().GetProperty("approved").GetBoolean()
             .Should().BeFalse();
+
+        await LoginAsRoleAsync("DEPT_HEAD:PROCUREMENT");
+        var third = await ReadAsync(await Decide("approve", "New company checked", renamed.GetProperty("rowVersion").GetString()));
+        await LoginAsRoleAsync("PROCUREMENT");
+        var taxed = await EditAsync("Another company", "0907654321", third.GetProperty("rowVersion").GetString(), "0312345678");
+        taxed.GetProperty("isApproved").GetBoolean().Should().BeFalse();
     }
 
     private Task LoginAsRoleAsync(string role) =>
