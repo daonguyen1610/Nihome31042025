@@ -606,7 +606,7 @@ Khi đã bàn giao và quyết toán xong cả hợp đồng bán ra lẫn hợp
 4. Người được chọn (hoặc người được ủy quyền) nhận thông báo, thấy đề nghị trong **Chờ tôi duyệt** và bấm **Duyệt cổng 6** hoặc **Trả lại** kèm lý do. Quản lý dự án thấy lý do trả lại và trình lại được. Nếu trong lúc chờ có điều kiện không còn đạt (ví dụ một hợp đồng mua vào mới chưa quyết toán), đề nghị hiện **Chưa duyệt được cổng 6 vì còn:** kèm từng mục và nút **Mở**, nút **Duyệt cổng 6** bị khóa, vẫn **Trả lại** được.
 5. Sau khi duyệt, màn hình hiện **Hạn bảo hành**: ngày duyệt cộng số tháng lớn nhất trong các hợp đồng bán ra có thi công.
 
-Dự án mà mọi hợp đồng bán ra chỉ là thiết kế, xin phép hoặc tư vấn thì phần này ghi **Không áp dụng cổng 6** và không có nút trình. Cổng 7 của dự án đó không đòi cổng 6 và hạn bảo hành (quyết định ủy quyền 22/12/2026, chờ NICON xác nhận).
+Dự án mà mọi hợp đồng bán ra chỉ là thiết kế, xin phép hoặc tư vấn, và chưa có biên bản bàn giao, biên bản nghiệm thu đã duyệt hay nhật ký công trường đã xác nhận, thì phần này ghi **Không áp dụng cổng 6** và không có nút trình. Cổng 7 của dự án đó không đòi cổng 6 và hạn bảo hành (quyết định ủy quyền 22/12/2026, chờ NICON xác nhận). Nếu đã có một trong các bản ghi thi công trên mà hợp đồng thi công bị hủy, chuyển sang dự án khác hoặc xóa, cổng 6 vẫn áp dụng và báo thiếu hợp đồng thi công.
 
 #### Đóng dự án (cổng 7)
 
