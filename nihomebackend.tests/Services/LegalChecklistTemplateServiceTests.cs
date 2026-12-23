@@ -42,6 +42,23 @@ public sealed class LegalChecklistTemplateServiceTests
     }
 
     [Theory]
+    [InlineData(LegalChecklistTemplateStatus.Published, 2)]
+    [InlineData(LegalChecklistTemplateStatus.Draft, 1)]
+    [InlineData(LegalChecklistTemplateStatus.Retired, 0)]
+    public async Task OnlyTheLatestIssuedVersionIsOfferedForNewDossiers(LegalChecklistTemplateStatus second, int offered)
+    {
+        using var db = DbContextFactory.Create();
+        db.LegalChecklistTemplates.AddRange(
+            new LegalChecklistTemplate { Code = "NICON-LEGAL", Version = 1, Status = LegalChecklistTemplateStatus.Published },
+            new LegalChecklistTemplate { Code = "NICON-LEGAL", Version = 2, Status = second });
+        await db.SaveChangesAsync();
+
+        var versions = (await new LegalChecklistTemplateService(db).ListAsync(true, default)).Select(x => x.Version);
+
+        Assert.Equal(offered == 0 ? [] : [offered], versions);
+    }
+
+    [Theory]
     [InlineData("duplicate")]
     [InlineData("unknown")]
     [InlineData("optional-only")]

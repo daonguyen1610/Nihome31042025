@@ -62,6 +62,7 @@ import {
   type QaQcChecklistResultValue,
   type QaQcTemplateItem,
 } from "./qaQcChecklist";
+import { groupQaQcTemplates } from "./qaQcTemplateGroups";
 import { formatDate, formatNumber } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 
@@ -315,6 +316,8 @@ export function QaQcDossiersPanel({
         variant: "destructive",
         title: uiError(cause, t("construction.qaQc.saveError")),
       });
+      // A refused save can mean a newer template version was published meanwhile.
+      setReload((value) => value + 1);
     } finally {
       setSaving(false);
     }
@@ -372,7 +375,12 @@ export function QaQcDossiersPanel({
   const ownerResult = (row: QaQcDossierResponse, body: QaQcOwnerResultRequest) =>
     act(() => adminApi.recordQaQcOwnerResult(projectId, row.id, body, row.rowVersion));
 
-  const publishedTemplates = templates.filter((template) => template.isPublished);
+  const publishedTemplates = groupQaQcTemplates(templates).flatMap(({ inUse }) => inUse ?? []);
+  const pinnedTemplate = templates.find((template) => template.id === editing?.templateId);
+  const templateOptions =
+    pinnedTemplate && !publishedTemplates.includes(pinnedTemplate)
+      ? [...publishedTemplates, pinnedTemplate]
+      : publishedTemplates;
   const applyAdvancedResults = () => {
     try {
       const parsed = parseQaQcChecklistResults(advancedResultsJson);
@@ -460,7 +468,7 @@ export function QaQcDossiersPanel({
           {canManage && (
             <Button
               onClick={openCreate}
-              disabled={publishedTemplates.length === 0 && !editing}
+              disabled={publishedTemplates.length === 0}
               data-testid="qa-qc-new"
             >
               <Plus className="mr-2 h-4 w-4" />
@@ -659,10 +667,15 @@ export function QaQcDossiersPanel({
                   </Label>
                   <Select
                     required
-                    value={form.templateId}
+                    value={
+                      // A version replaced while the form is open is no longer offered.
+                      templateOptions.some((item) => String(item.id) === form.templateId)
+                        ? form.templateId
+                        : ""
+                    }
                     onValueChange={(value) => {
                       setForm({ ...form, templateId: value });
-                      const template = publishedTemplates.find((item) => item.id === Number(value));
+                      const template = templateOptions.find((item) => item.id === Number(value));
                       if (template && !loadChecklist(template.schemaJson)) {
                         toast({
                           variant: "destructive",
@@ -675,7 +688,7 @@ export function QaQcDossiersPanel({
                       <SelectValue placeholder={t("construction.qaQc.selectTemplatePlaceholder")} />
                     </SelectTrigger>
                     <SelectContent>
-                      {publishedTemplates.map((template) => (
+                      {templateOptions.map((template) => (
                         <SelectItem key={template.id} value={String(template.id)}>
                           {templateName(template)} · v{template.version}
                         </SelectItem>

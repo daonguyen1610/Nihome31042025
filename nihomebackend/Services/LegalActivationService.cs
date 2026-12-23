@@ -174,9 +174,9 @@ public sealed class LegalActivationService(
         }
         else if (request.TemplateId.HasValue)
         {
-            var selectedTemplate = await db.LegalChecklistTemplates.AsNoTracking()
-                .SingleOrDefaultAsync(x => x.Id == request.TemplateId && x.Status == LegalChecklistTemplateStatus.Published, ct)
-                ?? throw Error("LEGAL_TEMPLATE_NOT_PUBLISHED", "Chọn một mẫu Pháp lý đã được xuất bản.");
+            var selectedTemplate = await LegalChecklistTemplateService.InForce(db)
+                .SingleOrDefaultAsync(x => x.Id == request.TemplateId, ct)
+                ?? throw Error("LEGAL_TEMPLATE_NOT_PUBLISHED", "Chọn một mẫu Pháp lý đang hiệu lực (phiên bản xuất bản mới nhất).");
             CrmConcurrency.EnsureMatches(selectedTemplate.RowVersion, request.TemplateRowVersion);
             template = LegalChecklistTemplateService.Map(selectedTemplate);
             applyingTemplate = true;
