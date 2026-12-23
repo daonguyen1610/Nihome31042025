@@ -2041,7 +2041,9 @@ const DepartmentWorkPackages = () => {
             </DialogTitle>
             <DialogDescription>
               {t(
-                taskEditing?.meetingSource ? "workPackages.task.meetingHelp" : "workPackages.task.help",
+                taskEditing?.meetingSource
+                  ? "workPackages.task.meetingHelp"
+                  : "workPackages.task.help",
               )}
             </DialogDescription>
           </DialogHeader>

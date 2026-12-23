@@ -978,7 +978,9 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
     const scheduleOverrunReason = "Cần thêm thời gian kiểm tra biện pháp ép cọc.";
     await reason.getByRole("textbox").fill(scheduleOverrunReason);
     const assigned = page.waitForResponse((response) =>
-      response.url().endsWith(`/meetings/${meeting.id}/conclusions/${meeting.conclusions[0].id}/task`),
+      response
+        .url()
+        .endsWith(`/meetings/${meeting.id}/conclusions/${meeting.conclusions[0].id}/task`),
     );
     await reason.getByRole("button", { name: "Lưu kèm giải trình" }).click();
     const response = await assigned;
