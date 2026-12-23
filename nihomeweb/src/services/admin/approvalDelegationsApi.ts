@@ -71,11 +71,11 @@ export interface DelegationPerson {
   roleName?: string | null;
   departmentId?: number | null;
   departmentLabelKey?: string | null;
+  canHandleComplaints: boolean;
 }
 
 export interface DelegationCandidate extends DelegationPerson {
   canApprove: boolean;
-  canHandleComplaints: boolean;
 }
 
 export interface CreateApprovalDelegation {

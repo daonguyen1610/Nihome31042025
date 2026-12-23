@@ -59,7 +59,9 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
 
   const approvalSources = list.sources.filter((source) => source !== "Complaint");
   const isSelfDelegation = delegatorId === null || delegatorId === currentUserId;
-  const showComplaintGroup = !isSelfDelegation || has(ADMIN_PERMS.complaintsHandle);
+  const showComplaintGroup = isSelfDelegation
+    ? has(ADMIN_PERMS.complaintsHandle)
+    : delegators.some((person) => person.id === delegatorId && person.canHandleComplaints);
   const canSelectComplaint = showComplaintGroup && list.sources.includes("Complaint");
   const includesComplaint = canSelectComplaint && complaintSelected;
   const includesApprovals = allSources || sources.length > 0;
@@ -87,15 +89,22 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
   }, [list.canManageAll]);
 
   useEffect(() => {
+    let ignore = false;
     setCandidates(null);
     setDelegateId(null);
     approvalDelegationsApi
       .candidates(delegatorId)
-      .then((response) => setCandidates(response.data))
+      .then((response) => {
+        if (!ignore) setCandidates(response.data);
+      })
       .catch((err) => {
+        if (ignore) return;
         setCandidates([]);
         setError(extractApiError(err, t("delegation.loadError"), t));
       });
+    return () => {
+      ignore = true;
+    };
   }, [delegatorId, t]);
 
   const submit = async (event: FormEvent) => {
@@ -113,7 +122,7 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
       return;
     }
     if (!includesApprovals && !includesComplaint) {
-      setError(t("delegation.validation.scope"));
+      setError(t("delegation.validation.scopeRequired"));
       return;
     }
     const selectedSources = allSources ? (includesComplaint ? approvalSources : []) : sources;
@@ -176,7 +185,7 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
             onChange={(value) => setDelegateId(value ? Number(value) : null)}
             options={eligibleCandidates.map((person) => personOption(person, t))}
             loading={candidates === null}
-            emptyText={t("delegation.field.noEligibleDelegate")}
+            emptyText={t("delegation.field.noEligibleRecipient")}
             placeholder={t(
               complaintOnly
                 ? "delegation.field.complaintDelegatePick"

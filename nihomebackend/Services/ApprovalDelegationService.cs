@@ -265,11 +265,16 @@ public sealed class ApprovalDelegationService(
     public async Task<IReadOnlyList<ApprovalDelegationPersonResponse>> DelegatorsAsync(int callerUserId, CancellationToken ct = default)
     {
         if (!await IsAdministratorAsync(callerUserId, ct)) throw NotAdministrator();
-        return await db.Users.AsNoTracking()
+        var people = await db.Users.AsNoTracking()
             .Where(user => user.IsActive && user.RoleEntityId != null && !user.RoleEntity!.IsSystem)
             .OrderBy(user => user.FullName ?? user.Email)
             .Select(PersonOf)
             .ToListAsync(ct);
+        // The form offers the complaint scope only for a delegator who handles complaints.
+        var handlers = await permissions.FilterByRolePermissionsAsync(
+            people.Select(person => person.Id).ToList(), [ProjectComplaintService.HandlePermission], ct);
+        foreach (var person in people) person.CanHandleComplaints = handlers.Contains(person.Id);
+        return people;
     }
 
     public async Task<ApprovalDelegationResponse> CreateAsync(int callerUserId, CreateApprovalDelegationRequest request, CancellationToken ct = default)
