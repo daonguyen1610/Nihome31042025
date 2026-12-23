@@ -606,6 +606,7 @@ public static class SampleCrmDataSeeder
             },
         };
 
+        var added = new List<Vendor>();
         foreach (var vendor in samples)
         {
             if (db.Vendors.Any(existing => existing.VendorCode == vendor.VendorCode)) continue;
@@ -614,8 +615,11 @@ public static class SampleCrmDataSeeder
             vendor.CreatedAt = now;
             vendor.UpdatedAt = now;
             db.Vendors.Add(vendor);
+            added.Add(vendor);
         }
 
+        db.SaveChanges();
+        db.VendorApprovalEvents.AddRange(added.Where(x => x.ApprovedAt is not null).Select(VendorApprovalEvent.ForSample));
         db.SaveChanges();
     }
 

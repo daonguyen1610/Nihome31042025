@@ -81,6 +81,7 @@
   { "key": "proc.vendors.related.contract", "category": "proc", "vi": "Hợp đồng", "en": "Contract", "zh": "合同", "ja": "契約" },
   { "key": "proc.vendors.related.project", "category": "proc", "vi": "Dự án", "en": "Project", "zh": "项目", "ja": "プロジェクト" },
   { "key": "proc.vendors.related.empty", "category": "proc", "vi": "Chưa có hợp đồng hoặc dự án liên quan.", "en": "No related contracts or projects.", "zh": "暂无相关合同或项目。", "ja": "関連する契約またはプロジェクトはありません。" },
+  { "key": "proc.vendors.approval.identityHint", "category": "proc", "vi": "Đối tác đã được duyệt. Đổi tên công ty hoặc mã số thuế sẽ bỏ trạng thái duyệt, phải duyệt lại.", "en": "This supplier is approved. Changing the company name or tax code removes the approval, and it must be approved again.", "zh": "该供应商已获批准。修改公司名称或税号将取消批准，需重新批准。", "ja": "この仕入先は承認済みです。会社名または税番号を変更すると承認が解除され、再承認が必要です。" },
   { "key": "proc.vendors.history.empty", "category": "proc", "vi": "Chưa có lịch sử thay đổi.", "en": "No change history is available.", "zh": "暂无变更历史。", "ja": "変更履歴はありません。" },
   { "key": "proc.vendors.history.action.vendor.create", "category": "proc", "vi": "Đã tạo hồ sơ đối tác", "en": "Vendor profile created", "zh": "已创建供应商资料", "ja": "仕入先情報を作成" },
   { "key": "proc.vendors.history.action.vendor.update", "category": "proc", "vi": "Đã cập nhật hồ sơ đối tác", "en": "Vendor profile updated", "zh": "已更新供应商资料", "ja": "仕入先情報を更新" },

@@ -1170,6 +1170,18 @@ public class ContractService(
                 $"Báo giá {quote.Code} cần hồ sơ Tài chính đã duyệt cho đúng phiên bản {quote.Version} trước khi ký Hợp đồng.");
     }
 
+    /// <summary>A purchase contract not yet signed needs its supplier to still be approved and active.</summary>
+    internal static async Task EnsureVendorApprovedAsync(AppDbContext db, Contract entity, CancellationToken ct)
+    {
+        if (entity.Direction == ContractDirection.Downstream && entity.VendorId is { } vendorId &&
+            !await db.Vendors.AnyAsync(v => v.Id == vendorId && v.IsActive && v.ApprovedAt != null, ct))
+        {
+            throw new ContractValidationException(
+                "Nhà cung cấp chưa được duyệt hoặc đã ngừng hoạt động. Nhờ người có quyền Duyệt nhà cung cấp duyệt lại tại trang Nhà cung cấp, hoặc hủy hợp đồng.",
+                "CONTRACT_VENDOR_NOT_APPROVED");
+        }
+    }
+
     public async Task<ContractResponse?> TransitionStatusAsync(
         int id, ContractStatus newStatus, int callerUserId, bool canSeeAll, CancellationToken ct = default, string? rowVersion = null,
         string? reason = null)
@@ -1210,6 +1222,8 @@ public class ContractService(
         }
 
         EnsureTransitionAllowed(entity.Status, newStatus);
+        if (newStatus == ContractStatus.Signed)
+            await EnsureVendorApprovedAsync(db, entity, ct);
         if (newStatus == ContractStatus.Signed && entity.Direction == ContractDirection.Upstream &&
             entity.QuoteId.HasValue)
             await EnsureSourceQuoteFinanceReviewAsync(entity.QuoteId.Value, ct);

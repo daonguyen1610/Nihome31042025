@@ -446,7 +446,7 @@ export function RfqBidForm({
             className={rfqSelectClass}
           >
             <option value="">{t("rfq.choose")}</option>
-            {detail.vendors.map((v) => (
+            {detail.vendors.filter(isUsableVendor).map((v) => (
               <option key={v.id} value={v.id}>
                 {v.name}
               </option>
@@ -714,6 +714,16 @@ function CommercialPreview({
   );
 }
 
+/** Current bids of suppliers the server still accepts: approved and active. */
+function usableBids(detail: RfqDetail) {
+  return detail.bids.filter(
+    (bid) =>
+      bid.isCurrent &&
+      !bid.withdrawnAt &&
+      detail.vendors.some((vendor) => vendor.id === bid.vendorId && isUsableVendor(vendor)),
+  );
+}
+
 export function RfqEvaluationForm({
   detail,
   busy,
@@ -724,7 +734,7 @@ export function RfqEvaluationForm({
   onSave: (bidId: number, score: number, note: string) => void;
 }) {
   const { t } = useI18n();
-  const candidates = detail.bids.filter((bid) => bid.isCurrent && !bid.withdrawnAt);
+  const candidates = usableBids(detail);
   const [bidId, setBidId] = useState(candidates[0]?.id ?? 0);
   const selected = candidates.find((bid) => bid.id === bidId);
   const [score, setScore] = useState(String(selected?.commercialScore ?? 50));
@@ -863,10 +873,8 @@ export function RfqBatchAwardForm({
   const { t } = useI18n();
   const [nextKey, setNextKey] = useState(detail.lines.length + 1);
   const initialRows = detail.lines.map((line, index) => {
-    const bid = detail.bids.find(
+    const bid = usableBids(detail).find(
       (item) =>
-        item.isCurrent &&
-        !item.withdrawnAt &&
         (detail.scoring.commercialWeight === 0 || item.weightedScore !== null) &&
         item.lines.some((value) => value.rfqLineId === line.id),
     );
@@ -1004,10 +1012,8 @@ export function RfqBatchAwardForm({
             .map((row) => {
               const bid = detail.bids.find((item) => item.id === row.bidId);
               const vendor = detail.vendors.find((item) => item.id === bid?.vendorId);
-              const bids = detail.bids.filter(
+              const bids = usableBids(detail).filter(
                 (item) =>
-                  item.isCurrent &&
-                  !item.withdrawnAt &&
                   (detail.scoring.commercialWeight === 0 || item.weightedScore !== null) &&
                   item.lines.some((value) => value.rfqLineId === line.id),
               );

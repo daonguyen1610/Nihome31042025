@@ -91,6 +91,31 @@ public class VendorsControllerTests : IntegrationTestBase
 
         var waiting = await Client.GetStringAsync($"/api/vendors?isApproved=false&search={created.GetProperty("vendorCode").GetString()}");
         waiting.Should().Contain(created.GetProperty("vendorCode").GetString());
+
+        // The buyer cannot turn an approved record into another company and keep the approval.
+        var again = await ReadAsync(await Decide("approve", "Profile checked again", revoked.GetProperty("rowVersion").GetString()));
+        async Task<JsonElement> EditAsync(string companyName, string phone, string? rowVersion)
+        {
+            var response = await Client.PutAsJsonAsync($"/api/vendors/{id}", new
+            {
+                vendorCode = created.GetProperty("vendorCode").GetString(),
+                companyName,
+                phone,
+                vendorType = "Supplier",
+                isActive = true,
+                rowVersion,
+            });
+            response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+            return await ReadAsync(response);
+        }
+
+        await LoginAsRoleAsync("PROCUREMENT");
+        var samePeople = await EditAsync("Waiting supplier", "0907654321", again.GetProperty("rowVersion").GetString());
+        samePeople.GetProperty("isApproved").GetBoolean().Should().BeTrue();
+        var renamed = await EditAsync("Another company", "0907654321", samePeople.GetProperty("rowVersion").GetString());
+        renamed.GetProperty("isApproved").GetBoolean().Should().BeFalse();
+        renamed.GetProperty("approvalEvents").EnumerateArray().First().GetProperty("approved").GetBoolean()
+            .Should().BeFalse();
     }
 
     private Task LoginAsRoleAsync(string role) =>

@@ -18,6 +18,7 @@ public class VendorService(
     private const int MaxPageSize = 100;
     private const int MinApprovalNoteLength = 3;
     private const int MaxApprovalNoteLength = 1000;
+    private const string IdentityChangedNote = "Đổi tên công ty hoặc mã số thuế nên phải duyệt lại.";
 
     public async Task<VendorListResponse> ListAsync(
         VendorType? vendorType = null,
@@ -171,6 +172,13 @@ public class VendorService(
                 replacementUpload.ClaimedAt = DateTime.UtcNow;
             }
         }
+        // The approval was given to this company: another name or tax code must be approved again.
+        if (vendor.ApprovedAt is not null &&
+            (!string.Equals(vendor.CompanyName, companyName, StringComparison.OrdinalIgnoreCase) ||
+             !string.Equals(vendor.TaxCode, TrimOrNull(request.TaxCode), StringComparison.OrdinalIgnoreCase)))
+        {
+            RecordApproval(vendor, approve: false, callerUserId, IdentityChangedNote, DateTime.UtcNow);
+        }
         vendor.VendorCode = code;
         vendor.CompanyName = companyName;
         vendor.VendorType = request.VendorType!.Value;
@@ -204,6 +212,19 @@ public class VendorService(
         return await GetDetailAsync(id, callerUserId, ct);
     }
 
+    private void RecordApproval(Vendor vendor, bool approve, int actorUserId, string note, DateTime at)
+    {
+        vendor.ApprovedAt = approve ? at : null;
+        db.VendorApprovalEvents.Add(new VendorApprovalEvent
+        {
+            VendorId = vendor.Id,
+            Approved = approve,
+            ActorUserId = actorUserId,
+            At = at,
+            Note = note,
+        });
+    }
+
     public async Task<VendorResponse?> SetApprovalAsync(
         int id, bool approve, VendorApprovalRequest request, int callerUserId, CancellationToken ct = default)
     {
@@ -223,17 +244,9 @@ public class VendorService(
         CrmConcurrency.Apply(db, vendor, request.RowVersion);
 
         var now = DateTime.UtcNow;
-        vendor.ApprovedAt = approve ? now : null;
+        RecordApproval(vendor, approve, callerUserId, note, now);
         vendor.UpdatedByUserId = callerUserId;
         vendor.UpdatedAt = now;
-        db.VendorApprovalEvents.Add(new VendorApprovalEvent
-        {
-            VendorId = id,
-            Approved = approve,
-            ActorUserId = callerUserId,
-            At = now,
-            Note = note,
-        });
         // One SaveChanges: the status and its reason are written together or not at all.
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return await GetDetailAsync(id, callerUserId, ct);

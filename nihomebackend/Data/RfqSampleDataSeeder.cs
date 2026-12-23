@@ -35,6 +35,7 @@ public static class RfqSampleDataSeeder
             };
             db.Vendors.Add(alternative);
             db.SaveChanges();
+            db.VendorApprovalEvents.Add(VendorApprovalEvent.ForSample(alternative));
         }
         var vendors = new[] { primary, alternative };
         using var transaction = db.Database.IsRelational() ? db.Database.BeginTransaction() : null;

@@ -85,6 +85,7 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
 
         await ContractService.EnsureCustomerReadyAsync(db, entity.CustomerId, "Chưa gửi xem xét được Hợp đồng",
             "gửi lại", ct);
+        await ContractService.EnsureVendorApprovedAsync(db, entity, ct);
         var ceiling = await ceilings.CheckForSubmitAsync(entity, ct);
         if (ceiling is { Blocks: true })
             throw new ContractValidationException(

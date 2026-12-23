@@ -48,6 +48,15 @@ public enum VendorType
 /// <summary>One approve or revoke decision on the approved supplier list.</summary>
 public sealed class VendorApprovalEvent
 {
+    /// <summary>History line for a sample supplier that is seeded as already approved.</summary>
+    public static VendorApprovalEvent ForSample(Vendor vendor) => new()
+    {
+        VendorId = vendor.Id,
+        Approved = true,
+        At = vendor.ApprovedAt!.Value,
+        Note = "Dữ liệu mẫu: đã duyệt sẵn.",
+    };
+
     public long Id { get; set; }
     public int VendorId { get; set; }
     public Vendor? Vendor { get; set; }

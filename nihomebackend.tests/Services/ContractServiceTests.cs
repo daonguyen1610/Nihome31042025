@@ -570,6 +570,13 @@ public class ContractServiceTests : IDisposable
 
         first.ApprovedAt = null;
         await _db.SaveChangesAsync();
+        (await _db.Contracts.FindAsync(created.Id))!.Status = ContractStatus.Approved;
+        await _db.SaveChangesAsync();
+        refused = await Assert.ThrowsAsync<ContractValidationException>(
+            () => _sut.TransitionStatusAsync(created.Id, ContractStatus.Signed, 1, canSeeAll: true));
+        Assert.Equal("CONTRACT_VENDOR_NOT_APPROVED", refused.Code);
+        (await _db.Contracts.FindAsync(created.Id))!.Status = ContractStatus.Draft;
+        await _db.SaveChangesAsync();
         request.ContractNumber = created.ContractNumber;
         Assert.NotNull(await _sut.UpdateAsync(created.Id, request, 1, canSeeAll: true, canReassignOwner: true));
 
