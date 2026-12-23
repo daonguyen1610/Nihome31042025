@@ -27,13 +27,14 @@ public class VendorsController(
     public async Task<ActionResult<VendorListResponse>> List(
         [FromQuery] VendorType? vendorType,
         [FromQuery] bool? isActive,
+        [FromQuery] bool? isApproved,
         [FromQuery] string? search,
         [FromQuery] string? sortBy,
         [FromQuery] string? sortDirection,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken ct = default) =>
-        Ok(await service.ListAsync(vendorType, isActive, search, sortBy, sortDirection, page, pageSize, ct));
+        Ok(await service.ListAsync(vendorType, isActive, isApproved, search, sortBy, sortDirection, page, pageSize, ct));
 
     [HttpGet("{id:int}")]
     [RequirePermission("proc.vendors", "view")]
@@ -128,6 +129,52 @@ public class VendorsController(
         catch (VendorOperationException ex)
         {
             return BadRequest(new { message = ex.Message });
+        }
+        catch (CrmConcurrencyTokenException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (CrmConcurrencyException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+    }
+
+    [HttpPost("{id:int}/approve")]
+    [RequirePermission("proc.vendors", "approve")]
+    public Task<ActionResult<VendorResponse>> Approve(int id, VendorApprovalRequest request, CancellationToken ct) =>
+        SetApprovalAsync(id, true, request, ct);
+
+    [HttpPost("{id:int}/revoke")]
+    [RequirePermission("proc.vendors", "approve")]
+    public Task<ActionResult<VendorResponse>> Revoke(int id, VendorApprovalRequest request, CancellationToken ct) =>
+        SetApprovalAsync(id, false, request, ct);
+
+    private async Task<ActionResult<VendorResponse>> SetApprovalAsync(
+        int id, bool approve, VendorApprovalRequest request, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+
+        try
+        {
+            request.RowVersion = CrmConcurrency.ResolveRequestToken(Request, request.RowVersion);
+            var vendor = await service.SetApprovalAsync(id, approve, request, userId.Value, ct);
+            if (vendor is null) return NotFound();
+
+            audit.Log(new AuditEvent
+            {
+                Action = approve ? "vendor.approve" : "vendor.revoke",
+                ResourceType = EntityTypes.Vendor,
+                ResourceId = vendor.Id.ToString(),
+                Message = approve ? $"Vendor #{vendor.Id} approved." : $"Vendor #{vendor.Id} approval revoked.",
+            });
+            CrmConcurrency.SetResponseEntityTag(Response, vendor.RowVersion);
+            return Ok(vendor);
+        }
+        catch (VendorApprovalException ex)
+        {
+            return StatusCode(ex.Status, new { code = ex.Code, message = ex.Message });
         }
         catch (CrmConcurrencyTokenException ex)
         {

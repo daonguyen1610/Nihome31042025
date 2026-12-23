@@ -133,10 +133,10 @@ public sealed class RfqService(AppDbContext db, INotificationService notificatio
     public async Task<RfqReferenceResponse> ReferencesAsync(int projectId, CancellationToken ct)
     {
         var revisions = await SourceBoqs(projectId, true).Include(x => x.Lines).OrderByDescending(x => x.RevisionNumber).ToListAsync(ct);
-        var vendors = await db.Vendors.AsNoTracking().Where(x => x.IsActive &&
+        var vendors = await db.Vendors.AsNoTracking().Where(x => x.IsActive && x.ApprovedAt != null &&
             (x.VendorType == VendorType.Supplier || x.VendorType == VendorType.SubContractor || x.VendorType == VendorType.Both))
             .OrderBy(x => x.CompanyName).Select(x => new RfqVendorResponse(x.Id, x.CompanyName,
-                x.VendorType, x.IsActive, false, null, null)).ToListAsync(ct);
+                x.VendorType, x.IsActive, false, null, null, true)).ToListAsync(ct);
         var owners = await (await OwnersAsync(projectId, ct)).OrderBy(x => x.FullName).Select(x => new RfqUserOption(x.Id, x.FullName ?? x.PhoneNumber,
 x.RoleEntity != null ? x.RoleEntity.Code : x.Role.ToString(), x.RoleEntity != null ? x.RoleEntity.Name : x.Role.ToString(),
 x.RoleEntity != null ? x.RoleEntity.LabelKey : null,
@@ -183,6 +183,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         var vendors = await db.Vendors.Where(x => request.VendorIds.Contains(x.Id) && x.IsActive &&
             (x.VendorType == VendorType.Supplier || x.VendorType == VendorType.SubContractor || x.VendorType == VendorType.Both)).ToListAsync(ct);
         Require(vendors.Count == request.VendorIds.Count, "All invited vendors must be active suppliers or subcontractors.", VendorInactiveCode);
+        RequireUsable(vendors);
         Require(request.Lines.Count is > 0 and <= 500 && request.Lines.Select(x => x.ProjectBoqLineId).Distinct().Count() == request.Lines.Count,
             "Select 1 to 500 different BOQ lines.");
         Require(request.PriceWeight + request.LeadTimeWeight + request.VendorRatingWeight + request.CommercialWeight == 100m,
@@ -251,7 +252,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
                 Require(entity.Status == RfqStatus.Draft && entity.DueAt > DateTime.UtcNow, "Only a draft RFQ with a future due date can be issued.");
                 Require(await SourceBoqs(projectId, entity.SourceTenderId.HasValue).AnyAsync(x => x.Id == entity.SourceBoqRevisionId, ct), "The source BOQ is no longer approved.");
                 Require(await (await OwnersAsync(projectId, ct)).AnyAsync(x => x.Id == entity.OwnerUserId, ct), "The RFQ owner can no longer be assigned purchasing on this project.");
-                Require(entity.Invitations.All(x => x.Vendor.IsActive), "All invited vendors must still be active.", VendorInactiveCode);
+                RequireUsable(entity.Invitations.Select(x => x.Vendor).ToList());
                 entity.Status = RfqStatus.Issued;
                 entity.IssuedAt = DateTime.UtcNow;
                 foreach (var invitation in entity.Invitations)
@@ -301,7 +302,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             .Include(x => x.Rfq).ThenInclude(x => x.Lines)
             .SingleOrDefaultAsync(x => x.PortalTokenHash == hash, ct);
         if (invitation is null || invitation.PortalTokenExpiresAt < DateTime.UtcNow ||
-            invitation.Rfq.Status != RfqStatus.Issued || !invitation.Vendor.IsActive) return null;
+            invitation.Rfq.Status != RfqStatus.Issued || !invitation.Vendor.IsUsable) return null;
         invitation.LastPortalAccessAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         var packageDocuments = await db.RfqDocuments.AsNoTracking()
@@ -320,10 +321,10 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         CancellationToken ct)
     {
         var hash = HashPortalToken(token);
-        var invitation = await db.RfqInvitations.AsNoTracking().Include(x => x.Rfq)
+        var invitation = await db.RfqInvitations.AsNoTracking().Include(x => x.Rfq).Include(x => x.Vendor)
             .SingleOrDefaultAsync(x => x.PortalTokenHash == hash, ct);
         if (invitation is null || invitation.PortalTokenExpiresAt < DateTime.UtcNow ||
-            invitation.Rfq.Status != RfqStatus.Issued ||
+            invitation.Rfq.Status != RfqStatus.Issued || !invitation.Vendor.IsUsable ||
             !await db.RfqDocuments.AsNoTracking().AnyAsync(x => x.RfqId == invitation.RfqId &&
                 x.RfqBidId == null && x.ProjectDocument.SourceSlot != AwardEvidenceSlot && x.ProjectDocumentId == documentId, ct)) return null;
         var file = await documents.DownloadAsync(invitation.Rfq.OperationalProjectId, documentId,
@@ -335,10 +336,11 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         VendorPortalBidRequest request, CancellationToken ct)
     {
         var hash = HashPortalToken(token);
-        var invitation = await db.RfqInvitations.AsNoTracking().Include(x => x.Rfq)
+        var invitation = await db.RfqInvitations.AsNoTracking().Include(x => x.Rfq).Include(x => x.Vendor)
             .SingleOrDefaultAsync(x => x.PortalTokenHash == hash, ct);
+        // Answer like a dead link, so the supplier never sees the internal approval status.
         if (invitation is null || invitation.PortalTokenExpiresAt < DateTime.UtcNow ||
-            invitation.Rfq.Status != RfqStatus.Issued) return null;
+            invitation.Rfq.Status != RfqStatus.Issued || !invitation.Vendor.IsUsable) return null;
         var bidRequest = new RfqBidRequest
         {
             VendorId = invitation.VendorId,
@@ -403,7 +405,8 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         if (entity is null) return null;
         Require(entity.Status == RfqStatus.Issued && entity.DueAt > DateTime.UtcNow,
             "Invitations can be resent only for an issued RFQ before its deadline.");
-        foreach (var invitation in entity.Invitations)
+        // A stopped or unapproved supplier gets no new link.
+        foreach (var invitation in entity.Invitations.Where(x => x.Vendor.IsUsable))
         {
             if (!ContactValidation.IsValidEmail(invitation.Vendor.Email))
             {
@@ -430,7 +433,9 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         var entity = await LoadMutableAsync(projectId, id, request.RowVersion, ct);
         if (entity is null) return null;
         Require(entity.Status == RfqStatus.Issued && entity.DueAt >= DateTime.UtcNow, "Bids can only be submitted before the deadline of an issued RFQ.");
-        Require(entity.Invitations.Any(x => x.VendorId == request.VendorId && x.Vendor.IsActive), "Vendor must be active and invited to this RFQ.");
+        var invited = entity.Invitations.FirstOrDefault(x => x.VendorId == request.VendorId);
+        Require(invited is not null, "Vendor must be active and invited to this RFQ.");
+        RequireUsable([invited!.Vendor]);
         Require(request.ValidUntil.Kind != DateTimeKind.Unspecified && request.ValidUntil.ToUniversalTime() >= entity.DueAt && request.ValidUntil.ToUniversalTime() > DateTime.UtcNow, "Quote validity must include a timezone and cover the RFQ deadline.");
         Require(!string.IsNullOrWhiteSpace(request.PaymentTerms), "Payment terms are required.");
         Require(request.Lines.Count > 0 && request.Lines.Select(x => x.RfqLineId).Distinct().Count() == request.Lines.Count,
@@ -512,6 +517,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         var bid = CurrentBids(entity).SingleOrDefault(x => x.Id == request.BidId);
         Require(bid is not null && bid.WithdrawnAt is null && bid.ValidUntil >= DateTime.UtcNow,
             "Only a current, active quotation can be evaluated.");
+        RequireUsable([entity.Invitations.Single(x => x.VendorId == bid!.VendorId).Vendor]);
         bid!.CommercialScore = request.CommercialScore;
         bid.EvaluationNote = request.Note.Trim();
         bid.EvaluatedByUserId = actor;
@@ -551,10 +557,10 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             Require(rfqLines.ContainsKey(allocation.RfqLineId), "Every award allocation must reference a line in this RFQ.");
             Require(currentBids.TryGetValue(allocation.BidId, out var bid) &&
                 bid.WithdrawnAt is null && bid.ValidUntil >= DateTime.UtcNow &&
-                entity.Invitations.Any(x => x.VendorId == bid.VendorId && x.Vendor.IsActive) &&
                 bid.Lines.Any(x => x.RfqLineId == allocation.RfqLineId),
                 "Every award allocation must use a current, unexpired quote for that RFQ line.");
             var vendor = entity.Invitations.Single(x => x.VendorId == bid!.VendorId).Vendor;
+            RequireUsable([vendor]);
             Require(allocation.ContractType is ContractType.Supply or ContractType.Subcontract &&
                 (vendor.VendorType == VendorType.Both || allocation.ContractType == ContractType.Supply && vendor.VendorType == VendorType.Supplier ||
                  allocation.ContractType == ContractType.Subcontract && vendor.VendorType == VendorType.SubContractor),
@@ -806,7 +812,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
 
     /// <summary>Suppliers that are invited, active and hold a current quotation that is neither withdrawn nor expired.</summary>
     private static int QuotedVendorCount(Rfq entity) => CurrentBids(entity).Where(x => x.WithdrawnAt is null && x.ValidUntil >= DateTime.UtcNow &&
-        entity.Invitations.Any(v => v.VendorId == x.VendorId && v.Vendor.IsActive)).Select(x => x.VendorId).Distinct().Count();
+        entity.Invitations.Any(v => v.VendorId == x.VendorId && v.Vendor.IsUsable)).Select(x => x.VendorId).Distinct().Count();
 
     private static void Attach(Rfq entity, ProjectDocument document, RfqBid? bid, string? slot = null)
     {
@@ -1020,7 +1026,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
     {
         var current = CurrentBids(entity).ToList();
         var active = current.Where(x => x.WithdrawnAt is null && x.ValidUntil >= DateTime.UtcNow &&
-            entity.Invitations.Any(invitation => invitation.VendorId == x.VendorId && invitation.Vendor.IsActive)).ToList();
+            entity.Invitations.Any(invitation => invitation.VendorId == x.VendorId && invitation.Vendor.IsUsable)).ToList();
         var result = new Dictionary<(int BidId, int RfqLineId), ScoreComponents>();
         foreach (var line in entity.Lines)
         {
@@ -1052,6 +1058,17 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
     }
 
     private const string VendorInactiveCode = "RFQ_VENDOR_INACTIVE";
+    private const string VendorNotApprovedCode = "RFQ_VENDOR_NOT_APPROVED";
+
+    /// <summary>Stopped suppliers are reported first, then those missing from the approved list.</summary>
+    private static void RequireUsable(IReadOnlyCollection<Vendor> vendors)
+    {
+        Require(vendors.All(x => x.IsActive), "All invited vendors must still be active.", VendorInactiveCode);
+        var unapproved = string.Join(", ", vendors.Where(x => x.ApprovedAt is null).Select(x => x.CompanyName));
+        if (unapproved.Length > 0)
+            throw new ProcurementOperationException(
+                $"Not on the approved supplier list: {unapproved}.", VendorNotApprovedCode, new { vendors = unapproved });
+    }
 
     private static void Require(bool condition, string message, string? code = null)
     {
@@ -1067,7 +1084,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
     }
     private static IEnumerable<RfqBid> CurrentBids(Rfq entity) => entity.Bids.GroupBy(x => x.VendorId).Select(x => x.MaxBy(b => b.Revision)!);
     private static bool Eligible(Rfq entity, RfqBid bid) => bid.WithdrawnAt is null && bid.ValidUntil >= DateTime.UtcNow &&
-        bid.Lines.Count == entity.Lines.Count && entity.Invitations.Any(x => x.VendorId == bid.VendorId && x.Vendor.IsActive);
+        bid.Lines.Count == entity.Lines.Count && entity.Invitations.Any(x => x.VendorId == bid.VendorId && x.Vendor.IsUsable);
 
     private static RfqDetailResponse Map(Rfq entity, IReadOnlyDictionary<int, decimal>? vendorRatings = null,
         IReadOnlyList<RfqMaterialRequestOptionResponse>? materialRequests = null)
@@ -1095,13 +1112,13 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             entity.DueAt < DateTime.UtcNow && entity.Status is RfqStatus.Issued or RfqStatus.UnderEvaluation, CrmConcurrency.Encode(entity.RowVersion),
             entity.SourceTenderId, entity.SourceTender?.Code);
         var validLines = current.Where(x => x.WithdrawnAt is null && x.ValidUntil >= DateTime.UtcNow &&
-            entity.Invitations.Any(v => v.VendorId == x.VendorId && v.Vendor.IsActive)).SelectMany(x => x.Lines).ToList();
+            entity.Invitations.Any(v => v.VendorId == x.VendorId && v.Vendor.IsUsable)).SelectMany(x => x.Lines).ToList();
         return new(header, entity.Currency, entity.Note,
             entity.Lines.OrderBy(x => x.Id).Select(x => new RfqLineResponse(x.Id, x.ProjectBoqLineId, x.ItemCode, x.Description, x.Unit,
                 x.Quantity, x.BudgetUnitPrice, validLines.Where(l => l.RfqLineId == x.Id).Select(l => (decimal?)(l.UnitPrice * l.RfqBid.ExchangeRateToVnd)).Min())).ToList(),
             entity.Invitations.OrderBy(x => x.Id).Select(x => new RfqVendorResponse(x.VendorId, x.VendorName,
                 x.Vendor.VendorType, x.Vendor.IsActive, x.PortalTokenHash != null, Utc(x.InvitationSentAt),
-                x.InvitationDeliveryError)).ToList(),
+                x.InvitationDeliveryError, x.Vendor.ApprovedAt != null)).ToList(),
             entity.Bids.OrderByDescending(x => x.SubmittedAt).ThenByDescending(x => x.Id).Select(x => new RfqBidResponse(x.Id, x.VendorId, x.Revision,
                 x.LeadTimeDays, x.PaymentTerms, Utc(x.ValidUntil), x.Note, Utc(x.SubmittedAt),
                 x.SubmittedViaPortal

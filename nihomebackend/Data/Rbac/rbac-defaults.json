@@ -140,6 +140,7 @@
     { "module": "proc.vendors", "action": "view" },
     { "module": "proc.vendors", "action": "manage" },
     { "module": "proc.vendors", "action": "export" },
+    { "module": "proc.vendors", "action": "approve" },
     { "module": "proc.rfqs", "action": "view" },
     { "module": "proc.rfqs", "action": "manage" },
     { "module": "proc.rfqs", "action": "export" },
@@ -438,7 +439,7 @@
       ]
     },
     "DESIGN_MANAGER": {
-      "deny": ["design.records.hard-delete", "design.projects.close", "construction.diary.purge"],
+      "deny": ["design.records.hard-delete", "design.projects.close", "construction.diary.purge", "proc.vendors.approve"],
       "patterns": ["construction.rfis.answer",
         "work.daily-reports.review",
         "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.shop-drawings.manage",
@@ -641,6 +642,7 @@
       ]
     },
     "PROCUREMENT": {
+      "deny": ["proc.vendors.approve"],
       "patterns": ["proc.equipment.view", "proc.equipment.manage", "proc.equipment.handle", "proc.purchasing.be-buyer",
         "proc.ifc.view", "construction.material-samples.view", "proc.ifc.acknowledge",
         "dashboard.view",
@@ -732,6 +734,7 @@
       "patterns": ["dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.rfis.create", "construction.shop-drawings.manage", "processes.view", "master-data.view", "workflow.view", "operations.projects.view", "operations.meetings.view", "operations.complaints.view", "work.packages.view", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "crm.contracts.view", "proc.boq.view", "proc.boq.forecast", "design.basic.view", "design.shop.view", "construction.resource-request.view", "construction.resource-request.create", "construction.qs.view", "construction.qs.create", "construction.variation-orders.view", "construction.variation-orders.create", "profile.me.*", "operations.complaints.create"]
     },
     "TENDER_QS": {
+      "deny": ["proc.vendors.approve"],
       "patterns": ["dashboard.view", "content.projects.view", "processes.view", "master-data.view", "workflow.view", "operations.projects.view", "operations.meetings.view", "operations.complaints.view", "work.packages.view", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "crm.quotes.view", "crm.tenders.view", "crm.contracts.view", "proc.vendors.*", "proc.boq.view", "proc.boq.manage", "design.basic.view", "design.shop.view", "profile.me.*", "operations.complaints.create"]
     },
     "BGD": {

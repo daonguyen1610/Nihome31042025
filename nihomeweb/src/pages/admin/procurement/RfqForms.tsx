@@ -21,6 +21,7 @@ import type {
   RfqFile,
   RfqReferences,
 } from "@/services/rfqApi";
+import { isUsableVendor, unusableVendorKey } from "@/services/rfqApi";
 import { formatNumber, numberFormatter } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 
@@ -104,7 +105,7 @@ export function RfqDraftForm({
   const [error, setError] = useState("");
   const revision = references.revisions.find((x) => x.id === revisionId);
   // Invited suppliers who have since stopped: listed so they can be unticked, never ticked again.
-  const stoppedVendors = detail?.vendors.filter((x) => !x.isActive) ?? [];
+  const stoppedVendors = detail?.vendors.filter((x) => !isUsableVendor(x)) ?? [];
   const availableVendors = references.vendors.filter(
     (v) => !stoppedVendors.some((x) => x.id === v.id),
   );
@@ -272,7 +273,7 @@ export function RfqDraftForm({
           )}
           {selectedStopped > 0 && (
             <p id="stopped-vendor-hint" className="text-sm text-warning-strong">
-              {t("rfq.validation.stoppedVendor")}
+              {t("rfq.validation.unusableVendor")}
             </p>
           )}
           <div className="grid gap-2 rounded-lg border p-3 sm:max-h-48 sm:grid-cols-2 sm:overflow-auto">
@@ -285,10 +286,10 @@ export function RfqDraftForm({
                   type="checkbox"
                   className="h-4 w-4 shrink-0"
                   aria-describedby={
-                    !v.isActive && vendors.includes(v.id) ? "stopped-vendor-hint" : undefined
+                    !isUsableVendor(v) && vendors.includes(v.id) ? "stopped-vendor-hint" : undefined
                   }
                   checked={vendors.includes(v.id)}
-                  disabled={!v.isActive && !vendors.includes(v.id)}
+                  disabled={!isUsableVendor(v) && !vendors.includes(v.id)}
                   onChange={(e) =>
                     setVendors(
                       e.target.checked ? [...vendors, v.id] : vendors.filter((id) => id !== v.id),
@@ -296,9 +297,9 @@ export function RfqDraftForm({
                   }
                 />
                 <span className="min-w-0 [overflow-wrap:anywhere]">{v.name}</span>
-                {!v.isActive && (
+                {!isUsableVendor(v) && (
                   <span className="shrink-0 text-sm font-medium text-warning-strong">
-                    {t("rfq.vendor.stopped")}
+                    {t(unusableVendorKey(v))}
                   </span>
                 )}
               </label>

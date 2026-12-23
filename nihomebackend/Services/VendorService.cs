@@ -16,10 +16,13 @@ public class VendorService(
     IAuditLogger? audit = null) : IVendorService
 {
     private const int MaxPageSize = 100;
+    private const int MinApprovalNoteLength = 3;
+    private const int MaxApprovalNoteLength = 1000;
 
     public async Task<VendorListResponse> ListAsync(
         VendorType? vendorType = null,
         bool? isActive = null,
+        bool? isApproved = null,
         string? search = null,
         string? sortBy = null,
         string? sortDirection = null,
@@ -33,6 +36,7 @@ public class VendorService(
         var query = db.Vendors.AsNoTracking().AsQueryable();
         if (vendorType.HasValue) query = query.Where(v => v.VendorType == vendorType.Value);
         if (isActive.HasValue) query = query.Where(v => v.IsActive == isActive.Value);
+        if (isApproved.HasValue) query = query.Where(v => (v.ApprovedAt != null) == isApproved.Value);
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -200,6 +204,41 @@ public class VendorService(
         return await GetDetailAsync(id, callerUserId, ct);
     }
 
+    public async Task<VendorResponse?> SetApprovalAsync(
+        int id, bool approve, VendorApprovalRequest request, int callerUserId, CancellationToken ct = default)
+    {
+        var note = request.Note?.Trim() ?? string.Empty;
+        if (note.Length is < MinApprovalNoteLength or > MaxApprovalNoteLength)
+            throw new VendorApprovalException(400, "VENDOR_APPROVAL_NOTE_INVALID",
+                $"Ghi chú cần từ {MinApprovalNoteLength} đến {MaxApprovalNoteLength:N0} ký tự.");
+        var vendor = await db.Vendors.FirstOrDefaultAsync(v => v.Id == id, ct);
+        if (vendor is null) return null;
+        if (approve && !vendor.IsActive)
+            throw new VendorApprovalException(409, "VENDOR_INACTIVE",
+                "Nhà cung cấp đã ngừng hoạt động. Bật hoạt động lại trước khi duyệt.");
+        if (approve && vendor.ApprovedAt is not null)
+            throw new VendorApprovalException(409, "VENDOR_ALREADY_APPROVED", "Nhà cung cấp đã được duyệt.");
+        if (!approve && vendor.ApprovedAt is null)
+            throw new VendorApprovalException(409, "VENDOR_NOT_APPROVED", "Nhà cung cấp chưa được duyệt nên không có gì để thu hồi.");
+        CrmConcurrency.Apply(db, vendor, request.RowVersion);
+
+        var now = DateTime.UtcNow;
+        vendor.ApprovedAt = approve ? now : null;
+        vendor.UpdatedByUserId = callerUserId;
+        vendor.UpdatedAt = now;
+        db.VendorApprovalEvents.Add(new VendorApprovalEvent
+        {
+            VendorId = id,
+            Approved = approve,
+            ActorUserId = callerUserId,
+            At = now,
+            Note = note,
+        });
+        // One SaveChanges: the status and its reason are written together or not at all.
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        return await GetDetailAsync(id, callerUserId, ct);
+    }
+
     private async Task EnsureUniqueAsync(string code, string companyName, int? existingId, CancellationToken ct)
     {
         if (await db.Vendors.AsNoTracking().AnyAsync(v => v.VendorCode == code && v.Id != existingId, ct))
@@ -300,6 +339,16 @@ public class VendorService(
                     ApprovedAt = item.ApprovedAt,
                 }).ToListAsync(ct);
         }
+        response.ApprovalEvents = await db.VendorApprovalEvents.AsNoTracking()
+            .Where(item => item.VendorId == id)
+            .OrderByDescending(item => item.At).ThenByDescending(item => item.Id)
+            .Select(item => new VendorApprovalEventResponse
+            {
+                Approved = item.Approved,
+                ActorName = item.Actor != null ? item.Actor.FullName : null,
+                At = item.At,
+                Note = item.Note,
+            }).ToListAsync(ct);
         var resourceId = id.ToString(System.Globalization.CultureInfo.InvariantCulture);
         response.History = await (
             from item in db.AuditLogs.AsNoTracking()
@@ -335,6 +384,7 @@ public class VendorService(
         CapabilityFileUrl = vendor.CapabilityFileUrl,
         DriveFolder = vendor.DriveFolder,
         IsActive = vendor.IsActive,
+        IsApproved = vendor.ApprovedAt is not null,
         CreatedByUserId = vendor.CreatedByUserId,
         CreatedByName = createdByName,
         CreatedAt = vendor.CreatedAt,

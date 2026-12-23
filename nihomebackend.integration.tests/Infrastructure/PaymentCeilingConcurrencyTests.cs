@@ -26,7 +26,7 @@ public sealed class PaymentCeilingConcurrencyTests
             var user = new ApplicationUser { PhoneNumber = "0911000007", FullName = "Kế toán", PasswordHash = "x" };
             setup.Add(user);
             await setup.SaveChangesAsync();
-            var vendor = new Vendor { VendorCode = "NCC-1", CompanyName = "Nhà cung cấp", CreatedByUserId = user.Id };
+            var vendor = new Vendor { ApprovedAt = DateTime.UtcNow, VendorCode = "NCC-1", CompanyName = "Nhà cung cấp", CreatedByUserId = user.Id };
             setup.Add(vendor);
             await setup.SaveChangesAsync();
             var customer = new Customer { Name = "Chủ đầu tư" };

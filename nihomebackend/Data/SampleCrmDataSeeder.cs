@@ -562,6 +562,7 @@ public static class SampleCrmDataSeeder
         {
             new Vendor
             {
+                ApprovedAt = DateTime.UtcNow,
                 VendorCode = "NCC-ELECTRIC-01",
                 CompanyName = "Công ty Thiết bị Điện Đông Á",
                 VendorType = VendorType.Supplier,
@@ -576,6 +577,7 @@ public static class SampleCrmDataSeeder
             },
             new Vendor
             {
+                ApprovedAt = DateTime.UtcNow,
                 VendorCode = "TP-MEP-01",
                 CompanyName = "Công ty Cơ điện Minh Phát",
                 VendorType = VendorType.SubContractor,
@@ -590,6 +592,7 @@ public static class SampleCrmDataSeeder
             },
             new Vendor
             {
+                ApprovedAt = DateTime.UtcNow,
                 VendorCode = "DT-FINISH-01",
                 CompanyName = "Nội thất Hoàn Thiện Việt",
                 VendorType = VendorType.Both,

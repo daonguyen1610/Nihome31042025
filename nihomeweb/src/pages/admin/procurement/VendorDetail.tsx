@@ -11,6 +11,8 @@ import {
   Pencil,
   Phone,
   Trash2,
+  ShieldCheck,
+  ShieldOff,
 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -41,6 +43,7 @@ import {
   type VendorResponse,
 } from "@/services/adminApi";
 import VendorForm from "./VendorForm";
+import { ReasonDialog } from "@/components/admin/ReasonDialog";
 import { formatDateTime } from "@/lib/displaySettings";
 
 export default function VendorDetail() {
@@ -51,6 +54,8 @@ export default function VendorDetail() {
   const { has } = usePermissions();
   const { toast } = useToast();
   const canManage = has(ADMIN_PERMS.vendorsManage);
+  const canApprove = has(ADMIN_PERMS.vendorsApprove);
+  const [deciding, setDeciding] = useState(false);
   const [vendor, setVendor] = useState<VendorResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -90,6 +95,23 @@ export default function VendorDetail() {
     setVendor(data);
     setEditing(false);
     toast({ title: t("proc.vendors.updated") });
+  };
+
+  const decide = async (note: string) => {
+    if (!vendor) return;
+    const approve = !vendor.isApproved;
+    try {
+      const { data } = await adminApi.setVendorApproval(vendor.id, approve, {
+        note,
+        rowVersion: vendor.rowVersion,
+      });
+      setVendor(data);
+      setDeciding(false);
+      toast({ title: t(approve ? "proc.vendors.approved" : "proc.vendors.revoked") });
+    } catch (decisionError) {
+      toast({ title: uiError(decisionError) || t("common.error"), variant: "destructive" });
+      return false;
+    }
   };
 
   const openDelete = async () => {
@@ -179,6 +201,11 @@ export default function VendorDetail() {
                           : "proc.vendors.status.inactive",
                       )}
                     </StatusPill>
+                    <StatusPill tone={vendor.isApproved ? "success" : "warning"}>
+                      {t(
+                        vendor.isApproved ? "proc.vendors.isApproved" : "proc.vendors.notApproved",
+                      )}
+                    </StatusPill>
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono font-semibold text-warning-strong">
@@ -190,28 +217,54 @@ export default function VendorDetail() {
                     </span>
                   </div>
                 </div>
-                {canManage && (
-                  <div className="flex shrink-0 gap-2">
-                    <Button onClick={() => setEditing(true)} className="gap-2">
-                      <Pencil className="h-4 w-4" />
-                      {t("common.edit")}
-                    </Button>
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  {canApprove && (vendor.isApproved || vendor.isActive) && (
                     <Button
-                      variant="destructiveOutline"
-                      onClick={() => void openDelete()}
+                      variant={vendor.isApproved ? "outline" : "default"}
+                      onClick={() => setDeciding(true)}
                       className="gap-2"
                     >
-                      <Trash2 className="h-4 w-4" />
-                      {t("common.delete")}
+                      {vendor.isApproved ? (
+                        <ShieldOff className="h-4 w-4" />
+                      ) : (
+                        <ShieldCheck className="h-4 w-4" />
+                      )}
+                      {t(vendor.isApproved ? "proc.vendors.revoke" : "proc.vendors.approve")}
                     </Button>
-                  </div>
-                )}
+                  )}
+                  {canManage && (
+                    <>
+                      <Button
+                        variant={canApprove && !vendor.isApproved ? "outline" : "default"}
+                        onClick={() => setEditing(true)}
+                        className="gap-2"
+                      >
+                        <Pencil className="h-4 w-4" />
+                        {t("common.edit")}
+                      </Button>
+                      <Button
+                        variant="destructiveOutline"
+                        onClick={() => void openDelete()}
+                        className="gap-2"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        {t("common.delete")}
+                      </Button>
+                    </>
+                  )}
+                </div>
               </div>
             </section>
 
             {!vendor.isActive && (
               <div className="rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-warning-strong">
                 {t("proc.vendors.inactiveWarning")}
+              </div>
+            )}
+
+            {vendor.isActive && !vendor.isApproved && (
+              <div className="rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-warning-strong">
+                {t(canApprove ? "proc.vendors.unapprovedWarning" : "proc.vendors.unapprovedAsk")}
               </div>
             )}
 
@@ -421,6 +474,42 @@ export default function VendorDetail() {
                 )}
               </div>
             </section>
+
+            <section className="overflow-hidden rounded-xl border border-border/80 bg-card erp-surface">
+              <div className="flex items-center gap-2.5 border-b border-border/80 bg-workspace/85 px-5 py-3">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-muted text-muted-foreground ring-1 ring-inset ring-border">
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
+                </span>
+                <h2 className="text-sm font-semibold">{t("proc.vendors.section.approval")}</h2>
+              </div>
+              <div className="divide-y divide-border/80">
+                {(vendor.approvalEvents ?? []).map((item, index) => (
+                  <div key={index} className="px-5 py-3 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium">
+                        {t(
+                          item.approved
+                            ? "proc.vendors.approval.approved"
+                            : "proc.vendors.approval.revoked",
+                        )}
+                        {item.actorName && ` · ${item.actorName}`}
+                      </span>
+                      <time className="font-mono text-xs text-muted-foreground">
+                        {formatDateTime(item.at)}
+                      </time>
+                    </div>
+                    <p className="mt-1 whitespace-pre-line break-words text-xs text-muted-foreground">
+                      {item.note}
+                    </p>
+                  </div>
+                ))}
+                {(vendor.approvalEvents ?? []).length === 0 && (
+                  <p className="px-5 py-4 text-sm text-muted-foreground">
+                    {t("proc.vendors.approval.empty")}
+                  </p>
+                )}
+              </div>
+            </section>
           </>
         )}
       </div>
@@ -439,6 +528,23 @@ export default function VendorDetail() {
           )}
         </DialogContent>
       </Dialog>
+      {vendor && (
+        <ReasonDialog
+          open={deciding}
+          title={t(vendor.isApproved ? "proc.vendors.revoke" : "proc.vendors.approve")}
+          confirmLabel={t(vendor.isApproved ? "proc.vendors.revoke" : "proc.vendors.approve")}
+          label={t("proc.vendors.approval.note")}
+          placeholder={t(
+            vendor.isApproved
+              ? "proc.vendors.approval.revokeExample"
+              : "proc.vendors.approval.approveExample",
+          )}
+          minLength={3}
+          maxLength={1000}
+          onCancel={() => setDeciding(false)}
+          onConfirm={decide}
+        />
+      )}
       <DeletionImpactDialog
         open={confirmDelete}
         impact={deleteImpact}

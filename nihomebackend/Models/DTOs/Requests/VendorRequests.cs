@@ -57,3 +57,10 @@ public sealed class DiscardVendorDocumentRequest
     [Required]
     public Guid? ClaimToken { get; set; }
 }
+
+public sealed class VendorApprovalRequest
+{
+    /// <summary>The evaluation basis when approving, the reason when revoking.</summary>
+    public string? Note { get; set; }
+    public string? RowVersion { get; set; }
+}

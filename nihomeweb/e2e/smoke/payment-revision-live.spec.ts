@@ -1,6 +1,7 @@
 import { approveContractReview, uploadSignedContractScan } from "../fixtures/contracts";
 import { randomUUID } from "node:crypto";
 import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
+import { approveVendor } from "../fixtures/vendors";
 import { createOwnCustomer } from "../fixtures/designProjects";
 
 test("a request whose QS is superseded is revised, rechecked and waits for the weekly run", async ({
@@ -60,7 +61,7 @@ test("a request whose QS is superseded is revised, rechecked and waits for the w
     },
   });
   expect(vendorResponse.status(), await vendorResponse.text()).toBe(201);
-  const vendorId = (await vendorResponse.json()).id as number;
+  const vendorId = (await approveVendor(api, await vendorResponse.json())).id as number;
   async function userId(role: string, phoneNumber: string) {
     const response = await api.get(`/api/users?role=${role}&search=${phoneNumber}&take=10`, {
       headers: adminHeaders,

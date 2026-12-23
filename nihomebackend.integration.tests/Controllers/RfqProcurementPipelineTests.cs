@@ -623,6 +623,7 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
         };
         var vendors = new[] { "Primary supplier", "Alternative supplier" }.Select(name => new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = UniqueSlug("NCC-PIPE"),
             CompanyName = name,
             VendorType = vendorType,

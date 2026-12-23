@@ -761,7 +761,7 @@ public class ContractService(
         await closureInvariant.EnsureContractMutationPreservesWonAsync(
             entity, req.OpportunityId, req.CustomerId, req.Status, req.SignedDate, deleting: false, ct: ct);
 
-        var customerOwnerUserId = await ValidateReferencesAsync(req, ct);
+        var customerOwnerUserId = await ValidateReferencesAsync(req, ct, entity.VendorId);
         if ((entity.SourceContractId.HasValue || await db.Contracts.AnyAsync(x => x.SourceContractId == id, ct) ||
             await db.Opportunities.AnyAsync(x => x.SourceContractId == id, ct)) &&
             (req.CustomerId != entity.CustomerId || req.Direction != entity.Direction))
@@ -1802,9 +1802,10 @@ public class ContractService(
             .SingleOrDefaultAsync(ct);
     }
 
-    private async Task<int?> ValidateReferencesAsync(UpsertContractRequest req, CancellationToken ct)
+    private async Task<int?> ValidateReferencesAsync(
+        UpsertContractRequest req, CancellationToken ct, int? currentVendorId = null)
     {
-        await ValidateClassificationAsync(req, ct);
+        await ValidateClassificationAsync(req, currentVendorId, ct);
         var customer = await db.Customers.AsNoTracking()
             .Where(customer => customer.Id == req.CustomerId)
             .Select(customer => new { customer.OwnerUserId })
@@ -1914,6 +1915,7 @@ public class ContractService(
 
     private async Task ValidateClassificationAsync(
         UpsertContractRequest request,
+        int? currentVendorId,
         CancellationToken ct)
     {
         if (request.Type == ContractType.Unclassified)
@@ -1959,12 +1961,19 @@ public class ContractService(
 
         var vendor = await db.Vendors.AsNoTracking()
             .Where(item => item.Id == request.VendorId.Value)
-            .Select(item => new { item.VendorType, item.IsActive })
+            .Select(item => new { item.VendorType, item.IsActive, item.ApprovedAt })
             .SingleOrDefaultAsync(ct);
         if (vendor is null || !vendor.IsActive)
         {
             throw new ContractValidationException(
                 "Đối tác không tồn tại hoặc đã ngừng hoạt động.");
+        }
+        // Only a new choice needs approval, so a contract already signed stays editable after a revoke.
+        if (vendor.ApprovedAt is null && request.VendorId != currentVendorId)
+        {
+            throw new ContractValidationException(
+                "Đối tác chưa có trong danh sách được duyệt. Hãy chọn đối tác đã duyệt, hoặc nhờ người có quyền Duyệt nhà cung cấp duyệt tại trang Nhà cung cấp.",
+                "CONTRACT_VENDOR_NOT_APPROVED");
         }
         if (request.Type == ContractType.Supply &&
             vendor.VendorType is not (VendorType.Supplier or VendorType.Both))

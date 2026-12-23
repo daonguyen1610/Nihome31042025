@@ -136,7 +136,7 @@ public class PaymentBatchServiceTests
                 Value = 1_000_000m,
                 OperationalProject = new OperationalProject { Code = $"PJ-{index}", Name = $"Project {index}" },
             },
-            Vendor = new Vendor { VendorCode = $"V-{index}", CompanyName = $"Vendor {index}" },
+            Vendor = new Vendor { ApprovedAt = DateTime.UtcNow, VendorCode = $"V-{index}", CompanyName = $"Vendor {index}" },
             SupplierInvoiceNumber = $"INV-{index}",
             InvoiceDate = new DateOnly(2026, 8, 1),
             InvoiceAmount = 1000m * index,

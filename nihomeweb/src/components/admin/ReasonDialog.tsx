@@ -19,6 +19,7 @@ export function ReasonDialog({
   description,
   label,
   maxLength,
+  minLength = 1,
   onCancel,
   onConfirm,
 }: {
@@ -32,11 +33,15 @@ export function ReasonDialog({
   /** The question the field answers; the title names the field when there is none. */
   label?: string;
   maxLength?: number;
+  minLength?: number;
   onCancel: () => void;
-  onConfirm: (reason: string) => void;
+  /** Resolve to false to keep the typed reason for a retry. */
+  onConfirm: (reason: string) => void | Promise<boolean | void>;
 }) {
   const { t } = useI18n();
   const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const tooShort = reason.trim().length < minLength;
   const close = () => {
     setReason("");
     onCancel();
@@ -46,13 +51,15 @@ export function ReasonDialog({
       <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
         <form
           className="space-y-4"
-          onSubmit={(event) => {
+          onSubmit={async (event) => {
             event.preventDefault();
             // The dialog is portalled but React still bubbles submit to a form that opened it.
             event.stopPropagation();
-            if (!reason.trim()) return;
-            onConfirm(reason);
-            setReason("");
+            if (tooShort || busy) return;
+            setBusy(true);
+            const saved = await onConfirm(reason);
+            setBusy(false);
+            if (saved !== false) setReason("");
           }}
         >
           <DialogHeader>
@@ -73,7 +80,7 @@ export function ReasonDialog({
             <Button type="button" variant="outline" onClick={close}>
               {t("common.cancel")}
             </Button>
-            <Button type="submit" disabled={!reason.trim()}>
+            <Button type="submit" disabled={tooShort || busy}>
               {confirmLabel}
             </Button>
           </DialogFooter>

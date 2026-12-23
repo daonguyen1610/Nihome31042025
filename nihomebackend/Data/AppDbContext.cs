@@ -72,6 +72,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ContractReminder> ContractReminders => Set<ContractReminder>();
     public DbSet<CustomerDocument> CustomerDocuments => Set<CustomerDocument>();
     public DbSet<VendorDocumentUpload> VendorDocumentUploads => Set<VendorDocumentUpload>();
+    public DbSet<VendorApprovalEvent> VendorApprovalEvents => Set<VendorApprovalEvent>();
     public DbSet<Opportunity> Opportunities => Set<Opportunity>();
     public DbSet<OpportunityActivity> OpportunityActivities => Set<OpportunityActivity>();
     public DbSet<OpportunityAssessment> OpportunityAssessments => Set<OpportunityAssessment>();
@@ -839,6 +840,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(v => v.UpdatedByUserId)
                 .OnDelete(DeleteBehavior.SetNull);
             b.Property(v => v.RowVersion).IsRowVersion();
+        });
+
+        modelBuilder.Entity<VendorApprovalEvent>(b =>
+        {
+            b.ToTable("procurement_vendor_approval_events");
+            b.HasKey(item => item.Id);
+            b.Property(item => item.Note).HasMaxLength(1000).IsRequired();
+            b.HasIndex(item => item.VendorId);
+            b.HasOne(item => item.Vendor).WithMany().HasForeignKey(item => item.VendorId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(item => item.Actor).WithMany().HasForeignKey(item => item.ActorUserId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<VendorDocumentUpload>(b =>

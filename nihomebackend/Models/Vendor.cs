@@ -16,6 +16,10 @@ public class Vendor : IConcurrencyTracked
     public string? CapabilityFileUrl { get; set; }
     public string? DriveFolder { get; set; }
     public bool IsActive { get; set; } = true;
+    /// <summary>Set while the supplier is on the approved list; null when never approved or revoked.</summary>
+    public DateTime? ApprovedAt { get; set; }
+    /// <summary>Only a usable supplier may be asked for a price or be given a new contract.</summary>
+    public bool IsUsable => IsActive && ApprovedAt is not null;
     public int CreatedByUserId { get; set; }
     public ApplicationUser? CreatedBy { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
@@ -30,6 +34,19 @@ public enum VendorType
     Supplier = 0,
     SubContractor = 1,
     Both = 2,
+}
+
+/// <summary>One approve or revoke decision on the approved supplier list.</summary>
+public sealed class VendorApprovalEvent
+{
+    public long Id { get; set; }
+    public int VendorId { get; set; }
+    public Vendor? Vendor { get; set; }
+    public bool Approved { get; set; }
+    public int? ActorUserId { get; set; }
+    public ApplicationUser? Actor { get; set; }
+    public DateTime At { get; set; } = DateTime.UtcNow;
+    public string Note { get; set; } = string.Empty;
 }
 
 public sealed class VendorDocumentUpload

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NihomeBackend.Models;
@@ -47,6 +48,56 @@ public class VendorsControllerTests : IntegrationTestBase
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
+
+    [Fact]
+    public async Task Approval_IsDecidedByTheHeadOfProcurement_AndKeptInHistory()
+    {
+        await LoginAsRoleAsync("ADMIN");
+        var createdResponse = await Client.PostAsJsonAsync("/api/vendors", new
+        {
+            vendorCode = $"APPR-{Guid.NewGuid():N}"[..14],
+            companyName = "Waiting supplier",
+            phone = "0901234567",
+            vendorType = "Supplier",
+        });
+        createdResponse.StatusCode.Should().Be(HttpStatusCode.Created, await createdResponse.Content.ReadAsStringAsync());
+        var created = await ReadAsync(createdResponse);
+        created.GetProperty("isApproved").GetBoolean().Should().BeFalse();
+        var id = created.GetProperty("id").GetInt32();
+        var version = created.GetProperty("rowVersion").GetString();
+        Task<HttpResponseMessage> Decide(string action, string note, string? rowVersion) =>
+            Client.PostAsJsonAsync($"/api/vendors/{id}/{action}", new { note, rowVersion });
+
+        await LoginAsRoleAsync("PROCUREMENT");
+        (await Decide("approve", "Profile checked", version)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await LoginAsRoleAsync("DEPT_HEAD:PROCUREMENT");
+        var tooShort = await Decide("approve", " ok ", version);
+        tooShort.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await tooShort.Content.ReadAsStringAsync()).Should().Contain("VENDOR_APPROVAL_NOTE_INVALID");
+        (await Decide("revoke", "Nothing to take back", version)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        var approvedResponse = await Decide("approve", "Profile checked", version);
+        approvedResponse.StatusCode.Should().Be(HttpStatusCode.OK, await approvedResponse.Content.ReadAsStringAsync());
+        var approved = await ReadAsync(approvedResponse);
+        approved.GetProperty("isApproved").GetBoolean().Should().BeTrue();
+        var newVersion = approved.GetProperty("rowVersion").GetString();
+        (await Decide("approve", "Profile checked", newVersion)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        var revoked = await ReadAsync(await Decide("revoke", "Wrong material twice", newVersion));
+        revoked.GetProperty("isApproved").GetBoolean().Should().BeFalse();
+        revoked.GetProperty("approvalEvents").EnumerateArray()
+            .Select(item => item.GetProperty("approved").GetBoolean()).Should().BeEquivalentTo([true, false]);
+
+        var waiting = await Client.GetStringAsync($"/api/vendors?isApproved=false&search={created.GetProperty("vendorCode").GetString()}");
+        waiting.Should().Contain(created.GetProperty("vendorCode").GetString());
+    }
+
+    private Task LoginAsRoleAsync(string role) =>
+        AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, role));
+
+    private static async Task<JsonElement> ReadAsync(HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<JsonElement>());
 
     [Fact]
     public async Task Get_MissingVendor_ReturnsNotFound()
@@ -192,6 +243,7 @@ public class VendorsControllerTests : IntegrationTestBase
             };
             var vendor = new Vendor
             {
+                ApprovedAt = DateTime.UtcNow,
                 VendorCode = $"LINK-{Guid.NewGuid():N}"[..20],
                 CompanyName = "Linked vendor",
                 VendorType = VendorType.SubContractor,
@@ -234,6 +286,7 @@ public class VendorsControllerTests : IntegrationTestBase
             var userId = await db.Users.Select(user => user.Id).FirstAsync();
             var vendor = new Vendor
             {
+                ApprovedAt = DateTime.UtcNow,
                 VendorCode = $"OFFER-{Guid.NewGuid():N}"[..20],
                 CompanyName = "Quoted vendor",
                 VendorType = VendorType.Supplier,
@@ -307,7 +360,7 @@ public class VendorsControllerTests : IntegrationTestBase
         {
             var userId = await db.Users.Select(user => user.Id).FirstAsync();
             var customer = new Customer { Name = "Vendor detail customer", Type = CustomerType.Individual, SourceCode = "marketing" };
-            var vendor = new Vendor { VendorCode = $"DETAIL-{Guid.NewGuid():N}"[..20], CompanyName = $"Detail vendor {Guid.NewGuid():N}", VendorType = VendorType.Supplier, Phone = "0901234567", CreatedByUserId = userId, UpdatedByUserId = userId };
+            var vendor = new Vendor { ApprovedAt = DateTime.UtcNow, VendorCode = $"DETAIL-{Guid.NewGuid():N}"[..20], CompanyName = $"Detail vendor {Guid.NewGuid():N}", VendorType = VendorType.Supplier, Phone = "0901234567", CreatedByUserId = userId, UpdatedByUserId = userId };
             db.AddRange(customer, vendor);
             await db.SaveChangesAsync();
             var project = new OperationalProject { Code = $"PJ-{Guid.NewGuid():N}"[..20], Name = "Vendor project", CustomerId = customer.Id };

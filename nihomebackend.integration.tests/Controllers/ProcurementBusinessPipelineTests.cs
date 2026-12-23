@@ -370,6 +370,7 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
         };
         var vendor = new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = $"PIPE-{Guid.NewGuid():N}"[..18],
             CompanyName = "Pipeline Cement Supplier",
             VendorType = VendorType.Supplier,

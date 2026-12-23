@@ -148,7 +148,7 @@ public sealed class PaymentBatchesControllerTests(NihomeWebApplicationFactory fa
         WithDbAsync(async db =>
         {
             var accountantId = await UserIdAsync(db, "ACCOUNTANT");
-            var vendor = new Vendor { VendorCode = "V-RUN", CompanyName = "Run Vendor", VendorType = VendorType.Supplier };
+            var vendor = new Vendor { ApprovedAt = DateTime.UtcNow, VendorCode = "V-RUN", CompanyName = "Run Vendor", VendorType = VendorType.Supplier };
             var customer = new Customer { Type = CustomerType.Company, Name = "Run Customer", SourceCode = "referral" };
             db.AddRange(vendor, customer);
             await db.SaveChangesAsync();

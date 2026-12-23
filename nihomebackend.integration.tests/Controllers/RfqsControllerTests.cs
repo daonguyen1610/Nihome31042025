@@ -255,6 +255,38 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
     }
 
     [Fact]
+    public async Task ASupplierRemovedFromTheApprovedList_CannotBeIssuedToOrQuote()
+    {
+        var fixture = await SeedAsync();
+        await LoginAsync("PROCUREMENT");
+        var detail = await CreateAsync(fixture);
+        Task SetApprovedAsync(bool approved) => WithDbAsync(async db =>
+        {
+            (await db.Vendors.FindAsync(fixture.VendorId))!.ApprovedAt = approved ? DateTime.UtcNow : null;
+            await db.SaveChangesAsync();
+        });
+        async Task RefusedAsync(HttpResponseMessage response)
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("RFQ_VENDOR_NOT_APPROVED");
+        }
+
+        await SetApprovedAsync(false);
+        var url = $"/{detail.Header.Id}";
+        var draft = Draft(fixture);
+        draft.RowVersion = detail.Header.RowVersion;
+        await RefusedAsync(await SendAsync(fixture.ProjectId, $"{url}/issue",
+            new ProcurementTransitionRequest { RowVersion = detail.Header.RowVersion }));
+        await RefusedAsync(await SendAsync(fixture.ProjectId, url, draft, method: HttpMethod.Put));
+        (await ReadAsync(detail)).Vendors.Single(x => x.Id == fixture.VendorId).IsApproved.Should().BeFalse();
+
+        await SetApprovedAsync(true);
+        detail = await TransitionAsync(detail, "issue");
+        await SetApprovedAsync(false);
+        await RefusedAsync(await SendAsync(fixture.ProjectId, $"{url}/bids", Bid(detail, fixture.VendorId, 10m, 20m)));
+    }
+
+    [Fact]
     public async Task ADraftInvitingAStoppedSupplier_IsIssuedOnlyAfterThatSupplierIsRemoved()
     {
         var fixture = await SeedAsync();
@@ -887,6 +919,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         {
             var vendor = new Vendor
             {
+                ApprovedAt = DateTime.UtcNow,
                 VendorCode = UniqueSlug("NCC"),
                 CompanyName = UniqueSlug("Third supplier"),
                 VendorType = VendorType.Supplier,
@@ -1166,6 +1199,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         db.ProjectBoqRevisions.Add(revision);
         var vendor = new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = UniqueSlug("NCC"),
             CompanyName = UniqueSlug("Concrete supplier"),
             VendorType = VendorType.Supplier,
@@ -1175,6 +1209,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         };
         var other = new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = UniqueSlug("NCC"),
             CompanyName = UniqueSlug("Alternative supplier"),
             VendorType = VendorType.Both,

@@ -2431,8 +2431,13 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                           : vendor.vendorType !== "Supplier",
                       )
                       .map((vendor) => (
-                        <SelectItem key={vendor.id} value={String(vendor.id)}>
+                        <SelectItem
+                          key={vendor.id}
+                          value={String(vendor.id)}
+                          disabled={!vendor.isApproved}
+                        >
                           {vendor.vendorCode} · {vendor.companyName}
+                          {!vendor.isApproved && ` · ${t("proc.vendors.notApproved")}`}
                         </SelectItem>
                       ))}
                   </SelectContent>

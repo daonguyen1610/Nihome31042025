@@ -23,6 +23,7 @@ public static class RfqSampleDataSeeder
         {
             alternative = new Vendor
             {
+                ApprovedAt = DateTime.UtcNow,
                 VendorCode = "NCC-RFQ-SAMPLE-02",
                 CompanyName = "Công ty TNHH Thiết bị Điện Nam Long",
                 VendorType = VendorType.Supplier,

@@ -213,7 +213,7 @@ public class BoqBmaTemplateTests(NihomeWebApplicationFactory factory) : Integrat
         var lines = approved.GetProperty("lines").EnumerateArray().ToDictionary(line => line.GetProperty("itemCode").GetString()!, line => line.GetProperty("id").GetInt32());
         var vendorId = await WithDbAsync(async db =>
         {
-            var vendor = new Vendor { VendorCode = $"BMA-{Guid.NewGuid():N}"[..18], CompanyName = "Nhà cung cấp cọc", VendorType = VendorType.Supplier, IsActive = true, CreatedByUserId = procurementUserId };
+            var vendor = new Vendor { ApprovedAt = DateTime.UtcNow, VendorCode = $"BMA-{Guid.NewGuid():N}"[..18], CompanyName = "Nhà cung cấp cọc", VendorType = VendorType.Supplier, IsActive = true, CreatedByUserId = procurementUserId };
             db.Vendors.Add(vendor);
             await db.SaveChangesAsync();
             return vendor.Id;
