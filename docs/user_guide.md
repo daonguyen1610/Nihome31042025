@@ -122,7 +122,7 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 | Pháp lý | Một phần. Chưa có: danh mục mẫu checklist theo loại/quy mô công trình được NICON duyệt, tự chọn mẫu |
 | Thi công (tiến độ, nhật ký, chuẩn bị CM, QA/QC, QS, HSE) | Một phần. Chưa có: rà soát toàn danh mục dự án, làm việc offline. Cách tính S-Curve theo quyết định NICON ủy quyền ngày 09/11/2026 |
 | Nghiệm thu và bàn giao | Một phần. Chưa có: điều kiện thanh toán theo QS hai chiều, hồ sơ ba phần |
-| Punchlist | Một phần. Ảnh, video và ghim lỗi trên bản vẽ đang chờ phát hành. Chưa có: cảnh báo quá hạn tự động |
+| Punchlist | Một phần. Gắn được ảnh, video và ghim lỗi trên bản vẽ. Chưa có: cảnh báo quá hạn tự động |
 | Vi phạm HSE | Một phần. Ma trận duyệt/ủy quyền giữa BCH và CM chưa chốt |
 | Nhà cung cấp/thầu phụ, BOQ, yêu cầu vật tư, kho | Đã triển khai (cần kết nối mạng) |
 | Tài chính | Một phần. Chưa có: hồ sơ thanh toán hai chiều, báo cáo dòng tiền và lãi lỗ đầy đủ |
@@ -1573,9 +1573,9 @@ stateDiagram-v2
   state "Đã xác nhận" as DaXacNhan
 ```
 
-**Ảnh, video và ghim lỗi trên bản vẽ** (đang chờ phát hành, issue #750): mở một lỗi trong danh sách.
+**Ảnh, video và ghim lỗi trên bản vẽ**: mở một lỗi trong danh sách.
 
-- Thêm ảnh JPG, PNG hoặc video MP4, MOV, tối đa 100 MB mỗi tệp. Mất mạng khi tải thì chọn tải lại; tệp không bị nhân đôi.
+- Thêm ảnh JPG, PNG hoặc video MP4, MOV, tối đa 100 MB mỗi tệp. Mất mạng khi tải thì chọn tải lại; tệp không bị nhân đôi. Nếu lỗi đã được mở lại sau khi bạn mở màn hình, hệ thống yêu cầu tải lại trang.
 - Ghim lỗi: chọn bản vẽ IFC đang hiệu lực của Dự án, bấm vào vị trí lỗi rồi lưu. Bản vẽ có Rev mới thì ghim cũ vẫn mở trên đúng bản đã ghim.
 - Ảnh, video và ghim được giữ theo từng lần mở lại, không sửa và không xóa. Xóa một lỗi thì ảnh, video vẫn còn trong trang Tài liệu của Dự án, còn liên kết và ghim bị xóa. Xóa Hồ sơ thiết kế thì ghim trên bản vẽ của hồ sơ đó cũng bị xóa. Không ghim được trên tệp DWG.
 - Lỗi Đã xác nhận hoặc Đã huỷ không nhận thêm. Mở lại lỗi trước khi bổ sung.
