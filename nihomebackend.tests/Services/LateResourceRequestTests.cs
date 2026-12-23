@@ -55,10 +55,10 @@ public class LateResourceRequestTests
     [Fact]
     public async Task The_ADMIN_value_decides_what_is_late()
     {
-        await SetLeadDaysAsync(3);
+        await SetLeadDaysAsync(10);
 
-        Assert.Null(await LateResourceRequest.CheckAsync(_db, await InDaysAsync(3), null, DateTime.UtcNow, default));
-        var needDate = await InDaysAsync(2);
+        Assert.Null(await LateResourceRequest.CheckAsync(_db, await InDaysAsync(10), null, DateTime.UtcNow, default));
+        var needDate = await InDaysAsync(9);
         await Assert.ThrowsAsync<ProcurementOperationException>(() =>
             LateResourceRequest.CheckAsync(_db, needDate, null, DateTime.UtcNow, default));
     }
@@ -97,19 +97,20 @@ public class LateResourceRequestTests
     }
 
     [Theory]
-    [InlineData(1, true)]
+    [InlineData(7, true)]
     [InlineData(90, true)]
     [InlineData(0, false)]
+    [InlineData(6, false)]
     [InlineData(91, false)]
-    public async Task ADMIN_saves_a_lead_time_from_1_to_90_days(int days, bool accepted)
+    public async Task ADMIN_saves_a_lead_time_from_7_to_90_days(int days, bool accepted)
     {
-        await SetLeadDaysAsync(7);
+        await SetLeadDaysAsync(8);
         var settings = new SiteSettingsService(_db);
 
         if (accepted) await settings.UpdateResourceRequestLeadDaysAsync(days, default);
         else await Assert.ThrowsAsync<SiteSettingsValidationException>(() =>
             settings.UpdateResourceRequestLeadDaysAsync(days, default));
 
-        Assert.Equal(accepted ? days : 7, await settings.GetResourceRequestLeadDaysAsync(default));
+        Assert.Equal(accepted ? days : 8, await settings.GetResourceRequestLeadDaysAsync(default));
     }
 }

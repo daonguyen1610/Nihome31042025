@@ -2167,7 +2167,7 @@ Khi tạo: chọn người trong dự án, ngày cần trong tương lai, hạng
 
 Đề xuất vật tư BCH chỉ trình được khi ngày cần còn ở phía trước. Ngày hôm nay vẫn chọn và lưu nháp được, nhưng sau 07:00 sáng (giờ Việt Nam) thì bấm gửi bị từ chối: hãy sửa sang ngày sau rồi gửi lại. Cách tính cho ngày hôm nay đang chờ NICON xác nhận.
 
-**Gửi gấp.** Phiếu vật tư, thiết bị hoặc nhân công gửi khi ngày cần còn ít hơn số ngày báo trước (mặc định 7) thì hộp **chọn người duyệt** hiện thêm ô **Lý do gửi gấp**. Nhập ít nhất 3 ký tự rồi gửi. Người duyệt thấy số ngày còn lại, số ngày quy định và lý do ngay trên phiếu và trong hộp duyệt; lịch sử phiếu giữ lại. Phiếu có ngày cần đã qua thì không gửi được. ADMIN đổi số ngày ở **Cài đặt → Thời gian báo trước khi yêu cầu vật tư, thiết bị, nhân công** (1 đến 90).
+**Gửi gấp.** Phiếu vật tư, thiết bị hoặc nhân công gửi khi ngày cần còn ít hơn số ngày báo trước (mặc định 7) thì hộp **chọn người duyệt** hiện thêm ô **Lý do gửi gấp**. Nhập ít nhất 3 ký tự rồi gửi. Người duyệt thấy số ngày còn lại, số ngày quy định và lý do ngay trên phiếu và trong hộp duyệt; lịch sử phiếu giữ lại. Phiếu có ngày cần đã qua thì không gửi được. ADMIN đổi số ngày ở **Cài đặt → Thời hạn báo trước cho yêu cầu vật tư, thiết bị và nhân công**. Nhập số nguyên từ 7 đến 90.
 
 #### 3.5.5 Kho và cấp phát vật tư
 

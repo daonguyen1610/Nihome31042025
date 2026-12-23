@@ -38,6 +38,12 @@ test("settings groups its panels into tabs with no menu inside a tab", async ({
   await expect(page).toHaveURL(/\?tab=drive$/);
   await expect(page.getByRole("heading", { name: "Google Drive connection" })).toBeVisible();
 
+  await page.goto("/admin/settings?tab=limits&section=resource-request-lead");
+  const notice = page.getByLabel("Days of notice", { exact: true });
+  await expect(notice).toHaveAccessibleDescription(/From 7 to 90 days/);
+  const noticeSection = page.locator("section").filter({ has: notice });
+  await expect(noticeSection.getByText("From 7 to 90 days", { exact: true })).toBeVisible();
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/admin/settings");
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();

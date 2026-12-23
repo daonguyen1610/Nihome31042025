@@ -293,24 +293,30 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
     {
         const string url = "/api/site-settings/resource-request-lead";
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
-        using (var denied = await Client.PutAsJsonAsync(url, new { days = 1 }))
+        using (var denied = await Client.PutAsJsonAsync(url, new { days = 7 }))
             denied.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ADMIN"));
-        foreach (var days in new[] { 0, 91 })
+        foreach (var days in new[] { 0, 6, 91 })
         {
             using var refused = await Client.PutAsJsonAsync(url, new { days });
             refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-            (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("RESOURCE_REQUEST_LEAD_DAYS_INVALID");
+            var error = await ReadJsonAsync(refused);
+            error.GetProperty("code").GetString().Should().Be("RESOURCE_REQUEST_LEAD_DAYS_INVALID");
+            error.GetProperty("params").GetProperty("min").GetInt32().Should().Be(7);
+            error.GetProperty("params").GetProperty("max").GetInt32().Should().Be(90);
         }
-        using var saved = await Client.PutAsJsonAsync(url, new { days = 3 });
+        using var saved = await Client.PutAsJsonAsync(url, new { days = 7 });
         saved.StatusCode.Should().Be(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
-        var read = await ReadJsonAsync(await Client.GetAsync(url));
-        read.GetProperty("days").GetInt32().Should().Be(3);
-        read.GetProperty("min").GetInt32().Should().Be(1);
-        read.GetProperty("max").GetInt32().Should().Be(90);
-        using var restored = await Client.PutAsJsonAsync(url, new { days = 7 });
-        restored.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var loaded = await Client.GetAsync(url);
+        loaded.StatusCode.Should().Be(HttpStatusCode.OK);
+        foreach (var response in new[] { saved, loaded })
+        {
+            var read = await ReadJsonAsync(response);
+            read.GetProperty("days").GetInt32().Should().Be(7);
+            read.GetProperty("min").GetInt32().Should().Be(7);
+            read.GetProperty("max").GetInt32().Should().Be(90);
+        }
     }
 
     [Theory]

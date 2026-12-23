@@ -545,6 +545,6 @@
   {"key":"procurement.settings.lead.hint","category":"procurement","vi":"Nếu số ngày từ ngày gửi đến ngày cần ít hơn mức này, người gửi phải ghi lý do.","en":"Senders must give a reason if the number of calendar days before the need date falls below this limit.","zh":"距需求日期少于此天数时，申请人必须填写原因。","ja":"必要日までの日数がこれより少ない場合、申請者は理由を入力してください。"},
   {"key":"procurement.settings.lead.label","category":"procurement","vi":"Số ngày báo trước","en":"Days of notice","zh":"提前天数","ja":"事前通知の日数"},
   {"key":"procurement.settings.lead.saved","category":"procurement","vi":"Đã lưu số ngày báo trước","en":"Notice period saved","zh":"已保存提前天数","ja":"事前通知の日数を保存しました"},
-  {"key":"procurement.error.leadDaysInvalid","category":"procurement","vi":"Nhập số nguyên từ 1 đến 90.","en":"Enter a whole number from 1 to 90.","zh":"请输入 1 到 90 的整数。","ja":"1 から 90 の整数を入力してください。"},
+  {"key":"procurement.error.leadDaysInvalid","category":"procurement","vi":"Nhập số nguyên từ {min} đến {max}.","en":"Enter a whole number from {min} to {max}.","zh":"请输入 {min} 到 {max} 的整数。","ja":"{min} から {max} の整数を入力してください。"},
   {"key":"procurement.settings.lead.range","category":"procurement","vi":"Từ {min} đến {max} ngày","en":"From {min} to {max} days","zh":"{min} 至 {max} 天","ja":"{min}～{max} 日"}
 ]

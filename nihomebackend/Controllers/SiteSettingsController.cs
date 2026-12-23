@@ -119,7 +119,7 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
     }
 
     private static object ResourceRequestLeadSetting(int days) =>
-        new { days, min = 1, max = SiteSettings.MaxResourceRequestLeadDays };
+        new { days, min = SiteSettings.MinResourceRequestLeadDays, max = SiteSettings.MaxResourceRequestLeadDays };
 
     [HttpGet("resource-request-lead"), Authorize, RequirePermission("system.settings", "view")]
     public async Task<IActionResult> ResourceRequestLead(CancellationToken ct) =>

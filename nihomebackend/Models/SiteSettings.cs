@@ -20,7 +20,8 @@ public class SiteSettings
     public const int MaxArchiveRetentionDays = 365;
     public const int DefaultEquipmentReminderDays = 7;
     public const int MaxEquipmentReminderDays = 365;
-    public const int DefaultResourceRequestLeadDays = 7;
+    public const int MinResourceRequestLeadDays = 7;
+    public const int DefaultResourceRequestLeadDays = MinResourceRequestLeadDays;
     public const int MaxResourceRequestLeadDays = 90;
     public const string DefaultTimeZoneId = "Asia/Ho_Chi_Minh";
     public const string DefaultCurrencyCode = "VND";

@@ -228,10 +228,10 @@ public class SiteSettingsService(AppDbContext db)
 
     public async Task<int> UpdateResourceRequestLeadDaysAsync(int days, CancellationToken ct)
     {
-        if (days < 1 || days > SiteSettings.MaxResourceRequestLeadDays)
+        if (days < SiteSettings.MinResourceRequestLeadDays || days > SiteSettings.MaxResourceRequestLeadDays)
             throw new SiteSettingsValidationException("RESOURCE_REQUEST_LEAD_DAYS_INVALID", "days",
-                $"Số ngày báo trước phải là số nguyên từ 1 đến {SiteSettings.MaxResourceRequestLeadDays}, ví dụ 7.",
-                new { max = SiteSettings.MaxResourceRequestLeadDays });
+                $"Số ngày báo trước phải là số nguyên từ {SiteSettings.MinResourceRequestLeadDays} đến {SiteSettings.MaxResourceRequestLeadDays}.",
+                new { min = SiteSettings.MinResourceRequestLeadDays, max = SiteSettings.MaxResourceRequestLeadDays });
         var settings = await db.SiteSettings.FirstAsync(ct);
         settings.ResourceRequestLeadDays = days;
         settings.UpdatedAt = DateTime.UtcNow;
