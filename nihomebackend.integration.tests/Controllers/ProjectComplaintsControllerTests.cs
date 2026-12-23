@@ -182,6 +182,20 @@ public sealed class ProjectComplaintsControllerTests(NihomeWebApplicationFactory
             await LoginAsync("BGD");
             (await PostAsync($"{Path}/{id}/assign", new { assigneeUserId = away.Id, rowVersion = Version(created) })).Dispose();
 
+            // The QA/QC author cannot handle tickets, so nobody can hand that right on for them.
+            var author = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, "SITE_QAQC"));
+            await LoginAsync("ADMIN");
+            using (var refused = await Client.PostAsJsonAsync("/api/approval-delegations", new
+            {
+                delegatorUserId = author,
+                delegateUserId = standIn.Id,
+                startDate = today,
+                endDate = today.AddDays(2),
+                sources = new[] { PendingApprovalSources.Complaint },
+                reason = "Nghỉ phép năm",
+            }))
+                (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("DELEGATION_DELEGATOR_NOT_HANDLER");
+
             await LoginPersonAsync(away.Phone);
             using (var delegated = await Client.PostAsJsonAsync("/api/approval-delegations", new
             {
@@ -193,6 +207,15 @@ public sealed class ProjectComplaintsControllerTests(NihomeWebApplicationFactory
             }))
                 delegated.StatusCode.Should().Be(HttpStatusCode.OK, await delegated.Content.ReadAsStringAsync());
 
+            // The hosted worker may have run while the ticket was still unassigned.
+            await WithDbAsync(async db =>
+            {
+                (await db.ProjectComplaints.SingleAsync(x => x.Id == id)).OverdueReminderSentAt = null;
+                db.Notifications.RemoveRange(await db.Notifications
+                    .Where(x => x.Title == ComplaintOverdueReminderService.NoticeTitleKey && x.RefEntityId == id)
+                    .ToListAsync());
+                return await db.SaveChangesAsync();
+            });
             for (var pass = 0; pass < 2; pass++)
             {
                 using var scope = Factory.Services.CreateScope();

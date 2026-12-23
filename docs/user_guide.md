@@ -628,7 +628,7 @@ Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách phải 
 
 **Làm thay khi vắng mặt.** Người xử lý tạo ủy quyền loại **Xử lý phiếu khiếu nại, bảo hành** ở **Việc của tôi → Ủy quyền duyệt**. Trong khoảng ngày đó, người nhận thấy các phiếu đang giao cho người ủy quyền, kèm nhãn **Xử lý thay**, và được ghi cách xử lý, thêm tệp, đóng, mở lại. Người nhận không giao phiếu, không sửa công việc cải tiến và không làm thay trên phiếu do mình lập. Lịch sử ghi "<người nhận> xử lý thay <người ủy quyền>". Hết hạn hoặc thu hồi thì mất quyền ngay.
 
-Xóa dự án cần quyền riêng **Xóa vĩnh viễn dự án**, đủ cho mọi dự án dù bạn không phải người quản lý hay người tạo; mặc định chỉ Quản trị cấp cao và Quản trị viên có, ADMIN cấp thêm cho vai trò khác ở **Quản lý vai trò**. Xóa dự án xóa luôn phiếu khiếu nại và tệp của phiếu. Chưa có nhắc quá hạn và chưa đóng dự án theo số phiếu mở (cổng 7, xem [issue #529](https://github.com/daonguyen1610/Nihome31042025/issues/529)).
+Xóa dự án cần quyền riêng **Xóa vĩnh viễn dự án**, đủ cho mọi dự án dù bạn không phải người quản lý hay người tạo; mặc định chỉ Quản trị cấp cao và Quản trị viên có, ADMIN cấp thêm cho vai trò khác ở **Quản lý vai trò**. Xóa dự án xóa luôn phiếu khiếu nại và tệp của phiếu. Chưa đóng dự án theo số phiếu mở (cổng 7, xem [issue #529](https://github.com/daonguyen1610/Nihome31042025/issues/529)).
 
 ### 3.1 CRM, Báo giá, Đấu thầu, Hợp đồng
 

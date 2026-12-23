@@ -289,6 +289,10 @@ public sealed class ApprovalDelegationService(
         if (requested.Any(source => !ApprovalDelegationRules.DelegableSources.Contains(source)))
             throw new ApprovalDelegationException("DELEGATION_SCOPE_INVALID", "Phạm vi ủy quyền có loại phiếu không hỗ trợ.");
         var handlesComplaints = requested.Contains(PendingApprovalSources.Complaint);
+        if (handlesComplaints
+            && !await permissions.HasAsync(delegator.Id, ProjectComplaintService.HandlePermission, ct))
+            throw new ApprovalDelegationException("DELEGATION_DELEGATOR_NOT_HANDLER",
+                "Người ủy quyền phải có quyền Xử lý phiếu khiếu nại.");
         // A delegation for complaint handling alone asks for no approval right.
         if ((!handlesComplaints || requested.Count > 1)
             && !(await HoldersOfSameRightsAsync(delegator.Id, [delegate_.Id], ct)).Contains(delegate_.Id))

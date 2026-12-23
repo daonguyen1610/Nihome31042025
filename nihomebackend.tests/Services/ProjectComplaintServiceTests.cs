@@ -505,8 +505,11 @@ public sealed class ProjectComplaintServiceTests : IDisposable
         var fixTask = await _db.DepartmentWorkTasks.SingleAsync(x => x.SourceComplaintStep == ComplaintTaskStep.FixPlan);
         Assert.Null(fixTask.ApproverUserId);
         Assert.Contains(closed.Events, x => x.ToStatus == "Closed" && x.ActorUserId == OtherPm);
+        var reopened = (await _sut.ReopenAsync(closed.Id,
+            new ComplaintReopenRequest { Reason = "Khách báo lại", RowVersion = closed.RowVersion }, OtherPm, default))!;
+        await _sut.AddFileAsync(reopened.Id, "CustomerConfirmation", new Mock<IFormFile>().Object, OtherPm, default);
         var uses = await _db.ApprovalDelegationUses.Include(x => x.ApprovalDelegation).OrderBy(x => x.Id).ToListAsync();
-        Assert.Equal(["resolve", "close"], uses.Select(x => x.Action));
+        Assert.Equal(["resolve", "close", "reopen", "upload"], uses.Select(x => x.Action));
         Assert.All(uses, x => Assert.Equal((Pm, OtherPm),
             (x.ApprovalDelegation.DelegatorUserId, x.ApprovalDelegation.DelegateUserId)));
     }
@@ -627,7 +630,8 @@ public sealed class ProjectComplaintServiceTests : IDisposable
 
     private async Task SetDaysAsync(int complaint, int warranty)
     {
-        var settings = await _db.SiteSettings.SingleAsync();
+        var settings = await _db.SiteSettings.SingleOrDefaultAsync();
+        if (settings is null) _db.SiteSettings.Add(settings = new SiteSettings());
         settings.ComplaintHandlingDays = complaint;
         settings.WarrantyHandlingDays = warranty;
         await _db.SaveChangesAsync();
