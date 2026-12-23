@@ -13,6 +13,8 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/confirmation";
 import { useToast } from "@/hooks/use-toast";
+import { usePermissions } from "@/hooks/usePermissions";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
 import { formatDate } from "@/lib/displaySettings";
 import { extractApiError } from "@/lib/apiError";
@@ -25,6 +27,7 @@ import {
 } from "@/services/admin/approvalDelegationsApi";
 import { InfoTip } from "@/components/ui/info-tip";
 import { personOption } from "@/lib/people";
+import { useAppSelector } from "@/store";
 
 const STATUS_TONE: Record<ApprovalDelegationStatus, string> = {
   Active: "border-transparent bg-success-soft text-success-strong",
@@ -38,6 +41,8 @@ const dateText = (value: string, lang: string) => formatDate(value, lang, { time
 function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreated: () => void }) {
   const { t } = useI18n();
   const { toast } = useToast();
+  const { has } = usePermissions();
+  const currentUserId = useAppSelector((state) => state.auth.user?.userId);
   const [delegators, setDelegators] = useState<DelegationPerson[]>([]);
   const [delegatorId, setDelegatorId] = useState<number | null>(null);
   const [candidates, setCandidates] = useState<DelegationPerson[] | null>(null);
@@ -52,10 +57,16 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
   const [busy, setBusy] = useState(false);
 
   const approvalSources = list.sources.filter((source) => source !== "Complaint");
-  const canSelectComplaint = list.sources.includes("Complaint");
+  const isSelfDelegation = delegatorId === null || delegatorId === currentUserId;
+  const showComplaintGroup = !isSelfDelegation || has(ADMIN_PERMS.complaintsHandle);
+  const canSelectComplaint = showComplaintGroup && list.sources.includes("Complaint");
   const includesComplaint = canSelectComplaint && complaintSelected;
   const includesApprovals = allSources || sources.length > 0;
   const complaintOnly = includesComplaint && !includesApprovals;
+
+  useEffect(() => {
+    if (!canSelectComplaint) setComplaintSelected(false);
+  }, [canSelectComplaint]);
 
   useEffect(() => {
     if (!list.canManageAll) return;
@@ -231,22 +242,24 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
           </div>
         )}
       </fieldset>
-      <fieldset className="min-w-0 space-y-2">
-        <legend className="text-sm font-medium">{t("complaints.title")}</legend>
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox
-            aria-label={t("myWork.approvals.source.Complaint")}
-            aria-describedby="delegation-complaint-help"
-            checked={includesComplaint}
-            disabled={!canSelectComplaint}
-            onCheckedChange={(checked) => setComplaintSelected(checked === true)}
-          />
-          {t("myWork.approvals.source.Complaint")}
-        </label>
-        <p id="delegation-complaint-help" className="text-sm text-muted-foreground">
-          {t("delegation.field.complaintPermissionHint")}
-        </p>
-      </fieldset>
+      {showComplaintGroup && (
+        <fieldset className="min-w-0 space-y-2">
+          <legend className="text-sm font-medium">{t("complaints.title")}</legend>
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox
+              aria-label={t("myWork.approvals.source.Complaint")}
+              aria-describedby="delegation-complaint-help"
+              checked={includesComplaint}
+              disabled={!canSelectComplaint}
+              onCheckedChange={(checked) => setComplaintSelected(checked === true)}
+            />
+            {t("myWork.approvals.source.Complaint")}
+          </label>
+          <p id="delegation-complaint-help" className="text-sm text-muted-foreground">
+            {t("delegation.field.complaintPermissionHint")}
+          </p>
+        </fieldset>
+      )}
       <div className="space-y-2">
         <Label htmlFor="delegation-reason">
           {t("delegation.field.reason")} <span aria-hidden="true">*</span>
