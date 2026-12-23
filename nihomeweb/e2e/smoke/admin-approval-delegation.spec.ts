@@ -85,7 +85,7 @@ test("a delegate approves a material request for the away PM and the history say
     data: {
       responsibleSiteUserId: procurementId,
       assignedProcurementUserId: procurementId,
-      requiredAt: new Date(Date.now() + 5 * 86_400_000).toISOString(),
+      requiredAt: new Date(Date.now() + 14 * 86_400_000).toISOString(),
       lines: [{ projectBoqLineId: lineId, requestedQuantity: 0.01 }],
     },
   });

@@ -220,6 +220,25 @@ public class SiteSettingsService(AppDbContext db)
         return days;
     }
 
+    public static async Task<int> GetResourceRequestLeadDaysAsync(AppDbContext db, CancellationToken ct) =>
+        await db.SiteSettings.AsNoTracking().Select(settings => (int?)settings.ResourceRequestLeadDays).FirstOrDefaultAsync(ct)
+            ?? SiteSettings.DefaultResourceRequestLeadDays;
+
+    public async Task<int> GetResourceRequestLeadDaysAsync(CancellationToken ct) => await GetResourceRequestLeadDaysAsync(db, ct);
+
+    public async Task<int> UpdateResourceRequestLeadDaysAsync(int days, CancellationToken ct)
+    {
+        if (days < SiteSettings.MinResourceRequestLeadDays || days > SiteSettings.MaxResourceRequestLeadDays)
+            throw new SiteSettingsValidationException("RESOURCE_REQUEST_LEAD_DAYS_INVALID", "days",
+                $"Số ngày báo trước phải là số nguyên từ {SiteSettings.MinResourceRequestLeadDays} đến {SiteSettings.MaxResourceRequestLeadDays}.",
+                new { min = SiteSettings.MinResourceRequestLeadDays, max = SiteSettings.MaxResourceRequestLeadDays });
+        var settings = await db.SiteSettings.FirstAsync(ct);
+        settings.ResourceRequestLeadDays = days;
+        settings.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return days;
+    }
+
     public static async Task<int> GetEquipmentReminderDaysAsync(AppDbContext db, CancellationToken ct) =>
         await db.SiteSettings.AsNoTracking().Select(settings => (int?)settings.EquipmentReminderDays).FirstOrDefaultAsync(ct) ?? SiteSettings.DefaultEquipmentReminderDays;
 

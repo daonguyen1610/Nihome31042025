@@ -77,9 +77,11 @@ for (const width of [390, 768, 1440]) {
     else if (width === 768) await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
     else await dialog.getByRole("button", { name: "Huỷ", exact: true }).click();
     await page.goBack();
-    await expect(region).toBeVisible();
+    // The panel renders before its list loads; go offline only once the link is there.
+    const next = region.getByRole("link", { name: "Lập hợp đồng tiếp nối", exact: true });
+    await expect(next).toBeVisible();
     if (width === 390) await page.context().setOffline(true);
-    await region.getByRole("link", { name: "Lập hợp đồng tiếp nối", exact: true }).click();
+    await next.click();
     if (width === 390) {
       await expect(dialog.getByRole("alert").first()).toBeVisible();
       await page.context().setOffline(false);

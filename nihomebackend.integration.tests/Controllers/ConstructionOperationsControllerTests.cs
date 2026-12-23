@@ -175,13 +175,148 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
             row = await ReadJsonAsync(moved);
         }
         using var submission = await SendAsync(HttpMethod.Post, $"{item}/submit",
-            new { rowVersion = row.GetProperty("rowVersion").GetString(), approverUserIds = approvers });
+            new { rowVersion = row.GetProperty("rowVersion").GetString(), approverUserIds = approvers, reason = "Urgent pour" });
         submission.StatusCode.Should().Be(HttpStatusCode.OK, await submission.Content.ReadAsStringAsync());
         var submitted = await ReadJsonAsync(submission);
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_COMMANDER"));
         using var checkedRequest = await SendAsync(HttpMethod.Post, $"{item}/site-check",
             new { approved = true, rowVersion = submitted.GetProperty("rowVersion").GetString() });
         checkedRequest.StatusCode.Should().Be(HttpStatusCode.OK, $"days={days}: {await checkedRequest.Content.ReadAsStringAsync()}");
+    }
+
+    [Theory]
+    [InlineData("Material")]
+    [InlineData("Equipment")]
+    [InlineData("Labour")]
+    public async Task ResourceRequest_OnShortNotice_NeedsAReason_ThatStaysInTheHistory(string type)
+    {
+        var (fixture, commander, item, version) = await ShortNoticeDraftAsync(type, DateTime.UtcNow.Date.AddDays(3));
+        var approvers = new[] { commander, fixture.PmUserId };
+
+        using (var refused = await SendAsync(HttpMethod.Post, $"{item}/submit", new { rowVersion = version, approverUserIds = approvers }))
+        {
+            refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("RESOURCE_REQUEST_LATE_REASON_REQUIRED");
+        }
+        (await WithDbAsync(db => db.ConstructionResourceRequests.AsNoTracking()
+                .SingleAsync(x => x.OperationalProjectId == fixture.ProjectId)))
+            .Status.Should().Be(ConstructionReviewStatus.Draft);
+
+        using var sent = await SendAsync(HttpMethod.Post, $"{item}/submit",
+            new { rowVersion = version, approverUserIds = approvers, reason = "Pour moved forward" });
+
+        sent.StatusCode.Should().Be(HttpStatusCode.OK, await sent.Content.ReadAsStringAsync());
+        var result = await ReadJsonAsync(sent);
+        var note = result.GetProperty("approvalHistory").EnumerateArray()
+            .Single(x => x.GetProperty("state").GetString() == "LateNotice");
+        note.GetProperty("reason").GetString().Should().Be("Pour moved forward");
+        note.GetProperty("requiredDays").GetInt32().Should().Be(7);
+        if (type != "Material") return;
+
+        // The material request made from it after the site check keeps the note.
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_COMMANDER"));
+        using var checkedAtSite = await SendAsync(HttpMethod.Post, $"{item}/site-check",
+            new { approved = true, rowVersion = result.GetProperty("rowVersion").GetString() });
+        checkedAtSite.StatusCode.Should().Be(HttpStatusCode.OK, await checkedAtSite.Content.ReadAsStringAsync());
+        (await WithDbAsync(db => db.MaterialRequests.AsNoTracking()
+                .SingleAsync(x => x.OperationalProjectId == fixture.ProjectId)))
+            .ApprovalHistoryJson.Should().Contain("Pour moved forward");
+    }
+
+    [Theory]
+    [InlineData("Equipment")]
+    [InlineData("Labour")]
+    public async Task ResourceRequest_NeededToday_IsLate_AndOnceTheDatePassesItIsRefused(string type)
+    {
+        var today = DateTime.UtcNow.AddHours(7).Date;
+        var (fixture, commander, item, version) = await ShortNoticeDraftAsync(type, today);
+        var submit = new { rowVersion = version, approverUserIds = new[] { commander, fixture.PmUserId }, reason = "Crane broke down" };
+        await WithDbAsync(async db =>
+        {
+            (await db.ConstructionResourceRequests.SingleAsync(x => x.OperationalProjectId == fixture.ProjectId))
+                .NeedByDate = today.AddDays(-1);
+            await db.SaveChangesAsync();
+        });
+
+        using (var past = await SendAsync(HttpMethod.Post, $"{item}/submit", submit))
+        {
+            past.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await ReadJsonAsync(past)).GetProperty("code").GetString().Should().Be("MATERIAL_REQUEST_NEED_DATE_PAST");
+        }
+
+        await WithDbAsync(async db =>
+        {
+            (await db.ConstructionResourceRequests.SingleAsync(x => x.OperationalProjectId == fixture.ProjectId))
+                .NeedByDate = today;
+            await db.SaveChangesAsync();
+        });
+        // Each direct update moves the row version on.
+        var current = await WithDbAsync(db => db.ConstructionResourceRequests.AsNoTracking()
+            .Where(x => x.OperationalProjectId == fixture.ProjectId).Select(x => x.RowVersion).SingleAsync());
+        using var sent = await SendAsync(HttpMethod.Post, $"{item}/submit",
+            new { rowVersion = CrmConcurrency.Encode(current), submit.approverUserIds, submit.reason });
+        sent.StatusCode.Should().Be(HttpStatusCode.OK, await sent.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(sent)).GetProperty("approvalHistory").EnumerateArray()
+            .Single(x => x.GetProperty("state").GetString() == "LateNotice")
+            .GetProperty("daysLeft").GetInt32().Should().Be(0);
+    }
+
+    private async Task<((int ProjectId, int PmUserId, Guid WbsNodeId) Fixture, int Commander, string Item, string? Version)> ShortNoticeDraftAsync(
+        string type, DateTime needByDate)
+    {
+        var fixture = await CreateProjectAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
+        var (commander, buyer, lineId) = await SeedResourceApprovalAsync(fixture.ProjectId, fixture.PmUserId);
+        var path = $"/api/operational-projects/{fixture.ProjectId}/construction/resource-requests";
+        using var created = await SendAsync(HttpMethod.Post, path, new
+        {
+            type,
+            projectScheduleNodeId = fixture.WbsNodeId,
+            wbsCode = "WBS-STR-01",
+            needByDate,
+            quantity = 2m,
+            unit = "set",
+            reason = "Structural works",
+            projectBoqLineId = lineId,
+            responsibleSiteUserId = commander,
+            assignedProcurementUserId = buyer,
+        });
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        var row = await ReadJsonAsync(created);
+        var item = $"{path}/{row.GetProperty("id").GetInt32()}";
+        var version = row.GetProperty("rowVersion").GetString();
+        return (fixture, commander, item, version);
+    }
+
+    [Fact]
+    public async Task ResourceRequestLeadDays_AreChangedOnlyWithinRange_ByThoseWhoManageSettings()
+    {
+        const string url = "/api/site-settings/resource-request-lead";
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
+        using (var denied = await Client.PutAsJsonAsync(url, new { days = 7 }))
+            denied.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ADMIN"));
+        foreach (var days in new[] { 0, 6, 91 })
+        {
+            using var refused = await Client.PutAsJsonAsync(url, new { days });
+            refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var error = await ReadJsonAsync(refused);
+            error.GetProperty("code").GetString().Should().Be("RESOURCE_REQUEST_LEAD_DAYS_INVALID");
+            error.GetProperty("params").GetProperty("min").GetInt32().Should().Be(7);
+            error.GetProperty("params").GetProperty("max").GetInt32().Should().Be(90);
+        }
+        using var saved = await Client.PutAsJsonAsync(url, new { days = 7 });
+        saved.StatusCode.Should().Be(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
+        using var loaded = await Client.GetAsync(url);
+        loaded.StatusCode.Should().Be(HttpStatusCode.OK);
+        foreach (var response in new[] { saved, loaded })
+        {
+            var read = await ReadJsonAsync(response);
+            read.GetProperty("days").GetInt32().Should().Be(7);
+            read.GetProperty("min").GetInt32().Should().Be(7);
+            read.GetProperty("max").GetInt32().Should().Be(90);
+        }
     }
 
     [Theory]
