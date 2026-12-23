@@ -160,7 +160,10 @@ public sealed class ProjectClosureControllerTests(NihomeWebApplicationFactory fa
         using (var refused = await PostAsync($"{path}/submit", new { approverUserId = bgdUserId }))
         {
             refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-            (await refused.Content.ReadAsStringAsync()).Should().Contain("CLOSURE_CONDITIONS_NOT_MET");
+            var body = await ReadJsonAsync(refused);
+            body.GetProperty("code").GetString().Should().Be("CLOSURE_CONDITIONS_NOT_MET");
+            body.GetProperty("missing").EnumerateArray()
+                .Should().Contain(item => item.GetProperty("linkUrl").GetString() != null);
         }
         var state = await ReadJsonAsync(await Client.GetAsync(path));
         var row = state.GetProperty("missing").EnumerateArray().Single();
