@@ -96,13 +96,20 @@ function MeetingsSection({ projectId }: { projectId: number }) {
 
   function updateList(meeting: ProjectMeeting) {
     void client.cancelQueries({ queryKey: listKey, exact: true });
-    client.setQueryData<typeof data>(listKey, (current) => {
+    const updated = client.setQueryData<typeof data>(listKey, (current) => {
       if (!current) return current;
       const meetings = current.meetings.filter(({ id }) => id !== meeting.id);
       meetings.push(meeting);
       meetings.sort((a, b) => b.meetingDate.localeCompare(a.meetingDate) || b.id - a.id);
       return { ...current, meetings };
     });
+    if (
+      selected?.id === meeting.id &&
+      updated &&
+      updated.meetings.findIndex(({ id }) => id === meeting.id) >= PREVIEW_SIZE
+    ) {
+      minutes.expand();
+    }
     void client.invalidateQueries({ queryKey: summaryKey, exact: true });
   }
 
@@ -140,7 +147,7 @@ function MeetingsSection({ projectId }: { projectId: number }) {
                 >
                   <time
                     dateTime={meeting.meetingDate}
-                    className="tabular-nums text-muted-foreground"
+                    className="font-mono tabular-nums text-muted-foreground"
                   >
                     {formatDate(meeting.meetingDate, lang)}
                   </time>
@@ -152,15 +159,17 @@ function MeetingsSection({ projectId }: { projectId: number }) {
                         : t("meetings.noAttendees")}
                     </span>
                   </span>
-                  <span className="flex flex-wrap items-center gap-2 text-xs tabular-nums sm:justify-end sm:text-right">
-                    {t("meetings.assignedCount", {
-                      conclusions: formatNumber(meeting.conclusions.length),
-                      tasks: formatNumber(meeting.conclusions.filter(({ task }) => task).length),
-                    })}
+                  <span className="flex flex-wrap items-center gap-2 text-xs sm:justify-end sm:text-right">
+                    <span className="tabular-nums">
+                      {t("meetings.assignedCount", {
+                        conclusions: formatNumber(meeting.conclusions.length),
+                        tasks: formatNumber(meeting.conclusions.filter(({ task }) => task).length),
+                      })}
+                    </span>
                     {meeting.conclusions.some(
                       ({ task }) => task && overdueIds.has(task.taskId),
                     ) && (
-                      <StatusPill tone="danger" className={pillClass}>
+                      <StatusPill tone="warning" className={pillClass}>
                         {t("meetings.taskOverdue")}
                       </StatusPill>
                     )}
@@ -230,20 +239,24 @@ function WeeklySummary({ summary }: { summary: ReturnType<typeof useWeeklySummar
       ) : (
         <>
           <KeyFigureStrip
-            className="[&>div]:justify-start"
+            className="[&_dd]:font-mono [&>div]:justify-start"
             items={[
               {
                 label: t("meetings.completed"),
                 value: data.completed.length,
-                note: t("meetings.summaryRange", {
-                  from: formatDate(data.from, lang),
-                  to: formatDate(data.to, lang),
-                }),
+                note: (
+                  <span className="tabular-nums">
+                    {t("meetings.summaryRange", {
+                      from: formatDate(data.from, lang),
+                      to: formatDate(data.to, lang),
+                    })}
+                  </span>
+                ),
               },
               {
                 label: t("meetings.overdue"),
                 value: data.overdue.length,
-                valueClassName: data.overdue.length > 0 ? "text-danger-strong" : undefined,
+                valueClassName: data.overdue.length > 0 ? "text-warning-strong" : undefined,
               },
               { label: t("meetings.pendingApprovals"), value: data.pendingApprovals.length },
             ]}
@@ -303,7 +316,7 @@ function WeeklySummary({ summary }: { summary: ReturnType<typeof useWeeklySummar
                         person={task.assigneeName}
                         date={
                           group === "overdue" ? (
-                            <span className="text-danger-strong">
+                            <span className="text-warning-strong">
                               {t("myWork.group.overdue")} {formatDate(task.dueOn, lang)}
                             </span>
                           ) : (
@@ -345,6 +358,7 @@ function useListPreview<T>(items: T[]) {
   return {
     listId,
     headingId,
+    expand: () => setExpanded(true),
     visibleItems: expanded ? items : items.slice(0, PREVIEW_SIZE),
     toggle: items.length > PREVIEW_SIZE && (
       <Button
@@ -413,7 +427,7 @@ function WeeklySummaryRow({
             className="max-w-full [&>span:last-child]:whitespace-normal"
           />
         )}
-        <span className="@max-2xl:empty:hidden @2xl:col-start-3 @2xl:whitespace-nowrap">
+        <span className="tabular-nums @max-2xl:empty:hidden @2xl:col-start-3 @2xl:whitespace-nowrap">
           {date}
         </span>
       </div>

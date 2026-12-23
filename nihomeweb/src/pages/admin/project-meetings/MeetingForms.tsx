@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useScheduleOverrunPrompt } from "@/components/admin/schedule/useScheduleOverrunPrompt";
 import { PageError } from "@/components/PageState";
@@ -51,9 +51,9 @@ type FormProps = {
 
 type FormError = { message: string; field?: string };
 
-function FieldError({ message }: { message?: string }) {
+function FieldError({ id, message }: { id?: string; message?: string }) {
   return message ? (
-    <p role="alert" className="text-sm text-destructive">
+    <p id={id} role="alert" className="text-sm text-destructive">
       {message}
     </p>
   ) : null;
@@ -132,6 +132,7 @@ export function MeetingEditor({
   const { toast } = useToast();
   const uiError = useUiError();
   const today = todayIsoDate();
+  const errorId = useId();
   const [draft, setDraft] = useState({
     meetingDate: meeting?.meetingDate ?? today,
     title: meeting?.title ?? "",
@@ -145,6 +146,16 @@ export function MeetingEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<FormError | null>(null);
   const [initial] = useState({ draft, rows });
+  const dirty =
+    draft.meetingDate !== initial.draft.meetingDate ||
+    draft.title !== initial.draft.title ||
+    draft.attendees !== initial.draft.attendees ||
+    draft.content !== initial.draft.content ||
+    rows.length !== initial.rows.length ||
+    rows.some((row, index) => {
+      const original = initial.rows[index];
+      return row.id !== original.id || row.text !== original.text;
+    });
   const attempt = useRef<{ body: string; key: string } | null>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -185,7 +196,7 @@ export function MeetingEditor({
       title={t(meeting ? "meetings.edit" : "meetings.create")}
       description={t("meetings.editorHint")}
       saveLabel={t("meetings.save")}
-      dirty={draft !== initial.draft || rows !== initial.rows}
+      dirty={dirty}
       busy={busy}
       error={error}
       onClose={onClose}
@@ -200,6 +211,7 @@ export function MeetingEditor({
           required
           max={today}
           aria-invalid={error?.field === "meetingDate"}
+          aria-describedby={error?.field === "meetingDate" ? errorId : undefined}
           value={draft.meetingDate}
           onChange={(event) => {
             if (error?.field === "meetingDate") setError(null);
@@ -207,7 +219,7 @@ export function MeetingEditor({
           }}
           className="w-full min-w-0 pointer-coarse:min-h-11"
         />
-        {error?.field === "meetingDate" && <FieldError message={error.message} />}
+        {error?.field === "meetingDate" && <FieldError id={errorId} message={error.message} />}
       </FieldScope>
       <FieldScope className="space-y-1.5">
         <Label>
@@ -217,6 +229,7 @@ export function MeetingEditor({
           required
           maxLength={LIMITS.title}
           aria-invalid={error?.field === "title"}
+          aria-describedby={error?.field === "title" ? errorId : undefined}
           className="pointer-coarse:min-h-11"
           value={draft.title}
           onChange={(event) => {
@@ -224,7 +237,7 @@ export function MeetingEditor({
             setDraft({ ...draft, title: event.target.value });
           }}
         />
-        {error?.field === "title" && <FieldError message={error.message} />}
+        {error?.field === "title" && <FieldError id={errorId} message={error.message} />}
       </FieldScope>
       <FieldScope className="space-y-1.5">
         <Label>{t("meetings.attendees")}</Label>
@@ -254,6 +267,7 @@ export function MeetingEditor({
               maxLength={LIMITS.conclusion}
               autoFocus={row.id === null}
               aria-invalid={error?.field === row.key}
+              aria-describedby={error?.field === row.key ? errorId : undefined}
               className="read-only:resize-none read-only:border-transparent read-only:bg-muted read-only:shadow-none"
               readOnly={Boolean(row.task)}
               value={row.text}
@@ -266,7 +280,7 @@ export function MeetingEditor({
                 );
               }}
             />
-            {error?.field === row.key && <FieldError message={error.message} />}
+            {error?.field === row.key && <FieldError id={errorId} message={error.message} />}
             {row.task ? (
               <p className="text-sm text-muted-foreground">{t("meetings.lockedNote")}</p>
             ) : (
@@ -322,6 +336,7 @@ export function MeetingTaskForm({
   const { toast } = useToast();
   const uiError = useUiError();
   const today = todayIsoDate();
+  const errorId = useId();
   const [assignee, setAssignee] = useState("");
   const [confirmer, setConfirmer] = useState("");
   const [dueOn, setDueOn] = useState("");
@@ -461,7 +476,8 @@ export function MeetingTaskForm({
             }}
           >
             <SelectTrigger
-              aria-invalid={error?.field === "milestone"}
+              aria-invalid={error?.field === "milestone" && !noMilestones}
+              aria-describedby={error?.field === "milestone" && !noMilestones ? errorId : undefined}
               className="h-auto min-h-9 text-left text-base sm:text-sm pointer-coarse:min-h-11 [&>span]:line-clamp-none"
             >
               <SelectValue placeholder={t("operationalProjects.schedule.chooseMilestone")} />
@@ -480,7 +496,7 @@ export function MeetingTaskForm({
             </SelectContent>
           </Select>
           {error?.field === "milestone" && !noMilestones ? (
-            <FieldError message={error.message} />
+            <FieldError id={errorId} message={error.message} />
           ) : (
             scheduleReady &&
             !selectedItem && (
@@ -504,6 +520,7 @@ export function MeetingTaskForm({
           type="date"
           min={today}
           aria-invalid={error?.field === "dueOn"}
+          aria-describedby={error?.field === "dueOn" ? errorId : undefined}
           value={dueOn}
           onChange={(event) => {
             if (error?.field === "dueOn") setError(null);
@@ -511,7 +528,7 @@ export function MeetingTaskForm({
           }}
           className="w-full min-w-0 pointer-coarse:min-h-11"
         />
-        {error?.field === "dueOn" && <FieldError message={error.message} />}
+        {error?.field === "dueOn" && <FieldError id={errorId} message={error.message} />}
       </FieldScope>
       {dialog}
     </MeetingFormDialog>
@@ -538,6 +555,7 @@ function MeetingPersonSelect({
   disabled: boolean;
 }) {
   const { t } = useI18n();
+  const errorId = useId();
   return (
     <FieldScope className="space-y-1.5">
       <Label>
@@ -545,6 +563,7 @@ function MeetingPersonSelect({
       </Label>
       <SearchableSelect
         aria-invalid={Boolean(error)}
+        aria-describedby={error ? errorId : undefined}
         required
         disabled={disabled || !people.length}
         value={value}
@@ -553,7 +572,7 @@ function MeetingPersonSelect({
         placeholder={placeholder}
         className="text-base sm:text-sm"
       />
-      <FieldError message={error} />
+      <FieldError id={errorId} message={error} />
       {!people.length && empty && <p className="text-sm text-muted-foreground">{empty}</p>}
     </FieldScope>
   );
