@@ -13,7 +13,7 @@ using NihomeBackend.Services.Audit;
 
 namespace NihomeBackend.Services;
 
-public sealed class ProcurementService(
+public sealed partial class ProcurementService(
     AppDbContext db,
     INotificationService notifications,
     IMaterialAlertService materialAlerts,
@@ -2134,7 +2134,8 @@ public sealed class ProcurementService(
             .Select(item => (OperationalProjectStatus?)item.Status).SingleOrDefaultAsync(ct);
         if (!status.HasValue) throw new ProcurementOperationException("Dự án không tồn tại.");
         if (mutable && status is OperationalProjectStatus.Completed or OperationalProjectStatus.Cancelled)
-            throw new ProcurementOperationException("Không thể thay đổi dữ liệu mua sắm của dự án đã hoàn thành hoặc đã hủy.");
+            throw new ProcurementOperationException(
+                "Không thể thay đổi dữ liệu mua sắm của dự án đã hoàn thành hoặc đã hủy.", "PROCUREMENT_PROJECT_CLOSED");
     }
 
     private async Task ValidateProjectUserAsync(int projectId, int userId, string? requiredPermission, string field, CancellationToken ct)
@@ -2327,6 +2328,7 @@ public sealed class ProcurementService(
             var usage = await ResourceBoqCommitments.ReadAsync(db, ids, ct);
             foreach (var line in response.Lines.Where(line => BoqLimitRules.IsSelectable(line.ApprovedQuantity) || usage.GetValueOrDefault(line.Id) > 0m))
                 line.BoqUsageLevel = BoqLimitRules.Classify(line.ApprovedQuantity, usage.GetValueOrDefault(line.Id));
+            await AddForecastsAsync(projectId, response.Lines, usage, ct);
         }
         return response;
     }

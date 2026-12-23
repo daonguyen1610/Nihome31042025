@@ -2777,6 +2777,8 @@
   {"key":"rbac.perm.proc.boq.manage.description","category":"rbac","vi":"Lập, sửa và trình duyệt phiên bản BOQ.","en":"Prepare, edit, and submit BOQ revisions.","zh":"编制、编辑并提交工程量清单版本。","ja":"BOQ版を作成・編集・申請します。"},
   {"key":"rbac.perm.proc.boq.approve.label","category":"rbac","vi":"Duyệt BOQ dự án","en":"Approve project BOQs","zh":"审批项目工程量清单","ja":"プロジェクトBOQを承認"},
   {"key":"rbac.perm.proc.boq.approve.description","category":"rbac","vi":"Phê duyệt phiên bản BOQ làm ngân sách vật tư chính thức.","en":"Approve a BOQ revision as the official material budget.","zh":"批准工程量清单版本作为正式材料预算。","ja":"BOQ版を正式な資材予算として承認します。"},
+  {"key":"rbac.perm.proc.boq.forecast.label","category":"rbac","vi":"Ghi dự báo khối lượng còn cần","en":"Record remaining quantity forecasts","zh":"登记剩余需用量预测","ja":"残り必要数量の予測を登録"},
+  {"key":"rbac.perm.proc.boq.forecast.description","category":"rbac","vi":"Ghi khối lượng còn cần để làm xong hạng mục BOQ đã dùng từ 95%.","en":"Record the quantity still needed to finish a BOQ item that is at 95% or more.","zh":"为使用量达 95% 以上的 BOQ 分项登记完成还需的数量。","ja":"95% 以上使用した BOQ 項目の完了に必要な残数量を登録します。"},
   {"key":"rbac.perm.proc.contract-lines.view.label","category":"rbac","vi":"Xem hạng mục hợp đồng với nhà cung cấp","en":"View supplier contract lines","zh":"查看供应商合同明细","ja":"仕入先契約明細を表示"},
   {"key":"rbac.perm.proc.contract-lines.view.description","category":"rbac","vi":"Xem các dòng hợp đồng với nhà cung cấp theo dự án.","en":"View supplier contract lines by project.","zh":"按项目查看供应商合同明细。","ja":"プロジェクト別の仕入先契約明細を表示します。"},
   {"key":"rbac.perm.proc.contract-lines.manage.label","category":"rbac","vi":"Quản lý hạng mục hợp đồng với nhà cung cấp","en":"Manage supplier contract lines","zh":"管理供应商合同明细","ja":"仕入先契約明細を管理"},

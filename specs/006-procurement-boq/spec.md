@@ -46,7 +46,7 @@ Trong một dự án, Kiểm soát cung ứng và Thực hiện mua hàng chỉ 
 | BOQ bố cục tuỳ ý (không thuộc sáu mẫu cố định) | Implemented | FR-017: lưu file theo Mẫu BOQ khác, nhập tay tổng giá trị; chủ sở hữu chọn cách đơn giản ngày 07/12/2026 |
 | So sánh BOQ gốc, hiện hành và đã làm (#741) | Target | FR-048 đến FR-051 |
 | BOQ kế hoạch (CM) và so sánh ba bản | Target | Quyết định họp 31/10/2026 |
-| Ngưỡng BOQ 85/95/trên 100% trên yêu cầu vật tư | Partial | Hiện mức trên đề xuất BCH, MR và dòng BOQ hiện hành; thông báo ở mức Vàng và Cam. Phần vượt được tách thành phiếu chờ VO và báo mức Đỏ. Chưa có dự báo của QS ở mức Cam |
+| Ngưỡng BOQ 85/95/trên 100% trên yêu cầu vật tư | Implemented | Hiện mức trên đề xuất BCH, MR và dòng BOQ hiện hành; thông báo ở mức Vàng và Cam. Phần vượt được tách thành phiếu chờ VO và báo mức Đỏ. Từ 95% QS ghi dự báo khối lượng còn cần (FR-019) |
 | Duyệt hợp đồng mua vào theo hạn mức (N-06) | Implemented | Chuỗi và quy tắc ở `002-crm-sales` FR-024; chọn nhà cung cấp (trao thầu) vẫn chỉ BGĐ |
 
 ## Sơ đồ luồng
@@ -207,6 +207,25 @@ flowchart TD
 ```
 
 Máy chủ chốt hạn mức A và người xử lý lúc trình. Chỉ huy trưởng và người duyệt không tự duyệt phiếu của mình. Phiếu vật tư vượt khối lượng BOQ còn lại được tách khi trình (FR-019); duyệt không được vượt hạn mức. Khi chưa có A, luồng trong hạn mức áp dụng.
+
+### Dự báo khối lượng còn cần
+
+```mermaid
+flowchart TD
+  A{"Dự án còn mở, dòng BOQ hiện hành có BOQ lớn hơn 0 và mức dùng từ 95%?"} -->|Không| N["Không yêu cầu và không nhận dự báo mới, lịch sử vẫn xem được"]
+  A -->|Có| B{"Có dự báo còn hiệu lực?"}
+  B -->|"Không: chưa có thì hiện Cần QS ghi dự báo, hết hiệu lực thì hiện Đã cũ"| C["Người có quyền ghi dự báo nhập khối lượng còn cần"]
+  B -->|Có| D{"Đã dùng lúc ghi cộng dự báo vượt BOQ?"}
+  C --> D
+  D -->|Có| E["Hiện dự báo và cảnh báo lập phát sinh (VO)"]
+  D -->|Không| F["Hiện dự báo"]
+  E -.->|Ghi lại nếu muốn| C
+  F -.->|Ghi lại nếu muốn| C
+  E -->|"Đã dùng vượt tổng dự kiến, hoặc BOQ hay đơn vị của hạng mục khác lúc ghi"| A
+  F -->|"Đã dùng vượt tổng dự kiến, hoặc BOQ hay đơn vị của hạng mục khác lúc ghi"| A
+```
+
+Dự báo chỉ để nhắc: không chặn MR, đề xuất BCH, duyệt, VO hay ghi nhận khối lượng thực tế.
 
 ### Phiếu kho và cảnh báo vật tư
 
@@ -644,7 +663,25 @@ Quyết định ủy quyền, chờ NICON xác nhận.
     - Báo mức Đỏ cho thành viên dự án có quyền `construction.variation-orders.create` hoặc quyền mua hàng, PM của dự án và người có quyền `construction.variation-orders.cm-review`. Chỉ người còn mở được dự án mới nhận. Mỗi người nhận một lần cho mỗi phiếu chờ VO; người đã nhận Đỏ không nhận thêm Cam của lần trình đó.
     - Phiếu BCH đi luồng CM cũ, máy và nhân công vẫn bị chặn cả phiếu. Hệ thống không chặn ghi nhận khối lượng thực tế và không sửa dữ liệu cũ.
     - Nghiệm thu: còn 10, xin 12 thì chưa xác nhận là không đổi gì; xác nhận thì phiếu gốc 10 chờ Chỉ huy trưởng kiểm tra và phiếu chờ VO 2. Còn 0 thì phiếu không đổi trạng thái và chỉ báo Đỏ. Phiếu gốc còn chờ vẫn duyệt được sau khi VO được duyệt. VO thêm 2 thì phiếu chờ trình được mà không phải chọn lại dòng; VO thêm 1 thì tách 1 và 1. Hai phiếu 6 trình cùng lúc khi còn 10 không giữ quá 10.
-  - Khoảng trống: Chưa yêu cầu QS ghi dự báo khối lượng ở mức Cam.
+  - `Implemented`, dự báo của QS (#740; quyết định ủy quyền 23/12/2026, chờ NICON xác nhận). Trong mục này:
+    - "Hạng mục" là một mã vật tư của dự án; trong một bản BOQ mỗi mã là một dòng.
+    - "Đã dùng" là số mà mức dùng đang tính (MR đang chờ hoặc đã duyệt và khối lượng BCH giữ, như đầu FR-019), không phải khối lượng thực tế đã thi công.
+    - "BOQ" là khối lượng của hạng mục trong BOQ hiện hành. "Tổng dự kiến" là đã dùng lúc ghi cộng dự báo.
+  - Quy tắc dự báo:
+    - Mỗi lần ghi một số: khối lượng còn cần để làm xong hạng mục, ngoài đã dùng. Phần đang chờ VO không nằm trong đã dùng nên phải tính vào số này. Đơn vị theo dòng BOQ. Nhận từ 0 đến 999,999,999,999.999999, tối đa 6 số lẻ; ô trống, số âm và số quá lớn bị từ chối. Không có ô ghi chú. Máy chủ lưu kèm đã dùng, BOQ, đơn vị, người ghi và thời điểm.
+    - Ghi cần quyền mới `proc.boq.forecast` ("Ghi dự báo khối lượng còn cần", mặc định QS công trường), quyền `proc.boq.view` và mở được dự án. Dự án đã hoàn thành hoặc đã hủy không ghi được, và dòng BOQ chỉ còn nút xem lịch sử (không hiện số, nhãn đã cũ hay cảnh báo vượt). Xem dự báo và lịch sử cần `proc.boq.view`.
+    - Ghi và xem trên trang chi tiết BOQ của dự án, ở dòng của bản đã duyệt hiện hành. Trang dự án, màn MR và đề xuất BCH không đổi.
+    - Chỉ hạng mục có BOQ lớn hơn 0 và đã dùng từ 95% (cả mức Đỏ) mới yêu cầu và nhận dự báo mới. Hạng mục đã đạt mức từ trước khi phát hành hiện yêu cầu ngay, không gửi thông báo hàng loạt.
+    - Cần dự báo mới khi chưa có, khi đã dùng vượt tổng dự kiến, hoặc khi BOQ hay đơn vị của hạng mục khác lúc ghi (đơn vị so không phân biệt hoa thường). Hiệu lực được tính lại mỗi lần xem, nên phiếu bị hủy có thể làm dự báo cũ hiệu lực lại. Không có thời hạn.
+    - Dự báo hết hiệu lực vẫn hiện số cũ kèm nhãn đã cũ. Hạng mục xuống dưới 95% chỉ còn lịch sử.
+    - Lịch sử chỉ ghi thêm: bản mới nhất có hiệu lực, không sửa, không xóa. Lịch sử theo hạng mục qua các bản BOQ và chỉ mất khi xóa vĩnh viễn dự án, có trong danh sách dữ liệu sẽ mất hiện trước khi xóa. Lịch sử mở từ dòng của BOQ hiện hành, nên hạng mục không còn trong BOQ đó vẫn giữ bản ghi nhưng chưa có màn để xem.
+    - Đang từ 95% và dự báo còn hiệu lực mà tổng dự kiến lớn hơn BOQ thì dòng BOQ cảnh báo số vượt và nhắc lập VO, kèm đường dẫn cho người có `construction.variation-orders.view`. Bằng nhau thì không cảnh báo. Hệ thống không tự tạo VO.
+    - Thông báo Cam và Đỏ nói QS công trường ghi dự báo ở trang BOQ, và gửi thêm cho thành viên dự án có quyền `proc.boq.forecast` và `proc.boq.view` mà mở được dự án. Số lần gửi giữ như cũ: Cam một lần cho mỗi dòng, Đỏ một lần cho mỗi phiếu chờ VO. Ghi dự báo không gửi thông báo.
+    - Lúc bấm ghi mà đã dùng, BOQ hoặc đơn vị đã khác số trang đang hiện (kể cả do VO tạo bản BOQ mới) thì máy chủ từ chối, đưa số mới và giữ số người dùng đã nhập (chênh dưới 0,001 coi là không đổi). Bấm hai lần hoặc gửi lại cùng một yêu cầu chỉ tạo một bản. Hai người ghi lần lượt thì cả hai bản đều vào lịch sử, bản sau có hiệu lực.
+  - Rủi ro đã nhận của dự báo: không có gì buộc QS ghi; dự báo hết hiệu lực khi dòng vẫn ở mức Cam thì không báo lại, chỉ trang BOQ hiện; hệ thống không kiểm dự báo có gồm phần đang chờ VO (phiếu đó đã báo Đỏ); lịch sử theo mã vật tư, nên hậu tố "#n" đổi dòng ở file sau (FR-043) thì dự báo đi theo mã, giống mức dùng.
+  - `Open decision` (NICON): Chỉ huy trưởng có được ghi dự báo không. Hiện chỉ QS công trường, ADMIN cấp thêm ở ma trận quyền.
+  - `Open decision` (NICON): dự báo vượt BOQ, hoặc dự báo hết hiệu lực, có cần báo cho Chỉ huy trưởng, PM, Mua hàng hay QS không. Hiện chỉ hiện trên trang.
+  - Nghiệm thu dự báo, BOQ 100: đã dùng 94,99 thì không ghi được, 95 thì ghi được. Đã dùng 96, ghi 10 thì vượt 6; ghi 4 thì không cảnh báo. Sau khi ghi 10, thêm MR 4 thì dự báo còn hiệu lực. Đã dùng 96 ghi 2 rồi thêm MR 3 thì cần ghi lại. Sau khi ghi 10, VO thêm 10 cho hạng mục thì yêu cầu ẩn đi, đã dùng đến 104,5 lại cần ghi. VO đổi hạng mục khác không làm mất hiệu lực. Chỉ huy trưởng, Mua hàng, PM với quyền mặc định không ghi được.
 - **FR-020** (Implemented): Ngưỡng 85% và 95% là hằng số trong `BoqLimitRules`, ADMIN không cấu hình. Quyết định ủy quyền 22/12/2026, chờ NICON xác nhận: câu 9 nêu số cố định và danh sách tham số chờ BGĐ trong biên bản 19/11 không có hai ngưỡng này.
 
 - **FR-021** (Implemented): Máy MUST có mã duy nhất không phân biệt hoa thường (2 đến 30 ký tự sau khi bỏ khoảng trắng hai đầu), tên (đến 200 ký tự), loại (Máy thi công, Thiết bị trắc đạc, Công cụ dụng cụ), số máy (tùy chọn, đến 100 ký tự), ngày mua (tùy chọn, không ở tương lai), tình trạng (ghi chú, đến 500 ký tự), nơi đang giữ (Kho công ty hoặc một dự án chưa hoàn thành, chưa hủy), người giữ (nhân viên đang hoạt động, không gồm tài khoản website), chu kỳ bảo trì hoặc hiệu chuẩn (số tháng nguyên 1 đến 120, tùy chọn) và hạn kế tiếp. Chu kỳ và hạn MUST có cùng lúc hoặc cùng không có. Thiết bị trắc đạc dùng hiệu chuẩn, hai loại kia dùng bảo trì. Sửa lý lịch MUST NOT đổi nơi giữ (chỉ phiếu điều chuyển đổi), được đổi người giữ, MUST NOT đổi loại khi máy còn phiếu sửa chữa hoặc hiệu chuẩn chưa xong, và MUST NOT áp dụng cho máy đã ngừng dùng.
@@ -685,6 +722,8 @@ Quyết định ủy quyền 23/12/2026, chờ NICON xác nhận. Phần kế ho
 - **FR-051** (Target): Người xem MUST chọn được tháng, mặc định là tháng của đợt đã duyệt mới nhất, chưa có đợt nào thì tháng hiện tại; tháng của một đợt là tháng của ngày kết thúc kỳ, không chia đợt qua nhiều tháng. Đợt điều chỉnh tính vào kỳ của chính nó, nên số của tháng cũ được tính lại theo đợt còn hiệu lực. Bảng MUST hiện số trong tháng và lũy kế đến hết tháng, và mở được hộp thoại liệt kê các đợt QS nguồn của một dòng, chỉ gồm khối lượng, không gồm tiền.
 
 ### Key Entities
+
+- **Dự báo khối lượng còn cần** (Implemented): theo dự án và mã vật tư. Số còn cần, đơn vị, đã dùng và BOQ lúc ghi, người ghi, thời điểm. Chỉ ghi thêm.
 
 - **Vendor**: nhà cung cấp hoặc thầu phụ, loại, liên hệ, hồ sơ năng lực, đánh giá.
 - **ProjectBoqWorkbook, BoqTemplate, BOQ version**: workbook theo phiên bản, mẫu, sheet, dòng, trạng thái duyệt.

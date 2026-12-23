@@ -15,6 +15,8 @@ public interface IProcurementService
     Task<MaterialRequestDetailResponse?> GetMaterialRequestAsync(int projectId, int id, CancellationToken ct = default);
     Task<ProjectBoqRevisionListResponse> ListBoqRevisionsAsync(int projectId, ProjectBoqRevisionListQuery query, CancellationToken ct = default);
     Task<IReadOnlyList<ProjectBoqRevisionListItemResponse>> ExportBoqRevisionsAsync(int projectId, ProjectBoqRevisionListQuery query, CancellationToken ct = default);
+    Task<IReadOnlyList<BoqForecastEntryResponse>> ListBoqForecastsAsync(int projectId, string itemCode, CancellationToken ct = default);
+    Task<BoqLineForecastResponse> RecordBoqForecastAsync(int projectId, BoqForecastRequest request, int userId, CancellationToken ct = default);
     Task<ProjectBoqRevisionResponse?> GetBoqRevisionAsync(int projectId, int id, CancellationToken ct = default);
     /// <summary>
     /// The decide rule for a material request or project BOQ: the project's PM or BGĐ, never its author or sender.

@@ -88,6 +88,7 @@ export const ADMIN_PERMS = {
   procurementResourcesManage: "proc.resource-requests.manage",
   procurementManage: "proc.boq.manage",
   procurementApprove: "proc.boq.approve",
+  procurementForecast: "proc.boq.forecast",
   procurementMaterialRequests: "proc.material-requests.view",
   procurementMaterialRequestsManage: "proc.material-requests.manage",
   procurementMaterialRequestsApprove: "proc.material-requests.approve",
