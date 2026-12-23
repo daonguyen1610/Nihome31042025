@@ -101,6 +101,9 @@ public class ContractAppendixService(
         };
         var files = ResolveFiles(req);
         ApplyFiles(entity, files);
+        // A posted path may already belong to another record; a failed create must not remove its file.
+        var sharedPaths = await SharedFilePathsAsync(db.ContractAppendices, db.ContractAttachments,
+            files.Select(file => file.FilePath).ToList(), ct);
         db.ContractAppendices.Add(entity);
         try
         {
@@ -127,7 +130,7 @@ public class ContractAppendixService(
                 db.ContractAppendices.Remove(entity);
                 await db.SaveChangesAsync(CancellationToken.None);
             }
-            DeleteManagedFiles(files);
+            DeleteManagedFiles(files.Where(file => !sharedPaths.Contains(file.FilePath)));
             throw;
         }
         logger.LogInformation("Created VO {VoNumber} on contract {ContractId}", entity.VoNumber, contractId);

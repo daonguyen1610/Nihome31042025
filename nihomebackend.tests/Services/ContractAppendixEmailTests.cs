@@ -113,6 +113,28 @@ public class ContractAppendixEmailTests : IDisposable
     }
 
     [Fact]
+    public async Task ResubmitBeforeDispatch_CancelsTheEarlierReviewRequest()
+    {
+        var voId = await DraftAsync();
+        await _sut.SubmitAsync(_contractId, voId, _sender, canSeeAll: true);
+        await _sut.RejectAsync(_contractId, voId, "Bổ sung báo giá", _firstApprover, canSeeAll: true);
+        await _sut.UpdateAsync(_contractId, voId,
+            new UpsertContractAppendixRequest { Title = "Thay vật liệu sàn", Reason = "Khách đổi", ValueDelta = 60_000m },
+            _sender, canSeeAll: true);
+        await _sut.SubmitAsync(_contractId, voId, _sender, canSeeAll: true);
+        var emails = new ApprovalEmailService(_db, Mock.Of<IEmailService>(), Mock.Of<INotificationService>(),
+            NullLogger<ApprovalEmailService>.Instance);
+
+        await emails.SendDueAsync(CancellationToken.None);
+
+        var requests = await _db.ApprovalEmails.AsNoTracking()
+            .Where(e => e.TemplateCode == ContractAppendixEmails.Requested).OrderBy(e => e.Id).ToListAsync();
+        Assert.Equal(2, requests.Count);
+        Assert.Equal(ApprovalEmail.Cancelled, requests[0].Status);
+        Assert.NotEqual(ApprovalEmail.Cancelled, requests[1].Status);
+    }
+
+    [Fact]
     public async Task Submit_IsBlockedWithTheNameWhenAnApproverHasNoEmail()
     {
         var voId = await DraftAsync();

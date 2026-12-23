@@ -368,7 +368,9 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
     {
         if (message.RefEntityType == nameof(ContractAppendix) && message.Kind == ApprovalEmail.KindRequest &&
             !await db.ContractAppendices.AsNoTracking().AnyAsync(appendix =>
-                appendix.Id == message.RefEntityId && appendix.Status == ContractAppendixStatus.Submitted, ct))
+                appendix.Id == message.RefEntityId && appendix.Status == ContractAppendixStatus.Submitted &&
+                // A request queued before a reject and resubmit is obsolete too.
+                !(appendix.SubmittedAt > message.CreatedAt), ct))
             return ErrObsolete;
 
         if (!ApprovalEmailRecipients.HasEmail(message.ToEmail)) return ErrInvalid;
