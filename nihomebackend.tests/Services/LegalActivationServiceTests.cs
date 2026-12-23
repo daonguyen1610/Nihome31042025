@@ -367,6 +367,24 @@ public sealed class LegalActivationServiceTests : IDisposable
         Assert.Equal(snapshot, package.LegalChecklistSnapshotJson);
     }
 
+    [Fact]
+    public async Task A_superseded_template_version_cannot_be_applied()
+    {
+        _db.LegalChecklistTemplates.Add(new LegalChecklistTemplate
+        {
+            Code = _template.Code,
+            Version = _template.Version + 1,
+            Status = LegalChecklistTemplateStatus.Published,
+        });
+        await _db.SaveChangesAsync();
+        var contract = AddEligibleContract("HD-OLD-TEMPLATE");
+
+        var error = await Assert.ThrowsAsync<LegalActivationException>(() =>
+            _service.ActivateContractAsync(contract.Id, ValidRequest(), _pm.Id));
+
+        Assert.Equal("LEGAL_TEMPLATE_NOT_PUBLISHED", error.Code);
+    }
+
     private RoleGroup AddGroup(string code)
     {
         var group = new RoleGroup { Code = code, LabelKey = $"group.{code}" };

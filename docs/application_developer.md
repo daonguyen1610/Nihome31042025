@@ -401,7 +401,7 @@ Database `NihomeDB`, EF Core 8 dùng split query và command timeout 60 giây.
 | Miền | Aggregate/bảng chính |
 |---|---|
 | Định danh và kiểm soát | users, refresh/OTP, RBAC roles/permissions, notifications/templates, audit, idempotency, hard-delete operations |
-| Nội dung public | activities/categories, news/categories, public projects/categories, services, slideshow, logos, about, processes, recruitment, contacts, settings, translations |
+| Nội dung public | activities/categories, news/categories, public projects/categories, services, slideshow, logos, about, recruitment, contacts, settings, translations |
 | CRM/tiền thiết kế | leads, customers/contacts/documents, opportunities, quotes/items/versions/approvals/documents, material-rate catalogs/revisions/lines, tenders/checklists/estimates, surveys/media |
 | Dự án chung | operational projects, members/roles/assignments/history, project documents/folders, project reports |
 | Hợp đồng | contracts, payment milestones/events, appendices/VO, attachments, contract lines |
