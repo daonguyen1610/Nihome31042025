@@ -28,6 +28,11 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         public int Key { get; init; } = Item.Id;
         public IReadOnlyList<int?> OtherAuthors { get; init; } = [];
         public int? ProjectId { get; init; }
+        /// <summary>
+        /// The operating projects of a record that sets no <see cref="ProjectId"/>; a payment run covers several.
+        /// </summary>
+        public IReadOnlyList<int?> RecordProjectIds { get; init; } = [];
+        public bool IsIn(int projectId) => ProjectId == projectId || RecordProjectIds.Contains(projectId);
         /// <summary>The design dossier whose page shows the record.</summary>
         public int? DesignProjectId { get; init; }
         public int? WorkPackageId { get; init; }
@@ -41,7 +46,8 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
     /// <summary>A record a delegate decides for the approver named by <see cref="Delegation"/>.</summary>
     public sealed record OnBehalfEntry(Entry Entry, ActiveApprovalDelegation Delegation);
 
-    public async Task<PendingApprovalsResponse> ListAsync(int userId, CancellationToken ct)
+    /// <summary>With <paramref name="projectId"/>, only what belongs to that operating project.</summary>
+    public async Task<PendingApprovalsResponse> ListAsync(int userId, CancellationToken ct, int? projectId = null)
     {
         var entries = await WaitingForAsync(userId, null, ct);
 
@@ -53,6 +59,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             if (onBehalf.Entry.OnBehalfLinkUrl is { } link) onBehalf.Entry.Item.LinkUrl = link;
             entries.Add(onBehalf.Entry);
         }
+        if (projectId is int onlyProject) entries.RemoveAll(entry => !entry.IsIn(onlyProject));
 
         var authorIds = entries.Select(entry => entry.SubmittedByUserId).OfType<int>().Distinct().ToList();
         var names = await db.Users.AsNoTracking().Where(user => authorIds.Contains(user.Id))
@@ -155,6 +162,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 release.ReleaseNumber,
                 release.Title,
                 release.DesignProject.ProjectCode,
+                release.DesignProject.OperationalProjectId,
                 release.ApprovalStepsJson,
                 release.ApprovalStepIndex,
                 release.CreatedByUserId,
@@ -189,6 +197,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 // A delegate who made the packet, or already decided a step of this send, may not decide it.
                 OtherAuthors = [release.CreatedByUserId,
                     .. ApprovalDecisionRules.IfcDecidersSinceLastSend(release.Decisions).Select(id => (int?)id)],
+                RecordProjectIds = [release.OperationalProjectId],
             });
         }
         return entries;
@@ -205,6 +214,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 quote.Code,
                 Title = quote.Opportunity.Name,
                 ProjectCode = quote.OperationalProject != null ? quote.OperationalProject.Code : null,
+                quote.OperationalProjectId,
                 quote.SubmittedAt,
                 quote.SubmittedByUserId,
                 quote.OwnerUserId,
@@ -233,6 +243,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             }, quote.SubmittedByUserId)
             {
                 OtherAuthors = [quote.OwnerUserId, quote.CreatedByUserId],
+                RecordProjectIds = [quote.OperationalProjectId],
             }).ToList();
     }
 
@@ -247,6 +258,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 contract.Id,
                 contract.ContractNumber,
                 Title = contract.Customer.Name,
+                contract.OperationalProjectId,
                 contract.ReviewStepsJson,
                 contract.ReviewStepIndex,
                 contract.ReviewSubmittedByUserId,
@@ -274,6 +286,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             }, item.Contract.ReviewSubmittedByUserId)
             {
                 OtherAuthors = [item.Contract.OwnerUserId],
+                RecordProjectIds = [item.Contract.OperationalProjectId],
             }).ToList();
     }
 
@@ -288,6 +301,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 assessment.OpportunityId,
                 Title = assessment.Opportunity.Name,
                 OwnerUserId = assessment.Opportunity.OwnerUserId,
+                assessment.Opportunity.OperationalProjectId,
                 assessment.StepsJson,
                 assessment.StepIndex,
                 assessment.SubmittedByUserId,
@@ -313,6 +327,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             }, item.Item.SubmittedByUserId)
             {
                 OtherAuthors = [item.Item.OwnerUserId],
+                RecordProjectIds = [item.Item.OperationalProjectId],
             }).ToList();
     }
 
@@ -330,6 +345,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 tender.Code,
                 tender.Name,
                 ProjectCode = tender.OperationalProject != null ? tender.OperationalProject.Code : null,
+                tender.OperationalProjectId,
                 tender.Stage,
                 GateTwoChecked = tender.GateTwoCheckedAt != null,
                 tender.StageApproverUserId,
@@ -370,6 +386,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             }, tender.StageRequestedByUserId)
             {
                 OtherAuthors = [tender.PreparerUserId],
+                RecordProjectIds = [tender.OperationalProjectId],
             });
         }
         return entries;
@@ -389,6 +406,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 appendix.Id,
                 appendix.ContractId,
                 appendix.Contract.ContractNumber,
+                appendix.Contract.OperationalProjectId,
                 appendix.VoNumber,
                 appendix.Title,
                 appendix.SubmittedAt,
@@ -403,7 +421,10 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 Title = appendix.Title,
                 SubmittedAt = appendix.SubmittedAt,
                 LinkUrl = $"/admin/contracts/{appendix.ContractId}",
-            }, appendix.SubmittedByUserId)).ToList();
+            }, appendix.SubmittedByUserId)
+            {
+                RecordProjectIds = [appendix.OperationalProjectId],
+            }).ToList();
     }
 
     // Work package records are decided with the work.packages.verify right (checked by the caller of these methods)
@@ -425,6 +446,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 VendorName = offer.Vendor.CompanyName,
                 offer.SupplierReference,
                 ProjectCode = offer.WorkPackage.OperationalProject != null ? offer.WorkPackage.OperationalProject.Code : null,
+                offer.WorkPackage.OperationalProjectId,
                 offer.SubmittedAt,
                 offer.ApprovalApproverUserId,
                 offer.WorkPackage.LeadUserId,
@@ -446,6 +468,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             }, offer.CreatedByUserId)
             {
                 WorkPackageId = offer.WorkPackageId,
+                RecordProjectIds = [offer.OperationalProjectId],
             }).ToList();
     }
 
@@ -464,6 +487,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 review.WorkPackage.Code,
                 review.WorkPackage.Name,
                 ProjectCode = review.WorkPackage.OperationalProject != null ? review.WorkPackage.OperationalProject.Code : null,
+                review.WorkPackage.OperationalProjectId,
                 review.SubmittedAt,
                 review.ApprovalApproverUserId,
                 review.WorkPackage.LeadUserId,
@@ -485,6 +509,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             {
                 Key = review.WorkPackageId,
                 WorkPackageId = review.WorkPackageId,
+                RecordProjectIds = [review.OperationalProjectId],
             }).ToList();
     }
 
@@ -504,6 +529,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 revision.SourceWorkPackage.Name,
                 revision.RevisionNumber,
                 ProjectCode = revision.OperationalProject.Code,
+                revision.OperationalProjectId,
                 revision.SubmittedAt,
                 revision.ApprovalApproverUserId,
                 revision.SourceWorkPackage.LeadUserId,
@@ -524,6 +550,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             }, revision.PreparedByUserId)
             {
                 WorkPackageId = revision.PackageId,
+                RecordProjectIds = [revision.OperationalProjectId],
             }).ToList();
     }
 
@@ -547,6 +574,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 task.CompletedAt,
                 PackageCode = task.WorkPackage.Code,
                 ProjectCode = task.WorkPackage.OperationalProject != null ? task.WorkPackage.OperationalProject.Code : null,
+                task.WorkPackage.OperationalProjectId,
             }).ToListAsync(ct);
         // The confirmer here is never the assignee, so every one of these tasks waits for confirmation
         // (DepartmentWorkPackageService.RequiresConfirmation).
@@ -564,6 +592,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             }, task.AssigneeUserId)
             {
                 WorkPackageId = task.WorkPackageId,
+                RecordProjectIds = [task.OperationalProjectId],
             }).ToList();
     }
 
@@ -916,6 +945,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 review.DesignProjectId,
                 review.Title,
                 ProjectCode = review.DesignProject.ProjectCode,
+                review.DesignProject.OperationalProjectId,
                 review.InternalSubmittedAt,
                 review.DesignManagerUserId,
             }).ToListAsync(ct))
@@ -928,7 +958,10 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             ProjectCode = review.ProjectCode,
             SubmittedAt = review.InternalSubmittedAt,
             LinkUrl = $"/admin/design-reviews/{review.DesignProjectId}?reviewId={review.Id}",
-        }, review.DesignManagerUserId)).ToList();
+        }, review.DesignManagerUserId)
+        {
+            RecordProjectIds = [review.OperationalProjectId],
+        }).ToList();
 
     /// <summary>CM schedule baseline: the PM named on it, while they are still the project's PM.</summary>
     private async Task<List<Entry>> CmSchedulesAsync(int userId, CancellationToken ct)
@@ -1048,7 +1081,15 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 batch.Items.Any(item => item.Decision == null &&
                     item.PaymentRequest.RevisionNumber == item.RevisionNumber &&
                     item.PaymentRequest.Status == PaymentRequestStatus.ReadyForApproval))
-            .Select(batch => new { batch.Id, batch.Code, batch.PayDate, batch.SubmittedAt, batch.SubmittedByUserId })
+            .Select(batch => new
+            {
+                batch.Id,
+                batch.Code,
+                batch.PayDate,
+                batch.SubmittedAt,
+                batch.SubmittedByUserId,
+                ProjectIds = batch.Items.Where(item => item.Decision == null).Select(item => (int?)item.OperationalProjectId).ToList(),
+            })
             .ToListAsync(ct);
         return waiting.Select(batch => new Entry(new PendingApprovalItemResponse
         {
@@ -1058,7 +1099,10 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             Title = batch.PayDate.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture),
             SubmittedAt = batch.SubmittedAt,
             LinkUrl = PaymentBatchService.LinkOf(batch.Id),
-        }, batch.SubmittedByUserId)).ToList();
+        }, batch.SubmittedByUserId)
+        {
+            RecordProjectIds = batch.ProjectIds,
+        }).ToList();
     }
 
     private async Task<List<Entry>> EquipmentTransfersAsync(int userId, CancellationToken ct)
@@ -1074,6 +1118,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 transfer.Equipment.Code,
                 transfer.Equipment.Name,
                 ProjectCode = transfer.ToProject == null ? null : transfer.ToProject.Code,
+                transfer.ToProjectId,
                 transfer.CreatedAt,
                 transfer.CreatedByUserId,
             }).ToListAsync(ct);
@@ -1087,7 +1132,10 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             SubmittedAt = transfer.CreatedAt,
             StepNameKey = "equipment.action.confirmReceipt",
             LinkUrl = $"/admin/equipment?id={transfer.EquipmentId}",
-        }, transfer.CreatedByUserId)).ToList();
+        }, transfer.CreatedByUserId)
+        {
+            RecordProjectIds = [transfer.ToProjectId],
+        }).ToList();
     }
 
     private static string? CurrentStepName(string? stepsJson, int? stepIndex)

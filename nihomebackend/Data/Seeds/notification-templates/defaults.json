@@ -212,7 +212,19 @@
       "code": "procurement.boq-limit.orange",
       "module": "procurement.boq",
       "channel": "InApp",
-      "adminDescription": "Chỉ huy trưởng, QS, PM và người mua hàng được báo khi một dòng BOQ dùng từ 95%."
+      "adminDescription": "Chỉ huy trưởng, QS, PM, người mua hàng và người có quyền ghi dự báo được báo khi một dòng BOQ dùng từ 95%."
+    },
+    {
+      "code": "procurement.boq-limit.red",
+      "module": "procurement.boq",
+      "channel": "InApp",
+      "adminDescription": "Chỉ huy trưởng, QS, PM, người mua hàng, Phòng CM và người có quyền ghi dự báo được báo khi một phần yêu cầu vật tư vượt BOQ và phải chờ phát sinh."
+    },
+    {
+      "code": "procurement.boq-limit.released",
+      "module": "procurement.boq",
+      "channel": "InApp",
+      "adminDescription": "Người lập phiếu chờ phát sinh được báo khi phát sinh được duyệt làm tăng khối lượng BOQ của phiếu."
     },
     {
       "code": "work-package.assigned",
@@ -225,6 +237,12 @@
       "module": "work.packages",
       "channel": "Both",
       "adminDescription": "Cả phòng Cung ứng nhận thông báo và email, kèm tên người được chỉ định duyệt, khi Kinh doanh hoặc PM yêu cầu báo giá đầu vào."
+    },
+    {
+      "code": "project-meeting.weekly-summary",
+      "module": "operations.meetings",
+      "channel": "InApp",
+      "adminDescription": "Sáng thứ Hai, người điều hành họp tuần của Dự án nhận số việc hoàn thành tuần trước, việc quá hạn và phiếu chờ mình duyệt."
     },
     {
       "code": "work-task.assigned",
@@ -243,6 +261,26 @@
       "module": "work.packages",
       "channel": "InApp",
       "adminDescription": "Người được CC và người làm việc nối trước, nối sau nhận thông báo khi đầu việc đổi trạng thái."
+    },
+    {
+      "code": "complaint-delegation.created",
+      "module": "work.packages",
+      "channel": "InApp"
+    },
+    {
+      "code": "complaint-delegation.revoked",
+      "module": "work.packages",
+      "channel": "InApp"
+    },
+    {
+      "code": "mixed-delegation.created",
+      "module": "work.packages",
+      "channel": "InApp"
+    },
+    {
+      "code": "mixed-delegation.revoked",
+      "module": "work.packages",
+      "channel": "InApp"
     },
     {
       "code": "approval-delegation.created",

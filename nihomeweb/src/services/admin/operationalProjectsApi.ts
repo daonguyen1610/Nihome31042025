@@ -1,5 +1,6 @@
 import type { ConstructionProjectPageParams } from "@/services/constructionProjectPage";
 import type { QuoteApprovalChainStep } from "./types/quotes";
+import type { BoqExcessRow, ConfirmedBoqSplit } from "./types/procurement";
 import type { TaskPriorityChangeResponse } from "@/services/admin/types/taskPriority";
 import type { TaskPriority } from "@/lib/taskPriority";
 import api from "@/lib/api";
@@ -604,15 +605,20 @@ export const operationalProjectsApi = {
     api.get<QuoteApprovalChainStep[]>(
       `/operational-projects/${projectId}/construction/resource-requests/${id}/approval-candidates`,
     ),
+  constructionResourceBoqExcess: (projectId: number, id: number) =>
+    api.get<BoqExcessRow[]>(
+      `/operational-projects/${projectId}/construction/resource-requests/${id}/boq-excess`,
+    ),
   submitConstructionResourceRequest: (
     projectId: number,
     id: number,
     rowVersion: string,
-    approverUserIds: number[],
+    approverUserIds?: number[],
+    confirmedBoqSplit?: ConfirmedBoqSplit,
   ) =>
     postIdempotent<ConstructionResourceRequestResponse>(
       `/operational-projects/${projectId}/construction/resource-requests/${id}/submit`,
-      { rowVersion, approverUserIds },
+      { rowVersion, approverUserIds, confirmedBoqSplit },
     ),
   reviewConstructionResourceApproval: (
     projectId: number,

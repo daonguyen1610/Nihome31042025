@@ -1,4 +1,5 @@
 import type { QuoteApprovalChainStep } from "./types/quotes";
+import type { BoqExcessRow, ConfirmedBoqSplit } from "./types/procurement";
 import type { TaskPriorityChangeResponse } from "@/services/admin/types/taskPriority";
 import type { TaskPriority } from "@/lib/taskPriority";
 import type { PersonIdentity } from "@/lib/people";
@@ -49,6 +50,9 @@ import type {
   ProjectBoqRevisionListResponse,
   ProjectBoqRevisionResponse,
   ProjectBoqRevisionRequest,
+  BoqForecastEntry,
+  BoqForecastRequest,
+  BoqLineForecast,
   BoqLibraryTemplate,
   BoqLibrarySheetOutline,
   BoqTemplateResponse,
@@ -113,7 +117,49 @@ import type {
 import { postIdempotent, uploadBusinessDocument } from "./helpers";
 import { randomId } from "@/lib/randomId";
 
+export interface ConstructionBoqComparisonLine {
+  itemCode: string;
+  description: string;
+  unit: string;
+  original: number;
+  current: number;
+  uncountedVo: number;
+  doneInMonth: number;
+  doneToDate: number;
+  waitingVo: number;
+  percent: number | null;
+  percentOfOriginal: number | null;
+  overBoq: boolean;
+  issue: "NotInBoq" | "NoQuantity" | "NoPrice" | null;
+  batches: { id: number; code: string; periodTo: string; quantity: number; waitingVo: number }[];
+}
+
+export interface ConstructionBoqComparisonResponse {
+  groups: { contractId: number; code: string | null }[];
+  contractId: number;
+  month: string;
+  state: "NoApprovedBoq" | "NoData" | "Ready";
+  baselineFrozen: boolean;
+  percent: number | null;
+  excludedLineCount: number;
+  pendingCmBatchCount: number;
+  unassignedBatchCount: number;
+  showMoney: boolean;
+  currentValue: number | null;
+  certifiedValue: number | null;
+  lines: ConstructionBoqComparisonLine[];
+}
+
 export const constructionApi = {
+  getConstructionBoqComparison: (
+    projectId: number,
+    params: { contractId?: number; month?: string },
+    signal?: AbortSignal,
+  ) =>
+    api.get<ConstructionBoqComparisonResponse>(
+      `/operational-projects/${projectId}/construction/boq-comparison`,
+      { params, signal },
+    ),
   getConstructionAssigneeIds: (
     module: "construction-tasks" | "punch-items" | "handover-records",
     operationalProjectId: number | null | undefined,
@@ -273,6 +319,16 @@ export const constructionApi = {
   getProjectBoqRevision: (projectId: number, id: number) =>
     api.get<ProjectBoqRevisionResponse>(
       `/operational-projects/${projectId}/procurement/boq-revisions/${id}`,
+    ),
+  listBoqForecasts: (projectId: number, itemCode: string) =>
+    api.get<BoqForecastEntry[]>(`/operational-projects/${projectId}/procurement/boq-forecasts`, {
+      params: { itemCode },
+    }),
+  recordBoqForecast: (projectId: number, body: BoqForecastRequest, idempotencyKey: string) =>
+    api.post<BoqLineForecast>(
+      `/operational-projects/${projectId}/procurement/boq-forecasts`,
+      body,
+      withIdempotencyKey(idempotencyKey),
     ),
   listBoqLibrary: () => api.get<BoqLibraryTemplate[]>("/boq-templates"),
   downloadBoqLibraryFile: (code: string) =>
@@ -473,15 +529,20 @@ export const constructionApi = {
     api.get<QuoteApprovalChainStep[]>(
       `/operational-projects/${projectId}/procurement/material-requests/${id}/approval-candidates`,
     ),
+  materialRequestBoqExcess: (projectId: number, id: number) =>
+    api.get<BoqExcessRow[]>(
+      `/operational-projects/${projectId}/procurement/material-requests/${id}/boq-excess`,
+    ),
   submitMaterialRequest: (
     projectId: number,
     id: number,
     rowVersion: string,
-    approverUserIds: number[],
+    approverUserIds?: number[],
+    confirmedBoqSplit?: ConfirmedBoqSplit,
   ) =>
     postIdempotent<MaterialRequestResponse>(
       `/operational-projects/${projectId}/procurement/material-requests/${id}/submit`,
-      { rowVersion, approverUserIds },
+      { rowVersion, approverUserIds, confirmedBoqSplit },
     ),
   siteCheckMaterialRequest: (
     projectId: number,

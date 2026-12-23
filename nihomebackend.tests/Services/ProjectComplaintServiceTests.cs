@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -485,6 +486,209 @@ public sealed class ProjectComplaintServiceTests : IDisposable
         var references = await _sut.GetReferencesAsync(Board, default);
 
         Assert.Equal(["User 3 · 0900000003", "User 3 · 0900000004"], references.Handlers.Select(x => x.Name));
+    }
+
+    [Fact]
+    public async Task ComplaintUses_FollowTicketVisibility_AndKeepBothParticipantsOwnHistory()
+    {
+        var assigned = await AssignedAsync();
+        var delegation = await DelegateAsync(Pm, OtherPm);
+        await _sut.RecordResolutionAsync(assigned.Id, Resolution(assigned), OtherPm, default);
+        delegation.RevokedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        var service = new ApprovalDelegationService(_db, null!, _permissions.Object, null!, null!,
+            NullLogger<ApprovalDelegationService>.Instance, _sut);
+        _grants.Add((Stranger, ProjectComplaintService.ViewPermission));
+
+        Assert.Empty(await service.UsesAsync(Stranger, PendingApprovalSources.Complaint, assigned.Id));
+        foreach (var viewer in new[] { Board, Author, Pm, OtherPm })
+            Assert.Single(await service.UsesAsync(viewer, PendingApprovalSources.Complaint, assigned.Id));
+
+        _access.Setup(x => x.GetAccessibleOperationalProjectIdsAsync(Stranger, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<int> { _projectId });
+        Assert.Single(await service.UsesAsync(Stranger, PendingApprovalSources.Complaint, assigned.Id));
+    }
+
+    [Fact]
+    public async Task ADelegate_HandlesTheHandlersTicket_AndBothPeopleAreKept()
+    {
+        var assigned = await AssignedAsync();
+        await DelegateAsync(Pm, OtherPm);
+
+        var seen = (await _sut.GetAsync(OtherPm, assigned.Id, default))!;
+        Assert.True(seen.CanHandle);
+        Assert.Equal("User 3", seen.OnBehalfOfName);
+        var resolved = (await _sut.RecordResolutionAsync(assigned.Id, Resolution(seen), OtherPm, default))!;
+        var closed = (await _sut.CloseAsync(resolved.Id, Close(resolved), OtherPm, default))!;
+
+        // The handler stays the person behind the ticket: the improvement is theirs, not the delegate's.
+        Assert.Equal(Pm, closed.Improvement!.OwnerUserId);
+        var fixTask = await _db.DepartmentWorkTasks.SingleAsync(x => x.SourceComplaintStep == ComplaintTaskStep.FixPlan);
+        Assert.Null(fixTask.ApproverUserId);
+        Assert.Contains(closed.Events, x => x.ToStatus == "Closed" && x.ActorUserId == OtherPm);
+        var reopened = (await _sut.ReopenAsync(closed.Id,
+            new ComplaintReopenRequest { Reason = "Khách báo lại", RowVersion = closed.RowVersion }, OtherPm, default))!;
+        await _sut.AddFileAsync(reopened.Id, "CustomerConfirmation", new Mock<IFormFile>().Object, OtherPm, default);
+        var uses = await _db.ApprovalDelegationUses.Include(x => x.ApprovalDelegation).OrderBy(x => x.Id).ToListAsync();
+        Assert.Equal(["resolve", "close", "reopen", "upload"], uses.Select(x => x.Action));
+        Assert.All(uses, x => Assert.Equal((Pm, OtherPm),
+            (x.ApprovalDelegation.DelegatorUserId, x.ApprovalDelegation.DelegateUserId)));
+    }
+
+    [Theory]
+    [InlineData(null, 0, 2)]
+    [InlineData("Quote", 0, 2)]
+    [InlineData("Complaint", -3, -1)]
+    [InlineData("Complaint", 1, 3)]
+    public async Task ADelegation_ThatDoesNotNameTicketsOrIsNotInForce_GivesNothing(string? sources, int from, int to)
+    {
+        var assigned = await AssignedAsync();
+        await DelegateAsync(Pm, OtherPm, sources, from, to);
+
+        Assert.Null(await _sut.GetAsync(OtherPm, assigned.Id, default));
+        Assert.Null(await _sut.RecordResolutionAsync(assigned.Id, Resolution(assigned), OtherPm, default));
+    }
+
+    [Fact]
+    public async Task ARevokedDelegation_EndsTheRightAtOnce()
+    {
+        var assigned = await AssignedAsync();
+        var delegation = await DelegateAsync(Pm, OtherPm);
+        delegation.RevokedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        Assert.Null(await _sut.GetAsync(OtherPm, assigned.Id, default));
+    }
+
+    [Fact]
+    public async Task TheAuthor_NeverHandlesTheirOwnTicket_NotEvenAsADelegate()
+    {
+        _grants.Add((Author, ProjectComplaintService.HandlePermission));
+        var assigned = await AssignedAsync();
+        await DelegateAsync(Pm, Author);
+
+        var error = await Assert.ThrowsAsync<ProjectComplaintException>(() =>
+            _sut.RecordResolutionAsync(assigned.Id, Resolution(assigned), Author, default));
+
+        Assert.Equal("COMPLAINT_DELEGATE_IS_AUTHOR", error.Code);
+    }
+
+    [Fact]
+    public async Task TheDeadline_FollowsTheDaysOfTheKind_AndAReopeningCountsFromToday()
+    {
+        var today = await DisplaySettings.TodayAsync(_db, default);
+        Assert.Null((await NewAsync()).DueOn);
+        await SetDaysAsync(complaint: 3, warranty: 10);
+        Assert.Equal(today.AddDays(10), (await _sut.CreateAsync(Draft("Warranty", receivedOn: today), Author, default)).DueOn);
+
+        var created = await _sut.CreateAsync(Draft(receivedOn: today.AddDays(-5)), Author, default);
+        Assert.Equal(today.AddDays(-2), created.DueOn);
+        Assert.True(created.IsOverdue);
+        var assigned = (await _sut.AssignAsync(created.Id, Assign(Pm, created), Board, default))!;
+        var resolved = (await _sut.RecordResolutionAsync(assigned.Id, Resolution(assigned), Pm, default))!;
+        var closed = (await _sut.CloseAsync(resolved.Id, Close(resolved), Pm, default))!;
+        Assert.False(closed.IsOverdue);
+        var reopened = (await _sut.ReopenAsync(closed.Id,
+            new ComplaintReopenRequest { Reason = "Khách báo lại", RowVersion = closed.RowVersion }, Pm, default))!;
+
+        Assert.Equal(today.AddDays(3), reopened.DueOn);
+        Assert.Equal(today.AddDays(-2), reopened.Events[0].DueOn);
+    }
+
+    [Fact]
+    public async Task AnOverdueTicket_IsRemindedOncePerRound_AndNotOnceClosed()
+    {
+        var today = await DisplaySettings.TodayAsync(_db, default);
+        await SetDaysAsync(complaint: 1, warranty: 0);
+        var created = await _sut.CreateAsync(Draft(receivedOn: today.AddDays(-5)), Author, default);
+        var assigned = (await _sut.AssignAsync(created.Id, Assign(Pm, created), Board, default))!;
+        await DelegateAsync(Pm, OtherPm);
+
+        Assert.Equal(1, await Reminders().NotifyDueAsync(default));
+        Assert.Equal(0, await Reminders().NotifyDueAsync(default));
+        Assert.Equal(new[] { Pm, OtherPm }, await RemindedAsync());
+
+        var resolved = (await _sut.RecordResolutionAsync(assigned.Id,
+            Resolution((await _sut.GetAsync(Pm, assigned.Id, default))!), Pm, default))!;
+        var closed = (await _sut.CloseAsync(resolved.Id, Close(resolved), Pm, default))!;
+        (await _db.ProjectComplaints.SingleAsync()).OverdueReminderSentAt = null;
+        await _db.SaveChangesAsync();
+        Assert.Equal(0, await Reminders().NotifyDueAsync(default));
+
+        await _sut.ReopenAsync(closed.Id, new ComplaintReopenRequest
+        { Reason = "Khách báo lại", RowVersion = (await _sut.GetAsync(Pm, closed.Id, default))!.RowVersion }, Pm, default);
+        var ticket = await _db.ProjectComplaints.SingleAsync();
+        Assert.Null(ticket.OverdueReminderSentAt);
+        ticket.DueOn = today.AddDays(-1);
+        await _db.SaveChangesAsync();
+        Assert.Equal(1, await Reminders().NotifyDueAsync(default));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnOverdueTicketNobodyCanHandle_IsRemindedToTheAssigners(bool handlerLostTheRight)
+    {
+        var today = await DisplaySettings.TodayAsync(_db, default);
+        await SetDaysAsync(complaint: 1, warranty: 0);
+        var created = await _sut.CreateAsync(Draft(receivedOn: today.AddDays(-5)), Author, default);
+        if (handlerLostTheRight)
+        {
+            await _sut.AssignAsync(created.Id, Assign(Pm, created), Board, default);
+            _grants.Remove((Pm, ProjectComplaintService.HandlePermission));
+        }
+
+        Assert.Equal(1, await Reminders().NotifyDueAsync(default));
+        Assert.Equal(new[] { Board }, await RemindedAsync());
+    }
+
+    private ComplaintOverdueReminderService Reminders() =>
+        new(_db, _permissions.Object, NullLogger<ComplaintOverdueReminderService>.Instance);
+
+    private Task<List<int>> RemindedAsync() => _db.Notifications
+        .Where(x => x.Title == ComplaintOverdueReminderService.NoticeTitleKey)
+        .Select(x => x.UserId).OrderBy(x => x).ToListAsync();
+
+    [Fact]
+    public async Task ADelegateWhoFiledTheTicket_IsToldWhoTheyCannotActFor()
+    {
+        var created = await _sut.CreateAsync(Draft(), Author, default);
+        await _sut.AssignAsync(created.Id, Assign(Pm, created), Board, default);
+        _grants.Add((Author, ProjectComplaintService.HandlePermission));
+        await DelegateAsync(Pm, Author);
+
+        var seen = (await _sut.GetAsync(Author, created.Id, default))!;
+
+        Assert.False(seen.CanHandle);
+        Assert.Null(seen.OnBehalfOfName);
+        Assert.NotNull(seen.OwnTicketHandlerName);
+    }
+
+    private async Task SetDaysAsync(int complaint, int warranty)
+    {
+        var settings = await _db.SiteSettings.SingleOrDefaultAsync();
+        if (settings is null) _db.SiteSettings.Add(settings = new SiteSettings());
+        settings.ComplaintHandlingDays = complaint;
+        settings.WarrantyHandlingDays = warranty;
+        await _db.SaveChangesAsync();
+    }
+
+    private async Task<ApprovalDelegation> DelegateAsync(int from, int to, string? sources = "Complaint", int start = 0, int end = 2)
+    {
+        var today = await DisplaySettings.TodayAsync(_db, default);
+        var delegation = new ApprovalDelegation
+        {
+            DelegatorUserId = from,
+            DelegateUserId = to,
+            StartDate = today.AddDays(start),
+            EndDate = today.AddDays(end),
+            Sources = sources,
+            Reason = "Nghỉ phép",
+            CreatedByUserId = from,
+        };
+        _db.ApprovalDelegations.Add(delegation);
+        await _db.SaveChangesAsync();
+        return delegation;
     }
 
     private async Task<ComplaintResponse> NewAsync() => await _sut.CreateAsync(Draft(), Author, default);

@@ -823,12 +823,11 @@ function ProcurementWorkspace({
       return;
     }
     if (
-      requestLines.some((line) => {
-        const option = requestBoqLines.find((item) => item.id === line.projectBoqLineId);
-        return !option || line.requestedQuantity > option.remainingQuantity;
-      })
+      requestLines.some(
+        (line) => !requestBoqLines.some((item) => item.id === line.projectBoqLineId),
+      )
     ) {
-      setFormError(t("procurement.validation.requestAllowance"));
+      setFormError(t("procurement.validation.requestLine"));
       return;
     }
     void runMutation(

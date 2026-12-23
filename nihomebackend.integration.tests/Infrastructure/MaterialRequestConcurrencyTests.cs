@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Infrastructure;
 
@@ -18,6 +19,7 @@ public sealed class MaterialRequestConcurrencyTests
     [SqlEvidenceTheory]
     [InlineData(10, 1)]
     [InlineData(5, 2)]
+    [InlineData(6, 1)]
     public async Task TwoSubmissionsForTheLastTenUnits_ReserveOnlyWhatFits(int quantity, int accepted)
     {
         var connection = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("NICON_SQL_TEST_CONNECTION"))
@@ -55,8 +57,9 @@ public sealed class MaterialRequestConcurrencyTests
                 if (response.StatusCode == HttpStatusCode.BadRequest)
                 {
                     var error = await response.Content.ReadFromJsonAsync<JsonElement>();
-                    error.TryGetProperty("message", out var message).Should().BeTrue("the BOQ check should reject the excess");
-                    message.GetString().Should().Contain("vượt hạn mức còn lại").And.Contain("STEEL");
+                    // #740: the second request sees the reservation and is asked to confirm the split.
+                    error.GetProperty("code").GetString().Should().Be(BoqExcess.ConfirmRequiredCode);
+                    error.GetProperty("params").GetProperty("rows")[0].GetProperty("itemCode").GetString().Should().Be("STEEL");
                 }
                 return response.StatusCode;
             }
@@ -72,7 +75,25 @@ public sealed class MaterialRequestConcurrencyTests
             var winner = drafts[Array.IndexOf(results, HttpStatusCode.OK)];
             (await Submit(winner)).Should().Be(HttpStatusCode.OK);
             (await db.MaterialRequestLines.Where(x => x.MaterialRequest.Status == MaterialRequestStatus.PendingSiteCheck)
-                .SumAsync(x => x.RequestedQuantity)).Should().Be(10m);
+                .SumAsync(x => x.RequestedQuantity)).Should().Be(quantity * accepted);
+
+            if (quantity != 6) return;
+            // The loser confirms the split: four go on, two wait.
+            var loser = drafts[Array.IndexOf(results, HttpStatusCode.BadRequest)];
+            using var split = new HttpRequestMessage(HttpMethod.Post,
+                $"/api/operational-projects/{loser.OperationalProjectId}/procurement/material-requests/{loser.Id}/submit");
+            split.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+            split.Content = JsonContent.Create(new
+            {
+                rowVersion = Convert.ToBase64String(loser.RowVersion),
+                approverUserIds = new[] { commander, pm },
+                confirmedBoqSplit = new[] { new { boqLineId = loser.Lines.Single().ProjectBoqLineId, sent = 4m } }
+            });
+            (await client.SendAsync(split)).StatusCode.Should().Be(HttpStatusCode.OK);
+            var lines = await db.MaterialRequestLines.AsNoTracking()
+                .Select(x => new { x.MaterialRequest.Status, x.RequestedQuantity }).ToListAsync();
+            lines.Where(x => x.Status == MaterialRequestStatus.PendingSiteCheck).Sum(x => x.RequestedQuantity).Should().Be(10m);
+            lines.Where(x => x.Status == MaterialRequestStatus.Draft).Sum(x => x.RequestedQuantity).Should().Be(2m);
         }
         finally
         {

@@ -273,7 +273,111 @@
   {"key":"procurement.validation.duplicateItemCode","category":"procurement","vi":"Mã vật tư phải duy nhất trong một phiên bản BOQ.","en":"Item codes must be unique within a BOQ revision.","zh":"同一 BOQ 版本中的物料编码必须唯一。","ja":"BOQ改訂内の品目コードは一意である必要があります。"},
   {"key":"procurement.validation.request","category":"procurement","vi":"Chọn nhân sự, thời điểm cần và ít nhất một hạng mục có số lượng lớn hơn 0.","en":"Choose users, a required time, and at least one item with quantity greater than zero.","zh":"请选择人员、需求时间以及至少一项数量大于零的物料。","ja":"担当者、必要日時、数量が0より大きい品目を1件以上選択してください。"},
   {"key":"procurement.validation.requestLines","category":"procurement","vi":"Mỗi hạng mục BOQ chỉ được chọn một lần và phải có số lượng hợp lệ.","en":"Each BOQ item may be selected once and must have a valid quantity.","zh":"每个 BOQ 项目只能选择一次且数量必须有效。","ja":"各BOQ品目は1回のみ選択でき、有効な数量が必要です。"},
-  {"key":"procurement.validation.requestAllowance","category":"procurement","vi":"Số lượng yêu cầu phải lớn hơn 0 và không vượt hạn mức BOQ còn lại.","en":"Requested quantity must be greater than zero and not exceed the remaining BOQ allowance.","zh":"申请数量必须大于零且不得超过 BOQ 剩余额度。","ja":"依頼数量は0より大きく、BOQ残量を超えない必要があります。"},
+  {"key":"procurement.validation.requestLine","category":"procurement","vi":"Chọn hạng mục BOQ và nhập khối lượng lớn hơn 0.","en":"Select a BOQ item and enter a quantity greater than zero.","zh":"请选择 BOQ 项目并输入大于零的数量。","ja":"BOQ の項目を選び、0より大きい数量を入力してください。"},
+  {
+    "key": "procurement.boqExcess.lineWarning",
+    "category": "procurement",
+    "vi": "Phần vượt BOQ sẽ chờ phát sinh (VO) được duyệt.",
+    "en": "The excess will wait for an approved variation order (VO).",
+    "zh": "超出 BOQ 的部分将等待变更单（VO）获批。",
+    "ja": "BOQ の超過分は変更指示（VO）の承認待ちになります。"
+  },
+  {
+    "key": "procurement.boqExcess.title",
+    "category": "procurement",
+    "vi": "Xác nhận khối lượng gửi",
+    "en": "Confirm quantities",
+    "zh": "确认提交数量",
+    "ja": "提出数量の確認"
+  },
+  {
+    "key": "procurement.boqExcess.hint",
+    "category": "procurement",
+    "vi": "Kiểm tra khối lượng gửi ngay và khối lượng chờ phát sinh (VO) trên các dòng vượt BOQ.",
+    "en": "Review what can be sent now and what must wait for a variation order (VO).",
+    "zh": "请核对可立即提交的数量和需等待变更单（VO）的数量。",
+    "ja": "すぐに提出できる数量と変更指示（VO）を待つ数量を確認してください。"
+  },
+  {
+    "key": "procurement.boqExcess.changed",
+    "category": "procurement",
+    "vi": "Khối lượng BOQ còn lại đã thay đổi. Hãy kiểm tra và xác nhận lại.",
+    "en": "The remaining BOQ quantities changed. Review and confirm again.",
+    "zh": "BOQ 剩余数量已变更。请核对并重新确认。",
+    "ja": "BOQ の残量が変わりました。内容を確認して、もう一度確定してください。"
+  },
+  {
+    "key": "procurement.boqExcess.noneNow",
+    "category": "procurement",
+    "vi": "BOQ hiện đủ cho toàn bộ phiếu. Xác nhận để tiếp tục gửi.",
+    "en": "The entire request now fits in the BOQ. Confirm to continue.",
+    "zh": "当前 BOQ 额度已满足整份申请。确认后继续提交。",
+    "ja": "現在の BOQ 残量で依頼の全量を提出できます。確認して続行してください。"
+  },
+  {
+    "key": "procurement.boqExcess.sendNow",
+    "category": "procurement",
+    "vi": "Gửi ngay",
+    "en": "Send now",
+    "zh": "立即提交",
+    "ja": "今回の提出分"
+  },
+  {
+    "key": "procurement.boqExcess.waitsForVo",
+    "category": "procurement",
+    "vi": "Chờ VO",
+    "en": "Waits for VO",
+    "zh": "等待变更单",
+    "ja": "VO 承認待ち"
+  },
+  {
+    "key": "procurement.boqExcess.notSent",
+    "category": "procurement",
+    "vi": "Phiếu chưa được gửi và đang chờ VO.",
+    "en": "The request was not sent. It is waiting for a VO.",
+    "zh": "申请未提交，正在等待变更单。",
+    "ja": "依頼は未提出です。VO の承認を待っています。"
+  },
+  {
+    "key": "procurement.boqExcess.splitSent",
+    "category": "procurement",
+    "vi": "Đã gửi phần trong BOQ. Phần vượt nằm trong phiếu nháp mới chờ VO.",
+    "en": "The quantity within the BOQ was sent. The excess is in a new draft waiting for a VO.",
+    "zh": "BOQ 额度内的数量已提交。超出部分已另存为草稿，等待变更单。",
+    "ja": "BOQ 内の数量を提出しました。超過分は新しい下書きに保存され、VO の承認待ちです。"
+  },
+  {
+    "key": "procurement.boqExcess.waitingBadge",
+    "category": "procurement",
+    "vi": "Chờ VO",
+    "en": "Waiting for VO",
+    "zh": "等待变更单",
+    "ja": "VO 承認待ち"
+  },
+  {
+    "key": "procurement.boqExcess.splitFrom",
+    "category": "procurement",
+    "vi": "Tách từ {code}",
+    "en": "Split from {code}",
+    "zh": "拆分自 {code}",
+    "ja": "{code} から分割"
+  },
+  {
+    "key": "procurement.boqExcess.history.BoqExcessSplit",
+    "category": "procurement",
+    "vi": "Tách phần vượt sang phiếu chờ VO",
+    "en": "Split excess into a request waiting for a VO",
+    "zh": "超出部分已拆为待变更单的申请",
+    "ja": "超過分を VO 承認待ちの依頼に分割"
+  },
+  {
+    "key": "procurement.boqExcess.history.BoqExcessWaiting",
+    "category": "procurement",
+    "vi": "Chờ VO",
+    "en": "Waiting for VO",
+    "zh": "等待变更单",
+    "ja": "VO 承認待ち"
+  },
   {"key":"procurement.validation.cancellationReason","category":"procurement","vi":"Lý do hủy phải có ít nhất 3 ký tự.","en":"The cancellation reason must be at least 3 characters.","zh":"取消原因至少需要 3 个字符。","ja":"キャンセル理由は3文字以上必要です。"},
   {"key":"procurement.validation.contractLine","category":"procurement","vi":"Chọn hợp đồng, hạng mục, người phụ trách và nhập số lượng lớn hơn 0; đơn giá không được âm.","en":"Choose a contract, item, and owner, enter quantity greater than zero, and use a non-negative price.","zh":"请选择合同、项目和负责人，数量须大于零，价格不得为负数。","ja":"契約、品目、担当者を選択し、0より大きい数量と0以上の価格を入力してください。"},
   {"key":"procurement.validation.receipt","category":"procurement","vi":"Chọn thời điểm kiểm nhận và ít nhất một dòng yêu cầu có số lượng nhận lớn hơn 0.","en":"Choose an inspection time and at least one request line with received quantity greater than zero.","zh":"请选择验收时间及至少一条收货数量大于零的申请明细。","ja":"検品日時と、入庫数量が0より大きい依頼明細を1件以上選択してください。"},
@@ -397,6 +501,7 @@
   {"key":"procurement.request.selectApproversHint","category":"procurement","vi":"Phiếu sẽ tới Chỉ huy trưởng trước, rồi tới người duyệt chi theo hạn mức A.","en":"The request goes to the site manager first, then to the spending approver based on limit A.","zh":"申请先由现场负责人核查，再按限额 A 进行支出审批。","ja":"依頼は現場責任者の確認後、限度額 A に応じた支出承認者に送られます。"},
   {"key":"procurement.request.selectApprover","category":"procurement","vi":"Chọn người","en":"Choose a person","zh":"选择人员","ja":"担当者を選択"},
   {"key":"procurement.request.noApprover","category":"procurement","vi":"Bước này chưa có người phù hợp. Kiểm tra phân công dự án và luồng duyệt.","en":"No eligible person for this step. Check project assignments and the approval workflow.","zh":"此步骤没有符合条件的人员。请检查项目分工和审批流程。","ja":"このステップに適任者がいません。プロジェクトの割り当てと承認フローを確認してください。"},
+  {"key":"procurement.request.noSiteCheckApprover","category":"procurement","vi":"Chưa có Chỉ huy trưởng kiểm tra được. Nhờ Phòng CM công bố tiến độ cơ sở ghi một Chỉ huy trưởng đang trong đội dự án và có quyền kiểm tra.","en":"No site manager can check this yet. Ask the CM team to publish a schedule baseline naming a site manager who is on the project team and may check requests.","zh":"目前没有可以核查的现场负责人。请CM部门发布进度基准，指定一名在项目团队中且有核查权限的现场负责人。","ja":"確認できる現場責任者がいません。CM部門に、プロジェクトチームに所属し確認権限のある現場責任者を指定した工程ベースラインの公開を依頼してください。"},
   {"key":"procurement.error.resourceWorkflowRequired","category":"procurement","vi":"Thiết lập hai bước kiểm tra và duyệt chi trong Cấu hình → Luồng duyệt.","en":"Set up the site check and spending approval in Workflow settings.","zh":"请在流程设置中配置现场核查和支出审批。","ja":"ワークフロー設定で現場確認と支出承認を設定してください。"},
   {"key":"procurement.error.resourceCandidateRequired","category":"procurement","vi":"Chọn người đủ điều kiện cho bước {{stepName}}.","en":"Choose an eligible person for {{stepName}}.","zh":"请为 {{stepName}} 选择符合条件的人员。","ja":"{{stepName}} の適任者を選択してください。"},
   {"key":"procurement.error.resourceDistinctApprovers","category":"procurement","vi":"Chọn hai người khác nhau cho hai bước.","en":"Choose a different person for each step.","zh":"请为两个步骤选择不同的人员。","ja":"各ステップで別の担当者を選択してください。"},
@@ -411,5 +516,24 @@
   {"key":"procurement.error.resourceBudgetRequired","category":"procurement","vi":"Bổ sung đơn giá hoặc hạn mức khối lượng BOQ trước khi gửi.","en":"Add a BOQ price or quantity limit before submitting.","zh":"请在提交前补充 BOQ 单价或数量限额。","ja":"提出前に BOQ の単価または数量上限を設定してください。"},
   {"key":"procurement.error.resourceBoqExceeded","category":"procurement","vi":"Giảm khối lượng về trong hạn mức BOQ còn lại hoặc đề nghị VO.","en":"Reduce the quantity to the remaining BOQ allowance or request a VO.","zh":"请将数量降至 BOQ 剩余额度内，或申请变更。","ja":"数量を BOQ の残り上限まで減らすか、変更契約を申請してください。"},
   {"key":"procurement.register.openWorkspace","category":"procurement","vi":"Mở nghiệp vụ dự án","en":"Open project workspace","zh":"打开项目工作区","ja":"プロジェクト作業画面を開く"},
-  {"key":"procurement.register.back","category":"procurement","vi":"Về danh sách","en":"Back to list","zh":"返回列表","ja":"一覧に戻る"}
+  {"key":"procurement.register.back","category":"procurement","vi":"Về danh sách","en":"Back to list","zh":"返回列表","ja":"一覧に戻る"},
+  {"key":"procurement.boq.forecast.needed","category":"procurement","vi":"Cần QS ghi dự báo","en":"QS forecast needed","zh":"需要 QS 预测","ja":"QS の予測が必要"},
+  {"key":"procurement.boq.forecast.outdated","category":"procurement","vi":"Đã cũ","en":"Outdated","zh":"已过时","ja":"古い予測"},
+  {"key":"procurement.boq.forecast.latest","category":"procurement","vi":"Còn cần {{quantity}} {{unit}}, tổng dự kiến {{total}}","en":"{{quantity}} {{unit}} still needed, expected total {{total}}","zh":"还需 {{quantity}} {{unit}}，预计总量 {{total}}","ja":"残り {{quantity}} {{unit}}、予定合計 {{total}}"},
+  {"key":"procurement.boq.forecast.recordedBy","category":"procurement","vi":"{{name}} ghi ngày {{date}}","en":"Recorded by {{name}} on {{date}}","zh":"{{name}} 于 {{date}} 登记","ja":"{{date}} に {{name}} が登録"},
+  {"key":"procurement.boq.forecast.over","category":"procurement","vi":"Dự báo vượt BOQ {{quantity}} {{unit}}, lập phát sinh (VO) ngay","en":"Forecast exceeds the BOQ by {{quantity}} {{unit}}; raise a variation order (VO) now","zh":"预测超出 BOQ {{quantity}} {{unit}}，请立即编制变更单 (VO)","ja":"予測は BOQ を {{quantity}} {{unit}} 超えます。すぐに変更指示 (VO) を作成してください"},
+  {"key":"procurement.boq.forecast.openVo","category":"procurement","vi":"Mở phát sinh (VO)","en":"Open variation orders","zh":"打开变更单","ja":"変更指示を開く"},
+  {"key":"procurement.boq.forecast.record","category":"procurement","vi":"Ghi dự báo","en":"Record forecast","zh":"登记预测","ja":"予測を登録"},
+  {"key":"procurement.boq.forecast.history","category":"procurement","vi":"Lịch sử dự báo","en":"Forecast history","zh":"预测记录","ja":"予測履歴"},
+  {"key":"procurement.boq.forecast.input","category":"procurement","vi":"Khối lượng còn cần để làm xong","en":"Quantity still needed to finish","zh":"完成还需数量","ja":"完了までの必要数量"},
+  {"key":"procurement.boq.forecast.hint","category":"procurement","vi":"Gồm cả phần đang chờ VO.","en":"Include the quantity waiting for a VO.","zh":"需包含等待变更单的数量。","ja":"変更指示待ちの数量も含めてください。"},
+  {"key":"procurement.boq.forecast.current","category":"procurement","vi":"Đã dùng {{used}} / BOQ {{approved}} {{unit}}","en":"Used {{used}} / BOQ {{approved}} {{unit}}","zh":"已使用 {{used}} / BOQ {{approved}} {{unit}}","ja":"使用 {{used}} / BOQ {{approved}} {{unit}}"},
+  {"key":"procurement.boq.forecast.usedAt","category":"procurement","vi":"Lúc ghi: đã dùng {{used}} / BOQ {{approved}} {{unit}}","en":"When recorded: used {{used}} / BOQ {{approved}} {{unit}}","zh":"登记时：已使用 {{used}} / BOQ {{approved}} {{unit}}","ja":"登録時：使用 {{used}} / BOQ {{approved}} {{unit}}"},
+  {"key":"procurement.boq.forecast.saved","category":"procurement","vi":"Đã ghi dự báo","en":"Forecast saved","zh":"预测已保存","ja":"予測を保存しました"},
+  {"key":"procurement.boq.forecast.empty","category":"procurement","vi":"Chưa có dự báo","en":"No forecast yet","zh":"暂无预测","ja":"予測はまだありません"},
+  {"key":"procurement.boq.forecast.error.quantity","category":"procurement","vi":"Nhập số từ 0 đến 999,999,999,999.999999, tối đa 6 số lẻ.","en":"Enter a number from 0 to 999,999,999,999.999999 with at most 6 decimals.","zh":"请输入 0 到 999,999,999,999.999999 之间的数，最多 6 位小数。","ja":"0 から 999,999,999,999.999999 まで、小数は6桁以内で入力してください。"},
+  {"key":"procurement.boq.forecast.error.notCurrent","category":"procurement","vi":"Hạng mục không còn trong BOQ hiện hành. Đóng và tải lại trang.","en":"The item is no longer in the current BOQ. Close and reload the page.","zh":"该分项已不在现行 BOQ 中，请关闭后刷新。","ja":"この項目は現行 BOQ にありません。閉じて再読み込みしてください。"},
+  {"key":"procurement.boq.forecast.error.stale","category":"procurement","vi":"Số liệu vừa thay đổi. Kiểm tra số mới rồi ghi lại.","en":"The figures just changed. Check them and record again.","zh":"数据刚刚变化，请核对后重新登记。","ja":"数値が変わりました。確認して再登録してください。"},
+  {"key":"procurement.boq.forecast.error.notApplicable","category":"procurement","vi":"Hạng mục chưa dùng tới 95% nên chưa cần dự báo.","en":"The item is below 95% used, so no forecast is needed.","zh":"该分项使用量未达 95%，无需预测。","ja":"使用量が 95% 未満のため予測は不要です。"},
+  {"key":"procurement.error.projectClosed","category":"procurement","vi":"Dự án đã hoàn thành hoặc đã hủy nên không đổi được dữ liệu mua sắm.","en":"The project is completed or cancelled, so procurement data cannot change.","zh":"项目已完成或取消，采购数据无法更改。","ja":"プロジェクトは完了または中止のため、調達データは変更できません。"}
 ]

@@ -694,10 +694,31 @@ export function useDepartmentWorkPackages() {
   );
   // The approver gets the confirmation request by email, so people without one cannot be chosen (FR-042).
   const leadUser = options.users.find((user) => user.userId === detail?.leadUserId);
-  const approverCandidates = useMemo(
-    () => taskUsers.filter((user) => user.userId !== taskForm.assigneeUserId),
-    [taskUsers, taskForm.assigneeUserId],
-  );
+  const approverCandidates = useMemo(() => {
+    const meetingSource = taskEditing?.meetingSource;
+    const people = meetingSource
+      ? (meetingSource.confirmers ?? []).map((person) => ({
+          ...person,
+          userId: person.id,
+        }))
+      : taskUsers;
+    const candidates = people.filter((user) => user.userId !== taskForm.assigneeUserId);
+    const savedApproverId = taskEditing?.approverUserId;
+    if (
+      savedApproverId == null ||
+      savedApproverId === taskForm.assigneeUserId ||
+      candidates.some((user) => user.userId === savedApproverId)
+    ) {
+      return candidates;
+    }
+
+    const savedApprover = options.users.find((user) => user.userId === savedApproverId) ?? {
+      userId: savedApproverId,
+      name: taskEditing?.approverName ?? "",
+      email: null,
+    };
+    return [...candidates, savedApprover];
+  }, [options.users, taskEditing, taskForm.assigneeUserId, taskUsers]);
   // Same rule as the server: only a task its own assigner gave to themselves in an internal package has no confirmer.
   const approverRequired = !(
     detail?.kind === "Internal" && taskForm.assigneeUserId === detail.leadUserId
@@ -713,9 +734,11 @@ export function useDepartmentWorkPackages() {
     () =>
       mergePeople([
         ...approverCandidates,
-        ...(leadUser && leadUser.userId !== taskForm.assigneeUserId ? [leadUser] : []),
-      ]).filter((user) => !canConfirm(user)),
-    [approverCandidates, leadUser, taskForm.assigneeUserId, canConfirm],
+        ...(!taskEditing?.meetingSource && leadUser && leadUser.userId !== taskForm.assigneeUserId
+          ? [leadUser]
+          : []),
+      ]).filter((user) => !canConfirm(user) && user.userId !== taskEditing?.approverUserId),
+    [approverCandidates, leadUser, taskForm.assigneeUserId, taskEditing, canConfirm],
   );
   const orderedTasks = useMemo(() => {
     const tasks = detail?.tasks ?? [];
@@ -1213,7 +1236,10 @@ export function useDepartmentWorkPackages() {
       const uploads = await uploadTaskFiles(saved.id, taskFiles);
       setTaskFiles(uploads.failed);
       if (uploads.error) {
-        setTaskEditing(saved);
+        setTaskEditing({
+          ...saved,
+          meetingSource: taskEditing?.meetingSource ?? saved.meetingSource,
+        });
         setTaskForm((current) => ({ ...current, rowVersion: saved.rowVersion }));
         toast({ variant: "destructive", title: uploads.error });
         await load();

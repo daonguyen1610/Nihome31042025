@@ -498,6 +498,12 @@ internal static class AggregateDeletionService
             task.SourceComplaintId = null;
         }
         db.ProjectComplaints.RemoveRange(complaints);
+        // Their tasks belong to this Project's work packages, which are removed in the same save.
+        db.ProjectMeetingMinutes.RemoveRange(await db.ProjectMeetingMinutes
+            .Include(item => item.Conclusions).Include(item => item.History)
+            .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct));
+        db.ProjectWeeklySummarySends.RemoveRange(await db.ProjectWeeklySummarySends
+            .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct));
 
         db.SiteSubmittals.RemoveRange(await db.SiteSubmittals
             .Include(item => item.Submissions).ThenInclude(item => item.Recipients)
@@ -596,6 +602,8 @@ internal static class AggregateDeletionService
     private static async Task DeleteBoqRevisionsAsync(AppDbContext db, OperationalProject project, int? userId, CancellationToken ct)
     {
         var projectId = project.Id;
+        db.ProjectBoqForecasts.RemoveRange(await db.ProjectBoqForecasts
+            .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct));
         var revisions = await db.ProjectBoqRevisions
             .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct);
         var revisionIds = revisions.Select(item => item.Id).ToList();

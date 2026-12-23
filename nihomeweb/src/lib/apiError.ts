@@ -7,12 +7,30 @@ export const kpiCodeKey = (code: string) =>
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
+export const BOQ_EXCESS_CONFIRM_REQUIRED = "BOQ_EXCESS_CONFIRM_REQUIRED";
+
 /**
  * Business errors with a stable code, and for some the values their message needs (a person,
  * a step, a role), so the reason reads in the user's language with those details. The one
  * table every error path uses.
  */
 const CODED_ERRORS: Record<string, string> = {
+  MEETING_DATE_INVALID: "meetings.error.date",
+  MEETING_TITLE_INVALID: "meetings.error.title",
+  MEETING_ATTENDEES_TOO_LONG: "meetings.error.attendees",
+  MEETING_CONTENT_TOO_LONG: "meetings.error.content",
+  MEETING_TOO_MANY_CONCLUSIONS: "meetings.error.tooManyConclusions",
+  MEETING_CONCLUSION_INVALID: "meetings.error.conclusion",
+  MEETING_CONCLUSION_LOCKED: "meetings.error.locked",
+  MEETING_CHANGED: "meetings.error.changed",
+  MEETING_DUE_INVALID: "meetings.error.due",
+  MEETING_SCHEDULE_ITEM_INVALID: "meetings.error.scheduleItem",
+  MEETING_SAME_PERSON: "meetings.error.samePerson",
+  MEETING_ASSIGNEE_INVALID: "meetings.error.assignee",
+  MEETING_CONFIRMER_INVALID: "meetings.error.confirmer",
+  MEETING_NOT_ON_TEAM: "meetings.error.notOnTeam",
+  MEETING_PROJECT_CLOSED: "meetings.error.projectClosed",
+  WEEKLY_SUMMARY_TIME_INVALID: "meetings.error.summaryTime",
   SCHEDULE_OVERRUN_REASON_REQUIRED: "scheduleOverrun.error.reasonRequired",
   PAYMENT_BATCH_RUN_CHANGED: "finance.batch.error.runChanged",
   PAYMENT_BATCH_CUTOFF_NOT_PASSED: "finance.batch.error.cutoffNotPassed",
@@ -46,6 +64,12 @@ const CODED_ERRORS: Record<string, string> = {
   CONTRACT_REVIEW_NOT_ALLOWED: "contracts.review.error.notEligible",
   CONTRACT_REVIEW_LOCKED: "contracts.review.error.locked",
   BOQ_LINE_NOT_SELECTABLE: "boqWorkbook.error.lineNotSelectable",
+  BOQ_FORECAST_QUANTITY_INVALID: "procurement.boq.forecast.error.quantity",
+  BOQ_FORECAST_LINE_NOT_CURRENT: "procurement.boq.forecast.error.notCurrent",
+  BOQ_FORECAST_STALE: "procurement.boq.forecast.error.stale",
+  BOQ_FORECAST_NOT_APPLICABLE: "procurement.boq.forecast.error.notApplicable",
+  PROCUREMENT_PROJECT_CLOSED: "procurement.error.projectClosed",
+  [BOQ_EXCESS_CONFIRM_REQUIRED]: "procurement.boqExcess.changed",
   CONTRACT_BOQ_CEILING_EXCEEDED: "contracts.boqCeiling.error.exceeded",
   CONTRACT_BOQ_CEILING_MODE_INVALID: "contracts.boqCeiling.error.modeInvalid",
   OPPORTUNITY_GATE1_REQUIRED: "opportunities.assessment.error.gateRequired",
@@ -181,11 +205,15 @@ const CODED_ERRORS: Record<string, string> = {
   RESOURCE_APPROVAL_BUDGET_REQUIRED: "procurement.error.resourceBudgetRequired",
   RESOURCE_APPROVAL_BOQ_EXCEEDED: "procurement.error.resourceBoqExceeded",
   MATERIAL_REQUEST_NEED_DATE_PAST: "procurement.error.requestDatePast",
+  CONSTRUCTION_START_BLOCKED: "construction.cm.error.startBlocked",
+  CONSTRUCTION_READINESS_NOT_EVALUATED: "construction.cm.error.notEvaluated",
   PROCUREMENT_LIMIT_INVALID: "procurement.limit.invalid",
   CONTRACT_APPENDIX_SUBMITTER_CANNOT_DECIDE: "contracts.error.appendixSubmitterCannotDecide",
   DELEGATION_DELEGATOR_INVALID: "delegation.error.delegatorInvalid",
   DELEGATION_DELEGATE_INVALID: "delegation.error.delegateInvalid",
   DELEGATION_PERMISSION_MISMATCH: "delegation.error.permissionMismatch",
+  DELEGATION_HANDLE_PERMISSION_MISSING: "delegation.error.handlePermissionMissing",
+  DELEGATION_DELEGATOR_NOT_HANDLER: "delegation.error.delegatorNotHandler",
   DELEGATION_START_IN_PAST: "delegation.error.startInPast",
   DELEGATION_END_BEFORE_START: "delegation.error.endBeforeStart",
   DELEGATION_SCOPE_INVALID: "delegation.error.scopeInvalid",
@@ -217,6 +245,8 @@ const CODED_ERRORS: Record<string, string> = {
   QS_OVER_BOQ: "construction.qs.error.QS_OVER_BOQ",
   QS_ALL_PENDING_VO: "construction.qs.error.QS_ALL_PENDING_VO",
   QS_UNIT_MISMATCH: "construction.qs.error.QS_UNIT_MISMATCH",
+  BOQ_COMPARISON_CONTRACT_INVALID: "construction.qs.comparison.error.contract",
+  BOQ_COMPARISON_MONTH_INVALID: "construction.qs.comparison.error.month",
   VO_CONFIRMATION_NOT_ALLOWED: "variationOrders.client.error.VO_CONFIRMATION_NOT_ALLOWED",
   VO_CONFIRMATION_DATE_INVALID: "variationOrders.client.error.VO_CONFIRMATION_DATE_INVALID",
   VO_CONFIRMATION_FILE_REQUIRED: "variationOrders.client.error.VO_CONFIRMATION_FILE_REQUIRED",
@@ -266,7 +296,8 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
   // A role is named by its translation key, so it reads in the user's language.
   if (typeof raw.roleLabelKey === "string") params.role = t(raw.roleLabelKey);
   else if (typeof raw.roleName === "string") params.role = raw.roleName;
-  return t(key, params);
+  const message = t(key, params);
+  return data.code === "MEETING_SCHEDULE_ITEM_INVALID" && message === key ? null : message;
 }
 
 /**

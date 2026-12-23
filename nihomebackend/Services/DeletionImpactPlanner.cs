@@ -67,7 +67,7 @@ internal static class DeletionImpactPlanner
         ("design", ["BasicDesignDoc", "ConceptOption", "DesignProject", "DesignReview", "DesignSchedule",
             "DrawingRevision", "IfcRelease", "ShopDrawing"]),
         ("projects", ["OperationalProject", "DepartmentWork", "DepartmentFinance", "ProjectBoq", "ProjectSchedule",
-            "ProjectComplaint", "ScheduleExtension", "PermitChecklist"]),
+            "ProjectComplaint", "ProjectMeeting", "ScheduleExtension", "PermitChecklist"]),
         ("construction", ["AcceptanceRecord", "AsBuilt", "Construction", "DailyWork", "Handover", "Hse",
             "MaterialAlert", "MaterialSample", "Punch", "QaQc", "Rfi", "Site"]),
         ("procurementFinance", ["Accounting", "MaterialRequest", "PaymentRequest", "Procurement", "Rfq", "Vendor", "Warehouse"]),
@@ -687,6 +687,9 @@ internal static class DeletionImpactPlanner
             db.ProjectBoqRevisions.Where(item => item.OperationalProjectId == projectId &&
                 item.Status == ProjectBoqRevisionStatus.Approved), item => item.Id,
             item => $"BOQ-{item.RevisionNumber}", ct);
+        await AddAsync(items, "operations.boqForecasts", DeletionImpactActions.Delete,
+            db.ProjectBoqForecasts.Where(item => item.OperationalProjectId == projectId), item => item.Id,
+            item => item.ItemCode, ct);
         await AddAsync(items, "operations.qaQcDossiers", DeletionImpactActions.Delete,
             db.QaQcDossiers.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Code, ct);
@@ -710,6 +713,8 @@ internal static class DeletionImpactPlanner
             db.ScheduleExtensionRequests.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.Number.ToString(), ct);
         await AddAsync(items, "operations.projectComplaints", DeletionImpactActions.Delete,
             db.ProjectComplaints.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.Number.ToString(), ct);
+        await AddAsync(items, "operations.meetingMinutes", DeletionImpactActions.Delete,
+            db.ProjectMeetingMinutes.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.Title, ct);
         await AddAsync(items, "operations.projectClosureGates", DeletionImpactActions.Delete,
             db.ProjectClosureGates.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.Gate.ToString(), ct);
         // Equipment belongs to the company, not the Project: it goes back to the warehouse, its finished moves stay and its waiting moves are cancelled.

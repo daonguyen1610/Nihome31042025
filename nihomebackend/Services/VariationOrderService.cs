@@ -32,7 +32,8 @@ public sealed class VariationOrderService(
     IPermissionService permissions,
     ILogger<VariationOrderService> logger,
     VariationOrderEmails? approvalEmails = null,
-    ContractAppendixEmails? appendixEmails = null) : IVariationOrderService
+    ContractAppendixEmails? appendixEmails = null,
+    INotificationService? notifications = null) : IVariationOrderService
 {
     public const string OverLimitPermission = "construction.variation-orders.approve-over-limit";
 
@@ -175,6 +176,8 @@ public sealed class VariationOrderService(
     {
         await EnsureMutableProjectAsync(projectId, ct);
         await using var transaction = await BeginAsync(ct);
+        // Approval moves split requests to the new BOQ revision, so no submit may split one meanwhile.
+        await ProcurementService.LockBoqReservationsAsync(db, projectId, ct);
         var entity = await db.VariationOrders.Include(x => x.Lines)
             .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (entity is null) return null;
@@ -224,7 +227,15 @@ public sealed class VariationOrderService(
             await appendixEmails.EnqueueRequestsAsync(appendix, entity.PreparedByUserId, ct);
             await db.SaveChangesAsync(ct);
         }
+        List<BoqExcess.Released> released = [];
+        if (request.Approved && entity.ResultBoqRevisionId is { } revisionId)
+        {
+            released = await BoqExcess.RelinkAsync(db, projectId, revisionId, ct);
+            await CrmConcurrency.SaveChangesAsync(db, ct);
+        }
         if (transaction is not null) await transaction.CommitAsync(ct);
+        if (notifications is not null)
+            await BoqLimitNotices.SendReleasedAsync(db, permissions, notifications, logger, projectId, released);
         return await GetAsync(projectId, id, ct);
     }
 

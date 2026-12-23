@@ -13,6 +13,8 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/confirmation";
 import { useToast } from "@/hooks/use-toast";
+import { usePermissions } from "@/hooks/usePermissions";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
 import { formatDate } from "@/lib/displaySettings";
 import { extractApiError } from "@/lib/apiError";
@@ -21,10 +23,12 @@ import {
   type ApprovalDelegation,
   type ApprovalDelegationList,
   type ApprovalDelegationStatus,
+  type DelegationCandidate,
   type DelegationPerson,
 } from "@/services/admin/approvalDelegationsApi";
 import { InfoTip } from "@/components/ui/info-tip";
 import { personOption } from "@/lib/people";
+import { useAppSelector } from "@/store";
 
 const STATUS_TONE: Record<ApprovalDelegationStatus, string> = {
   Active: "border-transparent bg-success-soft text-success-strong",
@@ -38,17 +42,48 @@ const dateText = (value: string, lang: string) => formatDate(value, lang, { time
 function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreated: () => void }) {
   const { t } = useI18n();
   const { toast } = useToast();
+  const { has } = usePermissions();
+  const currentUserId = useAppSelector((state) => state.auth.user?.userId);
   const [delegators, setDelegators] = useState<DelegationPerson[]>([]);
   const [delegatorId, setDelegatorId] = useState<number | null>(null);
-  const [candidates, setCandidates] = useState<DelegationPerson[] | null>(null);
+  const [candidates, setCandidates] = useState<DelegationCandidate[] | null>(null);
   const [delegateId, setDelegateId] = useState<number | null>(null);
   const [startDate, setStartDate] = useState(list.today);
   const [endDate, setEndDate] = useState(list.today);
-  const [allSources, setAllSources] = useState(true);
+  const [allSourcesChoice, setAllSources] = useState<boolean | null>(null);
   const [sources, setSources] = useState<string[]>([]);
+  const [complaintSelected, setComplaintSelected] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const approvalSources = list.sources.filter((source) => source !== "Complaint");
+  const isSelfDelegation = delegatorId === null || delegatorId === currentUserId;
+  const showComplaintGroup = isSelfDelegation
+    ? has(ADMIN_PERMS.complaintsHandle)
+    : delegators.some((person) => person.id === delegatorId && person.canHandleComplaints);
+  const canSelectComplaint = showComplaintGroup && list.sources.includes("Complaint");
+  const includesComplaint = canSelectComplaint && complaintSelected;
+  const onlyHandlers =
+    canSelectComplaint &&
+    candidates?.some((person) => person.canHandleComplaints) &&
+    !candidates.some((person) => person.canApprove);
+  const allSources = allSourcesChoice ?? !onlyHandlers;
+  const includesApprovals = allSources || sources.length > 0;
+  const complaintOnly = includesComplaint && !includesApprovals;
+  const eligibleCandidates = (candidates ?? []).filter(
+    (person) =>
+      (!includesApprovals || person.canApprove) &&
+      (!includesComplaint || person.canHandleComplaints),
+  );
+
+  if (delegateId !== null && !eligibleCandidates.some((person) => person.id === delegateId)) {
+    setDelegateId(null);
+  }
+
+  useEffect(() => {
+    if (!canSelectComplaint) setComplaintSelected(false);
+  }, [canSelectComplaint]);
 
   useEffect(() => {
     if (!list.canManageAll) return;
@@ -59,15 +94,22 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
   }, [list.canManageAll]);
 
   useEffect(() => {
+    let ignore = false;
     setCandidates(null);
     setDelegateId(null);
     approvalDelegationsApi
       .candidates(delegatorId)
-      .then((response) => setCandidates(response.data))
+      .then((response) => {
+        if (!ignore) setCandidates(response.data);
+      })
       .catch((err) => {
+        if (ignore) return;
         setCandidates([]);
         setError(extractApiError(err, t("delegation.loadError"), t));
       });
+    return () => {
+      ignore = true;
+    };
   }, [delegatorId, t]);
 
   const submit = async (event: FormEvent) => {
@@ -84,10 +126,11 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
       setError(t("delegation.error.reasonRequired"));
       return;
     }
-    if (!allSources && sources.length === 0) {
-      setError(t("delegation.validation.scope"));
+    if (!includesApprovals && !includesComplaint) {
+      setError(t("delegation.validation.scopeRequired"));
       return;
     }
+    const selectedSources = allSources ? (includesComplaint ? approvalSources : []) : sources;
     setBusy(true);
     setError(null);
     try {
@@ -96,7 +139,7 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
         delegateUserId: delegateId,
         startDate,
         endDate,
-        sources: allSources ? [] : sources,
+        sources: includesComplaint ? [...selectedSources, "Complaint"] : selectedSources,
         reason: reason.trim(),
       });
       toast({ title: t("delegation.created") });
@@ -119,24 +162,27 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
       <div>
         <h2 id="delegation-create-title" className="text-lg font-semibold flex items-center gap-2">
           {t("delegation.create.title")}
-          <InfoTip>{t("delegation.create.rightsHelp")}</InfoTip>
+          {!complaintOnly && <InfoTip>{t("delegation.create.rightsHelp")}</InfoTip>}
         </h2>
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {list.canManageAll && (
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2 sm:col-span-2">
             <Label htmlFor="delegation-delegator">{t("delegation.field.delegator")}</Label>
             <SearchableSelect
               id="delegation-delegator"
               value={delegatorId ? String(delegatorId) : ""}
-              onChange={(value) => setDelegatorId(value ? Number(value) : null)}
+              onChange={(value) => {
+                setDelegatorId(value ? Number(value) : null);
+                setAllSources(null);
+              }}
               options={delegators.map((person) => personOption(person, t))}
               placeholder={t("delegation.field.delegatorSelf")}
             />
             <p className="text-sm text-muted-foreground">{t("delegation.field.delegatorHelp")}</p>
           </div>
         )}
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2 sm:col-span-2">
           <Label htmlFor="delegation-delegate">
             {t("delegation.field.delegate")} <span aria-hidden="true">*</span>
           </Label>
@@ -145,17 +191,26 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
             data-testid="delegation-delegate"
             value={delegateId ? String(delegateId) : ""}
             onChange={(value) => setDelegateId(value ? Number(value) : null)}
-            options={(candidates ?? []).map((person) => personOption(person, t))}
+            options={eligibleCandidates.map((person) => personOption(person, t))}
             loading={candidates === null}
-            emptyText={t("delegation.field.noEligibleDelegate")}
-            placeholder={t("delegation.field.delegatePick")}
+            emptyText={t("delegation.field.noEligibleRecipient")}
+            placeholder={t(
+              complaintOnly
+                ? "delegation.field.complaintDelegatePick"
+                : "delegation.field.delegatePick",
+            )}
+            aria-describedby="delegation-delegate-help"
             required
           />
-          <p className="text-sm text-muted-foreground">
-            {t("delegation.field.delegateRightsHelp")}
+          <p id="delegation-delegate-help" className="text-sm text-muted-foreground">
+            {t(
+              complaintOnly
+                ? "delegation.field.complaintDelegateHelp"
+                : "delegation.field.delegateRightsHelp",
+            )}
           </p>
         </div>
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <Label htmlFor="delegation-start">
             {t("delegation.field.startDate")} <span aria-hidden="true">*</span>
           </Label>
@@ -168,7 +223,7 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
             onChange={(event) => setStartDate(event.target.value)}
           />
         </div>
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <Label htmlFor="delegation-end">
             {t("delegation.field.endDate")} <span aria-hidden="true">*</span>
           </Label>
@@ -183,7 +238,7 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
           <p className="text-sm text-muted-foreground">{t("delegation.field.datesHelp")}</p>
         </div>
       </div>
-      <fieldset className="space-y-2">
+      <fieldset className="min-w-0 space-y-2">
         <legend className="text-sm font-medium">{t("delegation.field.scope")}</legend>
         <label className="flex items-center gap-2 text-sm">
           <Checkbox
@@ -195,7 +250,7 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
         </label>
         {!allSources && (
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {list.sources.map((source) => (
+            {approvalSources.map((source) => (
               <label key={source} className="flex items-center gap-2 text-sm">
                 <Checkbox
                   aria-label={t(`myWork.approvals.source.${source}`)}
@@ -214,6 +269,24 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
           </div>
         )}
       </fieldset>
+      {showComplaintGroup && (
+        <fieldset className="min-w-0 space-y-2">
+          <legend className="text-sm font-medium">{t("complaints.title")}</legend>
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox
+              aria-label={t("myWork.approvals.source.Complaint")}
+              aria-describedby="delegation-complaint-help"
+              checked={includesComplaint}
+              disabled={!canSelectComplaint}
+              onCheckedChange={(checked) => setComplaintSelected(checked === true)}
+            />
+            {t("myWork.approvals.source.Complaint")}
+          </label>
+          <p id="delegation-complaint-help" className="text-sm text-muted-foreground">
+            {t("delegation.field.complaintPermissionHint")}
+          </p>
+        </fieldset>
+      )}
       <div className="space-y-2">
         <Label htmlFor="delegation-reason">
           {t("delegation.field.reason")} <span aria-hidden="true">*</span>
@@ -241,17 +314,25 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
 
 function DelegationRow({
   item,
+  optionSources,
   onRevoke,
 }: {
   item: ApprovalDelegation;
+  optionSources: string[];
   onRevoke: (item: ApprovalDelegation) => void;
 }) {
   const { t, lang } = useI18n();
+  const complaintOnly = item.sources.length === 1 && item.sources[0] === "Complaint";
+  const approvalSources = optionSources.filter((source) => source !== "Complaint");
+  const allApprovalsAndComplaint =
+    item.sources.includes("Complaint") &&
+    approvalSources.length > 0 &&
+    approvalSources.every((source) => item.sources.includes(source));
   return (
     <li className="space-y-1 py-3" data-testid={`delegation-${item.id}`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">
-          {t("delegation.row.title", {
+          {t(complaintOnly ? "delegation.row.complaintTitle" : "delegation.row.title", {
             delegator: item.delegatorName,
             delegate: item.delegateName,
           })}
@@ -279,7 +360,9 @@ function DelegationRow({
         {" · "}
         {item.sources.length === 0
           ? t("delegation.field.scopeAll")
-          : item.sources.map((source) => t(`myWork.approvals.source.${source}`)).join(", ")}
+          : allApprovalsAndComplaint
+            ? [t("delegation.field.scopeAll"), t("myWork.approvals.source.Complaint")].join(", ")
+            : item.sources.map((source) => t(`myWork.approvals.source.${source}`)).join(", ")}
       </p>
       <p className="text-sm text-muted-foreground">
         {t("delegation.row.reason", { reason: item.reason })}
@@ -287,25 +370,34 @@ function DelegationRow({
       </p>
       {item.uses.length > 0 && (
         <ul className="text-sm text-muted-foreground">
-          {item.uses.map((use) => (
-            <li key={`${use.source}-${use.recordId}-${use.decidedAt}`}>
-              {t("delegation.decidedOnBehalf", {
-                delegate: item.delegateName,
-                delegator: item.delegatorName,
-              })}
-              {": "}
-              {t(`delegation.action.${use.action}`)} {t(`myWork.approvals.source.${use.source}`)}{" "}
-              {use.linkUrl ? (
-                <Link to={use.linkUrl} className="text-primary underline-offset-2 hover:underline">
-                  {use.recordCode ?? use.recordTitle ?? t("delegation.history.title")}
-                </Link>
-              ) : (
-                (use.recordCode ?? use.recordTitle ?? "")
-              )}
-              {use.recordCode && use.recordTitle ? ` · ${use.recordTitle}` : ""} ·{" "}
-              {formatDate(use.decidedAt, lang)}
-            </li>
-          ))}
+          {item.uses.map((use) => {
+            const isComplaint = use.source === "Complaint";
+            const recordLabel = use.recordCode ?? use.recordTitle;
+            return (
+              <li key={`${use.source}-${use.recordId}-${use.decidedAt}`}>
+                {t(isComplaint ? "complaints.handledOnBehalf" : "delegation.decidedOnBehalf", {
+                  delegate: item.delegateName,
+                  delegator: item.delegatorName,
+                })}
+                {isComplaint ? " · " : ": "}
+                {t(`delegation.action.${use.action}`)}
+                {!isComplaint && ` ${t(`myWork.approvals.source.${use.source}`)}`}
+                {(use.linkUrl || recordLabel) && (isComplaint ? " · " : " ")}
+                {use.linkUrl ? (
+                  <Link
+                    to={use.linkUrl}
+                    className="text-primary underline-offset-2 hover:underline"
+                  >
+                    {recordLabel ?? t("delegation.history.title")}
+                  </Link>
+                ) : (
+                  recordLabel
+                )}
+                {use.recordCode && use.recordTitle ? ` · ${use.recordTitle}` : ""} ·{" "}
+                {formatDate(use.decidedAt, lang)}
+              </li>
+            );
+          })}
         </ul>
       )}
     </li>
@@ -377,7 +469,12 @@ export default function ApprovalDelegations() {
               ) : (
                 <ul className="divide-y">
                   {list.items.map((item) => (
-                    <DelegationRow key={item.id} item={item} onRevoke={revoke} />
+                    <DelegationRow
+                      key={item.id}
+                      item={item}
+                      optionSources={list.sources}
+                      onRevoke={revoke}
+                    />
                   ))}
                 </ul>
               )}

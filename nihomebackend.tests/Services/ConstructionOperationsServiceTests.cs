@@ -198,6 +198,8 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         Assert.Equal(ConstructionHandoffStatus.ReadyForProcurementAndFinance, approved.HandoffStatus);
         Assert.Equal("ConstructionResourceRequest", approved.HandoffEntityType);
         Assert.Equal(created.Id, approved.HandoffEntityId);
+        // A CM decision takes the project lock first; it must call nothing else.
+        _procurement.Verify(x => x.LockBoqReservationsAsync(ProjectId, It.IsAny<CancellationToken>()), Times.Once);
         _procurement.VerifyNoOtherCalls();
     }
 
@@ -223,6 +225,8 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         Assert.Equal(ConstructionReviewStatus.CmRejected, rejected!.Status);
         Assert.Equal(ConstructionHandoffStatus.NotReady, rejected.HandoffStatus);
         Assert.Null(rejected.HandoffEntityId);
+        // A CM decision takes the project lock first; it must call nothing else.
+        _procurement.Verify(x => x.LockBoqReservationsAsync(ProjectId, It.IsAny<CancellationToken>()), Times.Once);
         _procurement.VerifyNoOtherCalls();
     }
 
@@ -376,6 +380,142 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     [Fact]
     public async Task Preparation_get_recomputes_zero_permit_blocker_from_persisted_evidence()
     {
+        await SeedPreparationWithoutPermitsAsync();
+
+        var response = await _sut.GetPreparationAsync(ProjectId, default);
+
+        Assert.NotNull(response);
+        Assert.Contains("valid required permits", response.MissingConditions);
+        Assert.DoesNotContain("published WBS baseline evidence", response.MissingConditions);
+        Assert.Empty(response.BlockingPermits);
+    }
+
+    [Theory]
+    [InlineData(PermitStatus.NotStarted, null, "NotIssued")]
+    [InlineData(PermitStatus.Issued, -1, "Expired")]
+    [InlineData(PermitStatus.Expired, null, "Expired")]
+    [InlineData(PermitStatus.Issued, 0, null)]
+    [InlineData(PermitStatus.Issued, null, null)]
+    public async Task Only_required_permits_block_the_start(PermitStatus status, int? expiresInDays, string? reason)
+    {
+        await SeedPreparationWithoutPermitsAsync();
+        await SeedPermitAsync("construction", required: true, status, expiresInDays);
+        await SeedPermitAsync("completion", required: false, PermitStatus.NotStarted);
+
+        var response = await _sut.GetPreparationAsync(ProjectId, default);
+
+        Assert.Equal(reason is not null, response!.MissingConditions.Contains("valid required permits"));
+        Assert.Equal(reason is null ? [] : new[] { ("construction", reason) },
+            response.BlockingPermits.Select(x => (x.PermitTypeCode, x.Reason)));
+    }
+
+    [Theory]
+    [InlineData(-1, true)]
+    [InlineData(30, false)]
+    public async Task An_expired_permit_shows_a_date_only_once_it_has_passed(int expiresInDays, bool dated)
+    {
+        await SeedPreparationWithoutPermitsAsync();
+        await SeedPermitAsync("construction", required: true, PermitStatus.Expired, expiresInDays);
+
+        var response = await _sut.GetPreparationAsync(ProjectId, default);
+
+        Assert.Equal(dated, Assert.Single(response!.BlockingPermits).ExpiresAt is not null);
+    }
+
+    [Fact]
+    public async Task Without_a_required_permit_every_permit_must_be_valid()
+    {
+        await SeedPreparationWithoutPermitsAsync();
+        await SeedPermitAsync("construction", required: false, PermitStatus.Issued);
+        await SeedPermitAsync("completion", required: false, PermitStatus.NotStarted);
+
+        var response = await _sut.GetPreparationAsync(ProjectId, default);
+
+        Assert.Contains("valid required permits", response!.MissingConditions);
+        Assert.Equal("completion", Assert.Single(response.BlockingPermits).PermitTypeCode);
+    }
+
+    [Fact]
+    public async Task A_complete_project_starts_only_while_its_required_permit_is_valid()
+    {
+        var preparation = await SeedPreparationWithoutPermitsAsync();
+        preparation.RowVersion = new byte[8];
+        _db.CmScheduleBaselines.Add(new CmScheduleBaseline
+        {
+            OperationalProjectId = ProjectId,
+            CrmRevisionId = _db.ProjectScheduleRevisions.Single().Id,
+            Version = 1,
+            Status = "Published",
+            ItemsJson = "[]",
+        });
+        await SeedPermitAsync("construction", required: true, PermitStatus.Issued, 30);
+        await SeedPermitAsync("completion", required: false, PermitStatus.NotStarted);
+        var ready = await _sut.EvaluateReadinessAsync(
+            ProjectId, CrmConcurrency.Encode(new byte[8]), CmUserId, default);
+        Assert.Empty(ready.MissingConditions);
+        var permit = _db.PermitChecklistItems.Single(x => x.IsRequired);
+        permit.ExpiresAt = DateTime.UtcNow.Date.AddDays(-2);
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.StartAsync(ProjectId, ready.RowVersion, CmUserId, default));
+
+        Assert.Equal("CONSTRUCTION_START_BLOCKED", error.Code);
+        Assert.Equal(1, error.Values!["count"]);
+        Assert.Equal(ConstructionPreparationStatus.ReadyToStart, _db.ConstructionPreparations.Single().Status);
+
+        permit.ExpiresAt = DateTime.UtcNow.Date.AddDays(30);
+        await _db.SaveChangesAsync();
+        await _sut.StartAsync(ProjectId, ready.RowVersion, CmUserId, default);
+
+        Assert.Equal(ConstructionPreparationStatus.InConstruction, _db.ConstructionPreparations.Single().Status);
+    }
+
+    [Fact]
+    public async Task Readiness_snapshot_records_permit_type_and_whether_it_was_required()
+    {
+        var preparation = await SeedPreparationWithoutPermitsAsync();
+        preparation.RowVersion = new byte[8];
+        await SeedPermitAsync("construction", required: true, PermitStatus.Issued);
+
+        var response = await _sut.EvaluateReadinessAsync(ProjectId, CrmConcurrency.Encode(new byte[8]), CmUserId, default);
+
+        Assert.Contains("\"PermitTypeCode\":\"construction\"", response.ReadinessSnapshotJson);
+        Assert.Contains("\"IsRequired\":true", response.ReadinessSnapshotJson);
+    }
+
+    [Fact]
+    public async Task Construction_already_started_lists_no_blocking_permit()
+    {
+        var preparation = await SeedPreparationWithoutPermitsAsync();
+        preparation.Status = ConstructionPreparationStatus.InConstruction;
+        await SeedPermitAsync("construction", required: true, PermitStatus.Issued, -1);
+
+        var response = await _sut.GetPreparationAsync(ProjectId, default);
+
+        Assert.Empty(response!.BlockingPermits);
+        Assert.DoesNotContain("valid required permits", response.MissingConditions);
+    }
+
+    private async Task SeedPermitAsync(
+        string type, bool required, PermitStatus status, int? expiresInDays = null)
+    {
+        var today = await DisplaySettings.TodayAsync(_db, default);
+        _db.PermitChecklistItems.Add(new PermitChecklistItem
+        {
+            OperationalProjectId = ProjectId,
+            PermitTypeCode = type,
+            IsRequired = required,
+            Status = status,
+            ExpiresAt = expiresInDays is { } days
+                ? today.AddDays(days).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)
+                : null,
+        });
+        await _db.SaveChangesAsync();
+    }
+
+    private async Task<ConstructionPreparation> SeedPreparationWithoutPermitsAsync()
+    {
         var documents = Enumerable.Range(1, 10).Select(index => new ProjectDocument
         {
             Id = index,
@@ -432,12 +572,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
             UpdatedByUserId = CmUserId,
         });
         await _db.SaveChangesAsync();
-
-        var response = await _sut.GetPreparationAsync(ProjectId, default);
-
-        Assert.NotNull(response);
-        Assert.Contains("valid required permits", response.MissingConditions);
-        Assert.DoesNotContain("published WBS baseline evidence", response.MissingConditions);
+        return _db.ConstructionPreparations.Single();
     }
 
     [Theory]
@@ -656,16 +791,19 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Material_resource_request_beyond_remaining_boq_is_blocked()
+    public async Task Material_resource_request_beyond_remaining_boq_is_saved_with_the_excess_shown()
     {
         var lineId = await SeedMaterialReferencesAsync(100m);
         SeedMaterialRequest(lineId, 60m);
 
-        var error = await Assert.ThrowsAsync<ConstructionOperationException>(
-            () => _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 40.5m), BchUserId, default));
+        var draft = await _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 40.5m), BchUserId, default);
 
+        var excess = Assert.Single((await _sut.GetResourceBoqExcessAsync(ProjectId, draft.Id, BchUserId, default))!);
+        Assert.Equal((40m, 0.5m), (excess.Sent, excess.Waiting));
+        // The older CM review flow does not split: it still refuses the whole request.
+        var error = await Assert.ThrowsAsync<ConstructionOperationException>(
+            () => _sut.SubmitResourceAsync(ProjectId, draft.Id, draft.RowVersion, BchUserId, default));
         Assert.Contains("vượt hạn mức BOQ", error.Message);
-        Assert.Empty(_db.ConstructionResourceRequests);
     }
 
     [Fact]
@@ -691,8 +829,9 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         await _sut.SubmitResourceAsync(ProjectId, first.Id, first.RowVersion, BchUserId, default);
 
         // NICON answer 9: the pending 60 counts, so 41 more would pass 100%.
+        var over = await _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 41m), BchUserId, default);
         await Assert.ThrowsAsync<ConstructionOperationException>(
-            () => _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 41m), BchUserId, default));
+            () => _sut.SubmitResourceAsync(ProjectId, over.Id, over.RowVersion, BchUserId, default));
         await _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 30m), BchUserId, default);
 
         var levels = (await _sut.ListResourcesAsync(ProjectId, default)).ToDictionary(x => x.Quantity, x => x.BoqUsageLevel);
@@ -715,12 +854,14 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
 
         // The direct MR and pending site request together use exactly 100%.
         Assert.Equal(BoqUsageLevel.Orange, Assert.Single(await _sut.ListResourcesAsync(ProjectId, default)).BoqUsageLevel);
+        var over = await _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 1m), BchUserId, default);
         await Assert.ThrowsAsync<ConstructionOperationException>(
-            () => _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 1m), BchUserId, default));
+            () => _sut.SubmitResourceAsync(ProjectId, over.Id, over.RowVersion, BchUserId, default));
 
         _db.MaterialRequests.Single().Status = next;
         await _db.SaveChangesAsync();
-        Assert.Equal(expected, Assert.Single(await _sut.ListResourcesAsync(ProjectId, default)).BoqUsageLevel);
+        Assert.Equal(expected,
+            (await _sut.ListResourcesAsync(ProjectId, default)).Single(x => x.Id == site.Id).BoqUsageLevel);
     }
 
     [Fact]
@@ -888,6 +1029,43 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         Unit = "machine",
         Reason = "Two excavators are required for the approved earthwork sequence.",
     };
+
+    [Fact]
+    public async Task Qa_qc_new_dossier_must_use_the_latest_published_template_version()
+    {
+        var oldId = await SeedQaQcReferencesAsync();
+        var pinned = await _sut.CreateDossierAsync(ProjectId, QaQcRequest(oldId), BchUserId, default);
+        var old = await _db.QaQcTemplates.SingleAsync(x => x.Id == oldId);
+        var next = new QaQcTemplate
+        {
+            Code = old.Code,
+            Version = old.Version + 1,
+            NameVi = old.NameVi,
+            Name = old.Name,
+            NameZh = old.NameZh,
+            NameJa = old.NameJa,
+            SchemaJson = old.SchemaJson,
+        };
+        _db.QaQcTemplates.Add(next);
+        await _db.SaveChangesAsync();
+        await _sut.CreateDossierAsync(ProjectId, QaQcRequest(oldId), BchUserId, default);
+
+        next.IsPublished = true;
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.CreateDossierAsync(ProjectId, QaQcRequest(oldId), BchUserId, default));
+        Assert.Contains($"phiên bản {next.Version}", error.Message);
+        await _sut.CreateDossierAsync(ProjectId, QaQcRequest(next.Id), BchUserId, default);
+        var updated = await _sut.UpdateDossierAsync(
+            ProjectId, pinned.Id, QaQcRequest(oldId), pinned.RowVersion, BchUserId, default);
+        Assert.Equal(old.Version, updated!.TemplateVersion);
+
+        // Moving a dossier to another template still requires the version in force.
+        var moved = await _sut.CreateDossierAsync(ProjectId, QaQcRequest(next.Id), BchUserId, default);
+        await Assert.ThrowsAsync<ConstructionOperationException>(() => _sut.UpdateDossierAsync(
+            ProjectId, moved.Id, QaQcRequest(oldId), moved.RowVersion, BchUserId, default));
+    }
 
     private async Task<int> SeedQaQcReferencesAsync()
     {

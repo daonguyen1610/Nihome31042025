@@ -245,6 +245,8 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
         var delegators = await ReadJsonAsync(await Client.GetAsync($"{Url}/delegators"));
         delegators.EnumerateArray().Should().NotBeEmpty()
             .And.OnlyContain(item => !string.IsNullOrWhiteSpace(item.GetProperty("roleName").GetString()));
+        delegators.EnumerateArray().Should().Contain(item => item.GetProperty("canHandleComplaints").GetBoolean())
+            .And.Contain(item => !item.GetProperty("canHandleComplaints").GetBoolean());
     }
 
     [Fact]

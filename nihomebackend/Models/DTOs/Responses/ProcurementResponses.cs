@@ -81,9 +81,18 @@ public sealed class ProjectBoqSheetResponse
     public decimal Total { get; set; }
 }
 
+public sealed record BoqForecastEntryResponse(
+    int Id, decimal Quantity, decimal UsedQuantity, decimal ApprovedQuantity, string Unit,
+    string RecordedByName, DateTime CreatedAt);
+
+/// <summary>#740: the QS forecast of one line of the current approved BOQ.</summary>
+public sealed record BoqLineForecastResponse(
+    bool Applies, bool Due, decimal Used, decimal? Over, BoqForecastEntryResponse? Latest);
+
 public sealed class ProjectBoqLineResponse
 {
     public BoqUsageLevel? BoqUsageLevel { get; set; }
+    public BoqLineForecastResponse? Forecast { get; set; }
     public int Id { get; set; }
     public string ItemCode { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
@@ -135,8 +144,14 @@ public class MaterialRequestResponse
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public string RowVersion { get; set; } = string.Empty;
+    // #740: the excess of this request waits for a variation order; the source is the request it was split from.
+    public bool WaitingForVariation { get; set; }
+    public string? WaitingSourceCode { get; set; }
     public List<MaterialRequestLineResponse> Lines { get; set; } = [];
 }
+
+/// <summary>A line that exceeds the remaining BOQ quantity: what is sent now and what waits for a variation order.</summary>
+public sealed record BoqExcessRow(int BoqLineId, string ItemCode, string Unit, decimal Requested, decimal Sent, decimal Waiting);
 
 public sealed record ResourceApprovalHistoryItem(int UserId, string State, string? Reason, DateTime At);
 

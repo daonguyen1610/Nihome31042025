@@ -16,6 +16,7 @@ namespace NihomeBackend.Controllers;
 public sealed class ConstructionOperationsController(
     IConstructionOperationsService service,
     IQaQcAcceptanceService acceptance,
+    IBoqComparisonService boqComparison,
     IProjectAccessService access,
     IPermissionService permissions,
     IAuditLogger audit) : ControllerBase
@@ -82,6 +83,10 @@ public sealed class ConstructionOperationsController(
         RunManage(projectId, "construction.resource-request", async (uid, _) =>
             await DeleteAsync(projectId, id, "construction.resource-request.delete", EntityTypes.ConstructionResourceRequest,
                 () => service.DeleteResourceAsync(projectId, id, request, uid, ct, false)));
+    [HttpGet("resource-requests/{id:int}/boq-excess"), RequirePermission("construction.resource-request", "view")]
+    public Task<IActionResult> ResourceBoqExcess(int projectId, int id, CancellationToken ct) =>
+        RunManage(projectId, "construction.resource-request", (uid, _) => service.GetResourceBoqExcessAsync(projectId, id, uid, ct));
+
     [HttpGet("resource-requests/{id:int}/approval-candidates"), RequirePermission("construction.resource-request", "view")]
     public Task<IActionResult> ResourceApprovalCandidates(int projectId, int id, CancellationToken ct) =>
         RunManage(projectId, "construction.resource-request", (uid, _) => service.ResourceApprovalCandidatesAsync(projectId, id, uid, ct));
@@ -197,6 +202,11 @@ public sealed class ConstructionOperationsController(
                 Response.Headers["X-Total-Count"] = pagination.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
             return items;
         });
+    [HttpGet("boq-comparison"), RequirePermission("construction.qs", "view")]
+    public Task<IActionResult> BoqComparison(int projectId, CancellationToken ct,
+        [FromQuery] int? contractId = null, [FromQuery] string? month = null) =>
+        Run(projectId, async uid => await boqComparison.GetAsync(projectId, contractId, month,
+            await permissions.HasAsync(uid, "proc.boq.view", ct), ct));
     [HttpGet("qs-references"), RequirePermission("construction.qs", "view")]
     public Task<IActionResult> QsReferences(int projectId, CancellationToken ct) =>
         Run(projectId, uid => service.GetQsReferencesAsync(projectId, ct));

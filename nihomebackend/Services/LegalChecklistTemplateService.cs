@@ -14,13 +14,21 @@ public sealed class LegalChecklistTemplateService(AppDbContext db)
 {
     public async Task<List<LegalChecklistTemplateResponse>> ListAsync(bool publishedOnly, CancellationToken ct)
     {
-        var query = db.LegalChecklistTemplates.AsNoTracking();
-        if (publishedOnly) query = query.Where(x => x.Status == LegalChecklistTemplateStatus.Published);
+        var query = publishedOnly ? InForce(db) : db.LegalChecklistTemplates.AsNoTracking();
         var rows = (await query.OrderBy(x => x.Code).ThenByDescending(x => x.Version).ToListAsync(ct))
             .Select(Map).ToList();
         await FillPeopleAsync(rows, ct);
         return rows;
     }
+
+    /// <summary>
+    /// Versions a new legal package may use: published, with no later published or retired version of the same
+    /// code. Retiring the latest version does not bring an older one back (#756).
+    /// </summary>
+    public static IQueryable<LegalChecklistTemplate> InForce(AppDbContext db) =>
+        db.LegalChecklistTemplates.AsNoTracking().Where(x => x.Status == LegalChecklistTemplateStatus.Published &&
+            !db.LegalChecklistTemplates.Any(later => later.Code == x.Code && later.Version > x.Version &&
+                later.Status != LegalChecklistTemplateStatus.Draft));
 
     /// <summary>Reviewers decide on people, so the list names them instead of showing user ids.</summary>
     private async Task FillPeopleAsync(List<LegalChecklistTemplateResponse> rows, CancellationToken ct)

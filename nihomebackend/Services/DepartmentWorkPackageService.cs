@@ -148,7 +148,7 @@ public sealed partial class DepartmentWorkPackageService(
         var callerGroupId = await UserRoleGroupIdAsync(callerUserId, ct);
         var departmentManager = await permissions.HasAsync(callerUserId, ManagePermission, ct);
         var response = MapPackage(item, callerUserId, admin, callerGroupId, departmentManager, await DisplayClockAsync(ct));
-        await AttachFramesAsync([item], [response], ct);
+        await AttachFramesAsync([item], [response], ct, withConfirmers: true);
         if (item.Purpose == WorkPackagePurpose.ProcurementInputPricing)
             response.BoqWorkbooks = await ListBoqWorkbooksAsync(id, ct);
         // Decide buttons show only for the approver the sender chose (the
@@ -1148,9 +1148,18 @@ public sealed partial class DepartmentWorkPackageService(
         {
             await ValidateDepartmentUserAsync(request.AssigneeUserId, taskGroupId, "Người phụ trách", ct);
             // A design task raised by Pháp lý for a permit is verified by the permit owner, who is outside Thiết kế.
-            if (request.ApproverUserId.HasValue &&
-                !(taskId.HasValue && await db.DepartmentWorkTasks.AsNoTracking().AnyAsync(item => item.Id == taskId && item.SourcePermitId != null, ct)))
+            if (existing?.SourceMeetingConclusionId is not null)
+            {
+                // A task from meeting minutes is confirmed by someone of the Project team (BB-13), not of the department.
+                if (request.ApproverUserId != existing.ApproverUserId && !(request.ApproverUserId is { } confirmer &&
+                        (await ProjectMeetingService.ConfirmersAsync(db, permissions, package.OperationalProjectId!.Value, ct))
+                            .Any(person => person.Id == confirmer)))
+                    throw Error("Người xác nhận phải thuộc đội ngũ Dự án và có quyền xác nhận công việc.");
+            }
+            else if (request.ApproverUserId.HasValue && existing?.SourcePermitId is null)
+            {
                 await ValidateDepartmentUserAsync(request.ApproverUserId.Value, taskGroupId, "Người duyệt", ct);
+            }
         }
         foreach (var ccUserId in request.CcUserIds.Distinct())
             await EnsureActiveUserAsync(ccUserId, "Người CC", ct);
@@ -1594,6 +1603,16 @@ public sealed partial class DepartmentWorkPackageService(
     private Task<bool> IsAdministratorAsync(int userId, CancellationToken ct) =>
         permissions.HasAsync(userId, ManageAllPermission, ct);
 
+    public async Task RecordCreationAsync(int packageId, bool newPackage, int taskId, int callerUserId, CancellationToken ct)
+    {
+        var admin = await IsAdministratorAsync(callerUserId, ct);
+        if (newPackage)
+            await AddHistoryAsync(packageId, "Package", packageId, "Created",
+                await LoadAndMapAsync(packageId, callerUserId, admin, ct), callerUserId, ct);
+        await AddHistoryAsync(packageId, "Task", taskId, "Created",
+            await LoadTaskAsync(taskId, callerUserId, admin, ct), callerUserId, ct);
+    }
+
     private async Task<DepartmentWorkPackageResponse> LoadAndMapAsync(int id, int callerUserId, bool admin, CancellationToken ct)
     {
         var callerGroupId = await UserRoleGroupIdAsync(callerUserId, ct);
@@ -1632,7 +1651,37 @@ public sealed partial class DepartmentWorkPackageService(
         var states = await ProjectScheduleFrame.StatesAsync(db, TaskPrioritySources.WorkTask,
             FrameRows(task.WorkPackage, [task]), ct);
         response.ScheduleFrame = states.GetValueOrDefault(task.Id);
+        await AttachMeetingSourcesAsync([response], ct);
         return response;
+    }
+
+    /// <summary>
+    /// The way back from a task to the meeting minutes it came from. Only the open package asks for the confirmer
+    /// picker: lists have no use for it, and history snapshots must not keep people and their emails.
+    /// </summary>
+    private async Task AttachMeetingSourcesAsync(
+        IReadOnlyCollection<DepartmentWorkTaskResponse> tasks, CancellationToken ct, bool withConfirmers = false)
+    {
+        var ids = tasks.Select(task => task.Id).ToList();
+        var sources = await db.DepartmentWorkTasks.AsNoTracking()
+            .Where(task => ids.Contains(task.Id) && task.SourceMeetingConclusionId != null)
+            .Select(task => new
+            {
+                task.Id,
+                task.SourceMeetingConclusion!.MinuteId,
+                task.SourceMeetingConclusion.Minute.OperationalProjectId,
+                task.SourceMeetingConclusion.Minute.Title,
+                task.SourceMeetingConclusion.Minute.MeetingDate,
+            }).ToDictionaryAsync(row => row.Id, ct);
+        var confirmers = new Dictionary<int, List<MeetingPersonOption>>();
+        foreach (var projectId in withConfirmers ? sources.Values.Select(row => row.OperationalProjectId).Distinct() : [])
+            confirmers[projectId] = await ProjectMeetingService.ConfirmersAsync(db, permissions, projectId, ct);
+        foreach (var task in tasks)
+            task.MeetingSource = sources.TryGetValue(task.Id, out var row)
+                ? new MeetingSourceResponse(
+                    row.MinuteId, row.OperationalProjectId, row.Title, row.MeetingDate,
+                    confirmers.GetValueOrDefault(row.OperationalProjectId) ?? [])
+                : null;
     }
 
     private static List<FrameRow> FrameRows(DepartmentWorkPackage package, IEnumerable<DepartmentWorkTask> tasks) =>
@@ -1646,12 +1695,13 @@ public sealed partial class DepartmentWorkPackageService(
 
     private async Task AttachFramesAsync(
         IReadOnlyList<DepartmentWorkPackage> packages, IReadOnlyList<DepartmentWorkPackageResponse> responses,
-        CancellationToken ct)
+        CancellationToken ct, bool withConfirmers = false)
     {
         var states = await ProjectScheduleFrame.StatesAsync(db, TaskPrioritySources.WorkTask,
             packages.SelectMany(package => FrameRows(package, package.Tasks)).ToList(), ct);
         foreach (var task in responses.SelectMany(response => response.Tasks))
             task.ScheduleFrame = states.GetValueOrDefault(task.Id);
+        await AttachMeetingSourcesAsync(responses.SelectMany(response => response.Tasks).ToList(), ct, withConfirmers);
     }
 
     /// <summary>

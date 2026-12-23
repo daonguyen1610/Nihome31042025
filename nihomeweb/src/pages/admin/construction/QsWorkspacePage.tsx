@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { usePermissions } from "@/hooks/usePermissions";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -43,6 +44,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
 import { useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import {
   adminApi,
   type ConstructionQsBatchLineRequest,
@@ -52,6 +54,7 @@ import {
   type ConstructionQsReferenceDataResponse,
 } from "@/services/adminApi";
 import { formatDate, formatNumber } from "@/lib/displaySettings";
+import { QsBoqComparison, type ComparisonFilters } from "./QsBoqComparison";
 
 const emptyLine = (): ConstructionQsBatchLineRequest => ({
   itemCode: "",
@@ -61,7 +64,66 @@ const emptyLine = (): ConstructionQsBatchLineRequest => ({
   unitPrice: 0,
 });
 
-export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
+export function QsBatchesPanel({ projectId, scope }: ScopeProps) {
+  const { t } = useI18n();
+  const { has, isLoading } = usePermissions();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [comparison, setComparison] = useState<{ projectId: number; filters: ComparisonFilters }>();
+  if (isLoading) return <PageLoading />;
+  if (!has(ADMIN_PERMS.constructionQs)) return <PageError message={t("common.err.forbidden")} />;
+
+  const view =
+    searchParams.get("view") === "compare" && !searchParams.has("batchId") ? "compare" : "batches";
+  const changeView = (nextView: "batches" | "compare") => {
+    if (nextView === view) return;
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (nextView === "compare") {
+        next.set("view", nextView);
+        next.delete("batchId");
+      } else {
+        next.delete("view");
+      }
+      return next;
+    });
+  };
+
+  return (
+    <div className="min-w-0 space-y-2">
+      <div role="group" aria-label={t("construction.qs.title")} className="flex flex-wrap gap-1">
+        {(["batches", "compare"] as const).map((option) => (
+          <Button
+            key={option}
+            type="button"
+            size="sm"
+            variant={view === option ? "secondary" : "outline"}
+            aria-pressed={view === option}
+            className={cn("min-h-9", view === option && "border border-foreground")}
+            onClick={() => changeView(option)}
+          >
+            {t(
+              option === "batches"
+                ? "construction.qs.comparison.batches"
+                : "construction.qs.comparison.title",
+            )}
+          </Button>
+        ))}
+      </div>
+      {view === "compare" ? (
+        <QsBoqComparison
+          key={projectId}
+          projectId={projectId}
+          filters={comparison?.projectId === projectId ? comparison.filters : undefined}
+          onFiltersChange={(filters) => setComparison({ projectId, filters })}
+        />
+      ) : (
+        <QsBatchList projectId={projectId} scope={scope} />
+      )}
+    </div>
+  );
+}
+
+function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
   const uiError = useUiError();
   const { t, lang } = useI18n();
   const { toast } = useToast();

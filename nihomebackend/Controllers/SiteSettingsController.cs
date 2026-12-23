@@ -146,6 +146,22 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
         catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
     }
 
+    /// <summary>Days to handle a PH-12 ticket of one kind (#748); 0 is no deadline.</summary>
+    [HttpGet("complaint-handling-days/{kind}"), Authorize, RequirePermission("system.settings", "view")]
+    public async Task<IActionResult> ComplaintHandlingDays(ComplaintKind kind, CancellationToken ct) =>
+        Enum.IsDefined(kind) ? Ok(HandlingDaysBody(await svc.GetComplaintHandlingDaysAsync(kind, ct))) : NotFound();
+
+    [HttpPut("complaint-handling-days/{kind}"), Authorize, RequirePermission("system.settings", "manage")]
+    public async Task<IActionResult> UpdateComplaintHandlingDays(ComplaintKind kind, [FromBody] DaysSettingRequest request,
+        CancellationToken ct)
+    {
+        if (!Enum.IsDefined(kind)) return NotFound();
+        try { return Ok(HandlingDaysBody(await svc.UpdateComplaintHandlingDaysAsync(kind, request.Days, ct))); }
+        catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
+    }
+
+    private static object HandlingDaysBody(int days) => DaysBody(days, 0, SiteSettings.MaxComplaintHandlingDays);
+
     /// <summary>Days between overdue reminders of one work task.</summary>
     [HttpGet("work-task-overdue-reminder"), Authorize, RequirePermission("system.settings", "view")]
     public async Task<IActionResult> WorkTaskOverdueReminder(CancellationToken ct) =>
@@ -156,6 +172,27 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
     {
         try { return Ok(OverdueReminderBody(await svc.UpdateWorkTaskOverdueReminderIntervalDaysAsync(request.Days, ct))); }
         catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
+    }
+
+    /// <summary>Time on Monday when the weekly meeting summary is sent.</summary>
+    [HttpGet("weekly-summary-time"), Authorize, RequirePermission("system.settings", "view")]
+    public async Task<IActionResult> WeeklySummaryTime(CancellationToken ct) =>
+        Ok(TimeBody(await svc.GetWeeklySummaryTimeAsync(ct)));
+
+    [HttpPut("weekly-summary-time"), Authorize, RequirePermission("system.settings", "manage")]
+    public async Task<IActionResult> UpdateWeeklySummaryTime([FromBody] TimeSettingRequest request, CancellationToken ct)
+    {
+        try { return Ok(TimeBody(await svc.UpdateWeeklySummaryTimeAsync(request.Time, ct))); }
+        catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
+    }
+
+    private static object TimeBody(TimeOnly time) =>
+        new { time = time.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) };
+
+    /// <summary>A setting given as a time of day, "HH:mm".</summary>
+    public sealed class TimeSettingRequest
+    {
+        public string? Time { get; set; }
     }
 
     private static object OverdueReminderBody(int days) =>

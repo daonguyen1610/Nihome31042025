@@ -145,6 +145,50 @@ public sealed class ProjectCloseGateServiceTests : IDisposable
     }
 
     [Theory]
+    [InlineData("handover", true)]
+    [InlineData("acceptance", true)]
+    [InlineData("diary", true)]
+    [InlineData("startedConstruction", true)]
+    [InlineData("readyToStart", false)]
+    [InlineData("cancelledHandover", false)]
+    [InlineData("submittedAcceptance", false)]
+    [InlineData("draftDiary", false)]
+    public async Task Removing_the_construction_contract_keeps_gate_6_once_site_work_is_recorded(string record, bool gateSixStays)
+    {
+        _db.ProjectClosureGates.RemoveRange(_db.ProjectClosureGates);
+        var construction = _db.Contracts.Single();
+        construction.Status = ContractStatus.Cancelled;
+        _db.Contracts.Add(new Contract
+        {
+            ContractNumber = "HDTK-01",
+            Direction = ContractDirection.Upstream,
+            Type = ContractType.Design,
+            Status = ContractStatus.Liquidated,
+            OperationalProjectId = _project.Id,
+            CustomerId = construction.CustomerId,
+        });
+        _db.Add((object)(record switch
+        {
+            "handover" => new HandoverRecord { OperationalProjectId = _project.Id, Status = HandoverStatus.Draft },
+            "cancelledHandover" => new HandoverRecord { OperationalProjectId = _project.Id, Status = HandoverStatus.Cancelled },
+            "acceptance" => new AcceptanceRecord { OperationalProjectId = _project.Id, Status = AcceptanceStatus.Approved },
+            "submittedAcceptance" => new AcceptanceRecord { OperationalProjectId = _project.Id, Status = AcceptanceStatus.Submitted },
+            "startedConstruction" => new ConstructionPreparation { OperationalProjectId = _project.Id, Status = ConstructionPreparationStatus.InConstruction },
+            "readyToStart" => new ConstructionPreparation { OperationalProjectId = _project.Id, Status = ConstructionPreparationStatus.ReadyToStart },
+            "diary" => new SiteDiary { OperationalProjectId = _project.Id, Status = SiteDiaryStatus.Confirmed },
+            _ => new SiteDiary { OperationalProjectId = _project.Id, Status = SiteDiaryStatus.Draft },
+        }));
+        await _db.SaveChangesAsync();
+
+        var gateSix = await _sut.GetAsync(_project.Id, ProjectClosureGateKind.HandoverSettlement, Pm, default);
+        var codes = gateSix!.Missing.Select(x => x.Code).ToList();
+
+        Assert.Equal(!gateSixStays, codes.Contains(ProjectClosureConditions.GateSixNotApplicable));
+        Assert.Equal(gateSixStays, codes.Contains(ProjectClosureConditions.ContractMissing));
+        Assert.Equal(gateSixStays, (await MissingCodesAsync()).Contains(ProjectClosureConditions.GateSixNotApproved));
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task Money_or_a_contract_reopened_after_submitting_blocks_the_approval(bool instalment)

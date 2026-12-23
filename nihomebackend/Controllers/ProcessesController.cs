@@ -24,7 +24,6 @@ public class ProcessesController(ProcessService svc, IWebHostEnvironment env, IA
     private const long MaxFileBytes = 25 * 1024 * 1024;    // 25 MB
 
     [HttpGet]
-    [AllowAnonymous]
     public async Task<IActionResult> GetAll() => Ok(await svc.GetAllGroupedAsync());
 
     [HttpPost]

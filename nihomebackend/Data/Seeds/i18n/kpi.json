@@ -257,7 +257,7 @@
   {"key":"kpi.metricName.FirstAcceptanceRate","category":"kpi","vi":"Tỷ lệ nghiệm thu đạt lần đầu","en":"First-time acceptance rate","zh":"一次验收通过率","ja":"初回検収合格率"},
   {"key":"kpi.metricName.PunchAverageResolutionDays","category":"kpi","vi":"Số ngày xử lý punch được giao","en":"Days to resolve assigned punch items","zh":"指派缺陷处理天数","ja":"担当指摘事項の処理日数"},
   {"key":"kpi.metricName.QualityDossierOnTimeRate","category":"kpi","vi":"Tỷ lệ hồ sơ chất lượng đúng hạn","en":"Quality dossiers on time","zh":"质量资料按时率","ja":"品質書類期限内率"},
-  {"key":"kpi.metricName.OwnerQsOnTimeRate","category":"kpi","vi":"Tỷ lệ hồ sơ khối lượng gửi CĐT đúng hạn","en":"Owner quantity claims on time","zh":"向业主提交工程量按时率","ja":"施主向け出来高の期限内率"},
+  {"key":"kpi.metricName.OwnerQsOnTimeRate","category":"kpi","vi":"Tỷ lệ hồ sơ khối lượng gửi chủ đầu tư đúng hạn","en":"Owner quantity claims on time","zh":"向业主提交工程量按时率","ja":"施主向け出来高の期限内率"},
   {"key":"kpi.metricName.SubcontractorQsReviewDays","category":"kpi","vi":"Số ngày kiểm tra khối lượng thầu phụ","en":"Days to review subcontractor quantities","zh":"分包工程量审核天数","ja":"下請出来高の確認日数"},
   {"key":"kpi.metricName.ProcurementCostOptimization","category":"kpi","vi":"Tỷ lệ tiết kiệm so với ngân sách BOQ","en":"Savings against the BOQ budget","zh":"相对 BOQ 预算的节约率","ja":"BOQ 予算に対する節約率"},
   {"key":"kpi.metricName.ProcurementDeliveryHours","category":"kpi","vi":"Giờ cung ứng vật tư","en":"Material delivery hours","zh":"材料供应小时数","ja":"資材供給時間"},

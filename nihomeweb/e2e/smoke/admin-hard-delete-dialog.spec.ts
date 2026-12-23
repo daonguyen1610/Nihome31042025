@@ -473,6 +473,8 @@ test("Lead deletion uses preview confirmation and removes the row only after com
     })
     .click();
 
+  // The open dialog hides the table from role queries, so wait for it to close first.
+  await expect(dialog).toBeHidden();
   await expect(table.getByText(lead.name)).toHaveCount(0);
   expect(deleteBody).toMatchObject({
     planToken: "e".repeat(64),
@@ -576,6 +578,8 @@ test("Tender deletion uses typed preview confirmation without bulk selection", a
   await dialog.getByRole("textbox").fill(tender.code);
   await confirmButton.click();
 
+  // The open dialog hides the table from role queries, so wait for it to close first.
+  await expect(dialog).toBeHidden();
   await expect(table.getByText(tender.name)).toHaveCount(0);
   expect(deleteBody).toMatchObject({
     planToken: "f".repeat(64),
@@ -799,6 +803,8 @@ test("Quote deletion uses shared exact confirmation without bulk selection", asy
   await dialog.getByRole("textbox").fill(quote.code);
   await confirmButton.click();
 
+  // The open dialog hides the table from role queries, so wait for it to close first.
+  await expect(dialog).toBeHidden();
   await expect(table.getByText(quote.code)).toHaveCount(0);
   expect(deleteBody).toMatchObject({
     planToken: "9".repeat(64),

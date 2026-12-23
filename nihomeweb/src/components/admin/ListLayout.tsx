@@ -206,6 +206,28 @@ export function statusTabs<T extends string>(
   ];
 }
 
+export function ListPanelFrame({
+  toolbar,
+  children,
+  footer,
+}: {
+  toolbar: ReactNode;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  return (
+    <section className="erp-surface overflow-hidden rounded-xl border border-border/85 bg-card">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border/80 bg-workspace/70 px-3.5 py-2.5">
+        {toolbar}
+      </div>
+      {children}
+      {footer && (
+        <div className="border-t border-border/80 bg-workspace/45 px-4 py-2.5">{footer}</div>
+      )}
+    </section>
+  );
+}
+
 /**
  * One bordered surface for a list: search and filters on top, the records below.
  * Filters stay mounted-on-demand so the table starts high on the screen.
@@ -237,50 +259,51 @@ export function ListPanel({
 }) {
   const { t } = useI18n();
   return (
-    <section className="erp-surface overflow-hidden rounded-xl border border-border/85 bg-card">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border/80 bg-workspace/70 px-3.5 py-2.5">
-        <div className={cn("min-w-0 flex-1 basis-56 sm:max-w-md", searchClassName)}>{search}</div>
-        <Button
-          type="button"
-          variant="outline"
-          className={cn(
-            "h-9 bg-card",
-            (filterCount > 0 || filtersOpen) &&
-              "border-info/50 bg-info-soft text-info-strong hover:bg-info-soft hover:text-info-strong",
-          )}
-          aria-expanded={filtersOpen}
-          onClick={() => onFiltersOpenChange(!filtersOpen)}
-        >
-          <SlidersHorizontal />
-          {t("list.filters")}
-          {filterCount > 0 && (
-            <span className="rounded-md bg-info px-1.5 font-mono text-[11px] leading-4 text-white tabular-nums">
-              {groupNumber(filterCount)}
-            </span>
-          )}
-        </Button>
-        {onClear && (
+    <ListPanelFrame
+      footer={footer}
+      toolbar={
+        <>
+          <div className={cn("min-w-0 flex-1 basis-56 sm:max-w-md", searchClassName)}>{search}</div>
           <Button
             type="button"
-            variant="ghost"
-            className="text-xs text-muted-foreground hover:text-foreground"
-            onClick={onClear}
+            variant="outline"
+            className={cn(
+              "h-9 bg-card",
+              (filterCount > 0 || filtersOpen) &&
+                "border-info/50 bg-info-soft text-info-strong hover:bg-info-soft hover:text-info-strong",
+            )}
+            aria-expanded={filtersOpen}
+            onClick={() => onFiltersOpenChange(!filtersOpen)}
           >
-            {t("common.clearFilters")}
+            <SlidersHorizontal />
+            {t("list.filters")}
+            {filterCount > 0 && (
+              <span className="rounded-md bg-info px-1.5 font-mono text-[11px] leading-4 text-white tabular-nums">
+                {groupNumber(filterCount)}
+              </span>
+            )}
           </Button>
-        )}
-        {tools && <div className="ml-auto flex items-center gap-2">{tools}</div>}
-      </div>
+          {onClear && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-xs text-muted-foreground hover:text-foreground"
+              onClick={onClear}
+            >
+              {t("common.clearFilters")}
+            </Button>
+          )}
+          {tools && <div className="ml-auto flex items-center gap-2">{tools}</div>}
+        </>
+      }
+    >
       {filtersOpen && (
         <div className="animate-erp-reveal grid gap-3 border-b border-border/80 bg-workspace/45 px-4 py-3.5 sm:grid-cols-2 lg:grid-cols-4">
           {filters}
         </div>
       )}
       {children}
-      {footer && (
-        <div className="border-t border-border/80 bg-workspace/45 px-4 py-2.5">{footer}</div>
-      )}
-    </section>
+    </ListPanelFrame>
   );
 }
 

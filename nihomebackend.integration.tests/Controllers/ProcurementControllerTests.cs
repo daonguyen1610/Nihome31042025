@@ -692,7 +692,7 @@ public class ProcurementControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task MaterialRequestCreate_RejectsExcessAllowanceWithoutPersistence()
+    public async Task MaterialRequestCreate_SavesAQuantityOverTheBoq_ForSubmitToSplit()
     {
         var fixture = await CreateMaterialRequestProjectAsync(10m);
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
@@ -707,9 +707,8 @@ public class ProcurementControllerTests : IntegrationTestBase
                 lines = new[] { new { projectBoqLineId = fixture.BoqLineId, requestedQuantity = 11m } },
             });
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await WithDbAsync(db => db.MaterialRequests.CountAsync(item => item.OperationalProjectId == fixture.ProjectId)))
-            .Should().Be(0);
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(response)).GetProperty("status").GetString().Should().Be("Draft");
     }
 
     [Fact]

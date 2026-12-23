@@ -36,6 +36,9 @@ public class SiteSettings
     public decimal UsdVndRate { get; set; } = DefaultUsdVndRate;
 
     public decimal CmScheduleDelayThresholdPercent { get; set; } = 5m;
+    public static readonly TimeOnly DefaultWeeklySummaryTime = new(7, 0);
+    /// <summary>Time on Monday, in the display time zone, when the weekly meeting summary is sent (QT-08 step 5).</summary>
+    public TimeOnly WeeklySummaryTime { get; set; } = DefaultWeeklySummaryTime;
 
     /// <summary>Days past due before a payment notice, and later an official letter, is created.</summary>
     public int PaymentNoticeOverdueDays { get; set; } = DefaultPaymentNoticeOverdueDays;
@@ -80,6 +83,15 @@ public class SiteSettings
     /// Set by ADMIN, from <see cref="MinMyWorkDueSoonDays"/> to <see cref="MaxMyWorkDueSoonDays"/>.
     /// </summary>
     public int MyWorkDueSoonDays { get; set; } = ReminderDefaults.DaysBefore;
+
+    /// <summary>Zero means no deadline, so no overdue reminder.</summary>
+    public const int MaxComplaintHandlingDays = 365;
+
+    /// <summary>Days to handle a PH-12 complaint, counted from the day it was received (#748).</summary>
+    public int ComplaintHandlingDays { get; set; }
+
+    /// <summary>Days to handle a PH-12 warranty ticket, counted from the day it was received (#748).</summary>
+    public int WarrantyHandlingDays { get; set; }
 
     public const int MinWorkTaskOverdueReminderIntervalDays = 1;
     public const int MaxWorkTaskOverdueReminderIntervalDays = 30;

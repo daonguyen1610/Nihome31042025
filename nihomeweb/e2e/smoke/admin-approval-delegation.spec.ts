@@ -2,6 +2,24 @@ import { expect, loginToken, test, TEST_USERS } from "../fixtures/auth";
 import { seedMaterialRequestSiteManager } from "../fixtures/resourceApproval";
 import { execSql } from "../fixtures/db";
 
+test("complaint handlers are selectable when no candidate can approve", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
+  await loginInBrowserAs(page, TEST_USERS.pm);
+  await page.route("**/approval-delegations/candidates*", (route) =>
+    route.fulfill({
+      json: [{ id: 42, name: "Ngô Văn Hải", canApprove: false, canHandleComplaints: true }],
+    }),
+  );
+  await page.goto("/admin/approval-delegations");
+  await expect(page.getByRole("checkbox", { name: "Tất cả loại phiếu" })).not.toBeChecked();
+  await page.getByRole("checkbox", { name: "Xử lý phiếu khiếu nại, bảo hành" }).check();
+  await page.getByTestId("delegation-delegate").click();
+  await expect(page.getByRole("option", { name: /Ngô Văn Hải/ })).toBeVisible();
+});
+
 // Ủy quyền duyệt: the project PM hands approvals to a second PM for today, Cung ứng sends a material
 // request, and the second PM approves it. The page and the history then read "duyệt thay".
 test("a delegate approves a material request for the away PM and the history says duyệt thay", async ({
@@ -54,11 +72,11 @@ test("a delegate approves a material request for the away PM and the history say
   await page.goto("/admin/approval-delegations");
   await page.getByTestId("delegation-delegate").click();
   await page.getByRole("option", { name: /Trương Đức Minh/ }).click();
-  await page.locator("#delegation-reason").fill("Nghỉ phép một ngày");
+  const reason = `Nghỉ phép một ngày ${Date.now()}`;
+  await page.getByLabel("Lý do").fill(reason);
   await page.getByRole("button", { name: "Tạo ủy quyền" }).click();
-  await expect(
-    page.locator('[data-testid^="delegation-"]').filter({ hasText: "Trương Đức Minh" }).first(),
-  ).toBeVisible();
+  const delegation = page.getByRole("listitem").filter({ hasText: reason });
+  await expect(delegation.getByText("Trương Đức Minh duyệt thay Ngô Tuấn Kiệt")).toBeVisible();
 
   const procurementToken = await loginToken(api, TEST_USERS.procurement);
   const base = `/api/operational-projects/${projectId}/procurement/material-requests`;
@@ -94,5 +112,9 @@ test("a delegate approves a material request for the away PM and the history say
   await expect(page.getByText("Duyệt thay Ngô Tuấn Kiệt")).toBeVisible();
   await page.getByRole("button", { name: "Phê duyệt" }).first().click();
   await page.getByRole("dialog").getByRole("button", { name: "Phê duyệt" }).click();
-  await expect(page.getByText("Trương Đức Minh duyệt thay Ngô Tuấn Kiệt").first()).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Duyệt thay", exact: true })
+      .getByText("Trương Đức Minh duyệt thay Ngô Tuấn Kiệt"),
+  ).toBeVisible();
 });

@@ -8,6 +8,7 @@ import type { MaterialSampleWarning } from "@/services/materialSamplesApi";
 import type { DesignReviewStage } from "./designProjects";
 import type { PersonIdentity } from "@/lib/people";
 import type { VendorResponse } from "./vendors";
+import type { MeetingSource } from "../projectMeetingsApi";
 
 export type OperationalProjectStatus = "Planning" | "Active" | "OnHold" | "Completed" | "Cancelled";
 
@@ -36,6 +37,7 @@ export type WorkTaskStatus =
 
 export interface DepartmentWorkTaskResponse {
   id: number;
+  meetingSource?: MeetingSource | null;
   workPackageId: number;
   parentTaskId?: number | null;
   hasSubtasks: boolean;
@@ -664,7 +666,7 @@ export interface ProjectScheduleProgressResponse {
   delayPercent?: number | null;
   status: ProjectScheduleProgressStatus;
   quantity: {
-    state: "Hidden" | "NoApprovedBoq" | "Ready";
+    state: "Hidden" | "NoApprovedBoq" | "NoData" | "Ready";
     percent?: number | null;
     unmatchedCodeCount: number;
   };
@@ -751,6 +753,8 @@ export interface ConstructionProcurementResponse {
 }
 
 export interface ConstructionResourceRequestResponse {
+  waitingForVariation: boolean;
+  waitingSourceCode: string | null;
   id: number;
   code: string;
   type: ConstructionResourceType;
@@ -1065,6 +1069,16 @@ export interface ConstructionPreparationResponse {
   missingConditions: string[];
   readinessSnapshotJson?: string | null;
   rowVersion: string;
+  blockingPermits: ConstructionBlockingPermit[];
+}
+
+/** A permit that stops construction start. */
+export interface ConstructionBlockingPermit {
+  id: number;
+  permitTypeCode: string;
+  status: string;
+  expiresAt: string | null;
+  reason: "NotIssued" | "Expired";
 }
 
 export interface ConstructionReadinessResponse {

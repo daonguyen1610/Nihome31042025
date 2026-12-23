@@ -367,9 +367,9 @@
     @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium;
   }
 
-  /* BCH phone surfaces: every inline control meets the 44px touch target. */
+  /* BCH phone buttons and tabs use a 44px touch target. */
   @media (max-width: 767px) {
-    .construction-touch :is(button, [role="tab"]) {
+    .construction-touch :is(button, [role="tab"]):not([role="checkbox"]) {
       min-height: 2.75rem;
     }
   }

@@ -13,7 +13,7 @@ public sealed class CreateApprovalDelegationRequest
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
 
-    /// <summary>Approval sources the delegate may decide. Empty means all of them.</summary>
+    /// <summary>Sources the delegate may act on. Empty means every approval; complaint handling must be named.</summary>
     public List<string> Sources { get; set; } = new();
 
     [StringLength(500)]

@@ -185,7 +185,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
     public static TheoryData<string> DelegableSources()
     {
         var data = new TheoryData<string>();
-        foreach (var source in ApprovalDelegationRules.DelegableSources) data.Add(source);
+        // Complaint handling is delegated too, but nothing about it is approved (ProjectComplaintsControllerTests).
+        foreach (var source in ApprovalDelegationRules.ApprovalSources) data.Add(source);
         return data;
     }
 

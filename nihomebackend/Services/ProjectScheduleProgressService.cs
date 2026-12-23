@@ -25,7 +25,8 @@ public sealed class ProjectScheduleProgressService(
     IPermissionService permissions,
     IProjectAccessService projectAccess,
     IDepartmentWorkPackageService workPackages,
-    INotificationService notifications) : IProjectScheduleProgressService
+    INotificationService notifications,
+    IBoqComparisonService boqComparison) : IProjectScheduleProgressService
 {
     public const string NotPublishedStatus = "NotPublished";
     public const string DelayedTemplateCode = "project.schedule.delayed";
@@ -329,27 +330,7 @@ public sealed class ProjectScheduleProgressService(
             !await projectAccess.CanViewOperationalProjectAsync(callerUserId, projectId, ct))
             return new() { State = "Hidden" };
 
-        var boqRevisionId = await BoqLineage.CurrentApprovedRevisionIdAsync(db, projectId, ct);
-        if (boqRevisionId is null) return new() { State = "NoApprovedBoq" };
-
-        var lines = await db.ProjectBoqLines.AsNoTracking().Where(line => line.ProjectBoqRevisionId == boqRevisionId)
-            .Select(line => new BoqQuantityLine(line.ItemCode, line.ApprovedQuantity, line.BudgetUnitPrice, line.Unit)).ToListAsync(ct);
-        var certified = await db.ConstructionQsBatchLines.AsNoTracking()
-            .Where(line => line.ConstructionQsBatch.OperationalProjectId == projectId &&
-                line.ConstructionQsBatch.Direction == ConstructionQsDirection.Upstream &&
-                line.ConstructionQsBatch.Status == ConstructionReviewStatus.CmApproved &&
-                line.ConstructionQsBatch.RecordState == ConstructionQsRecordState.Active &&
-                line.ConstructionQsBatch.IsActiveLineage &&
-                line.ConstructionQsBatch.AdjustmentKind != ConstructionQsAdjustmentKind.Reversal)
-            .GroupBy(line => new { line.ItemCode, line.Unit })
-            .Select(group => new { group.Key.ItemCode, group.Key.Unit, Quantity = group.Sum(line => line.Quantity) })
-            .ToListAsync(ct);
-
-        var result = BoqQuantityProgressMath.Calculate(lines,
-            certified.Select(row => new BoqQuantityDone(row.ItemCode, row.Quantity, row.Unit)).ToList());
-        return result.Percent is null
-            ? new() { State = "NoApprovedBoq" }
-            : new() { State = "Ready", Percent = result.Percent, UnmatchedCodeCount = result.UnmatchedCodes.Count };
+        return await boqComparison.QuantityAsync(projectId, ct);
     }
 
     private async Task<ProjectScheduleContractComparisonResponse> ContractAsync(

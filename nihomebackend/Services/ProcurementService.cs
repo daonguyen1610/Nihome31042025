@@ -13,7 +13,7 @@ using NihomeBackend.Services.Audit;
 
 namespace NihomeBackend.Services;
 
-public sealed class ProcurementService(
+public sealed partial class ProcurementService(
     AppDbContext db,
     INotificationService notifications,
     IMaterialAlertService materialAlerts,
@@ -675,6 +675,25 @@ public sealed class ProcurementService(
     public async Task<IReadOnlyList<QuoteApprovalChainStepResponse>?> GetMaterialRequestApprovalCandidatesAsync(
         int projectId, int id, int userId, CancellationToken ct = default)
     {
+        var request = await ReadOwnEditableRequestAsync(projectId, id, userId, ct);
+        if (request is null) return null;
+        // Only the part inside the BOQ goes to approval, so it alone decides the approvers.
+        foreach (var row in await ExcessRowsAsync(request, ct))
+            request.Lines.Single(x => x.ProjectBoqLineId == row.BoqLineId).RequestedQuantity = row.Sent;
+        var limit = await SiteSettingsService.GetProcurementApprovalLimitAsync(db, ct);
+        return await ResourceApprovalChain.CandidatesAsync(db, permissions, ResourceApprovalChain.MaterialModule, projectId,
+            limit.HasValue && ResourceApprovalChain.Amount(RequestedAmount(request)) > limit.Value, [userId], ct);
+    }
+
+    public async Task<IReadOnlyList<BoqExcessRow>?> GetMaterialRequestBoqExcessAsync(
+        int projectId, int id, int userId, CancellationToken ct = default)
+    {
+        var request = await ReadOwnEditableRequestAsync(projectId, id, userId, ct);
+        return request is null ? null : await ExcessRowsAsync(request, ct);
+    }
+
+    private async Task<MaterialRequest?> ReadOwnEditableRequestAsync(int projectId, int id, int userId, CancellationToken ct)
+    {
         await EnsureProjectAsync(projectId, mutable: true, ct);
         var request = await db.MaterialRequests.AsNoTracking().Include(x => x.Lines).ThenInclude(x => x.ProjectBoqLine)
             .SingleOrDefaultAsync(x => x.Id == id && x.OperationalProjectId == projectId && x.SiteRequesterUserId == userId, ct);
@@ -682,10 +701,13 @@ public sealed class ProcurementService(
         if (request.Status is not (MaterialRequestStatus.Draft or MaterialRequestStatus.ReturnedForRevision))
             throw new ProcurementOperationException("Chỉ chọn người duyệt cho phiếu nháp hoặc phiếu đã trả về.",
                 "RESOURCE_APPROVAL_NOT_EDITABLE");
-        var limit = await SiteSettingsService.GetProcurementApprovalLimitAsync(db, ct);
-        return await ResourceApprovalChain.CandidatesAsync(db, permissions, ResourceApprovalChain.MaterialModule, projectId,
-            limit.HasValue && ResourceApprovalChain.Amount(RequestedAmount(request)) > limit.Value, [userId], ct);
+        await EnsureCurrentBoqRevisionAsync(request, ct);
+        return request;
     }
+
+    private Task<List<BoqExcessRow>> ExcessRowsAsync(MaterialRequest request, CancellationToken ct) =>
+        BoqExcess.RowsAsync(db, [.. request.Lines.Select(x => (x.ProjectBoqLine, x.RequestedQuantity))], ct,
+            excludeMaterialRequestId: request.Id);
 
     public Task<MaterialRequestResponse?> SubmitMaterialRequestAsync(
         int projectId, int id, ProcurementTransitionRequest request, int userId, CancellationToken ct = default) =>
@@ -741,9 +763,26 @@ public sealed class ProcurementService(
             return await GetRequestAsync(projectId, id, ct);
 
         CrmConcurrency.Apply(db, entity, request.RowVersion);
+        var now = DateTime.UtcNow;
+        MaterialRequest? waiting = null;
+        if (!legacyConstructionSubmission)
+        {
+            if (!IsNeedDateAhead(entity.RequiredAt, now))
+                throw NeedDateBehind();
+            await EnsureCurrentBoqRevisionAsync(entity, ct);
+            var excess = await ExcessRowsAsync(entity, ct);
+            if (BoqExcess.NeedsConfirmation(excess, request.ConfirmedBoqSplit))
+                throw new ProcurementOperationException(
+                    BoqExcess.ConfirmRequiredMessage, BoqExcess.ConfirmRequiredCode, new { rows = excess });
+            if (excess.Count == entity.Lines.Count && excess.All(x => x.Sent == 0))
+            {
+                await HoldForVariationAsync(entity, userId, now, transaction, ct);
+                return await GetRequestAsync(projectId, id, ct);
+            }
+            if (excess.Count > 0) waiting = await SplitExcessAsync(entity, excess, userId, now, ct);
+        }
         var limit = await SiteSettingsService.GetProcurementApprovalLimitAsync(db, ct);
         var amount = legacyConstructionSubmission ? RequestedAmount(entity) : ResourceApprovalChain.Amount(RequestedAmount(entity));
-        var now = DateTime.UtcNow;
         entity.ApprovalLimit = limit;
         entity.RequiresBoardApproval = limit.HasValue && amount > limit.Value;
         entity.SubmittedAt = now;
@@ -754,6 +793,7 @@ public sealed class ProcurementService(
 
         if (legacyConstructionSubmission)
         {
+            await EnsureBoqAllowanceAsync(entity, ct, includePending: true);
             await PrepareMaterialDecisionAsync(entity, ct);
             await CrmConcurrency.SaveChangesAsync(db, ct);
             if (transaction is not null) await transaction.CommitAsync(ct);
@@ -762,8 +802,6 @@ public sealed class ProcurementService(
         }
         else
         {
-            if (entity.RequiredAt <= now)
-                throw new ProcurementOperationException("Ngày cần vật tư phải ở tương lai.", "MATERIAL_REQUEST_NEED_DATE_PAST");
             await EnsureBoqAllowanceAsync(entity, ct, includePending: true);
             var steps = await ResourceApprovalChain.CandidatesAsync(db, permissions, ResourceApprovalChain.MaterialModule,
                 projectId, entity.RequiresBoardApproval, [userId], ct);
@@ -781,10 +819,69 @@ public sealed class ProcurementService(
             await CrmConcurrency.SaveChangesAsync(db, ct);
             if (transaction is not null) await transaction.CommitAsync(ct);
             await NotifyMaterialRequestAsync(entity, userId, MaterialRequestSubmittedTemplate, snapshot[0].ApproverUserId, ct);
+            var told = waiting is null ? null : await SendWaitingNoticeAsync(waiting);
             await BoqLimitNotices.SendAsync(db, permissions, notifications, logger, projectId,
-                entity.Lines.Select(line => line.ProjectBoqLineId));
+                entity.Lines.Select(line => line.ProjectBoqLineId), told);
         }
         return await GetRequestAsync(projectId, id, ct);
+    }
+
+    private async Task HoldForVariationAsync(MaterialRequest entity, int userId, DateTime now,
+        IDbContextTransaction? transaction, CancellationToken ct)
+    {
+        if (BoqExcess.WaitingSource(entity.ApprovalHistoryJson) is null)
+            entity.ApprovalHistoryJson = ResourceApprovalChain.Record(
+                entity.ApprovalHistoryJson, userId, BoqExcess.WaitingState, null, now);
+        entity.UpdatedAt = now;
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        await SendWaitingNoticeAsync(entity);
+    }
+
+    /// <summary>Keeps the part inside the BOQ on <paramref name="entity"/> and moves the excess to a new draft.</summary>
+    private async Task<MaterialRequest> SplitExcessAsync(MaterialRequest entity, List<BoqExcessRow> excess,
+        int userId, DateTime now, CancellationToken ct)
+    {
+        var waiting = new MaterialRequest
+        {
+            OperationalProjectId = entity.OperationalProjectId,
+            Code = await AllocateCodeAsync<MaterialRequest>(entity.OperationalProjectId, "MR", ct),
+            SiteRequesterUserId = entity.SiteRequesterUserId,
+            ResponsibleSiteUserId = entity.ResponsibleSiteUserId,
+            AssignedProcurementUserId = entity.AssignedProcurementUserId,
+            RequiredAt = entity.RequiredAt,
+            Note = entity.Note,
+            CreatedAt = now,
+            UpdatedAt = now,
+            ApprovalHistoryJson = ResourceApprovalChain.Record(null, userId, BoqExcess.WaitingState, entity.Code, now),
+        };
+        foreach (var row in excess)
+        {
+            var line = entity.Lines.Single(x => x.ProjectBoqLineId == row.BoqLineId);
+            waiting.Lines.Add(new MaterialRequestLine
+            {
+                ProjectBoqLineId = row.BoqLineId,
+                RequestedQuantity = row.Waiting,
+                SortOrder = line.SortOrder,
+            });
+            line.RequestedQuantity = row.Sent;
+            if (row.Sent > 0) continue;
+            db.MaterialRequestLines.Remove(line);
+            entity.Lines.Remove(line);
+        }
+        db.MaterialRequests.Add(waiting);
+        entity.ApprovalHistoryJson = ResourceApprovalChain.Record(
+            entity.ApprovalHistoryJson, userId, BoqExcess.SplitState, waiting.Code, now);
+        return waiting;
+    }
+
+    private async Task<HashSet<int>> SendWaitingNoticeAsync(MaterialRequest waiting)
+    {
+        var lineIds = waiting.Lines.Select(x => x.ProjectBoqLineId).ToList();
+        return await BoqLimitNotices.SendRedAsync(db, permissions, notifications, logger, waiting.OperationalProjectId,
+            EntityTypes.MaterialRequest, waiting.Id, waiting.Code, lineIds,
+            $"/admin/procurement-control/projects/{waiting.OperationalProjectId}/material-requests/{waiting.Id}",
+            BoqLimitNotices.MaterialViewPermission);
     }
 
     public async Task<(bool Check, bool Return)> MaterialSiteCheckAccessAsync(
@@ -814,6 +911,7 @@ public sealed class ProcurementService(
     {
         await EnsureProjectAsync(projectId, mutable: true, ct);
         await using var transaction = await BeginSerializableAsync(ct);
+        await LockBoqReservationsAsync(projectId, ct);
         var entity = await db.MaterialRequests.Include(x => x.Lines).ThenInclude(x => x.ProjectBoqLine)
             .SingleOrDefaultAsync(x => x.Id == id && x.OperationalProjectId == projectId, ct);
         if (entity is null) return null;
@@ -915,6 +1013,7 @@ public sealed class ProcurementService(
     {
         await EnsureProjectAsync(projectId, mutable: true, ct);
         await using var transaction = await BeginSerializableAsync(ct);
+        await LockBoqReservationsAsync(projectId, ct);
         var entity = await db.MaterialRequests.Include(item => item.Lines)
             .ThenInclude(line => line.ProjectBoqLine).ThenInclude(line => line.ProjectBoqRevision)
             .SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
@@ -1652,10 +1751,16 @@ public sealed class ProcurementService(
         entity.CostTotal = entity.Lines.Sum(item => item.Amount);
     }
 
+    /// <summary>A date picked without a time is midnight UTC (07:00 in Vietnam) and counts only until then.</summary>
+    public static bool IsNeedDateAhead(DateTime needBy, DateTime nowUtc) => needBy > nowUtc;
+
+    public static ProcurementOperationException NeedDateBehind() =>
+        new("Ngày cần vật tư phải ở tương lai.", "MATERIAL_REQUEST_NEED_DATE_PAST");
+
     private async Task ValidateMaterialRequestAsync(int projectId, MaterialRequestUpsertRequest request, CancellationToken ct)
     {
-        if (request.RequiredAt <= DateTime.UtcNow)
-            throw new ProcurementOperationException("Ngày cần vật tư phải ở tương lai.");
+        if (request.RequiredAt is { } needBy && !IsNeedDateAhead(needBy, DateTime.UtcNow))
+            throw NeedDateBehind();
         await ValidateProjectUserAsync(projectId, request.ResponsibleSiteUserId, null, "Người chịu trách nhiệm tại công trường", ct);
         await ValidateProjectUserAsync(projectId, request.AssignedProcurementUserId, BuyerPermission, "Nhân viên mua hàng", ct);
         var ids = request.Lines.Select(item => item.ProjectBoqLineId).ToList();
@@ -1670,13 +1775,12 @@ public sealed class ProcurementService(
             .ToListAsync(ct);
         if (boqLines.Count != ids.Count)
             throw new ProcurementOperationException("Tất cả dòng yêu cầu phải thuộc phiên bản BOQ đang được duyệt của dự án.");
-        var committed = await ApprovedCommitmentsAsync(ids, null, ct);
-        foreach (var line in request.Lines)
-        {
-            var boqLine = boqLines.Single(item => item.Id == line.ProjectBoqLineId);
-            if (line.RequestedQuantity > boqLine.ApprovedQuantity - committed.GetValueOrDefault(line.ProjectBoqLineId))
-                throw new ProcurementOperationException($"Số lượng yêu cầu vượt hạn mức BOQ còn lại của mã '{boqLine.ItemCode}'.");
-        }
+        // #740: an over-limit quantity may be saved; submit splits it. A line with nothing approved stays refused.
+        var closed = boqLines.FirstOrDefault(item => !BoqLimitRules.IsSelectable(item.ApprovedQuantity));
+        if (closed is not null)
+            throw new ProcurementOperationException(
+                $"Mã '{closed.ItemCode}' có khối lượng bằng hoặc nhỏ hơn 0 nên không chọn được.",
+                BoqLimitRules.NotSelectableCode, new { itemCode = closed.ItemCode });
     }
 
     /// <summary>
@@ -1715,9 +1819,7 @@ public sealed class ProcurementService(
 
     private async Task EnsureBoqAllowanceAsync(MaterialRequest request, CancellationToken ct, bool includePending = false)
     {
-        var currentRevisionId = await CurrentApprovedRevisionIdAsync(request.OperationalProjectId, ct);
-        if (!currentRevisionId.HasValue || request.Lines.Any(item => item.ProjectBoqLine.ProjectBoqRevisionId != currentRevisionId))
-            throw new ProcurementOperationException("Yêu cầu phải được đối chiếu lại với phiên bản BOQ đang được duyệt.");
+        await EnsureCurrentBoqRevisionAsync(request, ct);
         var lineIds = request.Lines.Select(item => item.ProjectBoqLineId).ToList();
         var allowance = includePending
             ? await ResourceBoqCommitments.ReadAsync(db, lineIds, ct, excludeMaterialRequestId: request.Id)
@@ -1728,6 +1830,13 @@ public sealed class ProcurementService(
             if (committed + line.RequestedQuantity > line.ProjectBoqLine.ApprovedQuantity)
                 throw new ProcurementOperationException($"Yêu cầu vượt hạn mức còn lại của mã '{line.ProjectBoqLine.ItemCode}'.");
         }
+    }
+
+    private async Task EnsureCurrentBoqRevisionAsync(MaterialRequest request, CancellationToken ct)
+    {
+        var currentRevisionId = await CurrentApprovedRevisionIdAsync(request.OperationalProjectId, ct);
+        if (!currentRevisionId.HasValue || request.Lines.Any(item => item.ProjectBoqLine.ProjectBoqRevisionId != currentRevisionId))
+            throw new ProcurementOperationException("Yêu cầu phải được đối chiếu lại với phiên bản BOQ đang được duyệt.");
     }
 
     private async Task EnsureContractNotAwardedAsync(int contractId, CancellationToken ct)
@@ -2025,7 +2134,8 @@ public sealed class ProcurementService(
             .Select(item => (OperationalProjectStatus?)item.Status).SingleOrDefaultAsync(ct);
         if (!status.HasValue) throw new ProcurementOperationException("Dự án không tồn tại.");
         if (mutable && status is OperationalProjectStatus.Completed or OperationalProjectStatus.Cancelled)
-            throw new ProcurementOperationException("Không thể thay đổi dữ liệu mua sắm của dự án đã hoàn thành hoặc đã hủy.");
+            throw new ProcurementOperationException(
+                "Không thể thay đổi dữ liệu mua sắm của dự án đã hoàn thành hoặc đã hủy.", "PROCUREMENT_PROJECT_CLOSED");
     }
 
     private async Task ValidateProjectUserAsync(int projectId, int userId, string? requiredPermission, string field, CancellationToken ct)
@@ -2071,7 +2181,7 @@ public sealed class ProcurementService(
             // shared ranges cannot deadlock with another ledger root/line write.
             // This deliberately trades cross-project warehouse write throughput
             // for atomic stock checks; other procurement mutations are unaffected.
-            await AcquireTransactionLockAsync("warehouse:ledger-mutation",
+            await AcquireTransactionLockAsync(db, "warehouse:ledger-mutation",
                 "Warehouse transactions are busy. Reload and retry the operation.", ct);
             return transaction;
         }
@@ -2084,12 +2194,16 @@ public sealed class ProcurementService(
 
     // Two submissions can read each other's drafts and deadlock when both reserve the same BOQ.
     public Task LockBoqReservationsAsync(int projectId, CancellationToken ct = default) =>
+        LockBoqReservationsAsync(db, projectId, ct);
+
+    /// <summary>One lock per project for everything that reserves or moves BOQ quantity on requests.</summary>
+    internal static Task LockBoqReservationsAsync(AppDbContext db, int projectId, CancellationToken ct) =>
         db.Database.IsSqlServer()
-            ? AcquireTransactionLockAsync($"procurement:mr-submit:{projectId}",
+            ? AcquireTransactionLockAsync(db, $"procurement:mr-submit:{projectId}",
                 "Dự án đang xử lý yêu cầu vật tư khác. Vui lòng tải lại và thử lại.", ct)
             : Task.CompletedTask;
 
-    private async Task AcquireTransactionLockAsync(string resource, string busyMessage, CancellationToken ct)
+    private static async Task AcquireTransactionLockAsync(AppDbContext db, string resource, string busyMessage, CancellationToken ct)
     {
         var result = new SqlParameter("@lockResult", SqlDbType.Int)
         {
@@ -2214,6 +2328,7 @@ public sealed class ProcurementService(
             var usage = await ResourceBoqCommitments.ReadAsync(db, ids, ct);
             foreach (var line in response.Lines.Where(line => BoqLimitRules.IsSelectable(line.ApprovedQuantity) || usage.GetValueOrDefault(line.Id) > 0m))
                 line.BoqUsageLevel = BoqLimitRules.Classify(line.ApprovedQuantity, usage.GetValueOrDefault(line.Id));
+            await AddForecastsAsync(projectId, response.Lines, usage, ct);
         }
         return response;
     }
@@ -2380,6 +2495,8 @@ public sealed class ProcurementService(
             CreatedAt = item.CreatedAt,
             UpdatedAt = item.UpdatedAt,
             RowVersion = CrmConcurrency.Encode(item.RowVersion),
+            WaitingForVariation = WaitingSource(item) is not null,
+            WaitingSourceCode = WaitingSource(item) is { Length: > 0 } source ? source : null,
             Lines = item.Lines.Select(line => new MaterialRequestLineResponse
             {
                 Id = line.Id,
@@ -2394,6 +2511,12 @@ public sealed class ProcurementService(
                 BoqUsageLevel = quantities.GetValueOrDefault(line.Id).Level,
             }).ToList(),
         };
+
+    // A cancelled or decided request no longer waits for anything.
+    private static string? WaitingSource(MaterialRequest item) =>
+        item.Status is MaterialRequestStatus.Draft or MaterialRequestStatus.ReturnedForRevision
+            ? BoqExcess.WaitingSource(item.ApprovalHistoryJson)
+            : null;
 
     private static decimal RequestedAmount(MaterialRequest item) =>
         item.Lines.Sum(line => line.RequestedQuantity * line.ProjectBoqLine.BudgetUnitPrice);
@@ -2439,6 +2562,8 @@ public sealed class ProcurementService(
             DecisionReason = source.DecisionReason,
             CreatedAt = source.CreatedAt,
             UpdatedAt = source.UpdatedAt,
+            WaitingForVariation = source.WaitingForVariation,
+            WaitingSourceCode = source.WaitingSourceCode,
             RowVersion = source.RowVersion,
             Lines = source.Lines,
         };

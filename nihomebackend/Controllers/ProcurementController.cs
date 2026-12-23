@@ -153,6 +153,26 @@ public sealed class ProcurementController(
         return Ok(result);
     }
 
+    [HttpGet("boq-forecasts")]
+    [RequirePermission("proc.boq", "view")]
+    public async Task<ActionResult<IReadOnlyList<BoqForecastEntryResponse>>> ListBoqForecasts(
+        int projectId, [FromQuery] string itemCode, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
+        return Ok(await service.ListBoqForecastsAsync(projectId, itemCode, ct));
+    }
+
+    [HttpPost("boq-forecasts")]
+    [RequirePermission("proc.boq", "view")]
+    [RequirePermission("proc.boq", "forecast")]
+    [Idempotency("proc.boq.forecast", typeof(RfqIdempotencyGuard), requireKey: true)]
+    public Task<ActionResult<BoqLineForecastResponse>> RecordBoqForecast(
+        int projectId, [FromBody] BoqForecastRequest request, CancellationToken ct) =>
+        Execute(projectId, EntityTypes.ProjectBoqForecast, "proc.boq.forecast", userId =>
+            service.RecordBoqForecastAsync(projectId, request, userId, ct), true, ct);
+
     [HttpPost("boq-revisions")]
     [RequirePermission("proc.boq", "manage")]
     [Idempotency("proc.boq.create", requireKey: true)]
@@ -224,6 +244,26 @@ public sealed class ProcurementController(
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
         return ExecuteNullable(projectId, id, EntityTypes.MaterialRequest, "proc.material-request.update", userId =>
             service.UpdateMaterialRequestAsync(projectId, id, request, userId, ct), ct);
+    }
+
+    [HttpGet("material-requests/{id:int}/boq-excess")]
+    [RequirePermission("proc.material-requests", "view")]
+    [RequirePermission("proc.material-requests", "manage")]
+    public async Task<ActionResult<IReadOnlyList<BoqExcessRow>>> MaterialRequestBoqExcess(
+        int projectId, int id, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
+        try
+        {
+            var result = await service.GetMaterialRequestBoqExcessAsync(projectId, id, userId.Value, ct);
+            return result is null ? NotFound() : Ok(result);
+        }
+        catch (ProcurementOperationException exception)
+        {
+            return BadRequest(new { code = exception.Code, message = exception.Message, @params = exception.Values });
+        }
     }
 
     [HttpGet("material-requests/{id:int}/approval-candidates")]
@@ -522,6 +562,7 @@ public sealed class ProcurementController(
     private static string? ResolveResourceId(object value) => value switch
     {
         ProjectBoqRevisionResponse item => item.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        BoqLineForecastResponse item => item.Latest?.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
         MaterialRequestResponse item => item.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
         ContractLineResponse item => item.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
         WarehouseReceiptResponse item => item.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),

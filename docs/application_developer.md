@@ -401,9 +401,9 @@ Database `NihomeDB`, EF Core 8 dùng split query và command timeout 60 giây.
 | Miền | Aggregate/bảng chính |
 |---|---|
 | Định danh và kiểm soát | users, refresh/OTP, RBAC roles/permissions, notifications/templates, audit, idempotency, hard-delete operations |
-| Nội dung public | activities/categories, news/categories, public projects/categories, services, slideshow, logos, about, processes, recruitment, contacts, settings, translations |
+| Nội dung public | activities/categories, news/categories, public projects/categories, services, slideshow, logos, about, recruitment, contacts, settings, translations |
 | CRM/tiền thiết kế | leads, customers/contacts/documents, opportunities, quotes/items/versions/approvals/documents, material-rate catalogs/revisions/lines, tenders/checklists/estimates, surveys/media |
-| Dự án chung | operational projects, members/roles/assignments/history, project documents/folders, project reports |
+| Dự án chung | operational projects, members/roles/assignments/history, project documents/folders, project reports, processes |
 | Hợp đồng | contracts, payment milestones/events, appendices/VO, attachments, contract lines |
 | Thiết kế/pháp lý | design projects, concept options, basic documents, shop drawings, drawing revisions, IFC releases/items/recipients, design schedule, permit checklist items |
 | Thi công | construction tasks/dependencies, site diaries, punch items, HSE, acceptance, as-built, handover |
@@ -1766,7 +1766,7 @@ website hay `DesignProject`. Route `/api/operational-projects` (và `/api/v1`):
 | `DELETE` | `/{id}` | `operations.projects.delete` | Theo [mục 7](#7-xoá-vĩnh-viễn-aggregate-permanent-aggregate-deletion). Quyền này đứng riêng và đủ cho mọi dự án, không xét người quản lý, người tạo hay `view.all`; mặc định chỉ `SUPER_ADMIN` và `ADMIN` giữ, ADMIN cấp thêm cho vai trò khác ở ma trận quyền. Dự án có hồ sơ thiết kế vẫn cần thêm `design.records.hard-delete`; thiếu quyền này máy chủ trả 403 mã `DESIGN_RECORDS_DELETE_PERMISSION_REQUIRED` ngay khi gọi xóa. Xem trước ảnh hưởng cũng chỉ cần quyền xóa và thêm mục chặn `operations.designRecordsRight` khi người xem thiếu quyền xóa hồ sơ thiết kế. Các lần gỡ liên kết ghi `AuditLog`: `task.complaint_unlinked`, `payment_request.qs_batch_unlinked`. Máy chủ kiểm lại quyền khi xử lý tác vụ nền |
 | `GET` | `/{id}/team/history` | xem dự án | Sự kiện đội ngũ và lịch sử đổi mã |
 | `GET`/`POST`/`PUT` | `/{id}/master-schedule`, `.../revisions[/{revisionId}]`, `/submit`, `/review`, `/email-preview` | thành viên xem; `operations.projects.manage` soạn/trình; người duyệt được giao duyệt | Tiến độ tổng (WBS) |
-| `GET` | `/{id}/master-schedule/progress` | cùng điều kiện đọc tiến độ tổng; `quantity` chỉ trả số khi có `construction.qs.view` và xem được dự án | Tiến độ liên phòng (#644, hiện trong thẻ Tiến độ tổng thể của trang Dự án; thông báo trễ mở `?tab=schedule&view=progress`, chọn bản đã phát hành dù đang có bản nháp mới): `ProjectScheduleProgressService.GetAsync` tính trực tiếp kế hoạch, thực tế, chênh lệch, so hạn hợp đồng, % khối lượng và từng hạng mục lá của bản đã phát hành. 404 khi không đọc được; 200 với `status` = `NotPublished` khi chưa phát hành. Phản hồi: `asOfDate`, `revisionVersion`, `thresholdPercent` (`SiteSettings.CmScheduleDelayThresholdPercent`, dùng chung với CM), `leafCount`, `linkedLeafCount`, `uncountedWorkCount`, `planPercent`, `actualPercent`, `delayPercent`, `status` (`NotPublished`/`NoData`/`Early`/`OnTrack`/`Delayed`), `quantity{state(Hidden/NoApprovedBoq/Ready),percent,unmatchedCodeCount}`, `contract{projectEndDate,scheduleEndDate,daysDifference}`, `rows[]` (`Unlinked`/`Early`/`OnTrack`/`Delayed`). `ProjectScheduleProgressWorker` (mỗi giờ, bỏ qua môi trường `IntegrationTests`) gọi `CaptureAsync` cho dự án Đang thực hiện có bản phát hành và ít nhất một hạng mục lá có công việc liên kết: ghi một dòng `project_schedule_progress_snapshots` mỗi ngày (khóa duy nhất `OperationalProjectId`+`AsOfDate`, PM tại lúc ghi) và gửi thông báo mẫu `project.schedule.delayed` cho PM và người gửi duyệt khi bản chụp mới chậm mà bản chụp gần nhất chưa chậm. KPI `ProjectScheduleDelay` dùng bản chụp cuối tháng. `EvidenceJson.Records[].ScheduleSnapshot` lưu dự án, phiên bản, ngày chụp, kế hoạch, thực tế và độ trễ của kỳ tính. `Records[].Id` giữ ID bản chụp để loại trừ. API dashboard KPI trả `openableScheduleProjectIds` theo quyền xem Dự án và phạm vi hiện tại của người gọi. Xóa dự án xóa các bản chụp (mục `operations.projectScheduleProgressSnapshots`) |
+| `GET` | `/{id}/master-schedule/progress` | cùng điều kiện đọc tiến độ tổng; `quantity` chỉ trả số khi có `construction.qs.view` và xem được dự án | Tiến độ liên phòng (#644, hiện trong thẻ Tiến độ tổng thể của trang Dự án; thông báo trễ mở `?tab=schedule&view=progress`, chọn bản đã phát hành dù đang có bản nháp mới): `ProjectScheduleProgressService.GetAsync` tính trực tiếp kế hoạch, thực tế, chênh lệch, so hạn hợp đồng, % khối lượng và từng hạng mục lá của bản đã phát hành. 404 khi không đọc được; 200 với `status` = `NotPublished` khi chưa phát hành. Phản hồi: `asOfDate`, `revisionVersion`, `thresholdPercent` (`SiteSettings.CmScheduleDelayThresholdPercent`, dùng chung với CM), `leafCount`, `linkedLeafCount`, `uncountedWorkCount`, `planPercent`, `actualPercent`, `delayPercent`, `status` (`NotPublished`/`NoData`/`Early`/`OnTrack`/`Delayed`), `quantity{state(Hidden/NoApprovedBoq/NoData/Ready),percent,unmatchedCodeCount}`, `contract{projectEndDate,scheduleEndDate,daysDifference}`, `rows[]` (`Unlinked`/`Early`/`OnTrack`/`Delayed`). `ProjectScheduleProgressWorker` (mỗi giờ, bỏ qua môi trường `IntegrationTests`) gọi `CaptureAsync` cho dự án Đang thực hiện có bản phát hành và ít nhất một hạng mục lá có công việc liên kết: ghi một dòng `project_schedule_progress_snapshots` mỗi ngày (khóa duy nhất `OperationalProjectId`+`AsOfDate`, PM tại lúc ghi) và gửi thông báo mẫu `project.schedule.delayed` cho PM và người gửi duyệt khi bản chụp mới chậm mà bản chụp gần nhất chưa chậm. KPI `ProjectScheduleDelay` dùng bản chụp cuối tháng. `EvidenceJson.Records[].ScheduleSnapshot` lưu dự án, phiên bản, ngày chụp, kế hoạch, thực tế và độ trễ của kỳ tính. `Records[].Id` giữ ID bản chụp để loại trừ. API dashboard KPI trả `openableScheduleProjectIds` theo quyền xem Dự án và phạm vi hiện tại của người gọi. Xóa dự án xóa các bản chụp (mục `operations.projectScheduleProgressSnapshots`) |
 | `GET` | `/{id}/master-schedule/progress/{version}/items/{nodeId}/work` | `operations.projects.view`, phạm vi tiến độ tổng và quyền xem từng hồ sơ nguồn | Trả danh sách công việc của hạng mục lá trong bản đang phát hành. Mỗi mục có `source`, `id`, `title`, `ownerName`, `progressPercent`, `status`, `href`. Link thiết kế dùng `?tab=schedule&taskId={taskId}`. API `design-schedule` lọc theo `taskId` trong hồ sơ đang mở. |
 | `GET` | `/{id}/master-schedule/import-template?language=` | `operations.projects.manage`, người được lập tiến độ | Mẫu Excel tiến độ tổng (`MasterScheduleExcelImporter.CreateTemplate`, tiêu đề theo bản dịch `scheduleUx.excel.*`, sheet Hướng dẫn) |
 | `POST` | `/{id}/master-schedule/import` (multipart `file`) | `operations.projects.manage`, người được lập tiến độ | Đọc XML MS Project (MSPDI, `MsProjectXmlImporter`, chặn DTD/XXE, ≤ 10 MB, ≤ 500 công việc), hoặc `.xlsx` theo mẫu (`MasterScheduleExcelImporter`: 9 cột từ dòng 3, báo lỗi theo dòng bằng bản dịch `scheduleUx.excel.error.*` theo ngôn ngữ người dùng, ô số không phải ngày và năm ngoài 2000–2100 bị từ chối, tất cả hoặc không; cha theo cột WBS cha hoặc tiền tố mã) thành hạng mục nháp; không ghi DB. Hạng mục lưu thêm `IsMilestone`, `BaselineStart/End`, `PredecessorsJson` (FS/SS/FF/SF + lag ngày) |
@@ -2203,16 +2203,18 @@ khi đã quyết định qua endpoint thật; người lập đồng thời là 
 
 #### Ủy quyền duyệt
 
-Bảng `approval_delegations` (người ủy quyền, người nhận, `StartDate`, `EndDate` kiểu `date` tính cả hai ngày, `Sources` là danh sách nguồn cách nhau bằng dấu phẩy hoặc `null` cho mọi nguồn, lý do, người tạo, người thu hồi). Mỗi lần duyệt thay ghi một dòng `approval_delegation_uses`: nguồn, id hồ sơ, hành động (`approve`, `reject`, `return`, `confirm`), thời điểm, và ảnh chụp mã, tiêu đề, đường dẫn của hồ sơ lúc quyết định (`RecordCode`, `RecordTitle`, `LinkUrl`, có từ migration `AddApprovalDelegationUseRecord`; dòng cũ để trống).
+Bảng `approval_delegations` (người ủy quyền, người nhận, `StartDate`, `EndDate` kiểu `date` tính cả hai ngày, `Sources` là danh sách nguồn cách nhau bằng dấu phẩy hoặc `null` cho mọi nguồn duyệt, lý do, người tạo, người thu hồi). Mỗi lần duyệt thay ghi một dòng `approval_delegation_uses`: nguồn, id hồ sơ, hành động (`approve`, `reject`, `return`, `confirm`; phiếu khiếu nại: `resolve`, `close`, `reopen`, `upload`), thời điểm, và ảnh chụp mã, tiêu đề, đường dẫn của hồ sơ lúc quyết định (`RecordCode`, `RecordTitle`, `LinkUrl`, có từ migration `AddApprovalDelegationUseRecord`; dòng cũ để trống).
 
-Nguồn ủy quyền được nằm ở `ApprovalDelegationRules.DelegableSources`, 16 nguồn: `Quote`, `ContractReview`, `ContractAppendix`, `TenderStage`, `InputPriceOffer`, `FinanceReview`, `WorkPackageBoq`, `TaskConfirmation`, `BoqRevision`, `MaterialRequest`, `VariationOrderCheck`, `VariationOrder`, `DesignTask`, `CmSchedule`, `ProjectSchedule`, `ScheduleExtension`. `DesignReview` không ủy quyền được vì người nhận hồ sơ thiết kế chỉ góp ý, không quyết định. `ContractAppendix` và `VariationOrderCheck` đi tới mọi người có quyền tương ứng, nên người cùng vai trò tự quyết như chính mình và không ghi dòng duyệt thay. Mỗi nguồn có một quyền xem (`ApprovalDelegationRules.ViewPermissionOf`) dùng cho lịch sử duyệt thay.
+Nguồn ủy quyền được nằm ở `ApprovalDelegationRules.DelegableSources`, 16 nguồn: `Quote`, `ContractReview`, `ContractAppendix`, `TenderStage`, `InputPriceOffer`, `FinanceReview`, `WorkPackageBoq`, `TaskConfirmation`, `BoqRevision`, `MaterialRequest`, `VariationOrderCheck`, `VariationOrder`, `DesignTask`, `CmSchedule`, `ProjectSchedule`, `ScheduleExtension`. `DesignReview` không ủy quyền được vì người nhận hồ sơ thiết kế chỉ góp ý, không quyết định. `ContractAppendix` và `VariationOrderCheck` đi tới mọi người có quyền tương ứng, nên người cùng vai trò tự quyết như chính mình và không ghi dòng duyệt thay. Mỗi nguồn có một quyền xem (`ApprovalDelegationRules.ViewPermissionOf`) dùng cho lịch sử duyệt thay. Nguồn `Complaint` (xử lý phiếu PH-12, #748) không phải duyệt: `null` không bao gồm nó (`ApprovalDelegationRules.ApprovalSources`), phải nêu đích danh; chọn đủ mọi nguồn duyệt thì lưu `null`. Ủy quyền chỉ có `Complaint` không xét quyền duyệt; có `Complaint` thì người nhận phải giữ `operations.complaints.handle`. Danh sách `candidates` gồm thêm người giữ quyền này khi người ủy quyền giữ nó.
 
-API `api/approval-delegations`. Các endpoint quản lý cần quyền `work.packages.view`, giống trang Việc của tôi: `GET` danh sách (500 ủy quyền mới nhất, `hasMore` báo còn bản cũ hơn), `GET candidates`, `GET delegators`, `POST` tạo, `POST {id}/revoke`. Hai endpoint phục vụ các trang quyết định chỉ cần đăng nhập: `GET on-behalf` trả các hồ sơ người gọi duyệt thay hôm nay (nguồn, id mà endpoint quyết định dùng, tên người ủy quyền); `GET uses?source=&recordId=` trả lịch sử duyệt thay của một hồ sơ cho người có quyền xem của nguồn đó, hoặc cho chính hai người của ủy quyền. Chỉ ADMIN và SUPER_ADMIN (vai trò hệ thống) xem mọi ủy quyền, tạo ủy quyền cho người khác và thu hồi bất kỳ ủy quyền nào. Lỗi trả `{ code, message }`:
+API `api/approval-delegations`. Các endpoint quản lý cần quyền `work.packages.view`, giống trang Việc của tôi: `GET` danh sách (500 ủy quyền mới nhất, `hasMore` báo còn bản cũ hơn), `GET candidates` (mỗi người có `canApprove`, `canHandleComplaints`), `GET delegators` (mỗi người có `canHandleComplaints`), `POST` tạo, `POST {id}/revoke`. Hai endpoint phục vụ các trang quyết định chỉ cần đăng nhập: `GET on-behalf` trả các hồ sơ người gọi duyệt thay hôm nay (nguồn, id mà endpoint quyết định dùng, tên người ủy quyền); `GET uses?source=&recordId=` trả lịch sử duyệt thay của một hồ sơ cho người có quyền xem của nguồn đó (riêng `Complaint`: người xem được đúng phiếu đó), hoặc cho chính hai người của ủy quyền. Chỉ ADMIN và SUPER_ADMIN (vai trò hệ thống) xem mọi ủy quyền, tạo ủy quyền cho người khác và thu hồi bất kỳ ủy quyền nào. Lỗi trả `{ code, message }`:
 
 | Mã | Khi nào |
 |---|---|
 | `DELEGATION_DELEGATOR_INVALID`, `DELEGATION_DELEGATE_INVALID` | người không tồn tại, đã ngừng hoạt động, hoặc tự ủy quyền cho mình |
 | `DELEGATION_PERMISSION_MISMATCH` | người nhận thiếu một trong các quyền duyệt của người ủy quyền (vai trò và phòng không xét) |
+| `DELEGATION_DELEGATOR_NOT_HANDLER` | nguồn có `Complaint` mà người ủy quyền không giữ `operations.complaints.handle` |
+| `DELEGATION_HANDLE_PERMISSION_MISSING` | nguồn có `Complaint` mà người nhận không giữ `operations.complaints.handle` |
 | `DELEGATION_START_IN_PAST`, `DELEGATION_END_BEFORE_START` | ngày không hợp lệ (theo múi giờ hiển thị) |
 | `DELEGATION_SCOPE_INVALID` | nguồn không ủy quyền được, ví dụ `DesignReview` |
 | `DELEGATION_REASON_REQUIRED` | thiếu lý do |
@@ -2292,6 +2294,27 @@ cuộn riêng; thành tiền chỉ để xem (server làm tròn và tính thuế
 Test: `quote-pricing-responsive-live.spec.ts` (320/390/768/1440px).
 
 ---
+
+### 9.4 Biên bản họp và tổng hợp tuần (BB-13)
+
+Route `/api/operational-projects/{projectId}/meetings` (và `/api/v1`). Người không xem được Dự án nhận `404`.
+
+| Method | Route | Quyền | Ghi chú |
+|---|---|---|---|
+| GET | `/` | `operations.meetings.view` | `{canManage, assignees, confirmers, meetings}`; mỗi biên bản có `conclusions[].task` và `history` |
+| GET | `/weekly-summary` | `operations.meetings.view` | `{from, to, completed, overdue, pendingApprovals}` theo quyền người gọi |
+| POST | `/` | `operations.meetings.manage` | Bắt buộc `Idempotency-Key` |
+| PUT | `/{minuteId}` | `operations.meetings.manage` | Bắt buộc `rowVersion`; kết luận giữ `id`, dòng mới `id = null` |
+| POST | `/{minuteId}/conclusions/{conclusionId}/task` | `operations.meetings.manage` | `{assigneeUserId, confirmerUserId, dueOn, projectScheduleNodeId?, scheduleOverrunReason?}`; gọi lại trả việc đã có. Dự án có tiến độ đã phát hành thì bắt buộc `projectScheduleNodeId` (`MEETING_SCHEDULE_ITEM_INVALID`); hạn sau mốc cần lý do (`SCHEDULE_OVERRUN_REASON_REQUIRED`) |
+
+Ghi còn đòi người gọi là PM hoặc thành viên đội ngũ (`403 MEETING_NOT_ON_TEAM`). Lỗi khác: `409 MEETING_PROJECT_CLOSED`, `409 MEETING_CONCLUSION_LOCKED`, `409 MEETING_CHANGED`, và `400` cho `MEETING_DATE_INVALID`, `MEETING_TITLE_INVALID`, `MEETING_ATTENDEES_TOO_LONG`, `MEETING_CONTENT_TOO_LONG`, `MEETING_TOO_MANY_CONCLUSIONS`, `MEETING_CONCLUSION_INVALID`, `MEETING_DUE_INVALID`, `MEETING_SAME_PERSON`, `MEETING_ASSIGNEE_INVALID`, `MEETING_CONFIRMER_INVALID`.
+
+- Công việc giữ `SourceMeetingConclusionId`, có chỉ mục duy nhất: gửi lặp, kể cả đồng thời, không sinh việc thứ hai. Response công việc trả `meetingSource`.
+- Việc nằm trong gói Project "Công việc từ biên bản họp" theo nhóm phòng ban của người nhận, nên luật công việc hiện có vẫn đúng. Người xác nhận được phép khác nhóm. Khi sửa việc, người xác nhận mới phải thuộc đội ngũ Dự án và có `work.packages.verify`. Người phân công (`LeadUserId`) của gói là PM Dự án lúc tạo gói. Gói và việc có dòng lịch sử như khi tạo thủ công, ghi trong cùng giao dịch.
+- `ContractMilestoneDueWorker` gọi `IWeeklySummaryService.SendDueAsync` mỗi 5 phút. Bảng `project_weekly_summary_sends` (duy nhất theo Dự án, người, tuần) giữ mỗi người một lần. Dòng được ghi trước khi gửi và bị xóa nếu lưu thông báo lỗi, nên lượt sau thử lại. Mẫu thông báo `project-meeting.weekly-summary`.
+- Phiếu chờ duyệt lọc theo `PendingApprovalService.ListAsync(..., projectId)`. Nguồn phiếu mới phải đặt `ProjectId` hoặc `RecordProjectIds`, nếu không phiếu không vào tổng hợp tuần.
+- Giờ gửi: `GET/PUT /api/site-settings/weekly-summary-time`, thân `{ "time": "07:00" }`, quyền `system.settings.view` và `manage`; sai dạng trả `WEEKLY_SUMMARY_TIME_INVALID`.
+- Xóa vĩnh viễn Dự án xóa biên bản, lịch sử và dòng đã gửi (nhóm `operations.meetingMinutes`).
 
 ## 10. BOQ
 
@@ -2505,10 +2528,43 @@ hạn mức không dương cũng thuộc mức Đỏ và không được chọn 
 và mã vật tư. Đề xuất BCH nháp chỉ cộng thêm số lượng của chính nó khi xem
 mức trên đề xuất đó. Cảnh báo xuất hiện khi chọn dòng BOQ, trên phiếu đã lưu và trên BOQ hiện hành.
 Xem cách tính số còn lại ở mục 11. Hai ngưỡng 85% và 95% chưa cấu hình được
-qua ADMIN. Chưa có thông báo theo mức, bước QS ghi dự báo hoặc cách tách phần
-vượt hạn mức để chờ VO.
+qua ADMIN.
+
+Dự báo của QS (#740): từ 95% của hạng mục, người có `proc.boq.forecast` ghi khối
+lượng còn cần. `BoqLimitRules.ForecastApplies/ForecastStands/ForecastOver` quyết
+định khi nào cần ghi và khi nào vượt BOQ. Bảng `project_boq_forecasts` chỉ ghi
+thêm, khóa theo dự án và mã vật tư, chỉ mất khi xóa vĩnh viễn dự án. Dòng của bản
+BOQ đã duyệt hiện hành trong `GET boq-revisions/{id}` có thêm `forecast
+{ applies, due, used, over, latest }`.
+
+| Method | Route | Permission | Ghi chú |
+|---|---|---|---|
+| `GET` | `boq-forecasts?itemCode=` | `proc.boq.view` | Lịch sử, mới nhất trước |
+| `POST` | `boq-forecasts` | `proc.boq.view` và `proc.boq.forecast` | `Idempotency-Key`; `itemCode`, `quantity`, `seenUsed`, `seenApproved`, `seenUnit`; 201 |
+
+Mã lỗi (400): `BOQ_FORECAST_QUANTITY_INVALID`, `BOQ_FORECAST_LINE_NOT_CURRENT`,
+`BOQ_FORECAST_STALE` (`params { used, approved, unit, revisionId }`, chênh dưới
+0,001 coi là không đổi), `BOQ_FORECAST_NOT_APPLICABLE`, `PROCUREMENT_PROJECT_CLOSED`.
+Thông báo Cam và Đỏ gửi thêm cho thành viên dự án có quyền ghi dự báo.
+
+Phiếu vật tư vượt phần còn lại được lưu; khi trình, `BoqExcess` tách phiếu (#740).
+`GET .../material-requests/{id}/boq-excess` và `GET .../resource-requests/{id}/boq-excess`
+trả các dòng vượt `{ boqLineId, itemCode, unit, requested, sent, waiting }`. Lệnh trình
+gửi `confirmedBoqSplit: [{ boqLineId, sent }]` (mỗi dòng một lần; phần tử thiếu `sent`
+bị trả 400 lỗi dữ liệu). Thiếu xác nhận, lặp dòng hoặc khác số máy chủ tính thì
+trả `400 BOQ_EXCESS_CONFIRM_REQUIRED` kèm `params.rows`. Phiếu trả về có
+`waitingForVariation` và `waitingSourceCode`; lịch sử duyệt có `BoqExcessSplit` và
+`BoqExcessWaiting`. Duyệt VO gọi `BoqExcess.RelinkAsync` trong cùng giao dịch và khóa
+`procurement:mr-submit:{projectId}`. Máy và nhân công không tách.
+
 
 ---
+
+### 10.7 So sánh khối lượng BOQ
+
+`GET /api/operational-projects/{projectId}/construction/boq-comparison?contractId=&month=yyyy-MM` cần `construction.qs.view` và quyền xem dự án; các trường tiền chỉ có khi người gọi có thêm `proc.boq.view`, đã quy đổi sang VND theo `SiteSettings.UsdVndRate`. Lỗi 400: `BOQ_COMPARISON_CONTRACT_INVALID`, `BOQ_COMPARISON_MONTH_INVALID`. Phản hồi: `groups`, `contractId`, `month`, `state` (`NoApprovedBoq`/`NoData`/`Ready`), `baselineFrozen`, `percent`, `excludedLineCount`, `pendingCmBatchCount`, `unassignedBatchCount`, `showMoney`, `currentValue`, `certifiedValue`, `lines[]` (kèm `issue` = `NotInBoq`/`NoQuantity`/`NoPrice` và `batches[]`).
+
+`BoqComparisonService` đọc BOQ hợp đồng qua `QsBoqAllowance.LoadContractBoqAsync`, cùng nguồn với hạn mức thu tiền (005 FR-025), và tính ở `BoqComparisonMath`. BOQ gốc của mỗi hợp đồng lấy bằng `BaselineIdAsync`. Một dự án có một bảng; khi các hợp đồng có BOQ riêng cho ra từ hai BOQ gốc khác nhau thì mỗi BOQ một bảng, chỉ lấy đợt QS và VO của các hợp đồng đó. `quantity` của tiến độ tổng dự án (001 FR-068) dùng cùng cách tính, gộp mọi bảng và không cắt theo tháng.
 
 ## 11. Cung ứng: nhà cung cấp, MR, kho, cảnh báo, RFQ, IFC
 
@@ -2572,7 +2628,7 @@ Customer/Project/Contract tối thiểu (không có giá trị hợp đồng).
   Khóa tự nhả khi giao dịch kết thúc. Nếu hết thời gian chờ 15 giây, API trả 409.
 - Sau khi trình MR hoặc đề xuất BCH, `BoqLimitNotices` gửi thông báo trong ứng dụng cho dòng
   BOQ từ 85% (`procurement.boq-limit.yellow`) và từ 95% (`procurement.boq-limit.orange`). Người
-  nhận lọc theo quyền trong thành viên dự án. Bảng `notifications` (`ProjectBoqLine`) chống lặp.
+  nhận lọc theo quyền trong thành viên dự án. Bảng `notifications` (`ProjectBoqLine`) chống lặp. Mức Đỏ (`procurement.boq-limit.red`) và báo VO đã duyệt (`procurement.boq-limit.released`) gắn với phiếu chờ VO.
 - `PendingSiteCheck` chỉ chuyển `Submitted` khi Chỉ huy trưởng đã chọn xác nhận qua
   `POST /{id}/site-check`. Người có quyền trả hoặc người lập rút phiếu phải ghi lý do.
   Cả hai đường chuyển sang `ReturnedForRevision`. Mở chi tiết để đọc các lần gửi,
@@ -3059,7 +3115,7 @@ nullable cho đọc dữ liệu cũ.
 | `GET` | `/api/contracts/{id}/legal-activation-preview` | `crm.contracts.view`, `permit.checklists.manage` và xem được hợp đồng (không xem được trả `404`) | Điều kiện, loại permit, gói hiện có, thành viên |
 | `POST` | `/api/contracts/{id}/activate-with-legal` | như trên; idempotency key, row version | Gắn hồ sơ Legal nguyên tử, không đổi trạng thái hợp đồng |
 | `GET`/`POST` | `/api/operational-projects/{id}/legal-setup` | `permit.checklists.manage` | Setup theo dự án, không đổi trạng thái hợp đồng |
-| `GET` | `/api/legal-checklist-templates?publishedOnly=true`, `/{id}` | `permit.templates.view` | List (bỏ filter để xem mọi version), chi tiết |
+| `GET` | `/api/legal-checklist-templates?publishedOnly=true`, `/{id}` | `permit.templates.view` | `publishedOnly=true` chỉ trả phiên bản đang hiệu lực; bỏ filter để xem mọi version. Chi tiết |
 | `POST`/`PUT` | `/api/legal-checklist-templates`, `/{id}` | `permit.templates.manage` | Tạo Draft (idempotency key), sửa Draft (row version) |
 | `POST` | `/api/legal-checklist-templates/{id}/versions` | `permit.templates.manage` | Clone bản Published/Retired thành Draft mới |
 | `POST` | `/api/legal-checklist-templates/{id}/publish`, `/retire` | `permit.templates.publish` | CM/Admin rà soát độc lập kèm mã phê duyệt; ngừng áp dụng mới |
@@ -3345,10 +3401,10 @@ không thì trả 404; dự án `Completed` hoặc `Cancelled` chỉ đọc (`SI
 | `GET /`, `GET /{id}`, `GET /members` | `construction.shop-drawings.view` | Sổ, kèm `LateDays`; `/members` là thành viên dự án đang hoạt động, cờ `CanReceive` cho biết vai trò có `view` hay không |
 | `GET /{id}/submissions/{sid}/content`, `/approved-content` | `…view` | Tải tệp của một lượt. Dòng phải thuộc dự án và lượt phải thuộc dòng, không thì 404. Quyền mở tệp là quyền xem dự án (đội dự án, người tạo, người có quyền xem mọi dự án như BGĐ và trưởng bộ phận); phân phối chỉ gửi thông báo, không giới hạn tệp |
 | `POST /` | `…manage` | Dòng kế hoạch (nguồn `Nicon` hoặc `Subcontractor`), `Number` kế tiếp theo dự án, thử lại một lần khi trùng rồi `409 SITE_SUBMITTAL_NUMBER_CONFLICT` |
-| `POST /issued` (multipart) | `…manage` | Bản CĐT hoặc TVGS phát hành (`Owner`, `Consultant`): vào thẳng `Approved`, ngày nhận ghi vào `ActualApprovalDate`, bên phát hành ghi vào `Recipient` |
+| `POST /issued` (multipart) | `…manage` | Bản chủ đầu tư hoặc tư vấn giám sát phát hành (`Owner`, `Consultant`): vào thẳng `Approved`, ngày nhận ghi vào `ActualApprovalDate`, bên phát hành ghi vào `Recipient` |
 | `PATCH /{id}` | `…manage` | Khi `Planned` sửa cả kế hoạch; sau đó chỉ sửa ghi chú và người phụ trách |
 | `POST /{id}/submit` (multipart) | `…manage` | `Planned`, `ChangesRequested` hoặc `Recalled` → `Submitted`, mở một lượt mới; xóa `ActualApprovalDate` |
-| `POST /{id}/request-changes`, `/approve` (multipart) | `…manage` | `Submitted` → `ChangesRequested`, hoặc → `Approved` kèm bản có xác nhận của CĐT hoặc TVGS |
+| `POST /{id}/request-changes`, `/approve` (multipart) | `…manage` | `Submitted` → `ChangesRequested`, hoặc → `Approved` kèm bản có xác nhận của chủ đầu tư hoặc tư vấn giám sát |
 | `POST /{id}/distribute` | `…manage` | `Approved` hoặc `Distributed` → `Distributed`; chỉ thành viên dự án có `…view` theo vai trò nhận được; thêm người sau thì chỉ người mới được báo |
 | `POST /{id}/recall`, `/cancel` | `…manage` | Thu hồi (từ `Distributed`, cần lý do, lưu trên lượt) hoặc hủy (từ `Planned`, cần lý do) |
 | `POST /export` | `…manage` | `ISiteSubmittalRegisterExportService`: sổ TC-M04 (xlsx, 8 cột của biểu mẫu rồi nguồn, người phụ trách, trạng thái); dự án đã đóng bị từ chối; lưu qua `IProjectDocumentService.UploadAsync` với category `ConstructionPreparation` rồi trả file |
@@ -3485,7 +3541,7 @@ Migration `AddQaQcAcceptanceChain` đổi `CmApproved` thành `InternallyAccepte
 
 Trạng thái `Draft → Submitted → Checked → Approved`, trả lại ở bước kiểm tra/duyệt về `Returned`.
 Người lập không kiểm tra/duyệt; người kiểm tra không duyệt. Duyệt chạy trong một transaction:
-khi `ChangesContractPrice` (QT-05 bước 10: chỉ VO đổi giá với CĐT có phụ lục) tạo `ContractAppendix`
+khi `ChangesContractPrice` (QT-05 bước 10: chỉ VO đổi giá với chủ đầu tư có phụ lục) tạo `ContractAppendix`
 `Submitted` (`ValueDelta = TotalAmount`, `VoNumber` kế tiếp của hợp đồng) để người duyệt hợp đồng
 duyệt như mọi phụ lục, chỉ `Approved` mới cộng vào giá trị hiện tại; luôn tạo `ProjectBoqRevision` `Approved` mới (copy dòng của bản nguồn + delta, hạng mục mới vào sheet
 `VO-nn`, `SourceContractAppendixId`, `UpstreamContractId`). Bản nguồn phải còn là BOQ hiện hành
@@ -3552,7 +3608,7 @@ Quyền `operations.closure.submit` (mặc định PM) và `operations.closure.a
 
 **Cổng 7: đóng dự án (#529).** Cổng 6 và 7 gửi email duyệt qua `ProjectClosureEmails` (kế thừa `ApprovalEmailNotifier`; mã `project-closure.approval-requested|approved|returned`, một mẫu cho cả hai cổng, biến `gateName`, `projectCode`, `projectName`, `detail`, `reason`): trình cổng gọi `EnsureReachableAsync` (`400 APPROVAL_EMAIL_MISSING` kèm `people` khi người duyệt thiếu email và mẫu yêu cầu đang bật), `ClosureApproverResponse` có thêm `email` để danh sách chọn ẩn người thiếu email, và `DecideAsync` nhận `actedByUserId` (người duyệt thay) để CC. Lỗi từ chối của cổng trả `403` cho `CLOSURE_NOT_APPROVER`, `409` cho `CLOSURE_STATE_INVALID` và `CLOSURE_GATE_ALREADY_OPEN`, còn lại `400`. Dự án `Completed` chỉ xem: `OperationalProjectService.UpdateAsync` từ chối mọi trường với `PROJECT_CLOSED_READ_ONLY` (đổi mã đã bị chặn từ trước); mở lại qua `POST .../reopen`. Cùng route và bảng với cổng 6, chọn cổng bằng `GET ...?gate=ProjectClose` và trường `gate` (`HandoverSettlement` mặc định, hoặc `ProjectClose`) trong `POST submit`. `POST submit` của cổng 7 nhận thêm `lessonsLearned` (bắt buộc, 3 đến 4000 ký tự, lưu ở `project_closure_gates.LessonsLearned`); thiếu thì `CLOSURE_LESSONS_REQUIRED`. Điều kiện còn thiếu thêm các mã `gateSixNotApproved`, `warrantyNotOver`, `receivableOpen`, `payableOpen`, `paymentRequestOpen`, `complaintOpen`, `contractNotLiquidated` (mọi hợp đồng chưa hủy phải `Liquidated`, quyết định ủy quyền 22/12/2026, chờ NICON xác nhận; khi có mã này server bỏ dòng `completionContractsOpen` trùng ý); dự án không áp dụng cổng 6 bỏ qua `gateSixNotApproved` và `warrantyNotOver`; server kiểm cả `IOperationalProjectService.CompletionBlockersAsync`: khi lấy trạng thái, khi trình và khi duyệt, mỗi điều kiện hoàn thành còn mở hiện thành một mục thiếu có mã riêng (`completionContractsOpen`, `completionAssignmentsOpen`, `completionBoqNotApproved`, `completionMaterialRequestsOpen`, `completionWarehouseDraft`, `completionDesignScheduleOpen`, `completionConstructionTasksOpen`, `completionHandoverOpen`, `completionDesignProjectOpen`) kèm `linkUrl` đến màn hình xử lý. Khi duyệt mà còn thiếu, server trả `CLOSURE_CONDITIONS_NOT_MET`; `CLOSURE_COMPLETION_BLOCKED` chỉ trả khi chính `CompleteAsync` từ chối. Cả hai trường hợp đề nghị vẫn chờ. Duyệt cổng 7 gọi `CompleteAsync` trong cùng giao dịch: dự án sang `Completed`, ghi `CompletedAt` và `FinalProjectBoqRevisionId`. Cổng 7 chỉ coi là đã qua khi dự án đang `Completed`, nên dự án mở lại trình được lần nữa.
 `PUT /api/operational-projects/{id}` với `status = Completed` trả `400` mã `PROJECT_COMPLETE_VIA_GATE_7`. `POST /api/operational-projects/{id}/reopen` cần quyền `operations.closure.approve` (trước đây `operations.projects.manage`) và thấy mọi dự án.
-Nhắc hết bảo hành: `WarrantyReminderService` chạy trong `ContractMilestoneDueWorker` (5 phút một lần), gửi một thông báo `projectClosure.notice.warrantyEnding` cho PM và người sở hữu hợp đồng đầu ra có thi công khi cổng 6 đã duyệt, hạn bảo hành còn không quá `site_settings.WarrantyReminderDays` ngày và chưa nhắc (`WarrantyReminderSentAt`). `GET` và `PUT /api/site-settings/warranty-reminder` (`system.settings` xem và quản lý, body `{ days }`, 1 đến 365, mặc định 30, lỗi `WARRANTY_REMINDER_DAYS_INVALID`) chỉnh số ngày; màn hình ở Cài đặt, thẻ Hạn mức.
+Nhắc hết bảo hành: `WarrantyReminderService` chạy trong `ContractMilestoneDueWorker` (5 phút một lần), gửi một thông báo `projectClosure.notice.warrantyEnding` cho PM và người sở hữu hợp đồng đầu ra có thi công khi cổng 6 đã duyệt, hạn bảo hành còn không quá `site_settings.WarrantyReminderDays` ngày và chưa nhắc (`WarrantyReminderSentAt`). Không có người nhận thì ghi cảnh báo vào log, chưa đánh dấu đã nhắc và thử lại ở lần chạy sau. `GET` và `PUT /api/site-settings/warranty-reminder` (`system.settings` xem và quản lý, body `{ days }`, 1 đến 365, mặc định 30, lỗi `WARRANTY_REMINDER_DAYS_INVALID`) chỉnh số ngày; màn hình ở Cài đặt, thẻ Hạn mức.
 **Phiếu khiếu nại và bảo hành (PH-12 / Q-06).** Route `/api/complaints` (và `/api/v1`), dịch vụ `IProjectComplaintService`,
 bảng `project_complaints`, `project_complaint_files`, `project_complaint_events`, `project_complaint_improvements`.
 Không nằm dưới dự án vì người lập có thể ngoài đội dự án. Quyền (`operations.complaints.*`): `create` (mọi vai trò nghiệp vụ),
@@ -3566,9 +3622,13 @@ Không nằm dưới dự án vì người lập có thể ngoài đội dự á
 | `POST /{id}/assign` | `assign` | Chọn một người giữ `handle`, khác người lập; không ai thỏa thì `COMPLAINT_NO_HANDLER` nêu quyền cần cấp |
 | `GET /{id}/task-people` | `handle` và là người được giao | Thành viên đội dự án đang hoạt động và chính người xử lý, để chọn người làm phương án sửa |
 | `POST /{id}/resolution`, `POST /{id}/close`, `PUT /{id}/improvement` | `handle` và là người được giao (công việc cải tiến: chủ việc) | Ghi `WrittenReply` hoặc `FixPlan` (ghi chú ≤ 2000 ký tự); `FixPlan` cần `taskAssigneeUserId` (người trong `task-people`) và `taskDueOn` không trước ngày nhận, lỗi `COMPLAINT_FIX_TASK_MISSING`, `COMPLAINT_FIX_TASK_PERSON_INVALID`, `COMPLAINT_FIX_TASK_DUE_INVALID`; đóng cần tệp hoặc ghi chú kèm ngày, `isJustified`, và `improvementDueOn` khi khiếu nại hợp lý (`COMPLAINT_IMPROVEMENT_DUE_INVALID`); ghi công việc cải tiến (`cause`, `prevention`, `dueOn` không trước ngày nhận, `effectivenessNote`; `done` cần ba mục chữ, lỗi `COMPLAINT_IMPROVEMENT_INCOMPLETE`) |
-| `POST /{id}/reopen` | đăng nhập; người được giao giữ `handle`, hoặc người giữ `assign` | Mở lại kèm lý do; người giữ `assign` mở lại được khi người xử lý đã rời hoặc mất quyền, rồi giao lại |
+| `POST /{id}/reopen` | đăng nhập; người được giao giữ `handle`, người được ủy quyền, hoặc người giữ `assign` | Mở lại kèm lý do; người giữ `assign` mở lại được khi người xử lý đã rời hoặc mất quyền, rồi giao lại |
 
-Trạng thái `New → Assigned → InProgress → Closed`; mở lại về `Assigned` và xóa cách xử lý, xác nhận và kết luận của lần trước (nội dung các ghi chú đó nằm lại trong `project_complaint_events`); tệp xác nhận tải lên trước lần mở lại không tính khi đóng lại. Câu lỗi hiển thị lấy từ khóa `complaints.error.*` theo mã `COMPLAINT_*`. Mã lỗi ổn định (`COMPLAINT_*`) nằm trong `ProjectComplaintService`; ghi đồng thời dùng `RowVersion` (409). Đóng phiếu `Complaint` kết luận hợp lý tạo một `ProjectComplaintImprovement` (chủ việc là người đóng, chỉ một bản ghi; đóng lại sau khi giao người khác thì chủ việc đổi sang người đóng lần sau). Thông báo dùng khóa `complaint.notice.created` (người giữ `assign`) và `complaint.notice.assigned` (người được giao). Xóa dự án xóa luôn phiếu cùng tệp của phiếu (`operations.projectComplaints` ở mức `Delete`); công việc ở nhóm khác sinh từ phiếu chỉ mất liên kết `SourceComplaintId`. Phương án sửa và công việc cải tiến là hàng `department_work_tasks` (`SourceComplaintId`, `SourceComplaintStep` = `FixPlan` hoặc `Improvement`) của nhóm công việc "Xử lý khiếu nại và bảo hành" mỗi dự án, do `IComplaintWorkTaskService` tạo trong cùng giao dịch với phiếu; response phiếu có `tasks` (bước, việc, nhóm, người làm, hạn, trạng thái). Người xử lý chưa có nhóm phòng ban thì `COMPLAINT_TASK_NO_GROUP`. Tệp lưu ở vùng `Complaints` của `IBusinessDocumentStorageService` và đồng thời vào `project_documents` (`SourceModule = Complaint`, `Category = Handover`, khe `files`), nên hàng đợi Drive đồng bộ lên `08_BanGiao_BaoHanh`; lỗi Drive hiện ở tài liệu dự án và thử lại được. Thông báo thêm `complaint.notice.task` cho người nhận việc.
+**Hạn xử lý, nhắc quá hạn và ủy quyền (#748).** `SiteSettings.ComplaintHandlingDays` và `WarrantyHandlingDays` (mặc định 0 là không đặt hạn), đọc và ghi ở `GET/PUT /api/site-settings/complaint-handling-days/{Complaint|Warranty}` (`system.settings.view/manage`, body `{ days }`, trả `{ days, min, max }`, lỗi `COMPLAINT_HANDLING_DAYS_INVALID`). `project_complaints.DueOn` đặt khi lập (`ReceivedOn` + N) và khi mở lại (hôm nay + N); mỗi dòng `project_complaint_events` lưu `DueOn` hiện hành. Response phiếu có `dueOn`, `isOverdue`, `onBehalfOfName`; sự kiện có `dueOn`. `ComplaintOverdueReminderService` chạy cùng `ContractMilestoneDueWorker` (5 phút), gửi thông báo `complaint.notice.overdue` và đặt `OverdueReminderSentAt` trong một lần lưu; `RowVersion` chặn hai tiến trình gửi trùng, và người đang mở phiếu đúng lúc đó nhận 409 rồi tải lại. Mở lại xóa dấu này.
+
+Người được ủy quyền (nguồn `Complaint`, đang hiệu lực, cả hai giữ `handle`) thấy phiếu đang giao cho người ủy quyền và được gọi `resolution`, `close`, `files`, `reopen`, `task-people` như người xử lý; `assign` và `improvement` thì không. Người lập phiếu làm thay trên phiếu của mình trả `COMPLAINT_DELEGATE_IS_AUTHOR`; phiếu trả về khi đó có `ownTicketHandlerName` để giao diện giải thích. Mỗi thao tác thay ghi `approval_delegation_uses` cùng lần lưu; người xác nhận việc sửa và chủ công việc cải tiến vẫn là người được giao. Lịch sử đọc qua `GET /api/approval-delegations/uses?source=Complaint`, chỉ cho người xem được phiếu (người lập, người được giao, người làm thay, người thấy Dự án hoặc có `view.all`) và hai người của ủy quyền.
+
+Trạng thái `New → Assigned → InProgress → Closed`; mở lại về `Assigned` và xóa cách xử lý, xác nhận và kết luận của lần trước (nội dung các ghi chú đó nằm lại trong `project_complaint_events`); tệp xác nhận tải lên trước lần mở lại không tính khi đóng lại. Câu lỗi hiển thị lấy từ khóa `complaints.error.*` theo mã `COMPLAINT_*`. Mã lỗi ổn định (`COMPLAINT_*`) nằm trong `ProjectComplaintService`; ghi đồng thời dùng `RowVersion` (409). Đóng phiếu `Complaint` kết luận hợp lý tạo một `ProjectComplaintImprovement` (chủ việc là người được giao xử lý phiếu, kể cả khi người được ủy quyền đóng thay; chỉ một bản ghi; đóng lại sau khi giao người khác thì chủ việc chưa xong đổi sang người được giao mới). Thông báo dùng khóa `complaint.notice.created` (người giữ `assign`) và `complaint.notice.assigned` (người được giao). Xóa dự án xóa luôn phiếu cùng tệp của phiếu (`operations.projectComplaints` ở mức `Delete`); công việc ở nhóm khác sinh từ phiếu chỉ mất liên kết `SourceComplaintId`. Phương án sửa và công việc cải tiến là hàng `department_work_tasks` (`SourceComplaintId`, `SourceComplaintStep` = `FixPlan` hoặc `Improvement`) của nhóm công việc "Xử lý khiếu nại và bảo hành" mỗi dự án, do `IComplaintWorkTaskService` tạo trong cùng giao dịch với phiếu; response phiếu có `tasks` (bước, việc, nhóm, người làm, hạn, trạng thái). Người xử lý chưa có nhóm phòng ban thì `COMPLAINT_TASK_NO_GROUP`. Tệp lưu ở vùng `Complaints` của `IBusinessDocumentStorageService` và đồng thời vào `project_documents` (`SourceModule = Complaint`, `Category = Handover`, khe `files`), nên hàng đợi Drive đồng bộ lên `08_BanGiao_BaoHanh`; lỗi Drive hiện ở tài liệu dự án và thử lại được. Thông báo thêm `complaint.notice.task` cho người nhận việc.
 
 Hạn mức A cho yêu cầu vật tư ở `SiteSettings.ProcurementApprovalLimit` (`GET/PUT /api/site-settings/procurement-limit`,
 `system.settings.view/manage`, lỗi `PROCUREMENT_LIMIT_INVALID`; null = PM duyệt mọi yêu cầu). Khi trình,
@@ -3647,12 +3707,20 @@ dotnet test nihomebackend.integration.tests/nihomebackend.integration.tests.cspr
 `/api/operational-projects/{projectId}/construction` có phiên bản chuẩn bị/readiness của
 CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch có hướng rõ ràng.
 
-- Readiness kiểm hợp đồng Upstream thi công đã ký, IFC đã phát hành, permit bắt buộc còn
-  hiệu lực, tham chiếu chuẩn bị, Budget Baseline đã khoá, BB-03 (`QualityPlanDocumentId`) và
+- Readiness kiểm hợp đồng Upstream thi công đã ký, IFC đã phát hành, giấy phép (xem dưới),
+  tham chiếu chuẩn bị, Budget Baseline đã khoá, BB-03 (`QualityPlanDocumentId`) và
   BB-04 (`SiteHandoverDocumentId`) luôn bắt buộc, cùng các cờ biện pháp thi công, kế hoạch
   HSE; lưu snapshot bằng chứng và người đánh giá. `SiteHandoverRequired` giữ để tương thích,
   server luôn ghi `true`. BB-03 nằm ở `QualityPlanDocumentId` (`long?`, `Range(1, long.MaxValue)` ở request, tài liệu dự án còn hiệu lực);
   `MissingConditions` có thể thêm "quality plan evidence".
+- Giấy phép: chỉ chặn khởi công. Dự án có dòng checklist đánh dấu bắt buộc thì chỉ các dòng
+  đó phải `Issued` và còn hạn đến hết ngày hết hạn (ngày theo múi giờ hệ thống); dòng không
+  bắt buộc không chặn. Không có dòng bắt buộc thì cần ít nhất một giấy phép và mọi giấy phép
+  hợp lệ. `GET .../construction/preparation` và đánh giá trả `blockingPermits[]`
+  `{id, permitTypeCode, status, expiresAt, reason: NotIssued|Expired}`; `expiresAt` chỉ có khi
+  ngày đã qua; dự án đã `InConstruction` trả danh sách rỗng. `POST .../readiness/start` từ
+  chối bằng `400` mã `CONSTRUCTION_START_BLOCKED` (`params.count`) hoặc
+  `CONSTRUCTION_READINESS_NOT_EVALUATED`. Bản chụp đánh giá ghi loại giấy phép và cờ bắt buộc.
 - `POST /api/site-diaries` từ chối nhật ký đầu tiên của Dự án khi bản chuẩn bị mới nhất
   của dự án vận hành chưa có BB-04 còn hiệu lực (`400`, mã `SITE_DIARY_HANDOVER_REQUIRED`).
   Dự án đã có nhật ký đang dùng thì không bị chặn.
@@ -3662,6 +3730,8 @@ CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch c
   checklist hợp lệ và Project Document đang hoạt động cùng dự án; mỗi tài liệu giữ phân
   loại rõ ràng. QS kiểm hướng hợp đồng, ngày, tổng dòng, tham chiếu mốc/phụ lục/BOQ duyệt
   và chuỗi thay thế/hoàn. Bản đã trình bất biến, chỉ sửa qua vòng review/điều chỉnh.
+  Tạo hồ sơ, hoặc đổi mẫu khi sửa, chỉ nhận phiên bản đã publish mới nhất của mã; hồ sơ
+  đang giữ phiên bản cũ vẫn lưu được.
 - Mẫu QA/QC (`qa-qc/templates`, quyền `construction.qa-qc.template-manage`): `POST` tạo mẫu hoặc phiên bản mới cùng mã (phiên bản = `MAX(Version)+1`), `POST .../{id}/publish`, `GET .../{id}/deletion-impact` và `DELETE .../{id}` (khóa idempotency, thân `ConfirmDeletionRequest`). Chỉ xóa được phiên bản chưa phát hành; phiên bản đã phát hành bị chặn (`canDelete=false`, `400`). Kế hoạch xóa đổi giữa hai lần gọi trả `409`.
 - `QaQcTemplateSeeder` nạp `Data/Seeds/qaqc/iso-templates.json` ở mọi môi trường (gọi từ
   `DbSeeder` sau `KpiCatalogSeeder`): 19 mẫu BB-07 mã `BB07-I010-01` đến `19`, phiên bản 1, đã

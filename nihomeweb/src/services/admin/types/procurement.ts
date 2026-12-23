@@ -3,8 +3,35 @@ import type { BoqUsageLevel, ContractDirection, ContractType } from "./operation
 import type { ContractStatus } from "./contracts";
 import type { MaterialSampleWarning } from "@/services/materialSamplesApi";
 
+export interface BoqForecastEntry {
+  id: number;
+  quantity: number;
+  usedQuantity: number;
+  approvedQuantity: number;
+  unit: string;
+  recordedByName: string;
+  createdAt: string;
+}
+
+export interface BoqLineForecast {
+  applies: boolean;
+  due: boolean;
+  used: number;
+  over: number | null;
+  latest: BoqForecastEntry | null;
+}
+
+export interface BoqForecastRequest {
+  itemCode: string;
+  quantity: number;
+  seenUsed: number;
+  seenApproved: number;
+  seenUnit: string;
+}
+
 export interface ProjectBoqLineResponse {
   boqUsageLevel?: BoqUsageLevel | null;
+  forecast?: BoqLineForecast | null;
   id: number;
   itemCode: string;
   description: string;
@@ -203,6 +230,8 @@ export interface MaterialRequestLineResponse {
 }
 
 export interface MaterialRequestResponse {
+  waitingForVariation: boolean;
+  waitingSourceCode: string | null;
   id: number;
   operationalProjectId: number;
   code: string;
@@ -239,6 +268,17 @@ export interface MaterialRequestResponse {
   rowVersion: string;
   lines: MaterialRequestLineResponse[];
 }
+
+export interface BoqExcessRow {
+  boqLineId: number;
+  itemCode: string;
+  unit: string;
+  requested: number;
+  sent: number;
+  waiting: number;
+}
+
+export type ConfirmedBoqSplit = Pick<BoqExcessRow, "boqLineId" | "sent">[];
 
 export interface ResourceApprovalHistoryItem {
   userId: number;

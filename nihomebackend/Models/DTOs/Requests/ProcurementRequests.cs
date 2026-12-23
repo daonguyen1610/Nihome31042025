@@ -74,6 +74,17 @@ public sealed class ProcurementTransitionRequest : IConcurrencyRequest
     public string? RowVersion { get; set; }
     // FR-045: the submitter confirms a BOQ is sent with lines that have no unit price (only some templates allow it).
     public bool AcknowledgeUnpricedLines { get; set; }
+    // #740: the quantity to send per line that exceeds the BOQ, as the submitter saw and confirmed it.
+    [MaxLength(500)]
+    public List<ConfirmedBoqSplitLine>? ConfirmedBoqSplit { get; set; }
+}
+
+public sealed class ConfirmedBoqSplitLine
+{
+    public int BoqLineId { get; set; }
+    /// <summary>Required: an omitted quantity must not read as "send nothing".</summary>
+    [Required]
+    public decimal? Sent { get; set; }
 }
 
 public sealed class MaterialRequestListParams
@@ -224,4 +235,14 @@ public sealed class VendorRatingUpsertRequest : IConcurrencyRequest
     [MaxLength(4000)]
     public string? Comments { get; set; }
     public string? RowVersion { get; set; }
+}
+
+/// <summary>#740: the quantity still needed, with the figures the page showed when it was typed.</summary>
+public sealed class BoqForecastRequest
+{
+    [Required] public string ItemCode { get; set; } = string.Empty;
+    public decimal? Quantity { get; set; }
+    [Required] public decimal? SeenUsed { get; set; }
+    [Required] public decimal? SeenApproved { get; set; }
+    [Required] public string SeenUnit { get; set; } = string.Empty;
 }
