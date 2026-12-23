@@ -45,7 +45,9 @@ public sealed record ComplaintResponse(
     DateOnly? DueOn,
     bool IsOverdue,
     // The handler the viewer stands in for through a delegation; null when they act for themselves.
-    string? OnBehalfOfName);
+    string? OnBehalfOfName,
+    // The handler the viewer stands in for but cannot act for, because the viewer filed the ticket.
+    string? OwnTicketHandlerName);
 
 public sealed record ComplaintProjectOption(int Id, string Code, string Name, string CustomerName);
 

@@ -521,8 +521,8 @@ public sealed class ProjectComplaintService(
     private static ComplaintResponse Map(ProjectComplaint x, Viewer viewer, IReadOnlyList<ComplaintTaskResponse> tasks)
     {
         var isAssignee = viewer.CanHandle && x.AssigneeUserId == viewer.UserId;
-        var standsIn = x.AssigneeUserId is { } handlerId && viewer.StandsInFor.Contains(handlerId)
-            && x.CreatedByUserId != viewer.UserId;
+        var isDelegate = x.AssigneeUserId is { } handlerId && viewer.StandsInFor.Contains(handlerId);
+        var standsIn = isDelegate && x.CreatedByUserId != viewer.UserId;
         return new(
         x.Id, x.OperationalProjectId, $"{x.OperationalProject.Code}/{Code(x.Number)}", x.OperationalProject.Code,
         x.OperationalProject.Name, x.OperationalProject.Customer.Name, x.Kind.ToString(), x.Content, x.ReceivedOn,
@@ -542,7 +542,8 @@ public sealed class ProjectComplaintService(
         tasks,
         x.DueOn,
         x.Status != ComplaintStatus.Closed && x.DueOn < viewer.Today,
-        standsIn && x.Assignee is not null ? Name(x.Assignee) : null);
+        standsIn && x.Assignee is not null ? Name(x.Assignee) : null,
+        isDelegate && !standsIn && x.Assignee is not null ? Name(x.Assignee) : null);
     }
 
     public static string Code(int number) => $"KN-{number:00}";

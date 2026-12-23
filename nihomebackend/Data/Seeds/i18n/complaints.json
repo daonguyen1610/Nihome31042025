@@ -928,6 +928,30 @@
     "ja": "お客様から再連絡がありましたか？理由を付けて再開してください。"
   },
   {
+    "key": "complaints.next.ownTicket",
+    "category": "complaints",
+    "vi": "Bạn đã lập phiếu này nên không thể xử lý thay. {name} cần tự xử lý hoặc ủy quyền cho người khác.",
+    "en": "You filed this ticket, so you can’t handle it on someone else’s behalf. {name} must handle it or delegate it to someone else.",
+    "zh": "这张工单是你提交的，不能代为处理。{name} 须自行处理或委托他人。",
+    "ja": "この票はご自身が起票したため、代理で対応できません。{name} さんが対応するか、別の人に委任してください。"
+  },
+  {
+    "key": "complaints.row.receivedDate",
+    "category": "complaints",
+    "vi": "Nhận {date}",
+    "en": "Received {date}",
+    "zh": "接收 {date}",
+    "ja": "受付 {date}"
+  },
+  {
+    "key": "complaints.row.dueDate",
+    "category": "complaints",
+    "vi": "Hạn {date}",
+    "en": "Due {date}",
+    "zh": "截止 {date}",
+    "ja": "期限 {date}"
+  },
+  {
     "key": "complaints.receivedOnDate",
     "category": "complaints",
     "vi": "Nhận ngày {date}",

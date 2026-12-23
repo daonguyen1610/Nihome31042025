@@ -60,6 +60,9 @@ function nextStepText(
   canReopen: boolean,
   t: ReturnType<typeof useI18n>["t"],
 ) {
+  if (complaint.ownTicketHandlerName) {
+    return t("complaints.next.ownTicket", { name: complaint.ownTicketHandlerName });
+  }
   if (turn) return t(`complaints.turn.${turn}`);
   if (complaint.status === "New") return t("complaints.waitingAssign");
   if (complaint.status === "Closed") return canReopen ? t("complaints.next.reopenHint") : null;

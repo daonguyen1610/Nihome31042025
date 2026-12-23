@@ -628,6 +628,20 @@ public sealed class ProjectComplaintServiceTests : IDisposable
         .Where(x => x.Title == ComplaintOverdueReminderService.NoticeTitleKey)
         .Select(x => x.UserId).OrderBy(x => x).ToListAsync();
 
+    [Fact]
+    public async Task ADelegateWhoFiledTheTicket_IsToldWhoTheyCannotActFor()
+    {
+        var created = await _sut.CreateAsync(Draft(), Author, default);
+        await _sut.AssignAsync(created.Id, Assign(Pm, created), Board, default);
+        await DelegateAsync(Pm, Author);
+
+        var seen = (await _sut.GetAsync(Author, created.Id, default))!;
+
+        Assert.False(seen.CanHandle);
+        Assert.Null(seen.OnBehalfOfName);
+        Assert.NotNull(seen.OwnTicketHandlerName);
+    }
+
     private async Task SetDaysAsync(int complaint, int warranty)
     {
         var settings = await _db.SiteSettings.SingleOrDefaultAsync();

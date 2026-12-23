@@ -75,6 +75,7 @@ export interface Complaint {
   canAssign: boolean;
   canHandle: boolean;
   onBehalfOfName: string | null;
+  ownTicketHandlerName: string | null;
   files: ComplaintFile[];
   events: ComplaintEvent[];
   improvement: ComplaintImprovement | null;

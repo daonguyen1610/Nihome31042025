@@ -926,12 +926,19 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
   ]);
 
   const breadcrumb = useMemo(() => {
+    const crumbs: { label: string; to?: string }[] = [{ label: t("nav.dashboard"), to: "/admin" }];
+    if (location.pathname === "/admin/approval-delegations") {
+      return [
+        ...crumbs,
+        { label: myWorkItem.label, to: myWorkItem.to },
+        { label: t("delegation.title") },
+      ];
+    }
     // find longest matching route so nested routes still resolve correctly
     const matches = flatItems
       .filter((it) => matchesNavRoute(it.to, location.pathname, location.search))
       .sort((a, b) => b.to.length - a.to.length);
     const current = matches[0];
-    const crumbs: { label: string; to?: string }[] = [{ label: t("nav.dashboard"), to: "/admin" }];
     if (!current) return crumbs;
     if (current.to === "/admin") return crumbs;
     if (current.groupLabel) crumbs.push({ label: current.groupLabel });
@@ -939,7 +946,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     const isNestedDetail = location.pathname !== routePath;
     crumbs.push({ label: current.label, to: isNestedDetail ? current.to : undefined });
     return crumbs;
-  }, [flatItems, location.pathname, location.search, t]);
+  }, [flatItems, location.pathname, location.search, myWorkItem, t]);
 
   // The top items are listed for the breadcrumb even when this account cannot open them.
   const hiddenTopItems = useMemo(
