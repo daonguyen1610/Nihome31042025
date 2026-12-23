@@ -1,5 +1,14 @@
 namespace NihomeBackend.Models;
 
+// translation-keys: proc.vendors.history.action.
+public static class VendorAuditActions
+{
+    public const string Create = "vendor.create";
+    public const string Update = "vendor.update";
+    public const string Approve = "vendor.approve";
+    public const string Revoke = "vendor.revoke";
+}
+
 public class Vendor : IConcurrencyTracked
 {
     public int Id { get; set; }

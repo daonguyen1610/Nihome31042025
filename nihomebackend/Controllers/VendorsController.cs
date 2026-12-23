@@ -79,7 +79,7 @@ public class VendorsController(
             var vendor = await service.CreateAsync(request, userId.Value, ct);
             audit.Log(new AuditEvent
             {
-                Action = "vendor.create",
+                Action = VendorAuditActions.Create,
                 ResourceType = EntityTypes.Vendor,
                 ResourceId = vendor.Id.ToString(),
                 Message = $"Vendor #{vendor.Id} '{vendor.CompanyName}' created.",
@@ -113,7 +113,7 @@ public class VendorsController(
 
             audit.Log(new AuditEvent
             {
-                Action = "vendor.update",
+                Action = VendorAuditActions.Update,
                 ResourceType = EntityTypes.Vendor,
                 ResourceId = vendor.Id.ToString(),
                 Message = $"Vendor #{vendor.Id} updated.",
@@ -164,7 +164,7 @@ public class VendorsController(
 
             audit.Log(new AuditEvent
             {
-                Action = approve ? "vendor.approve" : "vendor.revoke",
+                Action = approve ? VendorAuditActions.Approve : VendorAuditActions.Revoke,
                 ResourceType = EntityTypes.Vendor,
                 ResourceId = vendor.Id.ToString(),
                 Message = approve ? $"Vendor #{vendor.Id} approved." : $"Vendor #{vendor.Id} approval revoked.",

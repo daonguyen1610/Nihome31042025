@@ -84,6 +84,8 @@
   { "key": "proc.vendors.history.empty", "category": "proc", "vi": "Chưa có lịch sử thay đổi.", "en": "No change history is available.", "zh": "暂无变更历史。", "ja": "変更履歴はありません。" },
   { "key": "proc.vendors.history.action.vendor.create", "category": "proc", "vi": "Đã tạo hồ sơ đối tác", "en": "Vendor profile created", "zh": "已创建供应商资料", "ja": "仕入先情報を作成" },
   { "key": "proc.vendors.history.action.vendor.update", "category": "proc", "vi": "Đã cập nhật hồ sơ đối tác", "en": "Vendor profile updated", "zh": "已更新供应商资料", "ja": "仕入先情報を更新" },
+  { "key": "proc.vendors.history.action.vendor.approve", "category": "proc", "vi": "Đã duyệt nhà cung cấp", "en": "Supplier approved", "zh": "已批准供应商", "ja": "仕入先を承認" },
+  { "key": "proc.vendors.history.action.vendor.revoke", "category": "proc", "vi": "Đã thu hồi duyệt nhà cung cấp", "en": "Supplier approval revoked", "zh": "已撤销供应商批准", "ja": "仕入先の承認を取り消し" },
   { "key": "proc.vendors.history.action.vendor.delete", "category": "proc", "vi": "Đã xóa vĩnh viễn đối tác", "en": "Vendor permanently deleted", "zh": "已永久删除供应商", "ja": "仕入先を完全削除" },
   { "key": "proc.vendors.history.action.vendor-document.replace", "category": "proc", "vi": "Đã thay thế hoặc gỡ hồ sơ năng lực", "en": "Capability document replaced or removed", "zh": "已替换或移除能力文件", "ja": "能力資料を置換または削除" },
   { "key": "deletionImpact.item.vendor.contracts", "category": "deletionImpact", "vi": "Hợp đồng đang dùng đối tác", "en": "Contracts using this vendor", "zh": "使用此供应商的合同", "ja": "この仕入先を使用する契約" },
