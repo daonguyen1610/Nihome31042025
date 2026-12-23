@@ -127,6 +127,13 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         using var workbook = new XLWorkbook(new MemoryStream(await export.Content.ReadAsByteArrayAsync()));
         workbook.Worksheet(1).Cell(9, 1).GetString().Should().Be("MV-01");
 
+        await WithDbAsync(async db =>
+        {
+            (await db.OperationalProjects.SingleAsync(x => x.Id == fixture.ProjectId)).Status = OperationalProjectStatus.Completed;
+            await db.SaveChangesAsync();
+        });
+        (await Client.GetAsync($"{path}/export")).StatusCode.Should().Be(HttpStatusCode.OK);
+
         await LoginAsync("ACCOUNTANT");
         (await Client.GetAsync($"{path}/export")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         await LoginAsync("ARCHITECT");
