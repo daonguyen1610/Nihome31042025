@@ -50,7 +50,7 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
   const [delegateId, setDelegateId] = useState<number | null>(null);
   const [startDate, setStartDate] = useState(list.today);
   const [endDate, setEndDate] = useState(list.today);
-  const [allSources, setAllSources] = useState(true);
+  const [allSourcesChoice, setAllSources] = useState<boolean | null>(null);
   const [sources, setSources] = useState<string[]>([]);
   const [complaintSelected, setComplaintSelected] = useState(false);
   const [reason, setReason] = useState("");
@@ -64,6 +64,11 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
     : delegators.some((person) => person.id === delegatorId && person.canHandleComplaints);
   const canSelectComplaint = showComplaintGroup && list.sources.includes("Complaint");
   const includesComplaint = canSelectComplaint && complaintSelected;
+  const onlyHandlers =
+    canSelectComplaint &&
+    candidates?.some((person) => person.canHandleComplaints) &&
+    !candidates.some((person) => person.canApprove);
+  const allSources = allSourcesChoice ?? !onlyHandlers;
   const includesApprovals = allSources || sources.length > 0;
   const complaintOnly = includesComplaint && !includesApprovals;
   const eligibleCandidates = (candidates ?? []).filter(
@@ -167,7 +172,10 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
             <SearchableSelect
               id="delegation-delegator"
               value={delegatorId ? String(delegatorId) : ""}
-              onChange={(value) => setDelegatorId(value ? Number(value) : null)}
+              onChange={(value) => {
+                setDelegatorId(value ? Number(value) : null);
+                setAllSources(null);
+              }}
               options={delegators.map((person) => personOption(person, t))}
               placeholder={t("delegation.field.delegatorSelf")}
             />

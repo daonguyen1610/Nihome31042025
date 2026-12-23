@@ -50,7 +50,8 @@ public sealed class ApprovalDelegationService(
     IPermissionService permissions,
     INotificationService notifications,
     IAuditLogger audit,
-    ILogger<ApprovalDelegationService> logger) : IApprovalDelegationService
+    ILogger<ApprovalDelegationService> logger,
+    IProjectComplaintService complaints) : IApprovalDelegationService
 {
     private static readonly Expression<Func<ApplicationUser, ApprovalDelegationPersonResponse>> PersonOf = user => new()
     {
@@ -185,7 +186,9 @@ public sealed class ApprovalDelegationService(
             .ToListAsync(ct);
         if (uses.Count == 0) return [];
         // The record's own view right shows its history; the two people of a delegation always see their own uses.
-        var seesRecord = await permissions.HasAsync(callerUserId, viewPermission, ct);
+        var seesRecord = source == PendingApprovalSources.Complaint
+            ? await complaints.CanViewAsync(callerUserId, recordKey, ct)
+            : await permissions.HasAsync(callerUserId, viewPermission, ct);
         return uses.Where(use => seesRecord || use.DelegateUserId == callerUserId || use.DelegatorUserId == callerUserId)
             .Select(use => use.Response).ToList();
     }
@@ -493,6 +496,14 @@ public sealed class ApprovalDelegationService(
 
     private async Task NotifyDelegateAsync(ApprovalDelegation entity, string delegatorName, string template, CancellationToken ct)
     {
+        var sources = ApprovalDelegationRules.Split(entity.Sources);
+        var link = "/admin/approval-delegations";
+        if (sources.Contains(PendingApprovalSources.Complaint))
+        {
+            var prefix = sources.Count == 1 ? "complaint-delegation" : "mixed-delegation";
+            template = template == CreatedTemplate ? $"{prefix}.created" : $"{prefix}.revoked";
+            link = "/admin/complaints";
+        }
         try
         {
             await notifications.NotifyFromTemplateAsync(entity.DelegateUserId, template, new Dictionary<string, string>
@@ -500,7 +511,7 @@ public sealed class ApprovalDelegationService(
                 ["delegatorName"] = delegatorName,
                 ["startDate"] = entity.StartDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
                 ["endDate"] = entity.EndDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
-            }, "ApprovalDelegation", entity.Id, "/admin/approval-delegations");
+            }, "ApprovalDelegation", entity.Id, link);
         }
         catch (Exception exception)
         {

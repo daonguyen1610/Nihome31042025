@@ -489,6 +489,27 @@ public sealed class ProjectComplaintServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ComplaintUses_FollowTicketVisibility_AndKeepBothParticipantsOwnHistory()
+    {
+        var assigned = await AssignedAsync();
+        var delegation = await DelegateAsync(Pm, OtherPm);
+        await _sut.RecordResolutionAsync(assigned.Id, Resolution(assigned), OtherPm, default);
+        delegation.RevokedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        var service = new ApprovalDelegationService(_db, null!, _permissions.Object, null!, null!,
+            NullLogger<ApprovalDelegationService>.Instance, _sut);
+        _grants.Add((Stranger, ProjectComplaintService.ViewPermission));
+
+        Assert.Empty(await service.UsesAsync(Stranger, PendingApprovalSources.Complaint, assigned.Id));
+        foreach (var viewer in new[] { Board, Author, Pm, OtherPm })
+            Assert.Single(await service.UsesAsync(viewer, PendingApprovalSources.Complaint, assigned.Id));
+
+        _access.Setup(x => x.GetAccessibleOperationalProjectIdsAsync(Stranger, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<int> { _projectId });
+        Assert.Single(await service.UsesAsync(Stranger, PendingApprovalSources.Complaint, assigned.Id));
+    }
+
+    [Fact]
     public async Task ADelegate_HandlesTheHandlersTicket_AndBothPeopleAreKept()
     {
         var assigned = await AssignedAsync();

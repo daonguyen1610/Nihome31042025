@@ -8,7 +8,7 @@ namespace NihomeBackend.Services;
 /// Tells a project's manager and the owners of its construction sale contracts that the warranty ends soon (#529).
 /// The number of days is the ADMIN setting. Each approved gate 6 sends it once.
 /// </summary>
-public sealed class WarrantyReminderService(AppDbContext db)
+public sealed class WarrantyReminderService(AppDbContext db, ILogger<WarrantyReminderService> logger)
 {
     public const string NoticeTitleKey = "projectClosure.notice.warrantyEnding";
 
@@ -31,10 +31,19 @@ public sealed class WarrantyReminderService(AppDbContext db)
             .Where(x => ContractTypes.WithConstructionScope.Contains(x.Type))
             .ToLookup(x => x.ProjectId, x => x.OwnerUserId);
 
+        var sent = 0;
         foreach (var gate in due)
         {
             var project = gate.OperationalProject;
-            foreach (var recipient in ownersByProject[project.Id].Select(id => (int?)id).Append(project.ProjectManagerUserId).OfType<int>().Distinct())
+            var recipients = ownersByProject[project.Id].ToHashSet();
+            if (project.ProjectManagerUserId is { } manager) recipients.Add(manager);
+            if (recipients.Count == 0)
+            {
+                logger.LogWarning("Warranty reminder for gate {GateId} has no recipient. Assign a manager or construction sale contract owner to project {ProjectId}.",
+                    gate.Id, project.Id);
+                continue;
+            }
+            foreach (var recipient in recipients)
                 db.Notifications.Add(new Notification
                 {
                     UserId = recipient,
@@ -46,8 +55,9 @@ public sealed class WarrantyReminderService(AppDbContext db)
                     RefEntityId = gate.Id,
                 });
             gate.WarrantyReminderSentAt = DateTime.UtcNow;
+            sent++;
         }
         await db.SaveChangesAsync(ct);
-        return due.Count;
+        return sent;
     }
 }
