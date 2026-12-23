@@ -5,6 +5,7 @@ using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Services.GoogleDrive;
 using NihomeBackend.Services.HardDelete;
 
 namespace NihomeBackend.Services;
@@ -845,6 +846,87 @@ internal static class DeletionImpactPlanner
         impact.PlanToken = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             $"{impact.PlanToken}:{diary.ArchivedAt?.Ticks}:{diary.Status}"))).ToLowerInvariant();
         return impact;
+    }
+
+    internal static async Task<List<PlanItem>> ContractAppendixReferencesAsync(AppDbContext db, int id, CancellationToken ct)
+    {
+        var items = new List<PlanItem>();
+        await AddAsync(items, "contractAppendix.variationOrders", DeletionImpactActions.Block,
+            db.VariationOrders.Where(item => item.ContractAppendixId == id), item => item.Id,
+            item => "VO-" + item.Number + " · " + item.Title, ct);
+        await AddAsync(items, "contractAppendix.qsBatches", DeletionImpactActions.Block,
+            db.ConstructionQsBatches.Where(item => item.ContractAppendixId == id), item => item.Id, item => item.Code, ct);
+        await AddAsync(items, "contractAppendix.boqRevisions", DeletionImpactActions.Block,
+            db.ProjectBoqRevisions.Where(item => item.SourceContractAppendixId == id), item => item.Id,
+            item => "BOQ #" + item.RevisionNumber, ct);
+        return items;
+    }
+
+    internal static IQueryable<ApprovalEmail> ContractAppendixApprovalEmails(AppDbContext db, int id) =>
+        db.ApprovalEmails.Where(item => item.RefEntityType == nameof(ContractAppendix) && item.RefEntityId == id);
+
+    internal static async Task<(DeletionImpactResponse Impact, HashSet<long> RetainedDriveDocuments)> ForContractAppendixAsync(
+        AppDbContext db, ContractAppendix appendix,
+        IHardDeleteFileService? files, IGoogleDriveSettingsStore? driveSettings, CancellationToken ct)
+    {
+        var items = await ContractAppendixReferencesAsync(db, appendix.Id, ct);
+        await AddApprovalEmailsAsync(items, "contractAppendix.approvalEmails", ContractAppendixApprovalEmails(db, appendix.Id), ct);
+        var attachments = ContractAppendixService.StoredFiles(appendix);
+        var paths = attachments.Select(item => item.FilePath).ToList();
+        if (paths.Count > 0)
+        {
+            var sharedPaths = await ContractAppendixService.SharedFilePathsAsync(
+                db.ContractAppendices.Where(item => item.Id != appendix.Id), db.ContractAttachments, paths, ct);
+            foreach (var attachment in attachments)
+            {
+                var path = attachment.FilePath;
+                var valid = path == $"/files/contracts/{Path.GetFileName(path)}" &&
+                    (files is null || files.TryValidateManagedPath(path) == path);
+                var canDelete = valid && !sharedPaths.Contains(path);
+                AddRaw(items, canDelete ? "contract.localFiles" : "contract.fileBlockers",
+                    canDelete ? DeletionImpactActions.Delete : DeletionImpactActions.Block,
+                    [path], [attachment.OriginalFileName ?? Path.GetFileName(path)]);
+            }
+        }
+
+        var documents = await db.ProjectDocuments.AsNoTracking().Where(item =>
+                item.SyncStatus != ProjectDocumentSyncStatus.Deleted && (paths.Contains(item.LocalPath) ||
+                    item.SourceModule == ProjectDocumentSourceModule.Crm && item.SourceEntityType == nameof(ContractAppendix) &&
+                    item.SourceSlot == "file" && item.SourceRecordId == appendix.Id))
+            .OrderBy(item => item.Id).ToListAsync(ct);
+        var deleteDrive = documents.Count > 0 && driveSettings is not null &&
+            (await driveSettings.GetRuntimeAsync(ct)).DeleteDriveFilesOnWebDelete;
+        var driveIds = documents.Where(item => !string.IsNullOrWhiteSpace(item.DriveFileId))
+            .Select(item => item.DriveFileId!).Distinct().ToList();
+        List<string?> sharedDriveIds = driveIds.Count == 0 ? [] : await db.ProjectDocuments.AsNoTracking()
+            .Where(item => item.DriveFileId != null && driveIds.Contains(item.DriveFileId))
+            .GroupBy(item => item.DriveFileId).Where(group => group.Count() > 1).Select(group => group.Key).ToListAsync(ct);
+        var retainedDriveDocuments = new HashSet<long>();
+        foreach (var document in documents)
+        {
+            var owned = document.OperationalProjectId == appendix.Contract.OperationalProjectId &&
+                document.SourceModule == ProjectDocumentSourceModule.Crm && document.SourceEntityType == nameof(ContractAppendix) &&
+                document.SourceSlot == "file" && document.SourceRecordId == appendix.Id && paths.Contains(document.LocalPath);
+            var blocked = !owned || document.SyncStatus == ProjectDocumentSyncStatus.Processing ||
+                document.DesiredOperation == ProjectDocumentDesiredOperation.Delete ||
+                document.DriveFileId is not null && sharedDriveIds.Contains(document.DriveFileId) ||
+                await ProjectDocumentService.IsDeletionEvidenceAsync(db, document.OperationalProjectId, document.Id, ct);
+            var identity = $"{document.Id}:{document.SyncStatus}:{document.DesiredOperation}:{document.DriveFileId}:{document.UpdatedAt.Ticks}";
+            AddRaw(items, blocked ? "contract.projectDocumentSidecarBlockers" : "contractAppendix.projectDocuments",
+                blocked ? DeletionImpactActions.Block : DeletionImpactActions.Unlink, [identity], [document.OriginalFileName]);
+            if (blocked || string.IsNullOrWhiteSpace(document.DriveFileId)) continue;
+            var removeDriveCopy = deleteDrive && document.SyncStatus != ProjectDocumentSyncStatus.Missing;
+            if (!removeDriveCopy) retainedDriveDocuments.Add(document.Id);
+            if (document.SyncStatus != ProjectDocumentSyncStatus.Missing)
+                AddRaw(items, "contractAppendix.driveCopies", removeDriveCopy ? DeletionImpactActions.Delete : DeletionImpactActions.Unlink,
+                    [document.DriveFileId], [document.OriginalFileName]);
+        }
+
+        var code = $"{appendix.Contract.ContractNumber} #{appendix.VoNumber}";
+        var impact = Build(nameof(ContractAppendix), appendix.Id, $"{code} · {appendix.Title}", code, items);
+        impact.PlanToken = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+            $"{impact.PlanToken}:{appendix.ArchivedAt?.Ticks}:{appendix.ArchivedFromStatus}:{appendix.RestoreUntil?.Ticks}:{appendix.ArchiveReason}"))).ToLowerInvariant();
+        return (impact, retainedDriveDocuments);
     }
 
     private static Task AddTranslationsAsync(

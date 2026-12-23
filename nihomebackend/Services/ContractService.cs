@@ -214,7 +214,7 @@ public class ContractService(
                 HasSignedScan = db.ContractAttachments
                     .Any(a => a.ContractId == c.Id && a.Kind == ContractAttachmentKind.SignedScan),
                 AttachmentCount = db.ContractAttachments.Count(a => a.ContractId == c.Id),
-                AppendixCount = db.ContractAppendices.Count(v => v.ContractId == c.Id),
+                AppendixCount = db.ContractAppendices.Count(v => v.ContractId == c.Id && v.Status != ContractAppendixStatus.Archived),
                 NextPaymentDueDate = db.ContractPaymentMilestones
                     .Where(m => m.ContractId == c.Id && m.Status != PaymentMilestoneStatus.Paid && m.DueDate != null)
                     .OrderBy(m => m.DueDate).ThenBy(m => m.Order)
@@ -423,7 +423,7 @@ public class ContractService(
 
         var appendixCount = await db.ContractAppendices
             .AsNoTracking()
-            .CountAsync(v => v.ContractId == id, ct);
+            .CountAsync(v => v.ContractId == id && v.Status != ContractAppendixStatus.Archived, ct);
 
         var hasLegalSetup = await db.ContractLegalActivations
             .AsNoTracking()

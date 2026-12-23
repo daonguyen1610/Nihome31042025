@@ -8,21 +8,22 @@ import { FieldScope } from "@/components/ui/field-scope";
 import { MultiFilePicker } from "@/components/ui/multi-file-picker";
 import { useMemo, useState } from "react";
 import {
+  Archive,
   FileText,
   Loader2,
   Pencil,
   Plus,
+  RotateCcw,
   Save,
   Send,
   ShieldCheck,
   ShieldX,
-  Trash2,
   X,
 } from "lucide-react";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions";
 import { useI18n } from "@/lib/i18n";
-import { formatMoney, formatNumber } from "@/lib/displaySettings";
+import { formatDateTime, formatMoney, formatNumber, toDate } from "@/lib/displaySettings";
 import { MoneyInput } from "@/components/ui/money-input";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -43,7 +44,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { BulkActionBar } from "@/components/admin/BulkActionBar";
-import { useBulkSelection } from "@/hooks/useBulkSelection";
+import { useVisibleSelection } from "@/hooks/useBulkSelection";
+import { ConstructionDeletionControl } from "../construction/ConstructionDeletionControl";
 import {
   adminApi,
   type ContractAppendixFileInfo,
@@ -67,6 +69,9 @@ export interface VoTabProps {
   rows: ContractAppendixResponse[];
   canManage: boolean;
   canDecide: boolean;
+  canArchive: boolean;
+  canRestore: boolean;
+  canPurge: boolean;
   refresh: () => Promise<void>;
 }
 
@@ -83,7 +88,19 @@ const appendixFiles = (vo: ContractAppendixResponse): ContractAppendixFileInfo[]
   ];
 };
 
-export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabProps) => {
+const needsApprover = (status: ContractAppendixResponse["status"] | null | undefined) =>
+  status === "Submitted" || status === "Approved";
+
+export const VoTab = ({
+  contract,
+  rows,
+  canManage,
+  canDecide,
+  canArchive,
+  canRestore,
+  canPurge,
+  refresh,
+}: VoTabProps) => {
   const currentUserId = useAppSelector((state) => state.auth.user?.userId);
   const uiError = useUiError();
   const confirmAction = useConfirm();
@@ -96,16 +113,56 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
   const [pendingActionId, setPendingActionId] = useState<number | null>(null);
   const [rejectingVo, setRejectingVo] = useState<ContractAppendixResponse | null>(null);
   const [rejectNote, setRejectNote] = useState("");
+  const [archiveTargets, setArchiveTargets] = useState<ContractAppendixResponse[]>([]);
+  const [archiveReason, setArchiveReason] = useState("");
+  const [archiveErrors, setArchiveErrors] = useState<string[]>([]);
+  const [archiving, setArchiving] = useState(false);
+  const trimmedReason = archiveReason.trim();
+  const reasonIsValid = trimmedReason.length >= 3 && trimmedReason.length <= 500;
 
-  const deletableIds = useMemo(
-    () => (canManage ? rows.map((row) => row.id) : []),
-    [canManage, rows],
+  const archivableRows = useMemo(
+    () =>
+      canArchive
+        ? rows.filter(
+            (row) => row.status !== "Archived" && (canDecide || !needsApprover(row.status)),
+          )
+        : [],
+    [canArchive, canDecide, rows],
   );
-  const bulk = useBulkSelection<number>({
-    visibleIds: deletableIds,
-    deleteOne: (id) => adminApi.deleteContractAppendix(contract.id, id),
-    onAfter: () => refresh(),
-  });
+  const archivableIds = useMemo(() => archivableRows.map((row) => row.id), [archivableRows]);
+  const bulk = useVisibleSelection(archivableIds);
+  const selectedRows = archivableRows.filter((row) => bulk.selectedIds.has(row.id));
+
+  const openArchive = (targets: ContractAppendixResponse[]) => {
+    setArchiveTargets(targets);
+    setArchiveReason("");
+    setArchiveErrors([]);
+  };
+
+  const confirmArchive = async () => {
+    if (!reasonIsValid || archiving) return;
+    setArchiving(true);
+    try {
+      const failedRows = [];
+      const errors = [];
+      for (const row of archiveTargets) {
+        try {
+          await adminApi.archiveContractAppendix(contract.id, row.id, trimmedReason);
+          bulk.toggleOne(row.id, false);
+        } catch (err) {
+          failedRows.push(row);
+          errors.push(`#${row.voNumber} ${row.title} · ${uiError(err)}`);
+        }
+      }
+      const count = archiveTargets.length - failedRows.length;
+      setArchiveTargets(failedRows);
+      setArchiveErrors(errors);
+      if (count > 0) toast({ title: t("contracts.appendix.archiveSuccess", { count }) });
+      await refresh();
+    } finally {
+      setArchiving(false);
+    }
+  };
 
   const openCreate = () => setDraft(blankVoDraft());
   const openEdit = (vo: ContractAppendixResponse) =>
@@ -173,14 +230,19 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
     }
   };
 
-  const runAction = async (vo: ContractAppendixResponse, kind: "submit" | "approve" | "delete") => {
+  const runAction = async (
+    vo: ContractAppendixResponse,
+    kind: "submit" | "approve" | "restore",
+  ) => {
     setPendingActionId(vo.id);
     try {
       if (kind === "submit") await adminApi.submitContractAppendix(contract.id, vo.id);
       else if (kind === "approve") await adminApi.approveContractAppendix(contract.id, vo.id);
       else {
-        if (!(await confirmAction(t("contracts.appendix.confirmDelete")))) return;
-        await adminApi.deleteContractAppendix(contract.id, vo.id);
+        if (!(await confirmAction(t("contracts.appendix.confirmRestore", { title: vo.title }))))
+          return;
+        await adminApi.restoreContractAppendix(contract.id, vo.id);
+        toast({ title: t("contracts.appendix.restored") });
       }
       await refresh();
     } catch (err) {
@@ -224,12 +286,12 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
             <p className="mt-1 text-info-strong">{t("contracts.appendix.guide.purpose")}</p>
             <p className="mt-1 text-info-strong">{t("contracts.appendix.guide.workflow")}</p>
             <p className="mt-1 text-info-strong">{t("contracts.appendix.guide.impact")}</p>
-            <p className="mt-1 text-info-strong">{t("contracts.appendix.guide.delete")}</p>
+            <p className="mt-1 text-info-strong">{t("contracts.appendix.guide.archive")}</p>
           </div>
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {deletableIds.length > 0 ? (
+        {archivableIds.length > 0 ? (
           <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
             <Checkbox
               checked={
@@ -252,10 +314,12 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
       </div>
 
       <BulkActionBar
-        selectedCount={bulk.selectedIds.size}
-        bulkDeleting={bulk.bulkDeleting}
+        selectedCount={selectedRows.length}
+        bulkDeleting={archiving}
         onClear={bulk.clearSelection}
-        onBulkDelete={bulk.handleBulkDelete}
+        onBulkDelete={() => openArchive(selectedRows)}
+        actionLabel={t("contracts.appendix.archiveSelected")}
+        actionIcon={<Archive className="mr-1.5 h-3.5 w-3.5" />}
       />
 
       {rows.length === 0 ? (
@@ -270,15 +334,23 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
             const canReview = canDecide && vo.status === "Submitted";
             // The sender never decides their own appendix.
             const ownSubmission = vo.submittedByUserId === currentUserId;
-            const canDelete = canManage;
+            const archived = vo.status === "Archived";
+            const canArchiveRow = archivableIds.includes(vo.id);
+            const deadline = vo.restoreUntil ? toDate(vo.restoreUntil) : null;
+            const canRestoreRow =
+              archived && canRestore && (canDecide || !needsApprover(vo.archivedFromStatus));
+            const expired = deadline === null || deadline.getTime() <= Date.now();
             return (
               <div
                 key={vo.id}
-                className="erp-surface erp-surface-interactive rounded-xl border border-border bg-card p-4"
+                className={cn(
+                  "erp-surface rounded-xl border border-border p-4",
+                  archived ? "bg-muted" : "erp-surface-interactive bg-card",
+                )}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex min-w-0 gap-3">
-                    {canDelete ? (
+                    {canArchiveRow ? (
                       <div className="pt-1" onClick={(e) => e.stopPropagation()}>
                         <Checkbox
                           checked={bulk.selectedIds.has(vo.id)}
@@ -344,6 +416,19 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
                           {t("contracts.appendix.decisionNote")}: {vo.decisionNote}
                         </p>
                       ) : null}
+                      {archived && (
+                        <div className="mt-2 space-y-1 break-words text-sm text-muted-foreground">
+                          <p>
+                            {t("siteDiary.archiveReasonValue", { reason: vo.archiveReason ?? "" })}
+                          </p>
+                          <p>
+                            {t("siteDiary.restoreUntil", { date: formatDateTime(vo.restoreUntil) })}
+                          </p>
+                          {canRestoreRow && expired && (
+                            <p>{t("contracts.appendix.error.restoreExpired")}</p>
+                          )}
+                        </div>
+                      )}
                       {appendixFiles(vo).length > 0 ? (
                         <ul className="mt-2 space-y-1">
                           {appendixFiles(vo).map((file) => (
@@ -421,18 +506,41 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
                         {ownSubmission && <BlockedNote reason="ownRecord" />}
                       </>
                     ) : null}
-                    {canDelete ? (
+                    {canArchiveRow && (
                       <Button
-                        aria-label={t("common.delete")}
                         size="sm"
-                        variant="ghost"
-                        disabled={pendingActionId === vo.id}
-                        onClick={() => runAction(vo, "delete")}
-                        className="text-destructive hover:bg-destructive/10"
+                        variant="outline"
+                        disabled={archiving || pendingActionId === vo.id}
+                        onClick={() => openArchive([vo])}
                       >
-                        <Trash2 className="h-3 w-3" />
+                        <Archive className="mr-1 h-4 w-4" />
+                        {t("contracts.appendix.archive")}
                       </Button>
-                    ) : null}
+                    )}
+                    {canRestoreRow && !expired && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={pendingActionId === vo.id}
+                        onClick={() => void runAction(vo, "restore")}
+                      >
+                        <RotateCcw className="mr-1 h-4 w-4" />
+                        {t("contracts.appendix.restore")}
+                      </Button>
+                    )}
+                    {archived && canPurge && (
+                      <ConstructionDeletionControl
+                        label={t("deletionImpact.confirm")}
+                        disabled={pendingActionId === vo.id}
+                        getImpact={() =>
+                          adminApi.getContractAppendixDeletionImpact(contract.id, vo.id)
+                        }
+                        deleteRecord={(request) =>
+                          adminApi.purgeContractAppendix(contract.id, vo.id, request)
+                        }
+                        onDeleted={() => void refresh()}
+                      />
+                    )}
                   </div>
                 </div>
               </div>
@@ -440,6 +548,56 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
           })}
         </div>
       )}
+
+      <Dialog
+        open={archiveTargets.length > 0}
+        onOpenChange={(open) => !open && !archiving && setArchiveTargets([])}
+      >
+        <DialogContent className="w-[95vw] max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t("contracts.appendix.archive")}</DialogTitle>
+            <DialogDescription>
+              {archiveTargets.length === 1
+                ? t("contracts.appendix.confirmArchive", { title: archiveTargets[0].title })
+                : t("contracts.appendix.confirmBulkArchive", { count: archiveTargets.length })}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="appendix-archive-reason">{t("siteDiary.archiveReason")}</Label>
+            <Textarea
+              id="appendix-archive-reason"
+              aria-describedby="appendix-archive-reason-help"
+              value={archiveReason}
+              disabled={archiving}
+              maxLength={500}
+              required
+              onChange={(event) => setArchiveReason(event.target.value)}
+            />
+            <p id="appendix-archive-reason-help" className="text-sm text-muted-foreground">
+              {t("siteDiary.error.archiveReasonInvalid")}
+            </p>
+            {archiveErrors.length > 0 && (
+              <ul
+                role="alert"
+                className="max-h-40 space-y-1 overflow-y-auto text-sm text-destructive"
+              >
+                {archiveErrors.map((message) => (
+                  <li key={message}>{message}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" disabled={archiving} onClick={() => setArchiveTargets([])}>
+              {t("common.cancel")}
+            </Button>
+            <Button disabled={!reasonIsValid || archiving} onClick={() => void confirmArchive()}>
+              {archiving && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+              {t("contracts.appendix.archive")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={draft !== null} onOpenChange={(open) => (!open ? setDraft(null) : null)}>
         <DialogContent className="w-[95vw] max-w-lg">

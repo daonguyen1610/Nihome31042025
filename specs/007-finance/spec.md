@@ -30,10 +30,34 @@ Theo dõi phải thu (hợp đồng đầu ra), phải trả (hợp đồng đ�
 | Tạm ứng và trả trước | Open decision | Kế toán (chị K) và Ban giám đốc chốt (FR-016) |
 | Chặn thanh toán vượt giá trị hợp đồng mua vào và vượt giá trị QS đầu vào (#743) | Implemented | FR-035 đến FR-037, FR-039 |
 | Chủ đầu tư xác nhận VO, mở khối lượng cho đợt QS đầu ra (#743) | Implemented | FR-038; quy tắc đợt QS ở `005-construction` FR-025 |
+| Lưu trữ, khôi phục, xóa vĩnh viễn phụ lục hợp đồng (#739) | Implemented | FR-040 đến FR-042 |
 
 ## Sơ đồ luồng
 
-Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 2 đến 4 và FR-003, FR-006, FR-011. Khi hành vi đổi, sửa sơ đồ cùng PR.
+Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 2 đến 4, FR-003, FR-006, FR-011 và FR-040 đến FR-042. Khi hành vi đổi, sửa sơ đồ cùng PR.
+
+### Trạng thái của phụ lục hợp đồng
+
+```mermaid
+stateDiagram-v2
+  [*] --> Nhap
+  Nhap --> DaGui: Gửi duyệt
+  DaGui --> DaDuyet: Duyệt
+  DaGui --> TuChoi: Từ chối
+  TuChoi --> Nhap: Sửa lại
+  Nhap --> LuuTru: Lưu trữ kèm lý do
+  TuChoi --> LuuTru: Lưu trữ kèm lý do
+  DaGui --> LuuTru: Lưu trữ kèm lý do, cần quyền duyệt
+  DaDuyet --> LuuTru: Lưu trữ kèm lý do, cần quyền duyệt
+  LuuTru --> TrangThaiCu: Khôi phục trước hạn
+  LuuTru --> [*]: Xóa vĩnh viễn sau khi xem ảnh hưởng và nhập mã
+  state "Nháp" as Nhap
+  state "Đã gửi duyệt" as DaGui
+  state "Đã duyệt" as DaDuyet
+  state "Từ chối" as TuChoi
+  state "Đã lưu trữ" as LuuTru
+  state "Trạng thái trước khi lưu trữ" as TrangThaiCu
+```
 
 ### Hai chiều tiền: phải thu và phải trả
 
@@ -266,7 +290,7 @@ Kế toán phụ trách nhận thông báo khi đợt thu của hợp đồng đ
 
 ### Edge Cases
 
-- VO chỉ làm đổi giá trị hiện tại khi ở Đã duyệt. Xóa VO Đã duyệt trừ khoản điều chỉnh khỏi giá trị hợp đồng.
+- VO chỉ làm đổi giá trị hiện tại khi ở Đã duyệt. Lưu trữ phụ lục Đã duyệt loại khoản điều chỉnh khỏi giá trị hợp đồng. Khôi phục tính lại khoản điều chỉnh (FR-041).
 - Một dự án có nhiều hợp đồng đầu vào. Nhà cung cấp chọn đúng loại (Nhà cung cấp hoặc Cả hai cho cung cấp, Thầu phụ hoặc Cả hai cho thầu phụ).
 - Đề nghị đang chờ duyệt trong đợt mà được tạo revision thì dòng đó chuyển "Rút để lập lại"; bản mới kiểm tra xong vào đợt kế tiếp.
 - QS của một đề nghị không còn hợp lệ lúc khóa đợt: đề nghị không vào đợt, màn hình nêu mã đề nghị.
@@ -291,7 +315,7 @@ Kế toán phụ trách nhận thông báo khi đợt thu của hợp đồng đ
 - **FR-003** (Implemented): Đề nghị thanh toán đầu vào MUST có trạng thái Nháp, Đang kiểm tra, Sẵn sàng phê duyệt, Đã phê duyệt, Đã từ chối, Đã thanh toán, Đã hủy. Chỉ kế toán phụ trách được kiểm tra, và cần ít nhất một chứng từ. Người có quyền duyệt thanh toán từ chối được đề nghị chưa vào đợt chi (kèm lý do) và huỷ được đề nghị Đã phê duyệt (kèm lý do).
 - **FR-004** (Implemented): Người lập, người tạo revision, người gửi, người kiểm tra và kế toán phụ trách MUST NOT duyệt đề nghị đó, kể cả qua người được ủy quyền. Người khóa đợt MUST NOT duyệt đợt đó. Server MUST thực thi.
 - **FR-005** (Implemented): Khi QS đã gắn bị thay thế, hệ thống MUST dừng kiểm tra, duyệt và chi. Revision MUST giữ bản trước, tài liệu và số hóa đơn, và MUST cần lý do.
-- **FR-006** (Implemented): VO MUST thuộc đúng một hợp đồng. VO công trường MUST có Nháp, Chờ Phòng CM, Đã kiểm tra, Đã duyệt, Bị trả lại; phụ lục hợp đồng có Nháp, Đã gửi duyệt, Đã duyệt, Từ chối. Chỉ VO và phụ lục Đã duyệt MUST làm đổi giá trị hiện tại.
+- **FR-006** (Implemented): VO MUST thuộc đúng một hợp đồng. VO công trường MUST có Nháp, Chờ Phòng CM, Đã kiểm tra, Đã duyệt, Bị trả lại. Phụ lục hợp đồng có Nháp, Đã gửi duyệt, Đã duyệt, Từ chối và Đã lưu trữ (FR-040). Chỉ VO và phụ lục Đã duyệt MUST làm đổi giá trị hiện tại.
 - **FR-007** (Implemented): VO từ công trường MUST theo ma trận: CHT hoặc QS lập, Phòng CM kiểm tra, PM của dự án (trong hạn mức B) hoặc BGĐ (mọi VO) phê duyệt. Hạn mức B MUST đọc từ **Cài đặt, Hạn mức duyệt phát sinh (B)** (VND, trước VAT), do ADMIN nhập (hiến pháp, Principle III). Giá trị so với B là trị tuyệt đối của tổng ròng (tăng trừ giảm) theo đơn giá trước VAT; bằng B thì PM duyệt.
 - **FR-008** (Implemented): Duyệt VO MUST tạo phiên bản BOQ mới đã duyệt. VO đổi giá với chủ đầu tư MUST tạo phụ lục Đã gửi duyệt. Phụ lục MUST chỉ cộng vào giá trị hiện tại sau khi được duyệt. VO MUST NOT sửa ngầm baseline hay BOQ gốc.
 - **FR-009** (Implemented): Người gửi một phụ lục MUST NOT duyệt hoặc từ chối phụ lục đó.
@@ -327,6 +351,9 @@ Kế toán phụ trách nhận thông báo khi đợt thu của hợp đồng đ
   - Đề nghị Đã phê duyệt mà vượt trần thì không ghi đã chi được và không có bước chuyển mới. Lối ra là các bước đã có: duyệt thêm phụ lục hợp đồng (khi trần là giá trị kế hoạch); duyệt đợt QS đầu vào thay thế, khi đó đề nghị tạo được revision (khi đề nghị gắn QS); hoặc hủy đề nghị. Thông báo lỗi MUST nêu các lối ra này.
 - **FR-038** (Implemented, #743): VO Đã duyệt có đổi giá với chủ đầu tư MUST ghi được xác nhận của chủ đầu tư: ngày xác nhận (bắt buộc, không sau hôm nay theo giờ công ty) và một tệp bản đã ký (bắt buộc, theo giới hạn dung lượng và loại tệp bị chặn của tài liệu dự án), lưu thành tài liệu dự án trong thư mục `02_HopDong`, cùng chỗ với tệp phụ lục hợp đồng. Người xem được VO (`construction.variation-orders.view` và xem được dự án) tải được tệp này. Người có quyền lập VO (`construction.variation-orders.create`) ghi, ghi lại và thu hồi được; đây là quyền có sẵn, không thêm quyền riêng (quyết định ngày 22/12/2026). Thu hồi MUST cần lý do ít nhất 3 ký tự (Opus 5.6 quyết định, chủ sở hữu ủy quyền ngày 22/12/2026). Mỗi lần ghi, ghi lại, thu hồi vào nhật ký kiểm toán kèm ngày, mã tài liệu trước đó và người thao tác. Dự án đã đóng hoặc đã hủy thì không ghi và không thu hồi được. Tệp đang gắn với VO không xóa được. Duyệt nội bộ và phụ lục được duyệt không thay xác nhận này. VO nội bộ không có xác nhận. Hộp thoại thu hồi MUST nói: đợt đang chờ sẽ bị kiểm lại, đợt đã được Phòng CM duyệt giữ nguyên. Quy tắc khối lượng ở `005-construction` FR-025.
 - **FR-039** (Implemented, #743): Server kiểm hai trần QS đầu vào ở cùng ba bước và cùng trạng thái đếm như FR-036, cho đề nghị có gắn QS, quy đổi như FR-035 (số của QS theo tiền tệ hợp đồng, số của đề nghị theo tiền tệ của chính nó) (Opus 5.6 quyết định, chủ sở hữu ủy quyền ngày 22/12/2026).
+- **FR-040** (Implemented, #739): Phụ lục hợp đồng ở mọi trạng thái được lưu trữ kèm lý do và khôi phục theo `010-platform` FR-022, FR-027 và FR-028. Lưu trữ và khôi phục phụ lục Đã gửi duyệt hoặc Đã duyệt MUST cần thêm quyền `crm.contracts.view.all`. Thiếu quyền trả `CONTRACT_APPENDIX_LOCKED_NEEDS_APPROVER`. Phiếu phát sinh, đợt QS hoặc phiên bản BOQ tham chiếu phụ lục MUST chặn lưu trữ (`CONTRACT_APPENDIX_IN_USE`). Thông báo nêu hồ sơ đang dùng. Phụ lục đã lưu trữ không được sửa, gửi, duyệt hoặc từ chối và không xuất hiện trong Chờ tôi duyệt. Dòng lưu trữ có nền xám, nhãn Đã lưu trữ, lý do và hạn khôi phục. Quyết định theo ủy quyền ngày 23/12/2026, chờ NICON xác nhận.
+- **FR-041** (Implemented, #739): Phụ lục đã lưu trữ MUST NOT tính vào giá trị hiện tại của hợp đồng, trần thanh toán, trần QS, báo cáo dự án và sổ theo dõi. Khôi phục MUST giữ trạng thái trước khi lưu trữ, người duyệt, ngày duyệt và tệp. Khoản điều chỉnh của phụ lục Đã duyệt được tính lại đúng một lần. Khoản đã chi giữ nguyên. Đề nghị chưa chi được kiểm lại trần khi duyệt và ghi đã chi (FR-035, FR-037). Lần khôi phục thứ hai MUST bị từ chối và giữ nguyên số liệu.
+- **FR-042** (Implemented, #739): Xóa vĩnh viễn chỉ áp dụng cho phụ lục đã lưu trữ và cần quyền `crm.contracts.appendix-purge`. Mặc định chỉ ADMIN và SUPER_ADMIN có quyền này. Người thực hiện xem ảnh hưởng và nhập mã gồm số hợp đồng và số phụ lục. Máy chủ kiểm token kế hoạch theo `010-platform` FR-010.
   - Chuỗi (quyết định ngày 22/12/2026): tổng đề nghị gắn đợt đang xét và mọi đợt nó thay thế MUST NOT vượt giá trị xác nhận của đợt hợp lệ, đã duyệt mới nhất trong chuỗi. Đợt thay thế còn chờ hoặc bị từ chối chưa đổi trần này.
   - Toàn hợp đồng: tổng đề nghị có gắn QS của hợp đồng MUST NOT vượt tổng giá trị xác nhận các đợt đầu vào hợp lệ (Phòng CM duyệt, còn hiệu lực, không phải đợt đảo). Tiền đã chi trên đợt bị đảo vẫn được tính, và thông báo nói điều đó (Opus 5.6 quyết định, chủ sở hữu ủy quyền ngày 22/12/2026).
   - Đề nghị MUST NOT gắn đợt đảo (Opus 5.6 quyết định, chủ sở hữu ủy quyền ngày 22/12/2026).

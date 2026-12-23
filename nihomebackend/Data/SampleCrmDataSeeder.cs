@@ -937,7 +937,7 @@ public static class SampleCrmDataSeeder
         });
     }
 
-    private const string SampleContractMarker = "[SAMPLE_CONTRACT]";
+    internal const string SampleContractMarker = "[SAMPLE_CONTRACT]";
     /// <summary>Approved lighting VO on the closed Tân Phúc sample; part of its settlement value.</summary>
     private const decimal SampleClosedContractVoValue = 18_000_000m;
 
@@ -1366,13 +1366,17 @@ public static class SampleCrmDataSeeder
     {
         foreach (var appendix in appendices)
         {
+            var key = AppendixSeedKey(contractId, appendix.VoNumber);
             if (!db.ContractAppendices.Any(existing => existing.ContractId == contractId
-                && existing.VoNumber == appendix.VoNumber))
+                    && existing.VoNumber == appendix.VoNumber) &&
+                !db.SeededRootDeletions.Any(item => item.ResourceType == nameof(ContractAppendix) && item.ResourceKey == key))
             {
                 db.ContractAppendices.Add(appendix);
             }
         }
     }
+
+    internal static string AppendixSeedKey(int contractId, int number) => $"{contractId}:{number}";
 
     /// <summary>
     /// Seed contract attachments — one signed-scan placeholder for every

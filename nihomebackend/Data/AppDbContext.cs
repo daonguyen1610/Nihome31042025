@@ -1319,7 +1319,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(v => v.OriginalFileName).HasMaxLength(300);
             b.Property(v => v.ContentType).HasMaxLength(150);
             b.Property(v => v.FilesJson).HasColumnType("nvarchar(max)");
-            b.Property(v => v.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(v => v.Status).HasConversion<string>().HasMaxLength(20).IsConcurrencyToken();
+            b.Property(v => v.ArchivedFromStatus).HasConversion<string>().HasMaxLength(20);
+            b.Property(v => v.ArchiveReason).HasMaxLength(500);
             b.Property(v => v.DecisionNote).HasMaxLength(1000);
             b.HasOne(v => v.Contract)
                 .WithMany()
@@ -1332,6 +1334,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasOne(v => v.DecidedBy)
                 .WithMany()
                 .HasForeignKey(v => v.DecidedByUserId)
+                .OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(v => v.ArchivedBy)
+                .WithMany()
+                .HasForeignKey(v => v.ArchivedByUserId)
                 .OnDelete(DeleteBehavior.NoAction);
             b.HasIndex(v => v.ContractId);
             b.HasIndex(v => new { v.ContractId, v.VoNumber }).IsUnique();

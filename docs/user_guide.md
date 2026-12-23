@@ -1022,6 +1022,14 @@ Hợp đồng không có Cơ hội hoặc báo giá vẫn ký được, chỉ kh
 - Quyết toán và thanh lý ghi nhận kết quả đã được duyệt ngoài hệ thống (QS lập, Kế toán xác nhận, BGĐ duyệt theo QT-06); hộp thoại liệt kê điều kiện còn thiếu kèm nút mở tab cần bổ sung. Biên bản quyết toán/thanh lý duy nhất của hợp đồng đã ở trạng thái đó không xóa được; tải bản thay thế trước. Hợp đồng trước đây ở trạng thái Hoàn thành được chuyển thành Đã quyết toán, chưa có ngày và giá trị quyết toán.
 - Tab lịch sử hợp đồng nằm sau các tab làm việc.
 
+**Lưu trữ phụ lục hợp đồng.** Mở tab **Phụ lục**, bấm **Lưu trữ phụ lục** và nhập lý do từ 3 đến 500 ký tự. Để lưu trữ nhiều phụ lục, chọn các dòng rồi bấm **Lưu trữ mục đã chọn** và nhập một lý do chung. Phụ lục đã gửi duyệt hoặc đã duyệt cần người có thêm quyền duyệt thực hiện. Nếu một phiếu phát sinh, đợt QS hoặc phiên bản BOQ đang dùng phụ lục, thông báo nêu hồ sơ liên quan.
+
+Dòng **Đã lưu trữ** có nền xám, lý do và hạn khôi phục. Bấm **Khôi phục phụ lục** trước hạn để lấy lại trạng thái, người duyệt, ngày duyệt và các tệp. Phụ lục đã gửi duyệt trở lại **Chờ tôi duyệt** sau khi khôi phục. Hệ thống lấy số ngày khôi phục từ **Cài đặt chung** ở lần lưu trữ, mặc định 30 ngày. Phụ lục hết hạn vẫn nằm trong lưu trữ.
+
+Khi lưu trữ phụ lục đã duyệt, giá trị hợp đồng, báo cáo, sổ theo dõi và các mức trần liên quan bỏ khoản điều chỉnh của phụ lục. Khôi phục tính lại khoản điều chỉnh đúng một lần. Khoản đã chi giữ nguyên. Khi duyệt hoặc ghi đã chi cho đề nghị còn lại, hệ thống dùng mức trần hiện tại.
+
+Người có quyền **Xóa vĩnh viễn phụ lục hợp đồng** mở dòng đã lưu trữ, xem ảnh hưởng và nhập đúng số hợp đồng kèm số phụ lục hiển thị trong hộp thoại. Mặc định quản trị viên và quản trị viên cấp cao có quyền này.
+
 **Đợt thanh toán.** Lập các đợt tạm ứng, theo giai đoạn, quyết toán. Với hợp đồng với khách, mỗi đợt có thể chọn **Mở khi khách nghiệm thu (BB-02)** một giai đoạn thiết kế (mỗi giai đoạn tối đa một đợt); lịch hiện "Chờ khách nghiệm thu …" hoặc "Đã mở theo BB-02 …". Đợt đã mở không đổi giai đoạn được. Đổi trạng thái đợt và kế toán phụ trách bằng thao tác trên đợt; sửa lịch vẫn giữ đợt và lịch sử. Đợt đã xử lý hoặc đã có đề nghị thanh toán không xóa được. Khi đợt thu của hợp đồng đầu ra chưa thu tới hạn, người phụ trách hợp đồng và kế toán được giao nhận một thông báo; đổi hạn thì có nhắc mới.
 
 **Tiến độ thực hiện hợp đồng** (tab **Tiến độ**, ngay sau tab Thông tin) có ba phần riêng, không gộp thành một % hoàn thành:

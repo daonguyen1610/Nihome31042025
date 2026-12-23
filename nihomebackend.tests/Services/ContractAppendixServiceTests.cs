@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NihomeBackend.Data;
@@ -18,10 +19,11 @@ public class ContractAppendixServiceTests : IDisposable
     private readonly Contract _contract;
     private readonly int _projectId;
     private readonly string _contentRoot;
+    private readonly string _databaseName = Guid.NewGuid().ToString();
 
     public ContractAppendixServiceTests()
     {
-        _db = DbContextFactory.Create();
+        _db = DbContextFactory.Create(_databaseName);
         _db.Customers.Add(new Customer { Name = "C", Type = CustomerType.Company });
         _db.SaveChanges();
         var customerId = _db.Customers.Single().Id;
@@ -215,39 +217,155 @@ public class ContractAppendixServiceTests : IDisposable
     [InlineData(ContractAppendixStatus.Submitted)]
     [InlineData(ContractAppendixStatus.Approved)]
     [InlineData(ContractAppendixStatus.Rejected)]
-    public async Task Delete_AnyStatus_RemovesAppendixAndPreservesContract(ContractAppendixStatus status)
+    public async Task ArchiveAndRestore_PreserveWorkflowAndFiles(ContractAppendixStatus status)
     {
         var request = Req();
-        request.FilePath = CreateManagedFile($"delete-{status}.pdf");
-        var vo = await _sut.CreateAsync(_contract.Id, request, 100, true);
-        var row = _db.ContractAppendices.Single(v => v.Id == vo!.Id);
-        row.Status = status;
-        await _db.SaveChangesAsync();
-        var customerId = _contract.CustomerId;
+        request.FilePath = CreateManagedFile($"restore-{status}.pdf");
+        var vo = (await _sut.CreateAsync(_contract.Id, request, 100, false))!;
+        if (status != ContractAppendixStatus.Draft)
+            vo = (await _sut.SubmitAsync(_contract.Id, vo.Id, 100, false))!;
+        if (status == ContractAppendixStatus.Approved)
+            vo = (await _sut.ApproveAsync(_contract.Id, vo.Id, "Approved", 200, true))!;
+        if (status == ContractAppendixStatus.Rejected)
+            vo = (await _sut.RejectAsync(_contract.Id, vo.Id, "Rejected", 200, true))!;
+        var needsApprover = status is ContractAppendixStatus.Approved or ContractAppendixStatus.Submitted;
+        var actor = needsApprover ? 200 : 100;
 
-        Assert.True(await _sut.DeleteAsync(_contract.Id, vo!.Id, 100, true));
+        Assert.True(await _sut.ArchiveAsync(_contract.Id, vo.Id, "  Test archive  ", actor, needsApprover));
+        var archived = (await _sut.GetAsync(_contract.Id, vo.Id, 100, false))!;
+        Assert.Equal(ContractAppendixStatus.Archived, archived.Status);
+        Assert.Equal(status, archived.ArchivedFromStatus);
+        Assert.Equal("Test archive", archived.ArchiveReason);
+        Assert.Equal("CONTRACT_APPENDIX_ALREADY_ARCHIVED", (await Assert.ThrowsAsync<ContractAppendixOperationException>(
+            () => _sut.ArchiveAsync(_contract.Id, vo.Id, "Again", actor, needsApprover))).Code);
+
+        var restored = (await _sut.RestoreAsync(_contract.Id, vo.Id, actor, needsApprover))!;
+        Assert.Equal(status, restored.Status);
+        Assert.Equal(vo.SubmittedByUserId, restored.SubmittedByUserId);
+        Assert.Equal(vo.SubmittedAt, restored.SubmittedAt);
+        Assert.Equal(vo.DecidedByUserId, restored.DecidedByUserId);
+        Assert.Equal(vo.DecidedAt, restored.DecidedAt);
+        Assert.Equal(vo.DecisionNote, restored.DecisionNote);
+        Assert.Equal(request.FilePath, Assert.Single(restored.Files).FilePath);
+        Assert.True(File.Exists(FullPath(request.FilePath)));
+        Assert.Null(restored.RestoreUntil);
+        Assert.Equal("CONTRACT_APPENDIX_NOT_ARCHIVED", (await Assert.ThrowsAsync<ContractAppendixOperationException>(
+            () => _sut.RestoreAsync(_contract.Id, vo.Id, actor, needsApprover))).Code);
+    }
+
+    [Fact]
+    public async Task Purge_DeletesArchivedFilesAndPreservesContract()
+    {
+        var request = Req();
+        request.FilePath = CreateManagedFile("purge.pdf");
+        var vo = (await _sut.CreateAsync(_contract.Id, request, 100, false))!;
+        await _sut.ArchiveAsync(_contract.Id, vo.Id, "Archive before deleting", 100, false);
+        var impact = (await _sut.GetDeletionImpactAsync(_contract.Id, vo.Id, 200, true))!;
+
+        Assert.True(await _sut.PurgeAsync(_contract.Id, vo.Id, new ConfirmDeletionRequest
+        {
+            PlanToken = impact.PlanToken,
+            Confirmation = impact.RequiredConfirmation,
+        }, 200, true));
         Assert.Empty(_db.ContractAppendices);
-        Assert.True(_db.Contracts.Any(c => c.Id == _contract.Id));
-        Assert.True(_db.Customers.Any(c => c.Id == customerId));
+        Assert.Single(_db.Contracts);
+        Assert.Single(_db.Customers);
         Assert.False(File.Exists(FullPath(request.FilePath)));
         _projectDocuments.Verify(staging => staging.StageExistingManagedFileDeleteAsync(
             _projectId, ProjectDocumentSourceModule.Crm, nameof(ContractAppendix), "file",
-            vo.Id, request.FilePath!, 100, It.IsAny<CancellationToken>()), Times.Once);
+            vo.Id, request.FilePath!, 200, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
-    public async Task Delete_MissingAppendix_ReturnsFalse()
+    public async Task Archive_StoresEffectiveRetentionAndExpiredAppendixCannotBeRestored()
     {
-        Assert.False(await _sut.DeleteAsync(_contract.Id, 99999, 100, true));
+        var first = (await _sut.CreateAsync(_contract.Id, Req(), 100, false))!;
+        await _sut.ArchiveAsync(_contract.Id, first.Id, "Original retention", 100, false);
+        _db.SiteSettings.Add(new SiteSettings { ArchiveRetentionDays = 10 });
+        await _db.SaveChangesAsync();
+        var second = (await _sut.CreateAsync(_contract.Id, Req(), 100, false))!;
+        await _sut.ArchiveAsync(_contract.Id, second.Id, "New retention", 100, false);
+
+        var rows = (await _sut.ListAsync(_contract.Id, 100, false))!;
+        Assert.Equal(TimeSpan.FromDays(30), rows[0].RestoreUntil - rows[0].ArchivedAt);
+        Assert.Equal(TimeSpan.FromDays(10), rows[1].RestoreUntil - rows[1].ArchivedAt);
+        var expired = _db.ContractAppendices.Single(item => item.Id == first.Id);
+        expired.RestoreUntil = DateTime.UtcNow.AddSeconds(-1);
+        await _db.SaveChangesAsync();
+        Assert.Equal("CONTRACT_APPENDIX_RESTORE_EXPIRED", (await Assert.ThrowsAsync<ContractAppendixOperationException>(
+            () => _sut.RestoreAsync(_contract.Id, first.Id, 100, false))).Code);
+        Assert.Equal(ContractAppendixStatus.Archived, expired.Status);
     }
 
     [Fact]
-    public async Task Delete_OtherOwnersContract_ReturnsFalse()
+    public async Task Archive_RejectsInvalidReasonAndBlocksWorkflowWhileArchived()
     {
-        var vo = await _sut.CreateAsync(_contract.Id, Req(), 100, true);
+        var vo = (await _sut.CreateAsync(_contract.Id, Req(), 100, false))!;
+        foreach (var invalid in new[] { " a ", new string('a', 501) })
+            Assert.Equal("CONTRACT_APPENDIX_ARCHIVE_REASON_INVALID", (await Assert.ThrowsAsync<ContractAppendixOperationException>(
+                () => _sut.ArchiveAsync(_contract.Id, vo.Id, invalid, 100, false))).Code);
+        Assert.True(await _sut.ArchiveAsync(_contract.Id, vo.Id, "Valid reason", 100, false));
 
-        Assert.False(await _sut.DeleteAsync(_contract.Id, vo!.Id, 999, canSeeAll: false));
-        Assert.Single(_db.ContractAppendices);
+        await Assert.ThrowsAsync<ContractAppendixOperationException>(() => _sut.UpdateAsync(_contract.Id, vo.Id, Req(), 100, false));
+        await Assert.ThrowsAsync<ContractAppendixOperationException>(() => _sut.SubmitAsync(_contract.Id, vo.Id, 100, false));
+        await Assert.ThrowsAsync<ContractAppendixOperationException>(() => _sut.ApproveAsync(_contract.Id, vo.Id, null, 200, true));
+        await Assert.ThrowsAsync<ContractAppendixOperationException>(() => _sut.RejectAsync(_contract.Id, vo.Id, "Rejected", 200, true));
+    }
+
+    [Fact]
+    public async Task ApprovalLoadedBeforeArchive_CannotOverwriteArchive()
+    {
+        var vo = (await _sut.CreateAsync(_contract.Id, Req(), 100, false))!;
+        await _sut.SubmitAsync(_contract.Id, vo.Id, 100, false);
+        await using var approverDb = DbContextFactory.Create(_databaseName);
+        _ = await approverDb.ContractAppendices.SingleAsync(item => item.Id == vo.Id);
+        var approver = new ContractAppendixService(approverDb, NullLogger<ContractAppendixService>.Instance,
+            _projectDocuments.Object, NoApprovers(approverDb));
+        await _sut.ArchiveAsync(_contract.Id, vo.Id, "Prior archive", 200, true);
+
+        await Assert.ThrowsAsync<CrmConcurrencyException>(() => approver.ApproveAsync(_contract.Id, vo.Id, null, 201, true));
+        Assert.Equal(ContractAppendixStatus.Archived, (await _sut.GetAsync(_contract.Id, vo.Id, 100, false))!.Status);
+    }
+
+    [Fact]
+    public async Task ArchivedSecondaryAttachment_RemainsReferencedForFileCleanup()
+    {
+        var request = Req();
+        request.Files = [new() { FilePath = "/files/contracts/primary.pdf" }, new() { FilePath = "/files/contracts/secondary.pdf" }];
+        var vo = (await _sut.CreateAsync(_contract.Id, request, 100, false))!;
+        await _sut.ArchiveAsync(_contract.Id, vo.Id, "Keep both files", 100, false);
+
+        var referenced = await ReferencedManagedFiles.GetAsync(_db);
+        Assert.Contains("/files/contracts/primary.pdf", referenced);
+        Assert.Contains("/files/contracts/secondary.pdf", referenced);
+    }
+
+    [Theory]
+    [InlineData("VO", "VO-1")]
+    [InlineData("QS", "QS-01")]
+    [InlineData("BOQ", "BOQ #1")]
+    public async Task Archive_RejectsReferencesAndNamesTheRecord(string referenceType, string label)
+    {
+        var vo = (await _sut.CreateAsync(_contract.Id, Req(), 100, false))!;
+        switch (referenceType)
+        {
+            case "VO":
+                _db.VariationOrders.Add(new VariationOrder { ContractAppendixId = vo.Id, Number = 1, Title = "Extra work" });
+                break;
+            case "QS":
+                _db.ConstructionQsBatches.Add(new ConstructionQsBatch { ContractAppendixId = vo.Id, Code = label });
+                break;
+            case "BOQ":
+                _db.ProjectBoqRevisions.Add(new ProjectBoqRevision { SourceContractAppendixId = vo.Id, RevisionNumber = 1 });
+                break;
+        }
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ContractAppendixOperationException>(
+            () => _sut.ArchiveAsync(_contract.Id, vo.Id, "Archive adjustment", 100, false));
+        Assert.Equal("CONTRACT_APPENDIX_IN_USE", error.Code);
+        Assert.Contains(label, error.Message);
+        Assert.Equal(ContractAppendixStatus.Draft, _db.ContractAppendices.Single().Status);
     }
 
     [Fact]

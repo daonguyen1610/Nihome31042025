@@ -1909,6 +1909,21 @@ dòng đó hoặc giữ migration.
   án trả `400 SITE_DIARY_DATE_TAKEN`, kể cả khi hai người lưu cùng ngày cùng lúc. Tiến độ CM
   tìm công việc cha theo WBS trên cả Dự án, nên hai nhiệm vụ trùng WBS trả `CM_SCHEDULE_wbsDuplicate`.
 
+**Lưu trữ phụ lục hợp đồng (FR-040 đến FR-042, #739).** Danh sách cần `crm.contracts.view` và giữ phạm vi đọc hợp đồng. Danh sách trả cả bản lưu trữ, kèm `archivedFromStatus`, `archivedAt`, `archivedByName`, `archiveReason` và `restoreUntil`. Các thao tác bên dưới áp dụng cho hợp đồng mình phụ trách hoặc khi có `crm.contracts.view.all`. Ngoài phạm vi trả `404`.
+
+| Yêu cầu | Quyền | Kết quả |
+|---|---|---|
+| `POST /api/contracts/{id}/appendices/{voId}/archive` với `{ reason }` | `crm.contracts.appendix-archive` | `204`. Lý do sau khi cắt khoảng trắng cần từ 3 đến 500 ký tự (`400 CONTRACT_APPENDIX_ARCHIVE_REASON_INVALID`). Đã lưu trữ trả `409 CONTRACT_APPENDIX_ALREADY_ARCHIVED`. Phiếu phát sinh, đợt QS hoặc phiên bản BOQ đang dùng phụ lục trả `409 CONTRACT_APPENDIX_IN_USE` với tên hồ sơ trong `params.records`. |
+| `POST /api/contracts/{id}/appendices/{voId}/restore` | `crm.contracts.appendix-restore` | `200` kèm phụ lục. Bản còn dùng trả `400 CONTRACT_APPENDIX_NOT_ARCHIVED`. Quá hạn trả `409 CONTRACT_APPENDIX_RESTORE_EXPIRED`. |
+| `GET /api/contracts/{id}/appendices/{voId}/deletion-impact` | `crm.contracts.appendix-purge` | `DeletionImpactResponse` cho bản đã lưu trữ. Bản còn dùng trả `400 CONTRACT_APPENDIX_NOT_ARCHIVED`. |
+| `DELETE /api/contracts/{id}/appendices/{voId}` với `{ planToken, confirmation }` | `crm.contracts.appendix-purge` | `204`. Nhập số hợp đồng và số phụ lục theo dạng `HD-001 #2`. Mã sai trả `400 CONTRACT_APPENDIX_CONFIRMATION_MISMATCH`. Kế hoạch cũ trả `409 CONTRACT_APPENDIX_DELETION_PLAN_CHANGED`. Mục chặn trả `409 CONTRACT_APPENDIX_DELETION_BLOCKED`. |
+
+Lưu trữ và khôi phục phụ lục Đã gửi duyệt hoặc Đã duyệt cần thêm `crm.contracts.view.all`. Thiếu quyền trả `403 CONTRACT_APPENDIX_LOCKED_NEEDS_APPROVER`. Lưu trữ chụp hạn từ `SiteSettingsService.GetArchiveRetentionDaysAsync`. Khôi phục trả trạng thái trước khi lưu trữ, giữ nguyên dữ liệu duyệt và tệp, và không gửi lại email yêu cầu duyệt. Các phép tính giá trị dùng phụ lục `Approved`. Số phụ lục của hợp đồng bỏ các dòng `Archived`.
+
+Ba thao tác chạy trong giao dịch Serializable. Xóa vĩnh viễn tính lại ảnh hưởng trong giao dịch và dùng dịch vụ tài liệu để xếp dọn bản đồng bộ. Nhật ký ghi `contract.vo.archive`, `contract.vo.restore` hoặc `contract.vo.purge` cùng lý do, hạn và trạng thái trước khi lưu trữ.
+
+Migration cho `contract_appendices` thêm năm cột cho phép null gồm `ArchivedFromStatus` (`nvarchar(20)`), `ArchivedAt` và `RestoreUntil` (`datetime2`), `ArchivedByUserId` (`int`, chỉ mục và khóa ngoại `NoAction` tới `users.Id`), và `ArchiveReason` (`nvarchar(500)`). `Status` giữ `nvarchar(20)`, nhận giá trị `Archived` và được EF dùng để kiểm tra cập nhật đồng thời. Dữ liệu cũ giữ các cột mới là null. `Down` cần dừng bằng `THROW` khi còn dòng `Status = 'Archived'`.
+
 **Lưu trữ nhật ký công trường (FR-070).** `GET /api/site-diaries` nhận `archived=true|false`
 (mặc định `false`). `statusCounts` dùng cùng bộ lọc lưu trữ. Mỗi dòng và
 `GET /api/site-diaries/{id}` trả `archivedAt`, `archivedByName`, `archiveReason`,

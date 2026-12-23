@@ -39,3 +39,8 @@ public class ContractAppendixDecisionRequest
     [StringLength(1000)]
     public string? Note { get; set; }
 }
+
+public sealed class ArchiveContractAppendixRequest
+{
+    public string? Reason { get; set; }
+}
