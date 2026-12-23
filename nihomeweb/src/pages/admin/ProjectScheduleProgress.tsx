@@ -146,7 +146,11 @@ export function ScheduleProgressSummary({
           />
         )}
         {quantity.state !== "Hidden" && (
-          <Figure label={key("quantity.label")} value={quantityValue} hint={key("quantity.hintWithVariations")} />
+          <Figure
+            label={key("quantity.label")}
+            value={quantityValue}
+            hint={key("quantity.hintWithVariations")}
+          />
         )}
       </dl>
       <ul className="space-y-1 text-xs text-muted-foreground">
