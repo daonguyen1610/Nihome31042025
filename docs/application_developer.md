@@ -4739,11 +4739,11 @@ Routes under `/api/punch-items/{id}`. Every route first checks that the caller m
 | `GET /evidence` | `construction.punch.view` | `locked`, `files`, `pins` (newest first), `drawings` (released IFC items that accept a new pin) |
 | `POST /evidence` | `construction.punch.manage` | multipart `file` and `reopenCycle`; JPG, PNG, MP4, MOV up to 100 MB; `204`; the same bytes in the same reopen cycle are not added twice |
 | `GET /evidence/{evidenceId}/content` | `construction.punch.view` | file bytes |
-| `POST /pins` | `construction.punch.manage` | `{ ifcReleaseItemId, reopenCycle, page, x, y }`, `reopenCycle` is the item's `reopenCount` the screen showed, `x` and `y` are page fractions from 0 to 1; `204` |
+| `POST /pins` | `construction.punch.manage` | `{ ifcReleaseItemId, reopenCycle, lastPinId?, page, x, y }`, `lastPinId` is the newest pin the screen showed, `reopenCycle` is the item's `reopenCount` the screen showed, `x` and `y` are page fractions from 0 to 1; `204` |
 | `GET /plans/{ifcReleaseItemId}/content` | `construction.punch.view` | released drawing bytes, checked against the release SHA-256 |
 
 Error codes: `PUNCH_EVIDENCE_INVALID`, `PUNCH_PIN_INVALID`, `PUNCH_LOCKED`, `PUNCH_CYCLE_CHANGED` (the item was reopened after the screen was opened; reload and send again), `PUNCH_CHANGED` (`409`), `PUNCH_EVIDENCE_MISSING` (`409`), `DRIVE_FILE_MISSING` (`409`), `IFC_RELEASED_FILE_CHANGED` (`409`).
 
 `drawings` lists only current released items that have a file other than DWG and a release checksum; `POST /pins` accepts no other item, and `page`, `x` and `y` are required. A retried upload or pin changes nothing and writes no audit entry. A drawing stored as an image takes page 1 only. `GET /api/punch-items` also takes `dueFrom` and `dueTo` (deadline range, both ends included).
 
-Evidence files are project documents (category `ConstructionAcceptance`, source module `Construction`). Tables `punch_evidence` and `punch_pins` are append-only while the item exists; a punch item with any of those rows cannot be deleted (`PUNCH_HAS_HISTORY`, listed in `failures` on bulk delete); deleting a Project removes the rows together with its documents; deleting a design dossier removes the pins on its drawings.
+Evidence files are project documents (category `ConstructionAcceptance`, source module `Construction`). Tables `punch_evidence` and `punch_pins` are append-only while the item exists; a punch item with any of those rows cannot be deleted (`PUNCH_HAS_HISTORY`, listed in `failures` on bulk delete); deleting a Project removes the rows together with its documents; a design dossier whose drawings carry pins cannot be deleted, it is closed with a reason.

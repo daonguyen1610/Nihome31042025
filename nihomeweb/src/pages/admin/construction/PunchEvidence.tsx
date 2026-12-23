@@ -308,6 +308,7 @@ export function PunchEvidence({
                     drawing={drawing}
                     save={{
                       reopenCycle: item.reopenCount,
+                      lastPinId: data.pins[0]?.id,
                       onSaving: () => setPinSaved(false),
                       onSaved: async () => {
                         setPinSaved(true);

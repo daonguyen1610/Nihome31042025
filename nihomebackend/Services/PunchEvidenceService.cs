@@ -36,8 +36,15 @@ public class PunchEvidenceService(
     public const string LockedCode = "PUNCH_LOCKED";
     public const string CycleChangedCode = "PUNCH_CYCLE_CHANGED";
 
-    private static readonly IReadOnlySet<string> Extensions =
-        new HashSet<string>(StringComparer.Ordinal) { ".jpg", ".jpeg", ".png", ".mp4", ".mov" };
+    private static readonly IReadOnlyDictionary<string, string> MediaTypes =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [".jpg"] = "image/jpeg",
+            [".jpeg"] = "image/jpeg",
+            [".png"] = "image/png",
+            [".mp4"] = "video/mp4",
+            [".mov"] = "video/quicktime",
+        };
 
     public async Task<PunchEvidenceResponse?> GetAsync(int punchId, IReadOnlySet<int> visibleDossierIds, CancellationToken ct = default)
     {
@@ -113,7 +120,10 @@ public class PunchEvidenceService(
             }, callerUserId, canSeeAll: true, ct);
             if (document is null) return null;
             // Read from the tracked row: a query here could be cancelled and leave the stored file behind.
-            uploaded = (document.Id, db.ProjectDocuments.Local.Single(x => x.Id == document.Id).LocalPath);
+            var stored = db.ProjectDocuments.Local.Single(x => x.Id == document.Id);
+            // The browser declares the type; a preview must never open the file as a page.
+            stored.ContentType = MediaTypes[Path.GetExtension(file.FileName).ToLowerInvariant()];
+            uploaded = (document.Id, stored.LocalPath);
             db.PunchEvidence.Add(new PunchEvidence
             {
                 PunchItemId = punch.Id,
@@ -217,10 +227,14 @@ public class PunchEvidenceService(
         var y = Math.Round(request.Y, 6, MidpointRounding.AwayFromZero);
         // Read outside the transaction below: serializable range locks on the pins would deadlock two punches
         // pinned at the same moment.
-        var last = await db.PunchPins.AsNoTracking().Where(pin => pin.PunchItemId == punchId)
-            .OrderByDescending(pin => pin.Id).FirstOrDefaultAsync(ct);
-        if (last is not null && last.IfcReleaseItemId == request.IfcReleaseItemId && last.Page == request.Page &&
-            last.X == x && last.Y == y && last.ReopenCycle == punch.ReopenCount)
+        // A resend repeats a pin that is either the newest one or was saved after the screen was loaded,
+        // even when someone else pinned in between. Pinning an older spot again is a new pin.
+        var seenPinId = request.LastPinId ?? 0;
+        if (await db.PunchPins.AnyAsync(pin => pin.PunchItemId == punchId && pin.ReopenCycle == punch.ReopenCount &&
+                pin.IfcReleaseItemId == request.IfcReleaseItemId && pin.Page == request.Page &&
+                pin.X == x && pin.Y == y &&
+                (pin.Id > seenPinId ||
+                    pin.Id == db.PunchPins.Where(other => other.PunchItemId == punchId).Max(other => other.Id)), ct))
             return false;
 
         // Serializable keeps a new Rev from replacing the drawing between this check and the save.
@@ -285,7 +299,7 @@ public class PunchEvidenceService(
     {
         var extension = Path.GetExtension(file?.FileName ?? string.Empty).ToLowerInvariant();
         if (file is null || file.Length == 0 || file.Length > ProjectDocumentStorageService.MaxFileSize ||
-            !Extensions.Contains(extension) ||
+            !MediaTypes.ContainsKey(extension) ||
             !await SurveyMediaStorageService.HasExpectedSignatureAsync(file, extension, ct))
             throw new PunchItemOperationException(
                 "Chỉ nhận ảnh JPG, PNG hoặc video MP4, MOV còn nguyên vẹn, tối đa 100 MB mỗi tệp.", FileInvalidCode);
@@ -301,7 +315,7 @@ public class PunchEvidenceService(
     {
         if (IsLocked(punch))
             throw new PunchItemOperationException(
-                "Lỗi đã xác nhận hoặc đã huỷ nên không thêm ảnh, video hay ghim được. Mở lại lỗi trước.", LockedCode);
+                "Lỗi đã xác nhận hoặc đã huỷ nên không thêm ảnh, video hay ghim được. Lỗi đã xác nhận thì mở lại trước, lỗi đã huỷ thì tạo lỗi mới.", LockedCode);
     }
 
     /// <summary>A screen opened before a reopen must not add to the new cycle.</summary>

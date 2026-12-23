@@ -273,7 +273,7 @@ export const constructionApi = {
   },
   getPunchEvidenceContent: (id: number, evidenceId: number) =>
     api.get<Blob>(`/punch-items/${id}/evidence/${evidenceId}/content`, { responseType: "blob" }),
-  setPunchPin: (id: number, position: PunchPinPosition) =>
+  setPunchPin: (id: number, position: PunchPinPosition & { lastPinId?: number }) =>
     api.post<void>(`/punch-items/${id}/pins`, position),
   getPunchPlan: (id: number, itemId: number, signal: AbortSignal) =>
     api.get<Blob>(`/punch-items/${id}/plans/${itemId}/content`, {

@@ -253,6 +253,37 @@ public class PunchEvidenceControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Pin_ResentAfterAnotherPin_IsNotSavedAgain()
+    {
+        var punch = await CreatePunchAsPmAsync();
+        var itemId = await CreateReleasedDrawingAsync(punch.ProjectId);
+
+        foreach (var x in new[] { 0.2m, 0.3m, 0.2m })
+            (await PinAsync(punch.Id, itemId, x)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await WithDbAsync(db => db.PunchPins.CountAsync(pin => pin.PunchItemId == punch.Id))).Should().Be(2);
+
+        // The screen now shows both pins, so choosing the first spot again is deliberate.
+        var newest = await WithDbAsync(db => db.PunchPins.Where(pin => pin.PunchItemId == punch.Id).MaxAsync(pin => pin.Id));
+        (await PinAsync(punch.Id, itemId, 0.2m, lastPinId: newest)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await WithDbAsync(db => db.PunchPins.CountAsync(pin => pin.PunchItemId == punch.Id))).Should().Be(3);
+    }
+
+    [Fact]
+    public async Task Upload_DeclaredAsAWebPage_IsServedAsTheImageItIs()
+    {
+        var punch = await CreatePunchAsPmAsync();
+        (await UploadAsync(punch.Id, Jpeg, "crack.jpg", declaredType: "text/html")).StatusCode
+            .Should().Be(HttpStatusCode.NoContent);
+        var evidenceId = (await EvidenceAsync(punch.Id)).GetProperty("files")[0].GetProperty("id").GetInt32();
+
+        var served = await Client.GetAsync($"/api/punch-items/{punch.Id}/evidence/{evidenceId}/content");
+
+        served.Content.Headers.ContentType!.MediaType.Should().Be("image/jpeg");
+    }
+
+    [Fact]
     public async Task Pin_RefusesADwg_AndARequestWithoutCoordinates()
     {
         var punch = await CreatePunchAsPmAsync();
@@ -354,17 +385,19 @@ public class PunchEvidenceControllerTests : IntegrationTestBase
         });
     }
 
-    private Task<HttpResponseMessage> UploadAsync(int punchId, byte[] bytes, string name, int cycle = 0)
+    private Task<HttpResponseMessage> UploadAsync(int punchId, byte[] bytes, string name, int cycle = 0,
+        string declaredType = "image/jpeg")
     {
         var file = new ByteArrayContent(bytes);
-        file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+        file.Headers.ContentType = new MediaTypeHeaderValue(declaredType);
         return Client.PostAsync($"/api/punch-items/{punchId}/evidence", new MultipartFormDataContent
             { { file, "file", name }, { new StringContent(cycle.ToString()), "reopenCycle" } });
     }
 
-    private Task<HttpResponseMessage> PinAsync(int punchId, int itemId, decimal x, int cycle = 0, int page = 1) =>
+    private Task<HttpResponseMessage> PinAsync(
+        int punchId, int itemId, decimal x, int cycle = 0, int page = 1, int? lastPinId = null) =>
         Client.PostAsJsonAsync($"/api/punch-items/{punchId}/pins",
-            new { ifcReleaseItemId = itemId, reopenCycle = cycle, page, x, y = 0.4m });
+            new { ifcReleaseItemId = itemId, reopenCycle = cycle, lastPinId, page, x, y = 0.4m });
 
     private async Task<JsonElement> EvidenceAsync(int punchId)
     {

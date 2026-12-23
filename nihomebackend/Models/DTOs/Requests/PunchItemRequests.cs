@@ -7,6 +7,8 @@ public class SetPunchPinRequest
     /// <summary>The reopen cycle the screen showed; a stale screen is refused.</summary>
     [JsonRequired]
     public int ReopenCycle { get; set; }
+    /// <summary>The newest pin the screen showed, to tell a resend from pinning an old spot again.</summary>
+    public int? LastPinId { get; set; }
     [JsonRequired]
     public int Page { get; set; } = 1;
     [JsonRequired]
