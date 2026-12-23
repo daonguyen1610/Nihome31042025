@@ -2217,10 +2217,7 @@ const DepartmentWorkPackages = () => {
                 // The saved confirmer stays selectable; the server accepts an unchanged one.
                 options={approverCandidates
                   .filter(
-                    (user) =>
-                      taskEditing?.meetingSource ||
-                      user.userId === taskEditing?.approverUserId ||
-                      canConfirm(user),
+                    (user) => user.userId === taskEditing?.approverUserId || canConfirm(user),
                   )
                   .map((user) => personOption(user, t))}
               />

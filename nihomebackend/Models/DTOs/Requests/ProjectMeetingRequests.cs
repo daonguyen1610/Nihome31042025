@@ -27,5 +27,7 @@ public sealed class ProjectMeetingTaskRequest
     /// <summary>The item of the released schedule; required once the Project has one (001 FR-019).</summary>
     public Guid? ProjectScheduleNodeId { get; set; }
 
+    [System.ComponentModel.DataAnnotations.MaxLength(NihomeBackend.Models.ProjectScheduleOverrun.MaxReasonLength,
+        ErrorMessage = "Lý do vượt tiến độ tối đa 500 ký tự.")]
     public string? ScheduleOverrunReason { get; set; }
 }

@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useScheduleOverrunPrompt } from "@/components/admin/schedule/useScheduleOverrunPrompt";
+import { PageError } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,11 +24,12 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
+import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
 import { useUiError } from "@/hooks/useUiError";
 import { newIdempotencyKey } from "@/lib/api";
 import { formatNumber, todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
-import { personOption } from "@/lib/people";
+import { personOption, reachableWhen } from "@/lib/people";
 import { publishedScheduleItems } from "@/lib/scheduleFrame";
 import { operationalProjectsApi } from "@/services/admin/operationalProjectsApi";
 import {
@@ -282,15 +284,21 @@ export function MeetingTaskForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { withReason, dialog } = useScheduleOverrunPrompt();
+  const emailOn = useApprovalEmailSwitches();
+  const canConfirm = reachableWhen(emailOn("work-task.confirm-requested"));
   const userId = useAppSelector((state) => state.auth.user?.userId);
-  const { data: projectSchedule, isPending: loadingSchedule } = useQuery({
+  const schedule = useQuery({
     queryKey: ["meeting-assignment-schedule", projectId, userId],
     queryFn: async () => (await operationalProjectsApi.getProjectSchedule(projectId)).data,
     retry: false,
   });
+  const projectSchedule = schedule.data;
+  const scheduleReady = schedule.isSuccess && !schedule.isFetching;
   const scheduleItems = publishedScheduleItems(projectSchedule);
   const selectedItem = scheduleItems.find(({ nodeId }) => nodeId === scheduleNodeId);
-  const eligibleConfirmers = confirmers.filter(({ id }) => String(id) !== assignee);
+  const otherConfirmers = confirmers.filter(({ id }) => String(id) !== assignee);
+  const eligibleConfirmers = otherConfirmers.filter(canConfirm);
+  const hiddenConfirmers = otherConfirmers.filter((person) => !canConfirm(person));
   const hasAssignee = assignees.some(({ id }) => String(id) === assignee);
   const hasConfirmer = eligibleConfirmers.some(({ id }) => String(id) === confirmer);
 
@@ -299,7 +307,7 @@ export function MeetingTaskForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || loadingSchedule) return;
+    if (busy || !scheduleReady) return;
     if (!hasAssignee) return setError(t("meetings.chooseAssignee"));
     if (!hasConfirmer) return setError(t("meetings.chooseConfirmer"));
     if (!dueOn || dueOn < today) return setError(t("meetings.error.due"));
@@ -333,7 +341,7 @@ export function MeetingTaskForm({
       description={conclusion.text}
       saveLabel={t("meetings.assign")}
       busy={busy}
-      disabled={loadingSchedule || !assignees.length || !eligibleConfirmers.length}
+      disabled={!scheduleReady || !assignees.length || !eligibleConfirmers.length}
       error={error}
       onClose={onClose}
       onSubmit={submit}
@@ -353,12 +361,31 @@ export function MeetingTaskForm({
       <MeetingPersonSelect
         label={t("meetings.confirmer")}
         placeholder={t("meetings.chooseConfirmer")}
-        empty={t(confirmers.length ? "meetings.noOtherConfirmer" : "meetings.noConfirmers")}
+        empty={
+          otherConfirmers.length
+            ? undefined
+            : t(confirmers.length ? "meetings.noOtherConfirmer" : "meetings.noConfirmers")
+        }
         people={eligibleConfirmers}
         value={confirmer}
         onChange={setConfirmer}
         disabled={busy}
       />
+      {hiddenConfirmers.length > 0 && (
+        <p role="alert" className="text-xs text-destructive">
+          {t("contracts.review.noEmailHidden", {
+            names: hiddenConfirmers.map((person) => person.name).join(", "),
+          })}
+        </p>
+      )}
+      {!scheduleReady &&
+        (schedule.isError && !schedule.isFetching ? (
+          <PageError message={uiError(schedule.error)} onRetry={() => void schedule.refetch()} />
+        ) : (
+          <p role="status" className="text-sm text-muted-foreground">
+            {t("common.loading")}
+          </p>
+        ))}
       {projectSchedule?.publishedRevisionId && (
         <FieldScope className="space-y-1.5">
           <Label>
@@ -417,7 +444,7 @@ function MeetingPersonSelect({
 }: {
   label: string;
   placeholder: string;
-  empty: string;
+  empty?: string;
   people: MeetingPerson[];
   value: string;
   onChange: (value: string) => void;
@@ -438,7 +465,7 @@ function MeetingPersonSelect({
         placeholder={placeholder}
         className="text-base sm:text-sm"
       />
-      {!people.length && <p className="text-sm text-muted-foreground">{empty}</p>}
+      {!people.length && empty && <p className="text-sm text-muted-foreground">{empty}</p>}
     </FieldScope>
   );
 }

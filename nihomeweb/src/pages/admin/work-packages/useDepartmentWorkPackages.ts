@@ -700,7 +700,6 @@ export function useDepartmentWorkPackages() {
       ? (meetingSource.confirmers ?? []).map((person) => ({
           ...person,
           userId: person.id,
-          email: undefined,
         }))
       : taskUsers;
     const candidates = people.filter((user) => user.userId !== taskForm.assigneeUserId);
@@ -733,13 +732,12 @@ export function useDepartmentWorkPackages() {
   );
   const approversWithoutEmail = useMemo(
     () =>
-      taskEditing?.meetingSource
-        ? []
-        : mergePeople([
-            ...approverCandidates,
-            ...(leadUser && leadUser.userId !== taskForm.assigneeUserId ? [leadUser] : []),
-            // The saved confirmer is not hidden, so the warning does not name them.
-          ]).filter((user) => !canConfirm(user) && user.userId !== taskEditing?.approverUserId),
+      mergePeople([
+        ...approverCandidates,
+        ...(!taskEditing?.meetingSource && leadUser && leadUser.userId !== taskForm.assigneeUserId
+          ? [leadUser]
+          : []),
+      ]).filter((user) => !canConfirm(user) && user.userId !== taskEditing?.approverUserId),
     [approverCandidates, leadUser, taskForm.assigneeUserId, taskEditing, canConfirm],
   );
   const orderedTasks = useMemo(() => {

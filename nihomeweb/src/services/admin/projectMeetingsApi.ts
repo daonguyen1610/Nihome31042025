@@ -12,6 +12,7 @@ export interface MeetingSource {
 export interface MeetingPerson {
   id: number;
   name: string;
+  email: string | null;
   roleLabelKey: string | null;
   roleName: string | null;
   departmentId: number | null;

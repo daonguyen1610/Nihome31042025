@@ -284,7 +284,8 @@ public sealed class ProjectMeetingService(
                 user.RoleEntity == null ? null : user.RoleEntity.LabelKey,
                 user.RoleEntity == null ? null : user.RoleEntity.Name,
                 user.DepartmentRoleGroupId,
-                user.Department == null ? null : user.Department.LabelKey))
+                user.Department == null ? null : user.Department.LabelKey,
+                user.Email))
             .ToListAsync(ct);
 
     private sealed record MinuteValues(DateOnly MeetingDate, string Title, string? Attendees, string? Content, List<string> Conclusions);

@@ -70,7 +70,7 @@ public sealed partial class DepartmentWorkPackageService(
         var departmentManager = await permissions.HasAsync(callerUserId, ManagePermission, ct);
         var clock = await DisplayClockAsync(ct);
         var items = rows.Select(item => MapPackage(item, callerUserId, admin, callerGroupId, departmentManager, clock)).ToList();
-        await AttachFramesAsync(rows, items, ct);
+        await AttachFramesAsync(rows, items, ct, forList: true);
         return new DepartmentWorkPackageListResponse
         {
             Page = page,
@@ -1656,7 +1656,8 @@ public sealed partial class DepartmentWorkPackageService(
     }
 
     /// <summary>The way back from a task to the meeting minutes it came from.</summary>
-    private async Task AttachMeetingSourcesAsync(IReadOnlyCollection<DepartmentWorkTaskResponse> tasks, CancellationToken ct)
+    private async Task AttachMeetingSourcesAsync(
+        IReadOnlyCollection<DepartmentWorkTaskResponse> tasks, CancellationToken ct, bool withConfirmers = true)
     {
         var ids = tasks.Select(task => task.Id).ToList();
         var sources = await db.DepartmentWorkTasks.AsNoTracking()
@@ -1670,12 +1671,13 @@ public sealed partial class DepartmentWorkPackageService(
                 task.SourceMeetingConclusion.Minute.MeetingDate,
             }).ToDictionaryAsync(row => row.Id, ct);
         var confirmers = new Dictionary<int, List<MeetingPersonOption>>();
-        foreach (var projectId in sources.Values.Select(row => row.OperationalProjectId).Distinct())
+        foreach (var projectId in withConfirmers ? sources.Values.Select(row => row.OperationalProjectId).Distinct() : [])
             confirmers[projectId] = await ProjectMeetingService.ConfirmersAsync(db, permissions, projectId, ct);
         foreach (var task in tasks)
             task.MeetingSource = sources.TryGetValue(task.Id, out var row)
                 ? new MeetingSourceResponse(
-                    row.MinuteId, row.OperationalProjectId, row.Title, row.MeetingDate, confirmers[row.OperationalProjectId])
+                    row.MinuteId, row.OperationalProjectId, row.Title, row.MeetingDate,
+                    confirmers.GetValueOrDefault(row.OperationalProjectId) ?? [])
                 : null;
     }
 
@@ -1690,13 +1692,14 @@ public sealed partial class DepartmentWorkPackageService(
 
     private async Task AttachFramesAsync(
         IReadOnlyList<DepartmentWorkPackage> packages, IReadOnlyList<DepartmentWorkPackageResponse> responses,
-        CancellationToken ct)
+        CancellationToken ct, bool forList = false)
     {
         var states = await ProjectScheduleFrame.StatesAsync(db, TaskPrioritySources.WorkTask,
             packages.SelectMany(package => FrameRows(package, package.Tasks)).ToList(), ct);
         foreach (var task in responses.SelectMany(response => response.Tasks))
             task.ScheduleFrame = states.GetValueOrDefault(task.Id);
-        await AttachMeetingSourcesAsync(responses.SelectMany(response => response.Tasks).ToList(), ct);
+        // The confirmer picker belongs to the open package; a list has no use for it.
+        await AttachMeetingSourcesAsync(responses.SelectMany(response => response.Tasks).ToList(), ct, !forList);
     }
 
     /// <summary>

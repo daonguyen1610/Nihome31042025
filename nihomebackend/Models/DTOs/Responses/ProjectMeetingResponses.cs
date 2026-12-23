@@ -6,7 +6,8 @@ public sealed record MeetingSourceResponse(int MinuteId, int OperationalProjectI
 
 /// <summary>The role and department tell apart people with similar names in the pickers.</summary>
 public sealed record MeetingPersonOption(
-    int Id, string Name, string? RoleLabelKey, string? RoleName, int? DepartmentId, string? DepartmentLabelKey);
+    int Id, string Name, string? RoleLabelKey, string? RoleName, int? DepartmentId, string? DepartmentLabelKey,
+    string? Email);
 
 /// <summary>The people lists are empty unless the caller may write minutes of this Project.</summary>
 public sealed record ProjectMeetingListResponse(
