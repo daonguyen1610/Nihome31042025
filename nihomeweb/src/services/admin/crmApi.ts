@@ -158,6 +158,7 @@ export const crmApi = {
     const q = new URLSearchParams();
     if (params.vendorType) q.append("vendorType", params.vendorType);
     if (params.isActive != null) q.append("isActive", String(params.isActive));
+    if (params.isApproved != null) q.append("isApproved", String(params.isApproved));
     if (params.search) q.append("search", params.search);
     if (params.sortBy) q.append("sortBy", params.sortBy);
     if (params.sortDirection) q.append("sortDirection", params.sortDirection);
@@ -170,6 +171,8 @@ export const crmApi = {
   createVendor: (body: CreateVendorRequest) => api.post<VendorResponse>("/vendors", body),
   updateVendor: (id: number, body: UpdateVendorRequest) =>
     api.put<VendorResponse>(`/vendors/${id}`, body),
+  setVendorApproval: (id: number, approve: boolean, body: { note: string; rowVersion: string }) =>
+    api.post<VendorResponse>(`/vendors/${id}/${approve ? "approve" : "revoke"}`, body),
   getVendorDeletionImpact: (id: number) =>
     api.get<DeletionImpactResponse>(`/vendors/${id}/deletion-impact`),
   deleteVendor: (id: number, body: ConfirmDeletionRequest) =>

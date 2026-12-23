@@ -761,7 +761,7 @@ public class ContractService(
         await closureInvariant.EnsureContractMutationPreservesWonAsync(
             entity, req.OpportunityId, req.CustomerId, req.Status, req.SignedDate, deleting: false, ct: ct);
 
-        var customerOwnerUserId = await ValidateReferencesAsync(req, ct);
+        var customerOwnerUserId = await ValidateReferencesAsync(req, ct, entity.VendorId);
         if ((entity.SourceContractId.HasValue || await db.Contracts.AnyAsync(x => x.SourceContractId == id, ct) ||
             await db.Opportunities.AnyAsync(x => x.SourceContractId == id, ct)) &&
             (req.CustomerId != entity.CustomerId || req.Direction != entity.Direction))
@@ -1170,6 +1170,18 @@ public class ContractService(
                 $"Báo giá {quote.Code} cần hồ sơ Tài chính đã duyệt cho đúng phiên bản {quote.Version} trước khi ký Hợp đồng.");
     }
 
+    /// <summary>A purchase contract not yet signed needs its supplier to still be approved and active.</summary>
+    internal static async Task EnsureVendorApprovedAsync(AppDbContext db, Contract entity, CancellationToken ct)
+    {
+        if (entity.Direction == ContractDirection.Downstream && entity.VendorId is { } vendorId &&
+            !await db.Vendors.AnyAsync(v => v.Id == vendorId && v.IsActive && v.ApprovedAt != null, ct))
+        {
+            throw new ContractValidationException(
+                "Nhà cung cấp của hợp đồng chưa được duyệt hoặc đã ngừng hoạt động. Duyệt hoặc bật lại nhà cung cấp tại trang Nhà cung cấp, hoặc hủy hợp đồng.",
+                "CONTRACT_VENDOR_UNUSABLE");
+        }
+    }
+
     public async Task<ContractResponse?> TransitionStatusAsync(
         int id, ContractStatus newStatus, int callerUserId, bool canSeeAll, CancellationToken ct = default, string? rowVersion = null,
         string? reason = null)
@@ -1210,6 +1222,8 @@ public class ContractService(
         }
 
         EnsureTransitionAllowed(entity.Status, newStatus);
+        if (newStatus == ContractStatus.Signed)
+            await EnsureVendorApprovedAsync(db, entity, ct);
         if (newStatus == ContractStatus.Signed && entity.Direction == ContractDirection.Upstream &&
             entity.QuoteId.HasValue)
             await EnsureSourceQuoteFinanceReviewAsync(entity.QuoteId.Value, ct);
@@ -1802,9 +1816,10 @@ public class ContractService(
             .SingleOrDefaultAsync(ct);
     }
 
-    private async Task<int?> ValidateReferencesAsync(UpsertContractRequest req, CancellationToken ct)
+    private async Task<int?> ValidateReferencesAsync(
+        UpsertContractRequest req, CancellationToken ct, int? currentVendorId = null)
     {
-        await ValidateClassificationAsync(req, ct);
+        await ValidateClassificationAsync(req, currentVendorId, ct);
         var customer = await db.Customers.AsNoTracking()
             .Where(customer => customer.Id == req.CustomerId)
             .Select(customer => new { customer.OwnerUserId })
@@ -1914,6 +1929,7 @@ public class ContractService(
 
     private async Task ValidateClassificationAsync(
         UpsertContractRequest request,
+        int? currentVendorId,
         CancellationToken ct)
     {
         if (request.Type == ContractType.Unclassified)
@@ -1959,12 +1975,19 @@ public class ContractService(
 
         var vendor = await db.Vendors.AsNoTracking()
             .Where(item => item.Id == request.VendorId.Value)
-            .Select(item => new { item.VendorType, item.IsActive })
+            .Select(item => new { item.VendorType, item.IsActive, item.ApprovedAt })
             .SingleOrDefaultAsync(ct);
         if (vendor is null || !vendor.IsActive)
         {
             throw new ContractValidationException(
                 "Đối tác không tồn tại hoặc đã ngừng hoạt động.");
+        }
+        // Only a new choice needs approval, so a contract already signed stays editable after a revoke.
+        if (vendor.ApprovedAt is null && request.VendorId != currentVendorId)
+        {
+            throw new ContractValidationException(
+                "Đối tác chưa có trong danh sách được duyệt. Hãy chọn đối tác đã duyệt, hoặc nhờ người có quyền Duyệt nhà cung cấp duyệt tại trang Nhà cung cấp.",
+                "CONTRACT_VENDOR_NOT_APPROVED");
         }
         if (request.Type == ContractType.Supply &&
             vendor.VendorType is not (VendorType.Supplier or VendorType.Both))

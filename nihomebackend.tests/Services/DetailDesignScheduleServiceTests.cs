@@ -531,6 +531,7 @@ public sealed class DetailDesignScheduleServiceTests : IDisposable
     {
         var vendor = new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = "NCC-TK-001",
             CompanyName = "Công ty Tư vấn Thiết kế NICON",
             VendorType = VendorType.SubContractor,
@@ -581,6 +582,7 @@ public sealed class DetailDesignScheduleServiceTests : IDisposable
     {
         var selectedVendor = new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = "NCC-TK-SELECTED",
             CompanyName = "Nhà thầu thiết kế được chọn",
             VendorType = VendorType.SubContractor,
@@ -588,6 +590,7 @@ public sealed class DetailDesignScheduleServiceTests : IDisposable
         };
         var contractVendor = new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = "NCC-TK-CONTRACT",
             CompanyName = "Nhà thầu đứng tên hợp đồng",
             VendorType = VendorType.SubContractor,

@@ -42,10 +42,15 @@ export interface RfqVendor {
   name: string;
   type: "Supplier" | "SubContractor" | "Both";
   isActive: boolean;
+  isApproved?: boolean;
   portalEnabled?: boolean;
   invitationSentAt?: string | null;
   invitationDeliveryError?: string | null;
 }
+/** Stopped or unapproved suppliers cannot be invited, scored or awarded. */
+export const isUsableVendor = (vendor: RfqVendor) => vendor.isActive && vendor.isApproved !== false;
+export const unusableVendorKey = (vendor: RfqVendor) =>
+  vendor.isActive ? "proc.vendors.notApproved" : "rfq.vendor.stopped";
 export interface RfqFile {
   id: number;
   bidId: number | null;

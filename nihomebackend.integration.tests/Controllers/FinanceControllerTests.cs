@@ -1011,6 +1011,7 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         var pmId = await UserIdAsync(db, "PM");
         var vendor = new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = $"V-{Guid.NewGuid():N}"[..16],
             CompanyName = "Finance Test Vendor",
             VendorType = VendorType.Supplier,

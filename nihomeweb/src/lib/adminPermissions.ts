@@ -85,6 +85,7 @@ export const ADMIN_PERMS = {
   vendors: "proc.vendors.view",
   vendorsManage: "proc.vendors.manage",
   vendorsExport: "proc.vendors.export",
+  vendorsApprove: "proc.vendors.approve",
   procurementRfqs: "proc.rfqs.view",
   procurementIfc: "proc.ifc.view",
   procurementIfcAcknowledge: "proc.ifc.acknowledge",

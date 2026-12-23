@@ -94,6 +94,7 @@ public sealed class FinancePaymentReferencesTests(NihomeWebApplicationFactory fa
         var customer = new Customer { Name = "Private customer information", Type = CustomerType.Individual, SourceCode = "referral" };
         var vendor = new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = UniqueSlug("NCC-REF"),
             CompanyName = "Supplier with private details",
             VendorType = VendorType.Supplier,
@@ -101,7 +102,7 @@ public sealed class FinancePaymentReferencesTests(NihomeWebApplicationFactory fa
             Phone = "0912345678",
             IsActive = true,
         };
-        var unrelatedVendor = new Vendor { VendorCode = UniqueSlug("NCC-EXCLUDE"), CompanyName = "Only draft contracts", VendorType = VendorType.Supplier, IsActive = true };
+        var unrelatedVendor = new Vendor { ApprovedAt = DateTime.UtcNow, VendorCode = UniqueSlug("NCC-EXCLUDE"), CompanyName = "Only draft contracts", VendorType = VendorType.Supplier, IsActive = true };
         db.AddRange(customer, vendor, unrelatedVendor, inactive);
         await db.SaveChangesAsync();
         var project = new OperationalProject

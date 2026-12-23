@@ -15,6 +15,9 @@ export interface VendorResponse {
   capabilityFileUrl?: string;
   driveFolder?: string;
   isActive: boolean;
+  /** On the approved supplier list; only then may it be quoted or chosen for a new contract. */
+  isApproved: boolean;
+  approvalEvents?: VendorApprovalEvent[];
   createdByUserId: number;
   createdByName?: string;
   createdAt: string;
@@ -87,6 +90,7 @@ export interface UpdateVendorRequest extends CreateVendorRequest {
 export interface VendorListParams {
   vendorType?: VendorType;
   isActive?: boolean;
+  isApproved?: boolean;
   search?: string;
   sortBy?: "vendorCode" | "companyName" | "vendorType" | "updatedAt";
   sortDirection?: "asc" | "desc";
@@ -103,3 +107,10 @@ export interface BusinessDocumentUploadResponse {
 }
 
 export type PermitDocumentKind = "SubmittedPackage" | "IssuedPermit";
+
+export interface VendorApprovalEvent {
+  approved: boolean;
+  actorName?: string | null;
+  at: string;
+  note: string;
+}

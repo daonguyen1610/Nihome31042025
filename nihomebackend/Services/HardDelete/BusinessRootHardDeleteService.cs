@@ -271,6 +271,9 @@ public sealed class BusinessRootHardDeletePlanService(
             .OrderBy(item => item.Id)
             .Select(item => new { item.Id, item.WorkPackageId, item.SupplierReference }).ToListAsync(ct);
 
+        var approvals = await db.VendorApprovalEvents.AsNoTracking().Where(item => item.VendorId == id)
+            .OrderBy(item => item.Id).Select(item => item.Id).ToListAsync(ct);
+
         var localPaths = new List<string>();
         var fileBlockers = new List<string>();
         var externalLinks = new List<string>();
@@ -311,6 +314,8 @@ public sealed class BusinessRootHardDeletePlanService(
         Add(items, "vendor.inputPriceOffers", offers.Select(item => Id(item.Id)).ToList(),
             DeletionImpactActions.Block, "/admin/work-packages",
             offers.Select(item => Link(item.SupplierReference, $"/admin/work-packages/{item.WorkPackageId}")).ToList());
+        Add(items, "vendor.approvalEvents", approvals.Select(Id).ToList(), DeletionImpactActions.Delete, detail,
+            [Link(root.CompanyName, detail)]);
         Add(items, "vendor.capabilityFile", localPaths, DeletionImpactActions.Delete, detail, [Link(root.CompanyName, detail)]);
         Add(items, "vendor.externalLinks", externalLinks.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList(),
             DeletionImpactActions.Unlink, detail, [Link(root.CompanyName, detail)]);
@@ -321,7 +326,7 @@ public sealed class BusinessRootHardDeletePlanService(
             Part("rfqs", rfqs), Part("contracts", contracts.Select(item => item.Id)), Part("ratings", ratings.Select(item => item.Id)),
             Part("payments", payments.Select(item => item.Id)), Part("paths", localPaths), Part("external-links", externalLinks),
             Part("file-blockers", fileBlockers), Part("schedule-tasks", scheduleTasks.Select(item => item.Id)),
-            Part("offers", offers.Select(item => item.Id)),
+            Part("offers", offers.Select(item => item.Id)), Part("approvals", approvals),
         };
         var definitions = localPaths.Select((path, index) =>
             new HardDeleteItemDefinition(HardDeleteItemKind.LocalFile, path, index)).ToList();

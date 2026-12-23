@@ -183,6 +183,21 @@ public class ContractReviewServiceTests : IDisposable
         Assert.Null(after.BoqCeilingSnapshotJson);
     }
 
+    [Fact]
+    public async Task Submit_PurchaseContractWithASupplierNotApproved_IsRefusedAndStaysDraft()
+    {
+        var vendor = new Vendor { VendorCode = "SUP-REVOKED", CompanyName = "Revoked supplier", IsActive = true };
+        _db.Vendors.Add(vendor);
+        var id = await PurchaseContractAsync(2_000m);
+        (await _db.Contracts.SingleAsync(c => c.Id == id)).VendorId = vendor.Id;
+        await _db.SaveChangesAsync();
+
+        Assert.Equal("CONTRACT_VENDOR_UNUSABLE", await CodeOf(() => _sut.SubmitAsync(id,
+            new SubmitContractReviewRequest { ReviewerUserIds = [_tagged] }, _author, canSeeAll: true, CancellationToken.None)));
+
+        Assert.Equal(ContractStatus.Draft, (await _db.Contracts.AsNoTracking().SingleAsync(c => c.Id == id)).Status);
+    }
+
     private async Task<string[]> StepRolesAsync(int contractId) =>
         [.. (await _sut.ChainAsync(contractId, _author, CancellationToken.None)).Steps.Select(s => s.RuleKey)];
 

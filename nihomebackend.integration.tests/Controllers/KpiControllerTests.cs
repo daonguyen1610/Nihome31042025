@@ -101,7 +101,7 @@ public class KpiControllerTests : IntegrationTestBase
                     .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SITE_COMMANDER"])
                     .Select(user => user.Id).SingleAsync();
                 var customer = new Customer { Type = CustomerType.Company, Name = "KPI Procurement Customer", SourceCode = "referral" };
-                var vendor = new Vendor { VendorCode = $"KPI-{Guid.NewGuid():N}"[..20], CompanyName = "KPI Supplier", VendorType = VendorType.Supplier, CreatedByUserId = procurementUserId };
+                var vendor = new Vendor { ApprovedAt = DateTime.UtcNow, VendorCode = $"KPI-{Guid.NewGuid():N}"[..20], CompanyName = "KPI Supplier", VendorType = VendorType.Supplier, CreatedByUserId = procurementUserId };
                 db.AddRange(customer, vendor);
                 await db.SaveChangesAsync();
                 var project = new OperationalProject { Code = $"PJ-KPI-PROC-{Guid.NewGuid():N}"[..32], Name = "KPI Procurement", CustomerId = customer.Id, ProjectManagerUserId = pmUserId };
@@ -636,7 +636,7 @@ public class KpiControllerTests : IntegrationTestBase
             var otherUserId = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SALE"])
                 .Select(user => user.Id).SingleAsync();
             var customer = new Customer { Type = CustomerType.Company, Name = "Payment KPI Customer", SourceCode = "referral" };
-            var vendor = new Vendor { VendorCode = $"KPI-{Guid.NewGuid():N}"[..16], CompanyName = "Payment KPI Vendor", VendorType = VendorType.Supplier };
+            var vendor = new Vendor { ApprovedAt = DateTime.UtcNow, VendorCode = $"KPI-{Guid.NewGuid():N}"[..16], CompanyName = "Payment KPI Vendor", VendorType = VendorType.Supplier };
             db.AddRange(customer, vendor);
             await db.SaveChangesAsync();
             var contract = new Contract
@@ -858,6 +858,7 @@ public class KpiControllerTests : IntegrationTestBase
             await db.SaveChangesAsync();
             var vendor = new Vendor
             {
+                ApprovedAt = DateTime.UtcNow,
                 VendorCode = $"KPI-{Guid.NewGuid():N}"[..20],
                 CompanyName = "KPI downstream vendor",
                 VendorType = VendorType.SubContractor,

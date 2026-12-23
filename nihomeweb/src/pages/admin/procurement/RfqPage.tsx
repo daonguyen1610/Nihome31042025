@@ -34,6 +34,8 @@ import { adminApi, type OperationalProjectListItemResponse } from "@/services/ad
 import {
   rfqApi,
   saveRfqDownload,
+  isUsableVendor,
+  unusableVendorKey,
   type RfqDetail,
   type RfqFilter,
   type RfqHeader,
@@ -207,7 +209,7 @@ function RfqWorkspace({
   const [total, setTotal] = useState(0);
   const [references, setReferences] = useState<RfqReferences>(emptyReferences);
   const [detail, setDetail] = useState<RfqDetail | null>(null);
-  const activeCount = detail?.vendors.filter((v) => v.isActive).length ?? 0;
+  const activeCount = detail?.vendors.filter(isUsableVendor).length ?? 0;
   const hasStopped = detail != null && activeCount < detail.vendors.length;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -796,7 +798,7 @@ function RfqWorkspace({
                   </div>
                   {detail.header.status === "Draft" && (
                     <div className="mt-1 text-sm font-medium tabular-nums">
-                      {t("rfq.draft.activeInvited", { count: groupNumber(activeCount) })}
+                      {t("rfq.draft.usableInvited", { count: groupNumber(activeCount) })}
                     </div>
                   )}
                 </div>
@@ -807,7 +809,7 @@ function RfqWorkspace({
                   <RfqInviteWarning count={activeCount} required={detail.minimumQuotedVendors} />
                   {hasStopped && (
                     <p role="status" className="text-sm font-medium text-warning-strong">
-                      {t("rfq.issue.stoppedVendor")}
+                      {t("rfq.issue.unusableVendor")}
                     </p>
                   )}
                 </>
@@ -911,9 +913,9 @@ function RfqWorkspace({
                           <span className="text-xs font-semibold normal-case text-foreground [overflow-wrap:anywhere]">
                             {v.name}
                           </span>
-                          {!v.isActive && (
+                          {!isUsableVendor(v) && (
                             <small className="mt-0.5 block font-medium normal-case text-warning-strong">
-                              {t("rfq.vendor.stopped")}
+                              {t(unusableVendorKey(v))}
                             </small>
                           )}
                           <small className="mt-0.5 block font-normal normal-case text-muted-foreground">
@@ -949,7 +951,7 @@ function RfqWorkspace({
                           return (
                             <td
                               key={v.id}
-                              className={`px-3.5 py-3 ${v.isActive && cell && Date.parse(bid!.validUntil) >= Date.now() && cell.unitPrice === line.lowestUnitPrice ? "bg-success-soft text-success-strong" : ""}`}
+                              className={`px-3.5 py-3 ${isUsableVendor(v) && cell && Date.parse(bid!.validUntil) >= Date.now() && cell.unitPrice === line.lowestUnitPrice ? "bg-success-soft text-success-strong" : ""}`}
                             >
                               {cell ? (
                                 <>

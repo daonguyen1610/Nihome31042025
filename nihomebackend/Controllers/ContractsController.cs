@@ -185,6 +185,7 @@ public partial class ContractsController(
                     vendor.VendorCode,
                     vendor.CompanyName,
                     vendor.VendorType,
+                    IsApproved = vendor.ApprovedAt != null,
                 })
                 .ToListAsync(ct),
         });

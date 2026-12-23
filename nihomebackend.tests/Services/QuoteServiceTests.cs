@@ -282,6 +282,7 @@ public class QuoteServiceTests : IDisposable
         var group = new RoleGroup { Code = "PROCUREMENT", LabelKey = "rbac.group.procurement" };
         var vendor = new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = "NICON-SUPPLIER-01",
             CompanyName = "Công ty Vật liệu Xây dựng NICON",
             VendorType = VendorType.Supplier,

@@ -2602,6 +2602,7 @@ và audit (`vendor.create`, `vendor.update`).
 |---|---|---|---|
 | `GET` | `/api/vendors`, `/api/vendors/{id}` | `proc.vendors.view` | Tìm, lọc, sắp, phân trang (tối đa 100/trang); chi tiết |
 | `POST`/`PUT` | `/api/vendors`, `/api/vendors/{id}` | `proc.vendors.manage` | Tạo (active), sửa hồ sơ hoặc trạng thái |
+| `POST` | `/api/vendors/{id}/approve`, `/revoke` | `proc.vendors.approve` | Danh sách được duyệt: `{ note (3–1000), rowVersion }`; `400 VENDOR_APPROVAL_NOTE_INVALID`, `409 VENDOR_ALREADY_APPROVED`, `VENDOR_NOT_APPROVED`, `VENDOR_INACTIVE` hoặc khi `rowVersion` cũ |
 | `GET`/`DELETE` | `/api/vendors/{id}/deletion-impact`, `/api/vendors/{id}` | `proc.vendors.manage` | Xoá vĩnh viễn theo [mục 7](#7-xoá-vĩnh-viễn-aggregate-permanent-aggregate-deletion) |
 
 `proc.vendors.export` chỉ điều khiển nút xuất ở frontend, không tự cấp quyền đọc API.
@@ -2787,7 +2788,17 @@ BOQ duyệt mới hơn thì huỷ RFQ cũ và lập RFQ mới.
   chỉ được chọn cho dòng đã báo; chọn trọn gói cần báo giá đầy đủ. Báo giá hết hạn,
   đã rút, vendor inactive hoặc bị thay thế không award được. Hiệu lực báo giá phải phủ
   hạn RFQ.
-- Award dưới 3 nhà cung cấp (M-11): server đếm nhà cung cấp được mời, đang hoạt động, có
+- Danh sách nhà cung cấp được duyệt (FR-054): nhà cung cấp dùng được khi `IsActive` và
+  `ApprovedAt` có giá trị (`Vendor.IsUsable`). Mỗi quyết định ghi một dòng
+  `procurement_vendor_approval_events` cùng transaction. RFQ chặn ở lưu nháp, phát hành, nhập báo giá,
+  chấm điểm, trao thầu (`RFQ_VENDOR_NOT_APPROVED`, `params.vendors`; nhà cung cấp đã ngừng báo
+  `RFQ_VENDOR_INACTIVE` trước); cổng và gửi lại link coi như nhà cung cấp đã ngừng, không lộ lý do.
+  Số báo giá đếm cho ngưỡng 3 chỉ tính nhà cung cấp dùng được. Hợp đồng Downstream đòi duyệt khi
+  tạo hoặc đổi nhà cung cấp (`CONTRACT_VENDOR_NOT_APPROVED`); giữ nguyên nhà cung cấp đã lưu thì không. Gửi xem xét và chuyển
+  sang `Signed` cũng đòi nhà cung cấp dùng được (`CONTRACT_VENDOR_UNUSABLE`). `VendorService.UpdateAsync` bỏ
+  `ApprovedAt` và ghi một dòng thu hồi khi đổi `CompanyName` hoặc `TaxCode`.
+  `GET /api/vendors?isApproved=` lọc theo trạng thái.
+- Award dưới 3 nhà cung cấp (M-11): server đếm nhà cung cấp được mời, đang hoạt động, đã được duyệt, có
   báo giá hiện tại chưa rút và chưa hết hạn (`RfqService.MinimumQuotedVendors` = 3, gửi
   cho client qua `minimumQuotedVendors`, số đã đếm qua `quotedVendorCount`). Dưới ngưỡng, `POST /{id}/award-batch` cần
   `fewQuotesReasonType` (`ExclusiveSupplier`/`Other`), `fewQuotesExplanation` (từ 3 đến

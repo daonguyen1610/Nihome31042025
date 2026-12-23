@@ -801,6 +801,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
                 {editing && form ? (
                   <div data-testid="contract-inline-edit-form">
                     <EditInfoTab
+                      savedVendorId={contract.vendorId ?? null}
                       form={form}
                       customers={customers}
                       projects={projects}

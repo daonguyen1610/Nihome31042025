@@ -577,6 +577,7 @@ public class ContractsControllerTests : IntegrationTestBase
             var userId = await db.Users.Select(user => user.Id).FirstAsync();
             var entity = new Vendor
             {
+                ApprovedAt = DateTime.UtcNow,
                 VendorCode = $"INPUT-{Guid.NewGuid():N}"[..20],
                 CompanyName = "Portfolio supplier and subcontractor",
                 VendorType = VendorType.Both,
@@ -777,6 +778,7 @@ public class ContractsControllerTests : IntegrationTestBase
         {
             var entity = new Vendor
             {
+                ApprovedAt = DateTime.UtcNow,
                 VendorCode = $"SCOPE-{Guid.NewGuid():N}"[..20],
                 CompanyName = "Project permission boundary supplier",
                 VendorType = VendorType.Supplier,
@@ -1602,6 +1604,7 @@ public class ContractsControllerTests : IntegrationTestBase
             var userId = await db.Users.Select(user => user.Id).FirstAsync();
             var entity = new Vendor
             {
+                ApprovedAt = DateTime.UtcNow,
                 VendorCode = $"SUB-{Guid.NewGuid():N}"[..20],
                 CompanyName = "Approved subcontractor",
                 VendorType = VendorType.SubContractor,
@@ -1991,7 +1994,7 @@ public class ContractsControllerTests : IntegrationTestBase
         var contractId = await CreateContractAsync(customerId);
         var before = await WithDbAsync(async db =>
         {
-            var vendor = new Vendor { VendorCode = $"NICON-SCAN-{Guid.NewGuid():N}", CompanyName = "NICON – Nhà cung cấp kết cấu", VendorType = VendorType.Supplier };
+            var vendor = new Vendor { ApprovedAt = DateTime.UtcNow, VendorCode = $"NICON-SCAN-{Guid.NewGuid():N}", CompanyName = "NICON – Nhà cung cấp kết cấu", VendorType = VendorType.Supplier };
             var legacy = await db.Contracts.SingleAsync(c => c.Id == contractId);
             legacy.Direction = ContractDirection.Downstream;
             legacy.Type = ContractType.Supply;

@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
+import { approveVendor } from "../fixtures/vendors";
 
 /** The filter fields sit behind one toolbar button; open it unless they already show. */
 async function openFilters(page: Page) {
@@ -223,7 +224,7 @@ test("Finance input-contract workspace keeps scope and edits only the financial 
     },
   });
   expect(vendorResponse.status(), await vendorResponse.text()).toBe(201);
-  const vendor = await vendorResponse.json();
+  const vendor = await approveVendor(api, await vendorResponse.json());
   const contractResponse = await api.post("/api/contracts", {
     headers,
     data: {
