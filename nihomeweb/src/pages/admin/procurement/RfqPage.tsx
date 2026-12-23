@@ -798,7 +798,7 @@ function RfqWorkspace({
                   </div>
                   {detail.header.status === "Draft" && (
                     <div className="mt-1 text-sm font-medium tabular-nums">
-                      {t("rfq.draft.activeInvited", { count: groupNumber(activeCount) })}
+                      {t("rfq.draft.usableInvited", { count: groupNumber(activeCount) })}
                     </div>
                   )}
                 </div>

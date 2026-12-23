@@ -50,7 +50,7 @@ export function RfqInviteWarning({ count, required }: { count: number; required:
       className="border-l-4 border-warning/40 bg-warning-soft p-3 text-sm text-warning-strong"
       data-testid="rfq-few-invited-warning"
     >
-      {t("rfq.issue.fewActiveInvited", { count, required })}
+      {t("rfq.issue.fewUsableInvited", { count, required })}
     </p>
   );
 }
@@ -266,7 +266,7 @@ export function RfqDraftForm({
         <fieldset className="min-w-0 space-y-2">
           <legend className="mb-2 text-sm font-medium">{t("rfq.field.vendors")}</legend>
           <p role="status" className="text-sm font-medium tabular-nums">
-            {t("rfq.draft.activeInvited", { count: activeCount })}
+            {t("rfq.draft.usableInvited", { count: activeCount })}
           </p>
           {detail && (
             <RfqInviteWarning count={activeCount} required={detail.minimumQuotedVendors} />
