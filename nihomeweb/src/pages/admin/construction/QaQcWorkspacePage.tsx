@@ -316,6 +316,8 @@ export function QaQcDossiersPanel({
         variant: "destructive",
         title: uiError(cause, t("construction.qaQc.saveError")),
       });
+      // A refused save can mean a newer template version was published meanwhile.
+      setReload((value) => value + 1);
     } finally {
       setSaving(false);
     }
@@ -665,7 +667,12 @@ export function QaQcDossiersPanel({
                   </Label>
                   <Select
                     required
-                    value={form.templateId}
+                    value={
+                      // A version replaced while the form is open is no longer offered.
+                      templateOptions.some((item) => String(item.id) === form.templateId)
+                        ? form.templateId
+                        : ""
+                    }
                     onValueChange={(value) => {
                       setForm({ ...form, templateId: value });
                       const template = templateOptions.find((item) => item.id === Number(value));

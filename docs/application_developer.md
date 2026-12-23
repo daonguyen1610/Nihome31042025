@@ -403,7 +403,7 @@ Database `NihomeDB`, EF Core 8 dùng split query và command timeout 60 giây.
 | Định danh và kiểm soát | users, refresh/OTP, RBAC roles/permissions, notifications/templates, audit, idempotency, hard-delete operations |
 | Nội dung public | activities/categories, news/categories, public projects/categories, services, slideshow, logos, about, recruitment, contacts, settings, translations |
 | CRM/tiền thiết kế | leads, customers/contacts/documents, opportunities, quotes/items/versions/approvals/documents, material-rate catalogs/revisions/lines, tenders/checklists/estimates, surveys/media |
-| Dự án chung | operational projects, members/roles/assignments/history, project documents/folders, project reports |
+| Dự án chung | operational projects, members/roles/assignments/history, project documents/folders, project reports, processes |
 | Hợp đồng | contracts, payment milestones/events, appendices/VO, attachments, contract lines |
 | Thiết kế/pháp lý | design projects, concept options, basic documents, shop drawings, drawing revisions, IFC releases/items/recipients, design schedule, permit checklist items |
 | Thi công | construction tasks/dependencies, site diaries, punch items, HSE, acceptance, as-built, handover |
@@ -3115,7 +3115,7 @@ nullable cho đọc dữ liệu cũ.
 | `GET` | `/api/contracts/{id}/legal-activation-preview` | `crm.contracts.view`, `permit.checklists.manage` và xem được hợp đồng (không xem được trả `404`) | Điều kiện, loại permit, gói hiện có, thành viên |
 | `POST` | `/api/contracts/{id}/activate-with-legal` | như trên; idempotency key, row version | Gắn hồ sơ Legal nguyên tử, không đổi trạng thái hợp đồng |
 | `GET`/`POST` | `/api/operational-projects/{id}/legal-setup` | `permit.checklists.manage` | Setup theo dự án, không đổi trạng thái hợp đồng |
-| `GET` | `/api/legal-checklist-templates?publishedOnly=true`, `/{id}` | `permit.templates.view` | List (bỏ filter để xem mọi version), chi tiết |
+| `GET` | `/api/legal-checklist-templates?publishedOnly=true`, `/{id}` | `permit.templates.view` | `publishedOnly=true` chỉ trả phiên bản đang hiệu lực; bỏ filter để xem mọi version. Chi tiết |
 | `POST`/`PUT` | `/api/legal-checklist-templates`, `/{id}` | `permit.templates.manage` | Tạo Draft (idempotency key), sửa Draft (row version) |
 | `POST` | `/api/legal-checklist-templates/{id}/versions` | `permit.templates.manage` | Clone bản Published/Retired thành Draft mới |
 | `POST` | `/api/legal-checklist-templates/{id}/publish`, `/retire` | `permit.templates.publish` | CM/Admin rà soát độc lập kèm mã phê duyệt; ngừng áp dụng mới |
@@ -3722,6 +3722,8 @@ CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch c
   checklist hợp lệ và Project Document đang hoạt động cùng dự án; mỗi tài liệu giữ phân
   loại rõ ràng. QS kiểm hướng hợp đồng, ngày, tổng dòng, tham chiếu mốc/phụ lục/BOQ duyệt
   và chuỗi thay thế/hoàn. Bản đã trình bất biến, chỉ sửa qua vòng review/điều chỉnh.
+  Tạo hồ sơ, hoặc đổi mẫu khi sửa, chỉ nhận phiên bản đã publish mới nhất của mã; hồ sơ
+  đang giữ phiên bản cũ vẫn lưu được.
 - Mẫu QA/QC (`qa-qc/templates`, quyền `construction.qa-qc.template-manage`): `POST` tạo mẫu hoặc phiên bản mới cùng mã (phiên bản = `MAX(Version)+1`), `POST .../{id}/publish`, `GET .../{id}/deletion-impact` và `DELETE .../{id}` (khóa idempotency, thân `ConfirmDeletionRequest`). Chỉ xóa được phiên bản chưa phát hành; phiên bản đã phát hành bị chặn (`canDelete=false`, `400`). Kế hoạch xóa đổi giữa hai lần gọi trả `409`.
 - `QaQcTemplateSeeder` nạp `Data/Seeds/qaqc/iso-templates.json` ở mọi môi trường (gọi từ
   `DbSeeder` sau `KpiCatalogSeeder`): 19 mẫu BB-07 mã `BB07-I010-01` đến `19`, phiên bản 1, đã
