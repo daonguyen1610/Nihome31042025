@@ -23,7 +23,8 @@ public static class BoqLimitNotices
     public const string ResourceViewPermission = "construction.resource-request.view";
     public const string BoqViewPermission = "proc.boq.view";
 
-    private sealed record Audience(string ProjectCode, HashSet<int> SiteTeam, HashSet<int> Escalation);
+    private sealed record Audience(
+        string ProjectCode, HashSet<int> SiteTeam, HashSet<int> Escalation, HashSet<int> Forecasters);
 
     /// <summary>Call after the request is committed. A failed notice is logged and never fails the submit.</summary>
     public static async Task SendAsync(AppDbContext db, IPermissionService permissions, INotificationService notifications,
@@ -51,8 +52,10 @@ public static class BoqLimitNotices
                 .ToListAsync(ct);
             foreach (var (line, used, template) in due)
             {
+                // #740: from Orange the people who record the forecast hear it too.
+                var forecasters = template == OrangeTemplate ? audience.Forecasters : [];
                 var recipients = template == OrangeTemplate
-                    ? audience.SiteTeam.Union(audience.Escalation).ToHashSet()
+                    ? audience.SiteTeam.Union(audience.Escalation).Union(forecasters).ToHashSet()
                     : audience.SiteTeam.ToHashSet();
                 // A higher level already covers a lower one.
                 recipients.ExceptWith(sent
@@ -61,7 +64,8 @@ public static class BoqLimitNotices
                 // Someone just told that a request waits for a VO does not also need "almost used up".
                 if (template == OrangeTemplate && toldRed is not null) recipients.ExceptWith(toldRed);
                 if (recipients.Count == 0) continue;
-                await NotifyAsync(permissions, notifications, projectId, audience.ProjectCode, line, used, template!, recipients, ct);
+                await NotifyAsync(permissions, notifications, projectId, audience.ProjectCode, line, used, template!,
+                    recipients, forecasters, ct);
             }
         }
         catch (Exception exception)
@@ -86,7 +90,7 @@ public static class BoqLimitNotices
             // only those who may open this project hear about it.
             var access = new ProjectAccessService(db, permissions);
             var recipients = new HashSet<int>();
-            foreach (var userId in audience.SiteTeam.Union(audience.Escalation)
+            foreach (var userId in audience.SiteTeam.Union(audience.Escalation).Union(audience.Forecasters)
                          .Union(await permissions.ActiveHoldersAsync(db, CmReviewPermission, ct)))
                 if (await access.CanViewOperationalProjectAsync(userId, projectId, ct)) recipients.Add(userId);
             // shortcut: check then insert, as for the levels above; two sends for one request in the same instant may both go.
@@ -198,11 +202,18 @@ public static class BoqLimitNotices
         var escalation = (await permissions.FilterByRolePermissionAsync(members, ProcurementService.BuyerPermission, ct))
             .ToHashSet();
         if (project.ProjectManagerUserId is { } manager) escalation.Add(manager);
-        return new Audience(project.Code, siteTeam, escalation);
+        var access = new ProjectAccessService(db, permissions);
+        var forecasters = new HashSet<int>();
+        // Recording takes the BOQ view permission too; without it the notice link would be refused.
+        var holders = await permissions.FilterByRolePermissionAsync(members, ProcurementService.ForecastPermission, ct);
+        foreach (var userId in await permissions.FilterByRolePermissionAsync(holders.ToList(), BoqViewPermission, ct))
+            if (await access.CanViewOperationalProjectAsync(userId, projectId, ct)) forecasters.Add(userId);
+        return new Audience(project.Code, siteTeam, escalation, forecasters);
     }
 
     private static async Task NotifyAsync(IPermissionService permissions, INotificationService notifications, int projectId,
-        string projectCode, ProjectBoqLine line, decimal used, string template, HashSet<int> recipients, CancellationToken ct)
+        string projectCode, ProjectBoqLine line, decimal used, string template, HashSet<int> recipients,
+        HashSet<int> forecasters, CancellationToken ct)
     {
         var data = new Dictionary<string, string>
         {
@@ -212,7 +223,9 @@ public static class BoqLimitNotices
             ["approved"] = Shown(line.ApprovedQuantity),
             ["unit"] = line.Unit,
         };
-        var variationViewers = await permissions.FilterByRolePermissionAsync(recipients, VariationViewPermission, ct);
+        // Whoever records the forecast goes to the BOQ page, where it is recorded.
+        var variationViewers = await permissions.FilterByRolePermissionAsync(
+            recipients.Except(forecasters).ToList(), VariationViewPermission, ct);
         var links = new (IEnumerable<int> Users, string Url)[]
         {
             (variationViewers, $"/admin/construction/variation-orders?projectId={projectId}"),

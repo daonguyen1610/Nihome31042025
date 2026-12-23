@@ -23,12 +23,20 @@ interface Props {
   currency: string;
   title?: ReactNode;
   revisionTotal?: number;
+  renderForecast?: (line: ProjectBoqLineResponse) => ReactNode;
 }
 
 // The lines of one BOQ revision: one tab per Excel sheet when the lines come from two or more
 // sheets, a search box over the visible tab, and a scroll frame so a long BOQ never stretches the
 // page. Used by the BOQ detail page and the project page.
-export function BoqLinesView({ lines, sheetOrder = [], currency, title, revisionTotal }: Props) {
+export function BoqLinesView({
+  lines,
+  sheetOrder = [],
+  currency,
+  title,
+  revisionTotal,
+  renderForecast,
+}: Props) {
   const { t } = useI18n();
   const [search, setSearch] = useState("");
   const groups = groupBoqLinesBySheet(lines, sheetOrder);
@@ -91,6 +99,7 @@ export function BoqLinesView({ lines, sheetOrder = [], currency, title, revision
                   {line.unit}
                 </Badge>
               </div>
+              {renderForecast?.(line)}
               <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                 <div>
                   <dt className="text-xs text-muted-foreground">
@@ -152,6 +161,7 @@ export function BoqLinesView({ lines, sheetOrder = [], currency, title, revision
                   <td className="px-3 py-2.5">
                     {line.description}
                     <BoqUsageIndicator level={line.boqUsageLevel} />
+                    {renderForecast?.(line)}
                     <BoqLineDetailView detail={line.detail} currency={currency} />
                   </td>
                   <td className="px-3 py-2.5 text-muted-foreground">{line.unit}</td>

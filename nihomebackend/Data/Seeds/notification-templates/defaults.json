@@ -212,13 +212,13 @@
       "code": "procurement.boq-limit.orange",
       "module": "procurement.boq",
       "channel": "InApp",
-      "adminDescription": "Chỉ huy trưởng, QS, PM và người mua hàng được báo khi một dòng BOQ dùng từ 95%."
+      "adminDescription": "Chỉ huy trưởng, QS, PM, người mua hàng và người có quyền ghi dự báo được báo khi một dòng BOQ dùng từ 95%."
     },
     {
       "code": "procurement.boq-limit.red",
       "module": "procurement.boq",
       "channel": "InApp",
-      "adminDescription": "Chỉ huy trưởng, QS, PM, người mua hàng và Phòng CM được báo khi một phần yêu cầu vật tư vượt BOQ và phải chờ phát sinh."
+      "adminDescription": "Chỉ huy trưởng, QS, PM, người mua hàng, Phòng CM và người có quyền ghi dự báo được báo khi một phần yêu cầu vật tư vượt BOQ và phải chờ phát sinh."
     },
     {
       "code": "procurement.boq-limit.released",

@@ -236,3 +236,13 @@ public sealed class VendorRatingUpsertRequest : IConcurrencyRequest
     public string? Comments { get; set; }
     public string? RowVersion { get; set; }
 }
+
+/// <summary>#740: the quantity still needed, with the figures the page showed when it was typed.</summary>
+public sealed class BoqForecastRequest
+{
+    [Required] public string ItemCode { get; set; } = string.Empty;
+    public decimal? Quantity { get; set; }
+    [Required] public decimal? SeenUsed { get; set; }
+    [Required] public decimal? SeenApproved { get; set; }
+    [Required] public string SeenUnit { get; set; } = string.Empty;
+}

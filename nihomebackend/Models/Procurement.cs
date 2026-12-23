@@ -64,6 +64,22 @@ public sealed class ProjectBoqSheet
     public int SortOrder { get; set; }
 }
 
+/// <summary>#740: what the site QS says is still needed to finish a BOQ item. Rows are only added.</summary>
+public sealed class ProjectBoqForecast
+{
+    public int Id { get; set; }
+    public int OperationalProjectId { get; set; }
+    public OperationalProject OperationalProject { get; set; } = null!;
+    public string ItemCode { get; set; } = string.Empty;
+    public string Unit { get; set; } = string.Empty;
+    public decimal Quantity { get; set; }
+    public decimal UsedQuantity { get; set; }
+    public decimal ApprovedQuantity { get; set; }
+    public int RecordedByUserId { get; set; }
+    public ApplicationUser RecordedBy { get; set; } = null!;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
 public sealed class ProjectBoqLine
 {
     public int Id { get; set; }

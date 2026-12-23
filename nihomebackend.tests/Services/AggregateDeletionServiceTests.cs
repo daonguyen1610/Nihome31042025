@@ -306,6 +306,7 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         var line = new ProjectBoqLine { ProjectBoqRevision = boq, ItemCode = "A.01", Description = "Bê tông", Unit = "m3" };
         db.ProjectBoqLines.Add(line);
         var quote = new Quote { Code = "BG-1", ProjectBoqRevision = boq };
+        db.ProjectBoqForecasts.Add(new ProjectBoqForecast { OperationalProject = project, ItemCode = "A.01", Unit = "m3" });
         db.Quotes.Add(quote);
         var contract = new Contract { ContractNumber = "HD-1" };
         db.ContractLines.Add(new ContractLine { Contract = contract, ProjectBoqLine = line, Quantity = 4, NegotiatedUnitPrice = 900 });
@@ -326,6 +327,7 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         Assert.False(await db.Rfqs.AnyAsync());
         Assert.False(await db.Set<RfqLine>().AnyAsync());
         Assert.False(await db.ProjectBoqRevisions.AnyAsync());
+        Assert.False(await db.ProjectBoqForecasts.AnyAsync());
         Assert.False(await db.ProjectBoqLines.AnyAsync());
         Assert.Null((await db.Quotes.SingleAsync()).ProjectBoqRevisionId);
         Assert.Contains(db.AuditLogs, item => item.Action == "contract.boq_lines_removed" &&
