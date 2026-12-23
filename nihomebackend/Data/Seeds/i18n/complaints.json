@@ -930,10 +930,10 @@
   {
     "key": "complaints.next.ownTicket",
     "category": "complaints",
-    "vi": "Bạn đã lập phiếu này nên không thể xử lý thay. {name} cần tự xử lý hoặc ủy quyền cho người khác.",
-    "en": "You filed this ticket, so you can’t handle it on someone else’s behalf. {name} must handle it or delegate it to someone else.",
-    "zh": "这张工单是你提交的，不能代为处理。{name} 须自行处理或委托他人。",
-    "ja": "この票はご自身が起票したため、代理で対応できません。{name} さんが対応するか、別の人に委任してください。"
+    "vi": "Bạn đã lập phiếu này nên không thể xử lý thay. {name} cần tự xử lý, hoặc thu hồi ủy quyền này rồi ủy quyền cho người khác. Người phân công cũng có thể giao lại phiếu.",
+    "en": "You filed this ticket, so you can’t handle it on someone else’s behalf. {name} must handle it, or revoke this delegation and delegate to someone else. An assigner can also reassign the ticket.",
+    "zh": "这张工单是你提交的，不能代为处理。{name} 须自行处理，或撤销该委托后另行委托他人。分派人也可以重新分派工单。",
+    "ja": "この票はご自身が起票したため、代理で対応できません。{name} さんが対応するか、この委任を取り消して別の人に委任してください。担当を割り当てる人が再割り当てすることもできます。"
   },
   {
     "key": "complaints.row.receivedDate",
