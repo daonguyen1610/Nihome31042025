@@ -1,8 +1,9 @@
 import { type FormEvent, useEffect, useId, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { InlineWarning, PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -55,7 +56,28 @@ const number = (value: number | null) => formatNumber(value, null, { maximumFrac
 const percent = (value: number | null) =>
   value == null ? number(null) : `${formatNumber(value, null, { maximumFractionDigits: 1 })}%`;
 
-export function QsBoqComparison({ projectId }: { projectId: number }) {
+export type ComparisonFilters = {
+  search: string;
+  needsReview: boolean;
+  page?: { contractId: number; month: string; index: number };
+};
+
+const defaultFilters: ComparisonFilters = { search: "", needsReview: false };
+
+type LineFilterProps = {
+  filters: ComparisonFilters;
+  onFiltersChange: (filters: ComparisonFilters) => void;
+};
+
+export function QsBoqComparison({
+  projectId,
+  filters = defaultFilters,
+  onFiltersChange,
+}: {
+  projectId: number;
+  filters?: ComparisonFilters;
+  onFiltersChange: LineFilterProps["onFiltersChange"];
+}) {
   const { t } = useI18n();
   const uiError = useUiError();
   const id = useId();
@@ -189,13 +211,16 @@ export function QsBoqComparison({ projectId }: { projectId: number }) {
           )}
         </>
       ) : active.data ? (
-        <ComparisonResults data={active.data} />
+        <ComparisonResults data={active.data} filters={filters} onFiltersChange={onFiltersChange} />
       ) : null}
     </div>
   );
 }
 
-function ComparisonResults({ data }: { data: ConstructionBoqComparisonResponse }) {
+function ComparisonResults({
+  data,
+  ...lineFilters
+}: { data: ConstructionBoqComparisonResponse } & LineFilterProps) {
   const { t } = useI18n();
   const text = (key: string, count?: number) =>
     t(`${prefix}.${key}`, count === undefined ? undefined : { count: number(count) });
@@ -212,6 +237,9 @@ function ComparisonResults({ data }: { data: ConstructionBoqComparisonResponse }
             <dd className="mt-1 text-lg font-semibold tabular-nums">
               {data.percent == null ? text("noData") : percent(data.percent)}
             </dd>
+            {data.percent == null && !data.lines.some((line) => line.batches.length > 0) && (
+              <dd className="text-xs text-muted-foreground">{text("noApprovedBatches")}</dd>
+            )}
           </div>
           {data.showMoney && (
             <>
@@ -251,7 +279,7 @@ function ComparisonResults({ data }: { data: ConstructionBoqComparisonResponse }
         </div>
       )}
       {hasBoq ? (
-        <ComparisonLines lines={data.lines} />
+        <ComparisonLines data={data} {...lineFilters} />
       ) : (
         <PageEmpty message={text("noBoq")} action={<p>{text("noBoqNext")}</p>} />
       )}
@@ -259,17 +287,27 @@ function ComparisonResults({ data }: { data: ConstructionBoqComparisonResponse }
   );
 }
 
-function ComparisonLines({ lines }: { lines: ConstructionBoqComparisonLine[] }) {
+function ComparisonLines({
+  data: { lines, contractId, month },
+  filters,
+  onFiltersChange,
+}: { data: ConstructionBoqComparisonResponse } & LineFilterProps) {
   const { t, lang } = useI18n();
   const text = (key: string) => t(`${prefix}.${key}`);
   const id = useId();
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
+  const [params] = useSearchParams();
   const [selected, setSelected] = useState<ConstructionBoqComparisonLine | null>(null);
-  const matches = lines.filter((line) =>
-    matchesAllTerms(`${line.itemCode} ${line.description}`, search),
+  const matches = lines.filter(
+    (line) =>
+      (!filters.needsReview || line.issue || line.overBoq || line.waitingVo > 0) &&
+      matchesAllTerms(`${line.itemCode} ${line.description}`, filters.search),
   );
   const pageSize = constructionProjectPageSize;
+  const savedPage = filters.page;
+  const page =
+    savedPage?.contractId === contractId && savedPage.month === month
+      ? Math.min(savedPage.index, Math.max(1, Math.ceil(matches.length / pageSize)))
+      : 1;
   const visible = matches.slice((page - 1) * pageSize, page * pageSize);
   const values = (line: ConstructionBoqComparisonLine) => {
     const hasBatches = line.batches.length > 0;
@@ -284,48 +322,78 @@ function ComparisonLines({ lines }: { lines: ConstructionBoqComparisonLine[] }) 
       percent(hasBatches ? line.percentOfOriginal : null),
     ];
   };
-  const item = (line: ConstructionBoqComparisonLine) => (
-    <>
-      <Button
-        type="button"
-        variant="ghost"
-        aria-haspopup="dialog"
-        className="h-auto max-w-full flex-col items-start gap-1 whitespace-normal px-0 text-left hover:bg-transparent hover:underline"
-        onClick={() => setSelected(line)}
-      >
+  const item = (line: ConstructionBoqComparisonLine, showUnit = false) => {
+    const heading = (
+      <>
         <span className="max-w-full break-words font-mono text-xs text-info-strong">
           {line.itemCode}
         </span>
-        <span className="max-w-full break-words">{line.description}</span>
-        <span className="text-xs text-muted-foreground underline underline-offset-2">
-          {text("sources")}
+        <span className="max-w-full break-words">
+          {line.description}
+          {showUnit && line.unit && <span className="text-muted-foreground"> ({line.unit})</span>}
         </span>
-      </Button>
-      {line.overBoq && (
-        <p className="text-xs font-medium text-warning-strong">
-          {text(
-            line.waitingVo > 0 && line.doneToDate >= line.current ? "overBoqWaiting" : "overBoq",
-          )}
-        </p>
-      )}
-      {line.issue && <p className="text-xs text-warning-strong">{text(`issue.${line.issue}`)}</p>}
-    </>
-  );
+      </>
+    );
+    return (
+      <>
+        {line.batches.length > 0 ? (
+          <Button
+            type="button"
+            variant="ghost"
+            aria-haspopup="dialog"
+            className="h-auto max-w-full flex-col items-start gap-1 whitespace-normal px-0 text-left hover:bg-transparent"
+            onClick={() => setSelected(line)}
+          >
+            {heading}
+            <span className="text-xs text-muted-foreground underline underline-offset-2">
+              {text("sources")}
+            </span>
+          </Button>
+        ) : (
+          <div className="flex min-w-0 flex-col gap-1 text-sm font-medium">{heading}</div>
+        )}
+        {line.overBoq && (
+          <p className="text-xs font-medium text-warning-strong">
+            {text(
+              line.waitingVo > 0 && line.doneToDate >= line.current ? "overBoqWaiting" : "overBoq",
+            )}
+          </p>
+        )}
+        {line.issue && <p className="text-xs text-warning-strong">{text(`issue.${line.issue}`)}</p>}
+      </>
+    );
+  };
 
   return (
     <div className="erp-surface min-w-0">
       <div className="space-y-2 p-4">
-        <Label htmlFor={`${id}-search`}>{text("search")}</Label>
-        <Input
-          id={`${id}-search`}
-          type="search"
-          value={search}
-          className="sm:max-w-sm"
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setPage(1);
-          }}
-        />
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+          <div className="min-w-0 basis-full space-y-2 sm:max-w-sm sm:basis-80">
+            <Label htmlFor={`${id}-search`}>{text("search")}</Label>
+            <Input
+              id={`${id}-search`}
+              type="search"
+              value={filters.search}
+              onChange={(event) =>
+                onFiltersChange({ ...filters, search: event.target.value, page: undefined })
+              }
+            />
+          </div>
+          <Label
+            htmlFor={`${id}-needs-review`}
+            className="flex min-h-11 cursor-pointer items-center gap-2 leading-normal sm:min-h-9 pointer-coarse:min-h-11"
+          >
+            <Checkbox
+              id={`${id}-needs-review`}
+              checked={filters.needsReview}
+              onCheckedChange={(checked) =>
+                onFiltersChange({ ...filters, needsReview: checked === true, page: undefined })
+              }
+            />
+            {text("needsReview")}
+          </Label>
+        </div>
+        <p className="text-xs text-muted-foreground">{text("abbreviations")}</p>
         {lines.some((line) => line.waitingVo > 0) && (
           <p className="text-xs text-muted-foreground">{text("waitingVoNote")}</p>
         )}
@@ -360,13 +428,17 @@ function ComparisonLines({ lines }: { lines: ConstructionBoqComparisonLine[] }) 
                 {visible.map((line) => (
                   <TableRow
                     key={JSON.stringify([line.itemCode, line.unit])}
-                    className="group/row cursor-pointer"
-                    onClick={(event) => {
-                      if ((event.target as HTMLElement).closest("button")) return;
-                      const button = event.currentTarget.querySelector("button");
-                      button?.focus();
-                      button?.click();
-                    }}
+                    className={line.batches.length > 0 ? "group/row cursor-pointer" : undefined}
+                    onClick={
+                      line.batches.length > 0
+                        ? (event) => {
+                            if ((event.target as HTMLElement).closest("button")) return;
+                            const button = event.currentTarget.querySelector("button");
+                            button?.focus();
+                            button?.click();
+                          }
+                        : undefined
+                    }
                   >
                     <TableCell sticky className="max-w-72">
                       {item(line)}
@@ -388,20 +460,25 @@ function ComparisonLines({ lines }: { lines: ConstructionBoqComparisonLine[] }) 
                 key={JSON.stringify([line.itemCode, line.unit])}
                 className="min-w-0 space-y-2 p-4"
               >
-                {item(line)}
+                {item(line, true)}
                 <dl className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-3">
-                  <div className="min-w-0">
-                    <dt className="text-xs text-muted-foreground">{text("unit")}</dt>
-                    <dd className="break-words">{line.unit}</dd>
-                  </div>
-                  {values(line).map((value, index) => (
-                    <div key={quantityColumns[index]} className="min-w-0">
-                      <dt className="text-xs text-muted-foreground">
-                        {text(quantityColumns[index])}
-                      </dt>
-                      <dd className="break-words tabular-nums">{value}</dd>
-                    </div>
-                  ))}
+                  {values(line).map((value, index) => {
+                    const column = quantityColumns[index];
+                    if (
+                      (column === "uncountedVo" && line.uncountedVo === 0) ||
+                      (column === "waitingVo" && line.waitingVo === 0) ||
+                      ((column === "original" || column === "percentOfOriginal") &&
+                        line.original === line.current)
+                    ) {
+                      return null;
+                    }
+                    return (
+                      <div key={column} className="min-w-0">
+                        <dt className="text-xs text-muted-foreground">{text(column)}</dt>
+                        <dd className="break-words tabular-nums">{value}</dd>
+                      </div>
+                    );
+                  })}
                 </dl>
               </li>
             ))}
@@ -411,7 +488,9 @@ function ComparisonLines({ lines }: { lines: ConstructionBoqComparisonLine[] }) 
               page={page}
               pageSize={pageSize}
               total={matches.length}
-              onPageChange={setPage}
+              onPageChange={(index) =>
+                onFiltersChange({ ...filters, page: { contractId, month, index } })
+              }
             />
           </div>
         </>
@@ -430,14 +509,21 @@ function ComparisonLines({ lines }: { lines: ConstructionBoqComparisonLine[] }) 
                 {selected.itemCode} · {selected.description} ({selected.unit})
               </DialogDescription>
             </DialogHeader>
-            {selected.batches.length === 0 ? (
-              <PageEmpty message={text("noSources")} />
-            ) : (
-              <ul className="divide-y">
-                {selected.batches.map((batch) => (
+            <ul className="divide-y">
+              {selected.batches.map((batch) => {
+                const next = new URLSearchParams(params);
+                next.set("batchId", String(batch.id));
+                next.delete("view");
+                next.delete("contractId");
+                return (
                   <li key={batch.id} className="space-y-2 py-2">
                     <div className="flex flex-wrap justify-between gap-x-3">
-                      <span className="break-all font-mono text-sm font-medium">{batch.code}</span>
+                      <Link
+                        to={{ search: next.toString() }}
+                        className="break-all font-mono text-sm font-medium text-info-strong underline underline-offset-2"
+                      >
+                        {batch.code}
+                      </Link>
                       <span className="text-sm text-muted-foreground">
                         {text("periodTo")} {formatDate(batch.periodTo, lang)}
                       </span>
@@ -453,9 +539,9 @@ function ComparisonLines({ lines }: { lines: ConstructionBoqComparisonLine[] }) 
                       </div>
                     </dl>
                   </li>
-                ))}
-              </ul>
-            )}
+                );
+              })}
+            </ul>
           </DialogContent>
         )}
       </Dialog>

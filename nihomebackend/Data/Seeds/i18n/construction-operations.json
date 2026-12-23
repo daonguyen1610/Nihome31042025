@@ -2756,6 +2756,14 @@
     "ja": "変更指示待ちの数量は、後続のバッチで再提出されている場合があります。"
   },
   {
+    "key": "construction.qs.comparison.noApprovedBatches",
+    "category": "construction",
+    "vi": "Chưa có đợt QS được duyệt đến hết tháng này.",
+    "en": "No QS batches were approved through the end of this month.",
+    "zh": "截至本月底，尚无已获批准的 QS 批次。",
+    "ja": "この月の末日までに承認されたQSバッチはありません。"
+  },
+  {
     "key": "construction.qs.comparison.search",
     "category": "construction",
     "vi": "Tìm theo mã hoặc tên hạng mục",
@@ -2764,12 +2772,28 @@
     "ja": "項目コードまたは名称で検索"
   },
   {
+    "key": "construction.qs.comparison.needsReview",
+    "category": "construction",
+    "vi": "Chỉ hiện dòng cần xem",
+    "en": "Show only lines that need review",
+    "zh": "仅显示需要查看的行",
+    "ja": "確認が必要な行のみ表示"
+  },
+  {
+    "key": "construction.qs.comparison.abbreviations",
+    "category": "construction",
+    "vi": "KL: khối lượng. VO: phát sinh, thay đổi hợp đồng.",
+    "en": "Qty: quantity. VO: variation order for extra work or contract changes.",
+    "zh": "VO：增项或合同变更的变更单。",
+    "ja": "VO：追加工事や契約変更の変更指示書。"
+  },
+  {
     "key": "construction.qs.comparison.noMatches",
     "category": "construction",
-    "vi": "Không tìm thấy hạng mục phù hợp. Thử mã hoặc tên khác.",
-    "en": "No matching items. Try another code or name.",
-    "zh": "未找到匹配的项目。请尝试其他编码或名称。",
-    "ja": "該当する項目がありません。別のコードまたは名称をお試しください。"
+    "vi": "Không có hạng mục nào khớp với bộ lọc.",
+    "en": "No items match the current filters.",
+    "zh": "没有符合当前筛选条件的项目。",
+    "ja": "現在の絞り込み条件に一致する項目はありません。"
   },
   {
     "key": "construction.qs.comparison.item",
@@ -2830,26 +2854,26 @@
   {
     "key": "construction.qs.comparison.waitingVo",
     "category": "construction",
-    "vi": "Chờ VO",
-    "en": "Awaiting VO",
-    "zh": "等待变更单",
-    "ja": "変更指示待ち"
+    "vi": "Khối lượng chờ VO",
+    "en": "Quantity awaiting VO",
+    "zh": "待变更单确认的工程量",
+    "ja": "VO待ちの数量"
   },
   {
     "key": "construction.qs.comparison.percent",
     "category": "construction",
-    "vi": "Tỷ lệ trên hiện hành",
-    "en": "% of current",
-    "zh": "占现行工程量的比例",
-    "ja": "現行数量に対する割合"
+    "vi": "% so với KL hiện hành",
+    "en": "% of current qty",
+    "zh": "占现行工程量的百分比",
+    "ja": "現行数量に対する割合（%）"
   },
   {
     "key": "construction.qs.comparison.percentOfOriginal",
     "category": "construction",
-    "vi": "Tỷ lệ trên gốc",
-    "en": "% of original",
-    "zh": "占原始工程量的比例",
-    "ja": "当初数量に対する割合"
+    "vi": "% so với KL gốc",
+    "en": "% of original qty",
+    "zh": "占原始工程量的百分比",
+    "ja": "当初数量に対する割合（%）"
   },
   {
     "key": "construction.qs.comparison.overBoq",
