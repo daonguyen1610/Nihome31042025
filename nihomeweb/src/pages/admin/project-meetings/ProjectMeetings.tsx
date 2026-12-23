@@ -1,10 +1,11 @@
 import { useId, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import { Link, useSearchParams } from "react-router-dom";
 import { KeyFigureStrip } from "@/components/admin/KeyFigureStrip";
 import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
 import { PersonChip } from "@/components/admin/PersonChip";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { InlineWarning, PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -72,7 +73,9 @@ function MeetingsSection({ projectId }: { projectId: number }) {
     queryFn: async ({ signal }) => (await projectMeetingsApi.list(projectId, signal)).data,
     retry: false,
   });
-  const data = list.data;
+  const status = isAxiosError(list.error) ? list.error.response?.status : undefined;
+  const data = status === 403 || status === 404 ? undefined : list.data;
+  const loadError = list.isError ? uiError(list.error) : null;
   const canManage = Boolean(data?.canManage && has(ADMIN_PERMS.projectMeetingsManage));
   const minutes = useListPreview(data?.meetings ?? []);
   const summary = useWeeklySummary(projectId, summaryKey);
@@ -126,8 +129,11 @@ function MeetingsSection({ projectId }: { projectId: number }) {
           </div>
           {canManage && <Button onClick={() => setCreating(true)}>{t("meetings.create")}</Button>}
         </div>
-        {!data && list.isError ? (
-          <PageError message={uiError(list.error)} onRetry={() => void list.refetch()} />
+        {data && loadError && (
+          <InlineWarning message={loadError} onRetry={() => void list.refetch()} />
+        )}
+        {!data && loadError ? (
+          <PageError message={loadError} onRetry={() => void list.refetch()} />
         ) : !data ? (
           <PageLoading />
         ) : !data.meetings.length ? (
@@ -203,7 +209,7 @@ function MeetingsSection({ projectId }: { projectId: number }) {
           <DialogContent>
             <DialogHeader>
               <DialogTitle>{t("meetings.minutes")}</DialogTitle>
-              <DialogDescription>{t("meetings.notFound")}</DialogDescription>
+              <DialogDescription>{loadError ?? t("meetings.notFound")}</DialogDescription>
             </DialogHeader>
           </DialogContent>
         </Dialog>

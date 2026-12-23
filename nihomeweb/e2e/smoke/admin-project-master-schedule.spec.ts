@@ -184,18 +184,20 @@ test("meeting draft survives a failed refetch on focus", async ({
   const draft = "Rà soát tiến độ ép cọc";
   await title.fill(draft);
 
-  let failed = false;
   await page.route(
     `**/operational-projects/${projectId}/meetings`,
     async (route) => {
       if (route.request().method() !== "GET") return route.fallback();
       await route.fulfill({ status: 500, json: {} });
-      failed = true;
     },
     { times: 1 },
   );
   await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
-  await expect.poll(() => failed).toBe(true);
+  await expect(
+    page
+      .locator("#project-meetings .erp-surface [role=alert]")
+      .getByText("Đã xảy ra lỗi. Vui lòng thử lại sau."),
+  ).toBeVisible();
   await expect(title).toHaveValue(draft);
 });
 
