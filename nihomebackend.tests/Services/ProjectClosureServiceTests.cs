@@ -85,7 +85,31 @@ public sealed class ProjectClosureServiceTests : IDisposable
         var error = await Assert.ThrowsAsync<ProjectClosureException>(() => SubmitAsync(Bgd));
 
         Assert.Equal("CLOSURE_CONDITIONS_NOT_MET", error.Code);
+        Assert.Contains(error.Missing, item => item.LinkUrl is not null);
         Assert.Empty(_db.ProjectClosureGates);
+    }
+
+    [Fact]
+    public async Task Paid_instalments_do_not_stand_in_for_settling_the_contract()
+    {
+        var contract = _db.Contracts.Single();
+        contract.Status = ContractStatus.InProgress;
+        _db.ContractPaymentMilestones.Add(new ContractPaymentMilestone
+        {
+            ContractId = contract.Id,
+            Order = 1,
+            Name = "Đợt 1",
+            PercentValue = 100m,
+            ActualPaymentDate = DateTime.UtcNow,
+            Status = PaymentMilestoneStatus.Paid,
+        });
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ProjectClosureException>(() => SubmitAsync(Bgd));
+
+        var item = Assert.Single(error.Missing);
+        Assert.Equal(ProjectClosureConditions.ContractNotSettled, item.Code);
+        Assert.Equal($"/admin/contracts/{contract.Id}", item.LinkUrl);
     }
 
     [Theory]

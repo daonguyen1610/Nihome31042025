@@ -54,6 +54,6 @@ public sealed class ProjectClosureController(IProjectClosureService service, IAp
             return value is null ? NotFound() : Ok(value);
         }
         catch (ContractValidationException ex) when (ApprovalEmailErrors.BodyOf(ex) is { } body) { return BadRequest(body); }
-        catch (ProjectClosureException ex) { return StatusCode(StatusByCode.GetValueOrDefault(ex.Code, StatusCodes.Status400BadRequest), new { code = ex.Code, message = ex.Message }); }
+        catch (ProjectClosureException ex) { return StatusCode(StatusByCode.GetValueOrDefault(ex.Code, StatusCodes.Status400BadRequest), new { code = ex.Code, message = ex.Message, missing = ex.Missing }); }
     }
 }
